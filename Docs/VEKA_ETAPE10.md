@@ -1,6 +1,6 @@
 # Étape 10 : défilement (`ScrollView`) et texte sur plusieurs lignes
 
-Statut : **validé** (choix 2 : option B ; les autres, recommandés) ; PR V faite.
+Statut : **validé** (choix 2 : option B ; les autres, recommandés) ; PR V et PR W faites.
 
 ## 1. Objectif
 
@@ -134,6 +134,9 @@ TextEditor(text: $notes)
     - tout le contenu est dessiné, même hors de la vue (le découpage suffit jusqu'à quelques milliers de
       lignes ; `LazyVStack` viendra ensuite).
 - **PR W, `TextEditor`** : texte sur plusieurs lignes, en Rust, `.vk` et C, ajouté à l'exemple.
+  - Fait. Écarts :
+    - pas de texte d'invite (comme SwiftUI) ; Tab passe au champ suivant au lieu d'écrire une tabulation ;
+    - Page préc. / suiv. font défiler le texte sans déplacer le curseur.
 
 ## 6. Choix à valider
 

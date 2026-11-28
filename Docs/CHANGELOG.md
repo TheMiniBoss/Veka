@@ -24,6 +24,19 @@ Le plus récent en premier.
   `veka_scroll_to` et `veka_scroll_to_named`.
 - Exemple `liste` en Rust, en `.vk` (même dessin, testé) et en C.
 
+### Texte sur plusieurs lignes (PR W)
+- `TextEditor(notes)`, relié à un `State<String>`, comme `TextEditor(text: $notes)` de SwiftUI : Entrée va à la
+  ligne, les lignes se coupent à la largeur, ↑ et ↓ changent de ligne, Origine et Fin (⌘← et ⌘→ sur Mac)
+  vont au début et à la fin de la ligne, Ctrl+Origine et Ctrl+Fin (⌘↑ et ⌘↓ sur Mac) au début et à la fin du
+  texte. Le collage garde les retours à la ligne.
+- Il défile dans sa propre `ScrollView` (molette, pavé, barres, élastique), qui suit le curseur. Il prend la
+  place proposée : `.frame(…)` règle sa taille. Un clic sous la dernière ligne y met le curseur.
+- `EditBuffer::set_width` et les déplacements `LineStart`, `LineEnd`, `Up`, `Down` dans `veka-text`.
+- `Primitive::reveal_rect` et `EventResult::reveal` : une vue montre une partie d'elle-même (le curseur) dans
+  les `ScrollView` qui la contiennent. `PaintCx::contains_focus`.
+- `.vk` : `TextEditor(text: $notes)`. C : `veka_text_editor`.
+- Une zone de notes dans l'exemple `liste` (Rust, `.vk` et C).
+
 ## Étape 9 — clavier, focus et saisie de texte
 
 ### Champs de texte (PR U)

@@ -1,0 +1,147 @@
+//! `TextEditor` (étape 10), sans fenêtre : plusieurs lignes, Entrée, ↑ ↓, lignes coupées à la largeur, et
+//! la vue qui défile pour suivre le curseur.
+
+use std::cell::Cell;
+use std::rc::Rc;
+
+use veka_ui::prelude::*;
+use veka_ui::{InputEvent, PointerButton};
+
+type Etat = Rc<Cell<Option<State<String>>>>;
+
+fn editeur(depart: &'static str) -> (Surface, Etat) {
+    let etat: Etat = Rc::new(Cell::new(None));
+    let e = etat.clone();
+    let mut s = Surface::new(component(move || {
+        let notes = State::new(depart.to_string());
+        e.set(Some(notes));
+        VStack![TextEditor(notes).frame(200, 100), Spacer()]
+    }));
+    s.resize(Size::new(300.0, 300.0), 1.0);
+    s.frame();
+    (s, etat)
+}
+
+fn key(s: &mut Surface, key: KeyEquivalent, modifiers: Modifiers) {
+    s.handle(InputEvent::Key {
+        key,
+        modifiers,
+        pressed: true,
+        repeat: false,
+    });
+    s.frame();
+}
+
+fn type_text(s: &mut Surface, t: &str) {
+    for c in t.chars() {
+        if c == '\n' {
+            key(s, KeyEquivalent::Enter, Modifiers::NONE);
+        } else {
+            s.handle(InputEvent::Char(c));
+        }
+    }
+    s.frame();
+}
+
+fn click(s: &mut Surface, p: Point) {
+    s.handle(InputEvent::PointerDown {
+        position: p,
+        button: PointerButton::Primary,
+    });
+    s.handle(InputEvent::PointerUp {
+        position: p,
+        button: PointerButton::Primary,
+    });
+    s.frame();
+}
+
+fn cadre(s: &Surface) -> Rect {
+    s.rects_of("TextEditorFrame")[0]
+}
+
+fn texte(s: &Surface) -> Rect {
+    s.rects_of("TextEditor")[0]
+}
+
+#[test]
+fn entree_va_a_la_ligne_et_les_fleches_changent_de_ligne() {
+    let (mut s, etat) = editeur("");
+    let c = cadre(&s);
+    click(&mut s, c.center());
+    type_text(&mut s, "ab\ncd");
+    assert_eq!(etat.get().unwrap().get(), "ab\ncd");
+    // ↑ revient à la même place sur la ligne du dessus.
+    key(&mut s, KeyEquivalent::ArrowUp, Modifiers::NONE);
+    type_text(&mut s, "X");
+    assert_eq!(etat.get().unwrap().get(), "abX\ncd");
+    key(&mut s, KeyEquivalent::ArrowDown, Modifiers::NONE);
+    // Origine et Fin vont au début et à la fin de la ligne, pas du texte.
+    key(&mut s, KeyEquivalent::Home, Modifiers::NONE);
+    type_text(&mut s, "> ");
+    assert_eq!(etat.get().unwrap().get(), "abX\n> cd");
+    key(&mut s, KeyEquivalent::ArrowUp, Modifiers::NONE);
+    key(&mut s, KeyEquivalent::End, Modifiers::NONE);
+    type_text(&mut s, "!");
+    assert_eq!(etat.get().unwrap().get(), "abX!\n> cd");
+}
+
+#[test]
+fn les_lignes_se_coupent_a_la_largeur() {
+    let (s, _) = editeur("un texte assez long pour ne pas tenir sur une seule ligne de deux cents points");
+    let (s2, _) = editeur("court");
+    assert_eq!(texte(&s).width(), 200.0);
+    // Le texte court remplit quand même la vue (on peut cliquer sous la dernière ligne)…
+    assert_eq!(texte(&s2).height(), 100.0);
+    // … et le long est plus haut que deux lignes.
+    assert!(texte(&s).height() >= 60.0, "{:?}", texte(&s));
+}
+
+#[test]
+fn un_clic_sous_le_texte_donne_le_focus() {
+    let (mut s, etat) = editeur("court");
+    let c = cadre(&s);
+    click(&mut s, Point::new(c.center().x, c.max_y() - 8.0));
+    type_text(&mut s, "!");
+    assert_eq!(etat.get().unwrap().get(), "court!");
+}
+
+#[test]
+fn la_vue_suit_le_curseur() {
+    let (mut s, etat) = editeur("");
+    let c = cadre(&s);
+    click(&mut s, c.center());
+    for i in 0..12 {
+        type_text(&mut s, &format!("ligne {i}\n"));
+    }
+    type_text(&mut s, "fin");
+    assert!(etat.get().unwrap().get().ends_with("ligne 11\nfin"));
+    // Le texte est plus haut que le cadre et a défilé : le curseur, en bas, reste visible.
+    let t = texte(&s);
+    assert!(t.height() > c.height() + 100.0, "{t:?}");
+    assert!(t.y() < c.y() - 100.0, "le texte a défilé : {t:?}");
+    let ime = s.text_input_area().expect("zone du curseur");
+    assert!(
+        ime.y() >= c.y() && ime.max_y() <= c.max_y(),
+        "curseur {ime:?} dans {c:?}"
+    );
+    // Retour au début du texte (Ctrl+Origine, ⌘↑ sur Mac) : la vue remonte.
+    if cfg!(target_os = "macos") {
+        key(&mut s, KeyEquivalent::ArrowUp, Modifiers::META);
+    } else {
+        key(&mut s, KeyEquivalent::Home, Modifiers::CONTROL);
+    }
+    let t = texte(&s);
+    assert!((t.y() - c.y()).abs() < 0.5, "revenu en haut : {t:?}");
+    type_text(&mut s, "#");
+    assert!(etat.get().unwrap().get().starts_with("#ligne 0"));
+}
+
+#[test]
+fn coller_garde_les_retours_a_la_ligne() {
+    let (mut s, etat) = editeur("");
+    let c = cadre(&s);
+    click(&mut s, c.center());
+    veka_ui::set_clipboard_text("un\r\ndeux");
+    key(&mut s, KeyEquivalent::Character('v'), Modifiers::COMMAND);
+    assert_eq!(etat.get().unwrap().get(), "un\ndeux");
+}

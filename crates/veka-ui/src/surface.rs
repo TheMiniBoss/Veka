@@ -140,6 +140,8 @@ pub struct Surface {
     scroll_latch: Option<(NodeId, f64)>,
     /// Le focus vient de changer : les vues qui défilent le font apparaître.
     reveal_focus: bool,
+    /// Un nœud qui demande à être montré ([`EventResult::reveal`] : le curseur d'un `TextEditor`).
+    reveal_cursor: Option<NodeId>,
 }
 
 impl std::fmt::Debug for Surface {
@@ -186,6 +188,7 @@ impl Surface {
             moving: Vec::new(),
             scroll_latch: None,
             reveal_focus: false,
+            reveal_cursor: None,
         }
     }
 
@@ -332,6 +335,7 @@ impl Surface {
             || state::has_dirty(self.id)
             || self.is_animating()
             || crate::views::has_scroll_requests()
+            || self.reveal_cursor.is_some()
     }
 
     /// Vrai tant qu'une animation tourne : l'hôte doit alors redessiner à chaque image.
@@ -690,6 +694,9 @@ impl Surface {
         if r.animate {
             self.start_moving(id);
         }
+        if r.reveal {
+            self.reveal_cursor = Some(id);
+        }
         actions.extend(r.action);
         r.handled
     }
@@ -809,6 +816,9 @@ impl Surface {
         );
         if r.repaint {
             self.needs_paint = true;
+        }
+        if r.reveal {
+            self.reveal_cursor = Some(id);
         }
         actions.extend(r.action);
     }
@@ -977,6 +987,9 @@ impl Surface {
             if r.animate {
                 self.start_moving(id);
             }
+            if r.reveal {
+                self.reveal_cursor = Some(id);
+            }
             actions.extend(r.action);
             if r.handled {
                 return;
@@ -1091,7 +1104,14 @@ impl Surface {
         if std::mem::take(&mut self.reveal_focus)
             && let Some(f) = self.tree.focused.filter(|f| self.tree.nodes.contains_key(*f))
         {
-            self.reveal(f, None, true);
+            self.reveal_part(f, true);
+        }
+        if let Some(id) = self
+            .reveal_cursor
+            .take()
+            .filter(|id| self.tree.nodes.contains_key(*id))
+        {
+            self.reveal_part(id, false);
         }
         if self.moving.is_empty() {
             return;
@@ -1142,7 +1162,28 @@ impl Surface {
 
     /// Fait défiler les vues qui contiennent `target` pour le montrer (de la plus proche à la plus haute).
     fn reveal(&mut self, target: NodeId, anchor: Option<veka_colora::UnitPoint>, animated: bool) {
-        let mut rect = self.tree.nodes[target].layout_rect;
+        let rect = self.tree.nodes[target].layout_rect;
+        self.reveal_from(target, rect, anchor, animated);
+    }
+
+    /// Montre la partie du nœud qu'il choisit ([`Primitive::reveal_rect`]), ou tout le nœud.
+    fn reveal_part(&mut self, target: NodeId, animated: bool) {
+        let node = &self.tree.nodes[target];
+        let rect = node
+            .prim
+            .reveal_rect(node.state.as_ref(), node.layout_rect)
+            .unwrap_or(node.layout_rect);
+        self.reveal_from(target, rect, None, animated);
+    }
+
+    /// Fait défiler les vues qui contiennent `target` pour montrer `rect` (en coordonnées de la fenêtre).
+    fn reveal_from(
+        &mut self,
+        target: NodeId,
+        mut rect: Rect,
+        anchor: Option<veka_colora::UnitPoint>,
+        animated: bool,
+    ) {
         let mut n = self.tree.nodes[target].parent;
         while let Some(id) = n {
             n = self.tree.nodes[id].parent;

@@ -888,3 +888,65 @@ mod liste {
         assert!((l50.center().y - sv.center().y).abs() < 1.0, "{l50:?} {sv:?}");
     }
 }
+
+mod editeur {
+    use super::*;
+
+    struct Notes {
+        notes: *mut VekaState,
+    }
+
+    unsafe extern "C" fn setup(cx: *mut VekaContext, user: *mut c_void) {
+        let n = unsafe { &mut *(user as *mut Notes) };
+        n.notes = unsafe { veka_state_new_string(cx, c"".as_ptr()) };
+    }
+
+    unsafe extern "C" fn body(cx: *mut VekaContext, user: *mut c_void) -> *mut VekaElement {
+        let n = unsafe { &*(user as *const Notes) };
+        unsafe {
+            let items = [
+                veka_frame(veka_text_editor(n.notes), 200.0, 80.0),
+                veka_text(veka_state_get_string(cx, n.notes)),
+            ];
+            veka_vstack(0.0, items.as_ptr(), items.len())
+        }
+    }
+
+    #[test]
+    fn text_editor_en_c() {
+        let mut n = Notes {
+            notes: std::ptr::null_mut(),
+        };
+        let mut s = Surface::new(component(app::window_view(
+            Some(setup),
+            Some(body),
+            &mut n as *mut Notes as *mut c_void,
+        )));
+        s.resize(Size::new(300.0, 300.0), 1.0);
+        s.frame();
+        let e = s.rects_of("TextEditorFrame")[0];
+        assert_eq!((e.width(), e.height()), (200.0, 80.0));
+        for ev in [
+            InputEvent::PointerDown {
+                position: e.center(),
+                button: PointerButton::Primary,
+            },
+            InputEvent::PointerUp {
+                position: e.center(),
+                button: PointerButton::Primary,
+            },
+            InputEvent::Char('a'),
+            InputEvent::Key {
+                key: veka_foundation::Key::Enter,
+                modifiers: veka_foundation::Modifiers::NONE,
+                pressed: true,
+                repeat: false,
+            },
+            InputEvent::Char('b'),
+        ] {
+            s.handle(ev);
+        }
+        s.frame();
+        assert!(s.texts().contains(&"a\nb".to_string()), "{:?}", s.texts());
+    }
+}

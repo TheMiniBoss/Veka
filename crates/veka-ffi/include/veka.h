@@ -947,6 +947,11 @@ struct VekaElement *veka_text_field(const char *placeholder, struct VekaState *t
 // Un champ de mot de passe : des points à la place des caractères, sans copier.
 struct VekaElement *veka_secure_field(const char *placeholder, struct VekaState *text);
 
+// Un texte sur plusieurs lignes, relié à un état texte : Entrée va à la ligne, les lignes se coupent à
+// la largeur, et la vue défile pour suivre le curseur. Il prend la place proposée : `veka_frame` règle
+// sa taille.
+struct VekaElement *veka_text_editor(struct VekaState *text);
+
 // Action à l'appui sur Entrée dans un champ du sous-arbre.
 struct VekaElement *veka_on_submit(struct VekaElement *element, VekaActionFn callback, void *user);
 

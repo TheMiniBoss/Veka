@@ -422,26 +422,29 @@ const SCROLL_BOUNCES: &[&str] = &["always", "automatic", "basedOnSize", "never"]
 const FIELD_STYLES: &[&str] = &["roundedBorder", "plain", "automatic"];
 
 /// Un `TextField` ou un `SecureField` relié à un état du schéma.
-fn text_field(p: &Params, secure: bool) -> Element {
+fn text_field(p: &Params, secure: bool, multiline: bool) -> Element {
     let b = p.binding("text").expect("vérifié par le schéma");
     let get = b.get.clone();
     let set = b.set.clone();
-    Element::new(
-        views::TextFieldPrim {
-            placeholder: p.string("placeholder").unwrap_or_default().to_owned(),
-            get: Rc::new(move || match get() {
-                Value::String(s) => s.to_string(),
-                _ => String::new(),
-            }),
-            set: Rc::new(move |text: String| {
-                if !matches!(&(b.get)(), Value::String(s) if **s == *text) {
-                    set(Value::String(Rc::from(text)));
-                }
-            }),
-            secure,
-        },
-        Vec::new(),
-    )
+    let prim = views::TextFieldPrim {
+        placeholder: p.string("placeholder").unwrap_or_default().to_owned(),
+        get: Rc::new(move || match get() {
+            Value::String(s) => s.to_string(),
+            _ => String::new(),
+        }),
+        set: Rc::new(move |text: String| {
+            if !matches!(&(b.get)(), Value::String(s) if **s == *text) {
+                set(Value::String(Rc::from(text)));
+            }
+        }),
+        secure,
+        multiline,
+    };
+    if multiline {
+        views::text_editor_element(prim)
+    } else {
+        Element::new(prim, Vec::new())
+    }
 }
 
 /// Le primitive de `.focused` à partir d'un état du schéma.
@@ -722,7 +725,7 @@ fn builtin_entries() -> Vec<Entry> {
                     p("text", ValueType::Binding, true, "état relié (`$nom`)"),
                 ]
             },
-            build: |p, _| text_field(p, false),
+            build: |p, _| text_field(p, false, false),
         },
         Entry {
             name: "SecureField",
@@ -740,7 +743,15 @@ fn builtin_entries() -> Vec<Entry> {
                     p("text", ValueType::Binding, true, "état relié (`$motDePasse`)"),
                 ]
             },
-            build: |p, _| text_field(p, true),
+            build: |p, _| text_field(p, true, false),
+        },
+        Entry {
+            name: "TextEditor",
+            kind: Primitive,
+            children: None,
+            doc: "texte sur plusieurs lignes relié à un état (`TextEditor(text: $notes)`) : Entrée va à la ligne, les lignes se coupent à la largeur, et la vue défile pour suivre le curseur",
+            params: const { &[p("text", ValueType::Binding, true, "état relié (`$notes`)")] },
+            build: |p, _| text_field(p, false, true),
         },
         Entry {
             name: "ScrollView",

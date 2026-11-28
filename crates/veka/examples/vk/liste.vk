@@ -2,6 +2,8 @@
 // (même dessin que `liste.rs`, testé).
 
 view Liste {
+    @State var notes = ""
+
     ScrollViewReader { proxy in
         VStack(spacing: 12) {
             Text("Liste")
@@ -51,6 +53,9 @@ view Liste {
                     }
                 }
             }
+            Text("Notes")
+            TextEditor(text: $notes)
+                .frame(height: 96)
             Text("Molette ou pavé tactile · Page préc. / suiv. · Origine / Fin")
                 .font(.caption)
         }

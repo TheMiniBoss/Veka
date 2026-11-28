@@ -147,6 +147,12 @@ pub trait Primitive: Any {
         false
     }
 
+    /// La partie du nœud que les `ScrollView` du dessus doivent montrer quand il prend le focus ou
+    /// demande [`EventResult::reveal`] : le curseur d'un `TextEditor`. `None` : tout le nœud.
+    fn reveal_rect(&self, _state: &dyn Any, _rect: Rect) -> Option<Rect> {
+        None
+    }
+
     /// État propre au nœud (survol, cache de texte…), créé une fois à l'insertion du nœud.
     fn create_state(&self) -> Box<dyn Any> {
         Box::new(())
@@ -233,6 +239,18 @@ impl PaintCx<'_> {
     /// Ce nœud a le focus du clavier.
     pub fn is_focused(&self) -> bool {
         self.tree.focused == Some(self.node)
+    }
+
+    /// Ce nœud ou l'un de ses descendants a le focus (le cadre d'un `TextEditor`).
+    pub fn contains_focus(&self) -> bool {
+        let mut n = self.tree.focused;
+        while let Some(id) = n {
+            if id == self.node {
+                return true;
+            }
+            n = self.tree.nodes.get(id).and_then(|node| node.parent);
+        }
+        false
     }
 
     pub fn state<S: 'static>(&self) -> &S {
@@ -354,6 +372,8 @@ pub struct EventResult {
     /// Le primitive bouge tout seul (défilement, élan) : Veka appelle [`Primitive::tick`] à chaque
     /// image jusqu'à ce qu'il s'arrête.
     pub animate: bool,
+    /// Les `ScrollView` du dessus montrent ce nœud (sa [`Primitive::reveal_rect`]) à la prochaine image.
+    pub reveal: bool,
 }
 
 /// Un défilement reçu par un primitive (étape 10). `delta` en points, `y` positif vers le bas du contenu.

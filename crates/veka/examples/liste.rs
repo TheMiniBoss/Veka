@@ -1,5 +1,5 @@
-//! Défilement (étape 10) : une longue liste, des cartes qui défilent de côté, et des boutons qui vont en
-//! haut, au milieu et en bas. `cargo run --example liste` (même dessin que `vk/liste.vk`, testé).
+//! Défilement (étape 10) : une longue liste, des cartes qui défilent de côté, des boutons qui vont en
+//! haut, au milieu et en bas, et des notes sur plusieurs lignes (`TextEditor`). `cargo run --example liste` (même dessin que `vk/liste.vk`, testé).
 
 use veka::prelude::*;
 
@@ -22,7 +22,8 @@ fn ligne(i: usize) -> Element {
 }
 
 pub fn vue() -> impl View {
-    ScrollViewReader(|proxy| {
+    let notes = State::new(String::new());
+    ScrollViewReader(move |proxy| {
         let cartes = ScrollView![.horizontal;
             stack(Axis::Horizontal, Some(12.0), (0..12).map(carte).collect()).padding_hv(16, 0)
         ]
@@ -42,6 +43,8 @@ pub fn vue() -> impl View {
                 }),
             ],
             ScrollView![stack(Axis::Vertical, Some(8.0), contenu)],
+            Text("Notes"),
+            TextEditor(notes).frame_height(96),
             Text("Molette ou pavé tactile · Page préc. / suiv. · Origine / Fin").font(Font::Caption),
         ]
         .padding(24)
