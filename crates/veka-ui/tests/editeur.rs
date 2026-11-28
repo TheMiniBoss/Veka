@@ -145,3 +145,36 @@ fn coller_garde_les_retours_a_la_ligne() {
     key(&mut s, KeyEquivalent::Character('v'), Modifiers::COMMAND);
     assert_eq!(etat.get().unwrap().get(), "un\ndeux");
 }
+
+#[test]
+fn tab_sort_de_l_editeur() {
+    let etat: Etat = Rc::new(Cell::new(None));
+    let e = etat.clone();
+    let mut s = Surface::new(component(move || {
+        let notes = State::new(String::new());
+        let nom = State::new(String::new());
+        e.set(Some(notes));
+        VStack![TextEditor(notes).frame(200, 100), TextField("Nom", nom)]
+    }));
+    s.resize(Size::new(300.0, 300.0), 1.0);
+    s.frame();
+    let c = cadre(&s);
+    click(&mut s, c.center());
+    type_text(&mut s, "a");
+    key(&mut s, KeyEquivalent::Tab, Modifiers::NONE);
+    s.handle(InputEvent::Char('\t'));
+    type_text(&mut s, "k");
+    assert_eq!(etat.get().unwrap().get(), "a");
+}
+
+#[test]
+fn un_mot_trop_long_se_coupe() {
+    let (mut s, _) = editeur("abcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghij");
+    let c = cadre(&s);
+    click(&mut s, c.center());
+    key(&mut s, KeyEquivalent::End, Modifiers::NONE);
+    // Le curseur, au bout du mot, est descendu de ligne et reste dans le cadre.
+    let fin = s.text_input_area().expect("curseur");
+    assert!(fin.y() > c.y() + 20.0, "{fin:?} {c:?}");
+    assert!(fin.max_x() <= c.max_x(), "{fin:?} {c:?}");
+}

@@ -177,6 +177,8 @@ impl EditBuffer {
         styles.insert(StyleProperty::FontSize(self.style.size));
         styles.insert(StyleProperty::FontWeight(FontWeight::new(self.style.weight.0)));
         styles.insert(StyleProperty::Brush(self.style.color));
+        // Un mot plus long que la largeur se coupe où il faut (sinon il dépasserait du bord).
+        styles.insert(StyleProperty::OverflowWrap(parley::OverflowWrap::Anywhere));
     }
 
     /// Un point du texte affiché vers un point du vrai texte (le même, sauf pour un champ secret, où
@@ -423,6 +425,16 @@ mod tests {
         b.apply(&mut ts, EditOp::LineStart { select: false });
         b.apply(&mut ts, EditOp::Insert("> "));
         assert!(b.text().starts_with("une\n> deux"), "{:?}", b.text());
+    }
+
+    #[test]
+    fn un_mot_trop_long_se_coupe() {
+        let (mut ts, mut b) = buffer(false);
+        b.set_width(Some(120.0));
+        b.apply(&mut ts, EditOp::Insert(&"abcdefghij".repeat(7)));
+        let v = b.view(&mut ts);
+        assert!(v.layout.line_count >= 3, "{} lignes", v.layout.line_count);
+        assert!(v.layout.size.width <= 121.0, "{}", v.layout.size.width);
     }
 
     #[test]
