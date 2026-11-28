@@ -655,6 +655,8 @@ pub fn to_schema(v: &Val, ty: ValueType) -> Result<Value, String> {
             }
         },
         ValueType::Any => match v {
+            Val::Range(lo, hi) => Value::Array(Rc::from([Value::Int(*lo), Value::Int(hi - 1)])),
+            Val::Array(a) => Value::Array(a.iter().map(to_simple).collect()),
             Val::Bool(b) => Value::Bool(*b),
             Val::Int(i) => Value::Int(*i),
             Val::Float(f) => Value::Float(*f),

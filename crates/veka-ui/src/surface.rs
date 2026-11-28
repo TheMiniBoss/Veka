@@ -422,6 +422,10 @@ impl Surface {
         if self.needs_paint {
             self.list.clear();
             tree::paint(&self.tree, &mut self.list, self.root);
+            // Les couches ouvertes (menus), par-dessus tout.
+            for o in self.open_overlays() {
+                tree::paint_overlay(&self.tree, &mut self.list, o);
+            }
             self.needs_paint = false;
         }
         self.list.pointer = self.pointer;
@@ -541,8 +545,20 @@ impl Surface {
                 position,
                 button: PointerButton::Primary,
             } => {
-                // Un clic donne le focus à la vue qui peut le prendre sous le pointeur, ou le retire.
+                // Un clic à côté d'un menu ouvert le ferme, et ne va pas plus loin.
+                let overlays = self.open_overlays();
                 let hit = self.hit_test(position);
+                if !overlays.is_empty() && hit.is_none() {
+                    for o in overlays.into_iter().rev() {
+                        let parent = self.tree.nodes[o].parent;
+                        self.send_message(parent, &crate::primitive::DismissOverlay, &mut actions);
+                    }
+                    for a in actions {
+                        a.call();
+                    }
+                    return self.needs_frame();
+                }
+                // Un clic donne le focus à la vue qui peut le prendre sous le pointeur, ou le retire.
                 let target = hit.and_then(|h| self.focusable_ancestor(h));
                 self.set_focus(target);
                 if let Some(h) = hit
@@ -689,6 +705,17 @@ impl Surface {
                 .filter(|s| s.contains(&node.rect, p))
                 .map(|_| id)
         }
+        // Les couches ouvertes d'abord (la plus haute en premier) : tant qu'un menu est ouvert, rien
+        // d'autre ne prend le pointeur.
+        let overlays = self.open_overlays();
+        for &o in overlays.iter().rev() {
+            if let Some(h) = walk(&self.tree, o, p) {
+                return Some(h);
+            }
+        }
+        if !overlays.is_empty() {
+            return None;
+        }
         walk(&self.tree, self.root, p)
     }
 
@@ -709,6 +736,11 @@ impl Surface {
             },
             event,
         );
+        self.apply(id, r, actions)
+    }
+
+    /// Applique le résultat d'un événement reçu par `id` ; rend `handled`. Un message part vers les parents.
+    fn apply(&mut self, id: NodeId, r: EventResult, actions: &mut Vec<crate::Action>) -> bool {
         if r.repaint {
             self.needs_paint = true;
         }
@@ -718,8 +750,58 @@ impl Surface {
         if r.reveal {
             self.reveal_cursor = Some(id);
         }
+        if r.relayout {
+            self.needs_layout = true;
+            self.needs_paint = true;
+        }
         actions.extend(r.action);
+        if let Some(m) = r.message {
+            self.send_message(self.tree.nodes[id].parent, &*m, actions);
+        }
         r.handled
+    }
+
+    /// Passe un message à `from`, puis à ses parents, jusqu'à ce qu'un primitive le prenne.
+    fn send_message(
+        &mut self,
+        mut from: Option<NodeId>,
+        m: &dyn std::any::Any,
+        actions: &mut Vec<crate::Action>,
+    ) {
+        while let Some(id) = from.filter(|&n| self.tree.nodes.contains_key(n)) {
+            let focused = self.tree.focused == Some(id);
+            let node = &mut self.tree.nodes[id];
+            let prim = node.prim.clone();
+            let env = node.env.clone();
+            let parent = node.parent;
+            let r = prim.message(
+                &mut EventCx {
+                    state: node.state.as_mut(),
+                    rect: node.rect,
+                    text: &mut self.text,
+                    focused,
+                    env: &env,
+                    now: self.now,
+                    modifiers: self.modifiers,
+                },
+                m,
+            );
+            if self.apply(id, r, actions) {
+                return;
+            }
+            from = parent;
+        }
+    }
+
+    /// Les couches ouvertes (menus), de la plus basse à la plus haute.
+    fn open_overlays(&self) -> Vec<NodeId> {
+        self.live_nodes(self.root)
+            .into_iter()
+            .filter(|&n| {
+                let node = &self.tree.nodes[n];
+                node.prim.is_overlay() && node.rect.width() > 0.0 && node.rect.height() > 0.0
+            })
+            .collect()
     }
 
     fn update_preferred_scheme(&mut self) {
@@ -965,7 +1047,14 @@ impl Surface {
                 self.tree.nodes[n].parent
             })
         };
-        let mut chain: Vec<NodeId> = up(self.tree.focused).collect();
+        // Un menu ouvert prend le clavier en premier.
+        let overlays = self.open_overlays();
+        let mut chain: Vec<NodeId> = overlays.iter().rev().copied().collect();
+        chain.extend(
+            up(self.tree.focused)
+                .filter(|n| !overlays.contains(n))
+                .collect::<Vec<_>>(),
+        );
         // Les touches de page vont aussi à la vue sous le pointeur, quand celle qui a le focus n'est pas
         // dans une vue qui défile (un bouton au-dessus de la liste…).
         let paging = matches!(
@@ -1005,17 +1094,7 @@ impl Surface {
                 },
                 &event,
             );
-            if r.repaint {
-                self.needs_paint = true;
-            }
-            if r.animate {
-                self.start_moving(id);
-            }
-            if r.reveal {
-                self.reveal_cursor = Some(id);
-            }
-            actions.extend(r.action);
-            if r.handled {
+            if self.apply(id, r, actions) {
                 return;
             }
         }

@@ -551,6 +551,21 @@ impl Cx {
                         )),
                     }
                 };
+                // `0.0...1.0` : une plage de nombres (pour `Slider`), gardée comme ses deux bornes.
+                if *inclusive {
+                    let (a, b) = (self.eval(lo)?, self.eval(hi)?);
+                    if matches!(a, Val::Float(_)) || matches!(b, Val::Float(_)) {
+                        let num = |v: &Val, e: &Expr| {
+                            v.as_f64().ok_or_else(|| {
+                                err(e.span, format!("un nombre attendu, trouvé {}", v.type_name()))
+                            })
+                        };
+                        return Ok(Val::Array(Rc::new(vec![
+                            Val::Float(num(&a, lo)?),
+                            Val::Float(num(&b, hi)?),
+                        ])));
+                    }
+                }
                 let (lo, hi) = (int(lo)?, int(hi)?);
                 Val::Range(lo, if *inclusive { hi + 1 } else { hi })
             }
@@ -1274,7 +1289,7 @@ impl Cx {
                 }
             }));
         }
-        if name == "id" {
+        if name == "id" || name == "tag" {
             let a = args
                 .first()
                 .ok_or_else(|| err(span, "`.id(…)` : un identifiant attendu"))?;
@@ -1302,7 +1317,7 @@ impl Cx {
                     span,
                     format!(
                         "modifier `.{name}` inconnu{}",
-                        suggest(name, mods.chain(["id", "onDelete"]))
+                        suggest(name, mods.chain(["id", "tag", "onDelete"]))
                     ),
                 ))
             }
@@ -2395,7 +2410,10 @@ fn check_view_expr(e: &Expr, module: &Module, schema: &Schema, out: &mut Vec<Dia
             }
             ExprKind::Member { recv, name } => {
                 check_view_expr(recv, module, schema, out);
-                if matches!(name.as_str(), "id" | "on" | "onTimelineEvent" | "onDelete") {
+                if matches!(
+                    name.as_str(),
+                    "id" | "tag" | "on" | "onTimelineEvent" | "onDelete"
+                ) {
                     return;
                 }
                 match schema.get(name) {
@@ -2416,7 +2434,8 @@ fn check_view_expr(e: &Expr, module: &Module, schema: &Schema, out: &mut Vec<Dia
         },
         ExprKind::Member { recv, name } if crate::printer::is_view_like(recv) => {
             check_view_expr(recv, module, schema, out);
-            if schema.get(name).is_none_or(|e| e.kind != EntryKind::Modifier) && name != "id" {
+            if schema.get(name).is_none_or(|e| e.kind != EntryKind::Modifier) && name != "id" && name != "tag"
+            {
                 let mods = schema
                     .entries()
                     .filter(|e| e.kind == EntryKind::Modifier)

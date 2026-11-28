@@ -120,6 +120,7 @@ impl Primitive for ButtonPrim {
             action,
             animate: false,
             reveal: false,
+            ..Default::default()
         }
     }
 }

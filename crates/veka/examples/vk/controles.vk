@@ -1,0 +1,57 @@
+// Les contrôles, en .vk : `cargo run --example vk -- controles`
+// (même dessin que `controles.rs`, testé).
+
+view Controles {
+    @State var visible = true
+    @State var taille = 60.0
+    @State var nombre = 3
+    @State var forme = 0
+    @State var couleur = "Bleu"
+
+    let teinte = couleur == "Vert" ? .Green : (couleur == "Orange" ? .Orange : .Blue)
+
+    VStack(spacing: 12) {
+        Text("Contrôles")
+            .font(.title)
+        Toggle("Afficher les formes", isOn: $visible)
+        HStack(spacing: 12) {
+            Text("Taille")
+            Slider(value: $taille, in: 20.0...100.0, step: 5)
+        }
+        Stepper("Nombre : \(nombre)", value: $nombre, in: 1...5)
+        Picker("Forme", selection: $forme) {
+            Text("Cercle").tag(0)
+            Text("Carré").tag(1)
+            Text("Capsule").tag(2)
+        }
+        Picker("Couleur", selection: $couleur) {
+            Text("Bleu")
+            Text("Vert")
+            Text("Orange")
+        }
+        .pickerStyle(.menu)
+        Divider()
+        HStack(spacing: 8) {
+            if visible {
+                ForEach(0..<nombre) { i in
+                    if forme == 1 {
+                        RoundedRectangle(8)
+                            .fill(teinte)
+                            .frame(taille, taille)
+                    } else if forme == 2 {
+                        Capsule()
+                            .fill(teinte)
+                            .frame(taille * 1.6, taille)
+                    } else {
+                        Circle()
+                            .fill(teinte)
+                            .frame(taille, taille)
+                    }
+                }
+            }
+        }
+        .frame(height: 110)
+        Spacer()
+    }
+    .padding(24)
+}

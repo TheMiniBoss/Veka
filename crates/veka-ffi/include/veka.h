@@ -94,6 +94,14 @@ typedef enum VekaColorScheme {
   VEKA_COLOR_SCHEME_DARK,
 } VekaColorScheme;
 
+// Le style d'un `veka_picker`.
+typedef enum VekaPickerStyle {
+  // Des segments côte à côte.
+  VEKA_PICKER_STYLE_SEGMENTED,
+  // Un bouton qui ouvre un menu.
+  VEKA_PICKER_STYLE_MENU,
+} VekaPickerStyle;
+
 // Forme découpée par un effet.
 typedef enum VekaBackdropShape {
   VEKA_BACKDROP_SHAPE_RECTANGLE,
@@ -807,6 +815,32 @@ int32_t veka_theme_set_metric(struct VekaTheme *theme, const char *name, float v
 
 // Libère un thème. Les éléments qui l'utilisent gardent leur copie.
 void veka_theme_free(struct VekaTheme *theme);
+
+// Un interrupteur avec un libellé (NULL : aucun), relié à un état booléen.
+struct VekaElement *veka_toggle(const char *title, struct VekaState *is_on);
+
+// Une glissière reliée à un état nombre, de `min` à `max` ; `step` > 0 la fait aller de pas en pas.
+struct VekaElement *veka_slider(struct VekaState *value,
+                                double min,
+                                double max,
+                                double step);
+
+// Deux boutons − et + avec un libellé, reliés à un état entier, de `min` à `max` par pas de `step`.
+struct VekaElement *veka_stepper(const char *title,
+                                 struct VekaState *value,
+                                 int64_t min,
+                                 int64_t max,
+                                 int64_t step);
+
+// Un choix parmi `count` libellés, relié à un état entier : la place du choix (0, 1…).
+struct VekaElement *veka_picker(const char *title,
+                                struct VekaState *selection,
+                                const char *const *labels,
+                                size_t count,
+                                enum VekaPickerStyle style);
+
+// Un filet : horizontal dans une `veka_vstack`, vertical dans une `veka_hstack`.
+struct VekaElement *veka_divider(void);
 
 // Flou d'arrière-plan : rayon 20, rectangle, teinte du fond de la fenêtre à 15 %, saturation 1,4.
 struct VekaBackdrop veka_backdrop_default(void);

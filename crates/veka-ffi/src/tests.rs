@@ -1066,3 +1066,64 @@ mod paresseux {
         assert_eq!(veka_state_get_int(std::ptr::null_mut(), choix), -1);
     }
 }
+
+mod controles {
+    use super::*;
+
+    thread_local! {
+        static ETATS: std::cell::Cell<(usize, usize)> = const { std::cell::Cell::new((0, 0)) };
+    }
+
+    unsafe extern "C" fn body(cx: *mut VekaContext, _user: *mut c_void) -> *mut VekaElement {
+        unsafe {
+            let on = veka_state_new_bool(cx, false);
+            let choix = veka_state_new_int(cx, 0);
+            ETATS.with(|e| e.set((on as usize, choix as usize)));
+            let labels = [c"A".as_ptr(), c"B".as_ptr(), c"C".as_ptr()];
+            let items = [
+                veka_toggle(c"Wi-Fi".as_ptr(), on),
+                veka_divider(),
+                veka_picker(
+                    c"Lettre".as_ptr(),
+                    choix,
+                    labels.as_ptr(),
+                    3,
+                    VekaPickerStyle::Segmented,
+                ),
+            ];
+            veka_vstack(8.0, items.as_ptr(), items.len())
+        }
+    }
+
+    fn clic(s: &mut Surface, p: veka_ui::Point) {
+        s.handle(InputEvent::PointerDown {
+            position: p,
+            button: PointerButton::Primary,
+        });
+        s.handle(InputEvent::PointerUp {
+            position: p,
+            button: PointerButton::Primary,
+        });
+        s.frame();
+    }
+
+    #[test]
+    fn controles_en_c() {
+        let mut s = Surface::new(component(app::window_view(
+            None,
+            Some(body),
+            std::ptr::null_mut(),
+        )));
+        s.resize(Size::new(300.0, 200.0), 1.0);
+        s.frame();
+        let (on, choix) = ETATS.with(|e| e.get());
+        let (on, choix) = (on as *mut VekaState, choix as *mut VekaState);
+        assert_eq!(s.rects_of("Divider").len(), 1);
+        let t = s.rects_of("Toggle")[0];
+        clic(&mut s, t.center());
+        assert!(veka_state_get_bool(std::ptr::null_mut(), on));
+        let p = s.rects_of("Picker")[0];
+        clic(&mut s, veka_ui::Point::new(p.max_x() - 5.0, p.center().y));
+        assert_eq!(veka_state_get_int(std::ptr::null_mut(), choix), 2);
+    }
+}

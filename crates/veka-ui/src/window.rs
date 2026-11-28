@@ -111,6 +111,7 @@ fn button_pointer(control: WindowControl, cx: &mut EventCx<'_>, event: PointerEv
         action,
         animate: false,
         reveal: false,
+        ..Default::default()
     }
 }
 

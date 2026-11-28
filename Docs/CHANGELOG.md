@@ -2,6 +2,26 @@
 
 Le plus récent en premier.
 
+## Manques du hub
+
+### Les contrôles (PR 1)
+- `Toggle("Wi-Fi", wifi)` : un interrupteur qui glisse, avec son libellé à gauche ; il prend la largeur proposée.
+- `Slider(volume, 0.0..=100.0).step(5.0)` : glissière qu'on clique ou qu'on tire.
+- `Stepper("Quantité", n, 0..=10)` : − et +, bornés ; garder un bouton appuyé répète le pas.
+- `Picker("Taille", t, [(0, "Petit"), …])` : segmenté, avec le segment choisi qui glisse, ou
+  `.picker_style(PickerStyle::Menu)` : un bouton qui ouvre un menu dessiné par Veka (clic, ↑ ↓, Entrée, Échap,
+  un clic à côté le ferme).
+- `Divider()` : un filet, horizontal dans une `VStack` et vertical dans une `HStack`.
+- Les couches au-dessus de la fenêtre (`Primitive::is_overlay`) : dessinées après le reste, elles prennent le
+  pointeur et le clavier en premier. Les messages vers les parents (`EventResult::message`,
+  `Primitive::message`) et `EventResult::relayout`.
+- `.vk` : `Toggle("Wi-Fi", isOn: $wifi)`, `Slider(value: $v, in: 0.0...1.0, step: 0.1)`,
+  `Stepper("N", value: $n, in: 0...10)`, `Picker("Taille", selection: $t) { Text("Petit").tag(0) … }`,
+  `.pickerStyle(.menu)`, `Divider()`. `.tag(…)` comme `.id(…)` ; `0.0...1.0` est une plage de nombres.
+- C : `veka_toggle`, `veka_slider`, `veka_stepper`, `veka_picker` (`VEKA_PICKER_STYLE_SEGMENTED` ou `_MENU`) et
+  `veka_divider`.
+- Exemple `controles` (une forme réglée en direct) en Rust, en `.vk` (même dessin, testé) et en C.
+
 ## Étape 11 — listes longues
 
 ### `List` (PR Y)
