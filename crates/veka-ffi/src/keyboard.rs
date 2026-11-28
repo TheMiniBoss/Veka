@@ -141,6 +141,15 @@ pub unsafe extern "C" fn veka_secure_field(
     unsafe { field("SecureField", placeholder, text) }
 }
 
+/// Un texte sur plusieurs lignes, relié à un état texte : Entrée va à la ligne, les lignes se coupent à
+/// la largeur, et la vue défile pour suivre le curseur. Il prend la place proposée : `veka_frame` règle
+/// sa taille.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_text_editor(text: *mut VekaState) -> *mut VekaElement {
+    // SAFETY : contrat de l'API ; le placeholder NULL n'est pas lu.
+    unsafe { field("TextEditor", std::ptr::null(), text) }
+}
+
 /// Applique un modifier ; l'élément est consommé même si `params` a échoué.
 unsafe fn modify(element: *mut VekaElement, name: &str, params: Result<Params, String>) -> *mut VekaElement {
     match params {

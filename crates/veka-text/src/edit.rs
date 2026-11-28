@@ -34,11 +34,25 @@ pub enum EditOp<'a> {
         select: bool,
         word: bool,
     },
-    /// Début et fin de la ligne.
+    /// Début et fin du texte.
     Home {
         select: bool,
     },
     End {
+        select: bool,
+    },
+    /// Début et fin de la ligne affichée (texte sur plusieurs lignes).
+    LineStart {
+        select: bool,
+    },
+    LineEnd {
+        select: bool,
+    },
+    /// La ligne du dessus ou du dessous, à la même place.
+    Up {
+        select: bool,
+    },
+    Down {
         select: bool,
     },
     SelectAll,
@@ -105,6 +119,11 @@ impl EditBuffer {
         }
     }
 
+    /// La largeur où les lignes se coupent (`None` : une seule ligne, sans retour automatique).
+    pub fn set_width(&mut self, width: Option<f32>) {
+        self.editor.set_width(width);
+    }
+
     pub fn set_style(&mut self, style: &TextStyle) {
         if *style != self.style {
             self.style = style.clone();
@@ -158,6 +177,8 @@ impl EditBuffer {
         styles.insert(StyleProperty::FontSize(self.style.size));
         styles.insert(StyleProperty::FontWeight(FontWeight::new(self.style.weight.0)));
         styles.insert(StyleProperty::Brush(self.style.color));
+        // Un mot plus long que la largeur se coupe où il faut (sinon il dépasserait du bord).
+        styles.insert(StyleProperty::OverflowWrap(parley::OverflowWrap::Anywhere));
     }
 
     /// Un point du texte affiché vers un point du vrai texte (le même, sauf pour un champ secret, où
@@ -208,6 +229,14 @@ impl EditBuffer {
             EditOp::Home { select: true } => d.select_to_text_start(),
             EditOp::End { select: false } => d.move_to_text_end(),
             EditOp::End { select: true } => d.select_to_text_end(),
+            EditOp::LineStart { select: false } => d.move_to_line_start(),
+            EditOp::LineStart { select: true } => d.select_to_line_start(),
+            EditOp::LineEnd { select: false } => d.move_to_line_end(),
+            EditOp::LineEnd { select: true } => d.select_to_line_end(),
+            EditOp::Up { select: false } => d.move_up(),
+            EditOp::Up { select: true } => d.select_up(),
+            EditOp::Down { select: false } => d.move_down(),
+            EditOp::Down { select: true } => d.select_down(),
             EditOp::SelectAll => d.select_all(),
             EditOp::MoveTo(p) => match secure_point {
                 Some(i) => d.move_to_byte(i),
@@ -372,6 +401,40 @@ mod tests {
         let debut = b.view(&mut ts).cursor.expect("curseur").x();
         assert!(fin > debut + 10.0, "{debut} {fin}");
         assert!(!v.layout.runs.is_empty());
+    }
+
+    #[test]
+    fn plusieurs_lignes() {
+        let (mut ts, mut b) = buffer(false);
+        b.set_width(Some(120.0));
+        b.apply(
+            &mut ts,
+            EditOp::Insert("une\ndeux trois quatre cinq six sept huit"),
+        );
+        let v = b.view(&mut ts);
+        // Le retour à la ligne et la largeur coupent le texte en plusieurs lignes.
+        assert!(v.layout.line_count >= 3, "{} lignes", v.layout.line_count);
+        let bas = v.cursor.expect("curseur").y();
+        b.apply(&mut ts, EditOp::Up { select: false });
+        let haut = b.view(&mut ts).cursor.expect("curseur").y();
+        assert!(haut < bas, "{haut} {bas}");
+        b.apply(&mut ts, EditOp::Home { select: false });
+        b.apply(&mut ts, EditOp::LineEnd { select: true });
+        assert_eq!(b.selected_text().as_deref(), Some("une"));
+        b.apply(&mut ts, EditOp::Down { select: false });
+        b.apply(&mut ts, EditOp::LineStart { select: false });
+        b.apply(&mut ts, EditOp::Insert("> "));
+        assert!(b.text().starts_with("une\n> deux"), "{:?}", b.text());
+    }
+
+    #[test]
+    fn un_mot_trop_long_se_coupe() {
+        let (mut ts, mut b) = buffer(false);
+        b.set_width(Some(120.0));
+        b.apply(&mut ts, EditOp::Insert(&"abcdefghij".repeat(7)));
+        let v = b.view(&mut ts);
+        assert!(v.layout.line_count >= 3, "{} lignes", v.layout.line_count);
+        assert!(v.layout.size.width <= 121.0, "{}", v.layout.size.width);
     }
 
     #[test]

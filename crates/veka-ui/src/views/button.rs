@@ -119,6 +119,7 @@ impl Primitive for ButtonPrim {
             repaint: before != after,
             action,
             animate: false,
+            reveal: false,
         }
     }
 }

@@ -531,4 +531,25 @@ fn liste_meme_dessin_que_rust() {
     let sv = vk.rects_of("ScrollView")[0];
     let c50 = vk.rects_of("Circle")[50].center();
     assert!((c50.y - sv.center().y).abs() < 2.0, "{c50:?} {sv:?}");
+    // Les notes : plusieurs lignes dans le `TextEditor`.
+    for s in [&mut vk, &mut rs] {
+        let e = s.rects_of("TextEditorFrame")[0].center();
+        click(s, e);
+        for c in "Bonjour".chars() {
+            s.handle(InputEvent::Char(c));
+        }
+        s.handle(InputEvent::Key {
+            key: veka_foundation::Key::Enter,
+            modifiers: veka_foundation::Modifiers::NONE,
+            pressed: true,
+            repeat: false,
+        });
+        for c in "monde".chars() {
+            s.handle(InputEvent::Char(c));
+        }
+        s.frame_at(at(t));
+    }
+    same(&vk, &rs);
+    let e = vk.rects_of("TextEditor")[0];
+    assert!(e.height() >= 40.0, "deux lignes : {e:?}");
 }

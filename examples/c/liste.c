@@ -1,6 +1,7 @@
 /*
  * L'exemple de l'étape 10, en C : une longue liste qui défile, des cartes qui défilent de côté, et des
- * boutons qui vont en haut, au milieu et en bas. Comme crates/veka/examples/liste.rs.
+ * boutons qui vont en haut, au milieu et en bas, et des notes sur plusieurs lignes (`veka_text_editor`).
+ * Comme crates/veka/examples/liste.rs.
  *
  * Construire et lancer : voir examples/c/CMakeLists.txt.
  */
@@ -10,6 +11,16 @@
 
 #define LIGNES 100
 #define CARTES 12
+
+typedef struct {
+    VekaState *notes;
+} Liste;
+
+/* Les états de la vue. */
+static void setup(VekaContext *cx, void *user) {
+    Liste *l = user;
+    l->notes = veka_state_new_string(cx, "");
+}
 
 static void aller_en_haut(VekaContext *cx, void *user) {
     (void)cx;
@@ -62,6 +73,7 @@ static VekaElement *ligne(int i) {
 
 static VekaElement *body(VekaContext *cx, void *user) {
     (void)cx;
+    Liste *l = user;
     VekaElement *cartes[CARTES];
     for (int c = 0; c < CARTES; c++) {
         cartes[c] = carte(c);
@@ -81,14 +93,17 @@ static VekaElement *body(VekaContext *cx, void *user) {
         veka_font(veka_text("Liste"), VEKA_FONT_TITLE),
         veka_hstack(12, boutons, 3),
         veka_scroll_view(VEKA_SCROLL_VERTICAL, veka_vstack(8, contenu, LIGNES + 1)),
+        veka_text("Notes"),
+        veka_frame(veka_text_editor(l->notes), -1, 96),
         veka_font(veka_text("Molette ou pavé tactile · Page préc. / suiv. · Origine / Fin"), VEKA_FONT_CAPTION),
     };
-    return veka_padding(veka_vstack(12, lignes, 4), 24);
+    return veka_padding(veka_vstack(12, lignes, 6), 24);
 }
 
 int main(void) {
     VekaApp *app = veka_app_new();
-    veka_app_add_window(app, "Liste", 520, 640, NULL, body, NULL);
+    Liste l = {0};
+    veka_app_add_window(app, "Liste", 520, 640, setup, body, &l);
     if (veka_app_run(app) != 0) {
         fprintf(stderr, "Veka : %s\n", veka_last_error());
         return 1;

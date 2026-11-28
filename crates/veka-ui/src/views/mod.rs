@@ -30,7 +30,10 @@ pub use scroll::{
 pub(crate) use scroll::{has_scroll_requests, reveal_offset, take_scroll_requests};
 pub use shape::ShapePrim;
 pub use text::{TextPrim, TextState};
-pub use text_field::{FieldEnv, SecureField, TextField, TextFieldPrim, TextFieldState};
+pub use text_field::{
+    EditorFrame, FieldEnv, SecureField, TextEditor, TextField, TextFieldPrim, TextFieldState,
+    text_editor_element,
+};
 
 use veka_graphics::{CornerRadii, Shape};
 

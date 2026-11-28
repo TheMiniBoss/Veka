@@ -1,4 +1,5 @@
-//! Champs de texte (étape 9) : `TextField` et `SecureField`, avec l'éditeur de `veka-text`.
+//! Champs de texte (étapes 9 et 10) : `TextField`, `SecureField` et `TextEditor`, avec l'éditeur de
+//! `veka-text`.
 
 use std::ops::Range;
 use std::rc::Rc;
@@ -18,6 +19,10 @@ use crate::state::State;
 const PADDING: Insets = Insets::new(4.0, 7.0, 4.0, 7.0);
 /// Largeur idéale d'un champ (quand le parent ne propose rien).
 const IDEAL_WIDTH: f32 = 180.0;
+/// Marge du texte d'un `TextEditor`, dans son cadre.
+const EDITOR_PADDING: Insets = Insets::new(6.0, 8.0, 6.0, 8.0);
+/// Taille idéale d'un `TextEditor` (quand le parent ne propose rien).
+const EDITOR_IDEAL: Size = Size::new(240.0, 120.0);
 /// Annulations gardées.
 const UNDO_DEPTH: usize = 100;
 
@@ -30,6 +35,8 @@ pub struct TextFieldPrim {
     /// Écrit le texte dans l'état relié.
     pub set: Rc<dyn Fn(String)>,
     pub secure: bool,
+    /// Plusieurs lignes (`TextEditor`) : Entrée va à la ligne, les lignes se coupent à la largeur.
+    pub multiline: bool,
 }
 
 impl std::fmt::Debug for TextFieldPrim {
@@ -37,6 +44,7 @@ impl std::fmt::Debug for TextFieldPrim {
         f.debug_struct("TextFieldPrim")
             .field("placeholder", &self.placeholder)
             .field("secure", &self.secure)
+            .field("multiline", &self.multiline)
             .finish()
     }
 }
@@ -56,6 +64,8 @@ pub struct TextFieldState {
     redo: Vec<(String, Range<usize>)>,
     /// La dernière modification était une frappe (les frappes d'affilée s'annulent ensemble).
     typing: bool,
+    /// La largeur où les lignes se coupent (`TextEditor`).
+    wrap: Option<f32>,
 }
 
 impl TextFieldState {
@@ -64,6 +74,7 @@ impl TextFieldState {
             .buffer
             .get_or_insert_with(|| EditBuffer::new(style.clone(), secure));
         b.set_style(style);
+        b.set_width(self.wrap);
         b
     }
 
@@ -71,6 +82,11 @@ impl TextFieldState {
     fn refresh(&mut self, text: &mut TextSystem) {
         let Some(b) = self.buffer.as_mut() else { return };
         self.view = b.view(text);
+        if self.wrap.is_some() {
+            // Plusieurs lignes : rien ne dépasse de côté, c'est la `ScrollView` qui suit le curseur.
+            self.scroll = 0.0;
+            return;
+        }
         let width = self.area.width().max(1.0);
         let content = self.view.layout.size.width;
         if let Some(c) = self.view.cursor {
@@ -93,8 +109,10 @@ impl TextFieldPrim {
         style
     }
 
-    fn insets(env: &crate::env::Environment) -> Insets {
-        if env.text_field_plain {
+    fn insets(&self, env: &crate::env::Environment) -> Insets {
+        if self.multiline {
+            EDITOR_PADDING
+        } else if env.text_field_plain {
             Insets::all(0.0)
         } else {
             PADDING
@@ -138,16 +156,9 @@ impl TextFieldPrim {
         let style = self.style(cx.env());
         let secure = self.secure;
         let (st, text) = cx.state_and_text::<TextFieldState>();
-        let (from, to) = if redo {
-            (&mut st.redo, &mut st.undo)
-        } else {
-            (&mut st.undo, &mut st.redo)
-        };
-        let (old, sel) = from.pop()?;
-        let b = st
-            .buffer
-            .get_or_insert_with(|| EditBuffer::new(style.clone(), secure));
-        to.push((b.text(), b.selection()));
+        let (old, sel) = if redo { st.redo.pop() } else { st.undo.pop() }?;
+        let b = st.buffer(&style, secure);
+        let current = (b.text(), b.selection());
         b.set_text(&old);
         b.apply(text, EditOp::Home { select: false });
         for _ in 0..old[..sel.end.min(old.len())].chars().count() {
@@ -158,6 +169,11 @@ impl TextFieldPrim {
                     word: false,
                 },
             );
+        }
+        if redo {
+            st.undo.push(current);
+        } else {
+            st.redo.push(current);
         }
         st.typing = false;
         st.refresh(text);
@@ -176,12 +192,25 @@ fn result(handled: bool, action: Option<Action>) -> EventResult {
         repaint: true,
         action,
         animate: false,
+        reveal: false,
     }
+}
+
+/// Un éditeur à plusieurs lignes qui a pris l'événement fait défiler sa vue jusqu'au curseur.
+fn reveal_if(multiline: bool, mut r: EventResult) -> EventResult {
+    r.reveal = multiline && r.handled;
+    r
 }
 
 impl Primitive for TextFieldPrim {
     fn name(&self) -> &'static str {
-        if self.secure { "SecureField" } else { "TextField" }
+        if self.multiline {
+            "TextEditor"
+        } else if self.secure {
+            "SecureField"
+        } else {
+            "TextField"
+        }
     }
 
     fn create_state(&self) -> Box<dyn std::any::Any> {
@@ -201,8 +230,21 @@ impl Primitive for TextFieldPrim {
     }
 
     fn size_that_fits(&self, cx: &mut LayoutCx<'_>, p: Proposal) -> Size {
+        if self.multiline {
+            let value = (self.get)();
+            return cx.state_and_text(|st: &mut TextFieldState, text, env| {
+                let insets = self.insets(env);
+                let style = self.style(env);
+                let width = p.width.unwrap_or(EDITOR_IDEAL.width);
+                st.wrap = Some((width - insets.horizontal()).max(1.0));
+                let b = st.buffer(&style, false);
+                b.set_text(&value);
+                let height = b.view(text).layout.size.height;
+                Size::new(width, height + insets.vertical())
+            });
+        }
         cx.state_and_text(|_: &mut TextFieldState, text, env| {
-            let insets = Self::insets(env);
+            let insets = self.insets(env);
             let style = self.style(env);
             let line = text.layout("Ag", &style, None).size.height;
             Size::new(p.width.unwrap_or(IDEAL_WIDTH), line + insets.vertical())
@@ -212,9 +254,12 @@ impl Primitive for TextFieldPrim {
     fn place(&self, cx: &mut LayoutCx<'_>, rect: Rect) {
         let value = (self.get)();
         cx.state_and_text(|st: &mut TextFieldState, text, env| {
-            let insets = Self::insets(env);
+            let insets = self.insets(env);
             let style = self.style(env);
             st.area = rect.inset(insets);
+            if self.multiline {
+                st.wrap = Some(st.area.width().max(1.0));
+            }
             // L'état a pu changer ailleurs : l'éditeur le suit.
             st.buffer(&style, self.secure).set_text(&value);
             let mut ph = style.clone();
@@ -227,7 +272,8 @@ impl Primitive for TextFieldPrim {
     fn paint(&self, cx: &mut PaintCx<'_>, rect: Rect) {
         let env = cx.env().clone();
         let focused = cx.is_focused();
-        let plain = env.text_field_plain;
+        // Le cadre d'un `TextEditor` est dessiné autour de sa `ScrollView`.
+        let plain = env.text_field_plain || self.multiline;
         if !plain {
             let shape = Shape::RoundedRectangle(CornerRadii::all(6.0));
             cx.list()
@@ -283,6 +329,29 @@ impl Primitive for TextFieldPrim {
     }
 
     fn pointer(&self, cx: &mut EventCx<'_>, event: PointerEvent) -> EventResult {
+        let r = self.pointer_inner(cx, event);
+        reveal_if(self.multiline && !matches!(event, PointerEvent::Up { .. }), r)
+    }
+
+    fn key(&self, cx: &mut EventCx<'_>, event: &KeyEvent) -> EventResult {
+        let r = self.key_inner(cx, event);
+        reveal_if(self.multiline, r)
+    }
+
+    fn text_input(&self, cx: &mut EventCx<'_>, input: &TextInput) -> EventResult {
+        let r = self.text_input_inner(cx, input);
+        reveal_if(self.multiline, r)
+    }
+
+    fn reveal_rect(&self, state: &dyn std::any::Any, _rect: Rect) -> Option<Rect> {
+        let st = state.downcast_ref::<TextFieldState>()?;
+        let c = st.view.cursor.or(st.view.selection.last().copied())?;
+        Some(c.translate(veka_foundation::Vector::new(st.area.x() - st.scroll, st.area.y())))
+    }
+}
+
+impl TextFieldPrim {
+    fn pointer_inner(&self, cx: &mut EventCx<'_>, event: PointerEvent) -> EventResult {
         match event {
             PointerEvent::Down { position } => {
                 let p = Self::text_point(cx.state::<TextFieldState>(), position);
@@ -303,7 +372,7 @@ impl Primitive for TextFieldPrim {
         }
     }
 
-    fn key(&self, cx: &mut EventCx<'_>, event: &KeyEvent) -> EventResult {
+    fn key_inner(&self, cx: &mut EventCx<'_>, event: &KeyEvent) -> EventResult {
         if !cx.is_focused() {
             return EventResult::default();
         }
@@ -319,7 +388,30 @@ impl Primitive for TextFieldPrim {
         let word = m.contains(word_mod);
         // ⌘← et ⌘→ vont au début et à la fin de la ligne sur le Mac.
         let line = cfg!(target_os = "macos") && m.contains(Modifiers::META);
+        let multi = self.multiline;
+        // Plusieurs lignes : ⌘↑ / ⌘↓ (Mac) et Ctrl+Origine / Fin (ailleurs) vont au début et à la fin du
+        // texte ; Origine, Fin, ⌘← et ⌘→ au début et à la fin de la ligne.
+        let to_text = if cfg!(target_os = "macos") {
+            m.contains(Modifiers::META)
+        } else {
+            m.contains(Modifiers::CONTROL)
+        };
+        let mac = cfg!(target_os = "macos");
         let ops: &[EditOp<'_>] = match event.key {
+            Key::ArrowUp if multi && to_text && mac => &[EditOp::Home { select: shift }],
+            Key::ArrowDown if multi && to_text && mac => &[EditOp::End { select: shift }],
+            Key::ArrowUp if multi => &[EditOp::Up { select: shift }],
+            Key::ArrowDown if multi => &[EditOp::Down { select: shift }],
+            Key::Home if multi && to_text => &[EditOp::Home { select: shift }],
+            Key::End if multi && to_text => &[EditOp::End { select: shift }],
+            Key::ArrowLeft if line && multi => &[EditOp::LineStart { select: shift }],
+            Key::ArrowRight if line && multi => &[EditOp::LineEnd { select: shift }],
+            Key::Home if multi => &[EditOp::LineStart { select: shift }],
+            Key::End if multi => &[EditOp::LineEnd { select: shift }],
+            Key::Backspace if line && multi => &[EditOp::LineStart { select: true }, EditOp::Backspace],
+            Key::Enter if multi => {
+                return result(true, self.edit(cx, &[EditOp::Insert("\n")], true));
+            }
             Key::ArrowLeft if line => &[EditOp::Home { select: shift }],
             Key::ArrowRight if line => &[EditOp::End { select: shift }],
             Key::ArrowLeft => &[EditOp::Left { select: shift, word }],
@@ -338,6 +430,7 @@ impl Primitive for TextFieldPrim {
                     repaint: false,
                     action: submit,
                     animate: false,
+                    reveal: false,
                 };
             }
             Key::Character(c) if command => {
@@ -364,8 +457,12 @@ impl Primitive for TextFieldPrim {
                     'v' => {
                         let pasted = crate::clipboard_text().unwrap_or_default();
                         // Une seule ligne : les retours à la ligne collés deviennent des espaces.
-                        let one_line = pasted.replace(['\r', '\n'], " ");
-                        result(true, self.edit(cx, &[EditOp::Insert(&one_line)], false))
+                        let text = if self.multiline {
+                            pasted.replace("\r\n", "\n").replace('\r', "\n")
+                        } else {
+                            pasted.replace(['\r', '\n'], " ")
+                        };
+                        result(true, self.edit(cx, &[EditOp::Insert(&text)], false))
                     }
                     'z' => result(true, self.undo(cx, shift)),
                     'y' if !cfg!(target_os = "macos") => result(true, self.undo(cx, true)),
@@ -384,7 +481,7 @@ impl Primitive for TextFieldPrim {
         result(true, a)
     }
 
-    fn text_input(&self, cx: &mut EventCx<'_>, input: &TextInput) -> EventResult {
+    fn text_input_inner(&self, cx: &mut EventCx<'_>, input: &TextInput) -> EventResult {
         let a = match input {
             TextInput::Char(c) => {
                 let mut buf = [0u8; 4];
@@ -436,19 +533,93 @@ pub fn SecureField(placeholder: impl Into<String>, text: State<String>) -> Eleme
 }
 
 fn field(placeholder: String, text: State<String>, secure: bool) -> Element {
-    Element::new(
-        TextFieldPrim {
-            placeholder,
-            get: Rc::new(move || text.try_with(String::clone).unwrap_or_default()),
-            set: Rc::new(move |v| {
-                if text.is_alive() && text.try_with(|t| *t != v).unwrap_or(false) {
-                    text.set(v);
-                }
-            }),
-            secure,
+    Element::new(prim(placeholder, text, secure, false), Vec::new())
+}
+
+fn prim(placeholder: String, text: State<String>, secure: bool, multiline: bool) -> TextFieldPrim {
+    TextFieldPrim {
+        placeholder,
+        get: Rc::new(move || text.try_with(String::clone).unwrap_or_default()),
+        set: Rc::new(move |v| {
+            if text.is_alive() && text.try_with(|t| *t != v).unwrap_or(false) {
+                text.set(v);
+            }
+        }),
+        secure,
+        multiline,
+    }
+}
+
+/// Un texte sur plusieurs lignes, relié à un état : `TextEditor(notes)`, comme `TextEditor(text: $notes)`
+/// de SwiftUI. Entrée va à la ligne, les lignes se coupent à la largeur, et sa `ScrollView` suit le
+/// curseur. Il prend la place proposée (240 × 120 sans proposition) : `.frame(…)` règle sa taille.
+pub fn TextEditor(text: State<String>) -> Element {
+    text_editor_element(prim(String::new(), text, false, true))
+}
+
+/// Un `TextEditor` autour de son primitive (sert aussi au `.vk` et au C).
+pub fn text_editor_element(prim: TextFieldPrim) -> Element {
+    let scroll = Element::new(
+        crate::views::ScrollViewPrim {
+            axes: crate::views::ScrollAxes::VERTICAL,
+            on_offset: None,
+            fill_viewport: true,
         },
-        Vec::new(),
-    )
+        vec![Element::new(prim, Vec::new())],
+    );
+    Element::new(EditorFrame, vec![scroll])
+}
+
+/// Le cadre d'un `TextEditor` : le fond, le bord et l'anneau du focus, autour de sa `ScrollView`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct EditorFrame;
+
+impl Primitive for EditorFrame {
+    fn name(&self) -> &'static str {
+        "TextEditorFrame"
+    }
+
+    fn size_that_fits(&self, cx: &mut LayoutCx<'_>, p: Proposal) -> Size {
+        let size = Size::new(
+            p.width.unwrap_or(EDITOR_IDEAL.width),
+            p.height.unwrap_or(EDITOR_IDEAL.height),
+        );
+        if let Some(&child) = cx.children().first() {
+            cx.measure(child, Proposal::exact(size));
+        }
+        size
+    }
+
+    fn place(&self, cx: &mut LayoutCx<'_>, rect: Rect) {
+        if let Some(&child) = cx.children().first() {
+            cx.measure(child, Proposal::exact(rect.size));
+            cx.place(child, rect);
+        }
+    }
+
+    fn paint(&self, cx: &mut PaintCx<'_>, rect: Rect) {
+        let env = cx.env().clone();
+        let plain = env.text_field_plain;
+        let shape = Shape::RoundedRectangle(CornerRadii::all(6.0));
+        if !plain {
+            cx.list()
+                .fill(shape, rect, env.color(&Token::TextFieldBackground.into()));
+        }
+        // Le texte et ses barres restent dans les coins arrondis.
+        cx.list().push(DrawCommand::PushClip {
+            shape: if plain { Shape::Rectangle } else { shape },
+            rect,
+        });
+        cx.paint_children();
+        cx.list().push(DrawCommand::PopClip);
+        if !plain {
+            cx.list()
+                .stroke(shape, rect, env.color(&Token::Separator.into()), 1.0);
+            if cx.contains_focus() {
+                crate::views::paint_focus_ring(cx, rect);
+            }
+        }
+    }
 }
 
 /// Le primitive de `.on_submit` et `.text_field_style` : une valeur d'environnement pour les champs.

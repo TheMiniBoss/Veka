@@ -113,6 +113,9 @@ pub struct ScrollViewPrim {
     pub axes: ScrollAxes,
     /// `.on_scroll_offset_change` : appelé quand le décalage affiché change.
     pub on_offset: Option<Rc<dyn Fn(Vector)>>,
+    /// Un contenu plus petit que la vue est étiré jusqu'à elle (le texte d'un `TextEditor`, qu'on
+    /// peut cliquer sous la dernière ligne).
+    pub fill_viewport: bool,
 }
 
 impl std::fmt::Debug for ScrollViewPrim {
@@ -572,7 +575,12 @@ impl Primitive for ScrollViewPrim {
         } else {
             rect.y() + (rect.height() - size.height) / 2.0
         };
-        cx.place(child, Rect::new(x, y, size.width, size.height));
+        let (w, h) = if self.fill_viewport {
+            (size.width.max(rect.width()), size.height.max(rect.height()))
+        } else {
+            (size.width, size.height)
+        };
+        cx.place(child, Rect::new(x, y, w, h));
     }
 
     fn paint(&self, cx: &mut PaintCx<'_>, rect: Rect) {
@@ -922,6 +930,7 @@ pub fn scroll_view(axes: impl Into<ScrollAxes>, content: Element) -> Element {
         ScrollViewPrim {
             axes: axes.into(),
             on_offset: None,
+            fill_viewport: false,
         },
         vec![content],
     )
