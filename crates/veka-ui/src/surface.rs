@@ -927,15 +927,34 @@ impl Surface {
 
     /// Une touche appuyée : la vue qui a le focus et ses parents, puis Tab, puis les raccourcis.
     fn key_down(&mut self, event: KeyEvent, actions: &mut Vec<crate::Action>) {
-        let chain: Vec<NodeId> = match self.tree.focused {
-            Some(f) => std::iter::successors(Some(f), |&n| self.tree.nodes[n].parent).collect(),
-            // Sans focus : toutes les vues, les plus profondes d'abord.
-            None => {
-                let mut all = self.live_nodes(self.root);
-                all.reverse();
-                all
-            }
+        let up = |from: Option<NodeId>| {
+            std::iter::successors(from.filter(|&n| self.tree.nodes.contains_key(n)), |&n| {
+                self.tree.nodes[n].parent
+            })
         };
+        let mut chain: Vec<NodeId> = up(self.tree.focused).collect();
+        // Les touches de page vont aussi à la vue sous le pointeur, quand celle qui a le focus n'est pas
+        // dans une vue qui défile (un bouton au-dessus de la liste…).
+        let paging = matches!(
+            event.key,
+            veka_foundation::Key::PageUp
+                | veka_foundation::Key::PageDown
+                | veka_foundation::Key::Home
+                | veka_foundation::Key::End
+        );
+        if paging {
+            chain.extend(
+                up(self.hovered)
+                    .filter(|n| !chain.contains(n))
+                    .collect::<Vec<_>>(),
+            );
+        }
+        // Sans focus (ou pour les touches de page) : toutes les vues, les plus profondes d'abord.
+        if self.tree.focused.is_none() || paging {
+            let mut all = self.live_nodes(self.root);
+            all.reverse();
+            chain.extend(all.into_iter().filter(|n| !chain.contains(n)).collect::<Vec<_>>());
+        }
         for id in chain {
             let focused = self.tree.focused == Some(id);
             let node = &mut self.tree.nodes[id];

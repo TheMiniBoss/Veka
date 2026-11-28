@@ -830,13 +830,14 @@ impl Primitive for ScrollViewPrim {
     }
 
     fn key(&self, cx: &mut EventCx<'_>, event: &KeyEvent) -> EventResult {
-        if cx.env().scroll_disabled || !event.modifiers.without_shift().is_empty() {
+        // Les touches de page font défiler verticalement, comme sur macOS et Windows : une vue qui ne
+        // défile que de côté les laisse à la vue qui la contient.
+        if cx.env().scroll_disabled || !self.axes.vertical || !event.modifiers.without_shift().is_empty() {
             return EventResult::default();
         }
         let now = cx.now();
         let st = cx.state::<ScrollState>();
-        let i = if self.axes.vertical { 1 } else { 0 };
-        let a = &mut st.axes[i];
+        let a = &mut st.axes[1];
         if a.max <= 0.0 {
             return EventResult::default();
         }

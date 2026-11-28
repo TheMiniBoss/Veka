@@ -14,7 +14,7 @@
 static void aller_en_haut(VekaContext *cx, void *user) {
     (void)cx;
     (void)user;
-    veka_scroll_to(0, veka_unit_point(0.5f, 0.0f));
+    veka_scroll_to(-1, veka_unit_point(0.5f, 0.0f));
 }
 
 static void haut(VekaContext *cx, void *user) {
@@ -67,7 +67,8 @@ static VekaElement *body(VekaContext *cx, void *user) {
         cartes[c] = carte(c);
     }
     VekaElement *contenu[LIGNES + 1];
-    contenu[0] = veka_scroll_view(VEKA_SCROLL_HORIZONTAL, veka_padding(veka_hstack(12, cartes, CARTES), 4));
+    /* « Haut » revient tout en haut, cartes comprises. */
+    contenu[0] = veka_id(veka_scroll_view(VEKA_SCROLL_HORIZONTAL, veka_padding(veka_hstack(12, cartes, CARTES), 4)), -1);
     for (int i = 0; i < LIGNES; i++) {
         contenu[i + 1] = ligne(i);
     }

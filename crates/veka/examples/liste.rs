@@ -25,14 +25,16 @@ pub fn vue() -> impl View {
     ScrollViewReader(|proxy| {
         let cartes = ScrollView![.horizontal;
             stack(Axis::Horizontal, Some(12.0), (0..12).map(carte).collect()).padding_hv(16, 0)
-        ];
+        ]
+        // « Haut » revient tout en haut, cartes comprises.
+        .id(-1);
         let mut contenu = vec![cartes];
         contenu.extend((0..100).map(ligne));
         VStack![spacing: 12;
             Text("Liste").font(Font::Title),
             HStack![spacing: 12;
                 Button("Haut", move || {
-                    with_animation(Animation::smooth(), || proxy.scroll_to(0, Some(UnitPoint::TOP)))
+                    with_animation(Animation::smooth(), || proxy.scroll_to(-1, Some(UnitPoint::TOP)))
                 }),
                 Button("Ligne 50", move || proxy.scroll_to(50, Some(UnitPoint::CENTER))),
                 Button("Bas", move || {
@@ -48,7 +50,8 @@ pub fn vue() -> impl View {
 
 #[allow(dead_code)]
 fn main() {
-    if let Err(e) = App::new().window("Liste", vue).run() {
+    let fenetre = Window::new("Liste").size(Size::new(520.0, 640.0));
+    if let Err(e) = App::new().window_with(fenetre, vue).run() {
         eprintln!("Veka : {e}");
         std::process::exit(1);
     }

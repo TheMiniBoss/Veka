@@ -400,3 +400,39 @@ fn glisser_la_barre_fait_defiler() {
     t.run(0.1);
     assert!(t.offset() > 500.0, "{}", t.offset());
 }
+
+#[test]
+fn page_suivante_va_a_la_liste_meme_avec_une_rangee_de_cote_et_un_bouton_au_dessus() {
+    // Comme l'exemple `liste` : un bouton au-dessus, et une rangée qui défile de côté en tête de liste.
+    let vue = || {
+        let rangee = ScrollView![.horizontal; HStack![spacing: 0;
+            Rectangle().frame(400, 40), Rectangle().frame(400, 40),
+        ]]
+        .frame(300, 40);
+        VStack![spacing: 0;
+            Button("Haut", || {}).frame(300, 20),
+            ScrollView![VStack![spacing: 0; rangee, lignes(50)]],
+        ]
+    };
+    let page = |t: &mut T, key| {
+        t.s.handle(InputEvent::Key {
+            key,
+            modifiers: Modifiers::NONE,
+            pressed: true,
+            repeat: false,
+        });
+        t.run(0.6);
+    };
+    let mut t = T::new(component(vue));
+    let first = t.top(0);
+    // Sans focus.
+    page(&mut t, KeyEquivalent::PageDown);
+    let after = t.top(0);
+    assert!(after < first - 50.0, "la liste a défilé : {first} → {after}");
+    // Le bouton du dessus a le focus (Tab) : Fin fait quand même défiler la liste.
+    page(&mut t, KeyEquivalent::Tab);
+    page(&mut t, KeyEquivalent::End);
+    assert!(t.top(0) < after - 500.0, "Fin : {}", t.top(0));
+    page(&mut t, KeyEquivalent::Home);
+    assert!((t.top(0) - first).abs() < 0.5, "Origine : {}", t.top(0));
+}

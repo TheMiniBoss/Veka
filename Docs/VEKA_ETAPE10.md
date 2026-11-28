@@ -127,8 +127,8 @@ TextEditor(text: $notes)
     - une `ScrollView` imbriquée prend les gestes dans son axe ; elle ne passe pas le reste du geste à celle
       du dessus en arrivant au bout (elle rebondit, comme sur macOS) ;
     - `scroll_to` animé glisse en douceur, sans suivre la courbe exacte du `with_animation` ;
-    - Page préc. / suiv., Origine et Fin vont à la vue qui contient le focus, ou sans focus à la plus
-      profonde (pas encore celle sous le pointeur) ;
+    - Page préc. / suiv., Origine et Fin vont à la vue verticale qui contient le focus, puis à celle sous
+      le pointeur, puis à la plus profonde ;
     - `.on_scroll_offset_change` existe en Rust seulement, et l'exemple n'a pas de barre de titre qui
       change en défilant ;
     - tout le contenu est dessiné, même hors de la vue (le découpage suffit jusqu'à quelques milliers de
