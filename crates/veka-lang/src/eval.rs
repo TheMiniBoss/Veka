@@ -834,6 +834,77 @@ impl Cx {
         }
     }
 
+    /// Le corps d'une pile paresseuse : un `ForEach` n'est pas déroulé, ses lignes seront évaluées une à
+    /// une, quand elles vont se voir.
+    fn lazy_body(&mut self, stmts: &[Stmt]) -> R<Vec<Element>> {
+        let mark = self.locals.len();
+        let mut out = Vec::new();
+        let r = (|| {
+            for s in stmts {
+                match s {
+                    Stmt::Expr(e) => {
+                        if let ExprKind::Call {
+                            callee,
+                            args,
+                            trailing,
+                        } = &e.kind
+                            && matches!(&callee.kind, ExprKind::Ident(n) if n == "ForEach")
+                        {
+                            out.push(self.lazy_for_each(e.span, args, trailing.as_ref())?);
+                        } else {
+                            self.body_into(std::slice::from_ref(s), &mut out)?;
+                        }
+                    }
+                    Stmt::Let { name, value, .. } => {
+                        let v = self.eval(value)?;
+                        self.locals.push((name.clone(), v));
+                    }
+                    _ => self.body_into(std::slice::from_ref(s), &mut out)?,
+                }
+            }
+            Ok(())
+        })();
+        self.locals.truncate(mark);
+        r.map(|()| out)
+    }
+
+    /// Un `ForEach` dont chaque ligne est évaluée à la demande.
+    fn lazy_for_each(&mut self, span: Span, args: &[Arg], trailing: Option<&Closure>) -> R<Element> {
+        let body =
+            trailing.ok_or_else(|| err(span, "`ForEach(…) { élément in … }` : la fermeture manque"))?;
+        let coll = args
+            .first()
+            .ok_or_else(|| err(span, "`ForEach` : une collection attendue"))?;
+        let items = self
+            .eval(&coll.value)?
+            .items()
+            .ok_or_else(|| err(coll.value.span, "`ForEach` parcourt un tableau ou une plage"))?;
+        let count = items.len();
+        let items = Rc::new(items);
+        let body = Rc::new(body.clone());
+        let cx = self.clone();
+        let row = move |i: usize| {
+            let mut cx = cx.clone();
+            if let Some(p) = body.params.first() {
+                cx.locals.push((p.clone(), items[i].clone()));
+            }
+            if let Some(p) = body.params.get(1) {
+                cx.locals.push((p.clone(), Val::Int(i as i64)));
+            }
+            let mut out = Vec::new();
+            match cx.body_into(&body.body, &mut out) {
+                Ok(()) if out.len() == 1 => out.pop().expect("une ligne"),
+                Ok(()) => veka_ui::views::stack(veka_ui::Axis::Vertical, Some(0.0), out),
+                Err(d) => {
+                    let text = d.to_string();
+                    crate::program::report(d);
+                    veka_ui::views::Text(text)
+                }
+            }
+        };
+        Ok(veka_ui::views::ForEach::from_fn(count, row).into_element())
+    }
+
     fn for_each(
         &mut self,
         span: Span,
@@ -1225,6 +1296,9 @@ impl Cx {
             match action {
                 Some(p) => {
                     params = params.with_static(p.name, Value::Action(self.action(c)));
+                }
+                None if entry.name == "LazyVStack" || entry.name == "LazyHStack" => {
+                    children = self.lazy_body(&c.body)?;
                 }
                 None if entry.children == Children::Many && entry.kind == EntryKind::Primitive => {
                     children = self.body(&c.body)?;

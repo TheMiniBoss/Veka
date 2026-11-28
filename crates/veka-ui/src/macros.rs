@@ -87,3 +87,53 @@ macro_rules! ScrollView {
         )
     };
 }
+
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __veka_lazy {
+    ($axis:ident; alignment: $a:expr, spacing: $s:expr; $($child:expr),* $(,)?) => {
+        $crate::views::lazy_stack(
+            $crate::Axis::$axis,
+            ::core::option::Option::Some(($s) as f32),
+            $a,
+            ::std::vec![$($crate::views::IntoRows::into_rows($child)),*],
+        )
+    };
+    ($axis:ident; alignment: $a:expr; $($child:expr),* $(,)?) => {
+        $crate::views::lazy_stack(
+            $crate::Axis::$axis,
+            ::core::option::Option::None,
+            $a,
+            ::std::vec![$($crate::views::IntoRows::into_rows($child)),*],
+        )
+    };
+    ($axis:ident; spacing: $s:expr; $($child:expr),* $(,)?) => {
+        $crate::views::lazy_stack(
+            $crate::Axis::$axis,
+            ::core::option::Option::Some(($s) as f32),
+            $crate::Alignment::Center,
+            ::std::vec![$($crate::views::IntoRows::into_rows($child)),*],
+        )
+    };
+    ($axis:ident; $($child:expr),* $(,)?) => {
+        $crate::views::lazy_stack(
+            $crate::Axis::$axis,
+            ::core::option::Option::None,
+            $crate::Alignment::Center,
+            ::std::vec![$($crate::views::IntoRows::into_rows($child)),*],
+        )
+    };
+}
+
+/// Pile verticale paresseuse, comme `LazyVStack` de SwiftUI : dans une `ScrollView`, seules les lignes
+/// proches de la zone visible sont construites. `LazyVStack![ForEach(0..100_000, |i| ligne(*i))]`.
+#[macro_export]
+macro_rules! LazyVStack {
+    ($($t:tt)*) => { $crate::__veka_lazy!(Vertical; $($t)*) };
+}
+
+/// Pile horizontale paresseuse, comme `LazyHStack` de SwiftUI.
+#[macro_export]
+macro_rules! LazyHStack {
+    ($($t:tt)*) => { $crate::__veka_lazy!(Horizontal; $($t)*) };
+}

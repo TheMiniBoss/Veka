@@ -79,6 +79,8 @@ pub(crate) struct Tree {
     pub anims: HashMap<NodeId, NodeAnims>,
     /// La vue qui a le focus du clavier.
     pub focused: Option<NodeId>,
+    /// Un layout de plus est demandé (une `LazyVStack` a mesuré des lignes nouvelles).
+    pub relayout: bool,
 }
 
 impl Tree {
@@ -89,6 +91,7 @@ impl Tree {
             created: 0,
             anims: HashMap::new(),
             focused: None,
+            relayout: false,
         }
     }
 
@@ -144,6 +147,9 @@ impl Tree {
     /// Supprime un nœud, son sous-arbre et leurs états.
     pub fn remove(&mut self, id: NodeId) {
         self.anims.remove(&id);
+        if self.focused == Some(id) {
+            self.focused = None;
+        }
         if let Some(node) = self.nodes.remove(id) {
             if let Some(c) = &node.component {
                 state::drop_states(&c.hooks);
@@ -201,17 +207,30 @@ impl Tree {
         self.reconcile_children(id, vec![element]);
     }
 
+    /// Le nœud et l'élément sont du même type (le nœud peut être mis à jour).
+    pub fn same_type(&self, id: NodeId, element: &Element) -> bool {
+        self.nodes[id].type_id == element_type(element)
+    }
+
+    /// Met à jour `id` avec un nouvel élément du même type.
+    pub fn update_node(&mut self, id: NodeId, element: Element) {
+        self.update(id, element);
+    }
+
     /// Met à jour `id` avec un nouvel élément du même type.
     fn update(&mut self, id: NodeId, element: Element) {
         match element.kind {
             ElementKind::Primitive { prim, children } => {
                 let node = &mut self.nodes[id];
+                let manages = prim.manages_children();
                 let old = std::mem::replace(&mut node.prim, prim);
                 // Le premier remplacement depuis le dernier passage d'Anima garde l'ancien.
                 if node.prev.is_none() {
                     node.prev = Some(old);
                 }
-                self.reconcile_children(id, children);
+                if !manages {
+                    self.reconcile_children(id, children);
+                }
             }
             ElementKind::Component { render, .. } => {
                 if let Some(c) = self.nodes[id].component.as_mut() {

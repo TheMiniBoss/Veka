@@ -1,0 +1,50 @@
+// Listes longues (étape 11), en .vk : `cargo run --example vk -- milliers`
+// (même dessin que `milliers.rs`, testé).
+
+view Milliers {
+    ScrollViewReader { proxy in
+        VStack(spacing: 12) {
+            Text("100 000 lignes")
+                .font(.title)
+            HStack(spacing: 12) {
+                Button("Haut") {
+                    withAnimation(.smooth) {
+                        proxy.scrollTo(0, anchor: .top)
+                    }
+                }
+                Button("Ligne 50 000") {
+                    proxy.scrollTo(50000, anchor: .top)
+                }
+                Button("Bas") {
+                    withAnimation(.smooth) {
+                        proxy.scrollTo(99999, anchor: .bottom)
+                    }
+                }
+            }
+            ScrollView {
+                LazyVStack(spacing: 0) {
+                    ForEach(0..<100000) { i in
+                        HStack(spacing: 12) {
+                            Circle()
+                                .fill(.Blue)
+                                .frame(20, 20)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Ligne \(i)")
+                                if i % 3 == 0 {
+                                    Text("Une ligne plus haute")
+                                        .font(.caption)
+                                }
+                            }
+                            Spacer()
+                        }
+                        .padding(horizontal: 16, vertical: 8)
+                        .id(i)
+                    }
+                }
+            }
+            Text("Seules les lignes proches de la vue existent")
+                .font(.caption)
+        }
+        .padding(24)
+    }
+}
