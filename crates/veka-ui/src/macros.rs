@@ -137,3 +137,40 @@ macro_rules! LazyVStack {
 macro_rules! LazyHStack {
     ($($t:tt)*) => { $crate::__veka_lazy!(Horizontal; $($t)*) };
 }
+
+/// Une liste, comme `List` de SwiftUI : des lignes paresseuses dans une vue qui défile, avec
+/// séparateurs, sections et sélection. `List![ForEach(…)]`, `List![selection: choix; Section![…], …]`.
+#[macro_export]
+macro_rules! List {
+    (selection: $sel:expr; $($part:expr),* $(,)?) => {
+        $crate::views::list(
+            ::core::convert::From::from($sel),
+            {
+                let mut parts = ::std::vec::Vec::new();
+                $(parts.extend($crate::views::IntoListPart::into_list_parts($part));)*
+                parts
+            },
+        )
+    };
+    ($($part:expr),* $(,)?) => {
+        $crate::views::list(
+            $crate::views::ListSelection::None,
+            {
+                let mut parts = ::std::vec::Vec::new();
+                $(parts.extend($crate::views::IntoListPart::into_list_parts($part));)*
+                parts
+            },
+        )
+    };
+}
+
+/// Une section de liste avec son titre : `Section!["Fruits"; ForEach(…)]`.
+#[macro_export]
+macro_rules! Section {
+    ($title:expr; $($rows:expr),* $(,)?) => {
+        $crate::views::Section(
+            $title,
+            ::std::vec![$($crate::views::IntoRows::into_rows($rows)),*],
+        )
+    };
+}

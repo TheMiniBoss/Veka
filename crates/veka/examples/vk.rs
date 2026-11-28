@@ -18,9 +18,10 @@ fn main() {
         "formulaire" => ("Formulaire", Size::new(420.0, 520.0)),
         "liste" => ("Liste", Size::new(520.0, 640.0)),
         "milliers" => ("Milliers", Size::new(480.0, 640.0)),
+        "contacts" => ("Contacts", Size::new(420.0, 640.0)),
         _ => {
             eprintln!(
-                "Veka : exemple inconnu `{nom}` (compteur, colora, anima, feux, verre, fusion, clavier, formulaire, liste, milliers)"
+                "Veka : exemple inconnu `{nom}` (compteur, colora, anima, feux, verre, fusion, clavier, formulaire, liste, milliers, contacts)"
             );
             std::process::exit(2);
         }

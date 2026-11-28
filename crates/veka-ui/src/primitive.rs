@@ -391,6 +391,8 @@ pub struct EventCx<'a> {
     pub(crate) env: &'a Environment,
     /// L'heure de l'interface, en secondes (celle de la dernière image ou du dernier événement).
     pub(crate) now: f64,
+    /// Les touches de modification tenues (Maj, ⌘…), pour un clic qui étend une sélection.
+    pub(crate) modifiers: veka_foundation::Modifiers,
 }
 
 impl EventCx<'_> {
@@ -422,6 +424,11 @@ impl EventCx<'_> {
     /// L'heure de l'interface, en secondes.
     pub fn now(&self) -> f64 {
         self.now
+    }
+
+    /// Les touches de modification tenues.
+    pub fn modifiers(&self) -> veka_foundation::Modifiers {
+        self.modifiers
     }
 }
 

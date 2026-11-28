@@ -572,6 +572,7 @@ pub(crate) fn to_simple(v: &Val) -> Value {
         Val::Float(f) => Value::Float(*f),
         Val::Str(s) => Value::String(s.clone()),
         Val::Color(c) => Value::Color(*c),
+        Val::Array(a) => Value::Array(a.iter().map(to_simple).collect()),
         other => Value::String(Rc::from(other.to_string())),
     }
 }
@@ -587,6 +588,18 @@ pub(crate) fn from_simple(v: &Value, old: &Val) -> Option<Val> {
         Value::Float(f) => Val::Float(*f),
         Value::String(s) | Value::Enum(s) => Val::Str(s.clone()),
         Value::Color(c) => Val::Color(*c),
+        Value::Array(a) => Val::Array(Rc::new(
+            a.iter()
+                .map(|v| match v {
+                    Value::Bool(b) => Val::Bool(*b),
+                    Value::Int(i) => Val::Int(*i),
+                    Value::Float(f) => Val::Float(*f),
+                    Value::String(s) | Value::Enum(s) => Val::Str(s.clone()),
+                    Value::Color(c) => Val::Color(*c),
+                    _ => Val::Unit,
+                })
+                .collect(),
+        )),
         _ => return None,
     };
     (std::mem::discriminant(&new) == std::mem::discriminant(old)).then_some(new)

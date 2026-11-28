@@ -430,8 +430,23 @@ impl ForEach {
     /// Un enfant d'une liste : ses lignes s'il porte un [`LazyRows`], sinon lui seul.
     pub fn from_child(e: Element) -> ForEach {
         match e.primitive::<LazyRows>() {
-            Some(r) => r.0.clone(),
+            Some(r) => r.0.clone().flatten(),
             None => ForEach::from(e),
         }
+    }
+
+    /// Des `ForEach` dans un `ForEach` (`ForEach(noms) { n in ForEach(…) }`) : les lignes de chacun, à la
+    /// suite. Les lignes du dehors sont construites tout de suite (il y en a peu), celles du dedans
+    /// restent paresseuses.
+    pub fn flatten(self) -> ForEach {
+        const MAX_OUTER: usize = 4096;
+        if self.count == 0 || self.count > MAX_OUTER || (self.build)(0).primitive::<LazyRows>().is_none() {
+            return self;
+        }
+        ForEach::chain(
+            (0..self.count)
+                .map(|i| ForEach::from_child((self.build)(i)))
+                .collect(),
+        )
     }
 }

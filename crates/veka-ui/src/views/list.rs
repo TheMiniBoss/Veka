@@ -1,0 +1,801 @@
+//! `List` (étape 11) : une liste paresseuse avec le style des listes du système, des sections, une sélection
+//! (une ligne ou plusieurs) et la suppression au clavier.
+
+use std::any::Any;
+use std::collections::HashSet;
+use std::rc::Rc;
+
+use veka_colora::{Paint, Token};
+use veka_foundation::{Insets, Key as KeyCode, Modifiers, Rect, Size};
+use veka_graphics::{CornerRadii, Shape};
+
+use crate::element::{Element, Key};
+use crate::layout::{Alignment, Axis};
+use crate::primitive::{
+    EventCx, EventResult, KeyEvent, LayoutCx, PaintCx, PointerEvent, Primitive, Proposal,
+};
+use crate::state::State;
+use crate::views::{ForEach, IntoRows, ScrollAxes, ScrollViewPrim, ScrollViewProxy, lazy_stack};
+
+/// Marges d'une ligne.
+const ROW_PADDING: Insets = Insets::new(6.0, 12.0, 6.0, 12.0);
+/// Hauteur minimum d'une ligne.
+const ROW_MIN: f32 = 32.0;
+/// Marges d'un en-tête de section.
+const HEADER_PADDING: Insets = Insets::new(14.0, 12.0, 6.0, 12.0);
+/// `.inset` : la marge autour des groupes.
+const INSET_MARGIN: f32 = 16.0;
+const INSET_RADIUS: f32 = 10.0;
+
+/// Le style d'une liste, comme `.listStyle` de SwiftUI.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ListStyle {
+    /// Les lignes d'un bord à l'autre, séparées par un filet.
+    #[default]
+    Plain,
+    /// Chaque section dans un groupe aux coins arrondis, sur le fond de la fenêtre.
+    Inset,
+}
+
+/// La sélection d'une liste : lue et écrite par des fonctions (un `State`, un état du `.vk` ou du C).
+#[derive(Clone)]
+pub enum ListSelection {
+    None,
+    /// Une ligne au plus.
+    Single {
+        get: Rc<dyn Fn() -> Option<Key>>,
+        set: Rc<dyn Fn(Option<Key>)>,
+    },
+    /// Plusieurs lignes (Maj et ⌘ ou Ctrl).
+    Multi {
+        get: Rc<dyn Fn() -> HashSet<Key>>,
+        set: Rc<dyn Fn(HashSet<Key>)>,
+    },
+}
+
+impl ListSelection {
+    /// Une ligne, dans un `State<Option<Key>>`.
+    pub fn single(state: State<Option<Key>>) -> Self {
+        ListSelection::Single {
+            get: Rc::new(move || state.try_with(Clone::clone).flatten()),
+            set: Rc::new(move |v| {
+                if state.is_alive() && state.try_with(|s| *s != v).unwrap_or(false) {
+                    state.set(v);
+                }
+            }),
+        }
+    }
+
+    /// Plusieurs lignes, dans un `State<HashSet<Key>>`.
+    pub fn multi(state: State<HashSet<Key>>) -> Self {
+        ListSelection::Multi {
+            get: Rc::new(move || state.try_with(Clone::clone).unwrap_or_default()),
+            set: Rc::new(move |v| {
+                if state.is_alive() && state.try_with(|s| *s != v).unwrap_or(false) {
+                    state.set(v);
+                }
+            }),
+        }
+    }
+
+    fn selected(&self) -> HashSet<Key> {
+        match self {
+            ListSelection::None => HashSet::new(),
+            ListSelection::Single { get, .. } => get().into_iter().collect(),
+            ListSelection::Multi { get, .. } => get(),
+        }
+    }
+
+    fn set(&self, keys: HashSet<Key>) {
+        match self {
+            ListSelection::None => {}
+            ListSelection::Single { set, .. } => set(keys.into_iter().next()),
+            ListSelection::Multi { set, .. } => set(keys),
+        }
+    }
+
+    fn is_some(&self) -> bool {
+        !matches!(self, ListSelection::None)
+    }
+}
+
+impl From<State<Option<Key>>> for ListSelection {
+    fn from(s: State<Option<Key>>) -> Self {
+        ListSelection::single(s)
+    }
+}
+
+impl From<State<HashSet<Key>>> for ListSelection {
+    fn from(s: State<HashSet<Key>>) -> Self {
+        ListSelection::multi(s)
+    }
+}
+
+/// Une section : un en-tête, des lignes et un pied, comme `Section` de SwiftUI.
+#[derive(Clone)]
+pub struct Section {
+    pub header: Option<Element>,
+    pub footer: Option<Element>,
+    pub rows: Vec<ForEach>,
+}
+
+/// Une section avec un titre : `Section("Fruits", vec![ForEach(…)])`, ou `Section!["Fruits"; …]`.
+pub fn Section(title: impl Into<String>, rows: Vec<ForEach>) -> Section {
+    let title = title.into();
+    Section {
+        header: (!title.is_empty()).then(|| crate::views::Text(title)),
+        footer: None,
+        rows,
+    }
+}
+
+impl Section {
+    /// Un texte sous la section.
+    pub fn footer(mut self, text: impl Into<String>) -> Section {
+        self.footer = Some(crate::views::Text(text));
+        self
+    }
+}
+
+/// Un morceau d'une liste : des lignes ou une section.
+pub enum ListPart {
+    Rows(ForEach),
+    Section(Section),
+}
+
+/// Ce qu'on peut mettre dans une `List` : une vue, un [`ForEach`], une [`Section`] ou des sections.
+pub trait IntoListPart {
+    fn into_list_parts(self) -> Vec<ListPart>;
+}
+
+impl IntoListPart for Section {
+    fn into_list_parts(self) -> Vec<ListPart> {
+        vec![ListPart::Section(self)]
+    }
+}
+
+impl IntoListPart for Vec<Section> {
+    fn into_list_parts(self) -> Vec<ListPart> {
+        self.into_iter().map(ListPart::Section).collect()
+    }
+}
+
+impl<T: IntoRows> IntoListPart for T {
+    fn into_list_parts(self) -> Vec<ListPart> {
+        vec![ListPart::Rows(self.into_rows())]
+    }
+}
+
+/// Ce qu'une ligne est dans la liste.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum RowKind {
+    Row,
+    Header,
+    Footer,
+}
+
+/// Le primitive d'une ligne : ses marges, son fond, son filet et sa sélection.
+#[derive(Clone, Debug)]
+pub struct ListRowPrim {
+    kind: RowKind,
+    /// L'identité de la ligne (pour la sélection).
+    key: Key,
+    /// La place de la ligne dans toute la liste.
+    index: usize,
+    /// Première et dernière ligne de sa section.
+    first: bool,
+    last: bool,
+    selected: bool,
+}
+
+impl PartialEq for ListRowPrim {
+    fn eq(&self, o: &Self) -> bool {
+        self.kind == o.kind
+            && self.key == o.key
+            && self.index == o.index
+            && self.first == o.first
+            && self.last == o.last
+            && self.selected == o.selected
+    }
+}
+
+impl ListRowPrim {
+    fn padding(&self) -> Insets {
+        match self.kind {
+            RowKind::Row => ROW_PADDING,
+            RowKind::Header | RowKind::Footer => HEADER_PADDING,
+        }
+    }
+
+    /// La zone de la ligne, sans la marge des groupes (`.inset`).
+    fn body(&self, env: &crate::env::Environment, rect: Rect) -> Rect {
+        if env.list_style == ListStyle::Inset {
+            rect.inset(Insets::new(0.0, INSET_MARGIN, 0.0, INSET_MARGIN))
+        } else {
+            rect
+        }
+    }
+}
+
+impl Primitive for ListRowPrim {
+    fn name(&self) -> &'static str {
+        match self.kind {
+            RowKind::Row => "ListRow",
+            RowKind::Header => "ListHeader",
+            RowKind::Footer => "ListFooter",
+        }
+    }
+
+    fn update_env(&self, env: &mut crate::env::Environment) -> bool {
+        match self.kind {
+            RowKind::Row if self.selected => {
+                env.foreground = Token::White.into();
+                true
+            }
+            RowKind::Row => false,
+            RowKind::Header | RowKind::Footer => {
+                env.font = crate::env::Font::Subheadline;
+                env.foreground = Token::Gray.into();
+                true
+            }
+        }
+    }
+
+    fn hit_shape(&self) -> Option<Shape> {
+        (self.kind == RowKind::Row).then_some(Shape::Rectangle)
+    }
+
+    fn size_that_fits(&self, cx: &mut LayoutCx<'_>, p: Proposal) -> Size {
+        let margin = if cx.env().list_style == ListStyle::Inset {
+            2.0 * INSET_MARGIN
+        } else {
+            0.0
+        };
+        let pad = self.padding();
+        let inner = Proposal::new(p.width.map(|w| (w - margin - pad.horizontal()).max(0.0)), None);
+        let s = cx
+            .children()
+            .first()
+            .map_or(Size::ZERO, |&c| cx.measure(c, inner));
+        let min = if self.kind == RowKind::Row { ROW_MIN } else { 0.0 };
+        Size::new(
+            p.width.unwrap_or(s.width + pad.horizontal() + margin),
+            (s.height + pad.vertical()).max(min),
+        )
+    }
+
+    fn place(&self, cx: &mut LayoutCx<'_>, rect: Rect) {
+        let body = self.body(cx.env(), rect).inset(self.padding());
+        if let Some(&c) = cx.children().first() {
+            let s = cx.measure(c, Proposal::new(Some(body.width()), None));
+            // Le contenu à gauche, centré en hauteur, comme une ligne de liste.
+            let y = Alignment::Center.offset(body.y(), body.height(), s.height);
+            cx.place(
+                c,
+                Rect::new(body.x(), y, body.width().min(s.width.max(body.width())), s.height),
+            );
+        }
+    }
+
+    fn paint(&self, cx: &mut PaintCx<'_>, rect: Rect) {
+        let env = cx.env().clone();
+        let inset = env.list_style == ListStyle::Inset;
+        let body = self.body(&env, rect);
+        if self.kind == RowKind::Row {
+            // Le fond du groupe (`.inset`) : coins arrondis en haut de la première ligne, en bas de la dernière.
+            if inset {
+                let r = INSET_RADIUS;
+                let radii = CornerRadii {
+                    top_left: if self.first { r } else { 0.0 },
+                    top_right: if self.first { r } else { 0.0 },
+                    bottom_left: if self.last { r } else { 0.0 },
+                    bottom_right: if self.last { r } else { 0.0 },
+                };
+                let bg = env.color(&Paint::from(Token::Background));
+                cx.list().fill(Shape::RoundedRectangle(radii), body, bg);
+            }
+            if self.selected {
+                let accent = env.color(&env.accent);
+                let sel = if inset {
+                    body
+                } else {
+                    body.inset(Insets::new(1.0, 4.0, 1.0, 4.0))
+                };
+                let shape = if inset {
+                    Shape::RoundedRectangle(CornerRadii {
+                        top_left: if self.first { INSET_RADIUS } else { 0.0 },
+                        top_right: if self.first { INSET_RADIUS } else { 0.0 },
+                        bottom_left: if self.last { INSET_RADIUS } else { 0.0 },
+                        bottom_right: if self.last { INSET_RADIUS } else { 0.0 },
+                    })
+                } else {
+                    Shape::RoundedRectangle(CornerRadii::all(6.0))
+                };
+                cx.list().fill(shape, sel, accent);
+            } else if !self.last {
+                // Le filet sous la ligne, aligné sur le texte.
+                let sep = env.color(&Paint::from(Token::Separator));
+                let line = Rect::new(
+                    body.x() + ROW_PADDING.leading,
+                    body.max_y() - 0.5,
+                    body.width() - ROW_PADDING.leading,
+                    0.5,
+                );
+                cx.list().fill(Shape::Rectangle, line, sep);
+            }
+        }
+        cx.paint_children();
+    }
+
+    fn pointer(&self, _cx: &mut EventCx<'_>, event: PointerEvent) -> EventResult {
+        // Le clic est pris ici ; la `List` (qui a le focus) choisit les lignes.
+        match event {
+            PointerEvent::Down { .. } if self.kind == RowKind::Row => {
+                CLICKED.with(|c| c.set(Some(self.index)));
+                EventResult {
+                    handled: true,
+                    ..Default::default()
+                }
+            }
+            _ => EventResult::default(),
+        }
+    }
+}
+
+thread_local! {
+    /// La dernière ligne cliquée, lue par la `List` qui la contient (la ligne prend le clic, la liste
+    /// garde la sélection et le focus).
+    static CLICKED: std::cell::Cell<Option<usize>> = const { std::cell::Cell::new(None) };
+}
+
+/// Le primitive de `List` : la sélection, le clavier et le fond. Son enfant est une `ScrollView`.
+#[derive(Clone)]
+pub struct ListPrim {
+    /// Toutes les lignes (en-têtes compris), à la suite.
+    rows: ForEach,
+    selection: ListSelection,
+}
+
+impl std::fmt::Debug for ListPrim {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "List({})", self.rows.count)
+    }
+}
+
+/// L'état d'une `List` : la ligne d'où part une sélection à la Maj, et la dernière choisie.
+#[derive(Default)]
+pub struct ListState {
+    anchor: Option<usize>,
+    cursor: Option<usize>,
+}
+
+impl ListPrim {
+    /// La ligne `i`, si c'en est une (pas un en-tête), et son identité.
+    fn row_key(&self, i: usize) -> Option<Key> {
+        let e = (self.rows.build)(i);
+        e.primitive::<ListRowPrim>()
+            .filter(|r| r.kind == RowKind::Row)
+            .map(|r| r.key.clone())
+    }
+
+    /// La place de la ligne choisie : d'abord celle qu'on connaît, sinon on la cherche.
+    fn index_of(&self, hint: Option<usize>, key: &Key) -> Option<usize> {
+        if let Some(i) = hint.filter(|&i| i < self.rows.count)
+            && self.row_key(i).as_ref() == Some(key)
+        {
+            return Some(i);
+        }
+        (0..self.rows.count).find(|&i| self.row_key(i).as_ref() == Some(key))
+    }
+
+    /// La ligne suivante (ou précédente), en sautant les en-têtes.
+    fn step(&self, from: usize, down: bool) -> Option<(usize, Key)> {
+        let mut i = from;
+        loop {
+            i = if down {
+                (i + 1 < self.rows.count).then_some(i + 1)?
+            } else {
+                i.checked_sub(1)?
+            };
+            if let Some(k) = self.row_key(i) {
+                return Some((i, k));
+            }
+        }
+    }
+
+    /// Choisit la ligne `i` : seule, ajoutée (⌘ ou Ctrl), ou jusqu'à elle depuis l'ancre (Maj).
+    fn choose(&self, st: &mut ListState, i: usize, key: Key, mods: Modifiers) {
+        let multi = matches!(self.selection, ListSelection::Multi { .. });
+        // ⌘ sur le Mac, Ctrl ailleurs.
+        let toggle = mods.contains(Modifiers::COMMAND);
+        let range = mods.contains(Modifiers::SHIFT);
+        let mut keys = if multi && (toggle || range) {
+            self.selection.selected()
+        } else {
+            HashSet::new()
+        };
+        if multi
+            && range
+            && let Some(a) = st.anchor
+        {
+            let (lo, hi) = if a <= i { (a, i) } else { (i, a) };
+            keys = (lo..=hi).filter_map(|j| self.row_key(j)).collect();
+        } else if multi && toggle && keys.contains(&key) {
+            keys.remove(&key);
+            st.anchor = Some(i);
+        } else {
+            keys.insert(key.clone());
+            st.anchor = Some(i);
+        }
+        st.cursor = Some(i);
+        self.selection.set(keys);
+        // La ligne choisie reste visible.
+        ScrollViewProxy.scroll_to(key, None);
+    }
+}
+
+impl Primitive for ListPrim {
+    fn name(&self) -> &'static str {
+        "List"
+    }
+
+    fn create_state(&self) -> Box<dyn Any> {
+        Box::<ListState>::default()
+    }
+
+    fn focusable(&self) -> bool {
+        self.selection.is_some()
+    }
+
+    fn hit_shape(&self) -> Option<Shape> {
+        Some(Shape::Rectangle)
+    }
+
+    fn paint(&self, cx: &mut PaintCx<'_>, rect: Rect) {
+        let env = cx.env().clone();
+        let bg = if env.list_style == ListStyle::Inset {
+            Token::WindowBackground
+        } else {
+            Token::Background
+        };
+        cx.list()
+            .fill(Shape::Rectangle, rect, env.color(&Paint::from(bg)));
+        cx.paint_children();
+        if cx.is_focused() && self.selection.selected().is_empty() {
+            crate::views::paint_focus_ring(cx, rect);
+        }
+    }
+
+    fn pointer(&self, cx: &mut EventCx<'_>, event: PointerEvent) -> EventResult {
+        // Une ligne vient de prendre le clic : la liste la choisit (le focus vient avec).
+        if let PointerEvent::Down { .. } = event
+            && let Some(i) = CLICKED.with(|c| c.take())
+            && let Some(key) = self.row_key(i)
+        {
+            let mods = cx.modifiers();
+            self.choose(cx.state::<ListState>(), i, key, mods);
+            return EventResult {
+                handled: true,
+                repaint: true,
+                ..Default::default()
+            };
+        }
+        EventResult::default()
+    }
+
+    fn key(&self, cx: &mut EventCx<'_>, event: &KeyEvent) -> EventResult {
+        if !cx.is_focused() {
+            return EventResult::default();
+        }
+        let handled = EventResult {
+            handled: true,
+            repaint: true,
+            ..Default::default()
+        };
+        match event.key {
+            KeyCode::ArrowUp | KeyCode::ArrowDown => {
+                let down = event.key == KeyCode::ArrowDown;
+                let selected = self.selection.selected();
+                let st = cx.state::<ListState>();
+                let from = st
+                    .cursor
+                    .filter(|&c| self.row_key(c).is_some_and(|k| selected.contains(&k)));
+                let from = from.or_else(|| selected.iter().next().and_then(|k| self.index_of(st.cursor, k)));
+                let next = match from {
+                    Some(f) => self.step(f, down),
+                    // Rien de choisi : la première (ou la dernière) ligne.
+                    None if down => self.row_key(0).map(|k| (0, k)).or_else(|| self.step(0, true)),
+                    None => {
+                        let last = self.rows.count.checked_sub(1);
+                        last.and_then(|l| self.row_key(l).map(|k| (l, k)).or_else(|| self.step(l, false)))
+                    }
+                };
+                if let Some((i, k)) = next {
+                    // Maj étend la sélection, sans Maj on ne garde que la nouvelle ligne.
+                    let mods = if event.modifiers.contains(Modifiers::SHIFT) {
+                        Modifiers::SHIFT
+                    } else {
+                        Modifiers::NONE
+                    };
+                    self.choose(st, i, k, mods);
+                }
+                handled
+            }
+            KeyCode::Delete | KeyCode::Backspace if event.modifiers.without_shift().is_empty() => {
+                let keys = self.selection.selected();
+                match cx.env().on_delete.clone() {
+                    Some(f) if !keys.is_empty() => {
+                        // Dans l'ordre de la liste.
+                        let mut keys: Vec<Key> = keys.into_iter().collect();
+                        keys.sort_by(key_order);
+                        let action = crate::element::Action::new(move || (f.0)(keys.clone()));
+                        self.selection.set(HashSet::new());
+                        EventResult {
+                            action: Some(action),
+                            ..handled
+                        }
+                    }
+                    _ => EventResult::default(),
+                }
+            }
+            KeyCode::Escape if !self.selection.selected().is_empty() => {
+                self.selection.set(HashSet::new());
+                handled
+            }
+            _ => EventResult::default(),
+        }
+    }
+}
+
+/// `.on_delete` : appelé avec les lignes choisies quand on appuie sur Suppr (ou ⌫).
+#[derive(Clone)]
+pub struct OnDelete(pub Rc<dyn Fn(Vec<Key>)>);
+
+impl PartialEq for OnDelete {
+    fn eq(&self, o: &Self) -> bool {
+        Rc::ptr_eq(&self.0, &o.0)
+    }
+}
+
+impl std::fmt::Debug for OnDelete {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("OnDelete")
+    }
+}
+
+/// Le primitive de `.list_style` et `.on_delete`.
+#[derive(Clone, Debug, PartialEq)]
+pub enum ListEnv {
+    Style(ListStyle),
+    OnDelete(OnDelete),
+}
+
+impl Primitive for ListEnv {
+    fn name(&self) -> &'static str {
+        match self {
+            ListEnv::Style(_) => "listStyle",
+            ListEnv::OnDelete(_) => "onDelete",
+        }
+    }
+
+    fn update_env(&self, env: &mut crate::env::Environment) -> bool {
+        match self {
+            ListEnv::Style(s) => env.list_style = *s,
+            ListEnv::OnDelete(f) => env.on_delete = Some(f.clone()),
+        }
+        true
+    }
+}
+
+impl Element {
+    /// Le style des listes du sous-arbre, comme `.listStyle` de SwiftUI.
+    pub fn list_style(self, style: ListStyle) -> Element {
+        self.wrap(ListEnv::Style(style))
+    }
+
+    /// Suppr (ou ⌫) efface les lignes choisies d'une liste du sous-arbre : `f` reçoit leurs identités,
+    /// comme `.onDelete` de SwiftUI.
+    pub fn on_delete(self, f: impl Fn(Vec<Key>) + 'static) -> Element {
+        self.wrap(ListEnv::OnDelete(OnDelete(Rc::new(f))))
+    }
+}
+
+/// Enveloppe des lignes dans [`ListRowPrim`], à partir de la place `start` dans la liste.
+fn wrap_rows(rows: ForEach, kind: RowKind, start: usize, selected: Rc<HashSet<Key>>) -> ForEach {
+    let n = rows.count;
+    ForEach::from_fn(n, move |i| {
+        let mut e = (rows.build)(i);
+        let index = start + i;
+        let key = e.key.take().unwrap_or(Key::Int(index as i64));
+        let row = ListRowPrim {
+            kind,
+            selected: kind == RowKind::Row && selected.contains(&key),
+            key: key.clone(),
+            index,
+            first: i == 0,
+            last: i + 1 == n,
+        };
+        let mut w = Element::new(row, vec![e]);
+        w.key = Some(key);
+        w
+    })
+}
+
+/// Une liste : `List![ForEach(…)]`, `List![selection: choisi; Section!["Fruits"; …]]`. Elle défile et ne
+/// construit que les lignes visibles, comme `List` de SwiftUI.
+pub fn list(selection: ListSelection, parts: Vec<ListPart>) -> Element {
+    // Lue ici : la vue qui fait la liste est ré-évaluée quand la sélection change.
+    let selected = Rc::new(selection.selected());
+    let mut all = Vec::new();
+    let mut at = 0;
+    let push = |rows: ForEach, kind: RowKind, all: &mut Vec<ForEach>, at: &mut usize| {
+        let n = rows.count;
+        all.push(wrap_rows(rows, kind, *at, selected.clone()));
+        *at += n;
+    };
+    // Les lignes hors section, à la suite, forment une section sans titre.
+    let mut loose = Vec::new();
+    for part in parts {
+        match part {
+            ListPart::Rows(r) => loose.push(r),
+            ListPart::Section(s) => {
+                if !loose.is_empty() {
+                    push(
+                        ForEach::chain(std::mem::take(&mut loose)),
+                        RowKind::Row,
+                        &mut all,
+                        &mut at,
+                    );
+                }
+                if let Some(h) = s.header {
+                    push(
+                        ForEach::from(h.id(Key::Str(format!("\u{0}en-tête {at}").into()))),
+                        RowKind::Header,
+                        &mut all,
+                        &mut at,
+                    );
+                }
+                push(ForEach::chain(s.rows), RowKind::Row, &mut all, &mut at);
+                if let Some(f) = s.footer {
+                    push(
+                        ForEach::from(f.id(Key::Str(format!("\u{0}pied {at}").into()))),
+                        RowKind::Footer,
+                        &mut all,
+                        &mut at,
+                    );
+                }
+            }
+        }
+    }
+    if !loose.is_empty() {
+        push(ForEach::chain(loose), RowKind::Row, &mut all, &mut at);
+    }
+    let rows = ForEach::chain(all);
+    let stack = lazy_stack(Axis::Vertical, Some(0.0), Alignment::Leading, vec![rows.clone()]);
+    let scroll = Element::new(
+        ScrollViewPrim {
+            axes: ScrollAxes::VERTICAL,
+            on_offset: None,
+            fill_viewport: false,
+        },
+        vec![stack],
+    );
+    Element::new(ListPrim { rows, selection }, vec![scroll])
+}
+
+/// Une [`Section`] rangée dans un `Element`, pour passer par une liste d'enfants (le schéma, le `.vk`,
+/// le C). Ailleurs qu'une `List`, elle ne dessine rien.
+#[derive(Clone)]
+pub struct SectionRows(pub Section);
+
+impl std::fmt::Debug for SectionRows {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Section")
+    }
+}
+
+impl Primitive for SectionRows {
+    fn name(&self) -> &'static str {
+        "Section"
+    }
+}
+
+impl Section {
+    /// La range dans un `Element` (voir [`SectionRows`]).
+    pub fn into_element(self) -> Element {
+        Element::new(SectionRows(self), Vec::new())
+    }
+}
+
+/// Les enfants d'une liste venus du schéma : des sections (aussi dans un `ForEach`, comme
+/// `ForEach(lettres) { l in Section(l) { … } }`), des lignes paresseuses ou des vues seules.
+pub fn list_parts_from_children(children: Vec<Element>) -> Vec<ListPart> {
+    let mut out = Vec::new();
+    for e in children {
+        if let Some(s) = e.primitive::<SectionRows>() {
+            out.push(ListPart::Section(s.0.clone()));
+            continue;
+        }
+        let rows = ForEach::from_child(e);
+        // Un `ForEach` de sections : on les construit toutes (leurs lignes restent paresseuses).
+        if rows.count > 0 && rows.count <= 4096 && (rows.build)(0).primitive::<SectionRows>().is_some() {
+            for i in 0..rows.count {
+                let e = (rows.build)(i);
+                match e.primitive::<SectionRows>() {
+                    Some(s) => out.push(ListPart::Section(s.0.clone())),
+                    None => out.push(ListPart::Rows(ForEach::from_child(e))),
+                }
+            }
+        } else {
+            out.push(ListPart::Rows(rows));
+        }
+    }
+    out
+}
+
+fn key_to_value(k: &Key) -> crate::schema::Value {
+    match k {
+        Key::Int(i) => crate::schema::Value::Int(*i),
+        Key::Str(s) => crate::schema::Value::String(s.clone()),
+    }
+}
+
+fn value_to_key(v: &crate::schema::Value) -> Option<Key> {
+    use crate::schema::Value;
+    match v {
+        Value::Int(i) if *i >= 0 => Some(Key::Int(*i)),
+        Value::Float(f) if *f >= 0.0 => Some(Key::Int(*f as i64)),
+        Value::String(s) | Value::Enum(s) if !s.is_empty() => Some(Key::Str(s.clone())),
+        _ => None,
+    }
+}
+
+impl ListSelection {
+    /// La sélection d'un état du schéma (`$choix` en `.vk`, un état du C) : un tableau donne une
+    /// sélection multiple ; un nombre ou un texte, une seule ligne (`-1` ou `""` : rien de choisi).
+    pub fn from_binding(b: crate::schema::Binding) -> ListSelection {
+        use crate::schema::Value;
+        if let Value::Array(_) = (b.get)() {
+            let (g, s) = (b.get.clone(), b.set.clone());
+            return ListSelection::Multi {
+                get: Rc::new(move || match g() {
+                    Value::Array(a) => a.iter().filter_map(value_to_key).collect(),
+                    _ => HashSet::new(),
+                }),
+                set: Rc::new(move |keys: HashSet<Key>| {
+                    let mut keys: Vec<Key> = keys.into_iter().collect();
+                    keys.sort_by(key_order);
+                    s(Value::Array(keys.iter().map(key_to_value).collect()));
+                }),
+            };
+        }
+        let (g, s, g2) = (b.get.clone(), b.set.clone(), b.get);
+        ListSelection::Single {
+            get: Rc::new(move || value_to_key(&g())),
+            set: Rc::new(move |k: Option<Key>| {
+                let v = match k {
+                    Some(k) => key_to_value(&k),
+                    // « Rien », au type de l'état.
+                    None => match g2() {
+                        Value::String(_) | Value::Enum(_) => Value::String(Rc::from("")),
+                        Value::Float(_) => Value::Float(-1.0),
+                        _ => Value::Int(-1),
+                    },
+                };
+                if g2().key() != v.key() {
+                    s(v);
+                }
+            }),
+        }
+    }
+}
+
+/// L'ordre des identités : les nombres, puis les textes.
+fn key_order(a: &Key, b: &Key) -> std::cmp::Ordering {
+    match (a, b) {
+        (Key::Int(x), Key::Int(y)) => x.cmp(y),
+        (Key::Str(x), Key::Str(y)) => x.cmp(y),
+        (Key::Int(_), Key::Str(_)) => std::cmp::Ordering::Less,
+        (Key::Str(_), Key::Int(_)) => std::cmp::Ordering::Greater,
+    }
+}

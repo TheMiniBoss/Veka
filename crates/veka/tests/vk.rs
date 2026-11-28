@@ -634,3 +634,153 @@ fn milliers_meme_dessin_que_rust() {
         vk.texts()
     );
 }
+
+#[test]
+fn list_en_vk() {
+    let p = program(
+        r#"
+view Fruits {
+    @State var fruits = [{ id: "pomme", nom: "Pomme" }, { id: "poire", nom: "Poire" }, { id: "kiwi", nom: "Kiwi" }]
+    @State var choix = []
+    VStack(spacing: 0) {
+        Text("\(choix.count) choisis")
+        List(selection: $choix) {
+            Section("Fruits", footer: "\(fruits.count) fruits") {
+                ForEach(fruits) { f in
+                    Text(f.nom)
+                }
+            }
+        }
+        .listStyle(.inset)
+        .onDelete { ids in
+            fruits.remove(ids: ids)
+        }
+    }
+}
+"#,
+    );
+    let mut vk = Surface::new(p.view("Fruits"));
+    let mut rs = Surface::new(component(|| {
+        let fruits = ["Pomme", "Poire", "Kiwi"];
+        VStack![spacing: 0;
+            Text("0 choisis"),
+            List![Section!["Fruits"; ForEach(fruits, |&f| Text(f).id(f.to_lowercase()))].footer("3 fruits")]
+                .list_style(ListStyle::Inset),
+        ]
+    }));
+    for s in [&mut vk, &mut rs] {
+        s.resize(Size::new(300.0, 300.0), 1.0);
+        s.frame();
+    }
+    same(&vk, &rs);
+    // Clic sur Poire, puis Maj + clic sur Kiwi : deux choisis.
+    let rows = vk.rects_of("ListRow");
+    click(&mut vk, rows[1].center());
+    vk.handle(InputEvent::Key {
+        key: veka_foundation::Key::Character('x'),
+        modifiers: veka_foundation::Modifiers::SHIFT,
+        pressed: false,
+        repeat: false,
+    });
+    click(&mut vk, rows[2].center());
+    assert!(vk.texts().contains(&"2 choisis".to_string()), "{:?}", vk.texts());
+    // Suppr les efface.
+    vk.handle(InputEvent::Key {
+        key: veka_foundation::Key::Delete,
+        modifiers: veka_foundation::Modifiers::NONE,
+        pressed: true,
+        repeat: false,
+    });
+    vk.frame();
+    let t = vk.texts();
+    assert!(
+        t.contains(&"Pomme".to_string()) && !t.contains(&"Kiwi".to_string()),
+        "{t:?}"
+    );
+    assert!(
+        t.contains(&"1 fruits".to_string()) && t.contains(&"0 choisis".to_string()),
+        "{t:?}"
+    );
+}
+
+const CONTACTS: &str = include_str!("../examples/vk/contacts.vk");
+
+#[path = "../examples/contacts.rs"]
+#[allow(dead_code)]
+mod contacts_rs;
+
+/// L'exemple `contacts` : le `.vk` dessine comme le Rust, au départ, après une sélection, Suppr et une
+/// recherche.
+#[test]
+fn contacts_meme_dessin_que_rust() {
+    let p = program(CONTACTS);
+    let mut vk = Surface::new(p.view("Contacts"));
+    let mut rs = Surface::new(component(contacts_rs::vue));
+    for s in [&mut vk, &mut rs] {
+        s.resize(Size::new(420.0, 640.0), 2.0);
+        s.frame();
+    }
+    same(&vk, &rs);
+    assert!(
+        vk.texts().contains(&"100000 contacts, 0 choisis".to_string()),
+        "{:?}",
+        vk.texts()
+    );
+    assert!(vk.nodes_created() < 1500, "{} nœuds", vk.nodes_created());
+    let t0 = std::time::Instant::now();
+    for s in [&mut vk, &mut rs] {
+        let rows = s.rects_of("ListRow");
+        click(s, rows[1].center());
+        s.handle(InputEvent::Key {
+            key: veka_foundation::Key::Character('x'),
+            modifiers: veka_foundation::Modifiers::SHIFT,
+            pressed: false,
+            repeat: false,
+        });
+        click(s, rows[3].center());
+        s.handle(InputEvent::Key {
+            key: veka_foundation::Key::Character('x'),
+            modifiers: veka_foundation::Modifiers::NONE,
+            pressed: false,
+            repeat: false,
+        });
+    }
+    same(&vk, &rs);
+    assert!(
+        vk.texts().contains(&"100000 contacts, 3 choisis".to_string()),
+        "{:?}",
+        vk.texts()
+    );
+    for s in [&mut vk, &mut rs] {
+        s.handle(InputEvent::Key {
+            key: veka_foundation::Key::Delete,
+            modifiers: veka_foundation::Modifiers::NONE,
+            pressed: true,
+            repeat: false,
+        });
+        s.frame();
+    }
+    same(&vk, &rs);
+    assert!(
+        vk.texts().contains(&"99997 contacts, 0 choisis".to_string()),
+        "{:?}",
+        vk.texts()
+    );
+    for s in [&mut vk, &mut rs] {
+        let champ = s.rects_of("TextField")[0].center();
+        click(s, champ);
+        for c in "mar".chars() {
+            s.handle(InputEvent::Char(c));
+        }
+        s.frame();
+    }
+    same(&vk, &rs);
+    let t = vk.texts();
+    // Marchand, Martin (et rien d'autre) : 2 000 contacts.
+    assert!(t.contains(&"2000 contacts, 0 choisis".to_string()), "{t:?}");
+    assert!(
+        t.contains(&"M".to_string()) && !t.contains(&"A".to_string()),
+        "{t:?}"
+    );
+    eprintln!("contacts : {:?} pour les deux", t0.elapsed());
+}

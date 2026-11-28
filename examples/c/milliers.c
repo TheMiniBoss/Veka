@@ -52,7 +52,7 @@ static VekaElement *ligne(VekaContext *cx, size_t i, void *user) {
     }
     VekaElement *morceaux[] = {
         veka_frame(veka_fill_paint(veka_circle(), veka_token("Blue", VEKA_HIERARCHY_PRIMARY)), 20, 20),
-        veka_vstack(2, textes, n),
+        veka_vstack_aligned(2, VEKA_ALIGNMENT_LEADING, textes, n),
         veka_spacer(),
     };
     return veka_id(veka_padding(veka_hstack(12, morceaux, 3), 8), (int64_t)i);
