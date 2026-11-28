@@ -408,6 +408,9 @@ typedef struct VekaParam {
   struct VekaValue value;
 } VekaParam;
 
+// Construit la ligne `index` d'un `veka_for_each`. Renvoie un élément (consommé par Veka).
+typedef struct VekaElement *(*VekaRowFn)(struct VekaContext *cx, size_t index, void *user);
+
 // Reçoit un `emit` qu'aucune vue du fichier n'écoute. `value` n'est valable que pendant l'appel
 // (NULL pour un événement sans valeur).
 typedef void (*VekaVkEventFn)(const char *view,
@@ -979,6 +982,22 @@ struct VekaElement *veka_on_key_press(struct VekaElement *element,
 struct VekaElement *veka_keyboard_shortcut(struct VekaElement *element,
                                            const char *key,
                                            uint32_t modifiers);
+
+// `count` lignes construites à la demande par `row(cx, i, user)`, à mettre dans `veka_lazy_vstack` ou
+// `veka_lazy_hstack` : seules les lignes proches de la zone visible sont construites, au moment où elles
+// vont se voir. `user` doit rester valide tant que la vue existe.
+struct VekaElement *veka_for_each(size_t count,
+                                  VekaRowFn row,
+                                  void *user);
+
+// Pile verticale paresseuse : dans une `veka_scroll_view`, seules les lignes proches de la zone visible
+// sont construites. Les `count` éléments (des vues ou des `veka_for_each`) sont consommés.
+struct VekaElement *veka_lazy_vstack(float spacing,
+                                     struct VekaElement *const *items,
+                                     size_t count);
+
+// Pile horizontale paresseuse. Les `count` éléments sont consommés.
+struct VekaElement *veka_lazy_hstack(float spacing, struct VekaElement *const *items, size_t count);
 
 // Une vue qui défile : `axes` est `VEKA_SCROLL_VERTICAL`, `VEKA_SCROLL_HORIZONTAL` ou les deux.
 // `content` est consommé.

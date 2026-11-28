@@ -77,6 +77,6 @@ pub mod prelude {
         Theme, Token, UnitPoint, View, Weight, WindowAction, WindowControl, WindowInfo, component,
     };
     pub use crate::{Animation, Curve, Edge, Keyframe, Timeline, TimelineState, Transition, with_animation};
-    pub use crate::{HStack, ScrollView, VStack, ZStack};
+    pub use crate::{HStack, LazyHStack, LazyVStack, ScrollView, VStack, ZStack};
     pub use veka_foundation::{Key as KeyEquivalent, Modifiers, ScrollPhase, Vector};
 }

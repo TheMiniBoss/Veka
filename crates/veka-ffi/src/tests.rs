@@ -950,3 +950,47 @@ mod editeur {
         assert!(s.texts().contains(&"a\nb".to_string()), "{:?}", s.texts());
     }
 }
+
+mod paresseux {
+    use super::*;
+
+    unsafe extern "C" fn ligne(_cx: *mut VekaContext, i: usize, _user: *mut c_void) -> *mut VekaElement {
+        let t = std::ffi::CString::new(format!("Ligne {i}")).unwrap();
+        unsafe { veka_frame(veka_text(t.as_ptr()), 200.0, 40.0) }
+    }
+
+    unsafe extern "C" fn body(_cx: *mut VekaContext, _user: *mut c_void) -> *mut VekaElement {
+        unsafe {
+            let items = [veka_for_each(100_000, Some(ligne), std::ptr::null_mut())];
+            veka_scroll_view(
+                VEKA_SCROLL_VERTICAL,
+                veka_lazy_vstack(0.0, items.as_ptr(), items.len()),
+            )
+        }
+    }
+
+    #[test]
+    fn lazy_vstack_en_c() {
+        let mut s = Surface::new(component(app::window_view(
+            None,
+            Some(body),
+            std::ptr::null_mut(),
+        )));
+        s.resize(Size::new(300.0, 200.0), 1.0);
+        s.frame();
+        let n = s.texts().iter().filter(|t| t.starts_with("Ligne")).count();
+        assert!(n > 0 && n <= 20, "{n} lignes construites");
+        s.handle(InputEvent::Key {
+            key: veka_foundation::Key::End,
+            modifiers: veka_foundation::Modifiers::NONE,
+            pressed: true,
+            repeat: false,
+        });
+        let mut t = 1.0;
+        for _ in 0..90 {
+            t += 1.0 / 60.0;
+            s.frame_at(veka_foundation::Instant::from_nanos((t * 1e9) as u64));
+        }
+        assert!(s.texts().contains(&"Ligne 99999".to_string()), "{:?}", s.texts());
+    }
+}

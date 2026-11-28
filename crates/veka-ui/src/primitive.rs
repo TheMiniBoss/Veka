@@ -147,6 +147,18 @@ pub trait Primitive: Any {
         false
     }
 
+    /// Ce primitive crée ses enfants lui-même pendant le layout (`LazyVStack`) : la réconciliation ne
+    /// les touche pas.
+    fn manages_children(&self) -> bool {
+        false
+    }
+
+    /// Où serait l'enfant d'identité `key` s'il n'est pas encore construit (une ligne d'une
+    /// `LazyVStack` hors de la vue), en coordonnées de la fenêtre. Sert à `scroll_to`.
+    fn find_key(&self, _state: &dyn Any, _rect: Rect, _key: &crate::element::Key) -> Option<Rect> {
+        None
+    }
+
     /// La partie du nœud que les `ScrollView` du dessus doivent montrer quand il prend le focus ou
     /// demande [`EventResult::reveal`] : le curseur d'un `TextEditor`. `None` : tout le nœud.
     fn reveal_rect(&self, _state: &dyn Any, _rect: Rect) -> Option<Rect> {
@@ -207,6 +219,59 @@ impl LayoutCx<'_> {
 
     pub fn place(&mut self, child: NodeId, rect: Rect) {
         crate::tree::place(self.tree, self.text, child, rect);
+    }
+
+    /// Crée un enfant (à la fin de la liste) avec son environnement : pour les primitives qui gèrent
+    /// leurs enfants ([`Primitive::manages_children`]).
+    pub(crate) fn insert_child(&mut self, element: crate::element::Element) -> NodeId {
+        let id = self.tree.insert(element, Some(self.node));
+        let env = self.tree.nodes[self.node].env.clone();
+        self.tree.resolve_env(id, &env);
+        id
+    }
+
+    /// Met un enfant à jour avec un nouvel élément ; s'il n'est plus du même type, il est remplacé
+    /// (le nouvel identifiant est renvoyé).
+    pub(crate) fn update_child(&mut self, child: NodeId, element: crate::element::Element) -> NodeId {
+        if self.tree.same_type(child, &element) {
+            self.tree.update_node(child, element);
+            let env = self.tree.nodes[self.node].env.clone();
+            self.tree.resolve_env(child, &env);
+            child
+        } else {
+            self.tree.remove(child);
+            self.insert_child(element)
+        }
+    }
+
+    /// Supprime un enfant tout de suite, sans transition.
+    pub(crate) fn remove_child(&mut self, child: NodeId) {
+        self.tree.remove(child);
+    }
+
+    /// Remplace la liste des enfants (dans l'ordre d'affichage).
+    pub(crate) fn set_children(&mut self, children: Vec<NodeId>) {
+        self.tree.nodes[self.node].children = children;
+    }
+
+    /// La vue qui défile au-dessus de ce nœud : son état, pour lire la zone visible ou corriger le
+    /// décalage.
+    pub(crate) fn scroll_ancestor(&mut self) -> Option<&mut crate::views::ScrollState> {
+        let mut n = self.tree.nodes[self.node].parent;
+        while let Some(id) = n {
+            n = self.tree.nodes[id].parent;
+            if self.tree.nodes[id].state.is::<crate::views::ScrollState>() {
+                return self.tree.nodes[id]
+                    .state
+                    .downcast_mut::<crate::views::ScrollState>();
+            }
+        }
+        None
+    }
+
+    /// Demande un autre passage de layout (une mesure a changé ce que le parent avait prévu).
+    pub(crate) fn request_relayout(&mut self) {
+        self.tree.relayout = true;
     }
 
     /// L'état du nœud et le système de texte, ensemble.

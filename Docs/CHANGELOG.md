@@ -2,6 +2,21 @@
 
 Le plus récent en premier.
 
+## Étape 11 — listes longues
+
+### Défilement paresseux (PR X)
+- `LazyVStack![ForEach(0..100_000, |&i| ligne(i))]` et `LazyHStack` : dans une `ScrollView`, seules les lignes
+  proches de la zone visible (une vue de marge de chaque côté) sont construites ; les autres n'ont ni nœud ni
+  état.
+- Hauteurs variables : une ligne jamais vue est estimée (moyenne des lignes mesurées), puis corrigée en
+  arrivant, sans faire sauter ce qui est à l'écran (la `ScrollView` suit).
+- `ForEach(données, |d| …)` en Rust ; une ligne garde son identité par `.id(…)`, sinon par sa place.
+- `proxy.scroll_to(id)` va aussi à une ligne pas encore construite ; Fin suit le bout de la liste.
+- `Primitive::manages_children` et `find_key` (un primitive qui crée ses enfants pendant le layout).
+- `.vk` : `LazyVStack { ForEach(0..<100000) { i in … } }`, dont chaque ligne est évaluée à la demande.
+- C : `veka_lazy_vstack`, `veka_lazy_hstack` et `veka_for_each(count, row, user)`.
+- Exemple `milliers` en Rust, en `.vk` (même dessin, testé) et en C. Mesure : 0,43 ms par image en défilant.
+
 ## Étape 10 — défilement et texte sur plusieurs lignes
 
 ### Défilement (PR V)

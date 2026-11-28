@@ -589,6 +589,15 @@ fn stack(axis: Axis, params: &Params, children: Vec<Element>) -> Element {
     )
 }
 
+fn lazy(axis: Axis, params: &Params, children: Vec<Element>) -> Element {
+    views::lazy_stack(
+        axis,
+        params.number("spacing"),
+        alignment(params),
+        children.into_iter().map(views::ForEach::from_child).collect(),
+    )
+}
+
 fn one(children: Vec<Element>) -> Element {
     children
         .into_iter()
@@ -615,6 +624,22 @@ fn builtin_entries() -> Vec<Entry> {
             children: Many,
             doc: "pile horizontale",
             build: |p, c| stack(Axis::Horizontal, p, c),
+        },
+        Entry {
+            name: "LazyVStack",
+            kind: Primitive,
+            params: STACK_PARAMS,
+            children: Many,
+            doc: "pile verticale paresseuse : dans une `ScrollView`, seules les lignes proches de la vue sont construites",
+            build: |p, c| lazy(Axis::Vertical, p, c),
+        },
+        Entry {
+            name: "LazyHStack",
+            kind: Primitive,
+            params: STACK_PARAMS,
+            children: Many,
+            doc: "pile horizontale paresseuse",
+            build: |p, c| lazy(Axis::Horizontal, p, c),
         },
         Entry {
             name: "ZStack",

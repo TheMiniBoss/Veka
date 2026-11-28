@@ -553,3 +553,84 @@ fn liste_meme_dessin_que_rust() {
     let e = vk.rects_of("TextEditor")[0];
     assert!(e.height() >= 40.0, "deux lignes : {e:?}");
 }
+
+/// `LazyVStack` en `.vk` : le `ForEach` n'est pas déroulé, seules les lignes visibles sont évaluées.
+#[test]
+fn lazy_vstack_en_vk() {
+    let p = program(
+        r#"
+view Longue {
+    ScrollView {
+        LazyVStack(spacing: 0) {
+            Text("En-tête")
+                .frame(280, 40)
+            ForEach(0..<100000) { i in
+                Text("Ligne \(i)")
+                    .frame(280, 40)
+            }
+        }
+    }
+}
+"#,
+    );
+    let mut vk = Surface::new(p.view("Longue"));
+    let mut rs = Surface::new(component(|| {
+        ScrollView![LazyVStack![spacing: 0;
+            Text("En-tête").frame(280, 40),
+            ForEach(0..100_000, |&i| Text(format!("Ligne {i}")).frame(280, 40)),
+        ]]
+    }));
+    for s in [&mut vk, &mut rs] {
+        s.resize(Size::new(300.0, 200.0), 1.0);
+        s.frame();
+    }
+    same(&vk, &rs);
+    assert!(vk.nodes_created() < 300, "{} nœuds", vk.nodes_created());
+    for s in [&mut vk, &mut rs] {
+        s.handle(InputEvent::Key {
+            key: veka_foundation::Key::End,
+            modifiers: veka_foundation::Modifiers::NONE,
+            pressed: true,
+            repeat: false,
+        });
+        let mut t = 1.0;
+        for _ in 0..90 {
+            t += 1.0 / 60.0;
+            s.frame_at(veka_foundation::Instant::from_nanos((t * 1e9) as u64));
+        }
+    }
+    same(&vk, &rs);
+    assert!(vk.texts().contains(&"Ligne 99999".to_string()));
+}
+
+const MILLIERS: &str = include_str!("../examples/vk/milliers.vk");
+
+#[path = "../examples/milliers.rs"]
+#[allow(dead_code)]
+mod milliers_rs;
+
+/// L'exemple `milliers` : le `.vk` dessine comme le Rust, au départ et après « Ligne 50 000 ».
+#[test]
+fn milliers_meme_dessin_que_rust() {
+    let p = program(MILLIERS);
+    let mut vk = Surface::new(p.view("Milliers"));
+    let mut rs = Surface::new(component(milliers_rs::vue));
+    for s in [&mut vk, &mut rs] {
+        s.resize(Size::new(480.0, 640.0), 2.0);
+        s.frame();
+    }
+    same(&vk, &rs);
+    assert!(vk.nodes_created() < 1000, "{} nœuds", vk.nodes_created());
+    for s in [&mut vk, &mut rs] {
+        let b = s.rects_of("Button")[1].center();
+        click(s, b);
+        s.frame();
+        s.frame();
+    }
+    same(&vk, &rs);
+    assert!(
+        vk.texts().contains(&"Ligne 50000".to_string()),
+        "{:?}",
+        vk.texts()
+    );
+}

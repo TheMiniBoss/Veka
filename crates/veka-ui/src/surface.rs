@@ -405,13 +405,15 @@ impl Surface {
             );
             tree::place(&mut self.tree, &mut self.text, self.root, rect);
             crate::anim::after_layout(&mut self.tree, self.root, spec, now);
-            self.needs_layout = false;
+            // Une `LazyVStack` a pu mesurer des lignes nouvelles : un tour de plus.
+            self.needs_layout = std::mem::take(&mut self.tree.relayout);
             self.needs_paint = true;
             self.revalidate_pointer();
             self.update_regions();
             self.update_preferred_scheme();
         }
         self.scroll_frame(now);
+        self.needs_layout |= std::mem::take(&mut self.tree.relayout);
         if self.needs_paint {
             self.list.clear();
             tree::paint(&self.tree, &mut self.list, self.root);
@@ -1097,6 +1099,16 @@ impl Surface {
                 .into_iter()
                 .find(|&n| self.tree.nodes[n].key.as_ref() == Some(&req.key))
             else {
+                // Une ligne pas encore construite (`LazyVStack`) : on va là où elle sera.
+                let lazy = self.live_nodes(self.root).into_iter().find_map(|n| {
+                    let node = &self.tree.nodes[n];
+                    node.prim
+                        .find_key(node.state.as_ref(), node.layout_rect, &req.key)
+                        .map(|r| (n, r))
+                });
+                if let Some((n, r)) = lazy {
+                    self.reveal_from(n, r, req.anchor, req.animated);
+                }
                 continue;
             };
             self.reveal(target, req.anchor, req.animated);

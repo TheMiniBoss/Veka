@@ -153,6 +153,8 @@ struct AxisState {
     view: f32,
     /// Taille du contenu sur cet axe.
     content: f32,
+    /// Fin : le glissement suit le bout du contenu, même s'il s'allonge en route (`LazyVStack`).
+    to_end: bool,
 }
 
 impl AxisState {
@@ -289,6 +291,7 @@ impl AxisState {
 
     /// Va vers `target` en douceur (molette, clavier), depuis le mouvement en cours.
     fn glide_by(&mut self, delta: f32, bounce: bool) {
+        self.to_end = false;
         let from = match self.motion {
             Motion::Glide { target, .. } => target,
             _ => self.pos,
@@ -357,6 +360,31 @@ impl ScrollState {
 
     fn component(v: Vector, i: usize) -> f32 {
         if i == 0 { v.x } else { v.y }
+    }
+
+    /// La zone visible, en coordonnées de la fenêtre (au dernier placement).
+    pub(crate) fn viewport(&self) -> Rect {
+        self.viewport
+    }
+
+    /// Le contenu a grandi (ou rapetissé) de `delta` avant la zone visible, sur l'axe `i` (0 : x, 1 : y) :
+    /// le décalage suit pour que rien ne saute à l'écran (une `LazyVStack` qui mesure ses lignes).
+    pub(crate) fn shift(&mut self, i: usize, delta: f32) {
+        let a = &mut self.axes[i];
+        a.pos += delta;
+        a.content += delta;
+        a.max = (a.max + delta).max(0.0);
+        match &mut a.motion {
+            Motion::Glide { target, .. } => *target += delta,
+            Motion::Drag { raw } => *raw += delta,
+            Motion::Spring { target } if *target > 0.0 => *target += delta,
+            _ => {}
+        }
+        if i == 0 {
+            self.placed.x += delta;
+        } else {
+            self.placed.y += delta;
+        }
     }
 
     /// Va vers ce décalage : animé (ressort) ou tout de suite.
@@ -550,6 +578,12 @@ impl Primitive for ScrollViewPrim {
                 } else {
                     0.0
                 };
+                if a.to_end {
+                    match &mut a.motion {
+                        Motion::Glide { target, .. } => *target = a.max,
+                        _ => a.to_end = false,
+                    }
+                }
                 // Le contenu a rapetissé : on reste dans les bords (sauf pendant un mouvement).
                 if !a.moving() && a.over() != 0.0 {
                     a.pos = a.clamp(a.pos);
@@ -859,6 +893,7 @@ impl Primitive for ScrollViewPrim {
         };
         let idle = !a.moving();
         a.glide_by(delta, false);
+        a.to_end = event.key == KeyCode::End;
         if idle {
             st.last_tick = Some(now);
         }
