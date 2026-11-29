@@ -54,7 +54,7 @@ struct Inner {
 fn compile(
     source: &str,
     schema: &Rc<Schema>,
-    loader: Option<&Loader>,
+    loader: Option<&Rc<Loader>>,
 ) -> (Rc<Shared>, Vec<Diagnostic>, Vec<String>) {
     let (mut module, mut errors) = parse(source);
     crate::imports::resolve_aliases(&mut module);
@@ -115,6 +115,8 @@ fn compile(
         module: Rc::new(module),
         schema: schema.clone(),
         themes,
+        loader: loader.cloned(),
+        sources: RefCell::default(),
     };
     (Rc::new(shared), errors, imported)
 }
@@ -143,7 +145,7 @@ impl Program {
 
     fn build(source: &str, schema: Schema, loader: Option<Rc<Loader>>) -> Self {
         let schema = Rc::new(schema);
-        let (shared, errors, imports) = compile(source, &schema, loader.as_deref());
+        let (shared, errors, imports) = compile(source, &schema, loader.as_ref());
         Self {
             inner: Rc::new(Inner {
                 shared: RefCell::new(shared),
@@ -172,7 +174,7 @@ impl Program {
     /// Remplace le fichier. S'il est faux, l'ancien reste affiché et ses erreurs sont rendues.
     /// Les états gardent leurs valeurs (retrouvés par nom) ; les nouveaux prennent la leur.
     pub fn reload(&self, source: &str) -> Result<(), Vec<Diagnostic>> {
-        let (shared, errors, imports) = compile(source, &self.inner.schema, self.inner.loader.as_deref());
+        let (shared, errors, imports) = compile(source, &self.inner.schema, self.inner.loader.as_ref());
         *self.inner.errors.borrow_mut() = errors.clone();
         *self.inner.imports.borrow_mut() = imports;
         if errors.iter().any(Diagnostic::is_error) {
@@ -218,9 +220,16 @@ impl Program {
         self.inner.errors.borrow().clone()
     }
 
-    /// Les fichiers importés au dernier chargement (à surveiller pour le rechargement à chaud).
+    /// Les fichiers importés au dernier chargement, et ceux lus par `source(…)` depuis (à surveiller
+    /// pour le rechargement à chaud).
     pub fn imports(&self) -> Vec<String> {
-        self.inner.imports.borrow().clone()
+        let mut all = self.inner.imports.borrow().clone();
+        for p in self.inner.shared.borrow().sources.borrow().keys() {
+            if !all.contains(p) {
+                all.push(p.clone());
+            }
+        }
+        all
     }
 
     /// La dernière erreur d'une action, effacée à la lecture.

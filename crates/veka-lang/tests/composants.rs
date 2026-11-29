@@ -366,3 +366,43 @@ view A {
         p.errors()
     );
 }
+
+#[test]
+fn source_lit_un_fichier() {
+    let fichiers = Rc::new(RefCell::new(std::collections::HashMap::from([(
+        "verre.vk".to_string(),
+        "view Verre {}\n".to_string(),
+    )])));
+    let f = fichiers.clone();
+    let src = r#"
+view A {
+    @State var nom = "verre.vk"
+    VStack {
+        Text(source(nom).trimmed())
+        Text("\(source("verre.vk").count) car.")
+    }
+}
+"#;
+    let p = Program::with_loader(src, Schema::builtin(), move |path| {
+        f.borrow().get(path).cloned().ok_or_else(|| "absent".to_string())
+    });
+    assert!(p.errors().is_empty(), "{:?}", p.errors());
+    let mut s = surface(p.view("A"));
+    assert_eq!(s.texts(), ["view Verre {}", "14 car."]);
+    assert_eq!(p.imports(), ["verre.vk"]);
+
+    // Le texte est relu au rechargement.
+    fichiers.borrow_mut().insert("verre.vk".into(), "view Verre { }\n".into());
+    p.reload(src).unwrap();
+    s.frame();
+    assert_eq!(s.texts(), ["view Verre { }", "15 car."]);
+
+    // Un fichier absent : l'erreur le dit.
+    let p = Program::with_loader(
+        "view A {\n    Text(source(\"rien.vk\"))\n}\n",
+        Schema::builtin(),
+        |_| Err("absent".to_string()),
+    );
+    let s = surface(p.view("A"));
+    assert!(s.texts().iter().any(|t| t.contains("rien.vk")), "{:?}", s.texts());
+}
