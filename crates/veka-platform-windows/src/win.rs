@@ -986,6 +986,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
                     position,
                     button: MouseButton::Primary,
                     pressed,
+                    modifiers: modifiers(),
                 });
             }
             WM_MOUSEMOVE => {
@@ -1115,6 +1116,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
                     position: point(lparam, scale),
                     button,
                     pressed,
+                    modifiers: modifiers(),
                 });
             }
         }

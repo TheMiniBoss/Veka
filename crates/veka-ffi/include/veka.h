@@ -197,6 +197,22 @@ typedef enum VekaWindowControl {
   VEKA_WINDOW_CONTROL_FULLSCREEN,
 } VekaWindowControl;
 
+// L'alignement des enfants d'une pile sur l'axe croisé (pour une pile horizontale : `Leading` est le
+// haut et `Trailing` le bas).
+typedef enum VekaAlignment {
+  VEKA_ALIGNMENT_LEADING,
+  VEKA_ALIGNMENT_CENTER,
+  VEKA_ALIGNMENT_TRAILING,
+} VekaAlignment;
+
+// L'apparence des listes.
+typedef enum VekaListStyle {
+  // Les lignes d'un bord à l'autre (par défaut).
+  VEKA_LIST_STYLE_PLAIN,
+  // Chaque section dans un groupe aux coins arrondis.
+  VEKA_LIST_STYLE_INSET,
+} VekaListStyle;
+
 // Les barres de défilement.
 typedef enum VekaScrollIndicators {
   // Pendant le défilement et au survol.
@@ -410,6 +426,9 @@ typedef struct VekaParam {
 
 // Construit la ligne `index` d'un `veka_for_each`. Renvoie un élément (consommé par Veka).
 typedef struct VekaElement *(*VekaRowFn)(struct VekaContext *cx, size_t index, void *user);
+
+// Reçoit les identités des lignes à effacer (`count` entiers, valides pendant l'appel).
+typedef void (*VekaDeleteFn)(struct VekaContext *cx, const int64_t *ids, size_t count, void *user);
 
 // Reçoit un `emit` qu'aucune vue du fichier n'écoute. `value` n'est valable que pendant l'appel
 // (NULL pour un événement sans valeur).
@@ -998,6 +1017,44 @@ struct VekaElement *veka_lazy_vstack(float spacing,
 
 // Pile horizontale paresseuse. Les `count` éléments sont consommés.
 struct VekaElement *veka_lazy_hstack(float spacing, struct VekaElement *const *items, size_t count);
+
+// Pile verticale dont les enfants sont alignés à gauche, au centre ou à droite. Les `count` éléments
+// sont consommés.
+struct VekaElement *veka_vstack_aligned(float spacing,
+                                        enum VekaAlignment alignment,
+                                        struct VekaElement *const *items,
+                                        size_t count);
+
+// Pile horizontale dont les enfants sont alignés en haut, au centre ou en bas. Les `count` éléments
+// sont consommés.
+struct VekaElement *veka_hstack_aligned(float spacing,
+                                        enum VekaAlignment alignment,
+                                        struct VekaElement *const *items,
+                                        size_t count);
+
+// Une liste qui défile et ne construit que les lignes visibles, avec des filets entre les lignes.
+// `selection` est un état entier (ou NULL : pas de sélection) qui vaut l'identité de la ligne choisie
+// (son `veka_id`, sinon sa place), ou -1 quand rien n'est choisi. Les `count` éléments (des
+// `veka_for_each`, des `veka_section` ou des vues) sont consommés.
+struct VekaElement *veka_list(struct VekaState *selection,
+                              struct VekaElement *const *items,
+                              size_t count);
+
+// Une section de `veka_list` : un titre au-dessus des lignes et un texte en dessous (NULL : aucun).
+// Les `count` éléments sont consommés.
+struct VekaElement *veka_section(const char *header,
+                                 const char *footer,
+                                 struct VekaElement *const *items,
+                                 size_t count);
+
+// Le style des listes du sous-arbre.
+struct VekaElement *veka_list_style(struct VekaElement *element, enum VekaListStyle style);
+
+// Suppr (ou ⌫) dans une liste du sous-arbre appelle `callback` avec les identités des lignes choisies,
+// dans l'ordre. Les lignes identifiées par un texte (en `.vk`) ne sont pas passées.
+struct VekaElement *veka_on_delete(struct VekaElement *element,
+                                   VekaDeleteFn callback,
+                                   void *user);
 
 // Une vue qui défile : `axes` est `VEKA_SCROLL_VERTICAL`, `VEKA_SCROLL_HORIZONTAL` ou les deux.
 // `content` est consommé.

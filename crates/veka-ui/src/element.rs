@@ -14,6 +14,11 @@ pub enum Key {
     Str(Rc<str>),
 }
 
+impl From<String> for Key {
+    fn from(v: String) -> Self {
+        Key::Str(v.into())
+    }
+}
 impl From<i64> for Key {
     fn from(v: i64) -> Self {
         Key::Int(v)
@@ -117,6 +122,11 @@ impl Element {
         let mut e = Element::new(prim, vec![self]);
         e.key = key;
         e
+    }
+
+    /// La vue a une identité (`.id(…)`).
+    pub fn has_id(&self) -> bool {
+        self.key.is_some()
     }
 
     /// Identité explicite parmi les frères.

@@ -43,6 +43,8 @@ pub enum Value {
     Transition(Transition),
     /// Un état lu et écrit par la vue (`$nom` en `.vk`), comme un `Binding` de SwiftUI (étape 9).
     Binding(Binding),
+    /// Un tableau de valeurs simples (la sélection multiple d'une `List`).
+    Array(Rc<[Value]>),
 }
 
 /// Un état lu et écrit par une vue (`.focused($focus)`, `TextField(text: $nom)`), sous forme de valeurs
@@ -416,6 +418,7 @@ fn type_matches(ty: ValueType, v: &Value) -> bool {
 /// Les valeurs de `.scrollIndicators`.
 const SCROLL_INDICATORS: &[&str] = &["automatic", "visible", "hidden", "never"];
 /// Les valeurs de `.scrollBounceBehavior`.
+const LIST_STYLES: &[&str] = &["plain", "inset", "insetGrouped"];
 const SCROLL_BOUNCES: &[&str] = &["always", "automatic", "basedOnSize", "never"];
 
 /// Les styles de `.textFieldStyle`.
@@ -640,6 +643,48 @@ fn builtin_entries() -> Vec<Entry> {
             children: Many,
             doc: "pile horizontale paresseuse",
             build: |p, c| lazy(Axis::Horizontal, p, c),
+        },
+        Entry {
+            name: "List",
+            kind: Primitive,
+            children: Many,
+            doc: "liste qui défile, ne construit que les lignes visibles : `List(selection: $choix) { Section(\"Fruits\") { ForEach(…) { … } } }` ; un tableau donne une sélection multiple, un nombre ou un texte une seule ligne (`-1` ou `\"\"` : rien)",
+            params: const {
+                &[p(
+                    "selection",
+                    ValueType::Binding,
+                    false,
+                    "état de la ligne choisie (son `.id`, sinon sa place)",
+                )]
+            },
+            build: |p, c| {
+                let selection = p
+                    .binding("selection")
+                    .map_or(views::ListSelection::None, views::ListSelection::from_binding);
+                views::list(selection, views::list_parts_from_children(c))
+            },
+        },
+        Entry {
+            name: "Section",
+            kind: Primitive,
+            children: Many,
+            doc: "section d'une `List`, avec un titre et un pied",
+            params: const {
+                &[
+                    p("header", ValueType::String, false, "titre au-dessus des lignes"),
+                    p("footer", ValueType::String, false, "texte sous les lignes"),
+                ]
+            },
+            build: |p, c| {
+                let mut s = views::Section(
+                    p.string("header").unwrap_or_default(),
+                    c.into_iter().map(views::ForEach::from_child).collect(),
+                );
+                if let Some(f) = p.string("footer") {
+                    s = s.footer(f);
+                }
+                s.into_element()
+            },
         },
         Entry {
             name: "ZStack",
@@ -1281,6 +1326,20 @@ fn builtin_entries() -> Vec<Entry> {
                     _ => views::ScrollIndicators::Automatic,
                 };
                 one(c).scroll_indicators(v)
+            },
+        },
+        Entry {
+            name: "listStyle",
+            kind: Modifier,
+            children: One,
+            doc: "apparence des listes : `.plain` (par défaut) ou `.inset` (groupes aux coins arrondis)",
+            params: const { &[p("style", ValueType::Enum(LIST_STYLES), true, "style")] },
+            build: |p, c| {
+                let v = match p.enumeration("style") {
+                    Some("inset" | "insetGrouped") => views::ListStyle::Inset,
+                    _ => views::ListStyle::Plain,
+                };
+                one(c).list_style(v)
             },
         },
         Entry {

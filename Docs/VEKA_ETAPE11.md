@@ -89,6 +89,14 @@ List(selection: $choisi) {
     - Fin suit le bout de la liste même s'il s'allonge en route (les lignes du bas sont mesurées en
       arrivant).
 - **PR Y, `List`** : sections, styles, sélection, suppression, exemple `contacts`.
+  - Fait. Écarts :
+    - deux styles pour commencer, `.plain` et `.inset` (`.insetGrouped` est pris pour `.inset`) ;
+    - en `.vk`, la sélection vaut `-1` ou `""` quand rien n'est choisi (le langage n'a pas de `nil`) ;
+    - `.onDelete` reçoit les identités des lignes choisies (pas leurs places, comme `IndexSet` dans SwiftUI),
+      car une sélection peut couvrir plusieurs sections ; `remove(ids:)` les enlève d'un tableau en `.vk` ;
+    - en C, la sélection est d'une seule ligne (un état entier) ;
+    - les fonctions de tableaux et de textes du `.vk` (`filter`, `lowercased`…, prévues avec les manques du
+      hub) sont arrivées ici, pour la recherche de `contacts`.
 
 ## 6. Choix à valider
 

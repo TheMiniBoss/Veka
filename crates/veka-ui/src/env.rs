@@ -124,6 +124,10 @@ pub struct Environment {
     pub scroll_disabled: bool,
     /// `.scroll_bounce` : les bords élastiques.
     pub scroll_bounce: crate::views::ScrollBounce,
+    /// `.list_style` : l'apparence des listes.
+    pub list_style: crate::views::ListStyle,
+    /// `.on_delete` : l'action des listes à l'appui sur Suppr.
+    pub on_delete: Option<crate::views::OnDelete>,
 }
 
 /// Qualité des effets qui lisent l'arrière-plan (flou, verre).
@@ -161,6 +165,8 @@ impl Default for Environment {
             scroll_indicators: crate::views::ScrollIndicators::Automatic,
             scroll_disabled: false,
             scroll_bounce: crate::views::ScrollBounce::Always,
+            list_style: crate::views::ListStyle::Plain,
+            on_delete: None,
         }
     }
 }

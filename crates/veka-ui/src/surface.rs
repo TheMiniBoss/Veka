@@ -41,6 +41,8 @@ pub enum InputEvent {
     },
     /// Le pointeur a quitté la fenêtre.
     PointerLeft,
+    /// Les touches de modification tenues ont changé (l'hôte l'envoie avant un clic).
+    Modifiers(veka_foundation::Modifiers),
     /// Une touche appuyée ou relâchée (étape 9).
     Key {
         key: veka_foundation::Key,
@@ -124,6 +126,8 @@ pub struct Surface {
     regions_changed: bool,
     /// L'heure de la dernière image, en secondes (donnée par l'hôte, voir `frame_at`).
     now: f64,
+    /// Les touches de modification tenues (lues aux derniers événements du clavier).
+    modifiers: veka_foundation::Modifiers,
     /// Les vues `.on_animation_end` dont le sous-arbre s'animait à l'image précédente.
     animating_watchers: Vec<NodeId>,
     /// Vrai une fois que l'hôte a donné l'heure (`frame_at`) : avant, les timelines n'avancent pas.
@@ -189,6 +193,7 @@ impl Surface {
             scroll_latch: None,
             reveal_focus: false,
             reveal_cursor: None,
+            modifiers: veka_foundation::Modifiers::NONE,
         }
     }
 
@@ -545,6 +550,13 @@ impl Surface {
                 {
                     self.captured = Some(h);
                 }
+                // La vue qui prend le focus apprend aussi le clic quand il tombe sur un de ses enfants
+                // (une `List` choisit la ligne cliquée).
+                if let Some(t) = target
+                    && hit != Some(t)
+                {
+                    self.send(t, PointerEvent::Down { position }, &mut actions);
+                }
             }
             InputEvent::PointerUp {
                 position,
@@ -574,6 +586,12 @@ impl Surface {
                     self.send(old, PointerEvent::Leave, &mut actions);
                 }
             }
+            InputEvent::Key {
+                modifiers,
+                pressed: false,
+                ..
+            } => self.modifiers = modifiers,
+            InputEvent::Modifiers(m) => self.modifiers = m,
             InputEvent::Key {
                 key,
                 modifiers,
@@ -687,6 +705,7 @@ impl Surface {
                 focused,
                 env: &env,
                 now: self.now,
+                modifiers: self.modifiers,
             },
             event,
         );
@@ -813,6 +832,7 @@ impl Surface {
                 focused: true,
                 env: &env,
                 now: self.now,
+                modifiers: self.modifiers,
             },
             input,
         );
@@ -939,6 +959,7 @@ impl Surface {
 
     /// Une touche appuyée : la vue qui a le focus et ses parents, puis Tab, puis les raccourcis.
     fn key_down(&mut self, event: KeyEvent, actions: &mut Vec<crate::Action>) {
+        self.modifiers = event.modifiers;
         let up = |from: Option<NodeId>| {
             std::iter::successors(from.filter(|&n| self.tree.nodes.contains_key(n)), |&n| {
                 self.tree.nodes[n].parent
@@ -980,6 +1001,7 @@ impl Surface {
                     focused,
                     env: &env,
                     now: self.now,
+                    modifiers: self.modifiers,
                 },
                 &event,
             );
@@ -1076,6 +1098,7 @@ impl Surface {
                     focused,
                     env: &env,
                     now: self.now,
+                    modifiers: self.modifiers,
                 },
                 &event,
             );
@@ -1144,6 +1167,7 @@ impl Surface {
                 focused: false,
                 env: &env,
                 now,
+                modifiers: self.modifiers,
             });
             if r.moved {
                 // Seul le contenu de cette vue bouge : on ne replace que lui.

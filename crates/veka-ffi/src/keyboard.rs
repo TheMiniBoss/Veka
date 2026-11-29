@@ -97,7 +97,7 @@ fn string_binding(s: *mut VekaState) -> Result<Binding, String> {
 }
 
 /// Relie un état entier (`veka_state_new_int`) au schéma.
-fn int_binding(s: *mut VekaState) -> Result<Binding, String> {
+pub(crate) fn int_binding(s: *mut VekaState) -> Result<Binding, String> {
     let state = State::<i64>::from_bits(handle(s)?);
     Ok(Binding {
         get: Rc::new(move || Value::Int(if state.is_alive() { state.get() } else { 0 })),

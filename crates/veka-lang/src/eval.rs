@@ -600,7 +600,13 @@ impl Cx {
                 args,
                 trailing,
             } => {
-                if trailing.is_some() {
+                if let Some(c) = trailing {
+                    if let ExprKind::Member { recv, name } = &callee.kind
+                        && args.is_empty()
+                    {
+                        let r = self.eval(recv)?;
+                        return self.closure_method(r, name, c, span);
+                    }
                     return Err(err(span, "une fermeture `{ }` n'a pas de valeur ici"));
                 }
                 let mut vals = ArgVals::new();
@@ -667,6 +673,99 @@ impl Cx {
                 }
             }
         })
+    }
+
+    /// `tableau.filter { x in … }`, `.map`, `.first(where:)`… : la fermeture est évaluée pour chaque élément.
+    fn closure_method(&self, r: Val, name: &str, c: &Closure, span: Span) -> R<Val> {
+        let items = match r {
+            Val::Array(a) => a,
+            r => match r.items() {
+                Some(v) => Rc::new(v),
+                None => {
+                    return Err(err(
+                        span,
+                        format!("`.{name} {{ … }}` : un tableau attendu, trouvé {}", r.type_name()),
+                    ));
+                }
+            },
+        };
+        let mut cx = self.clone();
+        let mark = cx.locals.len();
+        let mut call = |v: &Val| -> R<Val> {
+            if let Some(p) = c.params.first() {
+                cx.locals.push((p.clone(), v.clone()));
+            }
+            let r = cx.closure_value(&c.body, span);
+            cx.locals.truncate(mark);
+            r
+        };
+        let test = |v: Val| {
+            v.as_bool().ok_or_else(|| {
+                err(
+                    span,
+                    format!("`.{name}` : la fermeture doit rendre `true` ou `false`"),
+                )
+            })
+        };
+        Ok(match name {
+            "filter" => {
+                let mut out = Vec::new();
+                for v in items.iter() {
+                    if test(call(v)?)? {
+                        out.push(v.clone());
+                    }
+                }
+                Val::Array(Rc::new(out))
+            }
+            "map" => Val::Array(Rc::new(items.iter().map(&mut call).collect::<R<Vec<_>>>()?)),
+            "contains" | "allSatisfy" => {
+                let all = name == "allSatisfy";
+                let mut found = all;
+                for v in items.iter() {
+                    if test(call(v)?)? != all {
+                        found = !all;
+                        break;
+                    }
+                }
+                Val::Bool(found)
+            }
+            "count" => {
+                let mut n = 0;
+                for v in items.iter() {
+                    if test(call(v)?)? {
+                        n += 1;
+                    }
+                }
+                Val::Int(n)
+            }
+            _ => {
+                return Err(err(
+                    span,
+                    format!("`.{name} {{ … }}` : inconnu (filter, map, contains, allSatisfy, count)"),
+                ));
+            }
+        })
+    }
+
+    /// La valeur d'un corps de fermeture : des `let`, puis une expression.
+    fn closure_value(&mut self, body: &[Stmt], span: Span) -> R<Val> {
+        let mut last = None;
+        for s in body {
+            match s {
+                Stmt::Let { name, value, .. } => {
+                    let v = self.eval(value)?;
+                    self.locals.push((name.clone(), v));
+                }
+                Stmt::Expr(e) => last = Some(self.eval(e)?),
+                _ => {
+                    return Err(err(
+                        span,
+                        "une fermeture de valeur ne contient que des `let` et une expression",
+                    ));
+                }
+            }
+        }
+        last.ok_or_else(|| err(span, "la fermeture ne rend pas de valeur"))
     }
 
     /// Une fonction du fichier : pure, elle ne voit que ses paramètres (et les autres fonctions).
@@ -875,32 +974,43 @@ impl Cx {
         let coll = args
             .first()
             .ok_or_else(|| err(span, "`ForEach` : une collection attendue"))?;
-        let items = self
-            .eval(&coll.value)?
-            .items()
-            .ok_or_else(|| err(coll.value.span, "`ForEach` parcourt un tableau ou une plage"))?;
+        // Une plage n'est pas copiée : la ligne `i` calcule sa valeur.
+        let items = match self.eval(&coll.value)? {
+            Val::Range(lo, hi) => Items::Range(lo, hi.max(lo)),
+            v => Items::Array(Rc::new(v.items().ok_or_else(|| {
+                err(coll.value.span, "`ForEach` parcourt un tableau ou une plage")
+            })?)),
+        };
         let count = items.len();
-        let items = Rc::new(items);
         let body = Rc::new(body.clone());
         let cx = self.clone();
         let row = move |i: usize| {
             let mut cx = cx.clone();
             if let Some(p) = body.params.first() {
-                cx.locals.push((p.clone(), items[i].clone()));
+                cx.locals.push((p.clone(), items.get(i)));
             }
             if let Some(p) = body.params.get(1) {
                 cx.locals.push((p.clone(), Val::Int(i as i64)));
             }
-            let mut out = Vec::new();
-            match cx.body_into(&body.body, &mut out) {
-                Ok(()) if out.len() == 1 => out.pop().expect("une ligne"),
-                Ok(()) => veka_ui::views::stack(veka_ui::Axis::Vertical, Some(0.0), out),
+            // Un `ForEach` dans la ligne reste paresseux (la pile met ses lignes à la suite).
+            let mut e = match cx.lazy_body(&body.body) {
+                Ok(mut out) if out.len() == 1 => out.pop().expect("une ligne"),
+                Ok(out) => veka_ui::views::stack(veka_ui::Axis::Vertical, Some(0.0), out),
                 Err(d) => {
                     let text = d.to_string();
                     crate::program::report(d);
                     veka_ui::views::Text(text)
                 }
+            };
+            // Un enregistrement avec un champ `id` donne son identité à la ligne (comme `Identifiable`).
+            if !e.has_id() {
+                match items.get(i).get("id") {
+                    Some(Val::Int(k)) => e = e.id(k),
+                    Some(Val::Str(k)) => e = e.id(Key::Str(k)),
+                    _ => {}
+                }
             }
+            e
         };
         Ok(veka_ui::views::ForEach::from_fn(count, row).into_element())
     }
@@ -1143,6 +1253,27 @@ impl Cx {
         {
             return self.build(entry, args, trailing, vec![child], span);
         }
+        if name == "onDelete" {
+            let c = trailing.ok_or_else(|| err(span, "`.onDelete { ids in … }` : la fermeture manque"))?;
+            let cx = self.clone();
+            let body = Rc::new(c.clone());
+            return Ok(child.on_delete(move |keys| {
+                let mut cx = cx.clone();
+                let ids: Vec<Val> = keys
+                    .into_iter()
+                    .map(|k| match k {
+                        Key::Int(i) => Val::Int(i),
+                        Key::Str(s) => Val::Str(s),
+                    })
+                    .collect();
+                if let Some(p) = body.params.first() {
+                    cx.locals.push((p.clone(), Val::Array(Rc::new(ids))));
+                }
+                if let Err(d) = cx.exec(&body.body) {
+                    crate::program::report(d);
+                }
+            }));
+        }
         if name == "id" {
             let a = args
                 .first()
@@ -1169,7 +1300,10 @@ impl Cx {
                     .map(|e| e.name);
                 Err(err(
                     span,
-                    format!("modifier `.{name}` inconnu{}", suggest(name, mods.chain(["id"]))),
+                    format!(
+                        "modifier `.{name}` inconnu{}",
+                        suggest(name, mods.chain(["id", "onDelete"]))
+                    ),
                 ))
             }
         }
@@ -1297,7 +1431,7 @@ impl Cx {
                 Some(p) => {
                     params = params.with_static(p.name, Value::Action(self.action(c)));
                 }
-                None if entry.name == "LazyVStack" || entry.name == "LazyHStack" => {
+                None if matches!(entry.name, "LazyVStack" | "LazyHStack" | "List" | "Section") => {
                     children = self.lazy_body(&c.body)?;
                 }
                 None if entry.children == Children::Many && entry.kind == EntryKind::Primitive => {
@@ -1527,7 +1661,7 @@ fn mutate(v: Val, method: &str, args: &[(Option<String>, Val)]) -> Result<Val, S
                     }
                     a.insert(i, pos(0).ok_or("`insert` : une valeur attendue")?);
                 }
-                "remove" => {
+                "remove" if !args.iter().any(|(l, _)| l.as_deref() == Some("ids")) => {
                     let i = at()?;
                     if i >= a.len() {
                         return Err(format!(
@@ -1546,6 +1680,14 @@ fn mutate(v: Val, method: &str, args: &[(Option<String>, Val)]) -> Result<Val, S
                     }
                 }
                 "removeAll" => a.clear(),
+                // Les éléments dont la valeur (ou le champ `id`) est dans `ids` (avec `.onDelete`).
+                "remove" if args.iter().any(|(l, _)| l.as_deref() == Some("ids")) => {
+                    let ids = match args.iter().find(|(l, _)| l.as_deref() == Some("ids")) {
+                        Some((_, Val::Array(ids))) => ids.clone(),
+                        _ => return Err("`remove(ids:)` : un tableau d'identifiants attendu".into()),
+                    };
+                    a.retain(|v| !ids.contains(&v.get("id").unwrap_or_else(|| v.clone())));
+                }
                 m => {
                     return Err(format!(
                         "`{m}` : inconnu sur un tableau (append, insert, remove, removeLast…)"
@@ -1626,9 +1768,77 @@ fn member(r: &Val, name: &str, args: Option<Vec<(Option<String>, Val)>>) -> Resu
                 .ok_or("`contains` : une valeur attendue")?;
             Ok(Val::Bool(a.contains(&x)))
         }
+        Val::Array(a) if name == "sorted" && args.as_ref().is_none_or(|v| v.is_empty()) => {
+            let mut v = (**a).clone();
+            v.sort_by(compare);
+            Ok(Val::Array(Rc::new(v)))
+        }
+        Val::Array(a) if name == "reversed" && args.as_ref().is_none_or(|v| v.is_empty()) => {
+            Ok(Val::Array(Rc::new(a.iter().rev().cloned().collect())))
+        }
+        Val::Str(s)
+            if args.as_ref().is_some_and(|v| v.is_empty())
+                && matches!(name, "lowercased" | "uppercased" | "trimmed") =>
+        {
+            Ok(Val::Str(Rc::from(match name {
+                "lowercased" => s.to_lowercase(),
+                "uppercased" => s.to_uppercase(),
+                _ => s.trim().to_owned(),
+            })))
+        }
+        Val::Str(s) if matches!(name, "contains" | "hasPrefix" | "hasSuffix") => {
+            let x = match args.and_then(|v| v.into_iter().next()).map(|(_, v)| v) {
+                Some(Val::Str(x)) => x,
+                _ => return Err(format!("`{name}` : un texte attendu")),
+            };
+            Ok(Val::Bool(match name {
+                "contains" => s.contains(&*x),
+                "hasPrefix" => s.starts_with(&*x),
+                _ => s.ends_with(&*x),
+            }))
+        }
+        Val::Str(s) if name == "first" && args.is_none() => Ok(Val::Str(Rc::from(
+            s.chars().next().map(String::from).unwrap_or_default(),
+        ))),
         Val::Str(s) if name == "count" && args.is_none() => Ok(Val::Int(s.chars().count() as i64)),
         Val::Str(s) if name == "isEmpty" && args.is_none() => Ok(Val::Bool(s.is_empty())),
         v => Err(format!("`.{name}` : inconnu sur un {}", v.type_name())),
+    }
+}
+
+/// Les valeurs d'un `ForEach` paresseux.
+enum Items {
+    Range(i64, i64),
+    Array(Rc<Vec<Val>>),
+}
+
+impl Items {
+    fn len(&self) -> usize {
+        match self {
+            Items::Range(lo, hi) => (hi - lo) as usize,
+            Items::Array(a) => a.len(),
+        }
+    }
+
+    fn get(&self, i: usize) -> Val {
+        match self {
+            Items::Range(lo, _) => Val::Int(lo + i as i64),
+            Items::Array(a) => a[i].clone(),
+        }
+    }
+}
+
+/// L'ordre de `sorted()` : nombres, puis textes (sans tenir compte des majuscules ni des accents en premier).
+fn compare(a: &Val, b: &Val) -> std::cmp::Ordering {
+    use std::cmp::Ordering;
+    match (a, b) {
+        (Val::Str(x), Val::Str(y)) => x.to_lowercase().cmp(&y.to_lowercase()).then_with(|| x.cmp(y)),
+        _ => match (a.as_f64(), b.as_f64()) {
+            (Some(x), Some(y)) => x.partial_cmp(&y).unwrap_or(Ordering::Equal),
+            (Some(_), None) => Ordering::Less,
+            (None, Some(_)) => Ordering::Greater,
+            _ => a.to_string().cmp(&b.to_string()),
+        },
     }
 }
 
@@ -2185,7 +2395,7 @@ fn check_view_expr(e: &Expr, module: &Module, schema: &Schema, out: &mut Vec<Dia
             }
             ExprKind::Member { recv, name } => {
                 check_view_expr(recv, module, schema, out);
-                if matches!(name.as_str(), "id" | "on" | "onTimelineEvent") {
+                if matches!(name.as_str(), "id" | "on" | "onTimelineEvent" | "onDelete") {
                     return;
                 }
                 match schema.get(name) {

@@ -993,4 +993,76 @@ mod paresseux {
         }
         assert!(s.texts().contains(&"Ligne 99999".to_string()), "{:?}", s.texts());
     }
+
+    thread_local! {
+        static CHOIX: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+        static EFFACES: std::cell::RefCell<Vec<i64>> = const { std::cell::RefCell::new(Vec::new()) };
+    }
+
+    unsafe extern "C" fn fruit(_cx: *mut VekaContext, i: usize, _user: *mut c_void) -> *mut VekaElement {
+        let t = std::ffi::CString::new(["Pomme", "Poire", "Kiwi"][i]).unwrap();
+        unsafe { veka_id(veka_text(t.as_ptr()), 10 + i as i64) }
+    }
+
+    unsafe extern "C" fn efface(_cx: *mut VekaContext, ids: *const i64, n: usize, _u: *mut c_void) {
+        let ids = unsafe { std::slice::from_raw_parts(ids, n) };
+        EFFACES.with(|e| e.borrow_mut().extend_from_slice(ids));
+    }
+
+    unsafe extern "C" fn liste(cx: *mut VekaContext, _user: *mut c_void) -> *mut VekaElement {
+        unsafe {
+            let choix = veka_state_new_int(cx, -1);
+            CHOIX.with(|c| c.set(choix as usize));
+            let rows = [veka_for_each(3, Some(fruit), std::ptr::null_mut())];
+            let sections = [veka_section(
+                c"Fruits".as_ptr(),
+                c"3 fruits".as_ptr(),
+                rows.as_ptr(),
+                1,
+            )];
+            let l = veka_list(choix, sections.as_ptr(), 1);
+            veka_on_delete(
+                veka_list_style(l, VekaListStyle::Inset),
+                Some(efface),
+                std::ptr::null_mut(),
+            )
+        }
+    }
+
+    #[test]
+    fn list_en_c() {
+        let mut s = Surface::new(component(app::window_view(
+            None,
+            Some(liste),
+            std::ptr::null_mut(),
+        )));
+        s.resize(Size::new(300.0, 300.0), 1.0);
+        s.frame();
+        let t = s.texts();
+        assert!(
+            t.contains(&"Fruits".to_string()) && t.contains(&"3 fruits".to_string()),
+            "{t:?}"
+        );
+        let p = s.rects_of("ListRow")[1].center();
+        s.handle(InputEvent::PointerDown {
+            position: p,
+            button: PointerButton::Primary,
+        });
+        s.handle(InputEvent::PointerUp {
+            position: p,
+            button: PointerButton::Primary,
+        });
+        s.frame();
+        let choix = CHOIX.with(|c| c.get()) as *mut VekaState;
+        assert_eq!(veka_state_get_int(std::ptr::null_mut(), choix), 11);
+        s.handle(InputEvent::Key {
+            key: veka_foundation::Key::Delete,
+            modifiers: veka_foundation::Modifiers::NONE,
+            pressed: true,
+            repeat: false,
+        });
+        assert_eq!(EFFACES.with(|e| e.borrow().clone()), vec![11]);
+        s.frame();
+        assert_eq!(veka_state_get_int(std::ptr::null_mut(), choix), -1);
+    }
 }

@@ -708,7 +708,10 @@ impl Host {
                 position,
                 button,
                 pressed,
+                modifiers,
             } => {
+                // Les touches tenues d'abord : Maj + clic étend une sélection.
+                self.input(ctx, window, InputEvent::Modifiers(modifiers));
                 let button = match button {
                     MouseButton::Primary => PointerButton::Primary,
                     MouseButton::Secondary => PointerButton::Secondary,

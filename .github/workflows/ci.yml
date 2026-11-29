@@ -77,6 +77,7 @@ jobs:
           cargo run --example formulaire
           cargo run --example liste
           cargo run --example milliers
+          cargo run --example contacts
       - name: Exemples .vk (Windows)
         if: matrix.os == 'windows-latest'
         env:
@@ -91,6 +92,7 @@ jobs:
           cargo run --example vk -- formulaire
           cargo run --example vk -- liste
           cargo run --example vk -- milliers
+          cargo run --example vk -- contacts
       - name: Exemple C (CMake)
         run: |
           cmake -S examples/c -B build/c
@@ -145,6 +147,11 @@ jobs:
         env:
           VEKA_EXIT_AFTER_FIRST_FRAME: "1"
         run: build/c/Debug/milliers.exe
+      - name: Contacts en C (une image puis fermeture)
+        if: matrix.os == 'windows-latest'
+        env:
+          VEKA_EXIT_AFTER_FIRST_FRAME: "1"
+        run: build/c/Debug/contacts.exe
 
   core:
     name: Cœur sans OS + WebAssembly

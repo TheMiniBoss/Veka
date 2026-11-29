@@ -4,6 +4,29 @@ Le plus récent en premier.
 
 ## Étape 11 — listes longues
 
+### `List` (PR Y)
+- `List![ForEach(…)]`, `List![selection: choix; Section!["Fruits"; ForEach(…)].footer("…"), …]` : une liste
+  paresseuse dans une vue qui défile, avec un filet entre les lignes, des en-têtes et des pieds de section.
+- Sélection d'une ligne (`State<Option<Key>>`) ou de plusieurs (`State<HashSet<Key>>`) : clic, ↑ et ↓, Maj pour
+  étendre, ⌘ (Mac) ou Ctrl (Windows) pour ajouter ou retirer, Échap pour tout enlever. La ligne choisie reste
+  visible.
+- `.on_delete(|ids| …)` : Suppr (ou ⌫) passe les identités des lignes choisies. `.list_style(ListStyle::Inset)` :
+  chaque section dans un groupe aux coins arrondis.
+- Des `ForEach` dans un `ForEach` se mettent à la suite (les lignes du dedans restent paresseuses), et un
+  `ForEach` de sections donne des sections.
+- La vue qui prend le focus apprend aussi un clic sur un de ses enfants ; `EventCx::modifiers()`.
+- `.vk` : `List(selection: $choix) { ForEach(lettres) { l in Section(l, footer: "…") { … } } }` (un tableau
+  donne une sélection multiple, un nombre ou un texte une seule ligne, `-1` ou `""` : rien),
+  `.listStyle(.inset)`, `.onDelete { ids in … }`, `tableau.remove(ids:)`. Un enregistrement avec un champ `id`
+  donne son identité à sa ligne. Nouveau aussi : `filter`, `map`, `contains`, `allSatisfy` et `count` avec une
+  fermeture, `sorted()`, `reversed()`, `lowercased()`, `uppercased()`, `trimmed()`, `contains`, `hasPrefix`,
+  `hasSuffix` sur les textes.
+- C : `veka_list(sélection, …)` (un état entier, `-1` : rien), `veka_section(titre, pied, …)`,
+  `veka_list_style`, `veka_on_delete(…, rappel(ids, count))`, et les piles alignées `veka_vstack_aligned` et
+  `veka_hstack_aligned`.
+- Exemple `contacts` (100 000 contacts par lettre, recherche, sélection, Suppr) en Rust, en `.vk` (même dessin,
+  testé) et en C.
+
 ### Défilement paresseux (PR X)
 - `LazyVStack![ForEach(0..100_000, |&i| ligne(i))]` et `LazyHStack` : dans une `ScrollView`, seules les lignes
   proches de la zone visible (une vue de marge de chaque côté) sont construites ; les autres n'ont ni nœud ni

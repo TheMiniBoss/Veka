@@ -52,6 +52,8 @@ impl ForEach {
 
     /// Les lignes de plusieurs morceaux, à la suite.
     pub fn chain(parts: Vec<ForEach>) -> ForEach {
+        // Un morceau vide n'a pas de place : sans lui, chaque ligne trouve le sien.
+        let parts: Vec<ForEach> = parts.into_iter().filter(|p| p.count > 0).collect();
         if parts.len() == 1 {
             return parts.into_iter().next().expect("un morceau");
         }
@@ -272,7 +274,11 @@ impl Primitive for LazyStack {
                     last = i;
                     at += l + spacing;
                 }
-                (changed, first..(last + 1).max(first), anchor)
+                (
+                    changed,
+                    first.min(count)..(last + 1).max(first).min(count),
+                    anchor,
+                )
             })
         };
         // Les lignes construites qu'on garde, par identité.
@@ -430,8 +436,23 @@ impl ForEach {
     /// Un enfant d'une liste : ses lignes s'il porte un [`LazyRows`], sinon lui seul.
     pub fn from_child(e: Element) -> ForEach {
         match e.primitive::<LazyRows>() {
-            Some(r) => r.0.clone(),
+            Some(r) => r.0.clone().flatten(),
             None => ForEach::from(e),
         }
+    }
+
+    /// Des `ForEach` dans un `ForEach` (`ForEach(noms) { n in ForEach(…) }`) : les lignes de chacun, à la
+    /// suite. Les lignes du dehors sont construites tout de suite (il y en a peu), celles du dedans
+    /// restent paresseuses.
+    pub fn flatten(self) -> ForEach {
+        const MAX_OUTER: usize = 4096;
+        if self.count == 0 || self.count > MAX_OUTER || (self.build)(0).primitive::<LazyRows>().is_none() {
+            return self;
+        }
+        ForEach::chain(
+            (0..self.count)
+                .map(|i| ForEach::from_child((self.build)(i)))
+                .collect(),
+        )
     }
 }
