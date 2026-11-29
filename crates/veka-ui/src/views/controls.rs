@@ -968,7 +968,14 @@ impl Primitive for PickerPrim {
             };
             cx.list()
                 .fill(Shape::RoundedRectangle(CornerRadii::all(6.0)), bar, fill);
-            cx.paint_children();
+            // Le libellé, le choix courant, le chevron et le menu : les autres choix ne se dessinent pas.
+            let ch = cx.children();
+            for (i, &c) in ch.iter().enumerate() {
+                let choice = (1..ch.len().saturating_sub(2)).contains(&i);
+                if !choice || cur == Some(i - 1) {
+                    cx.paint_child(c);
+                }
+            }
             return;
         }
         cx.list()
@@ -996,7 +1003,11 @@ impl Primitive for PickerPrim {
             cx.list()
                 .fill(Shape::RoundedRectangle(CornerRadii::all(6.0)), cell, sel);
         }
-        cx.paint_children();
+        // Sans le chevron ni le menu.
+        let ch = cx.children();
+        for &c in &ch[..ch.len().saturating_sub(2)] {
+            cx.paint_child(c);
+        }
     }
 
     fn pointer(&self, cx: &mut EventCx<'_>, event: PointerEvent) -> EventResult {

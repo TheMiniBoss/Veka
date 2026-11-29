@@ -17,7 +17,7 @@ pub fn vue() -> impl View {
     let t = taille.get() as f32;
     let une = move || match forme.get() {
         1 => RoundedRectangle(8).fill(teinte.clone()).frame(t, t),
-        2 => Capsule().fill(teinte.clone()).frame(t * 1.6, t),
+        2 => Capsule().fill(teinte.clone()).frame(t * 1.4, t),
         _ => Circle().fill(teinte.clone()).frame(t, t),
     };
     let formes: Vec<Element> = if visible.get() {
@@ -28,8 +28,8 @@ pub fn vue() -> impl View {
     VStack![spacing: 12;
         Text("Contrôles").font(Font::Title),
         Toggle("Afficher les formes", visible),
-        HStack![spacing: 12; Text("Taille"), Slider(taille, 20.0..=100.0).step(5.0)],
-        Stepper(format!("Nombre : {}", nombre.get()), nombre, 1..=5),
+        HStack![spacing: 12; Text("Taille"), Slider(taille, 20.0..=80.0).step(5.0)],
+        Stepper(format!("Nombre : {}", nombre.get()), nombre, 1..=4),
         Picker("Forme", forme, [(0, "Cercle"), (1, "Carré"), (2, "Capsule")]),
         Picker("Couleur", couleur, ["Bleu", "Vert", "Orange"].map(|c| (c.to_string(), c))).picker_style(PickerStyle::Menu),
         Divider(),

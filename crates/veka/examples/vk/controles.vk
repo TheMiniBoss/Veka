@@ -16,9 +16,9 @@ view Controles {
         Toggle("Afficher les formes", isOn: $visible)
         HStack(spacing: 12) {
             Text("Taille")
-            Slider(value: $taille, in: 20.0...100.0, step: 5)
+            Slider(value: $taille, in: 20.0...80.0, step: 5)
         }
-        Stepper("Nombre : \(nombre)", value: $nombre, in: 1...5)
+        Stepper("Nombre : \(nombre)", value: $nombre, in: 1...4)
         Picker("Forme", selection: $forme) {
             Text("Cercle").tag(0)
             Text("Carré").tag(1)
@@ -41,7 +41,7 @@ view Controles {
                     } else if forme == 2 {
                         Capsule()
                             .fill(teinte)
-                            .frame(taille * 1.6, taille)
+                            .frame(taille * 1.4, taille)
                     } else {
                         Circle()
                             .fill(teinte)

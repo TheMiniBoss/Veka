@@ -346,6 +346,15 @@ impl PaintCx<'_> {
             .expect("type d'état du primitive")
     }
 
+    pub fn children(&self) -> smallvec::SmallVec<[NodeId; 4]> {
+        self.tree.nodes[self.node].children.iter().copied().collect()
+    }
+
+    /// Dessine un seul enfant (les autres restent cachés).
+    pub fn paint_child(&mut self, child: NodeId) {
+        crate::tree::paint(self.tree, self.list, child);
+    }
+
     /// Dessine les enfants. Ceux qui entrent ou sortent (transition en cours) passent au-dessus de
     /// leurs frères : une ligne qui glisse ne disparaît pas sous ses voisines.
     pub fn paint_children(&mut self) {

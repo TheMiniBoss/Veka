@@ -34,6 +34,14 @@ fn click(s: &mut Surface, p: Point) {
     s.frame();
 }
 
+fn glyph_runs(s: &Surface) -> usize {
+    s.draw_list()
+        .commands
+        .iter()
+        .filter(|c| matches!(c, veka_graphics::DrawCommand::Glyphs(_)))
+        .count()
+}
+
 fn run(s: &mut Surface, from: f64, secs: f64) {
     let mut t = from;
     while t < from + secs {
@@ -197,6 +205,8 @@ fn picker_en_menu_s_ouvre_au_dessus_et_se_ferme() {
     let picker = s.rects_of("Picker")[0];
     let bouton = Point::new(picker.max_x() - 20.0, picker.center().y);
     assert_eq!(s.rects_of("Menu")[0].width(), 0.0, "fermé");
+    // Fermé : le libellé, le choix courant et le chevron, sans les autres choix par-dessus.
+    assert_eq!(glyph_runs(&s), 4, "Taille, Moyen, ⌄ et le bouton");
     click(&mut s, bouton);
     let menu = s.rects_of("Menu")[0];
     assert!(

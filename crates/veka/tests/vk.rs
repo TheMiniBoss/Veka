@@ -843,4 +843,22 @@ fn controles_meme_dessin_que_rust() {
     }
     same(&vk, &rs);
     assert_eq!(vk.rects_of("Capsule").len(), 0);
+    // Au plus grand (4 capsules au bout de la glissière, « + » ne va pas plus loin) : la rangée tient
+    // dans la fenêtre, et les contrôles ne bougent pas.
+    let avant = vk.rects_of("Toggle")[0];
+    for s in [&mut vk, &mut rs] {
+        let tg = s.rects_of("Toggle")[0];
+        click(s, tg.center());
+        let st = s.rects_of("Stepper")[0];
+        click(s, Point::new(st.max_x() - 14.0, st.center().y));
+        s.frame();
+    }
+    same(&vk, &rs);
+    assert_eq!(vk.rects_of("Capsule").len(), 4);
+    assert_eq!(vk.rects_of("Toggle")[0], avant);
+    for s in [&vk, &rs] {
+        for c in s.rects_of("Capsule") {
+            assert!(c.x() >= 0.0 && c.max_x() <= 520.0, "{c:?}");
+        }
+    }
 }

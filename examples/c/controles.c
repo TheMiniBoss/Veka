@@ -46,7 +46,7 @@ static VekaElement *body(VekaContext *cx, void *user) {
             if (forme == 1) {
                 formes[n++] = veka_frame(veka_fill_paint(veka_rounded_rect(8), p), t, t);
             } else if (forme == 2) {
-                formes[n++] = veka_frame(veka_fill_paint(veka_capsule(), p), t * 1.6f, t);
+                formes[n++] = veka_frame(veka_fill_paint(veka_capsule(), p), t * 1.4f, t);
             } else {
                 formes[n++] = veka_frame(veka_fill_paint(veka_circle(), p), t, t);
             }
@@ -54,12 +54,12 @@ static VekaElement *body(VekaContext *cx, void *user) {
     }
     char titre[32];
     snprintf(titre, sizeof titre, "Nombre : %lld", (long long)nombre);
-    VekaElement *taille[] = {veka_text("Taille"), veka_slider(r->taille, 20, 100, 5)};
+    VekaElement *taille[] = {veka_text("Taille"), veka_slider(r->taille, 20, 80, 5)};
     VekaElement *vue[] = {
         veka_font(veka_text("Contrôles"), VEKA_FONT_TITLE),
         veka_toggle("Afficher les formes", r->visible),
         veka_hstack(12, taille, 2),
-        veka_stepper(titre, r->nombre, 1, 5, 1),
+        veka_stepper(titre, r->nombre, 1, 4, 1),
         veka_picker("Forme", r->forme, FORMES, 3, VEKA_PICKER_STYLE_SEGMENTED),
         veka_picker("Couleur", r->couleur, COULEURS, 3, VEKA_PICKER_STYLE_MENU),
         veka_divider(),
