@@ -1606,6 +1606,14 @@ fn builtin_entries() -> Vec<Entry> {
             },
         },
         Entry {
+            name: "readOnly",
+            kind: Modifier,
+            children: One,
+            doc: "champs de texte du sous-arbre en lecture seule : le texte se sélectionne et se copie, sans se modifier",
+            params: const { &[p("readOnly", ValueType::Bool, false, "vrai par défaut")] },
+            build: |p, c| one(c).read_only(p.bool("readOnly").unwrap_or(true)),
+        },
+        Entry {
             name: "onKeyPress",
             kind: Modifier,
             children: One,

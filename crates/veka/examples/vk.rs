@@ -1,4 +1,4 @@
-//! Les exemples `.vk` : `cargo run --example vk -- compteur` (ou `colora`, `anima`, `feux`, `verre`, `fusion`, `clavier`).
+//! Les exemples `.vk` : `cargo run --example vk -- compteur` (ou `colora`, `anima`, `feux`, `verre`, `fusion`, `clavier`, `atelier`…).
 //!
 //! Modifiez le fichier `examples/vk/<nom>.vk` pendant que la fenêtre est ouverte : elle se met
 //! à jour à l'enregistrement, sans perdre ses états. Une erreur s'affiche en bandeau rouge.
@@ -20,9 +20,10 @@ fn main() {
         "milliers" => ("Milliers", Size::new(480.0, 640.0)),
         "contacts" => ("Contacts", Size::new(420.0, 640.0)),
         "controles" => ("Controles", Size::new(520.0, 520.0)),
+        "atelier" => ("Atelier", Size::new(980.0, 640.0)),
         _ => {
             eprintln!(
-                "Veka : exemple inconnu `{nom}` (compteur, colora, anima, feux, verre, fusion, clavier, formulaire, liste, milliers, contacts, controles)"
+                "Veka : exemple inconnu `{nom}` (compteur, colora, anima, feux, verre, fusion, clavier, formulaire, liste, milliers, contacts, controles, atelier)"
             );
             std::process::exit(2);
         }

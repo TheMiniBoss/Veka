@@ -1415,6 +1415,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "veka-run"
+version = "0.1.0"
+dependencies = [
+ "veka",
+]
+
+[[package]]
 name = "veka-text"
 version = "0.1.0"
 dependencies = [

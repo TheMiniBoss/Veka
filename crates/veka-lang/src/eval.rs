@@ -226,6 +226,25 @@ pub(crate) struct Shared {
     pub module: Rc<Module>,
     pub schema: Rc<Schema>,
     pub themes: HashMap<String, Arc<Theme>>,
+    /// Lit les `import` et les `source(…)`.
+    pub loader: Option<Rc<crate::program::Loader>>,
+    /// Les textes déjà lus par `source(…)` (relus au rechargement suivant).
+    pub sources: RefCell<HashMap<String, Result<Rc<str>, String>>>,
+}
+
+impl Shared {
+    /// `source("x.vk")` : le texte d'un fichier, lu par le chargeur des imports.
+    pub(crate) fn source(&self, path: &str) -> Result<Rc<str>, String> {
+        if let Some(r) = self.sources.borrow().get(path) {
+            return r.clone();
+        }
+        let r = match &self.loader {
+            Some(load) => load(path).map(Rc::from),
+            None => Err("cet hôte ne lit pas de fichiers".to_string()),
+        };
+        self.sources.borrow_mut().insert(path.to_string(), r.clone());
+        r
+    }
 }
 
 /// Un rappel d'événement (`.on(acheter) { prix in … }`).
@@ -671,6 +690,15 @@ impl Cx {
                                 span,
                                 format!("`{n}` est une timeline : `@Timeline var x = {n}(…)`"),
                             ));
+                        }
+                        if n == "source" {
+                            return match args.as_slice() {
+                                [(None, Val::Str(path))] => shared
+                                    .source(path)
+                                    .map(Val::Str)
+                                    .map_err(|m| err(span, format!("`source(\"{path}\")` : {m}"))),
+                                _ => Err(err(span, "`source(\"fichier.vk\")` : un chemin attendu")),
+                            };
                         }
                         builtin(n, &args).map_err(|m| {
                             if m.starts_with("fonction `") {
@@ -1353,6 +1381,10 @@ impl Cx {
                 ),
             ));
         }
+        if name == "VkPreview" {
+            let vals = self.args(args)?;
+            return crate::program::preview(&shared, &vals, cache).map_err(|m| err(span, m));
+        }
         if name == "Slot" {
             let Some(slot) = slot_name_args(args) else {
                 return Err(err(span, "`Slot(nom)` : le nom d'un `@Slot` attendu"));
@@ -1861,7 +1893,7 @@ fn compare(a: &Val, b: &Val) -> std::cmp::Ordering {
 const BUILTINS: &[&str] = &[
     "sin", "cos", "tan", "asin", "acos", "atan", "atan2", "sqrt", "pow", "exp", "log", "floor", "ceil",
     "round", "abs", "min", "max", "clamp", "lerp", "random", "len", "format", "rgb", "rgba", "token",
-    "String", "Int", "Float",
+    "String", "Int", "Float", "source",
 ];
 
 /// `random(graine)` : un nombre de 0 à 1, toujours le même pour la même graine (SplitMix64).
@@ -2119,6 +2151,8 @@ pub(crate) fn themes(module: &Module, schema: &Rc<Schema>) -> (HashMap<String, A
                     module: Rc::new(Module::default()),
                     schema: schema.clone(),
                     themes: out.clone(),
+                    loader: None,
+                    sources: RefCell::default(),
                 }),
                 Rc::new(Host::default()),
                 Rc::new(|_, _| veka_ui::views::Text("")),
@@ -2360,7 +2394,9 @@ fn check_view_expr(e: &Expr, module: &Module, schema: &Schema, out: &mut Vec<Dia
             }
         }
     };
-    let known = |name: &str| name == "Slot" || module.view(name).is_some() || schema.get(name).is_some();
+    let known = |name: &str| {
+        name == "Slot" || name == "VkPreview" || module.view(name).is_some() || schema.get(name).is_some()
+    };
     let unknown = |name: &str, span: Span, out: &mut Vec<Diagnostic>| {
         let views = module.views().map(|v| v.name.as_str());
         let prims = schema

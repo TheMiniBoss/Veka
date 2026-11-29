@@ -73,6 +73,22 @@ pub enum EditOp<'a> {
     ClearCompose,
 }
 
+impl EditOp<'_> {
+    /// L'opération change le texte (une lecture seule l'ignore).
+    pub fn modifies(&self) -> bool {
+        matches!(
+            self,
+            EditOp::Insert(_)
+                | EditOp::Backspace
+                | EditOp::Delete
+                | EditOp::BackspaceWord
+                | EditOp::DeleteWord
+                | EditOp::Compose { .. }
+                | EditOp::FinishCompose
+        )
+    }
+}
+
 /// Ce qu'il faut pour dessiner un [`EditBuffer`], en coordonnées du texte.
 #[derive(Clone, Debug, Default)]
 pub struct EditView {

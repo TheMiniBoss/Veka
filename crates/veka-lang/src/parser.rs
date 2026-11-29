@@ -209,7 +209,13 @@ impl Parser {
                         }
                     }
                 }
-                Ok(ImportDecl { path, span })
+                let alias = if self.is_ident("as") {
+                    self.bump();
+                    Some(self.ident("le nom de l'import")?)
+                } else {
+                    None
+                };
+                Ok(ImportDecl { path, alias, span })
             }
             _ => Err(self.unexpected("un chemin entre guillemets")),
         }

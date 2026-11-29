@@ -174,3 +174,26 @@ fn composition_ime() {
     s.frame();
     assert_eq!(etat.get().unwrap().get(), "日本");
 }
+
+#[test]
+fn le_double_clic_choisit_le_mot() {
+    let (mut s, etat) = formulaire(false, Rc::default());
+    let r = champ(&s, "TextField");
+    click(&mut s, r.center());
+    type_text(&mut s, "un deux");
+    // Le mot « un », au début du champ.
+    let p = Point::new(r.x() + 10.0, r.center().y);
+    s.frame_at(veka_foundation::Instant::from_nanos(5_000_000_000));
+    click(&mut s, p);
+    s.frame_at(veka_foundation::Instant::from_nanos(5_200_000_000));
+    click(&mut s, p);
+    type_text(&mut s, "trois");
+    assert_eq!(etat.get().unwrap().get(), "trois deux");
+    // Deux clics trop espacés : seulement le curseur.
+    s.frame_at(veka_foundation::Instant::from_nanos(9_000_000_000));
+    click(&mut s, p);
+    s.frame_at(veka_foundation::Instant::from_nanos(10_000_000_000));
+    click(&mut s, p);
+    type_text(&mut s, "x");
+    assert_ne!(etat.get().unwrap().get(), "x deux");
+}

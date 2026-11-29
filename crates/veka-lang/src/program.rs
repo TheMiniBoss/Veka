@@ -54,16 +54,24 @@ struct Inner {
 fn compile(
     source: &str,
     schema: &Rc<Schema>,
-    loader: Option<&Loader>,
+    loader: Option<&Rc<Loader>>,
 ) -> (Rc<Shared>, Vec<Diagnostic>, Vec<String>) {
     let (mut module, mut errors) = parse(source);
+    crate::imports::resolve_aliases(&mut module);
     let mut imported = Vec::new();
-    let mut todo: Vec<(String, crate::Span)> = module.imports().map(|i| (i.path.clone(), i.span)).collect();
-    while let Some((path, at)) = todo.pop() {
-        if imported.contains(&path) {
+    let mut done: Vec<(String, Option<String>)> = Vec::new();
+    let mut todo: Vec<(String, Option<String>, crate::Span)> = module
+        .imports()
+        .map(|i| (i.path.clone(), i.alias.clone(), i.span))
+        .collect();
+    while let Some((path, alias, at)) = todo.pop() {
+        if done.iter().any(|(p, a)| *p == path && *a == alias) {
             continue;
         }
-        imported.push(path.clone());
+        done.push((path.clone(), alias.clone()));
+        if !imported.contains(&path) {
+            imported.push(path.clone());
+        }
         let Some(load) = loader else {
             errors.push(Diagnostic::error(
                 at,
@@ -73,12 +81,16 @@ fn compile(
         };
         match load(&path) {
             Ok(text) => {
-                let (m, e) = parse(&text);
+                let (mut m, e) = parse(&text);
                 errors.extend(e.into_iter().map(|d| Diagnostic {
                     message: format!("{path} : {}", d.message),
                     ..d
                 }));
-                todo.extend(m.imports().map(|i| (i.path.clone(), at)));
+                todo.extend(m.imports().map(|i| (i.path.clone(), i.alias.clone(), at)));
+                crate::imports::resolve_aliases(&mut m);
+                if let Some(a) = &alias {
+                    crate::imports::prefix(&mut m, a);
+                }
                 // Le fichier principal l'emporte sur un nom importé.
                 for item in m.items {
                     let clash = match &item {
@@ -103,6 +115,8 @@ fn compile(
         module: Rc::new(module),
         schema: schema.clone(),
         themes,
+        loader: loader.cloned(),
+        sources: RefCell::default(),
     };
     (Rc::new(shared), errors, imported)
 }
@@ -130,8 +144,11 @@ impl Program {
     }
 
     fn build(source: &str, schema: Schema, loader: Option<Rc<Loader>>) -> Self {
-        let schema = Rc::new(schema);
-        let (shared, errors, imports) = compile(source, &schema, loader.as_deref());
+        Self::build_rc(source, Rc::new(schema), loader)
+    }
+
+    fn build_rc(source: &str, schema: Rc<Schema>, loader: Option<Rc<Loader>>) -> Self {
+        let (shared, errors, imports) = compile(source, &schema, loader.as_ref());
         Self {
             inner: Rc::new(Inner {
                 shared: RefCell::new(shared),
@@ -160,7 +177,7 @@ impl Program {
     /// Remplace le fichier. S'il est faux, l'ancien reste affiché et ses erreurs sont rendues.
     /// Les états gardent leurs valeurs (retrouvés par nom) ; les nouveaux prennent la leur.
     pub fn reload(&self, source: &str) -> Result<(), Vec<Diagnostic>> {
-        let (shared, errors, imports) = compile(source, &self.inner.schema, self.inner.loader.as_deref());
+        let (shared, errors, imports) = compile(source, &self.inner.schema, self.inner.loader.as_ref());
         *self.inner.errors.borrow_mut() = errors.clone();
         *self.inner.imports.borrow_mut() = imports;
         if errors.iter().any(Diagnostic::is_error) {
@@ -206,9 +223,16 @@ impl Program {
         self.inner.errors.borrow().clone()
     }
 
-    /// Les fichiers importés au dernier chargement (à surveiller pour le rechargement à chaud).
+    /// Les fichiers importés au dernier chargement, et ceux lus par `source(…)` depuis (à surveiller
+    /// pour le rechargement à chaud).
     pub fn imports(&self) -> Vec<String> {
-        self.inner.imports.borrow().clone()
+        let mut all = self.inner.imports.borrow().clone();
+        for p in self.inner.shared.borrow().sources.borrow().keys() {
+            if !all.contains(p) {
+                all.push(p.clone());
+            }
+        }
+        all
     }
 
     /// La dernière erreur d'une action, effacée à la lecture.
@@ -442,6 +466,104 @@ fn body(mut cx: Cx, decl: &ViewDecl) -> Element {
 }
 
 /// Ce qu'affiche une vue fausse : son erreur, en rouge.
+/// Ce que garde un `VkPreview` : le fichier compilé, le texte et la vue qu'il a, ses erreurs.
+pub(crate) struct Preview {
+    program: Program,
+    source: Rc<str>,
+    view: Rc<str>,
+    errors: Vec<String>,
+}
+
+/// `VkPreview(source: code, view: "Verre", params: { … })` : compile le texte et affiche la vue. Un texte
+/// faux affiche ses erreurs en bandeau par-dessus le dernier aperçu valide (les états sont gardés).
+pub(crate) fn preview(
+    shared: &Shared,
+    args: &[(Option<String>, Val)],
+    cache: &crate::ast::Cache,
+) -> Result<Element, String> {
+    let arg = |name: &str| {
+        args.iter()
+            .find(|(l, _)| l.as_deref() == Some(name))
+            .map(|(_, v)| v)
+    };
+    if let Some((Some(l), _)) = args
+        .iter()
+        .find(|(l, _)| !matches!(l.as_deref(), Some("source" | "view" | "params")))
+    {
+        return Err(format!(
+            "`VkPreview` n'a pas de paramètre `{l}` (source, view, params)"
+        ));
+    }
+    let Some(Val::Str(source)) = arg("source") else {
+        return Err("`VkPreview(source: texte, view: \"Vue\")` : le texte `.vk` manque".into());
+    };
+    let Some(Val::Str(view)) = arg("view") else {
+        return Err("`VkPreview(source: texte, view: \"Vue\")` : le nom de la vue manque".into());
+    };
+    let params: Vec<(String, Val)> = match arg("params") {
+        None => Vec::new(),
+        Some(Val::Record(r)) => r.iter().map(|(k, v)| (k.to_string(), v.clone())).collect(),
+        Some(v) => {
+            return Err(format!(
+                "`VkPreview` : `params` attend un enregistrement, trouvé {}",
+                v.type_name()
+            ));
+        }
+    };
+    let messages = |e: &[Diagnostic]| -> Vec<String> {
+        e.iter()
+            .filter(|d| d.is_error())
+            .map(ToString::to_string)
+            .collect()
+    };
+    let mut slot = cache.preview.borrow_mut();
+    match slot.as_mut() {
+        Some(p) if p.view == *view => {
+            if p.source != *source {
+                p.source = source.clone();
+                p.errors = match p.program.reload(source) {
+                    Ok(()) => Vec::new(),
+                    Err(e) => messages(&e),
+                };
+            }
+        }
+        _ => {
+            let program = Program::build_rc(source, shared.schema.clone(), shared.loader.clone());
+            let errors = messages(&program.errors());
+            *slot = Some(Preview {
+                program,
+                source: source.clone(),
+                view: view.clone(),
+                errors,
+            });
+        }
+    }
+    let p = slot.as_ref().expect("posé juste avant");
+    let shown = p.program.view_with_params(view, params);
+    let lines: Vec<Element> = p
+        .errors
+        .iter()
+        .take(5)
+        .map(|e| {
+            views::Text(e.clone())
+                .font(veka_ui::Font::Footnote)
+                .foreground(Color::White)
+        })
+        .collect();
+    let texte = views::stack(veka_ui::Axis::Vertical, Some(4.0), lines);
+    let bandeau = views::stack(veka_ui::Axis::Horizontal, Some(0.0), vec![texte, views::Spacer()])
+        .padding(8)
+        .background(Color::Red);
+    // Toujours la même forme d'arbre : l'aperçu garde ses états quand le bandeau paraît.
+    let dessus = if p.errors.is_empty() {
+        Vec::new()
+    } else {
+        vec![bandeau, views::Spacer()]
+    };
+    let dessus = views::stack(veka_ui::Axis::Vertical, Some(0.0), dessus);
+    Ok(views::stack(veka_ui::Axis::Depth, None, vec![shown, dessus]))
+}
+
 pub(crate) fn error_element(msg: &str) -> Element {
     views::Text(msg.to_string())
         .foreground(Color::White)

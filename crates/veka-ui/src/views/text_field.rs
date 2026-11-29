@@ -23,6 +23,8 @@ const IDEAL_WIDTH: f32 = 180.0;
 const EDITOR_PADDING: Insets = Insets::new(6.0, 8.0, 6.0, 8.0);
 /// Taille idéale d'un `TextEditor` (quand le parent ne propose rien).
 const EDITOR_IDEAL: Size = Size::new(240.0, 120.0);
+/// Le temps entre deux appuis d'un double-clic (secondes).
+const DOUBLE_CLICK: f64 = 0.5;
 /// Annulations gardées.
 const UNDO_DEPTH: usize = 100;
 
@@ -66,6 +68,8 @@ pub struct TextFieldState {
     typing: bool,
     /// La largeur où les lignes se coupent (`TextEditor`).
     wrap: Option<f32>,
+    /// Le dernier appui (instant, point) : un deuxième appui proche choisit le mot.
+    last_down: Option<(f64, Point)>,
 }
 
 impl TextFieldState {
@@ -123,10 +127,14 @@ impl TextFieldPrim {
     fn edit(&self, cx: &mut EventCx<'_>, ops: &[EditOp<'_>], typing: bool) -> Option<Action> {
         let style = self.style(cx.env());
         let secure = self.secure;
+        let read_only = cx.env().text_read_only;
         let (st, text) = cx.state_and_text::<TextFieldState>();
         let b = st.buffer(&style, secure);
         let before = (b.text(), b.selection());
         for op in ops {
+            if read_only && op.modifies() {
+                continue;
+            }
             b.apply(text, *op);
         }
         let after = b.text();
@@ -153,6 +161,9 @@ impl TextFieldPrim {
 
     /// Annule (ou refait) la dernière modification.
     fn undo(&self, cx: &mut EventCx<'_>, redo: bool) -> Option<Action> {
+        if cx.env().text_read_only {
+            return None;
+        }
         let style = self.style(cx.env());
         let secure = self.secure;
         let (st, text) = cx.state_and_text::<TextFieldState>();
@@ -315,7 +326,11 @@ impl Primitive for TextFieldPrim {
                 .translate(veka_foundation::Vector::new(origin.x, origin.y));
             list.fill(Shape::Rectangle, line, env.text_style().color);
         }
-        if focused && let Some(c) = view.cursor {
+        // En lecture seule, pas de curseur : seulement la sélection.
+        if focused
+            && !env.text_read_only
+            && let Some(c) = view.cursor
+        {
             let accent = env.color(&Token::TextFieldAccent.into());
             list.fill(
                 Shape::Rectangle,
@@ -355,9 +370,24 @@ impl TextFieldPrim {
     fn pointer_inner(&self, cx: &mut EventCx<'_>, event: PointerEvent) -> EventResult {
         match event {
             PointerEvent::Down { position } => {
+                let now = cx.now();
                 let p = Self::text_point(cx.state::<TextFieldState>(), position);
-                let a = self.edit(cx, &[EditOp::MoveTo(p)], false);
-                cx.state::<TextFieldState>().dragging = true;
+                let st = cx.state::<TextFieldState>();
+                // Double-clic : le mot sous le pointeur (pas pour un champ secret).
+                let double = !self.secure
+                    && st.last_down.is_some_and(|(t, at)| {
+                        now - t <= DOUBLE_CLICK
+                            && (at.x - position.x).abs() <= 4.0
+                            && (at.y - position.y).abs() <= 4.0
+                    });
+                st.last_down = if double { None } else { Some((now, position)) };
+                st.dragging = !double;
+                let op = if double {
+                    EditOp::SelectWordAt(p)
+                } else {
+                    EditOp::MoveTo(p)
+                };
+                let a = self.edit(cx, &[op], false);
                 result(true, a)
             }
             PointerEvent::Move { position, .. } if cx.state::<TextFieldState>().dragging => {
@@ -629,6 +659,7 @@ impl Primitive for EditorFrame {
 pub enum FieldEnv {
     OnSubmit(Action),
     Plain(bool),
+    ReadOnly(bool),
 }
 
 impl Primitive for FieldEnv {
@@ -636,6 +667,7 @@ impl Primitive for FieldEnv {
         match self {
             FieldEnv::OnSubmit(_) => "onSubmit",
             FieldEnv::Plain(_) => "textFieldStyle",
+            FieldEnv::ReadOnly(_) => "readOnly",
         }
     }
 
@@ -643,6 +675,7 @@ impl Primitive for FieldEnv {
         match self {
             FieldEnv::OnSubmit(a) => env.on_submit = Some(a.clone()),
             FieldEnv::Plain(p) => env.text_field_plain = *p,
+            FieldEnv::ReadOnly(r) => env.text_read_only = *r,
         }
         true
     }
@@ -658,5 +691,11 @@ impl Element {
     /// arrondi (`false`, `.roundedBorder`, par défaut).
     pub fn text_field_style_plain(self, plain: bool) -> Element {
         self.wrap(FieldEnv::Plain(plain))
+    }
+
+    /// Les champs de texte du sous-arbre en lecture seule (`true`) : le texte se sélectionne et se copie
+    /// (clic, glisser, Maj + flèches, ⌘A, ⌘C), mais la frappe, le collage et les annulations ne le changent pas.
+    pub fn read_only(self, read_only: bool) -> Element {
+        self.wrap(FieldEnv::ReadOnly(read_only))
     }
 }

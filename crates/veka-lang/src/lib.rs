@@ -21,6 +21,7 @@
 
 pub mod ast;
 mod eval;
+mod imports;
 mod lexer;
 mod parser;
 mod printer;

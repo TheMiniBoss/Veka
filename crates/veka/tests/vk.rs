@@ -862,3 +862,31 @@ fn controles_meme_dessin_que_rust() {
         }
     }
 }
+
+#[test]
+fn atelier_apercu_import_nomme_et_source() {
+    let dir = format!("{}/examples/vk", env!("CARGO_MANIFEST_DIR"));
+    let src = std::fs::read_to_string(format!("{dir}/atelier.vk")).unwrap();
+    let (m, e) = parse(&src);
+    assert!(e.is_empty(), "{e:?}");
+    assert_eq!(parse(&print(&m)).0, m);
+    let p = Program::with_loader(&src, veka::ui::schema::Schema::builtin(), move |f| {
+        std::fs::read_to_string(format!("{dir}/{f}")).map_err(|e| e.to_string())
+    });
+    assert!(p.errors().is_empty(), "{:?}", p.errors());
+    let mut s = Surface::new(p.view("Atelier"));
+    s.resize(Size::new(980.0, 640.0), 1.0);
+    s.frame();
+    let t = s.texts();
+    // L'aperçu et l'import : deux compteurs.
+    assert_eq!(t.iter().filter(|x| *x == "Bonjour Veka").count(), 2, "{t:?}");
+    assert_eq!(p.imports(), ["compteur.vk"]);
+    // Le bouton de l'aperçu compte, celui de l'import aussi, chacun pour soi.
+    let boutons = s.rects_of("Button");
+    click(&mut s, boutons[1].center());
+    let t = s.texts();
+    assert!(
+        t.contains(&"Clics : 1".to_string()) && t.contains(&"Clics : 0".to_string()),
+        "{t:?}"
+    );
+}

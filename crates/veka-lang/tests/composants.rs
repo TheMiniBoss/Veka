@@ -261,6 +261,7 @@ fn import_et_rechargement() {
 fn aller_retour_des_nouvelles_formes() {
     let src = r#"
 import "a.vk"
+import "b.vk" as B
 
 func f(x: Int, y) -> Int {
     let z = x + 1
@@ -295,4 +296,204 @@ view V {
     assert!(e.is_empty(), "{e:?}\n{text}");
     assert_eq!(m, m2, "{text}");
     assert_eq!(print(&m2), text);
+}
+
+#[test]
+fn import_nomme() {
+    let fichiers = std::collections::HashMap::from([
+        (
+            "ui.vk".to_string(),
+            r#"
+import "petit.vk" as P
+
+func double(x: Int) -> Int {
+    x * 2
+}
+
+view Titre {
+    @Param var t: String = "?"
+    Text("[\(t) \(double(x: 2))]")
+}
+
+view Carte {
+    VStack {
+        Titre(t: "carte")
+        P.Puce()
+        Bas
+    }
+}
+
+view Bas {
+    Text("bas")
+}
+"#
+            .to_string(),
+        ),
+        (
+            "petit.vk".to_string(),
+            "view Puce {\n    Text(\"•\")\n}\n".to_string(),
+        ),
+    ]);
+    let src = r#"
+import "ui.vk" as UI
+
+view Titre {
+    Text("le mien")
+}
+
+view A {
+    VStack {
+        Titre
+        UI.Titre(t: "x")
+            .padding(4)
+        UI.Carte
+    }
+}
+"#;
+    let p = Program::with_loader(src, Schema::builtin(), move |path| {
+        fichiers.get(path).cloned().ok_or_else(|| "absent".to_string())
+    });
+    assert!(p.errors().is_empty(), "{:?}", p.errors());
+    let s = surface(p.view("A"));
+    assert_eq!(s.texts(), ["le mien", "[x 4]", "[carte 4]", "•", "bas"]);
+
+    // Un nom inconnu derrière le préfixe est une erreur.
+    let p = Program::with_loader(
+        "import \"ui.vk\" as UI\nview A {\n    UI.Rien()\n}\n",
+        Schema::builtin(),
+        |_| Ok("view Titre {\n    Text(\"t\")\n}\n".to_string()),
+    );
+    assert!(
+        p.errors().iter().any(|e| e.message.contains("UI.Rien")),
+        "{:?}",
+        p.errors()
+    );
+}
+
+#[test]
+fn source_lit_un_fichier() {
+    let fichiers = Rc::new(RefCell::new(std::collections::HashMap::from([(
+        "verre.vk".to_string(),
+        "view Verre {}\n".to_string(),
+    )])));
+    let f = fichiers.clone();
+    let src = r#"
+view A {
+    @State var nom = "verre.vk"
+    VStack {
+        Text(source(nom).trimmed())
+        Text("\(source("verre.vk").count) car.")
+    }
+}
+"#;
+    let p = Program::with_loader(src, Schema::builtin(), move |path| {
+        f.borrow().get(path).cloned().ok_or_else(|| "absent".to_string())
+    });
+    assert!(p.errors().is_empty(), "{:?}", p.errors());
+    let mut s = surface(p.view("A"));
+    assert_eq!(s.texts(), ["view Verre {}", "14 car."]);
+    assert_eq!(p.imports(), ["verre.vk"]);
+
+    // Le texte est relu au rechargement.
+    fichiers
+        .borrow_mut()
+        .insert("verre.vk".into(), "view Verre { }\n".into());
+    p.reload(src).unwrap();
+    s.frame();
+    assert_eq!(s.texts(), ["view Verre { }", "15 car."]);
+
+    // Un fichier absent : l'erreur le dit.
+    let p = Program::with_loader(
+        "view A {\n    Text(source(\"rien.vk\"))\n}\n",
+        Schema::builtin(),
+        |_| Err("absent".to_string()),
+    );
+    let s = surface(p.view("A"));
+    assert!(s.texts().iter().any(|t| t.contains("rien.vk")), "{:?}", s.texts());
+}
+
+#[test]
+fn le_code_d_un_fichier_en_lecture_seule() {
+    let src = r#"
+view Code {
+    @State var code = source("verre.vk")
+    TextEditor(text: $code)
+        .readOnly()
+        .frame(300, 200)
+}
+"#;
+    let p = Program::with_loader(src, Schema::builtin(), |_| Ok("view Verre {}\n".to_string()));
+    assert!(p.errors().is_empty(), "{:?}", p.errors());
+    let mut s = surface(p.view("Code"));
+    let r = s.rects_of("TextEditor")[0];
+    s.handle(InputEvent::PointerDown {
+        position: r.center(),
+        button: PointerButton::Primary,
+    });
+    s.handle(InputEvent::PointerUp {
+        position: r.center(),
+        button: PointerButton::Primary,
+    });
+    s.handle(InputEvent::Char('x'));
+    s.frame();
+    let editor = s.rects_of("TextEditor").len();
+    assert_eq!(editor, 1);
+    let p2 = ok("view A {\n    Text(\"a\").readOnly(false)\n}\n");
+    drop(p2);
+    // Le texte n'a pas changé : la vue se redessine pareil.
+    let again = surface(p.view("Code"));
+    assert_eq!(s.rects_of("TextEditor"), again.rects_of("TextEditor"));
+}
+
+#[test]
+fn vk_preview_suit_le_texte_et_garde_le_dernier_apercu_valide() {
+    let src = r#"
+view Hub {
+    @State var code = "view Verre {\n    @Param var titre: String = \"?\"\n    @State var n = 0\n    Button(\"\\(titre) \\(n)\") {\n        n += 1\n    }\n}\n"
+    VStack {
+        TextEditor(text: $code)
+            .frame(300, 120)
+        VkPreview(source: code, view: "Verre", params: { titre: "Verre" })
+    }
+}
+"#;
+    let p = ok(src);
+    let mut s = surface(p.view("Hub"));
+    assert!(s.texts().contains(&"Verre 0".to_string()), "{:?}", s.texts());
+    click_button(&mut s, 0);
+    assert!(s.texts().contains(&"Verre 1".to_string()), "{:?}", s.texts());
+
+    // Le code change (au clavier dans le hub) : l'aperçu suit et garde son état.
+    let r = s.rects_of("TextEditor")[0];
+    s.handle(InputEvent::PointerDown {
+        position: r.origin,
+        button: PointerButton::Primary,
+    });
+    s.handle(InputEvent::PointerUp {
+        position: r.origin,
+        button: PointerButton::Primary,
+    });
+    for c in "// note\n".chars() {
+        if c == '\n' {
+            s.handle(InputEvent::Key {
+                key: KeyEquivalent::Enter,
+                modifiers: Modifiers::NONE,
+                pressed: true,
+                repeat: false,
+            });
+        } else {
+            s.handle(InputEvent::Char(c));
+        }
+    }
+    s.frame();
+    s.frame();
+    assert!(s.texts().contains(&"Verre 1".to_string()), "{:?}", s.texts());
+
+    // Un code faux : un bandeau d'erreur, et le dernier aperçu reste.
+    s.handle(InputEvent::Char('}'));
+    s.frame();
+    s.frame();
+    let t = s.texts();
+    assert!(t.contains(&"Verre 1".to_string()), "{t:?}");
+    assert!(t.iter().any(|x| x.contains("attendu")), "{t:?}");
 }

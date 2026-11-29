@@ -506,6 +506,13 @@ impl Watch {
                 f.banner.set(vec![d.to_string()]);
             }
         }
+        // Un `source(…)` lu depuis le dernier passage : son fichier est surveillé aussi.
+        for f in &self.files {
+            let known = f.paths.lock().map(|p| p.len()).unwrap_or(0);
+            if f.program.imports().len() + 1 != known {
+                f.update_paths();
+            }
+        }
     }
 }
 

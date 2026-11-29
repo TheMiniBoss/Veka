@@ -1,0 +1,40 @@
+// L'atelier : le code d'un exemple, modifiable, et son aperçu qui suit chaque frappe.
+// `cargo run --example vk -- atelier`, ou `cargo run -p veka-run -- crates/veka/examples/vk/atelier.vk`.
+//
+// Un code faux affiche ses erreurs en bandeau, par-dessus le dernier aperçu valide. Le fichier
+// `compteur.vk` n'est jamais écrit : « Rétablir » le relit.
+
+import "compteur.vk" as Exemple
+
+view Atelier {
+    @State var code = source("compteur.vk")
+    @State var verrou = false
+
+    VStack(spacing: 12) {
+        HStack(spacing: 12) {
+            Text("Atelier")
+                .font(.title)
+            Spacer()
+            Toggle("Lecture seule", isOn: $verrou)
+                .frame(width: 170)
+            Button("Rétablir") {
+                code = source("compteur.vk")
+            }
+        }
+        HStack(spacing: 16) {
+            TextEditor(text: $code)
+                .readOnly(verrou)
+                .frame(width: 420)
+            VStack(spacing: 12) {
+                Text("Aperçu")
+                    .font(.headline)
+                VkPreview(source: code, view: "Compteur")
+                Divider()
+                Text("Le fichier d'origine, importé")
+                    .font(.headline)
+                Exemple.Compteur()
+            }
+        }
+    }
+    .padding(20)
+}
