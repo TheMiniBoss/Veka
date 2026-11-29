@@ -120,6 +120,8 @@ pub struct Environment {
     pub text_field_plain: bool,
     /// `.read_only` : les champs de texte se lisent, se sélectionnent et se copient, sans se modifier.
     pub text_read_only: bool,
+    /// `.code_highlighting` : le code des `TextEditor` du sous-arbre est coloré.
+    pub code_syntax: Option<crate::views::CodeSyntax>,
     /// `.scroll_indicators` : les barres des vues qui défilent.
     pub scroll_indicators: crate::views::ScrollIndicators,
     /// `.scroll_disabled` : les vues qui défilent ne bougent plus.
@@ -165,6 +167,7 @@ impl Default for Environment {
             on_submit: None,
             text_field_plain: false,
             text_read_only: false,
+            code_syntax: None,
             scroll_indicators: crate::views::ScrollIndicators::Automatic,
             scroll_disabled: false,
             scroll_bounce: crate::views::ScrollBounce::Always,

@@ -421,6 +421,7 @@ fn type_matches(ty: ValueType, v: &Value) -> bool {
 const SCROLL_INDICATORS: &[&str] = &["automatic", "visible", "hidden", "never"];
 /// Les valeurs de `.scrollBounceBehavior`.
 const PICKER_STYLES: &[&str] = &["segmented", "menu"];
+const CODE_SYNTAXES: &[&str] = &["vk", "none"];
 const LIST_STYLES: &[&str] = &["plain", "inset", "insetGrouped"];
 const SCROLL_BOUNCES: &[&str] = &["always", "automatic", "basedOnSize", "never"];
 
@@ -1603,6 +1604,20 @@ fn builtin_entries() -> Vec<Entry> {
             build: |p, c| {
                 let plain = p.enumeration("style") == Some("plain");
                 one(c).wrap(views::FieldEnv::Plain(plain))
+            },
+        },
+        Entry {
+            name: "codeHighlighting",
+            kind: Modifier,
+            children: One,
+            doc: "colore le code des `TextEditor` du sous-arbre : `.vk` (mots-clés, chaînes, nombres, commentaires…) ou `.none`",
+            params: const { &[p("syntax", ValueType::Enum(CODE_SYNTAXES), true, "langage")] },
+            build: |p, c| {
+                let syntax = match p.enumeration("syntax") {
+                    Some("vk") => Some(views::CodeSyntax::Vk),
+                    _ => Option::None,
+                };
+                one(c).code_highlighting(syntax)
             },
         },
         Entry {

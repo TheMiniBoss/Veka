@@ -185,6 +185,31 @@ pub unsafe extern "C" fn veka_text_field_plain(element: *mut VekaElement, plain:
     unsafe { modify(element, "textFieldStyle", Ok(params)) }
 }
 
+/// Le langage d'un code coloré (`veka_code_highlighting`).
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VekaCodeSyntax {
+    /// Pas de coloration.
+    None,
+    /// Le `.vk` de Veka.
+    Vk,
+}
+
+/// Le code des `TextEditor` du sous-arbre est coloré dans le langage donné.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_code_highlighting(
+    element: *mut VekaElement,
+    syntax: VekaCodeSyntax,
+) -> *mut VekaElement {
+    let name = match syntax {
+        VekaCodeSyntax::None => "none",
+        VekaCodeSyntax::Vk => "vk",
+    };
+    let params = Params::new().with("syntax", Value::Enum(Rc::from(name)));
+    // SAFETY : contrat de l'API.
+    unsafe { modify(element, "codeHighlighting", Ok(params)) }
+}
+
 /// Les champs du sous-arbre en lecture seule (`true`) : le texte se sélectionne et se copie, sans se modifier.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_read_only(element: *mut VekaElement, read_only: bool) -> *mut VekaElement {

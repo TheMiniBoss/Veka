@@ -179,6 +179,36 @@ impl TextSystem {
         convert(&layout)
     }
 
+    /// Comme [`layout`](Self::layout), avec des couleurs par plage d'octets (la coloration du code) ; les
+    /// mots trop longs se coupent n'importe où, comme dans l'éditeur.
+    pub fn layout_colored(
+        &mut self,
+        text: &str,
+        style: &TextStyle,
+        max_width: Option<f32>,
+        colors: &[(std::ops::Range<usize>, Color)],
+    ) -> TextLayout {
+        let family = style
+            .family
+            .clone()
+            .unwrap_or_else(|| self.default_family.clone());
+        let mut builder = self.layout.ranged_builder(&mut self.fonts, text, 1.0, false);
+        builder.push_default(StyleProperty::FontFamily(FontFamily::named(&family)));
+        builder.push_default(StyleProperty::FontSize(style.size));
+        builder.push_default(StyleProperty::FontWeight(FontWeight::new(style.weight.0)));
+        builder.push_default(StyleProperty::Brush(style.color));
+        builder.push_default(StyleProperty::OverflowWrap(parley::OverflowWrap::Anywhere));
+        for (range, color) in colors {
+            let end = range.end.min(text.len());
+            if range.start < end && text.is_char_boundary(range.start) && text.is_char_boundary(end) {
+                builder.push(StyleProperty::Brush(*color), range.start..end);
+            }
+        }
+        let mut layout: parley::Layout<Color> = builder.build(text);
+        layout.break_all_lines(max_width);
+        convert(&layout)
+    }
+
     /// Les contextes de Parley (pour l'éditeur).
     pub(crate) fn contexts(&mut self) -> (&mut FontContext, &mut LayoutContext<Color>) {
         (&mut self.fonts, &mut self.layout)

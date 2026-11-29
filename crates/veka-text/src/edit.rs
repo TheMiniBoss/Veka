@@ -111,6 +111,10 @@ pub struct EditBuffer {
     restyle: bool,
     /// Champ secret : chaque caractère est dessiné comme un point.
     secure: bool,
+    /// Les couleurs par plage (coloration du code), sinon la couleur du style partout.
+    colors: Option<Vec<(Range<usize>, Color)>>,
+    /// La largeur où les lignes se coupent.
+    width: Option<f32>,
 }
 
 impl std::fmt::Debug for EditBuffer {
@@ -132,11 +136,14 @@ impl EditBuffer {
             style,
             restyle: true,
             secure,
+            colors: None,
+            width: None,
         }
     }
 
     /// La largeur où les lignes se coupent (`None` : une seule ligne, sans retour automatique).
     pub fn set_width(&mut self, width: Option<f32>) {
+        self.width = width;
         self.editor.set_width(width);
     }
 
@@ -271,6 +278,11 @@ impl EditBuffer {
         }
     }
 
+    /// Des couleurs par plage d'octets du texte (la coloration du code), ou `None`.
+    pub fn set_colors(&mut self, colors: Option<Vec<(Range<usize>, Color)>>) {
+        self.colors = colors;
+    }
+
     /// La mise en page, le curseur et la sélection, en coordonnées du texte.
     pub fn view(&mut self, ts: &mut TextSystem) -> EditView {
         self.apply_style(ts);
@@ -310,6 +322,14 @@ impl EditBuffer {
         });
         let ime_area = rect(self.editor.ime_cursor_area());
         let mut layout = convert(&layout);
+        // Coloré : les mêmes lignes, refaites avec les couleurs (l'éditeur n'a qu'un style).
+        if let Some(colors) = &self.colors
+            && compose.is_none()
+        {
+            let text = self.text();
+            let colored = ts.layout_colored(&text, &self.style, self.width, colors);
+            layout.runs = colored.runs;
+        }
         layout.size.height = height;
         EditView {
             layout,

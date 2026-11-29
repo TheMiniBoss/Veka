@@ -10,6 +10,10 @@ Le plus récent en premier.
   `Verre(flou:, teinte:, fusion:, clarte:, fondAnime:)`, `Fusion(mode:, opacite:)` (`mode` : un seul mode en
   grand), `Formulaire(largeur:)`, `Liste(lignes:, cartes:)`, `Milliers(nombre:)`, `Contacts(nombre:)`.
 - `.glass(tint: .clear)` : pas de teinte, comme sans `tint`.
+- La coloration du code : `.code_highlighting(CodeSyntax::Vk)` (Rust), `.codeHighlighting(.vk)` (`.vk`),
+  `veka_code_highlighting` (C). Les `TextEditor` du sous-arbre colorent les mots-clés, `@State` et les autres
+  attributs, les types, les `.membres`, les chaînes, les nombres et `#couleurs`, et les commentaires, aux couleurs
+  de Xcode en clair et en sombre. Le texte n'est recoloré que quand il change. L'exemple `atelier` s'en sert.
 
 ### Le `.vk` pour les apps (PR 2)
 - Imports nommés : `import "anima.vk" as Anima`, puis `Anima.Liste()` (ou `Anima.Liste` sans parenthèses). Les

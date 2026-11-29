@@ -205,6 +205,14 @@ typedef enum VekaWindowControl {
   VEKA_WINDOW_CONTROL_FULLSCREEN,
 } VekaWindowControl;
 
+// Le langage d'un code coloré (`veka_code_highlighting`).
+typedef enum VekaCodeSyntax {
+  // Pas de coloration.
+  VEKA_CODE_SYNTAX_NONE,
+  // Le `.vk` de Veka.
+  VEKA_CODE_SYNTAX_VK,
+} VekaCodeSyntax;
+
 // L'alignement des enfants d'une pile sur l'axe croisé (pour une pile horizontale : `Leading` est le
 // haut et `Trailing` le bas).
 typedef enum VekaAlignment {
@@ -1013,6 +1021,9 @@ struct VekaElement *veka_on_submit(struct VekaElement *element, VekaActionFn cal
 
 // Champs du sous-arbre sans cadre (`true`), ou avec le cadre arrondi (`false`, par défaut).
 struct VekaElement *veka_text_field_plain(struct VekaElement *element, bool plain);
+
+// Le code des `TextEditor` du sous-arbre est coloré dans le langage donné.
+struct VekaElement *veka_code_highlighting(struct VekaElement *element, enum VekaCodeSyntax syntax);
 
 // Les champs du sous-arbre en lecture seule (`true`) : le texte se sélectionne et se copie, sans se modifier.
 struct VekaElement *veka_read_only(struct VekaElement *element,

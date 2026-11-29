@@ -4,6 +4,7 @@
 
 mod anima;
 mod button;
+mod code;
 mod controls;
 mod effects;
 mod keyboard;
@@ -20,6 +21,7 @@ pub use anima::{
     ScaleEffectPrim, TransitionPrim, value_key,
 };
 pub use button::{ButtonPrim, ButtonState};
+pub use code::{CodeKind, CodeSyntax, code_color, highlight, highlight_colors};
 pub use controls::{
     Bind, DIVIDER_THICKNESS, Divider, DividerPrim, MenuItemPrim, MenuMessage, MenuPrim, MenuState, Picker,
     PickerPrim, PickerState, PickerStyle, Slider, SliderPrim, SliderState, Stepper, StepperPrim,
