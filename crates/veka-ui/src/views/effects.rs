@@ -586,18 +586,65 @@ impl Primitive for CompositingGroup {
     }
 
     fn paint(&self, cx: &mut PaintCx<'_>, _rect: Rect) {
-        cx.list().push(DrawCommand::PushGroup {
-            blend: self.blend,
-            opacity: 1.0,
-        });
+        if self.blend == BlendMode::Normal {
+            cx.list().push(DrawCommand::PushGroup {
+                blend: self.blend,
+                opacity: 1.0,
+            });
+            cx.paint_children();
+            cx.list().push(DrawCommand::PopGroup);
+            return;
+        }
+        // Comme SwiftUI : le mode s'applique à chaque dessin du sous-arbre, l'un après l'autre (deux
+        // formes qui se recouvrent se mélangent aussi entre elles). Un `compositing_group` à
+        // l'intérieur compte comme un seul dessin.
+        let start = cx.list().commands.len();
         cx.paint_children();
-        cx.list().push(DrawCommand::PopGroup);
+        let list = cx.list();
+        let drawn: Vec<DrawCommand> = list.commands.drain(start..).collect();
+        let group = |out: &mut Vec<DrawCommand>, items: &mut dyn Iterator<Item = DrawCommand>| {
+            out.push(DrawCommand::PushGroup {
+                blend: self.blend,
+                opacity: 1.0,
+            });
+            out.extend(items);
+            out.push(DrawCommand::PopGroup);
+        };
+        let mut out = Vec::with_capacity(drawn.len() * 3);
+        let mut it = drawn.into_iter();
+        while let Some(c) = it.next() {
+            match c {
+                DrawCommand::FillShape { .. } | DrawCommand::StrokeShape { .. } | DrawCommand::Glyphs(_) => {
+                    group(&mut out, &mut std::iter::once(c));
+                }
+                DrawCommand::PushGroup { .. } => {
+                    // Le calque entier, jusqu'à son `PopGroup`.
+                    let mut inner = vec![c];
+                    let mut depth = 1;
+                    for c in it.by_ref() {
+                        match c {
+                            DrawCommand::PushGroup { .. } => depth += 1,
+                            DrawCommand::PopGroup => depth -= 1,
+                            _ => {}
+                        }
+                        inner.push(c);
+                        if depth == 0 {
+                            break;
+                        }
+                    }
+                    group(&mut out, &mut inner.into_iter());
+                }
+                other => out.push(other),
+            }
+        }
+        list.commands.extend(out);
     }
 }
 
 impl Element {
-    /// Mélange la vue avec ce qui est dessiné derrière elle (`multiply`, `screen`…), d'un bloc : comme
-    /// SwiftUI, le sous-arbre est d'abord dessiné à part.
+    /// Mélange la vue avec ce qui est dessiné derrière elle (`multiply`, `screen`…). Comme SwiftUI,
+    /// chaque dessin du sous-arbre se mélange à son tour (les formes qui se recouvrent aussi) ;
+    /// `.compositing_group().blend_mode(…)` mélange le sous-arbre d'un bloc.
     pub fn blend_mode(self, blend: BlendMode) -> Element {
         self.wrap(CompositingGroup { blend })
     }

@@ -4,6 +4,11 @@ Le plus récent en premier.
 
 ## Manques du hub
 
+### Modes de fusion comme SwiftUI
+- `.blend_mode(…)` (`.blendMode(…)` en `.vk`) mélange chaque dessin du sous-arbre à son tour, comme SwiftUI : deux
+  formes qui se recouvrent dans la pile se mélangent aussi entre elles (avant, la pile était d'abord composée,
+  puis mélangée d'un bloc). `.compositing_group().blend_mode(…)` garde l'ancien rendu d'un bloc.
+
 ### Avant le hub (PR 3)
 - Les exemples `.vk` ont des réglages (`@Param`), avec pour défaut la valeur d'avant (même dessin, testé) :
   `Compteur(titre:, pas:)`, `Colora(schema:, gris:)` (les boutons reprennent la main), `Anima(vitesse:, rebond:)`,
