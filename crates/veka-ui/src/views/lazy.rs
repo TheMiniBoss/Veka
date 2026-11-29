@@ -52,6 +52,8 @@ impl ForEach {
 
     /// Les lignes de plusieurs morceaux, à la suite.
     pub fn chain(parts: Vec<ForEach>) -> ForEach {
+        // Un morceau vide n'a pas de place : sans lui, chaque ligne trouve le sien.
+        let parts: Vec<ForEach> = parts.into_iter().filter(|p| p.count > 0).collect();
         if parts.len() == 1 {
             return parts.into_iter().next().expect("un morceau");
         }
@@ -272,7 +274,11 @@ impl Primitive for LazyStack {
                     last = i;
                     at += l + spacing;
                 }
-                (changed, first..(last + 1).max(first), anchor)
+                (
+                    changed,
+                    first.min(count)..(last + 1).max(first).min(count),
+                    anchor,
+                )
             })
         };
         // Les lignes construites qu'on garde, par identité.

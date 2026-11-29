@@ -723,6 +723,7 @@ impl VekaView {
             position: self.position(event),
             button,
             pressed,
+            modifiers: modifiers_of(event),
         });
         pump();
     }

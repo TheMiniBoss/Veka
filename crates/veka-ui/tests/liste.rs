@@ -198,3 +198,51 @@ fn le_style_inset_met_des_marges() {
         .unwrap();
     assert!((t.x() - r.x() - 28.0).abs() < 0.5, "{t:?} dans {r:?}");
 }
+
+#[test]
+fn une_liste_vide_ne_plante_pas() {
+    // Aucune section (une recherche sans résultat), une section vide, puis des morceaux vides entre d'autres.
+    let mut s = surface(component(|| List![Vec::<Section>::new()]));
+    assert!(s.rects_of("ListRow").is_empty());
+    s.frame();
+    let mut s = surface(component(|| {
+        List![Section!["A"; ForEach(Vec::<i64>::new(), |&i| Text(format!("{i}")))]]
+    }));
+    assert_eq!(s.rects_of("ListRow").len(), 0);
+    key(&mut s, KeyEquivalent::ArrowDown, Modifiers::NONE);
+    let s = surface(component(|| {
+        List![
+            ForEach(Vec::<i64>::new(), |&i| Text(format!("{i}"))),
+            ForEach([1i64, 2], |&i| Text(format!("Ligne {i}"))),
+            ForEach(Vec::<i64>::new(), |&i| Text(format!("{i}"))),
+        ]
+    }));
+    assert!(s.texts().contains(&"Ligne 1".to_string()) && s.texts().contains(&"Ligne 2".to_string()));
+    let s = surface(component(|| {
+        ScrollView![LazyVStack![ForEach(Vec::<i64>::new(), |&i| Text(format!("{i}")))]]
+    }));
+    assert!(s.texts().is_empty());
+}
+
+#[test]
+fn les_touches_tenues_viennent_avec_le_clic() {
+    // L'hôte envoie les touches tenues avant le clic (Maj et Ctrl n'ont pas d'événement de touche à eux).
+    let cell = Rc::new(Cell::new(None));
+    let c = cell.clone();
+    let mut s = surface(component(move || {
+        let choix = State::new(HashSet::<Key>::new());
+        c.set(Some(choix));
+        List![selection: choix; nombres()]
+    }));
+    let choix = cell.get().unwrap();
+    let p = row(&s, 1);
+    click(&mut s, p);
+    s.handle(InputEvent::Modifiers(Modifiers::SHIFT));
+    let p = row(&s, 3);
+    click(&mut s, p);
+    s.handle(InputEvent::Modifiers(Modifiers::COMMAND));
+    let p = row(&s, 6);
+    click(&mut s, p);
+    let attendu: HashSet<Key> = [1, 2, 3, 6].into_iter().map(Key::Int).collect();
+    assert_eq!(choix.get(), attendu);
+}

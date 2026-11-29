@@ -256,6 +256,8 @@ pub enum PlatformEvent {
         position: Point,
         button: MouseButton,
         pressed: bool,
+        /// Les touches de modification tenues au moment du clic (Maj + clic, ⌘ + clic).
+        modifiers: Modifiers,
     },
     /// Le pointeur a quitté la fenêtre.
     PointerLeft {

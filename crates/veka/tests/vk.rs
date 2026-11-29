@@ -782,5 +782,18 @@ fn contacts_meme_dessin_que_rust() {
         t.contains(&"M".to_string()) && !t.contains(&"A".to_string()),
         "{t:?}"
     );
+    // Une recherche sans résultat : plus aucune section, sans planter.
+    for s in [&mut vk, &mut rs] {
+        for c in "zz".chars() {
+            s.handle(InputEvent::Char(c));
+        }
+        s.frame();
+    }
+    same(&vk, &rs);
+    assert!(
+        vk.texts().contains(&"0 contacts, 0 choisis".to_string()),
+        "{:?}",
+        vk.texts()
+    );
     eprintln!("contacts : {:?} pour les deux", t0.elapsed());
 }

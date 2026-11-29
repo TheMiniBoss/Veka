@@ -41,6 +41,8 @@ pub enum InputEvent {
     },
     /// Le pointeur a quitté la fenêtre.
     PointerLeft,
+    /// Les touches de modification tenues ont changé (l'hôte l'envoie avant un clic).
+    Modifiers(veka_foundation::Modifiers),
     /// Une touche appuyée ou relâchée (étape 9).
     Key {
         key: veka_foundation::Key,
@@ -589,6 +591,7 @@ impl Surface {
                 pressed: false,
                 ..
             } => self.modifiers = modifiers,
+            InputEvent::Modifiers(m) => self.modifiers = m,
             InputEvent::Key {
                 key,
                 modifiers,
