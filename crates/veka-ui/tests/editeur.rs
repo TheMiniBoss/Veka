@@ -178,3 +178,34 @@ fn un_mot_trop_long_se_coupe() {
     assert!(fin.y() > c.y() + 20.0, "{fin:?} {c:?}");
     assert!(fin.max_x() <= c.max_x(), "{fin:?} {c:?}");
 }
+
+#[test]
+fn en_lecture_seule_le_texte_se_selectionne_et_se_copie_sans_changer() {
+    let etat: Etat = Rc::new(Cell::new(None));
+    let e = etat.clone();
+    let mut s = Surface::new(component(move || {
+        let code = State::new("view A {}\nligne 2".to_string());
+        e.set(Some(code));
+        VStack![TextEditor(code).read_only(true).frame(200, 100), Spacer()]
+    }));
+    s.resize(Size::new(300.0, 300.0), 1.0);
+    s.frame();
+    let c = cadre(&s);
+    click(&mut s, c.center());
+    type_text(&mut s, "x\n");
+    key(&mut s, KeyEquivalent::Backspace, Modifiers::NONE);
+    key(&mut s, KeyEquivalent::Delete, Modifiers::NONE);
+    key(&mut s, KeyEquivalent::Character('v'), Modifiers::COMMAND);
+    key(&mut s, KeyEquivalent::Character('z'), Modifiers::COMMAND);
+    assert_eq!(etat.get().unwrap().get(), "view A {}\nligne 2");
+    // Tout choisir et copier marche ; couper copie seulement.
+    key(&mut s, KeyEquivalent::Character('a'), Modifiers::COMMAND);
+    key(&mut s, KeyEquivalent::Character('c'), Modifiers::COMMAND);
+    assert_eq!(veka_ui::clipboard_text().as_deref(), Some("view A {}\nligne 2"));
+    key(&mut s, KeyEquivalent::Home, Modifiers::COMMAND);
+    key(&mut s, KeyEquivalent::ArrowRight, Modifiers::SHIFT);
+    key(&mut s, KeyEquivalent::ArrowRight, Modifiers::SHIFT);
+    key(&mut s, KeyEquivalent::Character('x'), Modifiers::COMMAND);
+    assert_eq!(veka_ui::clipboard_text().as_deref(), Some("vi"));
+    assert_eq!(etat.get().unwrap().get(), "view A {}\nligne 2");
+}

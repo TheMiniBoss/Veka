@@ -185,6 +185,14 @@ pub unsafe extern "C" fn veka_text_field_plain(element: *mut VekaElement, plain:
     unsafe { modify(element, "textFieldStyle", Ok(params)) }
 }
 
+/// Les champs du sous-arbre en lecture seule (`true`) : le texte se sélectionne et se copie, sans se modifier.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_read_only(element: *mut VekaElement, read_only: bool) -> *mut VekaElement {
+    let params = Params::new().with("readOnly", Value::Bool(read_only));
+    // SAFETY : contrat de l'API.
+    unsafe { modify(element, "readOnly", Ok(params)) }
+}
+
 /// La vue prend le focus du clavier (clic, Tab).
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_focusable(element: *mut VekaElement) -> *mut VekaElement {

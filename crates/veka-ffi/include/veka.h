@@ -1014,6 +1014,10 @@ struct VekaElement *veka_on_submit(struct VekaElement *element, VekaActionFn cal
 // Champs du sous-arbre sans cadre (`true`), ou avec le cadre arrondi (`false`, par défaut).
 struct VekaElement *veka_text_field_plain(struct VekaElement *element, bool plain);
 
+// Les champs du sous-arbre en lecture seule (`true`) : le texte se sélectionne et se copie, sans se modifier.
+struct VekaElement *veka_read_only(struct VekaElement *element,
+                                   bool read_only);
+
 // La vue prend le focus du clavier (clic, Tab).
 struct VekaElement *veka_focusable(struct VekaElement *element);
 

@@ -118,6 +118,8 @@ pub struct Environment {
     pub on_submit: Option<crate::Action>,
     /// `.text_field_style(.plain)` : champs de texte sans cadre.
     pub text_field_plain: bool,
+    /// `.read_only` : les champs de texte se lisent, se sélectionnent et se copient, sans se modifier.
+    pub text_read_only: bool,
     /// `.scroll_indicators` : les barres des vues qui défilent.
     pub scroll_indicators: crate::views::ScrollIndicators,
     /// `.scroll_disabled` : les vues qui défilent ne bougent plus.
@@ -162,6 +164,7 @@ impl Default for Environment {
             in_glass_group: false,
             on_submit: None,
             text_field_plain: false,
+            text_read_only: false,
             scroll_indicators: crate::views::ScrollIndicators::Automatic,
             scroll_disabled: false,
             scroll_bounce: crate::views::ScrollBounce::Always,

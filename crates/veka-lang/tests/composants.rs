@@ -406,3 +406,36 @@ view A {
     let s = surface(p.view("A"));
     assert!(s.texts().iter().any(|t| t.contains("rien.vk")), "{:?}", s.texts());
 }
+
+#[test]
+fn le_code_d_un_fichier_en_lecture_seule() {
+    let src = r#"
+view Code {
+    @State var code = source("verre.vk")
+    TextEditor(text: $code)
+        .readOnly()
+        .frame(300, 200)
+}
+"#;
+    let p = Program::with_loader(src, Schema::builtin(), |_| Ok("view Verre {}\n".to_string()));
+    assert!(p.errors().is_empty(), "{:?}", p.errors());
+    let mut s = surface(p.view("Code"));
+    let r = s.rects_of("TextEditor")[0];
+    s.handle(InputEvent::PointerDown {
+        position: r.center(),
+        button: PointerButton::Primary,
+    });
+    s.handle(InputEvent::PointerUp {
+        position: r.center(),
+        button: PointerButton::Primary,
+    });
+    s.handle(InputEvent::Char('x'));
+    s.frame();
+    let editor = s.rects_of("TextEditor").len();
+    assert_eq!(editor, 1);
+    let p2 = ok("view A {\n    Text(\"a\").readOnly(false)\n}\n");
+    drop(p2);
+    // Le texte n'a pas changé : la vue se redessine pareil.
+    let again = surface(p.view("Code"));
+    assert_eq!(s.rects_of("TextEditor"), again.rects_of("TextEditor"));
+}
