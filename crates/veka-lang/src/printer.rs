@@ -20,7 +20,11 @@ pub fn print(module: &Module) -> String {
             Item::Func(f) => p.func(f),
             Item::Timeline(t) => p.timeline(t),
             Item::Import(d) => {
-                let _ = writeln!(p.out, "import \"{}\"", escape(&d.path));
+                let _ = write!(p.out, "import \"{}\"", escape(&d.path));
+                if let Some(a) = &d.alias {
+                    let _ = write!(p.out, " as {a}");
+                }
+                p.out.push('\n');
             }
         }
     }

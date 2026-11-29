@@ -57,13 +57,21 @@ fn compile(
     loader: Option<&Loader>,
 ) -> (Rc<Shared>, Vec<Diagnostic>, Vec<String>) {
     let (mut module, mut errors) = parse(source);
+    crate::imports::resolve_aliases(&mut module);
     let mut imported = Vec::new();
-    let mut todo: Vec<(String, crate::Span)> = module.imports().map(|i| (i.path.clone(), i.span)).collect();
-    while let Some((path, at)) = todo.pop() {
-        if imported.contains(&path) {
+    let mut done: Vec<(String, Option<String>)> = Vec::new();
+    let mut todo: Vec<(String, Option<String>, crate::Span)> = module
+        .imports()
+        .map(|i| (i.path.clone(), i.alias.clone(), i.span))
+        .collect();
+    while let Some((path, alias, at)) = todo.pop() {
+        if done.iter().any(|(p, a)| *p == path && *a == alias) {
             continue;
         }
-        imported.push(path.clone());
+        done.push((path.clone(), alias.clone()));
+        if !imported.contains(&path) {
+            imported.push(path.clone());
+        }
         let Some(load) = loader else {
             errors.push(Diagnostic::error(
                 at,
@@ -73,12 +81,16 @@ fn compile(
         };
         match load(&path) {
             Ok(text) => {
-                let (m, e) = parse(&text);
+                let (mut m, e) = parse(&text);
                 errors.extend(e.into_iter().map(|d| Diagnostic {
                     message: format!("{path} : {}", d.message),
                     ..d
                 }));
-                todo.extend(m.imports().map(|i| (i.path.clone(), at)));
+                todo.extend(m.imports().map(|i| (i.path.clone(), i.alias.clone(), at)));
+                crate::imports::resolve_aliases(&mut m);
+                if let Some(a) = &alias {
+                    crate::imports::prefix(&mut m, a);
+                }
                 // Le fichier principal l'emporte sur un nom importé.
                 for item in m.items {
                     let clash = match &item {

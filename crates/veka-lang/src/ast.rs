@@ -92,10 +92,11 @@ impl Module {
     }
 }
 
-/// `import "boutons.vk"`.
+/// `import "boutons.vk"`, ou `import "boutons.vk" as B` : ses noms s'écrivent alors `B.Nom`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ImportDecl {
     pub path: String,
+    pub alias: Option<String>,
     pub span: Span,
 }
 

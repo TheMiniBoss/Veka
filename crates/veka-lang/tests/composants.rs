@@ -261,6 +261,7 @@ fn import_et_rechargement() {
 fn aller_retour_des_nouvelles_formes() {
     let src = r#"
 import "a.vk"
+import "b.vk" as B
 
 func f(x: Int, y) -> Int {
     let z = x + 1
@@ -295,4 +296,73 @@ view V {
     assert!(e.is_empty(), "{e:?}\n{text}");
     assert_eq!(m, m2, "{text}");
     assert_eq!(print(&m2), text);
+}
+
+#[test]
+fn import_nomme() {
+    let fichiers = std::collections::HashMap::from([
+        (
+            "ui.vk".to_string(),
+            r#"
+import "petit.vk" as P
+
+func double(x: Int) -> Int {
+    x * 2
+}
+
+view Titre {
+    @Param var t: String = "?"
+    Text("[\(t) \(double(x: 2))]")
+}
+
+view Carte {
+    VStack {
+        Titre(t: "carte")
+        P.Puce()
+        Bas
+    }
+}
+
+view Bas {
+    Text("bas")
+}
+"#
+            .to_string(),
+        ),
+        ("petit.vk".to_string(), "view Puce {\n    Text(\"•\")\n}\n".to_string()),
+    ]);
+    let src = r#"
+import "ui.vk" as UI
+
+view Titre {
+    Text("le mien")
+}
+
+view A {
+    VStack {
+        Titre
+        UI.Titre(t: "x")
+            .padding(4)
+        UI.Carte
+    }
+}
+"#;
+    let p = Program::with_loader(src, Schema::builtin(), move |path| {
+        fichiers.get(path).cloned().ok_or_else(|| "absent".to_string())
+    });
+    assert!(p.errors().is_empty(), "{:?}", p.errors());
+    let s = surface(p.view("A"));
+    assert_eq!(s.texts(), ["le mien", "[x 4]", "[carte 4]", "•", "bas"]);
+
+    // Un nom inconnu derrière le préfixe est une erreur.
+    let p = Program::with_loader(
+        "import \"ui.vk\" as UI\nview A {\n    UI.Rien()\n}\n",
+        Schema::builtin(),
+        |_| Ok("view Titre {\n    Text(\"t\")\n}\n".to_string()),
+    );
+    assert!(
+        p.errors().iter().any(|e| e.message.contains("UI.Rien")),
+        "{:?}",
+        p.errors()
+    );
 }
