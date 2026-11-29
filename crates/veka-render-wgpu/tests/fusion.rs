@@ -337,3 +337,55 @@ fn multiply_ne_melange_pas_le_fond_de_la_fenetre() {
         "{dedans:?}"
     );
 }
+
+/// Comme SwiftUI : `.blendMode` sur une pile mélange chaque forme à son tour, y compris avec les formes
+/// de la pile déjà dessinées. Un rouge et un bleu en `multiply` sur du blanc : leur recouvrement est noir
+/// (pas bleu, comme s'ils étaient d'abord composés ensemble).
+#[test]
+fn blend_mode_melange_aussi_les_formes_entre_elles() {
+    use veka::prelude::*;
+    let Some(gpu) = gpu() else { return };
+    let vue = || {
+        ZStack![
+            Rectangle().fill(Color::White).frame(120, 80),
+            ZStack![
+                Circle()
+                    .fill(Color::rgb(1.0, 0.0, 0.0))
+                    .frame(60, 60)
+                    .offset(-15.0, 0.0),
+                Circle()
+                    .fill(Color::rgb(0.0, 0.0, 1.0))
+                    .frame(60, 60)
+                    .offset(15.0, 0.0),
+            ]
+            .blend_mode(BlendMode::Multiply),
+        ]
+        .compositing_group()
+        .frame(120, 80)
+    };
+    let (w, h) = (120u32, 80u32);
+    let mut surface = Surface::new(component(vue));
+    surface.resize(Size::new(w as f32, h as f32), 1.0);
+    let list = surface.frame().clone();
+    let (img, _) = render_to_rgba_with_stats(
+        &gpu,
+        &list,
+        FrameInfo {
+            width: w,
+            height: h,
+            scale: 1.0,
+        },
+    );
+    let at = |x: u32, y: u32| {
+        let i = ((y * w + x) * 4) as usize;
+        [img[i], img[i + 1], img[i + 2], img[i + 3]]
+    };
+    // Au centre, les deux cercles se recouvrent : rouge × bleu = noir.
+    let milieu = at(w / 2, h / 2);
+    assert!(milieu[0] < 10 && milieu[1] < 10 && milieu[2] < 10, "{milieu:?}");
+    // Seul, chaque cercle garde sa couleur (multiplié par le blanc).
+    let rouge = at(w / 2 - 35, h / 2);
+    assert!(rouge[0] > 240 && rouge[2] < 10, "{rouge:?}");
+    let bleu = at(w / 2 + 35, h / 2);
+    assert!(bleu[2] > 240 && bleu[0] < 10, "{bleu:?}");
+}
