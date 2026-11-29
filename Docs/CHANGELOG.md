@@ -4,6 +4,26 @@ Le plus récent en premier.
 
 ## Manques du hub
 
+### Le `.vk` pour les apps (PR 2)
+- Imports nommés : `import "anima.vk" as Anima`, puis `Anima.Liste()` (ou `Anima.Liste` sans parenthèses). Les
+  vues, fonctions et timelines du fichier importé prennent le préfixe, et ses appels internes suivent : deux
+  fichiers peuvent avoir une vue du même nom. Les thèmes restent communs.
+- `source("verre.vk")` : le texte d'un fichier, lu par le même chargeur que `import` (chemin fixe ou calculé),
+  relu à chaque rechargement ; `veka-app` surveille aussi ces fichiers.
+- `VkPreview(source: code, view: "Verre", params: { titre: "…" })` : compile un texte `.vk` et affiche sa vue. À
+  chaque changement du texte, l'aperçu se recharge en gardant ses états ; un texte faux affiche ses erreurs en
+  bandeau rouge par-dessus le dernier aperçu valide.
+- Lecture seule : `.read_only(true)` (Rust), `.readOnly()` (`.vk`), `veka_read_only` (C), pour `TextEditor` et
+  `TextField`. Le texte se sélectionne et se copie (clic, glisser, Maj + flèches, ⌘A, ⌘C), sans curseur ; la
+  frappe, le collage, couper et annuler ne le changent pas.
+- `veka-run` : `cargo run -p veka-run -- fichier.vk [--view Nom] [--size 800x600] [--title "…"]` ouvre n'importe
+  quel `.vk`, avec le rechargement à chaud. Sans `--view` : la vue `App`, sinon la dernière vue du fichier.
+- Exemple `atelier` : le code de `compteur.vk` modifiable, son aperçu qui suit chaque frappe, « Lecture seule »,
+  « Rétablir », et le compteur d'origine par un import nommé.
+- Écarts : les chaînes et tableaux (`lowercased`, `filter`, `sorted`…) sont arrivés avec `List` (PR Y). Un `Text`
+  sélectionnable (`.textSelection(.enabled)`) n'est pas encore là : le code se lit dans un `TextEditor` en lecture
+  seule. Les `@Param` des exemples viendront avec les fiches du hub, qui disent lesquels régler.
+
 ### Les contrôles (PR 1)
 - `Toggle("Wi-Fi", wifi)` : un interrupteur qui glisse, avec son libellé à gauche ; il prend la largeur proposée.
 - `Slider(volume, 0.0..=100.0).step(5.0)` : glissière qu'on clique ou qu'on tire.

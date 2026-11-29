@@ -95,6 +95,8 @@ jobs:
           cargo run --example vk -- milliers
           cargo run --example vk -- contacts
           cargo run --example vk -- controles
+          cargo run --example vk -- atelier
+          cargo run -p veka-run -- crates/veka/examples/vk/atelier.vk --size 980x640
       - name: Exemple C (CMake)
         run: |
           cmake -S examples/c -B build/c
