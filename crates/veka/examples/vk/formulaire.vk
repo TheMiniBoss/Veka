@@ -2,6 +2,8 @@
 // (même dessin que `formulaire.rs`, testé).
 
 view Formulaire {
+    // La largeur des champs.
+    @Param var largeur: Float = 280
     @State var nom = ""
     @State var email = ""
     @State var mdp = ""
@@ -12,13 +14,13 @@ view Formulaire {
             .font(.title)
         Text("Nom")
         TextField("Ana Martin", text: $nom)
-            .frame(width: 280)
+            .frame(width: largeur)
         Text("E-mail")
         TextField("ana@exemple.fr", text: $email)
-            .frame(width: 280)
+            .frame(width: largeur)
         Text("Mot de passe")
         SecureField("Au moins 8 caractères", text: $mdp)
-            .frame(width: 280)
+            .frame(width: largeur)
         Text(message)
             .font(.headline)
         HStack(spacing: 12) {

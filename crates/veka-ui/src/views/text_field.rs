@@ -70,6 +70,9 @@ pub struct TextFieldState {
     wrap: Option<f32>,
     /// Le dernier appui (instant, point) : un deuxième appui proche choisit le mot.
     last_down: Option<(f64, Point)>,
+    /// La coloration du code (langage, mode clair ou sombre), et le texte déjà coloré.
+    syntax: Option<(super::CodeSyntax, veka_foundation::ColorScheme)>,
+    colored: Option<(String, Option<(super::CodeSyntax, veka_foundation::ColorScheme)>)>,
 }
 
 impl TextFieldState {
@@ -85,6 +88,19 @@ impl TextFieldState {
     /// Recalcule ce qui est dessiné et garde le curseur visible.
     fn refresh(&mut self, text: &mut TextSystem) {
         let Some(b) = self.buffer.as_mut() else { return };
+        // Le code coloré suit le texte (recoloré seulement quand il change).
+        let current = b.text();
+        if self
+            .colored
+            .as_ref()
+            .is_none_or(|(t, s)| *t != current || *s != self.syntax)
+        {
+            b.set_colors(
+                self.syntax
+                    .map(|(syntax, scheme)| super::highlight_colors(syntax, &current, scheme)),
+            );
+            self.colored = Some((current, self.syntax));
+        }
         self.view = b.view(text);
         if self.wrap.is_some() {
             // Plusieurs lignes : rien ne dépasse de côté, c'est la `ScrollView` qui suit le curseur.
@@ -269,6 +285,10 @@ impl Primitive for TextFieldPrim {
             let insets = self.insets(env);
             let style = self.style(env);
             st.area = rect.inset(insets);
+            st.syntax = env
+                .code_syntax
+                .filter(|_| !self.secure)
+                .map(|s| (s, env.color_scheme));
             if self.multiline {
                 st.wrap = Some(st.area.width().max(1.0));
             }
@@ -660,6 +680,7 @@ pub enum FieldEnv {
     OnSubmit(Action),
     Plain(bool),
     ReadOnly(bool),
+    Syntax(Option<super::CodeSyntax>),
 }
 
 impl Primitive for FieldEnv {
@@ -668,6 +689,7 @@ impl Primitive for FieldEnv {
             FieldEnv::OnSubmit(_) => "onSubmit",
             FieldEnv::Plain(_) => "textFieldStyle",
             FieldEnv::ReadOnly(_) => "readOnly",
+            FieldEnv::Syntax(_) => "codeHighlighting",
         }
     }
 
@@ -676,6 +698,7 @@ impl Primitive for FieldEnv {
             FieldEnv::OnSubmit(a) => env.on_submit = Some(a.clone()),
             FieldEnv::Plain(p) => env.text_field_plain = *p,
             FieldEnv::ReadOnly(r) => env.text_read_only = *r,
+            FieldEnv::Syntax(s) => env.code_syntax = *s,
         }
         true
     }
@@ -691,6 +714,12 @@ impl Element {
     /// arrondi (`false`, `.roundedBorder`, par défaut).
     pub fn text_field_style_plain(self, plain: bool) -> Element {
         self.wrap(FieldEnv::Plain(plain))
+    }
+
+    /// Le code des `TextEditor` du sous-arbre est coloré (mots-clés, chaînes, nombres, commentaires…),
+    /// en clair comme en sombre ; `None` l'enlève.
+    pub fn code_highlighting(self, syntax: impl Into<Option<super::CodeSyntax>>) -> Element {
+        self.wrap(FieldEnv::Syntax(syntax.into()))
     }
 
     /// Les champs de texte du sous-arbre en lecture seule (`true`) : le texte se sélectionne et se copie

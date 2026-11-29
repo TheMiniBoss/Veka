@@ -421,6 +421,7 @@ fn type_matches(ty: ValueType, v: &Value) -> bool {
 const SCROLL_INDICATORS: &[&str] = &["automatic", "visible", "hidden", "never"];
 /// Les valeurs de `.scrollBounceBehavior`.
 const PICKER_STYLES: &[&str] = &["segmented", "menu"];
+const CODE_SYNTAXES: &[&str] = &["vk", "none"];
 const LIST_STYLES: &[&str] = &["plain", "inset", "insetGrouped"];
 const SCROLL_BOUNCES: &[&str] = &["always", "automatic", "basedOnSize", "never"];
 
@@ -1606,6 +1607,20 @@ fn builtin_entries() -> Vec<Entry> {
             },
         },
         Entry {
+            name: "codeHighlighting",
+            kind: Modifier,
+            children: One,
+            doc: "colore le code des `TextEditor` du sous-arbre : `.vk` (mots-clés, chaînes, nombres, commentaires…) ou `.none`",
+            params: const { &[p("syntax", ValueType::Enum(CODE_SYNTAXES), true, "langage")] },
+            build: |p, c| {
+                let syntax = match p.enumeration("syntax") {
+                    Some("vk") => Some(views::CodeSyntax::Vk),
+                    _ => Option::None,
+                };
+                one(c).code_highlighting(syntax)
+            },
+        },
+        Entry {
             name: "readOnly",
             kind: Modifier,
             children: One,
@@ -1807,7 +1822,10 @@ fn glass_params(p: &Params) -> crate::views::Glass {
     if let Some(v) = p.number("clarity") {
         g.clarity = v;
     }
-    if let Some(t) = p.paint("tint") {
+    // `tint: .clear` : pas de teinte (comme sans `tint`).
+    if let Some(t) = p.paint("tint")
+        && !matches!(t, veka_colora::Paint::Solid(c) if c.a == 0.0)
+    {
         g.tint = Some(t);
     }
     if let Some(Value::Bool(b)) = p.get("interactive") {

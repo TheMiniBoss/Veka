@@ -8,8 +8,14 @@ theme Marque {
 
 view Colora {
     // 0 = comme le système, 1 = clair, 2 = sombre.
-    @State var mode = 0
-    @State var gris = false
+    @Param var schema = 0
+    @Param var gris = false
+    // Les boutons : -1 tant qu'on n'a pas cliqué (le réglage s'applique), puis le choix fait ici.
+    @State var choixMode = -1
+    @State var choixGris = -1
+
+    let mode = choixMode < 0 ? schema : choixMode
+    let enGris = choixGris < 0 ? gris : choixGris == 1
 
     ZStack {
         Rectangle()
@@ -47,15 +53,15 @@ view Colora {
             }
             HStack(spacing: 12) {
                 Button(mode == 0 ? "Mode : système" : mode == 1 ? "Mode : clair" : "Mode : sombre") {
-                    mode = (mode + 1) % 3
+                    choixMode = (mode + 1) % 3
                 }
-                Button(gris ? "Couleurs" : "Niveaux de gris") {
-                    gris.toggle()
+                Button(enGris ? "Couleurs" : "Niveaux de gris") {
+                    choixGris = enGris ? 0 : 1
                 }
             }
         }
         .padding(24)
-        .grayscale(gris ? 1 : 0)
+        .grayscale(enGris ? 1 : 0)
     }
     // Toute la fenêtre suit le mode choisi, barre de titre du système comprise.
     .preferredColorScheme(mode == 1 ? .light : mode == 2 ? .dark : .system)

@@ -209,3 +209,67 @@ fn en_lecture_seule_le_texte_se_selectionne_et_se_copie_sans_changer() {
     assert_eq!(veka_ui::clipboard_text().as_deref(), Some("vi"));
     assert_eq!(etat.get().unwrap().get(), "view A {}\nligne 2");
 }
+
+#[test]
+fn le_code_vk_se_colore() {
+    use veka_ui::views::{CodeKind, CodeSyntax, highlight};
+    let src = "// note\nview A {\n    @State var n = 1.5\n    Text(\"a \\\"b\\\"\").font(.title)\n    Color(#FF8800)\n}\n";
+    let got: Vec<(&str, CodeKind)> = highlight(CodeSyntax::Vk, src)
+        .into_iter()
+        .map(|(r, k)| (&src[r], k))
+        .collect();
+    assert_eq!(
+        got,
+        [
+            ("// note", CodeKind::Comment),
+            ("view", CodeKind::Keyword),
+            ("A", CodeKind::Type),
+            ("@State", CodeKind::Attribute),
+            ("var", CodeKind::Keyword),
+            ("1.5", CodeKind::Number),
+            ("Text", CodeKind::Type),
+            ("\"a \\\"b\\\"\"", CodeKind::String),
+            (".font", CodeKind::Member),
+            (".title", CodeKind::Member),
+            ("Color", CodeKind::Type),
+            ("#FF8800", CodeKind::Number),
+        ]
+    );
+    // Une plage n'est pas un nombre décimal ; une lettre accentuée reste dans le mot.
+    let got: Vec<&str> = highlight(CodeSyntax::Vk, "0..<10 échelle")
+        .into_iter()
+        .map(|(r, _)| &"0..<10 échelle"[r])
+        .collect();
+    assert_eq!(got, ["0", "10"]);
+}
+
+#[test]
+fn l_editeur_dessine_le_code_en_couleurs() {
+    let colors = |colore: bool| {
+        let mut s = Surface::new(component(move || {
+            let code = State::new("view A {\n    Text(\"x\")\n}".to_string());
+            let e = TextEditor(code).frame(300, 100);
+            if colore {
+                e.code_highlighting(CodeSyntax::Vk)
+            } else {
+                e
+            }
+        }));
+        s.resize(Size::new(320.0, 200.0), 1.0);
+        s.frame();
+        let mut out: Vec<String> = s
+            .draw_list()
+            .commands
+            .iter()
+            .filter_map(|c| match c {
+                veka_graphics::DrawCommand::Glyphs(g) => Some(format!("{:?}", g.paint)),
+                _ => None,
+            })
+            .collect();
+        out.dedup();
+        out
+    };
+    assert_eq!(colors(false).len(), 1, "{:?}", colors(false));
+    // Le mot-clé, le type, la chaîne et le reste : plusieurs couleurs.
+    assert!(colors(true).len() >= 4, "{:?}", colors(true));
+}

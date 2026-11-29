@@ -2,6 +2,8 @@
 // (même dessin que `liste.rs`, testé).
 
 view Liste {
+    @Param var lignes = 100
+    @Param var cartes = 12
     @State var notes = ""
 
     ScrollViewReader { proxy in
@@ -14,12 +16,12 @@ view Liste {
                         proxy.scrollTo(-1, anchor: .top)
                     }
                 }
-                Button("Ligne 50") {
-                    proxy.scrollTo(50, anchor: .center)
+                Button("Ligne \(lignes / 2)") {
+                    proxy.scrollTo(lignes / 2, anchor: .center)
                 }
                 Button("Bas") {
                     withAnimation(.smooth) {
-                        proxy.scrollTo(99, anchor: .bottom)
+                        proxy.scrollTo(lignes - 1, anchor: .bottom)
                     }
                 }
             }
@@ -27,7 +29,7 @@ view Liste {
                 VStack(spacing: 8) {
                     ScrollView(.horizontal) {
                         HStack(spacing: 12) {
-                            ForEach(0..<12) { c in
+                            ForEach(0..<cartes) { c in
                                 ZStack {
                                     RoundedRectangle(12)
                                         .fill(.Indigo)
@@ -40,7 +42,7 @@ view Liste {
                         .padding(horizontal: 16, vertical: 0)
                     }
                     .id(-1)
-                    ForEach(0..<100) { i in
+                    ForEach(0..<lignes) { i in
                         HStack(spacing: 12) {
                             Circle()
                                 .fill(.Green)

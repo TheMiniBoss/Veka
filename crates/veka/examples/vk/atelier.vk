@@ -23,6 +23,7 @@ view Atelier {
         }
         HStack(spacing: 16) {
             TextEditor(text: $code)
+                .codeHighlighting(.vk)
                 .readOnly(verrou)
                 .frame(width: 420)
             VStack(spacing: 12) {

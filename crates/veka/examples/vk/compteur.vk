@@ -2,10 +2,12 @@
 // (même dessin que `compteur.rs`, testé).
 
 view Compteur {
+    @Param var titre = "Bonjour Veka"
+    @Param var pas = 1
     @State var clics = 0
 
     VStack(spacing: 16) {
-        Text("Bonjour Veka")
+        Text(titre)
             .font(.title)
         HStack(spacing: 12) {
             RoundedRectangle(12)
@@ -19,7 +21,7 @@ view Compteur {
                 .frame(48, 48)
         }
         Button("Clics : \(clics)") {
-            clics += 1
+            clics += pas
         }
     }
     .padding(24)

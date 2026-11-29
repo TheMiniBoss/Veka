@@ -2,8 +2,8 @@
 // (même dessin que `contacts.rs`, testé). 100 000 contacts rangés par lettre, une recherche, la sélection
 // (clic, flèches, Maj, ⌘ ou Ctrl) et Suppr pour effacer.
 
-// 100 noms × 100 prénoms × 10 villes : le contact `i` a le nom `i / 1000`, le prénom `i / 10 % 100` et la
-// ville `i % 10`.
+// 100 noms, autant de contacts par nom (1 000 pour 100 000 contacts) : le contact `i` a le nom `i / parNom`,
+// le prénom `i % parNom / 10 % 100` et la ville `i % 10`.
 func noms() {
     [
         "Adam", "Aubert", "Bailly", "Barbier", "Baron", "Bernard", "Bertin", "Blanc", "Bonnet", "Boucher",
@@ -43,13 +43,16 @@ func lettres() {
 }
 
 view Contacts {
+    // Le nombre de contacts (arrondi à 100 près).
+    @Param var nombre = 100000
     @State var recherche = ""
     @State var choix = []
     @State var effaces = []
 
+    let parNom = max(nombre / 100, 1)
     let q = recherche.lowercased()
     let shown = (0..<100).filter { n in noms()[n].lowercased().contains(q) }
-    let partis = effaces.count { e in shown.contains(e / 1000) }
+    let partis = effaces.count { e in shown.contains(e / parNom) }
 
     VStack(spacing: 12) {
         Text("Contacts")
@@ -60,11 +63,11 @@ view Contacts {
                 Section(l) {
                     ForEach(shown.filter { n in noms()[n].hasPrefix(l) }) { n in
                         // Une plage tant que rien n'est effacé dans ce nom : rien n'est copié.
-                        let touche = effaces.contains { e in e / 1000 == n }
-                        let tous = n * 1000..<n * 1000 + 1000
+                        let touche = effaces.contains { e in e / parNom == n }
+                        let tous = n * parNom..<n * parNom + parNom
                         ForEach(touche ? tous.filter { i in !effaces.contains(i) } : tous) { i in
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("\(prenoms()[i / 10 % 100]) \(noms()[i / 1000])")
+                                Text("\(prenoms()[i % parNom / 10 % 100]) \(noms()[i / parNom])")
                                 Text(villes()[i % 10])
                                     .font(.caption)
                             }
@@ -77,7 +80,7 @@ view Contacts {
         .onDelete { ids in
             effaces = effaces + ids
         }
-        Text("\(shown.count * 1000 - partis) contacts, \(choix.count) choisis")
+        Text("\(shown.count * parNom - partis) contacts, \(choix.count) choisis")
             .font(.caption)
     }
     .padding(24)

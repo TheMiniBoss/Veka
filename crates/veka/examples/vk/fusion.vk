@@ -4,6 +4,9 @@
 
 view Fusion {
     @Param var modes = ["normal", "multiply", "screen", "overlay", "darken", "lighten", "colorDodge", "colorBurn", "softLight", "hardLight", "difference", "exclusion", "hue", "saturation", "color", "luminosity", "sourceAtop", "destinationOver", "destinationOut", "plusDarker", "plusLighter"]
+    // `mode` : un seul mode, en grand ("" : les 21) ; `opacite` : l'opacité des cercles du bas.
+    @Param var mode = ""
+    @Param var opacite: Float = 0.5
     @State var tour: Float = 0
 
     ZStack {
@@ -19,16 +22,22 @@ view Fusion {
                     }
                 }
             }
-            ForEach(0..<3) { r in
-                HStack(spacing: 10) {
-                    ForEach(0..<7) { c in
-                        Case(mode: modes[r * 7 + c], angle: tour)
+            if mode == "" {
+                ForEach(0..<3) { r in
+                    HStack(spacing: 10) {
+                        ForEach(0..<7) { c in
+                            Case(mode: modes[r * 7 + c], angle: tour)
+                        }
                     }
                 }
+            } else {
+                Case(mode: mode, angle: tour)
+                    .scaleEffect(2)
+                    .frame(240, 220)
             }
             HStack(spacing: 40) {
-                Opacite(groupe: false)
-                Opacite(groupe: true)
+                Opacite(groupe: false, valeur: opacite)
+                Opacite(groupe: true, valeur: opacite)
             }
         }
         .padding(24)
@@ -66,18 +75,19 @@ view Case {
 
 view Opacite {
     @Param var groupe = false
+    @Param var valeur: Float = 0.5
 
     VStack(spacing: 6) {
         if groupe {
             Cercles()
                 .compositingGroup()
-                .opacity(0.5)
-            Text("compositingGroup().opacity(0.5)")
+                .opacity(valeur)
+            Text("compositingGroup().opacity(\(valeur))")
                 .font(.caption)
         } else {
             Cercles()
-                .opacity(0.5)
-            Text("opacity(0.5)")
+                .opacity(valeur)
+            Text("opacity(\(valeur))")
                 .font(.caption)
         }
     }
