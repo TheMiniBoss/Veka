@@ -17,7 +17,7 @@ fn handle<T>(state: State<T>) -> *mut VekaState {
     state.to_bits() as usize as *mut VekaState
 }
 
-fn state<T>(s: *mut VekaState) -> Result<State<T>, String> {
+pub(crate) fn state<T>(s: *mut VekaState) -> Result<State<T>, String> {
     if s.is_null() {
         return Err("état NULL".into());
     }

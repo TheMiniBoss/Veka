@@ -2,6 +2,7 @@
 //! utilisateur peut en écrire de nouveaux exactement de la même façon.
 
 use std::any::Any;
+use std::rc::Rc;
 
 use veka_foundation::{Point, Rect, Size};
 use veka_graphics::{DrawList, Shape};
@@ -131,6 +132,17 @@ pub trait Primitive: Any {
         ScrollResult::Passed
     }
 
+    /// Un message d'un descendant (voir [`EventResult::message`]). `handled` l'arrête là.
+    fn message(&self, _cx: &mut EventCx<'_>, _message: &dyn Any) -> EventResult {
+        EventResult::default()
+    }
+
+    /// Ce primitive est une couche au-dessus de la fenêtre (un menu ouvert) : il est dessiné après tout le
+    /// reste et prend le pointeur en premier. Un clic à côté lui envoie [`DismissOverlay`] (à ses parents).
+    fn is_overlay(&self) -> bool {
+        false
+    }
+
     /// Une image, tant que le primitive bouge tout seul (voir [`EventResult::animate`]).
     fn tick(&self, _cx: &mut EventCx<'_>) -> TickResult {
         TickResult::default()
@@ -209,6 +221,15 @@ impl LayoutCx<'_> {
     }
 
     /// Nom du primitive d'un enfant (sert par exemple à reconnaître les `Spacer`).
+    /// Le rectangle de toute la fenêtre (pour placer un menu).
+    pub fn window_rect(&self) -> Rect {
+        let mut id = self.node;
+        while let Some(p) = self.tree.nodes[id].parent {
+            id = p;
+        }
+        self.tree.nodes[id].layout_rect
+    }
+
     pub fn child_name(&self, child: NodeId) -> &'static str {
         self.tree.nodes[child].prim.name()
     }
@@ -325,6 +346,15 @@ impl PaintCx<'_> {
             .expect("type d'état du primitive")
     }
 
+    pub fn children(&self) -> smallvec::SmallVec<[NodeId; 4]> {
+        self.tree.nodes[self.node].children.iter().copied().collect()
+    }
+
+    /// Dessine un seul enfant (les autres restent cachés).
+    pub fn paint_child(&mut self, child: NodeId) {
+        crate::tree::paint(self.tree, self.list, child);
+    }
+
     /// Dessine les enfants. Ceux qui entrent ou sortent (transition en cours) passent au-dessus de
     /// leurs frères : une ligne qui glisse ne disparaît pas sous ses voisines.
     pub fn paint_children(&mut self) {
@@ -432,6 +462,10 @@ impl EventCx<'_> {
     }
 }
 
+/// Le message envoyé aux parents d'une couche (voir [`Primitive::is_overlay`]) quand on clique à côté.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DismissOverlay;
+
 /// Résultat d'un événement.
 #[derive(Default)]
 pub struct EventResult {
@@ -446,6 +480,11 @@ pub struct EventResult {
     pub animate: bool,
     /// Les `ScrollView` du dessus montrent ce nœud (sa [`Primitive::reveal_rect`]) à la prochaine image.
     pub reveal: bool,
+    /// Un message pour les parents (un élément de menu choisi…) : Veka le passe à
+    /// [`Primitive::message`] du parent, puis du suivant, jusqu'à ce qu'un parent le prenne.
+    pub message: Option<Rc<dyn Any>>,
+    /// La disposition change (un menu s'ouvre) : Veka refait le layout.
+    pub relayout: bool,
 }
 
 /// Un défilement reçu par un primitive (étape 10). `delta` en points, `y` positif vers le bas du contenu.

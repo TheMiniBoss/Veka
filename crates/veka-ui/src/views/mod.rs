@@ -4,6 +4,7 @@
 
 mod anima;
 mod button;
+mod controls;
 mod effects;
 mod keyboard;
 mod lazy;
@@ -19,6 +20,11 @@ pub use anima::{
     ScaleEffectPrim, TransitionPrim, value_key,
 };
 pub use button::{ButtonPrim, ButtonState};
+pub use controls::{
+    Bind, DIVIDER_THICKNESS, Divider, DividerPrim, MenuItemPrim, MenuMessage, MenuPrim, MenuState, Picker,
+    PickerPrim, PickerState, PickerStyle, Slider, SliderPrim, SliderState, Stepper, StepperPrim,
+    StepperState, Toggle, TogglePrim, ToggleState, picker_element,
+};
 pub use effects::{BackdropBlur, CompositingGroup, Glass, GlassGroup, GlassPrim, LiquidDistortion};
 pub(crate) use keyboard::handled as key_handled;
 pub use keyboard::{

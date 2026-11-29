@@ -1,0 +1,249 @@
+//! Les contrôles (manques du hub) : Toggle, Slider, Stepper, Picker segmenté et Divider, sans fenêtre.
+
+use std::cell::Cell;
+use std::rc::Rc;
+
+use veka_foundation::Instant;
+use veka_ui::prelude::*;
+use veka_ui::{InputEvent, PointerButton};
+
+fn surface(view: impl View + 'static) -> Surface {
+    let mut s = Surface::new(view);
+    s.resize(Size::new(320.0, 400.0), 1.0);
+    s.frame();
+    s
+}
+
+fn down(s: &mut Surface, p: Point) {
+    s.handle(InputEvent::PointerDown {
+        position: p,
+        button: PointerButton::Primary,
+    });
+}
+
+fn up(s: &mut Surface, p: Point) {
+    s.handle(InputEvent::PointerUp {
+        position: p,
+        button: PointerButton::Primary,
+    });
+}
+
+fn click(s: &mut Surface, p: Point) {
+    down(s, p);
+    up(s, p);
+    s.frame();
+}
+
+fn glyph_runs(s: &Surface) -> usize {
+    s.draw_list()
+        .commands
+        .iter()
+        .filter(|c| matches!(c, veka_graphics::DrawCommand::Glyphs(_)))
+        .count()
+}
+
+fn run(s: &mut Surface, from: f64, secs: f64) {
+    let mut t = from;
+    while t < from + secs {
+        t += 1.0 / 60.0;
+        s.frame_at(Instant::from_nanos((t * 1e9) as u64));
+    }
+}
+
+/// Une vue qui expose ses états au test.
+fn with_states<T: Copy + 'static>(
+    make: impl Fn() -> T + 'static,
+    view: impl Fn(T) -> Element + 'static,
+) -> (Rc<Cell<Option<T>>>, Element) {
+    let cell = Rc::new(Cell::new(None));
+    let c = cell.clone();
+    let e = component(move || {
+        let st = make();
+        c.set(Some(st));
+        view(st)
+    });
+    (cell, e)
+}
+
+#[test]
+fn toggle_bascule_au_clic_et_prend_la_largeur() {
+    let (cell, v) = with_states(
+        || State::new(false),
+        |on| VStack![Toggle("Wi-Fi", on)].padding(20),
+    );
+    let mut s = surface(v);
+    let on = cell.get().unwrap();
+    let r = s.rects_of("Toggle")[0];
+    assert!((r.width() - 280.0).abs() < 0.5, "{r:?}");
+    assert!(s.texts().contains(&"Wi-Fi".to_string()));
+    click(&mut s, r.center());
+    assert!(on.get());
+    run(&mut s, 1.0, 0.5);
+    click(&mut s, r.center());
+    assert!(!on.get());
+}
+
+#[test]
+fn slider_suit_le_glisser_avec_pas() {
+    let (cell, v) = with_states(
+        || State::new(0.0f64),
+        |x| Slider(x, 0.0..=100.0).step(10.0).padding(20),
+    );
+    let mut s = surface(v);
+    let x = cell.get().unwrap();
+    let r = s.rects_of("Slider")[0];
+    assert!((r.width() - 280.0).abs() < 0.5 && r.height() == 22.0, "{r:?}");
+    // Au milieu : 50.
+    down(&mut s, r.center());
+    s.frame();
+    assert_eq!(x.get(), 50.0);
+    // Glissé tout à droite (et au-delà) : 100, au pas.
+    s.handle(InputEvent::PointerMoved {
+        position: Point::new(r.max_x() + 40.0, r.center().y),
+    });
+    s.frame();
+    assert_eq!(x.get(), 100.0);
+    s.handle(InputEvent::PointerMoved {
+        position: Point::new(r.x() + 10.0 + 0.33 * (r.width() - 20.0), r.center().y),
+    });
+    up(
+        &mut s,
+        Point::new(r.x() + 10.0 + 0.33 * (r.width() - 20.0), r.center().y),
+    );
+    s.frame();
+    assert_eq!(x.get(), 30.0);
+}
+
+#[test]
+fn stepper_borne_et_repete() {
+    let (cell, v) = with_states(
+        || State::new(9i64),
+        |n| VStack![Stepper(format!("Quantité : {}", n.get()), n, 0..=10)].padding(20),
+    );
+    let mut s = surface(v);
+    let n = cell.get().unwrap();
+    let r = s.rects_of("Stepper")[0];
+    let plus = Point::new(r.max_x() - 14.0, r.center().y);
+    let moins = Point::new(r.max_x() - 42.0, r.center().y);
+    click(&mut s, plus);
+    assert_eq!(n.get(), 10);
+    click(&mut s, plus);
+    assert_eq!(n.get(), 10, "borné à 10");
+    assert!(s.texts().contains(&"Quantité : 10".to_string()));
+    // Garder − appuyé : le pas se répète.
+    s.set_now(Instant::from_nanos(2_000_000_000));
+    down(&mut s, moins);
+    run(&mut s, 2.0, 1.0);
+    up(&mut s, moins);
+    s.frame();
+    assert!(n.get() <= 3, "{}", n.get());
+}
+
+#[test]
+fn picker_segmente_choisit_au_clic() {
+    let (cell, v) = with_states(
+        || State::new("M"),
+        |t| {
+            VStack![Picker(
+                "Taille",
+                t,
+                [("S", "Petit"), ("M", "Moyen"), ("L", "Grand")]
+            )]
+            .padding(20)
+        },
+    );
+    let mut s = surface(v);
+    let t = cell.get().unwrap();
+    for l in ["Taille", "Petit", "Moyen", "Grand"] {
+        assert!(s.texts().contains(&l.to_string()), "{l}");
+    }
+    let texts = s.rects_of("Text");
+    // Le libellé à gauche, les segments à droite, de même largeur.
+    let (petit, grand) = (texts[1], texts[3]);
+    click(&mut s, grand.center());
+    assert_eq!(t.get(), "L");
+    run(&mut s, 1.0, 0.5);
+    click(&mut s, petit.center());
+    assert_eq!(t.get(), "S");
+}
+
+#[test]
+fn divider_suit_l_axe_de_sa_pile() {
+    let mut s = surface(component(|| {
+        VStack![spacing: 0;
+            Text("Haut"),
+            Divider(),
+            HStack![spacing: 0; Text("Gauche"), Divider(), Text("Droite")],
+        ]
+        .frame(300, 200)
+    }));
+    let d = s.rects_of("Divider");
+    assert_eq!(d.len(), 2);
+    // Horizontal dans la VStack : toute la largeur, 1 point de haut.
+    assert_eq!(d[0].height(), 1.0);
+    assert!(d[0].width() >= 100.0, "{:?}", d[0]);
+    // Vertical dans la HStack : 1 point de large, toute sa hauteur.
+    assert_eq!(d[1].width(), 1.0);
+    assert!(d[1].height() > 10.0, "{:?}", d[1]);
+    s.frame();
+}
+
+#[test]
+fn picker_en_menu_s_ouvre_au_dessus_et_se_ferme() {
+    let (cell, v) = with_states(
+        || State::new(1i64),
+        |t| {
+            VStack![spacing: 12;
+            Picker("Taille", t, [(0, "Petit"), (1, "Moyen"), (2, "Grand")]).picker_style(PickerStyle::Menu),
+            Button("Dessous", || {}),
+        ]
+        .padding(20)
+        },
+    );
+    let mut s = surface(v);
+    let t = cell.get().unwrap();
+    let picker = s.rects_of("Picker")[0];
+    let bouton = Point::new(picker.max_x() - 20.0, picker.center().y);
+    assert_eq!(s.rects_of("Menu")[0].width(), 0.0, "fermé");
+    // Fermé : le libellé, le choix courant et le chevron, sans les autres choix par-dessus.
+    assert_eq!(glyph_runs(&s), 4, "Taille, Moyen, ⌄ et le bouton");
+    click(&mut s, bouton);
+    let menu = s.rects_of("Menu")[0];
+    assert!(
+        menu.width() > 0.0 && menu.y() >= picker.max_y(),
+        "{menu:?} sous {picker:?}"
+    );
+    let items = s.rects_of("MenuItem");
+    assert_eq!(items.len(), 3);
+    // Le menu passe devant le bouton du dessous : un clic dessus choisit « Grand ».
+    click(&mut s, items[2].center());
+    assert_eq!(t.get(), 2);
+    assert_eq!(s.rects_of("Menu")[0].width(), 0.0, "refermé");
+    // Clavier : ↑ puis Entrée choisit « Moyen ».
+    click(&mut s, bouton);
+    for k in [KeyEquivalent::ArrowUp, KeyEquivalent::Enter] {
+        s.handle(InputEvent::Key {
+            key: k,
+            modifiers: Modifiers::NONE,
+            pressed: true,
+            repeat: false,
+        });
+        s.frame();
+    }
+    assert_eq!(t.get(), 1);
+    // Un clic à côté ferme sans choisir.
+    click(&mut s, bouton);
+    click(&mut s, Point::new(5.0, 390.0));
+    assert_eq!(s.rects_of("Menu")[0].width(), 0.0);
+    assert_eq!(t.get(), 1);
+    // Échap aussi.
+    click(&mut s, bouton);
+    s.handle(InputEvent::Key {
+        key: KeyEquivalent::Escape,
+        modifiers: Modifiers::NONE,
+        pressed: true,
+        repeat: false,
+    });
+    s.frame();
+    assert_eq!(s.rects_of("Menu")[0].width(), 0.0);
+}

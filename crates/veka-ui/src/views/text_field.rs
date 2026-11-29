@@ -193,6 +193,7 @@ fn result(handled: bool, action: Option<Action>) -> EventResult {
         action,
         animate: false,
         reveal: false,
+        ..Default::default()
     }
 }
 
@@ -431,6 +432,7 @@ impl TextFieldPrim {
                     action: submit,
                     animate: false,
                     reveal: false,
+                    ..Default::default()
                 };
             }
             Key::Character(c) if command => {

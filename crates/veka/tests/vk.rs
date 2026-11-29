@@ -797,3 +797,68 @@ fn contacts_meme_dessin_que_rust() {
     );
     eprintln!("contacts : {:?} pour les deux", t0.elapsed());
 }
+
+const CONTROLES: &str = include_str!("../examples/vk/controles.vk");
+
+#[path = "../examples/controles.rs"]
+#[allow(dead_code)]
+mod controles_rs;
+
+/// L'exemple `controles` : le `.vk` dessine comme le Rust, au départ et après avoir touché chaque contrôle.
+#[test]
+fn controles_meme_dessin_que_rust() {
+    let p = program(CONTROLES);
+    let mut vk = Surface::new(p.view("Controles"));
+    let mut rs = Surface::new(component(controles_rs::vue));
+    for s in [&mut vk, &mut rs] {
+        s.resize(Size::new(520.0, 520.0), 2.0);
+        s.frame();
+    }
+    same(&vk, &rs);
+    for s in [&mut vk, &mut rs] {
+        // Stepper + (4 formes), segment « Capsule », menu « Vert », glissière au bout, interrupteur.
+        let st = s.rects_of("Stepper")[0];
+        click(s, Point::new(st.max_x() - 14.0, st.center().y));
+        let pk = s.rects_of("Picker")[0];
+        click(s, Point::new(pk.max_x() - 10.0, pk.center().y));
+        let menu = s.rects_of("Picker")[1];
+        click(s, Point::new(menu.max_x() - 10.0, menu.center().y));
+        let item = s.rects_of("MenuItem")[1];
+        click(s, item.center());
+        let sl = s.rects_of("Slider")[0];
+        click(s, Point::new(sl.max_x() - 2.0, sl.center().y));
+        s.frame();
+    }
+    same(&vk, &rs);
+    let t = vk.texts();
+    assert!(
+        t.contains(&"Nombre : 4".to_string()) && t.contains(&"Vert".to_string()),
+        "{t:?}"
+    );
+    assert_eq!(vk.rects_of("Capsule").len(), 4);
+    for s in [&mut vk, &mut rs] {
+        let tg = s.rects_of("Toggle")[0];
+        click(s, tg.center());
+        s.frame();
+    }
+    same(&vk, &rs);
+    assert_eq!(vk.rects_of("Capsule").len(), 0);
+    // Au plus grand (4 capsules au bout de la glissière, « + » ne va pas plus loin) : la rangée tient
+    // dans la fenêtre, et les contrôles ne bougent pas.
+    let avant = vk.rects_of("Toggle")[0];
+    for s in [&mut vk, &mut rs] {
+        let tg = s.rects_of("Toggle")[0];
+        click(s, tg.center());
+        let st = s.rects_of("Stepper")[0];
+        click(s, Point::new(st.max_x() - 14.0, st.center().y));
+        s.frame();
+    }
+    same(&vk, &rs);
+    assert_eq!(vk.rects_of("Capsule").len(), 4);
+    assert_eq!(vk.rects_of("Toggle")[0], avant);
+    for s in [&vk, &rs] {
+        for c in s.rects_of("Capsule") {
+            assert!(c.x() >= 0.0 && c.max_x() <= 520.0, "{c:?}");
+        }
+    }
+}

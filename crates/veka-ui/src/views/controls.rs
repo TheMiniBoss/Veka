@@ -1,0 +1,1361 @@
+//! Les contrôles (manques du hub, PR 1) : `Toggle`, `Slider`, `Stepper`, `Picker` et `Divider`, avec les
+//! noms et le comportement de SwiftUI. Chacun lit et écrit un état par un [`Bind`].
+
+use std::any::Any;
+use std::ops::RangeInclusive;
+use std::rc::Rc;
+
+use veka_colora::{Paint, Token};
+use veka_foundation::{Color, Point, Rect, Size};
+use veka_graphics::{CornerRadii, Shape};
+
+use crate::element::Element;
+use crate::primitive::{
+    EventCx, EventResult, LayoutCx, PaintCx, PointerEvent, Primitive, Proposal, TickResult,
+};
+use crate::state::State;
+
+/// Un état lu et écrit par un contrôle : un `State`, ou deux fonctions (le `.vk`, le C).
+pub struct Bind<T> {
+    pub get: Rc<dyn Fn() -> T>,
+    pub set: Rc<dyn Fn(T)>,
+}
+
+impl<T> Clone for Bind<T> {
+    fn clone(&self) -> Self {
+        Bind {
+            get: self.get.clone(),
+            set: self.set.clone(),
+        }
+    }
+}
+
+impl<T> Bind<T> {
+    pub fn new(get: impl Fn() -> T + 'static, set: impl Fn(T) + 'static) -> Self {
+        Bind {
+            get: Rc::new(get),
+            set: Rc::new(set),
+        }
+    }
+}
+
+impl<T: Clone + PartialEq + 'static> From<State<T>> for Bind<T> {
+    fn from(s: State<T>) -> Self {
+        Bind::new(
+            move || s.get(),
+            move |v| {
+                if s.is_alive() && s.try_with(|old| *old != v).unwrap_or(false) {
+                    s.set(v);
+                }
+            },
+        )
+    }
+}
+
+/// Espace entre le libellé d'un contrôle et le contrôle.
+const LABEL_GAP: f32 = 12.0;
+/// Vitesse des petites animations des contrôles (fraction du chemin par seconde, environ).
+const SPEED: f32 = 14.0;
+
+/// Avance `x` vers `target` (une détente douce, pour l'interrupteur et le segment choisi).
+fn approach(x: &mut f32, target: f32, dt: f32) -> bool {
+    let k = 1.0 - (-SPEED * dt).exp();
+    *x += (target - *x) * k;
+    if (target - *x).abs() < 0.002 {
+        *x = target;
+        false
+    } else {
+        true
+    }
+}
+
+/// Assombrit une couleur (survol, appui).
+fn darken(c: Color, amount: f32) -> Color {
+    c.mix(Color::Black.with_alpha(c.a), amount)
+}
+
+/// Mesure le libellé (premier enfant) et place le contrôle de taille `control` à droite. Comme SwiftUI, le
+/// contrôle prend toute la largeur proposée quand il a un libellé.
+fn labeled_size(cx: &mut LayoutCx<'_>, p: Proposal, control: Size) -> Size {
+    let label = cx.children().first().copied();
+    let ls = label.map_or(Size::ZERO, |c| {
+        cx.measure(
+            c,
+            Proposal::new(p.width.map(|w| (w - control.width - LABEL_GAP).max(0.0)), None),
+        )
+    });
+    let has_label = ls.width > 0.0;
+    let ideal = if has_label {
+        ls.width + LABEL_GAP + control.width
+    } else {
+        control.width
+    };
+    let width = match p.width {
+        Some(w) if has_label && w.is_finite() => w.max(control.width),
+        _ => ideal,
+    };
+    Size::new(width, ls.height.max(control.height))
+}
+
+/// Place le libellé à gauche ; rend le rectangle du contrôle, à droite.
+fn labeled_place(cx: &mut LayoutCx<'_>, rect: Rect, control: Size) -> Rect {
+    let c = Rect::new(
+        rect.max_x() - control.width,
+        rect.y() + (rect.height() - control.height) * 0.5,
+        control.width,
+        control.height,
+    );
+    if let Some(&label) = cx.children().first() {
+        let w = (rect.width() - control.width - LABEL_GAP).max(0.0);
+        let s = cx.measure(label, Proposal::new(Some(w), None));
+        cx.place(
+            label,
+            Rect::new(
+                rect.x(),
+                rect.y() + (rect.height() - s.height) * 0.5,
+                s.width.min(w),
+                s.height,
+            ),
+        );
+    }
+    c
+}
+
+// --- Toggle ------------------------------------------------------------------------------------------
+
+const SWITCH: Size = Size::new(38.0, 22.0);
+
+/// Un interrupteur avec son libellé, comme `Toggle` de SwiftUI : `Toggle("Wi-Fi", wifi)`.
+#[allow(non_snake_case)]
+pub fn Toggle(label: impl Into<String>, is_on: impl Into<Bind<bool>>) -> Element {
+    let label = label.into();
+    Element::new(
+        TogglePrim { is_on: is_on.into() },
+        vec![crate::views::Text(label)],
+    )
+}
+
+/// Le primitive de `Toggle` : le libellé est son enfant, l'interrupteur est dessiné.
+#[derive(Clone)]
+pub struct TogglePrim {
+    pub is_on: Bind<bool>,
+}
+
+impl std::fmt::Debug for TogglePrim {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Toggle({})", (self.is_on.get)())
+    }
+}
+
+/// L'état d'un interrupteur : la position affichée du bouton rond (0 éteint, 1 allumé) pendant
+/// l'animation.
+#[derive(Default)]
+pub struct ToggleState {
+    shown: f32,
+    animating: bool,
+    last: Option<f64>,
+    hovered: bool,
+    pressed: bool,
+}
+
+impl Primitive for TogglePrim {
+    fn name(&self) -> &'static str {
+        "Toggle"
+    }
+
+    fn create_state(&self) -> Box<dyn Any> {
+        Box::new(ToggleState {
+            shown: if (self.is_on.get)() { 1.0 } else { 0.0 },
+            ..Default::default()
+        })
+    }
+
+    fn size_that_fits(&self, cx: &mut LayoutCx<'_>, p: Proposal) -> Size {
+        labeled_size(cx, p, SWITCH)
+    }
+
+    fn place(&self, cx: &mut LayoutCx<'_>, rect: Rect) {
+        labeled_place(cx, rect, SWITCH);
+    }
+
+    fn hit_shape(&self) -> Option<Shape> {
+        Some(Shape::Rectangle)
+    }
+
+    fn paint(&self, cx: &mut PaintCx<'_>, rect: Rect) {
+        let on = (self.is_on.get)();
+        let st = cx.state::<ToggleState>();
+        let t = if st.animating {
+            st.shown
+        } else if on {
+            1.0
+        } else {
+            0.0
+        };
+        let (hovered, pressed) = (st.hovered, st.pressed);
+        let env = cx.env().clone();
+        let track = Rect::new(
+            rect.max_x() - SWITCH.width,
+            rect.y() + (rect.height() - SWITCH.height) * 0.5,
+            SWITCH.width,
+            SWITCH.height,
+        );
+        let off = env.color(&Paint::from(Token::ToggleBackground));
+        let off = if off.a == 0.0 {
+            env.color(&Paint::from(Token::Fill))
+        } else {
+            off
+        };
+        let accent = env.color(&Paint::from(Token::ToggleAccent));
+        let mut fill = off.mix(accent, t);
+        if pressed {
+            fill = darken(fill, 0.15);
+        } else if hovered {
+            fill = darken(fill, 0.06);
+        }
+        cx.list().fill(Shape::Capsule, track, fill);
+        let d = SWITCH.height - 4.0;
+        let x = track.x() + 2.0 + (SWITCH.width - 4.0 - d) * t;
+        let knob = Rect::new(x, track.y() + 2.0, d, d);
+        cx.list().fill(
+            Shape::Circle,
+            knob.inset(veka_foundation::Insets::all(-0.5)),
+            Color::Black.with_alpha(0.12),
+        );
+        cx.list().fill(Shape::Circle, knob, Color::White);
+        cx.paint_children();
+    }
+
+    fn pointer(&self, cx: &mut EventCx<'_>, event: PointerEvent) -> EventResult {
+        let reduce = cx.env().reduce_motion && !cx.env().ignore_reduce_motion;
+        let st = cx.state::<ToggleState>();
+        let mut r = EventResult {
+            handled: true,
+            ..Default::default()
+        };
+        match event {
+            PointerEvent::Move { inside, .. } => {
+                r.repaint = st.hovered != inside || st.pressed;
+                st.hovered = inside;
+            }
+            PointerEvent::Down { .. } => {
+                st.pressed = true;
+                r.repaint = true;
+            }
+            PointerEvent::Up { inside, .. } => {
+                st.pressed = false;
+                r.repaint = true;
+                if inside {
+                    let on = (self.is_on.get)();
+                    if !st.animating {
+                        st.shown = if on { 1.0 } else { 0.0 };
+                    }
+                    st.animating = !reduce;
+                    st.last = None;
+                    r.animate = !reduce;
+                    let set = self.is_on.set.clone();
+                    r.action = Some(crate::element::Action::new(move || set(!on)));
+                }
+            }
+            PointerEvent::Leave => {
+                r.repaint = st.hovered;
+                st.hovered = false;
+            }
+        }
+        r
+    }
+
+    fn tick(&self, cx: &mut EventCx<'_>) -> TickResult {
+        let now = cx.now();
+        let target = if (self.is_on.get)() { 1.0 } else { 0.0 };
+        let st = cx.state::<ToggleState>();
+        let dt = (now - st.last.unwrap_or(now - 1.0 / 60.0)).clamp(0.0, 0.1) as f32;
+        st.last = Some(now);
+        let active = st.animating && approach(&mut st.shown, target, dt);
+        st.animating = active;
+        TickResult {
+            repaint: true,
+            active,
+            ..Default::default()
+        }
+    }
+}
+
+// --- Slider ------------------------------------------------------------------------------------------
+
+const SLIDER_HEIGHT: f32 = 22.0;
+const SLIDER_WIDTH: f32 = 200.0;
+const KNOB: f32 = 20.0;
+
+/// Une glissière, comme `Slider` de SwiftUI : `Slider(volume, 0.0..=1.0)`. Elle prend la largeur proposée.
+#[allow(non_snake_case)]
+pub fn Slider(value: impl Into<Bind<f64>>, range: RangeInclusive<f64>) -> Element {
+    Element::new(
+        SliderPrim {
+            value: value.into(),
+            lo: *range.start(),
+            hi: *range.end(),
+            step: None,
+        },
+        Vec::new(),
+    )
+}
+
+/// Le primitive de `Slider`.
+#[derive(Clone)]
+pub struct SliderPrim {
+    pub value: Bind<f64>,
+    pub lo: f64,
+    pub hi: f64,
+    /// `.step` : la valeur va de `step` en `step` depuis `lo`.
+    pub step: Option<f64>,
+}
+
+impl std::fmt::Debug for SliderPrim {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Slider({} dans {}..={})", (self.value.get)(), self.lo, self.hi)
+    }
+}
+
+impl SliderPrim {
+    fn fraction(&self) -> f32 {
+        if self.hi <= self.lo {
+            return 0.0;
+        }
+        (((self.value.get)() - self.lo) / (self.hi - self.lo)).clamp(0.0, 1.0) as f32
+    }
+
+    fn value_at(&self, rect: Rect, x: f32) -> f64 {
+        let usable = (rect.width() - KNOB).max(1.0);
+        let f = ((x - rect.x() - KNOB * 0.5) / usable).clamp(0.0, 1.0) as f64;
+        let mut v = self.lo + f * (self.hi - self.lo);
+        if let Some(s) = self.step.filter(|s| *s > 0.0) {
+            v = self.lo + ((v - self.lo) / s).round() * s;
+        }
+        v.clamp(self.lo.min(self.hi), self.hi.max(self.lo))
+    }
+}
+
+/// L'état d'une glissière : on la tient.
+#[derive(Default)]
+pub struct SliderState {
+    dragging: bool,
+    hovered: bool,
+}
+
+impl Primitive for SliderPrim {
+    fn name(&self) -> &'static str {
+        "Slider"
+    }
+
+    fn create_state(&self) -> Box<dyn Any> {
+        Box::<SliderState>::default()
+    }
+
+    fn size_that_fits(&self, _cx: &mut LayoutCx<'_>, p: Proposal) -> Size {
+        let w = match p.width {
+            Some(w) if w.is_finite() => w.max(KNOB * 2.0),
+            _ => SLIDER_WIDTH,
+        };
+        Size::new(w, SLIDER_HEIGHT)
+    }
+
+    fn hit_shape(&self) -> Option<Shape> {
+        Some(Shape::Rectangle)
+    }
+
+    fn paint(&self, cx: &mut PaintCx<'_>, rect: Rect) {
+        let env = cx.env().clone();
+        let st = cx.state::<SliderState>();
+        let (dragging, hovered) = (st.dragging, st.hovered);
+        let f = self.fraction();
+        let cy = rect.y() + rect.height() * 0.5;
+        let track = Rect::new(
+            rect.x() + KNOB * 0.5,
+            cy - 2.0,
+            (rect.width() - KNOB).max(0.0),
+            4.0,
+        );
+        let bg = env.color(&Paint::from(Token::SliderBackground));
+        let bg = if bg.a == 0.0 {
+            env.color(&Paint::from(Token::Fill))
+        } else {
+            bg
+        };
+        cx.list().fill(Shape::Capsule, track, bg);
+        let x = track.x() + track.width() * f;
+        let filled = Rect::new(track.x(), track.y(), x - track.x(), track.height());
+        cx.list().fill(
+            Shape::Capsule,
+            filled,
+            env.color(&Paint::from(Token::SliderAccent)),
+        );
+        let knob = Rect::new(x - KNOB * 0.5, cy - KNOB * 0.5, KNOB, KNOB);
+        let shade = if dragging {
+            0.25
+        } else if hovered {
+            0.18
+        } else {
+            0.12
+        };
+        cx.list().fill(
+            Shape::Circle,
+            knob.inset(veka_foundation::Insets::all(-0.5)),
+            Color::Black.with_alpha(shade),
+        );
+        let mut k = env.color(&Paint::from(Token::SliderKnob));
+        if k.a == 0.0 {
+            k = Color::White;
+        }
+        if dragging {
+            k = darken(k, 0.06);
+        }
+        cx.list().fill(Shape::Circle, knob, k);
+    }
+
+    fn pointer(&self, cx: &mut EventCx<'_>, event: PointerEvent) -> EventResult {
+        let rect = cx.rect();
+        let st = cx.state::<SliderState>();
+        let mut r = EventResult {
+            handled: true,
+            repaint: true,
+            ..Default::default()
+        };
+        let mut set_at = |p: Point| {
+            let v = self.value_at(rect, p.x);
+            let set = self.value.set.clone();
+            r.action = Some(crate::element::Action::new(move || set(v)));
+        };
+        match event {
+            PointerEvent::Down { position } => {
+                st.dragging = true;
+                set_at(position);
+            }
+            PointerEvent::Move { position, inside } => {
+                st.hovered = inside;
+                if st.dragging {
+                    set_at(position);
+                }
+            }
+            PointerEvent::Up { position, inside } => {
+                if st.dragging {
+                    set_at(position);
+                }
+                st.dragging = false;
+                st.hovered = inside;
+            }
+            PointerEvent::Leave => st.hovered = false,
+        }
+        r
+    }
+}
+
+impl Element {
+    /// La valeur d'une glissière va de `step` en `step` (`Slider(…).step(5.0)`).
+    pub fn step(self, step: f64) -> Element {
+        self.map_primitive(move |s: SliderPrim| SliderPrim {
+            step: Some(step),
+            ..s
+        })
+        .unwrap_or_else(|e| e)
+    }
+}
+
+// --- Stepper -----------------------------------------------------------------------------------------
+
+const STEPPER: Size = Size::new(56.0, 24.0);
+/// Le premier pas répété quand on garde le bouton appuyé, puis l'intervalle.
+const REPEAT_DELAY: f64 = 0.45;
+const REPEAT_EVERY: f64 = 0.08;
+
+/// Deux boutons − et + avec un libellé, comme `Stepper` de SwiftUI :
+/// `Stepper(format!("Quantité : {n}"), n, 0..=10)`. Garder un bouton appuyé répète le pas.
+#[allow(non_snake_case)]
+pub fn Stepper(label: impl Into<String>, value: impl Into<Bind<i64>>, range: RangeInclusive<i64>) -> Element {
+    let v = value.into();
+    let value = Bind::new(
+        {
+            let g = v.get.clone();
+            move || g() as f64
+        },
+        move |x: f64| (v.set)(x.round() as i64),
+    );
+    Element::new(
+        StepperPrim {
+            value,
+            lo: *range.start() as f64,
+            hi: *range.end() as f64,
+            step: 1.0,
+        },
+        vec![crate::views::Text(label)],
+    )
+}
+
+/// Le primitive de `Stepper` : le libellé est son enfant, les boutons sont dessinés.
+#[derive(Clone)]
+pub struct StepperPrim {
+    pub value: Bind<f64>,
+    pub lo: f64,
+    pub hi: f64,
+    pub step: f64,
+}
+
+impl std::fmt::Debug for StepperPrim {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Stepper({})", (self.value.get)())
+    }
+}
+
+/// L'état d'un stepper : le bouton tenu (-1 ou 1) et le prochain pas répété.
+#[derive(Default)]
+pub struct StepperState {
+    held: i8,
+    next: f64,
+    hovered: i8,
+}
+
+impl StepperPrim {
+    fn buttons(rect: Rect) -> Rect {
+        Rect::new(
+            rect.max_x() - STEPPER.width,
+            rect.y() + (rect.height() - STEPPER.height) * 0.5,
+            STEPPER.width,
+            STEPPER.height,
+        )
+    }
+
+    fn side(rect: Rect, p: Point) -> i8 {
+        let b = Self::buttons(rect);
+        if !b.contains(p) {
+            0
+        } else if p.x < b.x() + b.width() * 0.5 {
+            -1
+        } else {
+            1
+        }
+    }
+
+    /// La valeur après un pas dans la direction `dir`, ou `None` au bord.
+    fn stepped(&self, dir: i8) -> Option<f64> {
+        let v = (self.value.get)();
+        let n = (v + self.step * dir as f64).clamp(self.lo, self.hi);
+        (n != v).then_some(n)
+    }
+
+    fn step_action(&self, dir: i8) -> Option<crate::element::Action> {
+        let n = self.stepped(dir)?;
+        let set = self.value.set.clone();
+        Some(crate::element::Action::new(move || set(n)))
+    }
+}
+
+impl Primitive for StepperPrim {
+    fn name(&self) -> &'static str {
+        "Stepper"
+    }
+
+    fn create_state(&self) -> Box<dyn Any> {
+        Box::<StepperState>::default()
+    }
+
+    fn size_that_fits(&self, cx: &mut LayoutCx<'_>, p: Proposal) -> Size {
+        labeled_size(cx, p, STEPPER)
+    }
+
+    fn place(&self, cx: &mut LayoutCx<'_>, rect: Rect) {
+        labeled_place(cx, rect, STEPPER);
+    }
+
+    fn hit_shape(&self) -> Option<Shape> {
+        Some(Shape::Rectangle)
+    }
+
+    fn paint(&self, cx: &mut PaintCx<'_>, rect: Rect) {
+        let env = cx.env().clone();
+        let st = cx.state::<StepperState>();
+        let (held, hovered) = (st.held, st.hovered);
+        let b = Self::buttons(rect);
+        let bg = env.color(&Paint::from(Token::ButtonBackground));
+        let bg = if bg.a == 0.0 {
+            env.color(&Paint::from(Token::Fill))
+        } else {
+            bg
+        };
+        let half = b.width() * 0.5;
+        for (dir, x) in [(-1i8, b.x()), (1, b.x() + half)] {
+            let seg = Rect::new(x, b.y(), half, b.height());
+            let r = 6.0;
+            let radii = if dir < 0 {
+                CornerRadii {
+                    top_left: r,
+                    bottom_left: r,
+                    top_right: 0.0,
+                    bottom_right: 0.0,
+                }
+            } else {
+                CornerRadii {
+                    top_left: 0.0,
+                    bottom_left: 0.0,
+                    top_right: r,
+                    bottom_right: r,
+                }
+            };
+            let fill = if held == dir {
+                darken(bg, 0.2)
+            } else if hovered == dir {
+                darken(bg, 0.08)
+            } else {
+                bg
+            };
+            cx.list().fill(Shape::RoundedRectangle(radii), seg, fill);
+            // Le signe, plus pâle au bord.
+            let mut fg = env.color(&env.foreground);
+            if self.stepped(dir).is_none() {
+                fg = fg.with_alpha(fg.a * 0.3);
+            }
+            let c = seg.center();
+            cx.list()
+                .fill(Shape::Rectangle, Rect::new(c.x - 5.0, c.y - 0.75, 10.0, 1.5), fg);
+            if dir > 0 {
+                cx.list()
+                    .fill(Shape::Rectangle, Rect::new(c.x - 0.75, c.y - 5.0, 1.5, 10.0), fg);
+            }
+        }
+        let sep = env.color(&Paint::from(Token::Separator));
+        cx.list().fill(
+            Shape::Rectangle,
+            Rect::new(b.x() + half - 0.5, b.y() + 4.0, 1.0, b.height() - 8.0),
+            sep,
+        );
+        cx.paint_children();
+    }
+
+    fn pointer(&self, cx: &mut EventCx<'_>, event: PointerEvent) -> EventResult {
+        let rect = cx.rect();
+        let now = cx.now();
+        let st = cx.state::<StepperState>();
+        let mut r = EventResult {
+            handled: true,
+            repaint: true,
+            ..Default::default()
+        };
+        match event {
+            PointerEvent::Down { position } => {
+                let side = Self::side(rect, position);
+                if side == 0 {
+                    r.handled = false;
+                    return r;
+                }
+                st.held = side;
+                st.next = now + REPEAT_DELAY;
+                r.action = self.step_action(side);
+                r.animate = true;
+            }
+            PointerEvent::Move { position, .. } => {
+                st.hovered = Self::side(rect, position);
+                if st.held != 0 && Self::side(rect, position) != st.held {
+                    st.held = 0;
+                }
+            }
+            PointerEvent::Up { .. } => st.held = 0,
+            PointerEvent::Leave => {
+                st.hovered = 0;
+                st.held = 0;
+            }
+        }
+        r
+    }
+
+    fn tick(&self, cx: &mut EventCx<'_>) -> TickResult {
+        let now = cx.now();
+        let st = cx.state::<StepperState>();
+        if st.held == 0 {
+            return TickResult::default();
+        }
+        let mut action = None;
+        if now >= st.next {
+            st.next = now + REPEAT_EVERY;
+            action = self.step_action(st.held);
+        }
+        TickResult {
+            repaint: action.is_some(),
+            active: true,
+            action,
+            ..Default::default()
+        }
+    }
+}
+
+// --- Picker ------------------------------------------------------------------------------------------
+
+/// Le style d'un `Picker`, comme `.pickerStyle` de SwiftUI.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum PickerStyle {
+    /// Des segments côte à côte.
+    #[default]
+    Segmented,
+    /// Un bouton qui ouvre un menu (dessiné par Veka, au-dessus de la fenêtre).
+    Menu,
+}
+
+const SEGMENT_HEIGHT: f32 = 24.0;
+const SEGMENT_PADDING: f32 = 12.0;
+const MENU_BUTTON_PADDING: f32 = 8.0;
+const CHEVRON: f32 = 16.0;
+
+/// Un choix parmi plusieurs, comme `Picker` de SwiftUI :
+/// `Picker("Taille", taille, [(Taille::S, "S"), (Taille::M, "M")])`, segmenté ; `.picker_style(PickerStyle::Menu)`
+/// en fait un menu.
+#[allow(non_snake_case)]
+pub fn Picker<T: Clone + PartialEq + 'static>(
+    label: impl Into<String>,
+    selection: impl Into<Bind<T>>,
+    options: impl IntoIterator<Item = (T, impl Into<String>)>,
+) -> Element {
+    let sel = selection.into();
+    let (values, labels): (Vec<T>, Vec<String>) = options.into_iter().map(|(v, l)| (v, l.into())).unzip();
+    let values = Rc::new(values);
+    let (v1, v2) = (values.clone(), values);
+    let get = sel.get.clone();
+    let index = Bind::new(
+        move || {
+            let cur = get();
+            v1.iter().position(|v| *v == cur)
+        },
+        move |i: Option<usize>| {
+            if let Some(v) = i.and_then(|i| v2.get(i)) {
+                (sel.set)(v.clone());
+            }
+        },
+    );
+    picker_element(label.into(), labels, index)
+}
+
+/// Un `Picker` à partir des libellés et de la place choisie (le `.vk`, le C).
+pub fn picker_element(label: String, labels: Vec<String>, index: Bind<Option<usize>>) -> Element {
+    let current = (index.get)();
+    let mut children = vec![crate::views::Text(label)];
+    children.extend(labels.iter().cloned().map(crate::views::Text));
+    children.push(crate::views::Text("⌄").font(crate::env::Font::Caption));
+    let items = labels
+        .into_iter()
+        .enumerate()
+        .map(|(i, l)| {
+            let check = crate::views::Text("✓").opacity(if current == Some(i) { 1.0 } else { 0.0 });
+            Element::new(
+                MenuItemPrim { index: i },
+                vec![crate::views::stack(
+                    crate::layout::Axis::Horizontal,
+                    Some(6.0),
+                    vec![check, crate::views::Text(l)],
+                )],
+            )
+        })
+        .collect();
+    children.push(Element::new(MenuPrim { current }, items));
+    Element::new(
+        PickerPrim {
+            index,
+            style: PickerStyle::Segmented,
+        },
+        children,
+    )
+}
+
+impl Element {
+    /// Le style d'un `Picker` : segmenté (par défaut) ou menu.
+    pub fn picker_style(self, style: PickerStyle) -> Element {
+        self.map_primitive(move |p: PickerPrim| PickerPrim { style, ..p })
+            .unwrap_or_else(|e| e)
+    }
+}
+
+/// Le primitive de `Picker`. Ses enfants : le libellé, un texte par choix, le chevron du menu et le menu.
+#[derive(Clone)]
+pub struct PickerPrim {
+    pub index: Bind<Option<usize>>,
+    pub style: PickerStyle,
+}
+
+impl std::fmt::Debug for PickerPrim {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Picker({:?}, {:?})", (self.index.get)(), self.style)
+    }
+}
+
+/// L'état d'un `Picker` : la place affichée du segment choisi pendant qu'il glisse, le survol et le menu.
+#[derive(Default)]
+pub struct PickerState {
+    shown: f32,
+    animating: bool,
+    last: Option<f64>,
+    hovered: Option<usize>,
+    pressed: Option<usize>,
+    /// La largeur d'un segment (posée au layout).
+    segment: f32,
+    /// Le rectangle des segments, ou du bouton du menu (posé au layout).
+    bar: Rect,
+    count: usize,
+    open: bool,
+}
+
+/// Les messages d'un menu à son `Picker`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MenuMessage {
+    /// Le pointeur est sur l'élément.
+    Hover(usize),
+    /// L'élément est choisi.
+    Choose(usize),
+}
+
+impl PickerPrim {
+    fn segment_at(st: &PickerState, p: Point) -> Option<usize> {
+        if st.count == 0 || !st.bar.contains(p) || st.segment <= 0.0 {
+            return None;
+        }
+        Some((((p.x - st.bar.x()) / st.segment) as usize).min(st.count - 1))
+    }
+
+    /// La plus grande largeur des textes des choix.
+    fn widest(cx: &mut LayoutCx<'_>, choices: &[crate::tree::NodeId]) -> f32 {
+        let mut w: f32 = 0.0;
+        for &c in choices {
+            w = w.max(cx.measure(c, Proposal::new(None, None)).width);
+        }
+        w
+    }
+
+    fn control_size(&self, cx: &mut LayoutCx<'_>, choices: &[crate::tree::NodeId]) -> Size {
+        let w = Self::widest(cx, choices);
+        match self.style {
+            PickerStyle::Segmented => {
+                Size::new((w + 2.0 * SEGMENT_PADDING) * choices.len() as f32, SEGMENT_HEIGHT)
+            }
+            PickerStyle::Menu => Size::new(w + 2.0 * MENU_BUTTON_PADDING + CHEVRON, SEGMENT_HEIGHT),
+        }
+    }
+}
+
+fn hide(cx: &mut LayoutCx<'_>, c: crate::tree::NodeId, at: Point) {
+    cx.measure(c, Proposal::exact(Size::ZERO));
+    cx.place(c, Rect::new(at.x, at.y, 0.0, 0.0));
+}
+
+impl Primitive for PickerPrim {
+    fn name(&self) -> &'static str {
+        "Picker"
+    }
+
+    fn create_state(&self) -> Box<dyn Any> {
+        Box::new(PickerState {
+            shown: (self.index.get)().unwrap_or(0) as f32,
+            ..Default::default()
+        })
+    }
+
+    fn update_env(&self, env: &mut crate::env::Environment) -> bool {
+        if env.font_weight.is_none() {
+            env.font_weight = Some(veka_text::Weight::Medium);
+        }
+        true
+    }
+
+    fn size_that_fits(&self, cx: &mut LayoutCx<'_>, p: Proposal) -> Size {
+        let ch = cx.children();
+        let choices = &ch[1..ch.len().saturating_sub(2).max(1)];
+        let control = self.control_size(cx, choices);
+        labeled_size(cx, p, control)
+    }
+
+    fn place(&self, cx: &mut LayoutCx<'_>, rect: Rect) {
+        let ch = cx.children();
+        if ch.len() < 3 {
+            return;
+        }
+        let (chevron, menu) = (ch[ch.len() - 2], ch[ch.len() - 1]);
+        let choices: Vec<_> = ch[1..ch.len() - 2].to_vec();
+        let n = choices.len();
+        let mut control = self.control_size(cx, &choices);
+        // Sans libellé, les segments se partagent toute la largeur.
+        let label_w = cx.measure(ch[0], Proposal::new(None, None)).width;
+        if label_w == 0.0 && self.style == PickerStyle::Segmented {
+            control.width = rect.width().max(control.width);
+        }
+        let bar = labeled_place(cx, rect, control);
+        let current = (self.index.get)();
+        let open = cx.state_and_text::<PickerState, _>(|st, _, _| st.open);
+        let mut segment = 0.0;
+        match self.style {
+            PickerStyle::Segmented => {
+                let w = if n > 0 { bar.width() / n as f32 } else { 0.0 };
+                segment = w;
+                for (i, &c) in choices.iter().enumerate() {
+                    let s = cx.measure(c, Proposal::new(Some(w), None));
+                    let cell = Rect::new(bar.x() + w * i as f32, bar.y(), w, bar.height());
+                    cx.place(c, cell.centered(s));
+                }
+                hide(cx, chevron, bar.origin);
+                hide(cx, menu, bar.origin);
+            }
+            PickerStyle::Menu => {
+                for (i, &c) in choices.iter().enumerate() {
+                    if Some(i) == current {
+                        let s = cx.measure(c, Proposal::new(None, None));
+                        let y = bar.y() + (bar.height() - s.height) * 0.5;
+                        cx.place(c, Rect::new(bar.x() + MENU_BUTTON_PADDING, y, s.width, s.height));
+                    } else {
+                        hide(cx, c, bar.origin);
+                    }
+                }
+                let s = cx.measure(chevron, Proposal::new(None, None));
+                let x = bar.max_x() - MENU_BUTTON_PADDING - s.width;
+                cx.place(
+                    chevron,
+                    Rect::new(x, bar.y() + (bar.height() - s.height) * 0.5, s.width, s.height),
+                );
+                if open {
+                    // Sous le bouton, ou au-dessus s'il n'y a pas la place ; jamais hors de la fenêtre.
+                    let win = cx.window_rect();
+                    let s = cx.measure(menu, Proposal::new(None, None));
+                    let w = s.width.max(bar.width());
+                    let mut y = bar.max_y() + 4.0;
+                    if y + s.height > win.max_y() && bar.y() - 4.0 - s.height >= win.y() {
+                        y = bar.y() - 4.0 - s.height;
+                    }
+                    let x = bar.x().min(win.max_x() - w).max(win.x());
+                    let r = Rect::new(x, y, w, s.height);
+                    cx.measure(menu, Proposal::exact(r.size));
+                    cx.place(menu, r);
+                } else {
+                    hide(cx, menu, bar.origin);
+                }
+            }
+        }
+        cx.state_and_text::<PickerState, _>(|st, _, _| {
+            st.segment = segment;
+            st.bar = bar;
+            st.count = n;
+        });
+    }
+
+    fn hit_shape(&self) -> Option<Shape> {
+        Some(Shape::Rectangle)
+    }
+
+    fn paint(&self, cx: &mut PaintCx<'_>, _rect: Rect) {
+        let env = cx.env().clone();
+        let st = cx.state::<PickerState>();
+        let cur = (self.index.get)();
+        let shown = if st.animating {
+            Some(st.shown)
+        } else {
+            cur.map(|i| i as f32)
+        };
+        let (bar, w, hovered, pressed, open) = (st.bar, st.segment, st.hovered, st.pressed, st.open);
+        let bg = env.color(&Paint::from(Token::PickerBackground));
+        let bg = if bg.a == 0.0 {
+            env.color(&Paint::from(Token::Fill))
+        } else {
+            bg
+        };
+        if self.style == PickerStyle::Menu {
+            let fill = if open || pressed.is_some() {
+                darken(bg, 0.12)
+            } else if hovered.is_some() {
+                darken(bg, 0.05)
+            } else {
+                bg
+            };
+            cx.list()
+                .fill(Shape::RoundedRectangle(CornerRadii::all(6.0)), bar, fill);
+            // Le libellé, le choix courant, le chevron et le menu : les autres choix ne se dessinent pas.
+            let ch = cx.children();
+            for (i, &c) in ch.iter().enumerate() {
+                let choice = (1..ch.len().saturating_sub(2)).contains(&i);
+                if !choice || cur == Some(i - 1) {
+                    cx.paint_child(c);
+                }
+            }
+            return;
+        }
+        cx.list()
+            .fill(Shape::RoundedRectangle(CornerRadii::all(7.0)), bar, bg);
+        for i in [hovered, pressed].into_iter().flatten() {
+            if Some(i) != cur {
+                let cell = Rect::new(bar.x() + w * i as f32, bar.y(), w, bar.height());
+                let a = if pressed == Some(i) { 0.1 } else { 0.05 };
+                cx.list().fill(
+                    Shape::RoundedRectangle(CornerRadii::all(6.0)),
+                    cell.inset(veka_foundation::Insets::all(2.0)),
+                    Color::Black.with_alpha(a),
+                );
+            }
+        }
+        if let Some(t) = shown {
+            let cell =
+                Rect::new(bar.x() + w * t, bar.y(), w, bar.height()).inset(veka_foundation::Insets::all(2.0));
+            cx.list().fill(
+                Shape::RoundedRectangle(CornerRadii::all(6.0)),
+                cell.inset(veka_foundation::Insets::all(-0.5)),
+                Color::Black.with_alpha(0.1),
+            );
+            let sel = env.color(&Paint::from(Token::Background));
+            cx.list()
+                .fill(Shape::RoundedRectangle(CornerRadii::all(6.0)), cell, sel);
+        }
+        // Sans le chevron ni le menu.
+        let ch = cx.children();
+        for &c in &ch[..ch.len().saturating_sub(2)] {
+            cx.paint_child(c);
+        }
+    }
+
+    fn pointer(&self, cx: &mut EventCx<'_>, event: PointerEvent) -> EventResult {
+        let reduce = cx.env().reduce_motion && !cx.env().ignore_reduce_motion;
+        let menu = self.style == PickerStyle::Menu;
+        let st = cx.state::<PickerState>();
+        let mut r = EventResult {
+            handled: true,
+            repaint: true,
+            ..Default::default()
+        };
+        let at = |st: &PickerState, p: Point| {
+            if menu {
+                st.bar.contains(p).then_some(0)
+            } else {
+                Self::segment_at(st, p)
+            }
+        };
+        match event {
+            PointerEvent::Move { position, .. } => st.hovered = at(st, position),
+            PointerEvent::Down { position } => st.pressed = at(st, position),
+            PointerEvent::Up { position, .. } => {
+                let hit = at(st, position).filter(|&i| st.pressed == Some(i));
+                st.pressed = None;
+                if menu {
+                    if hit.is_some() {
+                        st.open = !st.open;
+                        r.relayout = true;
+                    }
+                } else if let Some(i) = hit {
+                    let cur = (self.index.get)();
+                    if cur != Some(i) {
+                        if !st.animating {
+                            st.shown = cur.unwrap_or(i) as f32;
+                        }
+                        st.animating = !reduce && cur.is_some();
+                        st.last = None;
+                        r.animate = st.animating;
+                        let set = self.index.set.clone();
+                        r.action = Some(crate::element::Action::new(move || set(Some(i))));
+                    }
+                }
+            }
+            PointerEvent::Leave => {
+                st.hovered = None;
+                st.pressed = None;
+            }
+        }
+        r
+    }
+
+    fn message(&self, cx: &mut EventCx<'_>, message: &dyn Any) -> EventResult {
+        let st = cx.state::<PickerState>();
+        let mut r = EventResult {
+            handled: true,
+            repaint: true,
+            relayout: true,
+            ..Default::default()
+        };
+        if message.is::<crate::primitive::DismissOverlay>() {
+            st.open = false;
+        } else if let Some(MenuMessage::Choose(i)) = message.downcast_ref::<MenuMessage>() {
+            st.open = false;
+            let (set, i) = (self.index.set.clone(), *i);
+            r.action = Some(crate::element::Action::new(move || set(Some(i))));
+        } else {
+            return EventResult::default();
+        }
+        st.hovered = None;
+        r
+    }
+
+    fn tick(&self, cx: &mut EventCx<'_>) -> TickResult {
+        let now = cx.now();
+        let target = (self.index.get)().unwrap_or(0) as f32;
+        let st = cx.state::<PickerState>();
+        let dt = (now - st.last.unwrap_or(now - 1.0 / 60.0)).clamp(0.0, 0.1) as f32;
+        st.last = Some(now);
+        let active = st.animating && approach(&mut st.shown, target, dt);
+        st.animating = active;
+        TickResult {
+            repaint: true,
+            active,
+            ..Default::default()
+        }
+    }
+}
+
+const MENU_PADDING: f32 = 4.0;
+
+/// Le menu d'un `Picker` : une couche au-dessus de la fenêtre, ouverte par son `Picker`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MenuPrim {
+    /// Le choix courant (surligné à l'ouverture).
+    pub current: Option<usize>,
+}
+
+/// L'état d'un menu : l'élément surligné et la place des éléments.
+#[derive(Default)]
+pub struct MenuState {
+    highlight: Option<usize>,
+    rows: Vec<Rect>,
+    was_open: bool,
+}
+
+impl Primitive for MenuPrim {
+    fn name(&self) -> &'static str {
+        "Menu"
+    }
+
+    fn is_overlay(&self) -> bool {
+        true
+    }
+
+    fn create_state(&self) -> Box<dyn Any> {
+        Box::<MenuState>::default()
+    }
+
+    fn size_that_fits(&self, cx: &mut LayoutCx<'_>, _p: Proposal) -> Size {
+        let mut w: f32 = 0.0;
+        let mut h = 0.0;
+        for c in cx.children() {
+            let s = cx.measure(c, Proposal::new(None, None));
+            w = w.max(s.width);
+            h += s.height;
+        }
+        Size::new(w + 2.0 * MENU_PADDING, h + 2.0 * MENU_PADDING)
+    }
+
+    fn place(&self, cx: &mut LayoutCx<'_>, rect: Rect) {
+        let open = rect.width() > 0.0 && rect.height() > 0.0;
+        let mut rows = Vec::new();
+        let mut y = rect.y() + MENU_PADDING;
+        for c in cx.children() {
+            if open {
+                let s = cx.measure(c, Proposal::new(None, None));
+                let r = Rect::new(
+                    rect.x() + MENU_PADDING,
+                    y,
+                    rect.width() - 2.0 * MENU_PADDING,
+                    s.height,
+                );
+                cx.measure(c, Proposal::exact(r.size));
+                cx.place(c, r);
+                rows.push(r);
+                y += s.height;
+            } else {
+                hide(cx, c, rect.origin);
+            }
+        }
+        let current = self.current;
+        cx.state_and_text::<MenuState, _>(|st, _, _| {
+            if open && !st.was_open {
+                st.highlight = current;
+            }
+            if !open {
+                st.highlight = None;
+            }
+            st.was_open = open;
+            st.rows = rows;
+        });
+    }
+
+    fn hit_shape(&self) -> Option<Shape> {
+        Some(Shape::RoundedRectangle(CornerRadii::all(8.0)))
+    }
+
+    fn paint(&self, cx: &mut PaintCx<'_>, rect: Rect) {
+        if rect.width() <= 0.0 || rect.height() <= 0.0 {
+            return;
+        }
+        let env = cx.env().clone();
+        let st = cx.state::<MenuState>();
+        let hl = st.highlight.and_then(|i| st.rows.get(i).copied());
+        let shape = Shape::RoundedRectangle(CornerRadii::all(8.0));
+        cx.list().fill(
+            shape,
+            rect.inset(veka_foundation::Insets::all(-6.0)),
+            Color::Black.with_alpha(0.06),
+        );
+        cx.list().fill(
+            shape,
+            rect.inset(veka_foundation::Insets::all(-1.0)),
+            Color::Black.with_alpha(0.12),
+        );
+        let mut bg = env.color(&Paint::from(Token::MenuBackground));
+        if bg.a == 0.0 {
+            bg = env.color(&Paint::from(Token::Background));
+        }
+        cx.list().fill(shape, rect, bg);
+        if let Some(r) = hl {
+            let mut a = env.color(&Paint::from(Token::MenuAccent));
+            if a.a == 0.0 {
+                a = env.color(&env.accent);
+            }
+            cx.list().fill(
+                Shape::RoundedRectangle(CornerRadii::all(5.0)),
+                r,
+                a.with_alpha(a.a * 0.22),
+            );
+        }
+        cx.paint_children();
+    }
+
+    fn pointer(&self, _cx: &mut EventCx<'_>, _event: PointerEvent) -> EventResult {
+        // Les clics sur le bord du menu s'arrêtent là.
+        EventResult {
+            handled: true,
+            ..Default::default()
+        }
+    }
+
+    fn message(&self, cx: &mut EventCx<'_>, message: &dyn Any) -> EventResult {
+        if let Some(MenuMessage::Hover(i)) = message.downcast_ref::<MenuMessage>() {
+            let st = cx.state::<MenuState>();
+            let changed = st.highlight != Some(*i);
+            st.highlight = Some(*i);
+            return EventResult {
+                handled: true,
+                repaint: changed,
+                ..Default::default()
+            };
+        }
+        EventResult::default()
+    }
+
+    fn key(&self, cx: &mut EventCx<'_>, event: &crate::primitive::KeyEvent) -> EventResult {
+        use veka_foundation::Key as K;
+        let rect = cx.rect();
+        if rect.width() <= 0.0 {
+            return EventResult::default();
+        }
+        let st = cx.state::<MenuState>();
+        let n = st.rows.len();
+        let mut r = EventResult {
+            handled: true,
+            repaint: true,
+            ..Default::default()
+        };
+        match event.key {
+            K::ArrowDown => st.highlight = Some(st.highlight.map_or(0, |h| (h + 1).min(n.saturating_sub(1)))),
+            K::ArrowUp => {
+                st.highlight = Some(st.highlight.map_or(n.saturating_sub(1), |h| h.saturating_sub(1)))
+            }
+            K::Enter | K::Character(' ') => match st.highlight {
+                Some(h) => r.message = Some(Rc::new(MenuMessage::Choose(h))),
+                None => r.message = Some(Rc::new(crate::primitive::DismissOverlay)),
+            },
+            K::Escape => r.message = Some(Rc::new(crate::primitive::DismissOverlay)),
+            _ => {}
+        }
+        r
+    }
+}
+
+/// Un élément d'un menu.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MenuItemPrim {
+    pub index: usize,
+}
+
+const ITEM_PADDING: veka_foundation::Insets = veka_foundation::Insets::new(4.0, 8.0, 4.0, 12.0);
+
+impl Primitive for MenuItemPrim {
+    fn name(&self) -> &'static str {
+        "MenuItem"
+    }
+
+    fn size_that_fits(&self, cx: &mut LayoutCx<'_>, p: Proposal) -> Size {
+        let s = cx
+            .children()
+            .first()
+            .map_or(Size::ZERO, |&c| cx.measure(c, Proposal::new(None, None)));
+        let w = s.width + ITEM_PADDING.horizontal();
+        Size::new(
+            p.width
+                .filter(|w| w.is_finite())
+                .unwrap_or(w)
+                .max(w.min(p.width.unwrap_or(w))),
+            s.height + ITEM_PADDING.vertical(),
+        )
+    }
+
+    fn place(&self, cx: &mut LayoutCx<'_>, rect: Rect) {
+        if let Some(&c) = cx.children().first() {
+            let inner = rect.inset(ITEM_PADDING);
+            let s = cx.measure(c, Proposal::new(None, None));
+            cx.place(
+                c,
+                Rect::new(
+                    inner.x(),
+                    inner.y() + (inner.height() - s.height) * 0.5,
+                    s.width.min(inner.width().max(0.0)),
+                    s.height,
+                ),
+            );
+        }
+    }
+
+    fn hit_shape(&self) -> Option<Shape> {
+        Some(Shape::Rectangle)
+    }
+
+    fn pointer(&self, _cx: &mut EventCx<'_>, event: PointerEvent) -> EventResult {
+        let message: Option<Rc<dyn Any>> = match event {
+            PointerEvent::Move { inside: true, .. } => Some(Rc::new(MenuMessage::Hover(self.index))),
+            PointerEvent::Up { inside: true, .. } => Some(Rc::new(MenuMessage::Choose(self.index))),
+            _ => None,
+        };
+        EventResult {
+            handled: true,
+            message,
+            ..Default::default()
+        }
+    }
+}
+
+// --- Divider -----------------------------------------------------------------------------------------
+
+/// Un filet, comme `Divider` de SwiftUI : horizontal dans une `VStack`, vertical dans une `HStack`.
+#[allow(non_snake_case)]
+pub fn Divider() -> Element {
+    Element::new(DividerPrim, Vec::new())
+}
+
+/// Le primitive de `Divider`. Les piles lui donnent sa taille (1 point sur leur axe, toute la largeur
+/// sur l'autre).
+#[derive(Clone, Debug, PartialEq)]
+pub struct DividerPrim;
+
+/// L'épaisseur d'un `Divider`.
+pub const DIVIDER_THICKNESS: f32 = 1.0;
+
+impl Primitive for DividerPrim {
+    fn name(&self) -> &'static str {
+        "Divider"
+    }
+
+    fn size_that_fits(&self, _cx: &mut LayoutCx<'_>, p: Proposal) -> Size {
+        // Hors d'une pile : horizontal.
+        Size::new(
+            p.width.filter(|w| w.is_finite()).unwrap_or(0.0),
+            DIVIDER_THICKNESS,
+        )
+    }
+
+    fn paint(&self, cx: &mut PaintCx<'_>, rect: Rect) {
+        let c = cx.env().color(&Paint::from(Token::Separator));
+        cx.list().fill(Shape::Rectangle, rect, c);
+    }
+}

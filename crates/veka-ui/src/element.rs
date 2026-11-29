@@ -124,6 +124,11 @@ impl Element {
         e
     }
 
+    /// L'identité de la vue (`.id(…)`), s'il y en a une.
+    pub fn id_key(&self) -> Option<&Key> {
+        self.key.as_ref()
+    }
+
     /// La vue a une identité (`.id(…)`).
     pub fn has_id(&self) -> bool {
         self.key.is_some()

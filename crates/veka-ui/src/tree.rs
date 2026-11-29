@@ -342,6 +342,15 @@ pub(crate) fn place(tree: &mut Tree, text: &mut TextSystem, id: NodeId, rect: Re
 }
 
 pub(crate) fn paint(tree: &Tree, list: &mut DrawList, id: NodeId) {
+    // Une couche (un menu) est dessinée à part, par-dessus tout (voir `Primitive::is_overlay`).
+    if tree.nodes[id].prim.is_overlay() {
+        return;
+    }
+    paint_overlay(tree, list, id);
+}
+
+/// Dessine `id`, même si c'est une couche.
+pub(crate) fn paint_overlay(tree: &Tree, list: &mut DrawList, id: NodeId) {
     let node = &tree.nodes[id];
     let anims = tree.anims.get(&id);
     let frame = anims.and_then(|a| a.transition_frame(node.rect));

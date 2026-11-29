@@ -71,6 +71,7 @@ impl Value {
             Value::Float(f) => views::value_key(&(1u8, f.to_bits())),
             Value::String(s) | Value::Enum(s) => views::value_key(&(2u8, &**s)),
             Value::Color(c) => views::value_key(&(3u8, [c.r, c.g, c.b, c.a].map(f32::to_bits))),
+            Value::Array(a) => views::value_key(&(4u8, a.iter().map(Value::key).collect::<Vec<_>>())),
             _ => 0,
         }
     }
@@ -408,7 +409,8 @@ fn type_matches(ty: ValueType, v: &Value) -> bool {
             | Value::Float(_)
             | Value::String(_)
             | Value::Enum(_)
-            | Value::Color(_),
+            | Value::Color(_)
+            | Value::Array(_),
         ) => true,
         (ValueType::Enum(names), Value::Enum(s) | Value::String(s)) => names.contains(&&**s),
         _ => false,
@@ -418,6 +420,7 @@ fn type_matches(ty: ValueType, v: &Value) -> bool {
 /// Les valeurs de `.scrollIndicators`.
 const SCROLL_INDICATORS: &[&str] = &["automatic", "visible", "hidden", "never"];
 /// Les valeurs de `.scrollBounceBehavior`.
+const PICKER_STYLES: &[&str] = &["segmented", "menu"];
 const LIST_STYLES: &[&str] = &["plain", "inset", "insetGrouped"];
 const SCROLL_BOUNCES: &[&str] = &["always", "automatic", "basedOnSize", "never"];
 
@@ -492,6 +495,16 @@ fn modifiers(v: Option<&Value>) -> veka_foundation::Modifiers {
     let text = match v {
         None => return M::COMMAND,
         Some(Value::String(s) | Value::Enum(s)) => s.clone(),
+        // `[.command, .shift]`, `[]` : aucun.
+        Some(Value::Array(a)) => Rc::from(
+            a.iter()
+                .filter_map(|v| match v {
+                    Value::String(s) | Value::Enum(s) => Some(s.to_string()),
+                    _ => None,
+                })
+                .collect::<Vec<_>>()
+                .join(" "),
+        ),
         Some(_) => return M::COMMAND,
     };
     let mut m = M::NONE;
@@ -601,6 +614,80 @@ fn lazy(axis: Axis, params: &Params, children: Vec<Element>) -> Element {
     )
 }
 
+fn value_number(v: &Value) -> Option<f64> {
+    match v {
+        Value::Int(i) => Some(*i as f64),
+        Value::Float(f) => Some(*f),
+        _ => None,
+    }
+}
+
+/// Une plage du schéma : `0...100` (deux nombres) ; `None` sans plage.
+fn range_param(p: &Params, name: &str) -> Option<(f64, f64)> {
+    match p.get(name)? {
+        Value::Array(a) if a.len() == 2 => Some((value_number(&a[0])?, value_number(&a[1])?)),
+        _ => None,
+    }
+}
+
+/// Un état nombre du schéma, vu comme un `f64`.
+fn number_bind(b: Binding) -> views::Bind<f64> {
+    let (get, set) = (b.get.clone(), b.set.clone());
+    views::Bind::new(
+        move || value_number(&get()).unwrap_or(0.0),
+        move |v: f64| {
+            // Un état entier reste entier.
+            let new = match (b.get)() {
+                Value::Int(_) => Value::Int(v.round() as i64),
+                _ => Value::Float(v),
+            };
+            if (b.get)().key() != new.key() {
+                set(new);
+            }
+        },
+    )
+}
+
+/// Le `Picker` du schéma : chaque enfant est un choix, son texte est le libellé et son `.tag(…)` (ou
+/// `.id(…)`) la valeur ; sans étiquette, la valeur est le libellé.
+fn picker(p: &Params, children: Vec<Element>) -> Element {
+    let b = p.binding("selection").expect("vérifié par le schéma");
+    let mut labels = Vec::new();
+    let mut values = Vec::new();
+    for c in &children {
+        let label = c
+            .primitive::<views::TextPrim>()
+            .map(|t| t.content.clone())
+            .unwrap_or_default();
+        let v = match c.id_key() {
+            Some(crate::Key::Int(i)) => Value::Int(*i),
+            Some(crate::Key::Str(s)) => Value::String(s.clone()),
+            None => Value::String(Rc::from(label.as_str())),
+        };
+        labels.push(label);
+        values.push(v);
+    }
+    let values = Rc::new(values);
+    let (v1, v2) = (values.clone(), values);
+    let get = b.get.clone();
+    let index = views::Bind::new(
+        move || {
+            let cur = get().key();
+            v1.iter().position(|v| v.key() == cur)
+        },
+        move |i: Option<usize>| {
+            if let Some(v) = i.and_then(|i| v2.get(i)) {
+                (b.set)(v.clone());
+            }
+        },
+    );
+    let e = views::picker_element(p.string("title").unwrap_or_default().to_owned(), labels, index);
+    match p.enumeration("style") {
+        Some("menu") => e.picker_style(views::PickerStyle::Menu),
+        _ => e,
+    }
+}
+
 fn one(children: Vec<Element>) -> Element {
     children
         .into_iter()
@@ -685,6 +772,103 @@ fn builtin_entries() -> Vec<Entry> {
                 }
                 s.into_element()
             },
+        },
+        Entry {
+            name: "Toggle",
+            kind: Primitive,
+            children: None,
+            doc: "interrupteur avec un libellé, relié à un état booléen (`Toggle(\"Wi-Fi\", isOn: $wifi)`)",
+            params: const {
+                &[
+                    p("title", ValueType::String, false, "libellé"),
+                    p("isOn", ValueType::Binding, true, "état relié (`$wifi`)"),
+                ]
+            },
+            build: |p, _| {
+                let b = p.binding("isOn").expect("vérifié par le schéma");
+                let (get, set) = (b.get.clone(), b.set.clone());
+                let bind = views::Bind::new(
+                    move || matches!(get(), Value::Bool(true)),
+                    move |v| set(Value::Bool(v)),
+                );
+                views::Toggle(p.string("title").unwrap_or_default(), bind)
+            },
+        },
+        Entry {
+            name: "Slider",
+            kind: Primitive,
+            children: None,
+            doc: "glissière reliée à un état nombre (`Slider(value: $volume, in: 0...100, step: 5)`)",
+            params: const {
+                &[
+                    p("value", ValueType::Binding, true, "état relié (`$volume`)"),
+                    p("in", ValueType::Any, false, "plage (`0...1` par défaut)"),
+                    p("step", ValueType::Number, false, "pas"),
+                ]
+            },
+            build: |p, _| {
+                let b = p.binding("value").expect("vérifié par le schéma");
+                let (lo, hi) = range_param(p, "in").unwrap_or((0.0, 1.0));
+                let e = views::Slider(number_bind(b), lo..=hi);
+                match p.number("step") {
+                    Some(s) => e.step(s as f64),
+                    Option::None => e,
+                }
+            },
+        },
+        Entry {
+            name: "Stepper",
+            kind: Primitive,
+            children: None,
+            doc: "boutons − et + avec un libellé, reliés à un état nombre (`Stepper(\"Quantité\", value: $n, in: 0...10)`)",
+            params: const {
+                &[
+                    p("title", ValueType::String, false, "libellé"),
+                    p("value", ValueType::Binding, true, "état relié (`$n`)"),
+                    p("in", ValueType::Any, false, "plage"),
+                    p("step", ValueType::Number, false, "pas (1 par défaut)"),
+                ]
+            },
+            build: |p, _| {
+                let b = p.binding("value").expect("vérifié par le schéma");
+                let (lo, hi) = range_param(p, "in").unwrap_or((f64::MIN, f64::MAX));
+                Element::new(
+                    views::StepperPrim {
+                        value: number_bind(b),
+                        lo,
+                        hi,
+                        step: p.number("step").map_or(1.0, |s| s as f64),
+                    },
+                    vec![views::Text(p.string("title").unwrap_or_default())],
+                )
+            },
+        },
+        Entry {
+            name: "Picker",
+            kind: Primitive,
+            children: Many,
+            doc: "un choix parmi des textes, relié à un état (`Picker(\"Taille\", selection: $t) { Text(\"Petit\").tag(0) … }`) ; `.pickerStyle(.menu)` pour un menu",
+            params: const {
+                &[
+                    p("title", ValueType::String, false, "libellé"),
+                    p("selection", ValueType::Binding, true, "état relié (`$t`)"),
+                    p(
+                        "style",
+                        ValueType::Enum(PICKER_STYLES),
+                        false,
+                        "`segmented` (par défaut) ou `menu`",
+                    ),
+                ]
+            },
+            build: |p, c| picker(p, c),
+        },
+        Entry {
+            name: "Divider",
+            kind: Primitive,
+            params: NO_PARAMS,
+            children: None,
+            doc: "filet : horizontal dans une `VStack`, vertical dans une `HStack`",
+            build: |_, _| views::Divider(),
         },
         Entry {
             name: "ZStack",
@@ -840,8 +1024,21 @@ fn builtin_entries() -> Vec<Entry> {
                 ]
             },
             build: |p, c| {
-                let axes = match p.get("axes") {
-                    Some(Value::String(s) | Value::Enum(s)) => views::ScrollAxes {
+                let joined: Option<Rc<str>> = match p.get("axes") {
+                    Some(Value::Array(a)) => Some(Rc::from(
+                        a.iter()
+                            .filter_map(|v| match v {
+                                Value::String(s) | Value::Enum(s) => Some(s.to_string()),
+                                _ => Option::None,
+                            })
+                            .collect::<Vec<_>>()
+                            .join(" "),
+                    )),
+                    Some(Value::String(s) | Value::Enum(s)) => Some(s.clone()),
+                    _ => Option::None,
+                };
+                let axes = match joined.as_ref() {
+                    Some(s) => views::ScrollAxes {
                         horizontal: s.contains("horizontal"),
                         vertical: s.contains("vertical") || !s.contains("horizontal"),
                     },
@@ -1326,6 +1523,20 @@ fn builtin_entries() -> Vec<Entry> {
                     _ => views::ScrollIndicators::Automatic,
                 };
                 one(c).scroll_indicators(v)
+            },
+        },
+        Entry {
+            name: "pickerStyle",
+            kind: Modifier,
+            children: One,
+            doc: "style d'un `Picker` : `.segmented` (par défaut) ou `.menu`",
+            params: const { &[p("style", ValueType::Enum(PICKER_STYLES), true, "style")] },
+            build: |p, c| {
+                let v = match p.enumeration("style") {
+                    Some("menu") => views::PickerStyle::Menu,
+                    _ => views::PickerStyle::Segmented,
+                };
+                one(c).picker_style(v)
             },
         },
         Entry {

@@ -22,6 +22,7 @@
 mod anima;
 mod app;
 mod colora;
+mod controls;
 mod effects;
 mod elements;
 mod keyboard;
@@ -34,6 +35,7 @@ mod vk;
 pub use anima::*;
 pub use app::*;
 pub use colora::*;
+pub use controls::*;
 pub use effects::*;
 pub use elements::*;
 pub use keyboard::*;

@@ -94,6 +94,17 @@ pub struct Stack {
 impl Stack {
     /// Répartit la place sur l'axe principal, comme SwiftUI : les enfants les moins flexibles
     /// d'abord, chacun recevant une part égale de ce qui reste.
+    /// Mesure un enfant ; un `Divider` fait 1 point sur l'axe de la pile et toute la place sur l'autre.
+    fn measure(&self, cx: &mut LayoutCx<'_>, c: NodeId, p: Proposal) -> Size {
+        if cx.child_name(c) == "Divider" {
+            let cross = proposal_cross(self.axis, p)
+                .filter(|v| v.is_finite())
+                .unwrap_or(0.0);
+            return make_size(self.axis, crate::views::DIVIDER_THICKNESS, cross);
+        }
+        cx.measure(c, p)
+    }
+
     fn distribute(&self, cx: &mut LayoutCx<'_>, children: &[NodeId], p: Proposal) -> Vec<(NodeId, Size)> {
         let axis = self.axis;
         let cross = proposal_cross(axis, p);
@@ -103,7 +114,7 @@ impl Stack {
             return children
                 .iter()
                 .map(|&c| {
-                    let s = cx.measure(c, make_proposal(axis, None, cross));
+                    let s = self.measure(cx, c, make_proposal(axis, None, cross));
                     let s = if cx.child_name(c) == "Spacer" {
                         make_size(axis, main_of(axis, s), 0.0)
                     } else {
@@ -121,7 +132,7 @@ impl Stack {
             .zip(&spacer)
             .map(|(&c, &is)| {
                 if is {
-                    main_of(axis, cx.measure(c, make_proposal(axis, Some(0.0), cross)))
+                    main_of(axis, self.measure(cx, c, make_proposal(axis, Some(0.0), cross)))
                 } else {
                     0.0
                 }
@@ -134,10 +145,10 @@ impl Stack {
             .enumerate()
             .filter(|&(i, _)| !spacer[i])
             .map(|(i, &c)| {
-                let lo = main_of(axis, cx.measure(c, make_proposal(axis, Some(0.0), cross)));
+                let lo = main_of(axis, self.measure(cx, c, make_proposal(axis, Some(0.0), cross)));
                 let hi = main_of(
                     axis,
-                    cx.measure(c, make_proposal(axis, Some(f32::INFINITY), cross)),
+                    self.measure(cx, c, make_proposal(axis, Some(f32::INFINITY), cross)),
                 );
                 (i, hi - lo)
             })
@@ -153,7 +164,10 @@ impl Stack {
                 if spacer[i] {
                     0.0
                 } else {
-                    main_of(axis, cx.measure(children[i], make_proposal(axis, None, cross)))
+                    main_of(
+                        axis,
+                        self.measure(cx, children[i], make_proposal(axis, None, cross)),
+                    )
                 }
             })
             .collect();
@@ -171,7 +185,7 @@ impl Stack {
             } else {
                 ((remaining - reserved).max(0.0)) / (others - k) as f32
             };
-            let mut s = cx.measure(children[i], make_proposal(axis, Some(share), cross));
+            let mut s = self.measure(cx, children[i], make_proposal(axis, Some(share), cross));
             if spacer[i] {
                 // Un Spacer ne prend aucune place sur l'axe croisé d'une pile.
                 s = make_size(axis, main_of(axis, s), 0.0);
