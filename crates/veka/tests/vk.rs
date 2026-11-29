@@ -890,3 +890,134 @@ fn atelier_apercu_import_nomme_et_source() {
         "{t:?}"
     );
 }
+
+/// Une vue d'exemple avec des réglages (`@Param`), comme le hub la montre.
+fn avec(source: &str, vue: &str, params: Vec<(&str, veka::lang::Val)>, taille: Size) -> Surface {
+    let p = program(source);
+    let mut s = Surface::new(p.view_with_params(vue, params));
+    s.resize(taille, 1.0);
+    s.frame();
+    s
+}
+
+#[test]
+fn les_reglages_des_exemples() {
+    use veka::lang::Val;
+    // Compteur : le titre, et le pas de chaque clic.
+    let mut s = avec(
+        COMPTEUR,
+        "Compteur",
+        vec![("titre", Val::from("Salut")), ("pas", Val::Int(5))],
+        Size::new(480.0, 320.0),
+    );
+    let b = s.rects_of("Button")[0];
+    click(&mut s, b.center());
+    let t = s.texts();
+    assert!(
+        t.contains(&"Salut".to_string()) && t.contains(&"Clics : 5".to_string()),
+        "{t:?}"
+    );
+    // Colora : le mode sombre et les gris d'emblée ; le bouton reprend la main.
+    let mut s = avec(
+        COLORA,
+        "Colora",
+        vec![("schema", Val::Int(2)), ("gris", Val::Bool(true))],
+        Size::new(680.0, 520.0),
+    );
+    let t = s.texts();
+    assert!(
+        t.contains(&"Mode : sombre".to_string()) && t.contains(&"Couleurs".to_string()),
+        "{t:?}"
+    );
+    let b = s.rects_of("Button")[1];
+    click(&mut s, b.center());
+    assert!(
+        s.texts().contains(&"Mode : système".to_string()),
+        "{:?}",
+        s.texts()
+    );
+    // Fusion : un seul mode ; l'opacité du bas.
+    let s = avec(
+        FUSION,
+        "Fusion",
+        vec![("mode", Val::from("multiply")), ("opacite", Val::Float(0.25))],
+        Size::new(980.0, 600.0),
+    );
+    let t = s.texts();
+    assert!(
+        t.contains(&"multiply".to_string()) && !t.contains(&"screen".to_string()),
+        "{t:?}"
+    );
+    assert!(t.contains(&"opacity(0.25)".to_string()), "{t:?}");
+    // Listes : le nombre de lignes.
+    let s = avec(
+        LISTE,
+        "Liste",
+        vec![("lignes", Val::Int(10))],
+        Size::new(520.0, 640.0),
+    );
+    assert!(s.texts().contains(&"Ligne 5".to_string()), "{:?}", s.texts());
+    let s = avec(
+        MILLIERS,
+        "Milliers",
+        vec![("nombre", Val::Int(1234))],
+        Size::new(480.0, 640.0),
+    );
+    assert!(s.texts().contains(&"1 234 lignes".to_string()), "{:?}", s.texts());
+    let s = avec(
+        CONTACTS,
+        "Contacts",
+        vec![("nombre", Val::Int(1000))],
+        Size::new(420.0, 640.0),
+    );
+    assert!(
+        s.texts().contains(&"1000 contacts, 0 choisis".to_string()),
+        "{:?}",
+        s.texts()
+    );
+    // Formulaire : la largeur des champs.
+    let s = avec(
+        FORMULAIRE,
+        "Formulaire",
+        vec![("largeur", Val::Float(200.0))],
+        Size::new(420.0, 520.0),
+    );
+    assert_eq!(s.rects_of("TextField")[0].width(), 200.0);
+    // Anima et verre : les réglages sont acceptés et la vue se dessine.
+    for (src, vue, params, taille) in [
+        (
+            ANIMA,
+            "Anima",
+            vec![("vitesse", Val::Float(2.0)), ("rebond", Val::Float(1.0))],
+            Size::new(860.0, 720.0),
+        ),
+        (
+            VERRE,
+            "Verre",
+            vec![
+                ("flou", Val::Float(12.0)),
+                ("fusion", Val::Bool(true)),
+                ("clarte", Val::Float(0.5)),
+                ("fondAnime", Val::Bool(false)),
+            ],
+            Size::new(900.0, 560.0),
+        ),
+    ] {
+        let s = avec(src, vue, params, taille);
+        assert!(
+            !s.texts()
+                .iter()
+                .any(|t| t.contains(" : ") && t.contains("attendu")),
+            "{:?}",
+            s.texts()
+        );
+        assert!(!s.texts().is_empty());
+    }
+    let s = avec(
+        VERRE,
+        "Verre",
+        vec![("fusion", Val::Bool(true))],
+        Size::new(900.0, 560.0),
+    );
+    assert!(s.texts().contains(&"Écarter".to_string()), "{:?}", s.texts());
+}

@@ -4,6 +4,13 @@ Le plus récent en premier.
 
 ## Manques du hub
 
+### Avant le hub (PR 3)
+- Les exemples `.vk` ont des réglages (`@Param`), avec pour défaut la valeur d'avant (même dessin, testé) :
+  `Compteur(titre:, pas:)`, `Colora(schema:, gris:)` (les boutons reprennent la main), `Anima(vitesse:, rebond:)`,
+  `Verre(flou:, teinte:, fusion:, clarte:, fondAnime:)`, `Fusion(mode:, opacite:)` (`mode` : un seul mode en
+  grand), `Formulaire(largeur:)`, `Liste(lignes:, cartes:)`, `Milliers(nombre:)`, `Contacts(nombre:)`.
+- `.glass(tint: .clear)` : pas de teinte, comme sans `tint`.
+
 ### Le `.vk` pour les apps (PR 2)
 - Imports nommés : `import "anima.vk" as Anima`, puis `Anima.Liste()` (ou `Anima.Liste` sans parenthèses). Les
   vues, fonctions et timelines du fichier importé prennent le préfixe, et ses appels internes suivent : deux

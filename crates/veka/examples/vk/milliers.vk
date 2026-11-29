@@ -1,10 +1,17 @@
 // Listes longues (étape 11), en .vk : `cargo run --example vk -- milliers`
 // (même dessin que `milliers.rs`, testé).
 
+// `n` avec une espace entre les milliers : 100000 → « 100 000 ».
+func milliers(n: Int) -> String {
+    let r = n % 1000
+    n < 1000 ? "\(n)" : "\(n / 1000) \(r < 10 ? "00" : r < 100 ? "0" : "")\(r)"
+}
+
 view Milliers {
+    @Param var nombre = 100000
     ScrollViewReader { proxy in
         VStack(spacing: 12) {
-            Text("100 000 lignes")
+            Text("\(milliers(n: nombre)) lignes")
                 .font(.title)
             HStack(spacing: 12) {
                 Button("Haut") {
@@ -12,18 +19,18 @@ view Milliers {
                         proxy.scrollTo(0, anchor: .top)
                     }
                 }
-                Button("Ligne 50 000") {
-                    proxy.scrollTo(50000, anchor: .top)
+                Button("Ligne \(milliers(n: nombre / 2))") {
+                    proxy.scrollTo(nombre / 2, anchor: .top)
                 }
                 Button("Bas") {
                     withAnimation(.smooth) {
-                        proxy.scrollTo(99999, anchor: .bottom)
+                        proxy.scrollTo(nombre - 1, anchor: .bottom)
                     }
                 }
             }
             ScrollView {
                 LazyVStack(spacing: 0) {
-                    ForEach(0..<100000) { i in
+                    ForEach(0..<nombre) { i in
                         HStack(spacing: 12) {
                             Circle()
                                 .fill(.Blue)

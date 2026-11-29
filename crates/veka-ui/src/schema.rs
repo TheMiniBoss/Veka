@@ -1807,7 +1807,10 @@ fn glass_params(p: &Params) -> crate::views::Glass {
     if let Some(v) = p.number("clarity") {
         g.clarity = v;
     }
-    if let Some(t) = p.paint("tint") {
+    // `tint: .clear` : pas de teinte (comme sans `tint`).
+    if let Some(t) = p.paint("tint")
+        && !matches!(t, veka_colora::Paint::Solid(c) if c.a == 0.0)
+    {
         g.tint = Some(t);
     }
     if let Some(Value::Bool(b)) = p.get("interactive") {

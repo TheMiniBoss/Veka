@@ -3,6 +3,11 @@
 // `cargo run --example vk -- anima` (même dessin que `anima.rs`, testé).
 
 view Anima {
+    // `vitesse` accélère (ou ralentit) toutes les animations ; `rebond` règle le ressort de la carte
+    // (1 : sans rebond).
+    @Param var vitesse: Float = 1
+    @Param var rebond: Float = 0.7
+
     ZStack {
         Rectangle()
             .fill(.WindowBackground)
@@ -10,19 +15,21 @@ view Anima {
             VStack(spacing: 24) {
                 Text("Anima")
                     .font(.largeTitle)
-                Carte
-                Couleur
-                Galerie
-                Geometrie
+                Carte(vitesse: vitesse, rebond: rebond)
+                Couleur(vitesse: vitesse)
+                Galerie(vitesse: vitesse)
+                Geometrie(vitesse: vitesse)
                 Coeur
             }
-            Liste
+            Liste(vitesse: vitesse)
         }
         .padding(24)
     }
 }
 
 view Carte {
+    @Param var vitesse: Float = 1
+    @Param var rebond: Float = 0.7
     @State var ouvert = false
 
     VStack(spacing: 8) {
@@ -30,31 +37,32 @@ view Carte {
             .fill(ouvert ? LinearGradient([.Indigo, .Pink], from: .topLeading, to: .bottomTrailing) : LinearGradient([.Blue, .Teal], from: .topLeading, to: .bottomTrailing))
             .frame(ouvert ? 300 : 140, ouvert ? 120 : 64)
             .onTapGesture {
-                withAnimation(.bouncy) {
+                withAnimation(.spring(0.5, rebond).speed(vitesse)) {
                     ouvert.toggle()
                 }
             }
         Text("Touche la carte (ressort « bouncy »)")
             .font(.footnote)
             .opacity(ouvert ? 0.4 : 1)
-            .animation(.easeInOut(0.25), ouvert)
+            .animation(.easeInOut(0.25).speed(vitesse), ouvert)
     }
 }
 
 view Liste {
+    @Param var vitesse: Float = 1
     @State var prochain = 4
     @State var ids = [1, 2, 3]
 
     VStack(spacing: 8) {
         HStack(spacing: 8) {
             Button("Ajouter") {
-                withAnimation(.snappy) {
+                withAnimation(.snappy.speed(vitesse)) {
                     ids.insert(prochain, at: 0)
                     prochain += 1
                 }
             }
             Button("Retirer") {
-                withAnimation(.smooth) {
+                withAnimation(.smooth.speed(vitesse)) {
                     ids.removeLast()
                 }
             }
@@ -79,11 +87,12 @@ view Liste {
 }
 
 view Couleur {
+    @Param var vitesse: Float = 1
     @State var chaud = false
 
     HStack(spacing: 12) {
         Button(chaud ? "Froid" : "Chaud") {
-            withAnimation(.easeInOut(0.6)) {
+            withAnimation(.easeInOut(0.6).speed(vitesse)) {
                 chaud.toggle()
             }
         }
@@ -100,6 +109,7 @@ view Couleur {
 }
 
 view Galerie {
+    @Param var vitesse: Float = 1
     @State var droite = false
 
     VStack(spacing: 6) {
@@ -121,7 +131,7 @@ view Galerie {
                             .frame(16, 16)
                             .offset(droite ? 112 : -112, 0)
                     }
-                    .animation(courbe, droite)
+                    .animation(courbe.speed(vitesse), droite)
                 }
             }
         }
@@ -129,11 +139,12 @@ view Galerie {
 }
 
 view Geometrie {
+    @Param var vitesse: Float = 1
     @State var droite = false
 
     VStack(spacing: 8) {
         Button("Déplacer") {
-            withAnimation(.spring(0.45, 0.75)) {
+            withAnimation(.spring(0.45, 0.75).speed(vitesse)) {
                 droite.toggle()
             }
         }
