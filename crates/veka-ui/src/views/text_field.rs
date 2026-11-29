@@ -23,6 +23,8 @@ const IDEAL_WIDTH: f32 = 180.0;
 const EDITOR_PADDING: Insets = Insets::new(6.0, 8.0, 6.0, 8.0);
 /// Taille idéale d'un `TextEditor` (quand le parent ne propose rien).
 const EDITOR_IDEAL: Size = Size::new(240.0, 120.0);
+/// Le temps entre deux appuis d'un double-clic (secondes).
+const DOUBLE_CLICK: f64 = 0.5;
 /// Annulations gardées.
 const UNDO_DEPTH: usize = 100;
 
@@ -66,6 +68,8 @@ pub struct TextFieldState {
     typing: bool,
     /// La largeur où les lignes se coupent (`TextEditor`).
     wrap: Option<f32>,
+    /// Le dernier appui (instant, point) : un deuxième appui proche choisit le mot.
+    last_down: Option<(f64, Point)>,
 }
 
 impl TextFieldState {
@@ -366,9 +370,24 @@ impl TextFieldPrim {
     fn pointer_inner(&self, cx: &mut EventCx<'_>, event: PointerEvent) -> EventResult {
         match event {
             PointerEvent::Down { position } => {
+                let now = cx.now();
                 let p = Self::text_point(cx.state::<TextFieldState>(), position);
-                let a = self.edit(cx, &[EditOp::MoveTo(p)], false);
-                cx.state::<TextFieldState>().dragging = true;
+                let st = cx.state::<TextFieldState>();
+                // Double-clic : le mot sous le pointeur (pas pour un champ secret).
+                let double = !self.secure
+                    && st.last_down.is_some_and(|(t, at)| {
+                        now - t <= DOUBLE_CLICK
+                            && (at.x - position.x).abs() <= 4.0
+                            && (at.y - position.y).abs() <= 4.0
+                    });
+                st.last_down = if double { None } else { Some((now, position)) };
+                st.dragging = !double;
+                let op = if double {
+                    EditOp::SelectWordAt(p)
+                } else {
+                    EditOp::MoveTo(p)
+                };
+                let a = self.edit(cx, &[op], false);
                 result(true, a)
             }
             PointerEvent::Move { position, .. } if cx.state::<TextFieldState>().dragging => {

@@ -16,6 +16,7 @@ Le plus récent en premier.
 - Lecture seule : `.read_only(true)` (Rust), `.readOnly()` (`.vk`), `veka_read_only` (C), pour `TextEditor` et
   `TextField`. Le texte se sélectionne et se copie (clic, glisser, Maj + flèches, ⌘A, ⌘C), sans curseur ; la
   frappe, le collage, couper et annuler ne le changent pas.
+- Le double-clic dans un champ de texte choisit le mot (aussi en lecture seule).
 - `veka-run` : `cargo run -p veka-run -- fichier.vk [--view Nom] [--size 800x600] [--title "…"]` ouvre n'importe
   quel `.vk`, avec le rechargement à chaud. Sans `--view` : la vue `App`, sinon la dernière vue du fichier.
 - Exemple `atelier` : le code de `compteur.vk` modifiable, son aperçu qui suit chaque frappe, « Lecture seule »,
