@@ -329,7 +329,10 @@ view Bas {
 "#
             .to_string(),
         ),
-        ("petit.vk".to_string(), "view Puce {\n    Text(\"•\")\n}\n".to_string()),
+        (
+            "petit.vk".to_string(),
+            "view Puce {\n    Text(\"•\")\n}\n".to_string(),
+        ),
     ]);
     let src = r#"
 import "ui.vk" as UI
@@ -392,7 +395,9 @@ view A {
     assert_eq!(p.imports(), ["verre.vk"]);
 
     // Le texte est relu au rechargement.
-    fichiers.borrow_mut().insert("verre.vk".into(), "view Verre { }\n".into());
+    fichiers
+        .borrow_mut()
+        .insert("verre.vk".into(), "view Verre { }\n".into());
     p.reload(src).unwrap();
     s.frame();
     assert_eq!(s.texts(), ["view Verre { }", "15 car."]);
@@ -438,4 +443,57 @@ view Code {
     // Le texte n'a pas changé : la vue se redessine pareil.
     let again = surface(p.view("Code"));
     assert_eq!(s.rects_of("TextEditor"), again.rects_of("TextEditor"));
+}
+
+#[test]
+fn vk_preview_suit_le_texte_et_garde_le_dernier_apercu_valide() {
+    let src = r#"
+view Hub {
+    @State var code = "view Verre {\n    @Param var titre: String = \"?\"\n    @State var n = 0\n    Button(\"\\(titre) \\(n)\") {\n        n += 1\n    }\n}\n"
+    VStack {
+        TextEditor(text: $code)
+            .frame(300, 120)
+        VkPreview(source: code, view: "Verre", params: { titre: "Verre" })
+    }
+}
+"#;
+    let p = ok(src);
+    let mut s = surface(p.view("Hub"));
+    assert!(s.texts().contains(&"Verre 0".to_string()), "{:?}", s.texts());
+    click_button(&mut s, 0);
+    assert!(s.texts().contains(&"Verre 1".to_string()), "{:?}", s.texts());
+
+    // Le code change (au clavier dans le hub) : l'aperçu suit et garde son état.
+    let r = s.rects_of("TextEditor")[0];
+    s.handle(InputEvent::PointerDown {
+        position: r.origin,
+        button: PointerButton::Primary,
+    });
+    s.handle(InputEvent::PointerUp {
+        position: r.origin,
+        button: PointerButton::Primary,
+    });
+    for c in "// note\n".chars() {
+        if c == '\n' {
+            s.handle(InputEvent::Key {
+                key: KeyEquivalent::Enter,
+                modifiers: Modifiers::NONE,
+                pressed: true,
+                repeat: false,
+            });
+        } else {
+            s.handle(InputEvent::Char(c));
+        }
+    }
+    s.frame();
+    s.frame();
+    assert!(s.texts().contains(&"Verre 1".to_string()), "{:?}", s.texts());
+
+    // Un code faux : un bandeau d'erreur, et le dernier aperçu reste.
+    s.handle(InputEvent::Char('}'));
+    s.frame();
+    s.frame();
+    let t = s.texts();
+    assert!(t.contains(&"Verre 1".to_string()), "{t:?}");
+    assert!(t.iter().any(|x| x.contains("attendu")), "{t:?}");
 }

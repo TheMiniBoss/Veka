@@ -1381,6 +1381,10 @@ impl Cx {
                 ),
             ));
         }
+        if name == "VkPreview" {
+            let vals = self.args(args)?;
+            return crate::program::preview(&shared, &vals, cache).map_err(|m| err(span, m));
+        }
         if name == "Slot" {
             let Some(slot) = slot_name_args(args) else {
                 return Err(err(span, "`Slot(nom)` : le nom d'un `@Slot` attendu"));
@@ -2390,7 +2394,9 @@ fn check_view_expr(e: &Expr, module: &Module, schema: &Schema, out: &mut Vec<Dia
             }
         }
     };
-    let known = |name: &str| name == "Slot" || module.view(name).is_some() || schema.get(name).is_some();
+    let known = |name: &str| {
+        name == "Slot" || name == "VkPreview" || module.view(name).is_some() || schema.get(name).is_some()
+    };
     let unknown = |name: &str, span: Span, out: &mut Vec<Diagnostic>| {
         let views = module.views().map(|v| v.name.as_str());
         let prims = schema

@@ -6,7 +6,7 @@
 
 use std::collections::HashSet;
 
-use crate::ast::{Expr, ExprKind, Item, Module, StrPart, Stmt};
+use crate::ast::{Expr, ExprKind, Item, Module, Stmt, StrPart};
 
 /// Chez l'importeur : `B.Nom(…)` (ou `B.Nom` seul) devient un appel à `B.Nom`.
 pub(crate) fn resolve_aliases(module: &mut Module) {
@@ -27,7 +27,9 @@ pub(crate) fn resolve_aliases(module: &mut Module) {
                 callee.kind = ExprKind::Ident(n);
             }
         } else if let Some(n) = qualified(e)
-            && n.rsplit('.').next().is_some_and(|l| l.starts_with(char::is_uppercase))
+            && n.rsplit('.')
+                .next()
+                .is_some_and(|l| l.starts_with(char::is_uppercase))
         {
             e.kind = ExprKind::Ident(n);
         }
@@ -169,7 +171,11 @@ fn expr(e: &mut Expr, f: &mut dyn FnMut(&mut Expr)) {
             expr(els, f);
         }
         ExprKind::Member { recv, .. } => expr(recv, f),
-        ExprKind::Call { callee, args, trailing } => {
+        ExprKind::Call {
+            callee,
+            args,
+            trailing,
+        } => {
             expr(callee, f);
             for a in args {
                 expr(&mut a.value, f);

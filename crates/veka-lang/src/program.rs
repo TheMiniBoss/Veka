@@ -144,7 +144,10 @@ impl Program {
     }
 
     fn build(source: &str, schema: Schema, loader: Option<Rc<Loader>>) -> Self {
-        let schema = Rc::new(schema);
+        Self::build_rc(source, Rc::new(schema), loader)
+    }
+
+    fn build_rc(source: &str, schema: Rc<Schema>, loader: Option<Rc<Loader>>) -> Self {
         let (shared, errors, imports) = compile(source, &schema, loader.as_ref());
         Self {
             inner: Rc::new(Inner {
@@ -463,6 +466,104 @@ fn body(mut cx: Cx, decl: &ViewDecl) -> Element {
 }
 
 /// Ce qu'affiche une vue fausse : son erreur, en rouge.
+/// Ce que garde un `VkPreview` : le fichier compilé, le texte et la vue qu'il a, ses erreurs.
+pub(crate) struct Preview {
+    program: Program,
+    source: Rc<str>,
+    view: Rc<str>,
+    errors: Vec<String>,
+}
+
+/// `VkPreview(source: code, view: "Verre", params: { … })` : compile le texte et affiche la vue. Un texte
+/// faux affiche ses erreurs en bandeau par-dessus le dernier aperçu valide (les états sont gardés).
+pub(crate) fn preview(
+    shared: &Shared,
+    args: &[(Option<String>, Val)],
+    cache: &crate::ast::Cache,
+) -> Result<Element, String> {
+    let arg = |name: &str| {
+        args.iter()
+            .find(|(l, _)| l.as_deref() == Some(name))
+            .map(|(_, v)| v)
+    };
+    if let Some((Some(l), _)) = args
+        .iter()
+        .find(|(l, _)| !matches!(l.as_deref(), Some("source" | "view" | "params")))
+    {
+        return Err(format!(
+            "`VkPreview` n'a pas de paramètre `{l}` (source, view, params)"
+        ));
+    }
+    let Some(Val::Str(source)) = arg("source") else {
+        return Err("`VkPreview(source: texte, view: \"Vue\")` : le texte `.vk` manque".into());
+    };
+    let Some(Val::Str(view)) = arg("view") else {
+        return Err("`VkPreview(source: texte, view: \"Vue\")` : le nom de la vue manque".into());
+    };
+    let params: Vec<(String, Val)> = match arg("params") {
+        None => Vec::new(),
+        Some(Val::Record(r)) => r.iter().map(|(k, v)| (k.to_string(), v.clone())).collect(),
+        Some(v) => {
+            return Err(format!(
+                "`VkPreview` : `params` attend un enregistrement, trouvé {}",
+                v.type_name()
+            ));
+        }
+    };
+    let messages = |e: &[Diagnostic]| -> Vec<String> {
+        e.iter()
+            .filter(|d| d.is_error())
+            .map(ToString::to_string)
+            .collect()
+    };
+    let mut slot = cache.preview.borrow_mut();
+    match slot.as_mut() {
+        Some(p) if p.view == *view => {
+            if p.source != *source {
+                p.source = source.clone();
+                p.errors = match p.program.reload(source) {
+                    Ok(()) => Vec::new(),
+                    Err(e) => messages(&e),
+                };
+            }
+        }
+        _ => {
+            let program = Program::build_rc(source, shared.schema.clone(), shared.loader.clone());
+            let errors = messages(&program.errors());
+            *slot = Some(Preview {
+                program,
+                source: source.clone(),
+                view: view.clone(),
+                errors,
+            });
+        }
+    }
+    let p = slot.as_ref().expect("posé juste avant");
+    let shown = p.program.view_with_params(view, params);
+    let lines: Vec<Element> = p
+        .errors
+        .iter()
+        .take(5)
+        .map(|e| {
+            views::Text(e.clone())
+                .font(veka_ui::Font::Footnote)
+                .foreground(Color::White)
+        })
+        .collect();
+    let texte = views::stack(veka_ui::Axis::Vertical, Some(4.0), lines);
+    let bandeau = views::stack(veka_ui::Axis::Horizontal, Some(0.0), vec![texte, views::Spacer()])
+        .padding(8)
+        .background(Color::Red);
+    // Toujours la même forme d'arbre : l'aperçu garde ses états quand le bandeau paraît.
+    let dessus = if p.errors.is_empty() {
+        Vec::new()
+    } else {
+        vec![bandeau, views::Spacer()]
+    };
+    let dessus = views::stack(veka_ui::Axis::Vertical, Some(0.0), dessus);
+    Ok(views::stack(veka_ui::Axis::Depth, None, vec![shown, dessus]))
+}
+
 pub(crate) fn error_element(msg: &str) -> Element {
     views::Text(msg.to_string())
         .foreground(Color::White)

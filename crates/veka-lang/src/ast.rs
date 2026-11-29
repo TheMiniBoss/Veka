@@ -416,6 +416,8 @@ pub struct CacheData {
     pub(crate) memo: std::cell::RefCell<crate::eval::Memo>,
     /// Appel par un nom : fonction du fichier (mémorisable ou non) ou fonction de base.
     pub(crate) callee: std::cell::OnceCell<crate::eval::Callee>,
+    /// `VkPreview(…)` : le fichier compilé et ses erreurs, gardés d'une évaluation à l'autre.
+    pub(crate) preview: std::cell::RefCell<Option<crate::program::Preview>>,
 }
 
 impl Clone for Cache {
