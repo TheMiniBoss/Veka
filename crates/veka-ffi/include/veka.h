@@ -701,6 +701,27 @@ int32_t veka_app_add_window_ex(struct VekaApp *app,
                                VekaBodyFn body,
                                void *user);
 
+// Déclare une fenêtre sans l'ouvrir, sous le nom `id` (comme `Window(id:)` de SwiftUI). Elle
+// s'ouvre par `veka_open_window(id)`, et passe devant si elle est déjà ouverte. Renvoie 0, ou -1 en
+// cas d'erreur.
+int32_t veka_app_window_group(struct VekaApp *app,
+                              const char *id,
+                              const struct VekaWindowDesc *desc,
+                              VekaSetupFn setup,
+                              VekaBodyFn body,
+                              void *user);
+
+// Ouvre la fenêtre déclarée sous le nom `id` (`veka_app_window_group`, ou `window` d'un `.vk`), ou
+// la passe devant si elle est déjà ouverte. À appeler dans une action. Renvoie 0, ou -1 en cas
+// d'erreur.
+int32_t veka_open_window(const char *id);
+
+// Ferme la fenêtre de la vue en cours (`dismissWindow()` de SwiftUI). À appeler dans une action.
+void veka_dismiss_window(void);
+
+// Ferme la fenêtre déclarée sous le nom `id`, si elle est ouverte. Renvoie 0, ou -1 en cas d'erreur.
+int32_t veka_dismiss_window_id(const char *id);
+
 // Ouvre les fenêtres et bloque jusqu'à la fermeture de la dernière. Libère `app`.
 // Renvoie 0, ou 1 en cas d'erreur (voir `veka_last_error`).
 int32_t veka_app_run(struct VekaApp *app);

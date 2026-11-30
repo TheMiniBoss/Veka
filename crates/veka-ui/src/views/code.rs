@@ -27,8 +27,8 @@ pub enum CodeKind {
 
 /// Les mots-clés du `.vk`.
 const KEYWORDS: &[&str] = &[
-    "view", "theme", "func", "timeline", "import", "as", "let", "var", "if", "else", "in", "emit", "true",
-    "false", "track", "event", "return",
+    "view", "window", "theme", "func", "timeline", "import", "as", "let", "var", "if", "else", "in", "emit",
+    "true", "false", "track", "event", "return",
 ];
 
 /// La couleur d'un morceau (proche de Xcode, en clair et en sombre).

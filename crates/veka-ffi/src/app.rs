@@ -204,6 +204,64 @@ pub(crate) unsafe fn window_desc(d: &VekaWindowDesc) -> Result<WindowDesc, Strin
     }
 }
 
+/// Déclare une fenêtre sans l'ouvrir, sous le nom `id` (comme `Window(id:)` de SwiftUI). Elle
+/// s'ouvre par `veka_open_window(id)`, et passe devant si elle est déjà ouverte. Renvoie 0, ou -1 en
+/// cas d'erreur.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_app_window_group(
+    app: *mut VekaApp,
+    id: *const c_char,
+    desc: *const VekaWindowDesc,
+    setup: VekaSetupFn,
+    body: VekaBodyFn,
+    user: *mut c_void,
+) -> i32 {
+    guard(-1, || {
+        if app.is_null() || desc.is_null() {
+            return Err("application ou réglages NULL".into());
+        }
+        if body.is_none() {
+            return Err("veka_app_window_group : body NULL".into());
+        }
+        // SAFETY : contrat de l'API.
+        let (app, d) = unsafe { (&mut *app, *desc) };
+        let id = unsafe { string(id, "nom de la fenêtre") }?;
+        let desc = unsafe { window_desc(&d) }?;
+        app.app = std::mem::take(&mut app.app).window_group(id, desc, window_view(setup, body, user));
+        Ok(0)
+    })
+}
+
+/// Ouvre la fenêtre déclarée sous le nom `id` (`veka_app_window_group`, ou `window` d'un `.vk`), ou
+/// la passe devant si elle est déjà ouverte. À appeler dans une action. Renvoie 0, ou -1 en cas
+/// d'erreur.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_open_window(id: *const c_char) -> i32 {
+    guard(-1, || {
+        // SAFETY : contrat de l'API.
+        let id = unsafe { string(id, "nom de la fenêtre") }?;
+        veka_ui::window::open_window(id);
+        Ok(0)
+    })
+}
+
+/// Ferme la fenêtre de la vue en cours (`dismissWindow()` de SwiftUI). À appeler dans une action.
+#[unsafe(no_mangle)]
+pub extern "C" fn veka_dismiss_window() {
+    veka_ui::window::dismiss_window();
+}
+
+/// Ferme la fenêtre déclarée sous le nom `id`, si elle est ouverte. Renvoie 0, ou -1 en cas d'erreur.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_dismiss_window_id(id: *const c_char) -> i32 {
+    guard(-1, || {
+        // SAFETY : contrat de l'API.
+        let id = unsafe { string(id, "nom de la fenêtre") }?;
+        veka_ui::window::dismiss_window_id(id);
+        Ok(0)
+    })
+}
+
 /// Ouvre les fenêtres et bloque jusqu'à la fermeture de la dernière. Libère `app`.
 /// Renvoie 0, ou 1 en cas d'erreur (voir `veka_last_error`).
 #[unsafe(no_mangle)]

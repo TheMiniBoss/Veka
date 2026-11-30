@@ -52,6 +52,8 @@ pub enum WindowAction {
     /// Demande la fermeture (comme le bouton du système : l'application peut refuser).
     Close,
     ToggleFullscreen,
+    /// Passe la fenêtre devant les autres (et la ressort du Dock ou de la barre des tâches).
+    Activate,
 }
 
 /// Ce que représente une zone de la fenêtre pour le système.

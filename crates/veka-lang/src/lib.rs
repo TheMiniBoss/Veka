@@ -31,7 +31,7 @@ mod value;
 pub use ast::Span;
 pub use parser::{parse, parse_expr};
 pub use printer::{print, print_expr};
-pub use program::Program;
+pub use program::{Program, WindowArgs};
 pub use value::Val;
 
 /// Gravité d'un [`Diagnostic`].

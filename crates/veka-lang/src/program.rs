@@ -21,6 +21,13 @@ pub(crate) fn report(d: Diagnostic) {
     RUNTIME.with(|r| *r.borrow_mut() = Some(d));
 }
 
+/// Le préfixe des vues cachées qui portent le contenu des `window` (une espace : aucun nom du
+/// fichier ne peut le porter).
+const WINDOW_VIEW: &str = "window ";
+
+/// Les réglages d'une `window`, évalués : `(nom, valeur)` dans l'ordre d'écriture.
+pub type WindowArgs = Vec<(Option<String>, Val)>;
+
 /// Lit un fichier importé : `import "boutons.vk"` → son texte.
 pub type Loader = dyn Fn(&str) -> Result<String, String>;
 
@@ -98,6 +105,7 @@ fn compile(
                         Item::Func(f) => module.func(&f.name).is_some(),
                         Item::Timeline(t) => module.timeline(&t.name).is_some(),
                         Item::Theme(t) => module.themes().any(|x| x.name == t.name),
+                        Item::Window(w) => module.window(&w.name).is_some(),
                         Item::Import(_) => true,
                     };
                     if !clash {
@@ -108,6 +116,24 @@ fn compile(
             Err(e) => errors.push(Diagnostic::error(at, format!("`import \"{path}\"` : {e}"))),
         }
     }
+    // Le contenu de chaque `window` devient une vue cachée, évaluée comme les autres.
+    let bodies: Vec<Item> = module
+        .windows()
+        .map(|w| {
+            Item::View(ViewDecl {
+                name: format!("{WINDOW_VIEW}{}", w.name),
+                params: Vec::new(),
+                slots: Vec::new(),
+                events: Vec::new(),
+                states: Vec::new(),
+                timelines: Vec::new(),
+                clocks: Vec::new(),
+                body: w.body.clone(),
+                span: w.span,
+            })
+        })
+        .collect();
+    module.items.extend(bodies);
     let (themes, theme_errors) = themes(&module, schema);
     errors.extend(theme_errors);
     errors.extend(crate::eval::check(&module, schema));
@@ -247,7 +273,39 @@ impl Program {
 
     /// Les noms des vues du fichier.
     pub fn view_names(&self) -> Vec<String> {
-        self.module().views().map(|v| v.name.clone()).collect()
+        self.module()
+            .views()
+            .filter(|v| !v.name.starts_with(WINDOW_VIEW))
+            .map(|v| v.name.clone())
+            .collect()
+    }
+
+    /// Les noms des fenêtres déclarées (`window Reglages(…) { … }`).
+    pub fn window_names(&self) -> Vec<String> {
+        self.module().windows().map(|w| w.name.clone()).collect()
+    }
+
+    /// Les réglages de la fenêtre `name` (`title:`, `width:`…), évalués ; `None` si elle n'est pas
+    /// déclarée.
+    pub fn window_args(&self, name: &str) -> Option<Result<WindowArgs, Diagnostic>> {
+        let shared = self.inner.shared.borrow().clone();
+        let decl = shared.module.window(name)?;
+        let views: crate::eval::ViewFn = {
+            let p = self.clone();
+            Rc::new(move |n, inst| p.view_with(n, inst))
+        };
+        let cx = Cx::root(shared.clone(), self.inner.host.clone(), views);
+        Some(
+            decl.args
+                .iter()
+                .map(|a| Ok((a.label.clone(), cx.eval(&a.value)?)))
+                .collect(),
+        )
+    }
+
+    /// Le contenu de la fenêtre `name`, comme une vue.
+    pub fn window_view(&self, name: &str) -> Element {
+        self.view(&format!("{WINDOW_VIEW}{name}"))
     }
 
     /// La vue `name` du fichier, comme une vue composée de Veka (avec ses états). Ses `@Param`

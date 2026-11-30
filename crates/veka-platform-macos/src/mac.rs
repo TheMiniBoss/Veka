@@ -1118,6 +1118,12 @@ impl PlatformWindow for MacWindow {
             WindowAction::ToggleMaximize => self.window.zoom(None),
             WindowAction::Close => self.window.performClose(None),
             WindowAction::ToggleFullscreen => self.window.toggleFullScreen(None),
+            WindowAction::Activate => {
+                if self.window.isMiniaturized() {
+                    self.window.deminiaturize(None);
+                }
+                self.window.makeKeyAndOrderFront(None);
+            }
         }
     }
 }

@@ -41,6 +41,7 @@ pub enum Item {
     Func(FuncDecl),
     Timeline(TimelineDecl),
     Import(ImportDecl),
+    Window(WindowDecl),
 }
 
 impl Module {
@@ -84,6 +85,17 @@ impl Module {
         self.timelines().find(|t| t.name == name)
     }
 
+    pub fn windows(&self) -> impl Iterator<Item = &WindowDecl> {
+        self.items.iter().filter_map(|i| match i {
+            Item::Window(w) => Some(w),
+            _ => None,
+        })
+    }
+
+    pub fn window(&self, name: &str) -> Option<&WindowDecl> {
+        self.windows().find(|w| w.name == name)
+    }
+
     pub fn imports(&self) -> impl Iterator<Item = &ImportDecl> {
         self.items.iter().filter_map(|i| match i {
             Item::Import(d) => Some(d),
@@ -97,6 +109,16 @@ impl Module {
 pub struct ImportDecl {
     pub path: String,
     pub alias: Option<String>,
+    pub span: Span,
+}
+
+/// `window Reglages(title: "Réglages", width: 420, height: 300) { Reglages() }` : une fenêtre
+/// déclarée une fois, ouverte par `openWindow(id: "Reglages")` (comme `Window` de SwiftUI).
+#[derive(Clone, Debug, PartialEq)]
+pub struct WindowDecl {
+    pub name: String,
+    pub args: Vec<Arg>,
+    pub body: Vec<Stmt>,
     pub span: Span,
 }
 

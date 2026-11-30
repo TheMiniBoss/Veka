@@ -19,6 +19,15 @@ pub fn print(module: &Module) -> String {
             Item::Theme(t) => p.theme(t),
             Item::Func(f) => p.func(f),
             Item::Timeline(t) => p.timeline(t),
+            Item::Window(w) => {
+                let _ = write!(p.out, "window {}", w.name);
+                if !w.args.is_empty() {
+                    p.call_rest(&w.args, None, 0);
+                }
+                p.out.push(' ');
+                p.block(&w.body, 0);
+                p.out.push('\n');
+            }
             Item::Import(d) => {
                 let _ = write!(p.out, "import \"{}\"", escape(&d.path));
                 if let Some(a) = &d.alias {

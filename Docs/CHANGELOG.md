@@ -4,6 +4,23 @@ Le plus récent en premier.
 
 ## Manques du hub
 
+### Ouvrir des fenêtres comme SwiftUI
+- Une fenêtre se déclare une fois sous un nom, puis s'ouvre par ce nom, comme `Window(id:)` et
+  `openWindow(id:)` de SwiftUI. Si elle est déjà ouverte, elle passe devant (et sort du Dock ou de la barre des
+  tâches).
+  - Rust : `App::window_group("Reglages", Window::new("Réglages").chrome(Chrome::Hidden), reglages)`, puis
+    `open_window("Reglages")` dans une action.
+  - `.vk` : `window Reglages(title: "Réglages", width: 420, height: 240, chrome: .hidden) { Reglages() }` en
+    haut du fichier, puis `openWindow(id: "Reglages")`. Réglages : `title`, `width`, `height`, `minWidth`,
+    `minHeight`, `resizable`, `chrome` (`.system`, `.hidden`, `.custom`, `.transparent`) et `backdrop`
+    (`.none`, `.mica`, `.micaAlt`, `.acrylic`). Un nom presque juste est signalé (« vouliez-vous dire »). Une
+    `window` d'un fichier importé garde son nom.
+  - C : `veka_app_window_group(app, "Reglages", &desc, setup, body, user)`, puis `veka_open_window("Reglages")`.
+- `dismiss_window()` (`dismissWindow()`, `veka_dismiss_window`) ferme la fenêtre de la vue ;
+  `dismiss_window_id("Reglages")` (`dismissWindow(id:)`, `veka_dismiss_window_id`) ferme une fenêtre par son nom.
+- `WindowAction::Activate` passe une fenêtre devant.
+- Nouvel exemple : `cargo run --example vk -- fenetres` (réglages avec la barre de titre cachée, bulle transparente).
+
 ### Modes de fusion comme SwiftUI
 - `.blend_mode(…)` (`.blendMode(…)` en `.vk`) mélange chaque dessin du sous-arbre à son tour, comme SwiftUI : deux
   formes qui se recouvrent dans la pile se mélangent aussi entre elles (avant, la pile était d'abord composée,
