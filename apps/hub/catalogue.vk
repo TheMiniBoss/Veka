@@ -1,0 +1,46 @@
+// Le catalogue du hub : les thèmes et les fiches, dans l'ordre de la barre latérale.
+//
+// Une fiche : `id` (unique), `titre`, `groupe` (le thème), `resume`, `mots` (pour la recherche), `fichier` (le `.vk`
+// montré et modifiable, relatif à `hub.vk`), `vue` (la vue de ce fichier que l'aperçu affiche) et `taille`
+// (celle de l'aperçu : il défile s'il ne tient pas).
+// Ajouter une fiche : une ligne ici, puis sa vue `Fiche…` dans `fiches.vk`.
+
+func themes() {
+    [
+        "Démarrer", "Formes et piles", "Texte", "Colora", "Anima", "Effets", "Saisie", "Contrôles",
+        "Défilement et listes", "Fenêtres", "Langage .vk"
+    ]
+}
+
+func exemples() {
+    "../../crates/veka/examples/vk/"
+}
+
+func fiches() {
+    [
+        { id: "bienvenue", titre: "Bienvenue", groupe: "Démarrer", resume: "Ce que contient Veka, thème par thème.", mots: ["accueil", "veka", "hub"], fichier: "", vue: "", taille: [0, 0] },
+        { id: "compteur", titre: "Compteur", groupe: "Démarrer", resume: "Le premier exemple : du texte, des formes, des piles et un bouton qui compte.", mots: ["bouton", "button", "état", "state", "clic"], fichier: exemples() + "compteur.vk", vue: "Compteur", taille: [480, 320] },
+        { id: "formes", titre: "Formes", groupe: "Formes et piles", resume: "Rectangle, rectangle arrondi, capsule, cercle et ellipse, pleins ou en contour.", mots: ["shape", "rectangle", "capsule", "cercle", "circle", "ellipse", "fill", "stroke"], fichier: "fiches/formes.vk", vue: "Formes", taille: [700, 200] },
+        { id: "piles", titre: "Piles", groupe: "Formes et piles", resume: "VStack, HStack et ZStack : l'espacement, l'alignement et Spacer.", mots: ["stack", "vstack", "hstack", "zstack", "spacer", "layout", "alignement", "padding", "frame"], fichier: "fiches/piles.vk", vue: "Piles", taille: [600, 360] },
+        { id: "texte", titre: "Texte", groupe: "Texte", resume: "Les styles de police, les graisses et la hiérarchie des couleurs du texte.", mots: ["text", "font", "police", "graisse", "weight", "secondary", "titre"], fichier: "fiches/texte.vk", vue: "Texte", taille: [760, 420] },
+        { id: "colora", titre: "Couleurs et thèmes", groupe: "Colora", resume: "Jetons, dégradés, un thème maison, le mode clair ou sombre et les réglages de couleur.", mots: ["couleur", "color", "thème", "theme", "dégradé", "gradient", "sombre", "dark", "clair"], fichier: exemples() + "colora.vk", vue: "Colora", taille: [680, 520] },
+        { id: "anima", titre: "Animations", groupe: "Anima", resume: "Ressorts, transitions, couleur animée, courbes, géométrie liée et timelines.", mots: ["animation", "ressort", "spring", "transition", "timeline", "courbe", "matchedGeometryEffect"], fichier: exemples() + "anima.vk", vue: "Anima", taille: [860, 720] },
+        { id: "verre", titre: "Liquid Glass", groupe: "Effets", resume: "Verre dépoli, verre liquide et gouttes qui fusionnent, au-dessus d'un fond qui bouge.", mots: ["verre", "glass", "flou", "blur", "liquid", "dépoli", "frosted", "glassGroup"], fichier: exemples() + "verre.vk", vue: "Verre", taille: [900, 560] },
+        { id: "fusion", titre: "Modes de fusion", groupe: "Effets", resume: "Les 21 modes de fusion, comme SwiftUI, et l'opacité d'un groupe.", mots: ["fusion", "blend", "blendMode", "multiply", "screen", "overlay", "compositingGroup", "opacité"], fichier: exemples() + "fusion.vk", vue: "Fusion", taille: [980, 600] },
+        { id: "clavier", titre: "Clavier et focus", groupe: "Saisie", resume: "Raccourcis, touches et passage du focus avec Tab.", mots: ["clavier", "keyboard", "focus", "raccourci", "shortcut", "touche", "onKeyPress"], fichier: exemples() + "clavier.vk", vue: "Clavier", taille: [560, 360] },
+        { id: "formulaire", titre: "Champs de texte", groupe: "Saisie", resume: "TextField et SecureField dans un formulaire : Tab, Entrée et Échap.", mots: ["textfield", "securefield", "champ", "saisie", "formulaire", "mot de passe", "onSubmit"], fichier: exemples() + "formulaire.vk", vue: "Formulaire", taille: [420, 520] },
+        { id: "controles", titre: "Contrôles", groupe: "Contrôles", resume: "Toggle, Slider, Stepper, Picker segmenté ou en menu, et Divider.", mots: ["toggle", "slider", "stepper", "picker", "menu", "divider", "interrupteur", "glissière"], fichier: exemples() + "controles.vk", vue: "Controles", taille: [520, 520] },
+        { id: "liste", titre: "Défilement", groupe: "Défilement et listes", resume: "ScrollView verticale et horizontale, ScrollViewReader et TextEditor.", mots: ["scroll", "scrollview", "défilement", "scrollTo", "texteditor", "molette"], fichier: exemples() + "liste.vk", vue: "Liste", taille: [520, 640] },
+        { id: "milliers", titre: "Des milliers de lignes", groupe: "Défilement et listes", resume: "LazyVStack : seules les lignes visibles sont construites.", mots: ["lazy", "lazyvstack", "paresseux", "milliers", "performance"], fichier: exemples() + "milliers.vk", vue: "Milliers", taille: [480, 640] },
+        { id: "contacts", titre: "List", groupe: "Défilement et listes", resume: "Des contacts par lettre : sections, recherche, sélection et Suppr.", mots: ["list", "section", "sélection", "selection", "onDelete", "recherche", "contacts"], fichier: exemples() + "contacts.vk", vue: "Contacts", taille: [420, 640] },
+        { id: "fenetres", titre: "Fenêtres", groupe: "Fenêtres", resume: "Déclarer une fenêtre une fois, puis l'ouvrir par son nom : barre cachée, fenêtre transparente.", mots: ["window", "fenêtre", "openWindow", "dismissWindow", "transparente", "chrome", "titre"], fichier: exemples() + "fenetres.vk", vue: "Fenetres", taille: [460, 260] },
+        { id: "feux", titre: "Feux d'artifice", groupe: "Langage .vk", resume: "Une animation écrite à 100 % en .vk : horloge, hasard, sinus et dégradés.", mots: ["feux", "artifice", "clock", "horloge", "random", "func", "maths"], fichier: exemples() + "feux.vk", vue: "Feux", taille: [640, 200] },
+        { id: "essai", titre: "Bac à sable", groupe: "Langage .vk", resume: "Une page blanche : écrivez du .vk, l'aperçu suit chaque frappe.", mots: ["essai", "sandbox", "bac", "sable", "playground", "vk"], fichier: "fiches/essai.vk", vue: "Essai", taille: [480, 320] }
+    ]
+}
+
+// La fiche `id` (la bienvenue si l'id est inconnu).
+func fiche(id: String) {
+    let trouvees = fiches().filter { f in f.id == id }
+    trouvees.count > 0 ? trouvees[0] : fiches()[0]
+}

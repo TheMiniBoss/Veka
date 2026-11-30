@@ -1,0 +1,46 @@
+// Les formes de Veka, pleines ou en contour.
+// Les réglages du hub passent par les `@Param` de la vue.
+
+view Formes {
+    @Param var rayon: Float = 16
+    @Param var contour = false
+    @Param var epaisseur: Float = 3
+    @Param var couleur = .Blue
+
+    HStack(spacing: 20) {
+        if contour {
+            Rectangle()
+                .stroke(couleur, lineWidth: epaisseur)
+                .frame(80, 80)
+            RoundedRectangle(rayon)
+                .stroke(couleur, lineWidth: epaisseur)
+                .frame(80, 80)
+            Capsule()
+                .stroke(couleur, lineWidth: epaisseur)
+                .frame(120, 60)
+            Circle()
+                .stroke(couleur, lineWidth: epaisseur)
+                .frame(80, 80)
+            Ellipse()
+                .stroke(couleur, lineWidth: epaisseur)
+                .frame(120, 70)
+        } else {
+            Rectangle()
+                .fill(couleur)
+                .frame(80, 80)
+            RoundedRectangle(rayon)
+                .fill(couleur)
+                .frame(80, 80)
+            Capsule()
+                .fill(couleur)
+                .frame(120, 60)
+            Circle()
+                .fill(couleur)
+                .frame(80, 80)
+            Ellipse()
+                .fill(couleur)
+                .frame(120, 70)
+        }
+    }
+    .padding(24)
+}

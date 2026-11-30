@@ -74,6 +74,21 @@
 - [x] PR Q : interface C (utilisable telle quelle en C++), exemple C. Le C# viendra avec ses liaisons (voir « Plus tard »).
 - [ ] Calques à la taille du groupe (aujourd'hui : de la fenêtre, vidés en entier à chaque groupe).
 
+## Veka Hub (`apps/hub/`, en `.vk`)
+- [x] Barre latérale (recherche, `List` par thème), page d'une fiche (aperçu, réglages, code `.vk` modifiable),
+  18 fiches, test sans fenêtre.
+- [ ] Essais sur le PC et sur le Mac, captures.
+- [ ] `veka-run` : prendre la taille, le titre et le fond (`backdrop: .mica`) d'une `window` du fichier pour la
+  fenêtre principale (aujourd'hui : `--size` et `--title`).
+- [ ] `.vk` : un enregistrement sur plusieurs lignes (aujourd'hui : `{ a: 1,` doit tenir sur la ligne de `{`),
+  et `{}` pour un enregistrement vide.
+- [ ] `.vk` : `theme` comme nom de champ d'un enregistrement (aujourd'hui : mot réservé).
+- [ ] Un découpage (`.clipped()`) : l'aperçu passe par une `ScrollView` à la taille de la fiche pour ne pas
+  déborder.
+- [ ] `split` sur les textes.
+- [ ] Les symboles (remis à plus tard), puis des icônes dans la barre latérale.
+- [ ] Fiches à venir : chaque nouveau composant arrive avec la sienne.
+
 ## Plus tard
 - [ ] Langage `.vk` : tout faire sans autre langage (maths, hasard, temps…).
 - [ ] Liaisons C++, C#, Unreal, Unity sur `veka.h`.

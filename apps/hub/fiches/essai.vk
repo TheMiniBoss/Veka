@@ -1,0 +1,18 @@
+// Le bac à sable du hub : modifiez ce texte, l'aperçu suit chaque frappe.
+// Une erreur s'affiche en bandeau rouge, par-dessus le dernier aperçu qui marchait.
+
+view Essai {
+    @State var n = 0
+
+    VStack(spacing: 16) {
+        Text("Bonjour !")
+            .font(.largeTitle)
+        Circle()
+            .fill(.Teal)
+            .frame(60, 60)
+        Button("Toucher : \(n)") {
+            n += 1
+        }
+    }
+    .padding(24)
+}

@@ -1,0 +1,125 @@
+// La page d'une fiche : l'en-tête, l'aperçu vivant, le code modifiable et la colonne des réglages.
+//
+// L'aperçu compile le texte de l'éditeur (`VkPreview`) : chaque frappe le recharge en gardant ses états,
+// une erreur s'affiche en bandeau par-dessus le dernier aperçu valide. Le fichier n'est jamais écrit :
+// « Rétablir » le relit.
+
+view Page {
+    @Param var fiche = { id: "", titre: "", groupe: "", resume: "", fichier: "", vue: "", taille: [400, 300] }
+    // Les réglages, donnés aux `@Param` de la vue de l'aperçu (un enregistrement), `false` : aucun.
+    @Param var params = false
+    // Les contrôles des réglages, dans la colonne de droite.
+    @Slot reglages
+    @State var code = source(fiche.fichier)
+    // 0 : l'aperçu, 1 : le code, 2 : les deux.
+    @State var affichage = 2
+    // 0 : comme le système, 1 : clair, 2 : sombre (pour l'aperçu seul).
+    @State var apparence = 0
+
+    HStack(spacing: 0) {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 16) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(fiche.titre)
+                        .font(.largeTitle)
+                    Text(fiche.resume)
+                        .foregroundColor(.Foreground.secondary)
+                }
+                Spacer()
+                Picker("Affichage", selection: $affichage) {
+                    Text("Aperçu").tag(0)
+                    Text("Code").tag(1)
+                    Text("Les deux").tag(2)
+                }
+                .frame(width: 260)
+            }
+            if affichage != 1 {
+                ZStack {
+                    if apparence == 0 {
+                        Apercu(code: code, vue: fiche.vue, params: params, taille: fiche.taille)
+                    } else {
+                        Apercu(code: code, vue: fiche.vue, params: params, taille: fiche.taille)
+                            .colorScheme(apparence == 2 ? .dark : .light)
+                    }
+                }
+            }
+            if affichage != 0 {
+                HStack(spacing: 12) {
+                    Text("Le code .vk")
+                        .font(.headline)
+                    Spacer()
+                    Text(code == source(fiche.fichier) ? "" : "modifié")
+                        .font(.caption)
+                        .foregroundColor(.Foreground.secondary)
+                    Button("Rétablir") {
+                        code = source(fiche.fichier)
+                    }
+                }
+                if affichage == 2 {
+                    TextEditor(text: $code)
+                        .codeHighlighting(.vk)
+                        .frame(height: 300)
+                } else {
+                    TextEditor(text: $code)
+                        .codeHighlighting(.vk)
+                }
+            }
+        }
+        .padding(20)
+        Divider()
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Réglages")
+                .font(.headline)
+            Slot(reglages)
+            Divider()
+            Picker("Apparence", selection: $apparence) {
+                Text("Système").tag(0)
+                Text("Clair").tag(1)
+                Text("Sombre").tag(2)
+            }
+            Spacer()
+        }
+        .padding(16)
+        .frame(width: 280)
+    }
+}
+
+// L'aperçu : la vue à sa taille, sur son fond, et qui défile si elle ne tient pas.
+view Apercu {
+    @Param var code = ""
+    @Param var vue = ""
+    @Param var params = false
+    // La taille de la vue : elle défile si elle ne tient pas.
+    @Param var taille = [400, 300]
+
+    ZStack {
+        RoundedRectangle(14)
+            .fill(.WindowBackground)
+        RoundedRectangle(14)
+            .stroke(.Separator, lineWidth: 1)
+        ScrollView([.horizontal, .vertical]) {
+            if params == false {
+                VkPreview(source: code, view: vue)
+                    .frame(taille[0], taille[1])
+                    .padding(16)
+            } else {
+                VkPreview(source: code, view: vue, params: params)
+                    .frame(taille[0], taille[1])
+                    .padding(16)
+            }
+        }
+    }
+}
+
+// Une ligne de réglage : un titre, puis le contrôle.
+view Reglage {
+    @Param var titre = ""
+    @Slot controle
+
+    VStack(alignment: .leading, spacing: 6) {
+        Text(titre)
+            .font(.subheadline)
+            .foregroundColor(.Foreground.secondary)
+        Slot(controle)
+    }
+}
