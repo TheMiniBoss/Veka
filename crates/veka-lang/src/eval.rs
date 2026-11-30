@@ -1621,6 +1621,35 @@ impl Cx {
                 let mut cx = self.clone();
                 with_animation(spec, || cx.exec(&body.body))
             }
+            ExprKind::Ident(n) if n == "openWindow" || n == "dismissWindow" => {
+                let args = self.args(args)?;
+                let id = match args.as_slice() {
+                    [] if n == "dismissWindow" => None,
+                    [(Some(l), Val::Str(id))] if l == "id" => Some(id.to_string()),
+                    _ => {
+                        return Err(err(
+                            span,
+                            format!("`{n}(id: \"Nom\")` : le nom d'une `window` attendu"),
+                        ));
+                    }
+                };
+                match id {
+                    Some(id) if n == "openWindow" => {
+                        // Un nom proche d'une `window` du fichier : une faute de frappe. Sinon, la
+                        // fenêtre peut venir de l'hôte (`App::window_group`) : il décide.
+                        if self.shared.module.window(&id).is_none() {
+                            let hint = suggest(&id, self.shared.module.windows().map(|w| w.name.as_str()));
+                            if !hint.is_empty() {
+                                return Err(err(span, format!("fenêtre `{id}` inconnue{hint}")));
+                            }
+                        }
+                        veka_ui::window::open_window(id);
+                    }
+                    Some(id) => veka_ui::window::dismiss_window_id(id),
+                    None => veka_ui::window::dismiss_window(),
+                }
+                Ok(())
+            }
             ExprKind::Member { recv, name } => {
                 let ExprKind::Ident(state) = &recv.kind else {
                     return Err(err(span, "une méthode d'état attendue (`liste.append(x)`)"));

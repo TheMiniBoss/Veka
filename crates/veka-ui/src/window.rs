@@ -33,6 +33,40 @@ pub(crate) fn take_actions() -> Vec<WindowAction> {
     ACTIONS.with(|a| std::mem::take(&mut *a.borrow_mut()))
 }
 
+/// Une demande faite à l'application : ouvrir ou fermer une fenêtre déclarée par son nom.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum WindowRequest {
+    /// `open_window("Reglages")` : l'ouvre, ou la passe devant si elle est déjà ouverte.
+    Open(String),
+    /// `dismiss_window_id("Reglages")` : la ferme si elle est ouverte.
+    Dismiss(String),
+}
+
+thread_local! {
+    static REQUESTS: RefCell<Vec<WindowRequest>> = const { RefCell::new(Vec::new()) };
+}
+
+/// Ouvre la fenêtre déclarée sous le nom `id` (`App::window_group`), comme `openWindow(id:)` de
+/// SwiftUI. Si elle est déjà ouverte, elle passe devant.
+pub fn open_window(id: impl Into<String>) {
+    REQUESTS.with(|r| r.borrow_mut().push(WindowRequest::Open(id.into())));
+}
+
+/// Ferme la fenêtre de la vue en cours, comme `dismissWindow()` de SwiftUI.
+pub fn dismiss_window() {
+    perform_window_action(WindowAction::Close);
+}
+
+/// Ferme la fenêtre déclarée sous le nom `id`, si elle est ouverte (`dismissWindow(id:)`).
+pub fn dismiss_window_id(id: impl Into<String>) {
+    REQUESTS.with(|r| r.borrow_mut().push(WindowRequest::Dismiss(id.into())));
+}
+
+/// Les demandes faites depuis le dernier appel, à traiter par l'hôte.
+pub fn take_window_requests() -> Vec<WindowRequest> {
+    REQUESTS.with(|r| std::mem::take(&mut *r.borrow_mut()))
+}
+
 /// `WindowAction::Minimize.perform()`.
 pub trait WindowActionExt {
     fn perform(self);

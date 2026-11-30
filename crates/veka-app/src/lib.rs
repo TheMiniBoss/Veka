@@ -40,9 +40,10 @@ use veka_platform::{
 };
 use veka_render::{FrameInfo, RenderError, Renderer};
 use veka_render_wgpu::{SurfaceOptions, WindowRenderer};
+use veka_ui::window::WindowRequest;
 use veka_ui::{
     Axis, BackdropQuality, Color, Element, Font, InputEvent, PointerButton, State, Surface, TextInput, View,
-    component, views,
+    WindowAction, component, views,
 };
 
 pub use veka_platform::{Chrome, Size, SystemBackdrop, WindowDesc};
@@ -71,6 +72,7 @@ impl std::error::Error for AppError {}
 /// Une application Veka : une ou plusieurs fenêtres, chacune avec sa vue racine.
 pub struct App {
     windows: Vec<(WindowDesc, Element)>,
+    groups: Vec<Group>,
     files: Vec<VkFile>,
     hot_reload: bool,
     backdrop_quality: BackdropQuality,
@@ -80,11 +82,19 @@ impl Default for App {
     fn default() -> Self {
         Self {
             windows: Vec::new(),
+            groups: Vec::new(),
             files: Vec::new(),
             hot_reload: cfg!(debug_assertions),
             backdrop_quality: BackdropQuality::High,
         }
     }
+}
+
+/// Une fenêtre déclarée par son nom, ouverte par [`open_window`](veka_ui::window::open_window).
+struct Group {
+    id: String,
+    desc: WindowDesc,
+    view: Rc<dyn Fn() -> Element>,
 }
 
 /// Un fichier `.vk` affiché : son programme, et de quoi redessiner son bandeau d'erreurs.
@@ -171,6 +181,74 @@ impl Banner {
     }
 }
 
+/// Les réglages d'une `window` du `.vk` : `title:`, `width:`, `height:`, `minWidth:`, `minHeight:`,
+/// `resizable:`, `chrome: .system / .hidden / .custom / .transparent`,
+/// `backdrop: .none / .mica / .micaAlt / .acrylic`.
+fn vk_window_desc(id: &str, args: &[(Option<String>, Val)]) -> Result<WindowDesc, String> {
+    let mut desc = WindowDesc::new(id);
+    let (mut min_w, mut min_h) = (None, None);
+    let num = |l: &str, v: &Val| {
+        v.as_f64()
+            .map(|n| n as f32)
+            .ok_or_else(|| format!("`{l}:` : un nombre attendu"))
+    };
+    let sym = |l: &str, v: &Val| match v {
+        Val::Sym(s) => Ok(s.name.clone()),
+        _ => Err(format!("`{l}:` : un `.nom` attendu")),
+    };
+    for (label, v) in args {
+        let Some(l) = label.as_deref() else {
+            return Err("chaque réglage a un nom (`title: \"…\"`)".into());
+        };
+        match l {
+            "title" => match v {
+                Val::Str(t) => desc.title = t.to_string(),
+                _ => return Err("`title:` : un texte attendu".into()),
+            },
+            "width" => desc.size.width = num(l, v)?,
+            "height" => desc.size.height = num(l, v)?,
+            "minWidth" => min_w = Some(num(l, v)?),
+            "minHeight" => min_h = Some(num(l, v)?),
+            "resizable" => desc.resizable = v.as_bool().ok_or("`resizable:` : `true` ou `false`")?,
+            "chrome" => {
+                desc.chrome = match sym(l, v)?.as_str() {
+                    "system" => Chrome::System,
+                    "hidden" => Chrome::Hidden,
+                    "custom" => Chrome::custom(),
+                    "transparent" => Chrome::transparent(),
+                    n => {
+                        return Err(format!(
+                            "`chrome: .{n}` inconnu (`.system`, `.hidden`, `.custom`, `.transparent`)"
+                        ));
+                    }
+                }
+            }
+            "backdrop" => {
+                desc.backdrop = match sym(l, v)?.as_str() {
+                    "none" => SystemBackdrop::None,
+                    "mica" => SystemBackdrop::Mica,
+                    "micaAlt" => SystemBackdrop::MicaAlt,
+                    "acrylic" => SystemBackdrop::Acrylic,
+                    n => {
+                        return Err(format!(
+                            "`backdrop: .{n}` inconnu (`.none`, `.mica`, `.micaAlt`, `.acrylic`)"
+                        ));
+                    }
+                }
+            }
+            _ => {
+                return Err(format!(
+                    "réglage `{l}:` inconnu (`title`, `width`, `height`, `minWidth`, `minHeight`, `resizable`, `chrome`, `backdrop`)"
+                ));
+            }
+        }
+    }
+    if min_w.is_some() || min_h.is_some() {
+        desc.min_size = Some(Size::new(min_w.unwrap_or(0.0), min_h.unwrap_or(0.0)));
+    }
+    Ok(desc)
+}
+
 fn messages(errors: &[Diagnostic]) -> Vec<String> {
     errors
         .iter()
@@ -212,6 +290,44 @@ impl App {
         V: View,
     {
         self.windows.push((desc, component(view)));
+        self
+    }
+
+    /// Déclare une fenêtre sans l'ouvrir, comme `Window(id:)` de SwiftUI. Elle s'ouvre par
+    /// `open_window(id)` (et passe devant si elle est déjà ouverte) ; `dismiss_window()` la ferme
+    /// depuis sa vue.
+    ///
+    /// ```no_run
+    /// use veka_app::{App, Chrome, Window};
+    /// use veka_ui::prelude::*;
+    ///
+    /// fn accueil() -> impl View {
+    ///     Button("Réglages", || open_window("Reglages"))
+    /// }
+    /// fn reglages() -> impl View {
+    ///     Button("Fermer", dismiss_window)
+    /// }
+    ///
+    /// App::new()
+    ///     .window("Accueil", accueil)
+    ///     .window_group("Reglages", Window::new("Réglages").chrome(Chrome::Hidden), reglages)
+    ///     .run()
+    ///     .unwrap();
+    /// ```
+    pub fn window_group<F, V>(mut self, id: impl Into<String>, desc: WindowDesc, view: F) -> Self
+    where
+        F: Fn() -> V + 'static,
+        V: View,
+    {
+        let view = Rc::new(view);
+        self.groups.push(Group {
+            id: id.into(),
+            desc,
+            view: Rc::new(move || {
+                let view = view.clone();
+                component(move || view())
+            }),
+        });
         self
     }
 
@@ -297,6 +413,7 @@ impl App {
         let error = Rc::new(RefCell::new(None));
         let host = Host {
             pending: self.windows,
+            groups: self.groups,
             windows: HashMap::new(),
             error: None,
             exit_after_first_frame,
@@ -362,6 +479,8 @@ struct HostWindow {
     click_through: bool,
     /// La zone donnée à l'IME la dernière fois.
     ime_area: Option<Rect>,
+    /// Le nom de la fenêtre, si elle a été ouverte par `open_window`.
+    group: Option<String>,
 }
 
 /// Le temps passé par image, cumulé sur une seconde.
@@ -416,6 +535,7 @@ impl Stats {
 
 struct Host {
     pending: Vec<(WindowDesc, Element)>,
+    groups: Vec<Group>,
     windows: HashMap<WindowId, HostWindow>,
     error: Option<AppError>,
     exit_after_first_frame: bool,
@@ -522,6 +642,7 @@ impl Host {
         ctx: &mut dyn PlatformContext,
         desc: WindowDesc,
         root: Element,
+        group: Option<String>,
     ) -> Result<(), AppError> {
         let transparent = desc.is_transparent();
         let click_through = desc.chrome.is_transparent();
@@ -565,6 +686,7 @@ impl Host {
                 stats: Stats::from_env(),
                 click_through,
                 ime_area: None,
+                group,
             },
         );
         Ok(())
@@ -595,13 +717,79 @@ impl Host {
         for action in actions {
             ctx.window(id).perform(action);
         }
+        self.requests(ctx);
+    }
+
+    /// `open_window` et `dismiss_window_id` demandés par les vues.
+    fn requests(&mut self, ctx: &mut dyn PlatformContext) {
+        for request in veka_ui::window::take_window_requests() {
+            match request {
+                WindowRequest::Open(id) => {
+                    if let Some(open) = self.find(&id) {
+                        ctx.window(open).perform(WindowAction::Activate);
+                        continue;
+                    }
+                    let Some((desc, root)) = self.declared(&id) else {
+                        eprintln!("Veka : `open_window(\"{id}\")` : aucune fenêtre déclarée sous ce nom");
+                        continue;
+                    };
+                    if let Err(e) = self.open(ctx, desc, root, Some(id)) {
+                        eprintln!(
+                            "Veka : `open_window` : {}",
+                            match &e {
+                                AppError::Platform(e) => e.to_string(),
+                                AppError::Render(e) => e.to_string(),
+                            }
+                        );
+                    }
+                }
+                WindowRequest::Dismiss(id) => {
+                    if let Some(open) = self.find(&id) {
+                        ctx.window(open).perform(WindowAction::Close);
+                    }
+                }
+            }
+        }
+        self.watch.runtime_errors();
+    }
+
+    /// La fenêtre ouverte sous le nom `id`.
+    fn find(&self, id: &str) -> Option<WindowId> {
+        self.windows
+            .iter()
+            .find(|(_, w)| w.group.as_deref() == Some(id))
+            .map(|(&wid, _)| wid)
+    }
+
+    /// Les réglages et le contenu de la fenêtre déclarée `id` : en Rust, puis dans les fichiers `.vk`.
+    fn declared(&self, id: &str) -> Option<(WindowDesc, Element)> {
+        if let Some(g) = self.groups.iter().find(|g| g.id == id) {
+            return Some((g.desc.clone(), (g.view)()));
+        }
+        for f in &self.watch.files {
+            let Some(args) = f.program.window_args(id) else {
+                continue;
+            };
+            let desc = match args {
+                Ok(args) => vk_window_desc(id, &args).unwrap_or_else(|e| {
+                    f.banner.set(vec![format!("`window {id}` : {e}")]);
+                    WindowDesc::new(id)
+                }),
+                Err(e) => {
+                    f.banner.set(vec![e.to_string()]);
+                    WindowDesc::new(id)
+                }
+            };
+            return Some((desc, f.program.window_view(id)));
+        }
+        None
     }
 
     fn event(&mut self, ctx: &mut dyn PlatformContext, event: PlatformEvent) {
         match event {
             PlatformEvent::Resumed => {
                 for (desc, root) in std::mem::take(&mut self.pending) {
-                    if let Err(e) = self.open(ctx, desc, root) {
+                    if let Err(e) = self.open(ctx, desc, root, None) {
                         self.error = Some(e);
                         ctx.exit();
                         return;
@@ -775,7 +963,7 @@ impl Host {
                 if w.surface.text_input(input) {
                     ctx.window(window).request_redraw();
                 }
-                self.watch.runtime_errors();
+                self.requests(ctx);
             }
         }
     }

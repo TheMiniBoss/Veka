@@ -1,0 +1,71 @@
+// Les fenêtres : `cargo run --example vk -- fenetres`.
+// Chaque `window` est déclarée une fois, puis ouverte par son nom avec `openWindow(id:)`, comme
+// dans SwiftUI. Si elle est déjà ouverte, elle passe devant.
+
+window Reglages(title: "Réglages", width: 420, height: 240, chrome: .hidden) {
+    Reglages()
+}
+
+window Bulle(title: "Bulle", width: 380, height: 220, chrome: .transparent) {
+    Bulle()
+}
+
+view Fenetres {
+    VStack(alignment: .leading, spacing: 12) {
+        Text("Fenêtres")
+            .font(.title)
+        Text("Chaque fenêtre est déclarée une fois, puis ouverte par son nom.")
+        Button("Réglages (barre de titre cachée)") {
+            openWindow(id: "Reglages")
+        }
+        Button("Bulle (fenêtre transparente)") {
+            openWindow(id: "Bulle")
+        }
+        Button("Fermer les deux") {
+            dismissWindow(id: "Reglages")
+            dismissWindow(id: "Bulle")
+        }
+    }
+    .padding(24)
+}
+
+view Reglages {
+    @State var volume = 50.0
+
+    VStack(alignment: .leading, spacing: 16) {
+        Text("Réglages")
+            .font(.title2)
+        Slider(value: $volume, in: 0...100)
+        Text("Volume : \(Int(volume))")
+        Button("Fermer") {
+            dismissWindow()
+        }
+    }
+    .padding(24)
+    // La barre est cachée : on laisse la place aux boutons du système.
+    .padding(vertical: 12)
+}
+
+view Bulle {
+    @State var clics = 0
+
+    ZStack {
+        RoundedRectangle(16)
+            .fill(.WindowBackground)
+        VStack(spacing: 12) {
+            HStack {
+                Text("Fenêtre transparente")
+                    .font(.headline)
+                Spacer()
+                WindowButton(.close)
+            }
+            .windowDragArea()
+            Text("Tout autour, c'est le bureau.")
+            Button("Clics : \(clics)") {
+                clics += 1
+            }
+        }
+        .padding(20)
+    }
+    .padding(16)
+}

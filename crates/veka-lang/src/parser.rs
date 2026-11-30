@@ -177,8 +177,10 @@ impl Parser {
                 self.timeline().map(Item::Timeline)
             } else if self.is_ident("import") {
                 self.import().map(Item::Import)
+            } else if self.is_ident("window") {
+                self.window().map(Item::Window)
             } else {
-                Err(self.unexpected("`view`, `theme`, `func`, `timeline` ou `import`"))
+                Err(self.unexpected("`view`, `window`, `theme`, `func`, `timeline` ou `import`"))
             };
             match r {
                 Ok(item) => items.push(item),
@@ -259,6 +261,20 @@ impl Parser {
             name,
             params,
             ret,
+            body,
+            span,
+        })
+    }
+
+    fn window(&mut self) -> R<WindowDecl> {
+        let span = self.span();
+        self.bump();
+        let name = self.ident("le nom de la fenêtre")?;
+        let args = if self.eat("(") { self.args()? } else { Vec::new() };
+        let body = self.block()?;
+        Ok(WindowDecl {
+            name,
+            args,
             body,
             span,
         })
@@ -1062,7 +1078,7 @@ impl Parser {
 }
 
 /// Les mots qui commencent une déclaration (pour reprendre après une erreur).
-const TOP: &[&str] = &["view", "theme", "func", "timeline", "import"];
+const TOP: &[&str] = &["view", "window", "theme", "func", "timeline", "import"];
 
 pub(crate) fn is_curve(name: &str) -> bool {
     matches!(
