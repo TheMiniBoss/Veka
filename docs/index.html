@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="fr" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Veka, bibliothèque Rust pour créer des interfaces natives sur Windows et macOS. Découvre le langage .vk, ses exemples et sa documentation.">
+<title>Veka — Interfaces natives en Rust</title>
+<link rel="stylesheet" href="style.css">
+<script src="vk.js" defer></script>
+<script src="site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Aller au contenu</a>
+<header class="top"><div class="shell bar">
+<a class="brand" href="./" aria-label="Veka, accueil"><span class="brand-mark" aria-hidden="true"></span><span>Veka</span></a>
+<nav aria-label="Navigation principale"><a href="#sandbox">Sandbox</a><a href="docs.html">Documentation</a><a class="github-nav" href="https://github.com/TheMiniBoss/Veka">GitHub ↗</a></nav>
+<button type="button" class="theme" data-theme-toggle>Mode clair</button>
+</div></header>
+<main id="main">
+<section class="shell hero" aria-labelledby="hero-title">
+<div class="hero-copy"><p class="platform">Rust <span></span> Windows <span></span> macOS</p>
+<h1 id="hero-title">Compose tes<br> <em>interfaces natives.</em></h1>
+<p class="intro">Veka est une bibliothèque d’interface déclarative. Combine des vues, des matériaux et des animations en Rust ou dans un fichier <code>.vk</code> rechargeable à chaud.</p>
+<div class="actions"><a class="button primary" href="#sandbox">Essayer .vk <span aria-hidden="true">↘</span></a><a class="button" href="docs.html">Lire la documentation</a></div>
+</div>
+<div class="hero-window glass">
+<div class="window-bar"><span class="window-icon" aria-hidden="true">◇</span><span>Galerie Veka</span><span class="window-marks" aria-hidden="true">– □</span></div>
+<div class="stage">
+<div class="material glass"><span class="brand-mark" aria-hidden="true"></span><div><strong>Material</strong><small>Surface translucide</small></div></div>
+<div class="palette glass" aria-label="Palette Veka"><i></i><i></i><i></i><i></i></div>
+</div>
+</div>
+</section>
+<section class="shell section" id="sandbox" aria-labelledby="sandbox-title">
+<div class="section-head"><div><h2 id="sandbox-title">Sandbox <em>.vk</em></h2><p>Modifie le code, puis interagis avec le résultat dans l’aperçu.</p></div><a href="docs.html#apercu">Syntaxe prise en charge ↗</a></div>
+<div class="studio glass">
+<div class="studio-bar"><label for="preset">Exemple</label><select id="preset"><option value="counter">Compteur</option><option value="layout">Piles imbriquées</option><option value="stepper">Compteur à deux boutons</option></select><button class="button primary" id="run" type="button">Lancer <span aria-hidden="true">▷</span></button></div>
+<div class="panes"><div class="editor-pane"><label class="pane-title" for="source">exemple.vk</label><textarea id="source" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea></div>
+<div class="preview-pane"><div class="pane-title">Aperçu navigateur</div><div id="preview" class="preview"></div></div></div>
+<p class="status" id="status" role="status">Aperçu web d’un sous-ensemble de .vk.</p>
+</div>
+</section>
+<section class="shell section resources" aria-labelledby="project-title"><h2 id="project-title">Explorer le projet</h2>
+<div class="cards">
+<a class="glass card" href="docs.html"><strong>Documentation <span>↗</span></strong><p>Première fenêtre, syntaxe .vk, architecture, matériaux et intégration C.</p></a>
+<a class="glass card" href="https://github.com/TheMiniBoss/Veka/blob/main/Docs/TODO.md"><strong>Roadmap <span>↗</span></strong><p>Fonctionnalités en cours et validations par plateforme.</p></a>
+<a class="glass card" href="https://github.com/TheMiniBoss/Veka/releases"><strong>Versions <span>↗</span></strong><p>Versions et notes de publication sur GitHub.</p></a>
+</div></section>
+</main>
+<footer class="shell foot"><a href="./">Veka · TheMiniBoss</a><a href="https://github.com/TheMiniBoss/Veka/issues">Signaler un problème ↗</a></footer>
+</body></html>

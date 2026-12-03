@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="fr" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Documentation · Veka</title>
+<link rel="stylesheet" href="style.css">
+<script src="site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Aller au contenu</a>
+<header class="top"><div class="shell bar">
+<a class="brand" href="./" aria-label="Veka, accueil"><span class="brand-mark" aria-hidden="true"></span><span>Veka</span></a>
+<nav aria-label="Navigation principale"><a href="./#sandbox">Sandbox</a><a href="docs.html" aria-current="page">Documentation</a><a class="github-nav" href="https://github.com/TheMiniBoss/Veka">GitHub ↗</a></nav>
+<button type="button" class="theme" data-theme-toggle>Mode clair</button>
+</div></header>
+<main id="main" class="shell docs">
+<nav class="contents" aria-label="Sommaire">
+<strong>Sur cette page</strong>
+<a href="#demarrer">Démarrer</a><a href="#langage">Langage .vk</a><a href="#rust">API Rust</a><a href="#effets">Couleurs et animations</a><a href="#ffi">Intégration C</a><a href="#architecture">Architecture</a><a href="#apercu">Aperçu navigateur</a><a href="#depannage">Dépannage</a>
+</nav>
+<article>
+<h1>Documentation</h1>
+<p>Ce guide s’appuie sur la branche <code>main</code> de Veka. Pour connaître les validations encore en cours, consulte la <a href="https://github.com/TheMiniBoss/Veka/blob/main/Docs/TODO.md">roadmap</a>.</p>
+
+<section id="demarrer"><h2>Démarrer</h2>
+<p>Installe Rust avec <code>rustup</code>. Le fichier <code>rust-toolchain.toml</code> du dépôt fixe la version de Rust utilisée. Sur Windows, installe les outils C++ de Visual Studio avec le SDK Windows. Sur macOS, installe les outils de ligne de commande Xcode. L’exemple C demande aussi CMake 3.20 ou plus.</p>
+<pre><code>git clone https://github.com/TheMiniBoss/Veka.git
+cd Veka
+cargo run --example compteur</code></pre>
+<p>Une fenêtre affiche des formes, un titre et un bouton. Clique sur le bouton pour voir une mise à jour de la vue. Pour vérifier le modèle d’état sans ouvrir de fenêtre, lance <code>cargo run --example compteur_sans_fenetre</code>.</p>
+<p><a href="https://github.com/TheMiniBoss/Veka#pr%C3%A9requis">Prérequis du dépôt ↗</a></p>
+</section>
+
+<section id="langage"><h2>Décrire une vue avec .vk</h2>
+<p>Enregistre ce fichier sous <code>compteur.vk</code> à la racine du dépôt local. La syntaxe suit l’exemple de la bibliothèque <code>veka-lang</code>.</p>
+<pre><code>view Compteur {
+    @State var clics = 0
+
+    VStack(spacing: 16) {
+        Text("Bonjour Veka").font(.title)
+        Button("Clics : \(clics)") {
+            clics += 1
+        }
+    }
+    .padding(24)
+}</code></pre>
+<pre><code>cargo run -p veka-run -- compteur.vk --view Compteur --size 480x320</code></pre>
+<ol>
+<li><code>view Compteur</code> donne un nom à la vue. Sans <code>--view</code>, le lanceur choisit <code>App</code> si elle existe, sinon la dernière vue déclarée.</li>
+<li><code>@State var clics = 0</code> crée l’état utilisé par l’interface et ses actions.</li>
+<li><code>VStack</code> empile verticalement, <code>HStack</code> horizontalement. <code>spacing</code> règle l’écart entre les enfants. <code>.padding(24)</code> ajoute une marge intérieure autour de la pile.</li>
+<li><code>Button</code> reçoit un libellé et une action. <code>\(clics)</code> insère la valeur de l’état dans le texte, et <code>clics += 1</code> change cette valeur au clic.</li>
+<li>Enregistre un nouveau texte dans le même fichier pendant que la fenêtre tourne. Le lanceur suit le fichier et ses imports. En cas d’erreur, il affiche un diagnostic dans la fenêtre. Le rechargement est conçu pour conserver l’état.</li>
+</ol>
+<h3>Composer des interfaces plus grandes</h3>
+<dl>
+<dt><code>import "boutons.vk"</code></dt><dd>Charge les déclarations d’un fichier via le chargeur fourni par l’hôte. Vérifie le chemin de l’import depuis le contexte du lanceur.</dd>
+<dt><code>@Param</code> et <code>@Slot</code></dt><dd>Un paramètre transmet une valeur à une vue réutilisable. Un slot transmet un contenu de vue. Le premier slot peut être rempli par une fermeture <code>{ … }</code>, les autres par un argument nommé.</dd>
+<dt><code>@Event</code> et <code>.on</code></dt><dd>Déclarent un événement de composant et l’action à exécuter quand il survient. Le fichier peut aussi décrire des fonctions, des modèles et des timelines.</dd>
+<dt><code>@Clock</code></dt><dd>Donne accès au temps pour faire évoluer une vue animée. Le suivi du projet indique que l’horloge est actuellement avancée à chaque image.</dd>
+</dl>
+<p><a href="https://github.com/TheMiniBoss/Veka/blob/main/crates/veka-lang/src/lib.rs">API du langage ↗</a> · <a href="https://github.com/TheMiniBoss/Veka/blob/main/crates/veka-run/src/lib.rs">Options de veka-run ↗</a></p>
+</section>
+
+<section id="rust"><h2>Construire la même idée en Rust</h2>
+<p>La façade <code>veka::prelude</code> expose les vues et l’hôte natif. Le code ci-dessous vient du README. Tu peux modifier l’exemple fourni ou t’en servir comme base d’un programme lié à la crate <code>veka</code>.</p>
+<pre><code>use veka::prelude::*;
+
+fn compteur() -&gt; impl View {
+    let mut clics = State::new(0);
+
+    VStack![spacing: 16;
+        Text("Bonjour Veka").font(Font::Title),
+        HStack![spacing: 12;
+            RoundedRectangle(12).fill(Color::Blue).frame(80, 48),
+            Capsule().fill(Color::Orange).frame(96, 48),
+            Circle().fill(Color::Green).frame(48, 48),
+        ],
+        Button(format!("Clics : {clics}"), move || clics += 1),
+    ]
+    .padding(24)
+}
+
+fn main() {
+    App::new().window("Compteur", compteur).run().unwrap();
+}</code></pre>
+<p>La fonction <code>compteur</code> décrit l’interface. Les macros <code>VStack!</code> et <code>HStack!</code> combinent des vues de types différents. <code>.fill()</code> règle la peinture d’une forme, et <code>.frame()</code> fixe ses dimensions dans le layout. <code>App::new()</code> crée l’hôte et <code>.run()</code> lance sa boucle d’événements.</p>
+<p><a href="https://github.com/TheMiniBoss/Veka#en-rust">Exemple officiel ↗</a></p>
+</section>
+
+<section id="effets"><h2>Couleurs, animations et matériaux</h2>
+<h3>Colora et Anima</h3>
+<p>Colora rassemble les peintures, dégradés et thèmes. Pour construire un composant, pars de sa géométrie, choisis son remplissage et observe son contraste sur une surface claire et sombre. La peinture de chaque forme du compteur Rust peut être changée indépendamment.</p>
+<p>Anima gère les timelines. Le suivi du dépôt documente aussi <code>matched_geometry_effect</code> pour relier la géométrie de vues lors d’une transition, et <code>on_animation_end</code> pour déclencher une action à sa fin. Les comportements à affiner sont suivis dans la roadmap.</p>
+<h3>Verre et composition</h3>
+<p>Le flou d’arrière-plan utilise ce que le moteur a déjà dessiné derrière le composant. Le verre ajoute un traitement de surface et des réglages de distorsion. Les modes de fusion et groupes de composition agissent sur les couleurs de calques superposés. Pour varier l’effet, compare une même surface sur un aplat et sur un fond texturé.</p>
+<p><a href="https://github.com/TheMiniBoss/Veka/tree/main/crates/veka-colora">Sources Colora ↗</a> · <a href="https://github.com/TheMiniBoss/Veka/tree/main/crates/veka-anima">Sources Anima ↗</a> · <a href="https://github.com/TheMiniBoss/Veka/blob/main/Docs/TODO.md">État des effets et exemples par API ↗</a></p>
+</section>
+
+<section id="ffi"><h2>Intégrer Veka depuis C</h2>
+<p>L’interface C est déclarée dans <code>veka.h</code>. L’exemple fourni utilise CMake pour construire la bibliothèque puis le programme de démonstration.</p>
+<pre><code>cmake -S examples/c -B build/c
+cmake --build build/c
+# Windows avec le générateur Visual Studio
+.\build\c\Debug\compteur.exe
+# macOS avec le générateur par défaut
+./build/c/compteur</code></pre>
+<p>Pour construire la bibliothèque seule, utilise <code>cargo build -p veka-ffi</code>. Le README décrit la bibliothèque dynamique <code>veka.dll</code> côté Windows et <code>libveka.dylib</code> côté macOS. Pour un appelant C++, vérifie les limites mentionnées autour des constantes <code>VEKA_UNIT_*</code>. Les liaisons dédiées C#, Unreal et Unity figurent dans les travaux futurs du dépôt.</p>
+<p><a href="https://github.com/TheMiniBoss/Veka/blob/main/crates/veka-ffi/include/veka.h">En-tête C ↗</a> · <a href="https://github.com/TheMiniBoss/Veka/blob/main/examples/c/compteur.c">Compteur complet en C ↗</a></p>
+</section>
+
+<section id="architecture"><h2>Du code à la fenêtre</h2>
+<ol>
+<li><strong>Description.</strong> L’API Rust construit des vues. <code>veka-lang</code> lit le fichier <code>.vk</code> et produit des éléments à partir de la vue demandée.</li>
+<li><strong>Arbre et layout.</strong> <code>veka-ui</code> rapproche les descriptions successives de l’arbre retenu et calcule les tailles et positions. <code>veka-text</code> contribue à la mise en forme du texte.</li>
+<li><strong>Dessin.</strong> Le cœur produit une liste de dessin. <code>veka-render-wgpu</code> se charge du rendu GPU. Les cibles natives présentées dans le README sont DirectX 12 sur Windows et Metal sur macOS.</li>
+<li><strong>Hôte.</strong> <code>veka-app</code> assemble le cœur, la plateforme de fenêtrage et le renderer. Les crates de plateforme traitent notamment les fenêtres et événements système.</li>
+</ol>
+<p><code>cargo xtask check-core</code> vérifie les contraintes du cœur indépendant de l’OS. <code>cargo xtask header</code> régénère l’en-tête C. Le contrôle du cœur pour WebAssembly constitue une base pour un futur hôte web.</p>
+<p><a href="https://github.com/TheMiniBoss/Veka/blob/main/Docs/VEKA_ETAPE1.md">Document de conception ↗</a></p>
+</section>
+
+<section id="apercu"><h2>Ce que la sandbox sait afficher</h2>
+<p>L’aperçu s’exécute dans le navigateur à partir de ton texte. Il prend en charge une déclaration <code>view</code>, les piles <code>VStack</code> et <code>HStack</code>, <code>Text</code>, <code>Button</code>, <code>@State var</code> numérique et son interpolation. Les boutons acceptent une action <code>+=</code> ou <code>-=</code> avec une valeur numérique. Les réglages visuels disponibles sont <code>spacing</code>, <code>.padding()</code> et <code>.font(.title)</code>.</p>
+<p>Chaque exécution réinitialise l’état avec les valeurs du fichier. Une saisie invalide garde le dernier aperçu valide à l’écran et affiche un diagnostic. Pour les imports, composants avancés, animations et matériaux du moteur, utilise le lanceur natif.</p>
+<p><a href="./#sandbox">Ouvrir la sandbox ↗</a></p>
+</section>
+
+<section id="depannage"><h2>Dépannage</h2>
+<dl>
+<dt>Le lanceur indique qu’aucune vue n’a été trouvée</dt><dd>Vérifie le chemin du fichier, la déclaration <code>view Nom { … }</code> et la casse du nom passé à <code>--view</code>.</dd>
+<dt>Le compteur reste à zéro</dt><dd>Vérifie que l’action et l’interpolation pointent vers le même état, puis clique dans l’aperçu. Cliquer sur Lancer recrée la vue et remet le compteur à sa valeur initiale.</dd>
+<dt>Le build natif échoue à l’édition des liens</dt><dd>Vérifie la toolchain choisie par Rust et la présence du SDK système. Passe par l’exemple Rust avant de tester CMake et l’interface C.</dd>
+</dl></section>
+</article></main>
+<footer class="shell foot"><a href="./">Retour à Veka</a><a href="https://github.com/TheMiniBoss/Veka/issues">Signaler un problème ↗</a></footer>
+</body></html>
