@@ -76,6 +76,18 @@ impl Parser {
         &self.t[(self.i + k).min(self.t.len() - 1)].tok
     }
 
+    /// Après `{` (et d'éventuelles fins de ligne) : `nom :` annonce un enregistrement.
+    fn record_ahead(&self) -> bool {
+        let mut k = 1;
+        while matches!(self.peek_at(k), Tok::Newline) {
+            k += 1;
+        }
+        matches!(
+            (self.peek_at(k), self.peek_at(k + 1)),
+            (Tok::Ident(_), Tok::Punct(":"))
+        )
+    }
+
     fn span(&self) -> Span {
         self.t[self.i.min(self.t.len() - 1)].span
     }
@@ -1023,23 +1035,21 @@ impl Parser {
                 self.bump();
                 ExprKind::Symbol(self.ident("un nom après `.`")?)
             }
-            // `{ x: 1, y: 2 }` : un enregistrement.
-            Tok::Punct("{")
-                if matches!(
-                    (self.peek_at(1), self.peek_at(2)),
-                    (Tok::Ident(_), Tok::Punct(":"))
-                ) =>
-            {
+            // `{ x: 1, y: 2 }` : un enregistrement, sur une ou plusieurs lignes.
+            Tok::Punct("{") if self.record_ahead() => {
                 self.bump();
                 let mut fields = Vec::new();
                 loop {
+                    self.skip_newlines();
                     if self.eat("}") {
                         break;
                     }
                     let n = self.ident("un champ")?;
                     self.expect(":")?;
                     fields.push((n, self.expr(false)?));
+                    self.skip_newlines();
                     if !self.eat(",") {
+                        self.skip_newlines();
                         self.expect("}")?;
                         break;
                     }
