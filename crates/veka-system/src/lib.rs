@@ -326,7 +326,7 @@ mod tests {
         let sys = FsSystem::with_dialogs(fake.clone());
         let exts = Val::from(vec![s("vk"), s("veka")]);
         assert_eq!(
-            sys.call("openFileDialog", &[exts.clone()])
+            sys.call("openFileDialog", std::slice::from_ref(&exts))
                 .unwrap()
                 .unwrap()
                 .to_string(),
