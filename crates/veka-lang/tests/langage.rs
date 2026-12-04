@@ -197,3 +197,28 @@ fn multiline_record_alone_and_in_array() {
     let e = veka_lang::parse_expr("{\n  a: 1,\n  b: 2,\n}").unwrap();
     assert!(matches!(e.kind, ExprKind::Record(f) if f.len() == 2));
 }
+
+/// Un appel système avec des arguments constants (`readFile("x")`, `launchFiles()`) n'est pas une
+/// constante : il est relu à chaque évaluation.
+#[test]
+fn system_calls_are_never_constant() {
+    use std::cell::Cell;
+    use std::rc::Rc;
+    struct Counter(Cell<i64>);
+    impl veka_lang::System for Counter {
+        fn call(&self, name: &str, _: &[veka_lang::Val]) -> Option<Result<veka_lang::Val, String>> {
+            (name == "readFile").then(|| {
+                self.0.set(self.0.get() + 1);
+                Ok(veka_lang::Val::from(format!("lu {}", self.0.get()).as_str()))
+            })
+        }
+    }
+    let p = Program::new("view A {\n    @State var n = 0\n    Text(readFile(\"x\"))\n}\n");
+    assert!(p.errors().is_empty(), "{:?}", p.errors());
+    p.set_system(Rc::new(Counter(Cell::new(0))));
+    let mut s = surface(p.view("A"));
+    let first = s.texts();
+    p.set_model(p.model());
+    s.frame();
+    assert_ne!(s.texts(), first, "le texte aurait dû être relu");
+}

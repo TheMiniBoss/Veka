@@ -113,12 +113,18 @@ fn is_const(module: &Module, e: &Expr) -> bool {
                     ExprKind::Member { recv, .. } => k(recv),
                     ExprKind::Ident(n) => match module.func(n) {
                         Some(f) => func_is_pure(module, f, 0),
-                        None => module.timeline(n).is_none() && n != "model",
+                        // Le système (fichiers, dialogues, `launchFiles()`) change hors du fichier.
+                        None => module.timeline(n).is_none() && n != "model" && !is_system(n),
                     },
                     _ => false,
                 }
         }
     }
+}
+
+/// Une fonction système ou `source(…)` : leur résultat dépend du disque ou de l'hôte, jamais constant.
+fn is_system(n: &str) -> bool {
+    n == "source" || SYSTEM_FNS.contains(&n)
 }
 
 /// Une fonction est pure si ni elle ni celles qu'elle appelle ne lisent `model` (les données de
@@ -166,7 +172,7 @@ fn func_is_pure(module: &Module, f: &FuncDecl, depth: u32) -> bool {
                 let callee_ok = match &callee.kind {
                     ExprKind::Ident(n) => match module.func(n) {
                         Some(g) => func_is_pure(module, g, depth + 1),
-                        None => n != "model",
+                        None => n != "model" && !is_system(n),
                     },
                     _ => expr(module, callee, depth),
                 };

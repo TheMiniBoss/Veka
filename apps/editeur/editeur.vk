@@ -27,6 +27,9 @@ view App {
     @State var manifeste = ""
 
     let modifie = fichier != "" && code != disque
+    // Le dernier projet que le système demande d'ouvrir (double-clic sur un `.veka`, glissé sur l'icône…).
+    let lances = launchFiles()
+    let demande = lances.count > 0 ? lances.last : ""
 
     VStack(spacing: 0) {
         // La barre du haut.
@@ -235,5 +238,42 @@ view App {
             Spacer()
         }
         .padding(6)
+    }
+    // Un projet reçu au lancement, ou pendant que l'éditeur tourne (macOS).
+    .onAppear {
+                if demande != "" && (fileExtension(demande) == "veka" || isDirectory(demande)) {
+                    let p = openProject(demande)
+                    racine = p.racine
+                    nom = p.nom
+                    vue = p.vue
+                    entree = p.entree
+                    manifeste = p.manifeste
+                    sources = p.sources
+                    arbre = fileTree(joinPath(p.racine, "Sources"))
+                    ressources = fileTree(joinPath(p.racine, "Ressources"))
+                    problemes = p.problemes
+                    fichier = p.entree
+                    code = fileExists(p.entree) ? readFile(p.entree) : ""
+                    disque = code
+                    message = "Projet ouvert : \(p.nom)"
+                }
+    }
+    .onChange(of: demande) { d in
+                if demande != "" && (fileExtension(demande) == "veka" || isDirectory(demande)) {
+                    let p = openProject(demande)
+                    racine = p.racine
+                    nom = p.nom
+                    vue = p.vue
+                    entree = p.entree
+                    manifeste = p.manifeste
+                    sources = p.sources
+                    arbre = fileTree(joinPath(p.racine, "Sources"))
+                    ressources = fileTree(joinPath(p.racine, "Ressources"))
+                    problemes = p.problemes
+                    fichier = p.entree
+                    code = fileExists(p.entree) ? readFile(p.entree) : ""
+                    disque = code
+                    message = "Projet ouvert : \(p.nom)"
+                }
     }
 }

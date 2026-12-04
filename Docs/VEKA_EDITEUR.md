@@ -74,3 +74,4 @@ qui s'appuie sur `veka-project`.
   `launchFiles()` : arguments sur Windows, `application:openURLs:` sur macOS (aussi quand l'app tourne déjà ; la
   liste grandit et les vues sont ré-évaluées). Reste à brancher `editeur.vk` sur `launchFiles()`.
 - PR 6 : menu contextuel de l'arbre (Dupliquer, Supprimer ; le fichier d'entrée et les dossiers sont protégés) et onglets Aperçu / Projet (infos du manifeste, l'ouvrir pour le modifier).
+- PR 7 : l'éditeur ouvre tout seul le projet reçu du système (`launchFiles()`, au lancement par `.onAppear`, puis par `.onChange`). Correctif du langage : un appel système (`readFile("x")`, `launchFiles()`…) n'est plus mis en cache comme une constante.

@@ -691,4 +691,46 @@ mod tests {
         assert_eq!(items[1].get("children").unwrap().items().unwrap().len(), 0);
         let _ = fs::remove_dir_all(d);
     }
+
+    /// L'éditeur ouvre tout seul le projet que le système lui donne, au lancement puis pendant qu'il tourne.
+    #[test]
+    fn editor_opens_launch_files() {
+        let d = tmp("lancement");
+        let sys = FsSystem::new();
+        let dir = d.to_string_lossy().replace('\\', "/");
+        let a = sys
+            .call("createProject", &[s(&dir), s("Premier")])
+            .unwrap()
+            .unwrap();
+        let b = sys
+            .call("createProject", &[s(&dir), s("Second")])
+            .unwrap()
+            .unwrap();
+        let files: LaunchFiles = Rc::new(RefCell::new(vec![a.get("manifeste").unwrap().to_string()]));
+        let p = Program::new(include_str!("../../../apps/editeur/editeur.vk"));
+        assert!(p.errors().is_empty(), "{:?}", p.errors());
+        p.set_system(Rc::new(FsSystem::new().with_launch_files(files.clone())));
+        let mut surface = veka_ui::Surface::new(p.view("App"));
+        surface.resize(veka_ui::prelude::Size::new(1280.0, 780.0), 1.0);
+        surface.frame();
+        surface.frame();
+        assert!(Program::take_runtime_error().is_none());
+        assert!(
+            surface.texts().iter().any(|t| t == "Projet ouvert : Premier"),
+            "{:?}",
+            surface.texts()
+        );
+        // Un second projet arrive (le Finder, l'app déjà ouverte) : l'éditeur passe dessus.
+        files.borrow_mut().push(b.get("racine").unwrap().to_string());
+        p.set_model(p.model());
+        surface.frame();
+        surface.frame();
+        assert!(Program::take_runtime_error().is_none());
+        assert!(
+            surface.texts().iter().any(|t| t == "Projet ouvert : Second"),
+            "{:?}",
+            surface.texts()
+        );
+        let _ = fs::remove_dir_all(d);
+    }
 }
