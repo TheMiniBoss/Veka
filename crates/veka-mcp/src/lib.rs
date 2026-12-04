@@ -33,7 +33,7 @@ pub fn handle(request: &Value) -> Option<Value> {
                     "protocolVersion": version,
                     "capabilities": { "tools": {} },
                     "serverInfo": { "name": "veka-mcp", "version": env!("CARGO_PKG_VERSION") },
-                    "instructions": "Outils pour le langage .vk de Veka : list_components et describe_component (catalogue des composants et de leurs paramètres), check_vk (erreurs d'un fichier), render_vk (capture PNG d'une vue)."
+                    "instructions": "Outils pour le langage .vk de Veka : list_components et describe_component (catalogue des composants et de leurs paramètres), check_vk (erreurs d'un fichier), render_vk (capture PNG d'une vue), check_project et list_project_files (projets .veka)."
                 }),
             )
         }
