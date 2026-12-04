@@ -14,7 +14,7 @@
 //! ```text
 //! let fichier = openFileDialog(["vk", "veka"])
 //! let cible = saveFileDialog("Sans titre.vk", ["vk"])
-//! let dossier = chooseFolderDialog()
+//! let dossier = chooseFolderDialog("Où créer le projet ?")   // un titre facultatif, pour les trois
 //! ```
 //!
 //! Les fichiers que le système a demandé à l'app d'ouvrir (double-clic sur un `.veka`), du plus ancien au
@@ -32,9 +32,10 @@ use veka_lang::{System, Val};
 
 /// Les dialogues du système (code par plateforme, fourni par l'app). `None` : annulé.
 pub trait Dialogs {
-    fn open_file(&self, extensions: &[String]) -> Option<String>;
-    fn save_file(&self, default_name: &str, extensions: &[String]) -> Option<String>;
-    fn choose_folder(&self) -> Option<String>;
+    /// `title` : la question posée en haut du dialogue (vide : celle du système).
+    fn open_file(&self, extensions: &[String], title: &str) -> Option<String>;
+    fn save_file(&self, default_name: &str, extensions: &[String], title: &str) -> Option<String>;
+    fn choose_folder(&self, title: &str) -> Option<String>;
 }
 
 /// Les fichiers du disque (et les dialogues, si l'hôte les donne), pour
@@ -342,8 +343,24 @@ impl System for FsSystem {
                     .dialogs
                     .as_ref()
                     .ok_or("les dialogues ne sont pas disponibles dans cet hôte")?;
+                // Le dernier argument facultatif : la question en haut du dialogue.
+                let title_at = match name {
+                    "openFileDialog" => 1,
+                    "saveFileDialog" => 2,
+                    _ => 0,
+                };
+                let title = match args.get(title_at) {
+                    None => String::new(),
+                    Some(Val::Str(s)) => s.to_string(),
+                    Some(v) => {
+                        return Err(format!(
+                            "`{name}` : le titre du dialogue est un texte, trouvé {}",
+                            v.type_name()
+                        ));
+                    }
+                };
                 let chosen = match name {
-                    "openFileDialog" => d.open_file(&extensions(name, args.first())?),
+                    "openFileDialog" => d.open_file(&extensions(name, args.first())?, &title),
                     "saveFileDialog" => {
                         let default = match args.first() {
                             None => String::new(),
@@ -355,9 +372,9 @@ impl System for FsSystem {
                                 ));
                             }
                         };
-                        d.save_file(&default, &extensions(name, args.get(1))?)
+                        d.save_file(&default, &extensions(name, args.get(1))?, &title)
                     }
-                    _ => d.choose_folder(),
+                    _ => d.choose_folder(&title),
                 };
                 Ok(Val::from(chosen.unwrap_or_default().as_str()))
             }
@@ -474,15 +491,16 @@ mod tests {
     struct Fake(RefCell<Vec<String>>);
 
     impl Dialogs for Fake {
-        fn open_file(&self, e: &[String]) -> Option<String> {
-            self.0.borrow_mut().push(format!("open {e:?}"));
+        fn open_file(&self, e: &[String], t: &str) -> Option<String> {
+            self.0.borrow_mut().push(format!("open {e:?} {t}"));
             Some("/a/b.vk".into())
         }
-        fn save_file(&self, n: &str, e: &[String]) -> Option<String> {
-            self.0.borrow_mut().push(format!("save {n} {e:?}"));
+        fn save_file(&self, n: &str, e: &[String], t: &str) -> Option<String> {
+            self.0.borrow_mut().push(format!("save {n} {e:?} {t}"));
             None
         }
-        fn choose_folder(&self) -> Option<String> {
+        fn choose_folder(&self, t: &str) -> Option<String> {
+            self.0.borrow_mut().push(format!("folder {t}"));
             Some("/dossier".into())
         }
     }
@@ -508,13 +526,21 @@ mod tests {
             ""
         );
         assert_eq!(
-            sys.call("chooseFolderDialog", &[]).unwrap().unwrap().to_string(),
+            sys.call("chooseFolderDialog", &[s("Où créer le projet ?")])
+                .unwrap()
+                .unwrap()
+                .to_string(),
             "/dossier"
         );
         assert_eq!(
             *fake.0.borrow(),
-            ["open [\"vk\", \"veka\"]", "save x.vk [\"vk\", \"veka\"]"]
+            [
+                "open [\"vk\", \"veka\"] ",
+                "save x.vk [\"vk\", \"veka\"] ",
+                "folder Où créer le projet ?"
+            ]
         );
+        assert!(sys.call("chooseFolderDialog", &[Val::Int(1)]).unwrap().is_err());
         assert!(sys.call("openFileDialog", &[s("vk")]).unwrap().is_err());
         assert!(FsSystem::new().call("chooseFolderDialog", &[]).unwrap().is_err());
     }
@@ -523,13 +549,13 @@ mod tests {
     struct Fixed(String, String);
 
     impl Dialogs for Fixed {
-        fn open_file(&self, _: &[String]) -> Option<String> {
+        fn open_file(&self, _: &[String], _: &str) -> Option<String> {
             Some(self.0.clone())
         }
-        fn save_file(&self, _: &str, _: &[String]) -> Option<String> {
+        fn save_file(&self, _: &str, _: &[String], _: &str) -> Option<String> {
             None
         }
-        fn choose_folder(&self) -> Option<String> {
+        fn choose_folder(&self, _: &str) -> Option<String> {
             Some(self.1.clone())
         }
     }
@@ -610,13 +636,13 @@ mod tests {
     }
 
     impl Dialogs for Script {
-        fn open_file(&self, _: &[String]) -> Option<String> {
+        fn open_file(&self, _: &[String], _: &str) -> Option<String> {
             Some(self.file.borrow().clone())
         }
-        fn save_file(&self, _: &str, _: &[String]) -> Option<String> {
+        fn save_file(&self, _: &str, _: &[String], _: &str) -> Option<String> {
             None
         }
-        fn choose_folder(&self) -> Option<String> {
+        fn choose_folder(&self, _: &str) -> Option<String> {
             Some(self.folder.borrow().clone())
         }
     }
@@ -649,9 +675,12 @@ mod tests {
             s.frame();
         };
 
-        // « Nouveau projet… » : le premier bouton.
+        // « Nouveau projet… » (le premier bouton) ouvre une feuille ; « Choisir l'emplacement… » crée le
+        // projet. Les deux feuilles sont les dernières vues : leurs boutons sont les quatre derniers.
         let at = button(&s, 0);
         click(&mut s, at);
+        let buttons = s.rects_of("Button");
+        click(&mut s, buttons[buttons.len() - 3].center());
         assert!(Program::take_runtime_error().is_none());
         let texts = s.texts();
         assert!(texts.iter().any(|t| t.starts_with("Projet créé")), "{texts:?}");
@@ -659,8 +688,8 @@ mod tests {
         // L'aperçu montre l'app du modèle.
         assert!(texts.iter().any(|t| t == "Bonjour MonApp"), "{texts:?}");
         // L'arbre des sources montre le fichier ouvert, et les dossiers des ressources.
-        assert!(texts.iter().any(|t| t == "▸ App.vk"), "{texts:?}");
-        assert!(texts.iter().any(|t| t == "📁 Images"), "{texts:?}");
+        assert!(texts.iter().any(|t| t == "App.vk"), "{texts:?}");
+        assert!(texts.iter().any(|t| t == "Images"), "{texts:?}");
         let app = d.join("MonApp");
         let manifest = if app.join("MonApp.veka").is_file() {
             app.join("MonApp.veka")

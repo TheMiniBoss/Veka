@@ -214,6 +214,38 @@ impl TextFieldPrim {
         changed.then(|| self.write(after))
     }
 
+    /// Une modification d'indentation (`super::indent`) : remplace une plage et place la sélection, en une
+    /// seule étape d'annulation. `None` : `f` n'a rien à faire (la touche suit son cours).
+    fn indent(
+        &self,
+        cx: &mut EventCx<'_>,
+        f: impl FnOnce(&str, Range<usize>) -> Option<super::indent::Change>,
+    ) -> Option<Option<Action>> {
+        let style = self.style(cx.env());
+        let secure = self.secure;
+        let (st, _) = cx.state_and_text::<TextFieldState>();
+        let b = st.buffer(&style, secure);
+        if b.is_composing() {
+            return None;
+        }
+        let change = f(&b.text(), b.selection())?;
+        Some(self.edit(
+            cx,
+            &[
+                EditOp::Select {
+                    start: change.replace.start,
+                    end: change.replace.end,
+                },
+                EditOp::Insert(&change.with),
+                EditOp::Select {
+                    start: change.select.start,
+                    end: change.select.end,
+                },
+            ],
+            false,
+        ))
+    }
+
     fn write(&self, text: String) -> Action {
         let set = self.set.clone();
         Action::new(move || set(text.clone()))
@@ -534,7 +566,20 @@ impl TextFieldPrim {
             Key::End if multi => &[EditOp::LineEnd { select: shift }],
             Key::Backspace if line && multi => &[EditOp::LineStart { select: true }, EditOp::Backspace],
             Key::Enter if multi => {
-                return result(true, self.edit(cx, &[EditOp::Insert("\n")], true));
+                let code = cx.env().code_syntax.is_some();
+                return result(
+                    true,
+                    self.indent(cx, |t, sel| Some(super::indent::enter(t, sel, code)))
+                        .flatten(),
+                );
+            }
+            // Plusieurs lignes : Tab et Maj+Tab indentent au lieu de changer de champ (sauf en lecture seule).
+            Key::Tab if multi && m.without_shift().is_empty() && !cx.env().text_read_only => {
+                return result(
+                    true,
+                    self.indent(cx, |t, sel| Some(super::indent::tab(t, sel, shift)))
+                        .flatten(),
+                );
             }
             Key::ArrowLeft if line => &[EditOp::Home { select: shift }],
             Key::ArrowRight if line => &[EditOp::End { select: shift }],
@@ -608,7 +653,15 @@ impl TextFieldPrim {
 
     fn text_input_inner(&self, cx: &mut EventCx<'_>, input: &TextInput) -> EventResult {
         let a = match input {
+            // Les caractères de contrôle (le '\t' qui suit Tab…) passent par `key`.
+            TextInput::Char(c) if c.is_control() => None,
             TextInput::Char(c) => {
+                // Une fermante en début de ligne recule d'un niveau (code seulement).
+                let code = self.multiline && cx.env().code_syntax.is_some() && !cx.env().text_read_only;
+                let c = *c;
+                if code && let Some(a) = self.indent(cx, |t, sel| super::indent::close(t, sel, c)) {
+                    return result(true, a);
+                }
                 let mut buf = [0u8; 4];
                 self.edit(cx, &[EditOp::Insert(c.encode_utf8(&mut buf))], true)
             }

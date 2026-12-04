@@ -56,6 +56,11 @@ pub enum EditOp<'a> {
         select: bool,
     },
     SelectAll,
+    /// Sélectionne une plage d'octets du texte (vide : y place le curseur).
+    Select {
+        start: usize,
+        end: usize,
+    },
     /// Place le curseur au point (coordonnées du texte, depuis son coin haut-gauche).
     MoveTo(Point),
     /// Étend la sélection jusqu'au point (glisser, Maj+clic).
@@ -261,6 +266,7 @@ impl EditBuffer {
             EditOp::Down { select: false } => d.move_down(),
             EditOp::Down { select: true } => d.select_down(),
             EditOp::SelectAll => d.select_all(),
+            EditOp::Select { start, end } => d.select_byte_range(start, end),
             EditOp::MoveTo(p) => match secure_point {
                 Some(i) => d.move_to_byte(i),
                 None => d.move_to_point(p.x, p.y),

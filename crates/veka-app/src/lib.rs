@@ -532,25 +532,25 @@ struct SystemDialogs;
 
 #[cfg(any(windows, target_os = "macos"))]
 impl veka_system::Dialogs for SystemDialogs {
-    fn open_file(&self, extensions: &[String]) -> Option<String> {
+    fn open_file(&self, extensions: &[String], title: &str) -> Option<String> {
         #[cfg(windows)]
-        return veka_platform_windows::open_file_dialog(extensions);
+        return veka_platform_windows::open_file_dialog(extensions, title);
         #[cfg(target_os = "macos")]
-        return veka_platform_macos::open_file_dialog(extensions);
+        return veka_platform_macos::open_file_dialog(extensions, title);
     }
 
-    fn save_file(&self, default_name: &str, extensions: &[String]) -> Option<String> {
+    fn save_file(&self, default_name: &str, extensions: &[String], title: &str) -> Option<String> {
         #[cfg(windows)]
-        return veka_platform_windows::save_file_dialog(default_name, extensions);
+        return veka_platform_windows::save_file_dialog(default_name, extensions, title);
         #[cfg(target_os = "macos")]
-        return veka_platform_macos::save_file_dialog(default_name, extensions);
+        return veka_platform_macos::save_file_dialog(default_name, extensions, title);
     }
 
-    fn choose_folder(&self) -> Option<String> {
+    fn choose_folder(&self, title: &str) -> Option<String> {
         #[cfg(windows)]
-        return veka_platform_windows::choose_folder_dialog();
+        return veka_platform_windows::choose_folder_dialog(title);
         #[cfg(target_os = "macos")]
-        return veka_platform_macos::choose_folder_dialog();
+        return veka_platform_macos::choose_folder_dialog(title);
     }
 }
 

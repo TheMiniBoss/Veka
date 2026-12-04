@@ -862,7 +862,9 @@ define_class!(
         /// Double-clic sur un document de l'app dans le Finder (déclaré dans l'`Info.plist`), au
         /// lancement comme pendant que l'app tourne.
         #[unsafe(method(application:openURLs:))]
-        fn open_urls(&self, _application: &NSApplication, urls: &NSArray<NSURL>) {
+        fn open_urls(&self, application: &NSApplication, urls: &NSArray<NSURL>) {
+            // Déjà ouverte : l'app passe au premier plan, comme au lancement.
+            application.activate();
             let paths: Vec<std::path::PathBuf> = (0..urls.count())
                 .filter_map(|i| urls.objectAtIndex(i).path())
                 .map(|p| std::path::PathBuf::from(p.to_string()))
