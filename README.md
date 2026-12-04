@@ -5,6 +5,20 @@ Bibliothèque d’interface utilisateur en Rust pour Windows et macOS, utilisabl
 État : **étape 1** (une fenêtre avec du texte, des formes, des piles et un bouton, en Rust et en C).
 Conception : [`Docs/VEKA_ETAPE1.md`](Docs/VEKA_ETAPE1.md). Suite : [`Docs/TODO.md`](Docs/TODO.md).
 
+## Installer
+
+Sans Rust : téléchargez l’installateur dans les Releases GitHub du dépôt.
+
+- **Windows** : `VekaSetup-<version>-x64.exe`. Installe Veka Editor, `veka-run`, `veka-mcp` et le SDK C dans
+  `%LOCALAPPDATA%\Programs\Veka` (ou `C:\Program Files\Veka` pour tous), associe `.veka` à l’éditeur, définit
+  `VEKA_SDK`. Désinstallation : Paramètres > Applications.
+- **macOS** : `Veka-<version>-macOS.dmg`. Glissez `VekaEditor.app` dans Applications ; tout est dedans
+  (`Contents/Resources/bin` et `Contents/Resources/sdk`). Désinstallation : la corbeille.
+
+Les fichiers ne sont pas encore signés : au premier lancement, « Informations complémentaires > Exécuter quand
+même » (Windows) ou clic droit > Ouvrir (macOS). Construire soi-même : `cargo xtask package` (voir
+[`Docs/VEKA_INSTALLER.md`](Docs/VEKA_INSTALLER.md)).
+
 ## En Rust
 
 ```rust

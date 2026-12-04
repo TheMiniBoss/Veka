@@ -1,0 +1,105 @@
+name: Installateurs
+
+# Construit VekaSetup-….exe (Windows) et Veka-….dmg (macOS). À chaque PR : vérifie que l'empaquetage
+# fonctionne. Sur un tag `v*` : publie les deux fichiers dans une Release GitHub.
+on:
+  pull_request:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  windows:
+    name: Installateur Windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust (version de rust-toolchain.toml)
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - name: Inno Setup 6
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+      - run: cargo xtask package
+      - name: Installation silencieuse, vérification, désinstallation
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem target/package/VekaSetup-*.exe | Select-Object -First 1
+          Start-Process $setup.FullName -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/CURRENTUSER','/TASKS=addtopath' -Wait
+          $app = "$env:LOCALAPPDATA\Programs\Veka"
+          foreach ($f in 'VekaEditor.exe','bin\veka-run.exe','bin\veka-mcp.exe','sdk\include\veka.h','sdk\lib\veka.dll','sdk\cmake\VekaConfig.cmake') {
+            if (-not (Test-Path "$app\$f")) { throw "absent : $f" }
+          }
+          $assoc = (Get-ItemProperty 'HKCU:\Software\Classes\Veka.Project\shell\open\command').'(default)'
+          if ($assoc -notlike '*VekaEditor.exe*') { throw "association .veka : $assoc" }
+          $path = (Get-ItemProperty 'HKCU:\Environment').Path
+          if ($path -notlike "*Veka\bin*") { throw "PATH : $path" }
+          $sdk = (Get-ItemProperty 'HKCU:\Environment').VEKA_SDK
+          cmake -S "$sdk\examples\compteur" -B build/sdk -DCMAKE_PREFIX_PATH="$sdk"
+          cmake --build build/sdk
+          $env:VEKA_EXIT_AFTER_FIRST_FRAME = "1"
+          & "$app\VekaEditor.exe" | Out-Null
+          & build/sdk/Debug/compteur.exe
+          if ($LASTEXITCODE -ne 0) { throw "compteur : $LASTEXITCODE" }
+          Start-Process "$app\unins000.exe" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES' -Wait
+          Start-Sleep -Seconds 10
+          if (Test-Path "$app\VekaEditor.exe") { throw "VekaEditor.exe reste après désinstallation" }
+          if (Test-Path 'HKCU:\Software\Classes\Veka.Project') { throw "association restée" }
+          $path = (Get-ItemProperty 'HKCU:\Environment').Path
+          if ($path -like "*Veka\bin*") { throw "PATH resté : $path" }
+          Write-Host "✓ installation et désinstallation"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VekaSetup-windows
+          path: target/package/VekaSetup-*.exe
+
+  macos:
+    name: Image disque macOS
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust (version de rust-toolchain.toml)
+        run: |
+          rustup show active-toolchain || rustup toolchain install
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo xtask package --universal
+      - name: Vérification de l'app et du SDK
+        run: |
+          app=target/package/VekaEditor.app
+          plutil -lint $app/Contents/Info.plist
+          codesign --verify --verbose $app
+          lipo -info $app/Contents/MacOS/VekaEditor
+          lipo -info $app/Contents/MacOS/VekaEditor | grep -q x86_64
+          lipo -info $app/Contents/MacOS/VekaEditor | grep -q arm64
+          test -x $app/Contents/Resources/bin/veka-run
+          test -x $app/Contents/Resources/bin/veka-mcp
+          sdk=$app/Contents/Resources/sdk
+          cmake -S $sdk/examples/compteur -B build/sdk -DCMAKE_PREFIX_PATH=$sdk
+          cmake --build build/sdk
+          hdiutil verify target/package/Veka-*-macOS.dmg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Veka-macOS
+          path: target/package/Veka-*-macOS.dmg
+
+  release:
+    name: Release GitHub
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, macos]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publier
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --title "Veka $GITHUB_REF_NAME" --generate-notes

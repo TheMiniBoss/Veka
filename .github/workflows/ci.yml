@@ -170,12 +170,6 @@ jobs:
           cargo build -p veka-editor
           target/debug/VekaEditor.exe
           target/debug/VekaEditor.exe C:/inexistant/MonApp.veka
-      - name: VekaEditor.app (paquet macOS)
-        if: matrix.os == 'macos-latest'
-        run: |
-          cargo xtask bundle
-          plutil -lint target/package/VekaEditor.app/Contents/Info.plist
-          codesign --verify --verbose target/package/VekaEditor.app
 
   core:
     name: Cœur sans OS + WebAssembly
