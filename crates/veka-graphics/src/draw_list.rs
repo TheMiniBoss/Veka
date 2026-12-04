@@ -219,6 +219,14 @@ pub enum DrawCommand {
         width: f32,
     },
     Glyphs(GlyphRun),
+    /// Une image dans `rect` ; `source` est la partie de l'image montrée, de 0 à 1 (toute l'image :
+    /// `0, 0, 1, 1`). `opacity` de 0 à 1.
+    Image {
+        image: crate::Image,
+        rect: Rect,
+        source: Rect,
+        opacity: f32,
+    },
     PushClip {
         shape: Shape,
         rect: Rect,
@@ -279,6 +287,16 @@ impl DrawList {
 
     pub fn push(&mut self, command: DrawCommand) {
         self.commands.push(command);
+    }
+
+    /// Pose `source` (de 0 à 1) de `image` dans `rect`.
+    pub fn image(&mut self, image: &crate::Image, rect: Rect, source: Rect, opacity: f32) {
+        self.push(DrawCommand::Image {
+            image: image.clone(),
+            rect,
+            source,
+            opacity,
+        });
     }
 
     pub fn fill(&mut self, shape: Shape, rect: Rect, paint: impl Into<Paint>) {
@@ -376,6 +394,7 @@ impl DrawList {
                         .reduce(|a, b| a.union(&b))
                         .map(|r| bounds(&t, &r, 1.0))
                 }
+                DrawCommand::Image { rect, .. } => Some(bounds(&t, rect, 1.0)),
                 DrawCommand::Backdrop { rect, effect, .. } => Some(bounds(&t, rect, 1.0 + effect.reach())),
                 DrawCommand::PushClip { rect, .. } => {
                     let r = bounds(&t, rect, 0.0);
@@ -574,6 +593,21 @@ impl fmt::Display for DrawList {
                         paint(&run.paint)
                     )?
                 }
+                DrawCommand::Image {
+                    image,
+                    rect: x,
+                    source,
+                    opacity,
+                } => writeln!(
+                    f,
+                    "image #{} {}×{} {} src={} opacity={}",
+                    image.id,
+                    image.width,
+                    image.height,
+                    rect(x),
+                    rect(source),
+                    r(*opacity)
+                )?,
                 DrawCommand::PushClip { shape, rect: x } => writeln!(f, "clip {shape:?} {}", rect(x))?,
                 DrawCommand::PushTransform(t) => writeln!(f, "transform {t:?}")?,
                 DrawCommand::PushLayer { opacity } => writeln!(f, "layer opacity={}", r(*opacity))?,

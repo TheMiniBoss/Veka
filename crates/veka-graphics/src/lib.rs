@@ -7,6 +7,7 @@
 
 mod blend;
 mod draw_list;
+mod image;
 mod paint;
 mod shape;
 
@@ -15,6 +16,7 @@ pub use draw_list::{
     BackdropEffect, BlurEffect, DrawCommand, DrawList, FontId, FontRef, GlassEffect, GlassShape, Glyph,
     GlyphRun, MAX_GLASS_SHAPES, Segment,
 };
+pub use image::Image;
 pub use paint::Paint;
 pub use shape::{CornerRadii, Shape};
 pub use veka_foundation as foundation;

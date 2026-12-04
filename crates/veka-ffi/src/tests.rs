@@ -1429,3 +1429,37 @@ mod couleur {
         assert!(couleur.r > 0.9 && couleur.b < 0.3, "{couleur:?}");
     }
 }
+
+mod images {
+    use super::*;
+
+    unsafe extern "C" fn body(_cx: *mut VekaContext, _user: *mut c_void) -> *mut VekaElement {
+        unsafe {
+            let pixels = [255u8; 8 * 4 * 4];
+            let image = veka_image_rgba(8, 4, pixels.as_ptr());
+            veka_modifier(image, c"scaledToFit".as_ptr(), std::ptr::null(), 0)
+        }
+    }
+
+    #[test]
+    fn image_en_c() {
+        let mut s = Surface::new(component(app::window_view(
+            None,
+            Some(body),
+            std::ptr::null_mut(),
+        )));
+        s.resize(Size::new(200.0, 100.0), 1.0);
+        let n = s
+            .frame()
+            .commands
+            .iter()
+            .filter(|c| matches!(c, veka_graphics::DrawCommand::Image { .. }))
+            .count();
+        assert_eq!(n, 1);
+        // Des pixels en trop ou en moins sont refusés ; un format inconnu aussi.
+        unsafe {
+            assert!(veka_image_decode(b"GIF89a".as_ptr(), 6).is_null());
+            assert!(veka_image_rgba(1, 1, std::ptr::null()).is_null());
+        }
+    }
+}

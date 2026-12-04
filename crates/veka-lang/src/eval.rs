@@ -1430,6 +1430,40 @@ impl Cx {
         }
     }
 
+    /// `Image("logo.png")` (lu par le système de l'hôte) ou `Image(image)` (une valeur de `loadImage`).
+    fn image_view(&mut self, args: &[Arg], span: Span) -> R<Element> {
+        let a = args
+            .first()
+            .ok_or_else(|| err(span, "`Image(…)` : un chemin ou une image attendu"))?;
+        let image = match self.eval(&a.value)? {
+            Val::Image(i) => i,
+            Val::Str(path) => {
+                let Some(system) = self.host.system.borrow().clone() else {
+                    return Err(err(
+                        span,
+                        "`Image(chemin)` n'est disponible que dans une app Veka native (pas dans cet hôte)",
+                    ));
+                };
+                match system.call("loadImage", &[Val::Str(path)]) {
+                    Some(Ok(Val::Image(i))) => i,
+                    Some(Ok(_)) => return Err(err(span, "`loadImage` n'a pas rendu d'image")),
+                    Some(Err(m)) => return Err(err(span, format!("`Image` : {m}"))),
+                    None => return Err(err(span, "`Image` : non pris en charge par cet hôte")),
+                }
+            }
+            v => {
+                return Err(err(
+                    span,
+                    format!(
+                        "`Image(…)` : un chemin ou une image attendu, pas {}",
+                        v.type_name()
+                    ),
+                ));
+            }
+        };
+        Ok(veka_ui::views::Image(image))
+    }
+
     fn entry_or_view(
         &mut self,
         name: &str,
@@ -1462,6 +1496,9 @@ impl Cx {
         if name == "VkPreview" {
             let vals = self.args(args)?;
             return crate::program::preview(&shared, &vals, cache).map_err(|m| err(span, m));
+        }
+        if name == "Image" {
+            return self.image_view(args, span);
         }
         if name == "OutlineGroup" {
             return self.outline_group(args, trailing, span);
@@ -2149,6 +2186,7 @@ const BUILTINS: &[&str] = &[
 /// Les fonctions qui touchent au système : l'hôte les fournit (`System`).
 pub(crate) const SYSTEM_FNS: &[&str] = &[
     "readFile",
+    "loadImage",
     "writeFile",
     "listDir",
     "createDir",
@@ -2726,6 +2764,7 @@ fn check_view_expr(e: &Expr, module: &Module, schema: &Schema, out: &mut Vec<Dia
         name == "Slot"
             || name == "VkPreview"
             || name == "OutlineGroup"
+            || name == "Image"
             || module.view(name).is_some()
             || schema.get(name).is_some()
     };

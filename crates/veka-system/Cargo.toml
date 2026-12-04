@@ -9,10 +9,12 @@ description = "Les fonctions système du .vk pour une app native : fichiers et d
 
 [dependencies]
 veka-lang.workspace = true
+veka-graphics.workspace = true
 veka-project.workspace = true
 
 [dev-dependencies]
 veka-ui.workspace = true
+png.workspace = true
 
 [lints]
 workspace = true

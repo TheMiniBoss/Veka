@@ -43,6 +43,8 @@ pub enum Val {
     Timeline(TimelineState),
     /// `$nom` : un `@State` lu et écrit par une vue (`.focused($focus)`, `TextField(text: $nom)`).
     Binding(veka_ui::schema::Binding),
+    /// Une image décodée (`loadImage("logo.png")`).
+    Image(veka_ui::ImageData),
 }
 
 impl Val {
@@ -191,6 +193,7 @@ impl fmt::Display for Val {
             }
             Val::Range(a, b) => write!(f, "{a}..<{b}"),
             Val::Paint(_) => f.write_str("<peinture>"),
+            Val::Image(i) => write!(f, "<image {}×{}>", i.width, i.height),
             Val::Theme(t) => write!(f, "<thème {}>", t.name),
             Val::Record(r) => {
                 f.write_str("{ ")?;
@@ -226,6 +229,7 @@ impl Val {
             Val::Record(_) => "Record",
             Val::Timeline(_) => "Timeline",
             Val::Binding(_) => "Binding",
+            Val::Image(_) => "Image",
         }
     }
 

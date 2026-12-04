@@ -194,6 +194,33 @@ fn path(name: &str, args: &[Val], i: usize) -> Result<PathBuf, String> {
     }
 }
 
+thread_local! {
+    /// Les images déjà décodées, par chemin : retrouvées tant que le fichier ne change pas.
+    static IMAGES: std::cell::RefCell<std::collections::HashMap<std::path::PathBuf, (std::time::SystemTime, u64, veka_graphics::Image)>> =
+        Default::default();
+}
+
+/// Lit et décode un PNG ou un JPEG (le même fichier n'est décodé qu'une fois tant qu'il ne change pas).
+fn load_image(p: &std::path::Path) -> Result<veka_graphics::Image, String> {
+    let meta = fs::metadata(p).map_err(|e| io(p, e))?;
+    let stamp = (meta.modified().unwrap_or(std::time::UNIX_EPOCH), meta.len());
+    if let Some(i) = IMAGES.with(|c| {
+        c.borrow()
+            .get(p)
+            .filter(|(m, n, _)| (*m, *n) == stamp)
+            .map(|(_, _, i)| i.clone())
+    }) {
+        return Ok(i);
+    }
+    let bytes = fs::read(p).map_err(|e| io(p, e))?;
+    let image = veka_graphics::Image::decode(&bytes).map_err(|e| format!("{} : {e}", p.display()))?;
+    IMAGES.with(|c| {
+        c.borrow_mut()
+            .insert(p.to_path_buf(), (stamp.0, stamp.1, image.clone()))
+    });
+    Ok(image)
+}
+
 fn io(p: &std::path::Path, e: std::io::Error) -> String {
     format!("{} : {e}", p.display())
 }
@@ -211,6 +238,9 @@ impl System for FsSystem {
             return Some(Ok(Val::from(
                 files.iter().map(|f| Val::from(f.as_str())).collect::<Vec<_>>(),
             )));
+        }
+        if name == "loadImage" {
+            return Some(path(name, args, 0).and_then(|p| load_image(&p)).map(Val::Image));
         }
         const KNOWN: [&str; 11] = [
             "readFile",
@@ -732,5 +762,35 @@ mod tests {
             surface.texts()
         );
         let _ = fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn load_image_decode_un_png_et_garde_le_resultat() {
+        let dir = std::env::temp_dir().join(format!("veka-img-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let f = dir.join("p.png");
+        let mut out = Vec::new();
+        {
+            let mut enc = png::Encoder::new(&mut out, 3, 2);
+            enc.set_color(png::ColorType::Rgb);
+            enc.set_depth(png::BitDepth::Eight);
+            enc.write_header().unwrap().write_image_data(&[7; 18]).unwrap();
+        }
+        std::fs::write(&f, &out).unwrap();
+        let sys = FsSystem::new();
+        let a = sys.call("loadImage", &[s(f.to_str().unwrap())]).unwrap().unwrap();
+        let b = sys.call("loadImage", &[s(f.to_str().unwrap())]).unwrap().unwrap();
+        let (Val::Image(a), Val::Image(b)) = (a, b) else {
+            panic!("une image attendue");
+        };
+        assert_eq!((a.width, a.height), (3, 2));
+        assert_eq!(a.id, b.id, "le même fichier n'est décodé qu'une fois");
+        std::fs::write(dir.join("faux.png"), b"pas une image").unwrap();
+        assert!(
+            sys.call("loadImage", &[s(dir.join("faux.png").to_str().unwrap())])
+                .unwrap()
+                .is_err()
+        );
+        std::fs::remove_dir_all(&dir).ok();
     }
 }
