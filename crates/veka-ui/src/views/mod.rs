@@ -25,7 +25,7 @@ mod text_field;
 
 pub use anima::{
     AnimationEndPrim, AnimationPrim, MatchedGeometryPrim, OffsetPrim, OnAppearPrim, OnChangePrim,
-    OpacityPrim, RotationPrim, ScaleEffectPrim, TransitionPrim, value_key,
+    OnCloseRequestPrim, OpacityPrim, RotationPrim, ScaleEffectPrim, TransitionPrim, value_key,
 };
 pub use button::{ButtonPrim, ButtonState};
 pub use code::{CodeKind, CodeSyntax, code_color, highlight, highlight_colors};

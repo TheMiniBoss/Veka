@@ -89,7 +89,58 @@ fn les_reglages_et_le_contenu_d_une_fenetre() {
     assert_eq!(s.texts(), vec!["Réglages 0", "Fermer"]);
     // `dismissWindow()` ferme la fenêtre de la vue.
     click_button(&mut s, 0);
-    assert_eq!(s.take_window_actions(), vec![WindowAction::Close]);
+    assert!(s.take_window_actions().is_empty());
+    assert!(s.take_force_close());
+}
+
+const FERMETURE: &str = r#"
+view Editeur {
+    @State var modifie = true
+    @State var texte = "Bonjour le monde"
+
+    VStack {
+        Text(texte.replacing("monde", with: "Veka"))
+        Button("Quitter") {
+            dismissWindow()
+        }
+    }
+    .onCloseRequest {
+        if modifie {
+            texte = "Enregistrer ?"
+        } else {
+            dismissWindow()
+        }
+    }
+}
+"#;
+
+#[test]
+fn on_close_request_garde_la_fenetre_et_dismiss_window_la_ferme() {
+    let p = ok(FERMETURE);
+    let mut s = surface(p.view("Editeur"));
+    assert_eq!(s.texts(), vec!["Bonjour le Veka", "Quitter"]);
+    // La croix : le rappel s'exécute, la fenêtre reste.
+    assert!(s.request_close());
+    s.frame();
+    assert_eq!(s.texts(), vec!["Enregistrer ?", "Quitter"]);
+    assert!(!s.take_force_close());
+    // Un `dismissWindow()` ferme sans redemander.
+    click_button(&mut s, 0);
+    assert!(s.take_force_close());
+}
+
+#[test]
+fn sans_on_close_request_l_hote_ferme() {
+    let p = ok(APP);
+    let mut s = surface(p.view("Accueil"));
+    assert!(!s.request_close());
+}
+
+#[test]
+fn replacing_remplace_comme_swift() {
+    let p = ok("view V {\n    Text(\"banane\".replacing(\"an\", with: \"AN\"))\n}\n");
+    let s = surface(p.view("V"));
+    assert_eq!(s.texts(), vec!["bANANe"]);
 }
 
 #[test]

@@ -2084,6 +2084,20 @@ fn member(r: &Val, name: &str, args: Option<Vec<(Option<String>, Val)>>) -> Resu
                 _ => s.ends_with(&*x),
             }))
         }
+        Val::Str(s) if name == "replacing" => {
+            let a = args.unwrap_or_default();
+            match a.as_slice() {
+                [(None, Val::Str(from)), (Some(l), Val::Str(to))] if l == "with" => {
+                    // Comme Swift, un motif vide ne remplace rien.
+                    Ok(Val::Str(Rc::from(if from.is_empty() {
+                        s.to_string()
+                    } else {
+                        s.replace(&**from, to)
+                    })))
+                }
+                _ => Err("`replacing(\"a\", with: \"b\")` : deux textes attendus".into()),
+            }
+        }
         Val::Str(s) if name == "first" && args.is_none() => Ok(Val::Str(Rc::from(
             s.chars().next().map(String::from).unwrap_or_default(),
         ))),

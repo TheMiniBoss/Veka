@@ -793,15 +793,27 @@ impl Host {
         };
         w.surface.set_now(ctx.now());
         w.surface.handle(event);
+        self.after_input(ctx, id);
+    }
+
+    /// Après un événement : repeint, exécute les actions de fenêtre, traite les demandes.
+    fn after_input(&mut self, ctx: &mut dyn PlatformContext, id: WindowId) {
         self.watch.runtime_errors();
-        let w = self.windows.get_mut(&id).expect("fenêtre ouverte");
+        let Some(w) = self.windows.get_mut(&id) else {
+            return;
+        };
         let actions = w.surface.take_window_actions();
+        let force_close = w.surface.take_force_close();
         if w.surface.needs_frame() {
             ctx.window(id).request_redraw();
         }
         // Après le traitement : une action peut fermer la fenêtre.
         for action in actions {
             ctx.window(id).perform(action);
+        }
+        if force_close {
+            self.close(ctx, id);
+            return;
         }
         self.requests(ctx);
     }
@@ -831,7 +843,7 @@ impl Host {
                 }
                 WindowRequest::Dismiss(id) => {
                     if let Some(open) = self.find(&id) {
-                        ctx.window(open).perform(WindowAction::Close);
+                        self.close(ctx, open);
                     }
                 }
             }
@@ -991,7 +1003,18 @@ impl Host {
                     }
                 }
             }
-            PlatformEvent::CloseRequested { window } => self.close(ctx, window),
+            PlatformEvent::CloseRequested { window } => {
+                // `.on_close_request` garde la fenêtre ouverte : la vue décide.
+                let kept = self
+                    .windows
+                    .get_mut(&window)
+                    .is_some_and(|w| w.surface.request_close());
+                if kept {
+                    self.after_input(ctx, window);
+                } else {
+                    self.close(ctx, window);
+                }
+            }
             PlatformEvent::WindowClosed { window } => {
                 self.windows.remove(&window);
             }

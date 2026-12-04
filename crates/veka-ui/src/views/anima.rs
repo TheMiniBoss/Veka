@@ -375,6 +375,19 @@ impl Primitive for OnAppearPrim {
     }
 }
 
+/// `.on_close_request(f)` : `f` est appelé quand l'utilisateur veut fermer la fenêtre ; la fenêtre
+/// reste ouverte jusqu'à un `dismiss_window()`.
+#[derive(Debug)]
+pub struct OnCloseRequestPrim {
+    pub action: Action,
+}
+
+impl Primitive for OnCloseRequestPrim {
+    fn name(&self) -> &'static str {
+        "onCloseRequest"
+    }
+}
+
 /// `.on_change(valeur, f)` : `f` est appelé quand l'empreinte de la valeur change (pas au premier affichage).
 #[derive(Debug)]
 pub struct OnChangePrim {
@@ -450,6 +463,14 @@ impl Element {
     /// Appelle `f` quand la vue entre dans l'interface, comme `.onAppear` de SwiftUI.
     pub fn on_appear(self, f: impl FnMut() + 'static) -> Element {
         self.wrap(OnAppearPrim {
+            action: Action::new(f),
+        })
+    }
+
+    /// Appelle `f` quand l'utilisateur demande la fermeture de la fenêtre (croix, ⌘W, ⌘Q, Alt+F4) et
+    /// la garde ouverte : `f` décide, et appelle `dismiss_window()` pour fermer pour de bon.
+    pub fn on_close_request(self, f: impl FnMut() + 'static) -> Element {
+        self.wrap(OnCloseRequestPrim {
             action: Action::new(f),
         })
     }

@@ -2,6 +2,11 @@
 
 Le plus récent en premier.
 
+## Fermeture de fenêtre et `replacing`
+- `.onCloseRequest { … }` (Rust : `.on_close_request(f)`) : appelé quand l'utilisateur veut fermer la fenêtre (croix, ⌘W, ⌘Q, Alt+F4). La fenêtre reste ouverte ; `dismissWindow()` la ferme pour de bon, sans redemander. Exemple : une feuille « Enregistrer / Ne pas enregistrer / Annuler ».
+- Changement : `dismissWindow()` ferme directement la fenêtre (sans passer par `.onCloseRequest`). Le bouton de fermeture de `TitleBar` passe par `.onCloseRequest`.
+- `"texte".replacing("a", with: "b")` comme en Swift.
+
 ## Éditeur : corrections après l'essai sur le Mac
 - `TextEditor` : Tab et Maj+Tab indentent (une ligne ou toutes les lignes sélectionnées) au lieu de changer de
   champ, sauf en lecture seule. Entrée garde le retrait ; en code, après `{`, `(` ou `[` la ligne avance d'un

@@ -321,6 +321,29 @@ impl Surface {
         crate::window::take_actions()
     }
 
+    /// `true` si une vue a demandé de fermer la fenêtre sans confirmation (`dismiss_window`).
+    pub fn take_force_close(&mut self) -> bool {
+        crate::window::take_force_close()
+    }
+
+    /// L'utilisateur demande la fermeture (croix, ⌘W, ⌘Q…). Si une vue a `.on_close_request`, son
+    /// rappel est appelé et `true` est rendu : la fenêtre reste ouverte, c'est `dismiss_window` qui la
+    /// fermera. Sinon `false` : l'hôte ferme.
+    pub fn request_close(&mut self) -> bool {
+        use crate::views::OnCloseRequestPrim;
+        let action = self.live_nodes(self.root).into_iter().find_map(|id| {
+            let any = self.tree.nodes[id].prim.as_ref() as &dyn std::any::Any;
+            any.downcast_ref::<OnCloseRequestPrim>().map(|w| w.action.clone())
+        });
+        match action {
+            Some(a) => {
+                a.call();
+                true
+            }
+            None => false,
+        }
+    }
+
     /// Taille en points logiques et échelle d'affichage (2.0 sur un écran Retina, 1.5 à 150 %…).
     pub fn resize(&mut self, size: Size, scale: f32) {
         if size != self.size || scale != self.scale {

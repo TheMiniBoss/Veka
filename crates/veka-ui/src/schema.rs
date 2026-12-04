@@ -1768,6 +1768,17 @@ fn builtin_entries() -> Vec<Entry> {
             },
         },
         Entry {
+            name: "onCloseRequest",
+            kind: Modifier,
+            children: One,
+            doc: "action quand l'utilisateur veut fermer la fenêtre (elle reste ouverte ; `dismissWindow()` la ferme)",
+            params: const { &[p("action", ValueType::Action, true, "action")] },
+            build: |p, c| {
+                let a = p.action("action").expect("vérifié par le schéma");
+                one(c).wrap(views::OnCloseRequestPrim { action: a })
+            },
+        },
+        Entry {
             name: "onAnimationEnd",
             kind: Modifier,
             children: One,
