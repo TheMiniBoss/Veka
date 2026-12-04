@@ -1,0 +1,174 @@
+// L'éditeur Veka, écrit en .vk : `cargo run -p veka-run -- apps/editeur/editeur.vk --size 1280x780`
+//
+// Première version : créer, ouvrir et enregistrer un projet `.veka`, la liste de ses fichiers, le code
+// et l'aperçu en direct (cliquable). L'arbre repliable, les onglets, les menus et la barre d'outils
+// viendront avec les vues correspondantes de Veka.
+
+view App {
+    // Le projet ouvert (vide : aucun).
+    @State var racine = ""
+    @State var nom = ""
+    @State var vue = "App"
+    @State var entree = ""
+    @State var sources = []
+    @State var problemes = []
+    // Le fichier affiché, son texte, et ce texte tel qu'il est sur le disque.
+    @State var fichier = ""
+    @State var code = ""
+    @State var disque = ""
+    @State var nouveauProjet = "MonApp"
+    @State var nouveauFichier = ""
+    @State var message = "Créez un projet ou ouvrez-en un."
+    @State var sombre = false
+
+    let modifie = fichier != "" && code != disque
+
+    VStack(spacing: 0) {
+        // La barre du haut.
+        HStack(spacing: 10) {
+            Text(nom == "" ? "Veka" : nom)
+                .font(.headline)
+            Divider()
+                .frame(height: 20)
+            TextField("Nom du projet", text: $nouveauProjet)
+                .frame(width: 150)
+            Button("Nouveau projet…") {
+                let dossier = chooseFolderDialog()
+                if dossier != "" && nouveauProjet != "" {
+                    let p = createProject(dossier, nouveauProjet)
+                    racine = p.racine
+                    nom = p.nom
+                    vue = p.vue
+                    entree = p.entree
+                    sources = p.sources
+                    problemes = p.problemes
+                    fichier = p.entree
+                    code = readFile(p.entree)
+                    disque = code
+                    message = "Projet créé dans \(p.racine)"
+                }
+            }
+            Button("Ouvrir…") {
+                let choisi = openFileDialog(["veka"])
+                if choisi != "" {
+                    let p = openProject(choisi)
+                    racine = p.racine
+                    nom = p.nom
+                    vue = p.vue
+                    entree = p.entree
+                    sources = p.sources
+                    problemes = p.problemes
+                    fichier = p.entree
+                    code = fileExists(p.entree) ? readFile(p.entree) : ""
+                    disque = code
+                    message = "Projet ouvert : \(p.nom)"
+                }
+            }
+            Button(modifie ? "Enregistrer •" : "Enregistrer") {
+                if fichier != "" {
+                    let ok = writeFile(fichier, code)
+                    disque = code
+                    message = "Enregistré : \(fileName(fichier))"
+                }
+            }
+            .keyboardShortcut("s", modifiers: .command)
+            Spacer()
+            Toggle("Aperçu sombre", isOn: $sombre)
+                .frame(width: 160)
+        }
+        .padding(10)
+        Divider()
+        HStack(spacing: 0) {
+            // L'explorateur.
+            VStack(alignment: .leading, spacing: 6) {
+                Text("SOURCES")
+                    .font(.caption)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 2) {
+                        ForEach(sources) { f in
+                            Button(f == fichier ? "▸ \(fileName(f))" : "   \(fileName(f))") {
+                                if modifie {
+                                    let ok = writeFile(fichier, code)
+                                }
+                                fichier = f
+                                code = readFile(f)
+                                disque = code
+                            }
+                        }
+                    }
+                }
+                if racine != "" {
+                    Divider()
+                    TextField("Nouveau fichier", text: $nouveauFichier)
+                    HStack(spacing: 6) {
+                        Button("+ Fichier") {
+                            if nouveauFichier != "" {
+                                let n = fileExtension(nouveauFichier) == "vk" ? nouveauFichier : "\(nouveauFichier).vk"
+                                let chemin = joinPath(racine, "Sources", n)
+                                if !fileExists(chemin) {
+                                    let ok = writeFile(chemin, "view \(fileStem(n)) {\n    Text(\"\(fileStem(n))\")\n}\n")
+                                }
+                                sources = openProject(racine).sources
+                                fichier = chemin
+                                code = readFile(chemin)
+                                disque = code
+                                nouveauFichier = ""
+                            }
+                        }
+                        Button("+ Dossier") {
+                            if nouveauFichier != "" {
+                                let ok = createDir(joinPath(racine, "Sources", nouveauFichier))
+                                message = "Dossier créé : \(nouveauFichier)"
+                                nouveauFichier = ""
+                            }
+                        }
+                    }
+                    Text("RESSOURCES")
+                        .font(.caption)
+                    ForEach(listDir(joinPath(racine, "Ressources"))) { r in
+                        Text(r.isDir ? "📁 \(r.name)" : "📄 \(r.name)")
+                            .font(.footnote)
+                    }
+                }
+                ForEach(problemes) { p in
+                    Text("⚠︎ \(p)")
+                        .font(.footnote)
+                        .foregroundColor(.Orange)
+                }
+            }
+            .padding(10)
+            .frame(width: 220)
+            Divider()
+            // Le code.
+            VStack(alignment: .leading, spacing: 6) {
+                Text(fichier == "" ? "Aucun fichier" : fileName(fichier))
+                    .font(.caption)
+                TextEditor(text: $code)
+                    .codeHighlighting(.vk)
+                    .readOnly(fichier == "")
+            }
+            .padding(10)
+            Divider()
+            // L'aperçu en direct : il se recompile à chaque frappe et reste cliquable.
+            VStack(alignment: .leading, spacing: 6) {
+                Text("APERÇU")
+                    .font(.caption)
+                if fichier != "" {
+                    VkPreview(source: code, view: fichier == entree ? vue : "", folder: parentPath(fichier))
+                        .colorScheme(sombre ? .dark : .system)
+                } else {
+                    Spacer()
+                }
+            }
+            .padding(10)
+            .frame(width: 420)
+        }
+        Divider()
+        HStack {
+            Text(message)
+                .font(.footnote)
+            Spacer()
+        }
+        .padding(6)
+    }
+}

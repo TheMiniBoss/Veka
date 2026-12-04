@@ -57,6 +57,58 @@ impl FsSystem {
     }
 }
 
+/// `openProject(chemin)` et `createProject(dossierParent, nom)` : un projet `.veka` décrit en enregistrement.
+///
+/// ```text
+/// { nom, racine, manifeste, entree, vue, sources: ["Sources/App.vk", …], problemes: ["…"] }
+/// ```
+/// `entree` et `sources` sont des chemins complets ; `problemes` liste les fichiers cités introuvables.
+fn project_fn(name: &str, args: &[Val]) -> Option<Result<Val, String>> {
+    use veka_project::{Layout, Project};
+    let p = |i| path(name, args, i);
+    let r = match name {
+        "openProject" => p(0).and_then(|p| Project::open(&p).map_err(|e| e.to_string())),
+        "createProject" => p(0).and_then(|dir| match args.get(1) {
+            Some(Val::Str(nom)) => Project::create(&dir, nom, Layout::native()).map_err(|e| e.to_string()),
+            _ => Err("`createProject(dossier, nom)` : un nom (texte) attendu en argument 2".into()),
+        }),
+        _ => return None,
+    };
+    Some(r.map(|project| {
+        let slash = |p: &std::path::Path| p.to_string_lossy().replace('\\', "/");
+        let root = slash(project.root());
+        let full = |rel: &str| format!("{root}/{rel}");
+        let m = &project.manifest;
+        Val::record([
+            ("nom", Val::from(m.nom.as_str())),
+            ("racine", Val::from(root.as_str())),
+            ("manifeste", Val::from(slash(project.manifest_path()).as_str())),
+            ("entree", Val::from(full(&m.entree).as_str())),
+            ("vue", Val::from(m.vue.as_str())),
+            (
+                "sources",
+                Val::from(
+                    project
+                        .sources()
+                        .iter()
+                        .map(|s| Val::from(full(s).as_str()))
+                        .collect::<Vec<_>>(),
+                ),
+            ),
+            (
+                "problemes",
+                Val::from(
+                    project
+                        .check_structure()
+                        .into_iter()
+                        .map(|p| Val::from(p.message.as_str()))
+                        .collect::<Vec<_>>(),
+                ),
+            ),
+        ])
+    }))
+}
+
 /// `["vk", "veka"]` ou rien.
 fn extensions(name: &str, v: Option<&Val>) -> Result<Vec<String>, String> {
     match v {
@@ -94,6 +146,9 @@ fn io(p: &std::path::Path, e: std::io::Error) -> String {
 
 impl System for FsSystem {
     fn call(&self, name: &str, args: &[Val]) -> Option<Result<Val, String>> {
+        if let Some(r) = project_fn(name, args) {
+            return Some(r);
+        }
         const KNOWN: [&str; 11] = [
             "readFile",
             "writeFile",
@@ -405,6 +460,120 @@ mod tests {
         let texts = s.texts();
         assert!(texts.iter().any(|t| t == "📁 Sources"), "{texts:?}");
         assert!(texts.iter().any(|t| t == "📄 note.txt"), "{texts:?}");
+        let _ = fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn projects_from_vk() {
+        let d = tmp("projets");
+        let dir = d.to_string_lossy().replace('\\', "/");
+        let sys = FsSystem::new();
+        let p = sys
+            .call("createProject", &[s(&dir), s("Essai")])
+            .unwrap()
+            .unwrap();
+        assert_eq!(p.get("nom").unwrap().to_string(), "Essai");
+        assert_eq!(p.get("vue").unwrap().to_string(), "App");
+        let entree = p.get("entree").unwrap().to_string();
+        assert!(entree.ends_with("/Sources/App.vk"), "{entree}");
+        assert_eq!(p.get("sources").unwrap().items().unwrap().len(), 1);
+        assert!(p.get("problemes").unwrap().items().unwrap().is_empty());
+        let root = p.get("racine").unwrap().to_string();
+        let again = sys.call("openProject", &[s(&root)]).unwrap().unwrap();
+        assert_eq!(again.get("entree").unwrap().to_string(), entree);
+        assert!(
+            sys.call("createProject", &[s(&dir), s("Essai")])
+                .unwrap()
+                .is_err()
+        );
+        assert!(sys.call("openProject", &[s(&dir)]).unwrap().is_err());
+        let _ = fs::remove_dir_all(d);
+    }
+
+    /// Des dialogues pilotés par le test : le prochain dossier et le prochain fichier choisis.
+    #[derive(Default)]
+    struct Script {
+        folder: RefCell<String>,
+        file: RefCell<String>,
+    }
+
+    impl Dialogs for Script {
+        fn open_file(&self, _: &[String]) -> Option<String> {
+            Some(self.file.borrow().clone())
+        }
+        fn save_file(&self, _: &str, _: &[String]) -> Option<String> {
+            None
+        }
+        fn choose_folder(&self) -> Option<String> {
+            Some(self.folder.borrow().clone())
+        }
+    }
+
+    /// L'éditeur (`apps/editeur/editeur.vk`) sans fenêtre : créer un projet, modifier, enregistrer, rouvrir.
+    #[test]
+    fn editor_creates_edits_saves_and_reopens_a_project() {
+        use veka_ui::{InputEvent, PointerButton};
+        let d = tmp("editeur");
+        let dir = d.to_string_lossy().replace('\\', "/");
+        let script = Rc::new(Script::default());
+        *script.folder.borrow_mut() = dir.clone();
+        let p = Program::new(include_str!("../../../apps/editeur/editeur.vk"));
+        assert!(p.errors().is_empty(), "{:?}", p.errors());
+        p.set_system(Rc::new(FsSystem::with_dialogs(script.clone())));
+        let mut s = veka_ui::Surface::new(p.view("App"));
+        s.resize(veka_ui::prelude::Size::new(1280.0, 780.0), 1.0);
+        s.frame();
+        assert!(Program::take_runtime_error().is_none());
+        let button = |s: &veka_ui::Surface, i: usize| s.rects_of("Button")[i].center();
+        let click = |s: &mut veka_ui::Surface, at: veka_ui::prelude::Point| {
+            s.handle(InputEvent::PointerDown {
+                position: at,
+                button: PointerButton::Primary,
+            });
+            s.handle(InputEvent::PointerUp {
+                position: at,
+                button: PointerButton::Primary,
+            });
+            s.frame();
+        };
+
+        // « Nouveau projet… » : le premier bouton.
+        let at = button(&s, 0);
+        click(&mut s, at);
+        assert!(Program::take_runtime_error().is_none());
+        let texts = s.texts();
+        assert!(texts.iter().any(|t| t.starts_with("Projet créé")), "{texts:?}");
+        assert!(texts.iter().any(|t| t == "MonApp"), "{texts:?}");
+        // L'aperçu montre l'app du modèle.
+        assert!(texts.iter().any(|t| t == "Bonjour MonApp"), "{texts:?}");
+        let app = d.join("MonApp");
+        let manifest = if app.join("MonApp.veka").is_file() {
+            app.join("MonApp.veka")
+        } else {
+            d.join("MonApp.veka/projet.veka")
+        };
+        assert!(manifest.is_file());
+
+        // Rouvrir le projet par « Ouvrir… ».
+        *script.file.borrow_mut() = manifest.to_string_lossy().replace('\\', "/");
+        let at = button(&s, 1);
+        click(&mut s, at);
+        assert!(Program::take_runtime_error().is_none());
+        assert!(
+            s.texts().iter().any(|t| t == "Projet ouvert : MonApp"),
+            "{:?}",
+            s.texts()
+        );
+
+        // Enregistrer écrit le fichier tel quel.
+        let at = button(&s, 2);
+        click(&mut s, at);
+        assert!(Program::take_runtime_error().is_none());
+        assert!(
+            s.texts().iter().any(|t| t == "Enregistré : App.vk"),
+            "{:?}",
+            s.texts()
+        );
         let _ = fs::remove_dir_all(d);
     }
 }
