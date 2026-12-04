@@ -5,6 +5,7 @@
 mod anima;
 mod button;
 mod code;
+mod color_picker;
 mod controls;
 mod effects;
 mod keyboard;
@@ -26,6 +27,7 @@ pub use anima::{
 };
 pub use button::{ButtonPrim, ButtonState};
 pub use code::{CodeKind, CodeSyntax, code_color, highlight, highlight_colors};
+pub use color_picker::{ColorPicker, ColorPickerView};
 pub use controls::{
     Bind, DIVIDER_THICKNESS, Divider, DividerPrim, MenuItemPrim, MenuMessage, MenuPrim, MenuState, Picker,
     PickerPrim, PickerState, PickerStyle, Slider, SliderPrim, SliderState, Stepper, StepperPrim,

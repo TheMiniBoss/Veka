@@ -261,3 +261,32 @@ view Vue {
     s.frame();
     assert!(s.texts().contains(&"n vaut 1".to_string()), "{:?}", s.texts());
 }
+
+#[test]
+fn color_picker_en_vk() {
+    let p = ok(r#"
+view Couleurs {
+    @State var fond = rgb(0, 0, 1)
+
+    VStack {
+        ColorPicker("Fond", selection: $fond, supportsOpacity: false)
+        Rectangle()
+            .fill(fond)
+            .frame(width: 50, height: 20)
+    }
+    .padding(20)
+}
+"#);
+    let mut s = surface(p.view("Couleurs"), 400.0, 500.0);
+    let pastille = s.rects_of("frame")[0];
+    click(&mut s, pastille.center());
+    assert!(s.texts().contains(&"#0000FF".to_string()), "{:?}", s.texts());
+    assert_eq!(s.rects_of("Slider").iter().filter(|r| r.width() > 0.0).count(), 3);
+    let cases: Vec<_> = s
+        .rects_of("RoundedRectangle")
+        .into_iter()
+        .filter(|r| (r.width() - 24.0).abs() < 0.5)
+        .collect();
+    click(&mut s, cases[0].center());
+    assert!(!s.texts().contains(&"#0000FF".to_string()), "{:?}", s.texts());
+}

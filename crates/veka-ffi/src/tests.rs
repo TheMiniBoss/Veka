@@ -1373,3 +1373,59 @@ mod presentations {
         assert_eq!(VU.with(|v| v.get()), (1, 2));
     }
 }
+
+mod couleur {
+    use super::*;
+
+    thread_local! {
+        static COULEUR: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    }
+
+    unsafe extern "C" fn body(cx: *mut VekaContext, _user: *mut c_void) -> *mut VekaElement {
+        unsafe {
+            let c = veka_state_new_color(cx, veka_rgb(0.0, 0.0, 1.0));
+            COULEUR.with(|o| o.set(c as usize));
+            veka_color_picker(c"Fond".as_ptr(), c, true)
+        }
+    }
+
+    #[test]
+    fn selecteur_de_couleur_en_c() {
+        let mut s = Surface::new(component(app::window_view(
+            None,
+            Some(body),
+            std::ptr::null_mut(),
+        )));
+        s.resize(Size::new(400.0, 500.0), 1.0);
+        s.frame();
+        let pastille = s.rects_of("frame")[0].center();
+        s.handle(InputEvent::PointerDown {
+            position: pastille,
+            button: PointerButton::Primary,
+        });
+        s.handle(InputEvent::PointerUp {
+            position: pastille,
+            button: PointerButton::Primary,
+        });
+        s.frame();
+        let cases: Vec<_> = s
+            .rects_of("RoundedRectangle")
+            .into_iter()
+            .filter(|r| (r.width() - 24.0).abs() < 0.5)
+            .collect();
+        assert_eq!(cases.len(), 12);
+        let p = cases[0].center();
+        s.handle(InputEvent::PointerDown {
+            position: p,
+            button: PointerButton::Primary,
+        });
+        s.handle(InputEvent::PointerUp {
+            position: p,
+            button: PointerButton::Primary,
+        });
+        s.frame();
+        let c = COULEUR.with(|o| o.get()) as *mut VekaState;
+        let couleur = veka_state_get_color(std::ptr::null_mut(), c);
+        assert!(couleur.r > 0.9 && couleur.b < 0.3, "{couleur:?}");
+    }
+}

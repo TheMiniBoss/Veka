@@ -7,6 +7,7 @@ view Feuilles {
     @State var reglages = false
     @State var aide = false
     @State var gras = true
+    @State var couleur = rgb(0.2, 0.5, 1)
     @State var code = "view Principal {\n    Text(\"Bonjour\")\n}\n"
     @State var position = "Ligne 1, colonne 1"
 
@@ -43,6 +44,7 @@ view Feuilles {
             Text("Réglages")
                 .font(.title)
             Toggle("Texte en gras", isOn: $gras)
+            ColorPicker("Couleur", selection: $couleur)
             Button("Terminé") {
                 reglages = false
             }

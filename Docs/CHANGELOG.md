@@ -18,6 +18,10 @@ Le plus récent en premier.
 
 ## Vues pour l'éditeur
 
+### Sélecteur de couleur (PR D)
+
+- `ColorPicker("Fond", selection: $couleur)` : un libellé et une pastille ; un clic ouvre une bulle avec douze couleurs toutes faites, les curseurs R, V, B et l'opacité (`supportsOpacity: false` l'enlève) et le code `#RRGGBB`. Rust : `ColorPicker(titre, état)`. C : `veka_color_picker`, avec `veka_state_new_color`, `veka_state_get_color` et `veka_state_set_color`.
+
 ### Feuilles, bulles et curseur du texte (PR C)
 
 - `.sheet(isPresented:) { … }` : une feuille modale au centre de la fenêtre, derrière un voile ; Échap la ferme en remettant l'état à faux.
