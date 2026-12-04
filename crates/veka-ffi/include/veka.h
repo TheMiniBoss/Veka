@@ -1126,6 +1126,28 @@ struct VekaElement *veka_on_delete(struct VekaElement *element,
                                    VekaDeleteFn callback,
                                    void *user);
 
+// Un bouton qui ouvre un menu. Les `count` éléments sont consommés : les `veka_button` sont les
+// lignes, les `veka_divider` des filets, le reste du texte qu'on ne choisit pas.
+struct VekaElement *veka_menu(const char *title, struct VekaElement *const *items, size_t count);
+
+// Donne à `element` (consommé) un menu qui s'ouvre au clic droit. Les `count` éléments sont consommés.
+struct VekaElement *veka_context_menu(struct VekaElement *element,
+                                      struct VekaElement *const *items,
+                                      size_t count);
+
+// Ajoute une barre d'outils au-dessus de `element` (consommé). Les `count` éléments sont rangés de gauche
+// à droite ; un `veka_spacer` pousse les suivants à droite. Consommés eux aussi.
+struct VekaElement *veka_toolbar(struct VekaElement *element,
+                                 struct VekaElement *const *items,
+                                 size_t count);
+
+// Des onglets : `titles[i]` est le titre de l'onglet dont la vue est `contents[i]` (consommées). `selection`
+// est un état entier : le numéro de l'onglet choisi.
+struct VekaElement *veka_tab_view(struct VekaState *selection,
+                                  const char *const *titles,
+                                  struct VekaElement *const *contents,
+                                  size_t count);
+
 // Des panneaux côte à côte, séparés par des poignées que l'on glisse. Les `count` éléments sont
 // consommés. `.frame(minWidth:…)` (par `veka_modifier`) règle chaque panneau.
 struct VekaElement *veka_hsplit_view(struct VekaElement *const *items,

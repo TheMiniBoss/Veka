@@ -1,0 +1,254 @@
+//! `Menu`, `.contextMenu`, `.toolbar` et `TabView`.
+
+use std::cell::{Cell, RefCell};
+use std::rc::Rc;
+
+use veka_ui::prelude::*;
+use veka_ui::{InputEvent, PointerButton};
+
+fn surface(view: impl View + 'static, w: f32, h: f32) -> Surface {
+    let mut s = Surface::new(view);
+    s.resize(Size::new(w, h), 1.0);
+    s.frame();
+    s
+}
+
+fn click_with(s: &mut Surface, p: Point, button: PointerButton) {
+    s.handle(InputEvent::PointerMoved { position: p });
+    s.handle(InputEvent::PointerDown { position: p, button });
+    s.handle(InputEvent::PointerUp { position: p, button });
+    s.frame();
+}
+
+fn click(s: &mut Surface, p: Point) {
+    click_with(s, p, PointerButton::Primary);
+}
+
+fn right_click(s: &mut Surface, p: Point) {
+    click_with(s, p, PointerButton::Secondary);
+}
+
+fn key(s: &mut Surface, k: KeyEquivalent) {
+    s.handle(InputEvent::Key {
+        key: k,
+        modifiers: Modifiers::NONE,
+        pressed: true,
+        repeat: false,
+    });
+    s.frame();
+}
+
+fn fichier(log: Rc<RefCell<Vec<&'static str>>>) -> Element {
+    let (a, b) = (log.clone(), log);
+    Menu(
+        "Fichier",
+        vec![
+            Button("Ouvrir", move || a.borrow_mut().push("ouvrir")),
+            Divider(),
+            Button("Quitter", move || b.borrow_mut().push("quitter")),
+        ],
+    )
+}
+
+#[test]
+fn menu_s_ouvre_et_lance_l_action_choisie() {
+    let log = Rc::new(RefCell::new(Vec::new()));
+    let mut s = surface(
+        VStack![fichier(log.clone()), Text("dessous")].padding(20),
+        300.0,
+        200.0,
+    );
+    let bouton = s.rects_of("Picker")[0];
+    assert_eq!(s.rects_of("Menu")[0].width(), 0.0, "fermé");
+    assert!(
+        s.texts().contains(&"Fichier".to_string()),
+        "le titre est sur le bouton"
+    );
+    click(&mut s, bouton.center());
+    assert!(s.rects_of("Menu")[0].width() > 0.0, "ouvert");
+    // Deux lignes à choisir ; le filet n'en est pas une.
+    let items = s.rects_of("MenuItem");
+    assert_eq!(items.len(), 2);
+    assert!(
+        !s.texts().contains(&"✓".to_string()),
+        "pas de coche dans un menu d'actions"
+    );
+    click(&mut s, items[1].center());
+    assert_eq!(*log.borrow(), ["quitter"]);
+    assert_eq!(s.rects_of("Menu")[0].width(), 0.0, "refermé");
+}
+
+#[test]
+fn le_clavier_saute_le_filet() {
+    let log = Rc::new(RefCell::new(Vec::new()));
+    let mut s = surface(fichier(log.clone()).padding(20), 300.0, 200.0);
+    let bouton = s.rects_of("Picker")[0];
+    click(&mut s, bouton.center());
+    for k in [
+        KeyEquivalent::ArrowDown,
+        KeyEquivalent::ArrowDown,
+        KeyEquivalent::Enter,
+    ] {
+        key(&mut s, k);
+    }
+    assert_eq!(*log.borrow(), ["quitter"], "↓ ↓ passe par-dessus le filet");
+    click(&mut s, bouton.center());
+    for k in [
+        KeyEquivalent::ArrowDown,
+        KeyEquivalent::ArrowDown,
+        KeyEquivalent::ArrowUp,
+        KeyEquivalent::Enter,
+    ] {
+        key(&mut s, k);
+    }
+    assert_eq!(*log.borrow(), ["quitter", "ouvrir"], "↑ saute aussi le filet");
+}
+
+#[test]
+fn un_clic_a_cote_ferme_le_menu_sans_rien_lancer() {
+    let log = Rc::new(RefCell::new(Vec::new()));
+    let mut s = surface(fichier(log.clone()).padding(20), 300.0, 200.0);
+    let bouton = s.rects_of("Picker")[0];
+    click(&mut s, bouton.center());
+    click(&mut s, Point::new(280.0, 190.0));
+    assert_eq!(s.rects_of("Menu")[0].width(), 0.0);
+    assert!(log.borrow().is_empty());
+}
+
+#[test]
+fn le_texte_d_un_menu_ne_se_choisit_pas() {
+    let log = Rc::new(RefCell::new(Vec::new()));
+    let a = log.clone();
+    let mut s = surface(
+        Menu(
+            "Vue",
+            vec![Text("Titre"), Button("Zoom", move || a.borrow_mut().push("zoom"))],
+        )
+        .padding(20),
+        300.0,
+        200.0,
+    );
+    let bouton = s.rects_of("Picker")[0].center();
+    click(&mut s, bouton);
+    let items = s.rects_of("MenuItem");
+    click(&mut s, items[0].center());
+    assert!(log.borrow().is_empty());
+    assert!(s.rects_of("Menu")[0].width() > 0.0, "reste ouvert");
+    click(&mut s, items[1].center());
+    assert_eq!(*log.borrow(), ["zoom"]);
+}
+
+#[test]
+fn le_menu_contextuel_s_ouvre_au_clic_droit() {
+    let log = Rc::new(RefCell::new(Vec::new()));
+    let (a, b) = (log.clone(), log.clone());
+    let v = VStack![
+        Text("Fichier.vk").padding(30).context_menu(vec![
+            Button("Renommer", move || a.borrow_mut().push("renommer")),
+            Divider(),
+            Button("Supprimer", move || b.borrow_mut().push("supprimer")),
+        ]),
+        Text("ailleurs"),
+    ];
+    let mut s = surface(v, 300.0, 300.0);
+    assert_eq!(s.rects_of("Menu")[0].width(), 0.0);
+    // Un clic gauche n'ouvre rien.
+    let cible = s.rects_of("contextMenu")[0];
+    click(&mut s, cible.center());
+    assert_eq!(s.rects_of("Menu")[0].width(), 0.0);
+    // Le clic droit l'ouvre, au point du clic.
+    let p = Point::new(cible.x() + 10.0, cible.y() + 10.0);
+    right_click(&mut s, p);
+    let menu = s.rects_of("Menu")[0];
+    assert!(menu.width() > 0.0, "ouvert");
+    assert!(
+        (menu.x() - p.x).abs() < 1.0 && (menu.y() - p.y).abs() < 1.0,
+        "{menu:?} au point {p:?}"
+    );
+    let items = s.rects_of("MenuItem");
+    assert_eq!(items.len(), 2);
+    click(&mut s, items[1].center());
+    assert_eq!(*log.borrow(), ["supprimer"]);
+    assert_eq!(s.rects_of("Menu")[0].width(), 0.0);
+    // Un clic à côté ferme sans rien lancer.
+    right_click(&mut s, p);
+    click(&mut s, Point::new(290.0, 290.0));
+    assert_eq!(s.rects_of("Menu")[0].width(), 0.0);
+    assert_eq!(log.borrow().len(), 1);
+}
+
+#[test]
+fn le_menu_contextuel_reste_dans_la_fenetre() {
+    let mut s = surface(
+        Text("zone")
+            .frame_flex(Flex::new().max(f32::INFINITY), Flex::new().max(f32::INFINITY))
+            .context_menu(vec![Button("Un", || {}), Button("Deux", || {})]),
+        200.0,
+        200.0,
+    );
+    right_click(&mut s, Point::new(198.0, 198.0));
+    let menu = s.rects_of("Menu")[0];
+    assert!(menu.max_x() <= 200.0 && menu.max_y() <= 200.0, "{menu:?}");
+}
+
+#[test]
+fn la_barre_d_outils_est_au_dessus_de_la_vue() {
+    let n = Rc::new(Cell::new(0));
+    let c = n.clone();
+    let v = Text("contenu").toolbar(vec![
+        Text("gauche"),
+        Spacer(),
+        Button("Droite", move || c.set(c.get() + 1)),
+    ]);
+    let mut s = surface(v, 400.0, 300.0);
+    let t = s.texts();
+    assert_eq!(t, ["gauche", "Droite", "contenu"]);
+    let bouton = s.rects_of("Button")[0];
+    assert!(
+        bouton.max_x() > 360.0,
+        "le Spacer pousse le bouton à droite : {bouton:?}"
+    );
+    assert!(bouton.max_y() < 60.0, "en haut");
+    click(&mut s, bouton.center());
+    assert_eq!(n.get(), 1);
+}
+
+#[test]
+fn les_onglets_montrent_celui_qui_est_choisi() {
+    let cell = Rc::new(Cell::new(None));
+    let c = cell.clone();
+    let v = component(move || {
+        let t = State::new(0);
+        c.set(Some(t));
+        TabView(
+            t,
+            [
+                (0, "Fichiers", Text("liste des fichiers")),
+                (1, "Console", Text("sortie")),
+                (2, "Réglages", Text("options")),
+            ],
+        )
+    });
+    let mut s = surface(v, 400.0, 300.0);
+    let t = cell.get().unwrap();
+    let texts = s.texts();
+    assert!(texts.contains(&"liste des fichiers".to_string()));
+    assert!(
+        !texts.contains(&"sortie".to_string()),
+        "seul l'onglet choisi est construit"
+    );
+    // On clique sur le titre « Console ».
+    let titre = |s: &Surface, nom: &str| {
+        let i = s.texts().iter().position(|x| x == nom).unwrap();
+        s.rects_of("Text")[i].center()
+    };
+    let p = titre(&s, "Console");
+    click(&mut s, p);
+    assert_eq!(t.get(), 1);
+    let texts = s.texts();
+    assert!(texts.contains(&"sortie".to_string()) && !texts.contains(&"liste des fichiers".to_string()));
+    // Changer l'état depuis le code change aussi l'onglet.
+    t.set(2);
+    s.frame();
+    assert!(s.texts().contains(&"options".to_string()));
+}

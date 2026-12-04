@@ -1044,3 +1044,32 @@ fn l_exemple_panneaux_se_charge_et_se_glisse() {
     click(&mut s, chevron);
     assert!(s.texts().contains(&"main.vk".to_string()));
 }
+
+#[test]
+fn l_exemple_menus_se_charge_et_se_manipule() {
+    let src = include_str!("../examples/vk/menus.vk");
+    let mut s = Surface::new(program(src).view("Menus"));
+    s.resize(Size::new(560.0, 360.0), 1.0);
+    s.frame();
+    let t = s.texts();
+    assert!(
+        t.contains(&"Aucune action".to_string()) && t.contains(&"main.vk".to_string()),
+        "{t:?}"
+    );
+    // Le menu « Fichier » de la barre d'outils.
+    let bouton = s.rects_of("Picker")[0].center();
+    click(&mut s, bouton);
+    let lignes: Vec<_> = s
+        .rects_of("MenuItem")
+        .into_iter()
+        .filter(|r| r.width() > 0.0)
+        .collect();
+    assert_eq!(lignes.len(), 3);
+    click(&mut s, lignes[1].center());
+    assert!(s.texts().contains(&"Ouvrir".to_string()), "{:?}", s.texts());
+    // Le clic sur l'onglet « Réglages » change le contenu.
+    let i = s.texts().iter().position(|t| t == "Réglages").unwrap();
+    let onglet = s.rects_of("Text")[i].center();
+    click(&mut s, onglet);
+    assert!(s.texts().contains(&"Rien à voir ici".to_string()));
+}

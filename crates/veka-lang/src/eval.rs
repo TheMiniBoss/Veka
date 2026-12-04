@@ -1593,6 +1593,10 @@ impl Cx {
                 None if entry.children == Children::Many && entry.kind == EntryKind::Primitive => {
                     children = self.body(&c.body)?;
                 }
+                // `.contextMenu { … }`, `.toolbar { … }` : la vue modifiée, puis les éléments du bloc.
+                None if entry.children == Children::Many && entry.kind == EntryKind::Modifier => {
+                    children.extend(self.body(&c.body)?);
+                }
                 None => return Err(err(span, format!("`{}` ne prend pas de `{{ … }}`", entry.name))),
             }
         }

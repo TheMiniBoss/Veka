@@ -4,6 +4,15 @@ Le plus récent en premier.
 
 ## Vues pour l'éditeur
 
+### Menus, barre d'outils et onglets (PR B)
+
+- `Menu("Fichier") { Button… Divider() … }` : un bouton qui ouvre un menu sous lui (clavier : ↑ ↓ sautent les filets, Entrée choisit, Échap ferme). Dessiné par Veka dans la fenêtre.
+- `.contextMenu { … }` : le même menu, ouvert au clic droit, au point du clic et sans sortir de la fenêtre. Le clic droit est désormais transmis aux vues (`ContextRequest`).
+- `.toolbar { … }` : une barre d'outils au-dessus de la vue ; un `Spacer()` pousse la suite à droite.
+- `TabView(selection:)` avec `.tabItem("Titre")` et `.tag(valeur)` : seul l'onglet choisi est construit.
+- En `.vk` (`Menu`, `TabView`, `.tabItem`, `.contextMenu`, `.toolbar`, avec bloc `{ … }`) et en C (`veka_menu`, `veka_context_menu`, `veka_toolbar`, `veka_tab_view`). Exemple : `cargo run --example vk -- menus`.
+- Correctif des panneaux (trouvé à l'essai sur PC) : une fenêtre rétrécie sous la somme des minimums ne laisse plus les panneaux écrasés quand elle regrandit ; une poignée relâchée loin d'elle n'est plus bleue.
+
 ### Panneaux et arbres (PR A)
 - `HSplitView` et `VSplitView` (`HSplitView![a, b]` en Rust, `HSplitView { … }` en `.vk`, `veka_hsplit_view` et
   `veka_vsplit_view` en C) : des panneaux séparés par une poignée que l'on glisse. Chaque panneau part de sa

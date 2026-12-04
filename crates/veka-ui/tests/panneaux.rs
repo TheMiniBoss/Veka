@@ -186,6 +186,29 @@ fn hsplit_la_barre_laterale_garde_sa_largeur_quand_la_fenetre_grandit() {
 }
 
 #[test]
+fn hsplit_retrouve_ses_tailles_apres_une_fenetre_trop_petite() {
+    let mut s = surface(
+        HSplitView![
+            pane(Flex::new().min(140).ideal(300).max(360)),
+            pane(Flex::new().min(200)),
+            pane(Flex::new().min(140).ideal(160).max(300))
+        ],
+        980.0,
+        200.0,
+    );
+    let avant = widths(&s);
+    // Sous la somme des minimums, puis de nouveau grande : rien n'est resté écrasé.
+    for w in [680.0, 380.0, 980.0] {
+        s.resize(Size::new(w, 200.0), 1.0);
+        s.frame();
+    }
+    let apres = widths(&s);
+    for (a, b) in avant.iter().zip(&apres) {
+        assert!((a - b).abs() < 1.0, "{avant:?} puis {apres:?}");
+    }
+}
+
+#[test]
 fn le_contenu_d_un_panneau_reste_cliquable() {
     let hits = Rc::new(Cell::new(0));
     let h = hits.clone();

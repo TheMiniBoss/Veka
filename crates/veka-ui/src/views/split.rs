@@ -69,6 +69,9 @@ pub struct SplitState {
     hi: Vec<f32>,
     /// La place disponible pour les panneaux (sans les filets).
     avail: f32,
+    /// La place pour laquelle `fractions` a été calculée : elle ne change pas tant que la fenêtre est
+    /// trop petite pour les minimums, et les panneaux retrouvent leur taille quand elle regrandit.
+    basis: f32,
     /// Le filet qui suit chaque panneau (sauf le dernier).
     handles: Vec<Rect>,
     hover: Option<usize>,
@@ -88,26 +91,33 @@ impl SplitState {
         let valid = self.fractions.len() == n && self.fractions.iter().all(|f| f.is_finite());
         if !valid {
             self.fractions = initial_fractions(avail, lo, hi, ideal, grows);
-        } else if self.sizes.len() == n && self.avail > EPS && (avail - self.avail).abs() > EPS && avail > EPS
+            self.basis = avail;
+        } else if self.basis > EPS
+            && (avail - self.basis).abs() > EPS
+            && avail > EPS
+            && lo.iter().sum::<f32>() <= avail
         {
+            // Les tailles d'avant, sans les bornes qui les ont peut-être écrasées.
+            let before: Vec<f32> = self.fractions.iter().map(|f| f * self.basis).collect();
             // La place a changé : ce sont les panneaux sans limite qui l'absorbent (la barre latérale
             // garde sa largeur quand la fenêtre grandit) ; sans eux, tous en proportion.
-            let delta = avail - self.avail;
+            let delta = avail - self.basis;
             let any = grows.contains(&2);
             let takes = |i: usize| !any || grows[i] == 2;
-            let base: f32 = (0..n).filter(|&i| takes(i)).map(|i| self.sizes[i]).sum();
+            let base: f32 = (0..n).filter(|&i| takes(i)).map(|i| before[i]).sum();
             let sizes: Vec<f32> = (0..n)
                 .map(|i| {
                     if takes(i) && base > EPS {
-                        (self.sizes[i] + delta * self.sizes[i] / base).max(0.0)
+                        (before[i] + delta * before[i] / base).max(0.0)
                     } else {
-                        self.sizes[i]
+                        before[i]
                     }
                 })
                 .collect();
             let sum: f32 = sizes.iter().sum();
             if sum > EPS {
                 self.fractions = sizes.iter().map(|s| s / sum).collect();
+                self.basis = avail;
             }
         }
         fit_sizes(avail, &self.fractions, lo, hi)
@@ -130,6 +140,7 @@ impl SplitState {
         sizes[i] = left;
         sizes[i + 1] = total - left;
         self.fractions = sizes.iter().map(|s| s / self.avail).collect();
+        self.basis = self.avail;
     }
 }
 
@@ -432,8 +443,10 @@ impl Primitive for SplitViewPrim {
                     ..Default::default()
                 }
             }
-            PointerEvent::Up { .. } => {
+            PointerEvent::Up { position, .. } => {
                 let held = st.drag.take().is_some();
+                // Relâchée ailleurs que sur le filet : il n'est plus survolé.
+                st.hover = st.hit(axis, position);
                 EventResult {
                     handled: held,
                     repaint: true,
