@@ -16,18 +16,19 @@ use windows::Win32::UI::Shell::{
 use windows::core::{HSTRING, Interface, PCWSTR};
 
 /// Choisit un fichier existant. `extensions` : `["vk", "veka"]`, vide pour tous les fichiers.
-pub fn open_file_dialog(extensions: &[String]) -> Option<String> {
-    show(Kind::Open, extensions, "")
+/// `title` : la question en haut du dialogue (vide : celle de Windows).
+pub fn open_file_dialog(extensions: &[String], title: &str) -> Option<String> {
+    show(Kind::Open, extensions, "", title)
 }
 
 /// Choisit où enregistrer, avec `default_name` proposé. Demande avant d'écraser un fichier.
-pub fn save_file_dialog(default_name: &str, extensions: &[String]) -> Option<String> {
-    show(Kind::Save, extensions, default_name)
+pub fn save_file_dialog(default_name: &str, extensions: &[String], title: &str) -> Option<String> {
+    show(Kind::Save, extensions, default_name, title)
 }
 
 /// Choisit un dossier.
-pub fn choose_folder_dialog() -> Option<String> {
-    show(Kind::Folder, &[], "")
+pub fn choose_folder_dialog(title: &str) -> Option<String> {
+    show(Kind::Folder, &[], "", title)
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -37,7 +38,7 @@ enum Kind {
     Folder,
 }
 
-fn show(kind: Kind, extensions: &[String], default_name: &str) -> Option<String> {
+fn show(kind: Kind, extensions: &[String], default_name: &str, title: &str) -> Option<String> {
     // SAFETY : appels COM sur le fil de l'interface ; les chaînes des filtres vivent jusqu'à la fin de
     // `Show`, et la chaîne rendue par `GetDisplayName` est libérée par `CoTaskMemFree`.
     unsafe {
@@ -96,6 +97,9 @@ fn show(kind: Kind, extensions: &[String], default_name: &str) -> Option<String>
             if kind == Kind::Save {
                 dialog.SetDefaultExtension(&HSTRING::from(exts[0])).ok()?;
             }
+        }
+        if !title.is_empty() {
+            dialog.SetTitle(&HSTRING::from(title)).ok()?;
         }
         if kind == Kind::Save && !default_name.is_empty() {
             dialog.SetFileName(&HSTRING::from(default_name)).ok()?;

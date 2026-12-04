@@ -8,9 +8,11 @@ use objc2_app_kit::{NSModalResponseOK, NSOpenPanel, NSSavePanel};
 use objc2_foundation::{MainThreadMarker, NSArray, NSString};
 
 /// Choisit un fichier existant. `extensions` : `["vk", "veka"]`, vide pour tous les fichiers.
-pub fn open_file_dialog(extensions: &[String]) -> Option<String> {
+/// `title` : la question en haut du dialogue (vide : aucune).
+pub fn open_file_dialog(extensions: &[String], title: &str) -> Option<String> {
     let mtm = MainThreadMarker::new()?;
     let panel = NSOpenPanel::openPanel(mtm);
+    message(&panel, title);
     panel.setCanChooseFiles(true);
     panel.setCanChooseDirectories(false);
     panel.setAllowsMultipleSelection(false);
@@ -21,9 +23,10 @@ pub fn open_file_dialog(extensions: &[String]) -> Option<String> {
 }
 
 /// Choisit où enregistrer, avec `default_name` proposé. macOS demande avant d'écraser un fichier.
-pub fn save_file_dialog(default_name: &str, extensions: &[String]) -> Option<String> {
+pub fn save_file_dialog(default_name: &str, extensions: &[String], title: &str) -> Option<String> {
     let mtm = MainThreadMarker::new()?;
     let panel = NSSavePanel::savePanel(mtm);
+    message(&panel, title);
     panel.setCanCreateDirectories(true);
     if !default_name.is_empty() {
         panel.setNameFieldStringValue(&NSString::from_str(default_name));
@@ -33,14 +36,24 @@ pub fn save_file_dialog(default_name: &str, extensions: &[String]) -> Option<Str
 }
 
 /// Choisit un dossier.
-pub fn choose_folder_dialog() -> Option<String> {
+pub fn choose_folder_dialog(title: &str) -> Option<String> {
     let mtm = MainThreadMarker::new()?;
     let panel = NSOpenPanel::openPanel(mtm);
+    message(&panel, title);
     panel.setCanChooseFiles(false);
     panel.setCanChooseDirectories(true);
     panel.setCanCreateDirectories(true);
     panel.setAllowsMultipleSelection(false);
     run(&panel)
+}
+
+/// La question en haut du dialogue (et le titre de sa fenêtre, quand elle en a un).
+fn message(panel: &NSSavePanel, title: &str) {
+    if !title.is_empty() {
+        let t = NSString::from_str(title);
+        panel.setMessage(Some(&t));
+        panel.setTitle(Some(&t));
+    }
 }
 
 fn allow(panel: &NSSavePanel, extensions: &[String]) {

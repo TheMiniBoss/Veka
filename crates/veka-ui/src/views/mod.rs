@@ -9,6 +9,7 @@ mod color_picker;
 mod controls;
 mod effects;
 mod image;
+mod indent;
 mod keyboard;
 mod lazy;
 mod list;

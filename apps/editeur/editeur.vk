@@ -25,6 +25,10 @@ view App {
     @State var sombre = false
     @State var panneau = "apercu"
     @State var manifeste = ""
+    // Les feuilles : créer un projet, confirmer une suppression.
+    @State var creation = false
+    @State var aSupprimer = ""
+    @State var confirmer = false
 
     let modifie = fichier != "" && code != disque
     // Le dernier projet que le système demande d'ouvrir (double-clic sur un `.veka`, glissé sur l'icône…).
@@ -38,29 +42,11 @@ view App {
                 .font(.headline)
             Divider()
                 .frame(height: 20)
-            TextField("Nom du projet", text: $nouveauProjet)
-                .frame(width: 150)
             Button("Nouveau projet…") {
-                let dossier = chooseFolderDialog()
-                if dossier != "" && nouveauProjet != "" {
-                    let p = createProject(dossier, nouveauProjet)
-                    racine = p.racine
-                    nom = p.nom
-                    vue = p.vue
-                    entree = p.entree
-                    manifeste = p.manifeste
-                    sources = p.sources
-                    arbre = fileTree(joinPath(p.racine, "Sources"))
-                    ressources = fileTree(joinPath(p.racine, "Ressources"))
-                    problemes = p.problemes
-                    fichier = p.entree
-                    code = readFile(p.entree)
-                    disque = code
-                    message = "Projet créé dans \(p.racine)"
-                }
+                creation = true
             }
             Button("Ouvrir…") {
-                let choisi = openFileDialog(["veka"])
+                let choisi = openFileDialog(["veka"], "Ouvrir un projet Veka")
                 if choisi != "" {
                     let p = openProject(choisi)
                     racine = p.racine
@@ -99,43 +85,58 @@ view App {
                     .font(.caption)
                 ScrollView {
                     OutlineGroup(arbre, children: .children) { f in
-                        Text(f.isDir ? "📁 \(f.name)" : (f.path == fichier ? "▸ \(f.name)" : f.name))
-                            .onTapGesture {
-                                if !f.isDir && fileExtension(f.path) == "vk" {
+                        HStack(spacing: 6) {
+                            // L'icône : un dossier orange, un fichier .vk bleu, les autres gris.
+                            if f.isDir {
+                                RoundedRectangle(cornerRadius: 2)
+                                    .fill(.Orange)
+                                    .frame(width: 13, height: 10)
+                            } else {
+                                RoundedRectangle(cornerRadius: 2)
+                                    .fill(fileExtension(f.path) == "vk" ? .Blue : .Gray)
+                                    .frame(width: 10, height: 12)
+                            }
+                            Text(f.name)
+                                .foregroundColor(f.path == fichier ? .Tint : .Foreground)
+                            Spacer()
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .onTapGesture {
+                            if !f.isDir && fileExtension(f.path) == "vk" {
+                                if modifie {
+                                    let ok = writeFile(fichier, code)
+                                }
+                                fichier = f.path
+                                code = readFile(f.path)
+                                disque = code
+                            }
+                        }
+                        .contextMenu {
+                            Button("Dupliquer") {
+                                if !f.isDir {
+                                    let copie = joinPath(parentPath(f.path), "\(fileStem(f.path)) copie.\(fileExtension(f.path))")
+                                    let ok = writeFile(copie, readFile(f.path))
                                     if modifie {
-                                        let ok = writeFile(fichier, code)
+                                        let ok2 = writeFile(fichier, code)
                                     }
-                                    fichier = f.path
-                                    code = readFile(f.path)
+                                    arbre = fileTree(joinPath(racine, "Sources"))
+                                    sources = openProject(racine).sources
+                                    fichier = copie
+                                    code = readFile(copie)
                                     disque = code
+                                    message = "Copie créée : \(fileName(copie))"
                                 }
                             }
-                            .contextMenu {
-                                Button("Dupliquer") {
-                                    if !f.isDir {
-                                        let copie = joinPath(parentPath(f.path), "\(fileStem(f.path)) copie.\(fileExtension(f.path))")
-                                        let ok = writeFile(copie, readFile(f.path))
-                                        arbre = fileTree(joinPath(racine, "Sources"))
-                                        message = "Copie créée : \(fileName(copie))"
-                                    }
-                                }
-                                Divider()
-                                Button("Supprimer") {
-                                    if !f.isDir && f.path != entree {
-                                        let ok = removePath(f.path)
-                                        if f.path == fichier {
-                                            fichier = entree
-                                            code = readFile(entree)
-                                            disque = code
-                                        }
-                                        arbre = fileTree(joinPath(racine, "Sources"))
-                                        sources = openProject(racine).sources
-                                        message = "Supprimé : \(f.name)"
-                                    } else {
-                                        message = f.isDir ? "Videz le dossier avant de le supprimer." : "Le fichier d'entrée ne peut pas être supprimé."
-                                    }
+                            Divider()
+                            Button("Supprimer…") {
+                                if !f.isDir && f.path != entree {
+                                    aSupprimer = f.path
+                                    confirmer = true
+                                } else {
+                                    message = f.isDir ? "Videz le dossier avant de le supprimer." : "Le fichier d'entrée ne peut pas être supprimé."
                                 }
                             }
+                        }
                     }
                 }
                 if racine != "" {
@@ -154,6 +155,7 @@ view App {
                                 fichier = chemin
                                 code = readFile(chemin)
                                 disque = code
+                                message = "Fichier créé : \(n)"
                                 nouveauFichier = ""
                             }
                         }
@@ -169,8 +171,15 @@ view App {
                     Text("RESSOURCES")
                         .font(.caption)
                     OutlineGroup(ressources, children: .children) { r in
-                        Text(r.isDir ? "📁 \(r.name)" : r.name)
-                            .font(.footnote)
+                        HStack(spacing: 6) {
+                            RoundedRectangle(cornerRadius: 2)
+                                .fill(r.isDir ? .Orange : .Gray)
+                                .frame(width: r.isDir ? 13 : 10, height: r.isDir ? 10 : 12)
+                            Text(r.name)
+                                .font(.footnote)
+                            Spacer()
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
                 ForEach(problemes) { p in
@@ -195,7 +204,10 @@ view App {
             TabView(selection: $panneau) {
                 VStack(alignment: .leading, spacing: 6) {
                     if fichier != "" && fileExtension(fichier) == "vk" {
+                        // Le fond suit le mode de l'aperçu (sinon un texte clair sur fond blanc en sombre).
                         VkPreview(source: code, view: fichier == entree ? vue : "", folder: parentPath(fichier))
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .background(.Background)
                             .colorScheme(sombre ? .dark : .system)
                     } else {
                         Spacer()
@@ -238,6 +250,77 @@ view App {
             Spacer()
         }
         .padding(6)
+    }
+    // Créer un projet : son nom, puis où le mettre.
+    .sheet(isPresented: $creation) {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Nouveau projet")
+                .font(.title)
+            Text("Le nom de l'app :")
+            TextField("Nom du projet", text: $nouveauProjet)
+            HStack(spacing: 8) {
+                Spacer()
+                Button("Annuler") {
+                    creation = false
+                }
+                .keyboardShortcut(.cancelAction)
+                Button("Choisir l'emplacement…") {
+                    if nouveauProjet != "" {
+                        let dossier = chooseFolderDialog("Où créer le projet « \(nouveauProjet) » ?")
+                        if dossier != "" {
+                            let p = createProject(dossier, nouveauProjet)
+                            racine = p.racine
+                            nom = p.nom
+                            vue = p.vue
+                            entree = p.entree
+                            manifeste = p.manifeste
+                            sources = p.sources
+                            arbre = fileTree(joinPath(p.racine, "Sources"))
+                            ressources = fileTree(joinPath(p.racine, "Ressources"))
+                            problemes = p.problemes
+                            fichier = p.entree
+                            code = readFile(p.entree)
+                            disque = code
+                            message = "Projet créé dans \(p.racine)"
+                            creation = false
+                        }
+                    }
+                }
+                .keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(24)
+        .frame(width: 380)
+    }
+    // Supprimer un fichier : on demande d'abord.
+    .sheet(isPresented: $confirmer) {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Supprimer « \(fileName(aSupprimer)) » ?")
+                .font(.headline)
+            Text("Le fichier est effacé du disque. Cette action ne peut pas être annulée.")
+            HStack(spacing: 8) {
+                Spacer()
+                Button("Annuler") {
+                    confirmer = false
+                }
+                .keyboardShortcut(.cancelAction)
+                Button("Supprimer") {
+                    let ok = removePath(aSupprimer)
+                    if aSupprimer == fichier {
+                        fichier = entree
+                        code = readFile(entree)
+                        disque = code
+                    }
+                    arbre = fileTree(joinPath(racine, "Sources"))
+                    sources = openProject(racine).sources
+                    message = "Supprimé : \(fileName(aSupprimer))"
+                    confirmer = false
+                }
+                .keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(24)
+        .frame(width: 380)
     }
     // Un projet reçu au lancement, ou pendant que l'éditeur tourne (macOS).
     .onAppear {
