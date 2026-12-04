@@ -1,0 +1,286 @@
+//! `cargo xtask package [--universal]` : l'installateur de la plateforme courante, dans `target/package/`.
+//!
+//! - Windows : `VekaSetup-<version>-x64.exe` (Inno Setup 6, `installer/windows/Veka.iss`).
+//! - macOS : `Veka-<version>-macOS.dmg`, avec `VekaEditor.app` (qui contient tout) et un lien vers
+//!   `Applications`. `--universal` : Apple Silicon et Intel.
+//!
+//! Contenu : Veka Editor, `veka-run`, `veka-mcp`, et le SDK (`veka.h`, bibliothèques dynamique et
+//! statique, `VekaConfig.cmake`, un exemple).
+
+use std::path::{Path, PathBuf};
+use std::process::{Command, ExitCode};
+
+use crate::bundle::{copy, info_plist, report, run, version};
+use crate::{cargo, root};
+
+/// Les binaires à construire.
+const PACKAGES: [&str; 4] = ["veka-editor", "veka-run", "veka-mcp", "veka-ffi"];
+
+pub fn package(args: &[String]) -> ExitCode {
+    let universal = args.iter().any(|a| a == "--universal");
+    if cfg!(windows) {
+        report(windows_setup())
+    } else if cfg!(target_os = "macos") {
+        report(mac_dmg(universal))
+    } else {
+        eprintln!("✗ `package` construit l'installateur de Windows ou de macOS : à lancer sur l'un des deux");
+        ExitCode::FAILURE
+    }
+}
+
+/// Construit en release ; rend le dossier des produits (`target/release`).
+fn build(target: Option<&str>) -> Result<PathBuf, String> {
+    let mut cmd = cargo();
+    cmd.args(["build", "--release"]);
+    for p in PACKAGES {
+        cmd.args(["-p", p]);
+    }
+    if let Some(t) = target {
+        cmd.args(["--target", t]);
+    }
+    run(&mut cmd)?;
+    let dir = match target {
+        Some(t) => root().join("target").join(t).join("release"),
+        None => root().join("target/release"),
+    };
+    Ok(dir)
+}
+
+/// Les bibliothèques système à lier avec la version statique de Veka (`--print native-static-libs`).
+fn native_static_libs(target: Option<&str>) -> Result<String, String> {
+    let mut cmd = cargo();
+    cmd.args([
+        "rustc",
+        "--release",
+        "-p",
+        "veka-ffi",
+        "--lib",
+        "--crate-type",
+        "staticlib",
+    ]);
+    if let Some(t) = target {
+        cmd.args(["--target", t]);
+    }
+    cmd.args(["--", "--print", "native-static-libs"]);
+    let out = cmd.output().map_err(|e| format!("{cmd:?} : {e}"))?;
+    if !out.status.success() {
+        return Err(format!(
+            "{cmd:?} a échoué :\n{}",
+            String::from_utf8_lossy(&out.stderr)
+        ));
+    }
+    Ok(parse_native_libs(&String::from_utf8_lossy(&out.stderr)))
+}
+
+fn parse_native_libs(stderr: &str) -> String {
+    stderr
+        .lines()
+        .filter_map(|l| l.split_once("native-static-libs:").map(|(_, libs)| libs.trim()))
+        .next_back()
+        .unwrap_or("")
+        .to_string()
+}
+
+/// Le SDK : en-tête, bibliothèques, CMake, exemple. `libs` : (fichier produit, nom dans `sdk/lib`).
+fn sdk(dest: &Path, products: &Path, libs: &[&str], static_libs: &str) -> Result<(), String> {
+    let root = root();
+    let lib = dest.join("lib");
+    for d in [dest.join("include"), lib.clone()] {
+        std::fs::create_dir_all(&d).map_err(|e| format!("{} : {e}", d.display()))?;
+    }
+    copy(
+        &root.join("crates/veka-ffi/include/veka.h"),
+        &dest.join("include/veka.h"),
+    )?;
+    for l in libs {
+        copy(&products.join(l), &lib.join(l))?;
+    }
+    std::fs::write(lib.join("veka-static-libs.txt"), static_libs).map_err(|e| e.to_string())?;
+    copy_dir(&root.join("installer/sdk"), dest)
+}
+
+fn copy_dir(from: &Path, to: &Path) -> Result<(), String> {
+    std::fs::create_dir_all(to).map_err(|e| format!("{} : {e}", to.display()))?;
+    let entries = std::fs::read_dir(from).map_err(|e| format!("{} : {e}", from.display()))?;
+    for e in entries {
+        let e = e.map_err(|e| e.to_string())?;
+        let (src, dst) = (e.path(), to.join(e.file_name()));
+        if src.is_dir() {
+            copy_dir(&src, &dst)?;
+        } else {
+            copy(&src, &dst)?;
+        }
+    }
+    Ok(())
+}
+
+fn fresh_dir(d: &Path) -> Result<(), String> {
+    let _ = std::fs::remove_dir_all(d);
+    std::fs::create_dir_all(d).map_err(|e| format!("{} : {e}", d.display()))
+}
+
+// ---------------------------------------------------------------------------------------------
+// Windows
+
+fn windows_setup() -> Result<PathBuf, String> {
+    let root = root();
+    let products = build(None)?;
+    let static_libs = native_static_libs(None)?;
+    let out = root.join("target/package");
+    let stage = out.join("stage");
+    fresh_dir(&stage)?;
+    std::fs::create_dir_all(stage.join("bin")).map_err(|e| e.to_string())?;
+    copy(&products.join("VekaEditor.exe"), &stage.join("VekaEditor.exe"))?;
+    for b in ["veka-run.exe", "veka-mcp.exe"] {
+        copy(&products.join(b), &stage.join("bin").join(b))?;
+    }
+    let assets = root.join("crates/veka-editor/assets");
+    for icon in ["VekaEditor.ico", "VekaProject.ico"] {
+        copy(&assets.join(icon), &stage.join(icon))?;
+    }
+    sdk(
+        &stage.join("sdk"),
+        &products,
+        &["veka.dll", "veka.dll.lib", "veka.lib"],
+        &static_libs,
+    )?;
+    let version = version();
+    let iscc = find_iscc().ok_or(
+        "ISCC.exe (Inno Setup 6) introuvable : installez-le (https://jrsoftware.org/isdl.php ou \
+         `winget install JRSoftware.InnoSetup`)",
+    )?;
+    run(Command::new(iscc)
+        .arg(format!("/DVersion={version}"))
+        .arg(format!("/DStage={}", stage.display()))
+        .arg(format!("/DOutDir={}", out.display()))
+        .arg(root.join("installer/windows/Veka.iss")))?;
+    Ok(out.join(format!("VekaSetup-{version}-x64.exe")))
+}
+
+/// `ISCC.exe` : dans le `PATH`, sinon aux emplacements habituels d'Inno Setup 6.
+fn find_iscc() -> Option<PathBuf> {
+    if Command::new("ISCC.exe").arg("/?").output().is_ok() {
+        return Some(PathBuf::from("ISCC.exe"));
+    }
+    let mut candidates = Vec::new();
+    for var in ["ProgramFiles(x86)", "ProgramFiles"] {
+        if let Some(d) = std::env::var_os(var) {
+            candidates.push(PathBuf::from(d).join("Inno Setup 6/ISCC.exe"));
+        }
+    }
+    if let Some(d) = std::env::var_os("LOCALAPPDATA") {
+        candidates.push(PathBuf::from(d).join("Programs/Inno Setup 6/ISCC.exe"));
+    }
+    candidates.into_iter().find(|p| p.exists())
+}
+
+// ---------------------------------------------------------------------------------------------
+// macOS
+
+/// Les produits macOS dans un dossier : ceux de `target/release`, ou fusionnés par `lipo`.
+fn mac_products(universal: bool) -> Result<(PathBuf, String), String> {
+    if !universal {
+        return Ok((build(None)?, native_static_libs(None)?));
+    }
+    let targets = ["aarch64-apple-darwin", "x86_64-apple-darwin"];
+    let dirs = targets
+        .iter()
+        .map(|t| build(Some(t)))
+        .collect::<Result<Vec<_>, _>>()?;
+    let static_libs = native_static_libs(Some(targets[0]))?;
+    let out = root().join("target/package/universal");
+    fresh_dir(&out)?;
+    for f in ["VekaEditor", "veka-run", "veka-mcp", "libveka.dylib", "libveka.a"] {
+        run(Command::new("lipo")
+            .arg("-create")
+            .args(dirs.iter().map(|d| d.join(f)))
+            .arg("-output")
+            .arg(out.join(f)))?;
+    }
+    Ok((out, static_libs))
+}
+
+/// `target/package/VekaEditor.app` : l'éditeur, `veka-run`, `veka-mcp` et le SDK dans `Resources`.
+pub fn mac_app(universal: bool) -> Result<PathBuf, String> {
+    if !cfg!(target_os = "macos") {
+        return Err("`bundle` crée une app macOS : à lancer sur un Mac".into());
+    }
+    let root = root();
+    let (products, static_libs) = mac_products(universal)?;
+    let app = root.join("target/package/VekaEditor.app");
+    let _ = std::fs::remove_dir_all(&app);
+    let contents = app.join("Contents");
+    let (macos, resources) = (contents.join("MacOS"), contents.join("Resources"));
+    let bin = resources.join("bin");
+    for d in [&macos, &bin] {
+        std::fs::create_dir_all(d).map_err(|e| format!("{} : {e}", d.display()))?;
+    }
+    copy(&products.join("VekaEditor"), &macos.join("VekaEditor"))?;
+    for b in ["veka-run", "veka-mcp"] {
+        copy(&products.join(b), &bin.join(b))?;
+    }
+    let assets = root.join("crates/veka-editor/assets");
+    for icon in ["VekaEditor.icns", "VekaProject.icns"] {
+        copy(&assets.join(icon), &resources.join(icon))?;
+    }
+    sdk(
+        &resources.join("sdk"),
+        &products,
+        &["libveka.dylib", "libveka.a"],
+        &static_libs,
+    )?;
+    std::fs::write(contents.join("Info.plist"), info_plist(&version())).map_err(|e| e.to_string())?;
+    std::fs::write(contents.join("PkgInfo"), "APPL????").map_err(|e| e.to_string())?;
+    // Signature ad hoc (obligatoire sur Apple Silicon) : le code imbriqué d'abord, puis l'app.
+    for code in [
+        bin.join("veka-run"),
+        bin.join("veka-mcp"),
+        resources.join("sdk/lib/libveka.dylib"),
+    ] {
+        run(Command::new("codesign")
+            .args(["--force", "--sign", "-"])
+            .arg(code))?;
+    }
+    run(Command::new("codesign")
+        .args(["--force", "--sign", "-"])
+        .arg(&app))?;
+    Ok(app)
+}
+
+fn mac_dmg(universal: bool) -> Result<PathBuf, String> {
+    let app = mac_app(universal)?;
+    let out = root().join("target/package");
+    let stage = out.join("dmg");
+    fresh_dir(&stage)?;
+    run(Command::new("ditto").arg(&app).arg(stage.join("VekaEditor.app")))?;
+    #[cfg(unix)]
+    std::os::unix::fs::symlink("/Applications", stage.join("Applications"))
+        .map_err(|e| format!("lien Applications : {e}"))?;
+    let dmg = out.join(format!("Veka-{}-macOS.dmg", version()));
+    let _ = std::fs::remove_file(&dmg);
+    run(Command::new("hdiutil")
+        .args([
+            "create",
+            "-volname",
+            "Veka",
+            "-format",
+            "UDZO",
+            "-ov",
+            "-srcfolder",
+        ])
+        .arg(&stage)
+        .arg(&dmg))?;
+    Ok(dmg)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn les_bibliotheques_natives_sont_lues() {
+        let stderr = "   Compiling veka-ffi\nnote: Link against the following native artifacts when linking against this static library.\nnote: native-static-libs: -framework AppKit -lobjc -lSystem\n";
+        assert_eq!(parse_native_libs(stderr), "-framework AppKit -lobjc -lSystem");
+        assert_eq!(parse_native_libs("rien"), "");
+    }
+}

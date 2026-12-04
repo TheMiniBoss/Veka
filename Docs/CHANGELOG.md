@@ -2,6 +2,13 @@
 
 Le plus récent en premier.
 
+## Installateurs
+- `cargo xtask package` : `VekaSetup-<version>-x64.exe` (Inno Setup, sans droits admin, association `.veka`, `PATH`,
+  `VEKA_SDK`, désinstallation propre) et `Veka-<version>-macOS.dmg` (`VekaEditor.app` universelle qui contient
+  `veka-run`, `veka-mcp` et le SDK).
+- SDK : `find_package(Veka)` → `Veka::veka` / `Veka::veka_static` (`VekaConfig.cmake`), exemple `compteur`.
+- Workflow « Installateurs » : vérifié à chaque PR ; Release GitHub sur un tag `v*`.
+
 ## Veka Editor en exécutable
 - `VekaEditor.exe` (Windows) et `VekaEditor.app` (macOS, `cargo xtask bundle`) : l'éditeur s'ouvre d'un
   double-clic, sans commande. Le `.vk` de l'éditeur est embarqué dans l'exécutable.

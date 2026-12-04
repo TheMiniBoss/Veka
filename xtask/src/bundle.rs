@@ -1,27 +1,26 @@
 //! `cargo xtask bundle [--universal]` (macOS) : `target/package/VekaEditor.app`.
 //!
-//! L'app embarque l'éditeur (`veka-editor`), son icône, et déclare le projet Veka : un dossier
-//! `MonApp.veka` que le Finder montre comme un seul document et ouvre avec l'éditeur.
+//! L'app embarque l'éditeur (`veka-editor`), `veka-run`, `veka-mcp` et le SDK, et déclare le projet
+//! Veka : un dossier `MonApp.veka` que le Finder montre comme un seul document et ouvre avec l'éditeur.
 //! `--universal` : Apple Silicon et Intel dans le même exécutable (`lipo`).
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
-use crate::{cargo, root};
+use crate::root;
 
 /// L'identifiant de l'app et celui du type « Projet Veka ».
 pub const BUNDLE_ID: &str = "com.theminiboss.veka.editor";
 pub const PROJECT_UTI: &str = "com.theminiboss.veka.project";
 
 pub fn bundle(args: &[String]) -> ExitCode {
-    if !cfg!(target_os = "macos") {
-        eprintln!("✗ `bundle` crée une app macOS : à lancer sur un Mac");
-        return ExitCode::FAILURE;
-    }
-    let universal = args.iter().any(|a| a == "--universal");
-    match make_app(universal) {
-        Ok(app) => {
-            println!("✓ {}", app.display());
+    report(crate::package::mac_app(args.iter().any(|a| a == "--universal")))
+}
+
+pub fn report(r: Result<PathBuf, String>) -> ExitCode {
+    match r {
+        Ok(p) => {
+            println!("✓ {}", p.display());
             ExitCode::SUCCESS
         }
         Err(e) => {
@@ -29,50 +28,6 @@ pub fn bundle(args: &[String]) -> ExitCode {
             ExitCode::FAILURE
         }
     }
-}
-
-/// Construit l'éditeur en release et assemble `VekaEditor.app`. Rend son chemin.
-pub fn make_app(universal: bool) -> Result<PathBuf, String> {
-    let root = root();
-    let binary = if universal {
-        let targets = ["aarch64-apple-darwin", "x86_64-apple-darwin"];
-        let mut parts = Vec::new();
-        for t in targets {
-            run(cargo().args(["build", "--release", "-p", "veka-editor", "--target", t]))?;
-            parts.push(root.join(format!("target/{t}/release/VekaEditor")));
-        }
-        let out = root.join("target/release/VekaEditor-universal");
-        run(Command::new("lipo")
-            .arg("-create")
-            .args(&parts)
-            .arg("-output")
-            .arg(&out))?;
-        out
-    } else {
-        run(cargo().args(["build", "--release", "-p", "veka-editor"]))?;
-        root.join("target/release/VekaEditor")
-    };
-
-    let app = root.join("target/package/VekaEditor.app");
-    let _ = std::fs::remove_dir_all(&app);
-    let contents = app.join("Contents");
-    let (macos, resources) = (contents.join("MacOS"), contents.join("Resources"));
-    for d in [&macos, &resources] {
-        std::fs::create_dir_all(d).map_err(|e| format!("{} : {e}", d.display()))?;
-    }
-    copy(&binary, &macos.join("VekaEditor"))?;
-    let assets = root.join("crates/veka-editor/assets");
-    for icon in ["VekaEditor.icns", "VekaProject.icns"] {
-        copy(&assets.join(icon), &resources.join(icon))?;
-    }
-    let plist = info_plist(&version());
-    std::fs::write(contents.join("Info.plist"), plist).map_err(|e| e.to_string())?;
-    std::fs::write(contents.join("PkgInfo"), "APPL????").map_err(|e| e.to_string())?;
-    // Signature ad hoc : obligatoire sur Apple Silicon (pas de certificat pour l'instant).
-    run(Command::new("codesign")
-        .args(["--force", "--deep", "--sign", "-"])
-        .arg(&app))?;
-    Ok(app)
 }
 
 /// La version du dépôt (`[workspace.package]` du `Cargo.toml`).

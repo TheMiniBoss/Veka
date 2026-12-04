@@ -5,11 +5,13 @@
 //! - `header` : régénère `crates/veka-ffi/include/veka.h` avec cbindgen.
 //! - `header --check` : échoue si `veka.h` n'est pas à jour (CI).
 //! - `bundle [--universal]` (macOS) : `target/package/VekaEditor.app`, l'éditeur en app.
+//! - `package [--universal]` : l'installateur de la plateforme (`VekaSetup-….exe` ou `Veka-….dmg`).
 
 use std::path::PathBuf;
 use std::process::{Command, ExitCode};
 
 mod bundle;
+mod package;
 
 /// Les crates du cœur : elles ne doivent jamais voir l'OS.
 const CORE: &[&str] = &[
@@ -47,8 +49,9 @@ fn main() -> ExitCode {
         Some("check-core") => check_core(),
         Some("header") => header(std::env::args().nth(2).as_deref() == Some("--check")),
         Some("bundle") => bundle::bundle(&std::env::args().skip(2).collect::<Vec<_>>()),
+        Some("package") => package::package(&std::env::args().skip(2).collect::<Vec<_>>()),
         _ => {
-            eprintln!("usage : cargo xtask check-core | header [--check] | bundle [--universal]");
+            eprintln!("usage : cargo xtask check-core | header [--check] | bundle | package [--universal]");
             ExitCode::FAILURE
         }
     }
