@@ -567,11 +567,19 @@ impl TextFieldPrim {
             Key::Backspace if line && multi => &[EditOp::LineStart { select: true }, EditOp::Backspace],
             Key::Enter if multi => {
                 let code = cx.env().code_syntax.is_some();
-                return result(true, self.indent(cx, |t, sel| Some(super::indent::enter(t, sel, code))).flatten());
+                return result(
+                    true,
+                    self.indent(cx, |t, sel| Some(super::indent::enter(t, sel, code)))
+                        .flatten(),
+                );
             }
             // Plusieurs lignes : Tab et Maj+Tab indentent au lieu de changer de champ (sauf en lecture seule).
             Key::Tab if multi && m.without_shift().is_empty() && !cx.env().text_read_only => {
-                return result(true, self.indent(cx, |t, sel| Some(super::indent::tab(t, sel, shift))).flatten());
+                return result(
+                    true,
+                    self.indent(cx, |t, sel| Some(super::indent::tab(t, sel, shift)))
+                        .flatten(),
+                );
             }
             Key::ArrowLeft if line => &[EditOp::Home { select: shift }],
             Key::ArrowRight if line => &[EditOp::End { select: shift }],

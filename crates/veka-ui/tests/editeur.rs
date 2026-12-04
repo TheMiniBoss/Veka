@@ -195,7 +195,10 @@ fn tab_sort_d_un_editeur_en_lecture_seule() {
         let notes = State::new("a".to_string());
         let nom = State::new(String::new());
         e.set(Some(nom));
-        VStack![TextEditor(notes).read_only(true).frame(200, 100), TextField("Nom", nom)]
+        VStack![
+            TextEditor(notes).read_only(true).frame(200, 100),
+            TextField("Nom", nom)
+        ]
     }));
     s.resize(Size::new(300.0, 300.0), 1.0);
     s.frame();
@@ -213,7 +216,10 @@ fn le_code_s_indente_tout_seul() {
     let mut s = Surface::new(component(move || {
         let code = State::new(String::new());
         e.set(Some(code));
-        VStack![TextEditor(code).code_highlighting(CodeSyntax::Vk).frame(300, 200), Spacer()]
+        VStack![
+            TextEditor(code).code_highlighting(CodeSyntax::Vk).frame(300, 200),
+            Spacer()
+        ]
     }));
     s.resize(Size::new(400.0, 400.0), 1.0);
     s.frame();
@@ -282,13 +288,15 @@ fn le_code_vk_se_colore() {
         [
             ("// note", CodeKind::Comment),
             ("view", CodeKind::Keyword),
-            ("A", CodeKind::Type),
+            ("A", CodeKind::Declaration),
             ("@State", CodeKind::Attribute),
             ("var", CodeKind::Keyword),
+            ("n", CodeKind::Declaration),
+            ("=", CodeKind::Operator),
             ("1.5", CodeKind::Number),
             ("Text", CodeKind::Type),
             ("\"a \\\"b\\\"\"", CodeKind::String),
-            (".font", CodeKind::Member),
+            (".font", CodeKind::Function),
             (".title", CodeKind::Member),
             ("Color", CodeKind::Type),
             ("#FF8800", CodeKind::Number),
@@ -299,7 +307,24 @@ fn le_code_vk_se_colore() {
         .into_iter()
         .map(|(r, _)| &"0..<10 échelle"[r])
         .collect();
-    assert_eq!(got, ["0", "10"]);
+    assert_eq!(got, ["0", "..<", "10"]);
+    // Le code d'une interpolation est coloré comme du code ; un appel sans point aussi.
+    let src = "Text(\"Clics : \\(n + 1) !\") joinPath(a)";
+    let got: Vec<(&str, CodeKind)> = highlight(CodeSyntax::Vk, src)
+        .into_iter()
+        .map(|(r, k)| (&src[r], k))
+        .collect();
+    assert_eq!(
+        got,
+        [
+            ("Text", CodeKind::Type),
+            ("\"Clics : \\(", CodeKind::String),
+            ("+", CodeKind::Operator),
+            ("1", CodeKind::Number),
+            (") !\"", CodeKind::String),
+            ("joinPath", CodeKind::Function),
+        ]
+    );
 }
 
 #[test]
