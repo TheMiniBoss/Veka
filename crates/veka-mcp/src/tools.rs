@@ -31,6 +31,20 @@ pub fn definitions() -> Value {
             "inputSchema": { "type": "object", "properties": source_or_path }
         },
         {
+            "name": "check_project",
+            "description": "Vérifie un projet .veka : manifeste, fichiers cités (entrée, icône, couleurs), dossier Sources, vue annoncée, puis chaque .vk de Sources avec ligne et colonne.",
+            "inputSchema": { "type": "object", "properties": {
+                "path": { "type": "string", "description": "Le fichier .veka, le dossier du projet ou le paquet Nom.veka." }
+            }, "required": ["path"] }
+        },
+        {
+            "name": "list_project_files",
+            "description": "Liste les fichiers d'un projet .veka (Sources et Ressources), chemins relatifs à la racine.",
+            "inputSchema": { "type": "object", "properties": {
+                "path": { "type": "string", "description": "Le fichier .veka, le dossier du projet ou le paquet Nom.veka." }
+            }, "required": ["path"] }
+        },
+        {
             "name": "render_vk",
             "description": "Génère une capture PNG d'une vue d'un fichier .vk, sans fenêtre (demande un GPU, même logiciel).",
             "inputSchema": { "type": "object", "properties": {
@@ -54,6 +68,8 @@ pub fn call(name: &str, args: &Value) -> Option<Value> {
         "describe_component" => describe_component(args),
         "check_vk" => check_vk(args),
         "render_vk" => render_vk(args),
+        "check_project" => check_project(args),
+        "list_project_files" => list_project_files(args),
         _ => return None,
     };
     Some(match outcome {
@@ -206,4 +222,37 @@ fn first_view(src: &str) -> Option<String> {
         .take_while(|c| c.is_alphanumeric() || *c == '_')
         .collect();
     (!name.is_empty()).then_some(name)
+}
+
+fn project_path(args: &Value) -> Result<&str, String> {
+    args.get("path")
+        .and_then(Value::as_str)
+        .ok_or_else(|| "paramètre `path` manquant".to_string())
+}
+
+fn check_project(args: &Value) -> Result<Vec<Value>, String> {
+    let report = veka_tooling::check_project(Path::new(project_path(args)?))?;
+    let out = json!({
+        "ok": report.errors() == 0,
+        "errors": report.errors(),
+        "name": report.name,
+        "root": report.root.to_string_lossy(),
+        "entry": report.entry,
+        "sources": report.sources,
+        "problems": report.problems.iter().map(|p| json!({
+            "file": p.file,
+            "severity": if p.severity == Severity::Error { "error" } else { "warning" },
+            "line": p.line, "col": p.col, "message": p.message,
+        })).collect::<Vec<_>>(),
+    });
+    Ok(vec![text(
+        &serde_json::to_string_pretty(&out).unwrap_or_default(),
+    )])
+}
+
+fn list_project_files(args: &Value) -> Result<Vec<Value>, String> {
+    let files = veka_tooling::project_files(Path::new(project_path(args)?))?;
+    Ok(vec![text(
+        &serde_json::to_string_pretty(&files).unwrap_or_default(),
+    )])
 }

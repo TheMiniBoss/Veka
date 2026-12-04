@@ -10,6 +10,7 @@ description = "Outils sans fenêtre autour du .vk : liste des composants, vérif
 [dependencies]
 veka-lang.workspace = true
 veka-ui.workspace = true
+veka-project.workspace = true
 veka-foundation.workspace = true
 veka-render.workspace = true
 veka-render-wgpu.workspace = true

@@ -1443,6 +1443,7 @@ name = "veka-mcp"
 version = "0.1.0"
 dependencies = [
  "serde_json",
+ "veka-project",
  "veka-tooling",
 ]
 
@@ -1535,6 +1536,7 @@ dependencies = [
  "png",
  "veka-foundation",
  "veka-lang",
+ "veka-project",
  "veka-render",
  "veka-render-wgpu",
  "veka-ui",

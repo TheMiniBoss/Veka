@@ -7,6 +7,8 @@ Serveur MCP du langage `.vk`. Il permet à Claude (projets Unreal, AzOS, ou n'im
 | `list_components` | liste les composants et modificateurs de Veka (filtres `kind`, `query`) |
 | `describe_component` | doc, enfants et paramètres (type, valeurs, obligatoire) d'un composant |
 | `check_vk` | erreurs d'un `.vk` (syntaxe, composant ou paramètre inconnu, imports) avec ligne et colonne |
+| `check_project` | vérifie un projet `.veka` : manifeste, fichiers cités, vue annoncée, chaque `.vk` de `Sources/` |
+| `list_project_files` | les fichiers d'un projet (`Sources/` et `Ressources/`) |
 | `render_vk` | capture PNG d'une vue (taille, échelle, clair/sombre, instant d'animation, `@Param`) |
 
 Le catalogue vient directement du schéma de Veka : il est toujours à jour. La capture se fait hors fenêtre

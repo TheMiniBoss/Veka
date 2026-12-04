@@ -23,7 +23,14 @@ fn initialize_et_liste() {
         .collect();
     assert_eq!(
         noms,
-        ["list_components", "describe_component", "check_vk", "render_vk"]
+        [
+            "list_components",
+            "describe_component",
+            "check_vk",
+            "check_project",
+            "list_project_files",
+            "render_vk"
+        ]
     );
 }
 
@@ -92,4 +99,42 @@ fn capture() {
             .as_bool()
             .unwrap()
     );
+}
+
+#[test]
+fn projet() {
+    let dir = std::env::temp_dir().join(format!("veka-mcp-test-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let p = veka_project::Project::create(&dir, "Bonjour", veka_project::Layout::Folder).unwrap();
+    let racine = p.root().to_string_lossy().to_string();
+
+    let r = call("check_project", json!({ "path": racine }));
+    let rapport: Value = serde_json::from_str(&texte(&r)).unwrap();
+    assert_eq!(rapport["ok"], true, "{rapport}");
+    let fichiers: Value =
+        serde_json::from_str(&texte(&call("list_project_files", json!({ "path": racine })))).unwrap();
+    assert!(
+        fichiers
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|f| f.as_str().unwrap().ends_with(".vk"))
+    );
+
+    // Un .vk cassé dans Sources : l'erreur est rattachée à son fichier.
+    std::fs::write(p.resolve("Sources/Casse.vk"), "view B {\n  Texte(1)\n}\n").unwrap();
+    let r = call("check_project", json!({ "path": racine }));
+    let rapport: Value = serde_json::from_str(&texte(&r)).unwrap();
+    assert_eq!(rapport["ok"], false);
+    assert_eq!(rapport["problems"][0]["file"], "Sources/Casse.vk");
+    assert_eq!(rapport["problems"][0]["line"], 2);
+
+    // Pas un projet.
+    assert!(
+        call("check_project", json!({ "path": dir.to_string_lossy() }))["isError"]
+            .as_bool()
+            .unwrap()
+    );
+    let _ = std::fs::remove_dir_all(&dir);
 }
