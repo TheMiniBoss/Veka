@@ -109,6 +109,42 @@ fn project_fn(name: &str, args: &[Val]) -> Option<Result<Val, String>> {
     }))
 }
 
+/// `fileTree(dossier)` : le contenu du dossier en arbre, pour `OutlineGroup(arbre, children: .children)`.
+/// Chaque nœud : `{ id, name, path, isDir, children }` (`id` = `path` ; dossiers d'abord ; fichiers cachés
+/// omis).
+fn tree(dir: &std::path::Path) -> Result<Vec<Val>, String> {
+    let mut entries: Vec<(bool, String, PathBuf)> = fs::read_dir(dir)
+        .map_err(|e| io(dir, e))?
+        .filter_map(Result::ok)
+        .map(|e| {
+            (
+                e.path().is_dir(),
+                e.file_name().to_string_lossy().into_owned(),
+                e.path(),
+            )
+        })
+        .filter(|(_, n, _)| !n.starts_with('.'))
+        .collect();
+    entries.sort_by(|a, b| {
+        b.0.cmp(&a.0)
+            .then_with(|| a.1.to_lowercase().cmp(&b.1.to_lowercase()))
+    });
+    entries
+        .into_iter()
+        .map(|(is_dir, n, p)| {
+            let full = p.to_string_lossy().replace('\\', "/");
+            let children = if is_dir { tree(&p)? } else { Vec::new() };
+            Ok(Val::record([
+                ("id", Val::from(full.as_str())),
+                ("name", Val::from(n.as_str())),
+                ("path", Val::from(full.as_str())),
+                ("isDir", Val::Bool(is_dir)),
+                ("children", Val::from(children)),
+            ]))
+        })
+        .collect()
+}
+
 /// `["vk", "veka"]` ou rien.
 fn extensions(name: &str, v: Option<&Val>) -> Result<Vec<String>, String> {
     match v {
@@ -148,6 +184,9 @@ impl System for FsSystem {
     fn call(&self, name: &str, args: &[Val]) -> Option<Result<Val, String>> {
         if let Some(r) = project_fn(name, args) {
             return Some(r);
+        }
+        if name == "fileTree" {
+            return Some(path(name, args, 0).and_then(|p| tree(&p)).map(Val::from));
         }
         const KNOWN: [&str; 11] = [
             "readFile",
@@ -546,6 +585,9 @@ mod tests {
         assert!(texts.iter().any(|t| t == "MonApp"), "{texts:?}");
         // L'aperçu montre l'app du modèle.
         assert!(texts.iter().any(|t| t == "Bonjour MonApp"), "{texts:?}");
+        // L'arbre des sources montre le fichier ouvert, et les dossiers des ressources.
+        assert!(texts.iter().any(|t| t == "▸ App.vk"), "{texts:?}");
+        assert!(texts.iter().any(|t| t == "📁 Images"), "{texts:?}");
         let app = d.join("MonApp");
         let manifest = if app.join("MonApp.veka").is_file() {
             app.join("MonApp.veka")
@@ -574,6 +616,36 @@ mod tests {
             "{:?}",
             s.texts()
         );
+        let _ = fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn file_tree_nests_folders() {
+        let d = tmp("arbre");
+        fs::create_dir_all(d.join("Vues/Cartes")).unwrap();
+        fs::write(d.join("Vues/Cartes/Carte.vk"), "").unwrap();
+        fs::write(d.join("App.vk"), "").unwrap();
+        fs::write(d.join(".cache"), "").unwrap();
+        let t = FsSystem::new()
+            .call("fileTree", &[s(&d.to_string_lossy())])
+            .unwrap()
+            .unwrap();
+        let items = t.items().unwrap();
+        assert_eq!(items.len(), 2);
+        assert_eq!(items[0].get("name").unwrap().to_string(), "Vues");
+        let cartes = items[0].get("children").unwrap().index(0).unwrap();
+        assert_eq!(
+            cartes
+                .get("children")
+                .unwrap()
+                .index(0)
+                .unwrap()
+                .get("name")
+                .unwrap()
+                .to_string(),
+            "Carte.vk"
+        );
+        assert_eq!(items[1].get("children").unwrap().items().unwrap().len(), 0);
         let _ = fs::remove_dir_all(d);
     }
 }

@@ -1,7 +1,7 @@
 // L'éditeur Veka, écrit en .vk : `cargo run -p veka-run -- apps/editeur/editeur.vk --size 1280x780`
 //
-// Première version : créer, ouvrir et enregistrer un projet `.veka`, la liste de ses fichiers, le code
-// et l'aperçu en direct (cliquable). L'arbre repliable, les onglets, les menus et la barre d'outils
+// Créer, ouvrir et enregistrer un projet `.veka` ; l'arbre de ses fichiers, le code et l'aperçu en direct
+// (cliquable), dans des panneaux qu'on redimensionne. Les onglets, les menus et la barre d'outils
 // viendront avec les vues correspondantes de Veka.
 
 view App {
@@ -11,6 +11,9 @@ view App {
     @State var vue = "App"
     @State var entree = ""
     @State var sources = []
+    // Les arbres de `Sources/` et de `Ressources/`, pour l'explorateur.
+    @State var arbre = []
+    @State var ressources = []
     @State var problemes = []
     // Le fichier affiché, son texte, et ce texte tel qu'il est sur le disque.
     @State var fichier = ""
@@ -41,6 +44,8 @@ view App {
                     vue = p.vue
                     entree = p.entree
                     sources = p.sources
+                    arbre = fileTree(joinPath(p.racine, "Sources"))
+                    ressources = fileTree(joinPath(p.racine, "Ressources"))
                     problemes = p.problemes
                     fichier = p.entree
                     code = readFile(p.entree)
@@ -57,6 +62,8 @@ view App {
                     vue = p.vue
                     entree = p.entree
                     sources = p.sources
+                    arbre = fileTree(joinPath(p.racine, "Sources"))
+                    ressources = fileTree(joinPath(p.racine, "Ressources"))
                     problemes = p.problemes
                     fichier = p.entree
                     code = fileExists(p.entree) ? readFile(p.entree) : ""
@@ -78,23 +85,24 @@ view App {
         }
         .padding(10)
         Divider()
-        HStack(spacing: 0) {
+        HSplitView {
             // L'explorateur.
             VStack(alignment: .leading, spacing: 6) {
                 Text("SOURCES")
                     .font(.caption)
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 2) {
-                        ForEach(sources) { f in
-                            Button(f == fichier ? "▸ \(fileName(f))" : "   \(fileName(f))") {
-                                if modifie {
-                                    let ok = writeFile(fichier, code)
+                    OutlineGroup(arbre, children: .children) { f in
+                        Text(f.isDir ? "📁 \(f.name)" : (f.path == fichier ? "▸ \(f.name)" : f.name))
+                            .onTapGesture {
+                                if !f.isDir && fileExtension(f.path) == "vk" {
+                                    if modifie {
+                                        let ok = writeFile(fichier, code)
+                                    }
+                                    fichier = f.path
+                                    code = readFile(f.path)
+                                    disque = code
                                 }
-                                fichier = f
-                                code = readFile(f)
-                                disque = code
                             }
-                        }
                     }
                 }
                 if racine != "" {
@@ -109,6 +117,7 @@ view App {
                                     let ok = writeFile(chemin, "view \(fileStem(n)) {\n    Text(\"\(fileStem(n))\")\n}\n")
                                 }
                                 sources = openProject(racine).sources
+                                arbre = fileTree(joinPath(racine, "Sources"))
                                 fichier = chemin
                                 code = readFile(chemin)
                                 disque = code
@@ -118,6 +127,7 @@ view App {
                         Button("+ Dossier") {
                             if nouveauFichier != "" {
                                 let ok = createDir(joinPath(racine, "Sources", nouveauFichier))
+                                arbre = fileTree(joinPath(racine, "Sources"))
                                 message = "Dossier créé : \(nouveauFichier)"
                                 nouveauFichier = ""
                             }
@@ -125,8 +135,8 @@ view App {
                     }
                     Text("RESSOURCES")
                         .font(.caption)
-                    ForEach(listDir(joinPath(racine, "Ressources"))) { r in
-                        Text(r.isDir ? "📁 \(r.name)" : "📄 \(r.name)")
+                    OutlineGroup(ressources, children: .children) { r in
+                        Text(r.isDir ? "📁 \(r.name)" : r.name)
                             .font(.footnote)
                     }
                 }
@@ -137,8 +147,7 @@ view App {
                 }
             }
             .padding(10)
-            .frame(width: 220)
-            Divider()
+            .frame(minWidth: 160, idealWidth: 230, maxWidth: 400, maxHeight: .infinity)
             // Le code.
             VStack(alignment: .leading, spacing: 6) {
                 Text(fichier == "" ? "Aucun fichier" : fileName(fichier))
@@ -148,7 +157,7 @@ view App {
                     .readOnly(fichier == "")
             }
             .padding(10)
-            Divider()
+            .frame(minWidth: 260, maxWidth: .infinity, maxHeight: .infinity)
             // L'aperçu en direct : il se recompile à chaque frappe et reste cliquable.
             VStack(alignment: .leading, spacing: 6) {
                 Text("APERÇU")
@@ -161,7 +170,7 @@ view App {
                 }
             }
             .padding(10)
-            .frame(width: 420)
+            .frame(minWidth: 240, idealWidth: 420, maxWidth: .infinity, maxHeight: .infinity)
         }
         Divider()
         HStack {

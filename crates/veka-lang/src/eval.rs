@@ -2077,6 +2077,7 @@ const BUILTINS: &[&str] = &[
     "chooseFolderDialog",
     "openProject",
     "createProject",
+    "fileTree",
 ];
 
 /// Les fonctions qui touchent au système : l'hôte les fournit (`System`).
@@ -2095,6 +2096,7 @@ pub(crate) const SYSTEM_FNS: &[&str] = &[
     "chooseFolderDialog",
     "openProject",
     "createProject",
+    "fileTree",
 ];
 
 /// Chemins : purs (du texte), donc dans le cœur. Le séparateur reste `/` ; `\\` est lu comme `/`.

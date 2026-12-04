@@ -66,3 +66,4 @@ qui s'appuie sur `veka-project`.
   de changer de fichier). `openProject(chemin)` et `createProject(dossier, nom)` dans `.vk` (via `veka-project`).
   `VkPreview` : `folder:` (les imports du projet affiché) et `view` facultatif (`App`, sinon la dernière vue).
   Testé sans fenêtre (créer, rouvrir, enregistrer).
+- PR 5 : panneaux redimensionnables (`HSplitView`) et arbre repliable des sources et des ressources (`OutlineGroup`) ; `fileTree(dossier)` dans `.vk` (`{ id, name, path, isDir, children }`).
