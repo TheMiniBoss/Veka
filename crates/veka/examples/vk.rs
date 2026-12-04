@@ -23,11 +23,12 @@ fn main() {
         "atelier" => ("Atelier", Size::new(980.0, 640.0)),
         "fenetres" => ("Fenetres", Size::new(460.0, 260.0)),
         "panneaux" => ("Panneaux", Size::new(980.0, 600.0)),
+        "feuilles" => ("Feuilles", Size::new(640.0, 420.0)),
         "menus" => ("Menus", Size::new(560.0, 360.0)),
         "fichiers" => ("Fichiers", Size::new(640.0, 560.0)),
         _ => {
             eprintln!(
-                "Veka : exemple inconnu `{nom}` (compteur, colora, anima, feux, verre, fusion, clavier, formulaire, liste, milliers, contacts, controles, atelier, fenetres, panneaux, menus)"
+                "Veka : exemple inconnu `{nom}` (compteur, colora, anima, feux, verre, fusion, clavier, formulaire, liste, milliers, contacts, controles, atelier, fenetres, panneaux, menus, feuilles)"
             );
             std::process::exit(2);
         }

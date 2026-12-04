@@ -1,0 +1,277 @@
+//! `.sheet` et `.popover` : une vue présentée par-dessus la fenêtre tant qu'un état booléen est vrai, avec
+//! les noms de SwiftUI.
+//!
+//! ```
+//! # use veka_ui::prelude::*;
+//! # fn vue() -> impl View {
+//! component(|| {
+//!     let ouvert = State::new(false);
+//!     Button("Réglages", move || ouvert.set(true))
+//!         .sheet(ouvert, Text("Les réglages").padding(24))
+//! })
+//! # }
+//! ```
+
+use std::any::Any;
+
+use veka_colora::Token;
+use veka_foundation::{Color, Rect, Size};
+use veka_graphics::{CornerRadii, Shape};
+
+use crate::element::{Action, Element};
+use crate::primitive::{
+    DismissOverlay, EventCx, EventResult, KeyEvent, LayoutCx, PaintCx, PointerEvent, Primitive, Proposal,
+};
+use crate::views::Bind;
+use crate::views::controls::hide;
+
+/// Le retrait de la feuille par rapport aux bords de la fenêtre.
+const SHEET_MARGIN: f32 = 40.0;
+/// L'écart entre une vue et son popover.
+const POPOVER_GAP: f32 = 6.0;
+/// Les marges du contenu d'un popover.
+const POPOVER_PADDING: f32 = 12.0;
+
+/// Sous quelle forme la vue est présentée.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Presentation {
+    /// Une feuille modale au centre de la fenêtre, derrière un voile ; seul le code (ou Échap) la ferme.
+    Sheet,
+    /// Une bulle sous la vue ; un clic à côté ou Échap la ferme.
+    Popover,
+}
+
+/// Le primitive de `.sheet` et `.popover`. Ses enfants : la vue et sa présentation.
+#[derive(Clone)]
+pub struct PresentPrim {
+    pub kind: Presentation,
+    pub presented: Bind<bool>,
+}
+
+impl std::fmt::Debug for PresentPrim {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Present({:?}, {})", self.kind, (self.presented.get)())
+    }
+}
+
+/// Le message de la couche à sa vue : il faut la fermer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DismissPresentation;
+
+impl Primitive for PresentPrim {
+    fn name(&self) -> &'static str {
+        match self.kind {
+            Presentation::Sheet => "sheet",
+            Presentation::Popover => "popover",
+        }
+    }
+
+    fn size_that_fits(&self, cx: &mut LayoutCx<'_>, p: Proposal) -> Size {
+        match cx.children().first() {
+            Some(&c) => cx.measure(c, p),
+            None => Size::ZERO,
+        }
+    }
+
+    fn place(&self, cx: &mut LayoutCx<'_>, rect: Rect) {
+        let ch = cx.children();
+        let (Some(&content), Some(&layer)) = (ch.first(), ch.get(1)) else {
+            return;
+        };
+        cx.place(content, rect);
+        if !(self.presented.get)() {
+            hide(cx, layer, rect.origin);
+            return;
+        }
+        let win = cx.window_rect();
+        match self.kind {
+            Presentation::Sheet => {
+                cx.measure(layer, Proposal::exact(win.size));
+                cx.place(layer, win);
+            }
+            Presentation::Popover => {
+                let s = cx.measure(layer, Proposal::new(None, None));
+                let mut y = rect.max_y() + POPOVER_GAP;
+                if y + s.height > win.max_y() && rect.y() - POPOVER_GAP - s.height >= win.y() {
+                    y = rect.y() - POPOVER_GAP - s.height;
+                }
+                let x = rect.x().min(win.max_x() - s.width).max(win.x());
+                let r = Rect::new(x, y, s.width, s.height);
+                cx.measure(layer, Proposal::exact(r.size));
+                cx.place(layer, r);
+            }
+        }
+    }
+
+    fn message(&self, cx: &mut EventCx<'_>, message: &dyn Any) -> EventResult {
+        let _ = cx;
+        // Un clic à côté ferme un popover ; une feuille ne se ferme que par `DismissPresentation`.
+        let close = message.is::<DismissPresentation>()
+            || (self.kind == Presentation::Popover && message.is::<DismissOverlay>());
+        if !close {
+            return EventResult::default();
+        }
+        let set = self.presented.set.clone();
+        EventResult {
+            handled: true,
+            repaint: true,
+            relayout: true,
+            action: Some(Action::new(move || set(false))),
+            ..Default::default()
+        }
+    }
+}
+
+/// La couche d'une présentation : le voile et la feuille, ou la bulle.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PresentationLayer {
+    pub kind: Presentation,
+}
+
+/// Où est le panneau, posé au layout.
+#[derive(Default)]
+pub struct LayerState {
+    panel: Rect,
+}
+
+impl Primitive for PresentationLayer {
+    fn name(&self) -> &'static str {
+        match self.kind {
+            Presentation::Sheet => "Sheet",
+            Presentation::Popover => "Popover",
+        }
+    }
+
+    fn is_overlay(&self) -> bool {
+        true
+    }
+
+    fn create_state(&self) -> Box<dyn Any> {
+        Box::<LayerState>::default()
+    }
+
+    fn size_that_fits(&self, cx: &mut LayoutCx<'_>, p: Proposal) -> Size {
+        if let (Some(w), Some(h)) = (p.width, p.height)
+            && w.is_finite()
+            && h.is_finite()
+        {
+            return Size::new(w, h);
+        }
+        let s = match cx.children().first() {
+            Some(&c) => cx.measure(c, Proposal::new(None, None)),
+            None => Size::ZERO,
+        };
+        Size::new(s.width + 2.0 * POPOVER_PADDING, s.height + 2.0 * POPOVER_PADDING)
+    }
+
+    fn place(&self, cx: &mut LayoutCx<'_>, rect: Rect) {
+        let Some(&c) = cx.children().first() else {
+            return;
+        };
+        if rect.width() <= 0.0 || rect.height() <= 0.0 {
+            hide(cx, c, rect.origin);
+            cx.state_and_text::<LayerState, _>(|st, _, _| st.panel = Rect::new(0.0, 0.0, 0.0, 0.0));
+            return;
+        }
+        let panel = match self.kind {
+            Presentation::Sheet => {
+                let max = Proposal::new(
+                    Some((rect.width() - 2.0 * SHEET_MARGIN).max(0.0)),
+                    Some((rect.height() - 2.0 * SHEET_MARGIN).max(0.0)),
+                );
+                let s = cx.measure(c, max);
+                let s = Size::new(
+                    s.width.min(max.width.unwrap_or(s.width)),
+                    s.height.min(max.height.unwrap_or(s.height)),
+                );
+                rect.centered(s)
+            }
+            Presentation::Popover => rect.inset(veka_foundation::Insets::all(POPOVER_PADDING)),
+        };
+        cx.measure(c, Proposal::exact(panel.size));
+        cx.place(c, panel);
+        cx.state_and_text::<LayerState, _>(|st, _, _| {
+            st.panel = match self.kind {
+                Presentation::Sheet => panel,
+                Presentation::Popover => rect,
+            }
+        });
+    }
+
+    fn hit_shape(&self) -> Option<Shape> {
+        // Une feuille prend tous les clics (elle est modale) ; une bulle, ceux de son rectangle.
+        Some(match self.kind {
+            Presentation::Sheet => Shape::Rectangle,
+            Presentation::Popover => Shape::RoundedRectangle(CornerRadii::all(10.0)),
+        })
+    }
+
+    fn paint(&self, cx: &mut PaintCx<'_>, rect: Rect) {
+        if rect.width() <= 0.0 || rect.height() <= 0.0 {
+            return;
+        }
+        let env = cx.env().clone();
+        let panel = cx.state::<LayerState>().panel;
+        if self.kind == Presentation::Sheet {
+            cx.list()
+                .fill(Shape::Rectangle, rect, Color::Black.with_alpha(0.3));
+        }
+        let shape = Shape::RoundedRectangle(CornerRadii::all(10.0));
+        cx.list().fill(
+            shape,
+            panel.inset(veka_foundation::Insets::all(-8.0)),
+            Color::Black.with_alpha(0.06),
+        );
+        cx.list().fill(
+            shape,
+            panel.inset(veka_foundation::Insets::all(-1.0)),
+            Color::Black.with_alpha(0.12),
+        );
+        let mut bg = env.color(&veka_colora::Paint::from(Token::MenuBackground));
+        if bg.a == 0.0 {
+            bg = env.color(&veka_colora::Paint::from(Token::Background));
+        }
+        cx.list().fill(shape, panel, bg);
+        cx.paint_children();
+    }
+
+    fn pointer(&self, _cx: &mut EventCx<'_>, _event: PointerEvent) -> EventResult {
+        EventResult {
+            handled: true,
+            ..Default::default()
+        }
+    }
+
+    fn key(&self, _cx: &mut EventCx<'_>, event: &KeyEvent) -> EventResult {
+        if event.key == veka_foundation::Key::Escape {
+            return EventResult {
+                handled: true,
+                message: Some(std::rc::Rc::new(DismissPresentation)),
+                ..Default::default()
+            };
+        }
+        EventResult::default()
+    }
+}
+
+impl Element {
+    fn present(mut self, kind: Presentation, presented: Bind<bool>, content: Element) -> Element {
+        let key = self.key.take();
+        let layer = Element::new(PresentationLayer { kind }, vec![content]);
+        let mut e = Element::new(PresentPrim { kind, presented }, vec![self, layer]);
+        e.key = key;
+        e
+    }
+
+    /// Une feuille modale au centre de la fenêtre tant que `presented` est vrai, comme `.sheet` de
+    /// SwiftUI. Échap la ferme (en mettant l'état à faux).
+    pub fn sheet(self, presented: impl Into<Bind<bool>>, content: Element) -> Element {
+        self.present(Presentation::Sheet, presented.into(), content)
+    }
+
+    /// Une bulle sous la vue tant que `presented` est vrai, comme `.popover` de SwiftUI. Un clic à côté ou
+    /// Échap la ferme (en mettant l'état à faux).
+    pub fn popover(self, presented: impl Into<Bind<bool>>, content: Element) -> Element {
+        self.present(Presentation::Popover, presented.into(), content)
+    }
+}

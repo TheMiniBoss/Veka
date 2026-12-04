@@ -13,6 +13,7 @@ mod list;
 mod menu;
 mod modifiers;
 mod outline;
+mod present;
 mod scroll;
 mod shape;
 mod split;
@@ -20,8 +21,8 @@ mod text;
 mod text_field;
 
 pub use anima::{
-    AnimationEndPrim, AnimationPrim, MatchedGeometryPrim, OffsetPrim, OpacityPrim, RotationPrim,
-    ScaleEffectPrim, TransitionPrim, value_key,
+    AnimationEndPrim, AnimationPrim, MatchedGeometryPrim, OffsetPrim, OnAppearPrim, OnChangePrim,
+    OpacityPrim, RotationPrim, ScaleEffectPrim, TransitionPrim, value_key,
 };
 pub use button::{ButtonPrim, ButtonState};
 pub use code::{CodeKind, CodeSyntax, code_color, highlight, highlight_colors};
@@ -46,6 +47,7 @@ pub use menu::{
 };
 pub use modifiers::{Background, EnvModifier, Length, PreferredColorScheme, TapGesture};
 pub use outline::{DisclosureGroup, DisclosureGroupView, OutlineGroup, OutlineGroupView};
+pub use present::{DismissPresentation, LayerState, PresentPrim, Presentation, PresentationLayer};
 pub use scroll::{
     ScrollAxes, ScrollBounce, ScrollEnv, ScrollIndicators, ScrollState, ScrollViewPrim, ScrollViewProxy,
     ScrollViewReader, scroll_view,
@@ -55,8 +57,8 @@ pub use shape::ShapePrim;
 pub use split::{HSplitView, SPLIT_HANDLE, SplitState, SplitViewPrim, VSplitView, split_view};
 pub use text::{TextPrim, TextState};
 pub use text_field::{
-    EditorFrame, FieldEnv, SecureField, TextEditor, TextField, TextFieldPrim, TextFieldState,
-    text_editor_element,
+    CursorHandler, CursorInfo, EditorFrame, FieldEnv, SecureField, TextEditor, TextField, TextFieldPrim,
+    TextFieldState, text_editor_element,
 };
 
 use veka_graphics::{CornerRadii, Shape};

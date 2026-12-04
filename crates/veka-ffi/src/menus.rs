@@ -1,12 +1,12 @@
 //! Les menus et les onglets : `veka_menu`, `veka_context_menu`, `veka_toolbar` et `veka_tab_view`.
 
-use std::ffi::c_char;
+use std::ffi::{c_char, c_void};
 
 use veka_ui::View;
 use veka_ui::views::{self, Bind};
 
 use crate::state::state;
-use crate::{VekaElement, VekaState, boxed, guard, string, take, take_all};
+use crate::{VekaContext, VekaElement, VekaState, boxed, context, guard, string, take, take_all};
 
 /// Un bouton qui ouvre un menu. Les `count` éléments sont consommés : les `veka_button` sont les
 /// lignes, les `veka_divider` des filets, le reste du texte qu'on ne choisit pas.
@@ -83,5 +83,88 @@ pub unsafe extern "C" fn veka_tab_view(
         Ok(boxed(
             views::tab_view_element(names, contents, index).into_element(),
         ))
+    })
+}
+
+/// Une feuille modale au centre de la fenêtre tant que `is_presented` (un état booléen) est vrai. `element`
+/// et `content` sont consommés. Échap la ferme (l'état passe à faux).
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_sheet(
+    element: *mut VekaElement,
+    is_presented: *mut VekaState,
+    content: *mut VekaElement,
+) -> *mut VekaElement {
+    guard(std::ptr::null_mut(), || {
+        // SAFETY : contrat de l'API.
+        let content = unsafe { take(content) }?;
+        let element = unsafe { take(element) }?;
+        let s = state::<bool>(is_presented)?;
+        Ok(boxed(element.sheet(Bind::from(s), content)))
+    })
+}
+
+/// Une bulle sous `element` tant que `is_presented` est vrai ; un clic à côté ou Échap la ferme. `element`
+/// et `content` sont consommés.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_popover(
+    element: *mut VekaElement,
+    is_presented: *mut VekaState,
+    content: *mut VekaElement,
+) -> *mut VekaElement {
+    guard(std::ptr::null_mut(), || {
+        // SAFETY : contrat de l'API.
+        let content = unsafe { take(content) }?;
+        let element = unsafe { take(element) }?;
+        let s = state::<bool>(is_presented)?;
+        Ok(boxed(element.popover(Bind::from(s), content)))
+    })
+}
+
+/// Fonction appelée quand le curseur d'un `TextEditor` bouge : `line` et `column` (à partir de 1), `offset`
+/// (octets), et le rectangle du curseur dans la fenêtre.
+pub type VekaCursorFn = Option<
+    unsafe extern "C" fn(
+        cx: *mut VekaContext,
+        line: i64,
+        column: i64,
+        offset: i64,
+        x: f32,
+        y: f32,
+        width: f32,
+        height: f32,
+        user: *mut c_void,
+    ),
+>;
+
+/// Appelle `callback` quand le curseur d'un `TextEditor` de `element` (consommé) bouge. `user` doit rester
+/// valide tant que la vue existe.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_on_cursor_change(
+    element: *mut VekaElement,
+    callback: VekaCursorFn,
+    user: *mut c_void,
+) -> *mut VekaElement {
+    guard(std::ptr::null_mut(), || {
+        let callback = callback.ok_or("veka_on_cursor_change : fonction NULL")?;
+        // SAFETY : contrat de l'API.
+        let element = unsafe { take(element) }?;
+        // Le pointeur `user` n'est jamais déréférencé ici : il repart tel quel dans le rappel.
+        let user = user as usize;
+        Ok(boxed(element.on_cursor_change(move |c| {
+            // SAFETY : la fonction et `user` viennent du C (contrat de l'API).
+            unsafe {
+                callback(
+                    context(),
+                    c.line as i64,
+                    c.column as i64,
+                    c.offset as i64,
+                    c.rect.x(),
+                    c.rect.y(),
+                    c.rect.width(),
+                    c.rect.height(),
+                    user as *mut c_void,
+                )
+            }
+        })))
     })
 }

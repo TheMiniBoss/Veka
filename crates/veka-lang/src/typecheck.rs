@@ -248,7 +248,12 @@ impl Cx<'_> {
                         self.expr(recv);
                         if !matches!(
                             name.as_str(),
-                            "id" | "tag" | "on" | "onTimelineEvent" | "onDelete"
+                            "id" | "tag"
+                                | "on"
+                                | "onTimelineEvent"
+                                | "onDelete"
+                                | "onCursorChange"
+                                | "onChange"
                         ) && let Some(entry) = self.schema.get(name)
                             && entry.kind == EntryKind::Modifier
                         {

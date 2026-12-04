@@ -1304,3 +1304,72 @@ mod menus {
         assert_eq!(DERNIER.with(|d| d.get()), 1);
     }
 }
+
+mod presentations {
+    use super::*;
+
+    thread_local! {
+        static VU: std::cell::Cell<(i64, i64)> = const { std::cell::Cell::new((0, 0)) };
+        static OUVERT: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    }
+
+    unsafe extern "C" fn curseur(
+        _cx: *mut VekaContext,
+        line: i64,
+        column: i64,
+        _offset: i64,
+        _x: f32,
+        _y: f32,
+        _w: f32,
+        _h: f32,
+        _user: *mut c_void,
+    ) {
+        VU.with(|v| v.set((line, column)));
+    }
+
+    unsafe extern "C" fn body(cx: *mut VekaContext, _user: *mut c_void) -> *mut VekaElement {
+        unsafe {
+            let ouvert = veka_state_new_bool(cx, true);
+            OUVERT.with(|o| o.set(ouvert as usize));
+            let texte = veka_state_new_string(cx, c"".as_ptr());
+            let editeur = veka_on_cursor_change(veka_text_editor(texte), Some(curseur), std::ptr::null_mut());
+            let feuille = veka_text(c"Dans la feuille".as_ptr());
+            veka_sheet(editeur, ouvert, feuille)
+        }
+    }
+
+    #[test]
+    fn feuille_et_curseur_en_c() {
+        let mut s = Surface::new(component(app::window_view(
+            None,
+            Some(body),
+            std::ptr::null_mut(),
+        )));
+        s.resize(Size::new(400.0, 300.0), 1.0);
+        s.frame();
+        assert!(s.rects_of("Sheet")[0].width() > 0.0, "ouverte au départ");
+        let ouvert = OUVERT.with(|o| o.get()) as *mut VekaState;
+        s.handle(InputEvent::Key {
+            key: veka_ui::prelude::KeyEquivalent::Escape,
+            modifiers: veka_ui::prelude::Modifiers::NONE,
+            pressed: true,
+            repeat: false,
+        });
+        s.frame();
+        assert!(!veka_state_get_bool(std::ptr::null_mut(), ouvert));
+        // Le curseur du TextEditor est signalé.
+        let zone = s.rects_of("TextEditor")[0];
+        let p = veka_ui::Point::new(zone.x() + 5.0, zone.y() + 5.0);
+        s.handle(InputEvent::PointerDown {
+            position: p,
+            button: PointerButton::Primary,
+        });
+        s.handle(InputEvent::PointerUp {
+            position: p,
+            button: PointerButton::Primary,
+        });
+        s.handle(InputEvent::Char('x'));
+        s.frame();
+        assert_eq!(VU.with(|v| v.get()), (1, 2));
+    }
+}

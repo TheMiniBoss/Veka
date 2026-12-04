@@ -130,6 +130,9 @@ pub struct Surface {
     modifiers: veka_foundation::Modifiers,
     /// Les vues `.on_animation_end` dont le sous-arbre s'animait à l'image précédente.
     animating_watchers: Vec<NodeId>,
+    /// Les vues `.on_appear` déjà apparues, et la dernière empreinte des vues `.on_change`.
+    appeared: std::collections::HashSet<NodeId>,
+    change_keys: std::collections::HashMap<NodeId, u64>,
     /// Vrai une fois que l'hôte a donné l'heure (`frame_at`) : avant, les timelines n'avancent pas.
     clock: bool,
     /// Le pointeur, s'il est dans la fenêtre (lumière des verres `interactive`).
@@ -184,6 +187,8 @@ impl Surface {
             regions_changed: false,
             now: 0.0,
             animating_watchers: Vec::new(),
+            appeared: Default::default(),
+            change_keys: Default::default(),
             clock: false,
             pointer: None,
             system_scheme: ColorScheme::default(),
@@ -395,6 +400,7 @@ impl Surface {
             // Le focus a changé : les états reliés aussi (une seule fois de plus).
             dirty = state::take_dirty(self.id);
         }
+        let tree_changed = self.needs_layout;
         // Deux tours au plus : un `.preferred_color_scheme` qui change refait l'environnement.
         for _ in 0..2 {
             if !self.needs_layout {
@@ -432,7 +438,38 @@ impl Surface {
         for a in self.finished_animations() {
             a.call();
         }
+        if tree_changed {
+            for a in self.lifecycle_actions() {
+                a.call();
+            }
+        }
         &self.list
+    }
+
+    /// Les rappels `.on_appear` des vues nouvelles et `.on_change` des valeurs qui ont changé.
+    fn lifecycle_actions(&mut self) -> Vec<crate::Action> {
+        use crate::views::{OnAppearPrim, OnChangePrim};
+        let mut out = Vec::new();
+        let mut present = std::collections::HashSet::new();
+        for id in self.live_nodes(self.root) {
+            let any = self.tree.nodes[id].prim.as_ref() as &dyn std::any::Any;
+            if let Some(w) = any.downcast_ref::<OnAppearPrim>() {
+                present.insert(id);
+                if self.appeared.insert(id) {
+                    out.push(w.action.clone());
+                }
+            } else if let Some(w) = any.downcast_ref::<OnChangePrim>() {
+                present.insert(id);
+                match self.change_keys.insert(id, w.key) {
+                    Some(old) if old != w.key => out.push(w.action.clone()),
+                    _ => {}
+                }
+            }
+        }
+        // Une vue qui disparaît puis revient est de nouveau « apparue ».
+        self.appeared.retain(|id| present.contains(id));
+        self.change_keys.retain(|id, _| present.contains(id));
+        out
     }
 
     /// Les rappels `.on_animation_end` dont le sous-arbre vient d'arrêter de s'animer.

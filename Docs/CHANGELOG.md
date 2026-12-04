@@ -18,6 +18,14 @@ Le plus récent en premier.
 
 ## Vues pour l'éditeur
 
+### Feuilles, bulles et curseur du texte (PR C)
+
+- `.sheet(isPresented:) { … }` : une feuille modale au centre de la fenêtre, derrière un voile ; Échap la ferme en remettant l'état à faux.
+- `.popover(isPresented:) { … }` : une bulle sous la vue (au-dessus s'il n'y a pas la place) ; un clic à côté ou Échap la ferme.
+- `.onCursorChange { c in … }` (Rust : `.on_cursor_change(|c| …)`) : le curseur d'un `TextEditor` bouge → `line` et `column` (à partir de 1), `offset` (octets), et le rectangle du curseur dans la fenêtre (`x`, `y`, `width`, `height`), pour placer une complétion.
+- `.onAppear { … }` et `.onChange(of: valeur) { nouvelle in … }` (Rust : `.on_appear(f)`, `.on_change(valeur, f)`) : agir quand une vue apparaît ou quand une valeur change, sans clic ; `onChange` n'appelle rien au premier affichage.
+- C : `veka_sheet`, `veka_popover`, `veka_on_cursor_change` (`.onAppear` passe par `veka_modifier`). Exemple : `cargo run --example vk -- feuilles`.
+
 ### Menus, barre d'outils et onglets (PR B)
 
 - `Menu("Fichier") { Button… Divider() … }` : un bouton qui ouvre un menu sous lui (clavier : ↑ ↓ sautent les filets, Entrée choisit, Échap ferme). Dessiné par Veka dans la fenêtre.

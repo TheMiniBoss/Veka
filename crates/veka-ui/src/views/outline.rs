@@ -36,8 +36,8 @@ const CONTENT_INDENT: f32 = 14.0;
 /// Le chevron qui tourne : `›` replié, `⌄` déplié (un quart de tour).
 fn chevron(open: bool) -> Element {
     Text("›")
-        .font(Font::Footnote)
-        .foreground(Token::Placeholder)
+        .font(Font::Body)
+        .foreground(Token::Foreground.secondary())
         .frame(CHEVRON_WIDTH, CHEVRON_WIDTH)
         .rotation_effect(if open { 90.0 } else { 0.0 })
         .animation(Some(Animation::smooth()), open)

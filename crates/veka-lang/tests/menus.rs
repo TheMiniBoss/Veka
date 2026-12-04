@@ -150,3 +150,114 @@ view Vue {
     assert!(e.is_empty(), "{e:?}\n{text}");
     assert_eq!(m, m2, "{text}");
 }
+
+#[test]
+fn sheet_et_popover_en_vk() {
+    let p = ok(r#"
+view Fenetre {
+    @State var reglages = false
+    @State var aide = false
+
+    VStack {
+        Button("Réglages") {
+            reglages = true
+        }
+        Button("Aide") {
+            aide = true
+        }
+    }
+    .sheet(isPresented: $reglages) {
+        VStack {
+            Text("Titre de la feuille")
+            Button("Fermer") {
+                reglages = false
+            }
+        }
+        .padding(20)
+    }
+    .popover(isPresented: $aide) {
+        Text("Un conseil")
+    }
+}
+"#);
+    let mut s = surface(p.view("Fenetre"), 400.0, 300.0);
+    assert!(!s.texts().contains(&"Titre de la feuille".to_string()) || s.rects_of("Sheet")[0].width() == 0.0);
+    let i = s.texts().iter().position(|t| t == "Réglages").unwrap();
+    let bouton = s.rects_of("Text")[i].center();
+    click(&mut s, bouton);
+    assert!(s.rects_of("Sheet")[0].width() > 0.0);
+    let i = s.texts().iter().position(|t| t == "Fermer").unwrap();
+    let fermer = s.rects_of("Text")[i].center();
+    click(&mut s, fermer);
+    assert_eq!(
+        s.rects_of("Sheet")[0].width(),
+        0.0,
+        "la feuille s'est fermée par son état"
+    );
+    let i = s.texts().iter().position(|t| t == "Aide").unwrap();
+    let aide = s.rects_of("Text")[i].center();
+    click(&mut s, aide);
+    assert!(s.rects_of("Popover")[0].width() > 0.0);
+}
+
+#[test]
+fn on_cursor_change_en_vk() {
+    let p = ok(r#"
+view Editeur {
+    @State var code = ""
+    @State var position = "—"
+
+    VStack {
+        TextEditor(text: $code)
+            .frame(width: 300, height: 100)
+            .onCursorChange { c in
+                position = "ligne \(c.line), colonne \(c.column)"
+            }
+        Text(position)
+    }
+}
+"#);
+    let mut s = surface(p.view("Editeur"), 400.0, 300.0);
+    let zone = s.rects_of("TextEditor")[0];
+    click(&mut s, Point::new(zone.x() + 10.0, zone.y() + 10.0));
+    for c in "ab".chars() {
+        s.handle(InputEvent::Char(c));
+    }
+    s.frame();
+    assert!(
+        s.texts().contains(&"ligne 1, colonne 3".to_string()),
+        "{:?}",
+        s.texts()
+    );
+}
+
+#[test]
+fn on_appear_et_on_change_en_vk() {
+    let p = ok(r#"
+view Vue {
+    @State var n = 0
+    @State var journal = "début"
+
+    VStack {
+        Button("Plus") {
+            n += 1
+        }
+        Text(journal)
+            .onAppear {
+                journal = "apparu"
+            }
+            .onChange(of: n) { nouveau in
+                journal = "n vaut \(nouveau)"
+            }
+    }
+}
+"#);
+    let mut s = surface(p.view("Vue"), 300.0, 200.0);
+    s.frame();
+    assert!(s.texts().contains(&"apparu".to_string()), "{:?}", s.texts());
+    let i = s.texts().iter().position(|t| t == "Plus").unwrap();
+    let plus = s.rects_of("Text")[i].center();
+    click(&mut s, plus);
+    s.frame();
+    assert!(s.texts().contains(&"n vaut 1".to_string()), "{:?}", s.texts());
+}
