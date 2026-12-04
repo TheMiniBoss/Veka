@@ -83,3 +83,41 @@ fn result(id: Value, result: Value) -> Value {
 fn error(id: Value, code: i32, message: &str) -> Value {
     json!({ "jsonrpc": "2.0", "id": id, "error": { "code": code, "message": message } })
 }
+
+/// Les options de `veka mcp` (sans le nom de la commande). `Ok(None)` : l'aide a été demandée.
+pub fn parse_args(args: impl IntoIterator<Item = String>) -> Result<Option<Config>, String> {
+    let mut config = Config::default();
+    let mut args = args.into_iter();
+    while let Some(a) = args.next() {
+        match a.as_str() {
+            "--root" => match args.next() {
+                Some(r) => config.root = r.into(),
+                None => return Err("veka mcp : `--root` attend un dossier".into()),
+            },
+            "--help" | "-h" => return Ok(None),
+            other => return Err(format!("veka mcp : option inconnue `{other}`\n{USAGE}")),
+        }
+    }
+    Ok(Some(config))
+}
+
+pub const USAGE: &str = "veka mcp [--root DOSSIER]\n  --root : seul dossier où Claude peut modifier des .vk (défaut : le dossier courant)";
+
+/// Le serveur : lit l'entrée standard (un message JSON-RPC par ligne) et répond sur la sortie standard,
+/// jusqu'à la fin de l'entrée.
+pub fn serve(config: &Config) {
+    use std::io::{BufRead, Write};
+    let stdin = std::io::stdin();
+    let mut out = std::io::stdout().lock();
+    for line in stdin.lock().lines() {
+        let Ok(line) = line else { break };
+        if line.trim().is_empty() {
+            continue;
+        }
+        if let Some(reply) = handle_line_with(config, &line)
+            && writeln!(out, "{reply}").and_then(|_| out.flush()).is_err()
+        {
+            break;
+        }
+    }
+}

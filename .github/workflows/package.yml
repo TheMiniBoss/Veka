@@ -31,13 +31,17 @@ jobs:
           $setup = Get-ChildItem target/package/VekaSetup-*.exe | Select-Object -First 1
           Start-Process $setup.FullName -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/CURRENTUSER','/TASKS=addtopath' -Wait
           $app = "$env:LOCALAPPDATA\Programs\Veka"
-          foreach ($f in 'VekaEditor.exe','bin\veka-run.exe','bin\veka-mcp.exe','sdk\include\veka.h','sdk\lib\veka.dll','sdk\cmake\VekaConfig.cmake') {
+          foreach ($f in 'VekaEditor.exe','bin\veka.exe','sdk\include\veka.h','sdk\lib\veka.dll','sdk\cmake\VekaConfig.cmake') {
             if (-not (Test-Path "$app\$f")) { throw "absent : $f" }
           }
           $assoc = (Get-ItemProperty 'HKCU:\Software\Classes\Veka.Project\shell\open\command').'(default)'
           if ($assoc -notlike '*VekaEditor.exe*') { throw "association .veka : $assoc" }
           $path = (Get-ItemProperty 'HKCU:\Environment').Path
           if ($path -notlike "*Veka\bin*") { throw "PATH : $path" }
+          & "$app\bin\veka.exe" --version
+          if ($LASTEXITCODE -ne 0) { throw "veka --version : $LASTEXITCODE" }
+          $init = '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}' | & "$app\bin\veka.exe" mcp
+          if ("$init" -notlike '*serverInfo*') { throw "veka mcp : $init" }
           $sdk = (Get-ItemProperty 'HKCU:\Environment').VEKA_SDK
           cmake -S "$sdk\examples\compteur" -B build/sdk -DCMAKE_PREFIX_PATH="$sdk"
           cmake --build build/sdk
@@ -76,8 +80,9 @@ jobs:
           lipo -info $app/Contents/MacOS/VekaEditor
           lipo -info $app/Contents/MacOS/VekaEditor | grep -q x86_64
           lipo -info $app/Contents/MacOS/VekaEditor | grep -q arm64
-          test -x $app/Contents/Resources/bin/veka-run
-          test -x $app/Contents/Resources/bin/veka-mcp
+          $app/Contents/Resources/bin/veka --version
+          echo '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}' | $app/Contents/Resources/bin/veka mcp | grep -q serverInfo
+          otool -D $app/Contents/Resources/sdk/lib/libveka.dylib | grep -q '@rpath/libveka.dylib'
           sdk=$app/Contents/Resources/sdk
           cmake -S $sdk/examples/compteur -B build/sdk -DCMAKE_PREFIX_PATH=$sdk
           cmake --build build/sdk

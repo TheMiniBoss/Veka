@@ -4,7 +4,7 @@
 //! - macOS : `Veka-<version>-macOS.dmg`, avec `VekaEditor.app` (qui contient tout) et un lien vers
 //!   `Applications`. `--universal` : Apple Silicon et Intel.
 //!
-//! Contenu : Veka Editor, `veka-run`, `veka-mcp`, et le SDK (`veka.h`, bibliothèques dynamique et
+//! Contenu : Veka Editor, la commande `veka` (compilée sous le nom `veka-run`), et le SDK (`veka.h`, bibliothèques dynamique et
 //! statique, `VekaConfig.cmake`, un exemple).
 
 use std::path::{Path, PathBuf};
@@ -14,7 +14,7 @@ use crate::bundle::{copy, info_plist, report, run, version};
 use crate::{cargo, root};
 
 /// Les binaires à construire.
-const PACKAGES: [&str; 4] = ["veka-editor", "veka-run", "veka-mcp", "veka-ffi"];
+const PACKAGES: [&str; 3] = ["veka-editor", "veka-run", "veka-ffi"];
 
 pub fn package(args: &[String]) -> ExitCode {
     let universal = args.iter().any(|a| a == "--universal");
@@ -131,9 +131,8 @@ fn windows_setup() -> Result<PathBuf, String> {
     fresh_dir(&stage)?;
     std::fs::create_dir_all(stage.join("bin")).map_err(|e| e.to_string())?;
     copy(&products.join("VekaEditor.exe"), &stage.join("VekaEditor.exe"))?;
-    for b in ["veka-run.exe", "veka-mcp.exe"] {
-        copy(&products.join(b), &stage.join("bin").join(b))?;
-    }
+    // `veka-run` s'installe sous le nom `veka` (voir `crates/veka-run/src/main.rs`).
+    copy(&products.join("veka-run.exe"), &stage.join("bin/veka.exe"))?;
     let assets = root.join("crates/veka-editor/assets");
     for icon in ["VekaEditor.ico", "VekaProject.ico"] {
         copy(&assets.join(icon), &stage.join(icon))?;
@@ -190,7 +189,7 @@ fn mac_products(universal: bool) -> Result<(PathBuf, String), String> {
     let static_libs = native_static_libs(Some(targets[0]))?;
     let out = root().join("target/package/universal");
     fresh_dir(&out)?;
-    for f in ["VekaEditor", "veka-run", "veka-mcp", "libveka.dylib", "libveka.a"] {
+    for f in ["VekaEditor", "veka-run", "libveka.dylib", "libveka.a"] {
         run(Command::new("lipo")
             .arg("-create")
             .args(dirs.iter().map(|d| d.join(f)))
@@ -200,7 +199,7 @@ fn mac_products(universal: bool) -> Result<(PathBuf, String), String> {
     Ok((out, static_libs))
 }
 
-/// `target/package/VekaEditor.app` : l'éditeur, `veka-run`, `veka-mcp` et le SDK dans `Resources`.
+/// `target/package/VekaEditor.app` : l'éditeur, la commande `veka` et le SDK dans `Resources`.
 pub fn mac_app(universal: bool) -> Result<PathBuf, String> {
     if !cfg!(target_os = "macos") {
         return Err("`bundle` crée une app macOS : à lancer sur un Mac".into());
@@ -216,9 +215,7 @@ pub fn mac_app(universal: bool) -> Result<PathBuf, String> {
         std::fs::create_dir_all(d).map_err(|e| format!("{} : {e}", d.display()))?;
     }
     copy(&products.join("VekaEditor"), &macos.join("VekaEditor"))?;
-    for b in ["veka-run", "veka-mcp"] {
-        copy(&products.join(b), &bin.join(b))?;
-    }
+    copy(&products.join("veka-run"), &bin.join("veka"))?;
     let assets = root.join("crates/veka-editor/assets");
     for icon in ["VekaEditor.icns", "VekaProject.icns"] {
         copy(&assets.join(icon), &resources.join(icon))?;
@@ -229,14 +226,14 @@ pub fn mac_app(universal: bool) -> Result<PathBuf, String> {
         &["libveka.dylib", "libveka.a"],
         &static_libs,
     )?;
+    // L'identifiant de la dylib : `@rpath/…`, pas le chemin de la machine de build.
+    run(Command::new("install_name_tool")
+        .args(["-id", "@rpath/libveka.dylib"])
+        .arg(resources.join("sdk/lib/libveka.dylib")))?;
     std::fs::write(contents.join("Info.plist"), info_plist(&version())).map_err(|e| e.to_string())?;
     std::fs::write(contents.join("PkgInfo"), "APPL????").map_err(|e| e.to_string())?;
     // Signature ad hoc (obligatoire sur Apple Silicon) : le code imbriqué d'abord, puis l'app.
-    for code in [
-        bin.join("veka-run"),
-        bin.join("veka-mcp"),
-        resources.join("sdk/lib/libveka.dylib"),
-    ] {
+    for code in [bin.join("veka"), resources.join("sdk/lib/libveka.dylib")] {
         run(Command::new("codesign")
             .args(["--force", "--sign", "-"])
             .arg(code))?;

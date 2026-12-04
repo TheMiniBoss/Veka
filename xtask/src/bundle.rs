@@ -1,6 +1,6 @@
 //! `cargo xtask bundle [--universal]` (macOS) : `target/package/VekaEditor.app`.
 //!
-//! L'app embarque l'éditeur (`veka-editor`), `veka-run`, `veka-mcp` et le SDK, et déclare le projet
+//! L'app embarque l'éditeur (`veka-editor`), la commande `veka` et le SDK, et déclare le projet
 //! Veka : un dossier `MonApp.veka` que le Finder montre comme un seul document et ouvre avec l'éditeur.
 //! `--universal` : Apple Silicon et Intel dans le même exécutable (`lipo`).
 

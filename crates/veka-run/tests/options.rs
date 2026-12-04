@@ -41,3 +41,38 @@ fn la_vue_ouverte() {
     assert_eq!(main_view(src, None).as_deref(), Some("App"));
     assert_eq!(main_view("theme T {}\n", None), None);
 }
+
+#[test]
+fn les_sous_commandes() {
+    use veka_run::{Command, parse_command};
+    let run = |a: &[&str]| parse_command(args(a));
+    assert!(
+        matches!(run(&["app.vk"]), Ok(Command::Run(o)) if o.path.as_path() == std::path::Path::new("app.vk"))
+    );
+    assert!(
+        matches!(run(&["run", "app.vk", "--size", "300x200"]), Ok(Command::Run(o)) if o.size == (300.0, 200.0))
+    );
+    assert_eq!(
+        run(&["editor", "MonApp.veka"]).unwrap(),
+        Command::Editor(vec![PathBuf::from("MonApp.veka")])
+    );
+    assert_eq!(run(&["editor"]).unwrap(), Command::Editor(vec![]));
+    assert_eq!(
+        run(&["mcp", "--root", "/p"]).unwrap(),
+        Command::Mcp(vec!["--root".into(), "/p".into()])
+    );
+    assert_eq!(run(&["--version"]).unwrap(), Command::Version);
+    assert_eq!(run(&["help"]).unwrap(), Command::Help);
+    assert!(run(&[]).unwrap_err().contains("veka editor"));
+    assert!(run(&["bonjour"]).unwrap_err().contains("inconnue"));
+}
+
+#[test]
+fn les_options_du_mcp() {
+    let c = veka_mcp::parse_args(args(&["--root", "/projet"]))
+        .unwrap()
+        .unwrap();
+    assert_eq!(c.root, PathBuf::from("/projet"));
+    assert!(veka_mcp::parse_args(args(&["--help"])).unwrap().is_none());
+    assert!(veka_mcp::parse_args(args(&["--x"])).is_err());
+}

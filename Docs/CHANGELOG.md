@@ -2,6 +2,14 @@
 
 Le plus récent en premier.
 
+## La commande `veka`
+- Une seule commande : `veka app.vk` (ou `veka run app.vk`), `veka editor [MonApp.veka]`, `veka mcp [--root]`,
+  `veka --version`, `veka help`. Les installateurs posent `veka` (Windows : `Veka\bin\veka.exe`, dans le `PATH` ;
+  macOS : `VekaEditor.app/Contents/Resources/bin/veka`) à la place de `veka-run` et `veka-mcp`.
+- Configuration MCP : `"command": "veka", "args": ["mcp"]`.
+- SDK macOS : `libveka.dylib` se lie avec Xcode 27 (plus de strip en release pour `veka-ffi`) et porte
+  l'identifiant `@rpath/libveka.dylib` au lieu du chemin de la machine de build.
+
 ## Installateurs
 - `cargo xtask package` : `VekaSetup-<version>-x64.exe` (Inno Setup, sans droits admin, association `.veka`, `PATH`,
   `VEKA_SDK`, désinstallation propre) et `Veka-<version>-macOS.dmg` (`VekaEditor.app` universelle qui contient

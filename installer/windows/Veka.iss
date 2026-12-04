@@ -1,7 +1,7 @@
 ; Installateur Windows de Veka (Inno Setup 6). Construit par `cargo xtask package` :
 ;   ISCC.exe /DVersion=0.1.0 /DStage=…\target\package\stage /DOutDir=…\target\package Veka.iss
 ;
-; Installe Veka Editor, veka-run, veka-mcp et le SDK C. Par défaut pour l'utilisateur seul, sans droits
+; Installe Veka Editor, la commande veka (veka run, veka mcp, veka editor) et le SDK C. Par défaut pour l'utilisateur seul, sans droits
 ; administrateur (%LOCALAPPDATA%\Programs\Veka) ; au choix pour tous (C:\Program Files\Veka).
 ; Associe .veka à l'éditeur, peut ajouter Veka\bin au PATH, définit VEKA_SDK. Tout est retiré à la
 ; désinstallation ; les projets de l'utilisateur ne sont jamais touchés.
@@ -46,8 +46,8 @@ Name: "french"; MessagesFile: "compiler:Languages\French.isl"
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [CustomMessages]
-french.AddToPath=Ajouter veka-run et veka-mcp au PATH (pour un terminal)
-english.AddToPath=Add veka-run and veka-mcp to the PATH (for a terminal)
+french.AddToPath=Ajouter la commande veka au PATH (pour un terminal)
+english.AddToPath=Add the veka command to the PATH (for a terminal)
 french.ProjectType=Projet Veka
 english.ProjectType=Veka Project
 

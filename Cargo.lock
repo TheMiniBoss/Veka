@@ -1542,6 +1542,8 @@ name = "veka-run"
 version = "0.1.0"
 dependencies = [
  "veka",
+ "veka-editor",
+ "veka-mcp",
 ]
 
 [[package]]
