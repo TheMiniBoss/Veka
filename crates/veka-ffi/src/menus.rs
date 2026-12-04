@@ -168,3 +168,23 @@ pub unsafe extern "C" fn veka_on_cursor_change(
         })))
     })
 }
+
+/// Un sélecteur de couleur : un libellé et une pastille qui ouvre des couleurs toutes faites et les curseurs
+/// R, V, B. `selection` est un état couleur (`veka_state_new_color`) ; `with_opacity` ajoute le curseur d'opacité.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_color_picker(
+    title: *const c_char,
+    selection: *mut VekaState,
+    with_opacity: bool,
+) -> *mut VekaElement {
+    guard(std::ptr::null_mut(), || {
+        // SAFETY : contrat de l'API.
+        let title = unsafe { string(title, "veka_color_picker") }?;
+        let s = state::<veka_foundation::Color>(selection)?;
+        Ok(boxed(
+            views::ColorPicker(title, Bind::from(s))
+                .supports_opacity(with_opacity)
+                .into_element(),
+        ))
+    })
+}

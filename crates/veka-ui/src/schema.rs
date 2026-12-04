@@ -1056,6 +1056,43 @@ fn builtin_entries() -> Vec<Entry> {
             },
         },
         Entry {
+            name: "ColorPicker",
+            kind: Primitive,
+            params: const {
+                &[
+                    p("title", ValueType::String, true, "libellé"),
+                    p(
+                        "selection",
+                        ValueType::Binding,
+                        true,
+                        "état relié (`$couleur`) : une couleur (`rgb(0.2, 0.5, 1)`)",
+                    ),
+                    p(
+                        "supportsOpacity",
+                        ValueType::Bool,
+                        false,
+                        "avec un curseur d'opacité (par défaut)",
+                    ),
+                ]
+            },
+            children: None,
+            doc: "un libellé et une pastille ; un clic ouvre des couleurs toutes faites et les curseurs R, V, B (`ColorPicker(\"Fond\", selection: $fond)`)",
+            build: |p, _| {
+                let b = p.binding("selection").expect("vérifié par le schéma");
+                let (get, set) = (b.get.clone(), b.set.clone());
+                let bind = views::Bind::new(
+                    move || match get() {
+                        Value::Color(c) => c,
+                        _ => Color::Black,
+                    },
+                    move |c| set(Value::Color(c)),
+                );
+                let v = views::ColorPicker(p.string("title").unwrap_or_default(), bind)
+                    .supports_opacity(p.bool("supportsOpacity").unwrap_or(true));
+                crate::View::into_element(v)
+            },
+        },
+        Entry {
             name: "ZStack",
             kind: Primitive,
             params: STACK_PARAMS,
