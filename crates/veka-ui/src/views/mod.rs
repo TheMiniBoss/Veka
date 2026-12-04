@@ -11,8 +11,10 @@ mod keyboard;
 mod lazy;
 mod list;
 mod modifiers;
+mod outline;
 mod scroll;
 mod shape;
+mod split;
 mod text;
 mod text_field;
 
@@ -38,12 +40,14 @@ pub use list::{
     Section, SectionRows, list, list_parts_from_children,
 };
 pub use modifiers::{Background, EnvModifier, Length, PreferredColorScheme, TapGesture};
+pub use outline::{DisclosureGroup, DisclosureGroupView, OutlineGroup, OutlineGroupView};
 pub use scroll::{
     ScrollAxes, ScrollBounce, ScrollEnv, ScrollIndicators, ScrollState, ScrollViewPrim, ScrollViewProxy,
     ScrollViewReader, scroll_view,
 };
 pub(crate) use scroll::{has_scroll_requests, reveal_offset, take_scroll_requests};
 pub use shape::ShapePrim;
+pub use split::{HSplitView, SPLIT_HANDLE, SplitState, SplitViewPrim, VSplitView, split_view};
 pub use text::{TextPrim, TextState};
 pub use text_field::{
     EditorFrame, FieldEnv, SecureField, TextEditor, TextField, TextFieldPrim, TextFieldState,

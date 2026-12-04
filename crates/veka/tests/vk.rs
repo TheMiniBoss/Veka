@@ -1021,3 +1021,26 @@ fn les_reglages_des_exemples() {
     );
     assert!(s.texts().contains(&"Écarter".to_string()), "{:?}", s.texts());
 }
+
+#[test]
+fn l_exemple_panneaux_se_charge_et_se_glisse() {
+    let src = include_str!("../examples/vk/panneaux.vk");
+    let mut s = Surface::new(program(src).view("Panneaux"));
+    s.resize(Size::new(980.0, 600.0), 1.0);
+    s.frame();
+    // Trois panneaux : l'arbre de fichiers, l'éditeur au milieu et les détails.
+    let w: Vec<f32> = s.rects_of("frame").iter().map(|r| r.width()).take(3).collect();
+    assert_eq!(s.rects_of("HSplitView").len(), 1);
+    assert_eq!(s.rects_of("VSplitView").len(), 1);
+    let t = s.texts();
+    assert!(
+        t.contains(&"src".to_string()) && !t.contains(&"main.vk".to_string()),
+        "{t:?}"
+    );
+    // Le premier panneau garde sa taille idéale ; l'éditeur prend le surplus.
+    assert!((w[0] - 220.0).abs() < 1.0, "{w:?}");
+    // Déplier `src` montre ses fichiers ; en choisir un met à jour la console.
+    let chevron = s.rects_of("Text")[1].center();
+    click(&mut s, chevron);
+    assert!(s.texts().contains(&"main.vk".to_string()));
+}
