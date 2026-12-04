@@ -9,6 +9,9 @@ Serveur MCP du langage `.vk`. Il permet à Claude (projets Unreal, AzOS, ou n'im
 | `check_vk` | erreurs d'un `.vk` (syntaxe, composant ou paramètre inconnu, imports) avec ligne et colonne |
 | `complete_vk` | propositions d'autocomplétion à une position (`line`, `col` à partir de 1), même dans un texte à moitié écrit |
 | `hover_vk` | explication du mot à une position |
+| `edit_vk` | remplace un texte exact dans un `.vk` ; vérifié, annulé si le résultat a plus d'erreurs (`allow_errors` pour forcer), `preview` pour joindre une capture |
+| `write_vk` | crée un `.vk` ou remplace son contenu (mêmes garde-fous) |
+| `create_project_file` | crée un `.vk` dans `Sources/` d'un projet `.veka`, avec une vue de départ |
 | `check_project` | vérifie un projet `.veka` : manifeste, fichiers cités, vue annoncée, chaque `.vk` de `Sources/` |
 | `list_project_files` | les fichiers d'un projet (`Sources/` et `Ressources/`) |
 | `render_vk` | capture PNG d'une vue (taille, échelle, clair/sombre, instant d'animation, `@Param`) |
@@ -35,3 +38,13 @@ Ou en une ligne : `claude mcp add veka -- /chemin/vers/Veka/target/release/veka-
 
 Le serveur parle sur l'entrée et la sortie standard (un message JSON-RPC par ligne). Les logiciels qui
 utilisent le même cœur (l'éditeur Veka) appellent directement le crate `veka-tooling`.
+
+## Modifier des fichiers : le dossier racine
+
+`edit_vk`, `write_vk` et `create_project_file` n'écrivent que dans le **dossier racine** du serveur, et
+seulement des fichiers `.vk` ou `.veka` (pas de `..`, pas d'échappement par lien symbolique). Par défaut,
+c'est le dossier où le serveur est lancé ; pour le choisir :
+
+```sh
+claude mcp add veka -- /chemin/vers/Veka/target/release/veka-mcp --root /chemin/vers/MonProjet
+```

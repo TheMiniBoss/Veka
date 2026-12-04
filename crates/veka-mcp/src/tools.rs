@@ -1,4 +1,4 @@
-use crate::base64;
+use crate::{Config, base64};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 use veka_tooling::{
@@ -61,6 +61,39 @@ pub fn definitions() -> Value {
             }, "required": ["path"] }
         },
         {
+            "name": "edit_vk",
+            "description": "Modifie un fichier .vk en remplaçant un texte exact par un autre (comme un remplacement dans un éditeur). Le résultat est vérifié : s'il a plus d'erreurs qu'avant, rien n'est écrit et les erreurs sont renvoyées (sauf allow_errors). Confiné au dossier racine du serveur, fichiers .vk et .veka seulement.",
+            "inputSchema": { "type": "object", "properties": {
+                "path": { "type": "string" },
+                "old_text": { "type": "string", "description": "Texte exact à remplacer ; doit être unique, sinon replace_all." },
+                "new_text": { "type": "string" },
+                "replace_all": { "type": "boolean" },
+                "allow_errors": { "type": "boolean", "description": "Écrire même si le résultat a plus d'erreurs." },
+                "preview": { "type": "boolean", "description": "Joindre une capture de la vue modifiée (voir `view`)." },
+                "view": { "type": "string" }
+            }, "required": ["path", "old_text", "new_text"] }
+        },
+        {
+            "name": "write_vk",
+            "description": "Crée un fichier .vk ou remplace tout son contenu. Un nouveau fichier doit être sans erreur ; un fichier existant ne doit pas avoir plus d'erreurs qu'avant (sauf allow_errors). Confiné au dossier racine du serveur.",
+            "inputSchema": { "type": "object", "properties": {
+                "path": { "type": "string" },
+                "content": { "type": "string" },
+                "allow_errors": { "type": "boolean" },
+                "preview": { "type": "boolean" },
+                "view": { "type": "string" }
+            }, "required": ["path", "content"] }
+        },
+        {
+            "name": "create_project_file",
+            "description": "Crée un fichier .vk dans le dossier Sources d'un projet .veka, avec une vue de départ (ou `content`). Crée les sous-dossiers nécessaires ; refuse un fichier qui existe déjà.",
+            "inputSchema": { "type": "object", "properties": {
+                "project": { "type": "string", "description": "Le fichier .veka, le dossier du projet ou le paquet." },
+                "file": { "type": "string", "description": "Chemin relatif à Sources/, par exemple Ecrans/Accueil.vk." },
+                "content": { "type": "string" }
+            }, "required": ["project", "file"] }
+        },
+        {
             "name": "render_vk",
             "description": "Génère une capture PNG d'une vue d'un fichier .vk, sans fenêtre (demande un GPU, même logiciel).",
             "inputSchema": { "type": "object", "properties": {
@@ -78,12 +111,15 @@ pub fn definitions() -> Value {
 }
 
 /// `None` si l'outil n'existe pas ; sinon le résultat MCP (une erreur d'outil porte `isError`).
-pub fn call(name: &str, args: &Value) -> Option<Value> {
+pub fn call(config: &Config, name: &str, args: &Value) -> Option<Value> {
     let outcome = match name {
         "list_components" => Ok(list_components(args)),
         "describe_component" => describe_component(args),
         "check_vk" => check_vk(args),
         "render_vk" => render_vk(args),
+        "edit_vk" => edit_vk(config, args),
+        "write_vk" => write_vk(config, args),
+        "create_project_file" => create_project_file(config, args),
         "complete_vk" => complete_vk(args),
         "hover_vk" => hover_vk(args),
         "check_project" => check_project(args),
@@ -312,4 +348,76 @@ fn hover_vk(args: &Value) -> Result<Vec<Value>, String> {
         Some(h) => Ok(vec![text(&h.text)]),
         None => Ok(vec![text("rien à expliquer à cette position")]),
     }
+}
+
+fn str_arg<'a>(args: &'a Value, key: &str) -> Result<&'a str, String> {
+    args.get(key)
+        .and_then(Value::as_str)
+        .ok_or_else(|| format!("paramètre `{key}` manquant"))
+}
+
+fn flag(args: &Value, key: &str) -> bool {
+    args.get(key).and_then(Value::as_bool).unwrap_or(false)
+}
+
+/// Le compte rendu d'une modification, et la capture demandée si elle a été écrite.
+fn report(args: &Value, r: &veka_tooling::EditReport) -> Vec<Value> {
+    let out = json!({
+        "ok": r.written,
+        "written": r.written,
+        "path": r.path.to_string_lossy(),
+        "replacements": r.replacements,
+        "errors_before": r.errors_before,
+        "errors_after": r.errors_after,
+        "message": if r.written { "fichier écrit" } else { "rien n'a été écrit : le résultat aurait plus d'erreurs qu'avant (corrige-les, ou `allow_errors`)" },
+        "problems": r.problems.iter().map(|p| json!({
+            "severity": if p.severity == Severity::Error { "error" } else { "warning" },
+            "line": p.line, "col": p.col, "message": p.message,
+        })).collect::<Vec<_>>(),
+    });
+    let mut content = vec![text(&serde_json::to_string_pretty(&out).unwrap_or_default())];
+    if r.written && flag(args, "preview") {
+        let mut a = json!({ "path": r.path.to_string_lossy() });
+        if let Some(v) = args.get("view") {
+            a["view"] = v.clone();
+        }
+        // La capture est facultative : sans GPU, la modification reste valable.
+        match render_vk(&a) {
+            Ok(mut c) => content.append(&mut c),
+            Err(e) => content.push(text(&format!("capture impossible : {e}"))),
+        }
+    }
+    content
+}
+
+fn edit_vk(config: &Config, args: &Value) -> Result<Vec<Value>, String> {
+    let r = veka_tooling::edit_file(
+        &config.root,
+        Path::new(str_arg(args, "path")?),
+        str_arg(args, "old_text")?,
+        str_arg(args, "new_text")?,
+        flag(args, "replace_all"),
+        flag(args, "allow_errors"),
+    )?;
+    Ok(report(args, &r))
+}
+
+fn write_vk(config: &Config, args: &Value) -> Result<Vec<Value>, String> {
+    let r = veka_tooling::write_file(
+        &config.root,
+        Path::new(str_arg(args, "path")?),
+        str_arg(args, "content")?,
+        flag(args, "allow_errors"),
+    )?;
+    Ok(report(args, &r))
+}
+
+fn create_project_file(config: &Config, args: &Value) -> Result<Vec<Value>, String> {
+    let r = veka_tooling::create_project_file(
+        &config.root,
+        Path::new(str_arg(args, "project")?),
+        str_arg(args, "file")?,
+        args.get("content").and_then(Value::as_str),
+    )?;
+    Ok(report(args, &r))
 }
