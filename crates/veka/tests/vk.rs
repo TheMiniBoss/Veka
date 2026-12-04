@@ -1073,3 +1073,32 @@ fn l_exemple_menus_se_charge_et_se_manipule() {
     click(&mut s, onglet);
     assert!(s.texts().contains(&"Rien à voir ici".to_string()));
 }
+
+#[test]
+fn l_exemple_feuilles_se_charge_et_se_manipule() {
+    let src = include_str!("../examples/vk/feuilles.vk");
+    let mut s = Surface::new(program(src).view("Feuilles"));
+    s.resize(Size::new(640.0, 420.0), 1.0);
+    s.frame();
+    assert!(
+        s.texts().contains(&"Ligne 1, colonne 1".to_string()),
+        "{:?}",
+        s.texts()
+    );
+    let i = s.texts().iter().position(|t| t == "Réglages").unwrap();
+    let bouton = s.rects_of("Text")[i].center();
+    click(&mut s, bouton);
+    assert!(s.rects_of("Sheet")[0].width() > 0.0);
+    let i = s.texts().iter().position(|t| t == "Terminé").unwrap();
+    let ok = s.rects_of("Text")[i].center();
+    click(&mut s, ok);
+    assert_eq!(s.rects_of("Sheet")[0].width(), 0.0);
+    // Un clic dans l'éditeur donne la position du curseur.
+    let zone = s.rects_of("TextEditor")[0];
+    click(&mut s, Point::new(zone.x() + 8.0, zone.y() + 40.0));
+    assert!(
+        s.texts().iter().any(|t| t.starts_with("Ligne 2")),
+        "{:?}",
+        s.texts()
+    );
+}

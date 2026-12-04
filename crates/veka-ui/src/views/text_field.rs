@@ -73,6 +73,50 @@ pub struct TextFieldState {
     /// La coloration du code (langage, mode clair ou sombre), et le texte déjà coloré.
     syntax: Option<(super::CodeSyntax, veka_foundation::ColorScheme)>,
     colored: Option<(String, Option<(super::CodeSyntax, veka_foundation::ColorScheme)>)>,
+    /// Le dernier curseur donné à `.on_cursor_change`.
+    reported: Option<CursorInfo>,
+}
+
+/// Où est le curseur d'un `TextEditor` : la ligne et la colonne (à partir de 1, en caractères), l'octet, et
+/// le rectangle du curseur dans la fenêtre (pour placer une complétion ou une infobulle).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct CursorInfo {
+    pub line: usize,
+    pub column: usize,
+    pub offset: usize,
+    pub rect: Rect,
+}
+
+/// La fonction de `.on_cursor_change`.
+#[derive(Clone)]
+pub struct CursorHandler(pub Rc<dyn Fn(CursorInfo)>);
+
+impl std::fmt::Debug for CursorHandler {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("CursorHandler")
+    }
+}
+
+impl PartialEq for CursorHandler {
+    fn eq(&self, other: &Self) -> bool {
+        Rc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+impl CursorInfo {
+    /// La place du curseur `offset` (octets) dans `text`.
+    pub fn locate(text: &str, offset: usize, rect: Rect) -> CursorInfo {
+        let offset = offset.min(text.len());
+        let before = text.get(..offset).unwrap_or("");
+        let line = before.matches('\n').count() + 1;
+        let column = before.rsplit('\n').next().map_or(0, |l| l.chars().count()) + 1;
+        CursorInfo {
+            line,
+            column,
+            offset,
+            rect,
+        }
+    }
 }
 
 impl TextFieldState {
@@ -366,17 +410,20 @@ impl Primitive for TextFieldPrim {
 
     fn pointer(&self, cx: &mut EventCx<'_>, event: PointerEvent) -> EventResult {
         let r = self.pointer_inner(cx, event);
-        reveal_if(self.multiline && !matches!(event, PointerEvent::Up { .. }), r)
+        let r = reveal_if(self.multiline && !matches!(event, PointerEvent::Up { .. }), r);
+        self.report_cursor(cx, r)
     }
 
     fn key(&self, cx: &mut EventCx<'_>, event: &KeyEvent) -> EventResult {
         let r = self.key_inner(cx, event);
-        reveal_if(self.multiline, r)
+        let r = reveal_if(self.multiline, r);
+        self.report_cursor(cx, r)
     }
 
     fn text_input(&self, cx: &mut EventCx<'_>, input: &TextInput) -> EventResult {
         let r = self.text_input_inner(cx, input);
-        reveal_if(self.multiline, r)
+        let r = reveal_if(self.multiline, r);
+        self.report_cursor(cx, r)
     }
 
     fn reveal_rect(&self, state: &dyn std::any::Any, _rect: Rect) -> Option<Rect> {
@@ -387,6 +434,32 @@ impl Primitive for TextFieldPrim {
 }
 
 impl TextFieldPrim {
+    /// Si le curseur a bougé depuis le dernier appel, ajoute l'appel de `.on_cursor_change` aux actions.
+    fn report_cursor(&self, cx: &mut EventCx<'_>, mut r: EventResult) -> EventResult {
+        let Some(handler) = cx.env().on_cursor.clone() else {
+            return r;
+        };
+        let st = cx.state::<TextFieldState>();
+        let Some(b) = st.buffer.as_ref() else { return r };
+        let Some(local) = st.view.cursor.or(st.view.selection.last().copied()) else {
+            return r;
+        };
+        let rect = local.translate(veka_foundation::Vector::new(st.area.x() - st.scroll, st.area.y()));
+        let info = CursorInfo::locate(&b.text(), b.selection().end, rect);
+        if st.reported == Some(info) {
+            return r;
+        }
+        st.reported = Some(info);
+        let previous = r.action.take();
+        r.action = Some(Action::new(move || {
+            if let Some(a) = &previous {
+                a.call();
+            }
+            (handler.0)(info);
+        }));
+        r
+    }
+
     fn pointer_inner(&self, cx: &mut EventCx<'_>, event: PointerEvent) -> EventResult {
         match event {
             PointerEvent::Down { position } => {
@@ -681,6 +754,7 @@ pub enum FieldEnv {
     Plain(bool),
     ReadOnly(bool),
     Syntax(Option<super::CodeSyntax>),
+    OnCursor(CursorHandler),
 }
 
 impl Primitive for FieldEnv {
@@ -690,6 +764,7 @@ impl Primitive for FieldEnv {
             FieldEnv::Plain(_) => "textFieldStyle",
             FieldEnv::ReadOnly(_) => "readOnly",
             FieldEnv::Syntax(_) => "codeHighlighting",
+            FieldEnv::OnCursor(_) => "onCursorChange",
         }
     }
 
@@ -699,6 +774,7 @@ impl Primitive for FieldEnv {
             FieldEnv::Plain(p) => env.text_field_plain = *p,
             FieldEnv::ReadOnly(r) => env.text_read_only = *r,
             FieldEnv::Syntax(s) => env.code_syntax = *s,
+            FieldEnv::OnCursor(h) => env.on_cursor = Some(h.clone()),
         }
         true
     }
@@ -720,6 +796,12 @@ impl Element {
     /// en clair comme en sombre ; `None` l'enlève.
     pub fn code_highlighting(self, syntax: impl Into<Option<super::CodeSyntax>>) -> Element {
         self.wrap(FieldEnv::Syntax(syntax.into()))
+    }
+
+    /// Appelle `f` quand le curseur d'un `TextEditor` du sous-arbre bouge : sa ligne, sa colonne et son
+    /// rectangle dans la fenêtre (de quoi placer une complétion avec `.popover`).
+    pub fn on_cursor_change(self, f: impl Fn(CursorInfo) + 'static) -> Element {
+        self.wrap(FieldEnv::OnCursor(CursorHandler(Rc::new(f))))
     }
 
     /// Les champs de texte du sous-arbre en lecture seule (`true`) : le texte se sélectionne et se copie

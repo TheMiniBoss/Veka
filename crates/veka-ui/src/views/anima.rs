@@ -363,6 +363,31 @@ impl Primitive for AnimationEndPrim {
     }
 }
 
+/// `.on_appear(f)` : `f` est appelé quand la vue entre dans l'interface.
+#[derive(Debug)]
+pub struct OnAppearPrim {
+    pub action: Action,
+}
+
+impl Primitive for OnAppearPrim {
+    fn name(&self) -> &'static str {
+        "onAppear"
+    }
+}
+
+/// `.on_change(valeur, f)` : `f` est appelé quand l'empreinte de la valeur change (pas au premier affichage).
+#[derive(Debug)]
+pub struct OnChangePrim {
+    pub key: u64,
+    pub action: Action,
+}
+
+impl Primitive for OnChangePrim {
+    fn name(&self) -> &'static str {
+        "onChange"
+    }
+}
+
 /// L'empreinte d'une valeur (pour `.animation`).
 pub fn value_key(value: &impl Hash) -> u64 {
     let mut h = DefaultHasher::new();
@@ -420,6 +445,22 @@ impl Element {
     /// retirée tout de suite). Comme `matchedGeometryEffect` de SwiftUI, sans espace de noms.
     pub fn matched_geometry_effect(self, id: impl Hash) -> Element {
         self.wrap(MatchedGeometryPrim { key: value_key(&id) })
+    }
+
+    /// Appelle `f` quand la vue entre dans l'interface, comme `.onAppear` de SwiftUI.
+    pub fn on_appear(self, f: impl FnMut() + 'static) -> Element {
+        self.wrap(OnAppearPrim {
+            action: Action::new(f),
+        })
+    }
+
+    /// Appelle `f` quand `value` change, comme `.onChange(of:)` de SwiftUI (pas au premier affichage).
+    /// `f` est créée avec la nouvelle valeur : elle peut la capturer.
+    pub fn on_change(self, value: impl Hash, f: impl FnMut() + 'static) -> Element {
+        self.wrap(OnChangePrim {
+            key: value_key(&value),
+            action: Action::new(f),
+        })
     }
 
     /// Appelle `f` quand les animations de ce sous-arbre (layout, valeurs, entrées et sorties) se

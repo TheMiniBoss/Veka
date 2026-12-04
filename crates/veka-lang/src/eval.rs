@@ -1313,6 +1313,58 @@ impl Cx {
         {
             return self.build(entry, args, trailing, vec![child], span);
         }
+        if name == "onChange" {
+            let c = trailing.ok_or_else(|| {
+                err(
+                    span,
+                    "`.onChange(of: valeur) { nouvelle in … }` : la fermeture manque",
+                )
+            })?;
+            let a = args
+                .first()
+                .ok_or_else(|| err(span, "`.onChange(of: …)` : la valeur à surveiller manque"))?;
+            let value = self.eval(&a.value)?;
+            let key = veka_ui::views::value_key(&value.to_string());
+            let cx = self.clone();
+            let body = Rc::new(c.clone());
+            return Ok(child.on_change(key, move || {
+                let mut cx = cx.clone();
+                if let Some(p) = body.params.first() {
+                    cx.locals.push((p.clone(), value.clone()));
+                }
+                if let Err(d) = cx.exec(&body.body) {
+                    crate::program::report(d);
+                }
+            }));
+        }
+        if name == "onCursorChange" {
+            let c =
+                trailing.ok_or_else(|| err(span, "`.onCursorChange { c in … }` : la fermeture manque"))?;
+            let cx = self.clone();
+            let body = Rc::new(c.clone());
+            return Ok(child.on_cursor_change(move |info| {
+                let mut cx = cx.clone();
+                if let Some(p) = body.params.first() {
+                    let n = |v: usize| Val::Int(v as i64);
+                    let f = |v: f32| Val::Float(f64::from(v));
+                    cx.locals.push((
+                        p.clone(),
+                        Val::record([
+                            ("line", n(info.line)),
+                            ("column", n(info.column)),
+                            ("offset", n(info.offset)),
+                            ("x", f(info.rect.x())),
+                            ("y", f(info.rect.y())),
+                            ("width", f(info.rect.width())),
+                            ("height", f(info.rect.height())),
+                        ]),
+                    ));
+                }
+                if let Err(d) = cx.exec(&body.body) {
+                    crate::program::report(d);
+                }
+            }));
+        }
         if name == "onDelete" {
             let c = trailing.ok_or_else(|| err(span, "`.onDelete { ids in … }` : la fermeture manque"))?;
             let cx = self.clone();
@@ -1362,7 +1414,10 @@ impl Cx {
                     span,
                     format!(
                         "modifier `.{name}` inconnu{}",
-                        suggest(name, mods.chain(["id", "tag", "onDelete"]))
+                        suggest(
+                            name,
+                            mods.chain(["id", "tag", "onDelete", "onCursorChange", "onChange"])
+                        )
                     ),
                 ))
             }
@@ -2724,7 +2779,7 @@ fn check_view_expr(e: &Expr, module: &Module, schema: &Schema, out: &mut Vec<Dia
                 check_view_expr(recv, module, schema, out);
                 if matches!(
                     name.as_str(),
-                    "id" | "tag" | "on" | "onTimelineEvent" | "onDelete"
+                    "id" | "tag" | "on" | "onTimelineEvent" | "onDelete" | "onCursorChange" | "onChange"
                 ) {
                     return;
                 }

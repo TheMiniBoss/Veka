@@ -1,0 +1,195 @@
+//! `.sheet` et `.popover`.
+
+use std::cell::Cell;
+use std::rc::Rc;
+
+use veka_ui::prelude::*;
+use veka_ui::{InputEvent, PointerButton};
+
+type Etat = Rc<Cell<Option<State<bool>>>>;
+
+fn surface(view: impl View + 'static) -> Surface {
+    let mut s = Surface::new(view);
+    s.resize(Size::new(400.0, 300.0), 1.0);
+    s.frame();
+    s
+}
+
+fn click(s: &mut Surface, p: Point) {
+    s.handle(InputEvent::PointerMoved { position: p });
+    s.handle(InputEvent::PointerDown {
+        position: p,
+        button: PointerButton::Primary,
+    });
+    s.handle(InputEvent::PointerUp {
+        position: p,
+        button: PointerButton::Primary,
+    });
+    s.frame();
+}
+
+fn escape(s: &mut Surface) {
+    s.handle(InputEvent::Key {
+        key: KeyEquivalent::Escape,
+        modifiers: Modifiers::NONE,
+        pressed: true,
+        repeat: false,
+    });
+    s.frame();
+}
+
+fn avec(kind: &'static str) -> (Surface, Etat, Rc<Cell<u32>>) {
+    let etat: Etat = Rc::new(Cell::new(None));
+    let (e, clics) = (etat.clone(), Rc::new(Cell::new(0)));
+    let c = clics.clone();
+    let s = surface(component(move || {
+        let ouvert = State::new(false);
+        e.set(Some(ouvert));
+        let c = c.clone();
+        let contenu = VStack![
+            Button("Dans la feuille", move || c.set(c.get() + 1)),
+            Text("Bonjour")
+        ]
+        .padding(10);
+        let base = VStack![
+            Button("Ouvrir", move || ouvert.set(true)),
+            Button("Dessous", || {}),
+            Spacer()
+        ];
+        match kind {
+            "sheet" => base.sheet(ouvert, contenu),
+            _ => base.popover(ouvert, contenu),
+        }
+    }));
+    (s, etat, clics)
+}
+
+fn centre_du_texte(s: &Surface, nom: &str) -> Point {
+    let i = s.texts().iter().position(|t| t == nom).unwrap();
+    s.rects_of("Text")[i].center()
+}
+
+#[test]
+fn la_feuille_s_ouvre_au_centre_et_se_ferme_par_echap() {
+    let (mut s, etat, clics) = avec("sheet");
+    let ouvert = etat.get().unwrap();
+    assert_eq!(s.rects_of("Sheet")[0].width(), 0.0, "fermée");
+    let p = centre_du_texte(&s, "Ouvrir");
+    click(&mut s, p);
+    assert!(ouvert.get());
+    let couche = s.rects_of("Sheet")[0];
+    assert_eq!(
+        (couche.width(), couche.height()),
+        (400.0, 300.0),
+        "toute la fenêtre"
+    );
+    // Le contenu est au centre.
+    let bonjour = s.rects_of("Text")[s.texts().iter().position(|t| t == "Bonjour").unwrap()];
+    assert!((bonjour.center().x - 200.0).abs() < 30.0 && (bonjour.center().y - 150.0).abs() < 40.0);
+    // Le bouton de la feuille répond.
+    let p = centre_du_texte(&s, "Dans la feuille");
+    click(&mut s, p);
+    assert_eq!(clics.get(), 1);
+    // Modale : un clic hors de la feuille ne ferme rien et n'atteint pas le bouton du dessous.
+    click(&mut s, Point::new(20.0, 20.0));
+    assert!(ouvert.get());
+    // Échap ferme.
+    escape(&mut s);
+    assert!(!ouvert.get());
+    assert_eq!(s.rects_of("Sheet")[0].width(), 0.0);
+}
+
+#[test]
+fn le_popover_s_ouvre_sous_la_vue_et_se_ferme_d_un_clic_a_cote() {
+    let (mut s, etat, clics) = avec("popover");
+    let ouvert = etat.get().unwrap();
+    let p = centre_du_texte(&s, "Ouvrir");
+    click(&mut s, p);
+    assert!(ouvert.get());
+    let bulle = s.rects_of("Popover")[0];
+    let base = s.rects_of("popover")[0];
+    assert!(bulle.width() > 0.0 && bulle.y() >= base.y(), "{bulle:?} {base:?}");
+    // Le bouton de la bulle répond sans la fermer.
+    let p = centre_du_texte(&s, "Dans la feuille");
+    click(&mut s, p);
+    assert_eq!(clics.get(), 1);
+    assert!(ouvert.get());
+    // Un clic à côté la ferme.
+    click(&mut s, Point::new(395.0, 295.0));
+    assert!(!ouvert.get());
+    assert_eq!(s.rects_of("Popover")[0].width(), 0.0);
+    // Échap aussi.
+    let p = centre_du_texte(&s, "Ouvrir");
+    click(&mut s, p);
+    assert!(ouvert.get());
+    escape(&mut s);
+    assert!(!ouvert.get());
+}
+
+#[test]
+fn le_curseur_du_texte_se_signale_pour_placer_une_completion() {
+    // Une complétion : sous le curseur du `TextEditor`.
+    let pos = Rc::new(Cell::new(None));
+    let p2 = pos.clone();
+    let mut s = surface(component(move || {
+        let notes = State::new(String::new());
+        let p3 = p2.clone();
+        TextEditor(notes)
+            .frame(300, 120)
+            .on_cursor_change(move |c| p3.set(Some(c)))
+    }));
+    let zone = s.rects_of("TextEditor")[0];
+    click(&mut s, Point::new(zone.x() + 10.0, zone.y() + 10.0));
+    s.handle(InputEvent::Char('a'));
+    s.frame();
+    let c = pos.get().expect("curseur signalé");
+    assert_eq!((c.line, c.column), (1, 2));
+    assert!(c.rect.x() > zone.x());
+}
+
+#[test]
+fn on_appear_et_on_change() {
+    let log = Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
+    let (l, etat): (_, Rc<Cell<Option<State<i32>>>>) = (log.clone(), Rc::new(Cell::new(None)));
+    let e = etat.clone();
+    let montrer: Rc<Cell<Option<State<bool>>>> = Rc::new(Cell::new(None));
+    let m = montrer.clone();
+    let mut s = surface(component(move || {
+        let n = State::new(0);
+        let visible = State::new(true);
+        e.set(Some(n));
+        m.set(Some(visible));
+        let (a, b) = (l.clone(), l.clone());
+        let valeur = n.get();
+        let vue = Text(format!("n = {valeur}"))
+            .on_appear(move || a.borrow_mut().push("apparu".into()))
+            .on_change(valeur, move || b.borrow_mut().push(format!("change {valeur}")));
+        VStack![if visible.get() { vue } else { Text("caché") }]
+    }));
+    s.frame();
+    assert_eq!(
+        *log.borrow(),
+        ["apparu"],
+        "apparu une fois, sans « change » au premier affichage"
+    );
+    let n = etat.get().unwrap();
+    n.set(5);
+    s.frame();
+    s.frame();
+    assert_eq!(*log.borrow(), ["apparu", "change 5"]);
+    // Une image de plus sans changement : rien.
+    s.frame();
+    assert_eq!(log.borrow().len(), 2);
+    // La vue disparaît puis revient : elle apparaît de nouveau.
+    let visible = montrer.get().unwrap();
+    visible.set(false);
+    s.frame();
+    visible.set(true);
+    s.frame();
+    assert_eq!(
+        log.borrow().iter().filter(|l| *l == "apparu").count(),
+        2,
+        "{:?}",
+        log.borrow()
+    );
+}

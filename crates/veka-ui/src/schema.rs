@@ -729,6 +729,24 @@ fn split_first(children: Vec<Element>) -> (Element, Vec<Element>) {
     (first, it.collect())
 }
 
+/// L'état booléen `isPresented` d'un `.sheet` ou d'un `.popover`.
+fn bool_bind(p: &Params) -> views::Bind<bool> {
+    let b = p.binding("isPresented").expect("vérifié par le schéma");
+    let (get, set) = (b.get.clone(), b.set.clone());
+    views::Bind::new(
+        move || matches!(get(), Value::Bool(true)),
+        move |v| set(Value::Bool(v)),
+    )
+}
+
+/// Un seul élément : le premier, ou une pile verticale.
+fn group(mut items: Vec<Element>) -> Element {
+    if items.len() == 1 {
+        return items.remove(0);
+    }
+    stack(Axis::Vertical, &Params::new(), items)
+}
+
 fn one(children: Vec<Element>) -> Element {
     children
         .into_iter()
@@ -999,6 +1017,42 @@ fn builtin_entries() -> Vec<Entry> {
             build: |_, c| {
                 let (view, items) = split_first(c);
                 view.toolbar(items)
+            },
+        },
+        Entry {
+            name: "sheet",
+            kind: Modifier,
+            children: Many,
+            doc: "une feuille modale au centre de la fenêtre tant que l'état est vrai (`.sheet(isPresented: $ouvert) { … }`) ; Échap la ferme",
+            params: const {
+                &[p(
+                    "isPresented",
+                    ValueType::Binding,
+                    true,
+                    "état relié (`$ouvert`)",
+                )]
+            },
+            build: |p, c| {
+                let (view, items) = split_first(c);
+                view.sheet(bool_bind(p), group(items))
+            },
+        },
+        Entry {
+            name: "popover",
+            kind: Modifier,
+            children: Many,
+            doc: "une bulle sous la vue tant que l'état est vrai (`.popover(isPresented: $ouvert) { … }`) ; un clic à côté la ferme",
+            params: const {
+                &[p(
+                    "isPresented",
+                    ValueType::Binding,
+                    true,
+                    "état relié (`$ouvert`)",
+                )]
+            },
+            build: |p, c| {
+                let (view, items) = split_first(c);
+                view.popover(bool_bind(p), group(items))
             },
         },
         Entry {
@@ -1618,6 +1672,17 @@ fn builtin_entries() -> Vec<Entry> {
             doc: "s'anime même si le système demande de réduire les animations",
             params: NO_PARAMS,
             build: |_, c| one(c).ignore_reduce_motion(),
+        },
+        Entry {
+            name: "onAppear",
+            kind: Modifier,
+            children: One,
+            doc: "action quand la vue entre dans l'interface",
+            params: const { &[p("action", ValueType::Action, true, "action")] },
+            build: |p, c| {
+                let a = p.action("action").expect("vérifié par le schéma");
+                one(c).wrap(views::OnAppearPrim { action: a })
+            },
         },
         Entry {
             name: "onAnimationEnd",

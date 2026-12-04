@@ -1,0 +1,53 @@
+// Les feuilles, les bulles et le curseur du texte : `cargo run --example vk -- feuilles`.
+// `.sheet` présente une vue modale au centre de la fenêtre, `.popover` une bulle sous la vue ;
+// `.onCursorChange` donne la ligne, la colonne et le rectangle du curseur d'un `TextEditor`
+// (`c.x`, `c.y`, `c.height` : de quoi placer une complétion).
+
+view Feuilles {
+    @State var reglages = false
+    @State var aide = false
+    @State var gras = true
+    @State var code = "view Principal {\n    Text(\"Bonjour\")\n}\n"
+    @State var position = "Ligne 1, colonne 1"
+
+    VStack(alignment: .leading, spacing: 12) {
+        HStack(spacing: 12) {
+            Button("Réglages") {
+                reglages = true
+            }
+            Button("Aide") {
+                aide = true
+            }
+            .popover(isPresented: $aide) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Astuce")
+                        .font(.headline)
+                    Text("Un clic à côté ferme la bulle.")
+                }
+                .padding(4)
+            }
+            Spacer()
+            Text(position)
+                .font(.footnote)
+        }
+        TextEditor(text: $code)
+            .codeHighlighting(.vk)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .onCursorChange { c in
+                position = "Ligne \(c.line), colonne \(c.column)"
+            }
+    }
+    .padding(16)
+    .sheet(isPresented: $reglages) {
+        VStack(spacing: 12) {
+            Text("Réglages")
+                .font(.title)
+            Toggle("Texte en gras", isOn: $gras)
+            Button("Terminé") {
+                reglages = false
+            }
+        }
+        .padding(24)
+        .frame(width: 280)
+    }
+}

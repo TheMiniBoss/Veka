@@ -116,6 +116,8 @@ pub struct Environment {
     pub in_glass_group: bool,
     /// `.on_submit` : l'action des champs de texte à l'appui sur Entrée.
     pub on_submit: Option<crate::Action>,
+    /// `.on_cursor_change` : appelé quand le curseur d'un `TextEditor` bouge.
+    pub on_cursor: Option<crate::views::CursorHandler>,
     /// `.text_field_style(.plain)` : champs de texte sans cadre.
     pub text_field_plain: bool,
     /// `.read_only` : les champs de texte se lisent, se sélectionnent et se copient, sans se modifier.
@@ -165,6 +167,7 @@ impl Default for Environment {
             backdrop_quality: BackdropQuality::High,
             in_glass_group: false,
             on_submit: None,
+            on_cursor: None,
             text_field_plain: false,
             text_read_only: false,
             code_syntax: None,

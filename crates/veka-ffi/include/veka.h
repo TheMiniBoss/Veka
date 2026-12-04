@@ -446,6 +446,18 @@ typedef struct VekaElement *(*VekaRowFn)(struct VekaContext *cx, size_t index, v
 // Reçoit les identités des lignes à effacer (`count` entiers, valides pendant l'appel).
 typedef void (*VekaDeleteFn)(struct VekaContext *cx, const int64_t *ids, size_t count, void *user);
 
+// Fonction appelée quand le curseur d'un `TextEditor` bouge : `line` et `column` (à partir de 1), `offset`
+// (octets), et le rectangle du curseur dans la fenêtre.
+typedef void (*VekaCursorFn)(struct VekaContext *cx,
+                             int64_t line,
+                             int64_t column,
+                             int64_t offset,
+                             float x,
+                             float y,
+                             float width,
+                             float height,
+                             void *user);
+
 // Reçoit un `emit` qu'aucune vue du fichier n'écoute. `value` n'est valable que pendant l'appel
 // (NULL pour un événement sans valeur).
 typedef void (*VekaVkEventFn)(const char *view,
@@ -1147,6 +1159,24 @@ struct VekaElement *veka_tab_view(struct VekaState *selection,
                                   const char *const *titles,
                                   struct VekaElement *const *contents,
                                   size_t count);
+
+// Une feuille modale au centre de la fenêtre tant que `is_presented` (un état booléen) est vrai. `element`
+// et `content` sont consommés. Échap la ferme (l'état passe à faux).
+struct VekaElement *veka_sheet(struct VekaElement *element,
+                               struct VekaState *is_presented,
+                               struct VekaElement *content);
+
+// Une bulle sous `element` tant que `is_presented` est vrai ; un clic à côté ou Échap la ferme. `element`
+// et `content` sont consommés.
+struct VekaElement *veka_popover(struct VekaElement *element,
+                                 struct VekaState *is_presented,
+                                 struct VekaElement *content);
+
+// Appelle `callback` quand le curseur d'un `TextEditor` de `element` (consommé) bouge. `user` doit rester
+// valide tant que la vue existe.
+struct VekaElement *veka_on_cursor_change(struct VekaElement *element,
+                                          VekaCursorFn callback,
+                                          void *user);
 
 // Des panneaux côte à côte, séparés par des poignées que l'on glisse. Les `count` éléments sont
 // consommés. `.frame(minWidth:…)` (par `veka_modifier`) règle chaque panneau.

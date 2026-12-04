@@ -273,3 +273,43 @@ fn l_editeur_dessine_le_code_en_couleurs() {
     // Le mot-clé, le type, la chaîne et le reste : plusieurs couleurs.
     assert!(colors(true).len() >= 4, "{:?}", colors(true));
 }
+
+#[test]
+fn le_curseur_est_signale_avec_sa_ligne_sa_colonne_et_son_rectangle() {
+    use std::cell::RefCell;
+    let vus = Rc::new(RefCell::new(Vec::new()));
+    let v = vus.clone();
+    let mut s = Surface::new(component(move || {
+        let v = v.clone();
+        let notes = State::new(String::new());
+        VStack![
+            TextEditor(notes)
+                .frame(200, 100)
+                .on_cursor_change(move |c| v.borrow_mut().push(c)),
+            Spacer()
+        ]
+    }));
+    s.resize(Size::new(300.0, 300.0), 1.0);
+    s.frame();
+    let zone = s.rects_of("TextEditor")[0];
+    click(&mut s, Point::new(zone.x() + 10.0, zone.y() + 10.0));
+    type_text(&mut s, "ab\ncde");
+    let dernier = *vus.borrow().last().expect("le curseur a été signalé");
+    assert_eq!((dernier.line, dernier.column, dernier.offset), (2, 4, 6));
+    assert!(
+        zone.contains(dernier.rect.origin),
+        "{:?} dans {zone:?}",
+        dernier.rect
+    );
+    // ← recule d'une colonne, et chaque position n'est signalée qu'une fois.
+    let avant = vus.borrow().len();
+    key(&mut s, KeyEquivalent::ArrowLeft, Modifiers::NONE);
+    let c = *vus.borrow().last().unwrap();
+    assert_eq!((c.line, c.column), (2, 3));
+    assert_eq!(vus.borrow().len(), avant + 1);
+    // ↑ remonte sur la première ligne.
+    key(&mut s, KeyEquivalent::ArrowUp, Modifiers::NONE);
+    let c = *vus.borrow().last().unwrap();
+    assert_eq!(c.line, 1);
+    assert!(c.rect.y() < dernier.rect.y());
+}
