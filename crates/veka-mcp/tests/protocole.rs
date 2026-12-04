@@ -27,6 +27,8 @@ fn initialize_et_liste() {
             "list_components",
             "describe_component",
             "check_vk",
+            "complete_vk",
+            "hover_vk",
             "check_project",
             "list_project_files",
             "render_vk"
@@ -137,4 +139,23 @@ fn projet() {
             .unwrap()
     );
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn completion_et_survol() {
+    let src = "view A {\n    Tex\n}\n";
+    let r = call("complete_vk", json!({ "source": src, "line": 2, "col": 8 }));
+    let liste: Value = serde_json::from_str(&texte(&r)).unwrap();
+    assert_eq!(liste["start_col"], 5);
+    assert_eq!(liste["items"][0]["label"], "Text");
+    let r = call(
+        "hover_vk",
+        json!({ "source": "view A { Text(\"a\") }", "line": 1, "col": 11 }),
+    );
+    assert!(texte(&r).contains("Text"));
+    assert!(
+        call("complete_vk", json!({ "source": src }))["isError"]
+            .as_bool()
+            .unwrap()
+    );
 }

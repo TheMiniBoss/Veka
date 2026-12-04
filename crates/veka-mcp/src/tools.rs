@@ -31,6 +31,22 @@ pub fn definitions() -> Value {
             "inputSchema": { "type": "object", "properties": source_or_path }
         },
         {
+            "name": "complete_vk",
+            "description": "Propositions d'autocomplétion à une position d'un texte .vk (même à moitié écrit) : vues, modificateurs, paramètres, valeurs d'énumération, variables. `line` et `col` partent de 1.",
+            "inputSchema": { "type": "object", "properties": {
+                "path": source_or_path["path"], "source": source_or_path["source"], "base_dir": source_or_path["base_dir"],
+                "line": { "type": "integer" }, "col": { "type": "integer" }
+            }, "required": ["line", "col"] }
+        },
+        {
+            "name": "hover_vk",
+            "description": "Explication du mot à une position d'un texte .vk : composant, modificateur, paramètre ou variable.",
+            "inputSchema": { "type": "object", "properties": {
+                "path": source_or_path["path"], "source": source_or_path["source"], "base_dir": source_or_path["base_dir"],
+                "line": { "type": "integer" }, "col": { "type": "integer" }
+            }, "required": ["line", "col"] }
+        },
+        {
             "name": "check_project",
             "description": "Vérifie un projet .veka : manifeste, fichiers cités (entrée, icône, couleurs), dossier Sources, vue annoncée, puis chaque .vk de Sources avec ligne et colonne.",
             "inputSchema": { "type": "object", "properties": {
@@ -68,6 +84,8 @@ pub fn call(name: &str, args: &Value) -> Option<Value> {
         "describe_component" => describe_component(args),
         "check_vk" => check_vk(args),
         "render_vk" => render_vk(args),
+        "complete_vk" => complete_vk(args),
+        "hover_vk" => hover_vk(args),
         "check_project" => check_project(args),
         "list_project_files" => list_project_files(args),
         _ => return None,
@@ -255,4 +273,43 @@ fn list_project_files(args: &Value) -> Result<Vec<Value>, String> {
     Ok(vec![text(
         &serde_json::to_string_pretty(&files).unwrap_or_default(),
     )])
+}
+
+fn position(args: &Value) -> Result<(u32, u32), String> {
+    let get = |k: &str| {
+        args.get(k)
+            .and_then(Value::as_u64)
+            .filter(|n| *n >= 1)
+            .map(|n| n.min(u64::from(u32::MAX)) as u32)
+            .ok_or_else(|| format!("paramètre `{k}` manquant (entier à partir de 1)"))
+    };
+    Ok((get("line")?, get("col")?))
+}
+
+fn complete_vk(args: &Value) -> Result<Vec<Value>, String> {
+    let (src, dir) = input(args)?;
+    let (line, col) = position(args)?;
+    let list = veka_tooling::complete(&src, line, col, loader(dir));
+    let out = json!({
+        "start_col": list.start_col,
+        "items": list.items.iter().map(|i| json!({
+            "label": i.label,
+            "kind": format!("{:?}", i.kind),
+            "insert": i.insert,
+            "detail": i.detail,
+            "doc": i.doc,
+        })).collect::<Vec<_>>(),
+    });
+    Ok(vec![text(
+        &serde_json::to_string_pretty(&out).unwrap_or_default(),
+    )])
+}
+
+fn hover_vk(args: &Value) -> Result<Vec<Value>, String> {
+    let (src, dir) = input(args)?;
+    let (line, col) = position(args)?;
+    match veka_tooling::hover(&src, line, col, loader(dir)) {
+        Some(h) => Ok(vec![text(&h.text)]),
+        None => Ok(vec![text("rien à expliquer à cette position")]),
+    }
 }
