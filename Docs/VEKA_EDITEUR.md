@@ -67,3 +67,9 @@ qui s'appuie sur `veka-project`.
   `VkPreview` : `folder:` (les imports du projet affiché) et `view` facultatif (`App`, sinon la dernière vue).
   Testé sans fenêtre (créer, rouvrir, enregistrer).
 - PR 5 : panneaux redimensionnables (`HSplitView`) et arbre repliable des sources et des ressources (`OutlineGroup`) ; `fileTree(dossier)` dans `.vk` (`{ id, name, path, isDir, children }`).
+- PR 6 : l'éditeur en exécutable autonome (conception : `VEKA_INSTALLER.md` du projet). Crate `veka-editor`,
+  binaire `VekaEditor` : `editeur.vk` embarqué (`App::window_vk_source`), pas de console sur Windows, icône
+  provisoire. macOS : `cargo xtask bundle [--universal]` → `target/package/VekaEditor.app`, qui déclare le type
+  « Veka Project » (paquet `.veka`, `com.theminiboss.veka.project`). Les fichiers à ouvrir arrivent dans
+  `launchFiles()` : arguments sur Windows, `application:openURLs:` sur macOS (aussi quand l'app tourne déjà ; la
+  liste grandit et les vues sont ré-évaluées). Reste à brancher `editeur.vk` sur `launchFiles()`.

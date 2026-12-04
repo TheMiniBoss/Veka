@@ -2,6 +2,13 @@
 
 Le plus récent en premier.
 
+## Veka Editor en exécutable
+- `VekaEditor.exe` (Windows) et `VekaEditor.app` (macOS, `cargo xtask bundle`) : l'éditeur s'ouvre d'un
+  double-clic, sans commande. Le `.vk` de l'éditeur est embarqué dans l'exécutable.
+- `App::window_vk_source(fenêtre, source, vue)` : une fenêtre pour un `.vk` embarqué (`include_str!`).
+- `launchFiles()` dans `.vk` et `App::launch_files(…)` : les fichiers que le système demande d'ouvrir (arguments
+  sur Windows, Finder sur macOS, même pendant que l'app tourne). Nouvel événement `PlatformEvent::OpenFiles`.
+
 ## Vues pour l'éditeur
 
 ### Panneaux et arbres (PR A)

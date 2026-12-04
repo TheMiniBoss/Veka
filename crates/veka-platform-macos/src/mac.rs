@@ -27,7 +27,7 @@ use objc2_app_kit::{
 use objc2_foundation::{
     NSArray, NSAttributedString, NSAttributedStringKey, NSNotFound, NSNotification, NSNotificationCenter,
     NSObject, NSObjectProtocol, NSPoint, NSProcessInfo, NSRange, NSRangePointer, NSRect, NSSize, NSString,
-    NSUInteger, NSUserDefaults,
+    NSUInteger, NSURL, NSUserDefaults,
 };
 use raw_window_handle::{
     AppKitWindowHandle, DisplayHandle, HandleError, HasDisplayHandle, HasWindowHandle, RawWindowHandle,
@@ -857,6 +857,20 @@ define_class!(
             NSApplication::sharedApplication(mtm).activate();
             push(PlatformEvent::Resumed);
             pump();
+        }
+
+        /// Double-clic sur un document de l'app dans le Finder (déclaré dans l'`Info.plist`), au
+        /// lancement comme pendant que l'app tourne.
+        #[unsafe(method(application:openURLs:))]
+        fn open_urls(&self, _application: &NSApplication, urls: &NSArray<NSURL>) {
+            let paths: Vec<std::path::PathBuf> = (0..urls.count())
+                .filter_map(|i| urls.objectAtIndex(i).path())
+                .map(|p| std::path::PathBuf::from(p.to_string()))
+                .collect();
+            if !paths.is_empty() {
+                push(PlatformEvent::OpenFiles { paths });
+                pump();
+            }
         }
 
         /// ⌘Q, « Quitter » du Dock, fermeture de session : comme sur Windows, chaque fenêtre reçoit
