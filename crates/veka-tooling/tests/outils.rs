@@ -97,3 +97,54 @@ fn rendu_erreurs() {
         Err(RenderError::BadSize(_))
     ));
 }
+
+fn messages(src: &str) -> Vec<String> {
+    check(src, sans_import).into_iter().map(|p| p.message).collect()
+}
+
+#[test]
+fn types_des_litteraux() {
+    let m = messages("view A { Text(\"a\").padding(\"x\") }");
+    assert!(m.iter().any(|x| x.contains("nombre attendu")), "{m:?}");
+    let m = messages("view A { Slider(value: 3) }");
+    assert!(m.iter().any(|x| x.contains("`$nom`")), "{m:?}");
+    let m = messages("view A { Text(\"a\").foregroundColor(3) }");
+    assert!(!m.is_empty(), "{m:?}");
+    // Position exacte : ligne 2.
+    let p = check("view A {\n    Text(\"a\").padding(true)\n}\n", sans_import);
+    assert_eq!(p.first().map(|p| p.line), Some(2), "{p:?}");
+}
+
+#[test]
+fn enum_inconnue_avec_suggestion() {
+    let m = messages("view A { Text(\"a\").font(.titel) }");
+    assert!(
+        m.iter()
+            .any(|x| x.contains("`.titel` inconnu") && x.contains("`title`")),
+        "{m:?}"
+    );
+}
+
+#[test]
+fn arguments_en_trop() {
+    let m = messages("view A { Text(\"a\").padding(1, 2, 3, 4, 5) }");
+    assert!(m.iter().any(|x| x.contains("trop d'arguments")), "{m:?}");
+}
+
+#[test]
+fn variable_inconnue() {
+    let m = messages("view A {\n    @State var nombre = 0\n    Text(\"\\(nombrre)\")\n    Text(machin)\n}\n");
+    assert!(m.iter().any(|x| x.contains("`machin` inconnu")), "{m:?}");
+    assert!(
+        m.iter()
+            .any(|x| x.contains("`nombrre` inconnu") && x.contains("`nombre`")),
+        "{m:?}"
+    );
+}
+
+#[test]
+fn pas_de_faux_positifs() {
+    // États, paramètres, fermetures, let, noms d'événements, symboles valides, couleurs.
+    let src = "view A {\n    @Param var titre = \"Salut\"\n    @State var items = [1, 2, 3]\n    let total = 3\n    VStack(spacing: 8) {\n        Text(titre).font(.title).padding(total)\n        ForEach(items) { item in\n            Text(\"\\(item)\")\n        }\n        Button(\"Ok\") { items = [] }\n    }\n    .padding(8, 4)\n}\n";
+    assert_eq!(messages(src), Vec::<String>::new());
+}
