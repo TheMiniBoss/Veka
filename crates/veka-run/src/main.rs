@@ -1,18 +1,39 @@
-//! `cargo run -p veka-run -- apps/hub/hub.vk` : ouvre un fichier `.vk` dans une fenêtre.
+//! `veka` : Veka en ligne de commande (`veka help`). Compilé sous le nom `veka-run` (pour ne pas heurter
+//! `veka.dll` / `veka.pdb` de `veka-ffi` dans `target/`) ; les installateurs le copient sous le nom `veka`.
 //!
-//! La fenêtre suit le fichier et ses imports : enregistrer le fichier la met à jour, sans perdre les
-//! états. Une erreur s'affiche en bandeau rouge.
+//! `cargo run -p veka-run -- apps/hub/hub.vk` ouvre un `.vk` dans une fenêtre, qui suit le fichier et ses
+//! imports : enregistrer le fichier la met à jour, sans perdre les états. Une erreur s'affiche en bandeau rouge.
+
+use std::path::Path;
 
 use veka::prelude::*;
+use veka_run::{Command, HELP, Options, parse_command};
 
 fn main() {
-    let options = match veka_run::parse_args(std::env::args().skip(1)) {
-        Ok(o) => o,
+    let command = match parse_command(std::env::args().skip(1)) {
+        Ok(c) => c,
         Err(e) => {
             eprintln!("{e}");
             std::process::exit(2);
         }
     };
+    match command {
+        Command::Run(options) => run(&options),
+        Command::Editor(files) => editor(&files),
+        Command::Mcp(args) => match veka_mcp::parse_args(args) {
+            Ok(Some(config)) => veka_mcp::serve(&config),
+            Ok(None) => eprintln!("{}", veka_mcp::USAGE),
+            Err(e) => {
+                eprintln!("{e}");
+                std::process::exit(2);
+            }
+        },
+        Command::Help => println!("{HELP}"),
+        Command::Version => println!("veka {}", env!("CARGO_PKG_VERSION")),
+    }
+}
+
+fn run(options: &Options) {
     let source = std::fs::read_to_string(&options.path).unwrap_or_default();
     let Some(view) = veka_run::main_view(&source, options.view.as_deref()) else {
         eprintln!(
@@ -25,6 +46,23 @@ fn main() {
     let window = Window::new(title).size(Size::new(options.size.0, options.size.1));
     if let Err(e) = App::new().window_vk_with(window, &options.path, &view).run() {
         eprintln!("Veka : {e}");
+        std::process::exit(1);
+    }
+}
+
+/// Veka Editor, dans ce processus (le même que `VekaEditor.exe` / `VekaEditor.app`).
+fn editor(files: &[impl AsRef<Path>]) {
+    use veka_editor::{EDITOR_VIEW, EDITOR_VK, SIZE, TITLE};
+    let mut app = App::new()
+        .hot_reload(false)
+        .launch_files(files.iter().map(|f| f.as_ref().to_path_buf()));
+    app.window_vk_source(
+        Window::new(TITLE).size(Size::new(SIZE.0, SIZE.1)),
+        EDITOR_VK,
+        EDITOR_VIEW,
+    );
+    if let Err(e) = app.run() {
+        eprintln!("Veka Editor : {e}");
         std::process::exit(1);
     }
 }

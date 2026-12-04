@@ -26,8 +26,7 @@ Icône : provisoire (un « V » sur fond d'accent) tant que tu n'en fournis pas 
 | Élément | Rôle |
 |---|---|
 | `VekaEditor` | L'éditeur, ouvert par double-clic sur un `.veka` |
-| `veka-run` | Ouvrir n'importe quel `.vk` dans une fenêtre, en ligne de commande |
-| `veka-mcp` | Le serveur MCP pour Claude et les autres agents |
+| `veka` | La commande : `veka app.vk`, `veka editor`, `veka mcp` (le serveur MCP) |
 | SDK : `include/veka.h`, `lib/veka.dll` + `veka.dll.lib` (Windows), `lib/libveka.dylib` (macOS), bibliothèque statique, exemple CMake | Utiliser Veka depuis C, C++, C#, Unreal, Unity |
 
 Pas de Rust nécessaire chez l'utilisateur.
@@ -48,7 +47,7 @@ Emplacement :
 ```
 Veka\
 ├─ VekaEditor.exe
-├─ bin\        veka-run.exe, veka-mcp.exe
+├─ bin\        veka.exe
 ├─ sdk\        include\veka.h, lib\veka.dll, veka.dll.lib, veka.lib, examples\c\
 └─ unins000.exe
 ```
@@ -57,7 +56,7 @@ Ce que l'installateur fait :
 
 - Raccourci « Veka Editor » dans le menu Démarrer (bureau en option).
 - `.veka` associé à VekaEditor (icône de projet, « Ouvrir avec Veka Editor »).
-- Option cochée : ajouter `Veka\bin` au `PATH` (pour `veka-run` et `veka-mcp` dans un terminal).
+- Option cochée : ajouter `Veka\bin` au `PATH` (pour la commande `veka` dans un terminal).
 - Variable `VEKA_SDK` qui pointe vers `Veka\sdk` (pour CMake, Unreal, Unity).
 - Désinstallation : « Paramètres > Applications » ou le menu Démarrer. Elle retire les fichiers, l'association,
   le `PATH` et `VEKA_SDK`. Tes projets ne sont jamais touchés.
@@ -74,7 +73,7 @@ Tout est **dans** l'app :
 ```
 VekaEditor.app/Contents/
 ├─ MacOS/VekaEditor
-├─ Resources/bin/        veka-run, veka-mcp
+├─ Resources/bin/        veka
 ├─ Resources/sdk/        include/veka.h, lib/libveka.dylib, libveka.a, examples/c/
 └─ Info.plist            déclare le type « Projet Veka » (.veka, paquet) et l'ouvre avec l'éditeur
 ```
@@ -117,3 +116,8 @@ Dépend de la PR #38 (l'éditeur) : la PR 1 attend sa fusion, ou part de sa bran
   exemple `compteur`) + `veka.h` + bibliothèques + `lib/veka-static-libs.txt`. Workflow `package.yml` : à chaque PR,
   installation silencieuse, vérifications (fichiers, association, PATH, exemple CMake du SDK) et désinstallation
   sur Windows ; `.app` universelle, signature ad hoc et exemple du SDK sur macOS. Tag `v*` : Release GitHub.
+- PR 3 : une seule commande `veka` (crate `veka-run`, installée sous le nom `veka`) : `veka app.vk` /
+  `veka run app.vk`, `veka editor [MonApp.veka]`, `veka mcp [--root]`, `veka --version`, `veka help`.
+  `veka-run` et `veka-mcp` ne sont plus installés (le binaire `veka-mcp` disparaît ; son serveur est
+  `veka_mcp::serve`). SDK macOS : `libveka.dylib` non strippée (refusée par le linker d'Xcode 27 sinon) et
+  identifiée `@rpath/libveka.dylib`.

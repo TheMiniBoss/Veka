@@ -133,3 +133,8 @@ opt-level = 1
 opt-level = 1
 [profile.dev.package.veka-lang]
 opt-level = 1
+
+# macOS : strippée par rustc (`strip = "debuginfo"`, le défaut en release), `libveka.dylib` a une table des
+# chaînes mal alignée que le linker d'Xcode 27 refuse (« mis-aligned LINKEDIT string pool »). On la garde intacte.
+[profile.release.package.veka-ffi]
+strip = "none"

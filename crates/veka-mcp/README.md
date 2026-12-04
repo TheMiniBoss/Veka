@@ -1,4 +1,4 @@
-# veka-mcp
+# veka-mcp (`veka mcp`)
 
 Serveur MCP du langage `.vk`. Il permet à Claude (projets Unreal, AzOS, ou n'importe quel projet) de :
 
@@ -21,20 +21,23 @@ et demande un GPU (ou un adaptateur logiciel : lavapipe sous Linux, WARP sous Wi
 
 ## Brancher à Claude Code
 
-Compiler une fois : `cargo build --release -p veka-mcp`, puis dans le `.mcp.json` du projet :
+Le serveur est la sous-commande `veka mcp` de la commande `veka` (posée par l'installateur). Dans le `.mcp.json`
+du projet :
 
 ```json
 {
   "mcpServers": {
-    "veka": { "command": "C:/chemin/vers/Veka/target/release/veka-mcp.exe" }
+    "veka": { "command": "veka", "args": ["mcp"] }
   }
 }
 ```
 
-(macOS : `/chemin/vers/Veka/target/release/veka-mcp`.) Ou, sans compiler à l'avance :
-`"command": "cargo", "args": ["run", "-q", "--release", "-p", "veka-mcp", "--manifest-path", "/chemin/vers/Veka/Cargo.toml"]`.
+(macOS : `"command": "/Applications/VekaEditor.app/Contents/Resources/bin/veka"`.) Ou en une ligne :
+`claude mcp add veka -- veka mcp`.
 
-Ou en une ligne : `claude mcp add veka -- /chemin/vers/Veka/target/release/veka-mcp`.
+Depuis le dépôt, sans installateur : `cargo build --release -p veka-run` puis
+`target/release/veka-run mcp` (c'est la même commande, sous son nom de compilation), ou
+`"command": "cargo", "args": ["run", "-q", "--release", "-p", "veka-run", "--manifest-path", "/chemin/vers/Veka/Cargo.toml", "--", "mcp"]`.
 
 Le serveur parle sur l'entrée et la sortie standard (un message JSON-RPC par ligne). Les logiciels qui
 utilisent le même cœur (l'éditeur Veka) appellent directement le crate `veka-tooling`.
@@ -46,5 +49,5 @@ seulement des fichiers `.vk` ou `.veka` (pas de `..`, pas d'échappement par lie
 c'est le dossier où le serveur est lancé ; pour le choisir :
 
 ```sh
-claude mcp add veka -- /chemin/vers/Veka/target/release/veka-mcp --root /chemin/vers/MonProjet
+claude mcp add veka -- veka mcp --root /chemin/vers/MonProjet
 ```
