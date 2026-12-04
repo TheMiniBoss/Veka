@@ -147,7 +147,7 @@ fn coller_garde_les_retours_a_la_ligne() {
 }
 
 #[test]
-fn tab_sort_de_l_editeur() {
+fn tab_indente_dans_l_editeur() {
     let etat: Etat = Rc::new(Cell::new(None));
     let e = etat.clone();
     let mut s = Surface::new(component(move || {
@@ -161,10 +161,69 @@ fn tab_sort_de_l_editeur() {
     let c = cadre(&s);
     click(&mut s, c.center());
     type_text(&mut s, "a");
+    // Tab écrit un niveau de retrait et garde le focus (le '\t' qui suit, sous Windows, est ignoré).
     key(&mut s, KeyEquivalent::Tab, Modifiers::NONE);
     s.handle(InputEvent::Char('\t'));
     type_text(&mut s, "k");
-    assert_eq!(etat.get().unwrap().get(), "a");
+    assert_eq!(etat.get().unwrap().get(), "a    k");
+    // Tout sélectionner puis Maj+Tab : la ligne recule (rien à retirer ici), puis Tab l'avance.
+    key(&mut s, KeyEquivalent::Character('a'), Modifiers::COMMAND);
+    key(&mut s, KeyEquivalent::Tab, Modifiers::SHIFT);
+    assert_eq!(etat.get().unwrap().get(), "a    k");
+    // Fin du texte : ⌘↓ sur le Mac, Ctrl+Fin ailleurs.
+    if cfg!(target_os = "macos") {
+        key(&mut s, KeyEquivalent::ArrowDown, Modifiers::META);
+    } else {
+        key(&mut s, KeyEquivalent::End, Modifiers::CONTROL);
+    }
+    type_text(&mut s, "\nb");
+    key(&mut s, KeyEquivalent::Character('a'), Modifiers::COMMAND);
+    key(&mut s, KeyEquivalent::Tab, Modifiers::NONE);
+    assert_eq!(etat.get().unwrap().get(), "    a    k\n    b");
+    key(&mut s, KeyEquivalent::Tab, Modifiers::SHIFT);
+    assert_eq!(etat.get().unwrap().get(), "a    k\nb");
+    // ⌘Z annule l'indentation d'un coup.
+    key(&mut s, KeyEquivalent::Character('z'), Modifiers::COMMAND);
+    assert_eq!(etat.get().unwrap().get(), "    a    k\n    b");
+}
+
+#[test]
+fn tab_sort_d_un_editeur_en_lecture_seule() {
+    let etat: Etat = Rc::new(Cell::new(None));
+    let e = etat.clone();
+    let mut s = Surface::new(component(move || {
+        let notes = State::new("a".to_string());
+        let nom = State::new(String::new());
+        e.set(Some(nom));
+        VStack![TextEditor(notes).read_only(true).frame(200, 100), TextField("Nom", nom)]
+    }));
+    s.resize(Size::new(300.0, 300.0), 1.0);
+    s.frame();
+    let c = cadre(&s);
+    click(&mut s, c.center());
+    key(&mut s, KeyEquivalent::Tab, Modifiers::NONE);
+    type_text(&mut s, "k");
+    assert_eq!(etat.get().unwrap().get(), "k");
+}
+
+#[test]
+fn le_code_s_indente_tout_seul() {
+    let etat: Etat = Rc::new(Cell::new(None));
+    let e = etat.clone();
+    let mut s = Surface::new(component(move || {
+        let code = State::new(String::new());
+        e.set(Some(code));
+        VStack![TextEditor(code).code_highlighting(CodeSyntax::Vk).frame(300, 200), Spacer()]
+    }));
+    s.resize(Size::new(400.0, 400.0), 1.0);
+    s.frame();
+    let c = cadre(&s);
+    click(&mut s, c.center());
+    type_text(&mut s, "view App {\nVStack {\nText(\"a\")\n}\n}");
+    assert_eq!(
+        etat.get().unwrap().get(),
+        "view App {\n    VStack {\n        Text(\"a\")\n    }\n}"
+    );
 }
 
 #[test]
