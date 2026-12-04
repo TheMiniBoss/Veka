@@ -2527,6 +2527,7 @@ pub(crate) fn check(module: &Module, schema: &Schema) -> Vec<Diagnostic> {
             check_stmt(s, module, schema, &mut out);
         }
     }
+    out.extend(crate::typecheck::check(module, schema));
     out
 }
 

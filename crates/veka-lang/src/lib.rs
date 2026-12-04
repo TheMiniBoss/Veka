@@ -26,6 +26,7 @@ mod lexer;
 mod parser;
 mod printer;
 mod program;
+mod typecheck;
 mod value;
 
 pub use ast::Span;

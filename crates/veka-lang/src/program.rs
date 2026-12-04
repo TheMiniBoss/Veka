@@ -23,7 +23,7 @@ pub(crate) fn report(d: Diagnostic) {
 
 /// Le préfixe des vues cachées qui portent le contenu des `window` (une espace : aucun nom du
 /// fichier ne peut le porter).
-const WINDOW_VIEW: &str = "window ";
+pub(crate) const WINDOW_VIEW: &str = "window ";
 
 /// Les réglages d'une `window`, évalués : `(nom, valeur)` dans l'ordre d'écriture.
 pub type WindowArgs = Vec<(Option<String>, Val)>;
