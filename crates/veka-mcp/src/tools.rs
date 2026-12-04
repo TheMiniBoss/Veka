@@ -1,0 +1,209 @@
+use crate::base64;
+use serde_json::{Value, json};
+use std::path::{Path, PathBuf};
+use veka_tooling::{
+    ChildrenInfo, ComponentInfo, ComponentKind, ParamValue, Problem, RenderError, RenderOptions, Severity,
+};
+
+pub fn definitions() -> Value {
+    let source_or_path = json!({
+        "path": { "type": "string", "description": "Chemin d'un fichier .vk (ses imports sont lus depuis son dossier)." },
+        "source": { "type": "string", "description": "Texte .vk, à la place de `path`." },
+        "base_dir": { "type": "string", "description": "Avec `source` : dossier où chercher les imports." }
+    });
+    json!([
+        {
+            "name": "list_components",
+            "description": "Liste les composants (vues) et modificateurs de Veka avec leurs paramètres. Filtres facultatifs : `kind` (view ou modifier) et `query` (texte dans le nom).",
+            "inputSchema": { "type": "object", "properties": {
+                "kind": { "type": "string", "enum": ["view", "modifier"] },
+                "query": { "type": "string" }
+            } }
+        },
+        {
+            "name": "describe_component",
+            "description": "Décrit un composant ou un modificateur : doc, enfants acceptés, paramètres (type, valeurs possibles, obligatoire).",
+            "inputSchema": { "type": "object", "properties": { "name": { "type": "string" } }, "required": ["name"] }
+        },
+        {
+            "name": "check_vk",
+            "description": "Vérifie un fichier .vk : erreurs de syntaxe, composant ou paramètre inconnu, imports, avec ligne et colonne.",
+            "inputSchema": { "type": "object", "properties": source_or_path }
+        },
+        {
+            "name": "render_vk",
+            "description": "Génère une capture PNG d'une vue d'un fichier .vk, sans fenêtre (demande un GPU, même logiciel).",
+            "inputSchema": { "type": "object", "properties": {
+                "path": source_or_path["path"], "source": source_or_path["source"], "base_dir": source_or_path["base_dir"],
+                "view": { "type": "string", "description": "Nom de la vue ; par défaut la première du fichier." },
+                "width": { "type": "integer", "description": "Largeur en points (800 par défaut)." },
+                "height": { "type": "integer", "description": "Hauteur en points (600 par défaut)." },
+                "scale": { "type": "number", "description": "Échelle d'affichage (1 par défaut, 2 pour Retina)." },
+                "dark": { "type": "boolean", "description": "Mode sombre." },
+                "time": { "type": "number", "description": "Instant de l'animation, en secondes." },
+                "params": { "type": "object", "description": "Valeurs des @Param de la vue (booléens, nombres, textes)." }
+            } }
+        }
+    ])
+}
+
+/// `None` si l'outil n'existe pas ; sinon le résultat MCP (une erreur d'outil porte `isError`).
+pub fn call(name: &str, args: &Value) -> Option<Value> {
+    let outcome = match name {
+        "list_components" => Ok(list_components(args)),
+        "describe_component" => describe_component(args),
+        "check_vk" => check_vk(args),
+        "render_vk" => render_vk(args),
+        _ => return None,
+    };
+    Some(match outcome {
+        Ok(content) => json!({ "content": content, "isError": false }),
+        Err(message) => json!({ "content": [text(&message)], "isError": true }),
+    })
+}
+
+fn text(s: &str) -> Value {
+    json!({ "type": "text", "text": s })
+}
+
+fn kind_name(k: ComponentKind) -> &'static str {
+    match k {
+        ComponentKind::View => "view",
+        ComponentKind::Modifier => "modifier",
+    }
+}
+
+fn component_json(c: &ComponentInfo) -> Value {
+    json!({
+        "name": c.name,
+        "kind": kind_name(c.kind),
+        "children": match c.children { ChildrenInfo::None => "none", ChildrenInfo::One => "one", ChildrenInfo::Many => "many" },
+        "doc": c.doc,
+        "params": c.params.iter().map(|p| {
+            let mut v = json!({ "name": p.name, "type": p.ty, "required": p.required, "doc": p.doc });
+            if !p.values.is_empty() { v["values"] = json!(p.values); }
+            v
+        }).collect::<Vec<_>>(),
+    })
+}
+
+fn list_components(args: &Value) -> Vec<Value> {
+    let kind = args.get("kind").and_then(Value::as_str);
+    let query = args.get("query").and_then(Value::as_str).map(str::to_lowercase);
+    let list: Vec<Value> = veka_tooling::components()
+        .iter()
+        .filter(|c| kind.is_none_or(|k| k == kind_name(c.kind)))
+        .filter(|c| query.as_ref().is_none_or(|q| c.name.to_lowercase().contains(q)))
+        .map(component_json)
+        .collect();
+    vec![text(&serde_json::to_string_pretty(&list).unwrap_or_default())]
+}
+
+fn describe_component(args: &Value) -> Result<Vec<Value>, String> {
+    let name = args
+        .get("name")
+        .and_then(Value::as_str)
+        .ok_or("paramètre `name` manquant")?;
+    match veka_tooling::component(name) {
+        Some(c) => Ok(vec![text(
+            &serde_json::to_string_pretty(&component_json(&c)).unwrap_or_default(),
+        )]),
+        None => Err(format!("composant inconnu : `{name}`")),
+    }
+}
+
+/// Le texte, le dossier des imports et le chemin d'origine.
+fn input(args: &Value) -> Result<(String, PathBuf), String> {
+    if let Some(path) = args.get("path").and_then(Value::as_str) {
+        let p = Path::new(path);
+        let src = std::fs::read_to_string(p).map_err(|e| format!("{path} : {e}"))?;
+        Ok((src, p.parent().map(Path::to_path_buf).unwrap_or_default()))
+    } else if let Some(src) = args.get("source").and_then(Value::as_str) {
+        let dir = args.get("base_dir").and_then(Value::as_str).unwrap_or("");
+        Ok((src.to_string(), PathBuf::from(dir)))
+    } else {
+        Err("donne `path` ou `source`".into())
+    }
+}
+
+fn loader(dir: PathBuf) -> impl Fn(&str) -> Result<String, String> + 'static {
+    move |rel| {
+        let p = dir.join(rel);
+        std::fs::read_to_string(&p).map_err(|e| format!("{} : {e}", p.display()))
+    }
+}
+
+fn problems_json(problems: &[Problem]) -> Value {
+    json!(
+        problems
+            .iter()
+            .map(|p| json!({
+                "severity": if p.severity == Severity::Error { "error" } else { "warning" },
+                "line": p.line, "col": p.col, "message": p.message,
+            }))
+            .collect::<Vec<_>>()
+    )
+}
+
+fn check_vk(args: &Value) -> Result<Vec<Value>, String> {
+    let (src, dir) = input(args)?;
+    let problems = veka_tooling::check(&src, loader(dir));
+    let errors = problems.iter().filter(|p| p.severity == Severity::Error).count();
+    let report = json!({ "ok": errors == 0, "errors": errors, "problems": problems_json(&problems) });
+    Ok(vec![text(
+        &serde_json::to_string_pretty(&report).unwrap_or_default(),
+    )])
+}
+
+fn render_vk(args: &Value) -> Result<Vec<Value>, String> {
+    let (src, dir) = input(args)?;
+    let mut options = RenderOptions::default();
+    if let Some(w) = args.get("width").and_then(Value::as_u64) {
+        options.width = w.min(u32::MAX as u64) as u32;
+    }
+    if let Some(h) = args.get("height").and_then(Value::as_u64) {
+        options.height = h.min(u32::MAX as u64) as u32;
+    }
+    if let Some(s) = args.get("scale").and_then(Value::as_f64) {
+        options.scale = s as f32;
+    }
+    options.dark = args.get("dark").and_then(Value::as_bool).unwrap_or(false);
+    options.time = args.get("time").and_then(Value::as_f64).unwrap_or(0.0);
+    if let Some(Value::Object(map)) = args.get("params") {
+        for (k, v) in map {
+            let value = match v {
+                Value::Bool(b) => ParamValue::Bool(*b),
+                Value::Number(n) => ParamValue::Number(n.as_f64().unwrap_or(0.0)),
+                Value::String(s) => ParamValue::Text(s.clone()),
+                _ => return Err(format!("param `{k}` : booléen, nombre ou texte attendu")),
+            };
+            options.params.push((k.clone(), value));
+        }
+    }
+    let view = match args.get("view").and_then(Value::as_str) {
+        Some(v) => v.to_string(),
+        None => first_view(&src).ok_or("le fichier n'a aucune vue (`view Nom { … }`)")?,
+    };
+    let png = veka_tooling::render_png(&src, loader(dir), &view, &options)
+        .map_err(|e: RenderError| e.to_string())?;
+    Ok(vec![
+        json!({ "type": "image", "data": base64::encode(&png), "mimeType": "image/png" }),
+        text(&format!(
+            "Vue `{view}`, {}×{} points, échelle {}, {}.",
+            options.width,
+            options.height,
+            options.scale,
+            if options.dark { "sombre" } else { "clair" }
+        )),
+    ])
+}
+
+/// La première vue déclarée du texte.
+fn first_view(src: &str) -> Option<String> {
+    let rest = src.split("view ").nth(1)?;
+    let name: String = rest
+        .chars()
+        .take_while(|c| c.is_alphanumeric() || *c == '_')
+        .collect();
+    (!name.is_empty()).then_some(name)
+}

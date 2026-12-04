@@ -1438,6 +1438,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "veka-mcp"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "veka-tooling",
+]
+
+[[package]]
 name = "veka-platform"
 version = "0.1.0"
 dependencies = [
