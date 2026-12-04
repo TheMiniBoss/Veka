@@ -4,7 +4,10 @@
 //! dans le même ordre : Veka retrouve les états par ordre d'appel. `setup` est rappelée avant chaque
 //! `body`, et renvoie alors les mêmes états.
 
+use veka_foundation::Color;
 use veka_ui::State;
+
+use crate::value::VekaColor;
 
 use crate::{VekaContext, guard};
 
@@ -76,6 +79,43 @@ pub extern "C" fn veka_state_get_bool(_cx: *mut VekaContext, s: *mut VekaState) 
 pub extern "C" fn veka_state_set_bool(_cx: *mut VekaContext, s: *mut VekaState, value: bool) {
     guard((), || {
         state::<bool>(s)?.set(value);
+        Ok(())
+    })
+}
+
+/// Crée un état couleur (la première fois) ou retrouve le même (les fois suivantes).
+#[unsafe(no_mangle)]
+pub extern "C" fn veka_state_new_color(_cx: *mut VekaContext, initial: VekaColor) -> *mut VekaState {
+    guard(std::ptr::null_mut(), || {
+        Ok(handle(State::new(Color::from(initial))))
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn veka_state_get_color(_cx: *mut VekaContext, s: *mut VekaState) -> VekaColor {
+    guard(
+        VekaColor {
+            r: 0.0,
+            g: 0.0,
+            b: 0.0,
+            a: 1.0,
+        },
+        || {
+            let c = state::<Color>(s)?.get();
+            Ok(VekaColor {
+                r: c.r,
+                g: c.g,
+                b: c.b,
+                a: c.a,
+            })
+        },
+    )
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn veka_state_set_color(_cx: *mut VekaContext, s: *mut VekaState, value: VekaColor) {
+    guard((), || {
+        state::<Color>(s)?.set(Color::from(value));
         Ok(())
     })
 }

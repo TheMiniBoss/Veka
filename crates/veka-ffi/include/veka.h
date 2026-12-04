@@ -1178,6 +1178,12 @@ struct VekaElement *veka_on_cursor_change(struct VekaElement *element,
                                           VekaCursorFn callback,
                                           void *user);
 
+// Un sélecteur de couleur : un libellé et une pastille qui ouvre des couleurs toutes faites et les curseurs
+// R, V, B. `selection` est un état couleur (`veka_state_new_color`) ; `with_opacity` ajoute le curseur d'opacité.
+struct VekaElement *veka_color_picker(const char *title,
+                                      struct VekaState *selection,
+                                      bool with_opacity);
+
 // Des panneaux côte à côte, séparés par des poignées que l'on glisse. Les `count` éléments sont
 // consommés. `.frame(minWidth:…)` (par `veka_modifier`) règle chaque panneau.
 struct VekaElement *veka_hsplit_view(struct VekaElement *const *items,
@@ -1242,6 +1248,13 @@ struct VekaState *veka_state_new_bool(struct VekaContext *_cx, bool initial);
 bool veka_state_get_bool(struct VekaContext *_cx, struct VekaState *s);
 
 void veka_state_set_bool(struct VekaContext *_cx, struct VekaState *s, bool value);
+
+// Crée un état couleur (la première fois) ou retrouve le même (les fois suivantes).
+struct VekaState *veka_state_new_color(struct VekaContext *_cx, struct VekaColor initial);
+
+struct VekaColor veka_state_get_color(struct VekaContext *_cx, struct VekaState *s);
+
+void veka_state_set_color(struct VekaContext *_cx, struct VekaState *s, struct VekaColor value);
 
 // Couleur opaque.
 struct VekaColor veka_rgb(float r, float g, float b);
