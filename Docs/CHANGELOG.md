@@ -2,6 +2,11 @@
 
 Le plus récent en premier.
 
+## Fermeture de fenêtre et `replacing`
+- `.onCloseRequest { … }` (Rust : `.on_close_request(f)`) : appelé quand l'utilisateur veut fermer la fenêtre (croix, ⌘W, ⌘Q, Alt+F4). La fenêtre reste ouverte ; `dismissWindow()` la ferme pour de bon, sans redemander. Exemple : une feuille « Enregistrer / Ne pas enregistrer / Annuler ».
+- Changement : `dismissWindow()` ferme directement la fenêtre (sans passer par `.onCloseRequest`). Le bouton de fermeture de `TitleBar` passe par `.onCloseRequest`.
+- `"texte".replacing("a", with: "b")` comme en Swift.
+
 ## La commande `veka`
 - Une seule commande : `veka app.vk` (ou `veka run app.vk`), `veka editor [MonApp.veka]`, `veka mcp [--root]`,
   `veka --version`, `veka help`. Les installateurs posent `veka` (Windows : `Veka\bin\veka.exe`, dans le `PATH` ;

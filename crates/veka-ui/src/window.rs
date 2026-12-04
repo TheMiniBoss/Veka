@@ -43,6 +43,7 @@ pub enum WindowRequest {
 }
 
 thread_local! {
+    static FORCE_CLOSE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     static REQUESTS: RefCell<Vec<WindowRequest>> = const { RefCell::new(Vec::new()) };
 }
 
@@ -52,9 +53,14 @@ pub fn open_window(id: impl Into<String>) {
     REQUESTS.with(|r| r.borrow_mut().push(WindowRequest::Open(id.into())));
 }
 
-/// Ferme la fenêtre de la vue en cours, comme `dismissWindow()` de SwiftUI.
+/// Ferme la fenêtre de la vue en cours, comme `dismissWindow()` de SwiftUI. Sans passer par
+/// `.on_close_request` : c'est l'appel qui confirme la fermeture.
 pub fn dismiss_window() {
-    perform_window_action(WindowAction::Close);
+    FORCE_CLOSE.with(|f| f.set(true));
+}
+
+pub(crate) fn take_force_close() -> bool {
+    FORCE_CLOSE.with(|f| f.replace(false))
 }
 
 /// Ferme la fenêtre déclarée sous le nom `id`, si elle est ouverte (`dismissWindow(id:)`).
