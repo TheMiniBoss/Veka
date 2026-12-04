@@ -47,3 +47,12 @@ qui s'appuie sur `veka-project`.
 4. Ressources, couleurs et accent, icône.
 5. Export Windows et macOS.
 6. Doc intégrée, projet modèle, associations `.veka` (registre Windows, paquet macOS).
+
+## État
+- PR 1 (#34) : format `.veka` (`veka-project`).
+- PR 2 : fichiers et chemins dans `.vk`. Chemins purs dans le cœur (`joinPath`, `fileName`, `fileStem`,
+  `fileExtension`, `parentPath`) ; fonctions système fournies par l'hôte (trait `System` de `veka-lang`,
+  implémenté par `veka-system::FsSystem`) : `readFile`, `writeFile`, `listDir` (→ `name`, `path`, `isDir`),
+  `createDir`, `removePath`, `renamePath`, `fileExists`, `isDirectory`, `fileSize`. Sans hôte, l'appel donne une
+  erreur claire. `openFileDialog`, `saveFileDialog` et `chooseFolderDialog` sont réservées (code par plateforme).
+  Surveillance de dossier : plus tard, avec le rechargement par événements du système.

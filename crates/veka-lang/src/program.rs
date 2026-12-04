@@ -229,6 +229,12 @@ impl Program {
         self.inner.live.borrow_mut().extend(keep);
     }
 
+    /// Les fonctions système (`readFile`, `listDir`…) ; sans cela, les appeler est une erreur claire.
+    pub fn set_system(&self, system: Rc<dyn crate::System>) {
+        *self.inner.host.system.borrow_mut() = Some(system);
+        self.refresh();
+    }
+
     /// Les données de l'hôte, lues par `model` dans le fichier. Les vues affichées sont ré-évaluées.
     pub fn set_model(&self, model: Val) {
         *self.inner.host.model.borrow_mut() = model;

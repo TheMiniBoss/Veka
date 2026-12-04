@@ -361,6 +361,8 @@ impl App {
                 vec![format!("{} : {e}", path.display())],
             ),
         };
+        // Fichiers et dossiers pour le `.vk` (`readFile`, `listDir`…).
+        program.set_system(std::rc::Rc::new(veka_system::FsSystem));
         let banner = Banner::default();
         banner.set(errors);
         let root = {
