@@ -1983,6 +1983,7 @@ const BUILTINS: &[&str] = &[
     "openFileDialog",
     "saveFileDialog",
     "chooseFolderDialog",
+    "launchFiles",
     "openProject",
     "createProject",
 ];
@@ -2001,6 +2002,7 @@ pub(crate) const SYSTEM_FNS: &[&str] = &[
     "openFileDialog",
     "saveFileDialog",
     "chooseFolderDialog",
+    "launchFiles",
     "openProject",
     "createProject",
 ];

@@ -74,6 +74,9 @@ pub struct App {
     windows: Vec<(WindowDesc, Element)>,
     groups: Vec<Group>,
     files: Vec<VkFile>,
+    /// Tous les programmes `.vk` (fichiers et sources embarquées), relus quand `launchFiles()` change.
+    programs: Vec<Program>,
+    launch_files: veka_system::LaunchFiles,
     hot_reload: bool,
     backdrop_quality: BackdropQuality,
 }
@@ -84,6 +87,8 @@ impl Default for App {
             windows: Vec::new(),
             groups: Vec::new(),
             files: Vec::new(),
+            programs: Vec::new(),
+            launch_files: Rc::default(),
             hot_reload: cfg!(debug_assertions),
             backdrop_quality: BackdropQuality::High,
         }
@@ -249,6 +254,11 @@ fn vk_window_desc(id: &str, args: &[(Option<String>, Val)]) -> Result<WindowDesc
     Ok(desc)
 }
 
+/// Un chemin avec des `/`, comme les autres chemins du `.vk`.
+fn slash(p: &std::path::Path) -> String {
+    p.to_string_lossy().replace('\\', "/")
+}
+
 fn messages(errors: &[Diagnostic]) -> Vec<String> {
     errors
         .iter()
@@ -361,15 +371,7 @@ impl App {
                 vec![format!("{} : {e}", path.display())],
             ),
         };
-        // Fichiers et dossiers pour le `.vk` (`readFile`, `listDir`…).
-        program.set_system(std::rc::Rc::new(system()));
-        let banner = Banner::default();
-        banner.set(errors);
-        let root = {
-            let (program, view) = (program.clone(), view.to_string());
-            banner.wrap(move || program.view(&view))
-        };
-        self.windows.push((desc, root));
+        let banner = self.add_vk_window(desc, &program, errors, view);
         let file = VkFile {
             path,
             program,
@@ -380,6 +382,48 @@ impl App {
         let program = file.program.clone();
         self.files.push(file);
         program
+    }
+
+    /// Ajoute une fenêtre qui affiche la vue `view` d'un `.vk` embarqué dans l'exécutable
+    /// (`include_str!`) : rien à lire sur le disque, pas de rechargement à chaud, pas d'`import`.
+    /// Rend le [`Program`], comme [`window_vk_program`](Self::window_vk_program).
+    pub fn window_vk_source(&mut self, desc: WindowDesc, source: &str, view: &str) -> Program {
+        let loader = |p: &str| Err(format!("`import \"{p}\"` : impossible dans un .vk embarqué"));
+        let program = Program::with_loader(source, veka_ui::schema::Schema::builtin(), loader);
+        let errors = messages(&program.errors());
+        self.add_vk_window(desc, &program, errors, view);
+        program
+    }
+
+    /// Les fichiers que le système demande d'ouvrir au lancement (les arguments de la ligne de
+    /// commande, sur Windows) : rendus par `launchFiles()` dans le `.vk`. Sur macOS, ceux du Finder
+    /// arrivent par événement et s'ajoutent à la liste, même pendant que l'app tourne.
+    pub fn launch_files(self, paths: impl IntoIterator<Item = impl Into<PathBuf>>) -> Self {
+        self.launch_files
+            .borrow_mut()
+            .extend(paths.into_iter().map(|p| slash(&p.into())));
+        self
+    }
+
+    /// Branche les fonctions système et la fenêtre d'un programme `.vk` ; rend son bandeau d'erreurs.
+    fn add_vk_window(
+        &mut self,
+        desc: WindowDesc,
+        program: &Program,
+        errors: Vec<String>,
+        view: &str,
+    ) -> Banner {
+        // Fichiers et dossiers pour le `.vk` (`readFile`, `listDir`…).
+        program.set_system(Rc::new(system().with_launch_files(self.launch_files.clone())));
+        let banner = Banner::default();
+        banner.set(errors);
+        let root = {
+            let (program, view) = (program.clone(), view.to_string());
+            banner.wrap(move || program.view(&view))
+        };
+        self.windows.push((desc, root));
+        self.programs.push(program.clone());
+        banner
     }
 
     /// Relit les fichiers `.vk` quand ils changent. Par défaut : oui en debug, non en release.
@@ -420,6 +464,8 @@ impl App {
             error: None,
             exit_after_first_frame,
             backdrop_quality: self.backdrop_quality,
+            programs: self.programs,
+            launch_files: self.launch_files,
             watch: Watch {
                 files: self.files,
                 changed: Vec::new(),
@@ -578,6 +624,8 @@ struct Host {
     error: Option<AppError>,
     exit_after_first_frame: bool,
     backdrop_quality: BackdropQuality,
+    programs: Vec<Program>,
+    launch_files: veka_system::LaunchFiles,
     watch: Watch,
 }
 
@@ -837,6 +885,20 @@ impl Host {
                     ctx.exit();
                 }
                 self.watch.start(ctx);
+            }
+            PlatformEvent::OpenFiles { paths } => {
+                self.launch_files
+                    .borrow_mut()
+                    .extend(paths.iter().map(|p| slash(p)));
+                // `launchFiles()` a changé : les vues sont ré-évaluées.
+                for p in &self.programs {
+                    p.set_model(p.model());
+                }
+                for (&id, w) in self.windows.iter() {
+                    if w.surface.needs_frame() {
+                        ctx.window(id).request_redraw();
+                    }
+                }
             }
             PlatformEvent::Wake => {
                 self.watch.reload();

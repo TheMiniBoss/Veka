@@ -162,6 +162,20 @@ jobs:
         env:
           VEKA_EXIT_AFTER_FIRST_FRAME: "1"
         run: build/c/Debug/controles.exe
+      - name: VekaEditor.exe (une image puis fermeture, un .veka en argument)
+        if: matrix.os == 'windows-latest'
+        env:
+          VEKA_EXIT_AFTER_FIRST_FRAME: "1"
+        run: |
+          cargo build -p veka-editor
+          target/debug/VekaEditor.exe
+          target/debug/VekaEditor.exe C:/inexistant/MonApp.veka
+      - name: VekaEditor.app (paquet macOS)
+        if: matrix.os == 'macos-latest'
+        run: |
+          cargo xtask bundle
+          plutil -lint target/package/VekaEditor.app/Contents/Info.plist
+          codesign --verify --verbose target/package/VekaEditor.app
 
   core:
     name: Cœur sans OS + WebAssembly

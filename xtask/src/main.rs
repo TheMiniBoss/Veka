@@ -4,8 +4,12 @@
 //!   pour WebAssembly (règle n° 1 de `Docs/VEKA_ETAPE1.md` §3).
 //! - `header` : régénère `crates/veka-ffi/include/veka.h` avec cbindgen.
 //! - `header --check` : échoue si `veka.h` n'est pas à jour (CI).
+//! - `bundle [--universal]` (macOS) : `target/package/VekaEditor.app`, l'éditeur en app.
 
+use std::path::PathBuf;
 use std::process::{Command, ExitCode};
+
+mod bundle;
 
 /// Les crates du cœur : elles ne doivent jamais voir l'OS.
 const CORE: &[&str] = &[
@@ -42,8 +46,9 @@ fn main() -> ExitCode {
     match std::env::args().nth(1).as_deref() {
         Some("check-core") => check_core(),
         Some("header") => header(std::env::args().nth(2).as_deref() == Some("--check")),
+        Some("bundle") => bundle::bundle(&std::env::args().skip(2).collect::<Vec<_>>()),
         _ => {
-            eprintln!("usage : cargo xtask check-core | header [--check]");
+            eprintln!("usage : cargo xtask check-core | header [--check] | bundle [--universal]");
             ExitCode::FAILURE
         }
     }
@@ -51,6 +56,14 @@ fn main() -> ExitCode {
 
 fn cargo() -> Command {
     Command::new(std::env::var("CARGO").unwrap_or_else(|_| "cargo".into()))
+}
+
+/// La racine du dépôt.
+fn root() -> PathBuf {
+    std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .expect("racine du dépôt")
+        .to_path_buf()
 }
 
 fn check_core() -> ExitCode {

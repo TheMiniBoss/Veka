@@ -16,6 +16,13 @@
 //! let cible = saveFileDialog("Sans titre.vk", ["vk"])
 //! let dossier = chooseFolderDialog()
 //! ```
+//!
+//! Les fichiers que le système a demandé à l'app d'ouvrir (double-clic sur un `.veka`), du plus ancien au
+//! plus récent ; la liste grandit si macOS en envoie d'autres pendant que l'app tourne :
+//!
+//! ```text
+//! let fichiers = launchFiles()   // ["C:/Projets/MonApp/MonApp.veka"]
+//! ```
 
 use std::fs;
 use std::path::PathBuf;
@@ -35,7 +42,11 @@ pub trait Dialogs {
 #[derive(Clone, Default)]
 pub struct FsSystem {
     dialogs: Option<Rc<dyn Dialogs>>,
+    launch_files: LaunchFiles,
 }
+
+/// La liste partagée des fichiers à ouvrir (`launchFiles()`), remplie par l'hôte.
+pub type LaunchFiles = Rc<std::cell::RefCell<Vec<String>>>;
 
 impl std::fmt::Debug for FsSystem {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -53,7 +64,14 @@ impl FsSystem {
     pub fn with_dialogs(dialogs: Rc<dyn Dialogs>) -> Self {
         Self {
             dialogs: Some(dialogs),
+            ..Self::default()
         }
+    }
+
+    /// Les fichiers rendus par `launchFiles()` : l'hôte garde la liste et peut la compléter.
+    pub fn with_launch_files(mut self, files: LaunchFiles) -> Self {
+        self.launch_files = files;
+        self
     }
 }
 
@@ -148,6 +166,12 @@ impl System for FsSystem {
     fn call(&self, name: &str, args: &[Val]) -> Option<Result<Val, String>> {
         if let Some(r) = project_fn(name, args) {
             return Some(r);
+        }
+        if name == "launchFiles" {
+            let files = self.launch_files.borrow();
+            return Some(Ok(Val::from(
+                files.iter().map(|f| Val::from(f.as_str())).collect::<Vec<_>>(),
+            )));
         }
         const KNOWN: [&str; 11] = [
             "readFile",
@@ -355,6 +379,25 @@ mod tests {
         assert!(Program::take_runtime_error().is_none());
         assert_eq!(fs::read_to_string(d.join("x.txt")).unwrap(), "ok");
         let _ = fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn launch_files_follow_the_host_list() {
+        let files: LaunchFiles = Rc::default();
+        let sys = FsSystem::new().with_launch_files(files.clone());
+        let count = |sys: &FsSystem| {
+            sys.call("launchFiles", &[])
+                .unwrap()
+                .unwrap()
+                .items()
+                .unwrap()
+                .len()
+        };
+        assert_eq!(count(&sys), 0);
+        files.borrow_mut().push("/Projets/MonApp.veka".into());
+        let list = sys.call("launchFiles", &[]).unwrap().unwrap();
+        assert_eq!(list.index(0).unwrap().to_string(), "/Projets/MonApp.veka");
+        assert_eq!(count(&sys), 1);
     }
 
     /// Des dialogues factices : ils notent ce qu'on leur demande et rendent une réponse fixe.
