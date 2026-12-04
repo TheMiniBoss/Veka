@@ -148,3 +148,77 @@ fn pas_de_faux_positifs() {
     let src = "view A {\n    @Param var titre = \"Salut\"\n    @State var items = [1, 2, 3]\n    let total = 3\n    VStack(spacing: 8) {\n        Text(titre).font(.title).padding(total)\n        ForEach(items) { item in\n            Text(\"\\(item)\")\n        }\n        Button(\"Ok\") { items = [] }\n    }\n    .padding(8, 4)\n}\n";
     assert_eq!(messages(src), Vec::<String>::new());
 }
+
+/// Le texte où `|` marque le curseur : (texte sans `|`, ligne, colonne).
+fn curseur(src: &str) -> (String, u32, u32) {
+    let i = src.find('|').expect("un curseur `|`");
+    let before = &src[..i];
+    let line = before.matches('\n').count() as u32 + 1;
+    let col = before.rsplit('\n').next().unwrap().chars().count() as u32 + 1;
+    (src.replacen('|', "", 1), line, col)
+}
+
+fn propositions(src: &str) -> (u32, Vec<String>) {
+    let (t, l, c) = curseur(src);
+    let r = complete(&t, l, c, sans_import);
+    (r.start_col, r.items.into_iter().map(|i| i.label).collect())
+}
+
+#[test]
+fn complete_les_vues_en_debut_de_ligne() {
+    let (start, v) = propositions("view A {\n    Tex|\n}\n");
+    assert_eq!(start, 5);
+    assert_eq!(v.first().map(String::as_str), Some("Text"), "{v:?}");
+    assert!(v.iter().all(|n| n.to_lowercase().contains("tex")));
+}
+
+#[test]
+fn complete_les_modificateurs() {
+    let (_, v) = propositions("view A {\n    Text(\"a\")\n        .pad|\n}\n");
+    assert_eq!(v.first().map(String::as_str), Some("padding"), "{v:?}");
+    let (_, v) = propositions("view A {\n    Text(\"a\").|\n}\n");
+    assert!(
+        v.contains(&"font".to_string()) && v.contains(&"padding".to_string()),
+        "{v:?}"
+    );
+}
+
+#[test]
+fn complete_les_parametres_et_valeurs() {
+    let (_, v) = propositions("view A {\n    VStack(|) { }\n}\n");
+    assert!(v.contains(&"spacing".to_string()), "{v:?}");
+    // Un libellé déjà donné n'est pas reproposé.
+    let (_, v) = propositions("view A {\n    VStack(spacing: 8, |) { }\n}\n");
+    assert!(!v.contains(&"spacing".to_string()), "{v:?}");
+    let (_, v) = propositions("view A {\n    Text(\"a\").font(.ti|)\n}\n");
+    assert!(v.contains(&"title".to_string()), "{v:?}");
+}
+
+#[test]
+fn complete_les_variables_et_les_mots_du_haut() {
+    let (_, v) = propositions(
+        "view A {\n    @State var compteur = 0\n    Text(\"\\(c\")\n    Button(\"x\", comp|)\n}\n",
+    );
+    assert!(v.contains(&"compteur".to_string()), "{v:?}");
+    let (_, v) = propositions("vi|");
+    assert_eq!(v, ["view"]);
+    let (_, v) = propositions("view A {\n    @St|\n}\n");
+    assert_eq!(v, ["State"]);
+}
+
+#[test]
+fn rien_dans_un_texte_ou_un_commentaire() {
+    assert!(propositions("view A {\n    Text(\"Tex|\")\n}\n").1.is_empty());
+    assert!(propositions("view A {\n    // Tex|\n}\n").1.is_empty());
+}
+
+#[test]
+fn survol() {
+    let src = "view A {\n    Text(\"a\").padding(8)\n}\n";
+    let h = hover(src, 2, 6, sans_import).expect("Text");
+    assert!(h.text.contains("**Text**"), "{}", h.text);
+    assert_eq!((h.start_col, h.end_col), (5, 9));
+    let h = hover(src, 2, 17, sans_import).expect("padding");
+    assert!(h.text.contains(".padding"), "{}", h.text);
+    assert!(hover(src, 2, 1, sans_import).is_none());
+}

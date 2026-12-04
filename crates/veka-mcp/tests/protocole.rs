@@ -27,8 +27,13 @@ fn initialize_et_liste() {
             "list_components",
             "describe_component",
             "check_vk",
+            "complete_vk",
+            "hover_vk",
             "check_project",
             "list_project_files",
+            "edit_vk",
+            "write_vk",
+            "create_project_file",
             "render_vk"
         ]
     );
@@ -136,5 +141,68 @@ fn projet() {
             .as_bool()
             .unwrap()
     );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn completion_et_survol() {
+    let src = "view A {\n    Tex\n}\n";
+    let r = call("complete_vk", json!({ "source": src, "line": 2, "col": 8 }));
+    let liste: Value = serde_json::from_str(&texte(&r)).unwrap();
+    assert_eq!(liste["start_col"], 5);
+    assert_eq!(liste["items"][0]["label"], "Text");
+    let r = call(
+        "hover_vk",
+        json!({ "source": "view A { Text(\"a\") }", "line": 1, "col": 11 }),
+    );
+    assert!(texte(&r).contains("Text"));
+    assert!(
+        call("complete_vk", json!({ "source": src }))["isError"]
+            .as_bool()
+            .unwrap()
+    );
+}
+
+#[test]
+fn modifications_confinees() {
+    let dir = std::env::temp_dir().join(format!("veka-mcp-edit-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let cfg = veka_mcp::Config { root: dir.clone() };
+    let appel = |nom: &str, args: Value| {
+        veka_mcp::handle_with(&cfg, &json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": { "name": nom, "arguments": args } })).unwrap()["result"].clone()
+    };
+    let r = appel(
+        "write_vk",
+        json!({ "path": "a.vk", "content": "view A { Text(\"a\") }" }),
+    );
+    assert_eq!(r["isError"], false, "{r}");
+    assert!(texte(&r).contains("\"written\": true"));
+    let r = appel(
+        "edit_vk",
+        json!({ "path": "a.vk", "old_text": "Text", "new_text": "Texte" }),
+    );
+    assert!(texte(&r).contains("\"written\": false"), "{}", texte(&r));
+    let r = appel(
+        "edit_vk",
+        json!({ "path": "a.vk", "old_text": "\"a\"", "new_text": "\"b\"" }),
+    );
+    assert!(texte(&r).contains("\"written\": true"));
+    assert!(
+        std::fs::read_to_string(dir.join("a.vk"))
+            .unwrap()
+            .contains("\"b\"")
+    );
+    // Hors du dossier racine.
+    let r = appel(
+        "write_vk",
+        json!({ "path": "../dehors.vk", "content": "view A { Text(\"a\") }" }),
+    );
+    assert_eq!(r["isError"], true);
+    let r = appel(
+        "write_vk",
+        json!({ "path": "/tmp/dehors.vk", "content": "view A { Text(\"a\") }" }),
+    );
+    assert_eq!(r["isError"], true);
     let _ = std::fs::remove_dir_all(&dir);
 }

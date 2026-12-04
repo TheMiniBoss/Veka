@@ -1126,6 +1126,29 @@ struct VekaElement *veka_on_delete(struct VekaElement *element,
                                    VekaDeleteFn callback,
                                    void *user);
 
+// Des panneaux côte à côte, séparés par des poignées que l'on glisse. Les `count` éléments sont
+// consommés. `.frame(minWidth:…)` (par `veka_modifier`) règle chaque panneau.
+struct VekaElement *veka_hsplit_view(struct VekaElement *const *items,
+                                     size_t count);
+
+// Des panneaux l'un sous l'autre, séparés par des poignées. Les `count` éléments sont consommés.
+struct VekaElement *veka_vsplit_view(struct VekaElement *const *items,
+                                     size_t count);
+
+// Un titre qui montre ou cache `content` (consommé). `is_expanded` : un état booléen qui garde
+// l'ouverture ; NULL : le groupe la garde lui-même, replié au départ.
+struct VekaElement *veka_disclosure_group(const char *title,
+                                          struct VekaState *is_expanded,
+                                          struct VekaElement *content);
+
+// Un arbre dont chaque nœud se déplie. `parents` donne, pour chacun des `count` nœuds, le numéro de
+// son parent, ou -1 pour un nœud du premier niveau. `row(cx, i, user)` construit la ligne du nœud `i`
+// (seuls les nœuds dépliés sont construits). `user` doit rester valide tant que la vue existe.
+struct VekaElement *veka_outline_group(const int32_t *parents,
+                                       size_t count,
+                                       VekaRowFn row,
+                                       void *user);
+
 // Une vue qui défile : `axes` est `VEKA_SCROLL_VERTICAL`, `VEKA_SCROLL_HORIZONTAL` ou les deux.
 // `content` est consommé.
 struct VekaElement *veka_scroll_view(uint32_t axes, struct VekaElement *content);
