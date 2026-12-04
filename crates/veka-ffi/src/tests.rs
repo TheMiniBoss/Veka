@@ -1209,3 +1209,98 @@ mod panneaux {
         assert!(s.texts().contains(&"main.vk".to_string()), "{:?}", s.texts());
     }
 }
+
+mod menus {
+    use super::*;
+
+    thread_local! {
+        static DERNIER: std::cell::Cell<i64> = const { std::cell::Cell::new(0) };
+        static ONGLET: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    }
+
+    unsafe extern "C" fn ouvrir(_cx: *mut VekaContext, _user: *mut c_void) {
+        DERNIER.with(|d| d.set(1));
+    }
+
+    unsafe extern "C" fn quitter(_cx: *mut VekaContext, _user: *mut c_void) {
+        DERNIER.with(|d| d.set(2));
+    }
+
+    unsafe extern "C" fn body(cx: *mut VekaContext, _user: *mut c_void) -> *mut VekaElement {
+        unsafe {
+            let onglet = veka_state_new_int(cx, 0);
+            ONGLET.with(|o| o.set(onglet as usize));
+            let lignes = [
+                veka_button(c"Ouvrir".as_ptr(), Some(ouvrir), std::ptr::null_mut()),
+                veka_divider(),
+                veka_button(c"Quitter".as_ptr(), Some(quitter), std::ptr::null_mut()),
+            ];
+            let menu = veka_menu(c"Fichier".as_ptr(), lignes.as_ptr(), lignes.len());
+            let outils = [menu, veka_spacer()];
+            let titres = [c"Un".as_ptr(), c"Deux".as_ptr()];
+            let contenus = [veka_text(c"premier".as_ptr()), veka_text(c"second".as_ptr())];
+            let onglets = veka_tab_view(onglet, titres.as_ptr(), contenus.as_ptr(), contenus.len());
+            let droit = [veka_button(
+                c"Renommer".as_ptr(),
+                Some(ouvrir),
+                std::ptr::null_mut(),
+            )];
+            veka_toolbar(
+                veka_context_menu(onglets, droit.as_ptr(), droit.len()),
+                outils.as_ptr(),
+                outils.len(),
+            )
+        }
+    }
+
+    fn clic(s: &mut Surface, p: veka_ui::Point, button: PointerButton) {
+        s.handle(InputEvent::PointerMoved { position: p });
+        s.handle(InputEvent::PointerDown { position: p, button });
+        s.handle(InputEvent::PointerUp { position: p, button });
+        s.frame();
+    }
+
+    #[test]
+    fn menus_et_onglets_en_c() {
+        let mut s = Surface::new(component(app::window_view(
+            None,
+            Some(body),
+            std::ptr::null_mut(),
+        )));
+        s.resize(Size::new(500.0, 300.0), 1.0);
+        s.frame();
+        assert!(s.texts().contains(&"premier".to_string()), "{:?}", s.texts());
+        // Le menu de la barre d'outils lance l'action de sa ligne.
+        let bouton = s.rects_of("Picker")[0].center();
+        clic(&mut s, bouton, PointerButton::Primary);
+        let lignes: Vec<_> = s
+            .rects_of("MenuItem")
+            .into_iter()
+            .filter(|r| r.width() > 0.0)
+            .collect();
+        assert_eq!(lignes.len(), 2);
+        clic(&mut s, lignes[1].center(), PointerButton::Primary);
+        assert_eq!(DERNIER.with(|d| d.get()), 2);
+        // Le clic sur le titre du second onglet change l'état.
+        let i = s.texts().iter().position(|t| t == "Deux").unwrap();
+        let titre = s.rects_of("Text")[i].center();
+        clic(&mut s, titre, PointerButton::Primary);
+        let onglet = ONGLET.with(|o| o.get()) as *mut VekaState;
+        assert_eq!(veka_state_get_int(std::ptr::null_mut(), onglet), 1);
+        assert!(s.texts().contains(&"second".to_string()));
+        // Le clic droit sur la vue ouvre son menu.
+        clic(
+            &mut s,
+            veka_ui::Point::new(250.0, 200.0),
+            PointerButton::Secondary,
+        );
+        let lignes: Vec<_> = s
+            .rects_of("MenuItem")
+            .into_iter()
+            .filter(|r| r.width() > 0.0)
+            .collect();
+        assert_eq!(lignes.len(), 1);
+        clic(&mut s, lignes[0].center(), PointerButton::Primary);
+        assert_eq!(DERNIER.with(|d| d.get()), 1);
+    }
+}

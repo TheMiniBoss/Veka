@@ -10,6 +10,7 @@ mod effects;
 mod keyboard;
 mod lazy;
 mod list;
+mod menu;
 mod modifiers;
 mod outline;
 mod scroll;
@@ -38,6 +39,10 @@ pub use lazy::{ForEach, IntoRows, LazyRows, LazyStack, LazyState, lazy_stack};
 pub use list::{
     IntoListPart, ListEnv, ListPart, ListPrim, ListRowPrim, ListSelection, ListState, ListStyle, OnDelete,
     Section, SectionRows, list, list_parts_from_children,
+};
+pub use menu::{
+    ContextMenuPrim, ContextMenuState, ContextRequest, Menu, TabItemPrim, TabView, tab_parts,
+    tab_view_element,
 };
 pub use modifiers::{Background, EnvModifier, Length, PreferredColorScheme, TapGesture};
 pub use outline::{DisclosureGroup, DisclosureGroupView, OutlineGroup, OutlineGroupView};

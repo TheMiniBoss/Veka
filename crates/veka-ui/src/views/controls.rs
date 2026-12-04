@@ -743,7 +743,10 @@ pub fn picker_element(label: String, labels: Vec<String>, index: Bind<Option<usi
         .map(|(i, l)| {
             let check = crate::views::Text("✓").opacity(if current == Some(i) { 1.0 } else { 0.0 });
             Element::new(
-                MenuItemPrim { index: i },
+                MenuItemPrim {
+                    index: i,
+                    inert: false,
+                },
                 vec![crate::views::stack(
                     crate::layout::Axis::Horizontal,
                     Some(6.0),
@@ -752,7 +755,13 @@ pub fn picker_element(label: String, labels: Vec<String>, index: Bind<Option<usi
             )
         })
         .collect();
-    children.push(Element::new(MenuPrim { current }, items));
+    children.push(Element::new(
+        MenuPrim {
+            current,
+            inert: Vec::new(),
+        },
+        items,
+    ));
     Element::new(
         PickerPrim {
             index,
@@ -836,7 +845,7 @@ impl PickerPrim {
     }
 }
 
-fn hide(cx: &mut LayoutCx<'_>, c: crate::tree::NodeId, at: Point) {
+pub(crate) fn hide(cx: &mut LayoutCx<'_>, c: crate::tree::NodeId, at: Point) {
     cx.measure(c, Proposal::exact(Size::ZERO));
     cx.place(c, Rect::new(at.x, at.y, 0.0, 0.0));
 }
@@ -1103,6 +1112,33 @@ const MENU_PADDING: f32 = 4.0;
 pub struct MenuPrim {
     /// Le choix courant (surligné à l'ouverture).
     pub current: Option<usize>,
+    /// Les lignes qu'on ne choisit pas (filets, texte) : le clavier les saute. Vide : toutes se choisissent.
+    pub inert: Vec<bool>,
+}
+
+impl MenuPrim {
+    fn is_inert(&self, i: usize) -> bool {
+        self.inert.get(i).copied().unwrap_or(false)
+    }
+
+    /// La ligne à choisir après `from` (ou avant, si `forward` est faux), en sautant les lignes inertes.
+    fn step(&self, from: Option<usize>, forward: bool, n: usize) -> Option<usize> {
+        let mut i = from;
+        for _ in 0..n {
+            i = match (i, forward) {
+                (None, true) => Some(0),
+                (None, false) => n.checked_sub(1),
+                (Some(h), true) => (h + 1 < n).then_some(h + 1),
+                (Some(h), false) => h.checked_sub(1),
+            };
+            match i {
+                Some(k) if !self.is_inert(k) => return Some(k),
+                Some(_) => {}
+                None => return from,
+            }
+        }
+        from
+    }
 }
 
 /// L'état d'un menu : l'élément surligné et la place des éléments.
@@ -1248,10 +1284,8 @@ impl Primitive for MenuPrim {
             ..Default::default()
         };
         match event.key {
-            K::ArrowDown => st.highlight = Some(st.highlight.map_or(0, |h| (h + 1).min(n.saturating_sub(1)))),
-            K::ArrowUp => {
-                st.highlight = Some(st.highlight.map_or(n.saturating_sub(1), |h| h.saturating_sub(1)))
-            }
+            K::ArrowDown => st.highlight = self.step(st.highlight, true, n),
+            K::ArrowUp => st.highlight = self.step(st.highlight, false, n),
             K::Enter | K::Character(' ') => match st.highlight {
                 Some(h) => r.message = Some(Rc::new(MenuMessage::Choose(h))),
                 None => r.message = Some(Rc::new(crate::primitive::DismissOverlay)),
@@ -1267,6 +1301,8 @@ impl Primitive for MenuPrim {
 #[derive(Clone, Debug, PartialEq)]
 pub struct MenuItemPrim {
     pub index: usize,
+    /// La ligne ne se choisit pas (texte seul) : le pointeur la traverse sans rien dire au menu.
+    pub inert: bool,
 }
 
 const ITEM_PADDING: veka_foundation::Insets = veka_foundation::Insets::new(4.0, 8.0, 4.0, 12.0);
@@ -1313,6 +1349,7 @@ impl Primitive for MenuItemPrim {
 
     fn pointer(&self, _cx: &mut EventCx<'_>, event: PointerEvent) -> EventResult {
         let message: Option<Rc<dyn Any>> = match event {
+            _ if self.inert => None,
             PointerEvent::Move { inside: true, .. } => Some(Rc::new(MenuMessage::Hover(self.index))),
             PointerEvent::Up { inside: true, .. } => Some(Rc::new(MenuMessage::Choose(self.index))),
             _ => None,

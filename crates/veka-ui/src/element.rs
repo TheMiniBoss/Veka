@@ -140,6 +140,14 @@ impl Element {
         self
     }
 
+    /// Les enfants d'un élément primitif (rien pour une vue composée).
+    pub(crate) fn children(&self) -> &[Element] {
+        match &self.kind {
+            ElementKind::Primitive { children, .. } => children,
+            ElementKind::Component { .. } => &[],
+        }
+    }
+
     /// Le primitive, s'il y en a un et s'il est du type `P`.
     pub fn primitive<P: Primitive>(&self) -> Option<&P> {
         match &self.kind {

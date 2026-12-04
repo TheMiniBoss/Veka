@@ -574,6 +574,25 @@ impl Surface {
                     self.send(t, PointerEvent::Down { position }, &mut actions);
                 }
             }
+            InputEvent::PointerDown {
+                position,
+                button: PointerButton::Secondary,
+            } => {
+                // Le clic droit ouvre le menu contextuel de la vue dessous ; un menu ouvert se ferme d'abord.
+                let overlays = self.open_overlays();
+                let hit = self.hit_test(position);
+                if !overlays.is_empty() {
+                    if hit.is_none() {
+                        for o in overlays.into_iter().rev() {
+                            let parent = self.tree.nodes[o].parent;
+                            self.send_message(parent, &crate::primitive::DismissOverlay, &mut actions);
+                        }
+                    }
+                } else if let Some(h) = hit.or_else(|| self.deepest_at(position)) {
+                    let request = crate::views::ContextRequest { position };
+                    self.send_message(Some(h), &request, &mut actions);
+                }
+            }
             InputEvent::PointerUp {
                 position,
                 button: PointerButton::Primary,
@@ -681,6 +700,23 @@ impl Surface {
     fn inside(&self, id: NodeId, p: Point) -> bool {
         let node = &self.tree.nodes[id];
         node.prim.hit_shape().is_some_and(|s| s.contains(&node.rect, p))
+    }
+
+    /// Le nœud le plus profond dont le rectangle contient `p`, qu'il reçoive le pointeur ou non (un texte).
+    fn deepest_at(&self, p: Point) -> Option<NodeId> {
+        fn walk(tree: &Tree, id: NodeId, p: Point) -> Option<NodeId> {
+            let node = &tree.nodes[id];
+            if !node.rect.contains(p) {
+                return None;
+            }
+            for c in tree.live_children(id).into_iter().rev() {
+                if let Some(h) = walk(tree, c, p) {
+                    return Some(h);
+                }
+            }
+            Some(id)
+        }
+        walk(&self.tree, self.root, p)
     }
 
     /// Le nœud le plus haut (dernier dessiné) qui reçoit le pointeur en `p`.

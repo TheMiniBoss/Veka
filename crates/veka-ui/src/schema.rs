@@ -689,6 +689,46 @@ fn picker(p: &Params, children: Vec<Element>) -> Element {
     }
 }
 
+/// Le `TabView` du schéma : chaque enfant est un onglet, son titre vient de `.tabItem("…")` et sa valeur
+/// de `.tag(…)` (sinon sa place).
+fn tab_view(p: &Params, children: Vec<Element>) -> Element {
+    let b = p.binding("selection").expect("vérifié par le schéma");
+    let mut titles = Vec::new();
+    let mut values = Vec::new();
+    for (i, c) in children.iter().enumerate() {
+        let (title, key) = views::tab_parts(c, i);
+        let v = match key {
+            Some(crate::Key::Int(i)) => Value::Int(i),
+            Some(crate::Key::Str(s)) => Value::String(s),
+            None => Value::Int(i as i64),
+        };
+        titles.push(title);
+        values.push(v);
+    }
+    let values = Rc::new(values);
+    let (v1, v2) = (values.clone(), values);
+    let get = b.get.clone();
+    let index = views::Bind::new(
+        move || {
+            let cur = get().key();
+            v1.iter().position(|v| v.key() == cur)
+        },
+        move |i: Option<usize>| {
+            if let Some(v) = i.and_then(|i| v2.get(i)) {
+                (b.set)(v.clone());
+            }
+        },
+    );
+    views::tab_view_element(titles, children, index)
+}
+
+/// La vue modifiée, puis les éléments du bloc (`.contextMenu { … }`).
+fn split_first(children: Vec<Element>) -> (Element, Vec<Element>) {
+    let mut it = children.into_iter();
+    let first = it.next().expect("la vue modifiée (vérifié par le schéma)");
+    (first, it.collect())
+}
+
 fn one(children: Vec<Element>) -> Element {
     children
         .into_iter()
@@ -913,6 +953,52 @@ fn builtin_entries() -> Vec<Entry> {
                     ));
                 }
                 crate::View::into_element(g)
+            },
+        },
+        Entry {
+            name: "Menu",
+            kind: Primitive,
+            params: const { &[p("title", ValueType::String, true, "titre du bouton")] },
+            children: Many,
+            doc: "un bouton qui ouvre un menu : ses `Button` sont les lignes, ses `Divider` des filets (`Menu(\"Fichier\") { Button(\"Ouvrir\") { … } Divider() … }`)",
+            build: |p, c| views::Menu(p.string("title").unwrap_or_default(), c),
+        },
+        Entry {
+            name: "TabView",
+            kind: Primitive,
+            params: const { &[p("selection", ValueType::Binding, true, "état relié (`$onglet`)")] },
+            children: Many,
+            doc: "des onglets : chaque enfant porte `.tabItem(\"Titre\")` et `.tag(valeur)` ; seul l'onglet choisi est construit",
+            build: |p, c| tab_view(p, c),
+        },
+        Entry {
+            name: "tabItem",
+            kind: Modifier,
+            children: One,
+            doc: "le titre de l'onglet que la vue remplit dans un `TabView`",
+            params: const { &[p("title", ValueType::String, true, "titre")] },
+            build: |p, c| one(c).tab_item(p.string("title").unwrap_or_default()),
+        },
+        Entry {
+            name: "contextMenu",
+            kind: Modifier,
+            children: Many,
+            doc: "un menu qui s'ouvre au clic droit sur la vue (`.contextMenu { Button(\"Renommer\") { … } }`)",
+            params: NO_PARAMS,
+            build: |_, c| {
+                let (view, items) = split_first(c);
+                view.context_menu(items)
+            },
+        },
+        Entry {
+            name: "toolbar",
+            kind: Modifier,
+            children: Many,
+            doc: "une barre d'outils au-dessus de la vue ; un `Spacer()` pousse les éléments suivants à droite (`.toolbar { Button(\"Ouvrir\") { … } Spacer() … }`)",
+            params: NO_PARAMS,
+            build: |_, c| {
+                let (view, items) = split_first(c);
+                view.toolbar(items)
             },
         },
         Entry {
