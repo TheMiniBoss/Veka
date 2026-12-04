@@ -2,6 +2,20 @@
 
 Le plus récent en premier.
 
+## Éditeur : corrections après l'essai sur le Mac
+- `TextEditor` : Tab et Maj+Tab indentent (une ligne ou toutes les lignes sélectionnées) au lieu de changer de
+  champ, sauf en lecture seule. Entrée garde le retrait ; en code, après `{`, `(` ou `[` la ligne avance d'un
+  niveau et la fermante qui suit passe sur sa ligne ; une fermante tapée en début de ligne recule. Un seul ⌘Z
+  annule. Nouvelle opération `EditOp::Select { start, end }`.
+- Couleurs du `.vk` : noms déclarés (`view App`, `let x`), appels (`.font(…)`, `joinPath(…)`), valeurs
+  (`.title`), opérateurs (`+`, `==`, `..<`) et code des interpolations `\(…)`. Nouveaux `CodeKind` :
+  `Declaration`, `Function`, `Operator`.
+- Dialogues : un titre facultatif (`chooseFolderDialog("Où créer le projet ?")`, `openFileDialog(exts, titre)`,
+  `saveFileDialog(nom, exts, titre)`) ; le trait `Dialogs` le reçoit. macOS : dialogues dans la langue du
+  système (`CFBundleLocalizations`), et l'app passe au premier plan quand le Finder lui envoie un fichier.
+- `editeur.vk` : feuille « Nouveau projet », confirmation avant de supprimer, fichier dupliqué ouvert, arbre
+  aligné à gauche avec des icônes, aperçu sombre sur fond sombre.
+
 ## La commande `veka`
 - Une seule commande : `veka app.vk` (ou `veka run app.vk`), `veka editor [MonApp.veka]`, `veka mcp [--root]`,
   `veka --version`, `veka help`. Les installateurs posent `veka` (Windows : `Veka\bin\veka.exe`, dans le `PATH` ;

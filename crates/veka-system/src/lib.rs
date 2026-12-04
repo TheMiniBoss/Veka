@@ -675,9 +675,12 @@ mod tests {
             s.frame();
         };
 
-        // « Nouveau projet… » : le premier bouton.
+        // « Nouveau projet… » (le premier bouton) ouvre une feuille ; « Choisir l'emplacement… » crée le
+        // projet. Les deux feuilles sont les dernières vues : leurs boutons sont les quatre derniers.
         let at = button(&s, 0);
         click(&mut s, at);
+        let buttons = s.rects_of("Button");
+        click(&mut s, buttons[buttons.len() - 3].center());
         assert!(Program::take_runtime_error().is_none());
         let texts = s.texts();
         assert!(texts.iter().any(|t| t.starts_with("Projet créé")), "{texts:?}");
@@ -685,8 +688,8 @@ mod tests {
         // L'aperçu montre l'app du modèle.
         assert!(texts.iter().any(|t| t == "Bonjour MonApp"), "{texts:?}");
         // L'arbre des sources montre le fichier ouvert, et les dossiers des ressources.
-        assert!(texts.iter().any(|t| t == "▸ App.vk"), "{texts:?}");
-        assert!(texts.iter().any(|t| t == "📁 Images"), "{texts:?}");
+        assert!(texts.iter().any(|t| t == "App.vk"), "{texts:?}");
+        assert!(texts.iter().any(|t| t == "Images"), "{texts:?}");
         let app = d.join("MonApp");
         let manifest = if app.join("MonApp.veka").is_file() {
             app.join("MonApp.veka")
