@@ -54,5 +54,9 @@ qui s'appuie sur `veka-project`.
   `fileExtension`, `parentPath`) ; fonctions système fournies par l'hôte (trait `System` de `veka-lang`,
   implémenté par `veka-system::FsSystem`) : `readFile`, `writeFile`, `listDir` (→ `name`, `path`, `isDir`),
   `createDir`, `removePath`, `renamePath`, `fileExists`, `isDirectory`, `fileSize`. Sans hôte, l'appel donne une
-  erreur claire. `openFileDialog`, `saveFileDialog` et `chooseFolderDialog` sont réservées (code par plateforme).
+  erreur claire. 
   Surveillance de dossier : plus tard, avec le rechargement par événements du système.
+- PR 3 : dialogues du système dans `.vk` : `openFileDialog(["vk"])`, `saveFileDialog("Nom.vk", ["vk"])`,
+  `chooseFolderDialog()` ; chemin choisi ou `""` si l'on annule. Windows : `IFileOpenDialog` / `IFileSaveDialog`
+  (COM) ; macOS : `NSOpenPanel` / `NSSavePanel`. Trait `Dialogs` de `veka-system`, branché par `veka-app`.
+  Exemple : `cargo run --example vk -- fichiers`.
