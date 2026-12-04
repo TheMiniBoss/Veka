@@ -164,6 +164,13 @@ fn glyph_vs(@builtin(vertex_index) vi: u32, i: GlyphIn) -> GlyphOut {
 }
 
 @fragment
+fn image_fs(i: GlyphOut) -> @location(0) vec4f {
+    // L'image est en alpha non prémultiplié ; `color` porte l'opacité (prémultipliée).
+    let t = textureSample(atlas, atlas_sampler, i.uv);
+    return vec4f(t.rgb * t.a, t.a) * i.color;
+}
+
+@fragment
 fn glyph_fs(i: GlyphOut) -> @location(0) vec4f {
     let coverage = textureSample(atlas, atlas_sampler, i.uv).r;
     return i.color * coverage;

@@ -1102,3 +1102,30 @@ fn l_exemple_feuilles_se_charge_et_se_manipule() {
         s.texts()
     );
 }
+
+#[test]
+fn l_exemple_images_se_charge() {
+    use std::rc::Rc;
+    use veka::lang::Val;
+    let src = include_str!("../examples/vk/images.vk");
+    let p = program(src);
+    // Les chemins de l'exemple partent de la racine du dépôt.
+    let racine = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
+    let png = std::fs::read(format!("{racine}/crates/veka/examples/vk/logo.png")).unwrap();
+    struct Disque(ImageData);
+    impl veka::lang::System for Disque {
+        fn call(&self, name: &str, _: &[Val]) -> Option<Result<Val, String>> {
+            (name == "loadImage").then(|| Ok(Val::Image(self.0.clone())))
+        }
+    }
+    p.set_system(Rc::new(Disque(ImageData::decode(&png).unwrap())));
+    let mut s = Surface::new(p.view("Images"));
+    s.resize(Size::new(760.0, 360.0), 1.0);
+    let n = s
+        .frame()
+        .commands
+        .iter()
+        .filter(|c| matches!(c, veka::graphics::DrawCommand::Image { .. }))
+        .count();
+    assert_eq!(n, 4, "quatre images");
+}

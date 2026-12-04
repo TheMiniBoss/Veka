@@ -100,6 +100,7 @@ jobs:
           cargo run --example vk -- panneaux
           cargo run --example vk -- menus
           cargo run --example vk -- feuilles
+          cargo run --example vk -- images
           cargo run -p veka-run -- crates/veka/examples/vk/atelier.vk --size 980x640
       - name: Exemple C (CMake)
         run: |

@@ -421,6 +421,7 @@ fn type_matches(ty: ValueType, v: &Value) -> bool {
 const SCROLL_INDICATORS: &[&str] = &["automatic", "visible", "hidden", "never"];
 /// Les valeurs de `.scrollBounceBehavior`.
 const PICKER_STYLES: &[&str] = &["segmented", "menu"];
+const CONTENT_MODES: &[&str] = &["fit", "fill"];
 const CODE_SYNTAXES: &[&str] = &["vk", "none"];
 const LIST_STYLES: &[&str] = &["plain", "inset", "insetGrouped"];
 const SCROLL_BOUNCES: &[&str] = &["always", "automatic", "basedOnSize", "never"];
@@ -1090,6 +1091,51 @@ fn builtin_entries() -> Vec<Entry> {
                 let v = views::ColorPicker(p.string("title").unwrap_or_default(), bind)
                     .supports_opacity(p.bool("supportsOpacity").unwrap_or(true));
                 crate::View::into_element(v)
+            },
+        },
+        Entry {
+            name: "resizable",
+            kind: Modifier,
+            children: One,
+            doc: "l'image prend la place proposée (étirée)",
+            params: NO_PARAMS,
+            build: |_, c| one(c).resizable(),
+        },
+        Entry {
+            name: "scaledToFit",
+            kind: Modifier,
+            children: One,
+            doc: "l'image prend la place proposée en gardant ses proportions, toute visible",
+            params: NO_PARAMS,
+            build: |_, c| one(c).scaled_to_fit(),
+        },
+        Entry {
+            name: "scaledToFill",
+            kind: Modifier,
+            children: One,
+            doc: "l'image remplit la place proposée en gardant ses proportions (elle est coupée)",
+            params: NO_PARAMS,
+            build: |_, c| one(c).scaled_to_fill(),
+        },
+        Entry {
+            name: "aspectRatio",
+            kind: Modifier,
+            children: One,
+            doc: "garde les proportions d'une image redimensionnée : `.aspectRatio(contentMode: .fit)`",
+            params: const {
+                &[p(
+                    "contentMode",
+                    ValueType::Enum(CONTENT_MODES),
+                    true,
+                    "`fit` ou `fill`",
+                )]
+            },
+            build: |p, c| {
+                let mode = match p.enumeration("contentMode") {
+                    Some("fill") => views::ContentMode::Fill,
+                    _ => views::ContentMode::Fit,
+                };
+                one(c).resizable().aspect_ratio(mode)
             },
         },
         Entry {

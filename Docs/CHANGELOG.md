@@ -18,6 +18,12 @@ Le plus récent en premier.
 
 ## Vues pour l'éditeur
 
+### Images (PR D, partie 2)
+
+- `Image(…)` : un PNG ou un JPEG (décodés en Rust pur, sans dépendance système ; compile pour WebAssembly). Sans `.resizable()` l'image garde sa taille (un pixel, un point) ; `.resizable()` l'étire ; `.scaledToFit()`, `.scaledToFill()` et `.aspectRatio(contentMode: .fit | .fill)` gardent ses proportions.
+- `.vk` : `Image("logo.png")`, ou `@State var logo = loadImage("logo.png")` puis `Image(logo)` (le système de l'hôte lit le fichier ; le même fichier n'est décodé qu'une fois tant qu'il ne change pas). Rust : `Image(ImageData::decode(octets)?)`, `ImageData::from_rgba`. C : `veka_image_decode`, `veka_image_rgba`, puis `veka_modifier(…, "scaledToFit")`.
+- Le moteur : nouvelle commande de dessin `DrawCommand::Image` (rectangle, partie montrée, opacité) et un pipeline de textures dans le renderer wgpu (alpha, opacité et découpes respectés ; les textures sont rendues quand l'image disparaît). Exemple : `cargo run --example vk -- images`, depuis la racine du dépôt.
+
 ### Sélecteur de couleur (PR D)
 
 - `ColorPicker("Fond", selection: $couleur)` : un libellé et une pastille ; un clic ouvre une bulle avec douze couleurs toutes faites, les curseurs R, V, B et l'opacité (`supportsOpacity: false` l'enlève) et le code `#RRGGBB`. Rust : `ColorPicker(titre, état)`. C : `veka_color_picker`, avec `veka_state_new_color`, `veka_state_get_color` et `veka_state_set_color`.

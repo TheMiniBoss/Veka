@@ -188,3 +188,36 @@ pub unsafe extern "C" fn veka_color_picker(
         ))
     })
 }
+
+/// Une image à partir de pixels RGBA 8 bits (`width × height × 4` octets, alpha non prémultiplié) : copiés,
+/// le C garde les siens. Sans `veka_modifier(…, "resizable")` elle garde sa taille (un pixel, un point).
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_image_rgba(width: u32, height: u32, pixels: *const u8) -> *mut VekaElement {
+    guard(std::ptr::null_mut(), || {
+        if pixels.is_null() {
+            return Err("veka_image_rgba : pixels NULL".into());
+        }
+        let n = (width as usize)
+            .checked_mul(height as usize)
+            .and_then(|n| n.checked_mul(4))
+            .ok_or("veka_image_rgba : image trop grande")?;
+        // SAFETY : `width × height × 4` octets lisibles (contrat de l'API).
+        let data = unsafe { std::slice::from_raw_parts(pixels, n) }.to_vec();
+        let image = veka_ui::ImageData::from_rgba(width, height, data)?;
+        Ok(boxed(views::Image(image)))
+    })
+}
+
+/// Une image à partir des octets d'un fichier PNG ou JPEG (copiés). NULL (et `veka_last_error`) si le
+/// format n'est pas reconnu ou si le fichier est abîmé.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_image_decode(data: *const u8, len: usize) -> *mut VekaElement {
+    guard(std::ptr::null_mut(), || {
+        if data.is_null() {
+            return Err("veka_image_decode : données NULL".into());
+        }
+        // SAFETY : `len` octets lisibles (contrat de l'API).
+        let bytes = unsafe { std::slice::from_raw_parts(data, len) };
+        Ok(boxed(views::Image(veka_ui::ImageData::decode(bytes)?)))
+    })
+}

@@ -1184,6 +1184,17 @@ struct VekaElement *veka_color_picker(const char *title,
                                       struct VekaState *selection,
                                       bool with_opacity);
 
+// Une image à partir de pixels RGBA 8 bits (`width × height × 4` octets, alpha non prémultiplié) : copiés,
+// le C garde les siens. Sans `veka_modifier(…, "resizable")` elle garde sa taille (un pixel, un point).
+struct VekaElement *veka_image_rgba(uint32_t width,
+                                    uint32_t height,
+                                    const uint8_t *pixels);
+
+// Une image à partir des octets d'un fichier PNG ou JPEG (copiés). NULL (et `veka_last_error`) si le
+// format n'est pas reconnu ou si le fichier est abîmé.
+struct VekaElement *veka_image_decode(const uint8_t *data,
+                                      size_t len);
+
 // Des panneaux côte à côte, séparés par des poignées que l'on glisse. Les `count` éléments sont
 // consommés. `.frame(minWidth:…)` (par `veka_modifier`) règle chaque panneau.
 struct VekaElement *veka_hsplit_view(struct VekaElement *const *items,

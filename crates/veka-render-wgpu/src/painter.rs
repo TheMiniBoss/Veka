@@ -46,6 +46,8 @@ struct GlyphInstance {
 enum Kind {
     Shapes,
     Glyphs,
+    /// Des images : une texture par instance (voir `Painter::image_ids`).
+    Images,
     Effects,
     Glass,
     /// Vide un calque avant d'y dessiner un groupe.
@@ -64,6 +66,14 @@ struct Batch {
     capture: Option<usize>,
     /// Où dessiner : 0 la texture intermédiaire, k le calque de profondeur k.
     target: usize,
+}
+
+/// La texture d'une image et son groupe de liaison.
+struct ImageGpu {
+    _texture: wgpu::Texture,
+    bind_group: wgpu::BindGroup,
+    /// La dernière image où elle a servi.
+    last: u64,
 }
 
 /// Ce que la dernière image a demandé au GPU (tests, mesures).
@@ -88,6 +98,13 @@ pub struct Painter {
     glyph_pipeline: wgpu::RenderPipeline,
     glyph_layout: wgpu::BindGroupLayout,
     glyph_bg: Option<(u32, wgpu::BindGroup)>,
+    image_pipeline: wgpu::RenderPipeline,
+    /// Les textures des images, gardées tant que les images reviennent.
+    textures: std::collections::HashMap<u64, ImageGpu>,
+    frame_no: u64,
+    images: Vec<GlyphInstance>,
+    image_ids: Vec<u64>,
+    image_buf: Option<wgpu::Buffer>,
     ramps: Ramps,
     ramps_bg: wgpu::BindGroup,
     blit_pipeline: wgpu::RenderPipeline,
@@ -276,6 +293,20 @@ impl Painter {
             format,
             premul,
         );
+        let image_pipeline = pipeline(
+            device,
+            &module,
+            &glyph_pl,
+            "glyph_vs",
+            "image_fs",
+            &[Some(wgpu::VertexBufferLayout {
+                array_stride: std::mem::size_of::<GlyphInstance>() as u64,
+                step_mode: wgpu::VertexStepMode::Instance,
+                attributes: &GLYPH_ATTRS,
+            })],
+            format,
+            premul,
+        );
         let blit_pipeline = pipeline(
             device,
             &blit_module,
@@ -319,6 +350,12 @@ impl Painter {
             glyph_pipeline,
             glyph_layout,
             glyph_bg: None,
+            image_pipeline,
+            textures: Default::default(),
+            frame_no: 0,
+            images: Vec::new(),
+            image_ids: Vec::new(),
+            image_buf: None,
             ramps,
             ramps_bg,
             blit_pipeline,
@@ -366,6 +403,7 @@ impl Painter {
         target: &wgpu::TextureView,
     ) {
         let (w, h) = (frame.width.max(1), frame.height.max(1));
+        self.frame_no += 1;
         // Préparation des instances ; si un atlas déborde, il est agrandi (glyphes) ou vidé (dégradés) et
         // on recommence une fois.
         match self.prepare(device, queue, list, frame) {
@@ -399,6 +437,13 @@ impl Painter {
             &mut self.glyph_buf,
             bytemuck::cast_slice(&self.glyphs),
             "veka glyphes",
+        );
+        let image_buf = upload(
+            device,
+            queue,
+            &mut self.image_buf,
+            bytemuck::cast_slice(&self.images),
+            "veka images",
         );
         if self.glyph_bg.as_ref().is_none_or(|(s, _)| *s != self.atlas.size) {
             let bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
@@ -551,6 +596,18 @@ impl Painter {
                         pass.set_bind_group(1, glyph_bg, &[]);
                         pass.set_vertex_buffer(0, glyph_buf.as_ref().expect("glyphes").slice(..));
                     }
+                    Kind::Images => {
+                        pass.set_pipeline(&self.image_pipeline);
+                        pass.set_vertex_buffer(0, image_buf.as_ref().expect("images").slice(..));
+                        // Une texture par image : un dessin par instance.
+                        for k in b.range.clone() {
+                            if let Some(t) = self.textures.get(&self.image_ids[k as usize]) {
+                                pass.set_bind_group(1, &t.bind_group, &[]);
+                                pass.draw(0..6, k..k + 1);
+                            }
+                        }
+                        continue;
+                    }
                     Kind::Effects => {
                         let Some(bg) = self.backdrop.effect_bind_group() else {
                             continue;
@@ -663,6 +720,8 @@ impl Painter {
     ) -> Result<(), Overflow> {
         self.shapes.clear();
         self.glyphs.clear();
+        self.images.clear();
+        self.image_ids.clear();
         self.batches.clear();
         self.effects.clear();
         self.effect_capture.clear();
@@ -785,6 +844,42 @@ impl Painter {
                             color,
                         });
                     }
+                }
+                DrawCommand::Image {
+                    image,
+                    rect,
+                    source,
+                    opacity: o,
+                } => {
+                    let max = device.limits().max_texture_dimension_2d;
+                    if image.width > max || image.height > max {
+                        continue;
+                    }
+                    let frame_no = self.frame_no;
+                    let gpu = self.textures.entry(image.id).or_insert_with(|| {
+                        ImageGpu::new(device, queue, image, &self.glyph_layout, &self.sampler_linear)
+                    });
+                    gpu.last = frame_no;
+                    let r = transform_rect(&t, rect, s);
+                    let a = (alpha * o).clamp(0.0, 1.0);
+                    push(
+                        &mut self.batches,
+                        Kind::Images,
+                        self.images.len() as u32,
+                        scissor,
+                        None,
+                        target,
+                    );
+                    grow(&mut groups, r, scissor);
+                    if current.is_some() {
+                        mark(&mut dirty, r);
+                    }
+                    self.image_ids.push(image.id);
+                    self.images.push(GlyphInstance {
+                        rect: [r[0], r[1], r[2] - r[0], r[3] - r[1]],
+                        uv: [source.x(), source.y(), source.max_x(), source.max_y()],
+                        color: [a, a, a, a],
+                    });
                 }
                 DrawCommand::PushClip { rect, .. } => {
                     // Étape 1 : découpage rectangulaire (la forme exacte viendra avec les masques).
@@ -1058,6 +1153,9 @@ impl Painter {
                 }
             }
         }
+        // Les textures des images qui n'ont pas servi depuis un moment sont rendues.
+        let keep = self.frame_no.saturating_sub(8);
+        self.textures.retain(|_, t| t.last >= keep);
         // Chaque effet lit toute la zone de sa capture (agrandie par les effets qui la partagent).
         for (e, &c) in self.effects.iter_mut().zip(&self.effect_capture) {
             e.region = self.captures[c].region;
@@ -1066,6 +1164,62 @@ impl Painter {
             e.region = self.captures[c].region;
         }
         Ok(())
+    }
+}
+
+impl ImageGpu {
+    fn new(
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        image: &veka_graphics::Image,
+        layout: &wgpu::BindGroupLayout,
+        sampler: &wgpu::Sampler,
+    ) -> Self {
+        let size = wgpu::Extent3d {
+            width: image.width,
+            height: image.height,
+            depth_or_array_layers: 1,
+        };
+        let texture = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("veka image"),
+            size,
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::Rgba8UnormSrgb,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+            view_formats: &[],
+        });
+        queue.write_texture(
+            texture.as_image_copy(),
+            &image.pixels,
+            wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(4 * image.width),
+                rows_per_image: Some(image.height),
+            },
+            size,
+        );
+        let view = texture.create_view(&Default::default());
+        let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("veka image"),
+            layout,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::TextureView(&view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::Sampler(sampler),
+                },
+            ],
+        });
+        ImageGpu {
+            _texture: texture,
+            bind_group,
+            last: 0,
+        }
     }
 }
 

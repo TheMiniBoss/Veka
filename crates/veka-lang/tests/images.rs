@@ -1,0 +1,77 @@
+//! `Image` en `.vk`.
+
+use std::rc::Rc;
+
+use veka_graphics::DrawCommand;
+use veka_lang::{Program, System, Val};
+use veka_ui::prelude::*;
+
+/// Un hôte qui sait « charger » une image de 40 × 20.
+struct Fichiers;
+
+impl System for Fichiers {
+    fn call(&self, name: &str, args: &[Val]) -> Option<Result<Val, String>> {
+        (name == "loadImage").then(|| match args.first() {
+            Some(Val::Str(p)) if &**p == "logo.png" => Ok(Val::Image(
+                ImageData::from_rgba(40, 20, vec![255; 40 * 20 * 4]).unwrap(),
+            )),
+            _ => Err("introuvable".into()),
+        })
+    }
+}
+
+fn images(src: &str) -> Vec<(Rect, Rect)> {
+    let p = Program::new(src);
+    assert!(p.errors().is_empty(), "{:?}", p.errors());
+    p.set_system(Rc::new(Fichiers));
+    let mut s = Surface::new(p.view("Vue"));
+    s.resize(Size::new(300.0, 300.0), 1.0);
+    s.frame()
+        .commands
+        .iter()
+        .filter_map(|c| match c {
+            DrawCommand::Image { rect, source, .. } => Some((*rect, *source)),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn image_par_chemin() {
+    let v = images("view Vue {\n    Image(\"logo.png\")\n}\n");
+    assert_eq!((v[0].0.width(), v[0].0.height()), (40.0, 20.0));
+}
+
+#[test]
+fn image_redimensionnee_en_vk() {
+    let v = images(
+        "view Vue {\n    Image(\"logo.png\")\n        .scaledToFit()\n        .frame(width: 100, height: 100)\n}\n",
+    );
+    assert_eq!((v[0].0.width(), v[0].0.height()), (100.0, 50.0), "{v:?}");
+    let v = images(
+        "view Vue {\n    Image(\"logo.png\")\n        .resizable()\n        .aspectRatio(contentMode: .fill)\n        .frame(width: 100, height: 100)\n}\n",
+    );
+    assert_eq!((v[0].0.width(), v[0].0.height()), (100.0, 100.0));
+    assert!(v[0].1.width() < 1.0, "{v:?}");
+}
+
+#[test]
+fn image_depuis_une_valeur() {
+    let v = images("view Vue {\n    @State var logo = loadImage(\"logo.png\")\n    Image(logo)\n}\n");
+    assert_eq!(v.len(), 1);
+}
+
+#[test]
+fn image_introuvable_est_une_erreur() {
+    let p = Program::new("view Vue {\n    Image(\"absent.png\")\n}\n");
+    p.set_system(Rc::new(Fichiers));
+    let mut s = Surface::new(p.view("Vue"));
+    s.resize(Size::new(300.0, 300.0), 1.0);
+    s.frame();
+    assert!(
+        s.draw_list()
+            .commands
+            .iter()
+            .all(|c| !matches!(c, DrawCommand::Image { .. }))
+    );
+}

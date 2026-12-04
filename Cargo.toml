@@ -40,6 +40,8 @@ wgpu = { version = "30", default-features = false, features = ["std", "parking_l
 swash = "0.2"
 bytemuck = { version = "1.25", features = ["derive"] }
 pollster = "1.0"
+png = "0.18"
+zune-jpeg = "0.4"
 raw-window-handle = "0.6"
 objc2 = "0.6"
 objc2-foundation = { version = "0.3", default-features = false, features = [
