@@ -55,6 +55,15 @@ pub fn info_plist(version: &str) -> String {
 	<string>Veka Editor</string>
 	<key>CFBundleIdentifier</key>
 	<string>{BUNDLE_ID}</string>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>fr</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>fr</string>
+		<string>en</string>
+	</array>
+	<key>CFBundleAllowMixedLocalizations</key>
+	<true/>
 	<key>CFBundleExecutable</key>
 	<string>VekaEditor</string>
 	<key>CFBundleIconFile</key>
