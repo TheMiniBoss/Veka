@@ -1431,6 +1431,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "veka-tooling"
+version = "0.1.0"
+dependencies = [
+ "veka-lang",
+ "veka-ui",
+]
+
+[[package]]
 name = "veka-ui"
 version = "0.1.0"
 dependencies = [

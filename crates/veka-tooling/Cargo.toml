@@ -1,0 +1,15 @@
+[package]
+name = "veka-tooling"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+publish.workspace = true
+description = "Outils sans fenêtre autour du .vk : liste des composants, vérification, aperçu. Partagé par le MCP et l'éditeur."
+
+[dependencies]
+veka-lang.workspace = true
+veka-ui.workspace = true
+
+[lints]
+workspace = true
