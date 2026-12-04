@@ -1,0 +1,58 @@
+# Éditeur Veka (« Xcode pour Veka »)
+
+Statut : **validé** par TheMiniBoss (conception du 2026-12-04). Écrit uniquement en `.vk` ; chaque manque du `.vk` devient une PR séparée.
+
+## Objectif
+Créer, ouvrir et modifier des projets `.veka`, avec le code à gauche et un aperçu vivant et cliquable à droite, un
+explorateur de solution, les ressources du projet (images, audio, vidéo, icônes, couleurs, accent), puis l'export par
+plateforme. Plus accessible qu'Xcode pour un débutant. Version 2.0 : faire des apps sans coder.
+
+## Le projet `.veka`
+```
+Windows / Linux                    macOS
+MonApp/                            MonApp.veka/   (paquet)
+├─ MonApp.veka  ← double-clic      ├─ projet.veka
+├─ Sources/                        ├─ Sources/
+└─ Ressources/                     └─ Ressources/
+   Images/ Audio/ Video/ Icones/ Polices/
+```
+Le manifeste est un enregistrement `.vk` (crate `veka-project`) : `nom`, `id`, `version`, `entree`, `vue`,
+`fenetre { titre, largeur, hauteur }`, `plateformes` (`windows`, `macos`, `web`), `icone`, `couleurs`.
+
+## Organisation de l'éditeur
+Explorateur (arbre) | code | aperçu en direct (`VkPreview`) ; erreurs en français sous le code ; barre : Nouveau, Ouvrir,
+Enregistrer, Lancer, Exporter ; projet modèle « Bonjour » à la création.
+
+## Export
+Natif : lanceur Veka précompilé + `.vk` + ressources + icône, empaquetés en `.exe` + dossier ou `.app`
+(aucune compilation Rust chez l'utilisateur). Web : en attente de la conversion `.vk` → HTML/CSS/JS ; l'éditeur
+prévoit la case « Web » grisée et un point d'accroche `export_web(projet)`.
+
+## Cœur partagé avec le MCP
+Crate `veka-tooling` (créé par le fil du MCP) : `components()`, `check()`, `render()`, puis `check_project()`
+qui s'appuie sur `veka-project`.
+
+## Ce qui manque dans `.vk` (une PR chacun, dans cet ordre)
+1. Fichiers et chemins (lire, écrire, créer, renommer, supprimer, lister, surveiller).
+2. Dialogues système (Ouvrir, Enregistrer, choisir un dossier).
+3. Actions natives (export et empaquetage, lancer l'app du projet).
+4. Vues : `NavigationSplitView` et séparateurs, `TabView`, `OutlineGroup`, menus et barre d'outils, `sheet`, `ColorPicker`.
+5. Glisser-déposer de fichiers.
+6. `Image`, audio, vidéo.
+
+## Plan des PR
+1. **Format `.veka`** (`veka-project`) ← cette PR. Au passage : les enregistrements `{ … }` multilignes se lisent.
+2. Manques `.vk` 1 à 3.
+3. L'éditeur : ouvrir, créer, enregistrer, explorateur, code et aperçu.
+4. Ressources, couleurs et accent, icône.
+5. Export Windows et macOS.
+6. Doc intégrée, projet modèle, associations `.veka` (registre Windows, paquet macOS).
+
+## État
+- PR 1 (#34) : format `.veka` (`veka-project`).
+- PR 2 : fichiers et chemins dans `.vk`. Chemins purs dans le cœur (`joinPath`, `fileName`, `fileStem`,
+  `fileExtension`, `parentPath`) ; fonctions système fournies par l'hôte (trait `System` de `veka-lang`,
+  implémenté par `veka-system::FsSystem`) : `readFile`, `writeFile`, `listDir` (→ `name`, `path`, `isDir`),
+  `createDir`, `removePath`, `renamePath`, `fileExists`, `isDirectory`, `fileSize`. Sans hôte, l'appel donne une
+  erreur claire. `openFileDialog`, `saveFileDialog` et `chooseFolderDialog` sont réservées (code par plateforme).
+  Surveillance de dossier : plus tard, avec le rechargement par événements du système.

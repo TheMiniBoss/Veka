@@ -34,6 +34,12 @@ pub use printer::{print, print_expr};
 pub use program::{Program, WindowArgs};
 pub use value::Val;
 
+/// Les fonctions système d'un `.vk` (`readFile`, `listDir`, dialogues…) : le cœur n'a aucun appel système, c'est
+/// l'hôte (une app native) qui les fournit. `call` rend `None` pour une fonction qu'il ne connaît pas.
+pub trait System {
+    fn call(&self, name: &str, args: &[Val]) -> Option<Result<Val, String>>;
+}
+
 /// Gravité d'un [`Diagnostic`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Severity {

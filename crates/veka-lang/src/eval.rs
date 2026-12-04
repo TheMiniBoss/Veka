@@ -254,6 +254,8 @@ pub(crate) type Handler = Rc<dyn Fn(Val)>;
 #[derive(Default)]
 pub(crate) struct Host {
     pub model: RefCell<Val>,
+    /// Les fonctions système (fichiers, dialogues), données par l'hôte ; absentes dans le cœur sans OS.
+    pub system: RefCell<Option<Rc<dyn crate::System>>>,
     #[allow(clippy::type_complexity)]
     pub on_event: RefCell<Option<Rc<dyn Fn(&str, &str, &Val)>>>,
 }
@@ -698,6 +700,21 @@ impl Cx {
                                     .map(Val::Str)
                                     .map_err(|m| err(span, format!("`source(\"{path}\")` : {m}"))),
                                 _ => Err(err(span, "`source(\"fichier.vk\")` : un chemin attendu")),
+                            };
+                        }
+                        if SYSTEM_FNS.contains(&n.as_str()) {
+                            let Some(system) = self.host.system.borrow().clone() else {
+                                return Err(err(
+                                    span,
+                                    format!(
+                                        "`{n}` n'est disponible que dans une app Veka native (pas dans cet hôte)"
+                                    ),
+                                ));
+                            };
+                            let values: Vec<Val> = args.iter().map(|(_, v)| v.clone()).collect();
+                            return match system.call(n, &values) {
+                                Some(r) => r.map_err(|m| err(span, format!("`{n}` : {m}"))),
+                                None => Err(err(span, format!("`{n}` : non pris en charge par cet hôte"))),
                             };
                         }
                         builtin(n, &args).map_err(|m| {
@@ -1920,10 +1937,120 @@ fn compare(a: &Val, b: &Val) -> std::cmp::Ordering {
 
 /// Les noms de la bibliothèque (pour « vouliez-vous dire »).
 const BUILTINS: &[&str] = &[
-    "sin", "cos", "tan", "asin", "acos", "atan", "atan2", "sqrt", "pow", "exp", "log", "floor", "ceil",
-    "round", "abs", "min", "max", "clamp", "lerp", "random", "len", "format", "rgb", "rgba", "token",
-    "String", "Int", "Float", "source",
+    "sin",
+    "cos",
+    "tan",
+    "asin",
+    "acos",
+    "atan",
+    "atan2",
+    "sqrt",
+    "pow",
+    "exp",
+    "log",
+    "floor",
+    "ceil",
+    "round",
+    "abs",
+    "min",
+    "max",
+    "clamp",
+    "lerp",
+    "random",
+    "len",
+    "format",
+    "rgb",
+    "rgba",
+    "token",
+    "String",
+    "Int",
+    "Float",
+    "source",
+    "joinPath",
+    "fileName",
+    "fileStem",
+    "fileExtension",
+    "parentPath",
+    "readFile",
+    "writeFile",
+    "listDir",
+    "createDir",
+    "removePath",
+    "renamePath",
+    "fileExists",
+    "isDirectory",
+    "fileSize",
+    "openFileDialog",
+    "saveFileDialog",
+    "chooseFolderDialog",
 ];
+
+/// Les fonctions qui touchent au système : l'hôte les fournit (`System`).
+pub(crate) const SYSTEM_FNS: &[&str] = &[
+    "readFile",
+    "writeFile",
+    "listDir",
+    "createDir",
+    "removePath",
+    "renamePath",
+    "fileExists",
+    "isDirectory",
+    "fileSize",
+    "openFileDialog",
+    "saveFileDialog",
+    "chooseFolderDialog",
+];
+
+/// Chemins : purs (du texte), donc dans le cœur. Le séparateur reste `/` ; `\\` est lu comme `/`.
+fn path_fn(name: &str, args: &[(Option<String>, Val)]) -> Option<Result<Val, String>> {
+    let strs: Result<Vec<String>, String> = args
+        .iter()
+        .map(|(_, v)| match v {
+            Val::Str(s) => Ok(s.replace('\\', "/")),
+            v => Err(format!("`{name}` : un texte attendu, trouvé {}", v.type_name())),
+        })
+        .collect();
+    let one = |strs: Vec<String>| -> Result<String, String> {
+        match strs.as_slice() {
+            [s] => Ok(s.clone()),
+            _ => Err(format!("`{name}(chemin)` : un chemin attendu")),
+        }
+    };
+    let split = |s: &str| -> (String, String) {
+        let t = s.trim_end_matches('/');
+        match t.rfind('/') {
+            Some(i) => (if i == 0 { "/".into() } else { t[..i].into() }, t[i + 1..].into()),
+            None => (String::new(), t.into()),
+        }
+    };
+    Some(strs.and_then(|strs| match name {
+        "joinPath" => {
+            let mut out = String::new();
+            for s in strs.iter().filter(|s| !s.is_empty()) {
+                if s.starts_with('/') || out.is_empty() {
+                    if s.starts_with('/') {
+                        out.clear();
+                    }
+                    out += s;
+                } else {
+                    out = format!("{}/{}", out.trim_end_matches('/'), s);
+                }
+            }
+            Ok(Val::from(out.as_str()))
+        }
+        "fileName" => Ok(Val::from(split(&one(strs)?).1.as_str())),
+        "parentPath" => Ok(Val::from(split(&one(strs)?).0.as_str())),
+        "fileStem" | "fileExtension" => {
+            let file = split(&one(strs)?).1;
+            let (stem, ext) = match file.rfind('.') {
+                Some(i) if i > 0 => (file[..i].to_string(), file[i + 1..].to_string()),
+                _ => (file.clone(), String::new()),
+            };
+            Ok(Val::from(if name == "fileStem" { stem } else { ext }.as_str()))
+        }
+        _ => unreachable!(),
+    }))
+}
 
 /// `random(graine)` : un nombre de 0 à 1, toujours le même pour la même graine (SplitMix64).
 pub(crate) fn random01(seed: &Val) -> f64 {
@@ -2060,6 +2187,12 @@ fn builtin(name: &str, args: &[(Option<String>, Val)]) -> Result<Val, String> {
     }
     if let Some(r) = math(name, args) {
         return r;
+    }
+    if matches!(
+        name,
+        "joinPath" | "fileName" | "fileStem" | "fileExtension" | "parentPath"
+    ) {
+        return path_fn(name, args).expect("fonction de chemin");
     }
     let n = |i: usize| -> Result<f64, String> {
         args.get(i)
@@ -2516,5 +2649,30 @@ fn check_view_expr(e: &Expr, module: &Module, schema: &Schema, out: &mut Vec<Dia
             check_view_expr(els, module, schema, out);
         }
         _ => {}
+    }
+}
+
+#[cfg(test)]
+mod path_tests {
+    use super::*;
+
+    fn run(name: &str, args: &[&str]) -> String {
+        let args: Vec<_> = args.iter().map(|a| (None, Val::from(*a))).collect();
+        builtin(name, &args).unwrap().to_string()
+    }
+
+    #[test]
+    fn paths() {
+        assert_eq!(run("joinPath", &["a", "b", "c.vk"]), "a/b/c.vk");
+        assert_eq!(run("joinPath", &["a/", "/b"]), "/b");
+        assert_eq!(run("joinPath", &["", "x"]), "x");
+        assert_eq!(run("fileName", &["C:\\Projets\\App\\App.veka"]), "App.veka");
+        assert_eq!(run("parentPath", &["a/b/c.vk"]), "a/b");
+        assert_eq!(run("parentPath", &["c.vk"]), "");
+        assert_eq!(run("parentPath", &["/c.vk"]), "/");
+        assert_eq!(run("fileStem", &["a/b.tar.gz"]), "b.tar");
+        assert_eq!(run("fileExtension", &["a/b.tar.gz"]), "gz");
+        assert_eq!(run("fileExtension", &["a/.cache"]), "");
+        assert!(builtin("fileName", &[]).is_err());
     }
 }

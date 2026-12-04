@@ -1,0 +1,17 @@
+[package]
+name = "veka-system"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+publish.workspace = true
+description = "Les fonctions système du .vk pour une app native : fichiers et dossiers (les dialogues viennent ensuite)."
+
+[dependencies]
+veka-lang.workspace = true
+
+[dev-dependencies]
+veka-ui.workspace = true
+
+[lints]
+workspace = true

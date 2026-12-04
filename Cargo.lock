@@ -1390,6 +1390,7 @@ dependencies = [
  "veka-platform-windows",
  "veka-render",
  "veka-render-wgpu",
+ "veka-system",
  "veka-ui",
 ]
 
@@ -1474,6 +1475,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "veka-project"
+version = "0.1.0"
+dependencies = [
+ "veka-lang",
+]
+
+[[package]]
 name = "veka-render"
 version = "0.1.0"
 dependencies = [
@@ -1501,6 +1509,14 @@ name = "veka-run"
 version = "0.1.0"
 dependencies = [
  "veka",
+]
+
+[[package]]
+name = "veka-system"
+version = "0.1.0"
+dependencies = [
+ "veka-lang",
+ "veka-ui",
 ]
 
 [[package]]

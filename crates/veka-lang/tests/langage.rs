@@ -183,3 +183,17 @@ fn impression_canonique() {
         "view A {\n    Text(\"x\")\n        .padding(4)\n        .font(.title)\n}\n"
     );
 }
+
+#[test]
+fn multiline_record_alone_and_in_array() {
+    use veka_lang::ast::ExprKind;
+    for src in [
+        "{\n  a: 1,\n  b: \"x\",\n}",
+        "{\n  a: 1\n  ,\n  b: 2 }",
+        "[\n{\n a: 1 },\n{ a: 2 }\n]",
+    ] {
+        assert!(veka_lang::parse_expr(src).is_ok(), "{src}");
+    }
+    let e = veka_lang::parse_expr("{\n  a: 1,\n  b: 2,\n}").unwrap();
+    assert!(matches!(e.kind, ExprKind::Record(f) if f.len() == 2));
+}
