@@ -2,6 +2,23 @@
 
 Le plus récent en premier.
 
+## Veka Hub
+- Une app écrite uniquement en `.vk` (`apps/hub/`), qui rassemble tous les composants et les exemples :
+  `cargo run -p veka-run -- apps/hub/hub.vk --size 1400x900 --title "Veka Hub"`.
+- À gauche : une recherche (titre, résumé, thème et mots-clés) et les fiches par thème dans une `List`. À l'ouverture,
+  une page d'accueil avec un carreau par thème.
+- Une fiche : l'aperçu vivant (`VkPreview`, à la taille de l'exemple, qui défile s'il ne tient pas), en clair, en sombre
+  ou comme le système ; les réglages à droite, passés aux `@Param` de la vue ; le code `.vk` coloré et modifiable,
+  que l'aperçu suit à chaque frappe ; « Rétablir » relit le fichier (jamais écrit). Affichage : l'aperçu, le code ou
+  les deux.
+- 18 fiches : compteur, formes, piles, texte, Colora, Anima, Liquid Glass, modes de fusion, clavier, champs de texte,
+  contrôles, défilement, `LazyVStack`, `List`, fenêtres, feux d'artifice et un bac à sable. Celles des exemples
+  montrent les fichiers de `crates/veka/examples/vk/` : le code affiché est celui qui tourne. Trois fiches courtes
+  sont propres au hub (`apps/hub/fiches/`).
+- Ajouter une fiche : une ligne dans `catalogue.vk`, sa vue dans `fiches.vk`, une ligne dans `Contenu` (`hub.vk`).
+- Test sans fenêtre (`crates/veka/tests/hub.rs`) : le hub se charge, chaque fiche se dessine sans erreur avec son
+  aperçu, la recherche filtre, un clic ouvre une fiche, un réglage change l'aperçu.
+
 ## Manques du hub
 
 ### Ouvrir des fenêtres comme SwiftUI

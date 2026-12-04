@@ -1,0 +1,305 @@
+// Une vue par fiche : ses réglages (des `@State`), donnés à la page en `params` et réglés par les
+// contrôles de la colonne de droite. « Réinitialiser » remet les valeurs de départ (celles du fichier).
+
+import "catalogue.vk"
+import "page.vk"
+
+view FicheCompteur {
+    @State var titre = "Bonjour Veka"
+    @State var pas = 1
+
+    Page(fiche: fiche("compteur"), params: { titre: titre, pas: pas }) {
+        Reglage(titre: "Titre") {
+            TextField("Titre", text: $titre)
+        }
+        Stepper("Pas : \(pas)", value: $pas, in: 1...10)
+        Button("Réinitialiser") {
+            titre = "Bonjour Veka"
+            pas = 1
+        }
+    }
+}
+
+func couleurNommee(nom: String) {
+    nom == "Orange" ? .Orange : (nom == "Vert" ? .Green : (nom == "Violet" ? .Purple : (nom == "Rose" ? .Pink : .Blue)))
+}
+
+view FicheFormes {
+    @State var rayon = 16.0
+    @State var contour = false
+    @State var epaisseur = 3.0
+    @State var couleur = "Bleu"
+
+    Page(fiche: fiche("formes"), params: { rayon: rayon, contour: contour, epaisseur: epaisseur, couleur: couleurNommee(couleur) }) {
+        Reglage(titre: "Rayon des coins : \(Int(rayon))") {
+            Slider(value: $rayon, in: 0.0...40.0, step: 1)
+        }
+        Toggle("Contour", isOn: $contour)
+        Reglage(titre: "Épaisseur du contour : \(Int(epaisseur))") {
+            Slider(value: $epaisseur, in: 1.0...12.0, step: 1)
+        }
+        Picker("Couleur", selection: $couleur) {
+            Text("Bleu")
+            Text("Orange")
+            Text("Vert")
+            Text("Violet")
+            Text("Rose")
+        }
+        .pickerStyle(.menu)
+        Button("Réinitialiser") {
+            rayon = 16.0
+            contour = false
+            epaisseur = 3.0
+            couleur = "Bleu"
+        }
+    }
+}
+
+view FichePiles {
+    @State var axe = 0
+    @State var espacement = 12.0
+    @State var marge = 16.0
+    @State var avecSpacer = false
+
+    Page(fiche: fiche("piles"), params: { axe: axe, espacement: espacement, marge: marge, avecSpacer: avecSpacer }) {
+        Picker("Pile", selection: $axe) {
+            Text("VStack").tag(0)
+            Text("HStack").tag(1)
+            Text("ZStack").tag(2)
+        }
+        Reglage(titre: "Espacement : \(Int(espacement))") {
+            Slider(value: $espacement, in: 0.0...48.0, step: 2)
+        }
+        Reglage(titre: "Marge : \(Int(marge))") {
+            Slider(value: $marge, in: 0.0...48.0, step: 2)
+        }
+        Toggle("Spacer au milieu", isOn: $avecSpacer)
+        Button("Réinitialiser") {
+            axe = 0
+            espacement = 12.0
+            marge = 16.0
+            avecSpacer = false
+        }
+    }
+}
+
+view FicheTexte {
+    @State var phrase = "Portez ce vieux whisky au juge blond qui fume."
+    @State var gras = false
+
+    Page(fiche: fiche("texte"), params: { phrase: phrase, gras: gras }) {
+        Reglage(titre: "Phrase") {
+            TextField("Une phrase", text: $phrase)
+        }
+        Toggle("Gras", isOn: $gras)
+        Button("Réinitialiser") {
+            phrase = "Portez ce vieux whisky au juge blond qui fume."
+            gras = false
+        }
+    }
+}
+
+view FicheColora {
+    @State var schema = 0
+    @State var gris = false
+
+    Page(fiche: fiche("colora"), params: { schema: schema, gris: gris }) {
+        Picker("Mode", selection: $schema) {
+            Text("Système").tag(0)
+            Text("Clair").tag(1)
+            Text("Sombre").tag(2)
+        }
+        Toggle("Gris", isOn: $gris)
+        Text("Après un clic sur ses boutons, l'exemple reprend la main sur ces deux réglages.")
+            .font(.caption)
+            .foregroundColor(.Foreground.secondary)
+        Button("Réinitialiser") {
+            schema = 0
+            gris = false
+        }
+    }
+}
+
+view FicheAnima {
+    @State var vitesse = 1.0
+    @State var rebond = 0.7
+
+    Page(fiche: fiche("anima"), params: { vitesse: vitesse, rebond: rebond }) {
+        Reglage(titre: "Vitesse : ×\(format("%.2f", vitesse))") {
+            Slider(value: $vitesse, in: 0.25...3.0, step: 0.25)
+        }
+        Reglage(titre: "Amortissement du ressort : \(format("%.2f", rebond))") {
+            Slider(value: $rebond, in: 0.1...1.0, step: 0.05)
+        }
+        Button("Réinitialiser") {
+            vitesse = 1.0
+            rebond = 0.7
+        }
+    }
+}
+
+view FicheVerre {
+    @State var flou = 30.0
+    @State var teinte = "Aucune"
+    @State var fusion = false
+    @State var clarte = 1.0
+    @State var fondAnime = true
+
+    let couleur = teinte == "Aucune" ? .clear : couleurNommee(teinte)
+
+    Page(fiche: fiche("verre"), params: { flou: flou, teinte: couleur, fusion: fusion, clarte: clarte, fondAnime: fondAnime }) {
+        Reglage(titre: "Flou : \(Int(flou))") {
+            Slider(value: $flou, in: 0.0...60.0, step: 1)
+        }
+        Picker("Teinte", selection: $teinte) {
+            Text("Aucune")
+            Text("Bleu")
+            Text("Orange")
+            Text("Vert")
+            Text("Violet")
+            Text("Rose")
+        }
+        .pickerStyle(.menu)
+        Reglage(titre: "Clarté : \(format("%.2f", clarte))") {
+            Slider(value: $clarte, in: 0.0...1.0, step: 0.05)
+        }
+        Toggle("Gouttes serrées (fusion)", isOn: $fusion)
+        Toggle("Fond animé", isOn: $fondAnime)
+        Button("Réinitialiser") {
+            flou = 30.0
+            teinte = "Aucune"
+            fusion = false
+            clarte = 1.0
+            fondAnime = true
+        }
+    }
+}
+
+func modesDeFusion() {
+    [
+        "normal", "multiply", "screen", "overlay", "darken", "lighten", "colorDodge", "colorBurn", "softLight",
+        "hardLight", "difference", "exclusion", "hue", "saturation", "color", "luminosity", "sourceAtop",
+        "destinationOver", "destinationOut", "plusDarker", "plusLighter"
+    ]
+}
+
+view FicheFusion {
+    @State var mode = ""
+    @State var opacite = 0.5
+
+    Page(fiche: fiche("fusion"), params: { mode: mode, opacite: opacite }) {
+        Picker("Mode", selection: $mode) {
+            Text("Les 21 modes").tag("")
+            ForEach(modesDeFusion()) { m in
+                Text(m).tag(m)
+            }
+        }
+        .pickerStyle(.menu)
+        Reglage(titre: "Opacité du groupe : \(format("%.2f", opacite))") {
+            Slider(value: $opacite, in: 0.0...1.0, step: 0.05)
+        }
+        Button("Réinitialiser") {
+            mode = ""
+            opacite = 0.5
+        }
+    }
+}
+
+view FicheClavier {
+    Page(fiche: fiche("clavier")) {
+        SansReglage(texte: "Cliquez dans l'aperçu, puis essayez les touches et Tab.")
+    }
+}
+
+view FicheFormulaire {
+    @State var largeur = 280.0
+
+    Page(fiche: fiche("formulaire"), params: { largeur: largeur }) {
+        Reglage(titre: "Largeur des champs : \(Int(largeur))") {
+            Slider(value: $largeur, in: 160.0...420.0, step: 10)
+        }
+        Button("Réinitialiser") {
+            largeur = 280.0
+        }
+    }
+}
+
+view FicheControles {
+    Page(fiche: fiche("controles")) {
+        SansReglage(texte: "Les contrôles sont dans l'aperçu : leur code est juste en dessous.")
+    }
+}
+
+view FicheListe {
+    @State var lignes = 100.0
+    @State var cartes = 12
+
+    Page(fiche: fiche("liste"), params: { lignes: Int(lignes), cartes: cartes }) {
+        Reglage(titre: "Lignes : \(Int(lignes))") {
+            Slider(value: $lignes, in: 0.0...500.0, step: 10)
+        }
+        Stepper("Cartes : \(cartes)", value: $cartes, in: 0...30)
+        Button("Réinitialiser") {
+            lignes = 100.0
+            cartes = 12
+        }
+    }
+}
+
+view FicheMilliers {
+    @State var nombre = 100000
+
+    Page(fiche: fiche("milliers"), params: { nombre: nombre }) {
+        Picker("Lignes", selection: $nombre) {
+            Text("100").tag(100)
+            Text("10 000").tag(10000)
+            Text("100 000").tag(100000)
+            Text("1 million").tag(1000000)
+        }
+        .pickerStyle(.menu)
+        Button("Réinitialiser") {
+            nombre = 100000
+        }
+    }
+}
+
+view FicheContacts {
+    @State var nombre = 100000
+
+    Page(fiche: fiche("contacts"), params: { nombre: nombre }) {
+        Picker("Contacts", selection: $nombre) {
+            Text("1 000").tag(1000)
+            Text("10 000").tag(10000)
+            Text("100 000").tag(100000)
+        }
+        .pickerStyle(.menu)
+        Button("Réinitialiser") {
+            nombre = 100000
+        }
+    }
+}
+
+view FicheFenetres {
+    Page(fiche: fiche("fenetres")) {
+        SansReglage(texte: "Les boutons de l'aperçu ouvrent de vraies fenêtres.")
+    }
+}
+
+view FicheFeux {
+    Page(fiche: fiche("feux")) {
+        SansReglage(texte: "Changez les nombres de `Feux` dans le code : les fusées suivent.")
+    }
+}
+
+view FicheEssai {
+    Page(fiche: fiche("essai")) {
+        SansReglage(texte: "Écrivez une vue `Essai` dans le code : l'aperçu suit chaque frappe.")
+    }
+}
+
+view SansReglage {
+    @Param var texte = ""
+
+    Text(texte)
+        .foregroundColor(.Foreground.secondary)
+}

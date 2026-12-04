@@ -1,0 +1,57 @@
+// Les piles : VStack (verticale), HStack (horizontale) et ZStack (l'une sur l'autre).
+// `axe` : 0 = VStack, 1 = HStack, 2 = ZStack.
+
+view Piles {
+    @Param var axe = 0
+    @Param var espacement: Float = 12
+    @Param var marge: Float = 16
+    @Param var avecSpacer = false
+
+    ZStack {
+        RoundedRectangle(16)
+            .fill(.Fill)
+        if axe == 0 {
+            VStack(spacing: espacement) {
+                Bloc(texte: "Un", couleur: .Blue, l: 120)
+                Bloc(texte: "Deux", couleur: .Orange, l: 80)
+                if avecSpacer {
+                    Spacer()
+                }
+                Bloc(texte: "Trois", couleur: .Green, l: 160)
+            }
+            .padding(marge)
+        } else if axe == 1 {
+            HStack(spacing: espacement) {
+                Bloc(texte: "Un", couleur: .Blue, l: 120)
+                Bloc(texte: "Deux", couleur: .Orange, l: 80)
+                if avecSpacer {
+                    Spacer()
+                }
+                Bloc(texte: "Trois", couleur: .Green, l: 160)
+            }
+            .padding(marge)
+        } else {
+            ZStack {
+                Bloc(texte: "", couleur: .Blue, l: 200)
+                Bloc(texte: "", couleur: .Orange, l: 140)
+                Bloc(texte: "Trois", couleur: .Green, l: 80)
+            }
+            .padding(marge)
+        }
+    }
+    .frame(560, 320)
+}
+
+view Bloc {
+    @Param var texte = ""
+    @Param var couleur = .Blue
+    @Param var l: Float = 100
+
+    ZStack {
+        RoundedRectangle(10)
+            .fill(couleur)
+        Text(texte)
+            .foregroundColor(.white)
+    }
+    .frame(l, l * 0.5)
+}

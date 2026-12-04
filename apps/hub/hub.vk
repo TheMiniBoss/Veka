@@ -1,0 +1,169 @@
+// Veka Hub : tous les composants et les exemples de Veka, écrit uniquement en .vk.
+//
+//     cargo run -p veka-run -- apps/hub/hub.vk
+//
+// À gauche, les fiches par thème et la recherche. Pour chaque fiche : un aperçu vivant, ses réglages à
+// droite et son code .vk, modifiable, que l'aperçu suit à chaque frappe. Les fiches des exemples montrent
+// les fichiers de `crates/veka/examples/vk/` : le code affiché est celui qui tourne.
+//
+// Ajouter une fiche : une ligne dans `catalogue.vk`, sa vue dans `fiches.vk`, et une ligne dans `Contenu`.
+
+import "catalogue.vk"
+import "page.vk"
+import "fiches.vk"
+// Les fenêtres de l'exemple `fenetres` (`Reglages`, `Bulle`) : déclarées ici, la fiche peut les ouvrir.
+import "../../crates/veka/examples/vk/fenetres.vk" as Fenetres
+
+// La fiche parle-t-elle de `q` (en minuscules) : titre, résumé, thème ou mots-clés ?
+func cherche(f: Record, q: String) -> Bool {
+    let dans = [f.titre, f.resume, f.groupe] + f.mots
+    dans.contains { m in m.lowercased().contains(q) }
+}
+
+// La page de la fiche choisie.
+view Contenu {
+    @Param var id = ""
+    @Event choisir(String)
+
+    if id == "compteur" {
+        FicheCompteur()
+    } else if id == "formes" {
+        FicheFormes()
+    } else if id == "piles" {
+        FichePiles()
+    } else if id == "texte" {
+        FicheTexte()
+    } else if id == "colora" {
+        FicheColora()
+    } else if id == "anima" {
+        FicheAnima()
+    } else if id == "verre" {
+        FicheVerre()
+    } else if id == "fusion" {
+        FicheFusion()
+    } else if id == "clavier" {
+        FicheClavier()
+    } else if id == "formulaire" {
+        FicheFormulaire()
+    } else if id == "controles" {
+        FicheControles()
+    } else if id == "liste" {
+        FicheListe()
+    } else if id == "milliers" {
+        FicheMilliers()
+    } else if id == "contacts" {
+        FicheContacts()
+    } else if id == "fenetres" {
+        FicheFenetres()
+    } else if id == "feux" {
+        FicheFeux()
+    } else if id == "essai" {
+        FicheEssai()
+    } else {
+        Bienvenue()
+            .on(ouvrir) { f in
+                emit choisir(f)
+            }
+    }
+}
+
+// L'accueil : ce que contient Veka, un carreau par thème.
+view Bienvenue {
+    @Event ouvrir(String)
+
+    let liste = themes().filter { t in t != "Démarrer" }
+
+    ScrollView {
+        VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Bienvenue dans Veka")
+                    .font(.largeTitle)
+                Text("Une bibliothèque d'interface en Rust pour Windows et macOS, utilisable en Rust, en .vk, en C, et bientôt en C++, C#, Unreal et Unity.")
+                    .foregroundColor(.Foreground.secondary)
+                Text("Chaque fiche montre un composant en direct : changez ses réglages à droite, ou modifiez son code .vk en bas, l'aperçu suit.")
+                    .foregroundColor(.Foreground.secondary)
+            }
+            ForEach(0..<(liste.count + 2) / 3) { r in
+                HStack(spacing: 14) {
+                    ForEach((r * 3..<r * 3 + 3).filter { i in i < liste.count }) { i in
+                        Carreau(theme: liste[i])
+                            .on(ouvrir) { f in
+                                emit ouvrir(f)
+                            }
+                    }
+                }
+            }
+            Button("Commencer par le compteur") {
+                emit ouvrir("compteur")
+            }
+        }
+        .padding(32)
+    }
+}
+
+view Carreau {
+    @Param var theme = ""
+    @Event ouvrir(String)
+
+    let lesFiches = fiches().filter { f in f.groupe == theme }
+
+    ZStack {
+        RoundedRectangle(14)
+            .fill(.Fill)
+        VStack(alignment: .leading, spacing: 4) {
+            Text(theme)
+                .font(.headline)
+            Text(lesFiches.count == 1 ? lesFiches[0].titre : "\(lesFiches.count) fiches")
+                .font(.caption)
+                .foregroundColor(.Foreground.secondary)
+            Spacer()
+        }
+        .padding(14)
+    }
+    .frame(220, 84)
+    .onTapGesture {
+        emit ouvrir(lesFiches[0].id)
+    }
+}
+
+// L'app : la barre latérale (recherche et fiches par thème) et la page de la fiche choisie. C'est la
+// dernière vue du fichier : `veka-run` l'ouvre.
+view Hub {
+    @State var choix = "bienvenue"
+    @State var recherche = ""
+
+    let q = recherche.lowercased().trimmed()
+    let trouvees = fiches().filter { f in q == "" || cherche(f, q) }
+
+    HStack(spacing: 0) {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Veka Hub")
+                .font(.title2)
+                .padding(horizontal: 4, vertical: 0)
+            TextField("Rechercher", text: $recherche)
+            if trouvees.count == 0 {
+                Text("Aucune fiche pour « \(recherche) ».")
+                    .foregroundColor(.Foreground.secondary)
+                Spacer()
+            } else {
+                List(selection: $choix) {
+                    ForEach(themes().filter { t in trouvees.contains { f in f.groupe == t } }) { t in
+                        Section(t) {
+                            ForEach(trouvees.filter { f in f.groupe == t }) { f in
+                                Text(f.titre)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        .padding(12)
+        .frame(width: 250)
+        Divider()
+        Contenu(id: choix)
+            .on(choisir) { id in
+                choix = id
+            }
+    }
+    .background(.Background)
+}

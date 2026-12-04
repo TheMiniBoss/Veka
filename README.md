@@ -5,6 +5,18 @@ Bibliothèque d’interface utilisateur en Rust pour Windows et macOS, utilisabl
 État : **étape 1** (une fenêtre avec du texte, des formes, des piles et un bouton, en Rust et en C).
 Conception : [`Docs/VEKA_ETAPE1.md`](Docs/VEKA_ETAPE1.md). Suite : [`Docs/TODO.md`](Docs/TODO.md).
 
+## Veka Hub
+
+Tous les composants et les exemples dans une seule app, écrite uniquement en `.vk` : une barre latérale par
+thème avec une recherche, et pour chaque fiche un aperçu vivant, ses réglages et son code `.vk`, modifiable,
+que l’aperçu suit à chaque frappe.
+
+```sh
+cargo run -p veka-run -- apps/hub/hub.vk --size 1400x900 --title "Veka Hub"
+```
+
+Les fichiers sont dans [`apps/hub/`](apps/hub/), la conception dans [`Docs/VEKA_HUB.md`](Docs/VEKA_HUB.md).
+
 ## En Rust
 
 ```rust
