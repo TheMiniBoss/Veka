@@ -73,3 +73,4 @@ qui s'appuie sur `veka-project`.
   « Veka Project » (paquet `.veka`, `com.theminiboss.veka.project`). Les fichiers à ouvrir arrivent dans
   `launchFiles()` : arguments sur Windows, `application:openURLs:` sur macOS (aussi quand l'app tourne déjà ; la
   liste grandit et les vues sont ré-évaluées). Reste à brancher `editeur.vk` sur `launchFiles()`.
+- PR 6 : menu contextuel de l'arbre (Dupliquer, Supprimer ; le fichier d'entrée et les dossiers sont protégés) et onglets Aperçu / Projet (infos du manifeste, l'ouvrir pour le modifier).

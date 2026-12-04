@@ -23,6 +23,8 @@ view App {
     @State var nouveauFichier = ""
     @State var message = "Créez un projet ou ouvrez-en un."
     @State var sombre = false
+    @State var panneau = "apercu"
+    @State var manifeste = ""
 
     let modifie = fichier != "" && code != disque
 
@@ -43,6 +45,7 @@ view App {
                     nom = p.nom
                     vue = p.vue
                     entree = p.entree
+                    manifeste = p.manifeste
                     sources = p.sources
                     arbre = fileTree(joinPath(p.racine, "Sources"))
                     ressources = fileTree(joinPath(p.racine, "Ressources"))
@@ -61,6 +64,7 @@ view App {
                     nom = p.nom
                     vue = p.vue
                     entree = p.entree
+                    manifeste = p.manifeste
                     sources = p.sources
                     arbre = fileTree(joinPath(p.racine, "Sources"))
                     ressources = fileTree(joinPath(p.racine, "Ressources"))
@@ -101,6 +105,32 @@ view App {
                                     fichier = f.path
                                     code = readFile(f.path)
                                     disque = code
+                                }
+                            }
+                            .contextMenu {
+                                Button("Dupliquer") {
+                                    if !f.isDir {
+                                        let copie = joinPath(parentPath(f.path), "\(fileStem(f.path)) copie.\(fileExtension(f.path))")
+                                        let ok = writeFile(copie, readFile(f.path))
+                                        arbre = fileTree(joinPath(racine, "Sources"))
+                                        message = "Copie créée : \(fileName(copie))"
+                                    }
+                                }
+                                Divider()
+                                Button("Supprimer") {
+                                    if !f.isDir && f.path != entree {
+                                        let ok = removePath(f.path)
+                                        if f.path == fichier {
+                                            fichier = entree
+                                            code = readFile(entree)
+                                            disque = code
+                                        }
+                                        arbre = fileTree(joinPath(racine, "Sources"))
+                                        sources = openProject(racine).sources
+                                        message = "Supprimé : \(f.name)"
+                                    } else {
+                                        message = f.isDir ? "Videz le dossier avant de le supprimer." : "Le fichier d'entrée ne peut pas être supprimé."
+                                    }
                                 }
                             }
                     }
@@ -158,16 +188,42 @@ view App {
             }
             .padding(10)
             .frame(minWidth: 260, maxWidth: .infinity, maxHeight: .infinity)
-            // L'aperçu en direct : il se recompile à chaque frappe et reste cliquable.
-            VStack(alignment: .leading, spacing: 6) {
-                Text("APERÇU")
-                    .font(.caption)
-                if fichier != "" {
-                    VkPreview(source: code, view: fichier == entree ? vue : "", folder: parentPath(fichier))
-                        .colorScheme(sombre ? .dark : .system)
-                } else {
+            // L'aperçu en direct (il se recompile à chaque frappe et reste cliquable), et le manifeste.
+            TabView(selection: $panneau) {
+                VStack(alignment: .leading, spacing: 6) {
+                    if fichier != "" && fileExtension(fichier) == "vk" {
+                        VkPreview(source: code, view: fichier == entree ? vue : "", folder: parentPath(fichier))
+                            .colorScheme(sombre ? .dark : .system)
+                    } else {
+                        Spacer()
+                    }
+                }
+                .tabItem("Aperçu")
+                .tag("apercu")
+
+                VStack(alignment: .leading, spacing: 8) {
+                    if racine != "" {
+                        Text("Projet \(nom)")
+                            .font(.headline)
+                        Text("Vue de départ : \(vue)")
+                        Text("Fichier d'entrée : \(fileName(entree))")
+                        Text("Manifeste : \(fileName(manifeste))")
+                            .font(.footnote)
+                        Button("Ouvrir le manifeste") {
+                            if modifie {
+                                let ok = writeFile(fichier, code)
+                            }
+                            fichier = manifeste
+                            code = readFile(manifeste)
+                            disque = code
+                        }
+                    } else {
+                        Text("Aucun projet ouvert.")
+                    }
                     Spacer()
                 }
+                .tabItem("Projet")
+                .tag("projet")
             }
             .padding(10)
             .frame(minWidth: 240, idealWidth: 420, maxWidth: .infinity, maxHeight: .infinity)
