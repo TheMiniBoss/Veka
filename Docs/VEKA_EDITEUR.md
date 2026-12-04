@@ -60,3 +60,9 @@ qui s'appuie sur `veka-project`.
   `chooseFolderDialog()` ; chemin choisi ou `""` si l'on annule. Windows : `IFileOpenDialog` / `IFileSaveDialog`
   (COM) ; macOS : `NSOpenPanel` / `NSSavePanel`. Trait `Dialogs` de `veka-system`, branché par `veka-app`.
   Exemple : `cargo run --example vk -- fichiers`.
+- PR 4 : première version de l'éditeur, `apps/editeur/editeur.vk` (`cargo run -p veka-run -- apps/editeur/editeur.vk
+  --size 1280x780`) : nouveau projet (nom + dossier), ouvrir un `.veka`, liste des sources, nouveau fichier ou dossier,
+  ressources listées, code coloré, aperçu en direct cliquable (clair ou sombre), enregistrer (⌘S / Ctrl+S, et avant
+  de changer de fichier). `openProject(chemin)` et `createProject(dossier, nom)` dans `.vk` (via `veka-project`).
+  `VkPreview` : `folder:` (les imports du projet affiché) et `view` facultatif (`App`, sinon la dernière vue).
+  Testé sans fenêtre (créer, rouvrir, enregistrer).

@@ -535,11 +535,15 @@ pub(crate) struct Preview {
     program: Program,
     source: Rc<str>,
     view: Rc<str>,
+    folder: Option<Rc<str>>,
     errors: Vec<String>,
 }
 
 /// `VkPreview(source: code, view: "Verre", params: { … })` : compile le texte et affiche la vue. Un texte
 /// faux affiche ses erreurs en bandeau par-dessus le dernier aperçu valide (les états sont gardés).
+///
+/// `view: ""` (ou absent) : la vue `App`, sinon la dernière du texte. `folder: "/chemin/du/projet"` : les
+/// `import "…"` du texte sont lus depuis ce dossier (l'éditeur affiche un projet qui n'est pas le sien).
 pub(crate) fn preview(
     shared: &Shared,
     args: &[(Option<String>, Val)],
@@ -552,17 +556,35 @@ pub(crate) fn preview(
     };
     if let Some((Some(l), _)) = args
         .iter()
-        .find(|(l, _)| !matches!(l.as_deref(), Some("source" | "view" | "params")))
+        .find(|(l, _)| !matches!(l.as_deref(), Some("source" | "view" | "params" | "folder")))
     {
         return Err(format!(
-            "`VkPreview` n'a pas de paramètre `{l}` (source, view, params)"
+            "`VkPreview` n'a pas de paramètre `{l}` (source, view, params, folder)"
         ));
     }
     let Some(Val::Str(source)) = arg("source") else {
         return Err("`VkPreview(source: texte, view: \"Vue\")` : le texte `.vk` manque".into());
     };
-    let Some(Val::Str(view)) = arg("view") else {
-        return Err("`VkPreview(source: texte, view: \"Vue\")` : le nom de la vue manque".into());
+    let view: Rc<str> = match arg("view") {
+        None => "".into(),
+        Some(Val::Str(v)) => v.clone(),
+        Some(v) => {
+            return Err(format!(
+                "`VkPreview` : `view` attend un nom de vue, trouvé {}",
+                v.type_name()
+            ));
+        }
+    };
+    let folder: Option<Rc<str>> = match arg("folder") {
+        None => None,
+        Some(Val::Str(f)) if f.is_empty() => None,
+        Some(Val::Str(f)) => Some(f.clone()),
+        Some(v) => {
+            return Err(format!(
+                "`VkPreview` : `folder` attend un chemin, trouvé {}",
+                v.type_name()
+            ));
+        }
     };
     let params: Vec<(String, Val)> = match arg("params") {
         None => Vec::new(),
@@ -582,7 +604,7 @@ pub(crate) fn preview(
     };
     let mut slot = cache.preview.borrow_mut();
     match slot.as_mut() {
-        Some(p) if p.view == *view => {
+        Some(p) if p.view == view && p.folder == folder => {
             if p.source != *source {
                 p.source = source.clone();
                 p.errors = match p.program.reload(source) {
@@ -592,18 +614,44 @@ pub(crate) fn preview(
             }
         }
         _ => {
-            let program = Program::build_rc(source, shared.schema.clone(), shared.loader.clone());
+            let loader = match (&folder, &shared.loader) {
+                (Some(dir), Some(base)) => {
+                    let (dir, base) = (dir.clone(), base.clone());
+                    Some(Rc::new(move |p: &str| {
+                        let full = if p.starts_with('/') || p.contains(':') {
+                            p.to_string()
+                        } else {
+                            format!("{}/{p}", dir.trim_end_matches('/'))
+                        };
+                        base(&full)
+                    }) as Rc<Loader>)
+                }
+                _ => shared.loader.clone(),
+            };
+            let program = Program::build_rc(source, shared.schema.clone(), loader);
             let errors = messages(&program.errors());
             *slot = Some(Preview {
                 program,
                 source: source.clone(),
                 view: view.clone(),
+                folder: folder.clone(),
                 errors,
             });
         }
     }
     let p = slot.as_ref().expect("posé juste avant");
-    let shown = p.program.view_with_params(view, params);
+    let name = if view.is_empty() {
+        let names = p.program.view_names();
+        names
+            .iter()
+            .find(|n| *n == "App")
+            .or(names.last())
+            .cloned()
+            .unwrap_or_default()
+    } else {
+        view.to_string()
+    };
+    let shown = p.program.view_with_params(&name, params);
     let lines: Vec<Element> = p
         .errors
         .iter()
