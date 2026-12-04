@@ -613,6 +613,10 @@ pub fn to_schema(v: &Val, ty: ValueType) -> Result<Value, String> {
         ValueType::Number => match v {
             Val::Int(i) => Value::Int(*i),
             Val::Float(f) => Value::Float(*f),
+            // `.frame(maxWidth: .infinity)`.
+            Val::Sym(s) if s.name == "infinity" && s.args.is_none() && s.chain.is_empty() => {
+                Value::Float(f64::INFINITY)
+            }
             _ => return Err(wrong()),
         },
         ValueType::String => match v {

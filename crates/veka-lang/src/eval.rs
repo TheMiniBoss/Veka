@@ -1402,6 +1402,9 @@ impl Cx {
             let vals = self.args(args)?;
             return crate::program::preview(&shared, &vals, cache).map_err(|m| err(span, m));
         }
+        if name == "OutlineGroup" {
+            return self.outline_group(args, trailing, span);
+        }
         if name == "Slot" {
             let Some(slot) = slot_name_args(args) else {
                 return Err(err(span, "`Slot(nom)` : le nom d'un `@Slot` attendu"));
@@ -1437,6 +1440,95 @@ impl Cx {
                 ))
             }
         }
+    }
+
+    /// `OutlineGroup(données, children: .enfants) { nœud in … }` : un arbre dont chaque nœud se déplie.
+    /// Les données sont des enregistrements ; le champ `children:` (`.children` par défaut) donne les
+    /// enfants d'un nœud, et un champ `id` (ou celui de `id:`) son identité.
+    fn outline_group(&mut self, args: &[Arg], trailing: Option<&Closure>, span: Span) -> R<Element> {
+        let body = trailing.ok_or_else(|| {
+            err(
+                span,
+                "`OutlineGroup(données, children: .enfants) { nœud in … }` : la fermeture manque",
+            )
+        })?;
+        let mut data = None;
+        let (mut kids, mut id) = (Rc::<str>::from("children"), Rc::<str>::from("id"));
+        let (mut indent, mut expanded) = (None, false);
+        for a in args {
+            let field = |cx: &Self, what: &str| -> R<Rc<str>> {
+                let v = cx.eval(&a.value)?;
+                v.enum_name().map(Rc::from).ok_or_else(|| {
+                    err(
+                        a.value.span,
+                        format!("`{what}:` : un nom de champ attendu (`.{what}`)"),
+                    )
+                })
+            };
+            match a.label.as_deref() {
+                None if data.is_none() => data = Some(self.eval(&a.value)?),
+                Some("children") => kids = field(self, "children")?,
+                Some("id") => id = field(self, "id")?,
+                Some("indent") => {
+                    indent = Some(
+                        self.eval(&a.value)?
+                            .as_f64()
+                            .ok_or_else(|| err(a.value.span, "`indent:` : un nombre attendu"))?
+                            as f32,
+                    );
+                }
+                Some("expanded") => {
+                    expanded = self
+                        .eval(&a.value)?
+                        .as_bool()
+                        .ok_or_else(|| err(a.value.span, "`expanded:` : `true` ou `false` attendu"))?;
+                }
+                Some(l) => {
+                    return Err(err(
+                        a.value.span,
+                        format!(
+                            "`OutlineGroup` n'a pas de paramètre `{l}`{}",
+                            suggest(l, ["children", "id", "indent", "expanded"].into_iter())
+                        ),
+                    ));
+                }
+                None => return Err(err(a.value.span, "`OutlineGroup` : trop d'arguments")),
+            }
+        }
+        let data = data.ok_or_else(|| err(span, "`OutlineGroup` : une collection attendue"))?;
+        let roots = data
+            .items()
+            .ok_or_else(|| err(span, "`OutlineGroup` parcourt un tableau d'enregistrements"))?;
+        let body = Rc::new(body.clone());
+        let cx = self.clone();
+        let children = move |v: &Val| v.get(&kids).and_then(|c| c.items()).unwrap_or_default();
+        let row = move |v: &Val| {
+            let mut cx = cx.clone();
+            if let Some(p) = body.params.first() {
+                cx.locals.push((p.clone(), v.clone()));
+            }
+            match cx.body(&body.body) {
+                Ok(mut out) if out.len() == 1 => out.pop().expect("une ligne"),
+                Ok(out) => veka_ui::views::stack(veka_ui::Axis::Vertical, Some(0.0), out),
+                Err(d) => {
+                    let text = d.to_string();
+                    crate::program::report(d);
+                    veka_ui::views::Text(text)
+                }
+            }
+        };
+        let key = move |v: &Val| match v.get(&id) {
+            Some(Val::Int(k)) => Some(Key::Int(k)),
+            Some(Val::Str(k)) => Some(Key::Str(k)),
+            _ => None,
+        };
+        let mut g = veka_ui::views::OutlineGroup(roots, children, row)
+            .id(key)
+            .expanded(expanded);
+        if let Some(i) = indent {
+            g = g.indent(i);
+        }
+        Ok(veka_ui::View::into_element(g))
     }
 
     /// Construit une entrée du schéma : arguments, fermeture (action ou enfants).
@@ -2562,7 +2654,11 @@ fn check_view_expr(e: &Expr, module: &Module, schema: &Schema, out: &mut Vec<Dia
         }
     };
     let known = |name: &str| {
-        name == "Slot" || name == "VkPreview" || module.view(name).is_some() || schema.get(name).is_some()
+        name == "Slot"
+            || name == "VkPreview"
+            || name == "OutlineGroup"
+            || module.view(name).is_some()
+            || schema.get(name).is_some()
     };
     let unknown = |name: &str, span: Span, out: &mut Vec<Diagnostic>| {
         let views = module.views().map(|v| v.name.as_str());
@@ -2582,7 +2678,12 @@ fn check_view_expr(e: &Expr, module: &Module, schema: &Schema, out: &mut Vec<Dia
             args,
             trailing,
         } => match &callee.kind {
-            ExprKind::Ident(n) if n == "ForEach" || n == "withAnimation" || n == "ScrollViewReader" => {
+            ExprKind::Ident(n)
+                if n == "ForEach"
+                    || n == "withAnimation"
+                    || n == "ScrollViewReader"
+                    || n == "OutlineGroup" =>
+            {
                 if let Some(c) = trailing {
                     for s in &c.body {
                         check_stmt(s, module, schema, out);

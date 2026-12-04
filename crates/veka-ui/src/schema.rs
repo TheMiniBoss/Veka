@@ -872,6 +872,50 @@ fn builtin_entries() -> Vec<Entry> {
             build: |_, _| views::Divider(),
         },
         Entry {
+            name: "HSplitView",
+            kind: Primitive,
+            params: NO_PARAMS,
+            children: Many,
+            doc: "panneaux côte à côte, séparés par des poignées glissables ; `.frame(minWidth: 150, idealWidth: 220)` règle un panneau",
+            build: |_, c| views::split_view(Axis::Horizontal, c),
+        },
+        Entry {
+            name: "VSplitView",
+            kind: Primitive,
+            params: NO_PARAMS,
+            children: Many,
+            doc: "panneaux l'un sous l'autre, séparés par des poignées glissables",
+            build: |_, c| views::split_view(Axis::Vertical, c),
+        },
+        Entry {
+            name: "DisclosureGroup",
+            kind: Primitive,
+            params: const {
+                &[
+                    p("title", ValueType::String, true, "titre"),
+                    p(
+                        "isExpanded",
+                        ValueType::Binding,
+                        false,
+                        "état relié (`$ouvert`) ; sans lui, le groupe garde son état (replié au départ)",
+                    ),
+                ]
+            },
+            children: Many,
+            doc: "un titre qui montre ou cache son contenu (`DisclosureGroup(\"Fichiers\", isExpanded: $ouvert) { … }`)",
+            build: |p, c| {
+                let mut g = views::DisclosureGroup(p.string("title").unwrap_or_default(), c);
+                if let Some(b) = p.binding("isExpanded") {
+                    let (get, set) = (b.get.clone(), b.set.clone());
+                    g = g.is_expanded(views::Bind::new(
+                        move || matches!(get(), Value::Bool(true)),
+                        move |v| set(Value::Bool(v)),
+                    ));
+                }
+                crate::View::into_element(g)
+            },
+        },
+        Entry {
             name: "ZStack",
             kind: Primitive,
             params: STACK_PARAMS,
@@ -1101,6 +1145,22 @@ fn builtin_entries() -> Vec<Entry> {
                 &[
                     p("width", ValueType::Number, false, "largeur"),
                     p("height", ValueType::Number, false, "hauteur"),
+                    p("minWidth", ValueType::Number, false, "largeur minimale"),
+                    p("idealWidth", ValueType::Number, false, "largeur idéale"),
+                    p(
+                        "maxWidth",
+                        ValueType::Number,
+                        false,
+                        "largeur maximale (`.infinity` : toute la place)",
+                    ),
+                    p("minHeight", ValueType::Number, false, "hauteur minimale"),
+                    p("idealHeight", ValueType::Number, false, "hauteur idéale"),
+                    p(
+                        "maxHeight",
+                        ValueType::Number,
+                        false,
+                        "hauteur maximale (`.infinity` : toute la place)",
+                    ),
                     p(
                         "alignment",
                         ValueType::Enum(ALIGNMENTS),
@@ -1110,11 +1170,31 @@ fn builtin_entries() -> Vec<Entry> {
                 ]
             },
             build: |p, c| {
-                one(c).wrap(crate::layout::Frame {
-                    width: p.number("width"),
-                    height: p.number("height"),
-                    alignment: alignment(p),
-                })
+                let mut e = one(c);
+                if p.number("width").is_some() || p.number("height").is_some() {
+                    e = e.wrap(crate::layout::Frame {
+                        width: p.number("width"),
+                        height: p.number("height"),
+                        alignment: alignment(p),
+                    });
+                }
+                let flex = |min, ideal, max| crate::layout::Flex {
+                    min: p.number(min),
+                    ideal: p.number(ideal),
+                    max: p.number(max),
+                };
+                let (width, height) = (
+                    flex("minWidth", "idealWidth", "maxWidth"),
+                    flex("minHeight", "idealHeight", "maxHeight"),
+                );
+                if width != crate::layout::Flex::default() || height != crate::layout::Flex::default() {
+                    e = e.wrap(crate::layout::FlexFrame {
+                        width,
+                        height,
+                        alignment: alignment(p),
+                    });
+                }
+                e
             },
         },
         Entry {

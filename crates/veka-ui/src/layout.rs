@@ -329,6 +329,112 @@ impl Primitive for Padding {
     }
 }
 
+/// Les bornes d'un axe d'un [`FlexFrame`] : `minWidth`, `idealWidth` et `maxWidth` de SwiftUI.
+/// `f32::INFINITY` pour `max` : `.infinity`.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Flex {
+    pub min: Option<f32>,
+    pub ideal: Option<f32>,
+    pub max: Option<f32>,
+}
+
+impl Flex {
+    pub const fn new() -> Self {
+        Flex {
+            min: None,
+            ideal: None,
+            max: None,
+        }
+    }
+
+    pub fn min(mut self, v: impl crate::views::Length) -> Self {
+        self.min = Some(v.points());
+        self
+    }
+
+    pub fn ideal(mut self, v: impl crate::views::Length) -> Self {
+        self.ideal = Some(v.points());
+        self
+    }
+
+    pub fn max(mut self, v: impl crate::views::Length) -> Self {
+        self.max = Some(v.points());
+        self
+    }
+
+    fn is_set(&self) -> bool {
+        self.min.is_some() || self.ideal.is_some() || self.max.is_some()
+    }
+
+    fn bounds(&self) -> (f32, f32) {
+        (self.min.unwrap_or(0.0), self.max.unwrap_or(f32::INFINITY))
+    }
+
+    /// Ce qui est proposé à l'enfant : la proposition, bornée ; sans proposition, la taille idéale.
+    fn propose(&self, p: Option<f32>) -> Option<f32> {
+        if !self.is_set() {
+            return p;
+        }
+        let (lo, hi) = self.bounds();
+        match p {
+            Some(v) => Some(v.max(lo).min(hi)),
+            None => self.ideal.map(|i| i.max(lo).min(hi)),
+        }
+    }
+
+    /// La taille de la vue, sachant la proposition et la taille de l'enfant. Avec un `max`, la vue
+    /// prend toute la place proposée (jusqu'à ce `max`), comme `.frame(maxWidth: .infinity)`.
+    fn resolve(&self, p: Option<f32>, child: f32) -> f32 {
+        if !self.is_set() {
+            return child;
+        }
+        let (lo, hi) = self.bounds();
+        match p {
+            Some(v) if self.max.is_some() => v.max(lo).min(hi),
+            Some(_) => child.max(lo).min(hi),
+            None => self.ideal.unwrap_or(child).max(lo).min(hi),
+        }
+    }
+}
+
+/// Une taille souple, comme `.frame(minWidth:idealWidth:maxWidth:minHeight:idealHeight:maxHeight:)` :
+/// la vue reste entre un minimum et un maximum, et prend toute la place proposée quand elle a un
+/// maximum. Le contenu est aligné dedans.
+#[derive(Clone, Debug, PartialEq)]
+pub struct FlexFrame {
+    pub width: Flex,
+    pub height: Flex,
+    pub alignment: Alignment,
+}
+
+impl Primitive for FlexFrame {
+    fn name(&self) -> &'static str {
+        "frame"
+    }
+
+    fn size_that_fits(&self, cx: &mut LayoutCx<'_>, p: Proposal) -> Size {
+        let inner = Proposal::new(self.width.propose(p.width), self.height.propose(p.height));
+        let mut s = Size::ZERO;
+        for c in cx.children() {
+            let m = cx.measure(c, inner);
+            s = Size::new(s.width.max(m.width), s.height.max(m.height));
+        }
+        Size::new(
+            self.width.resolve(p.width, s.width),
+            self.height.resolve(p.height, s.height),
+        )
+    }
+
+    fn place(&self, cx: &mut LayoutCx<'_>, rect: Rect) {
+        for c in cx.children() {
+            let s = cx.measure(c, Proposal::exact(rect.size));
+            let x = self.alignment.offset(rect.x(), rect.width(), s.width);
+            let y = self.alignment.offset(rect.y(), rect.height(), s.height);
+            cx.place(c, Rect::from_origin_size(Point::new(x, y), s));
+        }
+    }
+}
+
 /// Taille imposée (sur un axe ou les deux) ; le contenu est centré dedans.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Frame {
