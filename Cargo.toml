@@ -28,6 +28,8 @@ veka-platform-windows = { path = "crates/veka-platform-windows" }
 veka-platform-macos = { path = "crates/veka-platform-macos" }
 veka-app = { path = "crates/veka-app" }
 veka-run = { path = "crates/veka-run" }
+veka-tooling = { path = "crates/veka-tooling" }
+veka-mcp = { path = "crates/veka-mcp" }
 
 # `libm` plutôt que `std` : sans `std`, fontique ne lit aucun fichier (pas de memmap2 / libc).
 parley = { version = "0.13", default-features = false, features = ["libm"] }
