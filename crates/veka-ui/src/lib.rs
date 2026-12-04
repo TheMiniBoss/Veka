@@ -42,7 +42,7 @@ pub mod window;
 pub use clipboard::{Clipboard, clipboard_text, set_clipboard, set_clipboard_text};
 pub use element::{Action, Element, Key, View, component, component_tagged};
 pub use env::{BackdropQuality, Environment, Font, ThemeRef};
-pub use layout::{Alignment, Axis};
+pub use layout::{Alignment, Axis, Flex};
 pub use primitive::{
     EventCx, EventResult, KeyEvent, LayoutCx, PaintCx, PointerEvent, Primitive, Proposal, ScrollEvent,
     ScrollResult, TextInput, TickResult,
@@ -72,11 +72,13 @@ pub mod prelude {
     };
     pub use crate::{
         Alignment, AngularGradient, Axis, BackdropQuality, BlendMode, Color, ColorScheme, ColorSpace,
-        CornerRadii, Element, EllipticalGradient, Environment, Font, Gradient, Hierarchy, Ink, Insets, Key,
-        LinearGradient, MeshGradient, Paint, Point, RadialGradient, Rect, Shape, Size, State, Stop, Surface,
-        Theme, Token, UnitPoint, View, Weight, WindowAction, WindowControl, WindowInfo, component,
+        CornerRadii, Element, EllipticalGradient, Environment, Flex, Font, Gradient, Hierarchy, Ink, Insets,
+        Key, LinearGradient, MeshGradient, Paint, Point, RadialGradient, Rect, Shape, Size, State, Stop,
+        Surface, Theme, Token, UnitPoint, View, Weight, WindowAction, WindowControl, WindowInfo, component,
     };
     pub use crate::{Animation, Curve, Edge, Keyframe, Timeline, TimelineState, Transition, with_animation};
-    pub use crate::{HStack, LazyHStack, LazyVStack, List, ScrollView, Section, VStack, ZStack};
+    pub use crate::{
+        HSplitView, HStack, LazyHStack, LazyVStack, List, ScrollView, Section, VSplitView, VStack, ZStack,
+    };
     pub use veka_foundation::{Key as KeyEquivalent, Modifiers, ScrollPhase, Vector};
 }

@@ -1127,3 +1127,85 @@ mod controles {
         assert_eq!(veka_state_get_int(std::ptr::null_mut(), choix), 2);
     }
 }
+
+mod panneaux {
+    use super::*;
+
+    thread_local! {
+        static OUVERT: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    }
+
+    /// Les noms des nœuds de l'arbre : 0 `src`, 1 `main.vk` (dans `src`), 2 `LISEZMOI`.
+    unsafe extern "C" fn ligne(_cx: *mut VekaContext, i: usize, _user: *mut c_void) -> *mut VekaElement {
+        let noms = [c"src", c"main.vk", c"LISEZMOI"];
+        unsafe { veka_text(noms[i].as_ptr()) }
+    }
+
+    unsafe extern "C" fn body(cx: *mut VekaContext, _user: *mut c_void) -> *mut VekaElement {
+        unsafe {
+            let ouvert = veka_state_new_bool(cx, false);
+            OUVERT.with(|o| o.set(ouvert as usize));
+            let parents = [-1i32, 0, -1];
+            let gauche = [veka_text(c"Gauche".as_ptr())];
+            let droite = [veka_disclosure_group(
+                c"Dossier".as_ptr(),
+                ouvert,
+                veka_text(c"dedans".as_ptr()),
+            )];
+            let panneaux = [
+                veka_modifier_flex(veka_vstack(0.0, gauche.as_ptr(), 1)),
+                veka_vstack(0.0, droite.as_ptr(), 1),
+                veka_outline_group(parents.as_ptr(), parents.len(), Some(ligne), std::ptr::null_mut()),
+            ];
+            veka_hsplit_view(panneaux.as_ptr(), panneaux.len())
+        }
+    }
+
+    /// `.frame(minWidth: 80)` par le schéma.
+    unsafe fn veka_modifier_flex(e: *mut VekaElement) -> *mut VekaElement {
+        let params = [VekaParam {
+            name: c"minWidth".as_ptr(),
+            value: veka_number(80.0),
+        }];
+        unsafe { veka_modifier(e, c"frame".as_ptr(), params.as_ptr(), params.len()) }
+    }
+
+    fn clic(s: &mut Surface, p: veka_ui::Point) {
+        s.handle(InputEvent::PointerDown {
+            position: p,
+            button: PointerButton::Primary,
+        });
+        s.handle(InputEvent::PointerUp {
+            position: p,
+            button: PointerButton::Primary,
+        });
+        s.frame();
+    }
+
+    #[test]
+    fn panneaux_en_c() {
+        let mut s = Surface::new(component(app::window_view(
+            None,
+            Some(body),
+            std::ptr::null_mut(),
+        )));
+        s.resize(Size::new(600.0, 300.0), 1.0);
+        s.frame();
+        assert_eq!(s.rects_of("HSplitView").len(), 1);
+        assert_eq!(
+            s.texts(),
+            vec!["Gauche", "›", "Dossier", "›", "src", "LISEZMOI"],
+            "le groupe est replié et l'arbre n'a que ses racines"
+        );
+        let ouvert = OUVERT.with(|o| o.get()) as *mut VekaState;
+        // Un clic sur l'en-tête du groupe change l'état relié.
+        let titre = s.rects_of("Text")[2].center();
+        clic(&mut s, titre);
+        assert!(veka_state_get_bool(std::ptr::null_mut(), ouvert));
+        assert!(s.texts().contains(&"dedans".to_string()));
+        // Le chevron de `src` déplie `main.vk`.
+        let chevron = s.rects_of("Text")[4].center();
+        clic(&mut s, chevron);
+        assert!(s.texts().contains(&"main.vk".to_string()), "{:?}", s.texts());
+    }
+}

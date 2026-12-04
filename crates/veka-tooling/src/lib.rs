@@ -7,11 +7,15 @@
 //! - [`check`] / [`check_file`] : les erreurs d'un fichier `.vk`, avec ligne et colonne, imports compris.
 
 mod check;
+mod complete;
 mod components;
+mod edit;
 mod project;
 mod render;
 
 pub use check::{Problem, Severity, check, check_file};
+pub use complete::{Completion, CompletionKind, CompletionList, Hover, complete, hover};
 pub use components::{ChildrenInfo, ComponentInfo, ComponentKind, ParamInfo, component, components};
+pub use edit::{EditReport, confine, create_project_file, edit_file, write_file};
 pub use project::{FileProblem, ProjectReport, check_project, project_files};
 pub use render::{ParamValue, RenderError, RenderOptions, render_png, render_rgba};

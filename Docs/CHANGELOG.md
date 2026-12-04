@@ -16,6 +16,25 @@ Le plus récent en premier.
 - `launchFiles()` dans `.vk` et `App::launch_files(…)` : les fichiers que le système demande d'ouvrir (arguments
   sur Windows, Finder sur macOS, même pendant que l'app tourne). Nouvel événement `PlatformEvent::OpenFiles`.
 
+## Vues pour l'éditeur
+
+### Panneaux et arbres (PR A)
+- `HSplitView` et `VSplitView` (`HSplitView![a, b]` en Rust, `HSplitView { … }` en `.vk`, `veka_hsplit_view` et
+  `veka_vsplit_view` en C) : des panneaux séparés par une poignée que l'on glisse. Chaque panneau part de sa
+  taille idéale ; les panneaux sans limite prennent le surplus. Quand la fenêtre change de taille, ce sont eux
+  qui absorbent la différence (la barre latérale garde sa largeur). Un panneau reste entre son minimum et son
+  maximum.
+- `.frame(minWidth:idealWidth:maxWidth:minHeight:idealHeight:maxHeight:)` comme SwiftUI (`.frame_flex(Flex, Flex)`
+  en Rust) : avec un maximum, la vue prend toute la place proposée jusque-là ; `.infinity` s'écrit `.infinity`
+  en `.vk`. C'est ce qui règle les panneaux.
+- `DisclosureGroup("Fichiers", isExpanded: $ouvert) { … }` : un titre avec un chevron qui montre ou cache son
+  contenu ; sans `isExpanded`, il garde son état (replié au départ). Rust : `DisclosureGroup(titre, contenu)`,
+  `.is_expanded(état)` ; C : `veka_disclosure_group`.
+- `OutlineGroup(données, children: .children) { nœud in … }` : un arbre dont chaque nœud se déplie. Seuls les
+  nœuds dépliés sont construits ; leur état suit leur `id` (champ `id` des données, sinon leur place). Rust :
+  `OutlineGroup(racines, enfants, ligne)` ; C : `veka_outline_group(parents, n, ligne, user)`.
+- Nouvel exemple : `cargo run --example vk -- panneaux` (arbre de fichiers, éditeur et console, détails).
+
 ## Manques du hub
 
 ### Ouvrir des fenêtres comme SwiftUI

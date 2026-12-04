@@ -61,6 +61,28 @@ macro_rules! ZStack {
     ($($t:tt)*) => { $crate::__veka_stack!(Depth; $($t)*) };
 }
 
+/// Des panneaux côte à côte, séparés par des poignées glissables : `HSplitView![gauche, droite]`.
+#[macro_export]
+macro_rules! HSplitView {
+    ($($child:expr),* $(,)?) => {
+        $crate::views::split_view(
+            $crate::Axis::Horizontal,
+            ::std::vec![$($crate::View::into_element($child)),*],
+        )
+    };
+}
+
+/// Des panneaux l'un sous l'autre, séparés par des poignées glissables : `VSplitView![haut, bas]`.
+#[macro_export]
+macro_rules! VSplitView {
+    ($($child:expr),* $(,)?) => {
+        $crate::views::split_view(
+            $crate::Axis::Vertical,
+            ::std::vec![$($crate::View::into_element($child)),*],
+        )
+    };
+}
+
 /// Une vue qui défile, comme `ScrollView` de SwiftUI : `ScrollView![contenu]` (vertical),
 /// `ScrollView![.horizontal; contenu]` ou `ScrollView![ScrollAxes::BOTH; contenu]`.
 #[macro_export]

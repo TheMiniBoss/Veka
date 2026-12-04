@@ -9,7 +9,7 @@ use veka_graphics::Shape;
 
 use crate::element::{Action, Element};
 use crate::env::{Environment, Font, ThemeRef};
-use crate::layout::{Alignment, Frame, Padding};
+use crate::layout::{Alignment, Flex, FlexFrame, Frame, Padding};
 use crate::primitive::{EventCx, EventResult, PaintCx, PointerEvent, Primitive};
 use crate::views::ShapePrim;
 use veka_text::Weight;
@@ -253,6 +253,17 @@ impl Element {
         self.wrap(Frame {
             width: Some(width.points()),
             height: Some(height.points()),
+            alignment: Alignment::Center,
+        })
+    }
+
+    /// Taille souple, comme `.frame(minWidth:idealWidth:maxWidth:minHeight:idealHeight:maxHeight:)` de
+    /// SwiftUI : `.frame_flex(Flex::new().min(150).max(400), Flex::new())`. Avec un maximum, la vue
+    /// prend toute la place proposée jusque-là (`Flex::new().max(f32::INFINITY)` : toute la place).
+    pub fn frame_flex(self, width: Flex, height: Flex) -> Element {
+        self.wrap(FlexFrame {
+            width,
+            height,
             alignment: Alignment::Center,
         })
     }
