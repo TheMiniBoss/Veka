@@ -12,10 +12,14 @@
 //! Sur les autres systèmes, la crate est vide.
 
 #[cfg(windows)]
+mod dialog;
+#[cfg(windows)]
 mod text;
 #[cfg(windows)]
 mod win;
 
+#[cfg(windows)]
+pub use dialog::{choose_folder_dialog, open_file_dialog, save_file_dialog};
 #[cfg(windows)]
 pub use text::{clipboard_text, set_clipboard_text};
 #[cfg(windows)]

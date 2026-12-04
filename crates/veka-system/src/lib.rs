@@ -7,17 +7,74 @@
 //! ```
 //!
 //! Un `.vk` natif a les droits de l'app, comme n'importe quel programme. Les chemins s'écrivent avec `/`
-//! (les `\` de Windows sont acceptés). Les dialogues (`openFileDialog`, `saveFileDialog`,
-//! `chooseFolderDialog`) demandent du code par plateforme : ils répondent « pas encore disponible ».
+//! (les `\` de Windows sont acceptés).
+//!
+//! Les dialogues viennent de l'hôte ([`Dialogs`]) ; ils rendent le chemin choisi, ou `""` si l'on annule :
+//!
+//! ```text
+//! let fichier = openFileDialog(["vk", "veka"])
+//! let cible = saveFileDialog("Sans titre.vk", ["vk"])
+//! let dossier = chooseFolderDialog()
+//! ```
 
 use std::fs;
 use std::path::PathBuf;
+use std::rc::Rc;
 
 use veka_lang::{System, Val};
 
-/// Les fichiers du disque, pour [`Program::set_system`](veka_lang::Program::set_system).
-#[derive(Clone, Copy, Debug, Default)]
-pub struct FsSystem;
+/// Les dialogues du système (code par plateforme, fourni par l'app). `None` : annulé.
+pub trait Dialogs {
+    fn open_file(&self, extensions: &[String]) -> Option<String>;
+    fn save_file(&self, default_name: &str, extensions: &[String]) -> Option<String>;
+    fn choose_folder(&self) -> Option<String>;
+}
+
+/// Les fichiers du disque (et les dialogues, si l'hôte les donne), pour
+/// [`Program::set_system`](veka_lang::Program::set_system).
+#[derive(Clone, Default)]
+pub struct FsSystem {
+    dialogs: Option<Rc<dyn Dialogs>>,
+}
+
+impl std::fmt::Debug for FsSystem {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("FsSystem")
+            .field("dialogs", &self.dialogs.is_some())
+            .finish()
+    }
+}
+
+impl FsSystem {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn with_dialogs(dialogs: Rc<dyn Dialogs>) -> Self {
+        Self {
+            dialogs: Some(dialogs),
+        }
+    }
+}
+
+/// `["vk", "veka"]` ou rien.
+fn extensions(name: &str, v: Option<&Val>) -> Result<Vec<String>, String> {
+    match v {
+        None => Ok(Vec::new()),
+        Some(v) => v
+            .items()
+            .ok_or_else(|| format!("`{name}` : les extensions sont un tableau de textes, comme [\"vk\"]"))?
+            .into_iter()
+            .map(|e| match e {
+                Val::Str(s) => Ok(s.to_string()),
+                e => Err(format!(
+                    "`{name}` : extension texte attendue, trouvé {}",
+                    e.type_name()
+                )),
+            })
+            .collect(),
+    }
+}
 
 fn path(name: &str, args: &[Val], i: usize) -> Result<PathBuf, String> {
     match args.get(i) {
@@ -133,7 +190,28 @@ impl System for FsSystem {
                     .map_err(|e| io(&p, e))
             }
             "openFileDialog" | "saveFileDialog" | "chooseFolderDialog" => {
-                Err("les dialogues système ne sont pas encore disponibles".into())
+                let d = self
+                    .dialogs
+                    .as_ref()
+                    .ok_or("les dialogues ne sont pas disponibles dans cet hôte")?;
+                let chosen = match name {
+                    "openFileDialog" => d.open_file(&extensions(name, args.first())?),
+                    "saveFileDialog" => {
+                        let default = match args.first() {
+                            None => String::new(),
+                            Some(Val::Str(s)) => s.to_string(),
+                            Some(v) => {
+                                return Err(format!(
+                                    "un nom de fichier (texte) attendu, trouvé {}",
+                                    v.type_name()
+                                ));
+                            }
+                        };
+                        d.save_file(&default, &extensions(name, args.get(1))?)
+                    }
+                    _ => d.choose_folder(),
+                };
+                Ok(Val::from(chosen.unwrap_or_default().as_str()))
             }
             _ => unreachable!(),
         })())
@@ -143,7 +221,7 @@ impl System for FsSystem {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::rc::Rc;
+    use std::cell::RefCell;
     use veka_lang::Program;
 
     fn tmp(name: &str) -> PathBuf {
@@ -161,7 +239,7 @@ mod tests {
     fn files_roundtrip() {
         let d = tmp("files");
         let f = d.join("a/b.txt").to_string_lossy().replace('\\', "/");
-        let sys = FsSystem;
+        let sys = FsSystem::new();
         assert_eq!(
             sys.call("fileExists", &[s(&f)]).unwrap().unwrap().as_bool(),
             Some(false)
@@ -197,7 +275,7 @@ mod tests {
         let d = tmp("list");
         fs::create_dir(d.join("Zdossier")).unwrap();
         fs::write(d.join("a.vk"), "").unwrap();
-        let list = FsSystem
+        let list = FsSystem::new()
             .call("listDir", &[s(&d.to_string_lossy())])
             .unwrap()
             .unwrap();
@@ -214,13 +292,119 @@ mod tests {
             "view V {{\n    let f = joinPath(\"{dir}\", \"x.txt\")\n    let ok = writeFile(f, \"ok\")\n    Text(readFile(f) + fileExtension(f) + fileStem(f) + String(ok))\n}}\n"
         );
         let p = Program::new(&src);
-        p.set_system(Rc::new(FsSystem));
+        p.set_system(Rc::new(FsSystem::new()));
         assert!(p.errors().is_empty(), "{:?}", p.errors());
         let mut surface = veka_ui::Surface::new(p.view("V"));
         surface.resize(veka_ui::prelude::Size::new(300.0, 200.0), 1.0);
         surface.frame();
         assert!(Program::take_runtime_error().is_none());
         assert_eq!(fs::read_to_string(d.join("x.txt")).unwrap(), "ok");
+        let _ = fs::remove_dir_all(d);
+    }
+
+    /// Des dialogues factices : ils notent ce qu'on leur demande et rendent une réponse fixe.
+    #[derive(Default)]
+    struct Fake(RefCell<Vec<String>>);
+
+    impl Dialogs for Fake {
+        fn open_file(&self, e: &[String]) -> Option<String> {
+            self.0.borrow_mut().push(format!("open {e:?}"));
+            Some("/a/b.vk".into())
+        }
+        fn save_file(&self, n: &str, e: &[String]) -> Option<String> {
+            self.0.borrow_mut().push(format!("save {n} {e:?}"));
+            None
+        }
+        fn choose_folder(&self) -> Option<String> {
+            Some("/dossier".into())
+        }
+    }
+
+    #[test]
+    fn dialogs_go_to_the_host() {
+        let fake = Rc::new(Fake::default());
+        let sys = FsSystem::with_dialogs(fake.clone());
+        let exts = Val::from(vec![s("vk"), s("veka")]);
+        assert_eq!(
+            sys.call("openFileDialog", std::slice::from_ref(&exts))
+                .unwrap()
+                .unwrap()
+                .to_string(),
+            "/a/b.vk"
+        );
+        // Annulé : un texte vide.
+        assert_eq!(
+            sys.call("saveFileDialog", &[s("x.vk"), exts])
+                .unwrap()
+                .unwrap()
+                .to_string(),
+            ""
+        );
+        assert_eq!(
+            sys.call("chooseFolderDialog", &[]).unwrap().unwrap().to_string(),
+            "/dossier"
+        );
+        assert_eq!(
+            *fake.0.borrow(),
+            ["open [\"vk\", \"veka\"]", "save x.vk [\"vk\", \"veka\"]"]
+        );
+        assert!(sys.call("openFileDialog", &[s("vk")]).unwrap().is_err());
+        assert!(FsSystem::new().call("chooseFolderDialog", &[]).unwrap().is_err());
+    }
+
+    /// Des dialogues qui choisissent toujours le même fichier et le même dossier.
+    struct Fixed(String, String);
+
+    impl Dialogs for Fixed {
+        fn open_file(&self, _: &[String]) -> Option<String> {
+            Some(self.0.clone())
+        }
+        fn save_file(&self, _: &str, _: &[String]) -> Option<String> {
+            None
+        }
+        fn choose_folder(&self) -> Option<String> {
+            Some(self.1.clone())
+        }
+    }
+
+    #[test]
+    fn example_fichiers_opens_a_file_and_lists_a_folder() {
+        use veka_ui::{InputEvent, PointerButton};
+        let d = tmp("exemple");
+        fs::write(d.join("note.txt"), "bonjour").unwrap();
+        fs::create_dir(d.join("Sources")).unwrap();
+        let file = d.join("note.txt").to_string_lossy().replace('\\', "/");
+        let dir = d.to_string_lossy().replace('\\', "/");
+        let p = Program::new(include_str!("../../veka/examples/vk/fichiers.vk"));
+        assert!(p.errors().is_empty(), "{:?}", p.errors());
+        p.set_system(Rc::new(FsSystem::with_dialogs(Rc::new(Fixed(file, dir)))));
+        let mut s = veka_ui::Surface::new(p.view("Fichiers"));
+        s.resize(veka_ui::prelude::Size::new(640.0, 560.0), 1.0);
+        s.frame();
+        let click = |s: &mut veka_ui::Surface, i: usize| {
+            let at = s.rects_of("Button")[i].center();
+            s.handle(InputEvent::PointerDown {
+                position: at,
+                button: PointerButton::Primary,
+            });
+            s.handle(InputEvent::PointerUp {
+                position: at,
+                button: PointerButton::Primary,
+            });
+            s.frame();
+        };
+        click(&mut s, 0);
+        assert!(Program::take_runtime_error().is_none());
+        assert!(
+            s.texts().iter().any(|t| t == "note.txt : 7 octets"),
+            "{:?}",
+            s.texts()
+        );
+        click(&mut s, 2);
+        assert!(Program::take_runtime_error().is_none());
+        let texts = s.texts();
+        assert!(texts.iter().any(|t| t == "📁 Sources"), "{texts:?}");
+        assert!(texts.iter().any(|t| t == "📄 note.txt"), "{texts:?}");
         let _ = fs::remove_dir_all(d);
     }
 }

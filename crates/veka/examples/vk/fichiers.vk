@@ -1,0 +1,53 @@
+// Fichiers, dossiers et dialogues du système, en .vk : `cargo run --example vk -- fichiers`
+
+view Fichiers {
+    @State var fichier = ""
+    @State var contenu = ""
+    @State var dossier = ""
+    @State var message = "Ouvrez un fichier ou choisissez un dossier."
+
+    VStack(alignment: .leading, spacing: 12) {
+        Text("Fichiers")
+            .font(.title)
+        HStack(spacing: 12) {
+            Button("Ouvrir…") {
+                let choisi = openFileDialog(["vk", "txt", "veka"])
+                if choisi != "" {
+                    fichier = choisi
+                    contenu = readFile(choisi)
+                    message = "\(fileName(choisi)) : \(fileSize(choisi)) octets"
+                }
+            }
+            Button("Enregistrer sous…") {
+                let cible = saveFileDialog(fichier == "" ? "Sans titre.txt" : fileName(fichier), ["txt", "vk"])
+                if cible != "" {
+                    let ok = writeFile(cible, contenu)
+                    fichier = cible
+                    message = "Enregistré dans \(cible)"
+                }
+            }
+            Button("Choisir un dossier…") {
+                let choisi = chooseFolderDialog()
+                if choisi != "" {
+                    dossier = choisi
+                }
+            }
+        }
+        Text(message)
+            .font(.headline)
+        TextEditor(text: $contenu)
+            .frame(height: 200)
+        if dossier != "" {
+            Text("Dans \(fileName(dossier)) :")
+                .font(.headline)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(listDir(dossier)) { f in
+                        Text(f.isDir ? "📁 \(f.name)" : "📄 \(f.name)")
+                    }
+                }
+            }
+        }
+    }
+    .padding(24)
+}

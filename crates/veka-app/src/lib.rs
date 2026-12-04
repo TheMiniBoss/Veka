@@ -362,7 +362,7 @@ impl App {
             ),
         };
         // Fichiers et dossiers pour le `.vk` (`readFile`, `listDir`…).
-        program.set_system(std::rc::Rc::new(veka_system::FsSystem));
+        program.set_system(std::rc::Rc::new(system()));
         let banner = Banner::default();
         banner.set(errors);
         let root = {
@@ -469,6 +469,42 @@ impl veka_ui::Clipboard for SystemClipboard {
         veka_platform_windows::set_clipboard_text(text);
         #[cfg(target_os = "macos")]
         veka_platform_macos::set_clipboard_text(text);
+    }
+}
+
+/// Les fonctions système du `.vk` : fichiers, et dialogues sur Windows et macOS.
+fn system() -> veka_system::FsSystem {
+    #[cfg(any(windows, target_os = "macos"))]
+    return veka_system::FsSystem::with_dialogs(Rc::new(SystemDialogs));
+    #[cfg(not(any(windows, target_os = "macos")))]
+    veka_system::FsSystem::new()
+}
+
+/// Les dialogues Ouvrir, Enregistrer et Choisir un dossier du système.
+#[cfg(any(windows, target_os = "macos"))]
+struct SystemDialogs;
+
+#[cfg(any(windows, target_os = "macos"))]
+impl veka_system::Dialogs for SystemDialogs {
+    fn open_file(&self, extensions: &[String]) -> Option<String> {
+        #[cfg(windows)]
+        return veka_platform_windows::open_file_dialog(extensions);
+        #[cfg(target_os = "macos")]
+        return veka_platform_macos::open_file_dialog(extensions);
+    }
+
+    fn save_file(&self, default_name: &str, extensions: &[String]) -> Option<String> {
+        #[cfg(windows)]
+        return veka_platform_windows::save_file_dialog(default_name, extensions);
+        #[cfg(target_os = "macos")]
+        return veka_platform_macos::save_file_dialog(default_name, extensions);
+    }
+
+    fn choose_folder(&self) -> Option<String> {
+        #[cfg(windows)]
+        return veka_platform_windows::choose_folder_dialog();
+        #[cfg(target_os = "macos")]
+        return veka_platform_macos::choose_folder_dialog();
     }
 }
 

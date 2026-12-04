@@ -11,9 +11,13 @@
 //! wgpu crée sa couche `CAMetalLayer` à partir de la vue. Sur les autres systèmes, la crate est vide.
 
 #[cfg(target_os = "macos")]
+mod dialog;
+#[cfg(target_os = "macos")]
 mod mac;
 #[cfg(target_os = "macos")]
 mod vibrancy;
 
+#[cfg(target_os = "macos")]
+pub use dialog::{choose_folder_dialog, open_file_dialog, save_file_dialog};
 #[cfg(target_os = "macos")]
 pub use mac::{MacPlatform, MacWindow, clipboard_text, set_clipboard_text};
