@@ -1,0 +1,698 @@
+//! Loading the plugins of a project, and calling their `.vk` functions.
+//!
+//! A plugin is a dynamic library with the C interface of `veka_plugin.h` ([`veka_plugin::abi`]). The
+//! plugins a project activates (`plugins` in its `.veka`) are loaded once, when the first `.vk` of the
+//! project is opened, and stay loaded until the process ends: changing them needs a restart.
+//!
+//! - `abi` of `plugin.vk` is checked **before** the library is loaded: a plugin built for another
+//!   interface is refused with a sentence, and Veka starts without it.
+//! - Safe mode: a file in the user's library names the plugin being loaded. If Veka stopped during that
+//!   load, the next launch finds the file and starts without that plugin, once. `VEKA_SAFE_MODE=1` starts
+//!   without any plugin.
+//! - Only `runtime` plugins are loaded here: `editor` ones belong to the editor, and `host` ones are linked
+//!   by the host program itself.
+
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::ffi::{CStr, CString, c_char, c_void};
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
+use std::sync::Mutex;
+
+use veka_lang::Val;
+use veka_plugin::abi::{
+    self, VEKA_PLUGIN_ABI, VekaPlugin, VekaPluginApi, VekaPluginCall, VekaPluginEntry, VekaPluginHost,
+    VekaPluginKind, VekaPluginValue,
+};
+use veka_project::{InstalledPlugin, PluginKind, Project};
+
+use crate::Refresher;
+
+/// The file of the safe mode, in the user's library: the plugin being loaded.
+const LOADING_FILE: &str = "plugin-loading.txt";
+
+/// A loaded plugin.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LoadedPlugin {
+    pub id: String,
+    pub version: String,
+    pub prefix: String,
+    pub dir: PathBuf,
+}
+
+/// What loading the plugins of a project gave.
+#[derive(Clone, Debug, Default)]
+pub struct Report {
+    /// The plugins loaded by this call.
+    pub loaded: Vec<LoadedPlugin>,
+    /// Why a plugin was not loaded, as sentences (shown in the window's banner).
+    pub errors: Vec<String>,
+}
+
+#[derive(Clone, Copy)]
+struct Function {
+    call: unsafe extern "C" fn(*mut c_void, *mut VekaPluginCall),
+    user: *mut c_void,
+}
+
+#[derive(Default)]
+struct State {
+    /// The safe mode was looked at (once per process).
+    checked: bool,
+    /// The plugin that was being loaded when Veka last stopped: skipped this time.
+    crashed: Option<String>,
+    loaded: Vec<LoadedPlugin>,
+    /// `prefix.name` → the function.
+    functions: HashMap<String, Function>,
+    shutdowns: Vec<(unsafe extern "C" fn(*mut c_void), *mut c_void)>,
+}
+
+thread_local! {
+    static STATE: RefCell<State> = RefCell::default();
+}
+
+/// What asks the views to be evaluated again (`request_refresh`), set by [`App::run`](crate::App::run).
+static REFRESHER: Mutex<Option<Refresher>> = Mutex::new(None);
+
+pub(crate) fn set_refresher(r: Refresher) {
+    if let Ok(mut g) = REFRESHER.lock() {
+        *g = Some(r);
+    }
+}
+
+/// Veka's side of one plugin (`VekaPluginHost*`): leaked, it lives as long as the process.
+struct HostCtx {
+    id: String,
+    title: String,
+    /// Registration is open (during `veka_plugin_entry`).
+    loading: Mutex<bool>,
+    pending: Mutex<Vec<(String, Function)>>,
+    errors: Mutex<Vec<String>>,
+}
+
+// SAFETY: the user pointers are only handed back to the plugin, on the UI thread.
+unsafe impl Send for Function {}
+
+/// Loads the plugins `project` activates that are not loaded yet. Call it on the UI thread, before the
+/// `.vk` files that use them are read.
+pub fn load_for_project(project: &Project) -> Report {
+    let mut report = Report::default();
+    if project.manifest.plugins.is_empty() {
+        return report;
+    }
+    if std::env::var_os("VEKA_SAFE_MODE").is_some_and(|v| !v.is_empty() && v != "0") {
+        report
+            .errors
+            .push("safe mode (VEKA_SAFE_MODE): the plugins of the project are not loaded".into());
+        return report;
+    }
+    let plugins = match project.resolve_plugins() {
+        Ok(p) => p,
+        Err(e) => {
+            report.errors = e;
+            return report;
+        }
+    };
+    load_plugins(&plugins, &mut report);
+    report
+}
+
+/// Loads these plugins (resolved), those not loaded yet.
+pub fn load_plugins(plugins: &[InstalledPlugin], report: &mut Report) {
+    let marker = veka_project::library::user_dir().map(|d| d.join(LOADING_FILE));
+    STATE.with(|s| {
+        let mut s = s.borrow_mut();
+        if !s.checked {
+            s.checked = true;
+            if let Some(m) = &marker {
+                s.crashed = std::fs::read_to_string(m)
+                    .ok()
+                    .and_then(|t| t.lines().next().map(str::to_string));
+                let _ = std::fs::remove_file(m);
+            }
+        }
+    });
+    for p in plugins {
+        match p.manifest.kind {
+            PluginKind::Runtime => {}
+            PluginKind::Editor | PluginKind::Host => continue,
+        }
+        let id = &p.manifest.id;
+        let already = STATE.with(|s| s.borrow().loaded.iter().find(|l| &l.id == id).cloned());
+        if let Some(l) = already {
+            if l.dir != p.dir {
+                report.errors.push(format!(
+                    "{}: another copy is already loaded ({}); restart Veka to use this one",
+                    p.title(),
+                    l.version
+                ));
+            }
+            continue;
+        }
+        if STATE.with(|s| s.borrow().crashed.as_deref() == Some(id.as_str())) {
+            report.errors.push(format!(
+                "Veka stopped while loading {} last time: it is not loaded this time. It will be tried \
+                 again at the next launch; update or remove it if this happens again.",
+                p.title()
+            ));
+            continue;
+        }
+        match load_one(p, marker.as_deref()) {
+            Ok(l) => {
+                veka_lang::add_plugin_prefix(&l.prefix);
+                STATE.with(|s| s.borrow_mut().loaded.push(l.clone()));
+                report.loaded.push(l);
+            }
+            Err(e) => report.errors.push(e),
+        }
+    }
+}
+
+/// The plugins loaded in this process.
+pub fn loaded() -> Vec<LoadedPlugin> {
+    STATE.with(|s| s.borrow().loaded.clone())
+}
+
+/// Calls `shutdown` of every loaded plugin, once (when Veka closes). Their functions are no longer called.
+pub fn shutdown() {
+    let calls = STATE.with(|s| {
+        let mut s = s.borrow_mut();
+        s.functions.clear();
+        std::mem::take(&mut s.shutdowns)
+    });
+    for (f, user) in calls.into_iter().rev() {
+        // SAFETY: given by the plugin for this.
+        unsafe { f(user) };
+    }
+}
+
+fn load_one(p: &InstalledPlugin, marker: Option<&Path>) -> Result<LoadedPlugin, String> {
+    let m = &p.manifest;
+    let title = p.title();
+    if !abi::abi_accepts(VEKA_PLUGIN_ABI, m.abi) {
+        let (theirs, ours) = (abi::abi_name(m.abi), abi::abi_name(VEKA_PLUGIN_ABI));
+        let older = m.abi >> 16 < VEKA_PLUGIN_ABI >> 16;
+        return Err(if older {
+            format!(
+                "{title} was built for an older Veka (plugin interface {theirs}, this Veka has {ours}). \
+                 Update the plugin."
+            )
+        } else {
+            format!(
+                "{title} was built for a newer Veka (plugin interface {theirs}, this Veka has {ours}). \
+                 Update Veka."
+            )
+        });
+    }
+    let platform = veka_project::plugin::current_platform().unwrap_or("this system");
+    let Some(path) = p.binary_path() else {
+        return Err(format!(
+            "{title} has no library for {platform} (`binaries` of plugin.vk)"
+        ));
+    };
+    if !path.is_file() {
+        return Err(format!("{title}: its library {} was not found", path.display()));
+    }
+    let ctx: &'static HostCtx = Box::leak(Box::new(HostCtx {
+        id: m.id.clone(),
+        title: title.clone(),
+        loading: Mutex::new(true),
+        pending: Mutex::new(Vec::new()),
+        errors: Mutex::new(Vec::new()),
+    }));
+    if let Some(mk) = marker {
+        if let Some(d) = mk.parent() {
+            let _ = std::fs::create_dir_all(d);
+        }
+        let _ = std::fs::write(mk, format!("{}\n{}\n", m.id, path.display()));
+    }
+    let result = call_entry(ctx, &path);
+    if let Some(mk) = marker {
+        let _ = std::fs::remove_file(mk);
+    }
+    *ctx.loading.lock().unwrap_or_else(|e| e.into_inner()) = false;
+    let pending = std::mem::take(&mut *ctx.pending.lock().unwrap_or_else(|e| e.into_inner()));
+    let logged = ctx.errors.lock().map(|e| e.join(" ")).unwrap_or_default();
+    let (code, out) = result.map_err(|e| format!("{title}: {e}"))?;
+    if code != 0 {
+        return Err(if logged.is_empty() {
+            format!("{title} refused to load (code {code})")
+        } else {
+            format!("{title} refused to load: {logged}")
+        });
+    }
+    if !abi::abi_accepts(VEKA_PLUGIN_ABI, out.abi) {
+        return Err(format!(
+            "{title}: its library was built for the plugin interface {}, not {} as plugin.vk says",
+            abi::abi_name(out.abi),
+            abi::abi_name(m.abi)
+        ));
+    }
+    STATE.with(|s| {
+        let mut s = s.borrow_mut();
+        for (name, f) in pending {
+            s.functions.insert(format!("{}.{name}", m.prefix), f);
+        }
+        if let Some(f) = out.shutdown {
+            s.shutdowns.push((f, out.user));
+        }
+    });
+    Ok(LoadedPlugin {
+        id: m.id.clone(),
+        version: m.version.to_string(),
+        prefix: m.prefix.clone(),
+        dir: p.dir.clone(),
+    })
+}
+
+/// Loads the library and calls `veka_plugin_entry`. The library is never unloaded.
+fn call_entry(ctx: &'static HostCtx, path: &Path) -> Result<(i32, VekaPlugin), String> {
+    // SAFETY: loading a library runs its initializers: the user activated this plugin, which runs code
+    // with all their rights (the editor says so when it is installed).
+    let lib = unsafe { libloading::Library::new(path) }
+        .map_err(|e| format!("its library cannot be loaded ({e})"))?;
+    // SAFETY: the symbol has the type of `veka_plugin.h`.
+    let entry: VekaPluginEntry = unsafe {
+        *lib.get::<VekaPluginEntry>(abi::ENTRY_SYMBOL.as_bytes())
+            .map_err(|_| format!("its library has no `{}`", abi::ENTRY_SYMBOL))?
+    };
+    // Plugins are never unloaded: their functions and threads may run until the process ends.
+    std::mem::forget(lib);
+    let mut out = VekaPlugin {
+        host: std::ptr::from_ref(ctx).cast_mut().cast(),
+        abi: 0,
+        user: std::ptr::null_mut(),
+        shutdown: None,
+    };
+    // SAFETY: the entry of the plugin, with Veka's table.
+    let code = unsafe { entry(&API, VEKA_PLUGIN_ABI, &mut out) };
+    Ok((code, out))
+}
+
+/// The `.vk` functions of the loaded plugins, as system functions (`"prefix.name"`).
+#[derive(Clone, Copy, Debug, Default)]
+pub struct PluginSystem;
+
+impl veka_lang::System for PluginSystem {
+    fn call(&self, name: &str, args: &[Val]) -> Option<Result<Val, String>> {
+        let f = STATE.with(|s| s.borrow().functions.get(name).copied())?;
+        Some(call(f, args))
+    }
+}
+
+/// Calls a function of a plugin: the plugin is called without any borrow of [`STATE`] held.
+fn call(f: Function, args: &[Val]) -> Result<Val, String> {
+    let call = Call {
+        args: args
+            .iter()
+            .map(|a| Box::new(Value(RefCell::new(a.clone()))))
+            .collect(),
+        arena: RefCell::new(Vec::new()),
+        strings: RefCell::new(Vec::new()),
+        result: RefCell::new(None),
+    };
+    // SAFETY: a function the plugin registered, with its own pointer.
+    unsafe { (f.call)(f.user, std::ptr::from_ref(&call).cast_mut().cast()) };
+    call.result.into_inner().unwrap_or(Ok(Val::Unit))
+}
+
+/// One call (`VekaPluginCall*`): every value read or made through it lives until it ends.
+// Boxed: the plugin holds pointers to the values while the arena grows.
+#[allow(clippy::vec_box)]
+struct Call {
+    args: Vec<Box<Value>>,
+    arena: RefCell<Vec<Box<Value>>>,
+    strings: RefCell<Vec<CString>>,
+    result: RefCell<Option<Result<Val, String>>>,
+}
+
+/// A value (`VekaPluginValue*`).
+struct Value(RefCell<Val>);
+
+impl Call {
+    fn new_value(&self, v: Val) -> *mut VekaPluginValue {
+        let b = Box::new(Value(RefCell::new(v)));
+        let p = std::ptr::from_ref::<Value>(&b).cast_mut().cast();
+        self.arena.borrow_mut().push(b);
+        p
+    }
+
+    /// A C copy of `s` that lives as long as the call (cut at a 0 byte).
+    fn c_string(&self, s: &str, len: *mut usize) -> *const c_char {
+        let s = s.split('\0').next().unwrap_or("");
+        let c = CString::new(s).unwrap_or_default();
+        let p = c.as_ptr();
+        if !len.is_null() {
+            // SAFETY: the plugin gives a place for the length.
+            unsafe { *len = s.len() };
+        }
+        self.strings.borrow_mut().push(c);
+        p
+    }
+}
+
+/// # Safety
+/// `call` is null or a call given by Veka, alive.
+unsafe fn call_ref<'a>(call: *mut VekaPluginCall) -> Option<&'a Call> {
+    // SAFETY: see above.
+    unsafe { call.cast::<Call>().as_ref() }
+}
+
+/// # Safety
+/// `v` is null or a value of an alive call.
+unsafe fn value<'a>(v: *const VekaPluginValue) -> Option<&'a Value> {
+    // SAFETY: see above.
+    unsafe { v.cast::<Value>().as_ref() }
+}
+
+/// # Safety
+/// `s` is null or a C string.
+unsafe fn text(s: *const c_char) -> Option<String> {
+    if s.is_null() {
+        return None;
+    }
+    // SAFETY: see above.
+    Some(unsafe { CStr::from_ptr(s) }.to_string_lossy().into_owned())
+}
+
+// --- The table -------------------------------------------------------------------------------------
+
+static API: VekaPluginApi = VekaPluginApi {
+    abi: VEKA_PLUGIN_ABI,
+    size: size_of::<VekaPluginApi>() as u32,
+    log: api_log,
+    register_function: api_register_function,
+    request_refresh: api_request_refresh,
+    arg_count: api_arg_count,
+    arg: api_arg,
+    kind: api_kind,
+    get_bool: api_get_bool,
+    get_int: api_get_int,
+    get_number: api_get_number,
+    get_string: api_get_string,
+    len: api_len,
+    item: api_item,
+    key: api_key,
+    new_nothing: api_new_nothing,
+    new_bool: api_new_bool,
+    new_int: api_new_int,
+    new_number: api_new_number,
+    new_string: api_new_string,
+    new_list: api_new_list,
+    new_record: api_new_record,
+    list_push: api_list_push,
+    record_set: api_record_set,
+    set_result: api_set_result,
+    set_error: api_set_error,
+};
+
+/// # Safety
+/// `host` is null or a `HostCtx` (they are never freed).
+unsafe fn host<'a>(host: *mut VekaPluginHost) -> Option<&'a HostCtx> {
+    // SAFETY: see above.
+    unsafe { host.cast::<HostCtx>().as_ref() }
+}
+
+unsafe extern "C" fn api_log(h: *mut VekaPluginHost, level: u32, message: *const c_char) {
+    // SAFETY: from the plugin, per veka_plugin.h.
+    let (Some(h), Some(m)) = (unsafe { host(h) }, unsafe { text(message) }) else {
+        return;
+    };
+    let what = match level {
+        abi::VEKA_PLUGIN_LOG_INFO => "",
+        abi::VEKA_PLUGIN_LOG_WARNING => "warning: ",
+        _ => "error: ",
+    };
+    eprintln!("[{} {}] {what}{m}", h.id, h.title);
+    if level >= abi::VEKA_PLUGIN_LOG_ERROR
+        && *h.loading.lock().unwrap_or_else(|e| e.into_inner())
+        && let Ok(mut e) = h.errors.lock()
+    {
+        e.push(m);
+    }
+}
+
+unsafe extern "C" fn api_register_function(
+    h: *mut VekaPluginHost,
+    name: *const c_char,
+    function: abi::VekaPluginFn,
+    user: *mut c_void,
+) -> bool {
+    // SAFETY: from the plugin, per veka_plugin.h.
+    let (Some(h), Some(name), Some(call)) = (unsafe { host(h) }, unsafe { text(name) }, function) else {
+        return false;
+    };
+    let valid = {
+        let mut b = name.bytes();
+        b.next().is_some_and(|c| c.is_ascii_alphabetic() || c == b'_')
+            && b.all(|c| c.is_ascii_alphanumeric() || c == b'_')
+    };
+    if !valid || !*h.loading.lock().unwrap_or_else(|e| e.into_inner()) {
+        return false;
+    }
+    let mut pending = h.pending.lock().unwrap_or_else(|e| e.into_inner());
+    if pending.iter().any(|(n, _)| *n == name) {
+        return false;
+    }
+    pending.push((name, Function { call, user }));
+    true
+}
+
+unsafe extern "C" fn api_request_refresh(_: *mut VekaPluginHost) {
+    if let Ok(r) = REFRESHER.lock()
+        && let Some(r) = r.as_ref()
+    {
+        r.refresh();
+    }
+}
+
+unsafe extern "C" fn api_arg_count(call: *mut VekaPluginCall) -> usize {
+    // SAFETY: per veka_plugin.h.
+    unsafe { call_ref(call) }.map_or(0, |c| c.args.len())
+}
+
+unsafe extern "C" fn api_arg(call: *mut VekaPluginCall, index: usize) -> *const VekaPluginValue {
+    // SAFETY: per veka_plugin.h.
+    unsafe { call_ref(call) }
+        .and_then(|c| c.args.get(index))
+        .map_or(std::ptr::null(), |b| std::ptr::from_ref::<Value>(b).cast())
+}
+
+fn kind_of(v: &Val) -> VekaPluginKind {
+    match v {
+        Val::Unit => abi::VEKA_PLUGIN_KIND_NOTHING,
+        Val::Bool(_) => abi::VEKA_PLUGIN_KIND_BOOL,
+        Val::Int(_) => abi::VEKA_PLUGIN_KIND_INT,
+        Val::Float(_) => abi::VEKA_PLUGIN_KIND_NUMBER,
+        Val::Str(_) => abi::VEKA_PLUGIN_KIND_STRING,
+        Val::Array(_) | Val::Range(..) => abi::VEKA_PLUGIN_KIND_LIST,
+        Val::Record(_) => abi::VEKA_PLUGIN_KIND_RECORD,
+        _ => abi::VEKA_PLUGIN_KIND_OTHER,
+    }
+}
+
+unsafe extern "C" fn api_kind(_: *mut VekaPluginCall, v: *const VekaPluginValue) -> VekaPluginKind {
+    // SAFETY: per veka_plugin.h.
+    unsafe { value(v) }.map_or(abi::VEKA_PLUGIN_KIND_NOTHING, |v| kind_of(&v.0.borrow()))
+}
+
+unsafe extern "C" fn api_get_bool(_: *mut VekaPluginCall, v: *const VekaPluginValue) -> bool {
+    // SAFETY: per veka_plugin.h.
+    unsafe { value(v) }.is_some_and(|v| matches!(*v.0.borrow(), Val::Bool(true)))
+}
+
+unsafe extern "C" fn api_get_int(_: *mut VekaPluginCall, v: *const VekaPluginValue) -> i64 {
+    // SAFETY: per veka_plugin.h.
+    unsafe { value(v) }.map_or(0, |v| match *v.0.borrow() {
+        Val::Int(i) => i,
+        Val::Float(f) => f as i64,
+        _ => 0,
+    })
+}
+
+unsafe extern "C" fn api_get_number(_: *mut VekaPluginCall, v: *const VekaPluginValue) -> f64 {
+    // SAFETY: per veka_plugin.h.
+    unsafe { value(v) }.map_or(0.0, |v| match *v.0.borrow() {
+        Val::Int(i) => i as f64,
+        Val::Float(f) => f,
+        _ => 0.0,
+    })
+}
+
+unsafe extern "C" fn api_get_string(
+    call: *mut VekaPluginCall,
+    v: *const VekaPluginValue,
+    len: *mut usize,
+) -> *const c_char {
+    // SAFETY: per veka_plugin.h.
+    let (Some(c), Some(v)) = (unsafe { call_ref(call) }, unsafe { value(v) }) else {
+        return std::ptr::null();
+    };
+    match &*v.0.borrow() {
+        Val::Str(s) => c.c_string(s, len),
+        _ => std::ptr::null(),
+    }
+}
+
+unsafe extern "C" fn api_len(_: *mut VekaPluginCall, v: *const VekaPluginValue) -> usize {
+    // SAFETY: per veka_plugin.h.
+    unsafe { value(v) }.map_or(0, |v| match &*v.0.borrow() {
+        Val::Array(a) => a.len(),
+        Val::Range(lo, hi) => usize::try_from(hi - lo).unwrap_or(0),
+        Val::Record(f) => f.len(),
+        _ => 0,
+    })
+}
+
+unsafe extern "C" fn api_item(
+    call: *mut VekaPluginCall,
+    v: *const VekaPluginValue,
+    index: usize,
+) -> *const VekaPluginValue {
+    // SAFETY: per veka_plugin.h.
+    let (Some(c), Some(v)) = (unsafe { call_ref(call) }, unsafe { value(v) }) else {
+        return std::ptr::null();
+    };
+    let item = match &*v.0.borrow() {
+        Val::Array(a) => a.get(index).cloned(),
+        Val::Range(lo, hi) => i64::try_from(index)
+            .ok()
+            .map(|i| lo + i)
+            .filter(|i| i < hi)
+            .map(Val::Int),
+        Val::Record(f) => f.get(index).map(|(_, v)| v.clone()),
+        _ => None,
+    };
+    item.map_or(std::ptr::null(), |i| c.new_value(i).cast_const())
+}
+
+unsafe extern "C" fn api_key(
+    call: *mut VekaPluginCall,
+    v: *const VekaPluginValue,
+    index: usize,
+    len: *mut usize,
+) -> *const c_char {
+    // SAFETY: per veka_plugin.h.
+    let (Some(c), Some(v)) = (unsafe { call_ref(call) }, unsafe { value(v) }) else {
+        return std::ptr::null();
+    };
+    match &*v.0.borrow() {
+        Val::Record(f) => f.get(index).map_or(std::ptr::null(), |(k, _)| c.c_string(k, len)),
+        _ => std::ptr::null(),
+    }
+}
+
+/// # Safety
+/// `call` is null or an alive call.
+unsafe fn make(call: *mut VekaPluginCall, v: Val) -> *mut VekaPluginValue {
+    // SAFETY: see above.
+    unsafe { call_ref(call) }.map_or(std::ptr::null_mut(), |c| c.new_value(v))
+}
+
+unsafe extern "C" fn api_new_nothing(call: *mut VekaPluginCall) -> *mut VekaPluginValue {
+    // SAFETY: per veka_plugin.h.
+    unsafe { make(call, Val::Unit) }
+}
+
+unsafe extern "C" fn api_new_bool(call: *mut VekaPluginCall, b: bool) -> *mut VekaPluginValue {
+    // SAFETY: per veka_plugin.h.
+    unsafe { make(call, Val::Bool(b)) }
+}
+
+unsafe extern "C" fn api_new_int(call: *mut VekaPluginCall, i: i64) -> *mut VekaPluginValue {
+    // SAFETY: per veka_plugin.h.
+    unsafe { make(call, Val::Int(i)) }
+}
+
+unsafe extern "C" fn api_new_number(call: *mut VekaPluginCall, n: f64) -> *mut VekaPluginValue {
+    // SAFETY: per veka_plugin.h.
+    unsafe { make(call, Val::Float(n)) }
+}
+
+unsafe extern "C" fn api_new_string(
+    call: *mut VekaPluginCall,
+    s: *const c_char,
+    len: usize,
+) -> *mut VekaPluginValue {
+    let t = if s.is_null() || len == 0 {
+        String::new()
+    } else {
+        // SAFETY: the plugin gives `len` bytes.
+        String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(s.cast::<u8>(), len) }).into_owned()
+    };
+    // SAFETY: per veka_plugin.h.
+    unsafe { make(call, Val::Str(Rc::from(t))) }
+}
+
+unsafe extern "C" fn api_new_list(call: *mut VekaPluginCall) -> *mut VekaPluginValue {
+    // SAFETY: per veka_plugin.h.
+    unsafe { make(call, Val::Array(Rc::new(Vec::new()))) }
+}
+
+unsafe extern "C" fn api_new_record(call: *mut VekaPluginCall) -> *mut VekaPluginValue {
+    // SAFETY: per veka_plugin.h.
+    unsafe { make(call, Val::Record(Rc::new(Vec::new()))) }
+}
+
+unsafe extern "C" fn api_list_push(
+    _: *mut VekaPluginCall,
+    list: *mut VekaPluginValue,
+    item: *const VekaPluginValue,
+) -> bool {
+    // SAFETY: per veka_plugin.h.
+    let (Some(l), Some(i)) = (unsafe { value(list) }, unsafe { value(item) }) else {
+        return false;
+    };
+    let item = i.0.borrow().clone();
+    match &mut *l.0.borrow_mut() {
+        Val::Array(a) => {
+            Rc::make_mut(a).push(item);
+            true
+        }
+        _ => false,
+    }
+}
+
+unsafe extern "C" fn api_record_set(
+    _: *mut VekaPluginCall,
+    record: *mut VekaPluginValue,
+    key: *const c_char,
+    item: *const VekaPluginValue,
+) -> bool {
+    // SAFETY: per veka_plugin.h.
+    let (Some(r), Some(k), Some(i)) = (unsafe { value(record) }, unsafe { text(key) }, unsafe {
+        value(item)
+    }) else {
+        return false;
+    };
+    let item = i.0.borrow().clone();
+    match &mut *r.0.borrow_mut() {
+        Val::Record(f) => {
+            let f = Rc::make_mut(f);
+            match f.iter_mut().find(|(n, _)| **n == *k) {
+                Some(slot) => slot.1 = item,
+                None => f.push((Rc::from(k), item)),
+            }
+            true
+        }
+        _ => false,
+    }
+}
+
+unsafe extern "C" fn api_set_result(call: *mut VekaPluginCall, v: *const VekaPluginValue) {
+    // SAFETY: per veka_plugin.h.
+    if let Some(c) = unsafe { call_ref(call) } {
+        // SAFETY: per veka_plugin.h.
+        let v = unsafe { value(v) }.map_or(Val::Unit, |v| v.0.borrow().clone());
+        *c.result.borrow_mut() = Some(Ok(v));
+    }
+}
+
+unsafe extern "C" fn api_set_error(call: *mut VekaPluginCall, message: *const c_char) {
+    // SAFETY: per veka_plugin.h.
+    if let Some(c) = unsafe { call_ref(call) } {
+        // SAFETY: per veka_plugin.h.
+        let m = unsafe { text(message) }.unwrap_or_else(|| "error".into());
+        *c.result.borrow_mut() = Some(Err(m));
+    }
+}

@@ -2,6 +2,17 @@
 
 Le plus récent en premier.
 
+## Plugin interface v1 (plugins and add-ons, PR 2)
+- Plugins: a dynamic library per platform with a `plugin.vk` manifest (`abi`, `kind`, `prefix`, `binaries`),
+  found in `Plugins/` folders (project, user library, next to Veka) and activated by the project (`plugins`), in
+  `veka.lock` with the add-ons. `Docs/PLUGINS.md`.
+- `veka_plugin.h` (generated, in the SDK): a versioned table of C functions; a plugin exports only
+  `veka_plugin_entry` and links to nothing of Veka. It registers `.vk` functions called as `prefix.name(…)`.
+- Loading when the first `.vk` of a project opens: an incompatible `abi` is refused before the library is loaded,
+  with a sentence in the window's banner; safe mode after a crash during a load (`VEKA_SAFE_MODE=1` skips all).
+- Crate `veka-plugin` for Rust plugins (`veka_plugin!`, safe `Value`s). Examples `examples/plugin-c` (CMake) and
+  `examples/plugin-rust`, both built by CI and loaded by a test.
+
 ## Add-ons (plugins and add-ons, PR 1)
 - Add-on packages: `addon.vk` manifest (id `author/name`, version, `veka`, entry, platforms, permissions, plugins,
   add-ons), found in the project's `Addons/`, the user's library or next to Veka. `Docs/ADDONS.md`.

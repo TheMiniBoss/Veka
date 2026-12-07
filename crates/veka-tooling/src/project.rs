@@ -76,7 +76,10 @@ pub fn check_project(path: &Path) -> Result<ProjectReport, String> {
     if let Ok(src) = std::fs::read_to_string(&entry) {
         let dir = entry.parent().map(Path::to_path_buf).unwrap_or_default();
         let imports = project.loader(dir);
-        if let Err(errors) = imports.resolved() {
+        let addon_errors = imports.resolved().err().unwrap_or_default().to_vec();
+        let plugin_errors = project.resolve_plugins().err().unwrap_or_default();
+        {
+            let errors = addon_errors.into_iter().chain(plugin_errors).collect::<Vec<_>>();
             problems.extend(errors.iter().map(|e| FileProblem {
                 file: project.manifest_path().to_string_lossy().into_owned(),
                 line: 0,

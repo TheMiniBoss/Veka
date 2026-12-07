@@ -222,3 +222,47 @@ fn system_calls_are_never_constant() {
     s.frame();
     assert_ne!(s.texts(), first, "le texte aurait dû être relu");
 }
+
+/// `prefix.name(…)` calls the system function `"prefix.name"` once a plugin has the prefix; a local
+/// name of that name still wins, and an unknown prefix is an error of the file.
+#[test]
+fn plugin_functions() {
+    use std::rc::Rc;
+    struct Plugin;
+    impl veka_lang::System for Plugin {
+        fn call(&self, name: &str, args: &[veka_lang::Val]) -> Option<Result<veka_lang::Val, String>> {
+            match name {
+                "testplug.greet" => Some(Ok(veka_lang::Val::from(format!("Hello {}", args[0]).as_str()))),
+                "testplug.fail" => Some(Err("no".into())),
+                _ => None,
+            }
+        }
+    }
+    let src = "func hi(n: String) -> String { testplug.greet(n) }\nview A {\n    VStack {\n        Text(hi(\"Ada\"))\n        Text(testplug.greet(\"Bob\"))\n    }\n}\nview B {\n    Text(testplug.fail())\n}\nview C {\n    Text(testplug.missing())\n}\n";
+    let before = Program::new(src);
+    assert!(
+        messages(&before).iter().any(|m| m.contains("`testplug` inconnu")),
+        "{:?}",
+        messages(&before)
+    );
+    veka_lang::add_plugin_prefix("testplug");
+    let p = Program::new(src);
+    assert!(p.errors().is_empty(), "{:?}", p.errors());
+    p.set_system(Rc::new(Plugin));
+    let s = surface(p.view("A"));
+    assert_eq!(s.texts(), ["Hello Ada", "Hello Bob"]);
+    let s = surface(p.view("B"));
+    assert!(
+        s.texts().iter().any(|t| t.contains("`testplug.fail` : no")),
+        "{:?}",
+        s.texts()
+    );
+    let s = surface(p.view("C"));
+    assert!(
+        s.texts()
+            .iter()
+            .any(|t| t.contains("n'a pas de fonction `missing`")),
+        "{:?}",
+        s.texts()
+    );
+}

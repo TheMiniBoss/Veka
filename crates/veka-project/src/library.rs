@@ -77,6 +77,18 @@ impl Resolved {
     pub fn get(&self, id: &str) -> Option<&Installed> {
         self.addons.iter().find(|a| a.manifest.id == id)
     }
+
+    /// The entries of `veka.lock` for these add-ons.
+    pub fn locked(&self) -> Vec<Locked> {
+        self.addons
+            .iter()
+            .map(|a| Locked {
+                id: a.manifest.id.clone(),
+                version: a.manifest.version,
+                sha256: a.sha256(),
+            })
+            .collect()
+    }
 }
 
 /// An entry of `veka.lock`.
@@ -117,36 +129,16 @@ impl Library {
 
     /// Every add-on of every place (a manifest that cannot be read is skipped).
     pub fn all(&self) -> Vec<Installed> {
-        let mut out = Vec::new();
-        for (source, base) in &self.places {
-            let Ok(authors) = fs::read_dir(base) else {
-                continue;
-            };
-            for a in authors.filter_map(Result::ok).filter(|e| e.path().is_dir()) {
-                let Ok(names) = fs::read_dir(a.path()) else {
-                    continue;
-                };
-                for n in names.filter_map(Result::ok).filter(|e| e.path().is_dir()) {
-                    let dir = n.path();
-                    let mut dirs = vec![dir.clone()];
-                    if !dir.join(ADDON_MANIFEST).is_file()
-                        && let Ok(versions) = fs::read_dir(&dir)
-                    {
-                        dirs = versions.filter_map(Result::ok).map(|e| e.path()).collect();
-                    }
-                    for d in dirs {
-                        if let Some(m) = read_manifest(&d) {
-                            out.push(Installed {
-                                manifest: m,
-                                dir: d,
-                                source: *source,
-                            });
-                        }
-                    }
-                }
-            }
-        }
-        out
+        package_dirs(&self.places, ADDON_MANIFEST)
+            .into_iter()
+            .filter_map(|(source, dir)| {
+                Some(Installed {
+                    manifest: read_manifest(&dir)?,
+                    dir,
+                    source,
+                })
+            })
+            .collect()
     }
 
     /// The installed versions of `id`, in the order of the places, the newest first in each.
@@ -279,8 +271,42 @@ impl Library {
     }
 }
 
+/// The folders of the packages of `places` (each `<author>/<name>/` or `<author>/<name>/<version>/`
+/// holding `manifest`), in the order of the places.
+pub(crate) fn package_dirs(places: &[(Source, PathBuf)], manifest: &str) -> Vec<(Source, PathBuf)> {
+    let mut out = Vec::new();
+    for (source, base) in places {
+        let Ok(authors) = fs::read_dir(base) else {
+            continue;
+        };
+        let mut authors: Vec<PathBuf> = authors.filter_map(Result::ok).map(|e| e.path()).collect();
+        authors.sort();
+        for a in authors.into_iter().filter(|p| p.is_dir()) {
+            let Ok(names) = fs::read_dir(&a) else {
+                continue;
+            };
+            let mut names: Vec<PathBuf> = names.filter_map(Result::ok).map(|e| e.path()).collect();
+            names.sort();
+            for dir in names.into_iter().filter(|p| p.is_dir()) {
+                if dir.join(manifest).is_file() {
+                    out.push((*source, dir));
+                } else if let Ok(versions) = fs::read_dir(&dir) {
+                    let mut v: Vec<PathBuf> = versions
+                        .filter_map(Result::ok)
+                        .map(|e| e.path())
+                        .filter(|p| p.join(manifest).is_file())
+                        .collect();
+                    v.sort();
+                    out.extend(v.into_iter().map(|d| (*source, d)));
+                }
+            }
+        }
+    }
+    out
+}
+
 /// Two requests that some version satisfies (their base versions, at least).
-fn compatible(a: &crate::semver::VersionReq, b: &crate::semver::VersionReq) -> bool {
+pub(crate) fn compatible(a: &crate::semver::VersionReq, b: &crate::semver::VersionReq) -> bool {
     use crate::semver::VersionReq::{Compatible, Exact};
     let base = |r: &crate::semver::VersionReq| match *r {
         Compatible(v) | Exact(v) => v,
@@ -352,8 +378,13 @@ fn collect(dir: &Path, root: &Path, out: &mut Vec<String>) {
     }
 }
 
-/// Reads `veka.lock` (an empty list when there is none or it cannot be read).
+/// Reads the add-ons of `veka.lock` (an empty list when there is none or it cannot be read).
 pub fn read_lock(path: &Path) -> Vec<Locked> {
+    read_lock_section(path, "addons")
+}
+
+/// Reads a list of `veka.lock`: `"addons"` or `"plugins"`.
+pub fn read_lock_section(path: &Path, section: &str) -> Vec<Locked> {
     let Ok(text) = fs::read_to_string(path) else {
         return Vec::new();
     };
@@ -363,7 +394,7 @@ pub fn read_lock(path: &Path) -> Vec<Locked> {
     let ExprKind::Record(fields) = &e.kind else {
         return Vec::new();
     };
-    let Some((_, list)) = fields.iter().find(|(k, _)| k == "addons") else {
+    let Some((_, list)) = fields.iter().find(|(k, _)| k == section) else {
         return Vec::new();
     };
     let ExprKind::Array(items) = &list.kind else {
@@ -385,22 +416,32 @@ pub fn read_lock(path: &Path) -> Vec<Locked> {
         .collect()
 }
 
-/// The text of `veka.lock` for these add-ons.
+/// The text of `veka.lock` for these add-ons (and no plugin).
 pub fn lock_source(resolved: &Resolved) -> String {
-    let mut list: Vec<&Installed> = resolved.addons.iter().collect();
-    list.sort_by(|a, b| a.manifest.id.cmp(&b.manifest.id));
+    lock_text(&resolved.locked(), &[])
+}
+
+/// The text of `veka.lock`: the exact add-ons and plugins of a project.
+pub fn lock_text(addons: &[Locked], plugins: &[Locked]) -> String {
     let mut s = String::from(
-        "// Written by Veka: the exact add-ons of this project. Keep it in git.\n{\n    addons: [\n",
+        "// Written by Veka: the exact add-ons and plugins of this project. Keep it in git.\n{\n",
     );
-    for a in list {
-        s += &format!(
-            "        {{ id: \"{}\", version: \"{}\", sha256: \"{}\" }},\n",
-            a.manifest.id,
-            a.manifest.version,
-            a.sha256()
-        );
+    for (name, list) in [("addons", addons), ("plugins", plugins)] {
+        if list.is_empty() && name == "plugins" {
+            continue;
+        }
+        let mut list: Vec<&Locked> = list.iter().collect();
+        list.sort_by(|a, b| a.id.cmp(&b.id));
+        s += &format!("    {name}: [\n");
+        for l in list {
+            s += &format!(
+                "        {{ id: \"{}\", version: \"{}\", sha256: \"{}\" }},\n",
+                l.id, l.version, l.sha256
+            );
+        }
+        s += "    ],\n";
     }
-    s + "    ],\n}\n"
+    s + "}\n"
 }
 
 /// Reads the files of `import "…"`: relative to `dir`, or `@author/name[/path]` in the resolved add-ons.
@@ -509,7 +550,7 @@ pub fn check_permissions(manifest: &AddonManifest, file: &str, source: &str) -> 
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::semver::VersionReq;
 

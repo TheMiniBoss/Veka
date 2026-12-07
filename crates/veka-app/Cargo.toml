@@ -8,6 +8,8 @@ publish.workspace = true
 
 [dependencies]
 veka-project.workspace = true
+veka-plugin.workspace = true
+libloading = "0.8"
 veka-foundation.workspace = true
 veka-ui.workspace = true
 veka-lang.workspace = true

@@ -1,0 +1,165 @@
+# Plugins
+
+A plugin is native code that extends Veka: a dynamic library per platform (`.dll`, `.dylib`, `.so`) with a
+`plugin.vk` manifest. Version 1 of the interface lets a plugin add **`.vk` functions**; native views come next
+(PR 4 of `conception/VEKA_PLUGINS.md`), then languages, renderers and editor extensions (v2).
+
+An add-on never contains native code: an add-on that needs some depends on a plugin (`Docs/ADDONS.md`).
+
+## The package
+
+```
+hello/
+├─ plugin.vk       ← manifest
+├─ bin/
+│  ├─ veka_plugin_hello.dll
+│  ├─ libveka_plugin_hello.dylib
+│  └─ libveka_plugin_hello.so
+└─ README.md
+```
+
+```
+// plugin.vk
+{
+    id: "veka/hello",
+    name: "Hello",
+    version: "1.0.0",
+    abi: "1.0",                // the plugin interface it was built for (VEKA_PLUGIN_ABI of veka_plugin.h)
+    kind: "runtime",           // "runtime" (default), "editor" or "host"
+    prefix: "hello",           // `.vk`: hello.greet("Ada") (default: the name of the id, `-` → `_`)
+    veka: "^0.1",              // optional: the versions of Veka it works with
+    binaries: {
+        windows: "bin/veka_plugin_hello.dll",
+        macos: "bin/libveka_plugin_hello.dylib",
+        linux: "bin/libveka_plugin_hello.so",
+    },
+    provides: ["functions"],
+    plugins: [],               // other plugins it needs
+}
+```
+
+- `runtime`: loaded by Veka when a project activates it (the editor and an exported app).
+- `editor`: for the editor only (v2: panels, menus); not loaded by an app.
+- `host`: an adapter a host program links itself, like `plugins/sfml/` for SFML. Veka never loads it; the
+  library only distributes and versions it.
+
+## Where plugins are, and activation
+
+Like add-ons, in `Plugins/` folders, the first one wins:
+
+1. the project: `MyApp/Plugins/<author>/<name>/` (optionally `/<version>/`);
+2. the user's library: `%LOCALAPPDATA%\Veka\Library\Plugins\…`, `~/Library/Application Support/Veka/Library/Plugins/…`,
+   `$XDG_DATA_HOME/veka/library/Plugins/…`, or `$VEKA_LIBRARY/Plugins/…`;
+3. the plugins shipped with Veka: `plugins/` next to the executable (`Contents/PlugIns` in a macOS bundle).
+
+A project activates the plugins it uses in its manifest, with semver requests, one version per project:
+
+```
+// MyApp.veka
+{
+    ...
+    plugins: [{ id: "veka/hello", version: "^1.0" }],
+}
+```
+
+`veka.lock` keeps the exact version and the sha256 of each plugin, next to the add-ons.
+
+## Loading
+
+When the first `.vk` of a project opens (`veka run`, the editor, `App::window_vk…`), Veka loads the plugins it
+activates, once per process; changing them needs a restart (no reloading of a library).
+
+- `abi` of `plugin.vk` is checked **before** the library is loaded. A plugin of the same major interface and a
+  minor up to Veka's is accepted. Otherwise it is refused with a sentence in the window's banner, and Veka goes on
+  without it: « Hello 1.0.0 was built for an older Veka (plugin interface 1.0, this Veka has 2.0). Update the
+  plugin. »
+- A plugin with no library for the system, or whose entry fails, is refused the same way.
+- **Safe mode**: while a plugin loads, `plugin-loading.txt` in the user's library names it. If Veka stopped during
+  the load, the next launch finds the file and starts without that plugin, once, and says so.
+  `VEKA_SAFE_MODE=1` starts without any plugin.
+
+## Calling a plugin from `.vk`
+
+```
+view App {
+    VStack {
+        Text(hello.greet("Ada"))                // "Hello, Ada!"
+        Text("\(hello.sum([1, 2, 3.5]))")       // 6.5
+        Text("\(hello.stats([1, 2, 3]).mean)")  // 2.0
+    }
+}
+```
+
+`prefix.name(…)` calls the function `name` of the plugin with that prefix (a local name of the same name still
+wins). Its result is never cached: a plugin answers from outside the file. An error of the function appears where
+it is called, like any `.vk` error. The checks of the editor and of `veka check` know the prefixes from the
+manifests, without loading the libraries.
+
+## Writing a plugin in C or C++
+
+Include `veka_plugin.h` (`crates/veka-plugin/include/`, and `include/` of the SDK). A plugin links to nothing of
+Veka: Veka hands it a table of functions (`VekaPluginApi`), which only grows between two minor versions.
+
+```c
+#include "veka_plugin.h"
+
+static const VekaPluginApi *veka;
+
+static void greet(void *user, VekaPluginCall *call) {
+    const char *name = veka->get_string(call, veka->arg(call, 0), NULL);
+    if (!name) { veka->set_error(call, "greet(name): one text expected"); return; }
+    char text[256];
+    int n = snprintf(text, sizeof text, "Hello, %s!", name);
+    veka->set_result(call, veka->new_string(call, text, (size_t)n));
+}
+
+VEKA_PLUGIN_ENTRY {
+    if (api_abi >> 16 != VEKA_PLUGIN_ABI_MAJOR) return 1;
+    veka = api;
+    veka->register_function(out->host, "greet", greet, NULL);
+    out->abi = VEKA_PLUGIN_ABI;
+    return 0;
+}
+```
+
+- Values (`VekaPluginValue*`) belong to the call: arguments (`arg`), and new ones (`new_string`, `new_list`,
+  `list_push`, `new_record`, `record_set`…). They live until the function returns.
+- Kinds: nothing, bool, int, number, string, list, record, other (colors, views…: they can be given back as they
+  are).
+- `log` writes a message (an error during the entry is shown with the reason of the refusal); `request_refresh`
+  asks Veka to evaluate the views again, from any thread (work done in the background).
+- Everything else happens on the UI thread. `shutdown` is called once when Veka closes.
+
+Complete example with CMake: `examples/plugin-c/` (it builds a ready package in the build folder).
+
+## Writing a plugin in Rust
+
+Through the crate `veka-plugin` only (Veka has no stable Rust interface, and the editor contains it
+statically):
+
+```rust
+use veka_plugin::{Plugin, Value};
+
+fn init(plugin: &mut Plugin) -> Result<(), String> {
+    plugin.function("greet", |args| match args {
+        [Value::Text(name)] => Ok(format!("Hello, {name}!").into()),
+        _ => Err("greet(name): one text expected".into()),
+    })?;
+    Ok(())
+}
+
+veka_plugin::veka_plugin!(init);
+```
+
+With `crate-type = ["cdylib"]`. A panic becomes an error of the call. Example: `examples/plugin-rust/`.
+
+## Security
+
+A plugin runs native code with all the rights of the user: it is not sandboxed. The editor will warn when one
+is installed (PR 3, Library tab), with its author, source and the sha256 announced by the registry.
+
+## Not yet
+
+- Native views (PR 4), then `veka/dock`.
+- The Library tab of the editor (install, activate, restart).
+- Plugins in an exported app (PR 5) and in a C host (`veka.h`): only Veka's own apps load them for now.

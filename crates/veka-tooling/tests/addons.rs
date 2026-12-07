@@ -95,3 +95,37 @@ fn an_addon_that_is_not_activated_says_so() {
     assert!(e.iter().any(|m| m.contains("not activated")), "{e:?}");
     let _ = fs::remove_dir_all(dir);
 }
+
+/// A project that activates a plugin: `prefix.name(…)` is known to the check (read from `plugin.vk`,
+/// without loading the library), and a plugin that is not installed is a problem of the manifest.
+#[test]
+fn plugin_functions_are_known() {
+    let dir = tmp("plugins");
+    let mut p = Project::create(&dir, "App", Layout::Folder).unwrap();
+    write(
+        &p.resolve("Sources/App.vk"),
+        "view App {\n    Text(toolplug.greet(\"Ada\"))\n}\n",
+    );
+    write(
+        &p.root().join("Plugins/veka/toolplug/plugin.vk"),
+        r#"{ id: "veka/toolplug", name: "Tool", version: "1.0.0", abi: "1.0" }"#,
+    );
+    p.manifest.plugins = vec![veka_project::Dependency {
+        id: "veka/toolplug".into(),
+        version: veka_project::VersionReq::parse("^1.0").unwrap(),
+    }];
+    p.save().unwrap();
+    assert_eq!(errors(&p.resolve("Sources/App.vk")), Vec::<String>::new());
+    p.manifest.plugins.push(veka_project::Dependency {
+        id: "veka/missing".into(),
+        version: veka_project::VersionReq::parse("^1.0").unwrap(),
+    });
+    p.save().unwrap();
+    let problems = veka_tooling::check_project(p.root()).unwrap().problems;
+    assert!(
+        problems
+            .iter()
+            .any(|x| x.message.contains("plugin `veka/missing`")),
+        "{problems:?}"
+    );
+}

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/*", "xtask"]
+members = ["crates/*", "xtask", "examples/plugin-rust"]
 default-members = ["crates/*"]
 
 [workspace.package]
@@ -31,6 +31,7 @@ veka-run = { path = "crates/veka-run" }
 veka-tooling = { path = "crates/veka-tooling" }
 veka-mcp = { path = "crates/veka-mcp" }
 veka-editor = { path = "crates/veka-editor" }
+veka-plugin = { path = "crates/veka-plugin" }
 
 # `libm` plutôt que `std` : sans `std`, fontique ne lit aucun fichier (pas de memmap2 / libc).
 parley = { version = "0.13", default-features = false, features = ["libm"] }

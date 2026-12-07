@@ -38,6 +38,12 @@ jobs:
         run: cargo fmt --all --check
       - name: Clippy
         run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: C plugin example (CMake), loaded by the plugins test
+        shell: bash
+        run: |
+          cmake -S examples/plugin-c -B build/plugin-c
+          cmake --build build/plugin-c --config Debug
+          echo "VEKA_TEST_C_PLUGIN=${{ github.workspace }}/build/plugin-c/hello-c" >> "$GITHUB_ENV"
       - name: Tests
         run: cargo test --workspace
       - name: Mesure du temps par image (.vk, affichée sans seuil)
