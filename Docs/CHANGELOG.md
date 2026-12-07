@@ -2,6 +2,16 @@
 
 Le plus récent en premier.
 
+## Canvas and paths (step 13, PR 1)
+- `Canvas { ctx, size in … }` (`.vk`), `Canvas(|ctx, size| …)` (Rust), `veka_canvas(draw, user)` (C): a view
+  that draws paths, text and images in its rectangle, with transforms, clips, opacity and layers.
+- Paths: lines, polylines, polygons, rectangles, rounded rectangles, ellipses, circles, arcs, quadratic and cubic
+  curves, joined paths; filled (non zero or even odd) or stroked (width, ends, corners, dashes), with colors,
+  tokens or gradients. Tessellated with lyon, anti-aliased edges.
+- C: `VekaPath` (`veka_path_*`), `veka_canvas_fill` / `_stroke` / `_text` / `_texture` / `_clip` / transforms /
+  `_begin_layer` / `_end_layer`, `VekaStrokeStyle`.
+- Example `cargo run --example vk -- canvas`. `Docs/VEKA_ETAPE13.md`.
+
 ## Package unpacking in its own folder
 - Inspecting or installing a `.vkaddon` / `.vkplugin` unpacks into a folder of its own: two at once no longer
   remove each other's files (`install_activate_uninstall` failed now and then on macOS CI).

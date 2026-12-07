@@ -10,7 +10,9 @@ mod draw_list;
 mod image;
 mod material;
 mod paint;
+mod path;
 mod shape;
+mod tessellate;
 
 pub use blend::{BlendMode, composite};
 pub use draw_list::{
@@ -20,5 +22,7 @@ pub use draw_list::{
 pub use image::Image;
 pub use material::{AbstractWavesMaterial, MaterialEffect, MaterialKind, WaveField};
 pub use paint::Paint;
+pub use path::{FillRule, LineCap, LineJoin, Path, PathEl, StrokeStyle};
 pub use shape::{CornerRadii, Shape};
+pub use tessellate::{PathMesh, PathVertex, StrokeMesh, fill_mesh, stroke_mesh};
 pub use veka_foundation as foundation;

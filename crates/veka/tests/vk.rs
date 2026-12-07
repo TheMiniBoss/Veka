@@ -1161,3 +1161,20 @@ fn the_abstract_waves_example_loads_and_draws_its_materials() {
     let texts = s.texts();
     assert!(texts.iter().any(|t| t.starts_with("Controls")), "{texts:?}");
 }
+
+#[test]
+fn canvas_en_vk() {
+    let p = program(include_str!("../examples/vk/canvas.vk"));
+    let mut s = surface(p.view("Courbe"));
+    let c = s.frame().commands.clone();
+    let strokes = c
+        .iter()
+        .filter(|c| matches!(c, veka_graphics::DrawCommand::StrokePath { .. }))
+        .count();
+    let fills = c
+        .iter()
+        .filter(|c| matches!(c, veka_graphics::DrawCommand::FillPath { .. }))
+        .count();
+    assert!(Program::take_runtime_error().is_none());
+    assert!(strokes > 5 && fills >= 3, "{strokes} {fills}");
+}

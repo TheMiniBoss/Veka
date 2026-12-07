@@ -20,6 +20,7 @@
 //! l'imprimeur ([`print`]) sont publics : relire le texte imprimé redonne le même arbre.
 
 pub mod ast;
+mod canvas;
 mod eval;
 mod imports;
 mod lexer;

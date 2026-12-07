@@ -614,7 +614,11 @@ impl Primitive for CompositingGroup {
         let mut it = drawn.into_iter();
         while let Some(c) = it.next() {
             match c {
-                DrawCommand::FillShape { .. } | DrawCommand::StrokeShape { .. } | DrawCommand::Glyphs(_) => {
+                DrawCommand::FillShape { .. }
+                | DrawCommand::StrokeShape { .. }
+                | DrawCommand::FillPath { .. }
+                | DrawCommand::StrokePath { .. }
+                | DrawCommand::Glyphs(_) => {
                     group(&mut out, &mut std::iter::once(c));
                 }
                 DrawCommand::PushGroup { .. } => {

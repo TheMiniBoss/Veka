@@ -45,6 +45,8 @@ pub enum Val {
     Binding(veka_ui::schema::Binding),
     /// Une image décodée (`loadImage("logo.png")`).
     Image(veka_ui::ImageData),
+    /// Lines and curves to draw in a `Canvas` (`Path.circle(…)`, `Path.polygon(…)`).
+    Path(Arc<veka_ui::Path>),
 }
 
 impl Val {
@@ -160,6 +162,7 @@ impl PartialEq for Val {
             (Record(a), Record(b)) => a == b,
             (Timeline(a), Timeline(b)) => a.to_bits() == b.to_bits(),
             (Binding(a), Binding(b)) => Rc::ptr_eq(&a.get, &b.get),
+            (Path(a), Path(b)) => a == b,
             _ => false,
         }
     }
@@ -194,6 +197,7 @@ impl fmt::Display for Val {
             Val::Range(a, b) => write!(f, "{a}..<{b}"),
             Val::Paint(_) => f.write_str("<peinture>"),
             Val::Image(i) => write!(f, "<image {}×{}>", i.width, i.height),
+            Val::Path(p) => write!(f, "<path {}>", p.elements.len()),
             Val::Theme(t) => write!(f, "<thème {}>", t.name),
             Val::Record(r) => {
                 f.write_str("{ ")?;
@@ -230,6 +234,7 @@ impl Val {
             Val::Timeline(_) => "Timeline",
             Val::Binding(_) => "Binding",
             Val::Image(_) => "Image",
+            Val::Path(_) => "Path",
         }
     }
 

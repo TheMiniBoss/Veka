@@ -1585,3 +1585,76 @@ mod host_mode {
         }
     }
 }
+
+mod canvas_en_c {
+    use std::ffi::c_void;
+
+    use veka_graphics::DrawCommand;
+    use veka_ui::{Size, Surface};
+
+    use super::super::*;
+
+    struct Dessin {
+        courbe: *mut VekaPath,
+    }
+
+    unsafe extern "C" fn dessine(ctx: *mut VekaCanvasCtx, width: f32, height: f32, user: *mut c_void) {
+        let d = unsafe { &*(user as *const Dessin) };
+        unsafe {
+            let fond = veka_path_rect(0.0, 0.0, width, height);
+            veka_canvas_fill(ctx, fond, veka_rgb(0.1, 0.1, 0.1), VekaFillRule::NonZero);
+            veka_path_free(fond);
+            let dash = [6.0f32, 3.0];
+            let mut style = veka_stroke_style(2.0);
+            style.cap = VekaLineCap::Round;
+            style.dash = dash.as_ptr();
+            style.dash_count = dash.len();
+            veka_canvas_begin_layer(ctx, 0.5);
+            veka_canvas_translate(ctx, 10.0, 0.0);
+            veka_canvas_stroke(ctx, d.courbe, veka_rgb(1.0, 0.5, 0.0), &style);
+            veka_canvas_end_layer(ctx);
+            veka_canvas_text(ctx, c"0.5".as_ptr(), 4.0, 4.0);
+            // Left open: the canvas closes it.
+            veka_canvas_begin_layer(ctx, 1.0);
+            veka_canvas_rotate(ctx, 45.0);
+        }
+    }
+
+    #[test]
+    fn un_canvas_en_c() {
+        unsafe {
+            let courbe = veka_path_new();
+            veka_path_move_to(courbe, 0.0, 50.0);
+            veka_path_cubic_to(courbe, 30.0, 0.0, 60.0, 100.0, 100.0, 50.0);
+            let d = Dessin { courbe };
+            let e = veka_canvas(Some(dessine), &d as *const Dessin as *mut c_void);
+            let mut s = Surface::new(take(e).unwrap());
+            s.resize(Size::new(200.0, 100.0), 1.0);
+            let c = s.frame().commands.clone();
+            assert_eq!(
+                c.iter()
+                    .filter(|c| matches!(c, DrawCommand::FillPath { .. }))
+                    .count(),
+                1
+            );
+            let stroke = c.iter().find_map(|c| match c {
+                DrawCommand::StrokePath { style, .. } => Some(style.clone()),
+                _ => None,
+            });
+            assert_eq!(stroke.map(|s| s.dash), Some(vec![6.0, 3.0]));
+            assert!(c.iter().any(|c| matches!(c, DrawCommand::PushGroup { .. })));
+            assert!(c.iter().any(|c| matches!(c, DrawCommand::Glyphs(_))));
+            let count = |f: fn(&DrawCommand) -> bool| c.iter().filter(|c| f(c)).count();
+            assert_eq!(
+                count(|c| matches!(c, DrawCommand::PushTransform(_))),
+                count(|c| matches!(c, DrawCommand::PopTransform))
+            );
+            assert_eq!(
+                count(|c| matches!(c, DrawCommand::PushGroup { .. })),
+                count(|c| matches!(c, DrawCommand::PopGroup))
+            );
+            assert!(veka_canvas(None, std::ptr::null_mut()).is_null());
+            veka_path_free(courbe);
+        }
+    }
+}

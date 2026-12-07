@@ -1,0 +1,49 @@
+// Canvas and paths in .vk: `cargo run --example vk -- canvas`
+// A curve drawn point by point, its grid, its labels and a dashed level.
+
+view Courbe {
+    @State var amplitude = 40.0
+    @State var frequence = 2.0
+    @State var niveau = 0.75
+
+    VStack(alignment: .leading, spacing: 12) {
+        Text("Canvas")
+            .font(.title)
+        Canvas { ctx, size in
+            let milieu = size.height / 2
+            // The grid, every 40 points.
+            ForEach(0...Int(size.width / 40)) { i in
+                ctx.stroke(Path.line(from: [i * 40, 0], to: [i * 40, size.height]), .Separator, lineWidth: 1)
+            }
+            ctx.stroke(Path.line(from: [0, milieu], to: [size.width, milieu]), .Gray, lineWidth: 1)
+            // The curve: one point every 4 points.
+            let points = (0...Int(size.width / 4)).map { i in
+                [i * 4, milieu - amplitude * sin(i * 4 / size.width * frequence * 2 * pi)]
+            }
+            ctx.stroke(Path.polyline(points), .blue, lineWidth: 3, lineJoin: .round, lineCap: .round)
+            ForEach(points.filter { p in Int(p[0]) % 80 == 0 }) { p in
+                ctx.fill(Path.circle(x: p[0], y: p[1], radius: 5), .orange)
+            }
+            // A dashed level, with its label.
+            let y = size.height * (1 - niveau)
+            ctx.stroke(Path.line(from: [0, y], to: [size.width, y]), .red, lineWidth: 1.5, dash: [6, 4])
+            ctx.drawText("\(Int(niveau * 100)) %", x: 6, y: y - 18, size: 12, color: .red)
+            // A layer at half opacity, turned around its corner.
+            ctx.drawLayer(opacity: 0.5) {
+                ctx.translate(x: size.width - 40, y: 30)
+                ctx.rotate(degrees: 45)
+                ctx.fill(Path.roundedRect(x: -12, y: -12, width: 24, height: 24, cornerRadius: 4), .green)
+            }
+        }
+        .frame(height: 200)
+        .background(.Fill)
+        Text("Amplitude \(Int(amplitude))")
+        Slider(value: $amplitude, in: 0...100)
+        Text("Frequency \(Int(frequence))")
+        Slider(value: $frequence, in: 1...6, step: 1)
+        Text("Level")
+        Slider(value: $niveau, in: 0...1)
+    }
+    .padding(20)
+    .frame(width: 480)
+}
