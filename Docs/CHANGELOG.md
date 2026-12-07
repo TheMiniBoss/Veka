@@ -2,6 +2,19 @@
 
 Le plus récent en premier.
 
+## Mise à jour automatique de Veka Editor
+- Version `majeur.mineur.fix` (`Cargo.toml`) et build `AAMMJJ.N` (date de Paris, N-ième Release du jour) :
+  `veka::version::display()` rend `v0.1 (261207.1)` (`v0.1 (dev)` en local) ; `veka --version` l'affiche.
+- Chaque fusion dans `main` publie une pré-version GitHub « Veka v0.1 (261207.1) » (tag `v0.1.0-261207.1`) avec
+  `VekaSetup-….exe`, `Veka-….dmg` et `SHA256SUMS.txt` ; on garde les 10 dernières.
+- Veka Editor cherche une version plus récente au lancement (et par le bouton « Mises à jour ») ; une bannière
+  propose « Mettre à jour » (le fichier ouvert est d'abord enregistré). Windows : l'installateur tourne en
+  silencieux et rouvre l'éditeur (`/relaunch=yes`). macOS : `VekaEditor.app` est remplacée à sa place puis rouverte.
+  Le fichier est vérifié par sa somme SHA-256. Fonctions `.vk` : `appVersion()`, `updateStatus()`,
+  `checkForUpdates()`, `installUpdate()` (fournies par l'éditeur).
+- `App::host_system(…)` : des fonctions système propres à l'app hôte, essayées avant celles des fichiers.
+  `App::refresher()` : un `Refresher` qui fait ré-évaluer les vues `.vk` depuis n'importe quel fil.
+
 ## Fermeture de fenêtre et `replacing`
 - `.onCloseRequest { … }` (Rust : `.on_close_request(f)`) : appelé quand l'utilisateur veut fermer la fenêtre (croix, ⌘W, ⌘Q, Alt+F4). La fenêtre reste ouverte ; `dismissWindow()` la ferme pour de bon, sans redemander. Exemple : une feuille « Enregistrer / Ne pas enregistrer / Annuler ».
 - Changement : `dismissWindow()` ferme directement la fenêtre (sans passer par `.onCloseRequest`). Le bouton de fermeture de `TitleBar` passe par `.onCloseRequest`.

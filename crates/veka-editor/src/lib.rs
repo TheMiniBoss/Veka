@@ -8,6 +8,8 @@
 //! En développement, `cargo run -p veka-run -- apps/editeur/editeur.vk --size 1280x780` garde le
 //! rechargement à chaud.
 
+pub mod update;
+
 use std::ffi::OsString;
 use std::path::PathBuf;
 
@@ -30,4 +32,18 @@ pub fn launch_args(args: impl IntoIterator<Item = OsString>) -> Vec<PathBuf> {
         .filter(|a| !a.to_string_lossy().starts_with('-'))
         .map(PathBuf::from)
         .collect()
+}
+
+/// Ouvre l'éditeur (pour `VekaEditor` et `veka editor`), avec la mise à jour automatique : cherchée
+/// dès le lancement, les vues sont ré-évaluées quand son état change.
+pub fn run(files: Vec<PathBuf>) -> Result<(), veka::app::AppError> {
+    use veka::prelude::*;
+    let app = App::new().hot_reload(false).launch_files(files);
+    let refresher = app.refresher();
+    let updater = update::Updater::new(move || refresher.refresh());
+    let mut app = app.host_system(std::rc::Rc::new(updater.clone()));
+    updater.check();
+    let window = Window::new(TITLE).size(Size::new(SIZE.0, SIZE.1));
+    app.window_vk_source(window, EDITOR_VK, EDITOR_VIEW);
+    app.run()
 }

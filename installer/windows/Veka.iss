@@ -68,6 +68,10 @@ Source: "{#Stage}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs crea
 Name: "{autoprograms}\Veka Editor"; Filename: "{app}\VekaEditor.exe"
 Name: "{autodesktop}\Veka Editor"; Filename: "{app}\VekaEditor.exe"; Tasks: desktopicon
 
+[Run]
+; Mise à jour depuis l'éditeur (`VekaSetup.exe /SILENT /relaunch=yes`) : l'éditeur est rouvert à la fin.
+Filename: "{app}\VekaEditor.exe"; Flags: nowait; Check: Relaunch
+
 [Registry]
 ; .veka -> Veka Editor (HKA : HKCU pour l'utilisateur seul, HKLM pour tous).
 Root: HKA; Subkey: "Software\Classes\.veka"; ValueType: string; ValueName: ""; ValueData: "Veka.Project"; Flags: uninsdeletevalue
@@ -82,6 +86,11 @@ Root: HKCU; Subkey: "Environment"; ValueType: string; ValueName: "VEKA_SDK"; Val
 Root: HKLM; Subkey: "SYSTEM\CurrentControlSet\Control\Session Manager\Environment"; ValueType: string; ValueName: "VEKA_SDK"; ValueData: "{app}\sdk"; Flags: uninsdeletevalue; Check: IsAdminInstallMode
 
 [Code]
+function Relaunch: Boolean;
+begin
+  Result := ExpandConstant('{param:relaunch|no}') = 'yes';
+end;
+
 const
   SystemEnv = 'SYSTEM\CurrentControlSet\Control\Session Manager\Environment';
 
