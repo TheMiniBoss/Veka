@@ -227,7 +227,7 @@ view App {
             .frame(minWidth: 160, idealWidth: 230, maxWidth: 400, maxHeight: .infinity)
             // The code.
             VStack(alignment: .leading, spacing: 6) {
-                Text(file == "" ? "Aucun file" : fileName(file))
+                Text(file == "" ? "No file" : fileName(file))
                     .font(.caption)
                 TextEditor(text: $code)
                     .codeHighlighting(.vk)
