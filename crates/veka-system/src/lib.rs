@@ -234,6 +234,20 @@ impl System for FsSystem {
         if name == "fileTree" {
             return Some(path(name, args, 0).and_then(|p| tree(&p)).map(Val::from));
         }
+        // La mise à jour est fournie par l'app hôte (Veka Editor). Ailleurs (`veka run editeur.vk`,
+        // tests) : rien à mettre à jour.
+        match name {
+            "appVersion" => return Some(Ok(Val::from(""))),
+            "updateStatus" => {
+                return Some(Ok(Val::record([
+                    ("etat", Val::from("aucun")),
+                    ("version", Val::from("")),
+                    ("message", Val::from("")),
+                ])));
+            }
+            "checkForUpdates" | "installUpdate" => return Some(Ok(Val::Bool(false))),
+            _ => {}
+        }
         if name == "launchFiles" {
             let files = self.launch_files.borrow();
             return Some(Ok(Val::from(
