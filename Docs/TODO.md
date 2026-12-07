@@ -1,5 +1,9 @@
 # TODO
 
+## Languages
+- [ ] Switch the interface language (Veka apps and the editor): strings per language, following the system
+  language, with a setting to change it.
+
 ## Pour finir l’étape 1
 - [ ] Essayer la plateforme macOS sur le Mac mini M2 (fenêtre, Retina, clics, 0 % CPU au repos) et l’exemple C avec clang.
 - [ ] Captures Windows et macOS dans `Docs/Screens/`.

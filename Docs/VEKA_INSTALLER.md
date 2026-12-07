@@ -7,7 +7,7 @@ Noms des fichiers et des programmes en anglais.
 
 Nouveau crate `crates/veka-editor` (binaire `VekaEditor`) :
 
-- Il **embarque** `apps/editeur/editeur.vk` dans l'exécutable (`include_str!`). Aucun fichier `.vk` à côté, aucune commande.
+- Il **embarque** `apps/editor/editor.vk` dans l'exécutable (`include_str!`). Aucun fichier `.vk` à côté, aucune commande.
   Les polices sont déjà embarquées par `veka-text`.
 - Il reprend la mécanique de `veka-run` (même moteur), avec une fenêtre de 1280×780 et le titre « Veka Editor ».
 - Windows : `windows_subsystem = "windows"` (pas de console noire au double-clic), icône et version dans les
@@ -17,7 +17,7 @@ Nouveau crate `crates/veka-editor` (binaire `VekaEditor`) :
   Apple (`application:openURLs:`), y compris quand l'éditeur est déjà ouvert. J'ajoute ce côté hôte
   (`veka-app` / `veka-platform-macos`) et une fonction `.vk` `launchFiles()` (liste des chemins reçus). Le fil
   « Construire l'éditeur Veka » branche ensuite `editeur.vk` dessus pour ouvrir le projet.
-- En développement, `cargo run -p veka-run -- apps/editeur/editeur.vk` reste possible (rechargement à chaud).
+- En développement, `cargo run -p veka-run -- apps/editor/editor.vk` reste possible (rechargement à chaud).
 
 Icône : provisoire (un « V » sur fond d'accent) tant que tu n'en fournis pas une.
 

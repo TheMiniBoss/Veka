@@ -2,6 +2,12 @@
 
 Le plus récent en premier.
 
+## Editor in English
+- The editor moves to `apps/editor/editor.vk`; its names, interface text and comments are in English.
+- `openProject` / `createProject` return `{ name, root, manifest, entry, startView, sources, problems }`.
+- New projects say `Hello <name>`; project structure problems are reported in English.
+- From now on, code, interface text, commits and pull requests are written in English.
+
 ## Fermeture de fenêtre et `replacing`
 - `.onCloseRequest { … }` (Rust : `.on_close_request(f)`) : appelé quand l'utilisateur veut fermer la fenêtre (croix, ⌘W, ⌘Q, Alt+F4). La fenêtre reste ouverte ; `dismissWindow()` la ferme pour de bon, sans redemander. Exemple : une feuille « Enregistrer / Ne pas enregistrer / Annuler ».
 - Changement : `dismissWindow()` ferme directement la fenêtre (sans passer par `.onCloseRequest`). Le bouton de fermeture de `TitleBar` passe par `.onCloseRequest`.
