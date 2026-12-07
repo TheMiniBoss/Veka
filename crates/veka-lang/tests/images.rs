@@ -75,3 +75,28 @@ fn image_introuvable_est_une_erreur() {
             .all(|c| !matches!(c, DrawCommand::Image { .. }))
     );
 }
+
+#[test]
+fn interpolation_en_vk() {
+    let filtres = |m: &str| {
+        let p = Program::new(&format!(
+            "view Vue {{\n    Image(\"logo.png\")\n        .resizable()\n        .interpolation(.{m})\n}}\n"
+        ));
+        assert!(p.errors().is_empty(), "{:?}", p.errors());
+        p.set_system(Rc::new(Fichiers));
+        let mut s = Surface::new(p.view("Vue"));
+        s.resize(Size::new(300.0, 300.0), 1.0);
+        s.frame()
+            .commands
+            .iter()
+            .find_map(|c| match c {
+                DrawCommand::Image { filter, .. } => Some(*filter),
+                _ => None,
+            })
+            .unwrap()
+    };
+    use veka_graphics::ImageFilter;
+    assert_eq!(filtres("none"), ImageFilter::Nearest);
+    assert_eq!(filtres("high"), ImageFilter::Linear);
+    assert_eq!(filtres("auto"), ImageFilter::Auto);
+}

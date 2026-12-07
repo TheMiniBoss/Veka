@@ -2,7 +2,7 @@
 
 use bytemuck::{Pod, Zeroable};
 use veka_foundation::{Rect, Transform2D};
-use veka_graphics::{BackdropEffect, BlendMode, DrawCommand, DrawList, Paint, Shape};
+use veka_graphics::{BackdropEffect, BlendMode, DrawCommand, DrawList, ImageFilter, Paint, Shape};
 use veka_render::FrameInfo;
 
 use crate::atlas::{Atlas, Full, GlyphKey};
@@ -72,6 +72,8 @@ struct Batch {
 struct ImageGpu {
     _texture: Option<wgpu::Texture>,
     bind_group: wgpu::BindGroup,
+    /// The same texture, sampled with sharp pixels (`ImageFilter::Nearest`).
+    bind_group_nearest: wgpu::BindGroup,
     /// La dernière image où elle a servi.
     last: u64,
     /// A host texture without sRGB format whose bytes are sRGB (an SFML texture, most game textures):
@@ -112,7 +114,8 @@ pub struct Painter {
     external: std::collections::HashMap<u64, ImageGpu>,
     frame_no: u64,
     images: Vec<GlyphInstance>,
-    image_ids: Vec<u64>,
+    /// The image of each instance, and whether it is sampled with sharp pixels.
+    image_ids: Vec<(u64, bool)>,
     image_buf: Option<wgpu::Buffer>,
     ramps: Ramps,
     ramps_bg: wgpu::BindGroup,
@@ -443,7 +446,8 @@ impl Painter {
     /// Host mode: makes the host's texture `view` the one drawn for the `Image::external` whose id is
     /// `id` (call again when the view changes).
     pub fn set_texture(&mut self, device: &wgpu::Device, id: u64, view: &wgpu::TextureView) {
-        let gpu = ImageGpu::from_view(device, view, &self.glyph_layout, &self.sampler_linear);
+        let samplers = [&self.sampler_linear, &self.sampler_nearest];
+        let gpu = ImageGpu::from_view(device, view, &self.glyph_layout, samplers);
         self.external.insert(id, gpu);
     }
 
@@ -674,7 +678,7 @@ impl Painter {
                         // Une texture par image : un dessin par instance.
                         let mut bytes = None;
                         for k in b.range.clone() {
-                            let id = self.image_ids[k as usize];
+                            let (id, nearest) = self.image_ids[k as usize];
                             if let Some(t) = self.textures.get(&id).or_else(|| self.external.get(&id)) {
                                 if bytes != Some(t.srgb_bytes) {
                                     pass.set_pipeline(if t.srgb_bytes {
@@ -684,7 +688,12 @@ impl Painter {
                                     });
                                     bytes = Some(t.srgb_bytes);
                                 }
-                                pass.set_bind_group(1, &t.bind_group, &[]);
+                                let bg = if nearest {
+                                    &t.bind_group_nearest
+                                } else {
+                                    &t.bind_group
+                                };
+                                pass.set_bind_group(1, bg, &[]);
                                 pass.draw(0..6, k..k + 1);
                             }
                         }
@@ -940,6 +949,7 @@ impl Painter {
                     rect,
                     source,
                     opacity: o,
+                    filter,
                 } => {
                     let max = device.limits().max_texture_dimension_2d;
                     if image.width > max || image.height > max {
@@ -952,7 +962,13 @@ impl Painter {
                         }
                     } else {
                         let gpu = self.textures.entry(image.id).or_insert_with(|| {
-                            ImageGpu::new(device, queue, image, &self.glyph_layout, &self.sampler_linear)
+                            ImageGpu::new(
+                                device,
+                                queue,
+                                image,
+                                &self.glyph_layout,
+                                [&self.sampler_linear, &self.sampler_nearest],
+                            )
                         });
                         gpu.last = frame_no;
                     }
@@ -970,7 +986,17 @@ impl Painter {
                     if current.is_some() {
                         mark(&mut dirty, r);
                     }
-                    self.image_ids.push(image.id);
+                    let nearest = match filter {
+                        ImageFilter::Linear => false,
+                        ImageFilter::Nearest => true,
+                        // Sharp when each texel covers at least one pixel of the target.
+                        ImageFilter::Auto => {
+                            let texels_w = (source.width() * image.width as f32).abs();
+                            let texels_h = (source.height() * image.height as f32).abs();
+                            (r[2] - r[0]) + 0.5 >= texels_w && (r[3] - r[1]) + 0.5 >= texels_h
+                        }
+                    };
+                    self.image_ids.push((image.id, nearest));
                     self.images.push(GlyphInstance {
                         rect: [r[0], r[1], r[2] - r[0], r[3] - r[1]],
                         uv: [source.x(), source.y(), source.max_x(), source.max_y()],
@@ -1263,13 +1289,36 @@ impl Painter {
     }
 }
 
+/// An image's texture with one of the samplers.
+fn image_bind_group(
+    device: &wgpu::Device,
+    layout: &wgpu::BindGroupLayout,
+    view: &wgpu::TextureView,
+    sampler: &wgpu::Sampler,
+) -> wgpu::BindGroup {
+    device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some("veka image"),
+        layout,
+        entries: &[
+            wgpu::BindGroupEntry {
+                binding: 0,
+                resource: wgpu::BindingResource::TextureView(view),
+            },
+            wgpu::BindGroupEntry {
+                binding: 1,
+                resource: wgpu::BindingResource::Sampler(sampler),
+            },
+        ],
+    })
+}
+
 impl ImageGpu {
     fn new(
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         image: &veka_graphics::Image,
         layout: &wgpu::BindGroupLayout,
-        sampler: &wgpu::Sampler,
+        samplers: [&wgpu::Sampler; 2],
     ) -> Self {
         let size = wgpu::Extent3d {
             width: image.width,
@@ -1297,23 +1346,11 @@ impl ImageGpu {
             size,
         );
         let view = texture.create_view(&Default::default());
-        let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("veka image"),
-            layout,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: wgpu::BindingResource::TextureView(&view),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: wgpu::BindingResource::Sampler(sampler),
-                },
-            ],
-        });
+        let [bind_group, bind_group_nearest] = samplers.map(|s| image_bind_group(device, layout, &view, s));
         ImageGpu {
             _texture: Some(texture),
             bind_group,
+            bind_group_nearest,
             last: 0,
             srgb_bytes: false,
         }
@@ -1324,25 +1361,13 @@ impl ImageGpu {
         device: &wgpu::Device,
         view: &wgpu::TextureView,
         layout: &wgpu::BindGroupLayout,
-        sampler: &wgpu::Sampler,
+        samplers: [&wgpu::Sampler; 2],
     ) -> Self {
-        let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("veka host texture"),
-            layout,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: wgpu::BindingResource::TextureView(view),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: wgpu::BindingResource::Sampler(sampler),
-                },
-            ],
-        });
+        let [bind_group, bind_group_nearest] = samplers.map(|s| image_bind_group(device, layout, view, s));
         ImageGpu {
             _texture: None,
             bind_group,
+            bind_group_nearest,
             last: 0,
             srgb_bytes: matches!(
                 view.texture().format(),

@@ -12,6 +12,7 @@
 //! projet de la même façon.
 
 pub mod addon;
+pub mod export;
 pub mod library;
 mod manifest;
 pub mod packages;

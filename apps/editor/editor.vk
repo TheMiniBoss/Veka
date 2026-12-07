@@ -38,6 +38,10 @@ view App {
     @State var showInstall = false
     @State var installIntoProject = false
     @State var showPermissions = false
+    // Exporting the project as an app (`exportPlan`), and the plugins left out of it.
+    @State var exportInfo = { target: "", name: "", addons: [], plugins: [], errors: [] }
+    @State var excluded = []
+    @State var showExport = false
 
     let modified = file != "" && code != saved
     // The last project the system asks to open (double-click on a `.veka`, drop on the icon…).
@@ -45,6 +49,8 @@ view App {
     let requested = launched.count > 0 ? launched.last : ""
     // Editor updates (GitHub Releases), checked at launch by the host.
     let update = updateStatus()
+    // The export cannot go while something is unresolved, or an included plugin has no library here.
+    let exportBlocked = exportInfo.errors.count > 0 || exportInfo.plugins.contains { p in p.problem != "" && !excluded.contains(p.id) }
 
     VStack(spacing: 0) {
         // The top bar.
@@ -295,6 +301,11 @@ view App {
                             code = readFile(manifest)
                             saved = code
                         }
+                        Button("Export App…") {
+                            exportInfo = exportPlan(root)
+                            excluded = []
+                            showExport = true
+                        }
                     } else {
                         Text("No project open.")
                     }
@@ -485,6 +496,78 @@ view App {
         }
         .padding(24)
         .frame(width: 420)
+    }
+    // Exporting the project as an app for this system: the add-ons always go, each runtime plugin can be left out.
+    .sheet(isPresented: $showExport) {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Export \(exportInfo.name) for \(exportInfo.target)")
+                .font(.headline)
+            Text("The app is Veka's player with the project's files: nothing is compiled. Its .vk sources are inside it, readable, and it is not signed.")
+                .font(.footnote)
+                .foregroundColor(.Gray)
+            ForEach(exportInfo.errors) { e in
+                Text("⚠︎ \(e)")
+                    .foregroundColor(.Orange)
+            }
+            Text(exportInfo.addons.count == 0 ? "Add-ons: none" : "Add-ons (always included):")
+            ForEach(exportInfo.addons) { a in
+                Text("• \(a.name) \(a.version)")
+                    .font(.footnote)
+            }
+            Text(exportInfo.plugins.count == 0 ? "Runtime plugins: none" : "Runtime plugins:")
+            ForEach(exportInfo.plugins) { p in
+                HStack(spacing: 8) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(excluded.contains(p.id) ? "\(p.name) \(p.version) (left out)" : "\(p.name) \(p.version)")
+                        if p.problem != "" && !excluded.contains(p.id) {
+                            Text(p.problem)
+                                .font(.caption)
+                                .foregroundColor(.Orange)
+                        }
+                    }
+                    Spacer()
+                    Button(excluded.contains(p.id) ? "Include" : "Leave Out") {
+                        if excluded.contains(p.id) {
+                            excluded = excluded.filter { x in x != p.id }
+                        } else {
+                            excluded.append(p.id)
+                        }
+                    }
+                }
+            }
+            if exportBlocked {
+                Text("Fix or leave out what is marked above to export.")
+                    .font(.caption)
+                    .foregroundColor(.Orange)
+            }
+            Text("Editor plugins never go into an app.")
+                .font(.caption)
+                .foregroundColor(.Gray)
+            HStack(spacing: 8) {
+                Spacer()
+                Button("Cancel") {
+                    showExport = false
+                }
+                .keyboardShortcut(.cancelAction)
+                Button("Export…") {
+                    if !exportBlocked {
+                        if modified {
+                            let ok = writeFile(file, code)
+                            saved = code
+                        }
+                        let folder = chooseFolderDialog("Where should “\(exportInfo.name)” be exported?")
+                        if folder != "" {
+                            let r = exportApp(root, folder, excluded)
+                            message = r.error == "" ? "Exported: \(r.app)" : "Export failed: \(r.error)"
+                            showExport = false
+                        }
+                    }
+                }
+                .keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(24)
+        .frame(width: 480)
     }
     // The Library follows the open project (read when its tab is shown).
     .onChange(of: root) { r in

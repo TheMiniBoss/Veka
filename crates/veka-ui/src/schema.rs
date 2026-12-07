@@ -422,6 +422,7 @@ const SCROLL_INDICATORS: &[&str] = &["automatic", "visible", "hidden", "never"];
 /// Les valeurs de `.scrollBounceBehavior`.
 const PICKER_STYLES: &[&str] = &["segmented", "menu"];
 const CONTENT_MODES: &[&str] = &["fit", "fill"];
+const INTERPOLATIONS: &[&str] = &["none", "low", "medium", "high", "auto"];
 const CODE_SYNTAXES: &[&str] = &["vk", "none"];
 const LIST_STYLES: &[&str] = &["plain", "inset", "insetGrouped"];
 const SCROLL_BOUNCES: &[&str] = &["always", "automatic", "basedOnSize", "never"];
@@ -1116,6 +1117,28 @@ fn builtin_entries() -> Vec<Entry> {
             doc: "l'image remplit la place proposée en gardant ses proportions (elle est coupée)",
             params: NO_PARAMS,
             build: |_, c| one(c).scaled_to_fill(),
+        },
+        Entry {
+            name: "interpolation",
+            kind: Modifier,
+            children: One,
+            doc: "how an image's pixels are sampled at another size: `.none` (sharp pixels), `.low` / `.medium` / `.high` (smoothed, the default), `.auto` (smoothed when reduced, sharp at 100 % or more)",
+            params: const {
+                &[p(
+                    "quality",
+                    ValueType::Enum(INTERPOLATIONS),
+                    true,
+                    "`none`, `low`, `medium`, `high` or `auto`",
+                )]
+            },
+            build: |p, c| {
+                let filter = match p.enumeration("quality") {
+                    Some("none") => views::ImageFilter::Nearest,
+                    Some("auto") => views::ImageFilter::Auto,
+                    _ => views::ImageFilter::Linear,
+                };
+                one(c).interpolation(filter)
+            },
         },
         Entry {
             name: "aspectRatio",

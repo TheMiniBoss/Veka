@@ -78,3 +78,29 @@ fn la_largeur_donne_la_hauteur() {
     );
     assert_eq!((imgs[0].0.width(), imgs[0].0.height()), (80.0, 40.0), "{imgs:?}");
 }
+
+#[test]
+fn interpolation_choisit_le_filtrage() {
+    use veka_graphics::ImageFilter;
+    let filtre = |view: Element| {
+        let mut s = Surface::new(view);
+        s.resize(Size::new(200.0, 200.0), 1.0);
+        s.frame()
+            .commands
+            .iter()
+            .find_map(|c| match c {
+                DrawCommand::Image { filter, .. } => Some(*filter),
+                _ => None,
+            })
+            .unwrap()
+    };
+    assert_eq!(filtre(Image(image(4, 4)).resizable()), ImageFilter::Linear);
+    let nette = Image(image(4, 4))
+        .image_region(0.0, 1.0, 1.0, 0.0)
+        .interpolation(ImageFilter::Nearest);
+    assert_eq!(filtre(nette.resizable().frame(100, 100)), ImageFilter::Nearest);
+    assert_eq!(
+        filtre(Image(image(4, 4)).interpolation(ImageFilter::Auto)),
+        ImageFilter::Auto
+    );
+}

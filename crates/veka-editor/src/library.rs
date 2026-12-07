@@ -12,6 +12,11 @@
 //! - `setPackageActive(root, kind, id, version, active)`: writes the project's manifest; gives the ids
 //!   deactivated with it (those that need it);
 //! - `restartEditor(manifest)`: starts a new editor on that project (the `.vk` then closes this one).
+//! - `exportPlan(root)`: what exporting the project as an app takes, for this system: `{ target, name,
+//!   addons: [{ id, name, version }], plugins: [{ id, name, version, problem }], errors: ["…"] }`;
+//! - `exportApp(root, dest, excluded)`: exports it into the folder `dest` without the plugins of
+//!   `excluded` (ids): `{ app, error }` (the app's path, or why it failed). The player is `VekaPlayer` next to the editor
+//!   ([`player_path`]).
 //!
 //! Plugins are loaded when the editor starts, for the project it opens ([`Library::load_launch_project`]):
 //! activating one asks for a restart, as in Unreal.
@@ -22,6 +27,7 @@ use std::path::{Path, PathBuf};
 
 use veka::lang::{System, Val};
 use veka_project::Project;
+use veka_project::export::{self, Target};
 use veka_project::library::{Source, user_dir};
 use veka_project::packages::{self, Package, PackageKind};
 
@@ -211,10 +217,108 @@ impl System for Library {
                 ))
             })(),
             "restartEditor" => text(0).and_then(|manifest| restart(&manifest).map(|()| Val::Bool(true))),
+            "exportPlan" => text(0).and_then(|root| export_plan(Path::new(&root))),
+            "exportApp" => (|| {
+                let (root, dest) = (text(0)?, text(1)?);
+                let excluded: Vec<String> = match args.get(2) {
+                    Some(Val::Array(l)) => l
+                        .iter()
+                        .filter_map(|v| match v {
+                            Val::Str(s) => Some(s.to_string()),
+                            _ => None,
+                        })
+                        .collect(),
+                    _ => return Err(format!("`{name}`: a list of ids expected as argument 3")),
+                };
+                Ok(export_app(Path::new(&root), Path::new(&dest), &excluded))
+            })(),
             _ => return None,
         };
         Some(r)
     }
+}
+
+/// `VekaPlayer` (`.exe`), next to the editor (`VEKA_PLAYER` when set: tests, a player built elsewhere).
+pub fn player_path() -> Option<PathBuf> {
+    if let Some(p) = std::env::var_os("VEKA_PLAYER") {
+        return Some(PathBuf::from(p));
+    }
+    let exe = std::env::current_exe().ok()?;
+    let name = if cfg!(windows) {
+        "VekaPlayer.exe"
+    } else {
+        "VekaPlayer"
+    };
+    let dir = exe.parent()?;
+    // From `veka editor`: `bin/veka(.exe)` next to it, or `Contents/Resources/bin/veka` in the macOS app.
+    let candidates = [
+        Some(dir.join(name)),
+        dir.parent().map(|d| d.join(name)),
+        dir.parent()
+            .and_then(Path::parent)
+            .map(|d| d.join("MacOS").join(name)),
+    ];
+    let first = candidates[0].clone();
+    candidates.into_iter().flatten().find(|p| p.is_file()).or(first)
+}
+
+/// `{ app, error }`: a failed export is shown, not a runtime error (that would replace the editor's view).
+fn export_app(root: &Path, dest: &Path, excluded: &[String]) -> Val {
+    let r = (|| {
+        let project = Project::open(root).map_err(|e| e.to_string())?;
+        let target = Target::current().ok_or("no export for this system")?;
+        let player = player_path().ok_or("the player of Veka was not found: reinstall Veka")?;
+        export::export(&project, dest, target, &player, excluded)
+    })();
+    let (app, error) = match r {
+        Ok(app) => (slash(&app), String::new()),
+        Err(e) => (String::new(), e),
+    };
+    Val::record([
+        ("app", Val::from(app.as_str())),
+        ("error", Val::from(error.as_str())),
+    ])
+}
+
+fn export_plan(root: &Path) -> Result<Val, String> {
+    let project = Project::open(root).map_err(|e| e.to_string())?;
+    let target = Target::current().ok_or("no export for this system")?;
+    let plan = export::plan(&project, target);
+    let addons: Vec<Val> = plan
+        .addons
+        .iter()
+        .map(|a| {
+            Val::record([
+                ("id", Val::from(a.manifest.id.as_str())),
+                ("name", Val::from(a.manifest.name.as_str())),
+                ("version", Val::from(a.manifest.version.to_string().as_str())),
+            ])
+        })
+        .collect();
+    let plugins: Vec<Val> = plan
+        .plugins
+        .iter()
+        .map(|p| {
+            let m = &p.plugin.manifest;
+            Val::record([
+                ("id", Val::from(m.id.as_str())),
+                ("name", Val::from(m.name.as_str())),
+                ("version", Val::from(m.version.to_string().as_str())),
+                ("problem", Val::from(p.problem.as_deref().unwrap_or(""))),
+            ])
+        })
+        .collect();
+    let errors: Vec<Val> = plan.errors.iter().map(|e| Val::from(e.as_str())).collect();
+    Ok(Val::record([
+        ("target", Val::from(target.name())),
+        (
+            "name",
+            Val::from(export::file_name(&project.manifest.nom).as_str()),
+        ),
+        ("addons", Val::from(addons)),
+        ("plugins", Val::from(plugins)),
+        ("errors", Val::from(errors)),
+    ]))
 }
 
 /// Starts a new editor on `manifest`. `VekaEditor` takes the project as argument; `veka editor` too.

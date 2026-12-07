@@ -136,6 +136,8 @@ fn windows_setup() -> Result<PathBuf, String> {
     fresh_dir(&stage)?;
     std::fs::create_dir_all(stage.join("bin")).map_err(|e| e.to_string())?;
     copy(&products.join("VekaEditor.exe"), &stage.join("VekaEditor.exe"))?;
+    // The player of exported apps (`veka_project::export`), next to the editor.
+    copy(&products.join("VekaPlayer.exe"), &stage.join("VekaPlayer.exe"))?;
     // `veka-run` s'installe sous le nom `veka` (voir `crates/veka-run/src/main.rs`).
     copy(&products.join("veka-run.exe"), &stage.join("bin/veka.exe"))?;
     let assets = root.join("crates/veka-editor/assets");
@@ -198,7 +200,13 @@ fn mac_products(universal: bool) -> Result<(PathBuf, String), String> {
     let static_libs = native_static_libs(Some(targets[0]))?;
     let out = root().join("target/package/universal");
     fresh_dir(&out)?;
-    for f in ["VekaEditor", "veka-run", "libveka.dylib", "libveka.a"] {
+    for f in [
+        "VekaEditor",
+        "VekaPlayer",
+        "veka-run",
+        "libveka.dylib",
+        "libveka.a",
+    ] {
         run(Command::new("lipo")
             .arg("-create")
             .args(dirs.iter().map(|d| d.join(f)))
@@ -224,6 +232,8 @@ pub fn mac_app(universal: bool) -> Result<PathBuf, String> {
         std::fs::create_dir_all(d).map_err(|e| format!("{} : {e}", d.display()))?;
     }
     copy(&products.join("VekaEditor"), &macos.join("VekaEditor"))?;
+    // The player of exported apps (`veka_project::export`), next to the editor.
+    copy(&products.join("VekaPlayer"), &macos.join("VekaPlayer"))?;
     copy(&products.join("veka-run"), &bin.join("veka"))?;
     let assets = root.join("crates/veka-editor/assets");
     for icon in ["VekaEditor.icns", "VekaProject.icns"] {
@@ -246,7 +256,11 @@ pub fn mac_app(universal: bool) -> Result<PathBuf, String> {
     .map_err(|e| e.to_string())?;
     std::fs::write(contents.join("PkgInfo"), "APPL????").map_err(|e| e.to_string())?;
     // Signature ad hoc (obligatoire sur Apple Silicon) : le code imbriqué d'abord, puis l'app.
-    for code in [bin.join("veka"), resources.join("sdk/lib/libveka.dylib")] {
+    for code in [
+        bin.join("veka"),
+        macos.join("VekaPlayer"),
+        resources.join("sdk/lib/libveka.dylib"),
+    ] {
         run(Command::new("codesign")
             .args(["--force", "--sign", "-"])
             .arg(code))?;

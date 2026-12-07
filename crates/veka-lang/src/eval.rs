@@ -2228,6 +2228,8 @@ const BUILTINS: &[&str] = &[
     "uninstallPackage",
     "setPackageActive",
     "restartEditor",
+    "exportPlan",
+    "exportApp",
 ];
 
 /// Les fonctions qui touchent au système : l'hôte les fournit (`System`).
@@ -2259,6 +2261,8 @@ pub(crate) const SYSTEM_FNS: &[&str] = &[
     "uninstallPackage",
     "setPackageActive",
     "restartEditor",
+    "exportPlan",
+    "exportApp",
 ];
 
 /// Chemins : purs (du texte), donc dans le cœur. Le séparateur reste `/` ; `\\` est lu comme `/`.

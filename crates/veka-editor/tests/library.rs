@@ -87,7 +87,10 @@ fn get(v: &Val, field: &str) -> Val {
 fn library_tab() {
     let d = tmp("tab");
     // SAFETY: the only test of this file, before any thread reads the environment.
-    unsafe { std::env::set_var("VEKA_LIBRARY", d.join("UserLibrary")) };
+    unsafe {
+        std::env::set_var("VEKA_LIBRARY", d.join("UserLibrary"));
+        std::env::set_var("VEKA_PLAYER", d.join("VekaPlayer"));
+    }
     let project = Project::create(&d, "App", Layout::Folder).unwrap();
     write(
         &project.root().join("Addons/tmb/fireworks/addon.vk"),
@@ -203,4 +206,52 @@ fn library_tab() {
         .unwrap()
         .unwrap();
     assert_eq!(get(&lib, "restartNeeded"), Val::Bool(false));
+
+    // Export: the plan, the sheet, and the app.
+    let plan = library
+        .call("exportPlan", &[Val::from(root.as_str())])
+        .unwrap()
+        .unwrap();
+    assert_eq!(get(&plan, "name"), Val::from("App"));
+    assert_eq!(get(&plan, "errors"), Val::from(Vec::<Val>::new()));
+    let project_tab = tab(&s, "Project");
+    click(&mut s, project_tab);
+    let export_button = tab(&s, "Export App…");
+    click(&mut s, export_button);
+    let texts = s.texts();
+    assert_eq!(Program::take_runtime_error(), None);
+    assert!(
+        texts.iter().any(|t| t.starts_with("Export App for ")),
+        "{texts:?}"
+    );
+    assert!(texts.iter().any(|t| t == "Runtime plugins: none"), "{texts:?}");
+
+    let dest = d.join("Exports");
+    let export = |dest: &Path| {
+        library
+            .call(
+                "exportApp",
+                &[
+                    Val::from(root.as_str()),
+                    Val::from(dest.to_string_lossy().as_ref()),
+                    Val::from(Vec::<Val>::new()),
+                ],
+            )
+            .unwrap()
+            .unwrap()
+    };
+    // No player: the reason, not a runtime error.
+    let r = export(&dest);
+    assert_eq!(get(&r, "app"), Val::from(""));
+    assert!(
+        matches!(get(&r, "error"), Val::Str(e) if e.contains("was not found")),
+        "{r:?}"
+    );
+    write(&d.join("VekaPlayer"), "player");
+    let r = export(&dest);
+    assert_eq!(get(&r, "error"), Val::from(""));
+    let Val::Str(app) = get(&r, "app") else {
+        panic!("{r:?}")
+    };
+    assert!(Path::new(&*app).is_dir(), "{app}");
 }

@@ -13,6 +13,21 @@ Le plus récent en premier.
 - `Version` check in CI: a PR cannot lower the version, and a raised one needs its CHANGELOG title.
 - `CLAUDE.md` at the root.
 
+## Image filtering per image
+- `.interpolation(…)` on an image (SwiftUI's names): `.none` sharp pixels, `.low` / `.medium` / `.high`
+  smoothed (the default), and `.auto`, smoothed when the image is drawn smaller than its pixels and sharp at
+  100 % or more. Rust `.interpolation(ImageFilter::…)`; C `veka_image_texture_filter(element,
+  VEKA_FILTER_LINEAR | VEKA_FILTER_NEAREST | VEKA_FILTER_AUTO)`, for host textures, their regions and any
+  image. `veka::sfml::render_texture_image(t, filter)`. `Docs/HOST_MODE.md`.
+
+## Export an app with its add-ons and plugins (PR 5)
+- Export App… (Project tab): the app for the current system, made from Veka's player `VekaPlayer` (new, in the
+  installers) under the app's name, nothing compiled: `MyApp/` (`MyApp.exe`, `app/`, `plugins/`) or `MyApp.app`
+  (Info.plist, icon from the project's PNG). `Docs/PLUGINS.md`.
+- The active add-ons always go; each runtime plugin can be left out, and goes with only its library for the
+  target; a plugin with no library for it blocks the export with the reason; editor plugins never go.
+- The exported app loads only its own plugins.
+
 ## Library tab in the editor (plugins and add-ons, PR 3)
 - Library tab: the add-ons and plugins of the open project (preview, version, origin, dependencies,
   permissions), Activate / Deactivate (written in the `.veka`; the packages that need a deactivated one follow),
