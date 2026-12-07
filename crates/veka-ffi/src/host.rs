@@ -172,7 +172,7 @@ fn modifiers_of(bits: u32) -> Modifiers {
         (VEKA_MODIFIER_COMMAND, Modifiers::COMMAND),
     ] {
         if bits & bit != 0 {
-            m = m | flag;
+            m |= flag;
         }
     }
     m

@@ -77,6 +77,12 @@ impl std::ops::BitOr for Taken {
     }
 }
 
+impl std::ops::BitOrAssign for Taken {
+    fn bitor_assign(&mut self, rhs: Taken) {
+        self.0 |= rhs.0;
+    }
+}
+
 /// A picture drawn by [`Host::render_rgba`].
 #[derive(Clone, Debug)]
 pub struct HostFrame {
@@ -307,13 +313,13 @@ impl Host {
         if self.drag == Some(Owner::Veka)
             || pointer.is_some_and(|p| self.drag.is_none() && self.surface.pointer_taken(p))
         {
-            t = t | Taken::POINTER;
+            t |= Taken::POINTER;
         }
         if self.surface.wants_keyboard() {
-            t = t | Taken::KEYBOARD;
+            t |= Taken::KEYBOARD;
         }
         if self.surface.wants_text() {
-            t = t | Taken::TEXT;
+            t |= Taken::TEXT;
         }
         t
     }
