@@ -2,6 +2,15 @@
 
 Le plus récent en premier.
 
+## 0.2.0: Versioning (stable and test releases)
+- Rules in `Docs/VERSIONING.md`: minor for a big feature or step, fix for fixes, nothing otherwise (only the
+  build number moves). `cargo xtask bump minor|patch|major` and `cargo xtask version`.
+- Stable Releases (tag `v0.2.0`): titled "Veka v0.2", the build number is hidden (title, file names, installer,
+  editor). Test builds (every merge) keep "Veka v0.2 (261208.1)".
+- The editor's updater: a stable editor only offers stable Releases; a test build offers all of them.
+- `Version` check in CI: a PR cannot lower the version, and a raised one needs its CHANGELOG title.
+- `CLAUDE.md` at the root.
+
 ## Library tab in the editor (plugins and add-ons, PR 3)
 - Library tab: the add-ons and plugins of the open project (preview, version, origin, dependencies,
   permissions), Activate / Deactivate (written in the `.veka`; the packages that need a deactivated one follow),

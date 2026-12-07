@@ -1,0 +1,28 @@
+name: Version
+
+# A PR never lowers the version in Cargo.toml (see Docs/VERSIONING.md).
+on:
+  pull_request:
+
+jobs:
+  check:
+    name: Version not lowered
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Compare with the base branch
+        env:
+          BASE: origin/${{ github.base_ref }}
+        run: |
+          get() { sed -n '/^\[workspace.package\]/,/^\[/s/^version *= *"\(.*\)"/\1/p'; }
+          new=$(get < Cargo.toml)
+          old=$(git show "$BASE:Cargo.toml" | get)
+          echo "base $old, this PR $new"
+          [ "$new" = "$old" ] && exit 0
+          if [ "$(printf '%s\n%s\n' "$old" "$new" | sort -V | tail -1)" != "$new" ]; then
+            echo "::error::the version went down ($old -> $new)"; exit 1
+          fi
+          # The CHANGELOG's newest entry names a version it raises (`## 0.2.0: …`).
+          grep -q "^## $new\b" Docs/CHANGELOG.md || { echo "::error::Docs/CHANGELOG.md has no entry titled '## $new: …'"; exit 1; }

@@ -10,6 +10,7 @@
 use std::path::PathBuf;
 use std::process::{Command, ExitCode};
 
+mod bump;
 mod bundle;
 mod package;
 
@@ -50,8 +51,16 @@ fn main() -> ExitCode {
         Some("header") => header(std::env::args().nth(2).as_deref() == Some("--check")),
         Some("bundle") => bundle::bundle(&std::env::args().skip(2).collect::<Vec<_>>()),
         Some("package") => package::package(&std::env::args().skip(2).collect::<Vec<_>>()),
+        Some("bump") => bump::bump(&std::env::args().skip(2).collect::<Vec<_>>()),
+        Some("version") => {
+            println!("{}", bundle::version());
+            ExitCode::SUCCESS
+        }
         _ => {
-            eprintln!("usage : cargo xtask check-core | header [--check] | bundle | package [--universal]");
+            eprintln!(
+                "usage : cargo xtask check-core | header [--check] | bundle | package [--universal] \
+                 | bump minor|patch|major | version"
+            );
             ExitCode::FAILURE
         }
     }

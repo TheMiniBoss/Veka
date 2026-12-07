@@ -4,8 +4,10 @@ name: Installateurs
 # - On each PR: checks that packaging works ("dev" build).
 # - On each merge into main: publishes a test Release (pre-release) `v0.1.0-261207.1`,
 #   titled "Veka v0.1 (261207.1)". The 10 most recent pre-releases are kept.
-# - On a `v*` tag pushed by hand: publishes a full Release on that tag.
+# - On a `v*` tag pushed by hand (`v0.2.0`, must match Cargo.toml): publishes a stable Release, titled
+#   "Veka v0.2", without the build number (file names and the editor hide it too).
 # Version: major.minor.fix from Cargo.toml; build: YYMMDD (Paris time).N (Nth Release of the day).
+# The rules for raising the version are in Docs/VERSIONING.md.
 on:
   # On a PR, only when something that ends up in the installers changes. Pushes to main and tags are
   # never filtered: every merge publishes a Release.
@@ -45,6 +47,7 @@ jobs:
       title: ${{ steps.v.outputs.title }}
       publish: ${{ steps.v.outputs.publish }}
       prerelease: ${{ steps.v.outputs.prerelease }}
+      channel: ${{ steps.v.outputs.channel }}
     steps:
       - uses: actions/checkout@v4
       - id: v
@@ -53,11 +56,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           version=$(sed -n '/^\[workspace.package\]/,/^\[/s/^version *= *"\(.*\)"/\1/p' Cargo.toml)
-          publish=false; prerelease=false; build=""; tag=""
+          publish=false; prerelease=false; build=""; tag=""; channel=beta
           if [ "$GITHUB_REF" = refs/heads/main ] && [ "$GITHUB_EVENT_NAME" != pull_request ]; then
             publish=true; prerelease=true
           elif [[ "$GITHUB_REF" == refs/tags/v* ]]; then
-            publish=true; tag="$GITHUB_REF_NAME"
+            publish=true; tag="$GITHUB_REF_NAME"; channel=stable
+            if [ "$tag" != "v$version" ]; then
+              echo "::error::tag $tag does not match the version $version in Cargo.toml"; exit 1
+            fi
           fi
           if [ "$publish" = true ]; then
             day=$(TZ=Europe/Paris date +%y%m%d)
@@ -69,11 +75,13 @@ jobs:
           fi
           short=$version; [[ "$short" == *.*.0 ]] && short=${short%.0}
           title="Veka v$short (${build:-dev})"
+          [ "$channel" = stable ] && title="Veka v$short"
           echo "build=$build" >> "$GITHUB_OUTPUT"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "title=$title" >> "$GITHUB_OUTPUT"
           echo "publish=$publish" >> "$GITHUB_OUTPUT"
           echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
+          echo "channel=$channel" >> "$GITHUB_OUTPUT"
           echo "### $title" >> "$GITHUB_STEP_SUMMARY"
           echo "Tag: \`${tag:-none (no Release)}\`" >> "$GITHUB_STEP_SUMMARY"
 
@@ -83,6 +91,7 @@ jobs:
     runs-on: windows-latest
     env:
       VEKA_BUILD: ${{ needs.version.outputs.build }}
+      VEKA_CHANNEL: ${{ needs.version.outputs.channel }}
     steps:
       - uses: actions/checkout@v4
       - name: Rust (version de rust-toolchain.toml)
@@ -135,6 +144,7 @@ jobs:
     runs-on: macos-latest
     env:
       VEKA_BUILD: ${{ needs.version.outputs.build }}
+      VEKA_CHANNEL: ${{ needs.version.outputs.channel }}
     steps:
       - uses: actions/checkout@v4
       - name: Rust (version de rust-toolchain.toml)
