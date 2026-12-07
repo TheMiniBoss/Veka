@@ -94,15 +94,17 @@ int main() {
     veka::sfml::Overlay overlay(window, host, gpu != nullptr);
     const char *shot = std::getenv("VEKA_SFML_SHOT");
     sf::Clock clock;
-    while (window.isOpen()) {
+    bool running = true;
+    while (running) {
         while (const std::optional event = window.pollEvent()) {
-            if (event->is<sf::Event::Closed>()) window.close();
+            if (event->is<sf::Event::Closed>()) running = false;
             if (overlay.handle(*event)) continue;  // taken by Veka
             if (const auto *m = event->getIf<sf::Event::MouseButtonPressed>())
                 game.balls.push_back(window.mapPixelToCoords(m->position));
             if (const auto *r = event->getIf<sf::Event::Resized>())
                 window.setView(sf::View(sf::FloatRect({0.0f, 0.0f}, sf::Vector2f(r->size))));
         }
+        if (!running) break;
         const float t = clock.getElapsedTime().asSeconds();
         draw_scene(game, t);
         if (game.minimap) veka_texture_changed(game.minimap);
@@ -115,12 +117,15 @@ int main() {
             sf::Texture copy(window.getSize());
             copy.update(window);
             if (!copy.copyToImage().saveToFile(shot)) std::fprintf(stderr, "cannot write %s\n", shot);
-            window.close();
+            running = false;
         }
         window.display();
     }
+    // Veka frees its OpenGL objects in the window's context: before the window closes.
+    if (!window.setActive(true)) std::fprintf(stderr, "no OpenGL context to free Veka\n");
     overlay.release();
     if (game.minimap) veka_texture_free(game.minimap);
     veka_host_free(host);
+    window.close();
     return 0;
 }

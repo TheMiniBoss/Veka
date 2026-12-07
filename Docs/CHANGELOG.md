@@ -2,6 +2,10 @@
 
 Le plus récent en premier.
 
+## SFML example: clean shutdown
+- `hote_sfml` and the SFML adapter free Veka in the window's OpenGL context, before the window closes (closing
+  with the window's cross printed `OpenGL error (1282)` on Windows).
+
 ## Host mode (step 12, PR 3): OpenGL and SFML
 - `veka_gpu_from_opengl(get_proc_address, user)` (Rust: `Gpu::from_opengl`): Veka in the host's current OpenGL
   context (OpenGL 3.3 or OpenGL ES 3.0, Windows and Linux), drawing into the host's OpenGL textures (texture

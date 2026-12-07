@@ -113,7 +113,8 @@ on the native backend (`crates/veka-render-wgpu/tests/opengl.rs`).
 
 - OpenGL 3.3 (or OpenGL ES 3.0), Windows and Linux. macOS has no OpenGL backend in wgpu: use Metal, or the pixel
   fallback (`veka_gpu_from_opengl` returns NULL there).
-- The context is current on the calling thread at each Veka call, and outlives the `VekaGpu`.
+- The context is current on the calling thread at each Veka call, and outlives the `VekaGpu`: free the textures,
+  the host and the GPU (they delete OpenGL objects) while it is still current, before the window closes.
 - `get_proc_address(name, user)` gives the OpenGL functions (`wglGetProcAddress` with `opengl32.dll`,
   `eglGetProcAddress`, `glXGetProcAddress`, SFML's `sf::Context::getFunction`).
 - Targets and textures are texture names (`GL_TEXTURE_2D`, storage allocated). Veka writes rows from the top of
@@ -150,9 +151,10 @@ while (window.isOpen()) {
     overlay.draw(seconds);                                 // Veka over the game, drawn only when it changed
     window.display();
 }
-overlay.release();
-veka_texture_free(viewport);
+overlay.release();                                         // before the window closes: Veka frees
+veka_texture_free(viewport);                               // its OpenGL objects in the window's context
 veka_host_free(host);
+window.close();
 ```
 
 - `veka::sfml::event(e, origin, scale)`: an `sf::Event` as a `VekaHostEvent` (pointer, wheel, keys, text,
