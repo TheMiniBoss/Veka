@@ -236,6 +236,9 @@ impl Updater {
         self.set(Status::Checking);
         let me = self.clone();
         std::thread::spawn(move || {
+            // The previous update's installer (about 80 MB) is no longer needed. Best effort: on
+            // Windows the installer may still be finishing for a moment.
+            let _ = std::fs::remove_dir_all(download_dir());
             me.set(match find_update(current) {
                 Ok(Some(r)) => Status::Available(r),
                 Ok(None) => Status::UpToDate,
@@ -275,6 +278,11 @@ impl System for Updater {
             _ => return None,
         }))
     }
+}
+
+/// Where the installer is downloaded. Emptied at the next launch (the update is done by then).
+fn download_dir() -> std::path::PathBuf {
+    std::env::temp_dir().join("VekaUpdate")
 }
 
 fn find_update(current: Version) -> Result<Option<Release>, String> {
@@ -362,7 +370,7 @@ fn sha256_file(path: &Path) -> Result<String, String> {
 }
 
 fn download_and_install(release: &Release) -> Result<(), String> {
-    let dir = std::env::temp_dir().join("VekaUpdate");
+    let dir = download_dir();
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     let file = dir.join(&release.asset_name);
