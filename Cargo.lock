@@ -1573,6 +1573,8 @@ dependencies = [
 name = "veka-app"
 version = "0.1.0"
 dependencies = [
+ "glow",
+ "khronos-egl",
  "pollster",
  "veka-foundation",
  "veka-lang",
@@ -1701,6 +1703,7 @@ version = "0.1.0"
 dependencies = [
  "ash",
  "bytemuck",
+ "glow",
  "objc2",
  "objc2-metal",
  "pollster",

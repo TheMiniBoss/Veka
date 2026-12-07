@@ -222,3 +222,28 @@ fn dropping_a_host_stops_everything_and_a_new_one_can_start() {
     second.render_rgba(0.0);
     assert_eq!(calls.get(), 2);
 }
+
+/// Data of the host read outside any `State` (here a label): `refresh` builds the view again.
+#[test]
+fn refresh_builds_the_view_again_with_the_host_data() {
+    let label = Rc::new(RefCell::new(String::from("before")));
+    let mut h = match Host::headless(component({
+        let label = label.clone();
+        move || Text(label.borrow().clone())
+    })) {
+        Ok(h) => h,
+        Err(e) => {
+            eprintln!("no GPU, test skipped: {e}");
+            return;
+        }
+    };
+    h.resize(Size::new(200.0, 100.0), 1.0);
+    h.render_rgba(0.0).expect("first picture");
+    assert_eq!(h.surface().texts(), ["before"]);
+    *label.borrow_mut() = "after".into();
+    assert!(!h.needs_frame());
+    h.refresh();
+    assert!(h.needs_frame());
+    assert!(h.render_rgba(1.0).is_some());
+    assert_eq!(h.surface().texts(), ["after"]);
+}

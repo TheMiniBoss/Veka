@@ -89,6 +89,36 @@ fn drawing_into_the_host_target_is_the_same_as_the_pixel_fallback() {
     assert!(!h.render(1.0, &t, false));
 }
 
+/// A host target without sRGB (most game back buffers, SFML textures) holds sRGB bytes, like the pixel
+/// fallback: mid tones and transparency included.
+#[test]
+fn a_target_without_srgb_gets_srgb_bytes() {
+    let Some(mut h) = host(component(|| {
+        ZStack![
+            Rectangle().fill(Color::rgb(0.5, 0.25, 0.75)).frame(40, 40),
+            Rectangle().fill(Color::rgba(1.0, 1.0, 1.0, 0.5)).frame(20, 20),
+        ]
+    })) else {
+        return;
+    };
+    let pixels = h.render_rgba(0.0).expect("a picture").pixels;
+    h.surface().invalidate();
+    let t = target(h.gpu(), wgpu::TextureFormat::Rgba8Unorm);
+    assert!(h.render(0.0, &t, false));
+    let drawn = read_back(h.gpu(), &t, W, W);
+    // Opaque and empty pixels are the same; on the antialiased edges, the copy encodes the color before
+    // premultiplying (right for a host that composites sRGB bytes), the pixel fallback after.
+    let mut worst = 0;
+    for (a, b) in drawn.chunks_exact(4).zip(pixels.chunks_exact(4)) {
+        if b[3] == 255 || b[3] == 0 {
+            worst = worst.max(a.iter().zip(b).map(|(x, y)| x.abs_diff(*y)).max().unwrap_or(0));
+        }
+    }
+    assert!(worst <= 2, "worst difference {worst}");
+    assert!(near(px(&drawn, 12, 12), px(&pixels, 12, 12)));
+    assert!(px(&drawn, 32, 32)[0] > 150, "{:?}", px(&drawn, 32, 32));
+}
+
 #[test]
 fn drawing_over_the_host_target_keeps_the_game_around() {
     let Some(mut h) = host(component(square)) else {
@@ -190,6 +220,59 @@ fn a_host_texture_shows_whole_and_flipped() {
     assert!(!h.render(2.0, &t, false));
     h.texture_changed();
     assert!(h.render(3.0, &t, false));
+}
+
+/// A host texture without sRGB format holds sRGB bytes (an SFML texture): shown on a target without
+/// sRGB, the bytes come out as they went in.
+#[test]
+fn a_host_texture_without_srgb_keeps_its_bytes() {
+    use std::cell::RefCell;
+    use std::rc::Rc;
+    let image: Rc<RefCell<Option<ImageData>>> = Rc::default();
+    let Some(mut h) = host(component({
+        let image = image.clone();
+        move || match image.borrow().clone() {
+            Some(img) => Image(img).resizable().frame(64, 64),
+            None => Text("").into_element(),
+        }
+    })) else {
+        return;
+    };
+    let texture = h.gpu().device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("host bytes"),
+        size: wgpu::Extent3d {
+            width: 1,
+            height: 1,
+            depth_or_array_layers: 1,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: wgpu::TextureFormat::Rgba8Unorm,
+        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+        view_formats: &[],
+    });
+    let bytes = [128, 64, 200, 255];
+    h.gpu().queue.write_texture(
+        texture.as_image_copy(),
+        &bytes,
+        wgpu::TexelCopyBufferLayout {
+            offset: 0,
+            bytes_per_row: Some(4),
+            rows_per_image: Some(1),
+        },
+        wgpu::Extent3d {
+            width: 1,
+            height: 1,
+            depth_or_array_layers: 1,
+        },
+    );
+    *image.borrow_mut() = Some(h.add_texture(&texture));
+    h.refresh();
+    let t = target(h.gpu(), wgpu::TextureFormat::Rgba8Unorm);
+    assert!(h.render(0.0, &t, false));
+    let img = read_back(h.gpu(), &t, W, W);
+    assert!(near(px(&img, 32, 32), bytes), "{:?}", px(&img, 32, 32));
 }
 
 /// Veka on a Vulkan device it did not create: here the "host" is a wgpu device, whose raw objects are
@@ -370,4 +453,159 @@ fn veka_draws_into_a_texture_the_d3d12_host_shared() {
     let img = read_back(h.gpu(), &t, W, W);
     assert_eq!(px(&img, 2, 2)[3], 0, "{:?}", px(&img, 2, 2));
     assert!(near(px(&img, 32, 32), [0, 0, 255, 255]), "{:?}", px(&img, 32, 32));
+}
+
+/// Veka in the host's OpenGL context (as SFML would give it), drawing into the host's OpenGL texture.
+/// The "host" here is a desktop OpenGL 3.3 context made with EGL, without window.
+#[cfg(target_os = "linux")]
+#[test]
+fn veka_draws_into_the_host_opengl_texture() {
+    use glow::HasContext;
+    use khronos_egl as egl;
+    use veka_app::host::{HostFormat, HostTextureUse};
+
+    // The host's context.
+    let Ok(lib) = (unsafe { egl::DynamicInstance::<egl::EGL1_5>::load_required() }) else {
+        eprintln!("no EGL 1.5, test skipped");
+        return;
+    };
+    const PLATFORM_SURFACELESS_MESA: egl::Enum = 0x31DD;
+    let Ok(display) = (unsafe {
+        lib.get_platform_display(
+            PLATFORM_SURFACELESS_MESA,
+            egl::DEFAULT_DISPLAY,
+            &[egl::ATTRIB_NONE],
+        )
+    }) else {
+        eprintln!("no surfaceless EGL display, test skipped");
+        return;
+    };
+    if lib.initialize(display).is_err() || lib.bind_api(egl::OPENGL_API).is_err() {
+        eprintln!("no desktop OpenGL through EGL, test skipped");
+        return;
+    }
+    let config = lib.choose_first_config(
+        display,
+        &[
+            egl::SURFACE_TYPE,
+            egl::PBUFFER_BIT,
+            egl::RENDERABLE_TYPE,
+            egl::OPENGL_BIT,
+            egl::NONE,
+        ],
+    );
+    let Ok(Some(config)) = config else {
+        eprintln!("no EGL config, test skipped");
+        return;
+    };
+    let Ok(context) = lib.create_context(
+        display,
+        config,
+        None,
+        &[
+            egl::CONTEXT_MAJOR_VERSION,
+            3,
+            egl::CONTEXT_MINOR_VERSION,
+            3,
+            egl::CONTEXT_OPENGL_PROFILE_MASK,
+            egl::CONTEXT_OPENGL_CORE_PROFILE_BIT,
+            egl::NONE,
+        ],
+    ) else {
+        eprintln!("no OpenGL 3.3 context, test skipped");
+        return;
+    };
+    lib.make_current(display, None, None, Some(context))
+        .expect("context current");
+    let load = |name: &str| {
+        lib.get_proc_address(name)
+            .map_or(std::ptr::null(), |f| f as *const std::ffi::c_void)
+    };
+    let gl = unsafe { glow::Context::from_loader_function(load) };
+
+    // The host's game texture: RGBA8, painted red (its "game").
+    let (texture, fbo) = unsafe {
+        let t = gl.create_texture().expect("texture");
+        gl.bind_texture(glow::TEXTURE_2D, Some(t));
+        gl.tex_storage_2d(glow::TEXTURE_2D, 1, glow::RGBA8, W as i32, W as i32);
+        let fbo = gl.create_framebuffer().expect("framebuffer");
+        gl.bind_framebuffer(glow::FRAMEBUFFER, Some(fbo));
+        gl.framebuffer_texture_2d(
+            glow::FRAMEBUFFER,
+            glow::COLOR_ATTACHMENT0,
+            glow::TEXTURE_2D,
+            Some(t),
+            0,
+        );
+        gl.clear_color(1.0, 0.0, 0.0, 1.0);
+        gl.clear(glow::COLOR_BUFFER_BIT);
+        gl.bind_framebuffer(glow::FRAMEBUFFER, None);
+        (t, fbo)
+    };
+
+    let gpu = unsafe { Gpu::from_opengl(load) }.expect("Veka in the host's context");
+    assert_eq!(gpu.adapter.get_info().backend, wgpu::Backend::Gl);
+    // A blue bar along the top: rows go from the top, as with the other backends.
+    let mut h = Host::new(
+        gpu,
+        component(|| {
+            VStack![spacing: 0;
+                Rectangle().fill(Color::rgb(0.0, 0.0, 1.0)).frame(64, 16),
+                Spacer(),
+            ]
+        }),
+    );
+    h.resize(Size::new(W as f32, W as f32), 1.0);
+    let t = unsafe {
+        h.gpu().texture_from_opengl(
+            texture.0.get(),
+            W,
+            W,
+            HostFormat::Rgba8Unorm,
+            HostTextureUse::Target,
+        )
+    }
+    .expect("the host's texture");
+    // The host has its own vertex array object and framebuffer bound: Veka uses its own and gives the
+    // host's back.
+    let host_vao = unsafe {
+        let vao = gl.create_vertex_array().expect("vertex array");
+        gl.bind_vertex_array(Some(vao));
+        gl.bind_framebuffer(glow::FRAMEBUFFER, Some(fbo));
+        vao
+    };
+    for frame in 0..2 {
+        assert!(h.render(f64::from(frame), &t, true));
+        unsafe {
+            assert_eq!(
+                gl.get_parameter_i32(glow::VERTEX_ARRAY_BINDING) as u32,
+                host_vao.0.get()
+            );
+            assert_eq!(
+                gl.get_parameter_i32(glow::DRAW_FRAMEBUFFER_BINDING) as u32,
+                fbo.0.get()
+            );
+        }
+    }
+
+    // Read back by the host itself, with OpenGL.
+    let mut img = vec![0u8; (W * W * 4) as usize];
+    unsafe {
+        gl.bind_framebuffer(glow::READ_FRAMEBUFFER, Some(fbo));
+        gl.read_pixels(
+            0,
+            0,
+            W as i32,
+            W as i32,
+            glow::RGBA,
+            glow::UNSIGNED_BYTE,
+            glow::PixelPackData::Slice(Some(&mut img)),
+        );
+    }
+    // glReadPixels gives the rows in memory order: the first one is the top of Veka's picture.
+    assert!(near(px(&img, 32, 2), [0, 0, 255, 255]), "{:?}", px(&img, 32, 2));
+    assert!(near(px(&img, 32, 40), [255, 0, 0, 255]), "{:?}", px(&img, 32, 40));
+    drop(h);
+    lib.make_current(display, None, None, None).ok();
+    lib.destroy_context(display, context).ok();
 }

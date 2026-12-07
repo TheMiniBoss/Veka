@@ -74,6 +74,9 @@ struct ImageGpu {
     bind_group: wgpu::BindGroup,
     /// La dernière image où elle a servi.
     last: u64,
+    /// A host texture without sRGB format whose bytes are sRGB (an SFML texture, most game textures):
+    /// decoded by the shader.
+    srgb_bytes: bool,
 }
 
 /// Ce que la dernière image a demandé au GPU (tests, mesures).
@@ -92,6 +95,8 @@ pub struct FrameStats {
 /// Pipelines et ressources GPU, pour un format de cible donné.
 pub struct Painter {
     format: wgpu::TextureFormat,
+    /// The format Veka draws in before the final copy: `format` with sRGB when it has a variant.
+    inner: wgpu::TextureFormat,
     globals: wgpu::Buffer,
     globals_bg: wgpu::BindGroup,
     shape_pipeline: wgpu::RenderPipeline,
@@ -99,6 +104,8 @@ pub struct Painter {
     glyph_layout: wgpu::BindGroupLayout,
     glyph_bg: Option<(u32, wgpu::BindGroup)>,
     image_pipeline: wgpu::RenderPipeline,
+    /// For host textures whose bytes are sRGB in a format without sRGB.
+    image_bytes_pipeline: wgpu::RenderPipeline,
     /// Les textures des images, gardées tant que les images reviennent.
     textures: std::collections::HashMap<u64, ImageGpu>,
     /// The host's textures (host mode), by the `id` of their `Image::external`.
@@ -190,8 +197,16 @@ const GLYPH_ATTRS: [wgpu::VertexAttribute; 3] =
     wgpu::vertex_attr_array![0 => Float32x4, 1 => Float32x4, 2 => Float32x4];
 
 impl Painter {
-    /// `format` : format de la cible (de préférence sRGB, pour mélanger les couleurs en linéaire).
-    pub fn new(device: &wgpu::Device, format: wgpu::TextureFormat) -> Self {
+    /// `target_format` : format de la cible. Veka mélange toujours les couleurs en linéaire, dans une
+    /// texture intermédiaire sRGB ; une cible 8 bits sans sRGB (la texture d'un hôte, lue comme des
+    /// octets sRGB) reçoit les couleurs encodées en sRGB par la copie finale.
+    pub fn new(device: &wgpu::Device, target_format: wgpu::TextureFormat) -> Self {
+        let format = target_format.add_srgb_suffix();
+        let blit_fs = if format == target_format {
+            "blit_fs"
+        } else {
+            "blit_fs_encode"
+        };
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("veka shaders"),
             source: wgpu::ShaderSource::Wgsl(include_str!("shaders.wgsl").into()),
@@ -311,14 +326,28 @@ impl Painter {
             format,
             premul,
         );
+        let image_bytes_pipeline = pipeline(
+            device,
+            &module,
+            &glyph_pl,
+            "glyph_vs",
+            "image_fs_srgb_bytes",
+            &[Some(wgpu::VertexBufferLayout {
+                array_stride: std::mem::size_of::<GlyphInstance>() as u64,
+                step_mode: wgpu::VertexStepMode::Instance,
+                attributes: &GLYPH_ATTRS,
+            })],
+            format,
+            premul,
+        );
         let blit_pipeline = pipeline(
             device,
             &blit_module,
             &blit_pl,
             "blit_vs",
-            "blit_fs",
+            blit_fs,
             &[],
-            format,
+            target_format,
             None,
         );
         let blit_over_pipeline = pipeline(
@@ -326,9 +355,9 @@ impl Painter {
             &blit_module,
             &blit_pl,
             "blit_vs",
-            "blit_fs",
+            blit_fs,
             &[],
-            format,
+            target_format,
             premul,
         );
         let sampler = |filter| {
@@ -357,7 +386,8 @@ impl Painter {
             ],
         });
         Self {
-            format,
+            format: target_format,
+            inner: format,
             globals,
             globals_bg,
             shape_pipeline,
@@ -365,6 +395,7 @@ impl Painter {
             glyph_layout,
             glyph_bg: None,
             image_pipeline,
+            image_bytes_pipeline,
             textures: Default::default(),
             external: Default::default(),
             frame_no: 0,
@@ -639,12 +670,20 @@ impl Painter {
                         pass.set_vertex_buffer(0, glyph_buf.as_ref().expect("glyphes").slice(..));
                     }
                     Kind::Images => {
-                        pass.set_pipeline(&self.image_pipeline);
                         pass.set_vertex_buffer(0, image_buf.as_ref().expect("images").slice(..));
                         // Une texture par image : un dessin par instance.
+                        let mut bytes = None;
                         for k in b.range.clone() {
                             let id = self.image_ids[k as usize];
                             if let Some(t) = self.textures.get(&id).or_else(|| self.external.get(&id)) {
+                                if bytes != Some(t.srgb_bytes) {
+                                    pass.set_pipeline(if t.srgb_bytes {
+                                        &self.image_bytes_pipeline
+                                    } else {
+                                        &self.image_pipeline
+                                    });
+                                    bytes = Some(t.srgb_bytes);
+                                }
                                 pass.set_bind_group(1, &t.bind_group, &[]);
                                 pass.draw(0..6, k..k + 1);
                             }
@@ -737,7 +776,7 @@ impl Painter {
             mip_level_count: 1,
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
-            format: self.format,
+            format: self.inner,
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT
                 | wgpu::TextureUsages::TEXTURE_BINDING
                 | wgpu::TextureUsages::COPY_SRC,
@@ -1276,6 +1315,7 @@ impl ImageGpu {
             _texture: Some(texture),
             bind_group,
             last: 0,
+            srgb_bytes: false,
         }
     }
 
@@ -1304,6 +1344,10 @@ impl ImageGpu {
             _texture: None,
             bind_group,
             last: 0,
+            srgb_bytes: matches!(
+                view.texture().format(),
+                wgpu::TextureFormat::Rgba8Unorm | wgpu::TextureFormat::Bgra8Unorm
+            ),
         }
     }
 }

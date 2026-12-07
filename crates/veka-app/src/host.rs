@@ -354,6 +354,11 @@ impl Host {
     /// Advances the animations to `now` (the host's time, in seconds) and draws if needed. `None` when
     /// nothing changed since the last picture.
     pub fn render_rgba(&mut self, now: f64) -> Option<HostFrame> {
+        let gpu = self.gpu.clone();
+        gpu.opengl_scope(|| self.render_rgba_now(now))
+    }
+
+    fn render_rgba_now(&mut self, now: f64) -> Option<HostFrame> {
         if !self.needs_frame() {
             return None;
         }
@@ -398,6 +403,11 @@ impl Host {
     /// something changed. Without `keep`, the target is cleared first and nothing is drawn at rest: the
     /// return value says whether Veka drew.
     pub fn render(&mut self, now: f64, target: &wgpu::Texture, keep: bool) -> bool {
+        let gpu = self.gpu.clone();
+        gpu.opengl_scope(|| self.render_now(now, target, keep))
+    }
+
+    fn render_now(&mut self, now: f64, target: &wgpu::Texture, keep: bool) -> bool {
         let changed = self.needs_frame();
         if !changed && !keep {
             return false;
@@ -446,6 +456,11 @@ impl Host {
     /// A texture of the host (of this GPU, made with `TEXTURE_BINDING`) to show with `Image(…)`. The
     /// returned image draws this texture, without copy, as long as it is not removed.
     pub fn add_texture(&mut self, texture: &wgpu::Texture) -> ImageData {
+        let gpu = self.gpu.clone();
+        gpu.opengl_scope(|| self.add_texture_now(texture))
+    }
+
+    fn add_texture_now(&mut self, texture: &wgpu::Texture) -> ImageData {
         let image = ImageData::external(texture.width(), texture.height());
         let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
         for (_, p) in &mut self.painters {
@@ -458,6 +473,12 @@ impl Host {
         image
     }
 
+    /// The host changed data its view reads outside any `State` (a texture made after the view): the
+    /// view is built again.
+    pub fn refresh(&mut self) {
+        self.surface.refresh();
+    }
+
     /// The host changed what the texture holds (a game viewport, each frame): Veka draws again.
     pub fn texture_changed(&mut self) {
         self.surface.invalidate();
@@ -465,6 +486,11 @@ impl Host {
 
     /// Forgets a texture of the host; the `Image`s that show it draw nothing.
     pub fn remove_texture(&mut self, image: &ImageData) {
+        let gpu = self.gpu.clone();
+        gpu.opengl_scope(|| self.remove_texture_now(image))
+    }
+
+    fn remove_texture_now(&mut self, image: &ImageData) {
         self.textures.retain(|(id, _)| *id != image.id);
         for (_, p) in &mut self.painters {
             p.remove_texture(image.id);

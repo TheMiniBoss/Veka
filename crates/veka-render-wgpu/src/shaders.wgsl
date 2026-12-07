@@ -170,6 +170,19 @@ fn image_fs(i: GlyphOut) -> @location(0) vec4f {
     return vec4f(t.rgb * t.a, t.a) * i.color;
 }
 
+// A host texture in a format without sRGB whose bytes are sRGB (an SFML texture, most game textures).
+fn srgb_decode(c: vec3f) -> vec3f {
+    let lo = c / 12.92;
+    let hi = pow((c + 0.055) / 1.055, vec3f(2.4));
+    return select(hi, lo, c <= vec3f(0.04045));
+}
+
+@fragment
+fn image_fs_srgb_bytes(i: GlyphOut) -> @location(0) vec4f {
+    let t = textureSample(atlas, atlas_sampler, i.uv);
+    return vec4f(srgb_decode(t.rgb) * t.a, t.a) * i.color;
+}
+
 @fragment
 fn glyph_fs(i: GlyphOut) -> @location(0) vec4f {
     let coverage = textureSample(atlas, atlas_sampler, i.uv).r;

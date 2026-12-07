@@ -1567,4 +1567,12 @@ mod host_mode {
             veka_host_free(host);
         }
     }
+
+    #[test]
+    fn opengl_needs_a_loader() {
+        unsafe {
+            assert!(veka_gpu_from_opengl(None, std::ptr::null_mut()).is_null());
+            assert!(!veka_last_error().is_null());
+        }
+    }
 }
