@@ -99,6 +99,11 @@ veka_host_free(host);
   Rust; with no optional feature they are the ones of a plain wgpu device).
 - `veka_image_texture_region(texture, u0, v0, u1, v1)`: a part of the texture (a sprite of an atlas);
   `u0 > u1` or `v0 > v1` flips it. Rust: `Image(image).image_region(u0, v0, u1, v1)` (before `.frame`).
+- `veka_image_texture_filter(element, filter)`: how an image samples its pixels, like `sf::Texture::setSmooth`.
+  `VEKA_FILTER_LINEAR` (smoothed, the default), `VEKA_FILTER_NEAREST` (sharp pixels), `VEKA_FILTER_AUTO`
+  (smoothed when the image is drawn smaller than its pixels, sharp at 100 % or more: a zoomable viewport).
+  Works on any image. Rust: `.interpolation(ImageFilter::Nearest)`; `.vk`: `.interpolation(.none)` / `.auto`
+  (SwiftUI's `.low` / `.medium` / `.high` are smoothed).
 - Rust: `Gpu::from_vulkan`, `Gpu::from_metal`, `Gpu::from_d3d12`, `Gpu::from_opengl`, `Gpu::texture_from_native`, `Host::render`,
   `Host::add_texture`, `Host::texture_changed`, `Host::remove_texture`.
 

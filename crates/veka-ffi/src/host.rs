@@ -751,6 +751,39 @@ pub unsafe extern "C" fn veka_image_texture_region(
     })
 }
 
+/// How an image's pixels are sampled when it is drawn at another size.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VekaFilter {
+    /// Smoothed (bilinear): the default.
+    Linear,
+    /// Sharp pixels.
+    Nearest,
+    /// Smoothed when the image is drawn smaller than its pixels, sharp at 100 % or more.
+    Auto,
+}
+
+/// Sets how `element` (an image: `veka_image_texture`, `veka_image_texture_region` or any other) samples
+/// its pixels, like `sf::Texture::setSmooth`: `VEKA_FILTER_NEAREST` for sharp pixels, `VEKA_FILTER_AUTO`
+/// for smooth when reduced and sharp at 100 % or more. Takes `element` and gives it back (`"interpolation"`
+/// with `veka_modifier` does the same).
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_image_texture_filter(
+    element: *mut VekaElement,
+    filter: VekaFilter,
+) -> *mut VekaElement {
+    guard(std::ptr::null_mut(), || {
+        // SAFETY: contract of the API.
+        let e = unsafe { take(element) }?;
+        let filter = match filter {
+            VekaFilter::Linear => veka_ui::views::ImageFilter::Linear,
+            VekaFilter::Nearest => veka_ui::views::ImageFilter::Nearest,
+            VekaFilter::Auto => veka_ui::views::ImageFilter::Auto,
+        };
+        Ok(boxed(e.interpolation(filter)))
+    })
+}
+
 /// The host changed what the texture holds (a game viewport, each frame): Veka draws again.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_texture_changed(texture: *const VekaTexture) {

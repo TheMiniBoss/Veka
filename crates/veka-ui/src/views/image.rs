@@ -14,6 +14,7 @@
 
 use veka_foundation::{Rect, Size};
 use veka_graphics::Image as ImageData;
+pub use veka_graphics::ImageFilter;
 
 use crate::element::Element;
 use crate::primitive::{LayoutCx, PaintCx, Primitive, Proposal};
@@ -37,6 +38,7 @@ pub fn Image(image: ImageData) -> Element {
             resizable: false,
             mode: None,
             region: Rect::new(0.0, 0.0, 1.0, 1.0),
+            filter: ImageFilter::Linear,
         },
         Vec::new(),
     )
@@ -53,6 +55,8 @@ pub struct ImagePrim {
     /// The part of the image shown, in texture coordinates (0 to 1). A negative width or height flips
     /// the image (`.region(u0, v0, u1, v1)` with `u0 > u1` or `v0 > v1`).
     pub region: Rect,
+    /// How its pixels are sampled when it is drawn at another size (`.interpolation(…)`).
+    pub filter: ImageFilter,
 }
 
 impl ImagePrim {
@@ -137,7 +141,8 @@ impl Primitive for ImagePrim {
             source.width() * r.width(),
             source.height() * r.height(),
         );
-        cx.list().image(&self.image, dest, source, 1.0);
+        cx.list()
+            .image_filtered(&self.image, dest, source, 1.0, self.filter);
     }
 }
 
@@ -157,6 +162,14 @@ impl Element {
             ..p
         })
         .unwrap_or_else(|e| e)
+    }
+
+    /// How the image's pixels are sampled when it is drawn at another size, like `.interpolation(…)` of
+    /// SwiftUI: [`ImageFilter::Nearest`] for sharp pixels (pixel art, a game viewport), `Auto` for smooth
+    /// when reduced and sharp at 100 % or more.
+    pub fn interpolation(self, filter: ImageFilter) -> Element {
+        self.map_primitive(move |p: ImagePrim| ImagePrim { filter, ..p })
+            .unwrap_or_else(|e| e)
     }
 
     /// Garde les proportions de l'image dans la place proposée, comme `.aspectRatio(contentMode:)`.
