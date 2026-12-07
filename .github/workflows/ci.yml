@@ -3,10 +3,20 @@ name: CI
 on:
   push:
     branches: [main]
+    paths-ignore: ["**.md", "Docs/**"]
   pull_request:
+    paths-ignore: ["**.md", "Docs/**"]
+
+# A new push to a PR cancels the previous run of that PR (frees the macOS runners). On main every run finishes.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   CARGO_TERM_COLOR: always
+  # Line tables only: smaller objects, faster linking, smaller cache; backtraces keep file:line.
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+  CARGO_PROFILE_TEST_DEBUG: line-tables-only
 
 jobs:
   test:
@@ -21,6 +31,8 @@ jobs:
       - name: Rust (version de rust-toolchain.toml)
         run: rustup show active-toolchain || rustup toolchain install
       - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Format
         if: matrix.os == 'ubuntu-latest'
         run: cargo fmt --all --check
@@ -35,143 +47,58 @@ jobs:
           cargo test -p veka --release --test mesure -- --ignored --nocapture
       - name: Exemple (sans fenêtre)
         run: cargo run --example compteur_sans_fenetre
-      - name: Exemple fenêtré (une image puis fermeture)
-        if: matrix.os == 'windows-latest'
-        env:
-          VEKA_EXIT_AFTER_FIRST_FRAME: "1"
-        run: cargo run --example compteur
-      - name: Fenêtre personnalisée (une image puis fermeture)
-        if: matrix.os == 'windows-latest'
-        env:
-          VEKA_EXIT_AFTER_FIRST_FRAME: "1"
-        run: cargo run --example fenetre_perso
-      - name: Exemple fenêtre transparente (Windows)
-        if: matrix.os == 'windows-latest'
-        env:
-          VEKA_EXIT_AFTER_FIRST_FRAME: "1"
-        run: cargo run --example fenetre_transparente
-      - name: Exemple colora (Windows)
-        if: matrix.os == 'windows-latest'
-        env:
-          VEKA_EXIT_AFTER_FIRST_FRAME: "1"
-        run: cargo run --example colora
-      - name: Exemple anima (Windows)
-        if: matrix.os == 'windows-latest'
-        env:
-          VEKA_EXIT_AFTER_FIRST_FRAME: "1"
-        run: cargo run --example anima
-      - name: Exemple verre (Windows)
-        if: matrix.os == 'windows-latest'
-        env:
-          VEKA_EXIT_AFTER_FIRST_FRAME: "1"
-        run: |
-          cargo run --example verre
-          cargo run --example verre -- mica
-      - name: Exemple fusion (Windows)
-        if: matrix.os == 'windows-latest'
-        env:
-          VEKA_EXIT_AFTER_FIRST_FRAME: "1"
-        run: |
-          cargo run --example fusion
-          cargo run --example clavier
-          cargo run --example formulaire
-          cargo run --example liste
-          cargo run --example milliers
-          cargo run --example contacts
-          cargo run --example controles
-      - name: Exemples .vk (Windows)
-        if: matrix.os == 'windows-latest'
-        env:
-          VEKA_EXIT_AFTER_FIRST_FRAME: "1"
-        run: |
-          cargo run --example vk -- compteur
-          cargo run --example vk -- colora
-          cargo run --example vk -- anima
-          cargo run --example vk -- verre
-          cargo run --example vk -- fusion
-          cargo run --example vk -- clavier
-          cargo run --example vk -- formulaire
-          cargo run --example vk -- liste
-          cargo run --example vk -- milliers
-          cargo run --example vk -- contacts
-          cargo run --example vk -- controles
-          cargo run --example vk -- atelier
-          cargo run --example vk -- fenetres
-          cargo run --example vk -- panneaux
-          cargo run --example vk -- menus
-          cargo run --example vk -- feuilles
-          cargo run --example vk -- images
-          cargo run -p veka-run -- crates/veka/examples/vk/atelier.vk --size 980x640
       - name: Exemple C (CMake)
+        if: matrix.os != 'windows-latest'
         run: |
           cmake -S examples/c -B build/c
           cmake --build build/c
-      - name: Exemple C (une image puis fermeture)
-        if: matrix.os == 'windows-latest'
-        env:
-          VEKA_EXIT_AFTER_FIRST_FRAME: "1"
-        run: build/c/Debug/compteur.exe
-      - name: Fenêtre personnalisée en C (une image puis fermeture)
-        if: matrix.os == 'windows-latest'
-        env:
-          VEKA_EXIT_AFTER_FIRST_FRAME: "1"
-        run: build/c/Debug/fenetre_perso.exe
-      - name: Colora en C (une image puis fermeture)
-        if: matrix.os == 'windows-latest'
-        env:
-          VEKA_EXIT_AFTER_FIRST_FRAME: "1"
-        run: build/c/Debug/colora.exe
-      - name: Anima en C (une image puis fermeture)
-        if: matrix.os == 'windows-latest'
-        env:
-          VEKA_EXIT_AFTER_FIRST_FRAME: "1"
-        run: build/c/Debug/anima.exe
-      - name: Boutique .vk en C (une image puis fermeture)
-        if: matrix.os == 'windows-latest'
-        env:
-          VEKA_EXIT_AFTER_FIRST_FRAME: "1"
-        run: build/c/Debug/boutique.exe
-      - name: Verre en C (une image puis fermeture)
-        if: matrix.os == 'windows-latest'
-        env:
-          VEKA_EXIT_AFTER_FIRST_FRAME: "1"
-        run: build/c/Debug/verre.exe
-      - name: Fusion en C (une image puis fermeture)
-        if: matrix.os == 'windows-latest'
-        env:
-          VEKA_EXIT_AFTER_FIRST_FRAME: "1"
-        run: build/c/Debug/fusion.exe
-      - name: Formulaire en C (une image puis fermeture)
-        if: matrix.os == 'windows-latest'
-        env:
-          VEKA_EXIT_AFTER_FIRST_FRAME: "1"
-        run: build/c/Debug/formulaire.exe
-      - name: Liste en C (une image puis fermeture)
-        if: matrix.os == 'windows-latest'
-        env:
-          VEKA_EXIT_AFTER_FIRST_FRAME: "1"
-        run: build/c/Debug/liste.exe
-      - name: Milliers en C (une image puis fermeture)
-        if: matrix.os == 'windows-latest'
-        env:
-          VEKA_EXIT_AFTER_FIRST_FRAME: "1"
-        run: build/c/Debug/milliers.exe
-      - name: Contacts en C (une image puis fermeture)
-        if: matrix.os == 'windows-latest'
-        env:
-          VEKA_EXIT_AFTER_FIRST_FRAME: "1"
-        run: build/c/Debug/contacts.exe
-      - name: Contrôles en C (une image puis fermeture)
-        if: matrix.os == 'windows-latest'
-        env:
-          VEKA_EXIT_AFTER_FIRST_FRAME: "1"
-        run: build/c/Debug/controles.exe
-      - name: VekaEditor.exe (une image puis fermeture, un .veka en argument)
-        if: matrix.os == 'windows-latest'
-        env:
-          VEKA_EXIT_AFTER_FIRST_FRAME: "1"
+
+  examples-windows:
+    # Separate from the tests so both run in parallel. Everything is built once, then each program is
+    # run directly (no `cargo run` per example).
+    name: Examples (windows-latest)
+    runs-on: windows-latest
+    env:
+      VEKA_EXIT_AFTER_FIRST_FRAME: "1"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust (version from rust-toolchain.toml)
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Build examples and binaries
+        run: cargo build --examples --bins
+      - name: Rust examples (one frame then close)
         run: |
-          cargo build -p veka-editor
+          set -e
+          ex=target/debug/examples
+          for e in compteur fenetre_perso fenetre_transparente colora anima verre fusion clavier formulaire liste milliers contacts controles; do
+            echo "::group::$e"; "$ex/$e.exe"; echo "::endgroup::"
+          done
+          "$ex/verre.exe" mica
+      - name: .vk examples (one frame then close)
+        run: |
+          set -e
+          for v in compteur colora anima verre fusion clavier formulaire liste milliers contacts controles atelier fenetres panneaux menus feuilles images; do
+            echo "::group::$v"; target/debug/examples/vk.exe "$v"; echo "::endgroup::"
+          done
+          target/debug/veka-run.exe crates/veka/examples/vk/atelier.vk --size 980x640
+      - name: C examples (CMake)
+        run: |
+          cmake -S examples/c -B build/c
+          cmake --build build/c
+      - name: C examples (one frame then close)
+        run: |
+          set -e
+          for c in compteur fenetre_perso colora anima boutique verre fusion formulaire liste milliers contacts controles; do
+            echo "::group::$c"; "build/c/Debug/$c.exe"; echo "::endgroup::"
+          done
+      - name: VekaEditor.exe (one frame then close, a .veka as argument)
+        run: |
           target/debug/VekaEditor.exe
           target/debug/VekaEditor.exe C:/inexistant/MonApp.veka
 
@@ -183,6 +110,8 @@ jobs:
       - name: Rust (version de rust-toolchain.toml)
         run: rustup show active-toolchain || rustup toolchain install
       - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo xtask check-core
       - name: veka.h à jour
         run: cargo xtask header --check
