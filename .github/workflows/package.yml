@@ -165,7 +165,12 @@ jobs:
 
   release:
     name: Release GitHub
-    if: needs.version.outputs.publish == 'true'
+    # Publishes with whatever installers were built: if one platform's job fails or never gets a runner
+    # (macOS runners are often unavailable), the Release still goes out with the other one. The editor's
+    # updater only offers a Release that has its own platform's installer.
+    if: >-
+      always() && needs.version.result == 'success' && needs.version.outputs.publish == 'true' &&
+      (needs.windows.result == 'success' || needs.macos.result == 'success')
     needs: [version, windows, macos]
     runs-on: ubuntu-latest
     permissions:
@@ -184,11 +189,18 @@ jobs:
           TAG: ${{ needs.version.outputs.tag }}
           TITLE: ${{ needs.version.outputs.title }}
           PRERELEASE: ${{ needs.version.outputs.prerelease }}
+          WINDOWS: ${{ needs.windows.result }}
+          MACOS: ${{ needs.macos.result }}
         run: |
           flags=()
           [ "$PRERELEASE" = true ] && flags+=(--prerelease)
+          missing=""
+          [ "$WINDOWS" = success ] || missing="Windows installer (job $WINDOWS)"
+          [ "$MACOS" = success ] || missing="macOS disk image (job $MACOS)"
+          notes=""
+          [ -z "$missing" ] || notes="> **Not in this build:** $missing. The next build will include it."
           gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "$TITLE" --generate-notes "${flags[@]}"
+            --title "$TITLE" --notes "$notes" --generate-notes "${flags[@]}"
       - name: Keep the 10 most recent pre-releases
         if: needs.version.outputs.prerelease == 'true'
         env:
