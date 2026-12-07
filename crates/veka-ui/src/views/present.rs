@@ -91,10 +91,18 @@ impl Primitive for PresentPrim {
             }
             Presentation::Popover => {
                 let s = cx.measure(layer, Proposal::new(None, None));
-                let mut y = rect.max_y() + POPOVER_GAP;
-                if y + s.height > win.max_y() && rect.y() - POPOVER_GAP - s.height >= win.y() {
-                    y = rect.y() - POPOVER_GAP - s.height;
-                }
+                // Below the anchor; above when it does not fit below and there is more room above; then
+                // moved (over the anchor if need be) so that it stays in the window, cut only if taller.
+                let s = Size::new(s.width, s.height.min(win.height()));
+                let below = rect.max_y() + POPOVER_GAP;
+                let above = rect.y() - POPOVER_GAP - s.height;
+                let y = if below + s.height <= win.max_y() || win.max_y() - rect.max_y() >= rect.y() - win.y()
+                {
+                    below
+                } else {
+                    above
+                };
+                let y = y.min(win.max_y() - s.height).max(win.y());
                 let x = rect.x().min(win.max_x() - s.width).max(win.x());
                 let r = Rect::new(x, y, s.width, s.height);
                 cx.measure(layer, Proposal::exact(r.size));
@@ -225,7 +233,7 @@ impl Primitive for PresentationLayer {
         cx.list().fill(
             shape,
             panel.inset(veka_foundation::Insets::all(-1.0)),
-            Color::Black.with_alpha(0.12),
+            Color::Black.with_alpha(0.22),
         );
         let mut bg = env.color(&veka_colora::Paint::from(Token::MenuBackground));
         if bg.a == 0.0 {
