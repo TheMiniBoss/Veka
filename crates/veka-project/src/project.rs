@@ -94,7 +94,7 @@ pub struct Project {
 }
 
 impl Project {
-    /// Crée un projet `nom` dans `parent` : `Bonjour`, les dossiers, le manifeste.
+    /// Crée un projet `nom` dans `parent` : `Hello`, les dossiers, le manifeste.
     pub fn create(parent: &Path, nom: &str, layout: Layout) -> Result<Self, ProjectError> {
         let nom = nom.trim();
         if nom.is_empty()
@@ -194,27 +194,27 @@ impl Project {
             if !self.resolve(file).is_file() {
                 out.push(Problem {
                     file: file.to_string(),
-                    message: format!("{what} « {file} » est introuvable"),
+                    message: format!("{what} “{file}” was not found"),
                 });
             }
         };
-        need(&self.manifest.entree, "le fichier d'entrée");
+        need(&self.manifest.entree, "the entry file");
         if let Some(i) = &self.manifest.icone {
-            need(i, "l'icône");
+            need(i, "the icon");
         }
         if let Some(c) = &self.manifest.couleurs {
-            need(c, "le fichier de couleurs");
+            need(c, "the colors file");
         }
         if !self.root.join(SOURCES_DIR).is_dir() {
             out.push(Problem {
                 file: SOURCES_DIR.into(),
-                message: "le dossier Sources est introuvable".into(),
+                message: "the Sources folder was not found".into(),
             });
         }
         if self.manifest.entree.starts_with('/') || self.manifest.entree.contains("..") {
             out.push(Problem {
                 file: self.manifest.entree.clone(),
-                message: "le fichier d'entrée doit rester dans le projet".into(),
+                message: "the entry file must stay inside the project".into(),
             });
         }
         out
@@ -270,7 +270,7 @@ fn walk(dir: &Path, root: &Path, out: &mut Vec<String>) {
 
 fn template_app(nom: &str) -> String {
     format!(
-        "view App {{\n    VStack(spacing: 16) {{\n        Text(\"Bonjour {}\")\n            .font(.title)\n    }}\n    .padding(24)\n}}\n",
+        "view App {{\n    VStack(spacing: 16) {{\n        Text(\"Hello {}\")\n            .font(.title)\n    }}\n    .padding(24)\n}}\n",
         nom.replace(['\\', '"'], "")
     )
 }
@@ -384,7 +384,7 @@ mod tests {
         p.manifest.entree = "Sources/Autre.vk".into();
         let problems = p.check_structure();
         assert_eq!(problems.len(), 2, "{problems:?}");
-        assert!(problems[0].message.contains("fichier d'entrée"));
+        assert!(problems[0].message.contains("entry file"));
         let _ = fs::remove_dir_all(dir);
     }
 }
