@@ -32,6 +32,9 @@ pub struct Gpu {
     pub adapter: wgpu::Adapter,
     pub device: wgpu::Device,
     pub queue: wgpu::Queue,
+    /// OpenGL host only (`Gpu::from_opengl`): the vertex array object of wgpu, bound by
+    /// [`Gpu::opengl_scope`] around Veka's work. 0 otherwise.
+    pub(crate) opengl_vao: u32,
 }
 
 impl std::fmt::Debug for Gpu {
@@ -70,6 +73,7 @@ impl Gpu {
             adapter,
             device,
             queue,
+            opengl_vao: 0,
         })
     }
 

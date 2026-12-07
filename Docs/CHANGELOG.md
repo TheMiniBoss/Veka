@@ -2,6 +2,19 @@
 
 Le plus récent en premier.
 
+## Host mode (step 12, PR 3): OpenGL and SFML
+- `veka_gpu_from_opengl(get_proc_address, user)` (Rust: `Gpu::from_opengl`): Veka in the host's current OpenGL
+  context (OpenGL 3.3 or OpenGL ES 3.0, Windows and Linux), drawing into the host's OpenGL textures (texture
+  names as `VekaHostTarget.handle` and `veka_texture_from_native`). Veka saves and restores the OpenGL state it
+  changes (vertex array object, framebuffers, program, texture units and samplers, blending, viewport…).
+- SFML 3 adapter, header only: `plugins/sfml/veka_sfml.hpp` (events, cursor, textures, and an `Overlay` that does
+  it all, with the pixel fallback on macOS). Example `examples/c/hote_sfml` (CMake fetches SFML; not in the CI).
+- Targets without sRGB (most game back buffers, SFML textures) get sRGB bytes, and host textures without sRGB
+  are read as sRGB bytes: the colors are the same as in Veka's own windows.
+- `veka_host_refresh` (Rust: `Host::refresh`): builds the view again when host data it reads changed (a texture
+  made after the host).
+- Fix: the `hote` example composites Veka's premultiplied pixels correctly.
+
 ## Host mode (step 12, PR 2): the host's GPU
 - Veka draws with the host's GPU into the host's texture, without copy: `veka_gpu_from_vulkan` (the host's
   device and queue), `veka_gpu_from_metal` (the host's device and queue), `veka_gpu_from_d3d12` (Veka's own device

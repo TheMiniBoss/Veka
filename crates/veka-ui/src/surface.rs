@@ -478,6 +478,15 @@ impl Surface {
         self.needs_paint = true;
     }
 
+    /// Builds the root view again although no state changed: data of the host that the view reads
+    /// (outside any `State`) changed, such as a texture made after the view.
+    pub fn refresh(&mut self) {
+        for child in self.tree.nodes[self.root].children.clone() {
+            self.tree.rebuild(child);
+        }
+        self.needs_layout = true;
+    }
+
     /// Host mode: calls the `host_passthrough` callbacks of the zones whose rectangle changed.
     fn notify_zones(&mut self) {
         use crate::views::HostPassthroughPrim;

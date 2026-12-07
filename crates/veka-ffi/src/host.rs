@@ -15,7 +15,7 @@
 //! veka_host_free(host);   // synchronous: no callback afterwards
 //! ```
 
-use std::ffi::c_void;
+use std::ffi::{c_char, c_void};
 
 use veka_app::host::{Gpu, Host};
 use veka_foundation::{Cursor, Key, Modifiers, Point, ScrollPhase, Vector};
@@ -580,13 +580,64 @@ pub unsafe extern "C" fn veka_gpu_from_d3d12(device: *mut c_void) -> *mut VekaGp
     })
 }
 
+/// Calls `body` again although no Veka state changed: data of the host that `body` reads changed (a
+/// texture made after the host, a list of the game). Returns 0, or -1 on error.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_host_refresh(host: *mut VekaHost) -> i32 {
+    guard(-1, || {
+        // SAFETY: contract of the API.
+        let vh = unsafe { host.as_mut() }.ok_or("NULL host")?;
+        vh.host.refresh();
+        Ok(0)
+    })
+}
+
+/// Gives the address of an OpenGL function by its name (`wglGetProcAddress`, `eglGetProcAddress`,
+/// `glXGetProcAddress`, SFML's `sf::Context::getFunction`…), NULL if unknown. `user` is the pointer given
+/// to `veka_gpu_from_opengl`.
+pub type VekaGlGetProc =
+    Option<unsafe extern "C" fn(name: *const c_char, user: *mut c_void) -> *const c_void>;
+
+/// Veka in the host's OpenGL context (OpenGL 3.3 or OpenGL ES 3.0), which is current on this thread now
+/// and at each Veka call, and outlives the `VekaGpu`. Windows and Linux; on macOS use Metal, or the pixel
+/// fallback (`veka_host_render_rgba`). Veka changes the OpenGL state: the host restores its own after
+/// each call (SFML: `resetGLStates()`). Textures are OpenGL texture names (`GL_TEXTURE_2D`); rows go from
+/// the top of the picture. NULL on error.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_gpu_from_opengl(
+    get_proc_address: VekaGlGetProc,
+    user: *mut c_void,
+) -> *mut VekaGpu {
+    guard(std::ptr::null_mut(), || {
+        let get = get_proc_address.ok_or("NULL get_proc_address")?;
+        #[cfg(any(windows, target_os = "linux", target_os = "android", target_os = "freebsd"))]
+        {
+            let load = |name: &str| {
+                let Ok(name) = std::ffi::CString::new(name) else {
+                    return std::ptr::null();
+                };
+                // SAFETY: contract of the API.
+                unsafe { get(name.as_ptr(), user) }
+            };
+            // SAFETY: contract of the API.
+            let gpu = unsafe { Gpu::from_opengl(load) }.map_err(|e| e.to_string())?;
+            Ok(Box::into_raw(Box::new(VekaGpu { gpu })))
+        }
+        #[cfg(not(any(windows, target_os = "linux", target_os = "android", target_os = "freebsd")))]
+        {
+            let _ = (get, user);
+            Err("veka_gpu_from_opengl: OpenGL is not available to Veka on this platform (use Metal or the pixel fallback)".into())
+        }
+    })
+}
+
 /// Where `veka_host_render` draws: a texture of the host, on the GPU the host was made with.
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct VekaHostTarget {
     /// Vulkan: the `VkImage` (in `COLOR_ATTACHMENT_OPTIMAL` layout, left so). D3D12: the NT shared
     /// handle of a texture made with `ALLOW_RENDER_TARGET`. Metal: the `id<MTLTexture>` (usage
-    /// `RenderTarget`).
+    /// `RenderTarget`). OpenGL: the texture name (`GL_TEXTURE_2D`, color-renderable, storage allocated).
     pub handle: u64,
     pub width: u32,
     pub height: u32,
@@ -637,7 +688,8 @@ pub struct VekaTexture {
 }
 
 /// Makes a texture of the host (Vulkan: a `VkImage` in `SHADER_READ_ONLY_OPTIMAL` layout, made with
-/// `SAMPLED`; D3D12: the NT shared handle of a texture; Metal: an `id<MTLTexture>` with `ShaderRead`) known to `host`, without copy. The host keeps
+/// `SAMPLED`; D3D12: the NT shared handle of a texture; Metal: an `id<MTLTexture>` with `ShaderRead`;
+/// OpenGL: a texture name, `GL_TEXTURE_2D`) known to `host`, without copy. The host keeps
 /// it alive until `veka_texture_free`. NULL on error.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_texture_from_native(

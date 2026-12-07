@@ -63,12 +63,13 @@ fn draw_game(pixels: &mut [u8], t: f64) {
     }
 }
 
-/// The host puts Veka's picture over its own (the fallback path: a copy by the CPU).
+/// The host puts Veka's picture over its own (the fallback path: a copy by the CPU). Veka's pixels are
+/// premultiplied by alpha.
 fn composite(game: &mut [u8], veka: &[u8]) {
     for (g, v) in game.chunks_exact_mut(4).zip(veka.chunks_exact(4)) {
         let a = u32::from(v[3]);
         for c in 0..3 {
-            g[c] = ((u32::from(v[c]) * a + u32::from(g[c]) * (255 - a)) / 255) as u8;
+            g[c] = (u32::from(v[c]) + u32::from(g[c]) * (255 - a) / 255).min(255) as u8;
         }
     }
 }

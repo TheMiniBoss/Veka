@@ -2,7 +2,10 @@
 //!
 //! - Vulkan: [`Gpu::from_vulkan`] wraps the host's instance, physical device, device and queue.
 //! - Metal: [`Gpu::from_metal`] wraps the host's `MTLDevice` and `MTLCommandQueue`.
-//! - [`Gpu::texture_from_vulkan`], [`Gpu::texture_from_metal`]: a texture of the host, without copy.
+//! - D3D12: [`Gpu::from_d3d12`] makes Veka's own device on the host's adapter; textures are shared by NT handle.
+//! - OpenGL: [`Gpu::from_opengl`] uses the host's current OpenGL context (Windows, Linux; not macOS).
+//! - [`Gpu::texture_from_vulkan`], [`Gpu::texture_from_metal`], [`Gpu::texture_from_opengl`]: a texture of
+//!   the host, without copy.
 //!
 //! The host keeps ownership of everything: Veka never destroys these objects.
 
@@ -107,7 +110,7 @@ fn hal_desc(
 
 impl Gpu {
     /// A texture of the host by its native handle, for the backend of this GPU: a `VkImage` (Vulkan), an
-    /// NT shared handle (D3D12), an `id<MTLTexture>` (Metal). Without copy; the host keeps it alive as long as Veka uses it.
+    /// NT shared handle (D3D12), an `id<MTLTexture>` (Metal), a texture name (OpenGL). Without copy; the host keeps it alive as long as Veka uses it.
     ///
     /// # Safety
     /// As [`Gpu::texture_from_vulkan`] or [`Gpu::texture_from_metal`].
@@ -146,10 +149,23 @@ impl Gpu {
                     usage,
                 )
             },
+            #[cfg(any(windows, target_os = "linux", target_os = "android", target_os = "freebsd"))]
+            wgpu::Backend::Gl => unsafe {
+                self.texture_from_opengl(handle as u32, width, height, format, usage)
+            },
             b => Err(RenderError::Other(format!(
                 "host textures are not supported on {b:?} yet"
             ))),
         }
+    }
+}
+
+#[cfg(not(any(windows, target_os = "linux", target_os = "android", target_os = "freebsd")))]
+impl Gpu {
+    /// OpenGL host only (not on this platform): runs `f`.
+    pub fn opengl_scope<R>(&self, f: impl FnOnce() -> R) -> R {
+        let _ = self.opengl_vao;
+        f()
     }
 }
 
@@ -258,6 +274,7 @@ mod vulkan {
                 adapter,
                 device,
                 queue,
+                opengl_vao: 0,
             })
         }
 
@@ -379,6 +396,7 @@ mod dx12 {
                 adapter,
                 device,
                 queue,
+                opengl_vao: 0,
             })
         }
 
@@ -493,6 +511,7 @@ mod metal {
                 adapter,
                 device,
                 queue,
+                opengl_vao: 0,
             })
         }
 
@@ -529,6 +548,243 @@ mod metal {
             };
             Ok(unsafe {
                 self.device.create_texture_from_hal::<Metal>(
+                    hal,
+                    &texture_desc(width, height, format, usage),
+                    usage.state(),
+                )
+            })
+        }
+    }
+}
+
+#[cfg(any(windows, target_os = "linux", target_os = "android", target_os = "freebsd"))]
+mod opengl {
+    use super::*;
+    use glow::HasContext;
+    use std::ffi::c_void;
+    use std::num::NonZeroU32;
+    use wgpu::hal::api::Gles;
+
+    /// The host's OpenGL state around Veka's work (`Gpu::opengl_scope`).
+    struct SavedGl {
+        vao: u32,
+        draw_fbo: u32,
+        read_fbo: u32,
+        program: u32,
+        array_buffer: u32,
+        active_texture: u32,
+        unpack: i32,
+        pack: i32,
+        viewport: [i32; 4],
+        blend: bool,
+        scissor: bool,
+        cull: bool,
+        depth: bool,
+        stencil: bool,
+        srgb: Option<bool>,
+        /// Per texture unit (the first [`UNITS`]): the sampler object and the 2D texture bound.
+        units: [(u32, u32); UNITS],
+    }
+
+    /// The texture units whose bindings Veka saves (wgpu uses the first ones, one per texture binding).
+    const UNITS: usize = 8;
+
+    impl Gpu {
+        /// Uses the host's OpenGL context, which must be current on this thread now and each time Veka
+        /// is called. `get_proc_address` gives the OpenGL functions (`wglGetProcAddress` and
+        /// `opengl32.dll` on Windows, `eglGetProcAddress` or `glXGetProcAddress` on Linux; SFML:
+        /// `sf::Context::getFunction`).
+        ///
+        /// Veka changes the OpenGL state (bound framebuffer, program, textures, blending…): the host
+        /// restores its own after each Veka call (SFML: `resetGLStates()`).
+        ///
+        /// # Safety
+        /// The context is current and stays alive as long as the [`Gpu`] and everything made with it.
+        pub unsafe fn from_opengl(
+            mut get_proc_address: impl FnMut(&str) -> *const c_void,
+        ) -> Result<Gpu, RenderError> {
+            let err = |e: &dyn std::fmt::Display| RenderError::Other(format!("OpenGL: {e}"));
+            // Opening the device binds wgpu's vertex array object and sets the pixel alignment: the host
+            // gets its own state back afterwards.
+            let host_gl = unsafe { glow::Context::from_loader_function(&mut get_proc_address) };
+            let (host_vao, host_unpack, host_pack) = unsafe {
+                (
+                    host_gl.get_parameter_i32(glow::VERTEX_ARRAY_BINDING) as u32,
+                    host_gl.get_parameter_i32(glow::UNPACK_ALIGNMENT),
+                    host_gl.get_parameter_i32(glow::PACK_ALIGNMENT),
+                )
+            };
+            let exposed = unsafe {
+                wgpu::hal::gles::Adapter::new_external(
+                    &mut get_proc_address,
+                    wgpu::GlBackendOptions::default(),
+                )
+            }
+            .ok_or_else(|| {
+                err(&"the current context is not usable by Veka (OpenGL 3.3 or OpenGL ES 3.0 needed)")
+            })?;
+            // The adapter comes from the host's context: the instance itself opens no backend.
+            let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
+                backends: wgpu::Backends::empty(),
+                ..wgpu::InstanceDescriptor::new_without_display_handle()
+            });
+            let adapter = unsafe { instance.create_adapter_from_hal::<Gles>(exposed) };
+            let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
+                label: Some("veka host"),
+                required_features: wgpu::Features::empty(),
+                required_limits: limits_for(&adapter),
+                ..Default::default()
+            }))
+            .map_err(|e| err(&e))?;
+            // Opening the device bound wgpu's vertex array object: Veka binds it again around its work.
+            let opengl_vao = unsafe {
+                let hal = device
+                    .as_hal::<Gles>()
+                    .ok_or_else(|| err(&"not an OpenGL device"))?;
+                let gl = hal.context().lock();
+                gl.get_parameter_i32(glow::VERTEX_ARRAY_BINDING) as u32
+            };
+            unsafe {
+                host_gl.bind_vertex_array(NonZeroU32::new(host_vao).map(glow::NativeVertexArray));
+                host_gl.pixel_store_i32(glow::UNPACK_ALIGNMENT, host_unpack);
+                host_gl.pixel_store_i32(glow::PACK_ALIGNMENT, host_pack);
+            }
+            Ok(Gpu {
+                instance,
+                adapter,
+                device,
+                queue,
+                opengl_vao,
+            })
+        }
+
+        /// OpenGL host: saves the host's state that wgpu relies on or changes, sets wgpu's (its vertex
+        /// array object, pixel alignment 1, sRGB writes), runs `f`, and puts the host's state back.
+        /// Other backends: runs `f`.
+        pub fn opengl_scope<R>(&self, f: impl FnOnce() -> R) -> R {
+            let Some(vao) = NonZeroU32::new(self.opengl_vao) else {
+                return f();
+            };
+            let Some(hal) = (unsafe { self.device.as_hal::<Gles>() }) else {
+                return f();
+            };
+            let saved = {
+                let gl = hal.context().lock();
+                // SAFETY: the host's context is current (contract of `from_opengl`).
+                unsafe {
+                    let desktop = !gl.version().is_embedded;
+                    let mut viewport = [0i32; 4];
+                    gl.get_parameter_i32_slice(glow::VIEWPORT, &mut viewport);
+                    let saved = SavedGl {
+                        vao: gl.get_parameter_i32(glow::VERTEX_ARRAY_BINDING) as u32,
+                        draw_fbo: gl.get_parameter_i32(glow::DRAW_FRAMEBUFFER_BINDING) as u32,
+                        read_fbo: gl.get_parameter_i32(glow::READ_FRAMEBUFFER_BINDING) as u32,
+                        program: gl.get_parameter_i32(glow::CURRENT_PROGRAM) as u32,
+                        array_buffer: gl.get_parameter_i32(glow::ARRAY_BUFFER_BINDING) as u32,
+                        active_texture: gl.get_parameter_i32(glow::ACTIVE_TEXTURE) as u32,
+                        unpack: gl.get_parameter_i32(glow::UNPACK_ALIGNMENT),
+                        pack: gl.get_parameter_i32(glow::PACK_ALIGNMENT),
+                        viewport,
+                        blend: gl.is_enabled(glow::BLEND),
+                        scissor: gl.is_enabled(glow::SCISSOR_TEST),
+                        cull: gl.is_enabled(glow::CULL_FACE),
+                        depth: gl.is_enabled(glow::DEPTH_TEST),
+                        stencil: gl.is_enabled(glow::STENCIL_TEST),
+                        srgb: desktop.then(|| gl.is_enabled(glow::FRAMEBUFFER_SRGB)),
+                        units: std::array::from_fn(|i| {
+                            gl.active_texture(glow::TEXTURE0 + i as u32);
+                            (
+                                gl.get_parameter_i32(glow::SAMPLER_BINDING) as u32,
+                                gl.get_parameter_i32(glow::TEXTURE_BINDING_2D) as u32,
+                            )
+                        }),
+                    };
+                    gl.bind_vertex_array(Some(glow::NativeVertexArray(vao)));
+                    gl.pixel_store_i32(glow::UNPACK_ALIGNMENT, 1);
+                    gl.pixel_store_i32(glow::PACK_ALIGNMENT, 1);
+                    if desktop {
+                        gl.enable(glow::FRAMEBUFFER_SRGB);
+                    }
+                    saved
+                }
+            };
+            let r = f();
+            let gl = hal.context().lock();
+            // SAFETY: as above; the names were the host's, 0 for none.
+            unsafe {
+                let set = |cap, on: bool| if on { gl.enable(cap) } else { gl.disable(cap) };
+                gl.bind_vertex_array(NonZeroU32::new(saved.vao).map(glow::NativeVertexArray));
+                gl.bind_framebuffer(
+                    glow::DRAW_FRAMEBUFFER,
+                    NonZeroU32::new(saved.draw_fbo).map(glow::NativeFramebuffer),
+                );
+                gl.bind_framebuffer(
+                    glow::READ_FRAMEBUFFER,
+                    NonZeroU32::new(saved.read_fbo).map(glow::NativeFramebuffer),
+                );
+                gl.use_program(NonZeroU32::new(saved.program).map(glow::NativeProgram));
+                gl.bind_buffer(
+                    glow::ARRAY_BUFFER,
+                    NonZeroU32::new(saved.array_buffer).map(glow::NativeBuffer),
+                );
+                // wgpu's sampler objects would override the host's texture parameters (and make its
+                // textures without mipmaps incomplete).
+                for (i, (sampler, texture)) in saved.units.iter().enumerate() {
+                    gl.active_texture(glow::TEXTURE0 + i as u32);
+                    gl.bind_sampler(i as u32, NonZeroU32::new(*sampler).map(glow::NativeSampler));
+                    gl.bind_texture(
+                        glow::TEXTURE_2D,
+                        NonZeroU32::new(*texture).map(glow::NativeTexture),
+                    );
+                }
+                gl.active_texture(saved.active_texture);
+                gl.pixel_store_i32(glow::UNPACK_ALIGNMENT, saved.unpack);
+                gl.pixel_store_i32(glow::PACK_ALIGNMENT, saved.pack);
+                let [x, y, w, h] = saved.viewport;
+                gl.viewport(x, y, w, h);
+                set(glow::BLEND, saved.blend);
+                set(glow::SCISSOR_TEST, saved.scissor);
+                set(glow::CULL_FACE, saved.cull);
+                set(glow::DEPTH_TEST, saved.depth);
+                set(glow::STENCIL_TEST, saved.stencil);
+                if let Some(srgb) = saved.srgb {
+                    set(glow::FRAMEBUFFER_SRGB, srgb);
+                }
+            }
+            r
+        }
+
+        /// An OpenGL texture of the host (its name, `GL_TEXTURE_2D`) as a texture of this GPU (made by
+        /// [`Gpu::from_opengl`]), without copy. The host keeps it alive as long as Veka uses it.
+        ///
+        /// Rows go from the top as in the other backends: an image the host drew with OpenGL is upside
+        /// down (`Image::region` with `v0 > v1`, or the host flips it when it shows Veka's picture).
+        ///
+        /// # Safety
+        /// `name` is a texture of the host's context, of this size and format, with storage allocated.
+        pub unsafe fn texture_from_opengl(
+            &self,
+            name: u32,
+            width: u32,
+            height: u32,
+            format: HostFormat,
+            usage: HostTextureUse,
+        ) -> Result<wgpu::Texture, RenderError> {
+            let name =
+                NonZeroU32::new(name).ok_or_else(|| RenderError::Other("OpenGL: texture name 0".into()))?;
+            let hal = unsafe {
+                let device = self
+                    .device
+                    .as_hal::<Gles>()
+                    .ok_or_else(|| RenderError::Other("not an OpenGL GPU".into()))?;
+                device.texture_from_raw(
+                    name,
+                    &hal_desc(width, height, format, usage),
+                    Some(Box::new(|| {})),
+                )
+            };
+            Ok(unsafe {
+                self.device.create_texture_from_hal::<Gles>(
                     hal,
                     &texture_desc(width, height, format, usage),
                     usage.state(),

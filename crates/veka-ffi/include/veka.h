@@ -577,11 +577,16 @@ typedef struct VekaVulkanDevice {
   uint32_t queue_index;
 } VekaVulkanDevice;
 
+// Gives the address of an OpenGL function by its name (`wglGetProcAddress`, `eglGetProcAddress`,
+// `glXGetProcAddress`, SFML's `sf::Context::getFunction`…), NULL if unknown. `user` is the pointer given
+// to `veka_gpu_from_opengl`.
+typedef const void *(*VekaGlGetProc)(const char *name, void *user);
+
 // Where `veka_host_render` draws: a texture of the host, on the GPU the host was made with.
 typedef struct VekaHostTarget {
   // Vulkan: the `VkImage` (in `COLOR_ATTACHMENT_OPTIMAL` layout, left so). D3D12: the NT shared
   // handle of a texture made with `ALLOW_RENDER_TARGET`. Metal: the `id<MTLTexture>` (usage
-  // `RenderTarget`).
+  // `RenderTarget`). OpenGL: the texture name (`GL_TEXTURE_2D`, color-renderable, storage allocated).
   uint64_t handle;
   uint32_t width;
   uint32_t height;
@@ -1259,12 +1264,25 @@ struct VekaGpu *veka_gpu_from_metal(void *device,
 // returning. NULL on error.
 struct VekaGpu *veka_gpu_from_d3d12(void *device);
 
+// Calls `body` again although no Veka state changed: data of the host that `body` reads changed (a
+// texture made after the host, a list of the game). Returns 0, or -1 on error.
+int32_t veka_host_refresh(struct VekaHost *host);
+
+// Veka in the host's OpenGL context (OpenGL 3.3 or OpenGL ES 3.0), which is current on this thread now
+// and at each Veka call, and outlives the `VekaGpu`. Windows and Linux; on macOS use Metal, or the pixel
+// fallback (`veka_host_render_rgba`). Veka changes the OpenGL state: the host restores its own after
+// each call (SFML: `resetGLStates()`). Textures are OpenGL texture names (`GL_TEXTURE_2D`); rows go from
+// the top of the picture. NULL on error.
+struct VekaGpu *veka_gpu_from_opengl(VekaGlGetProc get_proc_address,
+                                     void *user);
+
 // Advances the animations to `now` (the host's time, in seconds) and draws into the host's texture.
 // Returns 1 if Veka drew, 0 if not (`keep` false and nothing changed), -1 on error.
 int32_t veka_host_render(struct VekaHost *host, double now, const struct VekaHostTarget *target);
 
 // Makes a texture of the host (Vulkan: a `VkImage` in `SHADER_READ_ONLY_OPTIMAL` layout, made with
-// `SAMPLED`; D3D12: the NT shared handle of a texture; Metal: an `id<MTLTexture>` with `ShaderRead`) known to `host`, without copy. The host keeps
+// `SAMPLED`; D3D12: the NT shared handle of a texture; Metal: an `id<MTLTexture>` with `ShaderRead`;
+// OpenGL: a texture name, `GL_TEXTURE_2D`) known to `host`, without copy. The host keeps
 // it alive until `veka_texture_free`. NULL on error.
 struct VekaTexture *veka_texture_from_native(struct VekaHost *host,
                                              uint64_t handle,
