@@ -87,62 +87,63 @@ fn sq(x: f32) -> f32 {
     return x * x;
 }
 
-// Everything a surface needs to evaluate the prototype's functions at a window point.
-struct Surf {
-    // Window pixels → local frame.
-    inv: mat2x2f,
-    t: vec2f,
-    // Pixels per window point, and pixels per local unit.
-    s: f32,
-    ps: f32,
-    first: u32,
-    count: u32,
-    merge: f32,
-    // Prototype uniforms and per-surface props.
-    amplitude: f32,
-    wave: f32,
-    intensity: f32,
-    clock: f32,
-    strain: f32,
-    pointer: vec2f,
-    pressure: f32,
-    pulse_origin: vec2f,
-    pulse_age: f32,
-};
+// Everything a surface needs to evaluate the prototype's functions at a window point. Plain private
+// values rather than a struct holding a matrix: some shader compilers (HLSL) handle those poorly.
+// Window pixels → local frame: two columns, and the translation.
+var<private> s_inv0: vec2f;
+var<private> s_inv1: vec2f;
+var<private> s_t: vec2f;
+// Pixels per window point, and pixels per local unit.
+var<private> s_scale: f32;
+var<private> s_ps: f32;
+var<private> s_first: u32;
+var<private> s_count: u32;
+var<private> s_merge: f32;
+// Prototype uniforms and per-surface props.
+var<private> s_amplitude: f32;
+var<private> s_wave: f32;
+var<private> s_intensity: f32;
+var<private> s_clock: f32;
+var<private> s_strain: f32;
+var<private> s_pointer: vec2f;
+var<private> s_pressure: f32;
+var<private> s_pulse_origin: vec2f;
+var<private> s_pulse_age: f32;
 
 // Signed distance to the surface's shapes, in points (`field` of the prototype; fusion included).
-fn w_field(p: vec2f, u: Surf) -> f32 {
-    let local = u.inv * (p * u.s - u.t);
-    return glass_field(local, u.first, u.count, u.merge) * u.ps / u.s;
+fn w_field(p: vec2f) -> f32 {
+    let v = p * s_scale - s_t;
+    let local = s_inv0 * v.x + s_inv1 * v.y;
+    return glass_field(local, s_first, s_count, s_merge) * s_ps / s_scale;
 }
 
 // The continuous wave field (`phase`).
-fn w_phase(p: vec2f, u: Surf) -> f32 {
-    let q = p / u.wave;
-    let t = u.clock * 0.115;
-    let d = distance(p, u.pulse_origin);
-    let pulse = sin(d * 0.18 - u.pulse_age * 16.0) * exp(-sq((d - u.pulse_age * 175.0) / 36.0)) * exp(-u.pulse_age * 1.95);
-    let local = exp(-dot(p - u.pointer, p - u.pointer) / 1800.0);
+fn w_phase(p: vec2f) -> f32 {
+    let q = p / s_wave;
+    let t = s_clock * 0.115;
+    let d = distance(p, s_pulse_origin);
+    let pulse = sin(d * 0.18 - s_pulse_age * 16.0) * exp(-sq((d - s_pulse_age * 175.0) / 36.0)) * exp(-s_pulse_age * 1.95);
+    let local = exp(-dot(p - s_pointer, p - s_pointer) / 1800.0);
     let bend = 0.28 * sin(q.x * 1.8 + t) + 0.13 * sin(q.x * 3.1 - q.y * 2.15 - t * 0.65);
-    return (q.y + bend) * 16.0 + 1.5 * sin(q.x * 1.9 + q.y * 2.6 + t) + pulse * 1.1 - u.pressure * local * 1.5
-        + u.strain * 0.24 * sin(q.x * 2.0 + q.y * 2.5);
+    return (q.y + bend) * 16.0 + 1.5 * sin(q.x * 1.9 + q.y * 2.6 + t) + pulse * 1.1 - s_pressure * local * 1.5
+        + s_strain * 0.24 * sin(q.x * 2.0 + q.y * 2.5);
 }
 
 // Fine fibers along the waves (the `sin(p.x*0.055-p.y*0.035)` term, scaled with the wave size).
-fn w_fine(p: vec2f, ph: f32, u: Surf) -> f32 {
-    let k = 81.0 / u.wave;
+fn w_fine(p: vec2f, ph: f32) -> f32 {
+    let k = 81.0 / s_wave;
     return sin(ph * 3.5 + 0.8 * sin((p.x * 0.055 - p.y * 0.035) * k));
 }
 
 // Height of the surface (`relief`).
-fn w_relief(p: vec2f, u: Surf) -> f32 {
-    let d = max(0.0, -w_field(p, u));
+fn w_relief(p: vec2f) -> f32 {
+    let d = max(0.0, -w_field(p));
     let edge = 4.8 * (1.0 - exp(-d / 5.8));
-    let ph = w_phase(p, u);
+    let ph = w_phase(p);
     let fold = pow(sin(ph) * 0.5 + 0.5, 2.4);
-    let fine = w_fine(p, ph, u);
-    return edge + (1.45 * fold + 0.12 * fine) * u.amplitude * u.intensity
-        - u.pressure * 1.4 * exp(-dot(p - u.pointer, p - u.pointer) / 1400.0);
+    let fine = w_fine(p, ph);
+    return edge + (1.45 * fold + 0.12 * fine) * s_amplitude * s_intensity
+        - s_pressure * 1.4 * exp(-dot(p - s_pointer, p - s_pointer) / 1400.0);
 }
 
 // The backdrop at window point `q`, encoded sRGB (`sceneAt`), and its alpha.
@@ -156,26 +157,27 @@ fn w_scene(q: vec2f, s: f32, lf: f32, region: vec4f) -> vec4f {
 fn waves_fs(i: WavesOut) -> @location(0) vec4f {
     let a = i.xform.x; let b = i.xform.y; let c = i.xform.z; let dd = i.xform.w;
     let det = a * dd - b * c;
-    var u: Surf;
-    u.inv = mat2x2f(vec2f(dd, -b), vec2f(-c, a)) * (1.0 / select(det, 1e-6, abs(det) < 1e-6));
-    u.t = i.extra.xy;
-    u.s = max(i.m4.x, 1e-4);
-    u.ps = max(sqrt(abs(det)), 1e-4);
-    u.first = u32(i.extra.z + 0.5);
-    u.count = u32(i.extra.w + 0.5);
-    u.merge = i.m3.y;
-    u.amplitude = i.m1.x;
-    u.wave = max(i.m1.y, 1.0);
-    u.intensity = i.m1.z;
-    u.clock = i.m4.y;
-    u.strain = i.m4.z;
-    u.pointer = i.f1.xy;
-    u.pressure = i.f1.z;
-    u.pulse_origin = i.f2.xy;
-    u.pulse_age = i.f2.z;
+    let inv_det = 1.0 / select(det, 1e-6, abs(det) < 1e-6);
+    s_inv0 = vec2f(dd, -b) * inv_det;
+    s_inv1 = vec2f(-c, a) * inv_det;
+    s_t = i.extra.xy;
+    s_scale = max(i.m4.x, 1e-4);
+    s_ps = max(sqrt(abs(det)), 1e-4);
+    s_first = u32(i.extra.z + 0.5);
+    s_count = u32(i.extra.w + 0.5);
+    s_merge = i.m3.y;
+    s_amplitude = i.m1.x;
+    s_wave = max(i.m1.y, 1.0);
+    s_intensity = i.m1.z;
+    s_clock = i.m4.y;
+    s_strain = i.m4.z;
+    s_pointer = i.f1.xy;
+    s_pressure = i.f1.z;
+    s_pulse_origin = i.f2.xy;
+    s_pulse_age = i.f2.z;
 
-    let p = i.pos.xy / u.s;
-    let d = -w_field(p, u);
+    let p = i.pos.xy / s_scale;
+    let d = -w_field(p);
     let opacity = i.m1.w;
     let mask = smoothstep(-0.65, 0.8, d) * opacity;
     if (mask <= 0.0) {
@@ -191,15 +193,15 @@ fn waves_fs(i: WavesOut) -> @location(0) vec4f {
     // ---- optics
     let edge = exp(-max(d, 0.0) / 6.0);
     let rim = exp(-sq((d - 1.6) / 1.05));
-    let ph = w_phase(p, u);
-    let ridge = pow(sin(ph) * 0.5 + 0.5, 5.0) * u.amplitude * u.intensity;
+    let ph = w_phase(p);
+    let ridge = pow(sin(ph) * 0.5 + 0.5, 5.0) * s_amplitude * s_intensity;
     var fiber = 0.0;
     if (!low) {
-        fiber = pow(w_fine(p, ph, u) * 0.5 + 0.5, 13.0) * u.amplitude * u.intensity;
+        fiber = pow(w_fine(p, ph) * 0.5 + 0.5, 13.0) * s_amplitude * s_intensity;
     }
     let g = vec2f(
-        w_relief(p + vec2f(0.55, 0.0), u) - w_relief(p - vec2f(0.55, 0.0), u),
-        w_relief(p + vec2f(0.0, 0.55), u) - w_relief(p - vec2f(0.0, 0.55), u),
+        w_relief(p + vec2f(0.55, 0.0)) - w_relief(p - vec2f(0.55, 0.0)),
+        w_relief(p + vec2f(0.0, 0.55)) - w_relief(p - vec2f(0.0, 0.55)),
     );
     let n = normalize(vec3f(-g, 1.0));
     let l = normalize(vec3f(-0.48, -0.72, 1.0));
@@ -207,20 +209,20 @@ fn waves_fs(i: WavesOut) -> @location(0) vec4f {
     let shadow = 1.0 - max(0.0, dot(n, l));
     // Center of the surface, in window points.
     let cl = i.rect.xy + i.rect.zw * 0.5;
-    let center = vec2f(a * cl.x + c * cl.y + i.extra.x, b * cl.x + dd * cl.y + i.extra.y) / u.s;
-    let shift = g * i.m2.x * u.intensity * (1.0 + lens * 0.32) - (p - center) * lens * 0.24;
+    let center = vec2f(a * cl.x + c * cl.y + i.extra.x, b * cl.x + dd * cl.y + i.extra.y) / s_scale;
+    let shift = g * i.m2.x * s_intensity * (1.0 + lens * 0.32) - (p - center) * lens * 0.24;
     let split = g * i.m2.y * chroma;
     let uu = clamp(p.x / max(i.f1.w, 1.0) + 0.12 * sin(ph * 0.6), 0.0, 1.0);
     let tint = mix(mix(i.ca.rgb, i.cb.rgb, smoothstep(0.0, 0.55, uu)), i.cc.rgb, smoothstep(0.43, 1.0, uu));
-    let reflection = w_scene(p - g * 29.0 + vec2f(-18.0, -22.0), u.s, lf, i.region).rgb;
+    let reflection = w_scene(p - g * 29.0 + vec2f(-18.0, -22.0), s_scale, lf, i.region).rgb;
 
     // ---- transmitted
     let q = p + shift;
-    let center_sample = w_scene(q, u.s, lf, i.region);
+    let center_sample = w_scene(q, s_scale, lf, i.region);
     var col = center_sample.rgb;
     if (!low) {
-        col.r = w_scene(q + split, u.s, lf, i.region).r;
-        col.b = w_scene(q - split, u.s, lf, i.region).b;
+        col.r = w_scene(q + split, s_scale, lf, i.region).r;
+        col.b = w_scene(q - split, s_scale, lf, i.region).b;
     }
 
     // ---- paint
