@@ -193,3 +193,19 @@ fn on_appear_et_on_change() {
         log.borrow()
     );
 }
+
+#[test]
+fn une_bulle_trop_haute_reste_dans_la_fenetre() {
+    // L'ancre au milieu d'une fenêtre de 300 : ni dessous ni dessus il n'y a 200 points.
+    let s = surface(component(|| {
+        let ouvert = State::new(true);
+        VStack![
+            Rectangle().frame(10, 130),
+            Text("Ancre").popover(ouvert, Rectangle().frame(100, 200)),
+            Spacer()
+        ]
+    }));
+    let bulle = s.rects_of("Popover")[0];
+    assert!(bulle.height() > 200.0, "{bulle:?}");
+    assert!(bulle.y() >= 0.0 && bulle.max_y() <= 300.0, "{bulle:?}");
+}
