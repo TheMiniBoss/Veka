@@ -16,9 +16,9 @@ view Courbe {
                 ctx.stroke(Path.line(from: [i * 40, 0], to: [i * 40, size.height]), .Separator, lineWidth: 1)
             }
             ctx.stroke(Path.line(from: [0, milieu], to: [size.width, milieu]), .Gray, lineWidth: 1)
-            // The curve: one point every 4 points.
-            let points = (0...Int(size.width / 4)).map { i in
-                [i * 4, milieu - amplitude * sin(i * 4 / size.width * frequence * 2 * pi)]
+            // The curve: one point every 2 points.
+            let points = (0...Int(size.width / 2)).map { i in
+                [i * 2, milieu - amplitude * sin(i * 2 / size.width * frequence * 2 * pi)]
             }
             ctx.stroke(Path.polyline(points), .blue, lineWidth: 3, lineJoin: .round, lineCap: .round)
             ForEach(points.filter { p in Int(p[0]) % 80 == 0 }) { p in
@@ -45,5 +45,5 @@ view Courbe {
         Slider(value: $niveau, in: 0...1)
     }
     .padding(20)
-    .frame(width: 480)
+    .frame(minWidth: 360, maxWidth: .infinity)
 }
