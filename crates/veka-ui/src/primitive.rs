@@ -74,6 +74,23 @@ pub trait Primitive: Any {
         None
     }
 
+    /// The cursor to show when the pointer is at `p` over this primitive (`None`: the arrow, or what
+    /// the views below ask for).
+    fn cursor_at(&self, _state: &dyn Any, _rect: Rect, _p: Point) -> Option<veka_foundation::Cursor> {
+        None
+    }
+
+    /// Host mode: this primitive takes the pointer for Veka wherever its rectangle is (a background),
+    /// even without reacting to it. The pointer then does not reach the host's own scene.
+    fn covers_pointer(&self) -> bool {
+        false
+    }
+
+    /// Host mode: the pointer goes to the host over this primitive's rectangle (`host_passthrough`).
+    fn passes_pointer_to_host(&self) -> bool {
+        false
+    }
+
     /// Réagit au pointeur (seulement si [`hit_shape`](Self::hit_shape) n'est pas `None`).
     fn pointer(&self, _cx: &mut EventCx<'_>, _event: PointerEvent) -> EventResult {
         EventResult::default()

@@ -400,6 +400,17 @@ impl Primitive for SplitViewPrim {
         }
     }
 
+    fn cursor_at(&self, state: &dyn Any, rect: Rect, p: Point) -> Option<veka_foundation::Cursor> {
+        let st = state.downcast_ref::<SplitState>()?;
+        if !rect.contains(p) || st.hit(self.axis, p).is_none() {
+            return None;
+        }
+        Some(match self.axis {
+            Axis::Vertical => veka_foundation::Cursor::ResizeVertical,
+            _ => veka_foundation::Cursor::ResizeHorizontal,
+        })
+    }
+
     /// Les poignées prennent le pointeur avant les panneaux : le reste de la vue le laisse à ses enfants.
     fn hits_before_children(&self, state: &dyn Any, rect: Rect, p: Point) -> bool {
         let Some(st) = state.downcast_ref::<SplitState>() else {

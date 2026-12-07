@@ -12,6 +12,47 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#define VEKA_KEY_ENTER 1114112
+
+#define VEKA_KEY_TAB 1114113
+
+#define VEKA_KEY_ESCAPE 1114114
+
+#define VEKA_KEY_BACKSPACE 1114115
+
+#define VEKA_KEY_DELETE 1114116
+
+#define VEKA_KEY_INSERT 1114117
+
+#define VEKA_KEY_LEFT 1114118
+
+#define VEKA_KEY_RIGHT 1114119
+
+#define VEKA_KEY_UP 1114120
+
+#define VEKA_KEY_DOWN 1114121
+
+#define VEKA_KEY_HOME 1114122
+
+#define VEKA_KEY_END 1114123
+
+#define VEKA_KEY_PAGE_UP 1114124
+
+#define VEKA_KEY_PAGE_DOWN 1114125
+
+// F1 is `VEKA_KEY_F1`, F2 is `VEKA_KEY_F1 + 1`… up to F24.
+#define VEKA_KEY_F1 1114368
+
+// ⌘ or Windows key (`VEKA_MODIFIER_COMMAND` is ⌘ on macOS and Ctrl elsewhere).
+#define VEKA_MODIFIER_META 8
+
+// What Veka took of an event, or wants now.
+#define VEKA_TAKEN_POINTER 1
+
+#define VEKA_TAKEN_KEYBOARD 2
+
+#define VEKA_TAKEN_TEXT 4
+
 // Maj.
 #define VEKA_MODIFIER_SHIFT 1
 
@@ -205,6 +246,41 @@ typedef enum VekaWindowControl {
   VEKA_WINDOW_CONTROL_FULLSCREEN,
 } VekaWindowControl;
 
+// The kinds of host events.
+typedef enum VekaHostEventKind {
+  VEKA_HOST_EVENT_KIND_POINTER_MOVED,
+  // `x`, `y`, `button`.
+  VEKA_HOST_EVENT_KIND_POINTER_DOWN,
+  VEKA_HOST_EVENT_KIND_POINTER_UP,
+  // The pointer left the host window.
+  VEKA_HOST_EVENT_KIND_POINTER_LEFT,
+  // `x`, `y`, `dx`, `dy` (points, positive `dy` scrolls the content up), `phase`.
+  VEKA_HOST_EVENT_KIND_SCROLL,
+  // `key`, `modifiers`, `repeat`.
+  VEKA_HOST_EVENT_KIND_KEY_DOWN,
+  VEKA_HOST_EVENT_KIND_KEY_UP,
+  // `character`: a Unicode code point typed (after dead keys).
+  VEKA_HOST_EVENT_KIND_CHAR,
+  // `modifiers` changed.
+  VEKA_HOST_EVENT_KIND_MODIFIERS,
+  // The host window lost the focus.
+  VEKA_HOST_EVENT_KIND_FOCUS_LOST,
+  // The host window gained the focus.
+  VEKA_HOST_EVENT_KIND_FOCUS_GAINED,
+} VekaHostEventKind;
+
+// The cursor Veka wants.
+typedef enum VekaCursor {
+  VEKA_CURSOR_ARROW,
+  VEKA_CURSOR_TEXT,
+  VEKA_CURSOR_POINTING_HAND,
+  VEKA_CURSOR_RESIZE_HORIZONTAL,
+  VEKA_CURSOR_RESIZE_VERTICAL,
+  VEKA_CURSOR_OPEN_HAND,
+  VEKA_CURSOR_CLOSED_HAND,
+  VEKA_CURSOR_NOT_ALLOWED,
+} VekaCursor;
+
 // Le langage d'un code coloré (`veka_code_highlighting`).
 typedef enum VekaCodeSyntax {
   // Pas de coloration.
@@ -276,6 +352,13 @@ typedef struct VekaData VekaData;
 
 // Un élément d'interface (texte, forme, pile…). Opaque.
 typedef struct VekaElement VekaElement;
+
+// The GPU Veka draws with. Opaque; `veka_gpu_new_default` makes one, the other constructors wrap the
+// host's own GPU.
+typedef struct VekaGpu VekaGpu;
+
+// Veka inside a host. Opaque.
+typedef struct VekaHost VekaHost;
 
 // Une peinture : couleur, jeton du thème ou dégradé. Opaque.
 typedef struct VekaPaint VekaPaint;
@@ -439,6 +522,29 @@ typedef struct VekaParam {
   const char *name;
   struct VekaValue value;
 } VekaParam;
+
+// An event of the host. Fill `kind` and the fields it names; the others are ignored.
+typedef struct VekaHostEvent {
+  enum VekaHostEventKind kind;
+  // The pointer, in points from the top-left of the Veka area.
+  float x;
+  float y;
+  // 0 primary (left), 1 secondary (right), 2 middle.
+  uint32_t button;
+  float dx;
+  float dy;
+  // 0 wheel notch, 1 gesture began, 2 changed, 3 ended.
+  uint32_t phase;
+  // A `VEKA_KEY_*` value, or a Unicode code point for a key that writes a character (lowercase).
+  uint32_t key;
+  // `VEKA_MODIFIER_*` bits.
+  uint32_t modifiers;
+  bool repeat;
+  uint32_t character;
+} VekaHostEvent;
+
+// The function of `veka_host_passthrough`: the zone's rectangle in points, in the Veka area.
+typedef void (*VekaZoneFn)(float x, float y, float width, float height, void *user);
 
 // Construit la ligne `index` d'un `veka_for_each`. Renvoie un élément (consommé par Veka).
 typedef struct VekaElement *(*VekaRowFn)(struct VekaContext *cx, size_t index, void *user);
@@ -1028,6 +1134,68 @@ struct VekaElement *veka_window_button(enum VekaWindowControl control);
 
 // Une barre de titre prête à l'emploi (titre et boutons placés comme sur le système).
 struct VekaElement *veka_title_bar(const char *title);
+
+// Opens the system's default GPU (a software one if there is none). Free it with `veka_gpu_free`, or
+// give it to `veka_host_new`, which takes it.
+struct VekaGpu *veka_gpu_new_default(void);
+
+// Frees a GPU nobody took.
+void veka_gpu_free(struct VekaGpu *gpu);
+
+// Creates a host with a view built like a window's (`setup` then `body`, called again when a state
+// changes). `gpu` is taken (NULL: Veka opens its own). NULL on error (see `veka_last_error`).
+struct VekaHost *veka_host_new(struct VekaGpu *gpu, VekaSetupFn setup, VekaBodyFn body, void *user);
+
+// Creates a host that shows the view `view_name` of a `.vk` file (hot reload with `veka_vk_reload`).
+// The file must stay alive as long as the host.
+struct VekaHost *veka_host_new_vk(struct VekaGpu *gpu,
+                                  struct VekaVk *vk,
+                                  const char *view_name);
+
+// The size of the Veka area in points, and the display scale (2.0 on a Retina screen, 1.5 at 150 %).
+int32_t veka_host_resize(struct VekaHost *host,
+                         float width,
+                         float height,
+                         float scale);
+
+// Gives Veka an event. Returns what it took, as `VEKA_TAKEN_*` bits: do not act on it yourself.
+uint32_t veka_host_event(struct VekaHost *host, const struct VekaHostEvent *event);
+
+// What Veka wants right now (`VEKA_TAKEN_*` bits), like ImGui's `WantCaptureMouse`,
+// `WantCaptureKeyboard` and `WantTextInput`.
+uint32_t veka_host_wants(struct VekaHost *host);
+
+// The cursor the views under the pointer ask for.
+enum VekaCursor veka_host_cursor(struct VekaHost *host);
+
+// 1 if something changed or animates (draw), 0 at rest (Veka does no work), -1 on error.
+int32_t veka_host_needs_frame(struct VekaHost *host);
+
+// The size of the picture in pixels, `width * scale` by `height * scale`.
+int32_t veka_host_pixel_size(struct VekaHost *host, uint32_t *width, uint32_t *height);
+
+// The universal fallback: advances the animations to `now` (the host's time, in seconds) and, if
+// something changed, draws and writes the picture as RGBA (8 bits, sRGB, rows from the top) into
+// `pixels`, which holds `capacity` bytes. Returns 1 if it drew, 0 if nothing changed (`pixels` is left
+// as it was), -1 on error (`veka_last_error`; a buffer too small is an error). `width` and `height`
+// (each may be NULL) get the size in pixels.
+int32_t veka_host_render_rgba(struct VekaHost *host,
+                              double now,
+                              uint8_t *pixels,
+                              size_t capacity,
+                              uint32_t *width,
+                              uint32_t *height);
+
+// Frees the host. Synchronous: when it returns, no callback of yours runs again and the GPU
+// resources of this host are released, so a new host can be made at once on the same window.
+void veka_host_free(struct VekaHost *host);
+
+// A zone of the host: `element` (consumed) keeps its place in the layout, but the pointer that falls on
+// it goes to the host (a game viewport). `callback` gets the rectangle on the first layout and each time
+// it changes, to convert coordinates. `user` must stay valid as long as the view exists.
+struct VekaElement *veka_host_passthrough(struct VekaElement *element,
+                                          VekaZoneFn callback,
+                                          void *user);
 
 // Crée un état texte (la première fois) ou retrouve le même (les fois suivantes).
 struct VekaState *veka_state_new_string(struct VekaContext *_cx, const char *initial);

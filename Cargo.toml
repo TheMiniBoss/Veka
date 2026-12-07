@@ -36,7 +36,7 @@ veka-editor = { path = "crates/veka-editor" }
 parley = { version = "0.13", default-features = false, features = ["libm"] }
 slotmap = "1.1"
 smallvec = "1"
-wgpu = { version = "30", default-features = false, features = ["std", "parking_lot", "wgsl", "dx12", "metal", "vulkan"] }
+wgpu = { version = "30", default-features = false, features = ["std", "parking_lot", "wgsl", "dx12", "metal", "vulkan", "gles"] }
 swash = "0.2"
 bytemuck = { version = "1.25", features = ["derive"] }
 pollster = "1.0"

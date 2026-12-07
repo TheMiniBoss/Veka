@@ -8,6 +8,7 @@ mod code;
 mod color_picker;
 mod controls;
 mod effects;
+mod host;
 mod image;
 mod indent;
 mod keyboard;
@@ -36,6 +37,7 @@ pub use controls::{
     StepperState, Toggle, TogglePrim, ToggleState, picker_element,
 };
 pub use effects::{BackdropBlur, CompositingGroup, Glass, GlassGroup, GlassPrim, LiquidDistortion};
+pub use host::{HostPassthroughPrim, ZoneHandler};
 pub use image::{ContentMode, Image, ImagePrim};
 pub(crate) use keyboard::handled as key_handled;
 pub use keyboard::{

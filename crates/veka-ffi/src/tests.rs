@@ -1463,3 +1463,108 @@ mod images {
         }
     }
 }
+
+mod host_mode {
+    use super::*;
+
+    thread_local! {
+        static CLICS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+        static ZONE: std::cell::Cell<[f32; 4]> = const { std::cell::Cell::new([0.0; 4]) };
+    }
+
+    unsafe extern "C" fn clic(_cx: *mut VekaContext, _user: *mut c_void) {
+        CLICS.with(|c| c.set(c.get() + 1));
+    }
+
+    unsafe extern "C" fn zone(x: f32, y: f32, w: f32, h: f32, _user: *mut c_void) {
+        ZONE.with(|z| z.set([x, y, w, h]));
+    }
+
+    unsafe extern "C" fn body(_cx: *mut VekaContext, _user: *mut c_void) -> *mut VekaElement {
+        unsafe {
+            let jeu = veka_host_passthrough(
+                veka_frame(veka_fill(veka_rectangle(), veka_rgb(0.0, 0.0, 0.0)), 200.0, 200.0),
+                Some(zone),
+                std::ptr::null_mut(),
+            );
+            let bouton = veka_frame(
+                veka_button(c"Clic".as_ptr(), Some(clic), std::ptr::null_mut()),
+                100.0,
+                40.0,
+            );
+            let enfants = [bouton, jeu];
+            veka_hstack(0.0, enfants.as_ptr(), enfants.len())
+        }
+    }
+
+    fn event(kind: VekaHostEventKind, x: f32, y: f32) -> VekaHostEvent {
+        VekaHostEvent {
+            kind,
+            x,
+            y,
+            button: 0,
+            dx: 0.0,
+            dy: 0.0,
+            phase: 0,
+            key: 0,
+            modifiers: 0,
+            repeat: false,
+            character: 0,
+        }
+    }
+
+    #[test]
+    fn a_host_from_c() {
+        // `setup` is optional: a body alone is enough.
+        unsafe {
+            let host = veka_host_new(std::ptr::null_mut(), None, Some(body), std::ptr::null_mut());
+            if host.is_null() {
+                // No GPU on this machine.
+                return;
+            }
+            assert_eq!(veka_host_resize(host, 400.0, 300.0, 1.0), 0);
+            let (mut w, mut h) = (0u32, 0u32);
+            assert_eq!(veka_host_pixel_size(host, &mut w, &mut h), 0);
+            assert_eq!((w, h), (400, 300));
+            let mut pixels = vec![0u8; (w * h * 4) as usize];
+            // The buffer must be big enough.
+            assert_eq!(
+                veka_host_render_rgba(
+                    host,
+                    0.0,
+                    pixels.as_mut_ptr(),
+                    16,
+                    std::ptr::null_mut(),
+                    std::ptr::null_mut()
+                ),
+                -1
+            );
+            assert_eq!(
+                veka_host_render_rgba(host, 0.0, pixels.as_mut_ptr(), pixels.len(), &mut w, &mut h),
+                1
+            );
+            // At rest: nothing to draw.
+            assert_eq!(veka_host_needs_frame(host), 0);
+            assert_eq!(
+                veka_host_render_rgba(host, 1.0, pixels.as_mut_ptr(), pixels.len(), &mut w, &mut h),
+                0
+            );
+            // The zone knows where it is: to the right of the 100-point button.
+            let z = ZONE.with(|z| z.get());
+            assert_eq!(z[2], 200.0);
+            let (bx, by) = (z[0] - 50.0, z[1] + 100.0);
+            let mut e = event(VekaHostEventKind::PointerMoved, bx, by);
+            assert_eq!(veka_host_event(host, &e), VEKA_TAKEN_POINTER);
+            e = event(VekaHostEventKind::PointerMoved, z[0] + 100.0, z[1] + 100.0);
+            assert_eq!(veka_host_event(host, &e), 0);
+            e = event(VekaHostEventKind::PointerDown, bx, by);
+            assert_eq!(veka_host_event(host, &e), VEKA_TAKEN_POINTER);
+            e = event(VekaHostEventKind::PointerUp, bx, by);
+            assert_eq!(veka_host_event(host, &e), VEKA_TAKEN_POINTER);
+            assert_eq!(CLICS.with(|c| c.get()), 1);
+            assert_eq!(veka_host_wants(host) & VEKA_TAKEN_KEYBOARD, 0);
+            assert_eq!(veka_host_cursor(host), VekaCursor::Arrow);
+            veka_host_free(host);
+        }
+    }
+}

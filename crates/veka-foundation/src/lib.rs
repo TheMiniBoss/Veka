@@ -5,12 +5,14 @@
 //! Ce module ne dépend d'aucune API système : il compile partout, y compris en WebAssembly.
 
 mod color;
+mod cursor;
 mod geometry;
 mod key;
 mod time;
 mod window;
 
 pub use color::{Color, ColorScheme, linear_to_srgb, srgb_to_linear};
+pub use cursor::Cursor;
 pub use geometry::{Insets, Point, Rect, Size, Transform2D, Vector};
 pub use key::{Key, Modifiers, ScrollPhase};
 pub use time::Instant;
