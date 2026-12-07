@@ -137,6 +137,8 @@ pub struct Surface {
     clock: bool,
     /// Le pointeur, s'il est dans la fenêtre (lumière des verres `interactive`).
     pointer: Option<Point>,
+    /// The first frame's time: the materials' wave field counts from it (small values keep f32 precise).
+    waves_epoch: Option<f64>,
     /// Le mode du système, et celui que les vues demandent pour la fenêtre (`.preferred_color_scheme`).
     system_scheme: ColorScheme,
     preferred_scheme: Option<ColorScheme>,
@@ -193,6 +195,7 @@ impl Surface {
             change_keys: Default::default(),
             clock: false,
             pointer: None,
+            waves_epoch: None,
             system_scheme: ColorScheme::default(),
             preferred_scheme: None,
             preferred_changed: false,
@@ -376,7 +379,10 @@ impl Surface {
 
     /// Vrai tant qu'une animation tourne : l'hôte doit alors redessiner à chaque image.
     pub fn is_animating(&self) -> bool {
-        !self.tree.anims.is_empty() || crate::timeline::has_playing(self.id) || !self.moving.is_empty()
+        !self.tree.anims.is_empty()
+            || crate::timeline::has_playing(self.id)
+            || !self.moving.is_empty()
+            || self.list.waves.animated
     }
 
     /// Comme [`frame`](Self::frame), à l'heure `now` (celle de la plateforme) : les animations
@@ -461,6 +467,9 @@ impl Surface {
             self.needs_paint = false;
         }
         self.list.pointer = self.pointer;
+        // The materials' wave field moves on its own: only its time changes, the tree is not repainted.
+        let epoch = *self.waves_epoch.get_or_insert(now);
+        self.list.waves.time = (now - epoch) as f32;
         for a in self.finished_animations() {
             a.call();
         }

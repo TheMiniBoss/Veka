@@ -8,6 +8,7 @@
 mod blend;
 mod draw_list;
 mod image;
+mod material;
 mod paint;
 mod shape;
 
@@ -17,6 +18,7 @@ pub use draw_list::{
     GlyphRun, ImageFilter, MAX_GLASS_SHAPES, Segment,
 };
 pub use image::Image;
+pub use material::{AbstractWavesMaterial, MaterialEffect, MaterialKind, WaveField};
 pub use paint::Paint;
 pub use shape::{CornerRadii, Shape};
 pub use veka_foundation as foundation;

@@ -62,6 +62,40 @@ const GLASS_ATTRS: [wgpu::VertexAttribute; 9] = wgpu::vertex_attr_array![
     4 => Float32x4, 5 => Float32x4, 6 => Float32x4, 7 => Float32x4, 8 => Float32x4
 ];
 
+/// An Abstract Waves surface to compose (its shapes are in [`GlassShapeGpu`], like a glass).
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Pod, Zeroable)]
+pub(crate) struct WavesInstance {
+    /// Box of all shapes, local frame.
+    pub rect: [f32; 4],
+    pub xform: [f32; 4],
+    /// tx, ty, first shape, shape count.
+    pub extra: [f32; 4],
+    pub region: [f32; 4],
+    /// Amplitude, wave size (pt), intensity, opacity.
+    pub m1: [f32; 4],
+    /// Refraction, dispersion, chroma, magnification.
+    pub m2: [f32; 4],
+    /// Highlight, fusion (local frame), light, reduced quality.
+    pub m3: [f32; 4],
+    /// Scale (px per window pt), field time, strain, blur level.
+    pub m4: [f32; 4],
+    /// The spectrum, encoded sRGB.
+    pub ca: [f32; 4],
+    pub cb: [f32; 4],
+    pub cc: [f32; 4],
+    /// Pointer (pt), pressure, window width (pt).
+    pub f1: [f32; 4],
+    /// Pulse origin (pt), pulse age (s).
+    pub f2: [f32; 4],
+}
+
+const WAVES_ATTRS: [wgpu::VertexAttribute; 13] = wgpu::vertex_attr_array![
+    0 => Float32x4, 1 => Float32x4, 2 => Float32x4, 3 => Float32x4,
+    4 => Float32x4, 5 => Float32x4, 6 => Float32x4, 7 => Float32x4,
+    8 => Float32x4, 9 => Float32x4, 10 => Float32x4, 11 => Float32x4, 12 => Float32x4
+];
+
 /// Une forme d'un verre, lue par le shader dans un tampon de stockage.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
@@ -134,6 +168,8 @@ pub(crate) struct Backdrop {
     gauss_pipeline: wgpu::RenderPipeline,
     pub effect_pipeline: wgpu::RenderPipeline,
     pub glass_pipeline: wgpu::RenderPipeline,
+    pub waves_pipeline: wgpu::RenderPipeline,
+    pub waves_buf: Option<wgpu::Buffer>,
     shapes_layout: wgpu::BindGroupLayout,
     shapes: Option<(wgpu::Buffer, wgpu::BindGroup)>,
     pub glass_buf: Option<wgpu::Buffer>,
@@ -157,7 +193,15 @@ impl Backdrop {
         });
         let effect_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("veka effets"),
-            source: wgpu::ShaderSource::Wgsl(include_str!("backdrop_effect.wgsl").into()),
+            // The materials (`waves.wgsl`) share the composition code of the glass.
+            source: wgpu::ShaderSource::Wgsl(
+                concat!(
+                    include_str!("backdrop_effect.wgsl"),
+                    "\n",
+                    include_str!("waves.wgsl")
+                )
+                .into(),
+            ),
         });
         let texture_entry = |binding| wgpu::BindGroupLayoutEntry {
             binding,
@@ -240,6 +284,20 @@ impl Backdrop {
             format,
             Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
         );
+        let waves_pipeline = crate::painter::pipeline(
+            device,
+            &effect_module,
+            &glass_pl,
+            "waves_vs",
+            "waves_fs",
+            &[Some(wgpu::VertexBufferLayout {
+                array_stride: std::mem::size_of::<WavesInstance>() as u64,
+                step_mode: wgpu::VertexStepMode::Instance,
+                attributes: &WAVES_ATTRS,
+            })],
+            format,
+            Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
+        );
         let pass_pipeline =
             |fs| crate::painter::pipeline(device, &pass_module, &pass_pl, "full_vs", fs, &[], format, None);
         let down_pipeline = pass_pipeline("down_fs");
@@ -273,6 +331,8 @@ impl Backdrop {
             gauss_pipeline,
             effect_pipeline,
             glass_pipeline,
+            waves_pipeline,
+            waves_buf: None,
             shapes_layout,
             shapes: None,
             glass_buf: None,

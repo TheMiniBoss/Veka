@@ -1,0 +1,136 @@
+// Abstract Waves (Veka Material System), laid out like its reference, the Flow 6.0 prototype
+// (`Flow-Studio-v6.0.html`): a sidebar with its active item, a bell, a list of projects, and a
+// "Controls" panel fused with its orb. Open the panel: its slider changes the amplitude of the waves; the
+// track and the thumb refract the panel under them. `cargo run --example vk -- abstract_waves`.
+
+view AbstractWaves {
+    @State var open = false
+    @State var amplitude: Float = 65
+    @State var light = false
+    @State var moving = true
+
+    ZStack {
+        Rectangle()
+            .fill(light ? #E9E9EE : #18191E)
+        VStack(spacing: 0) {
+            Header()
+            HStack(spacing: 0) {
+                Sidebar()
+                Workspace()
+            }
+        }
+        VStack {
+            Spacer()
+            HStack(spacing: open ? -12 : 10) {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text(open ? "Controls  −" : "Controls  +")
+                        .font(.headline)
+                        .onTapGesture {
+                            withAnimation(.spring(0.45, 0.8)) {
+                                open.toggle()
+                            }
+                        }
+                    if open {
+                        Text("SPECTRAL MATERIAL")
+                            .font(.caption)
+                            .foregroundColor(.Gray)
+                        Text("Amplitude \(Int(amplitude))%")
+                        Slider(value: $amplitude, in: 0...100)
+                        Toggle("Motion", isOn: $moving)
+                        Toggle("Light environment", isOn: $light)
+                    }
+                }
+                .padding(15)
+                .frame(open ? 272 : 172, open ? 245 : 50, alignment: .leading)
+                .material(.abstractWaves(cornerRadius: 24))
+                Text("+")
+                    .frame(44, 44)
+                    .material(.abstractWaves(shape: .circle))
+            }
+            .materialGroup(.abstractWaves(amplitude: amplitude / 100, speed: moving ? 1 : 0, intensity: open ? 0.68 : 1), smoothness: 18)
+            .padding(vertical: 49)
+        }
+    }
+    .preferredColorScheme(light ? .light : .dark)
+}
+
+view Header {
+    HStack(spacing: 8) {
+        Text("Flow Studio")
+            .font(.headline)
+        Spacer()
+        Text("OPTICAL GPU")
+            .font(.caption)
+            .foregroundColor(.Gray)
+        Text("!")
+            .frame(37, 37)
+            .material(.abstractWaves(intensity: 0.83, cornerRadius: 15))
+    }
+    .padding(horizontal: 15, vertical: 12)
+}
+
+view Sidebar {
+    @State var page = 0
+
+    VStack(alignment: .leading, spacing: 6) {
+        Text("WORKSPACE")
+            .font(.caption)
+            .foregroundColor(.Gray)
+        ForEach(0..<4) { i in
+            Text(i == 0 ? "Home" : i == 1 ? "Projects" : i == 2 ? "Materials" : "Settings")
+                .padding(horizontal: 12)
+                .frame(121, 37, alignment: .leading)
+                .material(.abstractWaves(intensity: 0.44, opacity: page == i ? 1 : 0, cornerRadius: 10))
+                .onTapGesture {
+                    withAnimation(.smooth) {
+                        page = i
+                    }
+                }
+        }
+        Spacer()
+    }
+    .padding(9)
+    .frame(width: 139)
+}
+
+view Workspace {
+    VStack(alignment: .leading, spacing: 6) {
+        Text("Overview")
+            .font(.largeTitle)
+        Text("Your creative space.")
+            .font(.footnote)
+            .foregroundColor(.Gray)
+        ZStack {
+            RoundedRectangle(12)
+                .fill(.Gray)
+                .opacity(0.12)
+            HStack(spacing: 3) {
+                ForEach(0..<40) { i in
+                    Capsule()
+                        .fill(.Gray)
+                        .frame(1, 60 + (i % 7) * 6)
+                }
+            }
+        }
+        .frame(height: 101)
+        Text("RECENT")
+            .font(.caption)
+            .foregroundColor(.Gray)
+        ForEach(["Abstract Waves", "Spectral Glass", "Fluid Motion", "Optical Field"]) { name in
+            ZStack {
+                RoundedRectangle(9)
+                    .fill(.Gray)
+                    .opacity(0.08)
+                HStack {
+                    Text(name)
+                    Spacer()
+                    Text("···")
+                }
+                .padding(12)
+            }
+            .frame(height: 43)
+        }
+        Spacer()
+    }
+    .padding(10)
+}

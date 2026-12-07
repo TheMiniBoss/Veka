@@ -27,9 +27,10 @@ fn main() {
         "images" => ("Images", Size::new(760.0, 360.0)),
         "menus" => ("Menus", Size::new(560.0, 360.0)),
         "fichiers" => ("Fichiers", Size::new(640.0, 560.0)),
+        "abstract_waves" => ("AbstractWaves", Size::new(760.0, 565.0)),
         _ => {
             eprintln!(
-                "Veka : exemple inconnu `{nom}` (compteur, colora, anima, feux, verre, fusion, clavier, formulaire, liste, milliers, contacts, controles, atelier, fenetres, panneaux, menus, feuilles, images)"
+                "Veka : exemple inconnu `{nom}` (compteur, colora, anima, feux, verre, fusion, clavier, formulaire, liste, milliers, contacts, controles, atelier, fenetres, panneaux, menus, feuilles, images, abstract_waves)"
             );
             std::process::exit(2);
         }
