@@ -42,8 +42,30 @@ pub fn version() -> String {
         .unwrap_or_else(|| "0.0.0".into())
 }
 
+/// Le build `AAMMJJ.N` donné par le workflow des Releases (`VEKA_BUILD`), absent en local.
+pub fn release_build() -> Option<String> {
+    std::env::var("VEKA_BUILD").ok().filter(|b| !b.is_empty())
+}
+
+/// La version dans les noms de fichiers : `0.1.0-261207.1`, ou `0.1.0` sans build.
+pub fn file_version() -> String {
+    match release_build() {
+        Some(b) => format!("{}-{b}", version()),
+        None => version(),
+    }
+}
+
+/// `v0.1 (261207.1)` : comme `veka::version::display_of` (le `.0` final est omis).
+pub fn display_version(version: &str, build: Option<&str>) -> String {
+    let short = version
+        .strip_suffix(".0")
+        .filter(|v| v.contains('.'))
+        .unwrap_or(version);
+    format!("v{short} ({})", build.unwrap_or("dev"))
+}
+
 /// `Info.plist` : l'app, son icône, et le type de document « Projet Veka » (un paquet `.veka`).
-pub fn info_plist(version: &str) -> String {
+pub fn info_plist(version: &str, build: &str) -> String {
     format!(
         r#"<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -73,7 +95,7 @@ pub fn info_plist(version: &str) -> String {
 	<key>CFBundleShortVersionString</key>
 	<string>{version}</string>
 	<key>CFBundleVersion</key>
-	<string>{version}</string>
+	<string>{build}</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>LSMinimumSystemVersion</key>
@@ -159,8 +181,9 @@ mod tests {
 
     #[test]
     fn le_plist_declare_le_paquet_veka() {
-        let p = info_plist("1.2.3");
+        let p = info_plist("1.2.3", "261207.2");
         assert!(p.contains("<string>1.2.3</string>"));
+        assert!(p.contains("<string>261207.2</string>"));
         assert!(p.contains("<string>veka</string>"));
         assert!(p.contains("com.apple.package"));
         assert!(p.contains("<key>LSTypeIsPackage</key>\n\t\t\t<true/>"));

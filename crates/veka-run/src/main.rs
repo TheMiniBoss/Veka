@@ -29,7 +29,7 @@ fn main() {
             }
         },
         Command::Help => println!("{HELP}"),
-        Command::Version => println!("veka {}", env!("CARGO_PKG_VERSION")),
+        Command::Version => println!("veka {}", veka::version::display()),
     }
 }
 
