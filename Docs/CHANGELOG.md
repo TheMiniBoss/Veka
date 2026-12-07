@@ -2,6 +2,17 @@
 
 Le plus récent en premier.
 
+## Host mode (step 12, PR 2): the host's GPU
+- Veka draws with the host's GPU into the host's texture, without copy: `veka_gpu_from_vulkan` (the host's
+  device and queue), `veka_gpu_from_metal` (the host's device and queue), `veka_gpu_from_d3d12` (Veka's own device
+  on the host's GPU, textures by NT shared handles: wgpu cannot take over a D3D12 device). `VekaHostTarget` and
+  `veka_host_render`, over what the target holds (`keep`) or cleared.
+- The host's textures in Veka: `veka_texture_from_native`, `veka_image_texture`, `veka_image_texture_region`
+  (atlas, flip with `u0 > u1`), `veka_texture_changed`, `veka_texture_free`. Rust: `Host::add_texture`,
+  `.image_region(…)`.
+- Tests on the GPU: the target drawn like the pixel fallback, drawing over the game, a host texture whole and
+  flipped, Veka on a Vulkan device it did not create (and Metal on the macOS CI, D3D12 on the Windows CI).
+
 ## Host mode (step 12, PR 1)
 - Veka inside the window of another program: `veka::app::host::Host` (Rust) and `veka_host_*` (C). The host keeps
   its window and its loop, gives the size, the events and the time; Veka says what it took (`VEKA_TAKEN_POINTER`,

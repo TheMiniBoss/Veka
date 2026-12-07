@@ -23,5 +23,8 @@ veka-app.workspace = true
 [dev-dependencies]
 veka-graphics.workspace = true
 
+[target.'cfg(all(not(target_vendor = "apple"), not(target_arch = "wasm32")))'.dependencies]
+ash = "0.38"
+
 [lints]
 workspace = true

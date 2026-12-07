@@ -36,6 +36,7 @@ pub fn Image(image: ImageData) -> Element {
             image,
             resizable: false,
             mode: None,
+            region: Rect::new(0.0, 0.0, 1.0, 1.0),
         },
         Vec::new(),
     )
@@ -49,11 +50,22 @@ pub struct ImagePrim {
     pub resizable: bool,
     /// Les proportions : `None` étire l'image.
     pub mode: Option<ContentMode>,
+    /// The part of the image shown, in texture coordinates (0 to 1). A negative width or height flips
+    /// the image (`.region(u0, v0, u1, v1)` with `u0 > u1` or `v0 > v1`).
+    pub region: Rect,
 }
 
 impl ImagePrim {
     fn intrinsic(&self) -> Size {
-        Size::new(self.image.width as f32, self.image.height as f32)
+        Size::new(
+            self.image.width as f32 * self.region.width().abs(),
+            self.image.height as f32 * self.region.height().abs(),
+        )
+    }
+
+    fn aspect(&self) -> f32 {
+        let i = self.intrinsic();
+        if i.height > 0.0 { i.width / i.height } else { 1.0 }
     }
 
     /// La taille d'une image qui garde ses proportions dans `p`.
@@ -71,8 +83,8 @@ impl ImagePrim {
                 }
                 ContentMode::Fill => Size::new(w, h),
             },
-            (Some(w), None) => Size::new(w, w / self.image.aspect()),
-            (None, Some(h)) => Size::new(h * self.image.aspect(), h),
+            (Some(w), None) => Size::new(w, w / self.aspect()),
+            (None, Some(h)) => Size::new(h * self.aspect(), h),
             (None, None) => i,
         }
     }
@@ -105,27 +117,26 @@ impl Primitive for ImagePrim {
             (false, _) => (rect.centered(self.intrinsic()), whole),
             (true, None) => (rect, whole),
             (true, Some(ContentMode::Fit)) => {
-                let k =
-                    (rect.width() / self.image.width as f32).min(rect.height() / self.image.height as f32);
-                (
-                    rect.centered(Size::new(
-                        self.image.width as f32 * k,
-                        self.image.height as f32 * k,
-                    )),
-                    whole,
-                )
+                let i = self.intrinsic();
+                let k = (rect.width() / i.width).min(rect.height() / i.height);
+                (rect.centered(Size::new(i.width * k, i.height * k)), whole)
             }
             (true, Some(ContentMode::Fill)) => {
                 // La partie de l'image qui remplit le rectangle, au centre.
-                let k =
-                    (rect.width() / self.image.width as f32).max(rect.height() / self.image.height as f32);
-                let (vw, vh) = (
-                    rect.width() / k / self.image.width as f32,
-                    rect.height() / k / self.image.height as f32,
-                );
+                let i = self.intrinsic();
+                let k = (rect.width() / i.width).max(rect.height() / i.height);
+                let (vw, vh) = (rect.width() / k / i.width, rect.height() / k / i.height);
                 (rect, Rect::new((1.0 - vw) * 0.5, (1.0 - vh) * 0.5, vw, vh))
             }
         };
+        // `source` is in the region's coordinates: back to the whole texture's.
+        let r = self.region;
+        let source = Rect::new(
+            r.x() + source.x() * r.width(),
+            r.y() + source.y() * r.height(),
+            source.width() * r.width(),
+            source.height() * r.height(),
+        );
         cx.list().image(&self.image, dest, source, 1.0);
     }
 }
@@ -136,6 +147,16 @@ impl Element {
     pub fn resizable(self) -> Element {
         self.map_primitive(|p: ImagePrim| ImagePrim { resizable: true, ..p })
             .unwrap_or_else(|e| e)
+    }
+
+    /// Shows only a part of the image, in texture coordinates from 0 to 1 (a sprite of an atlas).
+    /// `u0 > u1` or `v0 > v1` flips the image (OpenGL renders are upside down).
+    pub fn image_region(self, u0: f32, v0: f32, u1: f32, v1: f32) -> Element {
+        self.map_primitive(move |p: ImagePrim| ImagePrim {
+            region: Rect::new(u0, v0, u1 - u0, v1 - v0),
+            ..p
+        })
+        .unwrap_or_else(|e| e)
     }
 
     /// Garde les proportions de l'image dans la place proposée, comme `.aspectRatio(contentMode:)`.

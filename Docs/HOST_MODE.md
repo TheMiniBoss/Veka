@@ -4,8 +4,7 @@ Veka inside the window of another program (a game engine, Unreal, Unity, a custo
 window, its loop and its GPU. Each frame it gives Veka the size, the events and the time; Veka says what it took
 and draws.
 
-Status: step 12, PR 1 (the host and the pixel fallback). The host's own GPU (D3D12, Vulkan, Metal, OpenGL), the
-host's textures and the SFML adapter come in the next PRs.
+Status: step 12, PR 2 (the host's GPU and textures). OpenGL and the SFML adapter come in PR 3.
 
 ## The loop (C)
 
@@ -60,7 +59,46 @@ its own scene. The pixels are RGBA, 8 bits, sRGB, rows from the top (`veka_host_
 `veka_host_free` is synchronous. When it returns, no callback of yours runs again and this host's GPU resources
 are released. A new host can be created at once on the same window (hot reload). Keep your own `veka.dll` loaded.
 
-## OpenGL (checked in this PR)
+## On the host's GPU
+
+Veka draws with the host's own GPU and into the host's texture, without copy:
+
+| Host | GPU | Target and textures (`handle`) |
+|---|---|---|
+| Vulkan (Windows, Linux) | `veka_gpu_from_vulkan(&VekaVulkanDevice)`: Veka uses the host's instance, device and queue | `VkImage` |
+| Metal (macOS) | `veka_gpu_from_metal(device, queue)`: the host's `MTLDevice` and `MTLCommandQueue` | `id<MTLTexture>` |
+| D3D12 (Windows) | `veka_gpu_from_d3d12(device)`: wgpu cannot take over a D3D12 device, so Veka opens its own on the host's adapter (same GPU) | NT shared handle (`CreateSharedHandle`, `D3D12_HEAP_FLAG_SHARED`) |
+
+```c
+VekaGpu  *gpu  = veka_gpu_from_vulkan(&vk);            // or _metal, _d3d12
+VekaHost *host = veka_host_new(gpu, setup, body, user);
+VekaTexture *viewport = veka_texture_from_native(host, game_image, 1280, 720, VEKA_TEXTURE_FORMAT_RGBA8_UNORM_SRGB);
+// in body: veka_image_texture(viewport) or veka_image_texture_region(viewport, 0, 1, 1, 0) (flipped)
+while (running) {
+    game_render();                                      // into game_image and the back buffer
+    veka_texture_changed(viewport);
+    VekaHostTarget target = { .handle = back_buffer, .width = w, .height = h,
+                              .format = VEKA_TEXTURE_FORMAT_BGRA8_UNORM_SRGB, .keep = true };
+    veka_host_render(host, now, &target);               // the interface over the game
+}
+veka_texture_free(viewport);
+veka_host_free(host);
+```
+
+- `keep = true`: Veka draws over what the target holds, on every call (the host repaints it each frame); the
+  views are only laid out again when something changed. `keep = false`: Veka clears the target and draws only
+  when something changed.
+- States of the host's textures: Vulkan, a target in `COLOR_ATTACHMENT_OPTIMAL` and a shown texture in
+  `SHADER_READ_ONLY_OPTIMAL` when given, left so. D3D12: the host finishes its GPU work on a shared texture before
+  `veka_host_render`; Veka waits for its own before returning. Metal: same queue, nothing to do.
+- Vulkan: the host's device must have the extensions Veka needs (`Gpu::vulkan_required_device_extensions` in
+  Rust; with no optional feature they are the ones of a plain wgpu device).
+- `veka_image_texture_region(texture, u0, v0, u1, v1)`: a part of the texture (a sprite of an atlas);
+  `u0 > u1` or `v0 > v1` flips it. Rust: `Image(image).image_region(u0, v0, u1, v1)` (before `.frame`).
+- Rust: `Gpu::from_vulkan`, `Gpu::from_metal`, `Gpu::from_d3d12`, `Gpu::texture_from_native`, `Host::render`,
+  `Host::add_texture`, `Host::texture_changed`, `Host::remove_texture`.
+
+## OpenGL (checked in PR 1)
 
 The wgpu OpenGL backend draws all our shaders (SDF shapes, glass, blur, blend modes, text, images):
 `crates/veka-render-wgpu/tests/opengl.rs` renders the `verre` example on the OpenGL backend and on the native one

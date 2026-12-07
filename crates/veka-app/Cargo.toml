@@ -14,12 +14,19 @@ veka-system.workspace = true
 veka-platform.workspace = true
 veka-render.workspace = true
 veka-render-wgpu.workspace = true
+wgpu.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 veka-platform-windows.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
 veka-platform-macos.workspace = true
+
+[dev-dependencies]
+pollster.workspace = true
+
+[target.'cfg(windows)'.dev-dependencies]
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Graphics_Direct3D12", "Win32_Graphics_Dxgi", "Win32_Graphics_Dxgi_Common", "Win32_Security"] }
 
 [lints]
 workspace = true

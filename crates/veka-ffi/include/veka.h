@@ -281,6 +281,15 @@ typedef enum VekaCursor {
   VEKA_CURSOR_NOT_ALLOWED,
 } VekaCursor;
 
+// The pixel format of a host texture.
+typedef enum VekaTextureFormat {
+  VEKA_TEXTURE_FORMAT_RGBA8_UNORM,
+  VEKA_TEXTURE_FORMAT_RGBA8_UNORM_SRGB,
+  VEKA_TEXTURE_FORMAT_BGRA8_UNORM,
+  VEKA_TEXTURE_FORMAT_BGRA8_UNORM_SRGB,
+  VEKA_TEXTURE_FORMAT_RGBA16_FLOAT,
+} VekaTextureFormat;
+
 // Le langage d'un code coloré (`veka_code_highlighting`).
 typedef enum VekaCodeSyntax {
   // Pas de coloration.
@@ -365,6 +374,10 @@ typedef struct VekaPaint VekaPaint;
 
 // Un état. Opaque : c'est une poignée, pas un pointeur à libérer.
 typedef struct VekaState VekaState;
+
+// A texture of the host shown by Veka (a game viewport, a sprite atlas). Opaque; free it with
+// `veka_texture_free`, before its host.
+typedef struct VekaTexture VekaTexture;
 
 // Un thème Colora. Opaque.
 typedef struct VekaTheme VekaTheme;
@@ -545,6 +558,38 @@ typedef struct VekaHostEvent {
 
 // The function of `veka_host_passthrough`: the zone's rectangle in points, in the Veka area.
 typedef void (*VekaZoneFn)(float x, float y, float width, float height, void *user);
+
+// The host's Vulkan objects (see `veka_gpu_from_vulkan`).
+typedef struct VekaVulkanDevice {
+  // `vkGetInstanceProcAddr` of the host's loader.
+  void *get_instance_proc_addr;
+  // `VkInstance`, created with `api_version` and the `instance_extensions` (names, `count` of them).
+  void *instance;
+  uint32_t api_version;
+  const char *const *instance_extensions;
+  size_t instance_extension_count;
+  // `VkPhysicalDevice` and `VkDevice`, created with the `device_extensions`.
+  void *physical_device;
+  void *device;
+  const char *const *device_extensions;
+  size_t device_extension_count;
+  uint32_t queue_family_index;
+  uint32_t queue_index;
+} VekaVulkanDevice;
+
+// Where `veka_host_render` draws: a texture of the host, on the GPU the host was made with.
+typedef struct VekaHostTarget {
+  // Vulkan: the `VkImage` (in `COLOR_ATTACHMENT_OPTIMAL` layout, left so). D3D12: the NT shared
+  // handle of a texture made with `ALLOW_RENDER_TARGET`. Metal: the `id<MTLTexture>` (usage
+  // `RenderTarget`).
+  uint64_t handle;
+  uint32_t width;
+  uint32_t height;
+  enum VekaTextureFormat format;
+  // `true`: Veka draws over what the texture holds (the interface over the game), on every call.
+  // `false`: Veka clears it first, and does not draw at all at rest.
+  bool keep;
+} VekaHostTarget;
 
 // Construit la ligne `index` d'un `veka_for_each`. Renvoie un élément (consommé par Veka).
 typedef struct VekaElement *(*VekaRowFn)(struct VekaContext *cx, size_t index, void *user);
@@ -1196,6 +1241,55 @@ void veka_host_free(struct VekaHost *host);
 struct VekaElement *veka_host_passthrough(struct VekaElement *element,
                                           VekaZoneFn callback,
                                           void *user);
+
+// Veka on the host's Vulkan device: it submits to the host's queue and never destroys these objects,
+// which must outlive the GPU and every host made with it. NULL on error (`veka_last_error`). Give it to
+// `veka_host_new`, or free it with `veka_gpu_free`. Not available on macOS.
+struct VekaGpu *veka_gpu_from_vulkan(const struct VekaVulkanDevice *device);
+
+// Veka on the host's Metal device and command queue (`id<MTLDevice>`, `id<MTLCommandQueue>`), which it
+// retains. NULL on error (`veka_last_error`). macOS only.
+struct VekaGpu *veka_gpu_from_metal(void *device,
+                                    void *queue);
+
+// Veka on the same GPU as the host's `ID3D12Device` (Windows). wgpu cannot take over a D3D12 device:
+// Veka opens its own on the host's adapter, and textures go between the two by NT shared handles
+// (`CreateSharedHandle` on resources made with `D3D12_HEAP_FLAG_SHARED`), without copy. The host
+// finishes its GPU work on a shared texture before `veka_host_render`; Veka finishes its own before
+// returning. NULL on error.
+struct VekaGpu *veka_gpu_from_d3d12(void *device);
+
+// Advances the animations to `now` (the host's time, in seconds) and draws into the host's texture.
+// Returns 1 if Veka drew, 0 if not (`keep` false and nothing changed), -1 on error.
+int32_t veka_host_render(struct VekaHost *host, double now, const struct VekaHostTarget *target);
+
+// Makes a texture of the host (Vulkan: a `VkImage` in `SHADER_READ_ONLY_OPTIMAL` layout, made with
+// `SAMPLED`; D3D12: the NT shared handle of a texture; Metal: an `id<MTLTexture>` with `ShaderRead`) known to `host`, without copy. The host keeps
+// it alive until `veka_texture_free`. NULL on error.
+struct VekaTexture *veka_texture_from_native(struct VekaHost *host,
+                                             uint64_t handle,
+                                             uint32_t width,
+                                             uint32_t height,
+                                             enum VekaTextureFormat format);
+
+// An image view that shows the host's texture. Same modifiers as other images (`"resizable"`,
+// `"aspectRatio"`…).
+struct VekaElement *veka_image_texture(const struct VekaTexture *texture);
+
+// A part of the host's texture, in texture coordinates from 0 to 1 (a sprite of an atlas). `u0 > u1`
+// or `v0 > v1` flips it (OpenGL renders are upside down).
+struct VekaElement *veka_image_texture_region(const struct VekaTexture *texture,
+                                              float u0,
+                                              float v0,
+                                              float u1,
+                                              float v1);
+
+// The host changed what the texture holds (a game viewport, each frame): Veka draws again.
+void veka_texture_changed(const struct VekaTexture *texture);
+
+// Forgets the host's texture (the views showing it draw nothing). Only Veka's handle is freed: the
+// texture stays the host's. Call it before `veka_host_free`.
+void veka_texture_free(struct VekaTexture *texture);
 
 // Crée un état texte (la première fois) ou retrouve le même (les fois suivantes).
 struct VekaState *veka_state_new_string(struct VekaContext *_cx, const char *initial);

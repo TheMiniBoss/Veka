@@ -13,6 +13,9 @@ pub struct Image {
     pub width: u32,
     pub height: u32,
     pub pixels: Arc<[u8]>,
+    /// A texture the host owns (host mode): no pixels here, the renderer gets the texture by `id`
+    /// (`Painter::set_texture`). Nothing is drawn while the renderer does not know it.
+    pub external: bool,
 }
 
 impl std::fmt::Debug for Image {
@@ -50,6 +53,7 @@ impl Image {
             width,
             height,
             pixels: pixels.into(),
+            external: false,
         })
     }
 
@@ -61,6 +65,17 @@ impl Image {
             decode_jpeg(bytes)
         } else {
             Err("format d'image inconnu (PNG et JPEG seulement)".into())
+        }
+    }
+
+    /// A texture of the host, `width` × `height` pixels, known to the renderer by the returned `id`.
+    pub fn external(width: u32, height: u32) -> Image {
+        Image {
+            id: NEXT_ID.fetch_add(1, Ordering::Relaxed),
+            width: width.max(1),
+            height: height.max(1),
+            pixels: Arc::from(Vec::new()),
+            external: true,
         }
     }
 

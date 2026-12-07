@@ -35,6 +35,8 @@ pub struct VekaGpu {
 /// Veka inside a host. Opaque.
 pub struct VekaHost {
     host: Host,
+    /// The last target of `veka_host_render`, wrapped once.
+    target: Option<((u64, u32, u32, VekaTextureFormat), veka_app::host::Texture)>,
 }
 
 /// Opens the system's default GPU (a software one if there is none). Free it with `veka_gpu_free`, or
@@ -210,7 +212,7 @@ fn new_host(gpu: *mut VekaGpu, view: impl Fn() -> Element + 'static) -> Result<*
         unsafe { Box::from_raw(gpu) }.gpu
     };
     let host = Host::new(gpu, veka_ui::component(view));
-    Ok(Box::into_raw(Box::new(VekaHost { host })))
+    Ok(Box::into_raw(Box::new(VekaHost { host, target: None })))
 }
 
 /// Creates a host with a view built like a window's (`setup` then `body`, called again when a state
@@ -432,4 +434,292 @@ pub unsafe extern "C" fn veka_host_passthrough(
             unsafe { callback(r.x(), r.y(), r.width(), r.height(), user as *mut c_void) }
         })))
     })
+}
+
+// --- The host's GPU (step 12, PR 2) ----------------------------------------------------------------
+
+/// The pixel format of a host texture.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VekaTextureFormat {
+    Rgba8Unorm,
+    Rgba8UnormSrgb,
+    Bgra8Unorm,
+    Bgra8UnormSrgb,
+    Rgba16Float,
+}
+
+impl VekaTextureFormat {
+    fn host(self) -> veka_app::host::HostFormat {
+        use veka_app::host::HostFormat as F;
+        match self {
+            VekaTextureFormat::Rgba8Unorm => F::Rgba8Unorm,
+            VekaTextureFormat::Rgba8UnormSrgb => F::Rgba8UnormSrgb,
+            VekaTextureFormat::Bgra8Unorm => F::Bgra8Unorm,
+            VekaTextureFormat::Bgra8UnormSrgb => F::Bgra8UnormSrgb,
+            VekaTextureFormat::Rgba16Float => F::Rgba16Float,
+        }
+    }
+}
+
+/// The host's Vulkan objects (see `veka_gpu_from_vulkan`).
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct VekaVulkanDevice {
+    /// `vkGetInstanceProcAddr` of the host's loader.
+    pub get_instance_proc_addr: *mut c_void,
+    /// `VkInstance`, created with `api_version` and the `instance_extensions` (names, `count` of them).
+    pub instance: *mut c_void,
+    pub api_version: u32,
+    pub instance_extensions: *const *const std::ffi::c_char,
+    pub instance_extension_count: usize,
+    /// `VkPhysicalDevice` and `VkDevice`, created with the `device_extensions`.
+    pub physical_device: *mut c_void,
+    pub device: *mut c_void,
+    pub device_extensions: *const *const std::ffi::c_char,
+    pub device_extension_count: usize,
+    pub queue_family_index: u32,
+    pub queue_index: u32,
+}
+
+#[cfg(all(not(target_vendor = "apple"), not(target_arch = "wasm32")))]
+unsafe fn names(list: *const *const std::ffi::c_char, count: usize) -> Vec<&'static std::ffi::CStr> {
+    if list.is_null() {
+        return Vec::new();
+    }
+    // SAFETY: `count` C strings (contract of the API). They are copied and leaked once: a GPU lives
+    // for the whole program in practice, and wgpu wants `'static` names.
+    (0..count)
+        .filter_map(|i| unsafe { list.add(i).read().as_ref() })
+        .map(|p| {
+            let s = unsafe { std::ffi::CStr::from_ptr(p) }.to_owned();
+            &*Box::leak(s.into_boxed_c_str())
+        })
+        .collect()
+}
+
+/// Veka on the host's Vulkan device: it submits to the host's queue and never destroys these objects,
+/// which must outlive the GPU and every host made with it. NULL on error (`veka_last_error`). Give it to
+/// `veka_host_new`, or free it with `veka_gpu_free`. Not available on macOS.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_gpu_from_vulkan(device: *const VekaVulkanDevice) -> *mut VekaGpu {
+    guard(std::ptr::null_mut(), || {
+        #[cfg(all(not(target_vendor = "apple"), not(target_arch = "wasm32")))]
+        {
+            use ash::vk::{self, Handle};
+            // SAFETY: contract of the API.
+            let d = unsafe { device.as_ref() }.ok_or("NULL VekaVulkanDevice")?;
+            if d.get_instance_proc_addr.is_null() {
+                return Err("veka_gpu_from_vulkan: NULL get_instance_proc_addr".into());
+            }
+            let host = veka_app::host::VulkanDevice {
+                // SAFETY: a `PFN_vkGetInstanceProcAddr` (contract of the API).
+                get_instance_proc_addr: unsafe {
+                    std::mem::transmute::<*mut c_void, vk::PFN_vkGetInstanceProcAddr>(
+                        d.get_instance_proc_addr,
+                    )
+                },
+                instance: vk::Instance::from_raw(d.instance as u64),
+                api_version: d.api_version,
+                instance_extensions: unsafe { names(d.instance_extensions, d.instance_extension_count) },
+                physical_device: vk::PhysicalDevice::from_raw(d.physical_device as u64),
+                device: vk::Device::from_raw(d.device as u64),
+                device_extensions: unsafe { names(d.device_extensions, d.device_extension_count) },
+                queue_family_index: d.queue_family_index,
+                queue_index: d.queue_index,
+            };
+            let gpu = unsafe { Gpu::from_vulkan(&host) }.map_err(|e| e.to_string())?;
+            Ok(Box::into_raw(Box::new(VekaGpu { gpu })))
+        }
+        #[cfg(not(all(not(target_vendor = "apple"), not(target_arch = "wasm32"))))]
+        {
+            let _ = device;
+            Err("veka_gpu_from_vulkan: Vulkan is not available on this platform".into())
+        }
+    })
+}
+
+/// Veka on the host's Metal device and command queue (`id<MTLDevice>`, `id<MTLCommandQueue>`), which it
+/// retains. NULL on error (`veka_last_error`). macOS only.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_gpu_from_metal(device: *mut c_void, queue: *mut c_void) -> *mut VekaGpu {
+    guard(std::ptr::null_mut(), || {
+        #[cfg(target_vendor = "apple")]
+        {
+            // SAFETY: contract of the API.
+            let gpu = unsafe { Gpu::from_metal(device, queue) }.map_err(|e| e.to_string())?;
+            Ok(Box::into_raw(Box::new(VekaGpu { gpu })))
+        }
+        #[cfg(not(target_vendor = "apple"))]
+        {
+            let _ = (device, queue);
+            Err("veka_gpu_from_metal: Metal is only available on macOS".into())
+        }
+    })
+}
+
+/// Veka on the same GPU as the host's `ID3D12Device` (Windows). wgpu cannot take over a D3D12 device:
+/// Veka opens its own on the host's adapter, and textures go between the two by NT shared handles
+/// (`CreateSharedHandle` on resources made with `D3D12_HEAP_FLAG_SHARED`), without copy. The host
+/// finishes its GPU work on a shared texture before `veka_host_render`; Veka finishes its own before
+/// returning. NULL on error.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_gpu_from_d3d12(device: *mut c_void) -> *mut VekaGpu {
+    guard(std::ptr::null_mut(), || {
+        #[cfg(windows)]
+        {
+            // SAFETY: contract of the API.
+            let gpu = unsafe { Gpu::from_d3d12(device) }.map_err(|e| e.to_string())?;
+            Ok(Box::into_raw(Box::new(VekaGpu { gpu })))
+        }
+        #[cfg(not(windows))]
+        {
+            let _ = device;
+            Err("veka_gpu_from_d3d12: D3D12 is only available on Windows".into())
+        }
+    })
+}
+
+/// Where `veka_host_render` draws: a texture of the host, on the GPU the host was made with.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct VekaHostTarget {
+    /// Vulkan: the `VkImage` (in `COLOR_ATTACHMENT_OPTIMAL` layout, left so). D3D12: the NT shared
+    /// handle of a texture made with `ALLOW_RENDER_TARGET`. Metal: the `id<MTLTexture>` (usage
+    /// `RenderTarget`).
+    pub handle: u64,
+    pub width: u32,
+    pub height: u32,
+    pub format: VekaTextureFormat,
+    /// `true`: Veka draws over what the texture holds (the interface over the game), on every call.
+    /// `false`: Veka clears it first, and does not draw at all at rest.
+    pub keep: bool,
+}
+
+/// Advances the animations to `now` (the host's time, in seconds) and draws into the host's texture.
+/// Returns 1 if Veka drew, 0 if not (`keep` false and nothing changed), -1 on error.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_host_render(
+    host: *mut VekaHost,
+    now: f64,
+    target: *const VekaHostTarget,
+) -> i32 {
+    guard(-1, || {
+        // SAFETY: contract of the API.
+        let t = unsafe { target.as_ref() }.ok_or("NULL VekaHostTarget")?;
+        let vh = unsafe { host.as_mut() }.ok_or("NULL host")?;
+        let key = (t.handle, t.width, t.height, t.format);
+        if vh.target.as_ref().is_none_or(|(k, _)| *k != key) {
+            let texture = unsafe {
+                vh.host.gpu().texture_from_native(
+                    t.handle,
+                    t.width,
+                    t.height,
+                    t.format.host(),
+                    veka_app::host::HostTextureUse::Target,
+                )
+            }
+            .map_err(|e| e.to_string())?;
+            vh.target = Some((key, texture));
+        }
+        let (_, texture) = vh.target.as_ref().expect("target");
+        let texture = texture.clone();
+        Ok(i32::from(vh.host.render(now, &texture, t.keep)))
+    })
+}
+
+/// A texture of the host shown by Veka (a game viewport, a sprite atlas). Opaque; free it with
+/// `veka_texture_free`, before its host.
+pub struct VekaTexture {
+    host: *mut VekaHost,
+    image: veka_ui::ImageData,
+    _texture: veka_app::host::Texture,
+}
+
+/// Makes a texture of the host (Vulkan: a `VkImage` in `SHADER_READ_ONLY_OPTIMAL` layout, made with
+/// `SAMPLED`; D3D12: the NT shared handle of a texture; Metal: an `id<MTLTexture>` with `ShaderRead`) known to `host`, without copy. The host keeps
+/// it alive until `veka_texture_free`. NULL on error.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_texture_from_native(
+    host: *mut VekaHost,
+    handle: u64,
+    width: u32,
+    height: u32,
+    format: VekaTextureFormat,
+) -> *mut VekaTexture {
+    guard(std::ptr::null_mut(), || {
+        // SAFETY: contract of the API.
+        let vh = unsafe { host.as_mut() }.ok_or("NULL host")?;
+        let texture = unsafe {
+            vh.host.gpu().texture_from_native(
+                handle,
+                width,
+                height,
+                format.host(),
+                veka_app::host::HostTextureUse::Sampled,
+            )
+        }
+        .map_err(|e| e.to_string())?;
+        let image = vh.host.add_texture(&texture);
+        Ok(Box::into_raw(Box::new(VekaTexture {
+            host,
+            image,
+            _texture: texture,
+        })))
+    })
+}
+
+/// An image view that shows the host's texture. Same modifiers as other images (`"resizable"`,
+/// `"aspectRatio"`…).
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_image_texture(texture: *const VekaTexture) -> *mut VekaElement {
+    guard(std::ptr::null_mut(), || {
+        // SAFETY: contract of the API.
+        let t = unsafe { texture.as_ref() }.ok_or("NULL texture")?;
+        Ok(boxed(veka_ui::views::Image(t.image.clone())))
+    })
+}
+
+/// A part of the host's texture, in texture coordinates from 0 to 1 (a sprite of an atlas). `u0 > u1`
+/// or `v0 > v1` flips it (OpenGL renders are upside down).
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_image_texture_region(
+    texture: *const VekaTexture,
+    u0: f32,
+    v0: f32,
+    u1: f32,
+    v1: f32,
+) -> *mut VekaElement {
+    guard(std::ptr::null_mut(), || {
+        // SAFETY: contract of the API.
+        let t = unsafe { texture.as_ref() }.ok_or("NULL texture")?;
+        Ok(boxed(
+            veka_ui::views::Image(t.image.clone()).image_region(u0, v0, u1, v1),
+        ))
+    })
+}
+
+/// The host changed what the texture holds (a game viewport, each frame): Veka draws again.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_texture_changed(texture: *const VekaTexture) {
+    // SAFETY: contract of the API: the texture and its host are alive.
+    if let Some(t) = unsafe { texture.as_ref() }
+        && let Some(h) = unsafe { t.host.as_mut() }
+    {
+        h.host.texture_changed();
+    }
+}
+
+/// Forgets the host's texture (the views showing it draw nothing). Only Veka's handle is freed: the
+/// texture stays the host's. Call it before `veka_host_free`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_texture_free(texture: *mut VekaTexture) {
+    if texture.is_null() {
+        return;
+    }
+    // SAFETY: contract of the API.
+    let t = unsafe { Box::from_raw(texture) };
+    if let Some(h) = unsafe { t.host.as_mut() } {
+        h.host.remove_texture(&t.image);
+    }
 }

@@ -34,6 +34,15 @@ impl OffscreenRenderer {
         }
     }
 
+    /// Host mode: the host texture drawn for the `Image::external` whose id is `id`.
+    pub fn set_texture(&mut self, id: u64, view: &wgpu::TextureView) {
+        self.painter.set_texture(&self.gpu.device, id, view);
+    }
+
+    pub fn remove_texture(&mut self, id: u64) {
+        self.painter.remove_texture(id);
+    }
+
     pub fn gpu(&self) -> &Gpu {
         &self.gpu
     }

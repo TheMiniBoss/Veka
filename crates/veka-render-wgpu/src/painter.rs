@@ -70,7 +70,7 @@ struct Batch {
 
 /// La texture d'une image et son groupe de liaison.
 struct ImageGpu {
-    _texture: wgpu::Texture,
+    _texture: Option<wgpu::Texture>,
     bind_group: wgpu::BindGroup,
     /// La dernière image où elle a servi.
     last: u64,
@@ -101,6 +101,8 @@ pub struct Painter {
     image_pipeline: wgpu::RenderPipeline,
     /// Les textures des images, gardées tant que les images reviennent.
     textures: std::collections::HashMap<u64, ImageGpu>,
+    /// The host's textures (host mode), by the `id` of their `Image::external`.
+    external: std::collections::HashMap<u64, ImageGpu>,
     frame_no: u64,
     images: Vec<GlyphInstance>,
     image_ids: Vec<u64>,
@@ -108,6 +110,8 @@ pub struct Painter {
     ramps: Ramps,
     ramps_bg: wgpu::BindGroup,
     blit_pipeline: wgpu::RenderPipeline,
+    /// The copy onto what the target already holds (host mode: the interface over the game).
+    blit_over_pipeline: wgpu::RenderPipeline,
     blit_layout: wgpu::BindGroupLayout,
     sampler_linear: wgpu::Sampler,
     sampler_nearest: wgpu::Sampler,
@@ -317,6 +321,16 @@ impl Painter {
             format,
             None,
         );
+        let blit_over_pipeline = pipeline(
+            device,
+            &blit_module,
+            &blit_pl,
+            "blit_vs",
+            "blit_fs",
+            &[],
+            format,
+            premul,
+        );
         let sampler = |filter| {
             device.create_sampler(&wgpu::SamplerDescriptor {
                 mag_filter: filter,
@@ -352,6 +366,7 @@ impl Painter {
             glyph_bg: None,
             image_pipeline,
             textures: Default::default(),
+            external: Default::default(),
             frame_no: 0,
             images: Vec::new(),
             image_ids: Vec::new(),
@@ -359,6 +374,7 @@ impl Painter {
             ramps,
             ramps_bg,
             blit_pipeline,
+            blit_over_pipeline,
             blit_layout,
             sampler_linear,
             sampler_nearest: sampler(wgpu::FilterMode::Nearest),
@@ -393,6 +409,18 @@ impl Painter {
         self.format
     }
 
+    /// Host mode: makes the host's texture `view` the one drawn for the `Image::external` whose id is
+    /// `id` (call again when the view changes).
+    pub fn set_texture(&mut self, device: &wgpu::Device, id: u64, view: &wgpu::TextureView) {
+        let gpu = ImageGpu::from_view(device, view, &self.glyph_layout, &self.sampler_linear);
+        self.external.insert(id, gpu);
+    }
+
+    /// Host mode: forgets the host's texture `id`.
+    pub fn remove_texture(&mut self, id: u64) {
+        self.external.remove(&id);
+    }
+
     /// Dessine `list` dans `target` (une vue de texture au format de ce painter).
     pub fn draw(
         &mut self,
@@ -401,6 +429,20 @@ impl Painter {
         list: &DrawList,
         frame: FrameInfo,
         target: &wgpu::TextureView,
+    ) {
+        self.draw_onto(device, queue, list, frame, target, false);
+    }
+
+    /// Like [`draw`](Self::draw); with `keep`, the picture goes over what `target` already holds
+    /// (premultiplied alpha) instead of replacing it.
+    pub fn draw_onto(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        list: &DrawList,
+        frame: FrameInfo,
+        target: &wgpu::TextureView,
+        keep: bool,
     ) {
         let (w, h) = (frame.width.max(1), frame.height.max(1));
         self.frame_no += 1;
@@ -601,7 +643,8 @@ impl Painter {
                         pass.set_vertex_buffer(0, image_buf.as_ref().expect("images").slice(..));
                         // Une texture par image : un dessin par instance.
                         for k in b.range.clone() {
-                            if let Some(t) = self.textures.get(&self.image_ids[k as usize]) {
+                            let id = self.image_ids[k as usize];
+                            if let Some(t) = self.textures.get(&id).or_else(|| self.external.get(&id)) {
                                 pass.set_bind_group(1, &t.bind_group, &[]);
                                 pass.draw(0..6, k..k + 1);
                             }
@@ -653,13 +696,21 @@ impl Painter {
                     depth_slice: None,
                     resolve_target: None,
                     ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+                        load: if keep {
+                            wgpu::LoadOp::Load
+                        } else {
+                            wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT)
+                        },
                         store: wgpu::StoreOp::Store,
                     },
                 })],
                 ..Default::default()
             });
-            pass.set_pipeline(&self.blit_pipeline);
+            pass.set_pipeline(if keep {
+                &self.blit_over_pipeline
+            } else {
+                &self.blit_pipeline
+            });
             pass.set_bind_group(0, inter_bg, &[]);
             pass.draw(0..3, 0..1);
             stats.passes += 1;
@@ -856,10 +907,16 @@ impl Painter {
                         continue;
                     }
                     let frame_no = self.frame_no;
-                    let gpu = self.textures.entry(image.id).or_insert_with(|| {
-                        ImageGpu::new(device, queue, image, &self.glyph_layout, &self.sampler_linear)
-                    });
-                    gpu.last = frame_no;
+                    if image.external {
+                        if !self.external.contains_key(&image.id) {
+                            continue;
+                        }
+                    } else {
+                        let gpu = self.textures.entry(image.id).or_insert_with(|| {
+                            ImageGpu::new(device, queue, image, &self.glyph_layout, &self.sampler_linear)
+                        });
+                        gpu.last = frame_no;
+                    }
                     let r = transform_rect(&t, rect, s);
                     let a = (alpha * o).clamp(0.0, 1.0);
                     push(
@@ -1216,7 +1273,35 @@ impl ImageGpu {
             ],
         });
         ImageGpu {
-            _texture: texture,
+            _texture: Some(texture),
+            bind_group,
+            last: 0,
+        }
+    }
+
+    /// A texture of the host, sampled as it is.
+    fn from_view(
+        device: &wgpu::Device,
+        view: &wgpu::TextureView,
+        layout: &wgpu::BindGroupLayout,
+        sampler: &wgpu::Sampler,
+    ) -> Self {
+        let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("veka host texture"),
+            layout,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::TextureView(view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::Sampler(sampler),
+                },
+            ],
+        });
+        ImageGpu {
+            _texture: None,
             bind_group,
             last: 0,
         }
