@@ -246,7 +246,7 @@ pub fn set_active(
 /// folder `base` (the user's library, or a project's root): `base/Addons/<author>/<name>/<version>/` or
 /// `base/Plugins/…`. An existing copy of that version is replaced. Returns the installed package.
 pub fn install(src: &Path, base: &Path, source: Source) -> Result<Package, String> {
-    let staging = base.join(format!(".installing-{}", std::process::id()));
+    let staging = base.join(format!(".installing-{}", unique()));
     let _ = fs::remove_dir_all(&staging);
     let result = (|| {
         let from = if src.is_dir() {
@@ -284,7 +284,7 @@ pub fn inspect(src: &Path) -> Result<(Package, String), String> {
         let sha = p.sha256();
         return Ok((p, sha));
     }
-    let staging = std::env::temp_dir().join(format!("veka-inspect-{}", std::process::id()));
+    let staging = std::env::temp_dir().join(format!("veka-inspect-{}", unique()));
     let _ = fs::remove_dir_all(&staging);
     let r = unzip(src, &staging).and_then(|()| {
         let root = package_root(&staging)
@@ -298,6 +298,14 @@ pub fn inspect(src: &Path) -> Result<(Package, String), String> {
     });
     let _ = fs::remove_dir_all(&staging);
     r
+}
+
+/// A name no other unpacking of this process uses at the same time (two threads inspecting or installing
+/// at once each get their own folder).
+fn unique() -> String {
+    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    format!("{}-{n}", std::process::id())
 }
 
 /// Removes an installed package (its folder, holding its manifest).
