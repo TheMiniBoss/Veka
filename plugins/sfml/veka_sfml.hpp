@@ -17,8 +17,9 @@
 //         overlay.draw(clock.getElapsedTime().asSeconds()); // the interface over the game
 //         window.display();
 //     }
-//     overlay.release();
+//     overlay.release();                                // before the window closes
 //     veka_host_free(host);
+//     window.close();
 //
 // Rules of OpenGL hosts: every Veka call happens with the window's context active (`overlay` does it);
 // Veka puts back the OpenGL state it changes that SFML cannot reset itself, and `overlay.draw` calls
@@ -314,8 +315,11 @@ public:
     // When true, the cursor is left to the host where Veka does not want the pointer.
     void set_game_cursor(bool game) { game_cursor_ = game; }
 
-    // Releases Veka's view of the texture; call before `veka_host_free`.
-    void release() { target_.reset(); }
+    // Releases the overlay's texture; call before `veka_host_free`, and both before the window closes:
+    // Veka frees its OpenGL objects in the window's context.
+    void release() {
+        if (window_.setActive(true)) target_.reset();
+    }
 
 private:
     void resize(sf::Vector2u size) {
