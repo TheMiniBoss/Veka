@@ -139,7 +139,7 @@ fn keyboard_and_text_follow_the_focus() {
     let z = zone.borrow().last().copied().unwrap();
     h.event(down(z.center()));
     h.event(up(z.center()));
-    assert_eq!(h.wants().keyboard(), false);
+    assert!(!h.wants().keyboard());
     assert_eq!(h.event(key(true)), Taken::NONE);
 }
 
