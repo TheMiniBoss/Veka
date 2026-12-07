@@ -33,6 +33,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, SystemTime};
 
 pub mod host;
+pub mod plugins;
 
 use veka_lang::Diagnostic;
 pub use veka_lang::{Program, Val};
@@ -402,9 +403,15 @@ impl App {
         let path = path.into();
         // `import "x.vk"`: relative to the file's folder; `import "@author/name"`: an add-on of its project.
         let imports = veka_project::loader_for_file(&path);
+        // The plugins of its project, before the file is read (`prefix.name(…)` needs their prefixes).
+        let plugin_errors = path
+            .parent()
+            .and_then(veka_project::Project::find_for)
+            .map(|p| plugins::load_for_project(&p).errors)
+            .unwrap_or_default();
         let files = imports.clone();
         let loader = move |p: &str| imports.load(p);
-        let (program, errors) = match std::fs::read_to_string(&path) {
+        let (program, mut errors) = match std::fs::read_to_string(&path) {
             Ok(source) => {
                 let p = Program::with_loader(&source, veka_ui::schema::Schema::builtin(), loader);
                 let e = messages(&p.errors());
@@ -415,6 +422,7 @@ impl App {
                 vec![format!("{} : {e}", path.display())],
             ),
         };
+        errors.splice(0..0, plugin_errors);
         let banner = self.add_vk_window(desc, &program, errors, view);
         let file = VkFile {
             path,
@@ -471,15 +479,12 @@ impl App {
         errors: Vec<String>,
         view: &str,
     ) -> Banner {
-        // Fichiers et dossiers pour le `.vk` (`readFile`, `listDir`…).
+        // Fichiers et dossiers pour le `.vk` (`readFile`, `listDir`…), et les fonctions des plugins.
         let files = Rc::new(system().with_launch_files(self.launch_files.clone()));
-        match &self.host_system {
-            Some(host) => program.set_system(Rc::new(HostThenFiles {
-                host: host.clone(),
-                files,
-            })),
-            None => program.set_system(files),
-        }
+        program.set_system(Rc::new(HostThenFiles {
+            host: self.host_system.clone(),
+            files,
+        }));
         let banner = Banner::default();
         banner.set(errors);
         let root = {
@@ -522,6 +527,7 @@ impl App {
         let exit_after_first_frame =
             std::env::var_os("VEKA_EXIT_AFTER_FIRST_FRAME").is_some_and(|v| v != "0");
         let error = Rc::new(RefCell::new(None));
+        plugins::set_refresher(self.refresher.clone());
         let host = Host {
             pending: self.windows,
             groups: self.groups,
@@ -538,12 +544,14 @@ impl App {
                 on: self.hot_reload,
             },
         };
-        platform
+        let result = platform
             .run(Box::new(Reporter {
                 host,
                 error: error.clone(),
             }))
-            .map_err(AppError::Platform)?;
+            .map_err(AppError::Platform);
+        plugins::shutdown();
+        result?;
         error.borrow_mut().take().map_or(Ok(()), Err)
     }
 }
@@ -586,13 +594,19 @@ impl veka_ui::Clipboard for SystemClipboard {
 
 /// The host app's functions, then the file functions.
 struct HostThenFiles {
-    host: Rc<dyn veka_lang::System>,
+    host: Option<Rc<dyn veka_lang::System>>,
     files: Rc<veka_system::FsSystem>,
 }
 
 impl veka_lang::System for HostThenFiles {
     fn call(&self, name: &str, args: &[Val]) -> Option<Result<Val, String>> {
-        self.host.call(name, args).or_else(|| self.files.call(name, args))
+        if name.contains('.') {
+            return plugins::PluginSystem.call(name, args);
+        }
+        self.host
+            .as_ref()
+            .and_then(|h| h.call(name, args))
+            .or_else(|| self.files.call(name, args))
     }
 }
 

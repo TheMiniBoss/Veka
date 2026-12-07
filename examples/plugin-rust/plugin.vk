@@ -1,0 +1,18 @@
+// The manifest of the plugin. Build it (`cargo build -p veka-plugin-hello --release`), then put this
+// file and the library in `bin/` in the project's `Plugins/veka/hello/` folder (see README.md).
+{
+    id: "veka/hello",
+    name: "Hello",
+    version: "1.0.0",
+    abi: "1.0",
+    kind: "runtime",
+    description: "An example plugin in Rust.",
+    author: "Veka",
+    license: "MIT",
+    binaries: {
+        windows: "bin/veka_plugin_hello.dll",
+        macos: "bin/libveka_plugin_hello.dylib",
+        linux: "bin/libveka_plugin_hello.so",
+    },
+    provides: ["functions"],
+}

@@ -6,6 +6,7 @@ use veka_lang::Diagnostic;
 
 use crate::library::{AddonLoader, Library, Resolved};
 use crate::manifest::Manifest;
+use crate::plugin::{InstalledPlugin, PluginLibrary};
 
 pub const SOURCES_DIR: &str = "Sources";
 pub const RESOURCES_DIR: &str = "Ressources";
@@ -216,12 +217,54 @@ impl Project {
             .library()
             .resolve(&self.manifest.addons, &self.manifest.plugins, &lock)?;
         if !self.manifest.addons.is_empty() {
-            let text = crate::library::lock_source(&resolved);
-            if fs::read_to_string(&lock_path).ok().as_deref() != Some(text.as_str()) {
-                let _ = fs::write(&lock_path, text);
-            }
+            let plugins = crate::library::read_lock_section(&lock_path, "plugins");
+            self.write_lock(&resolved.locked(), &plugins);
         }
         Ok(resolved)
+    }
+
+    /// Where this project's plugins are looked for: its `Plugins/`, the user's library, Veka's own.
+    pub fn plugin_library(&self) -> PluginLibrary {
+        PluginLibrary::for_project(&self.root)
+    }
+
+    /// The plugins the project activates and those they need, one version of each (written in
+    /// `veka.lock`, like the add-ons).
+    pub fn resolve_plugins(&self) -> Result<Vec<InstalledPlugin>, Vec<String>> {
+        let lock_path = self.lock_path();
+        let lock = crate::library::read_lock_section(&lock_path, "plugins");
+        let resolved = self.plugin_library().resolve(&self.manifest.plugins, &lock)?;
+        if !self.manifest.plugins.is_empty() {
+            let addons = crate::library::read_lock(&lock_path);
+            let plugins: Vec<_> = resolved.iter().map(InstalledPlugin::locked).collect();
+            self.write_lock(&addons, &plugins);
+        }
+        Ok(resolved)
+    }
+
+    /// The `.vk` prefixes of the plugins the project activates (`sfml` for `sfml.loadTexture(…)`),
+    /// read from their manifests without loading them: for the tools that check a `.vk`.
+    pub fn plugin_prefixes(&self) -> Vec<String> {
+        let lib = self.plugin_library();
+        let lock = crate::library::read_lock_section(&self.lock_path(), "plugins");
+        match lib.resolve(&self.manifest.plugins, &lock) {
+            Ok(r) => r.into_iter().map(|p| p.manifest.prefix).collect(),
+            // What can be found: the prefixes of the installed plugins of these ids.
+            Err(_) => lib
+                .all()
+                .into_iter()
+                .filter(|p| self.manifest.plugins.iter().any(|d| d.id == p.manifest.id))
+                .map(|p| p.manifest.prefix)
+                .collect(),
+        }
+    }
+
+    fn write_lock(&self, addons: &[crate::library::Locked], plugins: &[crate::library::Locked]) {
+        let path = self.lock_path();
+        let text = crate::library::lock_text(addons, plugins);
+        if fs::read_to_string(&path).ok().as_deref() != Some(text.as_str()) {
+            let _ = fs::write(&path, text);
+        }
     }
 
     /// Reads the imports of a file of the project in `dir`: relative paths, and the activated add-ons.

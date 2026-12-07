@@ -36,6 +36,24 @@ pub use printer::{print, print_expr};
 pub use program::{Program, WindowArgs};
 pub use value::Val;
 
+/// The `.vk` prefixes of the loaded plugins (`sfml` for `sfml.loadTexture(path)`), for the whole process:
+/// plugins are loaded once, when Veka starts.
+static PLUGIN_PREFIXES: std::sync::RwLock<std::collections::BTreeSet<String>> =
+    std::sync::RwLock::new(std::collections::BTreeSet::new());
+
+/// Makes `prefix.name(…)` a call of the system function `"prefix.name"` ([`System::call`]), for every
+/// program made after this: the functions of a plugin. A local name `prefix` still wins.
+pub fn add_plugin_prefix(prefix: &str) {
+    if let Ok(mut p) = PLUGIN_PREFIXES.write() {
+        p.insert(prefix.to_string());
+    }
+}
+
+/// Whether `name` is the prefix of a plugin ([`add_plugin_prefix`]).
+pub fn is_plugin_prefix(name: &str) -> bool {
+    PLUGIN_PREFIXES.read().is_ok_and(|p| p.contains(name))
+}
+
 /// Les fonctions système d'un `.vk` (`readFile`, `listDir`, dialogues…) : le cœur n'a aucun appel système, c'est
 /// l'hôte (une app native) qui les fournit. `call` rend `None` pour une fonction qu'il ne connaît pas.
 pub trait System {

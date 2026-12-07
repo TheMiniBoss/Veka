@@ -1,0 +1,191 @@
+//! The C interface between Veka and a plugin: what `veka_plugin.h` declares (generated from this file
+//! by `cargo xtask header`).
+//!
+//! Veka gives the plugin a table of functions ([`VekaPluginApi`]); the plugin's only exported symbol,
+//! `veka_plugin_entry`, fills a [`VekaPlugin`] and registers what the plugin offers. The table only grows
+//! between two minor versions of the interface (new functions at the end), so a plugin built for
+//! interface 1.0 works with a Veka that has 1.3, and not the other way round.
+
+use std::ffi::{c_char, c_void};
+
+/// The major version of the plugin interface: a plugin built for another major is refused.
+pub const VEKA_PLUGIN_ABI_MAJOR: u32 = 1;
+/// The minor version: a plugin built for a minor up to this one is accepted.
+pub const VEKA_PLUGIN_ABI_MINOR: u32 = 0;
+/// The version of the interface, `(major << 16) | minor`: given to `veka_plugin_entry`, and written by
+/// the plugin in [`VekaPlugin::abi`].
+pub const VEKA_PLUGIN_ABI: u32 = (VEKA_PLUGIN_ABI_MAJOR << 16) | VEKA_PLUGIN_ABI_MINOR;
+
+/// A message for the person running Veka.
+pub const VEKA_PLUGIN_LOG_INFO: u32 = 0;
+/// Something went wrong but the plugin goes on.
+pub const VEKA_PLUGIN_LOG_WARNING: u32 = 1;
+/// The plugin cannot work. During `veka_plugin_entry`, it is shown with the reason the plugin was refused.
+pub const VEKA_PLUGIN_LOG_ERROR: u32 = 2;
+
+/// The kind of a `.vk` value (`kind`). A newer Veka may add kinds: treat an unknown one as `OTHER`.
+pub type VekaPluginKind = u32;
+/// No value (`()`): what a function without a result gives.
+pub const VEKA_PLUGIN_KIND_NOTHING: VekaPluginKind = 0;
+pub const VEKA_PLUGIN_KIND_BOOL: VekaPluginKind = 1;
+/// A whole number (64 bits).
+pub const VEKA_PLUGIN_KIND_INT: VekaPluginKind = 2;
+/// A number with a fraction (`double`).
+pub const VEKA_PLUGIN_KIND_NUMBER: VekaPluginKind = 3;
+/// A text (UTF-8).
+pub const VEKA_PLUGIN_KIND_STRING: VekaPluginKind = 4;
+/// `[a, b, c]`: `len` and `item`.
+pub const VEKA_PLUGIN_KIND_LIST: VekaPluginKind = 5;
+/// `{ name: value, … }`: `len`, `key` and `item`.
+pub const VEKA_PLUGIN_KIND_RECORD: VekaPluginKind = 6;
+/// Anything else (a color, a view, an image…): it can be given back as it is with `set_result`.
+pub const VEKA_PLUGIN_KIND_OTHER: VekaPluginKind = 7;
+
+/// Veka's side of one loaded plugin: given back to the functions of the table.
+pub struct VekaPluginHost {
+    _private: [u8; 0],
+}
+
+/// One call of a `.vk` function of the plugin: its arguments, and where its result goes. Every value
+/// read or made through it lives until the function returns.
+pub struct VekaPluginCall {
+    _private: [u8; 0],
+}
+
+/// A `.vk` value, owned by its [`VekaPluginCall`].
+pub struct VekaPluginValue {
+    _private: [u8; 0],
+}
+
+/// A `.vk` function of the plugin: reads its arguments from `call` and gives its result with
+/// `set_result` (nothing: the function gives no value) or `set_error`. Called on the UI thread.
+pub type VekaPluginFn = Option<unsafe extern "C" fn(user: *mut c_void, call: *mut VekaPluginCall)>;
+
+/// What Veka offers the plugin. `abi` and `size` say which functions it has: a function is there when
+/// `size` covers its field.
+#[repr(C)]
+pub struct VekaPluginApi {
+    /// [`VEKA_PLUGIN_ABI`] of this Veka.
+    pub abi: u32,
+    /// `sizeof(VekaPluginApi)` for this Veka.
+    pub size: u32,
+
+    /// A message for the person running Veka (`VEKA_PLUGIN_LOG_INFO`, `_WARNING` or `_ERROR`), in UTF-8.
+    pub log: unsafe extern "C" fn(host: *mut VekaPluginHost, level: u32, message: *const c_char),
+    /// Registers the `.vk` function `name` (letters, digits and `_`, not starting with a digit): the `.vk`
+    /// calls it as `prefix.name(…)`, the prefix being the plugin's (`prefix` of `plugin.vk`, or the
+    /// second part of its id). Only during `veka_plugin_entry`. `false`: the name is invalid or taken.
+    pub register_function: unsafe extern "C" fn(
+        host: *mut VekaPluginHost,
+        name: *const c_char,
+        function: VekaPluginFn,
+        user: *mut c_void,
+    ) -> bool,
+    /// Asks Veka to evaluate the views again (what the plugin's functions return changed). From any
+    /// thread, at any time; several requests are merged.
+    pub request_refresh: unsafe extern "C" fn(host: *mut VekaPluginHost),
+
+    /// The number of arguments of the call.
+    pub arg_count: unsafe extern "C" fn(call: *mut VekaPluginCall) -> usize,
+    /// The argument `index` (null past the end).
+    pub arg: unsafe extern "C" fn(call: *mut VekaPluginCall, index: usize) -> *const VekaPluginValue,
+
+    /// The kind of a value (`VEKA_PLUGIN_KIND_…`).
+    pub kind:
+        unsafe extern "C" fn(call: *mut VekaPluginCall, value: *const VekaPluginValue) -> VekaPluginKind,
+    /// A boolean (`false` for another kind).
+    pub get_bool: unsafe extern "C" fn(call: *mut VekaPluginCall, value: *const VekaPluginValue) -> bool,
+    /// A whole number (a number is rounded toward zero; 0 for another kind).
+    pub get_int: unsafe extern "C" fn(call: *mut VekaPluginCall, value: *const VekaPluginValue) -> i64,
+    /// A number (a whole number is converted; 0 for another kind).
+    pub get_number: unsafe extern "C" fn(call: *mut VekaPluginCall, value: *const VekaPluginValue) -> f64,
+    /// A text, in UTF-8 and ending with a 0 (null for another kind). `len` (may be null) receives its
+    /// length in bytes, without the 0. Valid until the function returns.
+    pub get_string: unsafe extern "C" fn(
+        call: *mut VekaPluginCall,
+        value: *const VekaPluginValue,
+        len: *mut usize,
+    ) -> *const c_char,
+    /// The number of items of a list, or of fields of a record (0 for another kind).
+    pub len: unsafe extern "C" fn(call: *mut VekaPluginCall, value: *const VekaPluginValue) -> usize,
+    /// The item `index` of a list, or the value of the field `index` of a record (null past the end).
+    pub item: unsafe extern "C" fn(
+        call: *mut VekaPluginCall,
+        value: *const VekaPluginValue,
+        index: usize,
+    ) -> *const VekaPluginValue,
+    /// The name of the field `index` of a record, like `get_string` (null past the end).
+    pub key: unsafe extern "C" fn(
+        call: *mut VekaPluginCall,
+        value: *const VekaPluginValue,
+        index: usize,
+        len: *mut usize,
+    ) -> *const c_char,
+
+    /// New values, owned by the call.
+    pub new_nothing: unsafe extern "C" fn(call: *mut VekaPluginCall) -> *mut VekaPluginValue,
+    pub new_bool: unsafe extern "C" fn(call: *mut VekaPluginCall, value: bool) -> *mut VekaPluginValue,
+    pub new_int: unsafe extern "C" fn(call: *mut VekaPluginCall, value: i64) -> *mut VekaPluginValue,
+    pub new_number: unsafe extern "C" fn(call: *mut VekaPluginCall, value: f64) -> *mut VekaPluginValue,
+    /// A text of `len` bytes of UTF-8 (invalid bytes become `�`); `text` need not end with a 0.
+    pub new_string: unsafe extern "C" fn(
+        call: *mut VekaPluginCall,
+        text: *const c_char,
+        len: usize,
+    ) -> *mut VekaPluginValue,
+    /// An empty list, filled with `list_push`.
+    pub new_list: unsafe extern "C" fn(call: *mut VekaPluginCall) -> *mut VekaPluginValue,
+    /// An empty record, filled with `record_set`.
+    pub new_record: unsafe extern "C" fn(call: *mut VekaPluginCall) -> *mut VekaPluginValue,
+    /// Adds a copy of `item` at the end of `list`. `false`: `list` is not a list.
+    pub list_push: unsafe extern "C" fn(
+        call: *mut VekaPluginCall,
+        list: *mut VekaPluginValue,
+        item: *const VekaPluginValue,
+    ) -> bool,
+    /// Sets the field `key` (UTF-8, ending with a 0) of `record` to a copy of `item`, replacing a field
+    /// of that name. `false`: `record` is not a record.
+    pub record_set: unsafe extern "C" fn(
+        call: *mut VekaPluginCall,
+        record: *mut VekaPluginValue,
+        key: *const c_char,
+        item: *const VekaPluginValue,
+    ) -> bool,
+
+    /// The result of the function (a copy of `value`: an argument, or a new value).
+    pub set_result: unsafe extern "C" fn(call: *mut VekaPluginCall, value: *const VekaPluginValue),
+    /// The function failed: the `.vk` shows `message` (UTF-8) where it was called.
+    pub set_error: unsafe extern "C" fn(call: *mut VekaPluginCall, message: *const c_char),
+}
+
+/// What the plugin gives Veka, filled by `veka_plugin_entry`.
+#[repr(C)]
+pub struct VekaPlugin {
+    /// Set by Veka: give it to the functions of the table that take a `host`.
+    pub host: *mut VekaPluginHost,
+    /// Set by the plugin: the [`VEKA_PLUGIN_ABI`] it was built with.
+    pub abi: u32,
+    /// Set by the plugin: given back to `shutdown`.
+    pub user: *mut c_void,
+    /// Set by the plugin (may stay null): called once when Veka closes, on the UI thread.
+    pub shutdown: Option<unsafe extern "C" fn(user: *mut c_void)>,
+}
+
+/// The type of `veka_plugin_entry`: returns 0 when the plugin is ready, another value to be refused
+/// (say why with `log` and `VEKA_PLUGIN_LOG_ERROR`).
+pub type VekaPluginEntry =
+    unsafe extern "C" fn(api: *const VekaPluginApi, api_abi: u32, out: *mut VekaPlugin) -> i32;
+
+/// The name of the entry symbol.
+pub const ENTRY_SYMBOL: &str = "veka_plugin_entry";
+
+/// Whether a plugin built for `plugin` (a [`VEKA_PLUGIN_ABI`] value) works with Veka's `host`: same
+/// major, and a minor up to the host's.
+pub const fn abi_accepts(host: u32, plugin: u32) -> bool {
+    host >> 16 == plugin >> 16 && plugin & 0xffff <= host & 0xffff
+}
+
+/// `1.0` for `(1 << 16) | 0`.
+pub fn abi_name(abi: u32) -> String {
+    format!("{}.{}", abi >> 16, abi & 0xffff)
+}

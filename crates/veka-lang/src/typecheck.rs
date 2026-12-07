@@ -280,6 +280,7 @@ impl Cx<'_> {
             || self.known.names.contains(n)
             || matches!(n, "model" | "pi" | "random" | "self")
             || SYSTEM_FNS.contains(&n)
+            || crate::is_plugin_prefix(n)
         {
             return;
         }

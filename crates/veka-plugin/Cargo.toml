@@ -1,0 +1,13 @@
+[package]
+name = "veka-plugin"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+publish.workspace = true
+description = "Write a Veka plugin in Rust: the C interface of veka_plugin.h and safe Rust types (`veka_plugin!`)."
+
+[dependencies]
+
+[lints]
+workspace = true

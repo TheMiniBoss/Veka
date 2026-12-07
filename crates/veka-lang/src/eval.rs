@@ -139,7 +139,8 @@ fn func_is_pure(module: &Module, f: &FuncDecl, depth: u32) -> bool {
             ok
         };
         match &e.kind {
-            ExprKind::Ident(n) => n != "model",
+            // `model`: the host's data; a plugin's prefix: its functions answer from outside the file.
+            ExprKind::Ident(n) => n != "model" && !crate::is_plugin_prefix(n),
             // Une fonction ne reçoit pas d'état de vue.
             ExprKind::Binding(_) => false,
             ExprKind::Bool(_)
@@ -661,6 +662,27 @@ impl Cx {
                         chain: Vec::new(),
                     })),
                     ExprKind::Member { recv, name } => {
+                        // `prefix.name(…)`: a function of a plugin, unless `prefix` is a local name.
+                        if let ExprKind::Ident(p) = &recv.kind
+                            && crate::is_plugin_prefix(p)
+                            && self.lookup_at(p, &recv.cache.back).is_none()
+                        {
+                            let full = format!("{p}.{name}");
+                            let Some(system) = self.host.system.borrow().clone() else {
+                                return Err(err(
+                                    span,
+                                    format!("`{full}` : les plugins ne sont pas chargés dans cet hôte"),
+                                ));
+                            };
+                            let values: Vec<Val> = args.iter().map(|(_, v)| v.clone()).collect();
+                            return match system.call(&full, &values) {
+                                Some(r) => r.map_err(|m| err(span, format!("`{full}` : {m}"))),
+                                None => Err(err(
+                                    span,
+                                    format!("`{full}` : le plugin `{p}` n'a pas de fonction `{name}`"),
+                                )),
+                            };
+                        }
                         let r = self.eval(recv)?;
                         member(&r, name, Some(args.into_vec())).map_err(|m| err(span, m))?
                     }

@@ -1,0 +1,19 @@
+// The manifest of the plugin, copied next to bin/ by CMake.
+{
+    id: "veka/hello-c",
+    name: "Hello C",
+    version: "1.0.0",
+    abi: "1.0",
+    kind: "runtime",
+    // `.vk`: hello_c.greet("Ada"), hello_c.add(2, 3.5), hello_c.range(3)
+    prefix: "hello_c",
+    description: "An example plugin in C.",
+    author: "Veka",
+    license: "MIT",
+    binaries: {
+        windows: "bin/veka_hello_c.dll",
+        macos: "bin/libveka_hello_c.dylib",
+        linux: "bin/libveka_hello_c.so",
+    },
+    provides: ["functions"],
+}

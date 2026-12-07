@@ -1,0 +1,612 @@
+//! A plugin: native code that extends Veka (a dynamic library per platform), with a `plugin.vk` manifest.
+//!
+//! ```text
+//! sfml/
+//! ├─ plugin.vk       ← manifest
+//! ├─ bin/
+//! │  ├─ windows-x64/veka_sfml.dll
+//! │  └─ macos-universal/libveka_sfml.dylib
+//! ├─ Sources/        (optional .vk: ready-made views)
+//! └─ README.md
+//! ```
+//!
+//! ```text
+//! // plugin.vk
+//! {
+//!     id: "veka/sfml",
+//!     name: "SFML",
+//!     version: "1.0.0",
+//!     abi: "1.0",                       // the plugin interface it was built for (veka_plugin.h)
+//!     kind: "runtime",                  // "runtime", "editor" or "host"
+//!     prefix: "sfml",                   // `.vk`: `sfml.loadTexture(path)` (default: the name of the id)
+//!     binaries: { windows: "bin/windows-x64/veka_sfml.dll", macos: "bin/macos-universal/libveka_sfml.dylib" },
+//!     provides: ["functions"],
+//!     plugins: [],
+//! }
+//! ```
+//!
+//! Plugins are found like add-ons, in `Plugins/` folders: the project's, the user's library, and the
+//! ones shipped with Veka (`plugins/` next to the executable, `Contents/PlugIns` in a macOS bundle). A
+//! project activates them in its manifest (`plugins: [{ id, version }]`); they are loaded when Veka starts.
+
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use veka_lang::ast::{Expr, ExprKind};
+use veka_lang::{Diagnostic, parse_expr};
+
+use crate::addon::{Dependency, dependencies, inside, valid_id};
+use crate::library::{Locked, Source, compatible, package_dirs, package_sha256, user_dir};
+use crate::manifest::string;
+use crate::semver::{Version, VersionReq};
+
+/// The manifest file of a plugin, at the root of its folder.
+pub const PLUGIN_MANIFEST: &str = "plugin.vk";
+/// The folder of a project's own plugins, and of the user library's.
+pub const PLUGINS_DIR: &str = "Plugins";
+
+/// Who loads a plugin.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PluginKind {
+    /// Loaded by the editor and by an exported app (most plugins).
+    Runtime,
+    /// Loaded by the editor only.
+    Editor,
+    /// An adapter a host program links itself (SFML…): Veka never loads it.
+    Host,
+}
+
+impl PluginKind {
+    pub fn name(self) -> &'static str {
+        match self {
+            PluginKind::Runtime => "runtime",
+            PluginKind::Editor => "editor",
+            PluginKind::Host => "host",
+        }
+    }
+
+    fn from_name(s: &str) -> Option<Self> {
+        [PluginKind::Runtime, PluginKind::Editor, PluginKind::Host]
+            .into_iter()
+            .find(|k| k.name() == s)
+    }
+}
+
+/// The platforms a plugin can have a library for, in `binaries`.
+pub const BINARY_PLATFORMS: [&str; 3] = ["windows", "macos", "linux"];
+
+/// This system's key in `binaries` (`None` where Veka loads no plugin).
+pub fn current_platform() -> Option<&'static str> {
+    if cfg!(windows) {
+        Some("windows")
+    } else if cfg!(target_os = "macos") {
+        Some("macos")
+    } else if cfg!(target_os = "linux") {
+        Some("linux")
+    } else {
+        None
+    }
+}
+
+/// A `plugin.vk`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PluginManifest {
+    /// `author/name`: lowercase letters, digits, `-` and `_`.
+    pub id: String,
+    pub name: String,
+    pub version: Version,
+    /// The versions of Veka it works with (`None`: any).
+    pub veka: Option<VersionReq>,
+    /// The plugin interface it was built for, `(major << 16) | minor` (`veka_plugin.h`).
+    pub abi: u32,
+    pub kind: PluginKind,
+    /// The `.vk` name of its functions: `prefix.name(…)`.
+    pub prefix: String,
+    /// The library of each platform (`windows`, `macos`, `linux`), relative to the plugin's folder.
+    pub binaries: BTreeMap<String, String>,
+    /// What it registers (`functions`, `views`…), shown by the editor.
+    pub provides: Vec<String>,
+    pub description: String,
+    pub author: String,
+    pub license: String,
+    /// Other plugins it needs.
+    pub plugins: Vec<Dependency>,
+}
+
+/// A `.vk` name: a lowercase letter, then letters, digits and `_`.
+pub fn valid_prefix(p: &str) -> bool {
+    let mut b = p.bytes();
+    b.next().is_some_and(|c| c.is_ascii_lowercase()) && b.all(|c| c.is_ascii_alphanumeric() || c == b'_')
+}
+
+impl PluginManifest {
+    /// Reads a `plugin.vk`; every error is returned, with its position.
+    pub fn parse(source: &str) -> Result<Self, Vec<Diagnostic>> {
+        let expr = parse_expr(source).map_err(|e| vec![e])?;
+        let ExprKind::Record(fields) = &expr.kind else {
+            return Err(vec![Diagnostic::error(
+                expr.span,
+                "a plugin manifest is a record: `{ id: \"author/name\", … }`",
+            )]);
+        };
+        let mut errs = Vec::new();
+        let get = |name: &str| fields.iter().find(|(k, _)| k == name).map(|(_, v)| v);
+        let text = |name: &str, required: bool, errs: &mut Vec<Diagnostic>| -> Option<String> {
+            match get(name) {
+                None if required => {
+                    errs.push(Diagnostic::error(expr.span, format!("field `{name}` is missing")));
+                    None
+                }
+                None => Some(String::new()),
+                Some(e) => string(e).or_else(|| {
+                    errs.push(Diagnostic::error(e.span, format!("`{name}` must be a text")));
+                    None
+                }),
+            }
+        };
+        let id = text("id", true, &mut errs);
+        if let (Some(id), Some(e)) = (&id, get("id"))
+            && !valid_id(id)
+        {
+            errs.push(Diagnostic::error(
+                e.span,
+                "`id` is `author/name`, in lowercase letters, digits, `-` and `_`",
+            ));
+        }
+        let name = text("name", true, &mut errs);
+        let version = text("version", true, &mut errs).and_then(|v| {
+            Version::parse(&v).or_else(|| {
+                errs.push(Diagnostic::error(
+                    get("version").map_or(expr.span, |e| e.span),
+                    "`version` is `major.minor.patch`, like \"1.2.0\"",
+                ));
+                None
+            })
+        });
+        let veka = match get("veka") {
+            None => None,
+            Some(e) => match string(e).and_then(|s| VersionReq::parse(&s)) {
+                Some(r) => Some(r),
+                None => {
+                    errs.push(Diagnostic::error(
+                        e.span,
+                        "`veka` is a version request, like \"^0.1\"",
+                    ));
+                    None
+                }
+            },
+        };
+        let abi = match get("abi") {
+            None => {
+                errs.push(Diagnostic::error(
+                    expr.span,
+                    "field `abi` is missing: the plugin interface it was built for, like \"1.0\"",
+                ));
+                None
+            }
+            Some(e) => parse_abi(e).or_else(|| {
+                errs.push(Diagnostic::error(
+                    e.span,
+                    "`abi` is the plugin interface, like \"1.0\" (or 1)",
+                ));
+                None
+            }),
+        };
+        let kind = match text("kind", false, &mut errs).as_deref() {
+            None | Some("") => Some(PluginKind::Runtime),
+            Some(k) => PluginKind::from_name(k).or_else(|| {
+                errs.push(Diagnostic::error(
+                    get("kind").map_or(expr.span, |e| e.span),
+                    "`kind` is \"runtime\", \"editor\" or \"host\"",
+                ));
+                None
+            }),
+        };
+        let prefix = match get("prefix") {
+            Some(e) => string(e).filter(|p| valid_prefix(p)).or_else(|| {
+                errs.push(Diagnostic::error(
+                    e.span,
+                    "`prefix` is a `.vk` name: a lowercase letter, then letters, digits and `_`",
+                ));
+                None
+            }),
+            None => id.as_deref().and_then(|id| {
+                let p = id.split_once('/').map_or(id, |(_, n)| n).replace('-', "_");
+                valid_prefix(&p).then_some(p).or_else(|| {
+                    errs.push(Diagnostic::error(
+                        expr.span,
+                        "the name of the id is not a `.vk` name: give a `prefix`",
+                    ));
+                    None
+                })
+            }),
+        };
+        let binaries = match get("binaries") {
+            None => BTreeMap::new(),
+            Some(e) => binaries(e, &mut errs),
+        };
+        let provides = match get("provides") {
+            None => Vec::new(),
+            Some(e) => match &e.kind {
+                ExprKind::Array(items) => items.iter().filter_map(string).collect(),
+                _ => {
+                    errs.push(Diagnostic::error(e.span, "`provides` is an array of texts"));
+                    Vec::new()
+                }
+            },
+        };
+        let description = text("description", false, &mut errs);
+        let author = text("author", false, &mut errs);
+        let license = text("license", false, &mut errs);
+        let plugins = get("plugins").map_or_else(Vec::new, |e| dependencies(e, "plugins", &mut errs));
+        for (k, v) in fields {
+            const KNOWN: [&str; 14] = [
+                "id",
+                "name",
+                "version",
+                "veka",
+                "abi",
+                "kind",
+                "prefix",
+                "binaries",
+                "provides",
+                "description",
+                "author",
+                "license",
+                "plugins",
+                "platforms",
+            ];
+            if !KNOWN.contains(&k.as_str()) {
+                errs.push(Diagnostic::warning(v.span, format!("unknown field `{k}`")));
+            }
+        }
+        if errs.iter().any(Diagnostic::is_error) {
+            return Err(errs);
+        }
+        Ok(Self {
+            id: id.unwrap(),
+            name: name.unwrap(),
+            version: version.unwrap(),
+            veka,
+            abi: abi.unwrap(),
+            kind: kind.unwrap(),
+            prefix: prefix.unwrap(),
+            binaries,
+            provides,
+            description: description.unwrap(),
+            author: author.unwrap(),
+            license: license.unwrap(),
+            plugins,
+        })
+    }
+
+    /// The library of this system, relative to the plugin's folder.
+    pub fn binary(&self) -> Option<&str> {
+        self.binaries.get(current_platform()?).map(String::as_str)
+    }
+}
+
+/// `"1.2"` or `1`: `(major << 16) | minor`.
+fn parse_abi(e: &Expr) -> Option<u32> {
+    let (major, minor) = match &e.kind {
+        ExprKind::Int(i) => (u32::try_from(*i).ok()?, 0),
+        _ => {
+            let s = string(e)?;
+            let (a, b) = s.split_once('.').unwrap_or((&s, "0"));
+            (a.parse().ok()?, b.parse().ok()?)
+        }
+    };
+    (major <= 0xffff && minor <= 0xffff).then_some((major << 16) | minor)
+}
+
+fn binaries(e: &Expr, errs: &mut Vec<Diagnostic>) -> BTreeMap<String, String> {
+    let ExprKind::Record(fields) = &e.kind else {
+        errs.push(Diagnostic::error(
+            e.span,
+            "`binaries` is a record: `{ windows: \"bin/x.dll\", macos: \"bin/libx.dylib\" }`",
+        ));
+        return BTreeMap::new();
+    };
+    let mut out = BTreeMap::new();
+    for (k, v) in fields {
+        if !BINARY_PLATFORMS.contains(&k.as_str()) {
+            errs.push(Diagnostic::error(
+                v.span,
+                format!("`binaries`: unknown platform `{k}` (windows, macos or linux)"),
+            ));
+            continue;
+        }
+        match string(v).filter(|p| inside(p)) {
+            Some(p) => {
+                out.insert(k.clone(), p);
+            }
+            None => errs.push(Diagnostic::error(
+                v.span,
+                "a library is a path inside the plugin's folder, with `/`",
+            )),
+        }
+    }
+    out
+}
+
+/// A plugin found on disk.
+#[derive(Clone, Debug, PartialEq)]
+pub struct InstalledPlugin {
+    pub manifest: PluginManifest,
+    pub dir: PathBuf,
+    pub source: Source,
+}
+
+impl InstalledPlugin {
+    /// The library of this system, if the plugin has one.
+    pub fn binary_path(&self) -> Option<PathBuf> {
+        Some(self.dir.join(self.manifest.binary()?))
+    }
+
+    /// `SFML 1.0.0`.
+    pub fn title(&self) -> String {
+        format!("{} {}", self.manifest.name, self.manifest.version)
+    }
+
+    pub fn locked(&self) -> Locked {
+        Locked {
+            id: self.manifest.id.clone(),
+            version: self.manifest.version,
+            sha256: package_sha256(&self.dir),
+        }
+    }
+}
+
+/// The places where plugins are looked for, the first one first.
+#[derive(Clone, Debug, Default)]
+pub struct PluginLibrary {
+    places: Vec<(Source, PathBuf)>,
+}
+
+impl PluginLibrary {
+    /// The project's `Plugins/`, the user library's, the plugins shipped with Veka.
+    pub fn for_project(root: &Path) -> Self {
+        let mut places = vec![(Source::Project, root.join(PLUGINS_DIR))];
+        if let Some(d) = user_dir() {
+            places.push((Source::User, d.join(PLUGINS_DIR)));
+        }
+        if let Some(d) = bundled_plugins_dir() {
+            places.push((Source::Bundled, d));
+        }
+        Self { places }
+    }
+
+    /// Exactly these places (tests, tools).
+    pub fn with_places(places: Vec<(Source, PathBuf)>) -> Self {
+        Self { places }
+    }
+
+    pub fn places(&self) -> &[(Source, PathBuf)] {
+        &self.places
+    }
+
+    /// Every plugin of every place (a manifest that cannot be read is skipped).
+    pub fn all(&self) -> Vec<InstalledPlugin> {
+        package_dirs(&self.places, PLUGIN_MANIFEST)
+            .into_iter()
+            .filter_map(|(source, dir)| {
+                let m = PluginManifest::parse(&fs::read_to_string(dir.join(PLUGIN_MANIFEST)).ok()?).ok()?;
+                Some(InstalledPlugin {
+                    manifest: m,
+                    dir,
+                    source,
+                })
+            })
+            .collect()
+    }
+
+    /// Resolves the plugins a project activates and those they need, one version of each: the
+    /// project's own copy wins, then the version of `lock`, then the newest. Errors are sentences.
+    pub fn resolve(
+        &self,
+        wanted: &[Dependency],
+        lock: &[Locked],
+    ) -> Result<Vec<InstalledPlugin>, Vec<String>> {
+        let all = self.all();
+        let veka = Version::veka();
+        let mut out: Vec<InstalledPlugin> = Vec::new();
+        let mut errors = Vec::new();
+        let mut todo: Vec<(Dependency, String)> = wanted
+            .iter()
+            .map(|d| (d.clone(), "the project".to_string()))
+            .collect();
+        let mut first: BTreeMap<String, (Dependency, String)> = BTreeMap::new();
+        while !todo.is_empty() {
+            let (dep, by) = todo.remove(0);
+            let asked = first
+                .entry(dep.id.clone())
+                .or_insert((dep.clone(), by.clone()))
+                .clone();
+            if let Some(chosen) = out.iter().find(|p| p.manifest.id == dep.id) {
+                if !dep.version.matches(chosen.manifest.version)
+                    && !compatible(&dep.version, &asked.0.version)
+                {
+                    errors.push(format!(
+                        "plugin `{}`: {} asks for {} and {by} for {}; only one version can be used in a project",
+                        dep.id, asked.1, asked.0.version, dep.version
+                    ));
+                }
+                continue;
+            }
+            let mut candidates: Vec<&InstalledPlugin> =
+                all.iter().filter(|p| p.manifest.id == dep.id).collect();
+            if candidates.is_empty() {
+                errors.push(format!("plugin `{}` ({by} asks for it) is not installed", dep.id));
+                continue;
+            }
+            candidates.sort_by(|a, b| {
+                a.source
+                    .cmp(&b.source)
+                    .then(b.manifest.version.cmp(&a.manifest.version))
+            });
+            let fits = |p: &&&InstalledPlugin| {
+                dep.version.matches(p.manifest.version) && p.manifest.veka.is_none_or(|r| r.matches(veka))
+            };
+            let locked = lock.iter().find(|l| l.id == dep.id);
+            let pick = candidates
+                .iter()
+                .filter(|p| p.source == Source::Project)
+                .find(fits)
+                .or_else(|| {
+                    locked.and_then(|l| {
+                        candidates
+                            .iter()
+                            .filter(fits)
+                            .find(|p| p.manifest.version == l.version)
+                    })
+                })
+                .or_else(|| {
+                    candidates
+                        .iter()
+                        .filter(fits)
+                        .max_by_key(|p| (p.manifest.version, std::cmp::Reverse(p.source)))
+                });
+            let Some(pick) = pick else {
+                let too_new = candidates
+                    .iter()
+                    .filter(|p| dep.version.matches(p.manifest.version))
+                    .find_map(|p| p.manifest.veka.filter(|r| !r.matches(veka)));
+                errors.push(match too_new {
+                    Some(r) => format!(
+                        "plugin `{}` needs Veka {r} (this is Veka {veka}); update the plugin or Veka",
+                        dep.id
+                    ),
+                    None => format!(
+                        "plugin `{}`: {by} asks for {} but the installed versions are {}",
+                        dep.id,
+                        dep.version,
+                        candidates
+                            .iter()
+                            .map(|p| p.manifest.version.to_string())
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    ),
+                });
+                continue;
+            };
+            let name = format!("plugin `{}`", dep.id);
+            todo.extend(pick.manifest.plugins.iter().map(|d| (d.clone(), name.clone())));
+            out.push((*pick).clone());
+        }
+        let mut prefixes: BTreeMap<&str, &str> = BTreeMap::new();
+        for p in &out {
+            if let Some(other) = prefixes.insert(&p.manifest.prefix, &p.manifest.id) {
+                errors.push(format!(
+                    "plugins `{other}` and `{}` both use the prefix `{}`",
+                    p.manifest.id, p.manifest.prefix
+                ));
+            }
+        }
+        if errors.is_empty() { Ok(out) } else { Err(errors) }
+    }
+}
+
+/// The plugins shipped with Veka, next to the running executable.
+pub fn bundled_plugins_dir() -> Option<PathBuf> {
+    let exe = std::env::current_exe().ok()?;
+    let dir = exe.parent()?;
+    if dir.ends_with("Contents/MacOS") {
+        return Some(dir.parent()?.join("PlugIns"));
+    }
+    Some(dir.join("plugins"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::library::tests::tmp;
+
+    pub(crate) fn plugin(dir: &Path, id: &str, version: &str, extra: &str) {
+        fs::create_dir_all(dir).unwrap();
+        fs::write(
+            dir.join(PLUGIN_MANIFEST),
+            format!("{{ id: \"{id}\", name: \"{id}\", version: \"{version}\", abi: \"1.0\", {extra} }}"),
+        )
+        .unwrap();
+    }
+
+    fn dep(id: &str, v: &str) -> Dependency {
+        Dependency {
+            id: id.into(),
+            version: VersionReq::parse(v).unwrap(),
+        }
+    }
+
+    #[test]
+    fn manifest() {
+        let m = PluginManifest::parse(
+            r#"{ id: "veka/sfml-extra", name: "SFML", version: "1.0.0", abi: 1, kind: "host",
+                binaries: { windows: "bin/x.dll", linux: "bin/libx.so" }, provides: ["functions"] }"#,
+        )
+        .unwrap();
+        assert_eq!(m.abi, 1 << 16);
+        assert_eq!(m.kind, PluginKind::Host);
+        assert_eq!(m.prefix, "sfml_extra");
+        assert_eq!(m.binaries["windows"], "bin/x.dll");
+        let m =
+            PluginManifest::parse(r#"{ id: "a/b", name: "B", version: "1.0.0", abi: "1.3", prefix: "bee" }"#)
+                .unwrap();
+        assert_eq!(
+            (m.abi, m.prefix.as_str(), m.kind),
+            ((1 << 16) | 3, "bee", PluginKind::Runtime)
+        );
+        for bad in [
+            r#"{ id: "a/b", name: "B", version: "1.0.0" }"#,
+            r#"{ id: "a/b", name: "B", version: "1.0.0", abi: "x" }"#,
+            r#"{ id: "a/b", name: "B", version: "1.0.0", abi: 1, kind: "other" }"#,
+            r#"{ id: "a/b", name: "B", version: "1.0.0", abi: 1, prefix: "Big" }"#,
+            r#"{ id: "a/9b", name: "B", version: "1.0.0", abi: 1 }"#,
+            r#"{ id: "a/b", name: "B", version: "1.0.0", abi: 1, binaries: { amiga: "x" } }"#,
+            r#"{ id: "a/b", name: "B", version: "1.0.0", abi: 1, binaries: { windows: "../x.dll" } }"#,
+        ] {
+            assert!(PluginManifest::parse(bad).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn resolve() {
+        let d = tmp("plugins-resolve");
+        let project = d.join("Project");
+        let user = d.join("User");
+        plugin(&user.join("veka/sfml/1.0.0"), "veka/sfml", "1.0.0", "");
+        plugin(
+            &user.join("veka/sfml/1.2.0"),
+            "veka/sfml",
+            "1.2.0",
+            "plugins: [{ id: \"veka/gl\", version: \"^2.0\" }]",
+        );
+        plugin(&user.join("veka/gl"), "veka/gl", "2.1.0", "");
+        plugin(&project.join("veka/dock"), "veka/dock", "0.3.0", "prefix: \"gl\"");
+        let lib = PluginLibrary::with_places(vec![(Source::Project, project), (Source::User, user)]);
+        let r = lib.resolve(&[dep("veka/sfml", "^1.0")], &[]).unwrap();
+        let ids: Vec<String> = r
+            .iter()
+            .map(|p| format!("{} {}", p.manifest.id, p.manifest.version))
+            .collect();
+        assert_eq!(ids, ["veka/sfml 1.2.0", "veka/gl 2.1.0"]);
+        // The lock keeps the older version.
+        let lock = [Locked {
+            id: "veka/sfml".into(),
+            version: Version::new(1, 0, 0),
+            sha256: String::new(),
+        }];
+        let r = lib.resolve(&[dep("veka/sfml", "^1.0")], &lock).unwrap();
+        assert_eq!(r.len(), 1);
+        assert_eq!(r[0].manifest.version, Version::new(1, 0, 0));
+        let e = lib
+            .resolve(&[dep("veka/sfml", "^2.0"), dep("veka/nope", "1")], &[])
+            .unwrap_err();
+        assert!(e[0].contains("installed versions are 1.2.0, 1.0.0"), "{e:?}");
+        assert!(e[1].contains("not installed"), "{e:?}");
+        let e = lib
+            .resolve(&[dep("veka/gl", "^2.0"), dep("veka/dock", "^0.3")], &[])
+            .unwrap_err();
+        assert!(e[0].contains("both use the prefix `gl`"), "{e:?}");
+    }
+}

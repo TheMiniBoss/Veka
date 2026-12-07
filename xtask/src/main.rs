@@ -2,8 +2,8 @@
 //!
 //! - `check-core` : vérifie que le cœur de Veka ne dépend d'aucune API système et qu'il compile
 //!   pour WebAssembly (règle n° 1 de `Docs/VEKA_ETAPE1.md` §3).
-//! - `header` : régénère `crates/veka-ffi/include/veka.h` avec cbindgen.
-//! - `header --check` : échoue si `veka.h` n'est pas à jour (CI).
+//! - `header` : régénère `crates/veka-ffi/include/veka.h` et `crates/veka-plugin/include/veka_plugin.h` avec cbindgen.
+//! - `header --check` : échoue si un en-tête n'est pas à jour (CI).
 //! - `bundle [--universal]` (macOS) : `target/package/VekaEditor.app`, l'éditeur en app.
 //! - `package [--universal]` : l'installateur de la plateforme (`VekaSetup-….exe` ou `Veka-….dmg`).
 
@@ -114,24 +114,32 @@ fn header(check: bool) -> ExitCode {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .parent()
         .expect("racine du dépôt");
-    let krate = root.join("crates/veka-ffi");
-    let path = krate.join("include/veka.h");
+    let mut ok = true;
+    for (krate, file) in [("veka-ffi", "veka.h"), ("veka-plugin", "veka_plugin.h")] {
+        ok &= header_of(&root.join("crates").join(krate), file, check);
+    }
+    if ok { ExitCode::SUCCESS } else { ExitCode::FAILURE }
+}
+
+/// Génère `include/<file>` du crate `krate` avec son `cbindgen.toml`.
+fn header_of(krate: &std::path::Path, file: &str, check: bool) -> bool {
+    let path = krate.join("include").join(file);
     let config = match cbindgen::Config::from_file(krate.join("cbindgen.toml")) {
         Ok(c) => c,
         Err(e) => {
             eprintln!("cbindgen.toml : {e}");
-            return ExitCode::FAILURE;
+            return false;
         }
     };
     let bindings = match cbindgen::Builder::new()
-        .with_crate(&krate)
+        .with_crate(krate)
         .with_config(config)
         .generate()
     {
         Ok(b) => b,
         Err(e) => {
             eprintln!("cbindgen : {e}");
-            return ExitCode::FAILURE;
+            return false;
         }
     };
     let mut generated = Vec::new();
@@ -143,13 +151,13 @@ fn header(check: bool) -> ExitCode {
                 "✗ {} n'est pas à jour : lancez `cargo xtask header`",
                 path.display()
             );
-            return ExitCode::FAILURE;
+            return false;
         }
-        println!("✓ veka.h est à jour");
+        println!("✓ {file} est à jour");
     } else {
         std::fs::create_dir_all(path.parent().unwrap()).expect("dossier include");
-        std::fs::write(&path, generated).expect("écriture de veka.h");
+        std::fs::write(&path, generated).expect("écriture de l'en-tête");
         println!("✓ {} régénéré", path.display());
     }
-    ExitCode::SUCCESS
+    true
 }

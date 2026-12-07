@@ -1,0 +1,16 @@
+[package]
+name = "veka-plugin-hello"
+version = "1.0.0"
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+description = "An example Veka plugin in Rust: `hello.greet(name)`, `hello.sum(numbers)`, `hello.stats(numbers)`."
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+veka-plugin.workspace = true
+
+[lints]
+workspace = true

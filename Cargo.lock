@@ -1575,12 +1575,14 @@ version = "0.1.0"
 dependencies = [
  "glow",
  "khronos-egl",
+ "libloading",
  "pollster",
  "veka-foundation",
  "veka-lang",
  "veka-platform",
  "veka-platform-macos",
  "veka-platform-windows",
+ "veka-plugin",
  "veka-project",
  "veka-render",
  "veka-render-wgpu",
@@ -1683,6 +1685,17 @@ dependencies = [
  "raw-window-handle",
  "veka-platform",
  "windows",
+]
+
+[[package]]
+name = "veka-plugin"
+version = "0.1.0"
+
+[[package]]
+name = "veka-plugin-hello"
+version = "1.0.0"
+dependencies = [
+ "veka-plugin",
 ]
 
 [[package]]

@@ -4,7 +4,7 @@
 //! - macOS : `Veka-<version>-macOS.dmg`, avec `VekaEditor.app` (qui contient tout) et un lien vers
 //!   `Applications`. `--universal` : Apple Silicon et Intel.
 //!
-//! Contenu : Veka Editor, la commande `veka` (compilée sous le nom `veka-run`), et le SDK (`veka.h`, bibliothèques dynamique et
+//! Contenu : Veka Editor, la commande `veka` (compilée sous le nom `veka-run`), et le SDK (`veka.h`, `veka_plugin.h`, bibliothèques dynamique et
 //! statique, `VekaConfig.cmake`, un exemple).
 
 use std::path::{Path, PathBuf};
@@ -91,6 +91,11 @@ fn sdk(dest: &Path, products: &Path, libs: &[&str], static_libs: &str) -> Result
     copy(
         &root.join("crates/veka-ffi/include/veka.h"),
         &dest.join("include/veka.h"),
+    )?;
+    // The interface of a plugin: a plugin includes it, and links to nothing of Veka.
+    copy(
+        &root.join("crates/veka-plugin/include/veka_plugin.h"),
+        &dest.join("include/veka_plugin.h"),
     )?;
     for l in libs {
         copy(&products.join(l), &lib.join(l))?;

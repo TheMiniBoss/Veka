@@ -48,6 +48,13 @@ pub fn check_file(path: &Path) -> Result<Vec<Problem>, String> {
     let dir = path.parent().map(Path::to_path_buf).unwrap_or_default();
     // `import "@author/name"`: the add-ons of the file's project.
     let imports = veka_project::loader_for_file(path);
+    // `prefix.name(…)`: the functions of the plugins the project activates (read from their manifests,
+    // without loading them).
+    if let Some(project) = veka_project::Project::find_for(&dir) {
+        for prefix in project.plugin_prefixes() {
+            veka_lang::add_plugin_prefix(&prefix);
+        }
+    }
     Ok(check(&source, move |rel| {
         imports.load(rel).map_err(|e| {
             if rel.starts_with('@') {
