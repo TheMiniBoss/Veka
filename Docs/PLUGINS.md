@@ -153,13 +153,31 @@ veka_plugin::veka_plugin!(init);
 
 With `crate-type = ["cdylib"]`. A panic becomes an error of the call. Example: `examples/plugin-rust/`.
 
+## In the editor: the Library tab
+
+The **Library** tab (next to Preview and Project) lists the add-ons and plugins the open project can see, with
+their preview (`Preview.png`), version, origin (project, library, veka), dependencies and permissions.
+
+- **Activate / Deactivate** writes `addons` / `plugins` in the `.veka`. An add-on works at once in the preview;
+  one that declares permissions asks for them first. Deactivating a package also deactivates the active ones
+  that need it (the status bar lists them).
+- A plugin takes effect after a restart: a banner « Restart the editor to apply the plugin changes » appears,
+  and **Restart** saves the open file, starts a new editor on the same project and closes this one. The editor
+  loads the plugins of the project it opens when it starts, and the preview can call them (`prefix.name(…)`,
+  and only them: a previewed file does not reach the editor's files or dialogs).
+- **Install…** takes a `.vkaddon` / `.vkplugin` (a zip, its manifest at the root or in its only folder) or a
+  folder (**Install Folder…**), into the user's library or, with « Copy into the project », into the project's
+  `Addons/` / `Plugins/` (`<author>/<name>/<version>/`). A plugin shows first that it runs code with all the
+  user's rights, its author and the sha256 of its files. An archive that would write outside its folder is
+  refused. **Uninstall** removes a package of the project or of the library.
+
 ## Security
 
-A plugin runs native code with all the rights of the user: it is not sandboxed. The editor will warn when one
-is installed (PR 3, Library tab), with its author, source and the sha256 announced by the registry.
+A plugin runs native code with all the rights of the user: it is not sandboxed. The editor warns before one is
+installed, with its author and the sha256 of its files; the registry will announce the expected sha256.
 
 ## Not yet
 
 - Native views (PR 4), then `veka/dock`.
-- The Library tab of the editor (install, activate, restart).
+- « Discover » (the registry, PR 6).
 - Plugins in an exported app (PR 5) and in a C host (`veka.h`): only Veka's own apps load them for now.

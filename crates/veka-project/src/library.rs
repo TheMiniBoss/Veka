@@ -361,7 +361,7 @@ pub fn package_sha256(dir: &Path) -> String {
     h.finalize().iter().map(|b| format!("{b:02x}")).collect()
 }
 
-fn collect(dir: &Path, root: &Path, out: &mut Vec<String>) {
+pub(crate) fn collect(dir: &Path, root: &Path, out: &mut Vec<String>) {
     let Ok(entries) = fs::read_dir(dir) else { return };
     for e in entries.filter_map(Result::ok) {
         let p = e.path();

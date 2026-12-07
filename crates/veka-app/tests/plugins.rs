@@ -162,6 +162,31 @@ fn plugins() {
         "{lock}"
     );
 
+    // A previewed file (the editor's `VkPreview`) calls them too, and nothing else of the host.
+    let mut editor = App::new();
+    let preview = editor.window_vk_source(
+        WindowDesc::new("Editor"),
+        "view Editor {\n    VkPreview(source: model.code, view: \"P\")\n}\n",
+        "Editor",
+    );
+    preview.set_model(veka_app::Val::record([(
+        "code",
+        veka_app::Val::from("view P {\n    Text(hello.greet(\"Preview\"))\n}\n"),
+    )]));
+    let shown = texts(&preview, "Editor");
+    assert_eq!(shown, ["Hello, Preview!"]);
+    preview.set_model(veka_app::Val::record([(
+        "code",
+        veka_app::Val::from("view P {\n    Text(readFile(\"x\"))\n}\n"),
+    )]));
+    let shown = texts(&preview, "Editor");
+    assert!(
+        shown
+            .iter()
+            .any(|t| t.contains("`readFile` : non pris en charge")),
+        "{shown:?}"
+    );
+
     // Loaded once per process: a second project with the same copy does not load it again.
     assert!(plugins::load_for_project(&p).loaded.is_empty());
 

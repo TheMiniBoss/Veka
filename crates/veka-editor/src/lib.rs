@@ -8,6 +8,7 @@
 //! En développement, `cargo run -p veka-run -- apps/editor/editor.vk --size 1280x780` garde le
 //! rechargement à chaud.
 
+pub mod library;
 pub mod update;
 
 use std::ffi::OsString;
@@ -38,12 +39,32 @@ pub fn launch_args(args: impl IntoIterator<Item = OsString>) -> Vec<PathBuf> {
 /// the views are re-evaluated when the update state changes.
 pub fn run(files: Vec<PathBuf>) -> Result<(), veka::app::AppError> {
     use veka::prelude::*;
+    // The plugins of the project it opens, before the window (its previews call them).
+    let library = library::Library::new();
+    library.load_launch_project(&files);
     let app = App::new().hot_reload(false).launch_files(files);
     let refresher = app.refresher();
     let updater = update::Updater::new(move || refresher.refresh());
-    let mut app = app.host_system(std::rc::Rc::new(updater.clone()));
+    let mut app = app.host_system(std::rc::Rc::new(EditorSystem {
+        updater: updater.clone(),
+        library,
+    }));
     updater.check();
     let window = Window::new(TITLE).size(Size::new(SIZE.0, SIZE.1));
     app.window_vk_source(window, EDITOR_VK, EDITOR_VIEW);
     app.run()
+}
+
+/// The editor's own system functions: updates, then the Library.
+struct EditorSystem {
+    updater: update::Updater,
+    library: library::Library,
+}
+
+impl veka::lang::System for EditorSystem {
+    fn call(&self, name: &str, args: &[veka::lang::Val]) -> Option<Result<veka::lang::Val, String>> {
+        self.updater
+            .call(name, args)
+            .or_else(|| self.library.call(name, args))
+    }
 }

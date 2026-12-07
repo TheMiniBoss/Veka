@@ -14,9 +14,13 @@ path = "src/main.rs"
 
 [dependencies]
 veka.workspace = true
+veka-project.workspace = true
 # Updates: the list of Releases (JSON) and the installer's SHA-256 sum.
 serde_json = "1"
 sha2 = "0.10"
+
+[dev-dependencies]
+veka-system.workspace = true
 
 [build-dependencies]
 winresource = "0.1"

@@ -2,6 +2,17 @@
 
 Le plus récent en premier.
 
+## Library tab in the editor (plugins and add-ons, PR 3)
+- Library tab: the add-ons and plugins of the open project (preview, version, origin, dependencies,
+  permissions), Activate / Deactivate (written in the `.veka`; the packages that need a deactivated one follow),
+  permissions asked before an add-on is activated. `Docs/PLUGINS.md`.
+- Install… a `.vkaddon` / `.vkplugin` (zip) or a folder, into the user's library or the project; a plugin shows
+  its warning, author and sha256 first; archives cannot write outside their folder. Uninstall.
+- Plugins: a banner asks to restart the editor, and Restart reopens it on the project. The editor loads the
+  plugins of the project it opens; the preview calls them (and nothing else of the editor's system).
+- The editor's preview reads a project's imports, including `import "@author/name"` of its add-ons (it read
+  none in the installed editor).
+
 ## Plugin interface v1 (plugins and add-ons, PR 2)
 - Plugins: a dynamic library per platform with a `plugin.vk` manifest (`abi`, `kind`, `prefix`, `binaries`),
   found in `Plugins/` folders (project, user library, next to Veka) and activated by the project (`plugins`), in
