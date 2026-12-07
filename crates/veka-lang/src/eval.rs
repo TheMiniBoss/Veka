@@ -1517,7 +1517,8 @@ impl Cx {
         }
         if name == "VkPreview" {
             let vals = self.args(args)?;
-            return crate::program::preview(&shared, &vals, cache).map_err(|m| err(span, m));
+            let system = self.host.system.borrow().clone();
+            return crate::program::preview(&shared, system, &vals, cache).map_err(|m| err(span, m));
         }
         if name == "Image" {
             return self.image_view(args, span);
@@ -2221,6 +2222,12 @@ const BUILTINS: &[&str] = &[
     "updateStatus",
     "checkForUpdates",
     "installUpdate",
+    "libraryPackages",
+    "packageInfo",
+    "installPackage",
+    "uninstallPackage",
+    "setPackageActive",
+    "restartEditor",
 ];
 
 /// Les fonctions qui touchent au système : l'hôte les fournit (`System`).
@@ -2246,6 +2253,12 @@ pub(crate) const SYSTEM_FNS: &[&str] = &[
     "updateStatus",
     "checkForUpdates",
     "installUpdate",
+    "libraryPackages",
+    "packageInfo",
+    "installPackage",
+    "uninstallPackage",
+    "setPackageActive",
+    "restartEditor",
 ];
 
 /// Chemins : purs (du texte), donc dans le cœur. Le séparateur reste `/` ; `\\` est lu comme `/`.

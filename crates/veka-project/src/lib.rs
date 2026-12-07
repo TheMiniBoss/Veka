@@ -14,6 +14,7 @@
 pub mod addon;
 pub mod library;
 mod manifest;
+pub mod packages;
 pub mod plugin;
 mod project;
 pub mod semver;

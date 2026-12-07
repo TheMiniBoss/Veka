@@ -1,7 +1,8 @@
 // The Veka editor, written in .vk: `cargo run -p veka-run -- apps/editor/editor.vk --size 1280x780`
 //
 // Create, open and save a `.veka` project; its file tree, the code and the live preview (clickable), in
-// resizable panes. Menus and the toolbar will come with the matching Veka views.
+// resizable panes; the Library of its add-ons and plugins. Menus and the toolbar will come with the
+// matching Veka views.
 
 view App {
     // The open project (empty: none).
@@ -29,6 +30,14 @@ view App {
     @State var pendingDelete = ""
     @State var showDelete = false
     @State var showClose = false
+    // The Library: the add-ons and plugins the project can see (`libraryPackages`), read again when the
+    // project or the tab changes and after each action.
+    @State var library = { packages: [], restartNeeded: false, errors: [] }
+    // The package an Install… or an activation asks about (`packageInfo`), and its sheets.
+    @State var pending = { kind: "", id: "", name: "", version: "", author: "", dir: "", sha256: "", permissions: [], needs: [], pluginKind: "" }
+    @State var showInstall = false
+    @State var installIntoProject = false
+    @State var showPermissions = false
 
     let modified = file != "" && code != saved
     // The last project the system asks to open (double-click on a `.veka`, drop on the icon…).
@@ -109,6 +118,25 @@ view App {
             }
             .padding(8)
             .background(update.state == "error" ? .Orange : .Tint)
+            .foregroundColor(.White)
+            Divider()
+        }
+        // A plugin was activated or deactivated: plugins are loaded when the editor starts.
+        if root != "" && library.restartNeeded {
+            HStack(spacing: 10) {
+                Text("Restart the editor to apply the plugin changes.")
+                Spacer()
+                Button(modified ? "Save and Restart" : "Restart") {
+                    if modified {
+                        let ok = writeFile(file, code)
+                        saved = code
+                    }
+                    let started = restartEditor(manifest)
+                    dismissWindow()
+                }
+            }
+            .padding(8)
+            .background(.Tint)
             .foregroundColor(.White)
             Divider()
         }
@@ -274,6 +302,117 @@ view App {
                 }
                 .tabItem("Project")
                 .tag("project")
+
+                // The Library: activate the add-ons (at once) and the plugins (after a restart) of the project.
+                VStack(alignment: .leading, spacing: 8) {
+                    if root != "" {
+                        HStack(spacing: 8) {
+                            Text("Library")
+                                .font(.headline)
+                            Spacer()
+                            Button("Install…") {
+                                let chosen = openFileDialog(["vkaddon", "vkplugin", "zip"], "Install an add-on or a plugin")
+                                if chosen != "" {
+                                    pending = packageInfo(chosen)
+                                    installIntoProject = false
+                                    showInstall = true
+                                }
+                            }
+                            Button("Install Folder…") {
+                                let chosen = chooseFolderDialog("The folder of an add-on or a plugin")
+                                if chosen != "" {
+                                    pending = packageInfo(chosen)
+                                    installIntoProject = false
+                                    showInstall = true
+                                }
+                            }
+                        }
+                        ForEach(library.errors) { e in
+                            Text("⚠︎ \(e)")
+                                .font(.footnote)
+                                .foregroundColor(.Orange)
+                        }
+                        ScrollView {
+                            VStack(alignment: .leading, spacing: 10) {
+                                if library.packages.count == 0 {
+                                    Text("No add-on or plugin installed. Install a .vkaddon or a .vkplugin, or put one in the project's Addons or Plugins folder.")
+                                        .font(.footnote)
+                                        .foregroundColor(.Gray)
+                                }
+                                ForEach(library.packages) { p in
+                                    HStack(spacing: 10) {
+                                        if p.preview != "" {
+                                            Image(p.preview)
+                                                .resizable()
+                                                .frame(width: 48, height: 48)
+                                        } else {
+                                            RoundedRectangle(cornerRadius: 6)
+                                                .fill(p.kind == "plugin" ? .Purple : .Blue)
+                                                .frame(width: 48, height: 48)
+                                        }
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text("\(p.name) \(p.version)")
+                                                .font(.headline)
+                                            Text(p.kind == "plugin" ? "Plugin (\(p.pluginKind)) · \(p.id) · \(p.source)" : "Add-on · \(p.id) · \(p.source)")
+                                                .font(.caption)
+                                                .foregroundColor(.Gray)
+                                            if p.description != "" {
+                                                Text(p.description)
+                                                    .font(.footnote)
+                                            }
+                                            if p.needs.count > 0 {
+                                                Text("Needs: \(p.needs)")
+                                                    .font(.caption)
+                                            }
+                                            if p.permissions.count > 0 {
+                                                Text("Permissions: \(p.permissions)")
+                                                    .font(.caption)
+                                            }
+                                            if p.kind == "plugin" && p.active && !p.loaded && !library.restartNeeded {
+                                                Text("Not loaded: see the message above.")
+                                                    .font(.caption)
+                                                    .foregroundColor(.Orange)
+                                            }
+                                        }
+                                        Spacer()
+                                        VStack(alignment: .trailing, spacing: 4) {
+                                            Button(p.active ? "Deactivate" : "Activate") {
+                                                if p.active {
+                                                    let also = setPackageActive(root, p.kind, p.id, p.version, false)
+                                                    message = also.count > 0 ? "Deactivated \(p.name), and what needs it: \(also)" : "Deactivated \(p.name)"
+                                                    library = libraryPackages(root)
+                                                } else if p.kind == "addon" && p.permissions.count > 0 {
+                                                    pending = p
+                                                    showPermissions = true
+                                                } else {
+                                                    let none = setPackageActive(root, p.kind, p.id, p.version, true)
+                                                    message = "Activated \(p.name)"
+                                                    library = libraryPackages(root)
+                                                }
+                                            }
+                                            if p.source != "veka" {
+                                                Button("Uninstall") {
+                                                    if p.active {
+                                                        let also = setPackageActive(root, p.kind, p.id, p.version, false)
+                                                    }
+                                                    let ok = uninstallPackage(p.dir)
+                                                    message = "Uninstalled \(p.name) \(p.version)"
+                                                    library = libraryPackages(root)
+                                                }
+                                            }
+                                        }
+                                    }
+                                    Divider()
+                                }
+                            }
+                        }
+                    } else {
+                        Text("Open a project to manage its add-ons and plugins.")
+                    }
+                    Spacer()
+                }
+                .tabItem("Library")
+                .tag("library")
             }
             .padding(10)
             .frame(minWidth: 240, idealWidth: 420, maxWidth: .infinity, maxHeight: .infinity)
@@ -285,6 +424,76 @@ view App {
             Spacer()
         }
         .padding(6)
+    }
+    // Installing a package: what it is, and for a plugin, what it means.
+    .sheet(isPresented: $showInstall) {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Install \(pending.name) \(pending.version)?")
+                .font(.headline)
+            Text(pending.kind == "plugin" ? "Plugin \(pending.id), by \(pending.author == "" ? "an unknown author" : pending.author)" : "Add-on \(pending.id), by \(pending.author == "" ? "an unknown author" : pending.author)")
+            if pending.kind == "plugin" {
+                Text("This plugin runs code on your computer with all your rights. Install it only if you trust its author and its source.")
+                    .foregroundColor(.Orange)
+                Text("SHA-256: \(pending.sha256)")
+                    .font(.caption)
+            }
+            if pending.permissions.count > 0 {
+                Text("It asks for: \(pending.permissions)")
+            }
+            Toggle("Copy into the project (shared with it, in git)", isOn: $installIntoProject)
+            HStack(spacing: 8) {
+                Spacer()
+                Button("Cancel") {
+                    showInstall = false
+                }
+                .keyboardShortcut(.cancelAction)
+                Button("Install") {
+                    let p = installPackage(pending.dir, root, installIntoProject)
+                    message = "Installed \(p.name) \(p.version) in \(installIntoProject ? "the project" : "your library"). Activate it in the Library."
+                    library = libraryPackages(root)
+                    showInstall = false
+                }
+                .keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(24)
+        .frame(width: 460)
+    }
+    // Activating an add-on that uses system functions: ask first.
+    .sheet(isPresented: $showPermissions) {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Activate \(pending.name)?")
+                .font(.headline)
+            Text("This add-on asks to use: \(pending.permissions).")
+            Text("Files: read and write files. Dialogs: open the system's file dialogs. Projects: open and create Veka projects.")
+                .font(.footnote)
+                .foregroundColor(.Gray)
+            HStack(spacing: 8) {
+                Spacer()
+                Button("Cancel") {
+                    showPermissions = false
+                }
+                .keyboardShortcut(.cancelAction)
+                Button("Allow and Activate") {
+                    let none = setPackageActive(root, pending.kind, pending.id, pending.version, true)
+                    message = "Activated \(pending.name)"
+                    library = libraryPackages(root)
+                    showPermissions = false
+                }
+                .keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(24)
+        .frame(width: 420)
+    }
+    // The Library follows the open project (read when its tab is shown).
+    .onChange(of: root) { r in
+        library = root != "" && panel == "library" ? libraryPackages(root) : { packages: [], restartNeeded: false, errors: [] }
+    }
+    .onChange(of: panel) { t in
+        if panel == "library" && root != "" {
+            library = libraryPackages(root)
+        }
     }
     // New project: its name, then where to put it.
     .sheet(isPresented: $showNewProject) {

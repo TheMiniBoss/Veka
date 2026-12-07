@@ -1,0 +1,494 @@
+//! The editor's Library: the add-ons and plugins a project can see, installing a package (a folder or a
+//! `.vkaddon` / `.vkplugin` zip), removing one, and activating it in the project.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use crate::addon::{ADDON_MANIFEST, AddonManifest, Dependency, valid_id};
+use crate::library::{ADDONS_DIR, Library, Source, package_sha256};
+use crate::plugin::{InstalledPlugin, PLUGIN_MANIFEST, PLUGINS_DIR, PluginLibrary, PluginManifest};
+use crate::project::Project;
+use crate::semver::{Version, VersionReq};
+
+/// An add-on or a plugin.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PackageKind {
+    Addon,
+    Plugin,
+}
+
+impl PackageKind {
+    pub fn name(self) -> &'static str {
+        match self {
+            PackageKind::Addon => "addon",
+            PackageKind::Plugin => "plugin",
+        }
+    }
+
+    pub fn from_name(s: &str) -> Option<Self> {
+        match s {
+            "addon" => Some(PackageKind::Addon),
+            "plugin" => Some(PackageKind::Plugin),
+            _ => None,
+        }
+    }
+
+    fn dir(self) -> &'static str {
+        match self {
+            PackageKind::Addon => ADDONS_DIR,
+            PackageKind::Plugin => PLUGINS_DIR,
+        }
+    }
+}
+
+/// What the Library shows of a package.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Package {
+    pub kind: PackageKind,
+    pub id: String,
+    pub name: String,
+    pub version: Version,
+    pub description: String,
+    pub author: String,
+    pub license: String,
+    pub dir: PathBuf,
+    pub source: Source,
+    /// `Preview.png` of the package, if it has one.
+    pub preview: Option<PathBuf>,
+    /// An add-on's permissions (`files`, `dialogs`…).
+    pub permissions: Vec<String>,
+    /// What it needs: `veka/sfml ^1.0`.
+    pub needs: Vec<Dependency>,
+    /// A plugin: `runtime`, `editor` or `host`.
+    pub plugin_kind: Option<String>,
+}
+
+impl Package {
+    fn of_addon(m: AddonManifest, dir: PathBuf, source: Source) -> Self {
+        Self {
+            kind: PackageKind::Addon,
+            preview: preview(&dir),
+            permissions: m.permissions.iter().map(|p| p.name().to_string()).collect(),
+            needs: m.addons.iter().chain(&m.plugins).cloned().collect(),
+            id: m.id,
+            name: m.name,
+            version: m.version,
+            description: m.description,
+            author: m.author,
+            license: m.license,
+            dir,
+            source,
+            plugin_kind: None,
+        }
+    }
+
+    fn of_plugin(m: PluginManifest, dir: PathBuf, source: Source) -> Self {
+        Self {
+            kind: PackageKind::Plugin,
+            preview: preview(&dir),
+            permissions: Vec::new(),
+            needs: m.plugins.clone(),
+            plugin_kind: Some(m.kind.name().to_string()),
+            id: m.id,
+            name: m.name,
+            version: m.version,
+            description: m.description,
+            author: m.author,
+            license: m.license,
+            dir,
+            source,
+        }
+    }
+
+    /// Reads the package of a folder (its `addon.vk` or `plugin.vk`).
+    pub fn read(dir: &Path, source: Source) -> Result<Self, String> {
+        let read = |f: &str| fs::read_to_string(dir.join(f));
+        if let Ok(text) = read(ADDON_MANIFEST) {
+            let m = AddonManifest::parse(&text).map_err(|e| manifest_error(ADDON_MANIFEST, &e))?;
+            return Ok(Self::of_addon(m, dir.to_path_buf(), source));
+        }
+        if let Ok(text) = read(PLUGIN_MANIFEST) {
+            let m = PluginManifest::parse(&text).map_err(|e| manifest_error(PLUGIN_MANIFEST, &e))?;
+            return Ok(Self::of_plugin(m, dir.to_path_buf(), source));
+        }
+        Err(format!(
+            "{} has no {ADDON_MANIFEST} or {PLUGIN_MANIFEST}",
+            dir.display()
+        ))
+    }
+
+    /// The sha256 of its files (shown before a plugin is installed).
+    pub fn sha256(&self) -> String {
+        package_sha256(&self.dir)
+    }
+}
+
+fn manifest_error(file: &str, e: &[veka_lang::Diagnostic]) -> String {
+    let first = e
+        .iter()
+        .find(|d| d.is_error())
+        .map(|d| d.message.clone())
+        .unwrap_or_default();
+    format!("{file}: {first}")
+}
+
+fn preview(dir: &Path) -> Option<PathBuf> {
+    let p = dir.join("Preview.png");
+    p.is_file().then_some(p)
+}
+
+/// The packages a project can see, one per id: the one a resolution would pick first (the project's
+/// copy, then the newest), add-ons then plugins, sorted by name.
+pub fn packages(project: &Project) -> Vec<Package> {
+    let mut out: Vec<Package> = Vec::new();
+    let mut addons = Library::for_project(project.root()).all();
+    addons.sort_by(|a, b| {
+        a.source
+            .cmp(&b.source)
+            .then(b.manifest.version.cmp(&a.manifest.version))
+    });
+    for a in addons {
+        if !out
+            .iter()
+            .any(|p| p.kind == PackageKind::Addon && p.id == a.manifest.id)
+        {
+            out.push(Package::of_addon(a.manifest, a.dir, a.source));
+        }
+    }
+    let mut plugins: Vec<InstalledPlugin> = PluginLibrary::for_project(project.root()).all();
+    plugins.sort_by(|a, b| {
+        a.source
+            .cmp(&b.source)
+            .then(b.manifest.version.cmp(&a.manifest.version))
+    });
+    for p in plugins {
+        if !out
+            .iter()
+            .any(|q| q.kind == PackageKind::Plugin && q.id == p.manifest.id)
+        {
+            out.push(Package::of_plugin(p.manifest, p.dir, p.source));
+        }
+    }
+    out.sort_by(|a, b| {
+        (a.kind == PackageKind::Plugin)
+            .cmp(&(b.kind == PackageKind::Plugin))
+            .then(a.name.to_lowercase().cmp(&b.name.to_lowercase()))
+    });
+    out
+}
+
+/// Whether the project activates the package `id`.
+pub fn is_active(project: &Project, kind: PackageKind, id: &str) -> bool {
+    list(project, kind).iter().any(|d| d.id == id)
+}
+
+fn list(project: &Project, kind: PackageKind) -> &Vec<Dependency> {
+    match kind {
+        PackageKind::Addon => &project.manifest.addons,
+        PackageKind::Plugin => &project.manifest.plugins,
+    }
+}
+
+/// Activates `id` in the project (`^version`, the version the Library shows) or deactivates it, and
+/// saves the manifest. Deactivating also deactivates the active packages that need it (and those that
+/// need them): their ids are returned.
+pub fn set_active(
+    project: &mut Project,
+    kind: PackageKind,
+    id: &str,
+    version: Version,
+    active: bool,
+) -> Result<Vec<String>, String> {
+    let mut also = Vec::new();
+    if active {
+        let deps = match kind {
+            PackageKind::Addon => &mut project.manifest.addons,
+            PackageKind::Plugin => &mut project.manifest.plugins,
+        };
+        if !deps.iter().any(|d| d.id == id) {
+            deps.push(Dependency {
+                id: id.to_string(),
+                version: VersionReq::Compatible(version),
+            });
+        }
+    } else {
+        let all = packages(project);
+        let mut off = vec![(kind, id.to_string())];
+        let mut i = 0;
+        while i < off.len() {
+            let (k, target) = off[i].clone();
+            for p in &all {
+                if is_active(project, p.kind, &p.id)
+                    && !off.iter().any(|(kk, ii)| *kk == p.kind && *ii == p.id)
+                    && p.needs.iter().any(|d| d.id == target)
+                    // An add-on needs add-ons and plugins; a plugin needs plugins.
+                    && (k == PackageKind::Plugin || p.kind == PackageKind::Addon)
+                {
+                    off.push((p.kind, p.id.clone()));
+                    also.push(p.id.clone());
+                }
+            }
+            i += 1;
+        }
+        for (k, target) in off {
+            let deps = match k {
+                PackageKind::Addon => &mut project.manifest.addons,
+                PackageKind::Plugin => &mut project.manifest.plugins,
+            };
+            deps.retain(|d| d.id != target);
+        }
+    }
+    project.save().map_err(|e| e.to_string())?;
+    Ok(also)
+}
+
+/// Installs the package `src` (a folder, or a `.vkaddon` / `.vkplugin` / `.zip` archive) in the library
+/// folder `base` (the user's library, or a project's root): `base/Addons/<author>/<name>/<version>/` or
+/// `base/Plugins/…`. An existing copy of that version is replaced. Returns the installed package.
+pub fn install(src: &Path, base: &Path, source: Source) -> Result<Package, String> {
+    let staging = base.join(format!(".installing-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&staging);
+    let result = (|| {
+        let from = if src.is_dir() {
+            src.to_path_buf()
+        } else {
+            unzip(src, &staging)?;
+            package_root(&staging)
+                .ok_or_else(|| format!("{} has no {ADDON_MANIFEST} or {PLUGIN_MANIFEST}", src.display()))?
+        };
+        let p = Package::read(&from, source)?;
+        if !valid_id(&p.id) {
+            return Err(format!("`{}` is not a valid id", p.id));
+        }
+        let (author, name) = p.id.split_once('/').expect("valid id");
+        let dest = base
+            .join(p.kind.dir())
+            .join(author)
+            .join(name)
+            .join(p.version.to_string());
+        if dest.exists() {
+            fs::remove_dir_all(&dest).map_err(|e| format!("{}: {e}", dest.display()))?;
+        }
+        copy_dir(&from, &dest)?;
+        Package::read(&dest, source)
+    })();
+    let _ = fs::remove_dir_all(&staging);
+    result
+}
+
+/// Reads the package `src` (a folder or an archive) without installing it: what to show before, and
+/// the sha256 of its files as they will be installed.
+pub fn inspect(src: &Path) -> Result<(Package, String), String> {
+    if src.is_dir() {
+        let p = Package::read(src, Source::User)?;
+        let sha = p.sha256();
+        return Ok((p, sha));
+    }
+    let staging = std::env::temp_dir().join(format!("veka-inspect-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&staging);
+    let r = unzip(src, &staging).and_then(|()| {
+        let root = package_root(&staging)
+            .ok_or_else(|| format!("{} has no {ADDON_MANIFEST} or {PLUGIN_MANIFEST}", src.display()))?;
+        let mut p = Package::read(&root, Source::User)?;
+        let sha = p.sha256();
+        // The unpacked files go away.
+        p.preview = None;
+        p.dir = src.to_path_buf();
+        Ok((p, sha))
+    });
+    let _ = fs::remove_dir_all(&staging);
+    r
+}
+
+/// Removes an installed package (its folder, holding its manifest).
+pub fn uninstall(dir: &Path) -> Result<(), String> {
+    if !dir.join(ADDON_MANIFEST).is_file() && !dir.join(PLUGIN_MANIFEST).is_file() {
+        return Err(format!("{} is not a package", dir.display()));
+    }
+    fs::remove_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    // `<name>/` and `<author>/` left empty go too.
+    for d in dir.ancestors().skip(1).take(2) {
+        if fs::read_dir(d).is_ok_and(|mut e| e.next().is_none()) {
+            let _ = fs::remove_dir(d);
+        }
+    }
+    Ok(())
+}
+
+/// The folder of the manifest in an unpacked archive: its root, or its only folder.
+fn package_root(dir: &Path) -> Option<PathBuf> {
+    let has = |d: &Path| d.join(ADDON_MANIFEST).is_file() || d.join(PLUGIN_MANIFEST).is_file();
+    if has(dir) {
+        return Some(dir.to_path_buf());
+    }
+    let entries: Vec<PathBuf> = fs::read_dir(dir)
+        .ok()?
+        .filter_map(Result::ok)
+        .map(|e| e.path())
+        .collect();
+    match entries.as_slice() {
+        [only] if only.is_dir() && has(only) => Some(only.clone()),
+        _ => None,
+    }
+}
+
+/// Unpacks a zip into `dest`. A file whose path would leave `dest` refuses the whole archive.
+fn unzip(src: &Path, dest: &Path) -> Result<(), String> {
+    let err = |e: &dyn std::fmt::Display| format!("{}: {e}", src.display());
+    let file = fs::File::open(src).map_err(|e| err(&e))?;
+    let mut zip = zip::ZipArchive::new(file).map_err(|e| err(&e))?;
+    for i in 0..zip.len() {
+        let mut f = zip.by_index(i).map_err(|e| err(&e))?;
+        let Some(rel) = f.enclosed_name() else {
+            return Err(err(&format!("`{}` leaves the package's folder", f.name())));
+        };
+        let out = dest.join(rel);
+        if f.is_dir() {
+            fs::create_dir_all(&out).map_err(|e| err(&e))?;
+            continue;
+        }
+        if let Some(parent) = out.parent() {
+            fs::create_dir_all(parent).map_err(|e| err(&e))?;
+        }
+        let mut w = fs::File::create(&out).map_err(|e| err(&e))?;
+        std::io::copy(&mut f, &mut w).map_err(|e| err(&e))?;
+    }
+    Ok(())
+}
+
+fn copy_dir(from: &Path, to: &Path) -> Result<(), String> {
+    fs::create_dir_all(to).map_err(|e| format!("{}: {e}", to.display()))?;
+    for e in fs::read_dir(from).map_err(|e| format!("{}: {e}", from.display()))? {
+        let e = e.map_err(|e| e.to_string())?;
+        let p = e.path();
+        let target = to.join(e.file_name());
+        if p.is_dir() {
+            copy_dir(&p, &target)?;
+        } else {
+            fs::copy(&p, &target).map_err(|e| format!("{}: {e}", p.display()))?;
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::library::tests::tmp;
+    use crate::project::Layout;
+    use std::io::Write;
+
+    fn write(path: &Path, text: &str) {
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, text).unwrap();
+    }
+
+    fn zip_of(dir: &Path, out: &Path, prefix: &str) {
+        let mut z = zip::ZipWriter::new(fs::File::create(out).unwrap());
+        let opts = zip::write::SimpleFileOptions::default();
+        let mut files = Vec::new();
+        crate::library::collect(dir, dir, &mut files);
+        for rel in files {
+            z.start_file(format!("{prefix}{rel}"), opts).unwrap();
+            z.write_all(&fs::read(dir.join(&rel)).unwrap()).unwrap();
+        }
+        z.finish().unwrap();
+    }
+
+    #[test]
+    fn install_activate_uninstall() {
+        let d = tmp("packages");
+        let lib = d.join("Library");
+        let mut project = Project::create(&d, "App", Layout::Folder).unwrap();
+        // An add-on (folder) that needs a plugin (zip with a top folder).
+        let addon = d.join("src/fireworks");
+        write(
+            &addon.join(ADDON_MANIFEST),
+            r#"{ id: "tmb/fireworks", name: "Fireworks", version: "1.2.0", entry: "Main.vk", permissions: ["files"],
+                plugins: [{ id: "veka/sfml", version: "^1.0" }] }"#,
+        );
+        write(&addon.join("Main.vk"), "view Fireworks {\n    Text(\"*\")\n}\n");
+        let plugin = d.join("src/sfml");
+        write(
+            &plugin.join(PLUGIN_MANIFEST),
+            r#"{ id: "veka/sfml", name: "SFML", version: "1.0.0", abi: "1.0", author: "Veka" }"#,
+        );
+        write(&plugin.join("bin/x.so"), "binary");
+        let archive = d.join("sfml-1.0.0.vkplugin");
+        zip_of(&plugin, &archive, "sfml/");
+
+        let (p, sha) = inspect(&archive).unwrap();
+        assert_eq!(
+            (p.kind, p.id.as_str(), p.author.as_str()),
+            (PackageKind::Plugin, "veka/sfml", "Veka")
+        );
+        assert_eq!(sha, package_sha256(&plugin));
+        let installed = install(&archive, &lib, Source::User).unwrap();
+        assert_eq!(installed.dir, lib.join("Plugins/veka/sfml/1.0.0"));
+        assert!(installed.dir.join("bin/x.so").is_file());
+        // Into the project, for git.
+        let a = install(&addon, project.root(), Source::Project).unwrap();
+        assert_eq!(a.dir, project.root().join("Addons/tmb/fireworks/1.2.0"));
+        assert_eq!(a.permissions, ["files"]);
+
+        // The Library of the project sees both (the user library through $VEKA_LIBRARY is not set here:
+        // the plugin is in the project too).
+        install(&archive, project.root(), Source::Project).unwrap();
+        let all = packages(&project);
+        let ids: Vec<&str> = all.iter().map(|p| p.id.as_str()).collect();
+        assert_eq!(ids, ["tmb/fireworks", "veka/sfml"]);
+
+        set_active(
+            &mut project,
+            PackageKind::Plugin,
+            "veka/sfml",
+            Version::new(1, 0, 0),
+            true,
+        )
+        .unwrap();
+        set_active(
+            &mut project,
+            PackageKind::Addon,
+            "tmb/fireworks",
+            Version::new(1, 2, 0),
+            true,
+        )
+        .unwrap();
+        let reopened = Project::open(project.root()).unwrap();
+        assert_eq!(reopened.manifest.plugins[0].version.to_string(), "^1.0.0");
+        assert!(is_active(&reopened, PackageKind::Addon, "tmb/fireworks"));
+        // Off: the add-on that needs it goes off too.
+        let also = set_active(
+            &mut project,
+            PackageKind::Plugin,
+            "veka/sfml",
+            Version::new(1, 0, 0),
+            false,
+        )
+        .unwrap();
+        assert_eq!(also, ["tmb/fireworks"]);
+        assert!(project.manifest.addons.is_empty() && project.manifest.plugins.is_empty());
+
+        uninstall(&installed.dir).unwrap();
+        assert!(!lib.join("Plugins/veka").exists());
+        assert!(uninstall(&d).is_err());
+    }
+
+    #[test]
+    fn archives_cannot_leave_their_folder() {
+        let d = tmp("packages-slip");
+        let archive = d.join("evil.vkaddon");
+        let mut z = zip::ZipWriter::new(fs::File::create(&archive).unwrap());
+        let opts = zip::write::SimpleFileOptions::default();
+        z.start_file("addon.vk", opts).unwrap();
+        z.write_all(br#"{ id: "a/b", name: "B", version: "1.0.0", entry: "x.vk" }"#)
+            .unwrap();
+        z.start_file("../../escaped.txt", opts).unwrap();
+        z.write_all(b"no").unwrap();
+        z.finish().unwrap();
+        let e = install(&archive, &d.join("Library"), Source::User).unwrap_err();
+        assert!(e.contains("leaves the package's folder"), "{e}");
+        assert!(!d.join("escaped.txt").exists() && !d.parent().unwrap().join("escaped.txt").exists());
+        assert!(inspect(&d.join("missing.vkaddon")).is_err());
+    }
+}

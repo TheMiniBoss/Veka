@@ -441,7 +441,20 @@ impl App {
     /// (`include_str!`) : rien à lire sur le disque, pas de rechargement à chaud, pas d'`import`.
     /// Rend le [`Program`], comme [`window_vk_program`](Self::window_vk_program).
     pub fn window_vk_source(&mut self, desc: WindowDesc, source: &str, view: &str) -> Program {
-        let loader = |p: &str| Err(format!("`import \"{p}\"` : impossible dans un .vk embarqué"));
+        // Its own `import "x.vk"`: impossible (nothing on disk). A full path is read: what a
+        // `VkPreview(folder: …)` of the file asks for, with `<folder>/@author/name…` for an add-on of the
+        // project of that folder (the editor previews a project that is not its own).
+        let loader = |p: &str| {
+            let path = std::path::Path::new(p);
+            if !path.is_absolute() {
+                return Err(format!("`import \"{p}\"` : impossible dans un .vk embarqué"));
+            }
+            match p.find("/@") {
+                Some(i) => veka_project::loader_for_file(&std::path::Path::new(&p[..i]).join("_.vk"))
+                    .load(&p[i + 1..]),
+                None => veka_project::loader_for_file(path).load(p),
+            }
+        };
         let program = Program::with_loader(source, veka_ui::schema::Schema::builtin(), loader);
         let errors = messages(&program.errors());
         self.add_vk_window(desc, &program, errors, view);

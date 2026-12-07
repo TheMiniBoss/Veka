@@ -542,6 +542,19 @@ pub(crate) struct Preview {
     errors: Vec<String>,
 }
 
+/// The functions of the plugins of a host's system (`prefix.name`), for a previewed file.
+struct PluginsOnly(Rc<dyn crate::System>);
+
+impl crate::System for PluginsOnly {
+    fn call(&self, name: &str, args: &[Val]) -> Option<Result<Val, String>> {
+        if name.contains('.') {
+            self.0.call(name, args)
+        } else {
+            None
+        }
+    }
+}
+
 /// `VkPreview(source: code, view: "Verre", params: { … })` : compile le texte et affiche la vue. Un texte
 /// faux affiche ses erreurs en bandeau par-dessus le dernier aperçu valide (les états sont gardés).
 ///
@@ -549,6 +562,7 @@ pub(crate) struct Preview {
 /// `import "…"` du texte sont lus depuis ce dossier (l'éditeur affiche un projet qui n'est pas le sien).
 pub(crate) fn preview(
     shared: &Shared,
+    system: Option<Rc<dyn crate::System>>,
     args: &[(Option<String>, Val)],
     cache: &crate::ast::Cache,
 ) -> Result<Element, String> {
@@ -632,6 +646,11 @@ pub(crate) fn preview(
                 _ => shared.loader.clone(),
             };
             let program = Program::build_rc(source, shared.schema.clone(), loader);
+            // The functions of the loaded plugins (`prefix.name(…)`), and nothing else of the host: the
+            // previewed file does not reach the files or the dialogs of the app that shows it.
+            if let Some(system) = system {
+                program.set_system(Rc::new(PluginsOnly(system)));
+            }
             let errors = messages(&program.errors());
             *slot = Some(Preview {
                 program,

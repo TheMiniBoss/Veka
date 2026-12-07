@@ -10,6 +10,8 @@ description = "Le projet .veka : manifeste en .vk, création, ouverture et véri
 [dependencies]
 veka-lang.workspace = true
 sha2 = "0.10"
+# `.vkaddon` / `.vkplugin` packages are zip archives.
+zip = { version = "2", default-features = false, features = ["deflate"] }
 
 [lints]
 workspace = true

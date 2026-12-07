@@ -87,7 +87,8 @@ impl Permission {
                 Permission::Files
             }
             "openFileDialog" | "saveFileDialog" | "chooseFolderDialog" => Permission::Dialogs,
-            "openProject" | "createProject" => Permission::Projects,
+            "openProject" | "createProject" | "libraryPackages" | "packageInfo" | "installPackage"
+            | "uninstallPackage" | "setPackageActive" | "restartEditor" => Permission::Projects,
             _ => return None,
         })
     }
