@@ -2,6 +2,10 @@
 
 Le plus récent en premier.
 
+## Package unpacking in its own folder
+- Inspecting or installing a `.vkaddon` / `.vkplugin` unpacks into a folder of its own: two at once no longer
+  remove each other's files (`install_activate_uninstall` failed now and then on macOS CI).
+
 ## 0.2.0: Versioning (stable and test releases)
 - Rules in `Docs/VERSIONING.md`: minor for a big feature or step, fix for fixes, nothing otherwise (no Release then).
   `cargo xtask bump minor|patch|major` and `cargo xtask version`.
