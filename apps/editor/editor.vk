@@ -34,6 +34,8 @@ view App {
     // The last project the system asks to open (double-click on a `.veka`, drop on the icon…).
     let launched = launchFiles()
     let requested = launched.count > 0 ? launched.last : ""
+    // Editor updates (GitHub Releases), checked at launch by the host.
+    let update = updateStatus()
 
     VStack(spacing: 0) {
         // The top bar.
@@ -78,9 +80,38 @@ view App {
             Spacer()
             Toggle("Dark Preview", isOn: $darkPreview)
                 .frame(width: 160)
+            Divider()
+                .frame(height: 20)
+            Text(update.state == "checking" ? "\(appVersion()) · checking…" : update.state == "upToDate" ? "\(appVersion()) · up to date" : appVersion())
+                .font(.caption)
+                .foregroundColor(.Gray)
+            Button("Check for Updates") {
+                let checking = checkForUpdates()
+            }
         }
         .padding(10)
         Divider()
+        // A newer version: one click installs it (the open file is saved first).
+        if update.state == "available" || update.state == "downloading" || update.state == "error" {
+            HStack(spacing: 10) {
+                Text(update.state == "available" ? "Veka \(update.version) is available." : update.state == "downloading" ? "Downloading Veka \(update.version)… The editor will close and reopen." : "Update failed: \(update.message)")
+                Spacer()
+                if update.state == "available" {
+                    Button(modified ? "Save and Update" : "Update") {
+                        if modified {
+                            let ok = writeFile(file, code)
+                            saved = code
+                        }
+                        let started = installUpdate()
+                    }
+                    .keyboardShortcut(.defaultAction)
+                }
+            }
+            .padding(8)
+            .background(update.state == "error" ? .Orange : .Tint)
+            .foregroundColor(.White)
+            Divider()
+        }
         HSplitView {
             // The explorer.
             VStack(alignment: .leading, spacing: 6) {

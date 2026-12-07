@@ -10,7 +10,7 @@
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
-use crate::bundle::{copy, info_plist, report, run, version};
+use crate::bundle::{copy, display_version, file_version, info_plist, release_build, report, run, version};
 use crate::{cargo, root};
 
 /// Les binaires à construire.
@@ -144,16 +144,20 @@ fn windows_setup() -> Result<PathBuf, String> {
         &static_libs,
     )?;
     let version = version();
+    let file_version = file_version();
+    let ver_name = display_version(&version, release_build().as_deref());
     let iscc = find_iscc().ok_or(
         "ISCC.exe (Inno Setup 6) introuvable : installez-le (https://jrsoftware.org/isdl.php ou \
          `winget install JRSoftware.InnoSetup`)",
     )?;
     run(Command::new(iscc)
         .arg(format!("/DVersion={version}"))
+        .arg(format!("/DFileVersion={file_version}"))
+        .arg(format!("/DVerName=Veka {ver_name}"))
         .arg(format!("/DStage={}", stage.display()))
         .arg(format!("/DOutDir={}", out.display()))
         .arg(root.join("installer/windows/Veka.iss")))?;
-    Ok(out.join(format!("VekaSetup-{version}-x64.exe")))
+    Ok(out.join(format!("VekaSetup-{file_version}-x64.exe")))
 }
 
 /// `ISCC.exe` : dans le `PATH`, sinon aux emplacements habituels d'Inno Setup 6.
@@ -230,7 +234,11 @@ pub fn mac_app(universal: bool) -> Result<PathBuf, String> {
     run(Command::new("install_name_tool")
         .args(["-id", "@rpath/libveka.dylib"])
         .arg(resources.join("sdk/lib/libveka.dylib")))?;
-    std::fs::write(contents.join("Info.plist"), info_plist(&version())).map_err(|e| e.to_string())?;
+    std::fs::write(
+        contents.join("Info.plist"),
+        info_plist(&version(), &release_build().unwrap_or_else(version)),
+    )
+    .map_err(|e| e.to_string())?;
     std::fs::write(contents.join("PkgInfo"), "APPL????").map_err(|e| e.to_string())?;
     // Signature ad hoc (obligatoire sur Apple Silicon) : le code imbriqué d'abord, puis l'app.
     for code in [bin.join("veka"), resources.join("sdk/lib/libveka.dylib")] {
@@ -253,7 +261,7 @@ fn mac_dmg(universal: bool) -> Result<PathBuf, String> {
     #[cfg(unix)]
     std::os::unix::fs::symlink("/Applications", stage.join("Applications"))
         .map_err(|e| format!("lien Applications : {e}"))?;
-    let dmg = out.join(format!("Veka-{}-macOS.dmg", version()));
+    let dmg = out.join(format!("Veka-{}-macOS.dmg", file_version()));
     let _ = std::fs::remove_file(&dmg);
     run(Command::new("hdiutil")
         .args([

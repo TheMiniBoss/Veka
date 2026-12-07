@@ -1,5 +1,5 @@
 ; Installateur Windows de Veka (Inno Setup 6). Construit par `cargo xtask package` :
-;   ISCC.exe /DVersion=0.1.0 /DStage=…\target\package\stage /DOutDir=…\target\package Veka.iss
+;   ISCC.exe /DVersion=0.1.0 /DFileVersion=0.1.0-261207.1 "/DVerName=Veka v0.1 (261207.1)" /DStage=…\target\package\stage /DOutDir=…\target\package Veka.iss
 ;
 ; Installe Veka Editor, la commande veka (veka run, veka mcp, veka editor) et le SDK C. Par défaut pour l'utilisateur seul, sans droits
 ; administrateur (%LOCALAPPDATA%\Programs\Veka) ; au choix pour tous (C:\Program Files\Veka).
@@ -8,6 +8,12 @@
 
 #ifndef Version
   #define Version "0.0.0"
+#endif
+#ifndef FileVersion
+  #define FileVersion Version
+#endif
+#ifndef VerName
+  #define VerName "Veka " + Version
 #endif
 #ifndef Stage
   #define Stage "..\..\target\package\stage"
@@ -20,7 +26,7 @@
 AppId={{6C2B8E0A-4F7D-4E59-9B0B-5A1E3C7D9F21}
 AppName=Veka
 AppVersion={#Version}
-AppVerName=Veka {#Version}
+AppVerName={#VerName}
 AppPublisher=TheMiniBoss
 AppPublisherURL=https://github.com/TheMiniBoss/Veka
 DefaultDirName={autopf}\Veka
@@ -33,7 +39,7 @@ ArchitecturesInstallIn64BitMode=x64compatible
 ChangesAssociations=yes
 ChangesEnvironment=yes
 OutputDir={#OutDir}
-OutputBaseFilename=VekaSetup-{#Version}-x64
+OutputBaseFilename=VekaSetup-{#FileVersion}-x64
 SetupIconFile={#Stage}\VekaEditor.ico
 UninstallDisplayIcon={app}\VekaEditor.exe
 UninstallDisplayName=Veka
@@ -62,6 +68,10 @@ Source: "{#Stage}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs crea
 Name: "{autoprograms}\Veka Editor"; Filename: "{app}\VekaEditor.exe"
 Name: "{autodesktop}\Veka Editor"; Filename: "{app}\VekaEditor.exe"; Tasks: desktopicon
 
+[Run]
+; Update from the editor (`VekaSetup.exe /SILENT /relaunch=yes`): the editor is reopened at the end.
+Filename: "{app}\VekaEditor.exe"; Flags: nowait; Check: Relaunch
+
 [Registry]
 ; .veka -> Veka Editor (HKA : HKCU pour l'utilisateur seul, HKLM pour tous).
 Root: HKA; Subkey: "Software\Classes\.veka"; ValueType: string; ValueName: ""; ValueData: "Veka.Project"; Flags: uninsdeletevalue
@@ -76,6 +86,11 @@ Root: HKCU; Subkey: "Environment"; ValueType: string; ValueName: "VEKA_SDK"; Val
 Root: HKLM; Subkey: "SYSTEM\CurrentControlSet\Control\Session Manager\Environment"; ValueType: string; ValueName: "VEKA_SDK"; ValueData: "{app}\sdk"; Flags: uninsdeletevalue; Check: IsAdminInstallMode
 
 [Code]
+function Relaunch: Boolean;
+begin
+  Result := ExpandConstant('{param:relaunch|no}') = 'yes';
+end;
+
 const
   SystemEnv = 'SYSTEM\CurrentControlSet\Control\Session Manager\Environment';
 

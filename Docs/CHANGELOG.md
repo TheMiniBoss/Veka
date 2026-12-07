@@ -2,6 +2,19 @@
 
 Le plus récent en premier.
 
+## Veka Editor automatic updates
+- Version `major.minor.fix` (`Cargo.toml`) and build `YYMMDD.N` (Paris date, Nth Release of the day):
+  `veka::version::display()` returns `v0.1 (261207.1)` (`v0.1 (dev)` locally); `veka --version` prints it.
+- Every merge into `main` publishes a GitHub pre-release "Veka v0.1 (261207.1)" (tag `v0.1.0-261207.1`) with
+  `VekaSetup-….exe`, `Veka-….dmg` and `SHA256SUMS.txt`; the 10 most recent are kept.
+- Veka Editor checks for a newer version at launch (and with "Check for Updates"); a banner offers "Update"
+  (the open file is saved first). Windows: the installer runs silently and reopens the editor
+  (`/relaunch=yes`). macOS: `VekaEditor.app` is replaced in place and reopened. The download is checked
+  against its SHA-256 sum. `.vk` functions: `appVersion()`, `updateStatus()`, `checkForUpdates()`,
+  `installUpdate()` (provided by the editor). See `Docs/VEKA_UPDATES.md`.
+- `App::host_system(…)`: the host app's own system functions, tried before the file functions.
+  `App::refresher()`: a `Refresher` that re-evaluates the `.vk` views from any thread.
+
 ## Editor in English
 - The editor moves to `apps/editor/editor.vk`; its names, interface text and comments are in English.
 - `openProject` / `createProject` return `{ name, root, manifest, entry, startView, sources, problems }`.

@@ -29,7 +29,7 @@ fn main() {
             }
         },
         Command::Help => println!("{HELP}"),
-        Command::Version => println!("veka {}", env!("CARGO_PKG_VERSION")),
+        Command::Version => println!("veka {}", veka::version::display()),
     }
 }
 
@@ -52,16 +52,8 @@ fn run(options: &Options) {
 
 /// Veka Editor, dans ce processus (le même que `VekaEditor.exe` / `VekaEditor.app`).
 fn editor(files: &[impl AsRef<Path>]) {
-    use veka_editor::{EDITOR_VIEW, EDITOR_VK, SIZE, TITLE};
-    let mut app = App::new()
-        .hot_reload(false)
-        .launch_files(files.iter().map(|f| f.as_ref().to_path_buf()));
-    app.window_vk_source(
-        Window::new(TITLE).size(Size::new(SIZE.0, SIZE.1)),
-        EDITOR_VK,
-        EDITOR_VIEW,
-    );
-    if let Err(e) = app.run() {
+    let files = files.iter().map(|f| f.as_ref().to_path_buf()).collect();
+    if let Err(e) = veka_editor::run(files) {
         eprintln!("Veka Editor : {e}");
         std::process::exit(1);
     }

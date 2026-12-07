@@ -1,20 +1,74 @@
 name: Installateurs
 
-# Construit VekaSetup-….exe (Windows) et Veka-….dmg (macOS). À chaque PR : vérifie que l'empaquetage
-# fonctionne. Sur un tag `v*` : publie les deux fichiers dans une Release GitHub.
+# Builds VekaSetup-….exe (Windows) and Veka-….dmg (macOS).
+# - On each PR: checks that packaging works ("dev" build).
+# - On each merge into main: publishes a test Release (pre-release) `v0.1.0-261207.1`,
+#   titled "Veka v0.1 (261207.1)". The 10 most recent pre-releases are kept.
+# - On a `v*` tag pushed by hand: publishes a full Release on that tag.
+# Version: major.minor.fix from Cargo.toml; build: YYMMDD (Paris time).N (Nth Release of the day).
 on:
   pull_request:
   push:
+    branches: [main]
     tags: ["v*"]
   workflow_dispatch:
+
+# Two merges close together never compute the same build number.
+concurrency:
+  group: packages-${{ github.ref }}
+  cancel-in-progress: false
 
 env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  version:
+    name: Version and build
+    runs-on: ubuntu-latest
+    outputs:
+      build: ${{ steps.v.outputs.build }}
+      tag: ${{ steps.v.outputs.tag }}
+      title: ${{ steps.v.outputs.title }}
+      publish: ${{ steps.v.outputs.publish }}
+      prerelease: ${{ steps.v.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        name: Compute
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -n '/^\[workspace.package\]/,/^\[/s/^version *= *"\(.*\)"/\1/p' Cargo.toml)
+          publish=false; prerelease=false; build=""; tag=""
+          if [ "$GITHUB_REF" = refs/heads/main ] && [ "$GITHUB_EVENT_NAME" != pull_request ]; then
+            publish=true; prerelease=true
+          elif [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            publish=true; tag="$GITHUB_REF_NAME"
+          fi
+          if [ "$publish" = true ]; then
+            day=$(TZ=Europe/Paris date +%y%m%d)
+            # The highest N already used today (titles "Veka v… (YYMMDD.N)"), + 1.
+            last=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].name' |
+              sed -nE "s/.*\($day\.([0-9]+)\)\$/\1/p" | sort -n | tail -1)
+            build="$day.$(( ${last:-0} + 1 ))"
+            [ -n "$tag" ] || tag="v$version-$build"
+          fi
+          short=$version; [[ "$short" == *.*.0 ]] && short=${short%.0}
+          title="Veka v$short (${build:-dev})"
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "title=$title" >> "$GITHUB_OUTPUT"
+          echo "publish=$publish" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
+          echo "### $title" >> "$GITHUB_STEP_SUMMARY"
+          echo "Tag: \`${tag:-none (no Release)}\`" >> "$GITHUB_STEP_SUMMARY"
+
   windows:
     name: Installateur Windows
+    needs: version
     runs-on: windows-latest
+    env:
+      VEKA_BUILD: ${{ needs.version.outputs.build }}
     steps:
       - uses: actions/checkout@v4
       - name: Rust (version de rust-toolchain.toml)
@@ -63,7 +117,10 @@ jobs:
 
   macos:
     name: Image disque macOS
+    needs: version
     runs-on: macos-latest
+    env:
+      VEKA_BUILD: ${{ needs.version.outputs.build }}
     steps:
       - uses: actions/checkout@v4
       - name: Rust (version de rust-toolchain.toml)
@@ -94,8 +151,8 @@ jobs:
 
   release:
     name: Release GitHub
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: [windows, macos]
+    if: needs.version.outputs.publish == 'true'
+    needs: [version, windows, macos]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -104,7 +161,28 @@ jobs:
         with:
           path: dist
           merge-multiple: true
-      - name: Publier
+      - name: SHA-256 sums
+        working-directory: dist
+        run: sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
+      - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --title "Veka $GITHUB_REF_NAME" --generate-notes
+          TAG: ${{ needs.version.outputs.tag }}
+          TITLE: ${{ needs.version.outputs.title }}
+          PRERELEASE: ${{ needs.version.outputs.prerelease }}
+        run: |
+          flags=()
+          [ "$PRERELEASE" = true ] && flags+=(--prerelease)
+          gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "$TITLE" --generate-notes "${flags[@]}"
+      - name: Keep the 10 most recent pre-releases
+        if: needs.version.outputs.prerelease == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '[.[] | select(.prerelease)] | sort_by(.created_at) | reverse | .[10:] | .[].tag_name' |
+          while read -r old; do
+            echo "deleting $old"
+            gh release delete "$old" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes
+          done

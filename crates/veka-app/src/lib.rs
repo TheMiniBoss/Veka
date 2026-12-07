@@ -77,8 +77,41 @@ pub struct App {
     /// Tous les programmes `.vk` (fichiers et sources embarquées), relus quand `launchFiles()` change.
     programs: Vec<Program>,
     launch_files: veka_system::LaunchFiles,
+    /// The host app's own system functions (`App::host_system`), tried before the file functions.
+    host_system: Option<Rc<dyn veka_lang::System>>,
+    refresher: Refresher,
     hot_reload: bool,
     backdrop_quality: BackdropQuality,
+}
+
+/// Re-evaluates the `.vk` views from any thread: background work (network, computation) changed what
+/// the host's system functions return. See [`App::refresher`].
+#[derive(Clone, Default)]
+pub struct Refresher {
+    requested: Arc<AtomicBool>,
+    waker: Arc<Mutex<Option<veka_platform::Waker>>>,
+}
+
+impl Refresher {
+    /// Requests a re-evaluation of the views (coalesced with other requests). Before the windows are
+    /// open, it happens as soon as they are.
+    pub fn refresh(&self) {
+        self.requested.store(true, Ordering::Release);
+        let waker = self.waker.lock().ok().and_then(|w| w.clone());
+        if let Some(wake) = waker {
+            wake();
+        }
+    }
+
+    fn take(&self) -> bool {
+        self.requested.swap(false, Ordering::AcqRel)
+    }
+}
+
+impl std::fmt::Debug for Refresher {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Refresher").finish_non_exhaustive()
+    }
 }
 
 impl Default for App {
@@ -89,6 +122,8 @@ impl Default for App {
             files: Vec::new(),
             programs: Vec::new(),
             launch_files: Rc::default(),
+            host_system: None,
+            refresher: Refresher::default(),
             hot_reload: cfg!(debug_assertions),
             backdrop_quality: BackdropQuality::High,
         }
@@ -405,6 +440,19 @@ impl App {
         self
     }
 
+    /// The app's own system functions (`appVersion()`, `updateStatus()`… for Veka Editor), tried
+    /// before the file functions. Set it before adding `.vk` windows. Their names must be known to the
+    /// language (`veka_lang`, list of system functions).
+    pub fn host_system(mut self, system: Rc<dyn veka_lang::System>) -> Self {
+        self.host_system = Some(system);
+        self
+    }
+
+    /// A handle that re-evaluates the `.vk` views from another thread (see [`Refresher`]).
+    pub fn refresher(&self) -> Refresher {
+        self.refresher.clone()
+    }
+
     /// Branche les fonctions système et la fenêtre d'un programme `.vk` ; rend son bandeau d'erreurs.
     fn add_vk_window(
         &mut self,
@@ -414,7 +462,14 @@ impl App {
         view: &str,
     ) -> Banner {
         // Fichiers et dossiers pour le `.vk` (`readFile`, `listDir`…).
-        program.set_system(Rc::new(system().with_launch_files(self.launch_files.clone())));
+        let files = Rc::new(system().with_launch_files(self.launch_files.clone()));
+        match &self.host_system {
+            Some(host) => program.set_system(Rc::new(HostThenFiles {
+                host: host.clone(),
+                files,
+            })),
+            None => program.set_system(files),
+        }
         let banner = Banner::default();
         banner.set(errors);
         let root = {
@@ -466,6 +521,7 @@ impl App {
             backdrop_quality: self.backdrop_quality,
             programs: self.programs,
             launch_files: self.launch_files,
+            refresher: self.refresher,
             watch: Watch {
                 files: self.files,
                 changed: Vec::new(),
@@ -515,6 +571,18 @@ impl veka_ui::Clipboard for SystemClipboard {
         veka_platform_windows::set_clipboard_text(text);
         #[cfg(target_os = "macos")]
         veka_platform_macos::set_clipboard_text(text);
+    }
+}
+
+/// The host app's functions, then the file functions.
+struct HostThenFiles {
+    host: Rc<dyn veka_lang::System>,
+    files: Rc<veka_system::FsSystem>,
+}
+
+impl veka_lang::System for HostThenFiles {
+    fn call(&self, name: &str, args: &[Val]) -> Option<Result<Val, String>> {
+        self.host.call(name, args).or_else(|| self.files.call(name, args))
     }
 }
 
@@ -626,6 +694,7 @@ struct Host {
     backdrop_quality: BackdropQuality,
     programs: Vec<Program>,
     launch_files: veka_system::LaunchFiles,
+    refresher: Refresher,
     watch: Watch,
 }
 
@@ -897,6 +966,15 @@ impl Host {
                     ctx.exit();
                 }
                 self.watch.start(ctx);
+                if let Some(waker) = ctx.waker() {
+                    if let Ok(mut w) = self.refresher.waker.lock() {
+                        *w = Some(waker.clone());
+                    }
+                    // A request made before the windows were open.
+                    if self.refresher.requested.load(Ordering::Acquire) {
+                        waker();
+                    }
+                }
             }
             PlatformEvent::OpenFiles { paths } => {
                 self.launch_files
@@ -914,6 +992,11 @@ impl Host {
             }
             PlatformEvent::Wake => {
                 self.watch.reload();
+                if self.refresher.take() {
+                    for p in &self.programs {
+                        p.set_model(p.model());
+                    }
+                }
                 for (&id, w) in self.windows.iter() {
                     if w.surface.needs_frame() {
                         ctx.window(id).request_redraw();

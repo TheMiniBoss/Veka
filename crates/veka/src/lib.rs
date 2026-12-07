@@ -38,6 +38,8 @@ pub use veka_ui as ui;
 
 pub use veka_ui::{HStack, VStack, ZStack};
 
+pub mod version;
+
 /// `use veka::prelude::*;` : tout ce qu'il faut pour écrire des vues.
 pub mod prelude {
     #[cfg(feature = "app")]

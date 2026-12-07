@@ -2195,6 +2195,10 @@ const BUILTINS: &[&str] = &[
     "openProject",
     "createProject",
     "fileTree",
+    "appVersion",
+    "updateStatus",
+    "checkForUpdates",
+    "installUpdate",
 ];
 
 /// Les fonctions qui touchent au système : l'hôte les fournit (`System`).
@@ -2216,6 +2220,10 @@ pub(crate) const SYSTEM_FNS: &[&str] = &[
     "openProject",
     "createProject",
     "fileTree",
+    "appVersion",
+    "updateStatus",
+    "checkForUpdates",
+    "installUpdate",
 ];
 
 /// Chemins : purs (du texte), donc dans le cœur. Le séparateur reste `/` ; `\\` est lu comme `/`.
