@@ -242,6 +242,13 @@ impl Project {
         Ok(resolved)
     }
 
+    /// The plugins the project activates, looked for only in `library` (an exported app: its own
+    /// `plugins/` folder). `veka.lock` is left as it is.
+    pub fn resolve_plugins_in(&self, library: &PluginLibrary) -> Result<Vec<InstalledPlugin>, Vec<String>> {
+        let lock = crate::library::read_lock_section(&self.lock_path(), "plugins");
+        library.resolve(&self.manifest.plugins, &lock)
+    }
+
     /// The `.vk` prefixes of the plugins the project activates (`sfml` for `sfml.loadTexture(…)`),
     /// read from their manifests without loading them: for the tools that check a `.vk`.
     pub fn plugin_prefixes(&self) -> Vec<String> {

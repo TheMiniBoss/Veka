@@ -171,6 +171,32 @@ their preview (`Preview.png`), version, origin (project, library, veka), depende
   user's rights, its author and the sha256 of its files. An archive that would write outside its folder is
   refused. **Uninstall** removes a package of the project or of the library.
 
+## Exporting an app
+
+**Export App…** (Project tab) makes an app of the project for the system the editor runs on. Nothing is
+compiled: the app is Veka's player (`VekaPlayer`, installed with the editor) under the app's name, with the
+project's files, its add-ons and its plugins.
+
+```text
+Windows / Linux                    macOS
+MyApp/                             MyApp.app/Contents/
+├─ MyApp.exe   (the player)        ├─ Info.plist
+├─ app/        (the project)       ├─ MacOS/MyApp        (the player)
+│  ├─ MyApp.veka, Sources/…        ├─ Resources/app/     (the project)
+│  └─ Addons/<author>/<name>/      ├─ Resources/AppIcon.icns
+└─ plugins/<author>/<name>/        └─ PlugIns/<author>/<name>/
+```
+
+- The add-ons the project activates (and those they need) always go, with the sources.
+- Each `runtime` plugin it activates goes with only the library of the target; **Leave Out** keeps one out
+  (the exported manifest then does not activate it). `editor` and `host` plugins never go.
+- A plugin with no library for the target (`binaries`) blocks the export, with the reason, until it is left out.
+- The exported app loads only the plugins of its own `plugins/` folder (`Contents/PlugIns`), not those of the
+  user's library.
+- The folder must be outside the project; an app of the same name there is replaced.
+- Limits: no icon on the Windows `.exe` yet, the `.vk` sources are inside the app in clear, and the app is not
+  signed. Code: `veka_project::export`, `veka_editor::player`.
+
 ## Security
 
 A plugin runs native code with all the rights of the user: it is not sandboxed. The editor warns before one is
@@ -180,4 +206,4 @@ installed, with its author and the sha256 of its files; the registry will announ
 
 - Native views (PR 4), then `veka/dock`.
 - « Discover » (the registry, PR 6).
-- Plugins in an exported app (PR 5) and in a C host (`veka.h`): only Veka's own apps load them for now.
+- Plugins in a C host (`veka.h`): only Veka's own apps (the editor, `veka`, exported apps) load them for now.

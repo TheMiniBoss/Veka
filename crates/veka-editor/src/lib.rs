@@ -9,6 +9,7 @@
 //! rechargement à chaud.
 
 pub mod library;
+pub mod player;
 pub mod update;
 
 use std::ffi::OsString;

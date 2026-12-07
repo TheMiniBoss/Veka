@@ -99,7 +99,7 @@ jobs:
           $setup = Get-ChildItem target/package/VekaSetup-*.exe | Select-Object -First 1
           Start-Process $setup.FullName -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/CURRENTUSER','/TASKS=addtopath' -Wait
           $app = "$env:LOCALAPPDATA\Programs\Veka"
-          foreach ($f in 'VekaEditor.exe','bin\veka.exe','sdk\include\veka.h','sdk\lib\veka.dll','sdk\cmake\VekaConfig.cmake') {
+          foreach ($f in 'VekaEditor.exe','VekaPlayer.exe','bin\veka.exe','sdk\include\veka.h','sdk\lib\veka.dll','sdk\cmake\VekaConfig.cmake') {
             if (-not (Test-Path "$app\$f")) { throw "absent : $f" }
           }
           $assoc = (Get-ItemProperty 'HKCU:\Software\Classes\Veka.Project\shell\open\command').'(default)'
@@ -151,6 +151,7 @@ jobs:
           lipo -info $app/Contents/MacOS/VekaEditor
           lipo -info $app/Contents/MacOS/VekaEditor | grep -q x86_64
           lipo -info $app/Contents/MacOS/VekaEditor | grep -q arm64
+          lipo -info $app/Contents/MacOS/VekaPlayer | grep -q arm64
           $app/Contents/Resources/bin/veka --version
           echo '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}' | $app/Contents/Resources/bin/veka mcp | grep -q serverInfo
           otool -D $app/Contents/Resources/sdk/lib/libveka.dylib | grep -q '@rpath/libveka.dylib'
