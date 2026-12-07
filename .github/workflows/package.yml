@@ -7,16 +7,30 @@ name: Installateurs
 # - On a `v*` tag pushed by hand: publishes a full Release on that tag.
 # Version: major.minor.fix from Cargo.toml; build: YYMMDD (Paris time).N (Nth Release of the day).
 on:
+  # On a PR, only when something that ends up in the installers changes. Pushes to main and tags are
+  # never filtered: every merge publishes a Release.
   pull_request:
+    paths:
+      - "crates/veka-editor/**"
+      - "crates/veka-run/**"
+      - "crates/veka-mcp/**"
+      - "crates/veka-ffi/**"
+      - "apps/editor/**"
+      - "installer/**"
+      - "xtask/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "rust-toolchain.toml"
+      - ".github/workflows/package.yml"
   push:
     branches: [main]
     tags: ["v*"]
   workflow_dispatch:
 
-# Two merges close together never compute the same build number.
+# Two merges close together never compute the same build number (main never cancels); a new push to a PR cancels its previous run.
 concurrency:
   group: packages-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   CARGO_TERM_COLOR: always
