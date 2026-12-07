@@ -2,7 +2,7 @@
 
 fn main() {
     println!("cargo:rerun-if-changed=assets/VekaEditor.ico");
-    println!("cargo:rerun-if-changed=../../apps/editeur/editeur.vk");
+    println!("cargo:rerun-if-changed=../../apps/editor/editor.vk");
     println!("cargo:rerun-if-env-changed=VEKA_BUILD");
     // La cible, pas la machine qui compile.
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {

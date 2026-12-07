@@ -1,0 +1,432 @@
+// The Veka editor, written in .vk: `cargo run -p veka-run -- apps/editor/editor.vk --size 1280x780`
+//
+// Create, open and save a `.veka` project; its file tree, the code and the live preview (clickable), in
+// resizable panes. Menus and the toolbar will come with the matching Veka views.
+
+view App {
+    // The open project (empty: none).
+    @State var root = ""
+    @State var name = ""
+    @State var startView = "App"
+    @State var entry = ""
+    @State var sources = []
+    // The trees of `Sources/` and `Ressources/`, for the explorer.
+    @State var tree = []
+    @State var resources = []
+    @State var problems = []
+    // The file shown, its text, and that text as it is on disk.
+    @State var file = ""
+    @State var code = ""
+    @State var saved = ""
+    @State var newProjectName = "MyApp"
+    @State var newItemName = ""
+    @State var message = "Create a project or open one."
+    @State var darkPreview = false
+    @State var panel = "preview"
+    @State var manifest = ""
+    // Sheets: new project, delete confirmation, close confirmation.
+    @State var showNewProject = false
+    @State var pendingDelete = ""
+    @State var showDelete = false
+    @State var showClose = false
+
+    let modified = file != "" && code != saved
+    // The last project the system asks to open (double-click on a `.veka`, drop on the icon…).
+    let launched = launchFiles()
+    let requested = launched.count > 0 ? launched.last : ""
+    // Editor updates (GitHub Releases), checked at launch by the host.
+    let update = updateStatus()
+
+    VStack(spacing: 0) {
+        // The top bar.
+        HStack(spacing: 10) {
+            Text(name == "" ? "Veka" : name)
+                .font(.headline)
+            Divider()
+                .frame(height: 20)
+            Button("New Project…") {
+                showNewProject = true
+            }
+            Button("Open…") {
+                let chosen = openFileDialog(["veka"], "Open a Veka project")
+                if chosen != "" {
+                    if modified {
+                        let ok = writeFile(file, code)
+                    }
+                    let p = openProject(chosen)
+                    root = p.root
+                    name = p.name
+                    startView = p.startView
+                    entry = p.entry
+                    manifest = p.manifest
+                    sources = p.sources
+                    tree = fileTree(joinPath(p.root, "Sources"))
+                    resources = fileTree(joinPath(p.root, "Ressources"))
+                    problems = p.problems
+                    file = p.entry
+                    code = fileExists(p.entry) ? readFile(p.entry) : ""
+                    saved = code
+                    message = "Opened project: \(p.name)"
+                }
+            }
+            Button(modified ? "Save •" : "Save") {
+                if file != "" {
+                    let ok = writeFile(file, code)
+                    saved = code
+                    message = "Saved: \(fileName(file))"
+                }
+            }
+            .keyboardShortcut("s", modifiers: .command)
+            Spacer()
+            Toggle("Dark Preview", isOn: $darkPreview)
+                .frame(width: 160)
+            Divider()
+                .frame(height: 20)
+            Text(update.state == "checking" ? "\(appVersion()) · checking…" : update.state == "upToDate" ? "\(appVersion()) · up to date" : appVersion())
+                .font(.caption)
+                .foregroundColor(.Gray)
+            Button("Check for Updates") {
+                let checking = checkForUpdates()
+            }
+        }
+        .padding(10)
+        Divider()
+        // A newer version: one click installs it (the open file is saved first).
+        if update.state == "available" || update.state == "downloading" || update.state == "error" {
+            HStack(spacing: 10) {
+                Text(update.state == "available" ? "Veka \(update.version) is available." : update.state == "downloading" ? "Downloading Veka \(update.version)… The editor will close and reopen." : "Update failed: \(update.message)")
+                Spacer()
+                if update.state == "available" {
+                    Button(modified ? "Save and Update" : "Update") {
+                        if modified {
+                            let ok = writeFile(file, code)
+                            saved = code
+                        }
+                        let started = installUpdate()
+                    }
+                    .keyboardShortcut(.defaultAction)
+                }
+            }
+            .padding(8)
+            .background(update.state == "error" ? .Orange : .Tint)
+            .foregroundColor(.White)
+            Divider()
+        }
+        HSplitView {
+            // The explorer.
+            VStack(alignment: .leading, spacing: 6) {
+                Text("SOURCES")
+                    .font(.caption)
+                ScrollView {
+                    OutlineGroup(tree, children: .children) { f in
+                        HStack(spacing: 6) {
+                            // The icon: orange folder, blue .vk file, grey for other files.
+                            if f.isDir {
+                                RoundedRectangle(cornerRadius: 2)
+                                    .fill(.Orange)
+                                    .frame(width: 13, height: 10)
+                            } else {
+                                RoundedRectangle(cornerRadius: 2)
+                                    .fill(fileExtension(f.path) == "vk" ? .Blue : .Gray)
+                                    .frame(width: 10, height: 12)
+                            }
+                            Text(f.name)
+                                .foregroundColor(f.path == file ? .Tint : .Foreground)
+                            Spacer()
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .onTapGesture {
+                            if !f.isDir && fileExtension(f.path) == "vk" {
+                                if modified {
+                                    let ok = writeFile(file, code)
+                                }
+                                file = f.path
+                                code = readFile(f.path)
+                                saved = code
+                            }
+                        }
+                        .contextMenu {
+                            Button("Duplicate") {
+                                if !f.isDir {
+                                    // `Screen.vk` → `ScreenCopy.vk`, and its view `Screen` becomes `ScreenCopy`.
+                                    let copy = joinPath(parentPath(f.path), "\(fileStem(f.path))Copy.\(fileExtension(f.path))")
+                                    let ok = writeFile(copy, readFile(f.path).replacing("view \(fileStem(f.path)) ", with: "view \(fileStem(f.path))Copy "))
+                                    if modified {
+                                        let saved2 = writeFile(file, code)
+                                    }
+                                    tree = fileTree(joinPath(root, "Sources"))
+                                    sources = openProject(root).sources
+                                    file = copy
+                                    code = readFile(copy)
+                                    saved = code
+                                    message = "Created copy: \(fileName(copy))"
+                                }
+                            }
+                            Divider()
+                            Button("Delete…") {
+                                if !f.isDir && f.path != entry {
+                                    pendingDelete = f.path
+                                    showDelete = true
+                                } else {
+                                    message = f.isDir ? "Empty the folder before deleting it." : "The entry file cannot be deleted."
+                                }
+                            }
+                        }
+                    }
+                }
+                if root != "" {
+                    Divider()
+                    TextField("New file or folder name", text: $newItemName)
+                    HStack(spacing: 6) {
+                        Button("+ File") {
+                            if newItemName != "" {
+                                let n = fileExtension(newItemName) == "vk" ? newItemName : "\(newItemName).vk"
+                                let newPath = joinPath(root, "Sources", n)
+                                if !fileExists(newPath) {
+                                    let ok = writeFile(newPath, "view \(fileStem(n)) {\n    Text(\"\(fileStem(n))\")\n}\n")
+                                }
+                                sources = openProject(root).sources
+                                tree = fileTree(joinPath(root, "Sources"))
+                                file = newPath
+                                code = readFile(newPath)
+                                saved = code
+                                message = "Created file: \(n)"
+                                newItemName = ""
+                            }
+                        }
+                        Button("+ Folder") {
+                            if newItemName != "" {
+                                let ok = createDir(joinPath(root, "Sources", newItemName))
+                                tree = fileTree(joinPath(root, "Sources"))
+                                message = "Created folder: \(newItemName)"
+                                newItemName = ""
+                            }
+                        }
+                    }
+                    Text("RESOURCES")
+                        .font(.caption)
+                    OutlineGroup(resources, children: .children) { r in
+                        HStack(spacing: 6) {
+                            RoundedRectangle(cornerRadius: 2)
+                                .fill(r.isDir ? .Orange : .Gray)
+                                .frame(width: r.isDir ? 13 : 10, height: r.isDir ? 10 : 12)
+                            Text(r.name)
+                                .font(.footnote)
+                            Spacer()
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+                ForEach(problems) { p in
+                    Text("⚠︎ \(p)")
+                        .font(.footnote)
+                        .foregroundColor(.Orange)
+                }
+            }
+            .padding(10)
+            .frame(minWidth: 160, idealWidth: 230, maxWidth: 400, maxHeight: .infinity)
+            // The code.
+            VStack(alignment: .leading, spacing: 6) {
+                Text(file == "" ? "Aucun file" : fileName(file))
+                    .font(.caption)
+                TextEditor(text: $code)
+                    .codeHighlighting(.vk)
+                    .readOnly(file == "")
+            }
+            .padding(10)
+            .frame(minWidth: 260, maxWidth: .infinity, maxHeight: .infinity)
+            // The live preview (recompiled on every keystroke, still clickable), and the project info.
+            TabView(selection: $panel) {
+                VStack(alignment: .leading, spacing: 6) {
+                    if file != "" && fileExtension(file) == "vk" {
+                        // The background follows the preview's color scheme (otherwise light text on white in dark mode).
+                        VkPreview(source: code, view: file == entry ? startView : "", folder: parentPath(file))
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .background(.Background)
+                            .colorScheme(darkPreview ? .dark : .system)
+                    } else {
+                        Spacer()
+                    }
+                }
+                .tabItem("Preview")
+                .tag("preview")
+
+                VStack(alignment: .leading, spacing: 8) {
+                    if root != "" {
+                        Text("Project \(name)")
+                            .font(.headline)
+                        Text("Start view: \(startView)")
+                        Text("Entry file: \(fileName(entry))")
+                        Text("Manifest: \(fileName(manifest))")
+                            .font(.footnote)
+                        Button("Open Manifest") {
+                            if modified {
+                                let ok = writeFile(file, code)
+                            }
+                            file = manifest
+                            code = readFile(manifest)
+                            saved = code
+                        }
+                    } else {
+                        Text("No project open.")
+                    }
+                    Spacer()
+                }
+                .tabItem("Project")
+                .tag("project")
+            }
+            .padding(10)
+            .frame(minWidth: 240, idealWidth: 420, maxWidth: .infinity, maxHeight: .infinity)
+        }
+        Divider()
+        HStack {
+            Text(message)
+                .font(.footnote)
+            Spacer()
+        }
+        .padding(6)
+    }
+    // New project: its name, then where to put it.
+    .sheet(isPresented: $showNewProject) {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("New Project")
+                .font(.title)
+            Text("App name:")
+            TextField("Project name", text: $newProjectName)
+            HStack(spacing: 8) {
+                Spacer()
+                Button("Cancel") {
+                    showNewProject = false
+                }
+                .keyboardShortcut(.cancelAction)
+                Button("Choose Location…") {
+                    if newProjectName != "" {
+                        let folder = chooseFolderDialog("Where should “\(newProjectName)” be created?")
+                        if folder != "" {
+                            let p = createProject(folder, newProjectName)
+                            root = p.root
+                            name = p.name
+                            startView = p.startView
+                            entry = p.entry
+                            manifest = p.manifest
+                            sources = p.sources
+                            tree = fileTree(joinPath(p.root, "Sources"))
+                            resources = fileTree(joinPath(p.root, "Ressources"))
+                            problems = p.problems
+                            file = p.entry
+                            code = readFile(p.entry)
+                            saved = code
+                            message = "Created project in \(p.root)"
+                            showNewProject = false
+                        }
+                    }
+                }
+                .keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(24)
+        .frame(width: 380)
+    }
+    // Deleting a file: ask first.
+    .sheet(isPresented: $showDelete) {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Delete “\(fileName(pendingDelete))”?")
+                .font(.headline)
+            Text("The file is removed from disk. This cannot be undone.")
+            HStack(spacing: 8) {
+                Spacer()
+                Button("Cancel") {
+                    showDelete = false
+                }
+                .keyboardShortcut(.cancelAction)
+                Button("Delete") {
+                    let ok = removePath(pendingDelete)
+                    if pendingDelete == file {
+                        file = entry
+                        code = readFile(entry)
+                        saved = code
+                    }
+                    tree = fileTree(joinPath(root, "Sources"))
+                    sources = openProject(root).sources
+                    message = "Deleted: \(fileName(pendingDelete))"
+                    showDelete = false
+                }
+                .keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(24)
+        .frame(width: 380)
+    }
+    // Closing the window (close button, ⌘W, ⌘Q, Alt+F4) with unsaved changes: ask first.
+    .onCloseRequest {
+        if modified {
+            showClose = true
+        } else {
+            dismissWindow()
+        }
+    }
+    .sheet(isPresented: $showClose) {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Save changes to “\(fileName(file))”?")
+                .font(.headline)
+            Text("Your changes will be lost if you don't save them.")
+            HStack(spacing: 8) {
+                Button("Don't Save") {
+                    showClose = false
+                    dismissWindow()
+                }
+                Spacer()
+                Button("Cancel") {
+                    showClose = false
+                }
+                .keyboardShortcut(.cancelAction)
+                Button("Save") {
+                    let ok = writeFile(file, code)
+                    saved = code
+                    showClose = false
+                    dismissWindow()
+                }
+                .keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(24)
+        .frame(width: 420)
+    }
+    // A project received at launch, or while the editor is running (macOS).
+    .onAppear {
+                if requested != "" && (fileExtension(requested) == "veka" || isDirectory(requested)) {
+                    let p = openProject(requested)
+                    root = p.root
+                    name = p.name
+                    startView = p.startView
+                    entry = p.entry
+                    manifest = p.manifest
+                    sources = p.sources
+                    tree = fileTree(joinPath(p.root, "Sources"))
+                    resources = fileTree(joinPath(p.root, "Ressources"))
+                    problems = p.problems
+                    file = p.entry
+                    code = fileExists(p.entry) ? readFile(p.entry) : ""
+                    saved = code
+                    message = "Opened project: \(p.name)"
+                }
+    }
+    .onChange(of: requested) { d in
+                if requested != "" && (fileExtension(requested) == "veka" || isDirectory(requested)) {
+                    let p = openProject(requested)
+                    root = p.root
+                    name = p.name
+                    startView = p.startView
+                    entry = p.entry
+                    manifest = p.manifest
+                    sources = p.sources
+                    tree = fileTree(joinPath(p.root, "Sources"))
+                    resources = fileTree(joinPath(p.root, "Ressources"))
+                    problems = p.problems
+                    file = p.entry
+                    code = fileExists(p.entry) ? readFile(p.entry) : ""
+                    saved = code
+                    message = "Opened project: \(p.name)"
+                }
+    }
+}
