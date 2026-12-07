@@ -1,0 +1,357 @@
+//! Host mode: Veka inside the window of another program.
+//!
+//! The host keeps its window, its loop and its GPU. On each frame it gives Veka the size, the events
+//! and the time; Veka says what it took (so the host does not also act on it) and draws.
+//!
+//! ```no_run
+//! use veka_app::host::{Host, Taken};
+//! use veka_ui::prelude::*;
+//! use veka_ui::{InputEvent, Point, Size};
+//!
+//! let mut host = Host::headless(Text("Hello")).unwrap();
+//! host.resize(Size::new(800.0, 600.0), 2.0);
+//! let taken = host.event(InputEvent::PointerMoved { position: Point::new(10.0, 10.0) });
+//! if !taken.pointer() {
+//!     // the host's own scene gets the mouse
+//! }
+//! if let Some(frame) = host.render_rgba(0.016) {
+//!     // frame.pixels: RGBA, frame.width × frame.height
+//!     let _ = frame;
+//! }
+//! ```
+//!
+//! Everything runs on one thread, the host's interface thread. Dropping the [`Host`] is synchronous:
+//! afterwards no callback runs and the GPU resources of the host are released, so a new one can be
+//! created at once (hot reload).
+
+use veka_foundation::{Cursor, Instant, Key, Modifiers, Point};
+use veka_render::FrameInfo;
+pub use veka_render_wgpu::Gpu;
+use veka_render_wgpu::OffscreenRenderer;
+use veka_ui::{InputEvent, Size, Surface, View};
+
+use crate::AppError;
+
+/// What Veka took of an event, or wants right now: a set of three flags.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Taken(u32);
+
+impl Taken {
+    pub const NONE: Taken = Taken(0);
+    /// The pointer: it fell on a Veka view that reacts, or a drag started in Veka goes on.
+    pub const POINTER: Taken = Taken(1);
+    /// The keyboard: a Veka view has the focus, or a Veka shortcut matches.
+    pub const KEYBOARD: Taken = Taken(2);
+    /// Text: a Veka text field has the focus.
+    pub const TEXT: Taken = Taken(4);
+
+    pub const fn bits(self) -> u32 {
+        self.0
+    }
+
+    pub const fn from_bits(bits: u32) -> Taken {
+        Taken(bits & 7)
+    }
+
+    pub const fn pointer(self) -> bool {
+        self.0 & 1 != 0
+    }
+
+    pub const fn keyboard(self) -> bool {
+        self.0 & 2 != 0
+    }
+
+    pub const fn text(self) -> bool {
+        self.0 & 4 != 0
+    }
+
+    pub const fn any(self) -> bool {
+        self.0 != 0
+    }
+}
+
+impl std::ops::BitOr for Taken {
+    type Output = Taken;
+    fn bitor(self, rhs: Taken) -> Taken {
+        Taken(self.0 | rhs.0)
+    }
+}
+
+/// A picture drawn by [`Host::render_rgba`].
+#[derive(Clone, Debug)]
+pub struct HostFrame {
+    /// RGBA, 8 bits, sRGB, rows from the top, `width * height * 4` bytes.
+    pub pixels: Vec<u8>,
+    pub width: u32,
+    pub height: u32,
+}
+
+/// Who owns a drag: it goes on to the same owner until the button is released.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Owner {
+    Veka,
+    Host,
+}
+
+/// Veka without a window: a [`Surface`] and a renderer, driven by the host.
+pub struct Host {
+    surface: Surface,
+    renderer: OffscreenRenderer,
+    size: Size,
+    scale: f32,
+    pointer: Option<Point>,
+    buttons_down: u8,
+    drag: Option<Owner>,
+    /// The keys whose press Veka took: their release is Veka's too.
+    taken_keys: Vec<Key>,
+    drawn_once: bool,
+}
+
+impl std::fmt::Debug for Host {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Host")
+            .field("size", &self.size)
+            .field("scale", &self.scale)
+            .finish()
+    }
+}
+
+impl Host {
+    /// A host that draws with `gpu` into pixels ([`render_rgba`](Self::render_rgba)).
+    ///
+    /// The window background is transparent: the picture has alpha 0 where nothing is drawn, so the
+    /// host can put it over its own scene. [`set_opaque_background`](Self::set_opaque_background)
+    /// gives the theme's background back.
+    pub fn new(gpu: Gpu, root: impl View) -> Host {
+        let mut surface = Surface::new(root);
+        let mut env = surface.environment().clone();
+        env.background = veka_ui::Color::Clear.into();
+        surface.set_environment(env);
+        Host {
+            surface,
+            renderer: OffscreenRenderer::new(gpu),
+            size: Size::ZERO,
+            scale: 1.0,
+            pointer: None,
+            buttons_down: 0,
+            drag: None,
+            taken_keys: Vec::new(),
+            drawn_once: false,
+        }
+    }
+
+    /// Paints the theme's window background (`true`) or leaves it transparent (`false`, the default).
+    pub fn set_opaque_background(&mut self, opaque: bool) {
+        let mut env = self.surface.environment().clone();
+        env.background = if opaque {
+            veka_ui::Token::Background.into()
+        } else {
+            veka_ui::Color::Clear.into()
+        };
+        self.surface.set_environment(env);
+    }
+
+    /// A host with its own GPU (the default one of the system, a software one if there is none).
+    pub fn headless(root: impl View) -> Result<Host, AppError> {
+        let gpu = Gpu::headless().map_err(AppError::Render)?;
+        Ok(Host::new(gpu, root))
+    }
+
+    /// The Veka surface (for what the host needs beyond this API: the environment, the clipboard…).
+    pub fn surface(&mut self) -> &mut Surface {
+        &mut self.surface
+    }
+
+    /// The size in points and the display scale (2.0 on a Retina screen, 1.5 at 150 %…).
+    pub fn resize(&mut self, size: Size, scale: f32) {
+        self.size = size;
+        self.scale = scale;
+        self.surface.resize(size, scale);
+    }
+
+    /// The size of the picture in pixels.
+    pub fn pixel_size(&self) -> (u32, u32) {
+        (
+            (self.size.width * self.scale).round().max(1.0) as u32,
+            (self.size.height * self.scale).round().max(1.0) as u32,
+        )
+    }
+
+    /// Gives Veka an event of the host. Returns what Veka took: do not act on it yourself.
+    pub fn event(&mut self, event: InputEvent) -> Taken {
+        match event {
+            InputEvent::PointerMoved { position } => {
+                self.pointer = Some(position);
+                match self.drag {
+                    Some(Owner::Host) => Taken::NONE,
+                    Some(Owner::Veka) => {
+                        self.surface.handle(event);
+                        Taken::POINTER
+                    }
+                    None => {
+                        let taken = self.surface.pointer_taken(position);
+                        self.surface.handle(event);
+                        if taken { Taken::POINTER } else { Taken::NONE }
+                    }
+                }
+            }
+            InputEvent::PointerDown { position, .. } => {
+                self.pointer = Some(position);
+                let veka = self.drag == Some(Owner::Veka)
+                    || (self.drag.is_none() && self.surface.pointer_taken(position));
+                if self.drag.is_none() {
+                    self.drag = Some(if veka { Owner::Veka } else { Owner::Host });
+                }
+                self.buttons_down = self.buttons_down.saturating_add(1);
+                // A click in the void still goes to Veka: it removes the focus of a text field.
+                if veka || self.drag != Some(Owner::Host) || self.buttons_down == 1 {
+                    self.surface.handle(event);
+                }
+                if veka { Taken::POINTER } else { Taken::NONE }
+            }
+            InputEvent::PointerUp { position, .. } => {
+                self.pointer = Some(position);
+                let owner = self.drag;
+                self.buttons_down = self.buttons_down.saturating_sub(1);
+                if self.buttons_down == 0 {
+                    self.drag = None;
+                }
+                match owner {
+                    Some(Owner::Host) => Taken::NONE,
+                    Some(Owner::Veka) => {
+                        self.surface.handle(event);
+                        Taken::POINTER
+                    }
+                    None => {
+                        // A release without a press seen: Veka's only if it is over Veka.
+                        let taken = self.surface.pointer_taken(position);
+                        self.surface.handle(event);
+                        if taken { Taken::POINTER } else { Taken::NONE }
+                    }
+                }
+            }
+            InputEvent::PointerLeft => {
+                self.pointer = None;
+                if self.drag != Some(Owner::Host) {
+                    self.surface.handle(event);
+                }
+                Taken::NONE
+            }
+            InputEvent::Scroll { position, .. } => {
+                if self.drag == Some(Owner::Host) || !self.surface.pointer_taken(position) {
+                    return Taken::NONE;
+                }
+                self.surface.handle(event);
+                Taken::POINTER
+            }
+            InputEvent::Modifiers(_) => {
+                self.surface.handle(event);
+                Taken::NONE
+            }
+            InputEvent::Key {
+                key,
+                modifiers,
+                pressed,
+                ..
+            } => {
+                if pressed {
+                    let taken =
+                        self.surface.wants_keyboard() || self.surface.shortcut_matches(key, modifiers);
+                    if taken {
+                        if !self.taken_keys.contains(&key) {
+                            self.taken_keys.push(key);
+                        }
+                        self.surface.handle(event);
+                        Taken::KEYBOARD
+                    } else {
+                        self.surface.handle(InputEvent::Modifiers(modifiers));
+                        Taken::NONE
+                    }
+                } else if let Some(i) = self.taken_keys.iter().position(|k| *k == key) {
+                    self.taken_keys.swap_remove(i);
+                    self.surface.handle(event);
+                    Taken::KEYBOARD
+                } else {
+                    self.surface.handle(InputEvent::Modifiers(modifiers));
+                    Taken::NONE
+                }
+            }
+            InputEvent::Char(_) => {
+                if self.surface.wants_text() {
+                    self.surface.handle(event);
+                    Taken::TEXT
+                } else {
+                    Taken::NONE
+                }
+            }
+        }
+    }
+
+    /// The host window gained or lost the focus. On loss, a drag stops and the pointer leaves.
+    pub fn set_window_focus(&mut self, focused: bool) {
+        if !focused {
+            self.drag = None;
+            self.buttons_down = 0;
+            self.taken_keys.clear();
+            self.pointer = None;
+            self.surface.handle(InputEvent::PointerLeft);
+            self.surface.handle(InputEvent::Modifiers(Modifiers::NONE));
+        }
+    }
+
+    /// What Veka wants now, like ImGui's `WantCaptureMouse`, `WantCaptureKeyboard` and `WantTextInput`.
+    /// For hosts that decide before they dispatch.
+    pub fn wants(&mut self) -> Taken {
+        let mut t = Taken::NONE;
+        let pointer = self.pointer;
+        if self.drag == Some(Owner::Veka)
+            || pointer.is_some_and(|p| self.drag.is_none() && self.surface.pointer_taken(p))
+        {
+            t = t | Taken::POINTER;
+        }
+        if self.surface.wants_keyboard() {
+            t = t | Taken::KEYBOARD;
+        }
+        if self.surface.wants_text() {
+            t = t | Taken::TEXT;
+        }
+        t
+    }
+
+    /// The cursor the views under the pointer ask for (apply it when [`wants`](Self::wants) has the pointer).
+    pub fn cursor(&self) -> Cursor {
+        self.surface.cursor()
+    }
+
+    /// `true` if something changed or animates. At rest it is `false`: Veka does no work.
+    pub fn needs_frame(&self) -> bool {
+        !self.drawn_once || self.surface.needs_frame()
+    }
+
+    /// Advances the animations to `now` (the host's time, in seconds) and draws if needed. `None` when
+    /// nothing changed since the last picture.
+    pub fn render_rgba(&mut self, now: f64) -> Option<HostFrame> {
+        if !self.needs_frame() {
+            return None;
+        }
+        let list = self
+            .surface
+            .frame_at(Instant::from_nanos((now.max(0.0) * 1.0e9) as u64))
+            .clone();
+        let (width, height) = self.pixel_size();
+        let pixels = self.renderer.render_rgba(
+            &list,
+            FrameInfo {
+                width,
+                height,
+                scale: self.scale,
+            },
+        );
+        self.drawn_once = true;
+        Some(HostFrame {
+            pixels,
+            width,
+            height,
+        })
+    }
+}

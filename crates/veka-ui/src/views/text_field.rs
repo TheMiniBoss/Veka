@@ -333,6 +333,15 @@ impl Primitive for TextFieldPrim {
         Some(Shape::Rectangle)
     }
 
+    fn cursor_at(
+        &self,
+        _state: &dyn std::any::Any,
+        _rect: Rect,
+        _p: Point,
+    ) -> Option<veka_foundation::Cursor> {
+        Some(veka_foundation::Cursor::Text)
+    }
+
     fn size_that_fits(&self, cx: &mut LayoutCx<'_>, p: Proposal) -> Size {
         if self.multiline {
             let value = (self.get)();

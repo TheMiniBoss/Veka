@@ -2,6 +2,18 @@
 
 Le plus récent en premier.
 
+## Host mode (step 12, PR 1)
+- Veka inside the window of another program: `veka::app::host::Host` (Rust) and `veka_host_*` (C). The host keeps
+  its window and its loop, gives the size, the events and the time; Veka says what it took (`VEKA_TAKEN_POINTER`,
+  `_KEYBOARD`, `_TEXT`, and `veka_host_wants`) and draws RGBA pixels (`veka_host_render_rgba`), nothing at rest.
+  Details in `Docs/HOST_MODE.md`.
+- `host_passthrough` / `veka_host_passthrough`: a zone of the host (a game viewport) inside the layout; the pointer
+  goes to the host there, and the callback gets the rectangle.
+- Mouse cursor: `Surface::cursor()` (`Cursor`): text over fields, resize arrows over split handles.
+- Synchronous shutdown: `veka_host_free` (no callback afterwards, resources released).
+- wgpu OpenGL backend enabled; a test checks that our shaders draw the same on OpenGL as on the native backend.
+- Example `hote` (a host loop without a window, writes a picture).
+
 ## Veka Editor automatic updates
 - Version `major.minor.fix` (`Cargo.toml`) and build `YYMMDD.N` (Paris date, Nth Release of the day):
   `veka::version::display()` returns `v0.1 (261207.1)` (`v0.1 (dev)` locally); `veka --version` prints it.

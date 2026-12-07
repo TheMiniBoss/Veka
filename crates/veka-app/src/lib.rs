@@ -32,6 +32,8 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, SystemTime};
 
+pub mod host;
+
 use veka_lang::Diagnostic;
 pub use veka_lang::{Program, Val};
 

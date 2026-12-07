@@ -149,6 +149,8 @@ pub struct Surface {
     reveal_focus: bool,
     /// Un nœud qui demande à être montré ([`EventResult::reveal`] : le curseur d'un `TextEditor`).
     reveal_cursor: Option<NodeId>,
+    /// Host mode: the last rectangle given to each `host_passthrough` zone.
+    zone_rects: std::collections::HashMap<NodeId, Rect>,
 }
 
 impl std::fmt::Debug for Surface {
@@ -198,6 +200,7 @@ impl Surface {
             scroll_latch: None,
             reveal_focus: false,
             reveal_cursor: None,
+            zone_rects: Default::default(),
             modifiers: veka_foundation::Modifiers::NONE,
         }
     }
@@ -465,8 +468,111 @@ impl Surface {
             for a in self.lifecycle_actions() {
                 a.call();
             }
+            self.notify_zones();
         }
         &self.list
+    }
+
+    /// Host mode: calls the `host_passthrough` callbacks of the zones whose rectangle changed.
+    fn notify_zones(&mut self) {
+        use crate::views::HostPassthroughPrim;
+        let mut calls = Vec::new();
+        let mut present = std::collections::HashSet::new();
+        for id in self.live_nodes(self.root) {
+            let any = self.tree.nodes[id].prim.as_ref() as &dyn std::any::Any;
+            if let Some(z) = any.downcast_ref::<HostPassthroughPrim>() {
+                present.insert(id);
+                let rect = self.tree.nodes[id].rect;
+                if self.zone_rects.insert(id, rect) != Some(rect) {
+                    calls.push((z.handler.clone(), rect));
+                }
+            }
+        }
+        self.zone_rects.retain(|id, _| present.contains(id));
+        for (f, rect) in calls {
+            f(rect);
+        }
+    }
+
+    /// Host mode: does Veka take the pointer at `p`? `true` over a view that reacts or a background (or
+    /// while a menu is open); `false` in the void and over a `host_passthrough` zone.
+    pub fn pointer_taken(&mut self, p: Point) -> bool {
+        if self.needs_layout || state::has_dirty(self.id) {
+            self.frame();
+        }
+        #[derive(PartialEq)]
+        enum Hit {
+            Taken,
+            Pass,
+            None,
+        }
+        fn walk(tree: &Tree, id: NodeId, p: Point) -> Hit {
+            let node = &tree.nodes[id];
+            if node.prim.clips_hits() && !node.rect.contains(p) {
+                return Hit::None;
+            }
+            if node.prim.hits_before_children(node.state.as_ref(), node.rect, p) {
+                return Hit::Taken;
+            }
+            if node.prim.hit_children() {
+                for c in tree.live_children(id).into_iter().rev() {
+                    match walk(tree, c, p) {
+                        Hit::None => {}
+                        other => return other,
+                    }
+                }
+            }
+            if node.prim.passes_pointer_to_host() && node.rect.contains(p) {
+                return Hit::Pass;
+            }
+            if node.prim.hit_shape().is_some_and(|s| s.contains(&node.rect, p))
+                || (node.prim.covers_pointer() && node.rect.contains(p))
+            {
+                return Hit::Taken;
+            }
+            Hit::None
+        }
+        let overlays = self.open_overlays();
+        for &o in overlays.iter().rev() {
+            if walk(&self.tree, o, p) == Hit::Taken {
+                return true;
+            }
+        }
+        // A menu or sheet is open: a click elsewhere closes it, and the host does not see it.
+        !overlays.is_empty() || walk(&self.tree, self.root, p) == Hit::Taken
+    }
+
+    /// Host mode: does a Veka view want the keyboard (a view has the focus, or a menu is open)?
+    pub fn wants_keyboard(&self) -> bool {
+        self.tree.focused.is_some_and(|f| self.tree.nodes.contains_key(f)) || !self.open_overlays().is_empty()
+    }
+
+    /// Host mode: does a Veka text field have the focus (the host should send it characters)?
+    pub fn wants_text(&self) -> bool {
+        self.text_input_area().is_some()
+    }
+
+    /// Host mode: does a `keyboard_shortcut` of Veka match this key?
+    pub fn shortcut_matches(&self, key: veka_foundation::Key, modifiers: veka_foundation::Modifiers) -> bool {
+        self.live_nodes(self.root)
+            .iter()
+            .any(|&n| self.tree.nodes[n].prim.keyboard_shortcut() == Some((key, modifiers)))
+    }
+
+    /// The cursor the views under the pointer ask for (the arrow by default).
+    pub fn cursor(&self) -> veka_foundation::Cursor {
+        let Some(p) = self.pointer else {
+            return veka_foundation::Cursor::Arrow;
+        };
+        let mut at = self.hit_test(p);
+        while let Some(id) = at {
+            let node = &self.tree.nodes[id];
+            if let Some(c) = node.prim.cursor_at(node.state.as_ref(), node.rect, p) {
+                return c;
+            }
+            at = node.parent;
+        }
+        veka_foundation::Cursor::Arrow
     }
 
     /// Les rappels `.on_appear` des vues nouvelles et `.on_change` des valeurs qui ont changé.

@@ -11,10 +11,12 @@
 mod atlas;
 mod backdrop;
 mod group;
+mod offscreen;
 mod painter;
 mod ramps;
 mod window;
 
+pub use offscreen::OffscreenRenderer;
 pub use painter::{FrameStats, Painter};
 pub use veka_render::{FrameInfo, RenderError, Renderer};
 pub use window::{SurfaceOptions, WindowRenderer};
@@ -120,11 +122,17 @@ pub fn render_to_rgba_with_stats(
     let view = target.create_view(&wgpu::TextureViewDescriptor::default());
     painter.draw(&gpu.device, &gpu.queue, list, frame, &view);
 
-    let row = frame.width * 4;
+    let out = read_back(gpu, &target, frame.width, frame.height);
+    (out, painter.stats())
+}
+
+/// Copies a texture (`Rgba8`, `COPY_SRC`) to the CPU, row by row.
+pub(crate) fn read_back(gpu: &Gpu, target: &wgpu::Texture, width: u32, height: u32) -> Vec<u8> {
+    let row = width * 4;
     let padded = row.div_ceil(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT) * wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
     let buffer = gpu.device.create_buffer(&wgpu::BufferDescriptor {
         label: Some("veka lecture"),
-        size: (padded * frame.height) as u64,
+        size: (padded * height) as u64,
         usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
         mapped_at_creation: false,
     });
@@ -138,12 +146,12 @@ pub fn render_to_rgba_with_stats(
             layout: wgpu::TexelCopyBufferLayout {
                 offset: 0,
                 bytes_per_row: Some(padded),
-                rows_per_image: Some(frame.height),
+                rows_per_image: Some(height),
             },
         },
         wgpu::Extent3d {
-            width: frame.width,
-            height: frame.height,
+            width,
+            height,
             depth_or_array_layers: 1,
         },
     );
@@ -154,10 +162,10 @@ pub fn render_to_rgba_with_stats(
         .poll(wgpu::PollType::wait_indefinitely())
         .expect("attente du GPU");
     let data = slice.get_mapped_range().expect("accès à l'image");
-    let mut out = Vec::with_capacity((row * frame.height) as usize);
-    for y in 0..frame.height {
+    let mut out = Vec::with_capacity((row * height) as usize);
+    for y in 0..height {
         let start = (y * padded) as usize;
         out.extend_from_slice(&data[start..start + row as usize]);
     }
-    (out, painter.stats())
+    out
 }

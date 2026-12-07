@@ -152,6 +152,10 @@ impl Primitive for Background {
         "background"
     }
 
+    fn covers_pointer(&self) -> bool {
+        true
+    }
+
     fn paint(&self, cx: &mut PaintCx<'_>, rect: Rect) {
         let paint = cx.env().resolve(&self.paint);
         cx.list().fill(self.shape, rect, paint);
