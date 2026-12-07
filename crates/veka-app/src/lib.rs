@@ -142,6 +142,8 @@ struct Group {
 /// Un fichier `.vk` affiché : son programme, et de quoi redessiner son bandeau d'erreurs.
 struct VkFile {
     path: PathBuf,
+    /// Where its imports are read (its folder, its project's add-ons).
+    imports: veka_project::AddonLoader,
     program: Program,
     banner: Banner,
     /// Le fichier et ses imports, lus par le fil de surveillance.
@@ -153,9 +155,13 @@ type SharedPaths = Arc<Mutex<Vec<PathBuf>>>;
 
 impl VkFile {
     fn update_paths(&self) {
-        let dir = self.path.parent().map(PathBuf::from).unwrap_or_default();
         let mut all = vec![self.path.clone()];
-        all.extend(self.program.imports().into_iter().map(|i| dir.join(i)));
+        all.extend(
+            self.program
+                .imports()
+                .into_iter()
+                .filter_map(|i| self.imports.file(&i).ok()),
+        );
         if let Ok(mut p) = self.paths.lock() {
             *p = all;
         }
@@ -394,9 +400,10 @@ impl App {
     /// lui donner des données (`set_model`) et recevoir ses événements (`on_event`).
     pub fn window_vk_program(&mut self, desc: WindowDesc, path: impl Into<PathBuf>, view: &str) -> Program {
         let path = path.into();
-        // `import "x.vk"` : relatif au dossier du fichier.
-        let dir = path.parent().map(PathBuf::from).unwrap_or_default();
-        let loader = move |p: &str| std::fs::read_to_string(dir.join(p)).map_err(|e| e.to_string());
+        // `import "x.vk"`: relative to the file's folder; `import "@author/name"`: an add-on of its project.
+        let imports = veka_project::loader_for_file(&path);
+        let files = imports.clone();
+        let loader = move |p: &str| imports.load(p);
         let (program, errors) = match std::fs::read_to_string(&path) {
             Ok(source) => {
                 let p = Program::with_loader(&source, veka_ui::schema::Schema::builtin(), loader);
@@ -411,6 +418,7 @@ impl App {
         let banner = self.add_vk_window(desc, &program, errors, view);
         let file = VkFile {
             path,
+            imports: files,
             program,
             banner,
             paths: Arc::new(Mutex::new(Vec::new())),

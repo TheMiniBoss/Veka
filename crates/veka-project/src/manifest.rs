@@ -12,11 +12,15 @@
 //!     plateformes: ["windows", "macos", "web"],
 //!     icone: "Ressources/Icone.png",
 //!     couleurs: "Ressources/Couleurs.vk",
+//!     addons: [{ id: "theminiboss/fireworks", version: "^1.2" }],
+//!     plugins: [{ id: "veka/sfml", version: "^1.0" }],
 //! }
 //! ```
 
 use veka_lang::ast::{Expr, ExprKind, StrPart};
 use veka_lang::{Diagnostic, parse_expr};
+
+use crate::addon::{Dependency, dependencies, dependencies_source};
 
 /// Une plateforme d'export.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -63,6 +67,10 @@ pub struct Manifest {
     pub plateformes: Vec<Platform>,
     pub icone: Option<String>,
     pub couleurs: Option<String>,
+    /// The add-ons this project activates (see `Library`).
+    pub addons: Vec<Dependency>,
+    /// The plugins this project activates.
+    pub plugins: Vec<Dependency>,
 }
 
 impl Manifest {
@@ -87,6 +95,8 @@ impl Manifest {
             plateformes: vec![Platform::Windows, Platform::MacOs],
             icone: None,
             couleurs: None,
+            addons: Vec::new(),
+            plugins: Vec::new(),
         }
     }
 
@@ -164,8 +174,12 @@ impl Manifest {
         };
         let icone = optional("icone", &mut errs);
         let couleurs = optional("couleurs", &mut errs);
+        let addons = get("addons").map_or_else(Vec::new, |e| dependencies(e, "addons", &mut errs));
+        let plugins = get("plugins").map_or_else(Vec::new, |e| dependencies(e, "plugins", &mut errs));
         for (k, v) in fields {
-            const KNOWN: [&str; 9] = [
+            const KNOWN: [&str; 11] = [
+                "addons",
+                "plugins",
                 "nom",
                 "id",
                 "version",
@@ -193,6 +207,8 @@ impl Manifest {
             plateformes: plateformes.unwrap(),
             icone,
             couleurs,
+            addons,
+            plugins,
         })
     }
 
@@ -221,12 +237,18 @@ impl Manifest {
         if let Some(c) = &self.couleurs {
             s += &format!("    couleurs: {},\n", q(c));
         }
+        if !self.addons.is_empty() {
+            s += &format!("    addons: {},\n", dependencies_source(&self.addons));
+        }
+        if !self.plugins.is_empty() {
+            s += &format!("    plugins: {},\n", dependencies_source(&self.plugins));
+        }
         s + "}\n"
     }
 }
 
 /// Un texte sans interpolation.
-fn string(e: &Expr) -> Option<String> {
+pub(crate) fn string(e: &Expr) -> Option<String> {
     let ExprKind::Str(parts) = &e.kind else {
         return None;
     };

@@ -1581,6 +1581,7 @@ dependencies = [
  "veka-platform",
  "veka-platform-macos",
  "veka-platform-windows",
+ "veka-project",
  "veka-render",
  "veka-render-wgpu",
  "veka-system",
@@ -1617,6 +1618,7 @@ dependencies = [
  "veka-graphics",
  "veka-lang",
  "veka-platform",
+ "veka-project",
  "veka-ui",
 ]
 
@@ -1687,6 +1689,7 @@ dependencies = [
 name = "veka-project"
 version = "0.1.0"
 dependencies = [
+ "sha2",
  "veka-lang",
 ]
 

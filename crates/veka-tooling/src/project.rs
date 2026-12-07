@@ -75,8 +75,18 @@ pub fn check_project(path: &Path) -> Result<ProjectReport, String> {
     let entry = project.resolve(&project.manifest.entree);
     if let Ok(src) = std::fs::read_to_string(&entry) {
         let dir = entry.parent().map(Path::to_path_buf).unwrap_or_default();
+        let imports = project.loader(dir);
+        if let Err(errors) = imports.resolved() {
+            problems.extend(errors.iter().map(|e| FileProblem {
+                file: project.manifest_path().to_string_lossy().into_owned(),
+                line: 0,
+                col: 0,
+                severity: Severity::Error,
+                message: e.clone(),
+            }));
+        }
         let program = veka_lang::Program::with_loader(&src, veka_ui::schema::Schema::builtin(), move |rel| {
-            std::fs::read_to_string(dir.join(rel)).map_err(|e| e.to_string())
+            imports.load(rel)
         });
         if !program.view_names().contains(&project.manifest.vue) {
             problems.push(FileProblem {

@@ -98,10 +98,9 @@ pub unsafe extern "C" fn veka_vk_load_file(path: *const c_char) -> *mut VekaVk {
         // SAFETY : contrat de l'API.
         let path = PathBuf::from(unsafe { string(path, "chemin") }?);
         let source = std::fs::read_to_string(&path).map_err(|e| format!("{} : {e}", path.display()))?;
-        let dir = path.parent().map(PathBuf::from).unwrap_or_default();
-        let program = Program::with_loader(&source, Schema::builtin(), move |p| {
-            std::fs::read_to_string(dir.join(p)).map_err(|e| e.to_string())
-        });
+        // `import "@author/name"`: an add-on of the file's project.
+        let imports = veka_project::loader_for_file(&path);
+        let program = Program::with_loader(&source, Schema::builtin(), move |p| imports.load(p));
         match errors_text(&program) {
             Some(e) => Err(e),
             None => Ok(Box::into_raw(Box::new(VekaVk { program }))),
