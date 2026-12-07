@@ -71,6 +71,18 @@ thread_local! {
     static STATE: RefCell<State> = RefCell::default();
 }
 
+thread_local! {
+    /// Where an exported app looks for its plugins (only there), set by [`only_from`].
+    static ONLY_LIBRARY: RefCell<Option<veka_project::PluginLibrary>> = const { RefCell::new(None) };
+}
+
+/// Looks for plugins only in the folder `dir` (an exported app's `plugins/`), not in the project, the
+/// user's library or Veka's own: an exported app loads only the plugins it was exported with.
+pub fn only_from(dir: PathBuf) {
+    let lib = veka_project::PluginLibrary::with_places(vec![(veka_project::library::Source::Bundled, dir)]);
+    ONLY_LIBRARY.with(|o| *o.borrow_mut() = Some(lib));
+}
+
 /// What asks the views to be evaluated again (`request_refresh`), set by [`App::run`](crate::App::run).
 static REFRESHER: Mutex<Option<Refresher>> = Mutex::new(None);
 
@@ -106,7 +118,12 @@ pub fn load_for_project(project: &Project) -> Report {
             .push("safe mode (VEKA_SAFE_MODE): the plugins of the project are not loaded".into());
         return report;
     }
-    let plugins = match project.resolve_plugins() {
+    let only = ONLY_LIBRARY.with(|o| o.borrow().clone());
+    let resolved = match &only {
+        Some(lib) => project.resolve_plugins_in(lib),
+        None => project.resolve_plugins(),
+    };
+    let plugins = match resolved {
         Ok(p) => p,
         Err(e) => {
             report.errors = e;

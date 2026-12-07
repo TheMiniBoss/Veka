@@ -2,6 +2,14 @@
 
 Le plus récent en premier.
 
+## Export an app with its add-ons and plugins (PR 5)
+- Export App… (Project tab): the app for the current system, made from Veka's player `VekaPlayer` (new, in the
+  installers) under the app's name, nothing compiled: `MyApp/` (`MyApp.exe`, `app/`, `plugins/`) or `MyApp.app`
+  (Info.plist, icon from the project's PNG). `Docs/PLUGINS.md`.
+- The active add-ons always go; each runtime plugin can be left out, and goes with only its library for the
+  target; a plugin with no library for it blocks the export with the reason; editor plugins never go.
+- The exported app loads only its own plugins.
+
 ## Library tab in the editor (plugins and add-ons, PR 3)
 - Library tab: the add-ons and plugins of the open project (preview, version, origin, dependencies,
   permissions), Activate / Deactivate (written in the `.veka`; the packages that need a deactivated one follow),
