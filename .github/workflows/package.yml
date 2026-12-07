@@ -2,8 +2,9 @@ name: Installateurs
 
 # Builds VekaSetup-….exe (Windows) and Veka-….dmg (macOS).
 # - On each PR: checks that packaging works ("dev" build).
-# - On each merge into main: publishes a test Release (pre-release) `v0.1.0-261207.1`,
-#   titled "Veka v0.1 (261207.1)". The 10 most recent pre-releases are kept.
+# - On a merge into main that raises the version (at least a fix: 0.2.0 -> 0.2.1 or 0.3.0): publishes a test
+#   Release (pre-release) `v0.2.1-261207.1`, titled "Veka v0.2.1 (261207.1)". Other merges publish nothing and
+#   build nothing. The 10 most recent pre-releases are kept. A manual run on main always publishes.
 # - On a `v*` tag pushed by hand (`v0.2.0`, must match Cargo.toml): publishes a stable Release, titled
 #   "Veka v0.2", without the build number (file names and the editor hide it too).
 # Version: major.minor.fix from Cargo.toml; build: YYMMDD (Paris time).N (Nth Release of the day).
@@ -48,17 +49,30 @@ jobs:
       publish: ${{ steps.v.outputs.publish }}
       prerelease: ${{ steps.v.outputs.prerelease }}
       channel: ${{ steps.v.outputs.channel }}
+      skip: ${{ steps.v.outputs.skip }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - id: v
         name: Compute
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           version=$(sed -n '/^\[workspace.package\]/,/^\[/s/^version *= *"\(.*\)"/\1/p' Cargo.toml)
-          publish=false; prerelease=false; build=""; tag=""; channel=beta
+          publish=false; prerelease=false; build=""; tag=""; channel=beta; skip=false
           if [ "$GITHUB_REF" = refs/heads/main ] && [ "$GITHUB_EVENT_NAME" != pull_request ]; then
             publish=true; prerelease=true
+            # A push to main publishes only if it raised the version (Docs/VERSIONING.md).
+            if [ "$GITHUB_EVENT_NAME" = push ]; then
+              before_sha="${{ github.event.before }}"
+              old=$(git show "$before_sha:Cargo.toml" 2>/dev/null |
+                sed -n '/^\[workspace.package\]/,/^\[/s/^version *= *"\(.*\)"/\1/p')
+              if [ -n "$old" ] && [ "$old" = "$version" ]; then
+                publish=false; prerelease=false; skip=true
+                echo "Version still $version: no Release for this merge."
+              fi
+            fi
           elif [[ "$GITHUB_REF" == refs/tags/v* ]]; then
             publish=true; tag="$GITHUB_REF_NAME"; channel=stable
             if [ "$tag" != "v$version" ]; then
@@ -82,12 +96,14 @@ jobs:
           echo "publish=$publish" >> "$GITHUB_OUTPUT"
           echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
           echo "channel=$channel" >> "$GITHUB_OUTPUT"
+          echo "skip=$skip" >> "$GITHUB_OUTPUT"
           echo "### $title" >> "$GITHUB_STEP_SUMMARY"
           echo "Tag: \`${tag:-none (no Release)}\`" >> "$GITHUB_STEP_SUMMARY"
 
   windows:
     name: Installateur Windows
     needs: version
+    if: needs.version.outputs.skip != 'true'
     runs-on: windows-latest
     env:
       VEKA_BUILD: ${{ needs.version.outputs.build }}
@@ -141,6 +157,7 @@ jobs:
   macos:
     name: Image disque macOS
     needs: version
+    if: needs.version.outputs.skip != 'true'
     runs-on: macos-latest
     env:
       VEKA_BUILD: ${{ needs.version.outputs.build }}

@@ -3,10 +3,12 @@
 Le plus récent en premier.
 
 ## 0.2.0: Versioning (stable and test releases)
-- Rules in `Docs/VERSIONING.md`: minor for a big feature or step, fix for fixes, nothing otherwise (only the
-  build number moves). `cargo xtask bump minor|patch|major` and `cargo xtask version`.
+- Rules in `Docs/VERSIONING.md`: minor for a big feature or step, fix for fixes, nothing otherwise (no Release then).
+  `cargo xtask bump minor|patch|major` and `cargo xtask version`.
+- A merge into `main` publishes a test Release only if it raises the version (at least a fix); other merges
+  publish and build nothing.
 - Stable Releases (tag `v0.2.0`): titled "Veka v0.2", the build number is hidden (title, file names, installer,
-  editor). Test builds (every merge) keep "Veka v0.2 (261208.1)".
+  editor). Test builds keep "Veka v0.2 (261208.1)".
 - The editor's updater: a stable editor only offers stable Releases; a test build offers all of them.
 - `Version` check in CI: a PR cannot lower the version, and a raised one needs its CHANGELOG title.
 - `CLAUDE.md` at the root.

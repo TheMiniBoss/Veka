@@ -10,7 +10,7 @@ All crates share the workspace version.
 | --- | --- |
 | A big feature or a step (new material, host mode, plugins…) | **Minor**: `cargo xtask bump minor` (0.2.0 → 0.3.0). Done in the PR that completes it. |
 | Bug fixes | **Fix**: `cargo xtask bump patch` (0.3.0 → 0.3.1). |
-| Anything else (docs, CI, tests, refactors, small additions) | **Nothing.** Only the build number moves, at every merge into `main`. |
+| Anything else (docs, CI, tests, refactors, small additions) | **Nothing.** No Release is published for the merge. |
 | 1.0 | **Major**: only when TheMiniBoss decides. |
 
 `cargo xtask bump …` edits `Cargo.toml` and `Cargo.lock`. The same PR adds the version to its CHANGELOG
@@ -19,9 +19,11 @@ or raises it without that CHANGELOG title.
 
 ## Two kinds of Releases
 
-- **Test builds (beta)**: every merge into `main` publishes a pre-release `v0.3.0-261208.2`, titled
-  "Veka v0.3 (261208.2)". The build number is shown (editor, `veka --version`, installer name, file names).
-  The 10 most recent are kept.
+- **Test builds (beta)**: a merge into `main` that **raises the version** (at least a fix) publishes a
+  pre-release `v0.3.1-261208.2`, titled "Veka v0.3.1 (261208.2)". A merge that leaves the version unchanged
+  publishes nothing (and builds no installers). The build number is shown (editor, `veka --version`,
+  installer name, file names), and the Nth Release of the day counts only real Releases. The 10 most recent
+  are kept. A manual run of the workflow on `main` always publishes.
 - **Stable (public)**: a human pushes the tag `v0.3.0` (it must equal the version in `Cargo.toml`). It
   publishes a full Release titled "Veka v0.3". The build number is **hidden**: not in the title, the file
   names, the installer, or the editor (it only stays in the technical file properties, for support).
@@ -36,6 +38,7 @@ or raises it without that CHANGELOG title.
 
 ## For Claude threads
 
-Before opening a PR, decide the row of the table it falls in. Bump only for a big feature/step (minor) or a
+A Release only goes out when the version rises, so a PR whose change should reach TheMiniBoss's editor
+needs at least a fix bump. Before opening a PR, decide the row of the table it falls in. Bump only for a big feature/step (minor) or a
 fix (patch), name the CHANGELOG entry with the version, and never edit the build number (the workflow does).
 Never push a `v*` tag without TheMiniBoss's go-ahead.
