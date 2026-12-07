@@ -77,15 +77,15 @@ pub struct App {
     /// Tous les programmes `.vk` (fichiers et sources embarquées), relus quand `launchFiles()` change.
     programs: Vec<Program>,
     launch_files: veka_system::LaunchFiles,
-    /// Les fonctions système propres à l'app hôte (`App::host_system`), essayées avant les fichiers.
+    /// The host app's own system functions (`App::host_system`), tried before the file functions.
     host_system: Option<Rc<dyn veka_lang::System>>,
     refresher: Refresher,
     hot_reload: bool,
     backdrop_quality: BackdropQuality,
 }
 
-/// Fait ré-évaluer les vues `.vk` depuis n'importe quel fil : un travail en arrière-plan (réseau,
-/// calcul) a changé ce que rendent les fonctions système de l'hôte. Voir [`App::refresher`].
+/// Re-evaluates the `.vk` views from any thread: background work (network, computation) changed what
+/// the host's system functions return. See [`App::refresher`].
 #[derive(Clone, Default)]
 pub struct Refresher {
     requested: Arc<AtomicBool>,
@@ -93,8 +93,8 @@ pub struct Refresher {
 }
 
 impl Refresher {
-    /// Demande une ré-évaluation des vues (regroupée avec les autres demandes). Avant l'ouverture des
-    /// fenêtres, elle a lieu dès qu'elles sont ouvertes.
+    /// Requests a re-evaluation of the views (coalesced with other requests). Before the windows are
+    /// open, it happens as soon as they are.
     pub fn refresh(&self) {
         self.requested.store(true, Ordering::Release);
         let waker = self.waker.lock().ok().and_then(|w| w.clone());
@@ -440,15 +440,15 @@ impl App {
         self
     }
 
-    /// Des fonctions système propres à l'app (`appVersion()`, `updateStatus()`… pour Veka Editor),
-    /// essayées avant celles des fichiers. À donner avant d'ajouter les fenêtres `.vk`. Leurs noms
-    /// doivent être connus du langage (`veka_lang`, liste des fonctions système).
+    /// The app's own system functions (`appVersion()`, `updateStatus()`… for Veka Editor), tried
+    /// before the file functions. Set it before adding `.vk` windows. Their names must be known to the
+    /// language (`veka_lang`, list of system functions).
     pub fn host_system(mut self, system: Rc<dyn veka_lang::System>) -> Self {
         self.host_system = Some(system);
         self
     }
 
-    /// De quoi faire ré-évaluer les vues `.vk` depuis un autre fil (voir [`Refresher`]).
+    /// A handle that re-evaluates the `.vk` views from another thread (see [`Refresher`]).
     pub fn refresher(&self) -> Refresher {
         self.refresher.clone()
     }
@@ -574,7 +574,7 @@ impl veka_ui::Clipboard for SystemClipboard {
     }
 }
 
-/// Les fonctions de l'app hôte, puis celles des fichiers.
+/// The host app's functions, then the file functions.
 struct HostThenFiles {
     host: Rc<dyn veka_lang::System>,
     files: Rc<veka_system::FsSystem>,
@@ -970,7 +970,7 @@ impl Host {
                     if let Ok(mut w) = self.refresher.waker.lock() {
                         *w = Some(waker.clone());
                     }
-                    // Une demande arrivée avant l'ouverture des fenêtres.
+                    // A request made before the windows were open.
                     if self.refresher.requested.load(Ordering::Acquire) {
                         waker();
                     }

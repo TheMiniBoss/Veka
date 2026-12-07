@@ -234,13 +234,13 @@ impl System for FsSystem {
         if name == "fileTree" {
             return Some(path(name, args, 0).and_then(|p| tree(&p)).map(Val::from));
         }
-        // La mise à jour est fournie par l'app hôte (Veka Editor). Ailleurs (`veka run editeur.vk`,
-        // tests) : rien à mettre à jour.
+        // Updates are provided by the host app (Veka Editor). Elsewhere (`veka run editeur.vk`,
+        // tests): nothing to update.
         match name {
             "appVersion" => return Some(Ok(Val::from(""))),
             "updateStatus" => {
                 return Some(Ok(Val::record([
-                    ("etat", Val::from("aucun")),
+                    ("state", Val::from("none")),
                     ("version", Val::from("")),
                     ("message", Val::from("")),
                 ])));

@@ -42,12 +42,12 @@ pub fn version() -> String {
         .unwrap_or_else(|| "0.0.0".into())
 }
 
-/// Le build `AAMMJJ.N` donné par le workflow des Releases (`VEKA_BUILD`), absent en local.
+/// The `YYMMDD.N` build given by the Releases workflow (`VEKA_BUILD`), absent locally.
 pub fn release_build() -> Option<String> {
     std::env::var("VEKA_BUILD").ok().filter(|b| !b.is_empty())
 }
 
-/// La version dans les noms de fichiers : `0.1.0-261207.1`, ou `0.1.0` sans build.
+/// The version in file names: `0.1.0-261207.1`, or `0.1.0` without a build.
 pub fn file_version() -> String {
     match release_build() {
         Some(b) => format!("{}-{b}", version()),
@@ -55,7 +55,7 @@ pub fn file_version() -> String {
     }
 }
 
-/// `v0.1 (261207.1)` : comme `veka::version::display_of` (le `.0` final est omis).
+/// `v0.1 (261207.1)`: like `veka::version::display_of` (a trailing `.0` is dropped).
 pub fn display_version(version: &str, build: Option<&str>) -> String {
     let short = version
         .strip_suffix(".0")

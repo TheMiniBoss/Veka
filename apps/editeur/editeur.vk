@@ -34,8 +34,8 @@ view App {
     // Le dernier projet que le système demande d'ouvrir (double-clic sur un `.veka`, glissé sur l'icône…).
     let lances = launchFiles()
     let demande = lances.count > 0 ? lances.last : ""
-    // La mise à jour de l'éditeur (Releases GitHub), cherchée au lancement par l'hôte.
-    let maj = updateStatus()
+    // Editor updates (GitHub Releases), checked at launch by the host.
+    let update = updateStatus()
 
     VStack(spacing: 0) {
         // La barre du haut.
@@ -79,33 +79,33 @@ view App {
                 .frame(width: 160)
             Divider()
                 .frame(height: 20)
-            Text(maj.etat == "recherche" ? "\(appVersion()) · recherche…" : maj.etat == "aJour" ? "\(appVersion()) · à jour" : appVersion())
+            Text(update.state == "checking" ? "\(appVersion()) · checking…" : update.state == "upToDate" ? "\(appVersion()) · up to date" : appVersion())
                 .font(.caption)
                 .foregroundColor(.Gray)
-            Button("Mises à jour") {
-                let cherche = checkForUpdates()
+            Button("Check for Updates") {
+                let checking = checkForUpdates()
             }
         }
         .padding(10)
         Divider()
-        // Une version plus récente : un clic l'installe (le fichier ouvert est d'abord enregistré).
-        if maj.etat == "disponible" || maj.etat == "telechargement" || maj.etat == "erreur" {
+        // A newer version: one click installs it (the open file is saved first).
+        if update.state == "available" || update.state == "downloading" || update.state == "error" {
             HStack(spacing: 10) {
-                Text(maj.etat == "disponible" ? "Veka \(maj.version) est disponible." : maj.etat == "telechargement" ? "Téléchargement de Veka \(maj.version)… L'éditeur va se fermer puis se rouvrir." : "Mise à jour impossible : \(maj.message)")
+                Text(update.state == "available" ? "Veka \(update.version) is available." : update.state == "downloading" ? "Downloading Veka \(update.version)… The editor will close and reopen." : "Update failed: \(update.message)")
                 Spacer()
-                if maj.etat == "disponible" {
-                    Button(modifie ? "Enregistrer et mettre à jour" : "Mettre à jour") {
+                if update.state == "available" {
+                    Button(modifie ? "Save and Update" : "Update") {
                         if modifie {
                             let ok = writeFile(fichier, code)
                             disque = code
                         }
-                        let lance = installUpdate()
+                        let started = installUpdate()
                     }
                     .keyboardShortcut(.defaultAction)
                 }
             }
             .padding(8)
-            .background(maj.etat == "erreur" ? .Orange : .Tint)
+            .background(update.state == "error" ? .Orange : .Tint)
             .foregroundColor(.White)
             Divider()
         }

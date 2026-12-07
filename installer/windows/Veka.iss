@@ -69,7 +69,7 @@ Name: "{autoprograms}\Veka Editor"; Filename: "{app}\VekaEditor.exe"
 Name: "{autodesktop}\Veka Editor"; Filename: "{app}\VekaEditor.exe"; Tasks: desktopicon
 
 [Run]
-; Mise à jour depuis l'éditeur (`VekaSetup.exe /SILENT /relaunch=yes`) : l'éditeur est rouvert à la fin.
+; Update from the editor (`VekaSetup.exe /SILENT /relaunch=yes`): the editor is reopened at the end.
 Filename: "{app}\VekaEditor.exe"; Flags: nowait; Check: Relaunch
 
 [Registry]

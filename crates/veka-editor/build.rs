@@ -11,7 +11,7 @@ fn main() {
             .set("ProductName", "Veka Editor")
             .set("FileDescription", "Veka Editor")
             .set("CompanyName", "TheMiniBoss");
-        // « 0.1.0 (261207.1) » dans les propriétés du fichier (le build des Releases GitHub).
+        // "0.1.0 (261207.1)" in the file properties (the GitHub Releases build).
         if let Some(build) = std::env::var("VEKA_BUILD").ok().filter(|b| !b.is_empty()) {
             let version = std::env::var("CARGO_PKG_VERSION").unwrap_or_default();
             res.set("ProductVersion", &format!("{version} ({build})"));

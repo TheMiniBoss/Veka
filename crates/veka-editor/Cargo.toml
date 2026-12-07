@@ -14,7 +14,7 @@ path = "src/main.rs"
 
 [dependencies]
 veka.workspace = true
-# La mise à jour : la liste des Releases (JSON) et la somme SHA-256 de l'installateur.
+# Updates: the list of Releases (JSON) and the installer's SHA-256 sum.
 serde_json = "1"
 sha2 = "0.10"
 

@@ -22,16 +22,16 @@ fn les_arguments_sont_les_fichiers_a_ouvrir() {
     assert!(launch_args(Vec::<OsString>::new()).is_empty());
 }
 
-/// L'éditeur avec la mise à jour dans chaque état : aucune erreur à l'évaluation ni au dessin.
+/// The editor in each update state: no error when evaluating or drawing.
 #[test]
-fn la_banniere_de_mise_a_jour_s_affiche_sans_erreur() {
+fn the_update_banner_shows_without_errors() {
     use std::rc::Rc;
     use veka::lang::{System, Val};
     use veka::ui::prelude::*;
     use veka_editor::update::{Release, Status, Updater, Version};
 
-    struct Hote(Updater);
-    impl System for Hote {
+    struct Host(Updater);
+    impl System for Host {
         fn call(&self, name: &str, args: &[Val]) -> Option<Result<Val, String>> {
             if name == "launchFiles" {
                 return Some(Ok(Val::from(Vec::<Val>::new())));
@@ -43,15 +43,15 @@ fn la_banniere_de_mise_a_jour_s_affiche_sans_erreur() {
     let release = Release {
         version: Version::parse("0.1.0", Some("261207.3")).unwrap(),
         asset_name: "VekaSetup-0.1.0-261207.3-x64.exe".into(),
-        asset_url: "https://exemple/VekaSetup.exe".into(),
+        asset_url: "https://example/VekaSetup.exe".into(),
         sums_url: None,
     };
     let updater = Updater::new(|| {});
     let p = Program::new(EDITOR_VK);
-    p.set_system(Rc::new(Hote(updater.clone())));
+    p.set_system(Rc::new(Host(updater.clone())));
     let mut s = Surface::new(p.view(EDITOR_VIEW));
     s.resize(Size::new(1280.0, 780.0), 1.0);
-    let mut textes_par_etat = Vec::new();
+    let mut texts_per_state = Vec::new();
     for status in [
         Status::Idle,
         Status::Dev,
@@ -59,25 +59,25 @@ fn la_banniere_de_mise_a_jour_s_affiche_sans_erreur() {
         Status::UpToDate,
         Status::Available(release.clone()),
         Status::Downloading(release.clone()),
-        Status::Error("pas de réseau".into()),
+        Status::Error("no network".into()),
     ] {
         updater.set(status.clone());
         p.set_model(p.model());
-        let textes = s
+        let texts = s
             .frame()
             .commands
             .iter()
             .filter(|c| matches!(c, veka::graphics::DrawCommand::Glyphs(_)))
             .count();
         assert_eq!(Program::take_runtime_error(), None, "{status:?}");
-        textes_par_etat.push(textes);
+        texts_per_state.push(texts);
     }
-    // La bannière (texte, et bouton quand une version est disponible) n'apparaît qu'avec une version
-    // disponible, en téléchargement ou une erreur.
-    let [aucun, dev, recherche, a_jour, disponible, telechargement, erreur] = textes_par_etat[..] else {
+    // The banner (text, and a button when a version is available) only shows for an available or
+    // downloading version, or an error.
+    let [none, dev, checking, up_to_date, available, downloading, error] = texts_per_state[..] else {
         unreachable!()
     };
-    assert_eq!((aucun, dev, recherche, a_jour), (aucun, aucun, aucun, aucun));
-    assert!(disponible >= aucun + 2, "{textes_par_etat:?}");
-    assert!(telechargement > aucun && erreur > aucun, "{textes_par_etat:?}");
+    assert_eq!((dev, checking, up_to_date), (none, none, none));
+    assert!(available >= none + 2, "{texts_per_state:?}");
+    assert!(downloading > none && error > none, "{texts_per_state:?}");
 }

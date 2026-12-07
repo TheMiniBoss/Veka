@@ -1,27 +1,27 @@
-//! La mise à jour de Veka Editor depuis les Releases GitHub du dépôt.
+//! Veka Editor updates, from the repository's GitHub Releases.
 //!
-//! - Au lancement (et par `checkForUpdates()`), un fil lit les Releases et retient la plus récente :
-//!   version `majeur.mineur.fix`, puis build `AAMMJJ.N` (voir [`veka::version`]).
-//! - `installUpdate()` télécharge l'installateur de la plateforme, vérifie sa somme SHA-256
-//!   (`SHA256SUMS.txt` de la Release), puis :
-//!   - Windows : lance `VekaSetup-….exe` en silencieux (il remplace tout et relance l'éditeur) et quitte ;
-//!   - macOS : copie `VekaEditor.app` du `.dmg` à côté de l'app actuelle, quitte, et un petit script
-//!     échange les deux puis relance l'éditeur.
+//! - At launch (and on `checkForUpdates()`), a thread reads the Releases and keeps the newest one:
+//!   `major.minor.fix` version, then `YYMMDD.N` build (see [`veka::version`]).
+//! - `installUpdate()` downloads the platform's installer, checks its SHA-256 sum (the Release's
+//!   `SHA256SUMS.txt`), then:
+//!   - Windows: runs `VekaSetup-….exe` silently (it replaces everything and reopens the editor) and quits;
+//!   - macOS: copies `VekaEditor.app` from the `.dmg` next to the current app, quits, and a small script
+//!     swaps the two and reopens the editor.
 //!
-//! Le réseau passe par `curl`, livré avec Windows 10+ et macOS : il suit les réglages du système
-//! (certificats, proxy) et n'ajoute aucune bibliothèque TLS à l'éditeur.
+//! Network access goes through `curl`, shipped with Windows 10+ and macOS: it follows the system
+//! settings (certificates, proxy) and adds no TLS library to the editor.
 //!
-//! Côté `.vk` :
+//! In `.vk`:
 //!
 //! ```text
 //! appVersion()        // "v0.1 (261207.1)"
-//! updateStatus()      // { etat: "disponible", version: "v0.1 (261207.3)", message: "" }
-//! checkForUpdates()   // relance la recherche
-//! installUpdate()     // télécharge, installe, relance l'éditeur
+//! updateStatus()      // { state: "available", version: "v0.1 (261207.3)", message: "" }
+//! checkForUpdates()   // checks again
+//! installUpdate()     // downloads, installs, reopens the editor
 //! ```
 //!
-//! États : `aucun` (rien demandé), `dev` (compilation locale, sans build), `recherche`, `aJour`,
-//! `disponible`, `telechargement`, `erreur` (avec `message`).
+//! States: `none` (nothing asked yet), `dev` (local build, no build number), `checking`, `upToDate`,
+//! `available`, `downloading`, `error` (with `message`).
 
 use std::cmp::Ordering;
 use std::path::Path;
@@ -32,23 +32,23 @@ use std::sync::{Arc, Mutex};
 
 use veka::lang::{System, Val};
 
-/// Le dépôt dont on lit les Releases.
+/// The repository whose Releases are read.
 pub const REPO: &str = "TheMiniBoss/Veka";
 
-/// Une version comparable : `majeur.mineur.fix`, puis le jour et le numéro du build.
+/// A comparable version: `major.minor.fix`, then the build's day and number.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Version {
     pub major: u32,
     pub minor: u32,
     pub fix: u32,
-    /// `AAMMJJ` (0 sans build).
+    /// `YYMMDD` (0 without a build).
     pub day: u32,
-    /// Le numéro du build ce jour-là (0 sans build).
+    /// The build's number on that day (0 without a build).
     pub n: u32,
 }
 
 impl Version {
-    /// `"0.1.0"` et `Some("261207.1")`.
+    /// `"0.1.0"` and `Some("261207.1")`.
     pub fn parse(version: &str, build: Option<&str>) -> Option<Self> {
         let mut v = version.trim().trim_start_matches('v').split('.');
         let major = v.next()?.parse().ok()?;
@@ -73,7 +73,7 @@ impl Version {
         })
     }
 
-    /// La version de ce programme, `None` pour une compilation locale (sans build).
+    /// This program's version, `None` for a local build (no build number).
     pub fn current() -> Option<Self> {
         Self::parse(veka::version::VERSION, Some(veka::version::build()?))
     }
@@ -88,7 +88,7 @@ impl Version {
     }
 }
 
-/// Une Release qui a un installateur pour cette plateforme.
+/// A Release that has an installer for this platform.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Release {
     pub version: Version,
@@ -97,7 +97,7 @@ pub struct Release {
     pub sums_url: Option<String>,
 }
 
-/// Le suffixe de l'installateur de cette plateforme dans une Release.
+/// The suffix of this platform's installer in a Release.
 pub fn asset_suffix() -> Option<&'static str> {
     if cfg!(windows) {
         Some("-x64.exe")
@@ -108,8 +108,8 @@ pub fn asset_suffix() -> Option<&'static str> {
     }
 }
 
-/// La version d'une Release : le tag `v0.1.0-261207.1`, ou le tag `v0.2.0` et le build entre
-/// parenthèses du titre (« Veka v0.2 (261214.1) »).
+/// A Release's version: the tag `v0.1.0-261207.1`, or the tag `v0.2.0` and the build in parentheses
+/// in the title ("Veka v0.2 (261214.1)").
 pub fn release_version(tag: &str, name: &str) -> Option<Version> {
     let tag = tag.trim_start_matches('v');
     let (version, build) = match tag.split_once('-') {
@@ -125,7 +125,7 @@ pub fn release_version(tag: &str, name: &str) -> Option<Version> {
     Version::parse(version, build.as_deref())
 }
 
-/// La Release la plus récente de la réponse de `GET /repos/…/releases` (brouillons exclus).
+/// The newest Release in a `GET /repos/…/releases` response (drafts excluded).
 pub fn latest(releases: &serde_json::Value, suffix: &str) -> Option<Release> {
     releases
         .as_array()?
@@ -153,7 +153,7 @@ pub fn latest(releases: &serde_json::Value, suffix: &str) -> Option<Release> {
         .max_by(|a, b| a.version.cmp(&b.version))
 }
 
-/// La somme attendue de `file` dans un `SHA256SUMS.txt` (`<hex>  <nom>`).
+/// The expected sum of `file` in a `SHA256SUMS.txt` (`<hex>  <name>`).
 pub fn expected_sum(sums: &str, file: &str) -> Option<String> {
     sums.lines().find_map(|l| {
         let (hash, name) = l.trim().split_once(char::is_whitespace)?;
@@ -161,7 +161,7 @@ pub fn expected_sum(sums: &str, file: &str) -> Option<String> {
     })
 }
 
-/// Où en est la mise à jour.
+/// Where the update stands.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Status {
     Idle,
@@ -175,32 +175,28 @@ pub enum Status {
 
 impl Status {
     fn to_val(&self) -> Val {
-        let (etat, version, message) = match self {
-            Status::Idle => ("aucun", String::new(), String::new()),
-            Status::Dev => (
-                "dev",
-                String::new(),
-                "Version de développement : pas de mise à jour.".to_string(),
-            ),
-            Status::Checking => ("recherche", String::new(), String::new()),
-            Status::UpToDate => ("aJour", String::new(), String::new()),
-            Status::Available(r) => ("disponible", r.version.display(), String::new()),
-            Status::Downloading(r) => ("telechargement", r.version.display(), String::new()),
-            Status::Error(m) => ("erreur", String::new(), m.clone()),
+        let (state, version, message) = match self {
+            Status::Idle => ("none", String::new(), String::new()),
+            Status::Dev => ("dev", String::new(), "Development build: no updates.".to_string()),
+            Status::Checking => ("checking", String::new(), String::new()),
+            Status::UpToDate => ("upToDate", String::new(), String::new()),
+            Status::Available(r) => ("available", r.version.display(), String::new()),
+            Status::Downloading(r) => ("downloading", r.version.display(), String::new()),
+            Status::Error(m) => ("error", String::new(), m.clone()),
         };
         Val::record([
-            ("etat", Val::from(etat)),
+            ("state", Val::from(state)),
             ("version", Val::from(version.as_str())),
             ("message", Val::from(message.as_str())),
         ])
     }
 }
 
-/// La mise à jour, partagée entre l'interface et le fil qui travaille.
+/// The update, shared between the interface and the worker thread.
 #[derive(Clone)]
 pub struct Updater {
     status: Arc<Mutex<Status>>,
-    /// Fait ré-évaluer les vues quand l'état change (depuis le fil de travail).
+    /// Re-evaluates the views when the state changes (from the worker thread).
     refresh: Arc<dyn Fn() + Send + Sync>,
 }
 
@@ -221,7 +217,7 @@ impl Updater {
         self.status.lock().map(|s| s.clone()).unwrap_or(Status::Idle)
     }
 
-    /// Change l'état et fait ré-évaluer les vues (les tests s'en servent pour chaque état).
+    /// Sets the state and re-evaluates the views (tests use it for each state).
     pub fn set(&self, s: Status) {
         if let Ok(mut st) = self.status.lock() {
             *st = s;
@@ -229,7 +225,7 @@ impl Updater {
         (self.refresh)();
     }
 
-    /// Cherche une version plus récente, dans un fil.
+    /// Looks for a newer version, on a thread.
     pub fn check(&self) {
         let Some(current) = Version::current() else {
             return self.set(Status::Dev);
@@ -248,7 +244,7 @@ impl Updater {
         });
     }
 
-    /// Télécharge et installe la version disponible, dans un fil ; l'éditeur se ferme puis se relance.
+    /// Downloads and installs the available version, on a thread; the editor quits and reopens.
     pub fn install(&self) {
         let Status::Available(release) = self.status() else {
             return;
@@ -282,15 +278,15 @@ impl System for Updater {
 }
 
 fn find_update(current: Version) -> Result<Option<Release>, String> {
-    let suffix = asset_suffix().ok_or("pas d'installateur pour cette plateforme")?;
+    let suffix = asset_suffix().ok_or("no installer for this platform")?;
     let url = format!("https://api.github.com/repos/{REPO}/releases?per_page=20");
     let text = curl_text(&url)?;
     let json: serde_json::Value =
-        serde_json::from_str(&text).map_err(|e| format!("réponse de GitHub illisible : {e}"))?;
+        serde_json::from_str(&text).map_err(|e| format!("unreadable GitHub response: {e}"))?;
     Ok(latest(&json, suffix).filter(|r| r.version.cmp(&current) == Ordering::Greater))
 }
 
-/// `curl`, sans fenêtre de console sur Windows.
+/// `curl`, without a console window on Windows.
 fn curl() -> Command {
     #[cfg(windows)]
     {
@@ -329,10 +325,10 @@ fn curl_text(url: &str) -> Result<String, String> {
             url,
         ])
         .output()
-        .map_err(|e| format!("curl introuvable : {e}"))?;
+        .map_err(|e| format!("curl not found: {e}"))?;
     if !out.status.success() {
         return Err(format!(
-            "pas de réponse de GitHub ({})",
+            "no response from GitHub ({})",
             String::from_utf8_lossy(&out.stderr).trim()
         ));
     }
@@ -345,12 +341,12 @@ fn curl_file(url: &str, dest: &Path) -> Result<(), String> {
         .arg(dest)
         .arg(url)
         .output()
-        .map_err(|e| format!("curl introuvable : {e}"))?;
+        .map_err(|e| format!("curl not found: {e}"))?;
     if out.status.success() {
         Ok(())
     } else {
         Err(format!(
-            "téléchargement impossible ({})",
+            "download failed ({})",
             String::from_utf8_lossy(&out.stderr).trim()
         ))
     }
@@ -374,21 +370,21 @@ fn download_and_install(release: &Release) -> Result<(), String> {
     let sums_url = release
         .sums_url
         .as_deref()
-        .ok_or("la Release n'a pas de SHA256SUMS.txt")?;
+        .ok_or("the Release has no SHA256SUMS.txt")?;
     let expected = expected_sum(&curl_text(sums_url)?, &release.asset_name)
-        .ok_or("l'installateur n'est pas dans SHA256SUMS.txt")?;
+        .ok_or("the installer is not listed in SHA256SUMS.txt")?;
     if sha256_file(&file)? != expected {
-        return Err("le fichier téléchargé est abîmé (somme SHA-256 différente)".into());
+        return Err("the downloaded file is damaged (SHA-256 mismatch)".into());
     }
     install(&file, &dir)?;
     std::process::exit(0);
 }
 
-/// Windows : l'installateur remplace tout, au même endroit, et relance l'éditeur (`/relaunch=yes`).
+/// Windows: the installer replaces everything, in the same place, and reopens the editor (`/relaunch=yes`).
 #[cfg(windows)]
 fn install(setup: &Path, _dir: &Path) -> Result<(), String> {
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
-    // Installé « pour tous » (Program Files) : l'installateur demandera l'autorisation administrateur.
+    // Installed for all users (Program Files): the installer will ask for administrator rights.
     let all_users = ["ProgramFiles", "ProgramW6432"]
         .iter()
         .filter_map(std::env::var_os)
@@ -397,12 +393,12 @@ fn install(setup: &Path, _dir: &Path) -> Result<(), String> {
         .args(["/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/relaunch=yes"])
         .arg(if all_users { "/ALLUSERS" } else { "/CURRENTUSER" })
         .spawn()
-        .map_err(|e| format!("installateur : {e}"))?;
+        .map_err(|e| format!("installer: {e}"))?;
     Ok(())
 }
 
-/// macOS : la nouvelle app est copiée à côté de l'actuelle ; après la fermeture, un script les échange
-/// et relance l'éditeur.
+/// macOS: the new app is copied next to the current one; after quitting, a script swaps them and
+/// reopens the editor.
 #[cfg(target_os = "macos")]
 fn install(dmg: &Path, dir: &Path) -> Result<(), String> {
     let app = current_app()?;
@@ -412,7 +408,7 @@ fn install(dmg: &Path, dir: &Path) -> Result<(), String> {
         .args(["attach", "-nobrowse", "-readonly", "-noautoopen", "-mountpoint"])
         .arg(&mount)
         .arg(dmg))?;
-    let parent = app.parent().ok_or("dossier de l'app introuvable")?;
+    let parent = app.parent().ok_or("app folder not found")?;
     let new = parent.join(".VekaEditor-update.app");
     let _ = std::fs::remove_dir_all(&new);
     let copied = run(Command::new("/usr/bin/ditto")
@@ -421,7 +417,7 @@ fn install(dmg: &Path, dir: &Path) -> Result<(), String> {
     let _ = run(Command::new("/usr/bin/hdiutil")
         .args(["detach", "-quiet"])
         .arg(&mount));
-    copied.map_err(|e| format!("copie impossible dans {} : {e}", parent.display()))?;
+    copied.map_err(|e| format!("cannot copy into {}: {e}", parent.display()))?;
     let old = parent.join(".VekaEditor-old.app");
     let script = r#"while kill -0 "$1" 2>/dev/null; do sleep 0.2; done
 rm -rf "$4"
@@ -437,11 +433,11 @@ open "$2""#;
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .spawn()
-        .map_err(|e| format!("script de mise à jour : {e}"))?;
+        .map_err(|e| format!("update script: {e}"))?;
     Ok(())
 }
 
-/// `…/VekaEditor.app`, d'après l'exécutable `…/VekaEditor.app/Contents/MacOS/VekaEditor`.
+/// `…/VekaEditor.app`, from the executable `…/VekaEditor.app/Contents/MacOS/VekaEditor`.
 #[cfg(target_os = "macos")]
 fn current_app() -> Result<PathBuf, String> {
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
@@ -449,7 +445,7 @@ fn current_app() -> Result<PathBuf, String> {
         .nth(3)
         .filter(|a| a.extension().is_some_and(|e| e == "app"))
         .map(Path::to_path_buf)
-        .ok_or_else(|| "l'éditeur ne tourne pas depuis VekaEditor.app".into())
+        .ok_or_else(|| "the editor is not running from VekaEditor.app".into())
 }
 
 #[cfg(target_os = "macos")]
@@ -464,7 +460,7 @@ fn run(cmd: &mut Command) -> Result<(), String> {
 
 #[cfg(not(any(windows, target_os = "macos")))]
 fn install(_file: &Path, _dir: &Path) -> Result<(), String> {
-    Err("mise à jour impossible sur cette plateforme".into())
+    Err("updates are not supported on this platform".into())
 }
 
 #[cfg(test)]
@@ -476,7 +472,7 @@ mod tests {
     }
 
     #[test]
-    fn la_version_puis_le_build() {
+    fn version_then_build() {
         assert!(v("0.1.0", Some("261207.2")) > v("0.1.0", Some("261207.1")));
         assert!(v("0.1.0", Some("261208.1")) > v("0.1.0", Some("261207.9")));
         assert!(v("0.1.0", Some("261207.10")) > v("0.1.0", Some("261207.9")));
@@ -488,7 +484,7 @@ mod tests {
     }
 
     #[test]
-    fn la_version_d_une_release() {
+    fn release_version_from_tag_and_title() {
         assert_eq!(
             release_version("v0.1.0-261207.3", "Veka v0.1 (261207.3)"),
             Some(v("0.1.0", Some("261207.3")))
@@ -501,12 +497,12 @@ mod tests {
     }
 
     #[test]
-    fn la_plus_recente_avec_un_installateur() {
+    fn newest_release_with_an_installer() {
         let json = serde_json::json!([
             { "tag_name": "v0.1.0-261207.2", "name": "Veka v0.1 (261207.2)", "draft": false, "assets": [
                 { "name": "VekaSetup-0.1.0-261207.2-x64.exe", "browser_download_url": "https://x/2.exe" },
                 { "name": "SHA256SUMS.txt", "browser_download_url": "https://x/2.txt" } ] },
-            { "tag_name": "v0.1.0-261207.9", "name": "brouillon", "draft": true, "assets": [
+            { "tag_name": "v0.1.0-261207.9", "name": "draft", "draft": true, "assets": [
                 { "name": "VekaSetup-0.1.0-261207.9-x64.exe", "browser_download_url": "https://x/9.exe" } ] },
             { "tag_name": "v0.1.0-261207.3", "name": "Veka v0.1 (261207.3)", "draft": false, "assets": [
                 { "name": "Veka-0.1.0-261207.3-macOS.dmg", "browser_download_url": "https://x/3.dmg" } ] },
@@ -523,7 +519,7 @@ mod tests {
     }
 
     #[test]
-    fn les_sommes() {
+    fn checksums() {
         let sums = "ABCDEF  VekaSetup-0.1.0-261207.2-x64.exe\n123456 *Veka-0.1.0-261207.2-macOS.dmg\n";
         assert_eq!(
             expected_sum(sums, "VekaSetup-0.1.0-261207.2-x64.exe").as_deref(),
@@ -533,6 +529,6 @@ mod tests {
             expected_sum(sums, "Veka-0.1.0-261207.2-macOS.dmg").as_deref(),
             Some("123456")
         );
-        assert_eq!(expected_sum(sums, "autre"), None);
+        assert_eq!(expected_sum(sums, "other"), None);
     }
 }

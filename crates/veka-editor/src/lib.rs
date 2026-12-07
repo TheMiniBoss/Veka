@@ -34,8 +34,8 @@ pub fn launch_args(args: impl IntoIterator<Item = OsString>) -> Vec<PathBuf> {
         .collect()
 }
 
-/// Ouvre l'éditeur (pour `VekaEditor` et `veka editor`), avec la mise à jour automatique : cherchée
-/// dès le lancement, les vues sont ré-évaluées quand son état change.
+/// Opens the editor (for `VekaEditor` and `veka editor`), with automatic updates: checked at launch,
+/// the views are re-evaluated when the update state changes.
 pub fn run(files: Vec<PathBuf>) -> Result<(), veka::app::AppError> {
     use veka::prelude::*;
     let app = App::new().hot_reload(false).launch_files(files);
