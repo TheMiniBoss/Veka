@@ -256,7 +256,11 @@ pub fn mac_app(universal: bool) -> Result<PathBuf, String> {
     .map_err(|e| e.to_string())?;
     std::fs::write(contents.join("PkgInfo"), "APPL????").map_err(|e| e.to_string())?;
     // Signature ad hoc (obligatoire sur Apple Silicon) : le code imbriqué d'abord, puis l'app.
-    for code in [bin.join("veka"), resources.join("sdk/lib/libveka.dylib")] {
+    for code in [
+        bin.join("veka"),
+        macos.join("VekaPlayer"),
+        resources.join("sdk/lib/libveka.dylib"),
+    ] {
         run(Command::new("codesign")
             .args(["--force", "--sign", "-"])
             .arg(code))?;

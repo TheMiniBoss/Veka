@@ -231,6 +231,7 @@ pub fn export(
             .is_some_and(|i| mac_icon(i, &contents.join("Resources/AppIcon.icns")));
         fs::write(contents.join("Info.plist"), info_plist(project, &name, has_icon))
             .map_err(|e| e.to_string())?;
+        mac_sign(&app)?;
     }
     Ok(app)
 }
@@ -311,6 +312,27 @@ fn info_plist(project: &Project, name: &str, icon: bool) -> String {
         exe = esc(name),
         v = esc(version),
     )
+}
+
+/// An ad hoc signature of the whole app (Apple Silicon runs only signed code; the player's own signature
+/// does not cover the bundle it is copied into). Only on macOS: elsewhere the app is left as it is.
+fn mac_sign(app: &Path) -> Result<(), String> {
+    if !cfg!(target_os = "macos") {
+        return Ok(());
+    }
+    let out = std::process::Command::new("codesign")
+        .args(["--force", "--deep", "--sign", "-"])
+        .arg(app)
+        .output()
+        .map_err(|e| format!("codesign: {e}"))?;
+    if out.status.success() {
+        Ok(())
+    } else {
+        Err(format!(
+            "codesign: {}",
+            String::from_utf8_lossy(&out.stderr).trim()
+        ))
+    }
 }
 
 /// `AppIcon.icns` from the project's icon (a PNG), with `sips` and `iconutil` (macOS only).
@@ -518,8 +540,13 @@ mod tests {
         export(&p, &dest, Target::Linux, &player, &["tmb/win".into()]).unwrap();
         assert!(!app.join("stale.txt").exists());
 
-        // macOS: a bundle.
-        let app = export(&p, &dest, Target::MacOs, &player, &["tmb/win".into()]).unwrap();
+        // macOS: a bundle (signed on a Mac, which needs a real program as the player).
+        let mac_player = if cfg!(target_os = "macos") {
+            PathBuf::from("/usr/bin/true")
+        } else {
+            player.clone()
+        };
+        let app = export(&p, &dest, Target::MacOs, &mac_player, &["tmb/win".into()]).unwrap();
         assert_eq!(app, dest.join("My App.app"));
         let c = app.join("Contents");
         assert!(c.join("MacOS/My App").is_file());
