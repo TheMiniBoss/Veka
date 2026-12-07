@@ -1129,3 +1129,35 @@ fn l_exemple_images_se_charge() {
         .count();
     assert_eq!(n, 4, "quatre images");
 }
+
+#[test]
+fn the_abstract_waves_example_loads_and_draws_its_materials() {
+    use veka::graphics::{BackdropEffect, DrawCommand};
+    let src = include_str!("../examples/vk/abstract_waves.vk");
+    let mut s = Surface::new(program(src).view("AbstractWaves"));
+    s.resize(Size::new(760.0, 565.0), 1.0);
+    let materials = |s: &mut Surface| {
+        s.frame()
+            .commands
+            .iter()
+            .filter(|c| {
+                matches!(
+                    c,
+                    DrawCommand::Backdrop {
+                        effect: BackdropEffect::Material(_),
+                        ..
+                    }
+                )
+            })
+            .count()
+    };
+    s.frame();
+    // No error banner: every setting is accepted.
+    assert!(!s.texts().iter().any(|t| t.contains(" : ")), "{:?}", s.texts());
+    // The bell, the active sidebar item, and one surface for the panel fused with its orb.
+    assert_eq!(materials(&mut s), 3);
+    // The field moves: the host keeps drawing frames.
+    assert!(s.is_animating());
+    let texts = s.texts();
+    assert!(texts.iter().any(|t| t.starts_with("Controls")), "{texts:?}");
+}

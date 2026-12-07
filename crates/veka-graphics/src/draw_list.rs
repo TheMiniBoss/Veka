@@ -64,6 +64,8 @@ pub enum BackdropEffect {
     /// Forme d'un verre qui appartient à un `glass_group` : le groupe la reprend et retire la commande
     /// (un renderer ne la voit jamais).
     GlassMember,
+    /// A material of the Veka Material System (Abstract Waves…).
+    Material(Box<crate::MaterialEffect>),
 }
 
 /// Une forme d'un verre (dans le repère de la commande).
@@ -200,6 +202,7 @@ impl BackdropEffect {
                     + g.refraction.abs() * (1.0 + g.aberration.abs())
                     + g.shadow_radius.max(0.0) * 1.5
             }
+            BackdropEffect::Material(m) => m.reach(),
         }
     }
 }
@@ -272,6 +275,8 @@ pub struct DrawList {
     pub fonts: Vec<FontRef>,
     /// Position du pointeur (points), pour les verres `interactive`.
     pub pointer: Option<Point>,
+    /// The wave field shared by the Abstract Waves surfaces of the list.
+    pub waves: crate::WaveField,
 }
 
 impl DrawList {
@@ -283,6 +288,7 @@ impl DrawList {
         self.commands.clear();
         self.glyphs.clear();
         self.fonts.clear();
+        self.waves.animated = false;
     }
 
     pub fn push(&mut self, command: DrawCommand) {

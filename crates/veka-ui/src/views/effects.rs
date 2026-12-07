@@ -437,7 +437,7 @@ impl Primitive for GlassGroup {
 
 /// Retire les formes des verres du groupe (depuis `start`) et les renvoie dans le repère du groupe
 /// (les `offset` et `scale_effect` des enfants appliqués).
-fn collect_members(list: &mut veka_graphics::DrawList, start: usize) -> Vec<GlassShape> {
+pub(crate) fn collect_members(list: &mut veka_graphics::DrawList, start: usize) -> Vec<GlassShape> {
     use veka_foundation::{Point, Transform2D};
     use veka_graphics::DrawCommand;
     let mut out = Vec::new();

@@ -45,6 +45,8 @@ pub enum Value {
     Binding(Binding),
     /// Un tableau de valeurs simples (la sélection multiple d'une `List`).
     Array(Rc<[Value]>),
+    /// A material of the Veka Material System (`.abstractWaves(...)`).
+    Material(Rc<views::Material>),
 }
 
 /// Un état lu et écrit par une vue (`.focused($focus)`, `TextField(text: $nom)`), sous forme de valeurs
@@ -91,6 +93,8 @@ pub enum ValueType {
     Action,
     Animation,
     Transition,
+    /// A material (`.abstractWaves(...)`).
+    Material,
     /// Un état lu et écrit par la vue (`$nom`).
     Binding,
     /// Une valeur simple quelconque (booléen, nombre, texte, couleur), comparée par empreinte.
@@ -209,6 +213,13 @@ impl Params {
     pub fn animation(&self, name: &str) -> Option<Animation> {
         match self.get(name)? {
             Value::Animation(a) => Some(*a),
+            _ => None,
+        }
+    }
+
+    pub fn material(&self, name: &str) -> Option<views::Material> {
+        match self.get(name)? {
+            Value::Material(m) => Some((**m).clone()),
             _ => None,
         }
     }
@@ -401,6 +412,7 @@ fn type_matches(ty: ValueType, v: &Value) -> bool {
         | (ValueType::Action, Value::Action(_))
         | (ValueType::Animation, Value::Animation(_))
         | (ValueType::Transition, Value::Transition(_))
+        | (ValueType::Material, Value::Material(_))
         | (ValueType::Binding, Value::Binding(_))
         | (
             ValueType::Any,
@@ -1685,6 +1697,45 @@ fn builtin_entries() -> Vec<Entry> {
             doc: "un seul verre pour les glass du sous-arbre, qui fusionnent comme des gouttes",
             params: GLASS_GROUP_PARAMS,
             build: |p, c| one(c).glass_group_with(p.number("smoothness").unwrap_or(16.0), glass_params(p)),
+        },
+        Entry {
+            name: "material",
+            kind: Modifier,
+            children: One,
+            doc: "places a material behind the view (Veka Material System): `.abstractWaves(...)`",
+            params: const {
+                &[p(
+                    "material",
+                    ValueType::Material,
+                    true,
+                    "the material, e.g. `.abstractWaves(amplitude: 0.65)`",
+                )]
+            },
+            build: |p, c| match p.material("material") {
+                Some(m) => one(c).material(m),
+                Option::None => one(c),
+            },
+        },
+        Entry {
+            name: "materialGroup",
+            kind: Modifier,
+            children: One,
+            doc: "one surface of the material for the `material` and `glass` of the subtree, which fuse like drops",
+            params: const {
+                &[
+                    p("material", ValueType::Material, true, "the material of the group"),
+                    p(
+                        "smoothness",
+                        ValueType::Number,
+                        false,
+                        "fusion distance, in points (18)",
+                    ),
+                ]
+            },
+            build: |p, c| match p.material("material") {
+                Some(m) => one(c).material_group(p.number("smoothness").unwrap_or(18.0), m),
+                Option::None => one(c),
+            },
         },
         Entry {
             name: "blendMode",

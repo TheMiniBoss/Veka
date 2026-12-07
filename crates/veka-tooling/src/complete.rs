@@ -247,6 +247,7 @@ fn type_name(ty: ValueType) -> String {
         ValueType::Action => "action { }".into(),
         ValueType::Animation => "animation".into(),
         ValueType::Transition => "transition".into(),
+        ValueType::Material => "material (.abstractWaves(…))".into(),
         ValueType::Binding => "état ($nom)".into(),
         ValueType::Any => "valeur".into(),
     }

@@ -457,6 +457,85 @@ pub fn to_animation(v: &Val) -> Result<Animation, String> {
     Ok(anim)
 }
 
+/// A material of the Veka Material System: `.abstractWaves(amplitude: 0.65, waveSize: 81, …)`.
+pub fn to_material(v: &Val) -> Result<veka_ui::views::Material, String> {
+    use veka_ui::{CornerRadii, Shape};
+    let s = v.sym().ok_or_else(|| {
+        format!(
+            "material expected (`.abstractWaves(...)`), found {}",
+            v.type_name()
+        )
+    })?;
+    let a: &Args = s.args.as_deref().unwrap_or(&[]);
+    if let Some((m, _)) = s.chain.first() {
+        return Err(format!("`.{m}`: unknown on a material"));
+    }
+    match s.name.as_str() {
+        "abstractWaves" => {
+            const KNOWN: &[&str] = &[
+                "amplitude",
+                "waveSize",
+                "speed",
+                "intensity",
+                "refraction",
+                "dispersion",
+                "highlight",
+                "magnification",
+                "blur",
+                "opacity",
+                "shape",
+                "cornerRadius",
+            ];
+            for x in a.iter() {
+                match x.0.as_deref() {
+                    Some(l) if KNOWN.contains(&l) => {}
+                    Some(l) => {
+                        return Err(format!(
+                            "`.abstractWaves`: unknown setting `{l}` ({})",
+                            KNOWN.join(", ")
+                        ));
+                    }
+                    None => return Err("`.abstractWaves`: settings are named (`amplitude: 0.65`)".into()),
+                }
+            }
+            let mut w = veka_ui::views::Material::abstract_waves();
+            let set = |label: &str, f: &mut f32| {
+                if let Some(v) = num(a, usize::MAX, label) {
+                    *f = v;
+                }
+            };
+            set("amplitude", &mut w.amplitude);
+            set("waveSize", &mut w.wave_size);
+            set("speed", &mut w.speed);
+            set("intensity", &mut w.intensity);
+            set("refraction", &mut w.refraction);
+            set("dispersion", &mut w.dispersion);
+            set("highlight", &mut w.highlight);
+            set("magnification", &mut w.magnification);
+            set("blur", &mut w.blur);
+            set("opacity", &mut w.opacity);
+            let corner = num(a, usize::MAX, "cornerRadius");
+            let shape = match arg(a, usize::MAX, "shape").and_then(Val::enum_name) {
+                Some("rectangle") => Some(Shape::Rectangle),
+                Some("capsule") => Some(Shape::Capsule),
+                Some("circle") => Some(Shape::Circle),
+                Some("ellipse") => Some(Shape::Ellipse),
+                Some("roundedRectangle") | None => {
+                    corner.map(|r| Shape::RoundedRectangle(CornerRadii::all(r)))
+                }
+                Some(n) => {
+                    return Err(format!(
+                        "unknown shape `.{n}` (.rectangle, .roundedRectangle, .capsule, .circle, .ellipse)"
+                    ));
+                }
+            };
+            w.shape = shape.or(w.shape);
+            Ok(w.into())
+        }
+        n => Err(format!("unknown material `.{n}` (.abstractWaves)")),
+    }
+}
+
 pub fn to_transition(v: &Val) -> Result<Transition, String> {
     let s = v
         .sym()
@@ -652,6 +731,7 @@ pub fn to_schema(v: &Val, ty: ValueType) -> Result<Value, String> {
         }
         ValueType::Animation => Value::Animation(to_animation(v)?),
         ValueType::Transition => Value::Transition(to_transition(v)?),
+        ValueType::Material => Value::Material(Rc::new(to_material(v)?)),
         ValueType::Action => return Err("une action s'écrit entre `{ }`".into()),
         ValueType::Binding => match v {
             Val::Binding(b) => Value::Binding(b.clone()),
@@ -687,6 +767,7 @@ fn type_label(ty: ValueType) -> &'static str {
         ValueType::Action => "une action",
         ValueType::Animation => "une animation",
         ValueType::Transition => "une transition",
+        ValueType::Material => "a material (`.abstractWaves(...)`)",
         ValueType::Binding => "un état (`$nom`)",
         ValueType::Any => "une valeur",
     }

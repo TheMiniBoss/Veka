@@ -6,7 +6,7 @@ use veka_graphics::{BackdropEffect, BlendMode, DrawCommand, DrawList, Paint, Sha
 use veka_render::FrameInfo;
 
 use crate::atlas::{Atlas, Full, GlyphKey};
-use crate::backdrop::{self, Backdrop, Capture, EffectInstance, GlassInstance, GlassShapeGpu};
+use crate::backdrop::{self, Backdrop, Capture, EffectInstance, GlassInstance, GlassShapeGpu, WavesInstance};
 use crate::group::{self, GroupInstance, Groups};
 use crate::ramps::{self, Ramps, RampsFull};
 
@@ -50,6 +50,8 @@ enum Kind {
     Images,
     Effects,
     Glass,
+    /// Abstract Waves surfaces (Veka Material System).
+    Waves,
     /// Vide un calque avant d'y dessiner un groupe.
     Clear,
     /// Compose un calque sur ce qui est derrière.
@@ -135,6 +137,8 @@ pub struct Painter {
     glasses: Vec<GlassInstance>,
     glass_capture: Vec<usize>,
     glass_shapes: Vec<GlassShapeGpu>,
+    waves: Vec<WavesInstance>,
+    waves_capture: Vec<usize>,
     captures: Vec<Capture>,
     groups: Groups,
     group_instances: Vec<GroupInstance>,
@@ -422,6 +426,8 @@ impl Painter {
             glasses: Vec::new(),
             glass_capture: Vec::new(),
             glass_shapes: Vec::new(),
+            waves: Vec::new(),
+            waves_capture: Vec::new(),
             captures: Vec::new(),
             groups,
             group_instances: Vec::new(),
@@ -551,6 +557,13 @@ impl Painter {
             bytemuck::cast_slice(&self.glasses),
             "veka verres",
         );
+        let waves_buf = upload(
+            device,
+            queue,
+            &mut self.backdrop.waves_buf,
+            bytemuck::cast_slice(&self.waves),
+            "veka materials",
+        );
         self.backdrop.upload_shapes(device, queue, &self.glass_shapes);
         if self.group_depth > 0
             && let Some(level0) = self.backdrop.level0_view()
@@ -567,7 +580,7 @@ impl Painter {
         let (inter_tex, inter_view, inter_bg) = self.intermediate.as_ref().expect("texture intermédiaire");
         let mut stats = FrameStats {
             captures: self.captures.len() as u32,
-            effects: (self.effects.len() + self.glasses.len()) as u32,
+            effects: (self.effects.len() + self.glasses.len() + self.waves.len()) as u32,
             passes: 0,
             groups: self.group_instances.len() as u32,
         };
@@ -710,6 +723,18 @@ impl Painter {
                         pass.set_bind_group(2, shapes, &[]);
                         pass.set_vertex_buffer(0, glass_buf.as_ref().expect("verres").slice(..));
                     }
+                    Kind::Waves => {
+                        let (Some(bg), Some(shapes)) = (
+                            self.backdrop.effect_bind_group(),
+                            self.backdrop.shapes_bind_group(),
+                        ) else {
+                            continue;
+                        };
+                        pass.set_pipeline(&self.backdrop.waves_pipeline);
+                        pass.set_bind_group(1, bg, &[]);
+                        pass.set_bind_group(2, shapes, &[]);
+                        pass.set_vertex_buffer(0, waves_buf.as_ref().expect("materials").slice(..));
+                    }
                     Kind::Group => {
                         let layer = self.group_layer[b.range.start as usize];
                         let Some(bg) = groups.bind_group(layer) else {
@@ -818,6 +843,8 @@ impl Painter {
         self.glasses.clear();
         self.glass_capture.clear();
         self.glass_shapes.clear();
+        self.waves.clear();
+        self.waves_capture.clear();
         self.captures.clear();
         self.group_instances.clear();
         self.group_layer.clear();
@@ -1079,11 +1106,13 @@ impl Painter {
                     let (radius, low, extra_margin) = match effect {
                         BackdropEffect::Blur(b) => (b.radius, b.low_quality, 0.0),
                         BackdropEffect::Glass(g) => (g.blur, g.low_quality, g.shadow_radius.max(0.0) * 1.6),
+                        BackdropEffect::Material(m) => (m.blur(), m.low_quality, 0.0),
                         _ => continue,
                     };
                     // Les formes (un verre de groupe en a plusieurs) et leur boîte.
                     let glass_shapes = match effect {
                         BackdropEffect::Glass(g) => g.shapes_or(*shape, *rect),
+                        BackdropEffect::Material(m) => m.shapes_or(*shape, *rect),
                         _ => Vec::new(),
                     };
                     let bounds_local = glass_shapes.iter().fold(*rect, |acc, g| acc.union(&g.rect));
@@ -1233,6 +1262,66 @@ impl Painter {
                             self.effect_capture.push(c);
                             (Kind::Effects, self.effects.len() as u32 - 1)
                         }
+                        BackdropEffect::Material(m) => {
+                            let first = self.glass_shapes.len();
+                            for gs in &glass_shapes {
+                                let (r, radii, k) = geometry(&gs.shape, &gs.rect);
+                                self.glass_shapes.push(GlassShapeGpu {
+                                    rect: [r.x(), r.y(), r.width(), r.height()],
+                                    radii,
+                                    kind: [k, 0.0, 0.0, 0.0],
+                                });
+                            }
+                            let veka_graphics::MaterialKind::AbstractWaves(w) = &m.kind else {
+                                continue;
+                            };
+                            let field = &list.waves;
+                            let pointer = list.pointer.unwrap_or(veka_foundation::Point::new(-1e5, -1e5));
+                            // The spectrum stays encoded sRGB: the shader mixes like the prototype.
+                            let srgb = |c: veka_foundation::Color| [c.r, c.g, c.b, 1.0];
+                            self.waves.push(WavesInstance {
+                                rect: [
+                                    bounds_local.x(),
+                                    bounds_local.y(),
+                                    bounds_local.width(),
+                                    bounds_local.height(),
+                                ],
+                                xform,
+                                extra: [t.tx * s, t.ty * s, first as f32, glass_shapes.len() as f32],
+                                region,
+                                m1: [
+                                    w.amplitude.max(0.0),
+                                    w.wave_size.max(1.0),
+                                    w.intensity.max(0.0),
+                                    alpha,
+                                ],
+                                m2: [
+                                    w.refraction,
+                                    w.dispersion.max(0.0),
+                                    w.chroma.clamp(0.0, 1.0),
+                                    w.magnification.clamp(0.0, 1.0),
+                                ],
+                                m3: [
+                                    w.highlight.max(0.0),
+                                    m.smoothness.max(0.0),
+                                    w.light.clamp(0.0, 1.0),
+                                    if m.low_quality { 1.0 } else { 0.0 },
+                                ],
+                                m4: [s, field.time * w.speed, w.strain.clamp(-1.0, 1.0), lf],
+                                ca: srgb(w.spectrum[0]),
+                                cb: srgb(w.spectrum[1]),
+                                cc: srgb(w.spectrum[2]),
+                                f1: [pointer.x, pointer.y, field.pressure.clamp(0.0, 1.0), fw / s],
+                                f2: [
+                                    field.pulse_origin.x,
+                                    field.pulse_origin.y,
+                                    field.pulse_age.max(0.0),
+                                    0.0,
+                                ],
+                            });
+                            self.waves_capture.push(c);
+                            (Kind::Waves, self.waves.len() as u32 - 1)
+                        }
                         _ => unreachable!("filtré plus haut"),
                     };
                     if capture.is_some() {
@@ -1254,6 +1343,9 @@ impl Painter {
         self.textures.retain(|_, t| t.last >= keep);
         // Chaque effet lit toute la zone de sa capture (agrandie par les effets qui la partagent).
         for (e, &c) in self.effects.iter_mut().zip(&self.effect_capture) {
+            e.region = self.captures[c].region;
+        }
+        for (e, &c) in self.waves.iter_mut().zip(&self.waves_capture) {
             e.region = self.captures[c].region;
         }
         for (e, &c) in self.glasses.iter_mut().zip(&self.glass_capture) {

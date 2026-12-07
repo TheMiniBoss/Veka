@@ -14,6 +14,7 @@ mod indent;
 mod keyboard;
 mod lazy;
 mod list;
+mod material;
 mod menu;
 mod modifiers;
 mod outline;
@@ -48,6 +49,7 @@ pub use list::{
     IntoListPart, ListEnv, ListPart, ListPrim, ListRowPrim, ListSelection, ListState, ListStyle, OnDelete,
     Section, SectionRows, list, list_parts_from_children,
 };
+pub use material::{AbstractWaves, Material, MaterialGroup, MaterialPrim};
 pub use menu::{
     ContextMenuPrim, ContextMenuState, ContextRequest, Menu, TabItemPrim, TabView, tab_parts,
     tab_view_element,
