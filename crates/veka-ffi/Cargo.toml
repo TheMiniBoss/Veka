@@ -13,6 +13,7 @@ name = "veka"
 crate-type = ["cdylib", "staticlib"]
 
 [dependencies]
+veka-project.workspace = true
 veka-foundation.workspace = true
 veka-colora.workspace = true
 veka-ui.workspace = true

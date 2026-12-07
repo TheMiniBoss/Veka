@@ -196,10 +196,20 @@ fn input(args: &Value) -> Result<(String, PathBuf), String> {
     }
 }
 
+/// Imports relative to `dir`, and `@author/name` from the add-ons of the project `dir` is in.
 fn loader(dir: PathBuf) -> impl Fn(&str) -> Result<String, String> + 'static {
+    let imports = match veka_project::Project::find_for(&dir) {
+        Some(p) => p.loader(dir.clone()),
+        None => veka_project::AddonLoader::plain(dir.clone()),
+    };
     move |rel| {
-        let p = dir.join(rel);
-        std::fs::read_to_string(&p).map_err(|e| format!("{} : {e}", p.display()))
+        imports.load(rel).map_err(|e| {
+            if rel.starts_with('@') {
+                e
+            } else {
+                format!("{} : {e}", dir.join(rel).display())
+            }
+        })
     }
 }
 

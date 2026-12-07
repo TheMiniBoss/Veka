@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 
 use veka_lang::Diagnostic;
 
+use crate::library::{AddonLoader, Library, Resolved};
 use crate::manifest::Manifest;
 
 pub const SOURCES_DIR: &str = "Sources";
@@ -186,6 +187,48 @@ impl Project {
         out
     }
 
+    /// The project that contains `path` (a file or a folder inside it), looking up from it.
+    pub fn find_for(path: &Path) -> Option<Self> {
+        path.ancestors()
+            .filter(|p| p.is_dir())
+            .find_map(|p| find_manifest(p).and_then(|m| Self::open(&m).ok()))
+    }
+
+    /// Where this project's add-ons are looked for: its `Addons/`, the user's library, Veka's own.
+    pub fn library(&self) -> Library {
+        Library::for_project(&self.root)
+    }
+
+    /// `veka.lock`, next to the manifest.
+    pub fn lock_path(&self) -> PathBuf {
+        self.manifest_path
+            .parent()
+            .unwrap_or(&self.root)
+            .join(crate::library::LOCK_FILE)
+    }
+
+    /// The add-ons the project activates and those they need, one version of each. `veka.lock` is
+    /// written when it changes (versions or files), so the project reopens the same elsewhere.
+    pub fn resolve_addons(&self) -> Result<Resolved, Vec<String>> {
+        let lock_path = self.lock_path();
+        let lock = crate::library::read_lock(&lock_path);
+        let resolved = self
+            .library()
+            .resolve(&self.manifest.addons, &self.manifest.plugins, &lock)?;
+        if !self.manifest.addons.is_empty() {
+            let text = crate::library::lock_source(&resolved);
+            if fs::read_to_string(&lock_path).ok().as_deref() != Some(text.as_str()) {
+                let _ = fs::write(&lock_path, text);
+            }
+        }
+        Ok(resolved)
+    }
+
+    /// Reads the imports of a file of the project in `dir`: relative paths, and the activated add-ons.
+    pub fn loader(&self, dir: PathBuf) -> AddonLoader {
+        AddonLoader::new(dir, self.resolve_addons(), self.library())
+    }
+
     /// Vérifie la structure : fichiers cités qui existent, `Sources/` présent. La syntaxe des `.vk`
     /// est vérifiée par le cœur partagé (`veka-tooling`), pas ici.
     pub fn check_structure(&self) -> Vec<Problem> {
@@ -218,6 +261,16 @@ impl Project {
             });
         }
         out
+    }
+}
+
+/// The loader for the imports of the `.vk` file `file`: with the add-ons of its project when it is in
+/// one, relative imports only otherwise.
+pub fn loader_for_file(file: &Path) -> AddonLoader {
+    let dir = file.parent().map(Path::to_path_buf).unwrap_or_default();
+    match Project::find_for(&dir) {
+        Some(p) => p.loader(dir),
+        None => AddonLoader::plain(dir),
     }
 }
 

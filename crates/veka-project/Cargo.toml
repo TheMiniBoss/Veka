@@ -9,6 +9,7 @@ description = "Le projet .veka : manifeste en .vk, création, ouverture et véri
 
 [dependencies]
 veka-lang.workspace = true
+sha2 = "0.10"
 
 [lints]
 workspace = true

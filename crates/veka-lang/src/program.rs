@@ -93,7 +93,10 @@ fn compile(
                     message: format!("{path} : {}", d.message),
                     ..d
                 }));
-                todo.extend(m.imports().map(|i| (i.path.clone(), i.alias.clone(), at)));
+                todo.extend(
+                    m.imports()
+                        .map(|i| (crate::imports::nested_path(&path, &i.path), i.alias.clone(), at)),
+                );
                 crate::imports::resolve_aliases(&mut m);
                 if let Some(a) = &alias {
                     crate::imports::prefix(&mut m, a);

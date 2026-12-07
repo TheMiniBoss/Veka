@@ -11,8 +11,16 @@
 //! Ce crate ne dessine rien : l'éditeur, le MCP et l'export s'en servent pour créer, ouvrir et vérifier un
 //! projet de la même façon.
 
+pub mod addon;
+pub mod library;
 mod manifest;
 mod project;
+pub mod semver;
 
+pub use addon::{AddonManifest, Dependency, Permission};
+pub use library::{AddonLoader, Library, Resolved};
 pub use manifest::{Manifest, Platform, WindowSpec};
-pub use project::{Layout, Problem, Project, ProjectError, RESOURCE_DIRS, RESOURCES_DIR, SOURCES_DIR};
+pub use project::{
+    Layout, Problem, Project, ProjectError, RESOURCE_DIRS, RESOURCES_DIR, SOURCES_DIR, loader_for_file,
+};
+pub use semver::{Version, VersionReq};

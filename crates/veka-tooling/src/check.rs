@@ -46,8 +46,15 @@ pub fn check(source: &str, loader: impl Fn(&str) -> Result<String, String> + 'st
 pub fn check_file(path: &Path) -> Result<Vec<Problem>, String> {
     let source = std::fs::read_to_string(path).map_err(|e| format!("{} : {e}", path.display()))?;
     let dir = path.parent().map(Path::to_path_buf).unwrap_or_default();
+    // `import "@author/name"`: the add-ons of the file's project.
+    let imports = veka_project::loader_for_file(path);
     Ok(check(&source, move |rel| {
-        let p = dir.join(rel);
-        std::fs::read_to_string(&p).map_err(|e| format!("{} : {e}", p.display()))
+        imports.load(rel).map_err(|e| {
+            if rel.starts_with('@') {
+                e
+            } else {
+                format!("{} : {e}", dir.join(rel).display())
+            }
+        })
     }))
 }

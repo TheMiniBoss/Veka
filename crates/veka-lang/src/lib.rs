@@ -30,6 +30,7 @@ mod typecheck;
 mod value;
 
 pub use ast::Span;
+pub use imports::called_functions;
 pub use parser::{parse, parse_expr};
 pub use printer::{print, print_expr};
 pub use program::{Program, WindowArgs};

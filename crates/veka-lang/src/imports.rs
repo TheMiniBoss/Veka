@@ -67,6 +67,35 @@ pub(crate) fn prefix(module: &mut Module, alias: &str) {
     });
 }
 
+/// The functions a file calls by name (`readFile(…)`), with their position: to check the permissions
+/// an add-on declares.
+pub fn called_functions(mut module: Module) -> Vec<(String, crate::Span)> {
+    let mut out = Vec::new();
+    each_expr(&mut module, &mut |e| {
+        if let ExprKind::Call { callee, .. } = &e.kind
+            && let ExprKind::Ident(n) = &callee.kind
+        {
+            out.push((n.clone(), e.span));
+        }
+    });
+    out
+}
+
+/// The path of an import written in the file loaded as `parent`. In an add-on (`@author/name…`), a
+/// relative path is relative to the add-on's folder: `"Particles.vk"` becomes `"@author/name/Particles.vk"`.
+pub(crate) fn nested_path(parent: &str, path: &str) -> String {
+    if path.starts_with('@') {
+        return path.to_string();
+    }
+    match parent.strip_prefix('@') {
+        Some(rest) => {
+            let id: Vec<&str> = rest.splitn(3, '/').take(2).collect();
+            format!("@{}/{path}", id.join("/"))
+        }
+        None => path.to_string(),
+    }
+}
+
 /// Chaque expression du fichier, une fois (les parents avant leurs enfants).
 fn each_expr(module: &mut Module, f: &mut dyn FnMut(&mut Expr)) {
     for item in &mut module.items {

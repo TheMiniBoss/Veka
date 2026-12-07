@@ -2,6 +2,16 @@
 
 Le plus récent en premier.
 
+## Add-ons (plugins and add-ons, PR 1)
+- Add-on packages: `addon.vk` manifest (id `author/name`, version, `veka`, entry, platforms, permissions, plugins,
+  add-ons), found in the project's `Addons/`, the user's library or next to Veka. `Docs/ADDONS.md`.
+- `import "@author/name" as X` and `import "@author/name/path.vk"`; relative imports inside an add-on start from
+  its folder.
+- The project manifest activates add-ons and plugins (`addons`, `plugins`), with semver requests (`^1.2`,
+  `=1.2.0`), one version per project; `veka.lock` keeps exact versions and sha256.
+- Permissions: an add-on file that calls a system function it did not declare (`files`, `dialogs`, `projects`)
+  is refused.
+
 ## SFML example: clean shutdown
 - `hote_sfml` and the SFML adapter free Veka in the window's OpenGL context, before the window closes (closing
   with the window's cross printed `OpenGL error (1282)` on Windows).
