@@ -1437,6 +1437,7 @@ mod images {
         unsafe {
             let pixels = [255u8; 8 * 4 * 4];
             let image = veka_image_rgba(8, 4, pixels.as_ptr());
+            let image = crate::host::veka_image_texture_filter(image, crate::host::VekaFilter::Nearest);
             veka_modifier(image, c"scaledToFit".as_ptr(), std::ptr::null(), 0)
         }
     }
@@ -1453,7 +1454,15 @@ mod images {
             .frame()
             .commands
             .iter()
-            .filter(|c| matches!(c, veka_graphics::DrawCommand::Image { .. }))
+            .filter(|c| {
+                matches!(
+                    c,
+                    veka_graphics::DrawCommand::Image {
+                        filter: veka_graphics::ImageFilter::Nearest,
+                        ..
+                    }
+                )
+            })
             .count();
         assert_eq!(n, 1);
         // Des pixels en trop ou en moins sont refusés ; un format inconnu aussi.

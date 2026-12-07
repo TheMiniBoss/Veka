@@ -247,9 +247,11 @@ inline VekaElement *image(const VekaTexture *t) {
 }
 
 // The picture of an `sf::RenderTexture` (the game's viewport), resizable: OpenGL draws it upside down, so
-// it is shown flipped.
-inline VekaElement *render_texture_image(const VekaTexture *t) {
-    return veka_modifier(veka_image_texture_region(t, 0.0f, 1.0f, 1.0f, 0.0f), "resizable", nullptr, 0);
+// it is shown flipped. `filter`: `VEKA_FILTER_AUTO` is `setSmooth(scale < 1)` (smooth when reduced, sharp
+// pixels at 100 % or more), `VEKA_FILTER_NEAREST` always sharp.
+inline VekaElement *render_texture_image(const VekaTexture *t, VekaFilter filter = VEKA_FILTER_LINEAR) {
+    VekaElement *e = veka_image_texture_region(t, 0.0f, 1.0f, 1.0f, 0.0f);
+    return veka_modifier(veka_image_texture_filter(e, filter), "resizable", nullptr, 0);
 }
 
 // ---- The overlay --------------------------------------------------------------------------------------

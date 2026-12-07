@@ -204,6 +204,19 @@ impl BackdropEffect {
     }
 }
 
+/// How an image's pixels are sampled when it is drawn at another size (SwiftUI's `.interpolation`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum ImageFilter {
+    /// Smoothed (bilinear): photos, icons.
+    #[default]
+    Linear,
+    /// Sharp pixels (nearest): pixel art, a game viewport shown at 100 % or more.
+    Nearest,
+    /// Smoothed when the image is drawn smaller than its pixels, sharp at 100 % or more (a game viewport
+    /// that can be zoomed out).
+    Auto,
+}
+
 /// Une commande de dessin.
 #[derive(Clone, Debug, PartialEq)]
 pub enum DrawCommand {
@@ -226,6 +239,8 @@ pub enum DrawCommand {
         rect: Rect,
         source: Rect,
         opacity: f32,
+        /// How its pixels are sampled.
+        filter: ImageFilter,
     },
     PushClip {
         shape: Shape,
@@ -291,11 +306,24 @@ impl DrawList {
 
     /// Pose `source` (de 0 à 1) de `image` dans `rect`.
     pub fn image(&mut self, image: &crate::Image, rect: Rect, source: Rect, opacity: f32) {
+        self.image_filtered(image, rect, source, opacity, ImageFilter::Linear);
+    }
+
+    /// [`image`](Self::image), its pixels sampled with `filter`.
+    pub fn image_filtered(
+        &mut self,
+        image: &crate::Image,
+        rect: Rect,
+        source: Rect,
+        opacity: f32,
+        filter: ImageFilter,
+    ) {
         self.push(DrawCommand::Image {
             image: image.clone(),
             rect,
             source,
             opacity,
+            filter,
         });
     }
 
@@ -598,15 +626,21 @@ impl fmt::Display for DrawList {
                     rect: x,
                     source,
                     opacity,
+                    filter,
                 } => writeln!(
                     f,
-                    "image #{} {}×{} {} src={} opacity={}",
+                    "image #{} {}×{} {} src={} opacity={}{}",
                     image.id,
                     image.width,
                     image.height,
                     rect(x),
                     rect(source),
-                    r(*opacity)
+                    r(*opacity),
+                    match filter {
+                        ImageFilter::Linear => "",
+                        ImageFilter::Nearest => " nearest",
+                        ImageFilter::Auto => " auto",
+                    }
                 )?,
                 DrawCommand::PushClip { shape, rect: x } => writeln!(f, "clip {shape:?} {}", rect(x))?,
                 DrawCommand::PushTransform(t) => writeln!(f, "transform {t:?}")?,

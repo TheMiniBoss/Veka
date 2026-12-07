@@ -2,6 +2,13 @@
 
 Le plus récent en premier.
 
+## Image filtering per image
+- `.interpolation(…)` on an image (SwiftUI's names): `.none` sharp pixels, `.low` / `.medium` / `.high`
+  smoothed (the default), and `.auto`, smoothed when the image is drawn smaller than its pixels and sharp at
+  100 % or more. Rust `.interpolation(ImageFilter::…)`; C `veka_image_texture_filter(element,
+  VEKA_FILTER_LINEAR | VEKA_FILTER_NEAREST | VEKA_FILTER_AUTO)`, for host textures, their regions and any
+  image. `veka::sfml::render_texture_image(t, filter)`. `Docs/HOST_MODE.md`.
+
 ## Export an app with its add-ons and plugins (PR 5)
 - Export App… (Project tab): the app for the current system, made from Veka's player `VekaPlayer` (new, in the
   installers) under the app's name, nothing compiled: `MyApp/` (`MyApp.exe`, `app/`, `plugins/`) or `MyApp.app`

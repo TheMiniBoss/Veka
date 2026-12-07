@@ -290,6 +290,16 @@ typedef enum VekaTextureFormat {
   VEKA_TEXTURE_FORMAT_RGBA16_FLOAT,
 } VekaTextureFormat;
 
+// How an image's pixels are sampled when it is drawn at another size.
+typedef enum VekaFilter {
+  // Smoothed (bilinear): the default.
+  VEKA_FILTER_LINEAR,
+  // Sharp pixels.
+  VEKA_FILTER_NEAREST,
+  // Smoothed when the image is drawn smaller than its pixels, sharp at 100 % or more.
+  VEKA_FILTER_AUTO,
+} VekaFilter;
+
 // Le langage d'un code coloré (`veka_code_highlighting`).
 typedef enum VekaCodeSyntax {
   // Pas de coloration.
@@ -1301,6 +1311,13 @@ struct VekaElement *veka_image_texture_region(const struct VekaTexture *texture,
                                               float v0,
                                               float u1,
                                               float v1);
+
+// Sets how `element` (an image: `veka_image_texture`, `veka_image_texture_region` or any other) samples
+// its pixels, like `sf::Texture::setSmooth`: `VEKA_FILTER_NEAREST` for sharp pixels, `VEKA_FILTER_AUTO`
+// for smooth when reduced and sharp at 100 % or more. Takes `element` and gives it back (`"interpolation"`
+// with `veka_modifier` does the same).
+struct VekaElement *veka_image_texture_filter(struct VekaElement *element,
+                                              enum VekaFilter filter);
 
 // The host changed what the texture holds (a game viewport, each frame): Veka draws again.
 void veka_texture_changed(const struct VekaTexture *texture);

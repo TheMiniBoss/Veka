@@ -38,7 +38,7 @@ pub use controls::{
 };
 pub use effects::{BackdropBlur, CompositingGroup, Glass, GlassGroup, GlassPrim, LiquidDistortion};
 pub use host::{HostPassthroughPrim, ZoneHandler};
-pub use image::{ContentMode, Image, ImagePrim};
+pub use image::{ContentMode, Image, ImageFilter, ImagePrim};
 pub(crate) use keyboard::handled as key_handled;
 pub use keyboard::{
     FocusBinding, Focusable, KeyPress, KeyPressPrim, KeyPressResult, KeyboardShortcut, paint_focus_ring,
