@@ -1573,6 +1573,7 @@ dependencies = [
 name = "veka-app"
 version = "0.1.0"
 dependencies = [
+ "pollster",
  "veka-foundation",
  "veka-lang",
  "veka-platform",
@@ -1582,6 +1583,8 @@ dependencies = [
  "veka-render-wgpu",
  "veka-system",
  "veka-ui",
+ "wgpu",
+ "windows",
 ]
 
 [[package]]
@@ -1605,6 +1608,7 @@ dependencies = [
 name = "veka-ffi"
 version = "0.1.0"
 dependencies = [
+ "ash",
  "veka-app",
  "veka-colora",
  "veka-foundation",
@@ -1695,7 +1699,10 @@ dependencies = [
 name = "veka-render-wgpu"
 version = "0.1.0"
 dependencies = [
+ "ash",
  "bytemuck",
+ "objc2",
+ "objc2-metal",
  "pollster",
  "raw-window-handle",
  "swash",
@@ -1705,6 +1712,7 @@ dependencies = [
  "veka-graphics",
  "veka-render",
  "wgpu",
+ "windows",
 ]
 
 [[package]]

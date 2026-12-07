@@ -10,18 +10,23 @@
 
 mod atlas;
 mod backdrop;
+mod external;
 mod group;
 mod offscreen;
 mod painter;
 mod ramps;
 mod window;
 
+#[cfg(all(not(target_vendor = "apple"), not(target_arch = "wasm32")))]
+pub use external::VulkanDevice;
+pub use external::{HostFormat, HostTextureUse};
 pub use offscreen::OffscreenRenderer;
 pub use painter::{FrameStats, Painter};
 pub use veka_render::{FrameInfo, RenderError, Renderer};
 pub use window::{SurfaceOptions, WindowRenderer};
 
 /// Instance, adaptateur, appareil et file du GPU.
+#[derive(Clone)]
 pub struct Gpu {
     pub instance: wgpu::Instance,
     pub adapter: wgpu::Adapter,
@@ -127,7 +132,7 @@ pub fn render_to_rgba_with_stats(
 }
 
 /// Copies a texture (`Rgba8`, `COPY_SRC`) to the CPU, row by row.
-pub(crate) fn read_back(gpu: &Gpu, target: &wgpu::Texture, width: u32, height: u32) -> Vec<u8> {
+pub fn read_back(gpu: &Gpu, target: &wgpu::Texture, width: u32, height: u32) -> Vec<u8> {
     let row = width * 4;
     let padded = row.div_ceil(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT) * wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
     let buffer = gpu.device.create_buffer(&wgpu::BufferDescriptor {

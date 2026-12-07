@@ -473,6 +473,11 @@ impl Surface {
         &self.list
     }
 
+    /// Asks for a new picture although no state changed (a host texture shown by an `Image` changed).
+    pub fn invalidate(&mut self) {
+        self.needs_paint = true;
+    }
+
     /// Host mode: calls the `host_passthrough` callbacks of the zones whose rectangle changed.
     fn notify_zones(&mut self) {
         use crate::views::HostPassthroughPrim;

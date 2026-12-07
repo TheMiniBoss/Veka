@@ -26,9 +26,14 @@
 
 use veka_foundation::{Cursor, Instant, Key, Modifiers, Point};
 use veka_render::FrameInfo;
-pub use veka_render_wgpu::Gpu;
-use veka_render_wgpu::OffscreenRenderer;
+#[cfg(all(not(target_vendor = "apple"), not(target_arch = "wasm32")))]
+pub use veka_render_wgpu::VulkanDevice;
+pub use veka_render_wgpu::{Gpu, HostFormat, HostTextureUse};
+use veka_render_wgpu::{OffscreenRenderer, Painter};
+use veka_ui::ImageData;
 use veka_ui::{InputEvent, Size, Surface, View};
+/// A texture of the GPU (`wgpu::Texture`).
+pub use wgpu::Texture;
 
 use crate::AppError;
 
@@ -102,7 +107,15 @@ enum Owner {
 /// Veka without a window: a [`Surface`] and a renderer, driven by the host.
 pub struct Host {
     surface: Surface,
-    renderer: OffscreenRenderer,
+    gpu: Gpu,
+    /// The pixel fallback, made on first use.
+    renderer: Option<OffscreenRenderer>,
+    /// One painter per target format the host drew into.
+    painters: Vec<(wgpu::TextureFormat, Painter)>,
+    /// The host's textures shown by `Image`s, by the id of their `ImageData`.
+    textures: Vec<(u64, wgpu::TextureView)>,
+    /// The last list drawn, drawn again over a target the host repainted.
+    list: Option<veka_ui::DrawList>,
     size: Size,
     scale: f32,
     pointer: Option<Point>,
@@ -135,7 +148,11 @@ impl Host {
         surface.set_environment(env);
         Host {
             surface,
-            renderer: OffscreenRenderer::new(gpu),
+            gpu,
+            renderer: None,
+            painters: Vec::new(),
+            textures: Vec::new(),
+            list: None,
             size: Size::ZERO,
             scale: 1.0,
             pointer: None,
@@ -345,7 +362,14 @@ impl Host {
             .frame_at(Instant::from_nanos((now.max(0.0) * 1.0e9) as u64))
             .clone();
         let (width, height) = self.pixel_size();
-        let pixels = self.renderer.render_rgba(
+        let renderer = self.renderer.get_or_insert_with(|| {
+            let mut r = OffscreenRenderer::new(self.gpu.clone());
+            for (id, view) in &self.textures {
+                r.set_texture(*id, view);
+            }
+            r
+        });
+        let pixels = renderer.render_rgba(
             &list,
             FrameInfo {
                 width,
@@ -359,5 +383,94 @@ impl Host {
             width,
             height,
         })
+    }
+
+    /// The GPU Veka draws with.
+    pub fn gpu(&self) -> &Gpu {
+        &self.gpu
+    }
+
+    /// Advances the animations to `now` (seconds, the host's time) and draws into `target`, a texture of
+    /// this GPU ([`Gpu::texture_from_vulkan`]…, or one made with `gpu().device`) that can be rendered to.
+    ///
+    /// With `keep`, Veka draws over what `target` holds (the interface over the game): it then draws on
+    /// every call, since the host repaints the target each frame, but only lays the views out again when
+    /// something changed. Without `keep`, the target is cleared first and nothing is drawn at rest: the
+    /// return value says whether Veka drew.
+    pub fn render(&mut self, now: f64, target: &wgpu::Texture, keep: bool) -> bool {
+        let changed = self.needs_frame();
+        if !changed && !keep {
+            return false;
+        }
+        if changed || self.list.is_none() {
+            let list = self
+                .surface
+                .frame_at(Instant::from_nanos((now.max(0.0) * 1.0e9) as u64))
+                .clone();
+            self.list = Some(list);
+        }
+        let format = target.format();
+        let i = match self.painters.iter().position(|(f, _)| *f == format) {
+            Some(i) => i,
+            None => {
+                let mut p = Painter::new(&self.gpu.device, format);
+                for (id, view) in &self.textures {
+                    p.set_texture(&self.gpu.device, *id, view);
+                }
+                self.painters.push((format, p));
+                self.painters.len() - 1
+            }
+        };
+        let view = target.create_view(&wgpu::TextureViewDescriptor::default());
+        self.painters[i].1.draw_onto(
+            &self.gpu.device,
+            &self.gpu.queue,
+            self.list.as_ref().expect("a list"),
+            FrameInfo {
+                width: target.width(),
+                height: target.height(),
+                scale: self.scale,
+            },
+            &view,
+            keep,
+        );
+        // D3D12: Veka has its own device next to the host's (see `Gpu::from_d3d12`); its work is done
+        // before the host uses the shared texture again.
+        if self.gpu.adapter.get_info().backend == wgpu::Backend::Dx12 {
+            let _ = self.gpu.device.poll(wgpu::PollType::wait_indefinitely());
+        }
+        self.drawn_once = true;
+        true
+    }
+
+    /// A texture of the host (of this GPU, made with `TEXTURE_BINDING`) to show with `Image(…)`. The
+    /// returned image draws this texture, without copy, as long as it is not removed.
+    pub fn add_texture(&mut self, texture: &wgpu::Texture) -> ImageData {
+        let image = ImageData::external(texture.width(), texture.height());
+        let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+        for (_, p) in &mut self.painters {
+            p.set_texture(&self.gpu.device, image.id, &view);
+        }
+        if let Some(r) = &mut self.renderer {
+            r.set_texture(image.id, &view);
+        }
+        self.textures.push((image.id, view));
+        image
+    }
+
+    /// The host changed what the texture holds (a game viewport, each frame): Veka draws again.
+    pub fn texture_changed(&mut self) {
+        self.surface.invalidate();
+    }
+
+    /// Forgets a texture of the host; the `Image`s that show it draw nothing.
+    pub fn remove_texture(&mut self, image: &ImageData) {
+        self.textures.retain(|(id, _)| *id != image.id);
+        for (_, p) in &mut self.painters {
+            p.remove_texture(image.id);
+        }
+        if let Some(r) = &mut self.renderer {
+            r.remove_texture(image.id);
+        }
     }
 }
