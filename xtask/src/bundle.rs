@@ -47,11 +47,27 @@ pub fn release_build() -> Option<String> {
     std::env::var("VEKA_BUILD").ok().filter(|b| !b.is_empty())
 }
 
-/// The version in file names: `0.1.0-261207.1`, or `0.1.0` without a build.
+/// A stable (public) Release: `VEKA_CHANNEL=stable`, given by the Releases workflow for a `v*` tag.
+pub fn stable() -> bool {
+    std::env::var("VEKA_CHANNEL").as_deref() == Ok("stable") && release_build().is_some()
+}
+
+/// The version in file names: `0.1.0-261207.1`, or `0.1.0` without a build or for a stable Release.
 pub fn file_version() -> String {
     match release_build() {
-        Some(b) => format!("{}-{b}", version()),
-        None => version(),
+        Some(b) if !stable() => format!("{}-{b}", version()),
+        _ => version(),
+    }
+}
+
+/// The name shown to the user: `v0.1 (261207.1)`, or `v0.2` for a stable Release.
+pub fn release_name() -> String {
+    let version = version();
+    if stable() {
+        let full = display_version(&version, None);
+        full.split(' ').next().unwrap_or(&full).to_string()
+    } else {
+        display_version(&version, release_build().as_deref())
     }
 }
 

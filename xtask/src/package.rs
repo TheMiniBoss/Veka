@@ -10,7 +10,7 @@
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
-use crate::bundle::{copy, display_version, file_version, info_plist, release_build, report, run, version};
+use crate::bundle::{copy, file_version, info_plist, release_build, release_name, report, run, version};
 use crate::{cargo, root};
 
 /// Les binaires à construire.
@@ -152,7 +152,7 @@ fn windows_setup() -> Result<PathBuf, String> {
     )?;
     let version = version();
     let file_version = file_version();
-    let ver_name = display_version(&version, release_build().as_deref());
+    let ver_name = release_name();
     let iscc = find_iscc().ok_or(
         "ISCC.exe (Inno Setup 6) introuvable : installez-le (https://jrsoftware.org/isdl.php ou \
          `winget install JRSoftware.InnoSetup`)",

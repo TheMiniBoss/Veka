@@ -1,7 +1,8 @@
 //! Veka Editor updates, from the repository's GitHub Releases.
 //!
 //! - At launch (and on `checkForUpdates()`), a thread reads the Releases and keeps the newest one:
-//!   `major.minor.fix` version, then `YYMMDD.N` build (see [`veka::version`]).
+//!   `major.minor.fix` version, then `YYMMDD.N` build (see [`veka::version`]). A stable editor only
+//!   looks at stable Releases; a test build looks at all of them (`Docs/VERSIONING.md`).
 //! - `installUpdate()` downloads the platform's installer, checks its SHA-256 sum (the Release's
 //!   `SHA256SUMS.txt`), then:
 //!   - Windows: runs `VekaSetup-….exe` silently (it replaces everything and reopens the editor) and quits;
@@ -92,9 +93,25 @@ impl Version {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Release {
     pub version: Version,
+    /// A stable (public) Release, not a pre-release: its build is not shown.
+    pub stable: bool,
     pub asset_name: String,
     pub asset_url: String,
     pub sums_url: Option<String>,
+}
+
+impl Release {
+    /// `v0.2` for a stable Release, `v0.2 (261208.3)` for a test build.
+    pub fn display(&self) -> String {
+        if self.stable {
+            veka::version::short(&format!(
+                "{}.{}.{}",
+                self.version.major, self.version.minor, self.version.fix
+            ))
+        } else {
+            self.version.display()
+        }
+    }
 }
 
 /// The suffix of this platform's installer in a Release.
@@ -125,12 +142,14 @@ pub fn release_version(tag: &str, name: &str) -> Option<Version> {
     Version::parse(version, build.as_deref())
 }
 
-/// The newest Release in a `GET /repos/…/releases` response (drafts excluded).
-pub fn latest(releases: &serde_json::Value, suffix: &str) -> Option<Release> {
+/// The newest Release in a `GET /repos/…/releases` response (drafts excluded; pre-releases too with
+/// `stable_only`).
+pub fn latest(releases: &serde_json::Value, suffix: &str, stable_only: bool) -> Option<Release> {
     releases
         .as_array()?
         .iter()
         .filter(|r| !r["draft"].as_bool().unwrap_or(false))
+        .filter(|r| !stable_only || !r["prerelease"].as_bool().unwrap_or(false))
         .filter_map(|r| {
             let version = release_version(r["tag_name"].as_str()?, r["name"].as_str().unwrap_or(""))?;
             let assets = r["assets"].as_array()?;
@@ -145,6 +164,7 @@ pub fn latest(releases: &serde_json::Value, suffix: &str) -> Option<Release> {
             let sums_url = url_of(&|n| n == "SHA256SUMS.txt").map(|(_, u)| u);
             Some(Release {
                 version,
+                stable: !r["prerelease"].as_bool().unwrap_or(false),
                 asset_name,
                 asset_url,
                 sums_url,
@@ -180,8 +200,8 @@ impl Status {
             Status::Dev => ("dev", String::new(), "Development build: no updates.".to_string()),
             Status::Checking => ("checking", String::new(), String::new()),
             Status::UpToDate => ("upToDate", String::new(), String::new()),
-            Status::Available(r) => ("available", r.version.display(), String::new()),
-            Status::Downloading(r) => ("downloading", r.version.display(), String::new()),
+            Status::Available(r) => ("available", r.display(), String::new()),
+            Status::Downloading(r) => ("downloading", r.display(), String::new()),
             Status::Error(m) => ("error", String::new(), m.clone()),
         };
         Val::record([
@@ -291,7 +311,8 @@ fn find_update(current: Version) -> Result<Option<Release>, String> {
     let text = curl_text(&url)?;
     let json: serde_json::Value =
         serde_json::from_str(&text).map_err(|e| format!("unreadable GitHub response: {e}"))?;
-    Ok(latest(&json, suffix).filter(|r| r.version.cmp(&current) == Ordering::Greater))
+    Ok(latest(&json, suffix, veka::version::is_stable())
+        .filter(|r| r.version.cmp(&current) == Ordering::Greater))
 }
 
 /// `curl`, without a console window on Windows.
@@ -517,13 +538,31 @@ mod tests {
             { "tag_name": "v0.1.0-261207.1", "name": "Veka v0.1 (261207.1)", "draft": false, "assets": [
                 { "name": "VekaSetup-0.1.0-261207.1-x64.exe", "browser_download_url": "https://x/1.exe" } ] }
         ]);
-        let w = latest(&json, "-x64.exe").unwrap();
+        let w = latest(&json, "-x64.exe", false).unwrap();
         assert_eq!(w.version, v("0.1.0", Some("261207.2")));
         assert_eq!(w.asset_url, "https://x/2.exe");
         assert_eq!(w.sums_url.as_deref(), Some("https://x/2.txt"));
-        let m = latest(&json, "-macOS.dmg").unwrap();
+        let m = latest(&json, "-macOS.dmg", false).unwrap();
         assert_eq!(m.version, v("0.1.0", Some("261207.3")));
         assert!(m.sums_url.is_none());
+    }
+
+    #[test]
+    fn a_stable_editor_only_sees_stable_releases() {
+        let json = serde_json::json!([
+            { "tag_name": "v0.3.0-261210.1", "name": "Veka v0.3 (261210.1)", "prerelease": true, "assets": [
+                { "name": "VekaSetup-0.3.0-261210.1-x64.exe", "browser_download_url": "https://x/b.exe" } ] },
+            { "tag_name": "v0.2.0", "name": "Veka v0.2", "prerelease": false, "assets": [
+                { "name": "VekaSetup-0.2.0-x64.exe", "browser_download_url": "https://x/s.exe" } ] }
+        ]);
+        let beta = latest(&json, "-x64.exe", false).unwrap();
+        assert_eq!(beta.display(), "v0.3 (261210.1)");
+        let stable = latest(&json, "-x64.exe", true).unwrap();
+        assert!(stable.stable);
+        assert_eq!(stable.display(), "v0.2");
+        // Same code as a test build of 0.2.0: not offered to it.
+        assert!(stable.version < v("0.2.0", Some("261208.3")));
+        assert!(stable.version > v("0.1.0", Some("261207.9")));
     }
 
     #[test]
