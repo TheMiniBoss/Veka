@@ -75,4 +75,5 @@ qui s'appuie sur `veka-project`.
   liste grandit et les vues sont ré-évaluées). Reste à brancher `editeur.vk` sur `launchFiles()`.
 - PR 6 : menu contextuel de l'arbre (Dupliquer, Supprimer ; le fichier d'entrée et les dossiers sont protégés) et onglets Aperçu / Projet (infos du manifeste, l'ouvrir pour le modifier).
 - PR 7 : l'éditeur ouvre tout seul le projet reçu du système (`launchFiles()`, au lancement par `.onAppear`, puis par `.onChange`). Correctif du langage : un appel système (`readFile("x")`, `launchFiles()`…) n'est plus mis en cache comme une constante.
-- PR 8 : corrections après l'essai sur le Mac (indentation et Tab, couleurs du code, aperçu sombre, feuille « Nouveau projet », confirmation de suppression, arbre avec icônes, dialogues titrés et en français, premier plan au double-clic). Reste : prévenir avant de fermer sans enregistrer (attend `.onCloseRequest` du fil Veka).
+- PR 8 : corrections après l'essai sur le Mac (indentation et Tab, couleurs du code, aperçu sombre, feuille « Nouveau projet », confirmation de suppression, arbre avec icônes, dialogues titrés et en français, premier plan au double-clic).
+- PR 9 : fermer la fenêtre avec des changements ouvre la feuille « Enregistrer / Ne pas enregistrer / Annuler » (`.onCloseRequest`) ; « Dupliquer » crée `EcranCopie.vk` et renomme sa vue.

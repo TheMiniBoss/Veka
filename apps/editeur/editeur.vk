@@ -29,6 +29,7 @@ view App {
     @State var creation = false
     @State var aSupprimer = ""
     @State var confirmer = false
+    @State var fermeture = false
 
     let modifie = fichier != "" && code != disque
     // Le dernier projet que le système demande d'ouvrir (double-clic sur un `.veka`, glissé sur l'icône…).
@@ -48,6 +49,9 @@ view App {
             Button("Ouvrir…") {
                 let choisi = openFileDialog(["veka"], "Ouvrir un projet Veka")
                 if choisi != "" {
+                    if modifie {
+                        let ok = writeFile(fichier, code)
+                    }
                     let p = openProject(choisi)
                     racine = p.racine
                     nom = p.nom
@@ -114,8 +118,9 @@ view App {
                         .contextMenu {
                             Button("Dupliquer") {
                                 if !f.isDir {
-                                    let copie = joinPath(parentPath(f.path), "\(fileStem(f.path)) copie.\(fileExtension(f.path))")
-                                    let ok = writeFile(copie, readFile(f.path))
+                                    // `Ecran.vk` → `EcranCopie.vk`, et sa vue `Ecran` devient `EcranCopie`.
+                                    let copie = joinPath(parentPath(f.path), "\(fileStem(f.path))Copie.\(fileExtension(f.path))")
+                                    let ok = writeFile(copie, readFile(f.path).replacing("view \(fileStem(f.path)) ", with: "view \(fileStem(f.path))Copie "))
                                     if modifie {
                                         let ok2 = writeFile(fichier, code)
                                     }
@@ -321,6 +326,41 @@ view App {
         }
         .padding(24)
         .frame(width: 380)
+    }
+    // Fermer la fenêtre (croix, ⌘W, ⌘Q, Alt+F4) avec des changements : on demande d'abord.
+    .onCloseRequest {
+        if modifie {
+            fermeture = true
+        } else {
+            dismissWindow()
+        }
+    }
+    .sheet(isPresented: $fermeture) {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Enregistrer les modifications de « \(fileName(fichier)) » ?")
+                .font(.headline)
+            Text("Sinon, elles seront perdues.")
+            HStack(spacing: 8) {
+                Button("Ne pas enregistrer") {
+                    fermeture = false
+                    dismissWindow()
+                }
+                Spacer()
+                Button("Annuler") {
+                    fermeture = false
+                }
+                .keyboardShortcut(.cancelAction)
+                Button("Enregistrer") {
+                    let ok = writeFile(fichier, code)
+                    disque = code
+                    fermeture = false
+                    dismissWindow()
+                }
+                .keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(24)
+        .frame(width: 420)
     }
     // Un projet reçu au lancement, ou pendant que l'éditeur tourne (macOS).
     .onAppear {

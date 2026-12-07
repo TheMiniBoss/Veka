@@ -647,6 +647,15 @@ mod tests {
         }
     }
 
+    /// Le dossier `Sources` du projet `MonApp` créé dans `d` (dossier sous Windows et Linux, paquet sous macOS).
+    fn app_sources(d: &std::path::Path) -> PathBuf {
+        if d.join("MonApp/Sources").is_dir() {
+            d.join("MonApp/Sources")
+        } else {
+            d.join("MonApp.veka/Sources")
+        }
+    }
+
     /// L'éditeur (`apps/editeur/editeur.vk`) sans fenêtre : créer un projet, modifier, enregistrer, rouvrir.
     #[test]
     fn editor_creates_edits_saves_and_reopens_a_project() {
@@ -676,11 +685,11 @@ mod tests {
         };
 
         // « Nouveau projet… » (le premier bouton) ouvre une feuille ; « Choisir l'emplacement… » crée le
-        // projet. Les deux feuilles sont les dernières vues : leurs boutons sont les quatre derniers.
+        // projet. Les feuilles (créer : 2 boutons, supprimer : 2, fermer : 3) sont les dernières vues.
         let at = button(&s, 0);
         click(&mut s, at);
         let buttons = s.rects_of("Button");
-        click(&mut s, buttons[buttons.len() - 3].center());
+        click(&mut s, buttons[buttons.len() - 6].center());
         assert!(Program::take_runtime_error().is_none());
         let texts = s.texts();
         assert!(texts.iter().any(|t| t.starts_with("Projet créé")), "{texts:?}");
@@ -717,6 +726,29 @@ mod tests {
             s.texts().iter().any(|t| t == "Enregistré : App.vk"),
             "{:?}",
             s.texts()
+        );
+
+        // Fermer sans changement : la fenêtre se ferme tout de suite.
+        assert!(s.request_close());
+        s.frame();
+        assert!(s.take_force_close());
+        // Avec un changement : la feuille « Enregistrer les modifications » ; « Enregistrer » (le dernier
+        // bouton) écrit le fichier puis ferme.
+        let editeur = s.rects_of("TextEditorFrame")[0];
+        click(&mut s, editeur.center());
+        s.handle(InputEvent::Char('x'));
+        s.frame();
+        assert!(s.request_close());
+        s.frame();
+        assert!(!s.take_force_close());
+        let at = *s.rects_of("Button").last().unwrap();
+        click(&mut s, at.center());
+        assert!(Program::take_runtime_error().is_none());
+        assert!(s.take_force_close());
+        assert!(
+            fs::read_to_string(app_sources(&d).join("App.vk"))
+                .unwrap()
+                .contains('x')
         );
         let _ = fs::remove_dir_all(d);
     }
