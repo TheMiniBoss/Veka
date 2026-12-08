@@ -2,6 +2,24 @@
 
 Le plus récent en premier.
 
+## 0.4.0: Abstract Waves material (Veka Material System)
+- Veka Material System: `.material(...)` and `.materialGroup(..., smoothness:)` place a graphic material
+  behind a view (Rust `material`, `material_group`). The list of materials is closed; the first one is
+  Abstract Waves, a translucent, refractive, undulating matter ported from the Flow 6.0 prototype. Its wave
+  field is shared by the whole window, surfaces of a group fuse, and a surface drawn over another one
+  refracts it.
+- Settings: amplitude, wave size, speed, intensity, refraction, dispersion, highlight, magnification, blur,
+  opacity, shape and corner radius.
+- Spectrum: drawn from the app's accent by default (the original accent gives the prototype's palette
+  back), or `spectrum:` (a color or a gradient), or a preset `palette:` (`.original`, `.amethyst`, `.ocean`,
+  `.aurora`, `.sunset`, `.silver`).
+- `chroma:` `.always`, `.focus` (colored when the surface holds the keyboard focus or the last press, with
+  the prototype's easing) or `.monochrome`.
+- A press dents the field and sends a pulse through it; `interactive: false` ignores presses. Reduced
+  motion freezes the field and removes the dent and the ring.
+- Example `abstract_waves` (`.vk`), laid out like the prototype; GPU tests against the prototype's frames.
+  Glass is unchanged.
+
 ## 0.3.1: Slider knob visible in light mode
 - The slider's knob has a stronger ring and a soft shadow: white on a white window it was almost invisible.
 
