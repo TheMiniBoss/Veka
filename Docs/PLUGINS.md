@@ -95,6 +95,39 @@ wins). Its result is never cached: a plugin answers from outside the file. An er
 it is called, like any `.vk` error. The checks of the editor and of `veka check` know the prefixes from the
 manifests, without loading the libraries.
 
+## Views of a plugin (interface 1.1)
+
+A plugin can also give views. They start with a capital letter, after the prefix:
+
+```
+view App {
+    @State var count = 2
+    VStack {
+        hello.Card(title: "Notes") {      // labels, and child views in the block
+            Text("first")
+        }
+        hello.Counter(value: $count)       // a `$state` the plugin reads and changes
+    }
+}
+```
+
+- The plugin registers it with `register_view(host, "Card", build, user)` during its entry.
+- `build` is called each time the view is evaluated, inside its own component: the states it makes
+  (`state_new_…`) belong to that view. It reads its arguments like a function (`arg`, `get_…`), their labels
+  with `arg_label`, takes its children with `take_child`, and gives its element with `set_view` (or fails with
+  `set_error`: the error is shown in red where the view is written).
+- To build the element, the plugin calls **the functions of `veka.h`** through a second table, `VekaApi`
+  (`veka_api.h`, next to `veka.h`), which `api->veka(host)` gives: `vk->vstack(…)` is `veka_vstack(…)`, with the
+  same rules. The plugin still links to nothing. The table only grows (`VEKA_API_HAS(vk, f)`); its order is
+  `crates/veka-ffi/api_order.txt`, written by `cargo xtask header`.
+- A `$state` has the kind `VEKA_PLUGIN_KIND_BINDING`: `get_…` and `binding_get` read its current value.
+  `binding_retain` keeps it after the call; `binding_update(b, f, user)` changes it from an action (`f` gets the
+  current value and sets the new one with `set_result`); `binding_release` frees it. The state keeps its type.
+- An action that owns its data: `veka_action_owned(callback, user, free)` calls `free(user)` when Veka no longer
+  needs the action. A view built again and again gives each build its own `user` (for example a kept `$state`).
+- Views need a Veka that gives `VekaApi`: the editor, `veka` and exported apps do. A plugin checks it and can work
+  without views on an older Veka (`examples/plugin-c` does).
+
 ## Writing a plugin in C or C++
 
 Include `veka_plugin.h` (`crates/veka-plugin/include/`, and `include/` of the SDK). A plugin links to nothing of
@@ -153,6 +186,12 @@ veka_plugin::veka_plugin!(init);
 
 With `crate-type = ["cdylib"]`. A panic becomes an error of the call. Example: `examples/plugin-rust/`.
 
+Views: `plugin.view("Card", |call| …)` (when `plugin.can_build_views()`). `call.arg("title")`,
+`call.binding("value")` (a [`Binding`] with `get`, `set` and `update`), `call.take_children()`, and
+`veka_plugin::veka()` for every function of `veka.h` (`veka_plugin::veka` holds its types, copied from
+`veka-ffi`). `Element` frees itself unless it is given to Veka; `Element::text`, `vstack`, `hstack`, `button` and
+`veka_plugin::action` cover the common cases.
+
 ## In the editor: the Library tab
 
 The **Library** tab (next to Preview and Project) lists the add-ons and plugins the open project can see, with
@@ -204,6 +243,6 @@ installed, with its author and the sha256 of its files; the registry will announ
 
 ## Not yet
 
-- Native views (PR 4), then `veka/dock`.
+- `veka/dock`, built on the views of plugins.
 - « Discover » (the registry, PR 6).
 - Plugins in a C host (`veka.h`): only Veka's own apps (the editor, `veka`, exported apps) load them for now.

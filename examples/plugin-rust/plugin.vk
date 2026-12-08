@@ -4,7 +4,7 @@
     id: "veka/hello",
     name: "Hello",
     version: "1.0.0",
-    abi: "1.0",
+    abi: "1.1",
     kind: "runtime",
     description: "An example plugin in Rust.",
     author: "Veka",
@@ -14,5 +14,5 @@
         macos: "bin/libveka_plugin_hello.dylib",
         linux: "bin/libveka_plugin_hello.so",
     },
-    provides: ["functions"],
+    provides: ["functions", "views"],
 }

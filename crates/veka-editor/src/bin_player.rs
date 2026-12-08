@@ -4,6 +4,7 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 fn main() {
+    veka_editor::install_plugin_views();
     let exe = std::env::current_exe().unwrap_or_default();
     if let Err(e) = veka_editor::player::run(&exe) {
         eprintln!("{e}");

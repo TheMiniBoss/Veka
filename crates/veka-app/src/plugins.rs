@@ -17,14 +17,15 @@ use std::collections::HashMap;
 use std::ffi::{CStr, CString, c_char, c_void};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
-use std::sync::Mutex;
+use std::sync::{Mutex, OnceLock};
 
 use veka_lang::Val;
 use veka_plugin::abi::{
-    self, VEKA_PLUGIN_ABI, VekaPlugin, VekaPluginApi, VekaPluginCall, VekaPluginEntry, VekaPluginHost,
-    VekaPluginKind, VekaPluginValue,
+    self, VEKA_PLUGIN_ABI, VekaPlugin, VekaPluginApi, VekaPluginBinding, VekaPluginCall, VekaPluginEntry,
+    VekaPluginHost, VekaPluginKind, VekaPluginValue,
 };
 use veka_project::{InstalledPlugin, PluginKind, Project};
+use veka_ui::Element;
 
 use crate::Refresher;
 
@@ -64,6 +65,8 @@ struct State {
     loaded: Vec<LoadedPlugin>,
     /// `prefix.name` → the function.
     functions: HashMap<String, Function>,
+    /// `prefix.Name` → the function that builds the view.
+    views: HashMap<String, Function>,
     shutdowns: Vec<(unsafe extern "C" fn(*mut c_void), *mut c_void)>,
 }
 
@@ -99,6 +102,7 @@ struct HostCtx {
     /// Registration is open (during `veka_plugin_entry`).
     loading: Mutex<bool>,
     pending: Mutex<Vec<(String, Function)>>,
+    pending_views: Mutex<Vec<(String, Function)>>,
     errors: Mutex<Vec<String>>,
 }
 
@@ -195,6 +199,7 @@ pub fn shutdown() {
     let calls = STATE.with(|s| {
         let mut s = s.borrow_mut();
         s.functions.clear();
+        s.views.clear();
         std::mem::take(&mut s.shutdowns)
     });
     for (f, user) in calls.into_iter().rev() {
@@ -235,6 +240,7 @@ fn load_one(p: &InstalledPlugin, marker: Option<&Path>) -> Result<LoadedPlugin, 
         title: title.clone(),
         loading: Mutex::new(true),
         pending: Mutex::new(Vec::new()),
+        pending_views: Mutex::new(Vec::new()),
         errors: Mutex::new(Vec::new()),
     }));
     if let Some(mk) = marker {
@@ -249,6 +255,7 @@ fn load_one(p: &InstalledPlugin, marker: Option<&Path>) -> Result<LoadedPlugin, 
     }
     *ctx.loading.lock().unwrap_or_else(|e| e.into_inner()) = false;
     let pending = std::mem::take(&mut *ctx.pending.lock().unwrap_or_else(|e| e.into_inner()));
+    let pending_views = std::mem::take(&mut *ctx.pending_views.lock().unwrap_or_else(|e| e.into_inner()));
     let logged = ctx.errors.lock().map(|e| e.join(" ")).unwrap_or_default();
     let (code, out) = result.map_err(|e| format!("{title}: {e}"))?;
     if code != 0 {
@@ -269,6 +276,9 @@ fn load_one(p: &InstalledPlugin, marker: Option<&Path>) -> Result<LoadedPlugin, 
         let mut s = s.borrow_mut();
         for (name, f) in pending {
             s.functions.insert(format!("{}.{name}", m.prefix), f);
+        }
+        for (name, f) in pending_views {
+            s.views.insert(format!("{}.{name}", m.prefix), f);
         }
         if let Some(f) = out.shutdown {
             s.shutdowns.push((f, out.user));
@@ -315,22 +325,129 @@ impl veka_lang::System for PluginSystem {
         let f = STATE.with(|s| s.borrow().functions.get(name).copied())?;
         Some(call(f, args))
     }
+
+    fn view(
+        &self,
+        name: &str,
+        args: &[(Option<String>, Val)],
+        children: Vec<Element>,
+    ) -> Option<Result<Element, String>> {
+        let f = STATE.with(|s| s.borrow().views.get(name).copied())?;
+        let Some(bridge) = BRIDGE.get().copied() else {
+            return Some(Err(
+                "this host cannot build the views of plugins (no VekaApi)".into()
+            ));
+        };
+        let args: Rc<[(Option<String>, Val)]> = args.into();
+        let children: Rc<[Element]> = children.into();
+        let name: Rc<str> = name.into();
+        let tag = {
+            use std::hash::{Hash, Hasher};
+            let mut h = std::collections::hash_map::DefaultHasher::new();
+            ("veka-plugin-view", &*name).hash(&mut h);
+            h.finish()
+        };
+        // Its own component: the states the plugin makes while building belong to this view.
+        Some(Ok(veka_ui::component_tagged(tag, "plugin view", move || {
+            build_view(f, bridge, &args, &children).unwrap_or_else(|m| error_view(&format!("`{name}` : {m}")))
+        })))
+    }
+}
+
+/// What a view of a plugin shows when it fails: its error, in red.
+fn error_view(message: &str) -> Element {
+    use veka_ui::prelude::*;
+    Text(message.to_string())
+        .foreground(veka_foundation::Color::White)
+        .padding(8)
+        .background(veka_foundation::Color::Red)
+}
+
+impl Call {
+    fn with_args(args: impl IntoIterator<Item = (Option<String>, Val)>) -> Self {
+        let (labels, args): (Vec<_>, Vec<_>) = args
+            .into_iter()
+            .map(|(l, v)| {
+                (
+                    l.and_then(|l| CString::new(l).ok()),
+                    Box::new(Value(RefCell::new(v))),
+                )
+            })
+            .unzip();
+        Call {
+            args,
+            labels,
+            arena: RefCell::new(Vec::new()),
+            strings: RefCell::new(Vec::new()),
+            result: RefCell::new(None),
+            children: RefCell::new(Vec::new()),
+            view: RefCell::new(None),
+            bridge: None,
+        }
+    }
 }
 
 /// Calls a function of a plugin: the plugin is called without any borrow of [`STATE`] held.
 fn call(f: Function, args: &[Val]) -> Result<Val, String> {
-    let call = Call {
-        args: args
-            .iter()
-            .map(|a| Box::new(Value(RefCell::new(a.clone()))))
-            .collect(),
-        arena: RefCell::new(Vec::new()),
-        strings: RefCell::new(Vec::new()),
-        result: RefCell::new(None),
-    };
+    let call = Call::with_args(args.iter().map(|a| (None, a.clone())));
     // SAFETY: a function the plugin registered, with its own pointer.
     unsafe { (f.call)(f.user, std::ptr::from_ref(&call).cast_mut().cast()) };
     call.result.into_inner().unwrap_or(Ok(Val::Unit))
+}
+
+/// Builds a view of a plugin: its function gets the arguments and the children, and gives an element.
+fn build_view(
+    f: Function,
+    bridge: ViewBridge,
+    args: &[(Option<String>, Val)],
+    children: &[Element],
+) -> Result<Element, String> {
+    let mut call = Call::with_args(args.iter().cloned());
+    call.children = RefCell::new(children.iter().cloned().map(Some).collect());
+    call.bridge = Some(bridge);
+    // SAFETY: a view the plugin registered, with its own pointer.
+    unsafe { (f.call)(f.user, std::ptr::from_ref(&call).cast_mut().cast()) };
+    if let Some(Err(m)) = call.result.into_inner() {
+        return Err(m);
+    }
+    call.view
+        .into_inner()
+        .ok_or_else(|| "the plugin gave no view (`set_view`)".to_string())
+}
+
+// --- Views: what veka-ffi gives ------------------------------------------------------------------------
+
+/// What builds the views of plugins, given by the C interface of Veka (`veka-ffi`) when it starts: the
+/// `VekaApi` table of `veka_api.h`, and how an [`Element`] crosses it (a `VekaElement *`).
+#[derive(Clone, Copy, Debug)]
+pub struct ViewBridge {
+    /// `const VekaApi *`, alive until the process ends.
+    pub table: *const c_void,
+    /// An element as a `VekaElement *` (owned by whoever receives it).
+    pub to_c: fn(Element) -> *mut c_void,
+    /// Takes back a `VekaElement *` (null: `None`).
+    ///
+    /// # Safety
+    /// `element` is null or a `VekaElement *` not yet consumed.
+    pub from_c: unsafe fn(*mut c_void) -> Option<Element>,
+}
+
+// SAFETY: the table is immutable and lives until the process ends; the functions are plain functions.
+unsafe impl Send for ViewBridge {}
+// SAFETY: see above.
+unsafe impl Sync for ViewBridge {}
+
+static BRIDGE: OnceLock<ViewBridge> = OnceLock::new();
+
+/// Lets plugins build views (`register_view`, `VekaPluginApi.veka`). Called once by `veka-ffi`
+/// (`veka::install_plugin_views` in Rust); later calls are ignored.
+pub fn set_view_bridge(bridge: ViewBridge) {
+    let _ = BRIDGE.set(bridge);
+}
+
+/// Whether plugins can build views in this process.
+pub fn has_view_bridge() -> bool {
+    BRIDGE.get().is_some()
 }
 
 /// One call (`VekaPluginCall*`): every value read or made through it lives until it ends.
@@ -338,9 +455,16 @@ fn call(f: Function, args: &[Val]) -> Result<Val, String> {
 #[allow(clippy::vec_box)]
 struct Call {
     args: Vec<Box<Value>>,
+    /// The labels of `args` (views only).
+    labels: Vec<Option<CString>>,
     arena: RefCell<Vec<Box<Value>>>,
     strings: RefCell<Vec<CString>>,
     result: RefCell<Option<Result<Val, String>>>,
+    /// The child views not taken yet (views only).
+    children: RefCell<Vec<Option<Element>>>,
+    /// The element given by `set_view`.
+    view: RefCell<Option<Element>>,
+    bridge: Option<ViewBridge>,
 }
 
 /// A value (`VekaPluginValue*`).
@@ -421,6 +545,16 @@ static API: VekaPluginApi = VekaPluginApi {
     record_set: api_record_set,
     set_result: api_set_result,
     set_error: api_set_error,
+    veka: api_veka,
+    register_view: api_register_view,
+    arg_label: api_arg_label,
+    child_count: api_child_count,
+    take_child: api_take_child,
+    set_view: api_set_view,
+    binding_get: api_binding_get,
+    binding_retain: api_binding_retain,
+    binding_release: api_binding_release,
+    binding_update: api_binding_update,
 };
 
 /// # Safety
@@ -456,18 +590,48 @@ unsafe extern "C" fn api_register_function(
     user: *mut c_void,
 ) -> bool {
     // SAFETY: from the plugin, per veka_plugin.h.
+    unsafe { register(h, name, function, user, false) }
+}
+
+unsafe extern "C" fn api_register_view(
+    h: *mut VekaPluginHost,
+    name: *const c_char,
+    build: abi::VekaPluginFn,
+    user: *mut c_void,
+) -> bool {
+    // SAFETY: from the plugin, per veka_plugin.h.
+    unsafe { register(h, name, build, user, true) }
+}
+
+/// # Safety
+/// From the plugin, per veka_plugin.h.
+unsafe fn register(
+    h: *mut VekaPluginHost,
+    name: *const c_char,
+    function: abi::VekaPluginFn,
+    user: *mut c_void,
+    view: bool,
+) -> bool {
+    // SAFETY: see above.
     let (Some(h), Some(name), Some(call)) = (unsafe { host(h) }, unsafe { text(name) }, function) else {
         return false;
     };
     let valid = {
         let mut b = name.bytes();
-        b.next().is_some_and(|c| c.is_ascii_alphabetic() || c == b'_')
-            && b.all(|c| c.is_ascii_alphanumeric() || c == b'_')
+        b.next().is_some_and(|c| {
+            if view {
+                c.is_ascii_uppercase()
+            } else {
+                c.is_ascii_alphabetic() || c == b'_'
+            }
+        }) && b.all(|c| c.is_ascii_alphanumeric() || c == b'_')
     };
     if !valid || !*h.loading.lock().unwrap_or_else(|e| e.into_inner()) {
         return false;
     }
-    let mut pending = h.pending.lock().unwrap_or_else(|e| e.into_inner());
+    let mut pending = if view { &h.pending_views } else { &h.pending }
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
     if pending.iter().any(|(n, _)| *n == name) {
         return false;
     }
@@ -495,6 +659,14 @@ unsafe extern "C" fn api_arg(call: *mut VekaPluginCall, index: usize) -> *const 
         .map_or(std::ptr::null(), |b| std::ptr::from_ref::<Value>(b).cast())
 }
 
+/// A value; a `$state` gives its current value.
+fn read(v: &Value) -> Val {
+    match &*v.0.borrow() {
+        Val::Binding(b) => Val::from_binding(&(b.get)()),
+        other => other.clone(),
+    }
+}
+
 fn kind_of(v: &Val) -> VekaPluginKind {
     match v {
         Val::Unit => abi::VEKA_PLUGIN_KIND_NOTHING,
@@ -504,6 +676,7 @@ fn kind_of(v: &Val) -> VekaPluginKind {
         Val::Str(_) => abi::VEKA_PLUGIN_KIND_STRING,
         Val::Array(_) | Val::Range(..) => abi::VEKA_PLUGIN_KIND_LIST,
         Val::Record(_) => abi::VEKA_PLUGIN_KIND_RECORD,
+        Val::Binding(_) => abi::VEKA_PLUGIN_KIND_BINDING,
         _ => abi::VEKA_PLUGIN_KIND_OTHER,
     }
 }
@@ -515,12 +688,12 @@ unsafe extern "C" fn api_kind(_: *mut VekaPluginCall, v: *const VekaPluginValue)
 
 unsafe extern "C" fn api_get_bool(_: *mut VekaPluginCall, v: *const VekaPluginValue) -> bool {
     // SAFETY: per veka_plugin.h.
-    unsafe { value(v) }.is_some_and(|v| matches!(*v.0.borrow(), Val::Bool(true)))
+    unsafe { value(v) }.is_some_and(|v| matches!(read(v), Val::Bool(true)))
 }
 
 unsafe extern "C" fn api_get_int(_: *mut VekaPluginCall, v: *const VekaPluginValue) -> i64 {
     // SAFETY: per veka_plugin.h.
-    unsafe { value(v) }.map_or(0, |v| match *v.0.borrow() {
+    unsafe { value(v) }.map_or(0, |v| match read(v) {
         Val::Int(i) => i,
         Val::Float(f) => f as i64,
         _ => 0,
@@ -529,7 +702,7 @@ unsafe extern "C" fn api_get_int(_: *mut VekaPluginCall, v: *const VekaPluginVal
 
 unsafe extern "C" fn api_get_number(_: *mut VekaPluginCall, v: *const VekaPluginValue) -> f64 {
     // SAFETY: per veka_plugin.h.
-    unsafe { value(v) }.map_or(0.0, |v| match *v.0.borrow() {
+    unsafe { value(v) }.map_or(0.0, |v| match read(v) {
         Val::Int(i) => i as f64,
         Val::Float(f) => f,
         _ => 0.0,
@@ -545,7 +718,7 @@ unsafe extern "C" fn api_get_string(
     let (Some(c), Some(v)) = (unsafe { call_ref(call) }, unsafe { value(v) }) else {
         return std::ptr::null();
     };
-    match &*v.0.borrow() {
+    match &read(v) {
         Val::Str(s) => c.c_string(s, len),
         _ => std::ptr::null(),
     }
@@ -553,7 +726,7 @@ unsafe extern "C" fn api_get_string(
 
 unsafe extern "C" fn api_len(_: *mut VekaPluginCall, v: *const VekaPluginValue) -> usize {
     // SAFETY: per veka_plugin.h.
-    unsafe { value(v) }.map_or(0, |v| match &*v.0.borrow() {
+    unsafe { value(v) }.map_or(0, |v| match &read(v) {
         Val::Array(a) => a.len(),
         Val::Range(lo, hi) => usize::try_from(hi - lo).unwrap_or(0),
         Val::Record(f) => f.len(),
@@ -570,7 +743,7 @@ unsafe extern "C" fn api_item(
     let (Some(c), Some(v)) = (unsafe { call_ref(call) }, unsafe { value(v) }) else {
         return std::ptr::null();
     };
-    let item = match &*v.0.borrow() {
+    let item = match &read(v) {
         Val::Array(a) => a.get(index).cloned(),
         Val::Range(lo, hi) => i64::try_from(index)
             .ok()
@@ -593,7 +766,7 @@ unsafe extern "C" fn api_key(
     let (Some(c), Some(v)) = (unsafe { call_ref(call) }, unsafe { value(v) }) else {
         return std::ptr::null();
     };
-    match &*v.0.borrow() {
+    match &read(v) {
         Val::Record(f) => f.get(index).map_or(std::ptr::null(), |(k, _)| c.c_string(k, len)),
         _ => std::ptr::null(),
     }
@@ -711,5 +884,111 @@ unsafe extern "C" fn api_set_error(call: *mut VekaPluginCall, message: *const c_
         // SAFETY: per veka_plugin.h.
         let m = unsafe { text(message) }.unwrap_or_else(|| "error".into());
         *c.result.borrow_mut() = Some(Err(m));
+    }
+}
+
+// --- Interface 1.1: views ------------------------------------------------------------------------------
+
+unsafe extern "C" fn api_veka(_: *mut VekaPluginHost) -> *const c_void {
+    BRIDGE.get().map_or(std::ptr::null(), |b| b.table)
+}
+
+unsafe extern "C" fn api_arg_label(
+    call: *mut VekaPluginCall,
+    index: usize,
+    len: *mut usize,
+) -> *const c_char {
+    // SAFETY: per veka_plugin.h.
+    let Some(c) = (unsafe { call_ref(call) }) else {
+        return std::ptr::null();
+    };
+    match c.labels.get(index) {
+        Some(Some(l)) => {
+            if !len.is_null() {
+                // SAFETY: the plugin gives a place for the length.
+                unsafe { *len = l.as_bytes().len() };
+            }
+            l.as_ptr()
+        }
+        _ => std::ptr::null(),
+    }
+}
+
+unsafe extern "C" fn api_child_count(call: *mut VekaPluginCall) -> usize {
+    // SAFETY: per veka_plugin.h.
+    unsafe { call_ref(call) }.map_or(0, |c| c.children.borrow().len())
+}
+
+unsafe extern "C" fn api_take_child(call: *mut VekaPluginCall, index: usize) -> *mut c_void {
+    // SAFETY: per veka_plugin.h.
+    let Some(c) = (unsafe { call_ref(call) }) else {
+        return std::ptr::null_mut();
+    };
+    let (Some(bridge), Some(child)) = (
+        c.bridge,
+        c.children.borrow_mut().get_mut(index).and_then(Option::take),
+    ) else {
+        return std::ptr::null_mut();
+    };
+    (bridge.to_c)(child)
+}
+
+unsafe extern "C" fn api_set_view(call: *mut VekaPluginCall, element: *mut c_void) {
+    // SAFETY: per veka_plugin.h.
+    let Some(c) = (unsafe { call_ref(call) }) else {
+        return;
+    };
+    let Some(bridge) = c.bridge.or_else(|| BRIDGE.get().copied()) else {
+        return;
+    };
+    // SAFETY: a `VekaElement *` the plugin owns (per veka_plugin.h).
+    if let Some(e) = unsafe { (bridge.from_c)(element) } {
+        *c.view.borrow_mut() = Some(e);
+    }
+}
+
+unsafe extern "C" fn api_binding_get(
+    call: *mut VekaPluginCall,
+    v: *const VekaPluginValue,
+) -> *const VekaPluginValue {
+    // SAFETY: per veka_plugin.h.
+    let (Some(c), Some(v)) = (unsafe { call_ref(call) }, unsafe { value(v) }) else {
+        return std::ptr::null();
+    };
+    if !matches!(*v.0.borrow(), Val::Binding(_)) {
+        return std::ptr::null();
+    }
+    c.new_value(read(v)).cast_const()
+}
+
+unsafe extern "C" fn api_binding_retain(
+    _: *mut VekaPluginCall,
+    v: *const VekaPluginValue,
+) -> *mut VekaPluginBinding {
+    // SAFETY: per veka_plugin.h.
+    match unsafe { value(v) }.map(|v| v.0.borrow().clone()) {
+        Some(Val::Binding(b)) => Box::into_raw(Box::new(b)).cast(),
+        _ => std::ptr::null_mut(),
+    }
+}
+
+unsafe extern "C" fn api_binding_release(b: *mut VekaPluginBinding) {
+    if !b.is_null() {
+        // SAFETY: from `binding_retain`, released once (per veka_plugin.h).
+        drop(unsafe { Box::from_raw(b.cast::<veka_ui::schema::Binding>()) });
+    }
+}
+
+unsafe extern "C" fn api_binding_update(b: *mut VekaPluginBinding, f: abi::VekaPluginFn, user: *mut c_void) {
+    // SAFETY: from `binding_retain`, not released (per veka_plugin.h).
+    let (Some(b), Some(f)) = (unsafe { b.cast::<veka_ui::schema::Binding>().as_ref() }, f) else {
+        return;
+    };
+    let b = b.clone();
+    let call = Call::with_args([(None, Val::from_binding(&(b.get)()))]);
+    // SAFETY: the plugin's function, with its own pointer.
+    unsafe { f(user, std::ptr::from_ref(&call).cast_mut().cast()) };
+    if let Some(Ok(v)) = call.result.into_inner() {
+        (b.set)(v.to_binding());
     }
 }

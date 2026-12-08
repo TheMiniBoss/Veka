@@ -60,6 +60,17 @@ pub fn is_plugin_prefix(name: &str) -> bool {
 /// l'hôte (une app native) qui les fournit. `call` rend `None` pour une fonction qu'il ne connaît pas.
 pub trait System {
     fn call(&self, name: &str, args: &[Val]) -> Option<Result<Val, String>>;
+
+    /// A view of a plugin, `prefix.Name(label: value, …) { children }` (`name` is `"prefix.Name"`): its
+    /// arguments with their labels, and the views of its trailing block. `None`: no such view.
+    fn view(
+        &self,
+        _name: &str,
+        _args: &[(Option<String>, Val)],
+        _children: Vec<veka_ui::Element>,
+    ) -> Option<Result<veka_ui::Element, String>> {
+        None
+    }
 }
 
 /// Gravité d'un [`Diagnostic`].

@@ -24,12 +24,15 @@
 //! (`veka_plugin.h`).
 
 pub mod abi;
+pub mod veka;
 
 use std::ffi::{CStr, CString, c_char, c_void};
 use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::ptr::NonNull;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicPtr, Ordering};
 
-use abi::{VekaPlugin, VekaPluginApi, VekaPluginCall, VekaPluginHost, VekaPluginValue};
+use abi::{VekaPlugin, VekaPluginApi, VekaPluginBinding, VekaPluginCall, VekaPluginHost, VekaPluginValue};
 
 /// A `.vk` value, as a plugin function receives and gives it.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -120,7 +123,15 @@ type Function = dyn Fn(&[Value]) -> Result<Value, String>;
 /// What the plugin keeps while Veka runs: its functions and what to do when Veka closes.
 struct State {
     functions: Vec<*mut Registered>,
+    views: Vec<*mut RegisteredView>,
     on_shutdown: Vec<Box<dyn FnOnce()>>,
+}
+
+type ViewFn = dyn Fn(&mut ViewCall) -> Result<Element, String>;
+
+struct RegisteredView {
+    api: *const VekaPluginApi,
+    build: Box<ViewFn>,
 }
 
 struct Registered {
@@ -159,6 +170,43 @@ impl Plugin {
             ));
         }
         self.state.functions.push(reg);
+        Ok(self)
+    }
+
+    /// Whether this Veka lets plugins build views (plugin interface 1.1 and the table of `veka.h`).
+    pub fn can_build_views(&self) -> bool {
+        !VEKA.load(Ordering::Acquire).is_null()
+    }
+
+    /// Registers the view `Name` (a capital letter first), written `prefix.Name(label: value, …) { … }` in
+    /// a `.vk`. `build` reads the arguments and the child views of the call, and builds the element with
+    /// [`veka()`], the functions of `veka.h`. It runs on the UI thread each time the view is evaluated,
+    /// inside its own component: the states it makes (`state_new_…`) belong to that view.
+    pub fn view(
+        &mut self,
+        name: &str,
+        build: impl Fn(&mut ViewCall) -> Result<Element, String> + 'static,
+    ) -> Result<&mut Self, String> {
+        if VEKA.load(Ordering::Acquire).is_null() {
+            return Err("this Veka cannot build the views of plugins (plugin interface 1.1 needed)".into());
+        }
+        let c = CString::new(name).map_err(|_| format!("`{name}`: no 0 byte in a name"))?;
+        let reg = Box::into_raw(Box::new(RegisteredView {
+            api: self.api,
+            build: Box::new(build),
+        }));
+        // SAFETY: `api` and `host` come from Veka for the time of the entry function; `register_view`
+        // is there (checked by `VEKA`).
+        let ok =
+            unsafe { ((*self.api).register_view)(self.host, c.as_ptr(), Some(view_trampoline), reg.cast()) };
+        if !ok {
+            // SAFETY: made just above, not given to Veka.
+            drop(unsafe { Box::from_raw(reg) });
+            return Err(format!(
+                "the view `{name}` cannot be registered (a capital letter first, or a taken name)"
+            ));
+        }
+        self.state.views.push(reg);
         Ok(self)
     }
 
@@ -267,9 +315,23 @@ pub unsafe fn __entry(
         host: out.host,
         state: Box::new(State {
             functions: Vec::new(),
+            views: Vec::new(),
             on_shutdown: Vec::new(),
         }),
     };
+    // Interface 1.1: the table of `veka.h`, when this Veka gives one.
+    // SAFETY: `api` comes from Veka; the field is read only when `size` covers it.
+    unsafe {
+        let has_views = api_abi & 0xffff >= 1
+            && (*api).size as usize
+                >= std::mem::offset_of!(VekaPluginApi, binding_update) + size_of::<usize>();
+        let table = if has_views {
+            ((*api).veka)(out.host)
+        } else {
+            std::ptr::null()
+        };
+        VEKA.store(table.cast_mut().cast(), Ordering::Release);
+    }
     let result = catch_unwind(AssertUnwindSafe(|| init(&mut plugin)));
     let message = match result {
         Ok(Ok(())) => None,
@@ -308,6 +370,10 @@ unsafe fn free(state: &State) {
     for f in &state.functions {
         // SAFETY: made by `Plugin::function` with `Box::into_raw`.
         drop(unsafe { Box::from_raw(*f) });
+    }
+    for v in &state.views {
+        // SAFETY: made by `Plugin::view` with `Box::into_raw`.
+        drop(unsafe { Box::from_raw(*v) });
     }
 }
 
@@ -374,6 +440,11 @@ unsafe fn read(api: &VekaPluginApi, call: *mut VekaPluginCall, v: *const VekaPlu
                     .map(|i| read(api, call, (api.item)(call, v, i)))
                     .collect(),
             ),
+            abi::VEKA_PLUGIN_KIND_BINDING
+                if (api.size as usize) > std::mem::offset_of!(VekaPluginApi, binding_get) =>
+            {
+                read(api, call, (api.binding_get)(call, v))
+            }
             abi::VEKA_PLUGIN_KIND_RECORD => Value::Record(
                 (0..(api.len)(call, v))
                     .map(|i| {
@@ -430,4 +501,299 @@ pub unsafe fn c_str<'a>(p: *const c_char) -> Option<&'a str> {
     }
     // SAFETY: see above.
     unsafe { CStr::from_ptr(p) }.to_str().ok()
+}
+
+// --- Views (interface 1.1) ---------------------------------------------------------------------------------
+
+/// The table of `veka.h`, set by the entry function.
+static VEKA: AtomicPtr<veka::VekaApi> = AtomicPtr::new(std::ptr::null_mut());
+
+/// The functions of `veka.h` (`veka().vstack(…)` is `veka_vstack(…)`), to build views. Their rules are
+/// those of `veka.h`: an element given to a function is consumed, a string is UTF-8 ending with a 0.
+///
+/// # Panics
+/// When this Veka gives no table (before interface 1.1): [`Plugin::view`] refuses to register then.
+pub fn veka() -> &'static veka::VekaApi {
+    let p = VEKA.load(Ordering::Acquire);
+    assert!(!p.is_null(), "this Veka cannot build the views of plugins");
+    // SAFETY: given by Veka, alive until the process ends.
+    unsafe { &*p }
+}
+
+impl veka::VekaApi {
+    /// Whether this Veka has the function at `offset` (`std::mem::offset_of!(VekaApi, vstack)`): a newer
+    /// `veka.h` may have functions an older Veka lacks.
+    pub fn has(&self, offset: usize) -> bool {
+        offset < self.size
+    }
+}
+
+/// An action of `veka.h` (`VekaValue`) that runs `f` on the UI thread: `f` is dropped when Veka no longer
+/// needs the action. Give it to one element only.
+pub fn action(f: impl Fn() + 'static) -> veka::VekaValue {
+    type F = Box<dyn Fn()>;
+    unsafe extern "C" fn run(_: *mut veka::VekaContext, user: *mut c_void) {
+        // SAFETY: the `F` below, alive until `free`.
+        let f = unsafe { &*user.cast::<F>() };
+        let _ = catch_unwind(AssertUnwindSafe(f));
+    }
+    unsafe extern "C" fn free(user: *mut c_void) {
+        // SAFETY: made below, freed once by Veka.
+        drop(unsafe { Box::from_raw(user.cast::<F>()) });
+    }
+    let user: *mut F = Box::into_raw(Box::new(Box::new(f)));
+    // SAFETY: Veka calls `run` with `user`, then `free` once.
+    unsafe { (veka().action_owned)(Some(run), user.cast(), Some(free)) }
+}
+
+/// An element of `veka.h` (`VekaElement *`) owned by the plugin: freed when dropped, unless it is given to
+/// Veka ([`Element::into_raw`] to a function of [`veka()`], or as the result of a view).
+#[derive(Debug)]
+pub struct Element(NonNull<veka::VekaElement>);
+
+impl Element {
+    /// Takes an element made by a function of [`veka()`] (`None` when null: the function failed, see
+    /// `last_error`).
+    ///
+    /// # Safety
+    /// `p` is null or an element not given to Veka yet, and owned by no one else.
+    pub unsafe fn from_raw(p: *mut veka::VekaElement) -> Option<Element> {
+        NonNull::new(p).map(Element)
+    }
+
+    /// The element, for a function of [`veka()`] that consumes it.
+    pub fn into_raw(self) -> *mut veka::VekaElement {
+        let p = self.0.as_ptr();
+        std::mem::forget(self);
+        p
+    }
+
+    /// The text of the last error of `veka.h` on this thread.
+    pub fn last_error() -> String {
+        // SAFETY: a function of the table without arguments.
+        unsafe { c_str((veka().last_error)()) }
+            .unwrap_or("unknown error")
+            .to_string()
+    }
+
+    /// `veka().text(…)`.
+    pub fn text(s: &str) -> Element {
+        let c = CString::new(s.replace('\0', " ")).unwrap_or_default();
+        // SAFETY: a string ending with a 0; the result is owned.
+        unsafe { Element::from_raw((veka().text)(c.as_ptr())) }.expect("veka_text")
+    }
+
+    /// `veka().vstack(…)` / `hstack` / `zstack` with these items (consumed).
+    pub fn vstack(spacing: f32, items: Vec<Element>) -> Element {
+        Self::stack(veka().vstack, spacing, items)
+    }
+
+    pub fn hstack(spacing: f32, items: Vec<Element>) -> Element {
+        Self::stack(veka().hstack, spacing, items)
+    }
+
+    fn stack(
+        f: unsafe extern "C" fn(f32, *const *mut veka::VekaElement, usize) -> *mut veka::VekaElement,
+        spacing: f32,
+        items: Vec<Element>,
+    ) -> Element {
+        let raw: Vec<*mut veka::VekaElement> = items.into_iter().map(Element::into_raw).collect();
+        // SAFETY: `raw.len()` elements, all consumed by the function.
+        unsafe { Element::from_raw(f(spacing, raw.as_ptr(), raw.len())) }.expect("veka stack")
+    }
+
+    /// A button that runs `action` when clicked (on the UI thread).
+    pub fn button(title: &str, action: impl Fn() + 'static) -> Element {
+        let title = CString::new(title.replace('\0', " ")).unwrap_or_default();
+        let v = veka();
+        // SAFETY: the strings outlive the call; the action is consumed by the element.
+        unsafe {
+            let params = [
+                veka::VekaParam {
+                    name: c"title".as_ptr(),
+                    value: (v.string)(title.as_ptr()),
+                },
+                veka::VekaParam {
+                    name: c"action".as_ptr(),
+                    value: self::action(action),
+                },
+            ];
+            Element::from_raw((v.element)(
+                c"Button".as_ptr(),
+                params.as_ptr(),
+                params.len(),
+                std::ptr::null(),
+                0,
+            ))
+        }
+        .expect("veka_element(Button)")
+    }
+
+    /// Applies a modifier of `veka.h` that consumes the element and gives a new one:
+    /// `el.map(|p| unsafe { (veka().padding)(p, 8.0) })`.
+    pub fn map(
+        self,
+        f: impl FnOnce(*mut veka::VekaElement) -> *mut veka::VekaElement,
+    ) -> Result<Element, String> {
+        let p = f(self.into_raw());
+        // SAFETY: what a function of the table gave.
+        unsafe { Element::from_raw(p) }.ok_or_else(Element::last_error)
+    }
+}
+
+impl Drop for Element {
+    fn drop(&mut self) {
+        // SAFETY: owned, not given to Veka.
+        unsafe { (veka().element_free)(self.0.as_ptr()) }
+    }
+}
+
+/// One evaluation of a view of the plugin: its arguments and its child views.
+pub struct ViewCall {
+    api: *const VekaPluginApi,
+    call: *mut VekaPluginCall,
+    args: Vec<(Option<String>, Value)>,
+}
+
+impl ViewCall {
+    /// The arguments, in order, with their labels (`layout` in `layout: $x`). A `$state` gives its
+    /// current value; [`ViewCall::binding`] keeps it to change it.
+    pub fn args(&self) -> &[(Option<String>, Value)] {
+        &self.args
+    }
+
+    /// The argument labelled `label`.
+    pub fn arg(&self, label: &str) -> Option<&Value> {
+        self.args
+            .iter()
+            .find(|(l, _)| l.as_deref() == Some(label))
+            .map(|(_, v)| v)
+    }
+
+    /// The `$state` given as `label` (`None`: no such argument, or not a `$state`).
+    pub fn binding(&self, label: &str) -> Option<Binding> {
+        let index = self.args.iter().position(|(l, _)| l.as_deref() == Some(label))?;
+        // SAFETY: the table and the call come from Veka for the time of this call.
+        unsafe {
+            let api = &*self.api;
+            let b = (api.binding_retain)(self.call, (api.arg)(self.call, index));
+            NonNull::new(b).map(|b| Binding { api: self.api, b })
+        }
+    }
+
+    /// The child views of the block `{ … }`, now owned by the plugin.
+    pub fn take_children(&mut self) -> Vec<Element> {
+        // SAFETY: see `binding`.
+        unsafe {
+            let api = &*self.api;
+            (0..(api.child_count)(self.call))
+                .filter_map(|i| Element::from_raw((api.take_child)(self.call, i).cast()))
+                .collect()
+        }
+    }
+}
+
+/// A `$state` of the `.vk` kept by the plugin ([`ViewCall::binding`]): read and change it on the UI thread,
+/// in an action.
+#[derive(Debug)]
+pub struct Binding {
+    api: *const VekaPluginApi,
+    b: NonNull<VekaPluginBinding>,
+}
+
+impl Binding {
+    /// The current value.
+    pub fn get(&self) -> Value {
+        let mut out = Value::Nothing;
+        self.update_with(|v| {
+            out = v;
+            None
+        });
+        out
+    }
+
+    /// Changes the value (the state keeps its type: a text stays a text).
+    pub fn set(&self, value: impl Into<Value>) {
+        let value = value.into();
+        self.update_with(|_| Some(value));
+    }
+
+    /// Changes the value from the current one.
+    pub fn update(&self, f: impl FnOnce(Value) -> Value) {
+        self.update_with(|v| Some(f(v)));
+    }
+
+    fn update_with(&self, f: impl FnOnce(Value) -> Option<Value>) {
+        struct Ctx<'a> {
+            api: *const VekaPluginApi,
+            f: Option<Box<dyn FnOnce(Value) -> Option<Value> + 'a>>,
+        }
+        unsafe extern "C" fn tramp(user: *mut c_void, call: *mut VekaPluginCall) {
+            // SAFETY: the `Ctx` below, alive during `binding_update`.
+            let ctx = unsafe { &mut *user.cast::<Ctx>() };
+            // SAFETY: the table and the call come from Veka for the time of this call.
+            let api = unsafe { &*ctx.api };
+            let current = unsafe { read(api, call, (api.arg)(call, 0)) };
+            if let Some(f) = ctx.f.take()
+                && let Ok(Some(new)) = catch_unwind(AssertUnwindSafe(|| f(current)))
+            {
+                // SAFETY: see above.
+                unsafe {
+                    let made = write(api, call, &new);
+                    (api.set_result)(call, made);
+                }
+            }
+        }
+        let mut ctx = Ctx {
+            api: self.api,
+            f: Some(Box::new(f)),
+        };
+        // SAFETY: kept by `binding_retain`; `ctx` outlives the call.
+        unsafe {
+            ((*self.api).binding_update)(self.b.as_ptr(), Some(tramp), std::ptr::from_mut(&mut ctx).cast())
+        }
+    }
+}
+
+impl Drop for Binding {
+    fn drop(&mut self) {
+        // SAFETY: kept by `binding_retain`, released once.
+        unsafe { ((*self.api).binding_release)(self.b.as_ptr()) }
+    }
+}
+
+unsafe extern "C" fn view_trampoline(user: *mut c_void, call: *mut VekaPluginCall) {
+    // SAFETY: `user` is the `RegisteredView` given to `register_view`, alive while the plugin is loaded.
+    let reg = unsafe { &*user.cast::<RegisteredView>() };
+    // SAFETY: the table and the call come from Veka for the time of this call.
+    let api = unsafe { &*reg.api };
+    let args = (0..unsafe { (api.arg_count)(call) })
+        .map(|i| unsafe {
+            let mut len = 0;
+            let l = (api.arg_label)(call, i, &mut len);
+            let label = (!l.is_null()).then(|| {
+                String::from_utf8_lossy(std::slice::from_raw_parts(l.cast::<u8>(), len)).into_owned()
+            });
+            (label, read(api, call, (api.arg)(call, i)))
+        })
+        .collect();
+    let mut view = ViewCall {
+        api: reg.api,
+        call,
+        args,
+    };
+    let result = catch_unwind(AssertUnwindSafe(|| (reg.build)(&mut view)));
+    let result = match result {
+        Ok(r) => r,
+        Err(p) => Err(format!("the plugin panicked: {}", panic_text(&*p))),
+    };
+    match result {
+        // SAFETY: see above; the element is consumed by Veka.
+        Ok(el) => unsafe { (api.set_view)(call, el.into_raw().cast()) },
+        Err(e) => {
+            let c = CString::new(e.replace('\0', " ")).unwrap_or_default();
+            // SAFETY: see above.
+            unsafe { (api.set_error)(call, c.as_ptr()) }
+        }
+    }
 }

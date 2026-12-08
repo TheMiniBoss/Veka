@@ -2,7 +2,8 @@
 //!
 //! - `check-core` : vérifie que le cœur de Veka ne dépend d'aucune API système et qu'il compile
 //!   pour WebAssembly (règle n° 1 de `Docs/VEKA_ETAPE1.md` §3).
-//! - `header` : régénère `crates/veka-ffi/include/veka.h` et `crates/veka-plugin/include/veka_plugin.h` avec cbindgen.
+//! - `header` : régénère `crates/veka-ffi/include/veka.h` et `crates/veka-plugin/include/veka_plugin.h` avec cbindgen,
+//!   puis la table `VekaApi` des plugins (`api.rs`).
 //! - `header --check` : échoue si un en-tête n'est pas à jour (CI).
 //! - `bundle [--universal]` (macOS) : `target/package/VekaEditor.app`, l'éditeur en app.
 //! - `site [--out DIR] [--serve [PORT]]` : builds the website (`site/`) into `target/site`.
@@ -11,6 +12,7 @@
 use std::path::PathBuf;
 use std::process::{Command, ExitCode};
 
+mod api;
 mod bump;
 mod bundle;
 mod package;
@@ -127,31 +129,42 @@ fn header(check: bool) -> ExitCode {
         .parent()
         .expect("racine du dépôt");
     let mut ok = true;
+    let mut veka_h = None;
     for (krate, file) in [("veka-ffi", "veka.h"), ("veka-plugin", "veka_plugin.h")] {
-        ok &= header_of(&root.join("crates").join(krate), file, check);
+        let generated = header_of(&root.join("crates").join(krate), file, check);
+        ok &= generated.is_some();
+        if file == "veka.h" {
+            veka_h = generated;
+        }
+    }
+    // VekaApi (veka_api.h and its Rust copies) follows veka.h.
+    if let Some(h) = veka_h {
+        ok &= api::generate(root, &String::from_utf8_lossy(&h), check);
     }
     if ok { ExitCode::SUCCESS } else { ExitCode::FAILURE }
 }
 
-/// Génère `include/<file>` du crate `krate` avec son `cbindgen.toml`.
-fn header_of(krate: &std::path::Path, file: &str, check: bool) -> bool {
+/// Génère `include/<file>` du crate `krate` avec son `cbindgen.toml` ; rend son texte (`None` : échec).
+fn header_of(krate: &std::path::Path, file: &str, check: bool) -> Option<Vec<u8>> {
     let path = krate.join("include").join(file);
     let config = match cbindgen::Config::from_file(krate.join("cbindgen.toml")) {
         Ok(c) => c,
         Err(e) => {
             eprintln!("cbindgen.toml : {e}");
-            return false;
+            return None;
         }
     };
-    let bindings = match cbindgen::Builder::new()
-        .with_crate(krate)
-        .with_config(config)
-        .generate()
-    {
+    // veka-plugin: only its C interface (`abi.rs`), not the copy of veka.h's types (`veka.rs`).
+    let builder = if file == "veka_plugin.h" {
+        cbindgen::Builder::new().with_src(krate.join("src").join("abi.rs"))
+    } else {
+        cbindgen::Builder::new().with_crate(krate)
+    };
+    let bindings = match builder.with_config(config).generate() {
         Ok(b) => b,
         Err(e) => {
             eprintln!("cbindgen : {e}");
-            return false;
+            return None;
         }
     };
     let mut generated = Vec::new();
@@ -163,13 +176,13 @@ fn header_of(krate: &std::path::Path, file: &str, check: bool) -> bool {
                 "✗ {} n'est pas à jour : lancez `cargo xtask header`",
                 path.display()
             );
-            return false;
+            return None;
         }
         println!("✓ {file} est à jour");
     } else {
         std::fs::create_dir_all(path.parent().unwrap()).expect("dossier include");
-        std::fs::write(&path, generated).expect("écriture de l'en-tête");
+        std::fs::write(&path, &generated).expect("écriture de l'en-tête");
         println!("✓ {} régénéré", path.display());
     }
-    true
+    Some(generated)
 }

@@ -19,6 +19,8 @@ path = "src/bin_player.rs"
 
 [dependencies]
 veka.workspace = true
+# The C interface of Veka, contained statically: its `VekaApi` table lets plugins build views.
+veka-c = { package = "veka-ffi", path = "../veka-ffi" }
 veka-project.workspace = true
 # Updates: the list of Releases (JSON) and the installer's SHA-256 sum.
 serde_json = "1"

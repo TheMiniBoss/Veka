@@ -10,6 +10,7 @@ use veka::prelude::*;
 use veka_run::{Command, HELP, Options, parse_command};
 
 fn main() {
+    veka_editor::install_plugin_views();
     let command = match parse_command(std::env::args().skip(1)) {
         Ok(c) => c,
         Err(e) => {

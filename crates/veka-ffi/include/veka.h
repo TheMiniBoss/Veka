@@ -277,6 +277,8 @@ typedef enum VekaValueKind {
   VEKA_VALUE_KIND_ANIMATION,
   // Une transition (`VekaTransition*`, copiée : le C la garde).
   VEKA_VALUE_KIND_TRANSITION,
+  // An action that owns its `user` (`veka_action_owned`): consumed by the element it is given to.
+  VEKA_VALUE_KIND_OWNED_ACTION,
 } VekaValueKind;
 
 // Style de texte.
@@ -519,6 +521,9 @@ typedef struct VekaGpu VekaGpu;
 
 // Veka inside a host. Opaque.
 typedef struct VekaHost VekaHost;
+
+// An action that owns `user` (`veka_action_owned`). Opaque.
+typedef struct VekaOwnedAction VekaOwnedAction;
 
 // Une peinture : couleur, jeton du thème ou dégradé. Opaque.
 typedef struct VekaPaint VekaPaint;
@@ -781,6 +786,7 @@ typedef union VekaValueData {
   const struct VekaTheme *theme;
   struct VekaAnimation animation;
   const struct VekaTransition *transition;
+  struct VekaOwnedAction *owned_action;
 } VekaValueData;
 
 // Une valeur de paramètre. Se construit avec `veka_number`, `veka_string`…
@@ -1083,6 +1089,9 @@ typedef struct VekaScrollGeometry {
 typedef void (*VekaScrollGeometryFn)(struct VekaContext *cx,
                                      const struct VekaScrollGeometry *geometry,
                                      void *user);
+
+// Frees the `user` of an owned action.
+typedef void (*VekaFreeFn)(void *user);
 
 // Reçoit un `emit` qu'aucune vue du fichier n'écoute. `value` n'est valable que pendant l'appel
 // (NULL pour un événement sans valeur).
@@ -2581,6 +2590,14 @@ struct VekaValue veka_color(struct VekaColor value);
 struct VekaValue veka_enum(const char *name);
 
 struct VekaValue veka_action(VekaActionFn callback, void *user);
+
+// Like `veka_action`, but the action owns `user`: `free(user)` is called when Veka no longer needs the
+// action (the view that holds it is gone), never before. For views built again and again (a plugin's
+// views): each build gives its own `user`. The value is consumed by the element it is given to: give it
+// once. With a NULL `callback`, `free(user)` is called at once and the value is invalid.
+struct VekaValue veka_action_owned(VekaActionFn callback,
+                                   void *user,
+                                   VekaFreeFn free);
 
 // Une peinture comme valeur de paramètre (`fill`, `foregroundColor`…). Elle est copiée au moment
 // de la construction de l'élément : le C la garde et la libère.

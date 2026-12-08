@@ -132,7 +132,7 @@ fn plugins() {
     assert!(r.loaded.is_empty());
     assert!(
         r.errors[0]
-            .contains("Hello 1.0.0 was built for a newer Veka (plugin interface 2.0, this Veka has 1.0)"),
+            .contains("Hello 1.0.0 was built for a newer Veka (plugin interface 2.0, this Veka has 1.1)"),
         "{:?}",
         r.errors
     );

@@ -89,6 +89,8 @@ pub enum VekaValueKind {
     Animation,
     /// Une transition (`VekaTransition*`, copiée : le C la garde).
     Transition,
+    /// An action that owns its `user` (`veka_action_owned`): consumed by the element it is given to.
+    OwnedAction,
 }
 
 /// Contenu d'une [`VekaValue`], selon son type.
@@ -105,6 +107,7 @@ pub union VekaValueData {
     pub theme: *const VekaTheme,
     pub animation: VekaAnimation,
     pub transition: *const VekaTransition,
+    pub owned_action: *mut VekaOwnedAction,
 }
 
 /// Une valeur de paramètre. Se construit avec `veka_number`, `veka_string`…
@@ -180,6 +183,53 @@ pub extern "C" fn veka_action(callback: VekaActionFn, user: *mut c_void) -> Veka
         data: VekaValueData {
             action: VekaAction { callback, user },
         },
+    }
+}
+
+/// An action that owns `user` (`veka_action_owned`). Opaque.
+pub struct VekaOwnedAction {
+    callback: unsafe extern "C" fn(cx: *mut VekaContext, user: *mut c_void),
+    user: *mut c_void,
+    free: VekaFreeFn,
+}
+
+/// Frees the `user` of an owned action.
+pub type VekaFreeFn = Option<unsafe extern "C" fn(user: *mut c_void)>;
+
+impl Drop for VekaOwnedAction {
+    fn drop(&mut self) {
+        if let Some(free) = self.free {
+            // SAFETY: given by the C for this, called once.
+            unsafe { free(self.user) };
+        }
+    }
+}
+
+/// Like `veka_action`, but the action owns `user`: `free(user)` is called when Veka no longer needs the
+/// action (the view that holds it is gone), never before. For views built again and again (a plugin's
+/// views): each build gives its own `user`. The value is consumed by the element it is given to: give it
+/// once. With a NULL `callback`, `free(user)` is called at once and the value is invalid.
+// `user` is only given back to the C's own `free`.
+#[allow(clippy::not_unsafe_ptr_arg_deref)]
+#[unsafe(no_mangle)]
+pub extern "C" fn veka_action_owned(
+    callback: VekaActionFn,
+    user: *mut c_void,
+    free: VekaFreeFn,
+) -> VekaValue {
+    let owned = match callback {
+        Some(callback) => Box::into_raw(Box::new(VekaOwnedAction { callback, user, free })),
+        None => {
+            if let Some(free) = free {
+                // SAFETY: given by the C for this.
+                unsafe { free(user) };
+            }
+            std::ptr::null_mut()
+        }
+    };
+    VekaValue {
+        kind: VekaValueKind::OwnedAction,
+        data: VekaValueData { owned_action: owned },
     }
 }
 
@@ -267,6 +317,15 @@ pub(crate) unsafe fn params(params: *const VekaParam, count: usize) -> Result<Pa
                         return Err(format!("{name} : transition NULL"));
                     }
                     Value::Transition((*t).transition.clone())
+                }
+                VekaValueKind::OwnedAction => {
+                    let o = p.value.data.owned_action;
+                    if o.is_null() {
+                        return Err(format!("{name} : action NULL"));
+                    }
+                    // Consumed here (contract of `veka_action_owned`): freed with the action.
+                    let o = Box::from_raw(o);
+                    Value::Action(Action::new(move || (o.callback)(context(), o.user)))
                 }
             }
         };
