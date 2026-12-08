@@ -15,10 +15,10 @@ use raw_window_handle::{
     WindowHandle,
 };
 use veka_platform::{
-    Appearance, Chrome, Color, ColorScheme, Ime, Instant, Key, Modifiers, MouseButton, Platform, PlatformApp,
-    PlatformContext, PlatformError, PlatformEvent, PlatformWindow, Point, Rect, RegionKind, Result,
-    ScrollPhase, Size, SystemBackdrop, Vector, WindowAction, WindowControl, WindowDesc, WindowId, WindowInfo,
-    WindowRegion,
+    Appearance, Chrome, Color, ColorScheme, DragData, Ime, Instant, Key, Modifiers, MouseButton, Platform,
+    PlatformApp, PlatformContext, PlatformError, PlatformEvent, PlatformWindow, Point, Rect, RegionKind,
+    Result, ScrollPhase, Size, SystemBackdrop, Vector, WindowAction, WindowControl, WindowDesc, WindowId,
+    WindowInfo, WindowRegion,
 };
 use windows::Win32::Foundation::{
     ERROR_CLASS_ALREADY_EXISTS, GetLastError, HINSTANCE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM,
@@ -33,6 +33,7 @@ use windows::Win32::Graphics::Gdi::{
     SetWindowRgn, ValidateRect,
 };
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::Win32::System::Ole::{OleInitialize, RevokeDragDrop};
 use windows::Win32::System::Performance::{QueryPerformanceCounter, QueryPerformanceFrequency};
 use windows::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_DWORD, RegGetValueW};
 use windows::Win32::System::Threading::GetCurrentThreadId;
@@ -225,6 +226,11 @@ impl PlatformWindow for Win32Window {
         unsafe { crate::text::set_ime_area(self.hwnd(), area, self.data.scale.get()) };
     }
 
+    fn start_drag(&self, items: Vec<DragData>) -> bool {
+        crate::drag::request(self.hwnd(), items);
+        true
+    }
+
     fn info(&self) -> WindowInfo {
         self.data.info.get()
     }
@@ -361,6 +367,20 @@ impl PlatformContext for Ctx {
             }
             let _ = ShowWindow(hwnd, SW_SHOW);
         }
+        let d = data.clone();
+        crate::drag::register(
+            hwnd,
+            id,
+            Rc::new(move |pt| {
+                let mut p = POINT { x: pt.x, y: pt.y };
+                // SAFETY: the window lives while OLE calls its target (revoked at `WM_DESTROY`).
+                unsafe {
+                    let _ = ScreenToClient(d.hwnd.get(), &mut p);
+                }
+                let scale = d.scale.get();
+                Point::new(p.x as f32 / scale, p.y as f32 / scale)
+            }),
+        );
         self.windows.insert(id, Win32Window { data });
         Ok(id)
     }
@@ -394,6 +414,10 @@ impl PlatformContext for Ctx {
 
     fn appearance(&self) -> Appearance {
         APPEARANCE.with(|a| a.get())
+    }
+
+    fn set_drop_accepted(&mut self, accepted: bool) {
+        crate::drag::set_accepted(accepted);
     }
 
     fn waker(&self) -> Option<veka_platform::Waker> {
@@ -657,12 +681,12 @@ pub(crate) fn any_hwnd() -> Option<HWND> {
     BY_HWND.with(|m| m.borrow().keys().next().map(|&h| HWND(h as *mut c_void)))
 }
 
-fn push(event: PlatformEvent) {
+pub(crate) fn push(event: PlatformEvent) {
     QUEUE.with(|q| q.borrow_mut().push_back(event));
 }
 
 /// Donne les événements en attente à l'application, sauf si elle est déjà en train d'en traiter un.
-fn pump() {
+pub(crate) fn pump() {
     RUNNER.with(|runner| {
         let Ok(mut guard) = runner.try_borrow_mut() else {
             return;
@@ -674,6 +698,24 @@ fn pump() {
     });
 }
 
+/// Carries out a drag asked during the events, then tells the window that the press is over (OLE took
+/// the button release).
+fn drag_out() {
+    let Some(hwnd) = crate::drag::run_pending() else {
+        return;
+    };
+    let data = BY_HWND.with(|m| m.borrow().get(&(hwnd.0 as isize)).cloned());
+    if let Some(data) = data {
+        data.buttons.set(0);
+        // SAFETY: no pointer.
+        unsafe {
+            let _ = ReleaseCapture();
+        }
+        push(PlatformEvent::PointerLeft { window: data.id });
+        pump();
+    }
+}
+
 impl Platform for WindowsPlatform {
     fn run(self, app: Box<dyn PlatformApp>) -> Result<()> {
         let os = |e: windows::core::Error| PlatformError::Os(e.message());
@@ -681,6 +723,8 @@ impl Platform for WindowsPlatform {
         unsafe {
             // Peut échouer si le manifeste de l'exécutable a déjà choisi : on garde son choix.
             let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+            // OLE: drag and drop with the other apps (a single-threaded apartment, as the dialogs use).
+            let _ = OleInitialize(None);
             let hinstance: HINSTANCE = GetModuleHandleW(None).map_err(os)?.into();
             let class = WNDCLASSEXW {
                 cbSize: std::mem::size_of::<WNDCLASSEXW>() as u32,
@@ -722,6 +766,7 @@ impl Platform for WindowsPlatform {
                     DispatchMessageW(&msg);
                 }
                 pump();
+                drag_out();
             }
 
             // Fin : on ferme ce qui reste ouvert.
@@ -1111,6 +1156,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
             }),
             WM_CLOSE => push(PlatformEvent::CloseRequested { window }),
             WM_DESTROY => {
+                let _ = RevokeDragDrop(hwnd);
                 BY_HWND.with(|m| m.borrow_mut().remove(&(hwnd.0 as isize)));
                 push(PlatformEvent::WindowClosed { window });
             }

@@ -14,6 +14,8 @@
 #[cfg(windows)]
 mod dialog;
 #[cfg(windows)]
+mod drag;
+#[cfg(windows)]
 mod text;
 #[cfg(windows)]
 mod win;

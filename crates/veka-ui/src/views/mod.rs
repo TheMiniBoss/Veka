@@ -8,6 +8,7 @@ mod canvas;
 mod code;
 mod color_picker;
 mod controls;
+mod drag;
 mod effects;
 mod gestures;
 mod host;
@@ -40,6 +41,10 @@ pub use controls::{
     PickerPrim, PickerState, PickerStyle, Slider, SliderPrim, SliderState, Stepper, StepperPrim,
     StepperState, Toggle, TogglePrim, ToggleState, picker_element,
 };
+pub use drag::{
+    DragItem, DraggablePrim, DropDestinationPrim, DropEvent, FILE_KIND, HELP_DELAY, HelpPrim, Payload,
+    TEXT_KIND, help_rect,
+};
 pub use effects::{BackdropBlur, CompositingGroup, Glass, GlassGroup, GlassPrim, LiquidDistortion};
 pub use gestures::{
     ContentShapePrim, DragGesture, DragValue, GeometryChangePrim, Gesture, GesturePrim, GesturePriority,
@@ -55,7 +60,7 @@ pub use keyboard::{
 pub use lazy::{ForEach, IntoRows, LazyRows, LazyStack, LazyState, lazy_stack};
 pub use list::{
     IntoListPart, ListEnv, ListPart, ListPrim, ListRowPrim, ListSelection, ListState, ListStyle, OnDelete,
-    Section, SectionRows, list, list_parts_from_children,
+    OnMove, Section, SectionRows, list, list_parts_from_children,
 };
 pub use material::{AbstractWaves, Material, MaterialGroup, MaterialPrim};
 pub use menu::{

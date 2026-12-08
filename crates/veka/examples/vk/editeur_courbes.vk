@@ -1,0 +1,116 @@
+// A curve editor: `cargo run --example vk -- editeur_courbes`
+// Drag the handles, drag a point from the palette onto the grid, zoom with the wheel or a pinch,
+// reorder the points in the list. Rest the pointer on a control for its tooltip.
+
+view EditeurCourbes {
+    @State var points = [{ id: 1, x: 40.0, y: 160.0 }, { id: 2, x: 140.0, y: 60.0 }, { id: 3, x: 260.0, y: 180.0 }, { id: 4, x: 360.0, y: 80.0 }]
+    @State var prochain = 5
+    @State var choisi = -1
+    @State var zoom = 1.0
+    @State var zoomDebut = 1.0
+    @State var cible = false
+    @State var message = "Drop a point, a text or a file on the grid"
+
+    HStack(spacing: 16) {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Palette")
+                .font(.headline)
+            Text("● Point")
+                .padding(8)
+                .background(.Fill)
+                .draggable("point", kind: "veka/point")
+                .help("Drag onto the grid to add a point")
+            Text("Zoom \(Int(zoom * 100)) %")
+            Button("Reset zoom") {
+                zoom = 1.0
+                zoomDebut = 1.0
+            }
+            .help("Back to 100 %")
+            Button("Clear") {
+                points = []
+                choisi = -1
+            }
+            .help("Removes every point")
+            Text("Points")
+                .font(.headline)
+            List {
+                ForEach(points) { p in
+                    Text("#\(p.id)  \(Int(p.x)), \(Int(p.y))").id(p.id)
+                }
+            }
+            .onMove { ids, autre, apres in
+                let deplaces = points.filter { p in ids.contains(p.id) }
+                points = points.filter { p in !ids.contains(p.id) }.flatMap { p in p.id == autre ? (apres ? [p] + deplaces : deplaces + [p]) : [p] }
+            }
+            .frame(height: 180)
+            .help("Drag a row to change the order of the points")
+        }
+        .frame(width: 180)
+
+        VStack(alignment: .leading, spacing: 8) {
+            Canvas { ctx, size in
+                // The grid, every 40 points of the curve.
+                ForEach(0...Int(size.width / (40 * zoom))) { i in
+                    ctx.stroke(Path.line(from: [i * 40 * zoom, 0], to: [i * 40 * zoom, size.height]), .Separator, lineWidth: 1)
+                }
+                ForEach(0...Int(size.height / (40 * zoom))) { i in
+                    ctx.stroke(Path.line(from: [0, i * 40 * zoom], to: [size.width, i * 40 * zoom]), .Separator, lineWidth: 1)
+                }
+                // The curve through the points (Catmull-Rom, as Bézier segments), and its handles.
+                if points.count >= 2 {
+                    ForEach(0...(points.count - 2)) { i in
+                        let a = points[max(i - 1, 0)]
+                        let b = points[i]
+                        let c = points[i + 1]
+                        let d = points[min(i + 2, points.count - 1)]
+                        let c1 = [(b.x + (c.x - a.x) / 6) * zoom, (b.y + (c.y - a.y) / 6) * zoom]
+                        let c2 = [(c.x - (d.x - b.x) / 6) * zoom, (c.y - (d.y - b.y) / 6) * zoom]
+                        ctx.stroke(Path.curve(from: [b.x * zoom, b.y * zoom], control1: c1, control2: c2, to: [c.x * zoom, c.y * zoom]), .blue, lineWidth: 3, lineCap: .round)
+                        ctx.stroke(Path.line(from: [b.x * zoom, b.y * zoom], to: c1), .gray, lineWidth: 1, dash: [3, 3])
+                        ctx.stroke(Path.line(from: [c.x * zoom, c.y * zoom], to: c2), .gray, lineWidth: 1, dash: [3, 3])
+                        ctx.fill(Path.circle(x: c1[0], y: c1[1], radius: 3), .gray)
+                        ctx.fill(Path.circle(x: c2[0], y: c2[1], radius: 3), .gray)
+                    }
+                }
+                ForEach(points) { p in
+                    ctx.fill(Path.circle(x: p.x * zoom, y: p.y * zoom, radius: 7), p.id == choisi ? .orange : .blue)
+                    ctx.stroke(Path.circle(x: p.x * zoom, y: p.y * zoom, radius: 7), .white, lineWidth: 2)
+                }
+            }
+            .frame(minWidth: 320, maxWidth: .infinity, minHeight: 320, maxHeight: .infinity)
+            .background(cible ? .Selection : .Fill)
+            .gesture(DragGesture(minimumDistance: 0)
+                .onChanged { v in
+                    if choisi < 0 {
+                        let proches = points.filter { p in (p.x * zoom - v.startLocation.x) * (p.x * zoom - v.startLocation.x) + (p.y * zoom - v.startLocation.y) * (p.y * zoom - v.startLocation.y) < 144 }
+                        if !proches.isEmpty {
+                            choisi = proches.first.id
+                        }
+                    }
+                    if choisi >= 0 {
+                        points = points.map { p in p.id == choisi ? { id: p.id, x: v.location.x / zoom, y: v.location.y / zoom } : p }
+                    }
+                }
+                .onEnded { v in choisi = -1 })
+            .simultaneousGesture(MagnifyGesture()
+                .onChanged { m in zoom = min(4.0, max(0.25, zoomDebut * m.magnification)) }
+                .onEnded { m in zoomDebut = zoom })
+            .onScrollWheel { w in
+                zoom = min(4.0, max(0.25, zoom * (1 - w.delta.y / 200)))
+                zoomDebut = zoom
+            }
+            .dropDestination(for: ["veka/point", "text", "file"], isTargeted: $cible) { items, location in
+                if items[0] == "point" {
+                    points = points + [{ id: prochain, x: location.x / zoom, y: location.y / zoom }]
+                    prochain += 1
+                } else {
+                    message = "Dropped: \(items[0])"
+                }
+            }
+            .help("Drag a handle to move it; wheel or pinch to zoom")
+            Text(message)
+                .foregroundColor(.Gray)
+        }
+    }
+    .padding(16)
+}

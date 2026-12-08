@@ -18,10 +18,12 @@ use objc2::{
 use objc2_app_kit::{
     NSAppearance, NSAppearanceCustomization, NSAppearanceNameAqua, NSAppearanceNameDarkAqua, NSApplication,
     NSApplicationActivationPolicy, NSApplicationDelegate, NSApplicationTerminateReply, NSBackingStoreType,
-    NSColor, NSColorSpace, NSEvent, NSEventModifierFlags, NSEventPhase, NSEventType, NSMenu, NSMenuItem,
-    NSPasteboard, NSPasteboardTypeString, NSResponder, NSRunningApplication,
-    NSSystemColorsDidChangeNotification, NSTextInputClient, NSTrackingArea, NSTrackingAreaOptions, NSView,
-    NSWindow, NSWindowButton, NSWindowDelegate, NSWindowStyleMask, NSWindowTitleVisibility, NSWorkspace,
+    NSColor, NSColorSpace, NSDragOperation, NSDraggingContext, NSDraggingDestination, NSDraggingInfo,
+    NSDraggingItem, NSDraggingSession, NSDraggingSource, NSEvent, NSEventModifierFlags, NSEventPhase,
+    NSEventType, NSMenu, NSMenuItem, NSPasteboard, NSPasteboardTypeFileURL, NSPasteboardTypeString,
+    NSPasteboardWriting, NSResponder, NSRunningApplication, NSSystemColorsDidChangeNotification,
+    NSTextInputClient, NSTrackingArea, NSTrackingAreaOptions, NSView, NSWindow, NSWindowButton,
+    NSWindowDelegate, NSWindowStyleMask, NSWindowTitleVisibility, NSWorkspace,
     NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification,
 };
 use objc2_foundation::{
@@ -34,9 +36,9 @@ use raw_window_handle::{
     WindowHandle,
 };
 use veka_platform::{
-    Appearance, Chrome, Color, ColorScheme, Ime, Instant, Key, Modifiers, MouseButton, Platform, PlatformApp,
-    PlatformContext, PlatformError, PlatformEvent, PlatformWindow, Point, Rect, RegionKind, Result,
-    ScrollPhase, Size, Vector, WindowAction, WindowDesc, WindowId, WindowInfo, WindowRegion,
+    Appearance, Chrome, Color, ColorScheme, DragData, Ime, Instant, Key, Modifiers, MouseButton, Platform,
+    PlatformApp, PlatformContext, PlatformError, PlatformEvent, PlatformWindow, Point, Rect, RegionKind,
+    Result, ScrollPhase, Size, Vector, WindowAction, WindowDesc, WindowId, WindowInfo, WindowRegion,
 };
 
 /// Une ligne de molette, en points.
@@ -257,6 +259,59 @@ define_class!(
         #[unsafe(method(otherMouseUp:))]
         fn other_mouse_up(&self, event: &NSEvent) {
             self.button(event, other_button(event), false);
+        }
+    }
+
+    unsafe impl NSObjectProtocol for VekaView {}
+
+    // Drags of text and files from the other apps.
+    unsafe impl NSDraggingDestination for VekaView {
+        #[unsafe(method(draggingEntered:))]
+        fn dragging_entered(&self, sender: &ProtocolObject<dyn NSDraggingInfo>) -> NSDragOperation {
+            self.drag_over(sender)
+        }
+
+        #[unsafe(method(draggingUpdated:))]
+        fn dragging_updated(&self, sender: &ProtocolObject<dyn NSDraggingInfo>) -> NSDragOperation {
+            self.drag_over(sender)
+        }
+
+        #[unsafe(method(draggingExited:))]
+        fn dragging_exited(&self, _sender: Option<&ProtocolObject<dyn NSDraggingInfo>>) {
+            push(PlatformEvent::DragLeft { window: self.id() });
+            pump();
+        }
+
+        #[unsafe(method(prepareForDragOperation:))]
+        fn prepare_for_drag(&self, _sender: &ProtocolObject<dyn NSDraggingInfo>) -> bool {
+            true
+        }
+
+        #[unsafe(method(performDragOperation:))]
+        fn perform_drag(&self, sender: &ProtocolObject<dyn NSDraggingInfo>) -> bool {
+            DROP_ACCEPTED.with(|a| a.set(false));
+            push(PlatformEvent::Dropped {
+                window: self.id(),
+                position: self.drag_position(sender),
+                items: drag_items(&sender.draggingPasteboard()),
+            });
+            pump();
+            DROP_ACCEPTED.with(|a| a.get())
+        }
+    }
+
+    // A drag carried out of the window, to the other apps.
+    unsafe impl NSDraggingSource for VekaView {
+        #[unsafe(method(draggingSession:sourceOperationMaskForDraggingContext:))]
+        fn source_operation_mask(&self, _session: &NSDraggingSession, _context: NSDraggingContext) -> NSDragOperation {
+            NSDragOperation::Copy
+        }
+
+        #[unsafe(method(draggingSession:endedAtPoint:operation:))]
+        fn ended(&self, _session: &NSDraggingSession, _point: NSPoint, _operation: NSDragOperation) {
+            // The session took the button release: the press is over.
+            push(PlatformEvent::PointerLeft { window: self.id() });
+            pump();
         }
     }
 
@@ -508,7 +563,61 @@ impl VekaView {
             )
         };
         view.addTrackingArea(&area);
+        // SAFETY: AppKit's pasteboard types, constant strings.
+        let types = unsafe { [NSPasteboardTypeFileURL, NSPasteboardTypeString] };
+        view.registerForDraggedTypes(&NSArray::from_slice(&types));
         view
+    }
+
+    /// Where a drag from another app is, in the view.
+    fn drag_position(&self, sender: &ProtocolObject<dyn NSDraggingInfo>) -> Point {
+        let p = self.convertPoint_fromView(sender.draggingLocation(), None);
+        Point::new(p.x as f32, p.y as f32)
+    }
+
+    /// A drag from another app over the view: whether the app takes it there.
+    fn drag_over(&self, sender: &ProtocolObject<dyn NSDraggingInfo>) -> NSDragOperation {
+        DROP_ACCEPTED.with(|a| a.set(false));
+        push(PlatformEvent::DragOver {
+            window: self.id(),
+            position: self.drag_position(sender),
+            items: drag_items(&sender.draggingPasteboard()),
+        });
+        pump();
+        if DROP_ACCEPTED.with(|a| a.get()) {
+            NSDragOperation::Copy
+        } else {
+            NSDragOperation::None
+        }
+    }
+
+    /// Carries `items` out of the window, from the mouse event in progress.
+    fn start_drag(&self, items: &[DragData]) -> bool {
+        let mtm = self.mtm();
+        let Some(event) = NSApplication::sharedApplication(mtm).currentEvent() else {
+            return false;
+        };
+        let p = self.convertPoint_fromView(event.locationInWindow(), None);
+        let frame = NSRect::new(NSPoint::new(p.x - 16.0, p.y - 16.0), NSSize::new(32.0, 32.0));
+        let mut out = Vec::new();
+        for item in items {
+            let writer: Retained<ProtocolObject<dyn NSPasteboardWriting>> = match item {
+                DragData::Text(t) => ProtocolObject::from_retained(NSString::from_str(t)),
+                DragData::File(path) => ProtocolObject::from_retained(NSURL::fileURLWithPath(
+                    &NSString::from_str(&path.to_string_lossy()),
+                )),
+            };
+            let d = NSDraggingItem::initWithPasteboardWriter(NSDraggingItem::alloc(), &writer);
+            // SAFETY: no image: the system shows its own.
+            unsafe { d.setDraggingFrame_contents(frame, None) };
+            out.push(d);
+        }
+        if out.is_empty() {
+            return false;
+        }
+        let source = ProtocolObject::from_ref(self);
+        self.beginDraggingSessionWithItems_event_source(&NSArray::from_retained_slice(&out), &event, source);
+        true
     }
 
     fn id(&self) -> WindowId {
@@ -1148,6 +1257,10 @@ impl PlatformWindow for MacWindow {
         self.window.setAppearance(appearance.as_deref());
     }
 
+    fn start_drag(&self, items: Vec<DragData>) -> bool {
+        self.view.start_drag(&items)
+    }
+
     fn info(&self) -> WindowInfo {
         window_info(&self.window)
     }
@@ -1297,6 +1410,10 @@ impl PlatformContext for Ctx {
         APPEARANCE.with(|a| a.get())
     }
 
+    fn set_drop_accepted(&mut self, accepted: bool) {
+        DROP_ACCEPTED.with(|a| a.set(accepted));
+    }
+
     fn waker(&self) -> Option<veka_platform::Waker> {
         // SAFETY : la file principale existe toute la vie du processus ; `wake_on_main` n'utilise
         // pas le contexte.
@@ -1376,6 +1493,29 @@ fn refresh_appearance(mtm: MainThreadMarker) {
     if APPEARANCE.with(|a| a.replace(now)) != now {
         push(PlatformEvent::AppearanceChanged { appearance: now });
     }
+}
+
+/// The files, or else the text, of a drag from another app.
+fn drag_items(pb: &NSPasteboard) -> Vec<DragData> {
+    let mut out = Vec::new();
+    for item in pb.pasteboardItems().map(|a| a.to_vec()).unwrap_or_default() {
+        // SAFETY: AppKit's pasteboard type, a constant string.
+        let url = item.stringForType(unsafe { NSPasteboardTypeFileURL });
+        if let Some(path) = url.and_then(|u| NSURL::URLWithString(&u)).and_then(|u| u.path()) {
+            out.push(DragData::File(path.to_string().into()));
+        }
+    }
+    if out.is_empty()
+        && let Some(text) = pb.stringForType(unsafe { NSPasteboardTypeString })
+    {
+        out.push(DragData::Text(text.to_string()));
+    }
+    out
+}
+
+thread_local! {
+    /// What the app answered to the last `DragOver` or `Dropped`.
+    static DROP_ACCEPTED: Cell<bool> = const { Cell::new(false) };
 }
 
 fn push(event: PlatformEvent) {

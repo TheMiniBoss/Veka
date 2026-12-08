@@ -325,21 +325,124 @@ impl Primitive for ListRowPrim {
             }
         }
         cx.paint_children();
+        // Where a moved row will go.
+        if let Some(after) = cx.state::<RowState>().after {
+            let y = if after { body.max_y() - 1.0 } else { body.y() - 1.0 };
+            let line = Rect::new(body.x() + 4.0, y, body.width() - 8.0, 2.0);
+            let accent = env.color(&env.accent);
+            cx.list().fill(Shape::Capsule, line, accent);
+        }
     }
 
-    fn pointer(&self, _cx: &mut EventCx<'_>, event: PointerEvent) -> EventResult {
+    fn create_state(&self) -> Box<dyn Any> {
+        Box::<RowState>::default()
+    }
+
+    fn pointer(&self, cx: &mut EventCx<'_>, event: PointerEvent) -> EventResult {
         // Le clic est pris ici ; la `List` (qui a le focus) choisit les lignes.
+        let movable = cx.env().on_move.is_some();
+        let st = cx.state::<RowState>();
         match event {
-            PointerEvent::Down { .. } if self.kind == RowKind::Row => {
+            PointerEvent::Down { position } if self.kind == RowKind::Row => {
                 CLICKED.with(|c| c.set(Some(self.index)));
+                st.down = movable.then_some(position);
                 EventResult {
                     handled: true,
                     ..Default::default()
                 }
             }
+            // `.on_move`: past a few points, the row is dragged.
+            PointerEvent::Move { position, .. } => match st.down {
+                Some(d) if (position.x - d.x).hypot(position.y - d.y) >= 4.0 => {
+                    st.down = None;
+                    EventResult {
+                        handled: true,
+                        drag: Some(crate::views::Payload::new(LIST_ROW_KIND, key_bytes(&self.key))),
+                        ..Default::default()
+                    }
+                }
+                _ => EventResult::default(),
+            },
+            PointerEvent::Up { .. } => {
+                st.down = None;
+                EventResult::default()
+            }
             _ => EventResult::default(),
         }
     }
+
+    fn accepts_drop(&self, cx: &EventCx<'_>, payload: &crate::views::Payload) -> bool {
+        self.kind == RowKind::Row
+            && cx.env().on_move.is_some()
+            && payload.items.iter().any(|i| &*i.kind == LIST_ROW_KIND)
+    }
+
+    fn drop_event(
+        &self,
+        cx: &mut EventCx<'_>,
+        event: crate::views::DropEvent,
+        payload: &crate::views::Payload,
+    ) -> EventResult {
+        use crate::views::DropEvent;
+        let rect = cx.rect();
+        let on_move = cx.env().on_move.clone();
+        let st = cx.state::<RowState>();
+        let edge = |p: veka_foundation::Point| p.y >= rect.y() + rect.height() * 0.5;
+        let mut r = EventResult {
+            handled: true,
+            repaint: true,
+            ..Default::default()
+        };
+        match event {
+            DropEvent::Over(p) => st.after = Some(edge(p)),
+            DropEvent::Exited => st.after = None,
+            DropEvent::Dropped(p) => {
+                st.after = None;
+                let moved: Vec<Key> = payload
+                    .items
+                    .iter()
+                    .filter(|i| &*i.kind == LIST_ROW_KIND)
+                    .filter_map(|i| key_of_bytes(&i.data))
+                    .filter(|k| *k != self.key)
+                    .collect();
+                if let Some(f) = on_move
+                    && !moved.is_empty()
+                {
+                    let (target, after) = (self.key.clone(), edge(p));
+                    r.action = Some(crate::element::Action::new(move || {
+                        (f.0)(moved.clone(), target.clone(), after)
+                    }));
+                }
+            }
+        }
+        r
+    }
+}
+
+/// The kind of a list row being moved (`.on_move`).
+const LIST_ROW_KIND: &str = "veka/list-row";
+
+fn key_bytes(k: &Key) -> Vec<u8> {
+    match k {
+        Key::Int(i) => format!("i{i}").into_bytes(),
+        Key::Str(s) => format!("s{s}").into_bytes(),
+    }
+}
+
+fn key_of_bytes(b: &[u8]) -> Option<Key> {
+    let s = std::str::from_utf8(b).ok()?;
+    match s.split_at_checked(1)? {
+        ("i", n) => n.parse().ok().map(Key::Int),
+        ("s", t) => Some(Key::Str(Rc::from(t))),
+        _ => None,
+    }
+}
+
+/// A row's press (to drag it) and the drop indicator over it: above (`false`) or below (`true`).
+#[derive(Default)]
+pub struct RowState {
+    down: Option<veka_foundation::Point>,
+    after: Option<bool>,
 }
 
 thread_local! {
@@ -563,11 +666,30 @@ impl std::fmt::Debug for OnDelete {
     }
 }
 
-/// Le primitive de `.list_style` et `.on_delete`.
+/// `.on_move`: called with the rows moved, the row they were dropped on, and `true` if they go after
+/// it (before it otherwise).
+#[derive(Clone)]
+#[allow(clippy::type_complexity)]
+pub struct OnMove(pub Rc<dyn Fn(Vec<Key>, Key, bool)>);
+
+impl PartialEq for OnMove {
+    fn eq(&self, other: &Self) -> bool {
+        Rc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+impl std::fmt::Debug for OnMove {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("OnMove")
+    }
+}
+
+/// Le primitive de `.list_style`, `.on_delete` et `.on_move`.
 #[derive(Clone, Debug, PartialEq)]
 pub enum ListEnv {
     Style(ListStyle),
     OnDelete(OnDelete),
+    OnMove(OnMove),
 }
 
 impl Primitive for ListEnv {
@@ -575,6 +697,7 @@ impl Primitive for ListEnv {
         match self {
             ListEnv::Style(_) => "listStyle",
             ListEnv::OnDelete(_) => "onDelete",
+            ListEnv::OnMove(_) => "onMove",
         }
     }
 
@@ -582,6 +705,7 @@ impl Primitive for ListEnv {
         match self {
             ListEnv::Style(s) => env.list_style = *s,
             ListEnv::OnDelete(f) => env.on_delete = Some(f.clone()),
+            ListEnv::OnMove(f) => env.on_move = Some(f.clone()),
         }
         true
     }
@@ -597,6 +721,13 @@ impl Element {
     /// comme `.onDelete` de SwiftUI.
     pub fn on_delete(self, f: impl Fn(Vec<Key>) + 'static) -> Element {
         self.wrap(ListEnv::OnDelete(OnDelete(Rc::new(f))))
+    }
+
+    /// The rows of the lists in the subtree can be dragged to another place: `f(moved, target, after)`
+    /// gets the identities of the rows moved, the row they were dropped on, and `true` when they go after
+    /// it. Like `.onMove` of SwiftUI, with identities.
+    pub fn on_move(self, f: impl Fn(Vec<Key>, Key, bool) + 'static) -> Element {
+        self.wrap(ListEnv::OnMove(OnMove(Rc::new(f))))
     }
 }
 

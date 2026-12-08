@@ -20,6 +20,10 @@ use crate::tree::{self, NodeId, Tree};
 #[path = "surface_gestures.rs"]
 mod gestures;
 
+#[path = "surface_drag.rs"]
+mod drag;
+pub use drag::ExternalDrag;
+
 /// Bouton de souris.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PointerButton {
@@ -166,6 +170,11 @@ pub struct Surface {
     gestures: gestures::Gestures,
     /// The gesture that recognized the press during the last event ([`EventResult::claim`]).
     claimed_by: Option<NodeId>,
+    /// The drag in progress, and one that left the window for the platform to carry on.
+    drag: Option<drag::DragSession>,
+    external_out: Option<crate::views::Payload>,
+    /// The tooltip.
+    help: drag::Help,
 }
 
 impl std::fmt::Debug for Surface {
@@ -219,6 +228,9 @@ impl Surface {
             zone_rects: Default::default(),
             gestures: Default::default(),
             claimed_by: None,
+            drag: None,
+            external_out: None,
+            help: Default::default(),
             modifiers: veka_foundation::Modifiers::NONE,
         }
     }
@@ -398,6 +410,7 @@ impl Surface {
             || crate::timeline::has_playing(self.id)
             || !self.moving.is_empty()
             || self.list.waves.animated
+            || self.help_pending()
     }
 
     /// Comme [`frame`](Self::frame), à l'heure `now` (celle de la plateforme) : les animations
@@ -472,6 +485,7 @@ impl Surface {
         }
         self.scroll_frame(now);
         self.needs_layout |= std::mem::take(&mut self.tree.relayout);
+        self.help_tick();
         if self.needs_paint {
             self.list.clear();
             tree::paint(&self.tree, &mut self.list, self.root);
@@ -479,6 +493,8 @@ impl Surface {
             for o in self.open_overlays() {
                 tree::paint_overlay(&self.tree, &mut self.list, o);
             }
+            self.paint_drag();
+            self.paint_help();
             self.needs_paint = false;
         }
         self.list.pointer = self.pointer;
@@ -731,6 +747,9 @@ impl Surface {
             InputEvent::PointerMoved { position } => {
                 if self.captured.is_some() || !self.gestures.followers.is_empty() {
                     self.follow(position, false, &mut actions);
+                    if self.drag.is_some() {
+                        self.drag_moved(position, &mut actions);
+                    }
                 } else {
                     let hit = self.hit_test(position);
                     if hit != self.hovered {
@@ -808,6 +827,7 @@ impl Surface {
                 if pressed {
                     let inside = first.is_some_and(|c| self.inside(c, position));
                     self.follow(position, true, &mut actions);
+                    self.drag_released(position, &mut actions);
                     if !inside {
                         // Relâché ailleurs : ce qui est sous le pointeur devient survolé.
                         self.hovered = self.hit_test(position);
@@ -870,6 +890,15 @@ impl Surface {
             InputEvent::PointerMoved { .. } | InputEvent::PointerLeft | InputEvent::PointerUp { .. }
         ) {
             self.update_hover(&mut actions);
+        }
+        match event {
+            InputEvent::PointerMoved { .. } | InputEvent::PointerLeft | InputEvent::PointerUp { .. } => {
+                self.update_help(false)
+            }
+            InputEvent::PointerDown { .. }
+            | InputEvent::Key { pressed: true, .. }
+            | InputEvent::Scroll { .. } => self.update_help(true),
+            _ => {}
         }
         // Les actions tournent quand plus rien n'est emprunté : elles peuvent modifier l'état.
         for a in actions {
@@ -1016,6 +1045,9 @@ impl Surface {
         actions.extend(r.action);
         if r.claim {
             self.claimed_by = Some(id);
+        }
+        if let Some(p) = r.drag {
+            self.start_drag(id, p);
         }
         if let Some(m) = r.message {
             self.send_message(self.tree.nodes[id].parent, &*m, actions);

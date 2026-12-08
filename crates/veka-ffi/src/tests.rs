@@ -1748,3 +1748,101 @@ mod gestes_en_c {
         }
     }
 }
+
+mod glisser_deposer_en_c {
+    use std::cell::RefCell;
+    use std::ffi::{CStr, c_void};
+
+    use veka_ui::{ExternalDrag, InputEvent, Point, PointerButton, Size, Surface};
+
+    use super::super::*;
+
+    thread_local! {
+        static LOG: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
+    }
+
+    fn log(s: String) {
+        LOG.with(|l| l.borrow_mut().push(s));
+    }
+
+    unsafe extern "C" fn depose(
+        _cx: *mut VekaContext,
+        items: *const VekaDragItem,
+        count: usize,
+        x: f32,
+        y: f32,
+        _u: *mut c_void,
+    ) {
+        let items = unsafe { std::slice::from_raw_parts(items, count) };
+        for i in items {
+            let kind = unsafe { CStr::from_ptr(i.kind) }.to_str().unwrap();
+            let data = unsafe { std::slice::from_raw_parts(i.data, i.len) };
+            log(format!(
+                "drop {kind} {} at {x} {y}",
+                String::from_utf8_lossy(data)
+            ));
+        }
+    }
+
+    unsafe extern "C" fn vise(_cx: *mut VekaContext, on: bool, _u: *mut c_void) {
+        log(format!("targeted {on}"));
+    }
+
+    #[test]
+    fn glisser_deposer_en_c() {
+        unsafe {
+            let data = b"p1";
+            let source = veka_draggable(
+                veka_frame(veka_rectangle(), 60.0, 60.0),
+                c"point".as_ptr(),
+                data.as_ptr(),
+                data.len(),
+            );
+            let kinds = [c"point".as_ptr(), c"file".as_ptr()];
+            let dest = veka_drop_destination(
+                veka_frame(veka_rectangle(), 60.0, 60.0),
+                kinds.as_ptr(),
+                kinds.len(),
+                Some(depose),
+                Some(vise),
+                std::ptr::null_mut(),
+            );
+            let dest = veka_help(dest, c"Depose ici".as_ptr());
+            let row = [source, dest];
+            let e = veka_hstack(40.0, row.as_ptr(), row.len());
+            let mut s = Surface::new(take(e).unwrap());
+            s.resize(Size::new(300.0, 100.0), 1.0);
+            s.frame();
+            let src = s.rects_of("draggable")[0].center();
+            let dst = s.rects_of("dropDestination")[0];
+            let ev = |s: &mut Surface, kind: u8, x: f32, y: f32| {
+                let position = Point::new(x, y);
+                let button = PointerButton::Primary;
+                s.handle(match kind {
+                    0 => InputEvent::PointerMoved { position },
+                    1 => InputEvent::PointerDown { position, button },
+                    _ => InputEvent::PointerUp { position, button },
+                });
+                s.frame();
+            };
+            ev(&mut s, 1, src.x, src.y);
+            ev(&mut s, 0, src.x + 10.0, src.y);
+            ev(&mut s, 0, dst.x() + 3.0, dst.y() + 4.0);
+            ev(&mut s, 2, dst.x() + 3.0, dst.y() + 4.0);
+            assert!(s.external_drag(ExternalDrag::Dropped {
+                position: Point::new(dst.x() + 1.0, dst.y() + 2.0),
+                payload: veka_ui::views::Payload::files(["/tmp/a.png"]),
+            }));
+            let l = LOG.with(|l| l.borrow().clone());
+            assert_eq!(
+                l,
+                [
+                    "targeted true",
+                    "targeted false",
+                    "drop point p1 at 3 4",
+                    "drop file /tmp/a.png at 1 2"
+                ]
+            );
+        }
+    }
+}

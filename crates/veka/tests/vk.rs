@@ -1189,3 +1189,95 @@ fn le_canvas_suit_la_largeur_de_la_fenetre() {
     let large = s.rects_of("Canvas")[0].width();
     assert!(large > etroit + 300.0, "{etroit} {large}");
 }
+
+fn press(s: &mut Surface, kind: &str, p: Point) {
+    let button = PointerButton::Primary;
+    s.handle(match kind {
+        "down" => InputEvent::PointerDown { position: p, button },
+        "up" => InputEvent::PointerUp { position: p, button },
+        _ => InputEvent::PointerMoved { position: p },
+    });
+    s.frame();
+}
+
+#[path = "../examples/editeur_courbes.rs"]
+#[allow(dead_code)]
+mod editeur_courbes_rs;
+
+/// The curve editor: a handle, a point from the palette, a file, a row moved, the wheel. Gives the texts.
+fn essai_editeur(mut s: Surface) -> Vec<String> {
+    s.resize(Size::new(900.0, 600.0), 1.0);
+    s.frame();
+    assert!(Program::take_runtime_error().is_none());
+    let canvas = s.rects_of("Canvas")[0];
+    let fills = |s: &mut Surface| {
+        s.frame()
+            .commands
+            .iter()
+            .filter(|c| matches!(c, veka_graphics::DrawCommand::FillPath { .. }))
+            .count()
+    };
+    let avant = fills(&mut s);
+    // A handle follows the pointer: point #1 at (40, 160).
+    let h = Point::new(canvas.x() + 40.0, canvas.y() + 160.0);
+    press(&mut s, "move", h);
+    press(&mut s, "down", h);
+    press(&mut s, "move", Point::new(h.x + 20.0, h.y + 10.0));
+    press(&mut s, "up", Point::new(h.x + 20.0, h.y + 10.0));
+    assert!(
+        s.texts().iter().any(|t| t.contains("#1  60, 170")),
+        "{:?}",
+        s.texts()
+    );
+    // A point from the palette, dropped on the grid.
+    let src = s.rects_of("draggable")[0].center();
+    let to = Point::new(canvas.x() + 200.0, canvas.y() + 250.0);
+    press(&mut s, "down", src);
+    press(&mut s, "move", Point::new(src.x + 10.0, src.y));
+    press(&mut s, "move", to);
+    press(&mut s, "up", to);
+    assert!(
+        s.texts().iter().any(|t| t.contains("#5  200, 250")),
+        "{:?}",
+        s.texts()
+    );
+    assert!(fills(&mut s) > avant);
+    // A file from another app.
+    assert!(s.external_drag(veka::ui::ExternalDrag::Dropped {
+        position: to,
+        payload: veka::ui::views::Payload::files(["/tmp/courbe.txt"]),
+    }));
+    s.frame();
+    assert!(
+        s.texts().iter().any(|t| t == "Dropped: /tmp/courbe.txt"),
+        "{:?}",
+        s.texts()
+    );
+    // The first row goes after the last.
+    let rows = s.rects_of("ListRow");
+    let (a, z) = (rows[0].center(), rows[rows.len() - 1]);
+    press(&mut s, "down", a);
+    press(&mut s, "move", Point::new(a.x, a.y + 10.0));
+    press(&mut s, "move", Point::new(a.x, z.max_y() - 3.0));
+    press(&mut s, "up", Point::new(a.x, z.max_y() - 3.0));
+    let rows: Vec<_> = s.texts().into_iter().filter(|t| t.starts_with('#')).collect();
+    assert!(rows.last().is_some_and(|t| t.starts_with("#1 ")), "{rows:?}");
+    // The wheel zooms.
+    s.handle(InputEvent::Scroll {
+        position: to,
+        delta: veka_foundation::Vector::new(0.0, -100.0),
+        phase: veka_foundation::ScrollPhase::Wheel,
+    });
+    s.frame();
+    assert!(s.texts().iter().any(|t| t == "Zoom 150 %"), "{:?}", s.texts());
+    s.texts()
+}
+
+#[test]
+fn editeur_de_courbes_en_vk_et_en_rust() {
+    let p = program(include_str!("../examples/vk/editeur_courbes.vk"));
+    let vk = essai_editeur(Surface::new(p.view("EditeurCourbes")));
+    assert!(Program::take_runtime_error().is_none());
+    let rs = essai_editeur(Surface::new(component(editeur_courbes_rs::vue)));
+    assert_eq!(vk, rs);
+}
