@@ -48,7 +48,7 @@ pub use primitive::{
     ScrollResult, TextInput, TickResult,
 };
 pub use state::{State, with_animation};
-pub use surface::{InputEvent, PointerButton, Surface};
+pub use surface::{ExternalDrag, InputEvent, PointerButton, Surface};
 pub use timeline::TimelineState;
 pub use veka_anima as anima;
 pub use veka_anima::{Animation, Curve, Edge, Keyframe, Repeat, Timeline, Transition, TransitionEffect};

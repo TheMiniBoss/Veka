@@ -1,0 +1,336 @@
+//! Drag and drop and tooltips in [`Surface`].
+
+use veka_foundation::{Point, Rect, Size, Transform2D};
+use veka_graphics::{CornerRadii, DrawCommand, Shape};
+
+use super::Surface;
+use crate::primitive::EventCx;
+use crate::tree::{NodeId, Tree};
+use crate::views::{DropEvent, HELP_DELAY, HelpPrim, NoHitTestingPrim, Payload};
+
+/// A drag in progress.
+pub(crate) struct DragSession {
+    pub(crate) payload: Payload,
+    /// The view dragged (`None`: from another app).
+    source: Option<NodeId>,
+    /// Where the drag started, and where the pointer is.
+    start: Point,
+    at: Point,
+    /// The drop destination under the pointer that takes the payload.
+    target: Option<NodeId>,
+}
+
+/// A tooltip: the `.help` view under the pointer, since when the pointer rests on it, and whether it shows.
+#[derive(Default)]
+pub(crate) struct Help {
+    node: Option<NodeId>,
+    since: f64,
+    shown: bool,
+    /// A press hid it: not again until the pointer leaves the view.
+    suppressed: bool,
+}
+
+/// What a drag from another app did.
+#[derive(Clone, Debug, PartialEq)]
+pub enum ExternalDrag {
+    /// Came over the window with these items, or moved over it.
+    Over { position: Point, payload: Payload },
+    /// Left the window, or was cancelled.
+    Exited,
+    /// Dropped at `position`.
+    Dropped { position: Point, payload: Payload },
+}
+
+fn downcast<T: 'static>(tree: &Tree, id: NodeId) -> Option<&T> {
+    (tree.nodes[id].prim.as_ref() as &dyn std::any::Any).downcast_ref::<T>()
+}
+
+impl Surface {
+    /// The views under `p`, deepest first (outside what does not take the pointer).
+    fn under(&self, p: Point) -> Vec<NodeId> {
+        fn walk(tree: &Tree, id: NodeId, p: Point, out: &mut Vec<NodeId>) -> bool {
+            let node = &tree.nodes[id];
+            if !node.rect.contains(p) || downcast::<NoHitTestingPrim>(tree, id).is_some() {
+                return false;
+            }
+            out.push(id);
+            for c in tree.live_children(id).into_iter().rev() {
+                let mark = out.len();
+                if walk(tree, c, p, out) {
+                    return true;
+                }
+                out.truncate(mark);
+            }
+            true
+        }
+        let mut out = Vec::new();
+        walk(&self.tree, self.root, p, &mut out);
+        out.reverse();
+        out
+    }
+
+    fn event_cx<R>(&mut self, id: NodeId, f: impl FnOnce(&dyn crate::primitive::Primitive, &mut EventCx<'_>) -> R) -> R {
+        let focused = self.tree.focused == Some(id);
+        let node = &mut self.tree.nodes[id];
+        let prim = node.prim.clone();
+        let env = node.env.clone();
+        let mut cx = EventCx {
+            state: node.state.as_mut(),
+            rect: node.rect,
+            text: &mut self.text,
+            focused,
+            env: &env,
+            now: self.now,
+            modifiers: self.modifiers,
+        };
+        f(prim.as_ref(), &mut cx)
+    }
+
+    /// The drop destination under `p` that takes `payload`.
+    fn drop_target(&mut self, p: Point, payload: &Payload) -> Option<NodeId> {
+        for id in self.under(p) {
+            if self.event_cx(id, |prim, cx| prim.accepts_drop(cx, payload)) {
+                return Some(id);
+            }
+        }
+        None
+    }
+
+    fn send_drop(&mut self, id: NodeId, event: DropEvent, payload: &Payload, actions: &mut Vec<crate::Action>) {
+        if !self.tree.nodes.contains_key(id) {
+            return;
+        }
+        let r = self.event_cx(id, |prim, cx| prim.drop_event(cx, event, payload));
+        self.apply(id, r, actions);
+    }
+
+    /// `source` started dragging `payload` (its `EventResult::drag`).
+    pub(super) fn start_drag(&mut self, source: NodeId, payload: Payload) {
+        let at = self.pointer.unwrap_or_default();
+        self.hide_help();
+        self.drag = Some(DragSession {
+            payload,
+            source: Some(source),
+            start: at,
+            at,
+            target: None,
+        });
+        self.needs_paint = true;
+    }
+
+    /// The pointer moved during a drag: the destination under it, or out of the window.
+    pub(super) fn drag_moved(&mut self, p: Point, actions: &mut Vec<crate::Action>) {
+        let Some(payload) = self.drag.as_ref().map(|d| d.payload.clone()) else {
+            return;
+        };
+        let inside = Rect::from_origin_size(Point::ZERO, self.size).contains(p);
+        if !inside && self.drag.as_ref().is_some_and(|d| d.source.is_some()) {
+            // Out of the window: the system carries the text and files on (to another app).
+            self.end_drag(actions);
+            let out = Payload {
+                items: payload
+                    .items
+                    .iter()
+                    .filter(|i| matches!(&*i.kind, crate::views::TEXT_KIND | crate::views::FILE_KIND))
+                    .cloned()
+                    .collect(),
+            };
+            if !out.items.is_empty() {
+                self.external_out = Some(out);
+            }
+            self.captured = None;
+            self.gestures.followers.clear();
+            return;
+        }
+        let target = self.drop_target(p, &payload);
+        let before = self.drag.as_ref().and_then(|d| d.target);
+        if before != target
+            && let Some(b) = before
+        {
+            self.send_drop(b, DropEvent::Exited, &payload, actions);
+        }
+        if let Some(t) = target {
+            self.send_drop(t, DropEvent::Over(p), &payload, actions);
+        }
+        if let Some(d) = &mut self.drag {
+            d.at = p;
+            d.target = target;
+        }
+        self.needs_paint = true;
+    }
+
+    /// The pointer was released: dropped on the destination under it, if any.
+    pub(super) fn drag_released(&mut self, p: Point, actions: &mut Vec<crate::Action>) {
+        let Some(d) = self.drag.take() else { return };
+        let target = self.drop_target(p, &d.payload);
+        if let Some(b) = d.target.filter(|b| Some(*b) != target) {
+            self.send_drop(b, DropEvent::Exited, &d.payload, actions);
+        }
+        if let Some(t) = target {
+            self.send_drop(t, DropEvent::Dropped(p), &d.payload, actions);
+        }
+        self.needs_paint = true;
+    }
+
+    /// Stops the drag in progress without dropping.
+    fn end_drag(&mut self, actions: &mut Vec<crate::Action>) {
+        if let Some(d) = self.drag.take()
+            && let Some(t) = d.target
+        {
+            self.send_drop(t, DropEvent::Exited, &d.payload, actions);
+        }
+        self.needs_paint = true;
+    }
+
+    /// A drag that left the window with text or files: the platform carries it to other apps (taken
+    /// once).
+    pub fn take_external_drag(&mut self) -> Option<Payload> {
+        self.external_out.take()
+    }
+
+    /// A drag from another app over the window. Returns `true` if a view takes it there (the platform
+    /// shows a copy cursor).
+    pub fn external_drag(&mut self, event: ExternalDrag) -> bool {
+        if self.needs_layout || crate::state::has_dirty(self.id) {
+            self.frame();
+        }
+        let mut actions = Vec::new();
+        let taken = match event {
+            ExternalDrag::Over { position, payload } => {
+                if self.drag.as_ref().is_none_or(|d| d.source.is_some()) {
+                    self.end_drag(&mut actions);
+                    self.drag = Some(DragSession {
+                        payload,
+                        source: None,
+                        start: position,
+                        at: position,
+                        target: None,
+                    });
+                }
+                self.drag_moved(position, &mut actions);
+                self.drag.as_ref().is_some_and(|d| d.target.is_some())
+            }
+            ExternalDrag::Exited => {
+                self.end_drag(&mut actions);
+                false
+            }
+            ExternalDrag::Dropped { position, payload } => {
+                match &mut self.drag {
+                    Some(d) => d.payload = payload,
+                    None => {
+                        self.drag = Some(DragSession {
+                            payload,
+                            source: None,
+                            start: position,
+                            at: position,
+                            target: None,
+                        })
+                    }
+                }
+                let taken = {
+                    let payload = self.drag.as_ref().map(|d| d.payload.clone()).unwrap_or_default();
+                    self.drop_target(position, &payload).is_some()
+                };
+                self.drag_released(position, &mut actions);
+                taken
+            }
+        };
+        for a in actions {
+            a.call();
+        }
+        taken
+    }
+
+    /// The dragged view, in transparency under the pointer.
+    pub(super) fn paint_drag(&mut self) {
+        let Some(d) = &self.drag else { return };
+        let Some(source) = d.source.filter(|s| self.tree.nodes.contains_key(*s)) else {
+            return;
+        };
+        let (dx, dy) = (d.at.x - d.start.x, d.at.y - d.start.y);
+        self.list
+            .push(DrawCommand::PushTransform(Transform2D::translation(dx, dy)));
+        self.list.push(DrawCommand::PushLayer { opacity: 0.6 });
+        crate::tree::paint(&self.tree, &mut self.list, source);
+        self.list.push(DrawCommand::PopLayer);
+        self.list.push(DrawCommand::PopTransform);
+    }
+
+    // --- Tooltips ------------------------------------------------------------------------------------
+
+    /// The pointer moved, or a button was pressed: the tooltip waits again, hides, or changes view.
+    pub(super) fn update_help(&mut self, pressed: bool) {
+        let node = match self.pointer {
+            Some(p) if self.drag.is_none() => self
+                .under(p)
+                .into_iter()
+                .find(|&id| downcast::<HelpPrim>(&self.tree, id).is_some()),
+            _ => None,
+        };
+        if node != self.help.node {
+            let shown = self.help.shown;
+            self.help = super::drag::Help {
+                node,
+                since: self.now,
+                ..Default::default()
+            };
+            if shown {
+                self.needs_paint = true;
+            }
+        } else if pressed {
+            self.hide_help();
+            self.help.suppressed = true;
+        } else if !self.help.shown {
+            // It shows after the pointer rests.
+            self.help.since = self.now;
+        }
+    }
+
+    fn hide_help(&mut self) {
+        if self.help.shown {
+            self.needs_paint = true;
+        }
+        self.help.shown = false;
+    }
+
+    /// A tooltip waits to show.
+    pub(super) fn help_pending(&self) -> bool {
+        self.help.node.is_some() && !self.help.shown && !self.help.suppressed && self.captured.is_none()
+    }
+
+    /// Shows the tooltip once the pointer rested long enough.
+    pub(super) fn help_tick(&mut self) {
+        if self.help_pending()
+            && self.now - self.help.since >= HELP_DELAY
+            && self.help.node.is_some_and(|n| self.tree.nodes.contains_key(n))
+        {
+            self.help.shown = true;
+            self.needs_paint = true;
+        }
+    }
+
+    /// The tooltip, over everything.
+    pub(super) fn paint_help(&mut self) {
+        let (Some(node), true, Some(p)) = (self.help.node, self.help.shown, self.pointer) else {
+            return;
+        };
+        let Some(help) = self.tree.nodes.get(node).and_then(|_| downcast::<HelpPrim>(&self.tree, node)) else {
+            return;
+        };
+        let text = help.text.clone();
+        let env = self.tree.nodes[node].env.clone();
+        let mut style = env.text_style();
+        style.size = 12.0;
+        style.color = env.color(&veka_colora::Paint::from(veka_colora::Token::Foreground));
+        let layout = self.text.layout(&text, &style, Some(280.0));
+        let pad = (8.0, 5.0);
+        let size = Size::new(layout.size.width + 2.0 * pad.0, layout.size.height + 2.0 * pad.1);
+        let rect = crate::views::help_rect(p, size, Rect::from_origin_size(Point::ZERO, self.size));
+        let shape = Shape::RoundedRectangle(CornerRadii::all(6.0));
+        let bg = env.color(&veka_colora::Paint::from(veka_colora::Token::WindowBackground));
+        let line = env.color(&veka_colora::Paint::from(veka_colora::Token::Separator));
+        self.list.fill(shape, rect, bg);
+        self.list.stroke(shape, rect, line, 1.0);
+        layout.draw(&mut self.list, Point::new(rect.x() + pad.0, rect.y() + pad.1));
+    }
+}

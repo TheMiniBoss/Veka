@@ -105,6 +105,21 @@ pub trait Primitive: Any {
     /// Another gesture claimed the press this one was following: forget it.
     fn cancel_pointer(&self, _cx: &mut EventCx<'_>) {}
 
+    /// A drop destination: does it take `payload`?
+    fn accepts_drop(&self, _cx: &EventCx<'_>, _payload: &crate::views::Payload) -> bool {
+        false
+    }
+
+    /// A drag it accepts is over it, left, or dropped on it.
+    fn drop_event(
+        &self,
+        _cx: &mut EventCx<'_>,
+        _event: crate::views::DropEvent,
+        _payload: &crate::views::Payload,
+    ) -> EventResult {
+        EventResult::default()
+    }
+
     /// Si `false`, les enfants ne reçoivent jamais le pointeur : ce primitive le prend pour eux
     /// (un bouton de fenêtre qui contient une icône, par exemple).
     fn hit_children(&self) -> bool {
@@ -514,6 +529,9 @@ pub struct EventResult {
     /// A gesture recognized the press: the other gestures following it are cancelled (see
     /// [`Primitive::gesture_priority`]).
     pub claim: bool,
+    /// Starts dragging these items (`.draggable`): Veka moves them with the pointer to a drop
+    /// destination, or out of the window.
+    pub drag: Option<crate::views::Payload>,
 }
 
 /// Un défilement reçu par un primitive (étape 10). `delta` en points, `y` positif vers le bas du contenu.
