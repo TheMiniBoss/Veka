@@ -48,8 +48,8 @@ pub use controls::{
     StepperState, Toggle, TogglePrim, ToggleState, picker_element,
 };
 pub use drag::{
-    DragItem, DraggablePrim, DropAccepts, DropAcceptsPrim, DropDestinationPrim, DropEvent, FILE_KIND,
-    HELP_DELAY, HelpContent, HelpPrim, Payload, TEXT_KIND, help_rect,
+    DragItem, DraggablePrim, DropAccepts, DropAcceptsPrim, DropDestinationPrim, DropEvent, DropHint,
+    DropHintFn, DropHintPrim, FILE_KIND, HELP_DELAY, HelpContent, HelpPrim, Payload, TEXT_KIND, help_rect,
 };
 pub use effects::{BackdropBlur, CompositingGroup, Glass, GlassGroup, GlassPrim, LiquidDistortion};
 pub use gestures::{

@@ -263,6 +263,8 @@ pub struct Environment {
     pub on_move: Option<crate::views::OnMove>,
     /// `.drop_accepts`: the drop destinations inside look at a drag before taking it.
     pub drop_accepts: Option<crate::views::DropAccepts>,
+    /// `.drop_hint`: the label of the drop destinations inside, next to the pointer.
+    pub drop_hint: Option<crate::views::DropHintFn>,
 }
 
 /// Qualité des effets qui lisent l'arrière-plan (flou, verre).
@@ -328,6 +330,7 @@ impl Default for Environment {
             on_delete: None,
             on_move: None,
             drop_accepts: None,
+            drop_hint: None,
         }
     }
 }

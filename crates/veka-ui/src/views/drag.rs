@@ -232,6 +232,9 @@ impl Primitive for DropDestinationPrim {
         if items.is_empty() {
             return false;
         }
+        if let Some(DropHint::Refused(_)) = self.drop_hint(cx, payload, at) {
+            return false;
+        }
         match &cx.env().drop_accepts {
             Some(f) => {
                 let rect = cx.rect();
@@ -239,6 +242,16 @@ impl Primitive for DropDestinationPrim {
             }
             None => true,
         }
+    }
+
+    fn drop_hint(&self, cx: &EventCx<'_>, payload: &Payload, at: Point) -> Option<DropHint> {
+        let f = cx.env().drop_hint.clone()?;
+        let items = payload.of_kinds(&self.kinds);
+        if items.is_empty() {
+            return None;
+        }
+        let rect = cx.rect();
+        (f.0)(&items, Point::new(at.x - rect.x(), at.y - rect.y()))
     }
 
     fn drop_event(&self, cx: &mut EventCx<'_>, event: DropEvent, payload: &Payload) -> EventResult {
@@ -317,6 +330,49 @@ impl Primitive for DropAcceptsPrim {
 
     fn update_env(&self, env: &mut crate::env::Environment) -> bool {
         env.drop_accepts = Some(self.0.clone());
+        true
+    }
+}
+
+// --- `.drop_hint` ----------------------------------------------------------------------------------
+
+/// What a drop destination says next to the pointer while a drag is over it.
+#[derive(Clone, Debug, PartialEq)]
+pub enum DropHint {
+    /// It takes the drag, and says what the drop will do ("Attach Lamp to Room").
+    Label(String),
+    /// It refuses the drag there, and says why (in red; no highlight, no drop).
+    Refused(String),
+}
+
+/// `.drop_hint(f)`: `f(items, location)` gives the label of the drop destinations inside.
+#[derive(Clone)]
+#[allow(clippy::type_complexity)]
+pub struct DropHintFn(pub Rc<dyn Fn(&[DragItem], Point) -> Option<DropHint>>);
+
+impl PartialEq for DropHintFn {
+    fn eq(&self, other: &Self) -> bool {
+        Rc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+impl std::fmt::Debug for DropHintFn {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("DropHint")
+    }
+}
+
+/// The primitive of `.drop_hint(f)`.
+#[derive(Clone, Debug)]
+pub struct DropHintPrim(pub DropHintFn);
+
+impl Primitive for DropHintPrim {
+    fn name(&self) -> &'static str {
+        "dropHint"
+    }
+
+    fn update_env(&self, env: &mut crate::env::Environment) -> bool {
+        env.drop_hint = Some(self.0.clone());
         true
     }
 }
@@ -423,6 +479,14 @@ impl Element {
     /// it; `false` refuses it there (no highlight, no drop). Put it after `.drop_destination`.
     pub fn drop_accepts(self, f: impl Fn(&[DragItem], Point) -> bool + 'static) -> Element {
         self.wrap(DropAcceptsPrim(DropAccepts(Rc::new(f))))
+    }
+
+    /// A label next to the pointer while a drag is over the drop destinations of the view:
+    /// `f(items, location)` gives [`DropHint::Label`] ("Attach Lamp to Room") when they take it, or
+    /// [`DropHint::Refused`] with the reason, which also refuses the drag there. `None`: no label.
+    /// Put it after `.drop_destination`.
+    pub fn drop_hint(self, f: impl Fn(&[DragItem], Point) -> Option<DropHint> + 'static) -> Element {
+        self.wrap(DropHintPrim(DropHintFn(Rc::new(f))))
     }
 
     /// A tooltip: `text` shows after the pointer rests on the view a moment, like `.help` of SwiftUI.
