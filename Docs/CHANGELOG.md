@@ -2,6 +2,13 @@
 
 Le plus récent en premier.
 
+## 0.6.1: Abstract Waves Studio layout like the prototype
+- The Studio preview follows the prototype: a header with the bell, the sidebar, the "Spectral Continuum"
+  project card with its ribbon, rows with an icon and a subtitle, and a larger open panel with the
+  Amplitude slider, the Motion toggle and Apply.
+- The inspector shows the spectrum, activation and render settings first, labels sit above their pickers,
+  the buttons fit on one line, and the window opens at 1240×900.
+
 ## Editing controls (step 14, PR 1)
 - `.disabled(true)` on any view: no clicks, keys, focus, drops or shortcuts in the subtree, drawn lighter;
   its tooltips still show (`.vk` `.disabled()`, C `veka_disabled`).

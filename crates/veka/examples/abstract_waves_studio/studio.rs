@@ -13,7 +13,31 @@ fn leading(e: Element) -> Element {
     HStack![spacing: 0; e, Spacer()]
 }
 
-/// The preview: a sidebar, a bell, rows, and the "Controls" panel fused with its orb, as in the prototype.
+/// The "Spectral Continuum" ribbon of the prototype: thin sine curves crossing each other.
+fn ribbon(color: Color) -> Element {
+    Canvas(move |ctx, size| {
+        for k in 0..18 {
+            let phase = k as f32 / 17.0;
+            let mut path = Path::new();
+            let steps = 64;
+            for i in 0..=steps {
+                let u = i as f32 / steps as f32;
+                let x = u * size.width;
+                let amp = (0.15 + 0.85 * (u * std::f32::consts::PI).sin()) * size.height * 0.38;
+                let y = size.height * 0.5 + amp * (u * 7.5 + phase * 1.4).sin() * (1.0 - 2.0 * phase);
+                if i == 0 {
+                    path.move_to(Point::new(x, y));
+                } else {
+                    path.line_to(Point::new(x, y));
+                }
+            }
+            ctx.stroke(path, color.opacity(0.35), 0.6);
+        }
+    })
+}
+
+/// The preview, laid out like the prototype: header with the bell, sidebar with its active item, the
+/// active project with its ribbon, the recent rows, and the "Controls" panel fused with its orb.
 fn preview(settings: State<Settings>, open: State<bool>, dragging: State<bool>) -> Element {
     let s = &settings.get();
     let is_open = open.get();
@@ -24,6 +48,11 @@ fn preview(settings: State<Settings>, open: State<bool>, dragging: State<bool>) 
         Color::hex(0xf2eff6)
     };
     let muted = Color::hex(0x9c99a6);
+    let card = if light {
+        Color::hex(0x000000).opacity(0.05)
+    } else {
+        Color::hex(0xb6adce).opacity(0.08)
+    };
     let background: Element = match s.theme.as_str() {
         "color" => ZStack![
             Rectangle().fill(
@@ -43,56 +72,91 @@ fn preview(settings: State<Settings>, open: State<bool>, dragging: State<bool>) 
         "light" => Rectangle().fill(Color::hex(0xe9e9ee)),
         _ => Rectangle().fill(Color::hex(0x18191e)),
     };
-    let row = |name: &'static str| {
+    let caption = |t: &'static str| leading(Text(t).font(Font::Caption2).foreground(muted));
+    let row = |name: &'static str, kind: &'static str| {
         ZStack![
-            RoundedRectangle(9).fill(muted).opacity(0.10),
-            HStack![Text(name), Spacer(), Text("···")].padding_hv(12.0, 0.0),
+            RoundedRectangle(9).fill(card),
+            HStack![spacing: 10;
+                Text("≈").frame(26, 26).background_shape(card, rounded(7.0)),
+                VStack![alignment: Alignment::Leading, spacing: 2;
+                    Text(name).font(Font::Footnote).font_weight(Weight::SemiBold),
+                    Text(kind).font(Font::Caption2).foreground(muted),
+                ],
+                Spacer(),
+                Text("···").foreground(muted),
+            ]
+            .padding_hv(10.0, 0.0),
         ]
         .frame_height(43)
     };
-    let bars = stack(
-        Axis::Horizontal,
-        Some(3.0),
-        (0..40)
-            .map(|i| Capsule().fill(muted).frame(1, 60 + (i % 7) * 6))
-            .collect(),
-    );
+    let nav = |name: &'static str| {
+        leading(Text(name).font(Font::Footnote))
+            .padding_hv(12.0, 0.0)
+            .frame(121, 37)
+    };
     let content = VStack![spacing: 0;
         HStack![spacing: 8;
             Text("Flow Studio").font(Font::Headline),
+            Text("01").font(Font::Caption2).foreground(muted),
             Spacer(),
-            Text("ABSTRACT WAVES").font(Font::Caption).foreground(muted),
+            Text("OPTICAL GPU").font(Font::Caption2).foreground(muted),
             Text("!").frame(37, 37).material(s.waves(0.83).shape(rounded(15.0))),
         ]
         .padding_hv(15.0, 12.0),
+        Divider(),
         HStack![spacing: 0;
             VStack![alignment: Alignment::Leading, spacing: 6;
-                Text("WORKSPACE").font(Font::Caption).foreground(muted),
-                leading(Text("Home")).padding_hv(12.0, 0.0).frame(121, 37)
-                    .material(s.waves(0.44).shape(rounded(10.0))),
-                leading(Text("Projects")).padding_hv(12.0, 0.0).frame(121, 37),
-                leading(Text("Materials")).padding_hv(12.0, 0.0).frame(121, 37),
+                caption("SPACE"),
+                nav("Home").material(s.waves(0.44).shape(rounded(10.0))),
+                nav("Projects"),
+                nav("Materials"),
+                caption("SYSTEM"),
+                nav("Settings"),
                 Spacer(),
+                leading(Text("•  Local").font(Font::Caption2).foreground(muted)),
             ]
             .padding(9)
             .frame_width(139),
+            Divider(),
             VStack![alignment: Alignment::Leading, spacing: 6;
-                Text("Overview").font(Font::LargeTitle),
-                Text("Tweak the matter on the right.").font(Font::Footnote).foreground(muted),
-                ZStack![RoundedRectangle(12).fill(muted).opacity(0.12), bars].frame_height(101),
-                Text("RECENT").font(Font::Caption).foreground(muted),
-                row("Abstract Waves"),
-                row("Spectral Glass"),
-                row("Fluid Motion"),
+                leading(Text("Overview").font(Font::Title2).font_weight(Weight::SemiBold)),
+                leading(Text("Your creative space.").font(Font::Caption).foreground(muted)),
+                ZStack![
+                    RoundedRectangle(12).fill(card),
+                    HStack![spacing: 0;
+                        VStack![alignment: Alignment::Leading, spacing: 10;
+                            Text("ACTIVE PROJECT").font(Font::Caption2).foreground(muted),
+                            Text("Spectral Continuum").font(Font::Headline),
+                            Text("v6.0  /  Local space").font(Font::Caption2).foreground(muted),
+                        ]
+                        .padding(12),
+                        Spacer(),
+                        ribbon(ink).frame(330, 90),
+                    ],
+                ]
+                .frame_height(101),
+                caption("RECENT"),
+                row("Abstract Waves", "Design system"),
+                row("Spectral Glass", "Material"),
+                row("Fluid Motion", "Animation"),
+                row("Optical Field", "Experience"),
+                leading(Text("4 items").font(Font::Caption2).foreground(muted)),
                 Spacer(),
             ]
             .padding(10),
         ],
+        Divider(),
+        HStack![
+            Text("•  FLOW ENGINE").font(Font::Caption2).foreground(muted),
+            Spacer(),
+            Text(if is_open { "FOCUS / PANEL" } else { "CONTINUOUS FIELD" }).font(Font::Caption2).foreground(muted),
+        ]
+        .padding_hv(15.0, 8.0),
     ]
     .foreground(ink);
 
-    // The slider: matter over the panel (multilayer refraction), or a plain slider.
-    // The slider of the preview is the amplitude, as in the prototype.
+    // The slider is the amplitude, as in the prototype: matter over the panel (multilayer refraction), or
+    // a plain slider.
     let value = s.get("amplitude");
     let amp = KNOBS.iter().position(|k| k.key == "amplitude").unwrap_or(0);
     let amplitude = Bind::new(
@@ -105,7 +169,9 @@ fn preview(settings: State<Settings>, open: State<bool>, dragging: State<bool>) 
         let track = Text("")
             .frame(234, 9)
             .material(s.waves(0.5).shape(Shape::Capsule));
-        let thumb = Text("")
+        let thumb = Text("|||")
+            .font(Font::Caption2)
+            .foreground(muted)
             .frame(if held { 52 } else { 38 }, if held { 39 } else { 33 })
             .material(s.waves(0.6).magnification(1.0).shape(Shape::Capsule))
             .offset((value.clamp(0.0, 100.0) as f32 / 100.0 - 0.5) * 234.0, 0.0);
@@ -123,30 +189,57 @@ fn preview(settings: State<Settings>, open: State<bool>, dragging: State<bool>) 
         Slider(amplitude, 0.0..=100.0)
     };
     let panel_spring = s.spring();
-    let panel = VStack![alignment: Alignment::Leading, spacing: 12;
-        Text(if is_open { "Controls  −" } else { "Controls  +" })
-            .font(Font::Headline)
-            .on_tap(move || with_animation(panel_spring, || open.toggle())),
-        if is_open {
-            VStack![alignment: Alignment::Leading, spacing: 12;
-                Text("SPECTRAL MATERIAL").font(Font::Caption).foreground(muted),
-                Text(format!("Amplitude {}%", value.round())),
-                slider,
-            ]
-        } else {
-            Spacer().frame(0, 0)
-        },
+    let moving = s.motion;
+    let header = HStack![spacing: 8;
+        Text("Controls").font(Font::Footnote).font_weight(Weight::SemiBold),
+        Text(if is_open { "−" } else { "+" }).foreground(muted),
         Spacer(),
     ]
-    .padding(15)
-    .frame(if is_open { 272 } else { 172 }, if is_open { 160 } else { 50 })
+    .frame_height(20)
+    .on_tap(move || with_animation(panel_spring, || open.toggle()));
+    let panel = if is_open {
+        VStack![alignment: Alignment::Leading, spacing: 9;
+            header,
+            Divider(),
+            caption("SPECTRAL MATERIAL"),
+            HStack![
+                Text("Amplitude").font(Font::Footnote),
+                Spacer(),
+                Text(format!("{}%", value.round())).font(Font::Footnote),
+            ],
+            slider,
+            Divider(),
+            HStack![
+                VStack![alignment: Alignment::Leading, spacing: 2;
+                    Text("Motion").font(Font::Footnote),
+                    Text("Continuous wave field").font(Font::Caption2).foreground(muted),
+                ],
+                Spacer(),
+                Toggle(
+                    "",
+                    Bind::new(move || moving, move |v| settings.update(|s| s.motion = v)),
+                ),
+            ],
+            Text("Apply")
+                .font(Font::Footnote)
+                .frame(230, 32)
+                .background_shape(Color::hex(0xb34bdd).opacity(0.16), rounded(10.0)),
+        ]
+        .padding(15)
+        .frame(272, 245)
+    } else {
+        HStack![Spacer(), header, Spacer()]
+            .padding_hv(15.0, 0.0)
+            .frame(172, 50)
+    }
     .material(s.waves(if is_open { 0.68 } else { 1.0 }).shape(rounded(24.0)));
     let orb = Text("+")
         .frame(44, 44)
         .material(s.waves(1.0).shape(Shape::Circle));
-    let group = HStack![spacing: if is_open { -12.0 } else { 10.0 }; panel, orb]
-        .material_group(s.get("fusion") as f32, s.waves(if is_open { 0.68 } else { 1.0 }))
-        .foreground(ink);
+    let group =
+        HStack![alignment: Alignment::Trailing, spacing: if is_open { -12.0 } else { 10.0 }; panel, orb]
+            .material_group(s.get("fusion") as f32, s.waves(if is_open { 0.68 } else { 1.0 }))
+            .foreground(ink);
     ZStack![
         background,
         content,
@@ -195,18 +288,22 @@ fn choice(
         move || get(&settings.get()).clone(),
         move |v: String| settings.update(|s| set(s, v)),
     );
-    Picker(label, bind, options.iter().map(|o| (o.to_string(), *o)))
+    // The label above the segments: beside them, it was covered.
+    VStack![alignment: Alignment::Leading, spacing: 4;
+        leading(Text(label).font(Font::Footnote)),
+        Picker("", bind, options.iter().map(|o| (o.to_string(), *o))),
+    ]
 }
 
 fn inspector(settings: State<Settings>, status: State<String>) -> Element {
     let s = settings.get();
     let mut rows: Vec<Element> = vec![
         HStack![spacing: 8;
-            Button("Copy JSON", move || {
+            Button("Copy", move || {
                 set_clipboard_text(&settings.get().to_json());
                 status.set("Copied to the clipboard.".into());
             }),
-            Button("Paste JSON", move || {
+            Button("Paste", move || {
                 let text = veka::ui::clipboard_text().unwrap_or_default();
                 let mut next = settings.get();
                 match next.apply_json(&text) {
@@ -217,25 +314,14 @@ fn inspector(settings: State<Settings>, status: State<String>) -> Element {
                     Err(e) => status.set(format!("Not loaded: {e}")),
                 }
             }),
-            Button("Reset to V6.0", move || {
+            Button("Reset V6.0", move || {
                 settings.set(Settings::default());
                 status.set("Back to the prototype's values.".into());
             }),
         ],
         leading(Text(status.get()).font(Font::Footnote).foreground(Color::Gray)),
     ];
-    let mut group = "";
-    for (i, k) in KNOBS.iter().enumerate() {
-        if k.group != group {
-            group = k.group;
-            rows.push(leading(
-                Text(group.to_uppercase())
-                    .font(Font::Caption)
-                    .foreground(Color::Gray),
-            ));
-        }
-        rows.push(knob(settings, i));
-    }
+    // Colors and render first: they stay in view; the numbers follow.
     rows.push(leading(
         Text("SPECTRUM").font(Font::Caption).foreground(Color::Gray),
     ));
@@ -295,6 +381,18 @@ fn inspector(settings: State<Settings>, status: State<String>) -> Element {
         |s| &s.theme,
         |s, v| s.theme = v,
     ));
+    let mut group = "";
+    for (i, k) in KNOBS.iter().enumerate() {
+        if k.group != group {
+            group = k.group;
+            rows.push(leading(
+                Text(group.to_uppercase())
+                    .font(Font::Caption)
+                    .foreground(Color::Gray),
+            ));
+        }
+        rows.push(knob(settings, i));
+    }
     ScrollView![stack(Axis::Vertical, Some(6.0), rows).padding(16)]
 }
 
@@ -306,6 +404,6 @@ pub fn studio() -> impl View {
     HStack![spacing: 0;
         VStack![Spacer(), preview(settings, open, dragging), Spacer()].padding(20),
         Divider(),
-        inspector(settings, status).frame_width(400),
+        inspector(settings, status).frame_width(420),
     ]
 }
