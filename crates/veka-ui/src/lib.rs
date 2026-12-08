@@ -63,7 +63,7 @@ pub use veka_foundation::{
 };
 pub use veka_graphics::{
     BlendMode, CornerRadii, DrawList, FillRule, Image as ImageData, LineCap, LineJoin, Path, PathEl, Shape,
-    StrokeStyle,
+    StrokeStyle, WavesTuning,
 };
 pub use veka_text::{TextStyle, Weight};
 

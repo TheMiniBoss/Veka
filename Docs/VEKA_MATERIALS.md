@@ -1,0 +1,132 @@
+# Veka Material System
+
+A material is placed behind a view and transforms what is drawn behind it with its own shader. Capture
+of the background, shapes, SDF fusion, groups and the flat fallback are shared by every material and by
+the glass. The list of materials is closed, so every renderer knows how to draw each of them. The first
+material is **Abstract Waves**.
+
+## Abstract Waves
+
+A translucent, refractive, undulating matter, ported from the Flow 6.0 prototype (its shader formulas and
+constants are unchanged). Its wave field lives in window points and is shared by the whole window: the
+waves stay continuous from one surface to the next, while a surface moves, resizes or fuses.
+
+```swift
+// .vk
+Text("Controls")
+    .padding(15)
+    .material(.abstractWaves(cornerRadius: 24))
+
+HStack(spacing: 10) {
+    Panel().material(.abstractWaves(cornerRadius: 24))
+    Text("+").frame(44, 44).material(.abstractWaves(shape: .circle))
+}
+.materialGroup(.abstractWaves(amplitude: 0.65, chroma: .focus), smoothness: 18)
+```
+
+```rust
+// Rust
+Text("Controls").padding(16.0).material(Material::abstract_waves().amplitude(0.7));
+row.material_group(18.0, Material::abstract_waves().palette(WavesPalette::Ocean));
+```
+
+```c
+// C
+VekaAbstractWaves w = veka_abstract_waves_default();
+w.chroma = VekaWavesChroma_Focus;
+VekaElement *panel = veka_abstract_waves(content, &w, NULL);
+VekaElement *bar = veka_abstract_waves_group(row, 18.0f, NULL, NULL);
+```
+
+### Settings
+
+Every setting is optional; the defaults are the prototype's.
+
+| `.vk` | Default | Effect |
+| --- | --- | --- |
+| `amplitude` | 0.65 | Height of the waves, 0 to 1. |
+| `waveSize` | 81 | Size of the waves, in points. |
+| `speed` | 1 | Speed of the field; 0 freezes it. |
+| `intensity` | 1 | Relief of this surface (small controls use 0.4 to 0.8). |
+| `refraction` | 26 | Displacement of the background by the relief. |
+| `dispersion` | 1.9 | Separation of colors by the relief. |
+| `highlight` | 1 | Specular highlights and rim, 0 to 1. |
+| `magnification` | 0 | Magnifying lens, 0 to 1 (a slider thumb). |
+| `blur` | 0 | Slight blur of what is seen through, in points. |
+| `opacity` | 1 | Opacity of the matter (animatable: a selection that fades in). |
+| `shape`, `cornerRadius` | rounded, 16 | `.capsule`, `.circle`, `.ellipse`, `.rectangle` or rounded corners. |
+| `spectrum` | the accent | A color (two neighbours are drawn from it) or a gradient (its start, middle and end). |
+| `palette` | the accent | A preset: `.original`, `.amethyst`, `.ocean`, `.aurora`, `.sunset`, `.silver`. |
+| `chroma` | `.always` | `.focus`: colored when the surface holds the keyboard focus or the last press, eased in and out; `.monochrome`: never colored. |
+| `interactive` | true | A press dents the field under the pointer and sends a pulse ring through it. |
+
+By default the three colors come from the app's accent: the prototype's spread (in OkLch) moved around the
+accent, so the original accent #B34BDD gives the original palette back.
+
+#### Finer constants
+
+The shader's constants, as the Flow studio names them, are settings too (Rust `WavesTuning`, C
+`VekaWavesTuning`). Their defaults are the prototype's.
+
+| `.vk` | Default | Effect |
+| --- | --- | --- |
+| `frequency`, `bend` | 1, 1 | Frequency and bending of the waves. |
+| `foldHeight` | 1.45 | Height of the folds. |
+| `fiberHeight`, `fiberFrequency` | 0.12, 3.5 | Height and frequency of the fine fibers. |
+| `bezelHeight`, `bezelWidth` | 4.8, 5.8 | Height and width (points) of the rounded edge. |
+| `pressure` | 1 | Depth of the dent under a press. |
+| `pulse`, `pulseSpeed`, `pulseWidth`, `pulseDecay` | 1, 175, 36, 1.95 | Strength, speed (pt/s), width (pt) and decay (1/s) of the pulse ring. |
+| `reflection`, `reflectionOffset` | 1, 29 | Strength of the reflection and how far it is taken. |
+| `specular`, `shininess` | 1, 29 | Strength and sharpness of the highlights. |
+| `rim`, `shadow` | 1, 0.13 | Rim light and shadow of the relief. |
+| `tint`, `veil` | 1, 0.10 | Strength of the spectrum's tint and of the neutral veil. |
+| `clarity` | 0 | 0 the full matter, 1 only what is seen through, refracted. |
+| `lens` | 1 | Strength of the lens of a magnifying surface. |
+
+`.backdropQuality(.low)` on a subtree lowers the quality of its effects.
+
+### Abstract Waves Studio
+
+`cargo run --example abstract_waves_studio`: a live preview laid out like the prototype and a slider for
+every value, with the spectrum, the activation, motion, multilayer refraction, quality and the preview
+theme. **Copy JSON** and **Paste JSON** exchange the settings with the Flow studio's format
+(`material`, `spectrum`, `render`, `preview`); `amplitude` is in percent there. **Reset to V6.0** brings
+back the prototype's values.
+
+### Groups, morphing and layers
+
+- **Fusion**: in a `.materialGroup`, the shapes of the `.material()` (and `.glass()`) members fuse like
+  drops closer than `smoothness` points, with one continuous matter and no inner edge.
+- **Morphing**: the material follows animated geometry (frame, offset, matched geometry). While a surface
+  is resized its waves stretch with the speed of the resize, then relax.
+- **Layers**: a surface drawn over another one refracts it (the engine recaptures the composed area). A
+  `.material()` inside a member of a group, such as a slider's track and thumb inside a panel, stays a
+  surface of its own drawn over the group.
+
+### Accessibility and quality
+
+- Reduced motion: the field is frozen, presses neither dent it nor send pulses; the focus color still
+  follows (instantly).
+- Reduced transparency, or backdrop quality `Off`: a flat tone (the window background mixed with the
+  middle color of the spectrum).
+- Backdrop quality `Low`: one texture read per pixel instead of four, without fibers.
+
+### Performance
+
+Surfaces further apart than their reach (about 115 points: what their refraction and reflection read
+around them) share one capture of the background. Closer surfaces recapture what the previous one
+composed, so that each refracts its neighbours: at most one capture (a copy of the area, no blur pyramid
+unless `blur` is set) and two passes per surface. Nothing is allocated per frame and nothing is read back
+from the GPU. Only the field's clock changes from frame to frame: the tree is not repainted. The load test
+`a_hundred_surfaces_stay_bounded` (`veka-render-wgpu/tests/abstract_waves.rs`) checks these bounds.
+
+### Tools
+
+`describe_component material` (MCP, editor) lists the settings above. `render_vk` renders a view that uses
+the material.
+
+### Reference
+
+`veka-render-wgpu/tests/abstract_waves.rs` compares Veka with frames of the prototype rendered by Chromium
+(mean difference below 0.2 / 255), and checks fusion, continuity, layers, focus and the glass (unchanged).
+The demo is `crates/veka/examples/vk/abstract_waves.vk` (`cargo run --example vk -- abstract_waves`).

@@ -20,7 +20,9 @@ pub use draw_list::{
     GlyphRun, ImageFilter, MAX_GLASS_SHAPES, Segment,
 };
 pub use image::Image;
-pub use material::{AbstractWavesMaterial, ChromaFocus, MaterialEffect, MaterialKind, WaveField};
+pub use material::{
+    AbstractWavesMaterial, ChromaFocus, MaterialEffect, MaterialKind, WaveField, WavesTuning,
+};
 pub use paint::Paint;
 pub use path::{FillRule, LineCap, LineJoin, Path, PathEl, StrokeStyle};
 pub use shape::{CornerRadii, Shape};

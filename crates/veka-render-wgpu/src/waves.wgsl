@@ -24,8 +24,8 @@ struct WavesIn {
     @location(9) cb: vec4f,
     @location(10) cc: vec4f,
     @location(11) f1: vec4f,      // pointer (pt), pressure, window width (pt)
-    @location(12) f2: vec4f,      // pulse origin (pt), pulse age (s), interactive
-    @location(13) f3: vec4f,      // focus: from, to, since (field time), focus mode
+    @location(12) f2: vec4f,      // pulse origin (pt), pulse age (s), interactive (1) + focus mode (2)
+    @location(13) f3: vec4f,      // focus: from, to, since (field time); first tuning record
     @location(14) f4: vec4f,      // previous pulse origin (pt), field time
 };
 
@@ -115,6 +115,13 @@ var<private> s_pointer: vec2f;
 var<private> s_pressure: f32;
 var<private> s_pulse_origin: vec2f;
 var<private> s_pulse_age: f32;
+// The finer constants (`WavesTuning`): two records of the shapes buffer.
+var<private> k_wave: vec4f;     // frequency, bend, fold height, fiber height
+var<private> k_relief: vec4f;   // fiber frequency, bezel height, bezel width, pressure
+var<private> k_pulse: vec4f;    // pulse strength, speed (pt/s), width (pt), decay (1/s)
+var<private> k_light: vec4f;    // reflection, reflection offset, shininess, specular
+var<private> k_paint: vec4f;    // rim, shadow, tint, veil
+var<private> k_more: vec4f;     // clarity, lens
 
 // Signed distance to the surface's shapes, in points (`field` of the prototype; fusion included).
 fn w_field(p: vec2f) -> f32 {
@@ -125,31 +132,33 @@ fn w_field(p: vec2f) -> f32 {
 
 // The continuous wave field (`phase`).
 fn w_phase(p: vec2f) -> f32 {
-    let q = p / s_wave;
+    let q = p / s_wave * k_wave.x;
     let t = s_clock * 0.115;
     let d = distance(p, s_pulse_origin);
-    let pulse = sin(d * 0.18 - s_pulse_age * 16.0) * exp(-sq((d - s_pulse_age * 175.0) / 36.0)) * exp(-s_pulse_age * 1.95);
+    let pulse = sin(d * 0.18 - s_pulse_age * 16.0) * exp(-sq((d - s_pulse_age * k_pulse.y) / k_pulse.z))
+        * exp(-s_pulse_age * k_pulse.w);
     let local = exp(-dot(p - s_pointer, p - s_pointer) / 1800.0);
-    let bend = 0.28 * sin(q.x * 1.8 + t) + 0.13 * sin(q.x * 3.1 - q.y * 2.15 - t * 0.65);
-    return (q.y + bend) * 16.0 + 1.5 * sin(q.x * 1.9 + q.y * 2.6 + t) + pulse * 1.1 - s_pressure * local * 1.5
+    let bend = (0.28 * sin(q.x * 1.8 + t) + 0.13 * sin(q.x * 3.1 - q.y * 2.15 - t * 0.65)) * k_wave.y;
+    return (q.y + bend) * 16.0 + 1.5 * sin(q.x * 1.9 + q.y * 2.6 + t) + pulse * 1.1 * k_pulse.x
+        - s_pressure * local * 1.5 * k_relief.w
         + s_strain * 0.24 * sin(q.x * 2.0 + q.y * 2.5);
 }
 
 // Fine fibers along the waves (the `sin(p.x*0.055-p.y*0.035)` term, scaled with the wave size).
 fn w_fine(p: vec2f, ph: f32) -> f32 {
-    let k = 81.0 / s_wave;
-    return sin(ph * 3.5 + 0.8 * sin((p.x * 0.055 - p.y * 0.035) * k));
+    let k = 81.0 / s_wave * k_wave.x;
+    return sin(ph * k_relief.x + 0.8 * sin((p.x * 0.055 - p.y * 0.035) * k));
 }
 
 // Height of the surface (`relief`).
 fn w_relief(p: vec2f) -> f32 {
     let d = max(0.0, -w_field(p));
-    let edge = 4.8 * (1.0 - exp(-d / 5.8));
+    let edge = k_relief.y * (1.0 - exp(-d / k_relief.z));
     let ph = w_phase(p);
     let fold = pow(sin(ph) * 0.5 + 0.5, 2.4);
     let fine = w_fine(p, ph);
-    return edge + (1.45 * fold + 0.12 * fine) * s_amplitude * s_intensity
-        - s_pressure * 1.4 * exp(-dot(p - s_pointer, p - s_pointer) / 1400.0);
+    return edge + (k_wave.z * fold + k_wave.w * fine) * s_amplitude * s_intensity
+        - s_pressure * 1.4 * k_relief.w * exp(-dot(p - s_pointer, p - s_pointer) / 1400.0);
 }
 
 // The backdrop at window point `q`, encoded sRGB (`sceneAt`), and its alpha.
@@ -176,12 +185,23 @@ fn waves_fs(i: WavesOut) -> @location(0) vec4f {
     s_wave = max(i.m1.y, 1.0);
     s_intensity = i.m1.z;
     s_clock = i.m4.y;
-    s_strain = i.m4.z;
+    // Strain of a surface being resized, relaxing since it was measured.
+    s_strain = i.m4.z * exp(-8.0 * max(i.f4.z - i.f4.w, 0.0));
     s_pointer = i.f1.xy;
     s_pressure = i.f1.z;
     s_pulse_origin = i.f2.xy;
     s_pulse_age = i.f2.z;
-    if (i.f2.w < 0.5) {
+    let tk = u32(i.f3.w + 0.5);
+    k_wave = glass_shapes[tk].rect;
+    k_relief = glass_shapes[tk].radii;
+    k_pulse = glass_shapes[tk].kind;
+    k_light = glass_shapes[tk + 1u].rect;
+    k_paint = glass_shapes[tk + 1u].radii;
+    k_more = glass_shapes[tk + 1u].kind;
+    let flags = u32(i.f2.w + 0.5);
+    let interactive = (flags & 1u) != 0u;
+    let focus_mode = (flags & 2u) != 0u;
+    if (!interactive) {
         // Not interactive: no dent, no pulse.
         s_pressure = 0.0;
         s_pulse_age = 10.0;
@@ -195,20 +215,20 @@ fn waves_fs(i: WavesOut) -> @location(0) vec4f {
         discard;
     }
     var chroma = i.m2.z;
-    if (i.f3.w > 0.5) {
+    if (focus_mode) {
         // Chromatic focus: keyboard focus, or (interactive) the last press landed inside this surface. Both ease in and
         // out with the prototype's constant.
         let time = i.f4.z;
         let kf = mix(i.f3.x, i.f3.y, 1.0 - exp(-8.0 * max(time - i.f3.z, 0.0)));
         var kp = 0.0;
-        if (i.f2.w > 0.5) {
+        if (interactive) {
             let was = select(0.0, 1.0, w_field(i.f4.xy) < 0.0);
             let now = select(0.0, 1.0, w_field(i.f2.xy) < 0.0);
             kp = mix(was, now, 1.0 - exp(-8.0 * max(i.f2.z, 0.0)));
         }
         chroma = max(chroma, max(kf, kp));
     }
-    let lens = i.m2.w;
+    let lens = i.m2.w * k_more.y;
     let highlight = i.m3.x;
     let light_mode = i.m3.z;
     let low = i.m3.w > 0.5;
@@ -229,7 +249,7 @@ fn waves_fs(i: WavesOut) -> @location(0) vec4f {
     );
     let n = normalize(vec3f(-g, 1.0));
     let l = normalize(vec3f(-0.48, -0.72, 1.0));
-    let spec = pow(max(0.0, dot(n, normalize(l + vec3f(0.0, 0.0, 1.0)))), 29.0);
+    let spec = pow(max(0.0, dot(n, normalize(l + vec3f(0.0, 0.0, 1.0)))), k_light.z);
     let shadow = 1.0 - max(0.0, dot(n, l));
     // Center of the surface, in window points.
     let cl = i.rect.xy + i.rect.zw * 0.5;
@@ -238,7 +258,7 @@ fn waves_fs(i: WavesOut) -> @location(0) vec4f {
     let split = g * i.m2.y * chroma;
     let uu = clamp(p.x / max(i.f1.w, 1.0) + 0.12 * sin(ph * 0.6), 0.0, 1.0);
     let tint = mix(mix(i.ca.rgb, i.cb.rgb, smoothstep(0.0, 0.55, uu)), i.cc.rgb, smoothstep(0.43, 1.0, uu));
-    let reflection = w_scene(p - g * 29.0 + vec2f(-18.0, -22.0), s_scale, lf, i.region).rgb;
+    let reflection = w_scene(p - g * k_light.y + vec2f(-18.0, -22.0), s_scale, lf, i.region).rgb;
 
     // ---- transmitted
     let q = p + shift;
@@ -251,12 +271,16 @@ fn waves_fs(i: WavesOut) -> @location(0) vec4f {
 
     // ---- paint
     let neutral = mix(vec3f(0.17, 0.17, 0.20), vec3f(0.91, 0.90, 0.93), light_mode);
-    col = mix(col, neutral, 0.10 + 0.08 * edge);
-    col = mix(col, tint, chroma * (0.03 + 0.13 * edge + 0.10 * ridge + 0.035 * fiber));
-    col *= 1.0 - shadow * 0.13;
-    col += mix(vec3f(0.93, 0.92, 0.97), reflection, 0.5) * spec * (0.065 + 0.16 * edge) * highlight;
-    col += rim * (vec3f(0.11) + tint * chroma * 0.15) * highlight;
+    let seen = col;
+    col = mix(col, neutral, clamp(k_paint.w + 0.08 * edge, 0.0, 1.0));
+    col = mix(col, tint, clamp(chroma * k_paint.z * (0.03 + 0.13 * edge + 0.10 * ridge + 0.035 * fiber), 0.0, 1.0));
+    col *= 1.0 - shadow * k_paint.y;
+    col += mix(vec3f(0.93, 0.92, 0.97), reflection, clamp(0.5 * k_light.x, 0.0, 1.0)) * spec
+        * (0.065 + 0.16 * edge) * highlight * k_light.w;
+    col += rim * k_paint.x * (vec3f(0.11) + tint * chroma * 0.15) * highlight;
     col += mix(vec3f(0.6), tint, chroma) * fiber * 0.03;
+    // Clarity: toward what is seen through, refracted, without veil, tint or light.
+    col = mix(col, seen, k_more.x);
     col = clamp(col, vec3f(0.0), vec3f(1.0));
 
     // The backdrop may be transparent (a window over Mica or vibrancy): the surface keeps some body.
