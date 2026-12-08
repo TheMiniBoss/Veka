@@ -63,7 +63,10 @@ pub(crate) use keyboard::handled as key_handled;
 pub use keyboard::{
     FocusBinding, Focusable, KeyPress, KeyPressPrim, KeyPressResult, KeyboardShortcut, paint_focus_ring,
 };
-pub use lazy::{ForEach, IntoRows, LazyRows, LazyStack, LazyState, lazy_stack};
+pub use lazy::{
+    ForEach, GridItem, IntoRows, LazyGrid, LazyRows, LazyStack, LazyState, LazyVGrid, LazyVGridView,
+    grid_column_widths, lazy_stack,
+};
 pub use list::{
     IntoListPart, ListEnv, ListPart, ListPrim, ListRowPrim, ListSelection, ListState, ListStyle, OnDelete,
     OnMove, Section, SectionRows, list, list_parts_from_children,

@@ -2231,7 +2231,11 @@ impl Cx {
                 Some(p) => {
                     params = params.with_static(p.name, Value::Action(self.action(c)));
                 }
-                None if matches!(entry.name, "LazyVStack" | "LazyHStack" | "List" | "Section") => {
+                None if matches!(
+                    entry.name,
+                    "LazyVStack" | "LazyHStack" | "LazyVGrid" | "List" | "Section"
+                ) =>
+                {
                     children = self.lazy_body(&c.body)?;
                 }
                 None if entry.children == Children::Many && entry.kind == EntryKind::Primitive => {

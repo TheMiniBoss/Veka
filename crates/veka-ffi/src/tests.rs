@@ -2742,3 +2742,40 @@ mod graphique_survol_en_c {
         assert!(s.texts().contains(&"survol 1".to_string()), "{:?}", s.texts());
     }
 }
+
+mod grille_en_c {
+    use super::*;
+    use crate::lazy::*;
+
+    unsafe extern "C" fn case(_cx: *mut VekaContext, i: usize, _u: *mut c_void) -> *mut VekaElement {
+        let t = std::ffi::CString::new(format!("c{i}")).unwrap();
+        unsafe { veka_frame(veka_text(t.as_ptr()), 40.0, 40.0) }
+    }
+
+    #[test]
+    fn une_grille_en_c() {
+        unsafe {
+            let cols = [VekaGridItem {
+                kind: VekaGridItemKind::Adaptive,
+                min: 80.0,
+                max: 0.0,
+            }];
+            let cells = [veka_for_each(1000, Some(case), std::ptr::null_mut())];
+            let grid = veka_lazy_vgrid(cols.as_ptr(), 1, 0.0, 0.0, cells.as_ptr(), 1);
+            assert!(veka_lazy_vgrid(std::ptr::null(), 0, 0.0, 0.0, std::ptr::null(), 0).is_null());
+            let scroll = veka_scroll_view(0, grid);
+            let mut s = Surface::new(take(scroll).unwrap());
+            s.resize(Size::new(400.0, 300.0), 1.0);
+            s.frame();
+            let t = s.texts();
+            let y0 = s.rects_of("Text")[0].y();
+            let row = s
+                .rects_of("Text")
+                .iter()
+                .filter(|r| (r.y() - y0).abs() < 0.5)
+                .count();
+            assert_eq!(row, 5, "{t:?}");
+            assert!(t.len() < 100);
+        }
+    }
+}

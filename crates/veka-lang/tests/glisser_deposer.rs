@@ -214,3 +214,26 @@ fn le_point_survole_d_un_graphique_en_vk() {
     pointer(&mut s, "move", r.x() + 300.0, r.max_y() + 50.0);
     assert_eq!(s.texts()[0], "survol -1");
 }
+
+#[test]
+fn une_grille_paresseuse_en_vk() {
+    let (_p, s) = surface(
+        "view Vue {
+    ScrollView {
+        LazyVGrid(columns: [100, .flexible], spacing: 4, columnSpacing: 10) {
+            ForEach(0..<1000) { i in
+                Text(\"c\\(i)\").frame(width: 40, height: 30)
+            }
+        }
+    }
+}
+",
+    );
+    let texts = s.texts();
+    let r = |t: &str| s.rects_of("Text")[texts.iter().position(|x| x == t).unwrap()];
+    // Fixed 100, then the rest (400 - 100 - 10 = 290): the cells are centered in their column.
+    assert!((r("c0").center().x - 50.0).abs() < 0.5, "{:?}", r("c0"));
+    assert!((r("c1").center().x - 255.0).abs() < 0.5, "{:?}", r("c1"));
+    assert!((r("c2").y() - r("c0").y() - 34.0).abs() < 0.5);
+    assert!(texts.len() < 100);
+}

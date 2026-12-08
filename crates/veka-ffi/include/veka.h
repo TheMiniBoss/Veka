@@ -419,6 +419,16 @@ typedef enum VekaListStyle {
   VEKA_LIST_STYLE_INSET,
 } VekaListStyle;
 
+// How a column of a `veka_lazy_vgrid` takes its width.
+typedef enum VekaGridItemKind {
+  // Always `min` wide.
+  VEKA_GRID_ITEM_KIND_FIXED,
+  // A share of the width left, between `min` and `max`.
+  VEKA_GRID_ITEM_KIND_FLEXIBLE,
+  // As many columns as fit, each between `min` and `max`.
+  VEKA_GRID_ITEM_KIND_ADAPTIVE,
+} VekaGridItemKind;
+
 // Where the three colors of Abstract Waves come from.
 typedef enum VekaWavesPalette {
   // Drawn from the app's accent color (the default).
@@ -914,6 +924,13 @@ typedef struct VekaElement *(*VekaRowFn)(struct VekaContext *cx, size_t index, v
 
 // Reçoit les identités des lignes à effacer (`count` entiers, valides pendant l'appel).
 typedef void (*VekaDeleteFn)(struct VekaContext *cx, const int64_t *ids, size_t count, void *user);
+
+// A column of a `veka_lazy_vgrid` (`max` ≤ 0: no limit).
+typedef struct VekaGridItem {
+  enum VekaGridItemKind kind;
+  float min;
+  float max;
+} VekaGridItem;
 
 // The finer constants of Abstract Waves (the Flow studio's). Defaults: the Flow 6.0 prototype's.
 typedef struct VekaWavesTuning {
@@ -2243,6 +2260,16 @@ struct VekaElement *veka_list_style(struct VekaElement *element, enum VekaListSt
 struct VekaElement *veka_on_delete(struct VekaElement *element,
                                    VekaDeleteFn callback,
                                    void *user);
+
+// A lazy vertical grid: the `count` elements (views or `veka_for_each`, consumed) fill rows of the
+// `column_count` columns; in a `veka_scroll_view`, only the rows near the visible part are built.
+// `spacing` is between rows, `column_spacing` between columns.
+struct VekaElement *veka_lazy_vgrid(const struct VekaGridItem *columns,
+                                    size_t column_count,
+                                    float spacing,
+                                    float column_spacing,
+                                    struct VekaElement *const *items,
+                                    size_t count);
 
 // Abstract Waves with the prototype's settings: amplitude 0.65, waves of 81 points, refraction 26,
 // dispersion 1.9, colors from the accent, always colored, interactive, corners of 16.

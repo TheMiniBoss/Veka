@@ -906,6 +906,68 @@ fn builtin_entries() -> Vec<Entry> {
             build: |p, c| lazy(Axis::Horizontal, p, c),
         },
         Entry {
+            name: "LazyVGrid",
+            kind: Primitive,
+            params: const {
+                &[
+                    p(
+                        "columns",
+                        ValueType::Any,
+                        false,
+                        "les colonnes : un nombre pour une largeur fixe, `.flexible` pour une part de la place (`[120, .flexible, .flexible]`)",
+                    ),
+                    p(
+                        "adaptive",
+                        ValueType::Number,
+                        false,
+                        "autant de colonnes que la place permet, chacune d'au moins cette largeur",
+                    ),
+                    p("spacing", ValueType::Number, false, "espace entre les lignes (8)"),
+                    p(
+                        "columnSpacing",
+                        ValueType::Number,
+                        false,
+                        "espace entre les colonnes (8)",
+                    ),
+                    p(
+                        "alignment",
+                        ValueType::Enum(ALIGNMENTS),
+                        false,
+                        "place d'une case dans sa colonne (centre)",
+                    ),
+                ]
+            },
+            children: Many,
+            doc: "grille verticale paresseuse : `LazyVGrid(adaptive: 80) { ForEach(…) { … } }` dans une `ScrollView`",
+            build: |p, c| {
+                let mut columns: Vec<views::GridItem> = match p.get("columns") {
+                    Some(Value::Array(a)) => a
+                        .iter()
+                        .map(|v| match value_number(v) {
+                            Some(w) => views::GridItem::fixed(w as f32),
+                            _ => views::GridItem::flexible(),
+                        })
+                        .collect(),
+                    _ => Vec::new(),
+                };
+                if let Some(min) = p.number("adaptive") {
+                    columns.push(views::GridItem::adaptive(min));
+                }
+                if columns.is_empty() {
+                    columns.push(views::GridItem::flexible());
+                }
+                let cells = views::ForEach::chain(c.into_iter().map(views::ForEach::from_child).collect());
+                let mut g = views::LazyVGrid(columns, cells).alignment(alignment(p));
+                if let Some(sp) = p.number("spacing") {
+                    g = g.spacing(sp);
+                }
+                if let Some(sp) = p.number("columnSpacing") {
+                    g = g.column_spacing(sp);
+                }
+                crate::View::into_element(g)
+            },
+        },
+        Entry {
             name: "List",
             kind: Primitive,
             children: Many,

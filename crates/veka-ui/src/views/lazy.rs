@@ -121,6 +121,15 @@ pub struct LazyState {
     built: Vec<(usize, RowId, NodeId)>,
     /// Les lignes de la dernière construction (pour savoir si les données ont changé).
     build: Option<Rc<dyn Fn(usize) -> Element>>,
+    /// A `LazyVGrid`: its rows for a number of columns and the cells they were made from.
+    grid: Option<GridRows>,
+}
+
+/// The rows of a grid, kept while the width and the cells stay the same (so the rows built are kept too).
+struct GridRows {
+    widths: Vec<f32>,
+    cells: Rc<dyn Fn(usize) -> Element>,
+    rows: ForEach,
 }
 
 impl LazyState {
@@ -454,5 +463,306 @@ impl ForEach {
                 .map(|i| ForEach::from_child((self.build)(i)))
                 .collect(),
         )
+    }
+}
+
+// --- `LazyVGrid` ------------------------------------------------------------------------------------
+
+/// The size of a column of a [`LazyVGrid`], as SwiftUI's `GridItem`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum GridItem {
+    /// Always this width.
+    Fixed(f32),
+    /// Shares the width left with the other flexible columns, between `min` and `max`.
+    Flexible { min: f32, max: f32 },
+    /// As many columns as fit, each at least `min` wide (and at most `max`).
+    Adaptive { min: f32, max: f32 },
+}
+
+impl GridItem {
+    pub fn fixed(width: f32) -> GridItem {
+        GridItem::Fixed(width)
+    }
+
+    /// Flexible, from 10 points to no limit.
+    pub fn flexible() -> GridItem {
+        GridItem::Flexible {
+            min: 10.0,
+            max: f32::INFINITY,
+        }
+    }
+
+    pub fn flexible_range(min: f32, max: f32) -> GridItem {
+        GridItem::Flexible { min, max }
+    }
+
+    /// As many columns as fit, each at least `min` wide.
+    pub fn adaptive(min: f32) -> GridItem {
+        GridItem::Adaptive {
+            min,
+            max: f32::INFINITY,
+        }
+    }
+
+    pub fn adaptive_range(min: f32, max: f32) -> GridItem {
+        GridItem::Adaptive { min, max }
+    }
+}
+
+/// The widths of the columns of `items` in `width`, `spacing` apart.
+pub fn grid_column_widths(items: &[GridItem], width: f32, spacing: f32) -> Vec<f32> {
+    // Adaptive items become as many flexible columns as fit in their share.
+    let fixed: f32 = items
+        .iter()
+        .map(|i| match i {
+            GridItem::Fixed(w) => *w,
+            _ => 0.0,
+        })
+        .sum();
+    let others = items.iter().filter(|i| !matches!(i, GridItem::Fixed(_))).count();
+    let gaps = spacing * items.len().saturating_sub(1) as f32;
+    let share = if others == 0 {
+        0.0
+    } else {
+        ((width - fixed - gaps) / others as f32).max(0.0)
+    };
+    let mut cols: Vec<GridItem> = Vec::new();
+    for item in items {
+        match *item {
+            GridItem::Adaptive { min, max } => {
+                let n = (((share + spacing) / (min.max(1.0) + spacing)).floor() as usize).max(1);
+                for _ in 0..n {
+                    cols.push(GridItem::Flexible { min, max });
+                }
+            }
+            other => cols.push(other),
+        }
+    }
+    let gaps = spacing * cols.len().saturating_sub(1) as f32;
+    let fixed: f32 = cols
+        .iter()
+        .map(|i| match i {
+            GridItem::Fixed(w) => *w,
+            _ => 0.0,
+        })
+        .sum();
+    let mut left = (width - fixed - gaps).max(0.0);
+    let mut flexible: Vec<usize> = (0..cols.len())
+        .filter(|&k| !matches!(cols[k], GridItem::Fixed(_)))
+        .collect();
+    let mut widths: Vec<f32> = cols
+        .iter()
+        .map(|i| match i {
+            GridItem::Fixed(w) => *w,
+            _ => 0.0,
+        })
+        .collect();
+    // Share what is left; a column held by its bound gives back the rest to the others.
+    while !flexible.is_empty() {
+        let each = left / flexible.len() as f32;
+        let held = flexible.iter().position(|&k| {
+            let (GridItem::Flexible { min, max } | GridItem::Adaptive { min, max }) = cols[k] else {
+                return false;
+            };
+            each < min || each > max
+        });
+        match held {
+            Some(pos) => {
+                let k = flexible.remove(pos);
+                let (GridItem::Flexible { min, max } | GridItem::Adaptive { min, max }) = cols[k] else {
+                    unreachable!()
+                };
+                widths[k] = each.clamp(min, max);
+                left = (left - widths[k]).max(0.0);
+            }
+            None => {
+                for &k in &flexible {
+                    widths[k] = each;
+                }
+                break;
+            }
+        }
+    }
+    widths
+}
+
+/// The primitive of [`LazyVGrid`]: the cells in rows of as many columns as its items give, built only
+/// near the visible part of the scroll view, like a `LazyVStack` of rows.
+#[derive(Clone)]
+pub struct LazyGrid {
+    pub columns: Vec<GridItem>,
+    pub spacing: f32,
+    pub column_spacing: f32,
+    pub alignment: Alignment,
+    pub cells: ForEach,
+}
+
+impl std::fmt::Debug for LazyGrid {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("LazyGrid")
+            .field("columns", &self.columns)
+            .field("cells", &self.cells)
+            .finish()
+    }
+}
+
+impl LazyGrid {
+    /// The rows for `width`, kept in the state while the columns and the cells stay the same.
+    fn stack(&self, cx: &mut LayoutCx<'_>, width: Option<f32>) -> LazyStack {
+        let columns = self.columns.clone();
+        let (spacing, column_spacing) = (self.spacing, self.column_spacing);
+        let cells = self.cells.clone();
+        let alignment = self.alignment;
+        let rows = cx.state_and_text(|st: &mut LazyState, _, _| {
+            let width = width.unwrap_or(st.cross);
+            let widths = grid_column_widths(&columns, width, column_spacing);
+            if let Some(g) = &st.grid
+                && g.widths == widths
+                && Rc::ptr_eq(&g.cells, &cells.build)
+            {
+                return g.rows.clone();
+            }
+            let n = widths.len().max(1);
+            let count = cells.count.div_ceil(n);
+            let total = cells.count;
+            let build = cells.build.clone();
+            let w = Rc::new(widths.clone());
+            let rows = ForEach::from_fn(count, move |r| {
+                let mut row = Vec::with_capacity(n);
+                let mut key = None;
+                for c in 0..n {
+                    let i = r * n + c;
+                    let cell = if i < total {
+                        let e = build(i);
+                        if c == 0 {
+                            key = e.key.clone();
+                        }
+                        e
+                    } else {
+                        crate::views::stack(Axis::Horizontal, Some(0.0), Vec::new())
+                    };
+                    row.push(cell.wrap(crate::layout::Frame {
+                        width: Some(w[c]),
+                        height: None,
+                        alignment,
+                    }));
+                }
+                let mut e = crate::views::stack(Axis::Horizontal, Some(column_spacing), row);
+                e.key = key;
+                e
+            });
+            st.grid = Some(GridRows {
+                widths,
+                cells: cells.build.clone(),
+                rows: rows.clone(),
+            });
+            rows
+        });
+        LazyStack {
+            axis: Axis::Vertical,
+            spacing,
+            alignment: Alignment::Leading,
+            rows,
+        }
+    }
+}
+
+impl Primitive for LazyGrid {
+    fn name(&self) -> &'static str {
+        "LazyVGrid"
+    }
+
+    fn create_state(&self) -> Box<dyn Any> {
+        Box::<LazyState>::default()
+    }
+
+    fn manages_children(&self) -> bool {
+        true
+    }
+
+    fn size_that_fits(&self, cx: &mut LayoutCx<'_>, p: Proposal) -> Size {
+        let stack = self.stack(cx, p.width);
+        let s = stack.size_that_fits(cx, p);
+        // Its width: what the columns take when nothing is proposed.
+        let width = p.width.unwrap_or_else(|| {
+            let w = grid_column_widths(&self.columns, 0.0, self.column_spacing);
+            w.iter().sum::<f32>() + self.column_spacing * w.len().saturating_sub(1) as f32
+        });
+        cx.state_and_text(|st: &mut LazyState, _, _| st.cross = st.cross.max(width));
+        Size::new(width, s.height)
+    }
+
+    fn place(&self, cx: &mut LayoutCx<'_>, rect: Rect) {
+        let stack = self.stack(cx, Some(rect.width()));
+        stack.place(cx, rect);
+    }
+
+    fn find_key(&self, state: &dyn Any, rect: Rect, key: &Key) -> Option<Rect> {
+        let st = state.downcast_ref::<LazyState>()?;
+        let g = st.grid.as_ref()?;
+        let n = g.widths.len().max(1);
+        let i = (0..self.cells.count).find(|&i| {
+            let e = (self.cells.build)(i);
+            match &e.key {
+                Some(k) => k == key,
+                None => *key == Key::Int(i as i64),
+            }
+        })?;
+        let row = i / n;
+        let est = st.estimate();
+        let at = (0..row)
+            .map(|j| st.lengths.get(j).copied().flatten().unwrap_or(est) + self.spacing)
+            .sum::<f32>();
+        let l = st.lengths.get(row).copied().flatten().unwrap_or(est);
+        let x = (0..i % n).map(|c| g.widths[c] + self.column_spacing).sum::<f32>();
+        Some(Rect::new(rect.x() + x, rect.y() + at, g.widths[i % n], l))
+    }
+}
+
+/// A lazy vertical grid, as SwiftUI's `LazyVGrid`: the cells fill rows of columns given by
+/// [`GridItem`]s, and only the rows near the visible part of the `ScrollView` are built.
+/// `LazyVGrid(vec![GridItem::adaptive(80.0)], ForEach(0..1000, |i| case(*i)))`.
+#[allow(non_snake_case)]
+pub fn LazyVGrid(columns: Vec<GridItem>, cells: impl IntoRows) -> LazyVGridView {
+    LazyVGridView {
+        grid: LazyGrid {
+            columns,
+            spacing: DEFAULT_SPACING,
+            column_spacing: DEFAULT_SPACING,
+            alignment: Alignment::Center,
+            cells: cells.into_rows(),
+        },
+    }
+}
+
+/// A [`LazyVGrid`] being written.
+#[derive(Clone, Debug)]
+pub struct LazyVGridView {
+    grid: LazyGrid,
+}
+
+impl LazyVGridView {
+    /// The space between rows.
+    pub fn spacing(mut self, spacing: f32) -> Self {
+        self.grid.spacing = spacing;
+        self
+    }
+
+    /// The space between columns.
+    pub fn column_spacing(mut self, spacing: f32) -> Self {
+        self.grid.column_spacing = spacing;
+        self
+    }
+
+    /// Where a cell sits in its column (centered by default).
+    pub fn alignment(mut self, alignment: Alignment) -> Self {
+        self.grid.alignment = alignment;
+        self
+    }
+}
+
+impl crate::element::View for LazyVGridView {
+    fn into_element(self) -> Element {
+        Element::new(self.grid, Vec::new())
     }
 }
