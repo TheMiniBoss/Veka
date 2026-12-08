@@ -275,3 +275,44 @@ fn une_infobulle_qui_montre_une_vue() {
     // The tip is not under the pointer: the view keeps its size.
     assert_eq!(s.rects_of("help")[0].size, Size::new(60.0, 30.0));
 }
+
+#[test]
+fn une_etiquette_suit_le_curseur_sur_une_destination() {
+    use veka_ui::views::DropHint;
+    let l = log();
+    let view = scene(&l, &["demo/item"]).drop_hint(|items, at| {
+        let name = items[0].as_text().unwrap_or("?").to_string();
+        Some(if at.y < 40.0 {
+            DropHint::Label(format!("Attacher {name} à Pièce"))
+        } else {
+            DropHint::Refused(format!("{name} ne peut pas aller ici"))
+        })
+    });
+    let mut s = surface(view);
+    let src = s.rects_of("draggable")[0].center();
+    let dst = s.rects_of("dropDestination")[0];
+    ev(&mut s, "down", src.x, src.y);
+    ev(&mut s, "move", src.x + 10.0, src.y);
+    assert_eq!(s.drop_hint_shown(), None);
+    ev(&mut s, "move", dst.x() + 10.0, dst.y() + 20.0);
+    assert_eq!(
+        s.drop_hint_shown(),
+        Some(DropHint::Label("Attacher hello à Pièce".into()))
+    );
+    // The label is drawn as text near the pointer.
+    let shown = s
+        .frame()
+        .commands
+        .iter()
+        .any(|c| matches!(c, DrawCommand::Glyphs(_)));
+    assert!(shown);
+    // Lower, it refuses, says why, and the drop does nothing.
+    ev(&mut s, "move", dst.x() + 10.0, dst.y() + 60.0);
+    assert_eq!(
+        s.drop_hint_shown(),
+        Some(DropHint::Refused("hello ne peut pas aller ici".into()))
+    );
+    ev(&mut s, "up", dst.x() + 10.0, dst.y() + 60.0);
+    assert_eq!(*l.borrow(), ["targeted true", "targeted false"]);
+    assert_eq!(s.drop_hint_shown(), None);
+}

@@ -315,6 +315,22 @@ typedef enum VekaWindowControl {
   VEKA_WINDOW_CONTROL_FULLSCREEN,
 } VekaWindowControl;
 
+// The size of text a person chose (SwiftUI's `DynamicTypeSize`).
+typedef enum VekaDynamicTypeSize {
+  VEKA_DYNAMIC_TYPE_SIZE_X_SMALL,
+  VEKA_DYNAMIC_TYPE_SIZE_SMALL,
+  VEKA_DYNAMIC_TYPE_SIZE_MEDIUM,
+  VEKA_DYNAMIC_TYPE_SIZE_LARGE,
+  VEKA_DYNAMIC_TYPE_SIZE_X_LARGE,
+  VEKA_DYNAMIC_TYPE_SIZE_XX_LARGE,
+  VEKA_DYNAMIC_TYPE_SIZE_XXX_LARGE,
+  VEKA_DYNAMIC_TYPE_SIZE_ACCESSIBILITY1,
+  VEKA_DYNAMIC_TYPE_SIZE_ACCESSIBILITY2,
+  VEKA_DYNAMIC_TYPE_SIZE_ACCESSIBILITY3,
+  VEKA_DYNAMIC_TYPE_SIZE_ACCESSIBILITY4,
+  VEKA_DYNAMIC_TYPE_SIZE_ACCESSIBILITY5,
+} VekaDynamicTypeSize;
+
 // How a gesture shares the pointer with the others under it.
 typedef enum VekaGesturePriority {
   // The innermost gesture that recognizes first wins (`.gesture`).
@@ -425,6 +441,14 @@ typedef enum VekaWavesChroma {
   // Never colored.
   VEKA_WAVES_CHROMA_MONOCHROME,
 } VekaWavesChroma;
+
+// Where `veka_context_menu_on` opens its menu.
+typedef enum VekaContextTarget {
+  // Anywhere in the view.
+  VEKA_CONTEXT_TARGET_ALL = 0,
+  // Only beside the rows of a list in the view.
+  VEKA_CONTEXT_TARGET_BACKGROUND = 1,
+} VekaContextTarget;
 
 // Les barres de défilement.
 typedef enum VekaScrollIndicators {
@@ -663,6 +687,16 @@ typedef bool (*VekaDropAcceptsFn)(const struct VekaDragItem *items,
                                   float x,
                                   float y,
                                   void *user);
+
+// The label of a drop destination next to the pointer: returns the text (copied at once, NULL or `""`:
+// none) for the `count` items (valid during the call) at (`x`, `y`) in the view, and sets `*refused` to
+// refuse the drag there with that text as the reason.
+typedef const char *(*VekaDropHintFn)(const struct VekaDragItem *items,
+                                      size_t count,
+                                      float x,
+                                      float y,
+                                      bool *refused,
+                                      void *user);
 
 // The format of a number field. Start from `veka_number_format()`.
 typedef struct VekaNumberFormat {
@@ -973,6 +1007,11 @@ typedef void (*VekaCursorFn)(struct VekaContext *cx,
                              float width,
                              float height,
                              void *user);
+
+// Receives any key: its stable name (`"a"`, `"return"`, `"f5"`, valid during the call), the modifiers
+// held (`VEKA_MODIFIER_SHIFT`, `_CONTROL`, `_OPTION`, `_META`: the keys themselves, never `_COMMAND`) and
+// `user`. Returns true when it takes the key.
+typedef bool (*VekaKeyFn)(struct VekaContext *cx, const char *key, uint32_t modifiers, void *user);
 
 // A column of `veka_table`. Widths of 0 take the defaults (120 points, from 40 to 1000); the same `min`,
 // `width` and `max` give a fixed width.
@@ -1460,6 +1499,35 @@ struct VekaElement *veka_chart(const struct VekaChartSeries *series,
                                size_t count,
                                const struct VekaChartStyle *style);
 
+// As `veka_chart`, with the sample under the pointer in `selection` (an int state, -1 for none; NULL:
+// kept by the chart), and `tooltip` to mark it with its values (`veka_chart` does).
+//
+// # Safety
+// As `veka_chart`; `selection` is NULL or an int state.
+struct VekaElement *veka_chart_ex(const struct VekaChartSeries *series,
+                                  size_t count,
+                                  const struct VekaChartStyle *style,
+                                  struct VekaState *selection,
+                                  bool tooltip);
+
+// The text of the clipboard (`""` when it has none). Valid until the next call.
+const char *veka_clipboard_text(void);
+
+// Puts `text` on the clipboard.
+void veka_clipboard_set_text(const char *text);
+
+// Puts `text` (may be NULL) and `len` bytes of `data` of `kind` on the clipboard. Other apps see the text;
+// those that know `kind` read the data with `veka_clipboard_data`.
+void veka_clipboard_set(const char *text,
+                        const char *kind,
+                        const uint8_t *data,
+                        size_t len);
+
+// The data of `kind` on the clipboard and its length in `len`, or NULL when there is none. Valid until
+// the next call.
+const uint8_t *veka_clipboard_data(const char *kind,
+                                   size_t *len);
+
 // Un point quelconque (`VEKA_UNIT_CENTER`… pour les points usuels).
 struct VekaUnitPoint veka_unit_point(float x, float y);
 
@@ -1656,6 +1724,12 @@ int32_t veka_host_take_drag(struct VekaHost *host,
                             VekaDropFn out,
                             void *user);
 
+// A label next to the pointer while a drag is over the drop destinations of `element` ("Attach Lamp to
+// Room"), or the reason they refuse it. Put it after `veka_drop_destination`.
+struct VekaElement *veka_drop_hint(struct VekaElement *element,
+                                   VekaDropHintFn hint,
+                                   void *user);
+
 // The views inside `element` take no clicks, keys, focus, drops or shortcuts, and are drawn lighter
 // (`true`). Their tooltips still show.
 struct VekaElement *veka_disabled(struct VekaElement *element, bool disabled);
@@ -1691,6 +1765,13 @@ struct VekaElement *veka_color_picker_range(const char *title,
                                             struct VekaState *selection,
                                             bool with_opacity,
                                             enum VekaChannelRange range);
+
+// As `veka_color_picker_range`, with the channels' number fields in the row beside the swatch (for an
+// inspector); a click on the swatch opens the panel.
+struct VekaElement *veka_color_picker_inline(const char *title,
+                                             struct VekaState *selection,
+                                             bool with_opacity,
+                                             enum VekaChannelRange range);
 
 // Put on the content of a sheet or popover: Escape and a click beside it no longer close it (`true`),
 // only its state.
@@ -1842,6 +1923,26 @@ struct VekaElement *veka_window_button(enum VekaWindowControl control);
 
 // Une barre de titre prête à l'emploi (titre et boutons placés comme sur le système).
 struct VekaElement *veka_title_bar(const char *title);
+
+// Registers the font file at `path` (TTF, OTF or a collection). Returns its first family, for
+// `veka_font_custom`, or `""` when the file can't be read or isn't a font. Valid until the next call.
+const char *veka_font_register_file(const char *path);
+
+// Registers a font from `len` bytes of `data` (copied). Returns its first family, or `""`.
+const char *veka_font_register(const uint8_t *data, size_t len);
+
+// Merges `family` into every font: its glyphs (emoji, symbols, another script) fill their gaps.
+void veka_font_merge(const char *family);
+
+// The text of the content in `family` (registered with `veka_font_register*`) at `size` points; it grows
+// with the size of text like the styles.
+struct VekaElement *veka_font_custom(struct VekaElement *element,
+                                     const char *family,
+                                     float size);
+
+// The size of text of the content: its text styles and custom fonts follow it.
+struct VekaElement *veka_dynamic_type_size(struct VekaElement *element,
+                                           enum VekaDynamicTypeSize size);
 
 // A drag on `element`: `changed` while it moves (once past `minimum_distance` points; 0 from the press),
 // `ended` at the release. Either may be NULL.
@@ -2163,8 +2264,12 @@ struct VekaElement *veka_abstract_waves_group(struct VekaElement *element,
                                               struct VekaPaint *spectrum);
 
 // Un bouton qui ouvre un menu. Les `count` éléments sont consommés : les `veka_button` sont les
-// lignes, les `veka_divider` des filets, le reste du texte qu'on ne choisit pas.
-struct VekaElement *veka_menu(const char *title, struct VekaElement *const *items, size_t count);
+// lignes (avec leur `veka_keyboard_shortcut` affiché à droite), les `veka_divider` des filets, un
+// `veka_menu` un sous-menu, un `veka_toggle` une ligne cochée, un `veka_picker` un sous-menu de choix,
+// une `veka_section` un groupe titré, le reste du texte qu'on ne choisit pas.
+struct VekaElement *veka_menu(const char *title,
+                              struct VekaElement *const *items,
+                              size_t count);
 
 // Donne à `element` (consommé) un menu qui s'ouvre au clic droit. Les `count` éléments sont consommés.
 struct VekaElement *veka_context_menu(struct VekaElement *element,
@@ -2218,6 +2323,26 @@ struct VekaElement *veka_image_rgba(uint32_t width,
 // format n'est pas reconnu ou si le fichier est abîmé.
 struct VekaElement *veka_image_decode(const uint8_t *data,
                                       size_t len);
+
+// `veka_context_menu` that opens only on `target`. A right click on a list row chooses it first.
+struct VekaElement *veka_context_menu_on(struct VekaElement *element,
+                                         enum VekaContextTarget target,
+                                         struct VekaElement *const *items,
+                                         size_t count);
+
+// Every key pressed while this subtree has the focus (or nothing has it) goes to `callback`.
+struct VekaElement *veka_on_any_key(struct VekaElement *element, VekaKeyFn callback, void *user);
+
+// How a shortcut shows in a menu (`"⇧⌘S"` on the Mac, `"Ctrl+Shift+S"` elsewhere when `mac` is false),
+// from a key name (`"s"`, `"f5"`, `"return"`) and modifiers. Valid until the next call; NULL for an
+// unknown key.
+const char *veka_key_label(const char *key,
+                           uint32_t modifiers,
+                           bool mac);
+
+// A field that records a shortcut into `shortcut`, a text state (`"ctrl+shift+s"`, `""`: none): a click,
+// then the keys (with Ctrl, ⌘ or Alt, or F1 to F24); Escape gives up, Backspace clears.
+struct VekaElement *veka_shortcut_recorder(struct VekaState *shortcut);
 
 // Des panneaux côte à côte, séparés par des poignées que l'on glisse. Les `count` éléments sont
 // consommés. `.frame(minWidth:…)` (par `veka_modifier`) règle chaque panneau.

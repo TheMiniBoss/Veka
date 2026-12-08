@@ -9,7 +9,7 @@ use veka_colora::{Paint, Token};
 use veka_foundation::{Color, Point, Rect, Size};
 use veka_graphics::{CornerRadii, Shape};
 
-use crate::element::Element;
+use crate::element::{Action, Element};
 use crate::primitive::{
     EventCx, EventResult, LayoutCx, PaintCx, PointerEvent, Primitive, Proposal, TickResult,
 };
@@ -752,6 +752,7 @@ pub fn picker_element(label: String, labels: Vec<String>, index: Bind<Option<usi
                 MenuItemPrim {
                     index: i,
                     inert: false,
+                    action: None,
                 },
                 vec![crate::views::stack(
                     crate::layout::Axis::Horizontal,
@@ -1155,6 +1156,13 @@ pub struct MenuState {
     was_open: bool,
 }
 
+impl MenuState {
+    /// The line highlighted (pointer or arrows).
+    pub fn highlight(&self) -> Option<usize> {
+        self.highlight
+    }
+}
+
 impl Primitive for MenuPrim {
     fn name(&self) -> &'static str {
         "Menu"
@@ -1267,9 +1275,11 @@ impl Primitive for MenuPrim {
             let st = cx.state::<MenuState>();
             let changed = st.highlight != Some(*i);
             st.highlight = Some(*i);
+            // A submenu opens or closes with the highlight.
             return EventResult {
                 handled: true,
                 repaint: changed,
+                relayout: changed,
                 ..Default::default()
             };
         }
@@ -1309,13 +1319,19 @@ pub struct MenuItemPrim {
     pub index: usize,
     /// La ligne ne se choisit pas (texte seul) : le pointeur la traverse sans rien dire au menu.
     pub inert: bool,
+    /// Its action, for the shortcut that wraps it (the menu runs it when the line is chosen).
+    pub action: Option<Action>,
 }
 
-const ITEM_PADDING: veka_foundation::Insets = veka_foundation::Insets::new(4.0, 8.0, 4.0, 12.0);
+pub(crate) const ITEM_PADDING: veka_foundation::Insets = veka_foundation::Insets::new(4.0, 8.0, 4.0, 12.0);
 
 impl Primitive for MenuItemPrim {
     fn name(&self) -> &'static str {
         "MenuItem"
+    }
+
+    fn primary_action(&self) -> Option<Action> {
+        self.action.clone()
     }
 
     fn size_that_fits(&self, cx: &mut LayoutCx<'_>, p: Proposal) -> Size {

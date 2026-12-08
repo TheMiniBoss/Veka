@@ -1,0 +1,92 @@
+//! Fonts an app brings (TTF, OTF, collections), from a file or bytes, and fonts merged into every text
+//! (a symbol font): every surface of the thread uses them.
+//!
+//! ```no_run
+//! let familles = veka_ui::register_font_file("Ressources/Inter.ttf").unwrap();
+//! veka_ui::merge_font(&veka_ui::register_font_file("Ressources/Symboles.ttf").unwrap()[0]);
+//! ```
+
+use std::cell::RefCell;
+use std::sync::Arc;
+
+use veka_text::TextSystem;
+
+#[derive(Default)]
+struct Registry {
+    fonts: Vec<Arc<Vec<u8>>>,
+    merged: Vec<String>,
+}
+
+thread_local! {
+    static REGISTRY: RefCell<Registry> = RefCell::default();
+}
+
+/// Adds a font from its bytes; returns the families it holds (the names for `Font::custom`). Empty when
+/// the bytes are not a font.
+pub fn register_font(data: Vec<u8>) -> Vec<String> {
+    let data = Arc::new(data);
+    let families = TextSystem::empty().register_font_data(data.clone());
+    if !families.is_empty() {
+        REGISTRY.with(|r| r.borrow_mut().fonts.push(data));
+        crate::state::wake_all();
+    }
+    families
+}
+
+/// Adds a font from a file; returns its families.
+pub fn register_font_file(path: impl AsRef<std::path::Path>) -> std::io::Result<Vec<String>> {
+    let families = register_font(std::fs::read(path)?);
+    if families.is_empty() {
+        return Err(std::io::Error::new(std::io::ErrorKind::InvalidData, "not a font"));
+    }
+    Ok(families)
+}
+
+/// Merges `family` into every text: its glyphs serve for the characters the text's font lacks, as the
+/// icons of a symbol font next to the letters.
+pub fn merge_font(family: &str) {
+    REGISTRY.with(|r| {
+        let mut r = r.borrow_mut();
+        if !r.merged.iter().any(|f| f == family) {
+            r.merged.push(family.to_owned());
+        }
+    });
+    crate::state::wake_all();
+}
+
+/// How many fonts and merges a text system has taken: `(fonts, merged)`.
+pub(crate) type Applied = (usize, usize);
+
+/// Brings `text` up to date with the registry; true when something was added.
+pub(crate) fn apply(text: &mut TextSystem, applied: &mut Applied) -> bool {
+    REGISTRY.with(|r| {
+        let r = r.borrow();
+        if (r.fonts.len(), r.merged.len()) == *applied {
+            return false;
+        }
+        for f in &r.fonts[applied.0..] {
+            text.register_font_data(f.clone());
+        }
+        for m in &r.merged[applied.1..] {
+            text.add_fallback_family(m.as_str());
+        }
+        *applied = (r.fonts.len(), r.merged.len());
+        true
+    })
+}
+
+/// A family name kept for the life of the program, so that `Font` stays `Copy`.
+pub(crate) fn intern(name: &str) -> &'static str {
+    thread_local! {
+        static NAMES: RefCell<Vec<&'static str>> = const { RefCell::new(Vec::new()) };
+    }
+    NAMES.with(|n| {
+        let mut n = n.borrow_mut();
+        if let Some(s) = n.iter().find(|s| **s == name) {
+            return *s;
+        }
+        let s: &'static str = Box::leak(name.to_owned().into_boxed_str());
+        n.push(s);
+        s
+    })
+}

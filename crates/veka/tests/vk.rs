@@ -1398,3 +1398,84 @@ fn editeur_de_courbes_en_vk_et_en_rust() {
     let rs = essai_editeur(Surface::new(component(editeur_courbes_rs::vue)));
     assert_eq!(vk, rs);
 }
+
+const INSPECTEUR: &str = include_str!("../examples/vk/inspecteur.vk");
+
+#[path = "../examples/inspecteur.rs"]
+#[allow(dead_code)]
+mod inspecteur_rs;
+
+fn glisser(s: &mut Surface, from: Point, to: Point) {
+    s.handle(InputEvent::PointerMoved { position: from });
+    s.handle(InputEvent::PointerDown {
+        position: from,
+        button: PointerButton::Primary,
+    });
+    s.frame();
+    s.handle(InputEvent::PointerMoved {
+        position: Point::new(from.x + 10.0, from.y),
+    });
+    s.frame();
+    s.handle(InputEvent::PointerMoved { position: to });
+    s.frame();
+}
+
+/// L'exemple `inspecteur` : le `.vk` dessine comme le Rust, au départ, avec le point survolé de la
+/// courbe, pendant un dépôt (étiquette et refus), après le dépôt et après ⌘D.
+#[test]
+fn inspecteur_meme_dessin_que_rust() {
+    use veka::ui::views::DropHint;
+    let p = program(INSPECTEUR);
+    let mut vk = Surface::new(p.view("Inspecteur"));
+    let mut rs = Surface::new(component(inspecteur_rs::vue));
+    for s in [&mut vk, &mut rs] {
+        s.resize(Size::new(560.0, 640.0), 2.0);
+        s.frame();
+    }
+    same(&vk, &rs);
+
+    let courbe = rs
+        .rects_of("Canvas")
+        .into_iter()
+        .find(|r| (r.height() - 90.0).abs() < 1.0)
+        .unwrap();
+    for s in [&mut vk, &mut rs] {
+        s.handle(InputEvent::PointerMoved {
+            position: Point::new(courbe.max_x() - 2.0, courbe.center().y),
+        });
+        s.frame();
+        assert!(s.texts().contains(&"Image 7".to_string()), "{:?}", s.texts());
+    }
+    same(&vk, &rs);
+
+    let objet = rs.rects_of("draggable")[0].center();
+    let cibles = rs.rects_of("dropDestination");
+    for s in [&mut vk, &mut rs] {
+        glisser(s, objet, cibles[1].center());
+        assert_eq!(
+            s.drop_hint_shown(),
+            Some(DropHint::Refused("Ce groupe est verrouillé".into()))
+        );
+        s.handle(InputEvent::PointerMoved {
+            position: cibles[0].center(),
+        });
+        s.frame();
+        assert_eq!(
+            s.drop_hint_shown(),
+            Some(DropHint::Label("Attacher Lampe à Pièce".into()))
+        );
+    }
+    same(&vk, &rs);
+    for s in [&mut vk, &mut rs] {
+        s.handle(InputEvent::PointerUp {
+            position: cibles[0].center(),
+            button: PointerButton::Primary,
+        });
+        s.frame();
+        touche(s, KeyEquivalent::Character('d'), Modifiers::COMMAND);
+        let t = s.texts();
+        assert!(t.contains(&"Lampe attaché à Pièce".to_string()), "{t:?}");
+        assert!(t.contains(&"Dupliquer Lampe".to_string()), "{t:?}");
+    }
+    same(&vk, &rs);
+}

@@ -212,6 +212,33 @@ pub unsafe extern "C" fn veka_color_picker_range(
     })
 }
 
+/// As `veka_color_picker_range`, with the channels' number fields in the row beside the swatch (for an
+/// inspector); a click on the swatch opens the panel.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_color_picker_inline(
+    title: *const c_char,
+    selection: *mut VekaState,
+    with_opacity: bool,
+    range: VekaChannelRange,
+) -> *mut VekaElement {
+    guard(std::ptr::null_mut(), || {
+        // SAFETY: contract of the API.
+        let title = unsafe { optional_string(title) };
+        let s = state::<veka_foundation::Color>(selection)?;
+        let range = match range {
+            VekaChannelRange::Byte => views::ChannelRange::Byte,
+            VekaChannelRange::Unit => views::ChannelRange::Unit,
+        };
+        Ok(boxed(
+            views::ColorPicker(title, Bind::from(s))
+                .supports_opacity(with_opacity)
+                .channel_range(range)
+                .inline_components(true)
+                .into_element(),
+        ))
+    })
+}
+
 /// Put on the content of a sheet or popover: Escape and a click beside it no longer close it (`true`),
 /// only its state.
 #[unsafe(no_mangle)]

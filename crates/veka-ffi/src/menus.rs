@@ -9,7 +9,9 @@ use crate::state::state;
 use crate::{VekaContext, VekaElement, VekaState, boxed, context, guard, string, take, take_all};
 
 /// Un bouton qui ouvre un menu. Les `count` éléments sont consommés : les `veka_button` sont les
-/// lignes, les `veka_divider` des filets, le reste du texte qu'on ne choisit pas.
+/// lignes (avec leur `veka_keyboard_shortcut` affiché à droite), les `veka_divider` des filets, un
+/// `veka_menu` un sous-menu, un `veka_toggle` une ligne cochée, un `veka_picker` un sous-menu de choix,
+/// une `veka_section` un groupe titré, le reste du texte qu'on ne choisit pas.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_menu(
     title: *const c_char,
@@ -219,5 +221,118 @@ pub unsafe extern "C" fn veka_image_decode(data: *const u8, len: usize) -> *mut 
         // SAFETY : `len` octets lisibles (contrat de l'API).
         let bytes = unsafe { std::slice::from_raw_parts(data, len) };
         Ok(boxed(views::Image(veka_ui::ImageData::decode(bytes)?)))
+    })
+}
+
+/// Where `veka_context_menu_on` opens its menu.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VekaContextTarget {
+    /// Anywhere in the view.
+    All = 0,
+    /// Only beside the rows of a list in the view.
+    Background = 1,
+}
+
+/// `veka_context_menu` that opens only on `target`. A right click on a list row chooses it first.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_context_menu_on(
+    element: *mut VekaElement,
+    target: VekaContextTarget,
+    items: *const *mut VekaElement,
+    count: usize,
+) -> *mut VekaElement {
+    guard(std::ptr::null_mut(), || {
+        // SAFETY: API contract.
+        let items = unsafe { take_all(items, count) }?;
+        let element = unsafe { take(element) }?;
+        let t = match target {
+            VekaContextTarget::All => views::ContextMenuTarget::All,
+            VekaContextTarget::Background => views::ContextMenuTarget::Background,
+        };
+        Ok(boxed(element.context_menu_on(t, items)))
+    })
+}
+
+/// Receives any key: its stable name (`"a"`, `"return"`, `"f5"`, valid during the call), the modifiers
+/// held (`VEKA_MODIFIER_SHIFT`, `_CONTROL`, `_OPTION`, `_META`: the keys themselves, never `_COMMAND`) and
+/// `user`. Returns true when it takes the key.
+pub type VekaKeyFn = Option<
+    unsafe extern "C" fn(cx: *mut VekaContext, key: *const c_char, modifiers: u32, user: *mut c_void) -> bool,
+>;
+
+/// Every key pressed while this subtree has the focus (or nothing has it) goes to `callback`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_on_any_key(
+    element: *mut VekaElement,
+    callback: VekaKeyFn,
+    user: *mut c_void,
+) -> *mut VekaElement {
+    guard(std::ptr::null_mut(), || {
+        // SAFETY: API contract.
+        let e = unsafe { take(element) }?;
+        let callback = callback.ok_or("veka_on_any_key: function NULL")?;
+        let user = user as usize;
+        Ok(boxed(e.on_any_key_press(move |press| {
+            let name = std::ffi::CString::new(press.key.id()).unwrap_or_default();
+            // SAFETY: function and `user` given by the C code.
+            let taken = unsafe {
+                callback(
+                    context(),
+                    name.as_ptr(),
+                    u32::from(press.modifiers.bits()),
+                    user as *mut c_void,
+                )
+            };
+            if taken {
+                views::KeyPressResult::Handled
+            } else {
+                views::KeyPressResult::Ignored
+            }
+        })))
+    })
+}
+
+thread_local! {
+    static LABEL: std::cell::RefCell<std::ffi::CString> = std::cell::RefCell::default();
+}
+
+/// How a shortcut shows in a menu (`"⇧⌘S"` on the Mac, `"Ctrl+Shift+S"` elsewhere when `mac` is false),
+/// from a key name (`"s"`, `"f5"`, `"return"`) and modifiers. Valid until the next call; NULL for an
+/// unknown key.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_key_label(key: *const c_char, modifiers: u32, mac: bool) -> *const c_char {
+    guard(std::ptr::null(), || {
+        // SAFETY: API contract.
+        let name = unsafe { string(key, "veka_key_label") }?;
+        let k = veka_ui::prelude::KeyEquivalent::from_name(name)
+            .ok_or_else(|| format!("unknown key « {name} »"))?;
+        let mut m = veka_ui::prelude::Modifiers::from_bits(modifiers as u8);
+        if modifiers & crate::keyboard::VEKA_MODIFIER_COMMAND != 0 {
+            m |= veka_ui::prelude::Modifiers::COMMAND;
+        }
+        let text = std::ffi::CString::new(veka_foundation::shortcut_label(k, m, mac)).unwrap_or_default();
+        Ok(LABEL.with(|l| {
+            *l.borrow_mut() = text;
+            l.borrow().as_ptr()
+        }))
+    })
+}
+
+/// A field that records a shortcut into `shortcut`, a text state (`"ctrl+shift+s"`, `""`: none): a click,
+/// then the keys (with Ctrl, ⌘ or Alt, or F1 to F24); Escape gives up, Backspace clears.
+#[unsafe(no_mangle)]
+pub extern "C" fn veka_shortcut_recorder(shortcut: *mut VekaState) -> *mut VekaElement {
+    guard(std::ptr::null_mut(), || {
+        let s = state::<String>(shortcut)?;
+        Ok(boxed(views::ShortcutRecorder(Bind::new(
+            move || veka_foundation::parse_shortcut_id(&s.get()),
+            move |v: views::Shortcut| {
+                s.set(
+                    v.map(|(k, m)| veka_foundation::shortcut_id(k, m))
+                        .unwrap_or_default(),
+                )
+            },
+        ))))
     })
 }

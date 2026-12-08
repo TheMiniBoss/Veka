@@ -158,3 +158,59 @@ fn clic_droit_infobulle_vue_et_graphique_en_vk() {
     assert_eq!(s.rects_of("help").len(), 1);
     assert_eq!(s.rects_of("Canvas")[0].size, Size::new(200.0, 80.0));
 }
+
+#[test]
+fn une_etiquette_de_depot_en_vk() {
+    use veka_ui::views::DropHint;
+    let (_p, mut s) = surface(
+        "view Vue {
+    @State var recu = \"rien\"
+    VStack {
+        Text(\"recu \\(recu)\")
+        HStack(spacing: 60) {
+            Text(\"Lampe\").frame(width: 60, height: 60).draggable(\"Lampe\", kind: \"point\")
+            Rectangle()
+                .frame(width: 100, height: 60)
+                .dropDestination(for: [\"point\"]) { items, location in recu = items[0] }
+                .dropHint { items, location in
+                    location.x < 50 ? \"Attacher \\(items[0]) à Pièce\" : .refused(\"Pas ici\")
+                }
+        }
+    }
+}
+",
+    );
+    let src = s.rects_of("draggable")[0].center();
+    let r = s.rects_of("dropDestination")[0];
+    pointer(&mut s, "down", src.x, src.y);
+    pointer(&mut s, "move", src.x + 10.0, src.y);
+    pointer(&mut s, "move", r.x() + 10.0, r.center().y);
+    assert_eq!(
+        s.drop_hint_shown(),
+        Some(DropHint::Label("Attacher Lampe à Pièce".into()))
+    );
+    pointer(&mut s, "move", r.x() + 80.0, r.center().y);
+    assert_eq!(s.drop_hint_shown(), Some(DropHint::Refused("Pas ici".into())));
+    pointer(&mut s, "up", r.x() + 80.0, r.center().y);
+    assert_eq!(s.texts()[0], "recu rien");
+}
+
+#[test]
+fn le_point_survole_d_un_graphique_en_vk() {
+    let (_p, mut s) = surface(
+        "view Vue {
+    @State var survol = -1
+    VStack(spacing: 0) {
+        Text(\"survol \\(survol)\")
+        Chart(values: [1, 2, 3, 4, 5], labels: false, grid: 0, selection: $survol)
+            .frame(width: 400, height: 80)
+    }
+}
+",
+    );
+    let r = s.rects_of("Canvas")[0];
+    pointer(&mut s, "move", r.x() + 300.0, r.center().y);
+    assert_eq!(s.texts()[0], "survol 3");
+    pointer(&mut s, "move", r.x() + 300.0, r.max_y() + 50.0);
+    assert_eq!(s.texts()[0], "survol -1");
+}

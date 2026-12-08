@@ -23,6 +23,7 @@ mod menu;
 mod modifiers;
 mod outline;
 mod present;
+mod recorder;
 mod scroll;
 mod shape;
 mod split;
@@ -47,8 +48,8 @@ pub use controls::{
     StepperState, Toggle, TogglePrim, ToggleState, picker_element,
 };
 pub use drag::{
-    DragItem, DraggablePrim, DropAccepts, DropAcceptsPrim, DropDestinationPrim, DropEvent, FILE_KIND,
-    HELP_DELAY, HelpContent, HelpPrim, Payload, TEXT_KIND, help_rect,
+    DragItem, DraggablePrim, DropAccepts, DropAcceptsPrim, DropDestinationPrim, DropEvent, DropHint,
+    DropHintFn, DropHintPrim, FILE_KIND, HELP_DELAY, HelpContent, HelpPrim, Payload, TEXT_KIND, help_rect,
 };
 pub use effects::{BackdropBlur, CompositingGroup, Glass, GlassGroup, GlassPrim, LiquidDistortion};
 pub use gestures::{
@@ -71,8 +72,8 @@ pub use material::{
     AbstractWaves, Chroma, Material, MaterialGroup, MaterialPrim, WavesPalette, spectrum_from_accent,
 };
 pub use menu::{
-    ContextMenuPrim, ContextMenuState, ContextRequest, Menu, TabItemPrim, TabView, tab_parts,
-    tab_view_element,
+    ContextMenuPrim, ContextMenuState, ContextMenuTarget, ContextOpened, ContextRequest, Menu,
+    MenuButtonPrim, SubmenuPrim, TabItemPrim, TabView, tab_parts, tab_view_element,
 };
 pub use modifiers::{
     Background, DISABLED_OPACITY, DisabledPrim, EnvModifier, Length, PreferredColorScheme, TapGesture,
@@ -81,6 +82,7 @@ pub use outline::{DisclosureGroup, DisclosureGroupView, OutlineGroup, OutlineGro
 pub use present::{
     DismissPresentation, InteractiveDismissDisabled, LayerState, PresentPrim, Presentation, PresentationLayer,
 };
+pub use recorder::{Shortcut, ShortcutRecorder};
 pub use scroll::{
     ScrollAxes, ScrollBounce, ScrollEnv, ScrollGeometry, ScrollIndicators, ScrollState, ScrollViewPrim,
     ScrollViewProxy, ScrollViewReader, scroll_view,

@@ -6,7 +6,7 @@ use veka_graphics::{CornerRadii, DrawCommand, Shape};
 use super::Surface;
 use crate::primitive::EventCx;
 use crate::tree::{NodeId, Tree};
-use crate::views::{DropEvent, HELP_DELAY, HelpContent, HelpPrim, NoHitTestingPrim, Payload};
+use crate::views::{DropEvent, DropHint, HELP_DELAY, HelpContent, HelpPrim, NoHitTestingPrim, Payload};
 
 /// A drag in progress.
 pub(crate) struct DragSession {
@@ -18,6 +18,8 @@ pub(crate) struct DragSession {
     at: Point,
     /// The drop destination under the pointer that takes the payload.
     target: Option<NodeId>,
+    /// What the destination under the pointer says (`.drop_hint`).
+    hint: Option<DropHint>,
 }
 
 /// A tooltip: the `.help` view under the pointer, since when the pointer rests on it, and whether it shows.
@@ -93,10 +95,27 @@ impl Surface {
 
     /// The drop destination under `p` that takes `payload`.
     fn drop_target(&mut self, p: Point, payload: &Payload) -> Option<NodeId> {
-        self.under(p).into_iter().find(|&id| {
-            !self.tree.nodes[id].env.disabled
-                && self.event_cx(id, |prim, cx| prim.accepts_drop(cx, payload, p))
-        })
+        self.drop_target_hint(p, payload).0
+    }
+
+    /// The drop destination under `p` that takes `payload`, and the label next to the pointer: the
+    /// target's, or the reason of a destination above it that refuses the drag.
+    fn drop_target_hint(&mut self, p: Point, payload: &Payload) -> (Option<NodeId>, Option<DropHint>) {
+        for id in self.under(p) {
+            if self.tree.nodes[id].env.disabled {
+                continue;
+            }
+            let (accepts, hint) = self.event_cx(id, |prim, cx| {
+                (prim.accepts_drop(cx, payload, p), prim.drop_hint(cx, payload, p))
+            });
+            if accepts {
+                return (Some(id), hint.filter(|h| matches!(h, DropHint::Label(_))));
+            }
+            if let Some(h @ DropHint::Refused(_)) = hint {
+                return (None, Some(h));
+            }
+        }
+        (None, None)
     }
 
     fn send_drop(
@@ -123,6 +142,7 @@ impl Surface {
             start: at,
             at,
             target: None,
+            hint: None,
         });
         self.needs_paint = true;
     }
@@ -151,7 +171,7 @@ impl Surface {
             self.gestures.followers.clear();
             return;
         }
-        let target = self.drop_target(p, &payload);
+        let (target, hint) = self.drop_target_hint(p, &payload);
         let before = self.drag.as_ref().and_then(|d| d.target);
         if before != target
             && let Some(b) = before
@@ -164,6 +184,7 @@ impl Surface {
         if let Some(d) = &mut self.drag {
             d.at = p;
             d.target = target;
+            d.hint = hint;
         }
         self.needs_paint = true;
     }
@@ -214,6 +235,7 @@ impl Surface {
                         start: position,
                         at: position,
                         target: None,
+                        hint: None,
                     });
                 }
                 self.drag_moved(position, &mut actions);
@@ -233,6 +255,7 @@ impl Surface {
                             start: position,
                             at: position,
                             target: None,
+                            hint: None,
                         })
                     }
                 }
@@ -250,8 +273,40 @@ impl Surface {
         taken
     }
 
-    /// The dragged view, in transparency under the pointer.
+    /// The dragged view, in transparency under the pointer, and the label of the destination.
     pub(super) fn paint_drag(&mut self) {
+        self.paint_drag_view();
+        self.paint_drop_hint();
+    }
+
+    /// The label of the drop destination next to the pointer (`.drop_hint`).
+    fn paint_drop_hint(&mut self) {
+        let Some((hint, at)) = self.drag.as_ref().and_then(|d| Some((d.hint.clone()?, d.at))) else {
+            return;
+        };
+        let env = self.tree.nodes[self.root].env.clone();
+        let (text, token) = match hint {
+            DropHint::Label(t) => (t, veka_colora::Token::Foreground),
+            DropHint::Refused(t) => (t, veka_colora::Token::Red),
+        };
+        let mut style = env.text_style();
+        style.size = 12.0;
+        style.color = env.color(&veka_colora::Paint::from(token));
+        let layout = self.text.layout(&text, &style, Some(280.0));
+        let pad = (8.0, 5.0);
+        let size = Size::new(layout.size.width + 2.0 * pad.0, layout.size.height + 2.0 * pad.1);
+        let window = Rect::from_origin_size(Point::ZERO, self.size);
+        let rect = crate::views::help_rect(at, size, window);
+        let shape = Shape::RoundedRectangle(CornerRadii::all(6.0));
+        let bg = env.color(&veka_colora::Paint::from(veka_colora::Token::WindowBackground));
+        let line = env.color(&veka_colora::Paint::from(veka_colora::Token::Separator));
+        self.list.fill(shape, rect, bg);
+        self.list.stroke(shape, rect, line, 1.0);
+        layout.draw(&mut self.list, Point::new(rect.x() + pad.0, rect.y() + pad.1));
+    }
+
+    /// The dragged view, in transparency under the pointer.
+    fn paint_drag_view(&mut self) {
         let Some(d) = &self.drag else { return };
         let Some(source) = d.source.filter(|s| self.tree.nodes.contains_key(*s)) else {
             return;
@@ -366,5 +421,12 @@ impl Surface {
                 self.list.push(DrawCommand::PopTransform);
             }
         }
+    }
+}
+
+impl Surface {
+    /// The label next to the pointer during a drag (`.drop_hint`).
+    pub fn drop_hint_shown(&self) -> Option<DropHint> {
+        self.drag.as_ref().and_then(|d| d.hint.clone())
     }
 }

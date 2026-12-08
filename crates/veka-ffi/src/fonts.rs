@@ -1,0 +1,104 @@
+//! Fonts of the app (a file or bytes), a font merged into all others, and the size of text.
+
+use std::ffi::{CString, c_char};
+use std::rc::Rc;
+
+use veka_ui::schema::{Params, Value};
+
+use crate::elements::modify;
+use crate::{VekaElement, guard, string};
+
+thread_local! {
+    static FAMILY: std::cell::RefCell<CString> = std::cell::RefCell::default();
+}
+
+fn first_family(families: Vec<String>) -> *const c_char {
+    let name = families.into_iter().next().unwrap_or_default().replace('\0', " ");
+    FAMILY.with(|f| {
+        *f.borrow_mut() = CString::new(name).unwrap_or_default();
+        f.borrow().as_ptr()
+    })
+}
+
+/// Registers the font file at `path` (TTF, OTF or a collection). Returns its first family, for
+/// `veka_font_custom`, or `""` when the file can't be read or isn't a font. Valid until the next call.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_font_register_file(path: *const c_char) -> *const c_char {
+    guard(c"".as_ptr(), || {
+        // SAFETY: API contract.
+        let path = unsafe { string(path, "veka_font_register_file") }?;
+        Ok(first_family(
+            veka_ui::register_font_file(path).unwrap_or_default(),
+        ))
+    })
+}
+
+/// Registers a font from `len` bytes of `data` (copied). Returns its first family, or `""`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_font_register(data: *const u8, len: usize) -> *const c_char {
+    guard(c"".as_ptr(), || {
+        if data.is_null() || len == 0 {
+            return Err("veka_font_register: data NULL".into());
+        }
+        // SAFETY: `len` bytes (API contract).
+        let bytes = unsafe { std::slice::from_raw_parts(data, len) }.to_vec();
+        Ok(first_family(veka_ui::register_font(bytes)))
+    })
+}
+
+/// Merges `family` into every font: its glyphs (emoji, symbols, another script) fill their gaps.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_font_merge(family: *const c_char) {
+    guard((), || {
+        // SAFETY: API contract.
+        veka_ui::merge_font(unsafe { string(family, "veka_font_merge") }?);
+        Ok(())
+    })
+}
+
+/// The text of the content in `family` (registered with `veka_font_register*`) at `size` points; it grows
+/// with the size of text like the styles.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_font_custom(
+    element: *mut VekaElement,
+    family: *const c_char,
+    size: f32,
+) -> *mut VekaElement {
+    // SAFETY: API contract.
+    let family: &str = unsafe { string(family, "veka_font_custom") }.unwrap_or_default();
+    let params = Params::new()
+        .with("custom", Value::String(Rc::from(family)))
+        .with("size", Value::Float(size as f64));
+    // SAFETY: API contract.
+    unsafe { modify(element, "font", params) }
+}
+
+/// The size of text a person chose (SwiftUI's `DynamicTypeSize`).
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VekaDynamicTypeSize {
+    XSmall,
+    Small,
+    Medium,
+    Large,
+    XLarge,
+    XxLarge,
+    XxxLarge,
+    Accessibility1,
+    Accessibility2,
+    Accessibility3,
+    Accessibility4,
+    Accessibility5,
+}
+
+/// The size of text of the content: its text styles and custom fonts follow it.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_dynamic_type_size(
+    element: *mut VekaElement,
+    size: VekaDynamicTypeSize,
+) -> *mut VekaElement {
+    let name = veka_ui::DynamicTypeSize::ALL[size as usize].name();
+    let params = Params::new().with("size", Value::Enum(Rc::from(name)));
+    // SAFETY: API contract.
+    unsafe { modify(element, "dynamicTypeSize", params) }
+}

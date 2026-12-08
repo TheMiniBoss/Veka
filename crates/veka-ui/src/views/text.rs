@@ -19,6 +19,12 @@ pub struct TextState {
 }
 
 impl TextState {
+    /// Forgets the layouts (new fonts).
+    pub(crate) fn clear(&mut self) {
+        self.cache.clear();
+        self.placed = None;
+    }
+
     fn layout(
         &mut self,
         text: &mut veka_text::TextSystem,

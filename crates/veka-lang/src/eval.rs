@@ -1577,6 +1577,19 @@ impl Cx {
     ) -> R<Option<Element>> {
         use crate::gestures as g;
         use veka_ui::views::Payload;
+        // `.onKeyPress { press in … }`: any key, given as `press.key` (`"a"`, `"return"`, `"f5"`),
+        // `press.shortcut` (`"ctrl+shift+s"`), `press.label` (as shown) and `press.shift`, `press.control`,
+        // `press.alt`, `press.meta`.
+        if name == "onKeyPress"
+            && args.is_empty()
+            && let Some(c) = trailing
+        {
+            let h = self.handler_n(c);
+            return Ok(Some(child.clone().on_any_key_press(move |press| {
+                h(vec![g::key_press_val(press)]);
+                veka_ui::views::KeyPressResult::Handled
+            })));
+        }
         if !g::DRAG_MODIFIERS.contains(&name) {
             return Ok(None);
         }
@@ -1638,6 +1651,46 @@ impl Cx {
                         Err(d) => {
                             crate::program::report(d);
                             false
+                        }
+                    }
+                })
+            }
+            // `.dropHint { items, location in "Attacher \(items[0]) à Pièce" }`, or `.refused("raison")`
+            // to refuse there and say why; `""` shows nothing.
+            "dropHint" => {
+                let c = trailing.ok_or_else(|| {
+                    err(span, "`.dropHint { items, location in … }` : la fermeture manque (elle rend un texte ou `.refused(\"raison\")`)")
+                })?;
+                let cx = self.clone();
+                let c = Rc::new(c.clone());
+                child.drop_hint(move |items, at| {
+                    let mut cx = cx.clone();
+                    let items = items
+                        .iter()
+                        .map(|i| Val::Str(Rc::from(i.as_text().unwrap_or_default())))
+                        .collect();
+                    for (p, v) in c
+                        .params
+                        .iter()
+                        .zip([Val::Array(Rc::new(items)), g::point_val(at)])
+                    {
+                        cx.locals.push((p.clone(), v));
+                    }
+                    match cx.closure_value(&c.body, span) {
+                        Ok(Val::Sym(s)) if s.name == "refused" => {
+                            let why = match s.args.as_deref() {
+                                Some([(_, Val::Str(t)), ..]) => t.to_string(),
+                                Some([(_, v), ..]) => v.to_string(),
+                                _ => String::new(),
+                            };
+                            Some(veka_ui::views::DropHint::Refused(why))
+                        }
+                        Ok(Val::Unit) => None,
+                        Ok(Val::Str(t)) if t.is_empty() => None,
+                        Ok(v) => Some(veka_ui::views::DropHint::Label(v.to_string())),
+                        Err(d) => {
+                            crate::program::report(d);
+                            None
                         }
                     }
                 })
@@ -2458,6 +2511,16 @@ impl Cx {
                 let mut cx = self.clone();
                 with_animation(spec, || cx.exec(&body.body))
             }
+            // The clipboard: a call that writes, as an action.
+            ExprKind::Ident(n)
+                if matches!(
+                    n.as_str(),
+                    "setClipboard" | "setClipboardText" | "registerFont" | "mergeFont"
+                ) =>
+            {
+                self.eval(e)?;
+                Ok(())
+            }
             ExprKind::Ident(n) if n == "openWindow" || n == "dismissWindow" => {
                 let args = self.args(args)?;
                 let id = match args.as_slice() {
@@ -2771,6 +2834,13 @@ fn compare(a: &Val, b: &Val) -> std::cmp::Ordering {
 
 /// Les noms de la bibliothèque (pour « vouliez-vous dire »).
 const BUILTINS: &[&str] = &[
+    "clipboardText",
+    "setClipboardText",
+    "setClipboard",
+    "clipboardData",
+    "clipboardHas",
+    "registerFont",
+    "mergeFont",
     "sin",
     "cos",
     "tan",
@@ -3067,7 +3137,57 @@ fn builtin(name: &str, args: &[(Option<String>, Val)]) -> Result<Val, String> {
             .ok_or_else(|| format!("`{name}` : un nombre attendu en argument {}", i + 1))
     };
     let f = |v: f64| v as f32;
+    let text_arg = |i: usize| -> Result<String, String> {
+        match args.get(i) {
+            Some((_, Val::Str(s))) => Ok(s.to_string()),
+            Some((_, v)) => Ok(v.to_string()),
+            None => Err(format!("`{name}` : un texte attendu en argument {}", i + 1)),
+        }
+    };
     Ok(match name {
+        "clipboardText" => Val::from(veka_ui::clipboard_text().unwrap_or_default()),
+        "setClipboardText" => {
+            veka_ui::set_clipboard_text(&text_arg(0)?);
+            Val::Unit
+        }
+        // `setClipboard(text: "Lampe", kind: "krampus/actor", data: "{…}")`.
+        "setClipboard" => {
+            let get = |l: &str| {
+                args.iter()
+                    .find(|(k, _)| k.as_deref() == Some(l))
+                    .map(|(_, v)| match v {
+                        Val::Str(s) => s.to_string(),
+                        v => v.to_string(),
+                    })
+            };
+            let mut c = veka_ui::ClipboardContent {
+                text: get("text"),
+                data: Vec::new(),
+            };
+            if let (Some(k), Some(d)) = (get("kind"), get("data")) {
+                c = c.with_data(k, d.into_bytes());
+            }
+            veka_ui::write_clipboard(c);
+            Val::Unit
+        }
+        "clipboardData" => Val::from(
+            veka_ui::clipboard_data(&text_arg(0)?)
+                .map(|d| String::from_utf8_lossy(&d).into_owned())
+                .unwrap_or_default(),
+        ),
+        "clipboardHas" => Val::Bool(veka_ui::clipboard_has(&text_arg(0)?)),
+        // `registerFont("Inter.ttf")`: the family it adds (for `.font(custom:)`), "" when it fails.
+        "registerFont" => Val::from(
+            veka_ui::register_font_file(text_arg(0)?)
+                .ok()
+                .and_then(|f| f.into_iter().next())
+                .unwrap_or_default(),
+        ),
+        // `mergeFont("Noto Emoji")`: its glyphs fill the gaps of every font.
+        "mergeFont" => {
+            veka_ui::merge_font(&text_arg(0)?);
+            Val::Unit
+        }
         "rgb" => Val::Color(veka_foundation::Color::rgb(f(n(0)?), f(n(1)?), f(n(2)?))),
         "rgba" => Val::Color(veka_foundation::Color::rgba(
             f(n(0)?),

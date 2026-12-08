@@ -652,6 +652,23 @@ pub unsafe extern "C" fn veka_chart(
     count: usize,
     style: *const VekaChartStyle,
 ) -> *mut VekaElement {
+    // SAFETY: same contract.
+    unsafe { veka_chart_ex(series, count, style, std::ptr::null_mut(), true) }
+}
+
+/// As `veka_chart`, with the sample under the pointer in `selection` (an int state, -1 for none; NULL:
+/// kept by the chart), and `tooltip` to mark it with its values (`veka_chart` does).
+///
+/// # Safety
+/// As `veka_chart`; `selection` is NULL or an int state.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_chart_ex(
+    series: *const VekaChartSeries,
+    count: usize,
+    style: *const VekaChartStyle,
+    selection: *mut crate::VekaState,
+    tooltip: bool,
+) -> *mut VekaElement {
     guard(std::ptr::null_mut(), || {
         if series.is_null() || count == 0 {
             return Err("veka_chart: no series".into());
@@ -683,11 +700,23 @@ pub unsafe extern "C" fn veka_chart(
         if style.has_range {
             c = c.y_range(style.min, style.max);
         }
-        let c = c
+        let mut c = c
             .grid(style.grid)
             .labels(style.labels)
             .area(style.area)
-            .line_width(style.line_width);
+            .line_width(style.line_width)
+            .hover_tooltip(tooltip);
+        if !selection.is_null() {
+            let b = crate::keyboard::int_binding(selection)?;
+            let (get, set) = (b.get.clone(), b.set.clone());
+            c = c.x_selection(veka_ui::views::Bind::new(
+                move || match get() {
+                    veka_ui::schema::Value::Int(i) if i >= 0 => Some(i as usize),
+                    _ => None,
+                },
+                move |i: Option<usize>| set(veka_ui::schema::Value::Int(i.map_or(-1, |i| i as i64))),
+            ));
+        }
         Ok(boxed(veka_ui::View::into_element(c)))
     })
 }
