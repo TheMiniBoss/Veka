@@ -1,0 +1,15 @@
+<div class="wrap docs">
+  <aside class="docs-side">
+    <button type="button" class="side-toggle btn" data-side-toggle aria-expanded="false">{{t:doc.nav}}</button>
+    <div class="side-body">{{sidebar}}</div>
+  </aside>
+  <article class="prose doc">
+    {{crumbs}}
+    <h1>{{title}}</h1>
+    <p class="lead">{{summary}}</p>
+    {{content}}
+    <p class="edit"><a href="{{edit_url}}" target="_blank" rel="noopener" class="ext">{{t:doc.edit}}</a></p>
+    {{prev_next}}
+  </article>
+  <aside class="docs-toc">{{toc}}</aside>
+</div>

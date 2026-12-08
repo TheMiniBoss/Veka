@@ -1,0 +1,20 @@
+# Veka website
+
+Static site published at <https://theminiboss.github.io/Veka/>, built by `cargo xtask site`.
+
+```text
+site/
+├─ content/<lang>/   Markdown pages (fr now, en later). `_index.md` is the page of a folder.
+├─ templates/        HTML templates (`{{name}}`, `{{t:ui.key}}` UI string, `{{m:key}}` front matter)
+├─ i18n/<lang>.txt   UI strings, `key = value`. Same keys in every language.
+└─ assets/           copied as is: css/, js/, img/, waves/ (the Abstract Waves shader)
+```
+
+- Preview: `cargo xtask site --serve` then <http://localhost:8000/fr/index.html>.
+- A page starts with front matter: `title` and `summary` (required), `order`, `layout`
+  (`home`, `section`, `hub`, `doc`, `page`, `downloads`), `group`, `status` (`available`, `usable`, `planned`).
+- Link to another page with `[text](@/docs/start/install.md)`: a broken link fails the build.
+- Code blocks: ` ```rust ` highlights; add `tab` to several adjacent blocks to get tabs (` ```rust tab `).
+- Callouts: `> [!NOTE]`, `> [!TIP]`, `> [!IMPORTANT]`, `> [!WARNING]`, `> [!CAUTION]`.
+- A new language: add `content/<lang>/` and `i18n/<lang>.txt`. A page that is not translated is not published
+  in that language (the language switcher then goes to its home page).

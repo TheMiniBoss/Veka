@@ -16,6 +16,13 @@ Le plus récent en premier.
 - `ColorPicker.inline_components(true)` and a swatch showing the alpha in two halves.
 - Example `inspecteur` in Rust, `.vk` and C.
 
+## Website: the design guidelines
+- `site/content/fr/design/`: the Veka design guidelines in French (principles, colors, typography, materials,
+  motion, layout, components, accessibility), written from the real values of the library (Colora tokens,
+  text styles, Abstract Waves settings, Anima springs). The accessibility page says what is not supported yet.
+- The pages of a section other than the documentation can use the documentation layout (flat sidebar,
+  previous and next, table of contents).
+
 ## CI: macOS jobs on a self-hosted runner
 - The macOS jobs of CI and packaging run on the project's own Mac (`self-hosted, macOS, ARM64, veka-mac`);
   pull requests from forks stay on GitHub's runners.
@@ -34,6 +41,17 @@ Le plus récent en premier.
   `.vk` `.onScrollGeometryChange { g in … }`, C `veka_on_scroll_geometry`.
 - `.default_scroll_anchor(UnitPoint::BOTTOM)`: a scroll view starts at the end and stays there as its content
   grows (`.vk` `.defaultScrollAnchor(.bottom)`, C `veka_default_scroll_anchor`).
+
+## The Veka website (source and generator)
+- `site/`: the website published at https://theminiboss.github.io/Veka/. Pages are Markdown in
+  `site/content/<language>/`, templates in `site/templates/`, UI strings in `site/i18n/<language>.txt`, assets
+  in `site/assets/`. French first; a language exists as soon as its content folder does (English later).
+- `cargo xtask site [--out DIR] [--serve [PORT]]` builds it into `target/site` (Markdown with tabs of code,
+  callouts, highlighted code, links between pages checked at build time, search index, sitemap).
+- Home page and hero use the Abstract Waves shader of the Flow 6.0 prototype in WebGL, with a static fallback.
+- Downloads page reads the latest stable and test Releases from GitHub.
+- `.github/workflows/site.yml` builds the site on every PR and publishes it on GitHub Pages on a merge into
+  `main` (Settings > Pages > Source: GitHub Actions). No version bump: this is not part of the library.
 
 ## 0.6.2: Abstract Waves Studio closer to the prototype
 - The open panel holds only the matter slider, as in the prototype; the orb opens and closes it.
