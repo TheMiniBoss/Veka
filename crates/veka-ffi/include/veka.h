@@ -974,6 +974,26 @@ typedef void (*VekaCursorFn)(struct VekaContext *cx,
                              float height,
                              void *user);
 
+// A column of `veka_table`. Widths of 0 take the defaults (120 points, from 40 to 1000); the same `min`,
+// `width` and `max` give a fixed width.
+typedef struct VekaTableColumn {
+  const char *title;
+  float min_width;
+  float width;
+  float max_width;
+  // A click on its header sorts the rows with the `compare` function of the table.
+  bool sortable;
+} VekaTableColumn;
+
+// Builds the cell of row `row` in column `column`.
+typedef struct VekaElement *(*VekaCellFn)(struct VekaContext *cx,
+                                          size_t row,
+                                          size_t column,
+                                          void *user);
+
+// Compares rows `a` and `b` in column `column`: negative, 0 or positive.
+typedef int32_t (*VekaCompareFn)(size_t a, size_t b, size_t column, void *user);
+
 // Reçoit un `emit` qu'aucune vue du fichier n'écoute. `value` n'est valable que pendant l'appel
 // (NULL pour un événement sans valeur).
 typedef void (*VekaVkEventFn)(const char *view,
@@ -2251,6 +2271,23 @@ struct VekaState *veka_state_new_color(struct VekaContext *_cx, struct VekaColor
 struct VekaColor veka_state_get_color(struct VekaContext *_cx, struct VekaState *s);
 
 void veka_state_set_color(struct VekaContext *_cx, struct VekaState *s, struct VekaColor value);
+
+// A table of `rows` rows in `count` columns, like SwiftUI's `Table`: a fixed header, columns resized by
+// dragging their edge, a sort by a click on a sortable header, alternating rows. `cell(cx, row, column,
+// user)` builds a cell (only the visible rows are built); `compare` (NULL: no sort) orders two rows in a
+// column. `selection`: an integer state holding the chosen row (-1: none), or NULL. A row is known by its
+// number. `user` must stay valid as long as the view exists.
+struct VekaElement *veka_table(size_t rows,
+                               const struct VekaTableColumn *columns,
+                               size_t count,
+                               VekaCellFn cell,
+                               VekaCompareFn compare,
+                               void *user,
+                               struct VekaState *selection);
+
+// Every other row of the lists in the subtree is shaded (`on`), or none (a table has it by default).
+struct VekaElement *veka_alternating_row_backgrounds(struct VekaElement *element,
+                                                     bool on);
 
 // Couleur opaque.
 struct VekaColor veka_rgb(float r, float g, float b);
