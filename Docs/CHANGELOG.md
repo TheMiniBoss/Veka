@@ -2,6 +2,12 @@
 
 Le plus récent en premier.
 
+## 0.6.2: Abstract Waves Studio closer to the prototype
+- The open panel holds only the matter slider, as in the prototype; the orb opens and closes it.
+- The header's round button and the bottom bar are empty, like the reference.
+- In the color preview, the orange disc sits under the panel so refraction of colored content shows.
+- The window opens at 1240×840 so it fits above the Dock.
+
 ## 0.6.1: Abstract Waves Studio layout like the prototype
 - The Studio preview follows the prototype: a header with the bell, the sidebar, the "Spectral Continuum"
   project card with its ribbon, rows with an icon and a subtitle, and a larger open panel with the

@@ -63,7 +63,7 @@ fn preview(settings: State<Settings>, open: State<bool>, dragging: State<bool>) 
             Circle()
                 .fill(Color::hex(0xff8a3d))
                 .frame(220, 220)
-                .offset(-220.0, 140.0),
+                .offset(20.0, 150.0),
             Circle()
                 .fill(Color::hex(0x3dd6ff))
                 .frame(160, 160)
@@ -100,7 +100,7 @@ fn preview(settings: State<Settings>, open: State<bool>, dragging: State<bool>) 
             Text("01").font(Font::Caption2).foreground(muted),
             Spacer(),
             Text("OPTICAL GPU").font(Font::Caption2).foreground(muted),
-            Text("!").frame(37, 37).material(s.waves(0.83).shape(rounded(15.0))),
+            Text("").frame(37, 37).material(s.waves(0.83).shape(rounded(15.0))),
         ]
         .padding_hv(15.0, 12.0),
         Divider(),
@@ -146,12 +146,7 @@ fn preview(settings: State<Settings>, open: State<bool>, dragging: State<bool>) 
             .padding(10),
         ],
         Divider(),
-        HStack![
-            Text("•  FLOW ENGINE").font(Font::Caption2).foreground(muted),
-            Spacer(),
-            Text(if is_open { "FOCUS / PANEL" } else { "CONTINUOUS FIELD" }).font(Font::Caption2).foreground(muted),
-        ]
-        .padding_hv(15.0, 8.0),
+        Spacer().frame_height(30),
     ]
     .foreground(ink);
 
@@ -189,53 +184,26 @@ fn preview(settings: State<Settings>, open: State<bool>, dragging: State<bool>) 
         Slider(amplitude, 0.0..=100.0)
     };
     let panel_spring = s.spring();
-    let moving = s.motion;
     let header = HStack![spacing: 8;
         Text("Controls").font(Font::Footnote).font_weight(Weight::SemiBold),
-        Text(if is_open { "−" } else { "+" }).foreground(muted),
-        Spacer(),
+        Text("+").foreground(muted),
     ]
     .frame_height(20)
     .on_tap(move || with_animation(panel_spring, || open.toggle()));
     let panel = if is_open {
-        VStack![alignment: Alignment::Leading, spacing: 9;
-            header,
-            Divider(),
-            caption("SPECTRAL MATERIAL"),
-            HStack![
-                Text("Amplitude").font(Font::Footnote),
-                Spacer(),
-                Text(format!("{}%", value.round())).font(Font::Footnote),
-            ],
-            slider,
-            Divider(),
-            HStack![
-                VStack![alignment: Alignment::Leading, spacing: 2;
-                    Text("Motion").font(Font::Footnote),
-                    Text("Continuous wave field").font(Font::Caption2).foreground(muted),
-                ],
-                Spacer(),
-                Toggle(
-                    "",
-                    Bind::new(move || moving, move |v| settings.update(|s| s.motion = v)),
-                ),
-            ],
-            Text("Apply")
-                .font(Font::Footnote)
-                .frame(230, 32)
-                .background_shape(Color::hex(0xb34bdd).opacity(0.16), rounded(10.0)),
-        ]
-        .padding(15)
-        .frame(272, 245)
+        // Open, the panel holds only the slider, as in the prototype; the orb closes it.
+        VStack![Spacer(), slider, Spacer()].frame(272, 245)
     } else {
         HStack![Spacer(), header, Spacer()]
             .padding_hv(15.0, 0.0)
             .frame(172, 50)
     }
     .material(s.waves(if is_open { 0.68 } else { 1.0 }).shape(rounded(24.0)));
-    let orb = Text("+")
+    let orb_spring = s.spring();
+    let orb = Text("")
         .frame(44, 44)
-        .material(s.waves(1.0).shape(Shape::Circle));
+        .material(s.waves(1.0).shape(Shape::Circle))
+        .on_tap(move || with_animation(orb_spring, || open.toggle()));
     let group =
         HStack![alignment: Alignment::Trailing, spacing: if is_open { -12.0 } else { 10.0 }; panel, orb]
             .material_group(s.get("fusion") as f32, s.waves(if is_open { 0.68 } else { 1.0 }))

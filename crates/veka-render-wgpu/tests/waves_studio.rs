@@ -78,7 +78,7 @@ fn reads_and_writes_the_flow_json() {
 #[test]
 fn the_studio_draws_its_preview_and_inspector() {
     let mut s = Surface::new(veka::ui::component(studio::studio));
-    s.resize(Size::new(1240.0, 900.0), 1.0);
+    s.resize(Size::new(1240.0, 840.0), 1.0);
     let list = s.frame().clone();
     let materials = list
         .commands
@@ -113,7 +113,7 @@ fn the_studio_draws_its_preview_and_inspector() {
     if let Ok(gpu) = veka_render_wgpu::Gpu::headless() {
         let frame = veka_render_wgpu::FrameInfo {
             width: 1240,
-            height: 900,
+            height: 840,
             scale: 1.0,
         };
         let (img, stats) = veka_render_wgpu::render_to_rgba_with_stats(&gpu, &list, frame);
