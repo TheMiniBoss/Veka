@@ -279,7 +279,18 @@ typedef enum VekaValueKind {
   VEKA_VALUE_KIND_TRANSITION,
   // An action that owns its `user` (`veka_action_owned`): consumed by the element it is given to.
   VEKA_VALUE_KIND_OWNED_ACTION,
+  // A state read and changed by the view (`veka_state_value`), like `$name` in `.vk`.
+  VEKA_VALUE_KIND_STATE,
 } VekaValueKind;
+
+// The type of a state (`veka_state_value`).
+typedef enum VekaStateKind {
+  VEKA_STATE_KIND_INT,
+  VEKA_STATE_KIND_NUMBER,
+  VEKA_STATE_KIND_BOOL,
+  VEKA_STATE_KIND_COLOR,
+  VEKA_STATE_KIND_STRING,
+} VekaStateKind;
 
 // Style de texte.
 typedef enum VekaFont {
@@ -774,6 +785,12 @@ typedef struct VekaAction {
   void *user;
 } VekaAction;
 
+// A state as a value (`VekaValue` of kind `State`).
+typedef struct VekaStateValue {
+  struct VekaState *state;
+  enum VekaStateKind kind;
+} VekaStateValue;
+
 // Contenu d'une [`VekaValue`], selon son type.
 typedef union VekaValueData {
   bool boolean;
@@ -787,6 +804,7 @@ typedef union VekaValueData {
   struct VekaAnimation animation;
   const struct VekaTransition *transition;
   struct VekaOwnedAction *owned_action;
+  struct VekaStateValue state;
 } VekaValueData;
 
 // Une valeur de paramètre. Se construit avec `veka_number`, `veka_string`…
@@ -2481,6 +2499,30 @@ struct VekaElement *veka_outline_group_ex(const int32_t *parents,
                                           bool *expanded,
                                           struct VekaState *reveal);
 
+// Loads the plugin whose package is the folder `dir` (its `plugin.vk` and its library), with the checks of
+// Veka's own apps: its interface (`abi`), the version of Veka it needs, and the safe mode (a plugin that
+// crashed Veka while loading is skipped once; `VEKA_SAFE_MODE=1` loads none). Its `.vk` functions and views
+// work in the `.vk` files loaded **after** it. A plugin already loaded is not loaded again.
+//
+// Call it on the UI thread, before `veka_app_run` or `veka_host_new`. Returns 0, or -1 with the reason in
+// `veka_last_error`.
+int32_t veka_plugin_load(const char *dir);
+
+// Loads every plugin of the folder `dir` (each package in its own folder, `dir/veka/dock/plugin.vk` or
+// `dir/dock/plugin.vk`), like `veka_plugin_load`; when two have the same id, the newest version. Returns 0
+// when all loaded, -1 otherwise: `veka_last_error` gives one reason per line, and the others are loaded.
+int32_t veka_plugins_load(const char *dir);
+
+// A view of a loaded plugin from C: `name` is `"prefix.Name"` (`"dock.Space"`), `params` its labelled
+// arguments (`veka_string`, `veka_number`, a state with `veka_state_value`…), `children` the views of its
+// block (consumed). NULL with the reason in `veka_last_error` when the view is unknown; an error of the
+// plugin while building is shown in red in place of the view.
+struct VekaElement *veka_plugin_view(const char *name,
+                                     const struct VekaParam *params_ptr,
+                                     size_t params_count,
+                                     struct VekaElement *const *children,
+                                     size_t children_count);
+
 // Une vue qui défile : `axes` est `VEKA_SCROLL_VERTICAL`, `VEKA_SCROLL_HORIZONTAL` ou les deux.
 // `content` est consommé.
 struct VekaElement *veka_scroll_view(uint32_t axes, struct VekaElement *content);
@@ -2574,6 +2616,11 @@ struct VekaColor veka_rgba(float r, float g, float b, float a);
 
 // Couleur depuis un entier `0xRRGGBB`.
 struct VekaColor veka_hex(uint32_t rgb);
+
+// A state as a parameter (`veka_state_new_…` of the same `kind`), read and changed by the view: like
+// `$name` in `.vk`, for a view of a plugin (`veka_plugin_view`) or a parameter that takes a state.
+struct VekaValue veka_state_value(struct VekaState *state,
+                                  enum VekaStateKind kind);
 
 struct VekaValue veka_bool(bool value);
 

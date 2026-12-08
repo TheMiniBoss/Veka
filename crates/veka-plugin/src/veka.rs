@@ -1072,6 +1072,8 @@ pub enum VekaValueKind {
     Transition,
     #[doc = " An action that owns its `user` (`veka_action_owned`): consumed by the element it is given to."]
     OwnedAction,
+    #[doc = " A state read and changed by the view (`veka_state_value`), like `$name` in `.vk`."]
+    State,
 }
 #[doc = " Contenu d'une [`VekaValue`], selon son type."]
 #[repr(C)]
@@ -1088,6 +1090,24 @@ pub union VekaValueData {
     pub animation: VekaAnimation,
     pub transition: *const VekaTransition,
     pub owned_action: *mut VekaOwnedAction,
+    pub state: VekaStateValue,
+}
+#[doc = " The type of a state (`veka_state_value`)."]
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VekaStateKind {
+    Int,
+    Number,
+    Bool,
+    Color,
+    String,
+}
+#[doc = " A state as a value (`VekaValue` of kind `State`)."]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct VekaStateValue {
+    pub state: *mut VekaState,
+    pub kind: VekaStateKind,
 }
 #[doc = " Une valeur de paramètre. Se construit avec `veka_number`, `veka_string`…"]
 #[repr(C)]
@@ -2531,4 +2551,30 @@ pub struct VekaApi {
     #[doc = " once. With a NULL `callback`, `free(user)` is called at once and the value is invalid."]
     pub action_owned:
         unsafe extern "C" fn(callback: VekaActionFn, user: *mut c_void, free: VekaFreeFn) -> VekaValue,
+    #[doc = " Loads the plugin whose package is the folder `dir` (its `plugin.vk` and its library), with the checks of"]
+    #[doc = " Veka's own apps: its interface (`abi`), the version of Veka it needs, and the safe mode (a plugin that"]
+    #[doc = " crashed Veka while loading is skipped once; `VEKA_SAFE_MODE=1` loads none). Its `.vk` functions and views"]
+    #[doc = " work in the `.vk` files loaded **after** it. A plugin already loaded is not loaded again."]
+    #[doc = ""]
+    #[doc = " Call it on the UI thread, before `veka_app_run` or `veka_host_new`. Returns 0, or -1 with the reason in"]
+    #[doc = " `veka_last_error`."]
+    pub plugin_load: unsafe extern "C" fn(dir: *const c_char) -> i32,
+    #[doc = " Loads every plugin of the folder `dir` (each package in its own folder, `dir/veka/dock/plugin.vk` or"]
+    #[doc = " `dir/dock/plugin.vk`), like `veka_plugin_load`; when two have the same id, the newest version. Returns 0"]
+    #[doc = " when all loaded, -1 otherwise: `veka_last_error` gives one reason per line, and the others are loaded."]
+    pub plugins_load: unsafe extern "C" fn(dir: *const c_char) -> i32,
+    #[doc = " A view of a loaded plugin from C: `name` is `\"prefix.Name\"` (`\"dock.Space\"`), `params` its labelled"]
+    #[doc = " arguments (`veka_string`, `veka_number`, a state with `veka_state_value`…), `children` the views of its"]
+    #[doc = " block (consumed). NULL with the reason in `veka_last_error` when the view is unknown; an error of the"]
+    #[doc = " plugin while building is shown in red in place of the view."]
+    pub plugin_view: unsafe extern "C" fn(
+        name: *const c_char,
+        params_ptr: *const VekaParam,
+        params_count: usize,
+        children: *const *mut VekaElement,
+        children_count: usize,
+    ) -> *mut VekaElement,
+    #[doc = " A state as a parameter (`veka_state_new_…` of the same `kind`), read and changed by the view: like"]
+    #[doc = " `$name` in `.vk`, for a view of a plugin (`veka_plugin_view`) or a parameter that takes a state."]
+    pub state_value: unsafe extern "C" fn(state: *mut VekaState, kind: VekaStateKind) -> VekaValue,
 }

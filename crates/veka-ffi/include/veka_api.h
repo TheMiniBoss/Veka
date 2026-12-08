@@ -377,6 +377,10 @@ typedef struct VekaApi {
     const struct VekaData *(*data_at)(const struct VekaData *d, size_t i);
     const struct VekaData *(*data_get)(const struct VekaData *d, const char *key);
     struct VekaValue (*action_owned)(VekaActionFn callback, void *user, VekaFreeFn free);
+    int32_t (*plugin_load)(const char *dir);
+    int32_t (*plugins_load)(const char *dir);
+    struct VekaElement *(*plugin_view)(const char *name, const struct VekaParam *params_ptr, size_t params_count, struct VekaElement *const *children, size_t children_count);
+    struct VekaValue (*state_value)(struct VekaState *state, enum VekaStateKind kind);
 } VekaApi;
 
 /* Whether `api` (a const VekaApi *) has the function `f`: false with an older Veka. */

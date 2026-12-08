@@ -128,6 +128,24 @@ view App {
 - Views need a Veka that gives `VekaApi`: the editor, `veka` and exported apps do. A plugin checks it and can work
   without views on an older Veka (`examples/plugin-c` does).
 
+## Plugins in a C host
+
+A program that uses Veka through `veka.h` loads its plugins itself, on the UI thread, before `veka_app_run` or
+`veka_host_new`, with the same checks as the editor (interface, version of Veka, safe mode):
+
+```c
+if (veka_plugins_load("plugins") != 0)          /* every package of the folder */
+    fprintf(stderr, "%s\n", veka_last_error()); /* one reason per line; the others are loaded */
+veka_plugin_load("plugins/veka/dock");            /* or one package */
+```
+
+- Their functions and views then work in the `.vk` files the host loads (`veka_vk_load`, `veka_vk_load_file`,
+  `veka_app_add_window_vk`).
+- A view is also usable from C: `veka_plugin_view("dock.Space", params, n, children, m)`. A state of the host is
+  given like `$name` in `.vk` with `veka_state_value(state, VEKA_STATE_KIND_STRING)` (or `_INT`, `_NUMBER`,
+  `_BOOL`, `_COLOR`): the plugin reads it and changes it.
+- A plugin may ship its own header with typed functions that call `veka_plugin_view`.
+
 ## Writing a plugin in C or C++
 
 Include `veka_plugin.h` (`crates/veka-plugin/include/`, and `include/` of the SDK). A plugin links to nothing of
@@ -245,4 +263,3 @@ installed, with its author and the sha256 of its files; the registry will announ
 
 - `veka/dock`, built on the views of plugins.
 - « Discover » (the registry, PR 6).
-- Plugins in a C host (`veka.h`): only Veka's own apps (the editor, `veka`, exported apps) load them for now.

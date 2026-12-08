@@ -16,6 +16,14 @@ pub struct VekaVk {
     program: Program,
 }
 
+impl VekaVk {
+    /// The functions and views of the loaded plugins (`veka_plugins_load`) work in the file.
+    fn new(program: Program) -> Self {
+        program.set_system(Rc::new(veka_app::plugins::PluginSystem));
+        Self { program }
+    }
+}
+
 /// Une donnée pour (ou de) un fichier `.vk` : nombre, texte, booléen, tableau, enregistrement.
 /// Opaque. Celles que crée le C lui appartiennent jusqu'à ce qu'il les donne (`veka_data_push`,
 /// `veka_data_set`, `veka_vk_set_model` les consomment).
@@ -86,7 +94,7 @@ pub unsafe extern "C" fn veka_vk_load(source: *const c_char) -> *mut VekaVk {
         let program = Program::new(source);
         match errors_text(&program) {
             Some(e) => Err(e),
-            None => Ok(Box::into_raw(Box::new(VekaVk { program }))),
+            None => Ok(Box::into_raw(Box::new(VekaVk::new(program)))),
         }
     })
 }
@@ -103,7 +111,7 @@ pub unsafe extern "C" fn veka_vk_load_file(path: *const c_char) -> *mut VekaVk {
         let program = Program::with_loader(&source, Schema::builtin(), move |p| imports.load(p));
         match errors_text(&program) {
             Some(e) => Err(e),
-            None => Ok(Box::into_raw(Box::new(VekaVk { program }))),
+            None => Ok(Box::into_raw(Box::new(VekaVk::new(program)))),
         }
     })
 }

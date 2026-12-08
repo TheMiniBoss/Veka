@@ -356,3 +356,7 @@ veka_data_len
 veka_data_at
 veka_data_get
 veka_action_owned
+veka_plugin_load
+veka_plugins_load
+veka_plugin_view
+veka_state_value

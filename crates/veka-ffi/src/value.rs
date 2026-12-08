@@ -91,6 +91,8 @@ pub enum VekaValueKind {
     Transition,
     /// An action that owns its `user` (`veka_action_owned`): consumed by the element it is given to.
     OwnedAction,
+    /// A state read and changed by the view (`veka_state_value`), like `$name` in `.vk`.
+    State,
 }
 
 /// Contenu d'une [`VekaValue`], selon son type.
@@ -108,6 +110,38 @@ pub union VekaValueData {
     pub animation: VekaAnimation,
     pub transition: *const VekaTransition,
     pub owned_action: *mut VekaOwnedAction,
+    pub state: VekaStateValue,
+}
+
+/// The type of a state (`veka_state_value`).
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VekaStateKind {
+    Int,
+    Number,
+    Bool,
+    Color,
+    String,
+}
+
+/// A state as a value (`VekaValue` of kind `State`).
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct VekaStateValue {
+    pub state: *mut crate::state::VekaState,
+    pub kind: VekaStateKind,
+}
+
+/// A state as a parameter (`veka_state_new_…` of the same `kind`), read and changed by the view: like
+/// `$name` in `.vk`, for a view of a plugin (`veka_plugin_view`) or a parameter that takes a state.
+#[unsafe(no_mangle)]
+pub extern "C" fn veka_state_value(state: *mut crate::state::VekaState, kind: VekaStateKind) -> VekaValue {
+    VekaValue {
+        kind: VekaValueKind::State,
+        data: VekaValueData {
+            state: VekaStateValue { state, kind },
+        },
+    }
 }
 
 /// Une valeur de paramètre. Se construit avec `veka_number`, `veka_string`…
@@ -327,6 +361,9 @@ pub(crate) unsafe fn params(params: *const VekaParam, count: usize) -> Result<Pa
                     let o = Box::from_raw(o);
                     Value::Action(Action::new(move || (o.callback)(context(), o.user)))
                 }
+                VekaValueKind::State => Value::Binding(
+                    crate::state::binding(p.value.data.state).map_err(|e| format!("{name} : {e}"))?,
+                ),
             }
         };
         out = out.with(name, value);
