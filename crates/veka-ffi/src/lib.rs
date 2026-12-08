@@ -37,6 +37,7 @@ mod menus;
 mod panneaux;
 mod scroll;
 mod state;
+mod structure;
 mod value;
 mod vk;
 

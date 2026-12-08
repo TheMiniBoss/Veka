@@ -1648,6 +1648,12 @@ impl Cx {
                 let h = self.handler_n(c);
                 child.on_editing_changed(move |editing| h(vec![Val::Bool(editing)]))
             }
+            "onScrollGeometryChange" => {
+                let c = trailing
+                    .ok_or_else(|| err(span, "`.onScrollGeometryChange { g in … }` : la fermeture manque"))?;
+                let h = self.handler_n(c);
+                child.on_scroll_geometry_change(move |g| h(vec![g::scroll_geometry_val(g)]))
+            }
             "onMove" => {
                 let c = trailing
                     .ok_or_else(|| err(span, "`.onMove { ids, cible, apres in … }` : la fermeture manque"))?;
@@ -1798,6 +1804,9 @@ impl Cx {
         if name == "OutlineGroup" {
             return self.outline_group(args, trailing, span);
         }
+        if name == "Table" {
+            return self.table(args, trailing, span);
+        }
         if name == "Slot" {
             let Some(slot) = slot_name_args(args) else {
                 return Err(err(span, "`Slot(nom)` : le nom d'un `@Slot` attendu"));
@@ -1836,6 +1845,9 @@ impl Cx {
     }
 
     /// `OutlineGroup(données, children: .enfants) { nœud in … }` : un arbre dont chaque nœud se déplie.
+    /// `selection: $choix` le montre dans une liste dont on choisit les lignes, `expanded: $ouverts` (un
+    /// tableau d'identités) garde les nœuds ouverts, et `reveal: $cible` ouvre les parents d'un nœud et
+    /// fait défiler jusqu'à lui.
     /// Les données sont des enregistrements ; le champ `children:` (`.children` par défaut) donne les
     /// enfants d'un nœud, et un champ `id` (ou celui de `id:`) son identité.
     fn outline_group(&mut self, args: &[Arg], trailing: Option<&Closure>, span: Span) -> R<Element> {
@@ -1848,6 +1860,7 @@ impl Cx {
         let mut data = None;
         let (mut kids, mut id) = (Rc::<str>::from("children"), Rc::<str>::from("id"));
         let (mut indent, mut expanded) = (None, false);
+        let (mut open_items, mut selection, mut reveal) = (None, None, None);
         for a in args {
             let field = |cx: &Self, what: &str| -> R<Rc<str>> {
                 let v = cx.eval(&a.value)?;
@@ -1870,18 +1883,34 @@ impl Cx {
                             as f32,
                     );
                 }
-                Some("expanded") => {
-                    expanded = self
-                        .eval(&a.value)?
-                        .as_bool()
-                        .ok_or_else(|| err(a.value.span, "`expanded:` : `true` ou `false` attendu"))?;
-                }
+                Some("expanded") => match self.eval(&a.value)? {
+                    Val::Binding(b) => open_items = Some(veka_ui::views::Bind::keys_from_binding(b)),
+                    v => {
+                        expanded = v.as_bool().ok_or_else(|| {
+                            err(
+                                a.value.span,
+                                "`expanded:` : `true`, `false` ou un état tableau (`$ouverts`) attendu",
+                            )
+                        })?;
+                    }
+                },
+                Some("selection") => match self.eval(&a.value)? {
+                    Val::Binding(b) => selection = Some(veka_ui::views::ListSelection::from_binding(b)),
+                    _ => return Err(err(a.value.span, "`selection:` : un état attendu (`$choix`)")),
+                },
+                Some("reveal") => match self.eval(&a.value)? {
+                    Val::Binding(b) => reveal = Some(veka_ui::views::Bind::key_from_binding(b)),
+                    _ => return Err(err(a.value.span, "`reveal:` : un état attendu (`$cible`)")),
+                },
                 Some(l) => {
                     return Err(err(
                         a.value.span,
                         format!(
                             "`OutlineGroup` n'a pas de paramètre `{l}`{}",
-                            suggest(l, ["children", "id", "indent", "expanded"].into_iter())
+                            suggest(
+                                l,
+                                ["children", "id", "indent", "expanded", "selection", "reveal"].into_iter()
+                            )
                         ),
                     ));
                 }
@@ -1921,7 +1950,176 @@ impl Cx {
         if let Some(i) = indent {
             g = g.indent(i);
         }
+        if let Some(o) = open_items {
+            g = g.expanded_items(o);
+        }
+        if let Some(sel) = selection {
+            g = g.selection(sel);
+        }
+        if let Some(r) = reveal {
+            g = g.reveal(r);
+        }
         Ok(veka_ui::View::into_element(g))
+    }
+
+    /// `Table(données, selection: $choix, id: .nom) { TableColumn("Nom", value: .nom) … }` : des lignes en
+    /// colonnes. Une colonne `value:` montre ce champ et trie par lui ; sa fermeture `{ ligne in … }`, si
+    /// elle en a une, donne la cellule. `.width(80)` fixe sa largeur, `.width(min:, ideal:, max:)` la borne.
+    fn table(&mut self, args: &[Arg], trailing: Option<&Closure>, span: Span) -> R<Element> {
+        use veka_ui::views::{ListSelection, Table};
+        let body = trailing.ok_or_else(|| {
+            err(
+                span,
+                "`Table(données) { TableColumn(\"Nom\", value: .nom) … }` : les colonnes manquent",
+            )
+        })?;
+        let (mut data, mut selection, mut id, mut alternating) = (None, ListSelection::None, None, true);
+        for a in args {
+            match a.label.as_deref() {
+                None if data.is_none() => data = Some(self.eval(&a.value)?),
+                Some("selection") => match self.eval(&a.value)? {
+                    Val::Binding(b) => selection = ListSelection::from_binding(b),
+                    _ => return Err(err(a.value.span, "`selection:` : un état attendu (`$choix`)")),
+                },
+                Some("id") => {
+                    id = Some(Rc::<str>::from(self.eval(&a.value)?.enum_name().ok_or_else(
+                        || err(a.value.span, "`id:` : un nom de champ attendu (`.nom`)"),
+                    )?));
+                }
+                Some("alternatingRows") => {
+                    alternating = self
+                        .eval(&a.value)?
+                        .as_bool()
+                        .ok_or_else(|| err(a.value.span, "`alternatingRows:` : `true` ou `false` attendu"))?;
+                }
+                Some(l) => {
+                    return Err(err(
+                        a.value.span,
+                        format!(
+                            "`Table` n'a pas de paramètre `{l}`{}",
+                            suggest(l, ["selection", "id", "alternatingRows"].into_iter())
+                        ),
+                    ));
+                }
+                None => return Err(err(a.value.span, "`Table` : trop d'arguments")),
+            }
+        }
+        let data = data.ok_or_else(|| err(span, "`Table` : une collection attendue"))?;
+        let rows = data
+            .items()
+            .ok_or_else(|| err(span, "`Table` parcourt un tableau d'enregistrements"))?;
+        let mut columns = Vec::new();
+        for stmt in &body.body {
+            let Stmt::Expr(e) = stmt else {
+                return Err(err(span, "`Table { … }` : seulement des `TableColumn(…)`"));
+            };
+            columns.push(self.table_column(e)?);
+        }
+        let key = move |v: &Val| match id.as_ref().and_then(|f| v.get(f)) {
+            Some(Val::Int(k)) => Key::Int(k),
+            Some(Val::Str(k)) => Key::Str(k),
+            Some(other) => Key::Str(Rc::from(other.to_string())),
+            None => Key::Str(Rc::from(v.to_string())),
+        };
+        Ok(veka_ui::View::into_element(
+            Table(rows, key, columns)
+                .selection(selection)
+                .alternating_rows(alternating),
+        ))
+    }
+
+    /// Une `TableColumn("Nom", value: .champ) { ligne in … }`, avec ses `.width(…)`.
+    fn table_column(&mut self, e: &Expr) -> R<veka_ui::views::TableColumn<Val>> {
+        let hint = "`TableColumn(\"Titre\", value: .champ) { ligne in … }` attendu";
+        match &e.kind {
+            ExprKind::Call {
+                callee,
+                args,
+                trailing,
+            } => match &callee.kind {
+                ExprKind::Member { recv, name } if name == "width" => {
+                    let col = self.table_column(recv)?;
+                    let mut nums = [None, None, None];
+                    for a in args {
+                        let v = self
+                            .eval(&a.value)?
+                            .as_f64()
+                            .ok_or_else(|| err(a.value.span, "`.width` : un nombre attendu"))?
+                            as f32;
+                        let slot = match a.label.as_deref() {
+                            None => 1,
+                            Some("min") => 0,
+                            Some("ideal") => 1,
+                            Some("max") => 2,
+                            Some(l) => {
+                                return Err(err(
+                                    a.value.span,
+                                    format!("`.width` n'a pas de paramètre `{l}` (min, ideal, max)"),
+                                ));
+                            }
+                        };
+                        nums[slot] = Some(v);
+                    }
+                    Ok(match nums {
+                        [None, Some(w), None] if args.iter().all(|a| a.label.is_none()) => col.width(w),
+                        [min, ideal, max] => {
+                            let min = min.unwrap_or(40.0);
+                            let max = max.unwrap_or(1000.0);
+                            col.width_range(min, ideal.unwrap_or(min.max(120.0).min(max)), max)
+                        }
+                    })
+                }
+                ExprKind::Ident(n) if n == "TableColumn" => {
+                    let (mut title, mut field) = (None, None);
+                    for a in args {
+                        match a.label.as_deref() {
+                            None if title.is_none() => title = Some(self.eval(&a.value)?.to_string()),
+                            Some("value") => {
+                                field = Some(Rc::<str>::from(self.eval(&a.value)?.enum_name().ok_or_else(
+                                    || err(a.value.span, "`value:` : un nom de champ attendu (`.nom`)"),
+                                )?));
+                            }
+                            _ => return Err(err(a.value.span, hint)),
+                        }
+                    }
+                    let title = title.ok_or_else(|| err(e.span, hint))?;
+                    let cell: Rc<dyn Fn(&Val) -> Element> = match (trailing, field.clone()) {
+                        (Some(body), _) => {
+                            let body = Rc::new(body.clone());
+                            let cx = self.clone();
+                            Rc::new(move |v: &Val| {
+                                let mut cx = cx.clone();
+                                if let Some(p) = body.params.first() {
+                                    cx.locals.push((p.clone(), v.clone()));
+                                }
+                                match cx.body(&body.body) {
+                                    Ok(mut out) if out.len() == 1 => out.pop().expect("une cellule"),
+                                    Ok(out) => veka_ui::views::stack(veka_ui::Axis::Horizontal, None, out),
+                                    Err(d) => {
+                                        let text = d.to_string();
+                                        crate::program::report(d);
+                                        veka_ui::views::Text(text)
+                                    }
+                                }
+                            })
+                        }
+                        (None, Some(f)) => Rc::new(move |v: &Val| {
+                            veka_ui::views::Text(v.get(&f).unwrap_or_default().to_string())
+                        }),
+                        (None, None) => return Err(err(e.span, hint)),
+                    };
+                    let mut col = veka_ui::views::TableColumn(title, move |v: &Val| cell(v));
+                    if let Some(f) = field {
+                        col = col.sort_by(move |a, b| {
+                            compare_vals(&a.get(&f).unwrap_or_default(), &b.get(&f).unwrap_or_default())
+                        });
+                    }
+                    Ok(col)
+                }
+                _ => Err(err(e.span, hint)),
+            },
+            _ => Err(err(e.span, hint)),
+        }
     }
 
     /// Construit une entrée du schéma : arguments, fermeture (action ou enfants).
@@ -3231,6 +3429,7 @@ fn check_view_expr(e: &Expr, module: &Module, schema: &Schema, out: &mut Vec<Dia
             || name == "Canvas"
             || name == "VkPreview"
             || name == "OutlineGroup"
+            || name == "Table"
             || name == "Image"
             || module.view(name).is_some()
             || schema.get(name).is_some()
@@ -3264,6 +3463,26 @@ fn check_view_expr(e: &Expr, module: &Module, schema: &Schema, out: &mut Vec<Dia
                 if let Some(c) = trailing {
                     for s in &c.body {
                         check_stmt(s, module, schema, out);
+                    }
+                }
+            }
+            // Its closure lists columns, whose own closures are cells.
+            ExprKind::Ident(n) if n == "Table" && module.view(n).is_none() => {
+                for s in trailing.iter().flat_map(|c| &c.body) {
+                    let mut col = match s {
+                        Stmt::Expr(e) => e,
+                        _ => continue,
+                    };
+                    while let ExprKind::Call { callee, trailing, .. } = &col.kind {
+                        match &callee.kind {
+                            ExprKind::Member { recv, .. } => col = recv,
+                            _ => {
+                                for s in trailing.iter().flat_map(|c| &c.body) {
+                                    check_stmt(s, module, schema, out);
+                                }
+                                break;
+                            }
+                        }
                     }
                 }
             }
@@ -3334,6 +3553,14 @@ fn check_view_expr(e: &Expr, module: &Module, schema: &Schema, out: &mut Vec<Dia
             check_view_expr(els, module, schema, out);
         }
         _ => {}
+    }
+}
+
+/// The order of two values of a `Table` column: numbers by value, the rest by their text.
+fn compare_vals(a: &Val, b: &Val) -> std::cmp::Ordering {
+    match (a.as_f64(), b.as_f64()) {
+        (Some(x), Some(y)) if !matches!(a, Val::Bool(_)) => x.total_cmp(&y),
+        _ => a.to_string().cmp(&b.to_string()),
     }
 }
 

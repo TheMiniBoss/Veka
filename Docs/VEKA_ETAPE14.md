@@ -84,3 +84,24 @@ Tout arrive en même temps en Rust, en `.vk` (mêmes noms qu'en SwiftUI) et en C
 - `.interactive_dismiss_disabled(bool)` sur le contenu d'une feuille ou d'une bulle : Échap et le clic à côté
   sont ignorés.
 - Tab dans `TextEditor` indentait déjà (étape 12).
+
+### PR 2, structure
+
+- `Table(rows, id, columns)` : un en-tête fixe, puis les lignes paresseuses d'une `List` (sélection simple ou
+  multiple, clavier, lignes alternées par défaut). `TableColumn(titre, cellule)` avec `.width(n)` (fixe),
+  `.width_range(min, idéale, max)` (la poignée entre deux titres la tire, curseur ↔), `.sort_by` ou
+  `.sort_by_key` (un clic sur le titre trie, un second inverse, ▲ ou ▼). `.sort_order(Bind)` garde le tri dans
+  l'app. La largeur se mesure depuis la poignée, qui suit la colonne : largeur dessinée + déplacement.
+- `.alternating_row_backgrounds(bool)` pour toutes les listes du sous-arbre.
+- `.vk` : `Table(données, selection:, id: .champ, alternatingRows:) { TableColumn("Nom", value: .nom)
+  TableColumn("Taille", value: .taille) { f in … }.width(80) }` ; `value:` montre le champ et trie par lui.
+  C : `veka_table(rows, columns, count, cell, compare, user, selection)`, une ligne est connue par son numéro.
+- `OutlineGroup` : `.selection(…)` (l'arbre se montre alors dans une liste), `.expanded_items(Bind<HashSet<Key>>)`
+  (les nœuds ouverts gardés par l'app) et `.reveal(Bind<Option<Key>>)` (ouvre les parents, fait défiler, puis
+  remet `None`). `.vk` : `selection:`, `expanded: $ouverts` (un tableau) et `reveal: $cible`. C :
+  `veka_outline_group_ex(…, selection, expanded, reveal)`, `expanded` un tableau de booléens.
+- `.on_scroll_geometry_change(f)` sur une `ScrollView` ou une `List` : décalage, taille du contenu et de la
+  vue (`ScrollGeometry`), envoyés quand ils changent. `.vk` `.onScrollGeometryChange { g in … }`
+  (`g.offsetY`, `g.contentHeight`, `g.atBottom`…), C `veka_on_scroll_geometry`.
+- `.default_scroll_anchor(UnitPoint::BOTTOM)` : la vue commence en bas et y reste quand le contenu s'allonge
+  tant qu'elle y était (`.vk` `.defaultScrollAnchor(.bottom)`, C `veka_default_scroll_anchor(el, x, y)`).

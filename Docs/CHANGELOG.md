@@ -2,6 +2,21 @@
 
 Le plus récent en premier.
 
+## Structure views (step 14, PR 2)
+- `Table(rows, id, columns)` like SwiftUI's: a fixed header, lazy rows with the selection and keyboard of a
+  `List`, columns resized by dragging their edge (`.width_range`), a sort by a click on a header
+  (`.sort_by`, `.sort_by_key`, `.sort_order(Bind)`), alternating rows. `.vk`
+  `Table(data, selection:, id:) { TableColumn("Name", value: .name) … }`, C `veka_table`.
+- `.alternating_row_backgrounds(bool)` for lists (`.vk` `.alternatingRowBackgrounds()`, C
+  `veka_alternating_row_backgrounds`).
+- `OutlineGroup`: `.selection(…)`, `.expanded_items(Bind)` (the open nodes kept by the app) and
+  `.reveal(Bind)` (opens a node's parents and scrolls to it). `.vk` `selection:`, `expanded: $open`,
+  `reveal: $target`; C `veka_outline_group_ex`.
+- `.on_scroll_geometry_change(f)`: the offset and the sizes of a scroll view or a list (`ScrollGeometry`);
+  `.vk` `.onScrollGeometryChange { g in … }`, C `veka_on_scroll_geometry`.
+- `.default_scroll_anchor(UnitPoint::BOTTOM)`: a scroll view starts at the end and stays there as its content
+  grows (`.vk` `.defaultScrollAnchor(.bottom)`, C `veka_default_scroll_anchor`).
+
 ## The Veka website (source and generator)
 - `site/`: the website published at https://theminiboss.github.io/Veka/. Pages are Markdown in
   `site/content/<language>/`, templates in `site/templates/`, UI strings in `site/i18n/<language>.txt`, assets

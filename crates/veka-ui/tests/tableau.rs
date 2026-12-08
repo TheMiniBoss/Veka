@@ -1,0 +1,189 @@
+//! `Table` (step 14, PR 2), without a window: header, sort by a click on a title, a column resized by
+//! dragging its edge, selection and alternating rows.
+
+use std::cell::Cell;
+use std::rc::Rc;
+
+use veka_ui::prelude::*;
+use veka_ui::{InputEvent, PointerButton};
+
+#[derive(Clone)]
+struct Fichier {
+    nom: String,
+    taille: u64,
+}
+
+fn fichiers() -> Vec<Fichier> {
+    [("b.png", 30), ("a.png", 12), ("c.png", 7)]
+        .into_iter()
+        .map(|(n, t)| Fichier {
+            nom: n.into(),
+            taille: t,
+        })
+        .collect()
+}
+
+fn surface(view: impl View + 'static) -> Surface {
+    let mut s = Surface::new(view);
+    s.resize(Size::new(400.0, 300.0), 1.0);
+    s.frame();
+    s
+}
+
+fn down(s: &mut Surface, p: Point) {
+    s.handle(InputEvent::PointerDown {
+        position: p,
+        button: PointerButton::Primary,
+    });
+}
+
+fn up(s: &mut Surface, p: Point) {
+    s.handle(InputEvent::PointerUp {
+        position: p,
+        button: PointerButton::Primary,
+    });
+    s.frame();
+}
+
+fn moved(s: &mut Surface, p: Point) {
+    s.handle(InputEvent::PointerMoved { position: p });
+    s.frame();
+}
+
+fn drag(s: &mut Surface, from: Point, to: Point) {
+    moved(s, from);
+    down(s, from);
+    moved(s, Point::new((from.x + to.x) * 0.5, from.y));
+    moved(s, to);
+    up(s, to);
+}
+
+fn click(s: &mut Surface, p: Point) {
+    down(s, p);
+    up(s, p);
+}
+
+/// The rect of the first text that starts with `start`.
+fn text_rect(s: &Surface, start: &str) -> Rect {
+    let texts = s.texts();
+    let rects = s.rects_of("Text");
+    let i = texts
+        .iter()
+        .position(|t| t.starts_with(start))
+        .unwrap_or_else(|| panic!("no {start:?} in {texts:?}"));
+    rects[i]
+}
+
+/// The names in the order shown.
+fn noms(s: &Surface) -> Vec<String> {
+    s.texts().into_iter().filter(|t| t.ends_with(".png")).collect()
+}
+
+fn table(choisi: State<Option<Key>>) -> TableView<Fichier> {
+    Table(
+        fichiers(),
+        |f: &Fichier| Key::from(f.nom.as_str()),
+        vec![
+            TableColumn("Nom", |f: &Fichier| Text(f.nom.clone())).sort_by(|a, b| a.nom.cmp(&b.nom)),
+            TableColumn("Taille", |f: &Fichier| Text(f.taille.to_string()))
+                .sort_by_key(|f: &Fichier| f.taille),
+        ],
+    )
+    .selection(choisi)
+}
+
+fn handed(cell: &Rc<Cell<Option<State<Option<Key>>>>>) -> State<Option<Key>> {
+    let s = State::new(None::<Key>);
+    cell.set(Some(s));
+    s
+}
+
+#[test]
+fn un_clic_sur_un_titre_trie_et_un_second_inverse() {
+    let cell = Rc::new(Cell::new(None));
+    let c = cell.clone();
+    let mut s = surface(component(move || table(handed(&c))));
+    assert_eq!(noms(&s), ["b.png", "a.png", "c.png"]);
+
+    let p = text_rect(&s, "Nom").center();
+    click(&mut s, p);
+    assert_eq!(noms(&s), ["a.png", "b.png", "c.png"]);
+    assert!(s.texts().contains(&"Nom ▲".to_string()));
+
+    let p = text_rect(&s, "Nom").center();
+    click(&mut s, p);
+    assert_eq!(noms(&s), ["c.png", "b.png", "a.png"]);
+    assert!(s.texts().contains(&"Nom ▼".to_string()));
+
+    let p = text_rect(&s, "Taille").center();
+    click(&mut s, p);
+    assert_eq!(noms(&s), ["c.png", "a.png", "b.png"]);
+}
+
+#[test]
+fn un_tri_garde_dans_l_app() {
+    let mut s = surface(component(|| {
+        let tri = State::new(Some(TableSort {
+            column: 1,
+            ascending: false,
+        }));
+        Table(
+            fichiers(),
+            |f: &Fichier| Key::from(f.nom.as_str()),
+            vec![
+                TableColumn("Nom", |f: &Fichier| Text(f.nom.clone())),
+                TableColumn("Taille", |f: &Fichier| Text(f.taille.to_string()))
+                    .sort_by_key(|f: &Fichier| f.taille),
+            ],
+        )
+        .sort_order(tri)
+    }));
+    assert_eq!(noms(&s), ["b.png", "a.png", "c.png"]);
+    // "Nom" has no comparison: a click does nothing.
+    let p = text_rect(&s, "Nom").center();
+    click(&mut s, p);
+    assert_eq!(noms(&s), ["b.png", "a.png", "c.png"]);
+}
+
+#[test]
+fn le_bord_d_une_colonne_se_tire() {
+    let mut s = surface(component(|| {
+        Table(
+            fichiers(),
+            |f: &Fichier| Key::from(f.nom.as_str()),
+            vec![
+                TableColumn("Nom", |f: &Fichier| Text(f.nom.clone())).width_range(60.0, 120.0, 200.0),
+                TableColumn("Taille", |f: &Fichier| Text(f.taille.to_string())),
+            ],
+        )
+    }));
+    let before = text_rect(&s, "Taille").x();
+    let cell_before = text_rect(&s, "30").x();
+    // The handle sits between the two titles.
+    let edge = s.rects_of("TableColumnHandle")[0].center();
+    moved(&mut s, edge);
+    assert_eq!(s.cursor(), veka_foundation::Cursor::ResizeHorizontal);
+    drag(&mut s, edge, Point::new(edge.x + 40.0, edge.y));
+    let after = text_rect(&s, "Taille").x();
+    assert!((after - before - 40.0).abs() < 0.5, "{before} -> {after}");
+    // The cells follow the header.
+    assert!((text_rect(&s, "30").x() - cell_before - 40.0).abs() < 0.5);
+
+    // Up to its maximum only.
+    let edge = Point::new(edge.x + 40.0, edge.y);
+    drag(&mut s, edge, Point::new(edge.x + 300.0, edge.y));
+    let max = text_rect(&s, "Taille").x();
+    assert!((max - before - 80.0).abs() < 0.5, "{before} -> {max}");
+}
+
+#[test]
+fn une_ligne_se_choisit_et_les_lignes_alternent() {
+    let cell = Rc::new(Cell::new(None));
+    let c = cell.clone();
+    let mut s = surface(component(move || table(handed(&c))));
+    let choisi = cell.get().unwrap();
+    let p = text_rect(&s, "a.png").center();
+    click(&mut s, p);
+    assert_eq!(choisi.get(), Some(Key::from("a.png")));
+    assert_eq!(s.rects_of("ListRow").len(), 3);
+}
