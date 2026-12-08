@@ -1936,7 +1936,7 @@ fn builtin_entries() -> Vec<Entry> {
                     "material",
                     ValueType::Material,
                     true,
-                    "the material: `.abstractWaves(amplitude: 0.65, waveSize: 81, speed: 1, intensity: 1, refraction: 26, dispersion: 1.9, highlight: 1, magnification: 0, blur: 0, opacity: 1, spectrum: <color or gradient>, palette: .original|.amethyst|.ocean|.aurora|.sunset|.silver, chroma: .always|.focus|.monochrome, interactive: true, shape: .capsule|.circle|..., cornerRadius: 16)`, every setting optional (colors from the accent by default)",
+                    "the material: `.abstractWaves(amplitude: 2, waveSize: 81, speed: 1.571, intensity: 1, refraction: 26.703, dispersion: 8, highlight: 1, magnification: 0, blur: 0, opacity: 1, spectrum: <color or gradient>, palette: .veka|.accent|.original|.amethyst|.ocean|.aurora|.sunset|.silver, chroma: .always|.focus|.monochrome, interactive: true, shape: .capsule|.circle|..., cornerRadius: 16)`, every setting optional (the Veka palette by default)",
                 )]
             },
             build: |p, c| match p.material("material") {

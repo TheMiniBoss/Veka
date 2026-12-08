@@ -1199,13 +1199,13 @@ view Waves {
     assert!(waves[1].focus.is_none());
     assert!(!waves[1].interactive);
     assert!(waves[2].interactive);
-    // The finer constants (the Flow studio's): set ones change, the others keep the prototype's.
+    // The finer constants (the Flow studio's): set ones change, the others keep the defaults.
     let t = waves[2].tuning;
     assert_eq!(
         (t.bezel_height, t.pulse_width, t.tint, t.clarity),
         (8.9, 12.0, 3.0, 0.5)
     );
-    assert_eq!(t.shininess, 29.0);
+    assert_eq!(t.shininess, veka::ui::WavesTuning::default().shininess);
     assert_eq!(waves[0].tuning, veka::ui::WavesTuning::default());
     // A frozen field is still: no frames, until a press sends a pulse through it.
     assert!(!s.is_animating());

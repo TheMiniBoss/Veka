@@ -405,7 +405,7 @@ typedef enum VekaListStyle {
 
 // Where the three colors of Abstract Waves come from.
 typedef enum VekaWavesPalette {
-  // Drawn from the app's accent color (the default).
+  // Drawn from the app's accent color.
   VEKA_WAVES_PALETTE_ACCENT,
   // The prototype's palette (pink, purple, blue).
   VEKA_WAVES_PALETTE_ORIGINAL,
@@ -414,6 +414,8 @@ typedef enum VekaWavesPalette {
   VEKA_WAVES_PALETTE_AURORA,
   VEKA_WAVES_PALETTE_SUNSET,
   VEKA_WAVES_PALETTE_SILVER,
+  // The gradient of the Veka logo (blue, light blue, cyan), as on the website. The default.
+  VEKA_WAVES_PALETTE_VEKA,
 } VekaWavesPalette;
 
 // When Abstract Waves shows its colors.
@@ -881,7 +883,8 @@ typedef struct VekaElement *(*VekaRowFn)(struct VekaContext *cx, size_t index, v
 // Reçoit les identités des lignes à effacer (`count` entiers, valides pendant l'appel).
 typedef void (*VekaDeleteFn)(struct VekaContext *cx, const int64_t *ids, size_t count, void *user);
 
-// The finer constants of Abstract Waves (the Flow studio's). Defaults: the Flow 6.0 prototype's.
+// The finer constants of Abstract Waves (the Flow studio's). The defaults are Veka's look; the values in
+// parentheses are the Flow 6.0 prototype's.
 typedef struct VekaWavesTuning {
   // Frequency of the waves (1).
   float frequency;
@@ -2143,8 +2146,9 @@ struct VekaElement *veka_on_delete(struct VekaElement *element,
                                    VekaDeleteFn callback,
                                    void *user);
 
-// Abstract Waves with the prototype's settings: amplitude 0.65, waves of 81 points, refraction 26,
-// dispersion 1.9, colors from the accent, always colored, interactive, corners of 16.
+// Abstract Waves with Veka's settings: amplitude 2, waves of 81 points, refraction 26.7, dispersion 8,
+// the Veka palette, always colored, interactive, corners of 16 (the Flow 6.0 prototype had amplitude 0.65,
+// refraction 26, dispersion 1.9 and the `VekaWavesTuning` values in parentheses).
 struct VekaAbstractWaves veka_abstract_waves_default(void);
 
 // Places Abstract Waves behind `element` (consumed). `waves` (NULL: the defaults) sets the matter;

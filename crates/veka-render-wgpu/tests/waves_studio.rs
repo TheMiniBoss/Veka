@@ -26,14 +26,47 @@ const FLOW: &str = r##"{
   "preview": { "theme": "color" }
 }"##;
 
+/// The values TheMiniBoss tuned in the Studio: Veka's defaults (the colors are the Veka palette instead).
+const TUNED: &str = r##"{
+  "material": {
+    "amplitude": 200, "bend": 1.08, "bezelHeight": 16, "bezelWidth": 0.5, "clarity": 0,
+    "damping": 28.393, "dispersion": 8, "fiberFrequency": 2.335, "fiberHeight": 0.173,
+    "foldHeight": 2.423, "frequency": 0.953, "fusion": 9.725, "lens": 4, "pressure": 0.714,
+    "pulse": 1.571, "pulseDecay": 10, "pulseSpeed": 190.11, "pulseWidth": 39.929, "reflection": 2,
+    "reflectionOffset": 17.802, "refraction": 26.703, "rim": 0.799, "shadow": 0, "shininess": 58.865,
+    "specular": 0.387, "stiffness": 364.973, "tint": 1.442, "veil": 0.094, "waveSpeed": 1.571
+  },
+  "preview": { "theme": "dark" },
+  "render": { "motion": true, "multilayerRefraction": true, "quality": "high" },
+  "spectrum": { "activation": "always", "colors": ["#ff3b30", "#b052de", "#007aff"] }
+}"##;
+
 #[test]
-fn the_defaults_are_the_prototype() {
+fn the_defaults_are_veka_and_v6_is_the_prototype() {
     let s = Settings::default();
     assert_eq!(s.tuning(), WavesTuning::default());
     let w = s.waves(1.0);
-    assert_eq!(w.amplitude, 0.65);
-    assert_eq!(w.refraction, 26.0);
-    assert_eq!(s.get("fusion"), 18.0);
+    let m = veka::graphics::AbstractWavesMaterial::default();
+    assert_eq!(w.amplitude, m.amplitude);
+    assert_eq!(w.speed, m.speed);
+    assert_eq!(w.refraction, m.refraction);
+    assert_eq!(w.dispersion, m.dispersion);
+    assert_eq!(s.colors, settings::VEKA.map(String::from));
+    // The tuned JSON is the defaults, but for its colors.
+    let mut tuned = Settings::default();
+    tuned.apply_json(TUNED).unwrap();
+    tuned.colors = s.colors.clone();
+    assert_eq!(tuned, s);
+    // V6.0: the prototype.
+    let v6 = Settings::v6();
+    assert_eq!(v6.tuning(), WavesTuning::V6);
+    let p = veka::graphics::AbstractWavesMaterial::v6();
+    let w = v6.waves(1.0);
+    assert_eq!(w.amplitude, p.amplitude);
+    assert_eq!(w.refraction, p.refraction);
+    assert_eq!(w.dispersion, p.dispersion);
+    assert_eq!(v6.get("fusion"), 18.0);
+    assert_eq!(v6.colors, settings::ORIGINAL.map(String::from));
 }
 
 #[test]
@@ -65,7 +98,7 @@ fn reads_and_writes_the_flow_json() {
     let mut p = Settings::default();
     p.apply_json(r#"{"material": {"veil": 0.3}}"#).unwrap();
     assert_eq!(p.get("veil"), 0.3);
-    assert_eq!(p.get("refraction"), 26.0);
+    assert_eq!(p.get("refraction"), 26.703);
     // Errors.
     assert!(Settings::default().apply_json("nope").is_err());
     assert!(
@@ -99,7 +132,8 @@ fn the_studio_draws_its_preview_and_inspector() {
     for t in [
         "Copy",
         "Paste",
-        "Reset V6.0",
+        "Reset",
+        "V6.0",
         "Spectral Continuum",
         "Design system",
         "Activation",

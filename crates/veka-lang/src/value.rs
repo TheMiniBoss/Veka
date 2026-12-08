@@ -467,7 +467,7 @@ pub fn to_animation(v: &Val) -> Result<Animation, String> {
     Ok(anim)
 }
 
-/// A material of the Veka Material System: `.abstractWaves(amplitude: 0.65, waveSize: 81, …)`.
+/// A material of the Veka Material System: `.abstractWaves(amplitude: 2, waveSize: 81, …)`.
 pub fn to_material(v: &Val) -> Result<veka_ui::views::Material, String> {
     use veka_ui::{CornerRadii, Shape};
     let s = v.sym().ok_or_else(|| {
