@@ -2181,3 +2181,127 @@ fn abstract_waves_in_c() {
         assert!(veka_abstract_waves(std::ptr::null_mut(), std::ptr::null(), std::ptr::null_mut()).is_null());
     }
 }
+
+mod structure_en_c {
+    use super::*;
+    use crate::structure::{VekaTableColumn, veka_alternating_row_backgrounds, veka_table};
+
+    thread_local! {
+        static CHOIX: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    }
+
+    const NOMS: [&std::ffi::CStr; 3] = [c"b.png", c"a.png", c"c.png"];
+    const TAILLES: [&std::ffi::CStr; 3] = [c"30", c"12", c"7"];
+
+    unsafe extern "C" fn cellule(
+        _cx: *mut VekaContext,
+        row: usize,
+        column: usize,
+        _u: *mut c_void,
+    ) -> *mut VekaElement {
+        let t = if column == 0 { NOMS[row] } else { TAILLES[row] };
+        unsafe { veka_text(t.as_ptr()) }
+    }
+
+    unsafe extern "C" fn compare(a: usize, b: usize, column: usize, _u: *mut c_void) -> i32 {
+        let o = if column == 0 {
+            NOMS[a].cmp(NOMS[b])
+        } else {
+            [30, 12, 7][a].cmp(&[30, 12, 7][b])
+        };
+        o as i32
+    }
+
+    unsafe extern "C" fn body(cx: *mut VekaContext, _user: *mut c_void) -> *mut VekaElement {
+        unsafe {
+            let choix = veka_state_new_int(cx, -1);
+            CHOIX.with(|c| c.set(choix as usize));
+            let cols = [
+                VekaTableColumn {
+                    title: c"Nom".as_ptr(),
+                    min_width: 0.0,
+                    width: 0.0,
+                    max_width: 0.0,
+                    sortable: true,
+                },
+                VekaTableColumn {
+                    title: c"Taille".as_ptr(),
+                    min_width: 60.0,
+                    width: 60.0,
+                    max_width: 60.0,
+                    sortable: true,
+                },
+            ];
+            let t = veka_table(
+                3,
+                cols.as_ptr(),
+                cols.len(),
+                Some(cellule),
+                Some(compare),
+                std::ptr::null_mut(),
+                choix,
+            );
+            veka_alternating_row_backgrounds(t, false)
+        }
+    }
+
+    fn clic(s: &mut Surface, p: veka_ui::Point) {
+        s.handle(InputEvent::PointerDown {
+            position: p,
+            button: PointerButton::Primary,
+        });
+        s.handle(InputEvent::PointerUp {
+            position: p,
+            button: PointerButton::Primary,
+        });
+        s.frame();
+    }
+
+    fn rect(s: &Surface, t: &str) -> veka_ui::Rect {
+        let i = s.texts().iter().position(|x| x.starts_with(t)).expect(t);
+        s.rects_of("Text")[i]
+    }
+
+    fn noms(s: &Surface) -> Vec<String> {
+        s.texts().into_iter().filter(|t| t.ends_with(".png")).collect()
+    }
+
+    #[test]
+    fn table_en_c() {
+        let mut s = Surface::new(component(app::window_view(
+            None,
+            Some(body),
+            std::ptr::null_mut(),
+        )));
+        s.resize(Size::new(400.0, 300.0), 1.0);
+        s.frame();
+        assert_eq!(noms(&s), ["b.png", "a.png", "c.png"]);
+        let p = rect(&s, "Taille").center();
+        clic(&mut s, p);
+        assert_eq!(noms(&s), ["c.png", "a.png", "b.png"]);
+        let p = rect(&s, "Nom").center();
+        clic(&mut s, p);
+        assert_eq!(noms(&s), ["a.png", "b.png", "c.png"]);
+        let p = rect(&s, "c.png").center();
+        clic(&mut s, p);
+        let choix = CHOIX.with(|c| c.get()) as *mut VekaState;
+        assert_eq!(
+            veka_state_get_int(std::ptr::null_mut(), choix),
+            2,
+            "a row is known by its number"
+        );
+
+        let none = unsafe {
+            veka_table(
+                1,
+                std::ptr::null(),
+                0,
+                Some(cellule),
+                None,
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+            )
+        };
+        assert!(none.is_null());
+    }
+}
