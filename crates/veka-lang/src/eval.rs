@@ -820,6 +820,22 @@ impl Cx {
                 Val::Array(Rc::new(out))
             }
             "map" => Val::Array(Rc::new(items.iter().map(&mut call).collect::<R<Vec<_>>>()?)),
+            // Each element gives an array; all of them end to end.
+            "flatMap" => {
+                let mut out = Vec::new();
+                for v in items.iter() {
+                    match call(v)? {
+                        Val::Array(a) => out.extend(a.iter().cloned()),
+                        v => {
+                            return Err(err(
+                                span,
+                                format!("`.flatMap` : la fermeture doit rendre un tableau, pas {}", v.type_name()),
+                            ));
+                        }
+                    }
+                }
+                Val::Array(Rc::new(out))
+            }
             "contains" | "allSatisfy" => {
                 let all = name == "allSatisfy";
                 let mut found = all;
@@ -843,7 +859,7 @@ impl Cx {
             _ => {
                 return Err(err(
                     span,
-                    format!("`.{name} {{ … }}` : inconnu (filter, map, contains, allSatisfy, count)"),
+                    format!("`.{name} {{ … }}` : inconnu (filter, map, flatMap, contains, allSatisfy, count)"),
                 ));
             }
         })
