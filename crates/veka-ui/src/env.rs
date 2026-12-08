@@ -372,6 +372,29 @@ impl Environment {
         self.palette().color(paint)
     }
 
+    /// The color of `token` for a control in `state`, when the theme sets one for that state
+    /// (`ButtonAccent.Hovered`…); `None`: the control shades its normal color itself.
+    pub fn state_color(
+        &self,
+        token: &Token,
+        state: veka_colora::ControlState,
+    ) -> Option<veka_foundation::Color> {
+        let p = self.palette();
+        p.state_token(token, state)
+            .map(|t| p.color(&Paint::Token(t, veka_colora::Hierarchy::Primary)))
+    }
+
+    /// The color of `token` in `state`: the theme's, or `shade(normal)`.
+    pub fn color_in_state(
+        &self,
+        token: &Token,
+        state: veka_colora::ControlState,
+        shade: impl FnOnce(veka_foundation::Color) -> veka_foundation::Color,
+    ) -> veka_foundation::Color {
+        self.state_color(token, state)
+            .unwrap_or_else(|| shade(self.color(&Paint::from(token.clone()))))
+    }
+
     /// Valeur d'un jeton.
     pub fn token(&self, token: &Token) -> Paint {
         self.palette().token(token, Hierarchy::Primary)

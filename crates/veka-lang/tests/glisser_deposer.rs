@@ -237,3 +237,35 @@ fn une_grille_paresseuse_en_vk() {
     assert!((r("c2").y() - r("c0").y() - 34.0).abs() < 0.5);
     assert!(texts.len() < 100);
 }
+
+#[test]
+fn un_theme_par_etats_en_vk() {
+    let p = Program::new(
+        "theme Etats {
+    ButtonAccent.Hovered: #FF0000
+}
+
+view Vue {
+    VStack {
+        Button(\"OK\") { }
+    }
+    .padding(20)
+    .theme(Etats)
+}
+",
+    );
+    assert!(p.errors().is_empty(), "{:?}", p.errors());
+    let mut s = Surface::new(p.view("Vue"));
+    s.resize(Size::new(200.0, 100.0), 1.0);
+    s.frame();
+    let red = |s: &mut Surface| {
+        s.frame().commands.iter().any(|c| {
+            matches!(c, veka_graphics::DrawCommand::FillShape { paint: veka_ui::Paint::Solid(c), .. }
+                if *c == veka_ui::Color::rgb(1.0, 0.0, 0.0))
+        })
+    };
+    assert!(!red(&mut s));
+    let b = s.rects_of("Button")[0].center();
+    pointer(&mut s, "move", b.x, b.y);
+    assert!(red(&mut s));
+}

@@ -457,8 +457,11 @@ impl Primitive for TextFieldPrim {
         let plain = env.text_field_plain || self.multiline;
         if !plain {
             let shape = Shape::RoundedRectangle(CornerRadii::all(6.0));
-            cx.list()
-                .fill(shape, rect, env.color(&Token::TextFieldBackground.into()));
+            let state = super::button::control_state(env.disabled, false, false, focused);
+            let bg = env
+                .state_color(&Token::TextFieldBackground, state)
+                .unwrap_or_else(|| env.color(&Token::TextFieldBackground.into()));
+            cx.list().fill(shape, rect, bg);
             cx.list()
                 .stroke(shape, rect, env.color(&Token::Separator.into()), 1.0);
         }

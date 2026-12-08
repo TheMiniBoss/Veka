@@ -171,6 +171,77 @@ pub fn default_color(token: &Token, scheme: ColorScheme) -> Option<Color> {
     })
 }
 
+/// The state of a control, for the colors a theme gives each state: `"ButtonAccent.Hovered"`,
+/// `"TextFieldBackground.Focused"`… A state the theme does not set keeps Veka's look (a shade of the
+/// normal color).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum ControlState {
+    Normal,
+    Hovered,
+    Pressed,
+    Focused,
+    Disabled,
+}
+
+impl ControlState {
+    /// Its suffix in a token's name (`None` for `Normal`).
+    pub fn suffix(self) -> Option<&'static str> {
+        match self {
+            ControlState::Normal => None,
+            ControlState::Hovered => Some("Hovered"),
+            ControlState::Pressed => Some("Pressed"),
+            ControlState::Focused => Some("Focused"),
+            ControlState::Disabled => Some("Disabled"),
+        }
+    }
+}
+
+impl Token {
+    /// The token of `self` in `state` (`ButtonAccent` → `ButtonAccent.Pressed`).
+    pub fn state(&self, state: ControlState) -> Token {
+        match state.suffix() {
+            Some(s) => Token::custom(format!("{}.{s}", self.name())),
+            None => self.clone(),
+        }
+    }
+}
+
+impl Theme {
+    /// The color of `token` while a control is in `state` (`Theme::new("Sombre").state_color(
+    /// Token::ButtonAccent, ControlState::Hovered, light, dark)`).
+    pub fn state_color(
+        self,
+        token: Token,
+        state: ControlState,
+        light: impl Into<Paint>,
+        dark: impl Into<Paint>,
+    ) -> Self {
+        self.color(token.state(state), light, dark)
+    }
+}
+
+impl Palette<'_> {
+    /// The token a control paints with in `state`, when the theme sets one: `token.State`, or the same
+    /// for the token it stands for (`ButtonAccent` → `ThemeAccent` → `Tint`) until the theme sets that
+    /// token itself. `None`: Veka's own shade of the normal color.
+    pub fn state_token(&self, token: &Token, state: ControlState) -> Option<Token> {
+        state.suffix()?;
+        let theme = self.theme?;
+        let mut t = token.clone();
+        for _ in 0..MAX_DEPTH {
+            let s = t.state(state);
+            if theme.find_color(&s).is_some() {
+                return Some(s);
+            }
+            if theme.find_color(&t).is_some() {
+                return None;
+            }
+            t = control_target(&t)?;
+        }
+        None
+    }
+}
+
 /// Couleur d'un jeton inconnu : bien visible.
 pub const UNKNOWN: Color = Color::rgb(1.0, 0.0, 1.0);
 
