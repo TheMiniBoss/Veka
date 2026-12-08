@@ -2,6 +2,10 @@
 
 Le plus récent en premier.
 
+## CI: macOS jobs on a self-hosted runner
+- The macOS jobs of CI and packaging run on the project's own Mac (`self-hosted, macOS, ARM64, veka-mac`);
+  pull requests from forks stay on GitHub's runners.
+
 ## Structure views (step 14, PR 2)
 - `Table(rows, id, columns)` like SwiftUI's: a fixed header, lazy rows with the selection and keyboard of a
   `List`, columns resized by dragging their edge (`.width_range`), a sort by a click on a header
