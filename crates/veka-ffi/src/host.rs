@@ -34,9 +34,36 @@ pub struct VekaGpu {
 
 /// Veka inside a host. Opaque.
 pub struct VekaHost {
-    host: Host,
+    pub(crate) host: Host,
     /// The last target of `veka_host_render`, wrapped once.
-    target: Option<((u64, u32, u32, VekaTextureFormat), veka_app::host::Texture)>,
+    target: Option<(TargetKey, veka_app::host::Texture)>,
+    /// The last target of each floating window (`veka_host_window_render`).
+    pub(crate) window_targets: Vec<(String, TargetKey, veka_app::host::Texture)>,
+    /// What tells the host to open, move and close its floating windows.
+    pub(crate) window_callback: Option<(crate::host_windows::VekaWindowFn, usize)>,
+}
+
+pub(crate) type TargetKey = (u64, u32, u32, VekaTextureFormat);
+
+/// Wraps a texture of the host as a target of Veka's GPU.
+///
+/// # Safety
+/// `t` describes a texture of the host's GPU (contract of `VekaHostTarget`).
+pub(crate) unsafe fn target_texture(
+    host: &Host,
+    t: &VekaHostTarget,
+) -> Result<veka_app::host::Texture, String> {
+    // SAFETY: see above.
+    unsafe {
+        host.gpu().texture_from_native(
+            t.handle,
+            t.width,
+            t.height,
+            t.format.host(),
+            veka_app::host::HostTextureUse::Target,
+        )
+    }
+    .map_err(|e| e.to_string())
 }
 
 /// Opens the system's default GPU (a software one if there is none). Free it with `veka_gpu_free`, or
@@ -214,7 +241,12 @@ fn new_host(gpu: *mut VekaGpu, view: impl Fn() -> Element + 'static) -> Result<*
         unsafe { Box::from_raw(gpu) }.gpu
     };
     let host = Host::new(gpu, veka_ui::component(view));
-    Ok(Box::into_raw(Box::new(VekaHost { host, target: None })))
+    Ok(Box::into_raw(Box::new(VekaHost {
+        host,
+        target: None,
+        window_targets: Vec::new(),
+        window_callback: None,
+    })))
 }
 
 /// Creates a host with a view built like a window's (`setup` then `body`, called again when a state
@@ -272,6 +304,17 @@ pub unsafe extern "C" fn veka_host_event(host: *mut VekaHost, event: *const Veka
         // SAFETY: contract of the API.
         let e = unsafe { event.as_ref() }.ok_or("NULL event")?;
         let h = host_ref(host)?;
+        if e.kind == VekaHostEventKind::FocusLost {
+            h.set_window_focus(false);
+            return Ok(0);
+        }
+        Ok(input_event(e).map_or(0, |i| h.event(i).bits()))
+    })
+}
+
+/// A host event as an event of Veka (`None`: nothing for Veka, or a change of focus).
+pub(crate) fn input_event(e: &VekaHostEvent) -> Option<InputEvent> {
+    {
         let position = Point::new(e.x, e.y);
         let input = match e.kind {
             VekaHostEventKind::PointerMoved => InputEvent::PointerMoved { position },
@@ -295,9 +338,7 @@ pub unsafe extern "C" fn veka_host_event(host: *mut VekaHost, event: *const Veka
                 phase: phase_of(e.phase),
             },
             VekaHostEventKind::KeyDown | VekaHostEventKind::KeyUp => {
-                let Some(key) = key_of(e.key) else {
-                    return Ok(0);
-                };
+                let key = key_of(e.key)?;
                 InputEvent::Key {
                     key,
                     modifiers: modifiers_of(e.modifiers),
@@ -307,17 +348,13 @@ pub unsafe extern "C" fn veka_host_event(host: *mut VekaHost, event: *const Veka
             }
             VekaHostEventKind::Char => match char::from_u32(e.character) {
                 Some(c) if !c.is_control() => InputEvent::Char(c),
-                _ => return Ok(0),
+                _ => return None,
             },
             VekaHostEventKind::Modifiers => InputEvent::Modifiers(modifiers_of(e.modifiers)),
-            VekaHostEventKind::FocusLost => {
-                h.set_window_focus(false);
-                return Ok(0);
-            }
-            VekaHostEventKind::FocusGained => return Ok(0),
+            VekaHostEventKind::FocusLost | VekaHostEventKind::FocusGained => return None,
         };
-        Ok(h.event(input).bits())
-    })
+        Some(input)
+    }
 }
 
 /// What Veka wants right now (`VEKA_TAKEN_*` bits), like ImGui's `WantCaptureMouse`,
@@ -330,18 +367,20 @@ pub unsafe extern "C" fn veka_host_wants(host: *mut VekaHost) -> u32 {
 /// The cursor the views under the pointer ask for.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_host_cursor(host: *mut VekaHost) -> VekaCursor {
-    guard(VekaCursor::Arrow, || {
-        Ok(match host_ref(host)?.cursor() {
-            Cursor::Arrow => VekaCursor::Arrow,
-            Cursor::Text => VekaCursor::Text,
-            Cursor::PointingHand => VekaCursor::PointingHand,
-            Cursor::ResizeHorizontal => VekaCursor::ResizeHorizontal,
-            Cursor::ResizeVertical => VekaCursor::ResizeVertical,
-            Cursor::OpenHand => VekaCursor::OpenHand,
-            Cursor::ClosedHand => VekaCursor::ClosedHand,
-            Cursor::NotAllowed => VekaCursor::NotAllowed,
-        })
-    })
+    guard(VekaCursor::Arrow, || Ok(cursor_of(host_ref(host)?.cursor())))
+}
+
+pub(crate) fn cursor_of(c: Cursor) -> VekaCursor {
+    match c {
+        Cursor::Arrow => VekaCursor::Arrow,
+        Cursor::Text => VekaCursor::Text,
+        Cursor::PointingHand => VekaCursor::PointingHand,
+        Cursor::ResizeHorizontal => VekaCursor::ResizeHorizontal,
+        Cursor::ResizeVertical => VekaCursor::ResizeVertical,
+        Cursor::OpenHand => VekaCursor::OpenHand,
+        Cursor::ClosedHand => VekaCursor::ClosedHand,
+        Cursor::NotAllowed => VekaCursor::NotAllowed,
+    }
 }
 
 /// 1 if something changed or animates (draw), 0 at rest (Veka does no work), -1 on error.
@@ -394,6 +433,7 @@ pub unsafe extern "C" fn veka_host_render_rgba(
         let Some(frame) = h.render_rgba(now) else {
             return Ok(0);
         };
+        crate::host_windows::dispatch(host);
         // SAFETY: contract of the API: `pixels` holds `capacity` >= `need` bytes.
         unsafe {
             std::ptr::copy_nonoverlapping(frame.pixels.as_ptr(), pixels, frame.pixels.len());
@@ -668,21 +708,15 @@ pub unsafe extern "C" fn veka_host_render(
         let vh = unsafe { host.as_mut() }.ok_or("NULL host")?;
         let key = (t.handle, t.width, t.height, t.format);
         if vh.target.as_ref().is_none_or(|(k, _)| *k != key) {
-            let texture = unsafe {
-                vh.host.gpu().texture_from_native(
-                    t.handle,
-                    t.width,
-                    t.height,
-                    t.format.host(),
-                    veka_app::host::HostTextureUse::Target,
-                )
-            }
-            .map_err(|e| e.to_string())?;
+            // SAFETY: contract of the API.
+            let texture = unsafe { target_texture(&vh.host, t) }?;
             vh.target = Some((key, texture));
         }
         let (_, texture) = vh.target.as_ref().expect("target");
         let texture = texture.clone();
-        Ok(i32::from(vh.host.render(now, &texture, t.keep)))
+        let drew = vh.host.render(now, &texture, t.keep);
+        crate::host_windows::dispatch(host);
+        Ok(i32::from(drew))
     })
 }
 

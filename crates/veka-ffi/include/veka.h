@@ -408,6 +408,20 @@ typedef enum VekaTextureFormat {
   VEKA_TEXTURE_FORMAT_RGBA16_FLOAT,
 } VekaTextureFormat;
 
+// What the host does with a floating window.
+typedef enum VekaWindowChangeKind {
+  // Open the window `id` at `x`, `y`, `width`, `height` (points, from the top left corner of the
+  // host's Veka area) with `title`; then draw it (`veka_host_window_render…`) and give it its events
+  // (`veka_host_window_event`).
+  VEKA_WINDOW_CHANGE_KIND_OPEN,
+  // The views moved or resized it.
+  VEKA_WINDOW_CHANGE_KIND_MOVE,
+  // Its title changed.
+  VEKA_WINDOW_CHANGE_KIND_TITLE,
+  // Close it: the view that declared it is gone.
+  VEKA_WINDOW_CHANGE_KIND_CLOSE,
+} VekaWindowChangeKind;
+
 // Le langage d'un code coloré (`veka_code_highlighting`).
 typedef enum VekaCodeSyntax {
   // Pas de coloration.
@@ -947,6 +961,26 @@ typedef struct VekaHostTarget {
   // `false`: Veka clears it first, and does not draw at all at rest.
   bool keep;
 } VekaHostTarget;
+
+// A change of a floating window, given to the `VekaWindowFn` of the host. Its strings are valid during
+// the call.
+typedef struct VekaWindowChange {
+  enum VekaWindowChangeKind kind;
+  const char *id;
+  float x;
+  float y;
+  float width;
+  float height;
+  // `Open` and `Title`; NULL otherwise.
+  const char *title;
+} VekaWindowChange;
+
+// Called by Veka, after it drew the main picture (`veka_host_render…`), for each change of the floating
+// windows. It may call the `veka_host_window_…` functions.
+typedef void (*VekaWindowFn)(const struct VekaWindowChange *change, void *user);
+
+// A function of a floating window: the person moved it (its new frame), or asked to close it.
+typedef void (*VekaWindowMovedFn)(float x, float y, float width, float height, void *user);
 
 // Construit la ligne `index` d'un `veka_for_each`. Renvoie un élément (consommé par Veka).
 typedef struct VekaElement *(*VekaRowFn)(struct VekaContext *cx, size_t index, void *user);
@@ -2212,6 +2246,83 @@ void veka_texture_changed(const struct VekaTexture *texture);
 // Forgets the host's texture (the views showing it draw nothing). Only Veka's handle is freed: the
 // texture stays the host's. Call it before `veka_host_free`.
 void veka_texture_free(struct VekaTexture *texture);
+
+// Says how the host opens, moves and closes the floating windows the views declare
+// (`veka_floating_window`). Without it, they are not shown. `user` is given back to `callback`.
+int32_t veka_host_set_window_callback(struct VekaHost *host, VekaWindowFn callback, void *user);
+
+// A floating window: a real window next to the host's, that shows `content` (consumed) while `element`
+// (consumed, returned) is shown. `id` names it; `x`, `y`, `width`, `height` are its frame in points from
+// the top left corner of the Veka area. `on_move` (may be NULL) gets the frame the person gave it (keep it
+// in a state); `on_close` (may be NULL) is called when the person asks to close it. `user` must stay valid
+// as long as the view exists. In host mode, the host opens it (`veka_host_set_window_callback`).
+struct VekaElement *veka_floating_window(struct VekaElement *element,
+                                         const char *id,
+                                         const char *title,
+                                         float x,
+                                         float y,
+                                         float width,
+                                         float height,
+                                         struct VekaElement *content,
+                                         VekaWindowMovedFn on_move,
+                                         VekaActionFn on_close,
+                                         void *user);
+
+// The size of the floating window `id` in points and its display scale (at first, its frame and the
+// scale of the main window). Returns 0, -1 on error.
+int32_t veka_host_window_resize(struct VekaHost *host,
+                                const char *id,
+                                float width,
+                                float height,
+                                float scale);
+
+// The person moved or resized the floating window `id` (its new frame, like in `Open`): the view is told
+// (`on_move`). Returns 0, -1 on error.
+int32_t veka_host_window_moved(struct VekaHost *host,
+                               const char *id,
+                               float x,
+                               float y,
+                               float width,
+                               float height);
+
+// The person asked to close the floating window `id`: the view decides (`on_close`); a `Close` follows
+// when it removes the window. Returns 0, -1 on error.
+int32_t veka_host_window_close(struct VekaHost *host,
+                               const char *id);
+
+// Gives Veka an event of the floating window `id` (positions in points of that window). Returns what
+// Veka took (`VEKA_TAKEN_*`).
+uint32_t veka_host_window_event(struct VekaHost *host,
+                                const char *id,
+                                const struct VekaHostEvent *event);
+
+// The cursor the views of the floating window `id` ask for.
+enum VekaCursor veka_host_window_cursor(struct VekaHost *host, const char *id);
+
+// 1 if the floating window `id` must be drawn, 0 at rest, -1 on error (an unknown window is at rest).
+int32_t veka_host_window_needs_frame(struct VekaHost *host,
+                                     const char *id);
+
+// The size of the picture of the floating window `id` in pixels. Returns 0, -1 for an unknown window.
+int32_t veka_host_window_pixel_size(struct VekaHost *host,
+                                    const char *id,
+                                    uint32_t *width,
+                                    uint32_t *height);
+
+// Like `veka_host_render_rgba`, for the floating window `id`.
+int32_t veka_host_window_render_rgba(struct VekaHost *host,
+                                     const char *id,
+                                     double now,
+                                     uint8_t *pixels,
+                                     size_t capacity,
+                                     uint32_t *width,
+                                     uint32_t *height);
+
+// Like `veka_host_render`, for the floating window `id`, into its own texture of the host.
+int32_t veka_host_window_render(struct VekaHost *host,
+                                const char *id,
+                                double now,
+                                const struct VekaHostTarget *target);
 
 // Crée un état texte (la première fois) ou retrouve le même (les fois suivantes).
 struct VekaState *veka_state_new_string(struct VekaContext *_cx, const char *initial);

@@ -43,6 +43,47 @@ Rust: `veka::app::host::Host` (`new(gpu, view)` or `headless(view)`, `resize`, `
   `WantTextInput`) for hosts that decide before they dispatch.
 - `veka_host_cursor(host)`: the cursor to show (arrow, text, resize arrows…). Apply it when the pointer is Veka's.
 
+## Floating windows
+
+A view can declare windows of its own: a floating panel, a tool window. In host mode, the host opens them
+in its own windows (an Unreal `SWindow`, a GLFW window…) and draws each one like the main area.
+
+```c
+// In body: a window of the view, with its id, title, frame (points) and content.
+VekaElement *w = veka_floating_window(NULL, "tools", "Tools", 40, 40, 300, 200, content,
+                                      on_move, on_close, user);  // on_move and on_close may be NULL
+
+// Once, after veka_host_new: Veka tells the host what to open, move, rename or close.
+veka_host_set_window_callback(host, on_window_change, user);
+
+void on_window_change(const VekaWindowChange *c, void *user) {
+    switch (c->kind) {
+    case VEKA_WINDOW_CHANGE_KIND_OPEN:  /* open c->id at c->x, c->y, c->width, c->height, title c->title */ break;
+    case VEKA_WINDOW_CHANGE_KIND_MOVE:  /* the view moved it: move the host window */ break;
+    case VEKA_WINDOW_CHANGE_KIND_TITLE: /* new title */ break;
+    case VEKA_WINDOW_CHANGE_KIND_CLOSE: /* the view no longer declares it: close it */ break;
+    }
+}
+```
+
+The changes come during `veka_host_render_rgba` or `veka_host_render` of the main area. Then, for each open
+window, the host does what it does for the main area, with the window's id:
+
+- `veka_host_window_resize(host, id, width, height, scale)`, `veka_host_window_event(host, id, &event)` (returns
+  what Veka took), `veka_host_window_cursor(host, id)`.
+- `veka_host_window_needs_frame(host, id)`, then `veka_host_window_render_rgba(host, id, now, pixels, capacity,
+  &w, &h)` or `veka_host_window_render(host, id, now, &target)` on the host's GPU.
+- The person moved or resized the window: `veka_host_window_moved(host, id, x, y, width, height)`. Veka calls
+  `on_move` and sends no `MOVE` back.
+- The person closed it: `veka_host_window_close(host, id)`. Veka calls `on_close`; the view decides whether it
+  stops declaring the window (then `CLOSE` comes).
+
+The windows share the states of the main area: a click in a window changes what the main area shows, and the
+reverse. Rust: `Element::floating_window(id, title, frame, content)` with `.on_move` and `.on_close`, and on
+`Host`: `take_window_changes`, `window_resize`, `window_event`, `window_moved`, `window_close`,
+`window_render_rgba`, `window_render`. In Veka's own apps (not host mode), floating windows come with the
+docking step.
+
 ## Time and idle
 
 The host gives the time (`now`, in seconds) to `veka_host_render_rgba`; Veka has no clock of its own. Nothing

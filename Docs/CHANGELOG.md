@@ -2,6 +2,16 @@
 
 Le plus récent en premier.
 
+## 0.12.0: Floating windows in host mode (docking, PR C)
+- A view declares windows of its own: `Element::floating_window(id, title, frame, content)` with `.on_move` and
+  `.on_close` (C `veka_floating_window`). Their content shares the states of the main area.
+- In host mode, Veka tells the host which windows to open, move, rename and close
+  (`veka_host_set_window_callback`, `VekaWindowChange`; Rust `Host::take_window_changes`). The host draws each
+  window like the main area: `veka_host_window_resize`, `_event`, `_cursor`, `_needs_frame`, `_pixel_size`,
+  `_render_rgba`, `_render`, and tells Veka when the person moves or closes one (`veka_host_window_moved`,
+  `veka_host_window_close`).
+- Not yet in Veka's own apps: that comes with the docking step.
+
 ## 0.11.0: Plugins in a C host (docking, PR B)
 - `veka_plugins_load(dir)` loads every plugin package of a folder (the newest of each id) and
   `veka_plugin_load(dir)` one package, with the checks of Veka's own apps: plugin interface, version of

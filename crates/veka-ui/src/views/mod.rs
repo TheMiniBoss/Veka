@@ -58,7 +58,7 @@ pub use gestures::{
     GestureState, HoverPhase, HoverPrim, MagnifyGesture, MagnifyValue, NoHitTestingPrim, ScrollWheelPrim,
     ScrollWheelValue, SpatialTapGesture, SpatialTapValue,
 };
-pub use host::{HostPassthroughPrim, ZoneHandler};
+pub use host::{FloatingWindow, FloatingWindowBuilder, FloatingWindowPrim, HostPassthroughPrim, ZoneHandler};
 pub use image::{ContentMode, Image, ImageFilter, ImagePrim};
 pub(crate) use keyboard::handled as key_handled;
 pub use keyboard::{
