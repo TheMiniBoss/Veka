@@ -131,6 +131,16 @@ pub struct Environment {
     pub scroll_indicators: crate::views::ScrollIndicators,
     /// `.scroll_disabled` : les vues qui défilent ne bougent plus.
     pub scroll_disabled: bool,
+    /// `.disabled(true)` somewhere above: no input.
+    pub disabled: bool,
+    /// `.on_editing_changed`: called with `true` when a text field of the subtree takes the focus, `false`
+    /// when it loses it.
+    pub on_editing_changed: Option<crate::views::EditingHandler>,
+    /// `.interactive_dismiss_disabled`: the sheet or popover holding this view is not closed by Escape or
+    /// a click beside it.
+    pub interactive_dismiss_disabled: bool,
+    /// `.text_selection`: the selection of the text fields, both ways.
+    pub text_selection: Option<crate::views::SelectionBinding>,
     /// `.scroll_bounce` : les bords élastiques.
     pub scroll_bounce: crate::views::ScrollBounce,
     /// `.list_style` : l'apparence des listes.
@@ -194,6 +204,10 @@ impl Default for Environment {
             code_syntax: None,
             scroll_indicators: crate::views::ScrollIndicators::Automatic,
             scroll_disabled: false,
+            disabled: false,
+            on_editing_changed: None,
+            text_selection: None,
+            interactive_dismiss_disabled: false,
             scroll_bounce: crate::views::ScrollBounce::Always,
             list_style: crate::views::ListStyle::Plain,
             on_delete: None,

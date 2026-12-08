@@ -154,6 +154,8 @@ pub struct Surface {
     pointer: Option<Point>,
     /// The materials' shared wave field: clock, press and pulse.
     waves: crate::waves_field::FieldDriver,
+    /// Actions of a focus change (end of editing), run when nothing is borrowed.
+    deferred_actions: Vec<crate::Action>,
     /// Le mode du système, et celui que les vues demandent pour la fenêtre (`.preferred_color_scheme`).
     system_scheme: ColorScheme,
     preferred_scheme: Option<ColorScheme>,
@@ -220,6 +222,7 @@ impl Surface {
             clock: false,
             pointer: None,
             waves: Default::default(),
+            deferred_actions: Vec::new(),
             system_scheme: ColorScheme::default(),
             preferred_scheme: None,
             preferred_changed: false,
@@ -402,6 +405,7 @@ impl Surface {
         self.needs_layout
             || self.needs_paint
             || state::has_dirty(self.id)
+            || !self.deferred_actions.is_empty()
             || self.is_animating()
             || crate::views::has_scroll_requests()
             || self.reveal_cursor.is_some()
@@ -446,6 +450,9 @@ impl Surface {
     /// Ré-évalue les vues dont l'état a changé, refait le layout si besoin et produit la liste de dessin.
     /// Les animations restent à l'heure de la dernière image (voir [`frame_at`](Self::frame_at)).
     pub fn frame(&mut self) -> &DrawList {
+        for a in std::mem::take(&mut self.deferred_actions) {
+            a.call();
+        }
         let now = self.now;
         if self.clock {
             crate::timeline::advance(self.id, now);
@@ -633,9 +640,10 @@ impl Surface {
 
     /// Host mode: does a `keyboard_shortcut` of Veka match this key?
     pub fn shortcut_matches(&self, key: veka_foundation::Key, modifiers: veka_foundation::Modifiers) -> bool {
-        self.live_nodes(self.root)
-            .iter()
-            .any(|&n| self.tree.nodes[n].prim.keyboard_shortcut() == Some((key, modifiers)))
+        self.live_nodes(self.root).iter().any(|&n| {
+            !self.tree.nodes[n].env.disabled
+                && self.tree.nodes[n].prim.keyboard_shortcut() == Some((key, modifiers))
+        })
     }
 
     /// The cursor the views under the pointer ask for (the arrow by default).
@@ -753,6 +761,14 @@ impl Surface {
             // Le hit-test doit voir l'interface telle qu'elle est affichée.
             self.frame();
         }
+        // A view disabled while it had the focus loses it.
+        if self
+            .tree
+            .focused
+            .is_some_and(|f| self.tree.nodes.get(f).is_some_and(|n| n.env.disabled))
+        {
+            self.set_focus(None);
+        }
         let mut actions = Vec::new();
         match event {
             InputEvent::PointerMoved { position } | InputEvent::PointerDown { position, .. } => {
@@ -797,6 +813,9 @@ impl Surface {
                 let hit = self.hit_test(position);
                 if !overlays.is_empty() && hit.is_none() {
                     for o in overlays.into_iter().rev() {
+                        if self.dismiss_disabled(o) {
+                            continue;
+                        }
                         let parent = self.tree.nodes[o].parent;
                         self.send_message(parent, &crate::primitive::DismissOverlay, &mut actions);
                     }
@@ -833,6 +852,9 @@ impl Surface {
                 } else if !overlays.is_empty() {
                     if hit.is_none() {
                         for o in overlays.into_iter().rev() {
+                            if self.dismiss_disabled(o) {
+                                continue;
+                            }
                             let parent = self.tree.nodes[o].parent;
                             self.send_message(parent, &crate::primitive::DismissOverlay, &mut actions);
                         }
@@ -923,6 +945,7 @@ impl Surface {
             _ => {}
         }
         // Les actions tournent quand plus rien n'est emprunté : elles peuvent modifier l'état.
+        actions.append(&mut self.deferred_actions);
         for a in actions {
             a.call();
         }
@@ -1073,9 +1096,22 @@ impl Surface {
             self.start_drag(id, p);
         }
         if let Some(m) = r.message {
-            self.send_message(self.tree.nodes[id].parent, &*m, actions);
+            // A sheet or popover whose content refuses to be closed by the user (Escape).
+            let refused = (m.is::<crate::views::DismissPresentation>()
+                || m.is::<crate::primitive::DismissOverlay>())
+                && self.dismiss_disabled(id);
+            if !refused {
+                self.send_message(self.tree.nodes[id].parent, &*m, actions);
+            }
         }
         r.handled
+    }
+
+    /// Something in `id`'s subtree has `.interactive_dismiss_disabled(true)`.
+    fn dismiss_disabled(&self, id: NodeId) -> bool {
+        self.live_nodes(id)
+            .into_iter()
+            .any(|n| self.tree.nodes[n].env.interactive_dismiss_disabled)
     }
 
     /// Passe un message à `from`, puis à ses parents, jusqu'à ce qu'un primitive le prenne.
@@ -1220,7 +1256,9 @@ impl Surface {
     }
 
     fn send_text(&mut self, input: &TextInput, actions: &mut Vec<crate::Action>) {
-        let Some(id) = self.tree.focused else { return };
+        let Some(id) = self.tree.focused.filter(|&f| !self.tree.nodes[f].env.disabled) else {
+            return;
+        };
         let node = &mut self.tree.nodes[id];
         let prim = node.prim.clone();
         let env = node.env.clone();
@@ -1254,12 +1292,25 @@ impl Surface {
     /// Le nœud ou son premier parent qui peut prendre le focus.
     fn focusable_ancestor(&self, mut id: NodeId) -> Option<NodeId> {
         loop {
-            let node = &self.tree.nodes[id];
-            if node.prim.focusable() && !node.leaving {
+            if self.can_focus(id) {
                 return Some(id);
             }
-            id = node.parent?;
+            id = self.tree.nodes[id].parent?;
         }
+    }
+
+    /// `id` can take the focus: focusable, not leaving, not disabled.
+    fn can_focus(&self, id: NodeId) -> bool {
+        let node = &self.tree.nodes[id];
+        node.prim.focusable() && !node.leaving && !node.env.disabled && !self.in_closed_layer(id)
+    }
+
+    /// `id` is inside a closed sheet, popover or menu (an overlay laid out with no size).
+    fn in_closed_layer(&self, id: NodeId) -> bool {
+        std::iter::successors(Some(id), |&n| self.tree.nodes[n].parent).any(|n| {
+            let node = &self.tree.nodes[n];
+            node.prim.is_overlay() && node.rect.width() <= 0.0 && node.rect.height() <= 0.0
+        })
     }
 
     /// `ancestor` est `id` ou l'un de ses parents.
@@ -1296,8 +1347,32 @@ impl Surface {
         if self.tree.focused == focus {
             return;
         }
+        let old = self.tree.focused.filter(|&o| self.tree.nodes.contains_key(o));
         self.tree.focused = focus;
         self.needs_paint = true;
+        // The view that lost the focus, then the one that took it (a text field ends or begins editing).
+        for (id, on) in [(old, false), (focus, true)] {
+            let Some(id) = id else { continue };
+            let node = &mut self.tree.nodes[id];
+            let prim = node.prim.clone();
+            let env = node.env.clone();
+            let r = prim.focus_changed(
+                &mut EventCx {
+                    state: node.state.as_mut(),
+                    rect: node.rect,
+                    text: &mut self.text,
+                    focused: on,
+                    env: &env,
+                    now: self.now,
+                    modifiers: self.modifiers,
+                    button: self.button,
+                },
+                on,
+            );
+            let mut actions = Vec::new();
+            self.apply(id, r, &mut actions);
+            self.deferred_actions.extend(actions);
+        }
         let bindings: Vec<(NodeId, crate::views::FocusBinding)> = self
             .live_nodes(self.root)
             .into_iter()
@@ -1340,10 +1415,7 @@ impl Surface {
             let inside = self.tree.focused.is_some_and(|f| self.is_within(f, id));
             match ((b.is_on)(), inside) {
                 (true, false) if want.is_none() => {
-                    want = self
-                        .live_nodes(id)
-                        .into_iter()
-                        .find(|&n| self.tree.nodes[n].prim.focusable());
+                    want = self.live_nodes(id).into_iter().find(|&n| self.can_focus(n));
                 }
                 (false, true) => release = true,
                 _ => {}
@@ -1396,6 +1468,8 @@ impl Surface {
             all.reverse();
             chain.extend(all.into_iter().filter(|n| !chain.contains(n)).collect::<Vec<_>>());
         }
+        // A disabled view takes no keys.
+        chain.retain(|&n| !self.tree.nodes[n].env.disabled);
         for id in chain {
             let focused = self.tree.focused == Some(id);
             let node = &mut self.tree.nodes[id];
@@ -1424,7 +1498,7 @@ impl Surface {
             let order: Vec<NodeId> = self
                 .live_nodes(self.root)
                 .into_iter()
-                .filter(|&n| self.tree.nodes[n].prim.focusable())
+                .filter(|&n| self.can_focus(n))
                 .collect();
             if order.is_empty() {
                 return;
@@ -1443,9 +1517,10 @@ impl Surface {
             return;
         }
         let nodes = self.live_nodes(self.root);
-        let found = nodes
-            .iter()
-            .find(|&&n| self.tree.nodes[n].prim.keyboard_shortcut() == Some((event.key, event.modifiers)));
+        let found = nodes.iter().find(|&&n| {
+            !self.tree.nodes[n].env.disabled
+                && self.tree.nodes[n].prim.keyboard_shortcut() == Some((event.key, event.modifiers))
+        });
         if let Some(&s) = found
             && let Some(a) = self
                 .live_nodes(s)

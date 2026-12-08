@@ -154,6 +154,11 @@ impl Primitive for PresentationLayer {
         true
     }
 
+    // Closed, it has no size: what overflows it (a fixed-width panel) takes no clicks.
+    fn clips_hits(&self) -> bool {
+        true
+    }
+
     fn create_state(&self) -> Box<dyn Any> {
         Box::<LayerState>::default()
     }
@@ -281,5 +286,28 @@ impl Element {
     /// Échap la ferme (en mettant l'état à faux).
     pub fn popover(self, presented: impl Into<Bind<bool>>, content: Element) -> Element {
         self.present(Presentation::Popover, presented.into(), content)
+    }
+}
+
+/// The primitive of `.interactive_dismiss_disabled`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct InteractiveDismissDisabled(pub bool);
+
+impl Primitive for InteractiveDismissDisabled {
+    fn name(&self) -> &'static str {
+        "interactiveDismissDisabled"
+    }
+
+    fn update_env(&self, env: &mut crate::env::Environment) -> bool {
+        env.interactive_dismiss_disabled = self.0;
+        true
+    }
+}
+
+impl Element {
+    /// Put on the content of a sheet or popover: Escape and a click beside it no longer close it, only the
+    /// code (its state set to false), like SwiftUI's `.interactiveDismissDisabled`.
+    pub fn interactive_dismiss_disabled(self, disabled: bool) -> Element {
+        self.wrap(InteractiveDismissDisabled(disabled))
     }
 }

@@ -165,6 +165,12 @@ impl GraphicsContext<'_> {
         self.owe(DrawCommand::PopClip);
     }
 
+    /// Only what falls inside `shape` placed in `rect` is drawn after this (a rounded rectangle…).
+    pub fn clip_shape(&mut self, shape: Shape, rect: Rect) {
+        self.push(DrawCommand::PushClip { shape, rect });
+        self.owe(DrawCommand::PopClip);
+    }
+
     /// Moves what is drawn after this by `dx`, `dy`.
     pub fn translate(&mut self, dx: f32, dy: f32) {
         self.transform(Transform2D::translation(dx, dy));

@@ -42,7 +42,11 @@ fn le_selecteur_s_ouvre_et_change_la_couleur() {
     let pastille = s.rects_of("frame")[0];
     click(&mut s, pastille.center());
     assert!(s.rects_of("Popover")[0].width() > 0.0);
-    assert!(s.texts().contains(&"#0000FF".to_string()), "{:?}", s.texts());
+    // A number field per channel, and the hexadecimal field.
+    assert_eq!(
+        s.rects_of("TextField").iter().filter(|r| r.width() > 0.0).count(),
+        5
+    );
     // Quatre curseurs : R, V, B et l'opacité.
     assert_eq!(s.rects_of("Slider").iter().filter(|r| r.width() > 0.0).count(), 4);
     // Une couleur toute faite : le rouge garde l'opacité.
@@ -72,4 +76,81 @@ fn sans_opacite_il_n_y_a_que_trois_curseurs() {
     let pastille = s.rects_of("frame")[0];
     click(&mut s, pastille.center());
     assert_eq!(s.rects_of("Slider").iter().filter(|r| r.width() > 0.0).count(), 3);
+}
+
+fn key(s: &mut Surface, key: KeyEquivalent, modifiers: Modifiers) {
+    s.handle(InputEvent::Key {
+        key,
+        modifiers,
+        pressed: true,
+        repeat: false,
+    });
+    s.frame();
+}
+
+fn saisir(s: &mut Surface, champ: Rect, texte: &str) {
+    click(s, champ.center());
+    key(s, KeyEquivalent::Character('a'), Modifiers::COMMAND);
+    for c in texte.chars() {
+        s.handle(InputEvent::Char(c));
+    }
+    key(s, KeyEquivalent::Enter, Modifiers::NONE);
+}
+
+#[test]
+fn on_tape_les_valeurs_en_rgb_en_hsb_et_en_hexadecimal() {
+    let (mut s, etat) = selecteur(true);
+    let couleur = etat.get().unwrap();
+    let pastille = s.rects_of("frame")[0];
+    click(&mut s, pastille.center());
+    let champs: Vec<Rect> = s
+        .rects_of("TextField")
+        .into_iter()
+        .filter(|r| r.width() > 0.0)
+        .collect();
+    // Red at 255, typed.
+    saisir(&mut s, champs[0], "255");
+    let c = couleur.get();
+    assert!((c.r - 1.0).abs() < 1e-3 && (c.b - 1.0).abs() < 1e-3, "{c:?}");
+    // Hexadecimal, with its alpha.
+    saisir(&mut s, champs[4], "#00FF0040");
+    let c = couleur.get();
+    assert!(
+        c.r < 1e-3 && (c.g - 1.0).abs() < 1e-3 && (c.a - 0.25).abs() < 0.01,
+        "{c:?}"
+    );
+    // Without alpha, the opacity stays.
+    saisir(&mut s, champs[4], "f00");
+    let c = couleur.get();
+    assert!(
+        (c.r - 1.0).abs() < 1e-3 && c.g < 1e-3 && (c.a - 0.25).abs() < 0.01,
+        "{c:?}"
+    );
+    // In HSB: the hue to 240 gives blue.
+    let hsb = s
+        .rects_of("Picker")
+        .into_iter()
+        .find(|r| r.width() > 0.0)
+        .expect("the RGB / HSB picker");
+    click(&mut s, Point::new(hsb.max_x() - 10.0, hsb.center().y));
+    assert!(s.texts().contains(&"H".to_string()), "{:?}", s.texts());
+    let champs: Vec<Rect> = s
+        .rects_of("TextField")
+        .into_iter()
+        .filter(|r| r.width() > 0.0)
+        .collect();
+    saisir(&mut s, champs[0], "240");
+    let c = couleur.get();
+    assert!(c.r < 1e-3 && (c.b - 1.0).abs() < 1e-3, "{c:?}");
+}
+
+#[test]
+fn hsb_et_hexadecimal() {
+    let (h, sa, b) = to_hsb(Color::rgb(1.0, 0.5, 0.0));
+    assert!((h - 30.0).abs() < 0.01 && (sa - 1.0).abs() < 1e-6 && (b - 1.0).abs() < 1e-6);
+    let c = from_hsb(h, sa, b, 1.0);
+    assert!((c.g - 0.5).abs() < 1e-6);
+    assert_eq!(hex_with_alpha(Color::rgba(1.0, 0.0, 0.0, 0.5), true), "#FF000080");
+    assert_eq!(parse_hex("#0f0"), Some(Color::rgb(0.0, 1.0, 0.0)));
+    assert_eq!(parse_hex("zz"), None);
 }

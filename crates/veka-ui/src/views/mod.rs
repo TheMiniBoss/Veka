@@ -37,7 +37,9 @@ pub use button::{ButtonPrim, ButtonState};
 pub use canvas::{Canvas, CanvasDraw, CanvasPrim, CanvasState, GraphicsContext};
 pub use chart::{Chart, ChartSeries, ChartView};
 pub use code::{CodeKind, CodeSyntax, code_color, highlight, highlight_colors};
-pub use color_picker::{ColorPicker, ColorPickerView};
+pub use color_picker::{
+    ChannelRange, ColorPicker, ColorPickerView, from_hsb, hex, hex_with_alpha, parse_hex, to_hsb,
+};
 pub use controls::{
     Bind, DIVIDER_THICKNESS, Divider, DividerPrim, MenuItemPrim, MenuMessage, MenuPrim, MenuState, Picker,
     PickerPrim, PickerState, PickerStyle, Slider, SliderPrim, SliderState, Stepper, StepperPrim,
@@ -71,9 +73,13 @@ pub use menu::{
     ContextMenuPrim, ContextMenuState, ContextRequest, Menu, TabItemPrim, TabView, tab_parts,
     tab_view_element,
 };
-pub use modifiers::{Background, EnvModifier, Length, PreferredColorScheme, TapGesture};
+pub use modifiers::{
+    Background, DISABLED_OPACITY, DisabledPrim, EnvModifier, Length, PreferredColorScheme, TapGesture,
+};
 pub use outline::{DisclosureGroup, DisclosureGroupView, OutlineGroup, OutlineGroupView};
-pub use present::{DismissPresentation, LayerState, PresentPrim, Presentation, PresentationLayer};
+pub use present::{
+    DismissPresentation, InteractiveDismissDisabled, LayerState, PresentPrim, Presentation, PresentationLayer,
+};
 pub use scroll::{
     ScrollAxes, ScrollBounce, ScrollEnv, ScrollIndicators, ScrollState, ScrollViewPrim, ScrollViewProxy,
     ScrollViewReader, scroll_view,
@@ -83,8 +89,9 @@ pub use shape::ShapePrim;
 pub use split::{HSplitView, SPLIT_HANDLE, SplitState, SplitViewPrim, VSplitView, split_view};
 pub use text::{TextPrim, TextState};
 pub use text_field::{
-    CursorHandler, CursorInfo, EditorFrame, FieldEnv, SecureField, TextEditor, TextField, TextFieldPrim,
-    TextFieldState, text_editor_element,
+    CursorHandler, CursorInfo, EditingHandler, EditorFrame, FieldEnv, FieldValue, NumberFormat, NumberStyle,
+    SecureField, SelectionBinding, TextEditor, TextField, TextFieldPrim, TextFieldState, TextFieldValue,
+    text_editor_element, value_field,
 };
 
 use veka_graphics::{CornerRadii, Shape};

@@ -18,7 +18,12 @@ use crate::element::{Element, View, component};
 use crate::env::Font;
 use crate::layout::Axis;
 use crate::state::State;
-use crate::views::{Bind, Divider, RoundedRectangle, Slider, Spacer, Text, stack};
+use std::rc::Rc;
+
+use crate::views::{
+    Bind, Canvas, Divider, NumberFormat, Picker, RoundedRectangle, Slider, Spacer, Text, TextFieldPrim,
+    stack, value_field,
+};
 
 /// Les couleurs toutes faites, rangées sur deux lignes de six.
 const PRESETS: [Color; 12] = [
@@ -37,14 +42,26 @@ const PRESETS: [Color; 12] = [
 ];
 
 /// Un sélecteur de couleur, comme `ColorPicker` de SwiftUI : `ColorPicker("Fond", fond)`.
-/// `.supports_opacity(false)` enlève le curseur d'opacité.
+/// `.supports_opacity(false)` enlève le curseur d'opacité. The panel has sliders with number fields, in
+/// RGB or HSB, and a hexadecimal field.
 #[allow(non_snake_case)]
 pub fn ColorPicker(title: impl Into<String>, selection: impl Into<Bind<Color>>) -> ColorPickerView {
     ColorPickerView {
         title: title.into(),
         selection: selection.into(),
         opacity: true,
+        range: ChannelRange::Byte,
     }
+}
+
+/// The numbers of the channels in a `ColorPicker`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ChannelRange {
+    /// 0 to 255 (hue in degrees, saturation and brightness in percent).
+    #[default]
+    Byte,
+    /// 0 to 1 (hue in degrees).
+    Unit,
 }
 
 /// Un `ColorPicker` en cours d'écriture.
@@ -53,6 +70,7 @@ pub struct ColorPickerView {
     title: String,
     selection: Bind<Color>,
     opacity: bool,
+    range: ChannelRange,
 }
 
 impl ColorPickerView {
@@ -61,33 +79,164 @@ impl ColorPickerView {
         self.opacity = yes;
         self
     }
+
+    /// The numbers typed and shown: 0 to 255 (default) or 0 to 1.
+    pub fn channel_range(mut self, range: ChannelRange) -> Self {
+        self.range = range;
+        self
+    }
 }
 
-fn channel(sel: &Bind<Color>, name: &str, get: fn(Color) -> f32, set: fn(&mut Color, f32)) -> Element {
+/// Hue (0 to 360), saturation and brightness (0 to 1) of `c`.
+pub fn to_hsb(c: Color) -> (f32, f32, f32) {
+    let max = c.r.max(c.g).max(c.b);
+    let min = c.r.min(c.g).min(c.b);
+    let d = max - min;
+    let h = if d <= 0.0 {
+        0.0
+    } else if max == c.r {
+        60.0 * ((c.g - c.b) / d).rem_euclid(6.0)
+    } else if max == c.g {
+        60.0 * ((c.b - c.r) / d + 2.0)
+    } else {
+        60.0 * ((c.r - c.g) / d + 4.0)
+    };
+    let s = if max <= 0.0 { 0.0 } else { d / max };
+    (h, s, max)
+}
+
+/// The color of hue `h` (degrees), saturation `s` and brightness `v` (0 to 1), with alpha `a`.
+pub fn from_hsb(h: f32, s: f32, v: f32, a: f32) -> Color {
+    let h = h.rem_euclid(360.0) / 60.0;
+    let c = v * s;
+    let x = c * (1.0 - (h % 2.0 - 1.0).abs());
+    let (r, g, b) = match h as u32 {
+        0 => (c, x, 0.0),
+        1 => (x, c, 0.0),
+        2 => (0.0, c, x),
+        3 => (0.0, x, c),
+        4 => (x, 0.0, c),
+        _ => (c, 0.0, x),
+    };
+    let m = v - c;
+    Color::rgba(r + m, g + m, b + m, a)
+}
+
+/// One channel of the color: its name, its largest number, how to read it and write it (in 0 to 1, or
+/// degrees for the hue).
+struct Channel {
+    name: &'static str,
+    max: f64,
+    integer: bool,
+    get: fn(Color) -> f32,
+    set: fn(Color, f32) -> Color,
+}
+
+fn channel(sel: &Bind<Color>, ch: Channel) -> Element {
     let (g, s, now) = (sel.get.clone(), sel.set.clone(), sel.get.clone());
+    let scale = if ch.name == "H" { 1.0 } else { ch.max };
+    let (get, set) = (ch.get, ch.set);
     let value = Bind::new(
-        move || f64::from(get(g())) * 255.0,
+        move || f64::from(get(g())) * scale,
         move |v: f64| {
             // `s` écrit toute la couleur : on repart de la couleur d'à présent.
-            let mut c = now();
-            set(&mut c, (v / 255.0).clamp(0.0, 1.0) as f32);
-            s(c);
+            let v = (v / scale) as f32;
+            s(set(now(), v));
         },
     );
+    let format = if ch.integer {
+        NumberFormat::integer()
+    } else {
+        NumberFormat::number().precision(3)
+    }
+    .range(0.0..=ch.max);
     stack(
         Axis::Horizontal,
         Some(8.0),
         vec![
-            Text(name.to_owned()).font(Font::Footnote).frame_width(14),
-            Slider(value, 0.0..=255.0),
+            Text(ch.name.to_owned()).font(Font::Footnote).frame_width(14),
+            Slider(value.clone(), 0.0..=ch.max),
+            value_field(String::new(), value, format).frame_width(52),
         ],
     )
 }
 
+/// `#RRGGBB`, or `#RRGGBBAA` when `alpha` and the color is not opaque.
+pub fn hex_with_alpha(c: Color, alpha: bool) -> String {
+    let b = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
+    if alpha && c.a < 1.0 {
+        format!("#{:02X}{:02X}{:02X}{:02X}", b(c.r), b(c.g), b(c.b), b(c.a))
+    } else {
+        format!("#{:02X}{:02X}{:02X}", b(c.r), b(c.g), b(c.b))
+    }
+}
+
 /// `#RRGGBB`.
 pub fn hex(c: Color) -> String {
-    let b = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
-    format!("#{:02X}{:02X}{:02X}", b(c.r), b(c.g), b(c.b))
+    hex_with_alpha(c, false)
+}
+
+/// The color of `#RGB`, `#RRGGBB` or `#RRGGBBAA` (the `#` is optional).
+pub fn parse_hex(text: &str) -> Option<Color> {
+    let t = text.trim().trim_start_matches('#');
+    let digits: Vec<u8> = t
+        .chars()
+        .map(|c| c.to_digit(16).map(|d| d as u8))
+        .collect::<Option<_>>()?;
+    let pair = |i: usize| f32::from(digits[i] * 16 + digits[i + 1]) / 255.0;
+    match digits.len() {
+        3 => {
+            let one = |i: usize| f32::from(digits[i] * 17) / 255.0;
+            Some(Color::rgb(one(0), one(1), one(2)))
+        }
+        6 => Some(Color::rgb(pair(0), pair(2), pair(4))),
+        8 => Some(Color::rgba(pair(0), pair(2), pair(4), pair(6))),
+        _ => None,
+    }
+}
+
+/// A checkerboard under `color`, to see its transparency.
+fn checkered(color: Color, width: f32, height: f32, radius: f32) -> Element {
+    let board = Canvas(move |ctx, size| {
+        let cell = 5.0;
+        ctx.clip_shape(
+            veka_graphics::Shape::RoundedRectangle(veka_graphics::CornerRadii::all(radius)),
+            veka_foundation::Rect::new(0.0, 0.0, size.width, size.height),
+        );
+        ctx.fill(
+            veka_graphics::Path::rect(veka_foundation::Rect::new(0.0, 0.0, size.width, size.height)),
+            Color::rgb(1.0, 1.0, 1.0),
+        );
+        let (cols, rows) = (
+            (size.width / cell).ceil() as i32,
+            (size.height / cell).ceil() as i32,
+        );
+        for y in 0..rows {
+            for x in 0..cols {
+                if (x + y) % 2 == 1 {
+                    ctx.fill(
+                        veka_graphics::Path::rect(veka_foundation::Rect::new(
+                            x as f32 * cell,
+                            y as f32 * cell,
+                            cell,
+                            cell,
+                        )),
+                        Color::rgb(0.8, 0.8, 0.8),
+                    );
+                }
+            }
+        }
+    });
+    stack(
+        Axis::Depth,
+        None,
+        vec![
+            board,
+            RoundedRectangle(radius).fill(color),
+            RoundedRectangle(radius).stroke(Token::Separator, 1),
+        ],
+    )
+    .frame(width, height)
 }
 
 impl View for ColorPickerView {
@@ -96,19 +245,13 @@ impl View for ColorPickerView {
             title,
             selection,
             opacity,
+            range,
         } = self;
         component(move || {
             let open = State::new(false);
+            let hsb = State::new(false);
             let color = (selection.get)();
-            let swatch = stack(
-                Axis::Depth,
-                None,
-                vec![
-                    RoundedRectangle(5).fill(color),
-                    RoundedRectangle(5).stroke(Token::Separator, 1),
-                ],
-            )
-            .frame(30, 18);
+            let swatch = checkered(color, 30.0, 18.0, 5.0);
             let header = stack(
                 Axis::Horizontal,
                 Some(8.0),
@@ -131,14 +274,128 @@ impl View for ColorPickerView {
                 rows.push(stack(Axis::Horizontal, Some(6.0), cells));
             }
             rows.push(Divider());
-            rows.push(channel(&selection, "R", |c| c.r, |c, v| c.r = v));
-            rows.push(channel(&selection, "V", |c| c.g, |c, v| c.g = v));
-            rows.push(channel(&selection, "B", |c| c.b, |c, v| c.b = v));
-            if opacity {
-                rows.push(channel(&selection, "A", |c| c.a, |c, v| c.a = v));
+            rows.push(Picker("", hsb, [(false, "RGB"), (true, "HSB")]));
+            let byte = range == ChannelRange::Byte;
+            let max = if byte { 255.0 } else { 1.0 };
+            let percent = if byte { 100.0 } else { 1.0 };
+            let c = |name, max, get, set| Channel {
+                name,
+                max,
+                integer: byte || name == "H",
+                get,
+                set,
+            };
+            if hsb.get() {
+                rows.push(channel(
+                    &selection,
+                    c(
+                        "H",
+                        360.0,
+                        |c| to_hsb(c).0,
+                        |c, v| {
+                            let (_, s, b) = to_hsb(c);
+                            from_hsb(v, s, b, c.a)
+                        },
+                    ),
+                ));
+                rows.push(channel(
+                    &selection,
+                    c(
+                        "S",
+                        percent,
+                        |c| to_hsb(c).1,
+                        |c, v| {
+                            let (h, _, b) = to_hsb(c);
+                            from_hsb(h, v.clamp(0.0, 1.0), b, c.a)
+                        },
+                    ),
+                ));
+                rows.push(channel(
+                    &selection,
+                    c(
+                        "B",
+                        percent,
+                        |c| to_hsb(c).2,
+                        |c, v| {
+                            let (h, s, _) = to_hsb(c);
+                            from_hsb(h, s, v.clamp(0.0, 1.0), c.a)
+                        },
+                    ),
+                ));
+            } else {
+                rows.push(channel(
+                    &selection,
+                    c(
+                        "R",
+                        max,
+                        |c| c.r,
+                        |c, v| Color {
+                            r: v.clamp(0.0, 1.0),
+                            ..c
+                        },
+                    ),
+                ));
+                rows.push(channel(
+                    &selection,
+                    c(
+                        "G",
+                        max,
+                        |c| c.g,
+                        |c, v| Color {
+                            g: v.clamp(0.0, 1.0),
+                            ..c
+                        },
+                    ),
+                ));
+                rows.push(channel(
+                    &selection,
+                    c(
+                        "B",
+                        max,
+                        |c| c.b,
+                        |c, v| Color {
+                            b: v.clamp(0.0, 1.0),
+                            ..c
+                        },
+                    ),
+                ));
             }
-            rows.push(Text(hex(color)).font(Font::Footnote));
-            let panel = stack(Axis::Vertical, Some(8.0), rows).frame_width(220);
+            if opacity {
+                rows.push(channel(
+                    &selection,
+                    c("A", max, |c| c.a, |c, v| c.with_alpha(v.clamp(0.0, 1.0))),
+                ));
+            }
+            let (get, set) = (selection.get.clone(), selection.set.clone());
+            let keep = selection.get.clone();
+            let hex_field = Element::new(
+                TextFieldPrim {
+                    placeholder: String::new(),
+                    get: Rc::new(move || hex_with_alpha(get(), opacity)),
+                    set: Rc::new(move |t: String| {
+                        if let Some(mut c) = parse_hex(&t) {
+                            if !opacity || t.trim().trim_start_matches('#').len() != 8 {
+                                c.a = if opacity { keep().a } else { c.a };
+                            }
+                            set(c);
+                        }
+                    }),
+                    secure: false,
+                    multiline: false,
+                    deferred: true,
+                },
+                Vec::new(),
+            );
+            rows.push(stack(
+                Axis::Horizontal,
+                Some(8.0),
+                vec![
+                    checkered(color, 44.0, 24.0, 5.0),
+                    Spacer(),
+                    hex_field.frame_width(110),
+                ],
+            ));
+            let panel = stack(Axis::Vertical, Some(8.0), rows).frame_width(240);
             header.popover(open, panel)
         })
     }
