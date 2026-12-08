@@ -1163,6 +1163,58 @@ fn the_abstract_waves_example_loads_and_draws_its_materials() {
 }
 
 #[test]
+fn abstract_waves_reads_its_spectrum_chroma_and_interaction() {
+    use veka::graphics::{BackdropEffect, DrawCommand, MaterialKind};
+    let src = r#"
+view Waves {
+    VStack(spacing: 10) {
+        Text("a").frame(80, 40).material(.abstractWaves(speed: 0, palette: .ocean, chroma: .focus))
+        Text("b").frame(80, 40).material(.abstractWaves(speed: 0, spectrum: LinearGradient(colors: [.red, .blue]), chroma: .monochrome, interactive: false))
+        Text("c").frame(80, 40).material(.abstractWaves(speed: 0))
+    }
+}
+"#;
+    let mut s = surface(program(src).view("Waves"));
+    assert!(!s.texts().iter().any(|t| t.contains(" : ")), "{:?}", s.texts());
+    let waves: Vec<_> = s
+        .frame()
+        .commands
+        .iter()
+        .filter_map(|c| match c {
+            DrawCommand::Backdrop {
+                effect: BackdropEffect::Material(m),
+                ..
+            } => match &m.kind {
+                MaterialKind::AbstractWaves(w) => Some(*w),
+                _ => None,
+            },
+            _ => None,
+        })
+        .collect();
+    assert_eq!(waves.len(), 3);
+    assert_eq!(waves[0].spectrum, veka::ui::views::WavesPalette::Ocean.colors());
+    assert_eq!(waves[0].chroma, 0.0);
+    assert!(waves[0].focus.is_some());
+    assert_eq!(waves[1].chroma, 0.0);
+    assert!(waves[1].focus.is_none());
+    assert!(!waves[1].interactive);
+    assert!(waves[2].interactive);
+    // A frozen field is still: no frames, until a press sends a pulse through it.
+    assert!(!s.is_animating());
+    press(&mut s, "down", Point::new(40.0, 20.0));
+    press(&mut s, "up", Point::new(40.0, 20.0));
+    assert!(s.is_animating());
+    assert_eq!(s.frame().waves.pulse_origin, Point::new(40.0, 20.0));
+    // Bad values are reported.
+    let bad =
+        Program::new("view V { Text(\"x\").material(.abstractWaves(palette: .neon, chroma: .sometimes)) }");
+    let mut s = surface(bad.view("V"));
+    s.frame();
+    let texts = s.texts().join(" ");
+    assert!(texts.contains("unknown palette `.neon`"), "{texts}");
+}
+
+#[test]
 fn canvas_en_vk() {
     let p = program(include_str!("../examples/vk/canvas.vk"));
     let mut s = surface(p.view("Courbe"));

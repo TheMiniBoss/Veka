@@ -495,6 +495,10 @@ pub fn to_material(v: &Val) -> Result<veka_ui::views::Material, String> {
                 "opacity",
                 "shape",
                 "cornerRadius",
+                "spectrum",
+                "palette",
+                "chroma",
+                "interactive",
             ];
             for x in a.iter() {
                 match x.0.as_deref() {
@@ -540,6 +544,28 @@ pub fn to_material(v: &Val) -> Result<veka_ui::views::Material, String> {
                 }
             };
             w.shape = shape.or(w.shape);
+            if let Some(v) = arg(a, usize::MAX, "spectrum") {
+                w.spectrum = Some(to_paint(v).map_err(|e| format!("`spectrum`: {e}"))?);
+            }
+            if let Some(v) = arg(a, usize::MAX, "palette") {
+                let n = v.enum_name().unwrap_or("");
+                w.palette = Some(veka_ui::views::WavesPalette::from_name(n).ok_or_else(|| {
+                    format!(
+                        "unknown palette `.{n}` ({})",
+                        veka_ui::views::WavesPalette::NAMES
+                            .map(|n| format!(".{n}"))
+                            .join(", ")
+                    )
+                })?);
+            }
+            if let Some(v) = arg(a, usize::MAX, "chroma") {
+                let n = v.enum_name().unwrap_or("");
+                w.chroma = veka_ui::views::Chroma::from_name(n)
+                    .ok_or_else(|| format!("unknown chroma `.{n}` (.always, .focus, .monochrome)"))?;
+            }
+            if let Some(v) = arg(a, usize::MAX, "interactive") {
+                w.interactive = v.as_bool().ok_or("`interactive`: `true` or `false` expected")?;
+            }
             Ok(w.into())
         }
         n => Err(format!("unknown material `.{n}` (.abstractWaves)")),
