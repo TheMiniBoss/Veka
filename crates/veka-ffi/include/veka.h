@@ -113,6 +113,38 @@ typedef enum VekaSystemBackdrop {
   VEKA_SYSTEM_BACKDROP_ACRYLIC,
 } VekaSystemBackdrop;
 
+// The ends of an open stroke.
+typedef enum VekaLineCap {
+  VEKA_LINE_CAP_BUTT,
+  VEKA_LINE_CAP_ROUND,
+  VEKA_LINE_CAP_SQUARE,
+} VekaLineCap;
+
+// The corners of a stroke.
+typedef enum VekaLineJoin {
+  VEKA_LINE_JOIN_MITER,
+  VEKA_LINE_JOIN_ROUND,
+  VEKA_LINE_JOIN_BEVEL,
+} VekaLineJoin;
+
+// Which points a fill covers.
+typedef enum VekaFillRule {
+  // Inside if the path winds around it (the default).
+  VEKA_FILL_RULE_NON_ZERO,
+  // Inside if a ray from it crosses the path an odd number of times: holes of any direction.
+  VEKA_FILL_RULE_EVEN_ODD,
+} VekaFillRule;
+
+// How an image's pixels are sampled when it is drawn at another size.
+typedef enum VekaFilter {
+  // Smoothed (bilinear): the default.
+  VEKA_FILTER_LINEAR,
+  // Sharp pixels.
+  VEKA_FILTER_NEAREST,
+  // Smoothed when the image is drawn smaller than its pixels, sharp at 100 % or more.
+  VEKA_FILTER_AUTO,
+} VekaFilter;
+
 // Niveau d'un jeton : 100 %, 60 %, 30 % ou 18 % d'opacité.
 typedef enum VekaHierarchy {
   VEKA_HIERARCHY_PRIMARY,
@@ -290,16 +322,6 @@ typedef enum VekaTextureFormat {
   VEKA_TEXTURE_FORMAT_RGBA16_FLOAT,
 } VekaTextureFormat;
 
-// How an image's pixels are sampled when it is drawn at another size.
-typedef enum VekaFilter {
-  // Smoothed (bilinear): the default.
-  VEKA_FILTER_LINEAR,
-  // Sharp pixels.
-  VEKA_FILTER_NEAREST,
-  // Smoothed when the image is drawn smaller than its pixels, sharp at 100 % or more.
-  VEKA_FILTER_AUTO,
-} VekaFilter;
-
 // Le langage d'un code coloré (`veka_code_highlighting`).
 typedef enum VekaCodeSyntax {
   // Pas de coloration.
@@ -359,6 +381,9 @@ typedef enum VekaDataKind {
 // Une application. Opaque.
 typedef struct VekaApp VekaApp;
 
+// The drawing context of a canvas, given to its `draw` function. Opaque.
+typedef struct VekaCanvasCtx VekaCanvasCtx;
+
 // Le contexte passé aux fonctions de rappel. Opaque ; à repasser tel quel à Veka.
 typedef struct VekaContext VekaContext;
 
@@ -381,6 +406,9 @@ typedef struct VekaHost VekaHost;
 
 // Une peinture : couleur, jeton du thème ou dégradé. Opaque.
 typedef struct VekaPaint VekaPaint;
+
+// A path: lines, curves and shapes, drawn by `veka_canvas_fill` and `veka_canvas_stroke`. Opaque.
+typedef struct VekaPath VekaPath;
 
 // Un état. Opaque : c'est une poignée, pas un pointeur à libérer.
 typedef struct VekaState VekaState;
@@ -455,11 +483,21 @@ typedef struct VekaWindowDesc {
   enum VekaSystemBackdrop backdrop;
 } VekaWindowDesc;
 
-// Un point dans le rectangle d'une forme : (0, 0) en haut à gauche, (1, 1) en bas à droite.
-typedef struct VekaUnitPoint {
-  float x;
-  float y;
-} VekaUnitPoint;
+// How a path is stroked. `veka_stroke_style(width)` gives the defaults (butt ends, miter corners, no
+// dashes). `dash` (lengths on, off, on…) is read during the call only; NULL or `dash_count` 0 for a
+// solid line.
+typedef struct VekaStrokeStyle {
+  float width;
+  enum VekaLineCap cap;
+  enum VekaLineJoin join;
+  float miter_limit;
+  const float *dash;
+  size_t dash_count;
+  float dash_phase;
+} VekaStrokeStyle;
+
+// Draws a canvas of `width` × `height` points (coordinates from its top left corner).
+typedef void (*VekaCanvasFn)(struct VekaCanvasCtx *ctx, float width, float height, void *user);
 
 // Une couleur sRGB, composantes de 0 à 1.
 typedef struct VekaColor {
@@ -468,6 +506,12 @@ typedef struct VekaColor {
   float b;
   float a;
 } VekaColor;
+
+// Un point dans le rectangle d'une forme : (0, 0) en haut à gauche, (1, 1) en bas à droite.
+typedef struct VekaUnitPoint {
+  float x;
+  float y;
+} VekaUnitPoint;
 
 // Un arrêt de dégradé : une couleur, ou un jeton si `token` n'est pas NULL, à la position
 // `location` (0 à 1).
@@ -906,6 +950,143 @@ int32_t veka_app_run(struct VekaApp *app);
 
 // Libère une application qui n'a pas été lancée.
 void veka_app_free(struct VekaApp *app);
+
+// A solid stroke `width` points wide, with butt ends and miter corners.
+struct VekaStrokeStyle veka_stroke_style(float width);
+
+// An empty path, to build with `veka_path_move_to`, `veka_path_line_to`… Free it with `veka_path_free`.
+struct VekaPath *veka_path_new(void);
+
+// Starts a new figure at (`x`, `y`).
+void veka_path_move_to(struct VekaPath *path, float x, float y);
+
+// A straight line to (`x`, `y`).
+void veka_path_line_to(struct VekaPath *path, float x, float y);
+
+// A quadratic curve to (`x`, `y`), pulled towards (`cx`, `cy`).
+void veka_path_quad_to(struct VekaPath *path, float cx, float cy, float x, float y);
+
+// A cubic curve to (`x`, `y`), with the controls (`c1x`, `c1y`) and (`c2x`, `c2y`).
+void veka_path_cubic_to(struct VekaPath *path,
+                        float c1x,
+                        float c1y,
+                        float c2x,
+                        float c2y,
+                        float x,
+                        float y);
+
+// An arc of the circle of center (`x`, `y`), from `start` to `end` degrees (0 to the right, clockwise
+// on screen), joined by a line to where the path was.
+void veka_path_arc(struct VekaPath *path,
+                   float x,
+                   float y,
+                   float radius,
+                   float start,
+                   float end);
+
+// Closes the current figure with a line to its start.
+void veka_path_close(struct VekaPath *path);
+
+// Adds the figures of `other` (not freed) to `path`: holes with `VEKA_FILL_RULE_EVEN_ODD`.
+void veka_path_append(struct VekaPath *path, const struct VekaPath *other);
+
+// A rectangle.
+struct VekaPath *veka_path_rect(float x, float y, float width, float height);
+
+// A rectangle with round corners of `radius`.
+struct VekaPath *veka_path_rounded_rect(float x, float y, float width, float height, float radius);
+
+// The ellipse inside a rectangle.
+struct VekaPath *veka_path_ellipse(float x, float y, float width, float height);
+
+// A circle of center (`x`, `y`).
+struct VekaPath *veka_path_circle(float x, float y, float radius);
+
+// Frees a path (NULL does nothing). What was drawn with it stays.
+void veka_path_free(struct VekaPath *path);
+
+// A view that draws with `draw(ctx, width, height, user)` each time it is laid out (its size changed,
+// a state changed). It takes the space it is offered. `user` must stay valid while the view exists.
+struct VekaElement *veka_canvas(VekaCanvasFn draw,
+                                void *user);
+
+// Fills the inside of `path` with `color`.
+void veka_canvas_fill(struct VekaCanvasCtx *ctx,
+                      const struct VekaPath *path,
+                      struct VekaColor color,
+                      enum VekaFillRule rule);
+
+// Fills the inside of `path` with `paint` (a token or a gradient; consumed).
+void veka_canvas_fill_paint(struct VekaCanvasCtx *ctx,
+                            const struct VekaPath *path,
+                            struct VekaPaint *paint,
+                            enum VekaFillRule rule);
+
+// Strokes `path` with `color` (`style` NULL: a solid line of 1 point).
+void veka_canvas_stroke(struct VekaCanvasCtx *ctx,
+                        const struct VekaPath *path,
+                        struct VekaColor color,
+                        const struct VekaStrokeStyle *style);
+
+// Strokes `path` with `paint` (a token or a gradient; consumed).
+void veka_canvas_stroke_paint(struct VekaCanvasCtx *ctx,
+                              const struct VekaPath *path,
+                              struct VekaPaint *paint,
+                              const struct VekaStrokeStyle *style);
+
+// Draws `text` in the canvas's font and color, its top left corner at (`x`, `y`).
+void veka_canvas_text(struct VekaCanvasCtx *ctx, const char *text, float x, float y);
+
+// Draws `text` `size` points high (0: the canvas's size) in `color`.
+void veka_canvas_text_styled(struct VekaCanvasCtx *ctx,
+                             const char *text,
+                             float x,
+                             float y,
+                             float size,
+                             struct VekaColor color);
+
+// The width and height `text` takes in the canvas's font, in `width` and `height` (either may be NULL).
+void veka_canvas_measure_text(struct VekaCanvasCtx *ctx,
+                              const char *text,
+                              float *width,
+                              float *height);
+
+// Draws the part (`u0`, `v0`)–(`u1`, `v1`) (0 to 1) of a host texture in the rectangle, sampled with
+// `filter`.
+void veka_canvas_texture(struct VekaCanvasCtx *ctx,
+                         const struct VekaTexture *texture,
+                         float x,
+                         float y,
+                         float width,
+                         float height,
+                         float u0,
+                         float v0,
+                         float u1,
+                         float v1,
+                         enum VekaFilter filter);
+
+// Only what falls inside the rectangle is drawn after this (until the end of the layer).
+void veka_canvas_clip(struct VekaCanvasCtx *ctx, float x, float y, float width, float height);
+
+// Moves what is drawn after this.
+void veka_canvas_translate(struct VekaCanvasCtx *ctx, float x, float y);
+
+// Scales what is drawn after this, from the origin.
+void veka_canvas_scale(struct VekaCanvasCtx *ctx, float x, float y);
+
+// Rotates what is drawn after this around the origin, by `degrees` clockwise on screen.
+void veka_canvas_rotate(struct VekaCanvasCtx *ctx, float degrees);
+
+// Multiplies the opacity of what is drawn after this.
+void veka_canvas_opacity(struct VekaCanvasCtx *ctx, float opacity);
+
+// Opens a layer: the transforms, clips and opacity set until `veka_canvas_end_layer` stop there, and
+// what is drawn in it is composited once with `opacity` (1: no group, only the scope).
+void veka_canvas_begin_layer(struct VekaCanvasCtx *ctx,
+                             float opacity);
+
+// Closes the layer of the last `veka_canvas_begin_layer`.
+void veka_canvas_end_layer(struct VekaCanvasCtx *ctx);
 
 // Un point quelconque (`VEKA_UNIT_CENTER`… pour les points usuels).
 struct VekaUnitPoint veka_unit_point(float x, float y);

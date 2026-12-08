@@ -4,6 +4,7 @@
 
 mod anima;
 mod button;
+mod canvas;
 mod code;
 mod color_picker;
 mod controls;
@@ -30,6 +31,7 @@ pub use anima::{
     OnCloseRequestPrim, OpacityPrim, RotationPrim, ScaleEffectPrim, TransitionPrim, value_key,
 };
 pub use button::{ButtonPrim, ButtonState};
+pub use canvas::{Canvas, CanvasDraw, CanvasPrim, CanvasState, GraphicsContext};
 pub use code::{CodeKind, CodeSyntax, code_color, highlight, highlight_colors};
 pub use color_picker::{ColorPicker, ColorPickerView};
 pub use controls::{

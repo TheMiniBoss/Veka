@@ -21,6 +21,7 @@
 
 mod anima;
 mod app;
+mod canvas;
 mod colora;
 mod controls;
 mod effects;
@@ -37,6 +38,7 @@ mod vk;
 
 pub use anima::*;
 pub use app::*;
+pub use canvas::*;
 pub use colora::*;
 pub use controls::*;
 pub use effects::*;

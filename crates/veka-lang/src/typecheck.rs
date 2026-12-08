@@ -60,6 +60,7 @@ pub(crate) fn check(module: &Module, schema: &Schema) -> Vec<Diagnostic> {
             known: &known,
             view: v,
             out: &mut out,
+            canvas: Vec::new(),
         };
         for s in &v.body {
             cx.stmt(s);
@@ -202,6 +203,8 @@ struct Cx<'a> {
     known: &'a Known,
     view: &'a ViewDecl,
     out: &'a mut Vec<Diagnostic>,
+    /// The `ctx` of the `Canvas { ctx, size in … }` around: its calls are drawings, not modifiers.
+    canvas: Vec<String>,
 }
 
 impl Cx<'_> {
@@ -246,15 +249,18 @@ impl Cx<'_> {
                     }
                     ExprKind::Member { recv, name } => {
                         self.expr(recv);
-                        if !matches!(
-                            name.as_str(),
-                            "id" | "tag"
-                                | "on"
-                                | "onTimelineEvent"
-                                | "onDelete"
-                                | "onCursorChange"
-                                | "onChange"
-                        ) && let Some(entry) = self.schema.get(name)
+                        let drawing = matches!(&recv.kind, ExprKind::Ident(r) if self.canvas.contains(r));
+                        if !drawing
+                            && !matches!(
+                                name.as_str(),
+                                "id" | "tag"
+                                    | "on"
+                                    | "onTimelineEvent"
+                                    | "onDelete"
+                                    | "onCursorChange"
+                                    | "onChange"
+                            )
+                            && let Some(entry) = self.schema.get(name)
                             && entry.kind == EntryKind::Modifier
                         {
                             self.args(entry, args);
@@ -266,7 +272,15 @@ impl Cx<'_> {
                     self.expr(&a.value);
                 }
                 if let Some(c) = trailing {
+                    let canvas = matches!(&callee.kind, ExprKind::Ident(n) if n == "Canvas" && self.module.view(n).is_none())
+                        || matches!(&callee.kind, ExprKind::Member { recv, name }
+                            if name == "drawLayer" && matches!(&recv.kind, ExprKind::Ident(r) if self.canvas.contains(r)));
+                    let mark = self.canvas.len();
+                    if canvas && let Some(p) = c.params.first() {
+                        self.canvas.push(p.to_string());
+                    }
                     c.body.iter().for_each(|s| self.stmt(s));
+                    self.canvas.truncate(mark);
                 }
             }
             _ => each_child(e, &mut |c| self.expr(c)),

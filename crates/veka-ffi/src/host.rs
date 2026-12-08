@@ -683,7 +683,7 @@ pub unsafe extern "C" fn veka_host_render(
 /// `veka_texture_free`, before its host.
 pub struct VekaTexture {
     host: *mut VekaHost,
-    image: veka_ui::ImageData,
+    pub(crate) image: veka_ui::ImageData,
     _texture: veka_app::host::Texture,
 }
 

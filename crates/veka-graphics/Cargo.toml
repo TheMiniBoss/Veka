@@ -11,6 +11,7 @@ veka-foundation.workspace = true
 veka-colora.workspace = true
 png.workspace = true
 zune-jpeg.workspace = true
+lyon_tessellation.workspace = true
 
 [lints]
 workspace = true

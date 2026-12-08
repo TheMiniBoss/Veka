@@ -1161,3 +1161,31 @@ fn the_abstract_waves_example_loads_and_draws_its_materials() {
     let texts = s.texts();
     assert!(texts.iter().any(|t| t.starts_with("Controls")), "{texts:?}");
 }
+
+#[test]
+fn canvas_en_vk() {
+    let p = program(include_str!("../examples/vk/canvas.vk"));
+    let mut s = surface(p.view("Courbe"));
+    let c = s.frame().commands.clone();
+    let strokes = c
+        .iter()
+        .filter(|c| matches!(c, veka_graphics::DrawCommand::StrokePath { .. }))
+        .count();
+    let fills = c
+        .iter()
+        .filter(|c| matches!(c, veka_graphics::DrawCommand::FillPath { .. }))
+        .count();
+    assert!(Program::take_runtime_error().is_none());
+    assert!(strokes > 5 && fills >= 3, "{strokes} {fills}");
+}
+
+#[test]
+fn le_canvas_suit_la_largeur_de_la_fenetre() {
+    let p = program(include_str!("../examples/vk/canvas.vk"));
+    let mut s = surface(p.view("Courbe"));
+    let etroit = s.rects_of("Canvas")[0].width();
+    s.resize(Size::new(800.0, 320.0), 2.0);
+    s.frame();
+    let large = s.rects_of("Canvas")[0].width();
+    assert!(large > etroit + 300.0, "{etroit} {large}");
+}

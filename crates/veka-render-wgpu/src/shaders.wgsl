@@ -136,6 +136,52 @@ fn shape_fs(i: ShapeOut) -> @location(0) vec4f {
     return color * coverage;
 }
 
+// ---------------------------------------------------------------- Chemins (`Canvas`)
+
+struct PathIn {
+    @location(0) position_local: vec4f, // pixels, puis repère du chemin
+    @location(1) coverage: vec4f,       // s, k : couverture clamp((1 - |s|) k, 0, 1)
+    @location(2) color: vec4f,
+    @location(3) fill: vec4f,
+    @location(4) geo: vec4f,
+    @location(5) geo2: vec4f,
+};
+
+struct PathOut {
+    @builtin(position) pos: vec4f,
+    @location(0) local: vec2f,
+    @location(1) s: f32,
+    @location(2) @interpolate(flat) k: f32,
+    @location(3) @interpolate(flat) color: vec4f,
+    @location(4) @interpolate(flat) fill: vec4f,
+    @location(5) @interpolate(flat) geo: vec4f,
+    @location(6) @interpolate(flat) geo2: vec4f,
+};
+
+@vertex
+fn path_vs(i: PathIn) -> PathOut {
+    var o: PathOut;
+    o.pos = to_clip(i.position_local.xy);
+    o.local = i.position_local.zw;
+    o.s = i.coverage.x;
+    o.k = i.coverage.y;
+    o.color = i.color;
+    o.fill = i.fill;
+    o.geo = i.geo;
+    o.geo2 = i.geo2;
+    return o;
+}
+
+@fragment
+fn path_fs(i: PathOut) -> @location(0) vec4f {
+    let coverage = clamp((1.0 - abs(i.s)) * i.k, 0.0, 1.0);
+    var color = i.color;
+    if (i.fill.x > 0.5) {
+        color = gradient(i.local, i.fill, i.geo, i.geo2) * i.color;
+    }
+    return color * coverage;
+}
+
 // ---------------------------------------------------------------- Glyphes
 
 @group(1) @binding(0) var atlas: texture_2d<f32>;

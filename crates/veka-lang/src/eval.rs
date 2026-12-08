@@ -662,6 +662,13 @@ impl Cx {
                         chain: Vec::new(),
                     })),
                     ExprKind::Member { recv, name } => {
+                        // `Path.circle(…)`: a path, unless `Path` is a local name.
+                        if let ExprKind::Ident(p) = &recv.kind
+                            && p == "Path"
+                            && self.lookup_at(p, &recv.cache.back).is_none()
+                        {
+                            return crate::canvas::path_value(name, &args).map_err(|m| err(span, m));
+                        }
                         // `prefix.name(…)`: a function of a plugin, unless `prefix` is a local name.
                         if let ExprKind::Ident(p) = &recv.kind
                             && crate::is_plugin_prefix(p)
@@ -1151,6 +1158,14 @@ impl Cx {
                 args,
                 trailing,
             } => match &callee.kind {
+                ExprKind::Ident(n)
+                    if n == "Canvas" && handlers.is_empty() && self.shared.module.view(n).is_none() =>
+                {
+                    let c = trailing
+                        .as_ref()
+                        .ok_or_else(|| err(span, "`Canvas { ctx, size in … }` : la fermeture manque"))?;
+                    Ok(self.canvas(c))
+                }
                 ExprKind::Ident(n) => {
                     self.entry_or_view(n, args, trailing.as_ref(), handlers, span, &e.cache)
                 }
@@ -1735,6 +1750,139 @@ impl Cx {
                 crate::program::report(d);
             }
         })
+    }
+
+    /// `Canvas { ctx, size in … }` : la fermeture dessine à chaque mise en page.
+    fn canvas(&self, c: &Closure) -> Element {
+        let cx = self.clone();
+        let c = Rc::new(c.clone());
+        veka_ui::views::Canvas(move |g, size| {
+            let mut cx = cx.clone();
+            if let Some(p) = c.params.first() {
+                cx.locals
+                    .push((p.clone(), Val::Str(Rc::from(crate::canvas::CANVAS_CTX))));
+            }
+            if let Some(p) = c.params.get(1) {
+                let size = Val::record([
+                    ("width", Val::Float(size.width as f64)),
+                    ("height", Val::Float(size.height as f64)),
+                ]);
+                cx.locals.push((p.clone(), size));
+            }
+            if let Err(d) = cx.canvas_exec(&c.body, g) {
+                crate::program::report(d);
+            }
+        })
+    }
+
+    /// Le corps d'un `Canvas` : des `ctx.…(…)`, des `let`, des `if` et des `ForEach`.
+    fn canvas_exec(&mut self, stmts: &[Stmt], g: &mut veka_ui::views::GraphicsContext<'_>) -> R<()> {
+        let mark = self.locals.len();
+        let r = self.canvas_stmts(stmts, g);
+        self.locals.truncate(mark);
+        r
+    }
+
+    fn canvas_stmts(&mut self, stmts: &[Stmt], g: &mut veka_ui::views::GraphicsContext<'_>) -> R<()> {
+        for s in stmts {
+            match s {
+                Stmt::Expr(e) => self.canvas_expr(e, g)?,
+                Stmt::If { cond, then, els, .. } => {
+                    if self.bool(cond)? {
+                        self.canvas_exec(then, g)?;
+                    } else if let Some(els) = els {
+                        self.canvas_exec(els, g)?;
+                    }
+                }
+                Stmt::Let { name, value, .. } => {
+                    let v = self.eval(value)?;
+                    self.locals.push((name.clone(), v));
+                }
+                Stmt::Emit { span, .. } | Stmt::Assign { span, .. } => {
+                    return Err(err(
+                        *span,
+                        "on n'agit pas en dessinant : faites-le dans une action (`Button { … }`)",
+                    ));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn canvas_expr(&mut self, e: &Expr, g: &mut veka_ui::views::GraphicsContext<'_>) -> R<()> {
+        let span = e.span;
+        let ExprKind::Call {
+            callee,
+            args,
+            trailing,
+        } = &e.kind
+        else {
+            return Err(err(span, "un dessin attendu (`ctx.fill(…)`, `ctx.stroke(…)`…)"));
+        };
+        match &callee.kind {
+            ExprKind::Ident(n) if n == "ForEach" => {
+                let body = trailing
+                    .as_ref()
+                    .ok_or_else(|| err(span, "`ForEach(…) { élément in … }` : la fermeture manque"))?;
+                let coll = args
+                    .first()
+                    .ok_or_else(|| err(span, "`ForEach` : une collection attendue"))?;
+                let items = self
+                    .eval(&coll.value)?
+                    .items()
+                    .ok_or_else(|| err(coll.value.span, "`ForEach` parcourt un tableau ou une plage"))?;
+                for (i, v) in items.into_iter().enumerate() {
+                    let mark = self.locals.len();
+                    if let Some(p) = body.params.first() {
+                        self.locals.push((p.clone(), v));
+                    }
+                    if let Some(p) = body.params.get(1) {
+                        self.locals.push((p.clone(), Val::Int(i as i64)));
+                    }
+                    let r = self.canvas_exec(&body.body, g);
+                    self.locals.truncate(mark);
+                    r?;
+                }
+                Ok(())
+            }
+            ExprKind::Member { recv, name }
+                if matches!(&recv.kind, ExprKind::Ident(c)
+                    if matches!(self.lookup(c), Some(Val::Str(s)) if &*s == crate::canvas::CANVAS_CTX)) =>
+            {
+                if name == "drawLayer" {
+                    let body = trailing
+                        .as_ref()
+                        .ok_or_else(|| err(span, "`ctx.drawLayer { … }` : la fermeture manque"))?;
+                    let opacity = match args.iter().find(|a| a.label.as_deref() == Some("opacity")) {
+                        Some(a) => self.eval(&a.value)?.as_f64().ok_or_else(|| {
+                            err(a.value.span, "`ctx.drawLayer(opacity:)` : un nombre attendu")
+                        })? as f32,
+                        None => 1.0,
+                    };
+                    let mark = self.locals.len();
+                    if let Some(p) = body.params.first() {
+                        self.locals
+                            .push((p.clone(), Val::Str(Rc::from(crate::canvas::CANVAS_CTX))));
+                    }
+                    let mut r = Ok(());
+                    if opacity < 1.0 {
+                        g.layer(veka_ui::BlendMode::Normal, opacity, |g| {
+                            r = self.canvas_exec(&body.body, g)
+                        });
+                    } else {
+                        g.scope(|g| r = self.canvas_exec(&body.body, g));
+                    }
+                    self.locals.truncate(mark);
+                    return r;
+                }
+                if trailing.is_some() {
+                    return Err(err(span, format!("`ctx.{name}` ne prend pas de fermeture")));
+                }
+                let args = self.args(args)?;
+                crate::canvas::context_call(g, name, &args).map_err(|m| err(span, m))
+            }
+            _ => Err(err(span, "un dessin attendu (`ctx.fill(…)`, `ctx.stroke(…)`…)")),
+        }
     }
 
     pub fn exec(&mut self, stmts: &[Stmt]) -> R<()> {
@@ -2823,6 +2971,7 @@ fn check_view_expr(e: &Expr, module: &Module, schema: &Schema, out: &mut Vec<Dia
     };
     let known = |name: &str| {
         name == "Slot"
+            || name == "Canvas"
             || name == "VkPreview"
             || name == "OutlineGroup"
             || name == "Image"
@@ -2847,6 +2996,8 @@ fn check_view_expr(e: &Expr, module: &Module, schema: &Schema, out: &mut Vec<Dia
             args,
             trailing,
         } => match &callee.kind {
+            // Its closure draws: no views in it.
+            ExprKind::Ident(n) if n == "Canvas" && module.view(n).is_none() => {}
             ExprKind::Ident(n)
                 if n == "ForEach"
                     || n == "withAnimation"

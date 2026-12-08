@@ -235,6 +235,18 @@ pub enum DrawCommand {
         width: f32,
     },
     Glyphs(GlyphRun),
+    /// The inside of a path (`Canvas`), in the frame of the current transform.
+    FillPath {
+        path: Arc<crate::Path>,
+        paint: Paint,
+        rule: crate::FillRule,
+    },
+    /// The outline of a path (`Canvas`).
+    StrokePath {
+        path: Arc<crate::Path>,
+        paint: Paint,
+        style: crate::StrokeStyle,
+    },
     /// Une image dans `rect` ; `source` est la partie de l'image montrée, de 0 à 1 (toute l'image :
     /// `0, 0, 1, 1`). `opacity` de 0 à 1.
     Image {
@@ -341,6 +353,29 @@ impl DrawList {
         });
     }
 
+    /// Fills the inside of `path` (`Canvas`).
+    pub fn fill_path(&mut self, path: Arc<crate::Path>, paint: impl Into<Paint>, rule: crate::FillRule) {
+        self.push(DrawCommand::FillPath {
+            path,
+            paint: paint.into(),
+            rule,
+        });
+    }
+
+    /// Strokes `path` with `style` (`Canvas`).
+    pub fn stroke_path(
+        &mut self,
+        path: Arc<crate::Path>,
+        paint: impl Into<Paint>,
+        style: crate::StrokeStyle,
+    ) {
+        self.push(DrawCommand::StrokePath {
+            path,
+            paint: paint.into(),
+            style,
+        });
+    }
+
     /// Lit ce qui est déjà dessiné derrière `rect` et y applique `effect`, découpé à `shape`.
     pub fn backdrop(&mut self, shape: Shape, rect: Rect, effect: BackdropEffect) {
         self.push(DrawCommand::Backdrop { shape, rect, effect });
@@ -421,6 +456,12 @@ impl DrawList {
                 } if c.a <= 0.0 => None,
                 DrawCommand::FillShape { rect, .. } => Some(bounds(&t, rect, 1.0)),
                 DrawCommand::StrokeShape { rect, width, .. } => Some(bounds(&t, rect, 1.0 + width * 0.5)),
+                DrawCommand::FillPath { path, .. } => Some(bounds(&t, &path.bounds(), 1.0)),
+                DrawCommand::StrokePath { path, style, .. } => {
+                    // A miter can go further than half the width.
+                    let m = style.width * 0.5 * style.miter_limit.max(1.0);
+                    Some(bounds(&t, &path.bounds(), 1.0 + m))
+                }
                 DrawCommand::Glyphs(run) => {
                     let gs = &self.glyphs[run.glyphs.start as usize..run.glyphs.end as usize];
                     gs.iter()
@@ -614,6 +655,25 @@ impl fmt::Display for DrawList {
                     paint: p,
                     width,
                 } => writeln!(f, "stroke {shape:?} {} {} w={}", rect(x), paint(p), r(*width))?,
+                DrawCommand::FillPath { path, paint: p, rule } => writeln!(
+                    f,
+                    "fill path n={} {} {} {rule:?}",
+                    path.elements.len(),
+                    rect(&path.bounds()),
+                    paint(p)
+                )?,
+                DrawCommand::StrokePath {
+                    path,
+                    paint: p,
+                    style,
+                } => writeln!(
+                    f,
+                    "stroke path n={} {} {} w={}",
+                    path.elements.len(),
+                    rect(&path.bounds()),
+                    paint(p),
+                    r(style.width)
+                )?,
                 DrawCommand::Glyphs(run) => {
                     let gs = &self.glyphs[run.glyphs.start as usize..run.glyphs.end as usize];
                     let first = gs.first().map(|g| (r(g.x), r(g.y))).unwrap_or_default();

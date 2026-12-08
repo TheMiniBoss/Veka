@@ -34,6 +34,20 @@ struct ShapeInstance {
     geo2: [f32; 4],
 }
 
+/// A vertex of a path's triangles (`Canvas`): its position, its coverage, and its paint (as a shape's).
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Pod, Zeroable)]
+struct PathVertexGpu {
+    /// Pixels, then the path's own coordinates.
+    position_local: [f32; 4],
+    /// `(s, k)` (see `veka_graphics::PathVertex`), unused, unused.
+    coverage: [f32; 4],
+    color: [f32; 4],
+    fill: [f32; 4],
+    geo: [f32; 4],
+    geo2: [f32; 4],
+}
+
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
 struct GlyphInstance {
@@ -45,6 +59,8 @@ struct GlyphInstance {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Kind {
     Shapes,
+    /// Path triangles (`Canvas`): the range is of indices.
+    Paths,
     Glyphs,
     /// Des images : une texture par instance (voir `Painter::image_ids`).
     Images,
@@ -104,6 +120,7 @@ pub struct Painter {
     globals: wgpu::Buffer,
     globals_bg: wgpu::BindGroup,
     shape_pipeline: wgpu::RenderPipeline,
+    path_pipeline: wgpu::RenderPipeline,
     glyph_pipeline: wgpu::RenderPipeline,
     glyph_layout: wgpu::BindGroupLayout,
     glyph_bg: Option<(u32, wgpu::BindGroup)>,
@@ -130,6 +147,10 @@ pub struct Painter {
     atlas: Atlas,
     intermediate: Option<(wgpu::Texture, wgpu::TextureView, wgpu::BindGroup)>,
     shape_buf: Option<wgpu::Buffer>,
+    path_vertex_buf: Option<wgpu::Buffer>,
+    path_index_buf: Option<wgpu::Buffer>,
+    path_vertices: Vec<PathVertexGpu>,
+    path_indices: Vec<u32>,
     glyph_buf: Option<wgpu::Buffer>,
     shapes: Vec<ShapeInstance>,
     glyphs: Vec<GlyphInstance>,
@@ -199,6 +220,9 @@ pub(crate) fn pipeline(
 const SHAPE_ATTRS: [wgpu::VertexAttribute; 8] = wgpu::vertex_attr_array![
     0 => Float32x4, 1 => Float32x4, 2 => Float32x4, 3 => Float32x4,
     4 => Float32x4, 5 => Float32x4, 6 => Float32x4, 7 => Float32x4
+];
+const PATH_ATTRS: [wgpu::VertexAttribute; 6] = wgpu::vertex_attr_array![
+    0 => Float32x4, 1 => Float32x4, 2 => Float32x4, 3 => Float32x4, 4 => Float32x4, 5 => Float32x4
 ];
 const GLYPH_ATTRS: [wgpu::VertexAttribute; 3] =
     wgpu::vertex_attr_array![0 => Float32x4, 1 => Float32x4, 2 => Float32x4];
@@ -305,6 +329,20 @@ impl Painter {
             format,
             premul,
         );
+        let path_pipeline = pipeline(
+            device,
+            &module,
+            &shape_pl,
+            "path_vs",
+            "path_fs",
+            &[Some(wgpu::VertexBufferLayout {
+                array_stride: std::mem::size_of::<PathVertexGpu>() as u64,
+                step_mode: wgpu::VertexStepMode::Vertex,
+                attributes: &PATH_ATTRS,
+            })],
+            format,
+            premul,
+        );
         let glyph_pipeline = pipeline(
             device,
             &module,
@@ -398,6 +436,7 @@ impl Painter {
             globals,
             globals_bg,
             shape_pipeline,
+            path_pipeline,
             glyph_pipeline,
             glyph_layout,
             glyph_bg: None,
@@ -419,6 +458,10 @@ impl Painter {
             atlas: Atlas::new(device, 1024),
             intermediate: None,
             shape_buf: None,
+            path_vertex_buf: None,
+            path_index_buf: None,
+            path_vertices: Vec::new(),
+            path_indices: Vec::new(),
             glyph_buf: None,
             shapes: Vec::new(),
             glyphs: Vec::new(),
@@ -513,6 +556,21 @@ impl Painter {
             &mut self.shape_buf,
             bytemuck::cast_slice(&self.shapes),
             "veka formes",
+        );
+        let path_vertex_buf = upload(
+            device,
+            queue,
+            &mut self.path_vertex_buf,
+            bytemuck::cast_slice(&self.path_vertices),
+            "veka chemins",
+        );
+        let path_index_buf = upload_with(
+            device,
+            queue,
+            &mut self.path_index_buf,
+            bytemuck::cast_slice(&self.path_indices),
+            "veka indices des chemins",
+            wgpu::BufferUsages::INDEX,
         );
         let glyph_buf = upload(
             device,
@@ -681,6 +739,17 @@ impl Painter {
                         pass.set_bind_group(1, &self.ramps_bg, &[]);
                         pass.set_vertex_buffer(0, shape_buf.as_ref().expect("formes").slice(..));
                     }
+                    Kind::Paths => {
+                        pass.set_pipeline(&self.path_pipeline);
+                        pass.set_bind_group(1, &self.ramps_bg, &[]);
+                        pass.set_vertex_buffer(0, path_vertex_buf.as_ref().expect("chemins").slice(..));
+                        pass.set_index_buffer(
+                            path_index_buf.as_ref().expect("indices").slice(..),
+                            wgpu::IndexFormat::Uint32,
+                        );
+                        pass.draw_indexed(b.range.clone(), 0, 0..1);
+                        continue;
+                    }
                     Kind::Glyphs => {
                         pass.set_pipeline(&self.glyph_pipeline);
                         pass.set_bind_group(1, glyph_bg, &[]);
@@ -843,6 +912,8 @@ impl Painter {
         frame: FrameInfo,
     ) -> Result<(), Overflow> {
         self.shapes.clear();
+        self.path_vertices.clear();
+        self.path_indices.clear();
         self.glyphs.clear();
         self.images.clear();
         self.image_ids.clear();
@@ -917,6 +988,30 @@ impl Painter {
                     grow(&mut groups, area, scissor);
                     if current.is_some() {
                         mark(&mut dirty, area);
+                    }
+                }
+                DrawCommand::FillPath { path, paint, rule } => {
+                    let px = t.then(&Transform2D::scale(s, s));
+                    let mesh = veka_graphics::fill_mesh(path, *rule, &px);
+                    let area = transform_bounds(&t, &path.bounds(), 1.0, s);
+                    if self.push_path(queue, &mesh, path, paint, alpha, scissor, target)? {
+                        grow(&mut groups, area, scissor);
+                        if current.is_some() {
+                            mark(&mut dirty, area);
+                        }
+                    }
+                }
+                DrawCommand::StrokePath { path, paint, style } => {
+                    let px = t.then(&Transform2D::scale(s, s));
+                    let stroke = veka_graphics::stroke_mesh(path, style, &px);
+                    let m = 1.0 + style.width * 0.5 * style.miter_limit.max(1.0);
+                    let area = transform_bounds(&t, &path.bounds(), m, s);
+                    let a = alpha * stroke.alpha;
+                    if self.push_path(queue, &stroke.mesh, path, paint, a, scissor, target)? {
+                        grow(&mut groups, area, scissor);
+                        if current.is_some() {
+                            mark(&mut dirty, area);
+                        }
                     }
                 }
                 DrawCommand::Glyphs(run) => {
@@ -1404,6 +1499,54 @@ fn image_bind_group(
     })
 }
 
+impl Painter {
+    /// Adds a path's triangles with `paint` (resolved as a shape's, over the path's bounds). `false`
+    /// when there is nothing to draw.
+    #[allow(clippy::too_many_arguments)]
+    fn push_path(
+        &mut self,
+        queue: &wgpu::Queue,
+        mesh: &veka_graphics::PathMesh,
+        path: &veka_graphics::Path,
+        paint: &Paint,
+        alpha: f32,
+        scissor: [u32; 4],
+        target: usize,
+    ) -> Result<bool, RampsFull> {
+        if mesh.is_empty() {
+            return Ok(false);
+        }
+        let paint = shape_instance(
+            &mut self.ramps,
+            queue,
+            &Shape::Rectangle,
+            &path.bounds(),
+            paint,
+            &Transform2D::IDENTITY,
+            1.0,
+            alpha,
+            0.0,
+        )?;
+        let base = self.path_vertices.len() as u32;
+        let start = self.path_indices.len() as u32;
+        self.path_vertices
+            .extend(mesh.vertices.iter().map(|v| PathVertexGpu {
+                position_local: [v.position[0], v.position[1], v.local[0], v.local[1]],
+                coverage: [v.coverage[0], v.coverage[1], 0.0, 0.0],
+                color: paint.color,
+                fill: paint.fill,
+                geo: paint.geo,
+                geo2: paint.geo2,
+            }));
+        self.path_indices.extend(mesh.indices.iter().map(|i| i + base));
+        push(&mut self.batches, Kind::Paths, start, scissor, None, target);
+        if let Some(b) = self.batches.last_mut() {
+            b.range.end = self.path_indices.len() as u32;
+        }
+        Ok(true)
+    }
+}
+
 impl ImageGpu {
     fn new(
         device: &wgpu::Device,
@@ -1757,6 +1900,18 @@ fn upload(
     bytes: &[u8],
     label: &str,
 ) -> Option<wgpu::Buffer> {
+    upload_with(device, queue, slot, bytes, label, wgpu::BufferUsages::VERTEX)
+}
+
+/// [`upload`] into a buffer of `usage` (vertices or indices).
+fn upload_with(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    slot: &mut Option<wgpu::Buffer>,
+    bytes: &[u8],
+    label: &str,
+    usage: wgpu::BufferUsages,
+) -> Option<wgpu::Buffer> {
     if bytes.is_empty() {
         return None;
     }
@@ -1764,7 +1919,7 @@ fn upload(
         *slot = Some(device.create_buffer(&wgpu::BufferDescriptor {
             label: Some(label),
             size: (bytes.len() as u64).next_power_of_two().max(4096),
-            usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+            usage: usage | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         }));
     }
