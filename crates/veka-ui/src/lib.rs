@@ -37,6 +37,7 @@ mod surface;
 mod timeline;
 mod tree;
 pub mod views;
+mod waves_field;
 pub mod window;
 
 pub use clipboard::{Clipboard, clipboard_text, set_clipboard, set_clipboard_text};

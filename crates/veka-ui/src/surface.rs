@@ -150,8 +150,8 @@ pub struct Surface {
     clock: bool,
     /// Le pointeur, s'il est dans la fenêtre (lumière des verres `interactive`).
     pointer: Option<Point>,
-    /// The first frame's time: the materials' wave field counts from it (small values keep f32 precise).
-    waves_epoch: Option<f64>,
+    /// The materials' shared wave field: clock, press and pulse.
+    waves: crate::waves_field::FieldDriver,
     /// Le mode du système, et celui que les vues demandent pour la fenêtre (`.preferred_color_scheme`).
     system_scheme: ColorScheme,
     preferred_scheme: Option<ColorScheme>,
@@ -217,7 +217,7 @@ impl Surface {
             change_keys: Default::default(),
             clock: false,
             pointer: None,
-            waves_epoch: None,
+            waves: Default::default(),
             system_scheme: ColorScheme::default(),
             preferred_scheme: None,
             preferred_changed: false,
@@ -410,7 +410,21 @@ impl Surface {
             || crate::timeline::has_playing(self.id)
             || !self.moving.is_empty()
             || self.list.waves.animated
+            || self.list.waves.time < self.list.waves.settling_until
+            || (self.has_materials() && self.waves.active(self.now))
             || self.help_pending()
+    }
+
+    fn has_materials(&self) -> bool {
+        self.list.commands.iter().any(|c| {
+            matches!(
+                c,
+                veka_graphics::DrawCommand::Backdrop {
+                    effect: veka_graphics::BackdropEffect::Material(_),
+                    ..
+                }
+            )
+        })
     }
 
     /// Comme [`frame`](Self::frame), à l'heure `now` (celle de la plateforme) : les animations
@@ -486,6 +500,10 @@ impl Surface {
         self.scroll_frame(now);
         self.needs_layout |= std::mem::take(&mut self.tree.relayout);
         self.help_tick();
+        // The materials' wave field moves on its own: only its values change, the tree is not repainted.
+        // Brought to `now` before painting: a surface that gains focus notes the field's time.
+        self.waves
+            .update(&mut self.list.waves, now, self.env.reduces_motion());
         if self.needs_paint {
             self.list.clear();
             tree::paint(&self.tree, &mut self.list, self.root);
@@ -498,9 +516,6 @@ impl Surface {
             self.needs_paint = false;
         }
         self.list.pointer = self.pointer;
-        // The materials' wave field moves on its own: only its time changes, the tree is not repainted.
-        let epoch = *self.waves_epoch.get_or_insert(now);
-        self.list.waves.time = (now - epoch) as f32;
         for a in self.finished_animations() {
             a.call();
         }
@@ -787,6 +802,7 @@ impl Surface {
                     }
                     return self.needs_frame();
                 }
+                self.waves.press(position, self.now);
                 // Un clic donne le focus à la vue qui peut le prendre sous le pointeur, ou le retire.
                 let target = hit.and_then(|h| self.focusable_ancestor(h));
                 self.set_focus(target);
@@ -822,6 +838,7 @@ impl Surface {
                 position,
                 button: PointerButton::Primary,
             } => {
+                self.waves.release();
                 let first = self.captured.filter(|c| self.tree.nodes.contains_key(*c));
                 let pressed = first.is_some() || !self.gestures.followers.is_empty();
                 if pressed {

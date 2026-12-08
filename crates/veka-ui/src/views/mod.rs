@@ -62,7 +62,9 @@ pub use list::{
     IntoListPart, ListEnv, ListPart, ListPrim, ListRowPrim, ListSelection, ListState, ListStyle, OnDelete,
     OnMove, Section, SectionRows, list, list_parts_from_children,
 };
-pub use material::{AbstractWaves, Material, MaterialGroup, MaterialPrim};
+pub use material::{
+    AbstractWaves, Chroma, Material, MaterialGroup, MaterialPrim, WavesPalette, spectrum_from_accent,
+};
 pub use menu::{
     ContextMenuPrim, ContextMenuState, ContextRequest, Menu, TabItemPrim, TabView, tab_parts,
     tab_view_element,
