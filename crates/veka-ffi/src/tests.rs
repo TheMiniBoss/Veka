@@ -2745,7 +2745,6 @@ mod graphique_survol_en_c {
 
 mod grille_en_c {
     use super::*;
-    use crate::lazy::*;
 
     unsafe extern "C" fn case(_cx: *mut VekaContext, i: usize, _u: *mut c_void) -> *mut VekaElement {
         let t = std::ffi::CString::new(format!("c{i}")).unwrap();
