@@ -2,6 +2,14 @@
 
 Le plus récent en premier.
 
+## Grid, theme by states and draggable number fields (step 14, PR 4)
+- `LazyVGrid` with fixed, flexible and adaptive columns (`GridItem`), built lazily like a `LazyVStack`;
+  `.vk` `LazyVGrid(adaptive: 80) { … }`, C `veka_lazy_vgrid`.
+- A theme can color controls per state: `ButtonAccent.Hovered`, `.Pressed`, `.Focused`, `.Disabled`
+  (`Theme::state_color`, `ControlState`), for buttons, toggles, sliders and text fields.
+- `NumberFormat::draggable(step)`: dragging a number field changes its value, a click types in it; `.vk`
+  `dragStep:`, C `drag_step`.
+
 ## Menus, keyboard, clipboard and fonts (step 14, PR 3)
 - Full menus: submenus, checked toggles, pickers as submenus, titled sections, shortcuts shown on the right
   and working while the menu is closed. A right click starts from the deepest view and chooses the list row

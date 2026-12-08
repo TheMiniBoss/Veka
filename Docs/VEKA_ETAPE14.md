@@ -155,3 +155,22 @@ Tout arrive en même temps en Rust, en `.vk` (mêmes noms qu'en SwiftUI) et en C
   pastille (pour un inspecteur) ; la pastille montre la couleur opaque à gauche et avec son alpha sur le damier
   à droite. `.vk` `ColorPicker(…, inline: true)`, C `veka_color_picker_inline`.
 - Exemple `inspecteur` en Rust, `.vk` et C : le même dessin en Rust et en `.vk` (testé).
+
+### PR 4, grille, thème par états, champ nombre glissable
+
+- `LazyVGrid(colonnes, cases)` comme celle de SwiftUI : `GridItem::fixed(w)`, `GridItem::flexible()` (et
+  `flexible_range`), `GridItem::adaptive(min)` (autant de colonnes que la place permet). Seules les lignes
+  proches de la vue qui défile sont construites ; la grille suit la largeur. `.spacing` (entre les lignes),
+  `.column_spacing`, `.alignment`. `grid_column_widths` donne les largeurs. `.vk` :
+  `LazyVGrid(adaptive: 80) { ForEach(…) { … } }` ou `LazyVGrid(columns: [120, .flexible, .flexible])` ;
+  C : `veka_lazy_vgrid(colonnes, n, spacing, column_spacing, items, count)` avec `VekaGridItem`.
+- Thème par états (#10) : un thème donne à un jeton de contrôle une couleur par état, avec le suffixe
+  `.Hovered`, `.Pressed`, `.Focused` ou `.Disabled` (`ButtonAccent.Hovered: #FF0000` en `.vk`,
+  `Theme::state_color(Token::ButtonAccent, ControlState::Hovered, clair, sombre)` en Rust,
+  `veka_theme_set_color(t, "ButtonAccent.Hovered", …)` en C). Le jeton suit la chaîne des jetons de contrôle
+  (`ButtonAccent` → `ThemeAccent` → `Tint`) tant que le thème ne fixe pas le jeton lui-même ; sans couleur
+  d'état, le contrôle garde son ombrage. Boutons, interrupteurs, curseurs et champs de texte.
+- Champ nombre glissable (#4) : `NumberFormat::…draggable(pas)` : glisser sur le champ sur le côté change la
+  valeur de `pas` par point (Maj : ×10, Alt : ×0,1), dans la plage et à la précision du format ; un clic sans
+  glisser donne le focus pour taper ; le curseur est ↔. `.vk` `TextField("X", value: $x, dragStep: 0.1)`,
+  C `format.drag_step`.
