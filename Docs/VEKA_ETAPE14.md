@@ -113,3 +113,45 @@ Tout arrive en même temps en Rust, en `.vk` (mêmes noms qu'en SwiftUI) et en C
   (`g.offsetY`, `g.contentHeight`, `g.atBottom`…), C `veka_on_scroll_geometry`.
 - `.default_scroll_anchor(UnitPoint::BOTTOM)` : la vue commence en bas et y reste quand le contenu s'allonge
   tant qu'elle y était (`.vk` `.defaultScrollAnchor(.bottom)`, C `veka_default_scroll_anchor(el, x, y)`).
+
+### PR 3, menus, clavier, presse-papiers, polices
+
+- Menus complets : `Menu` dans un `Menu` ouvre un sous-menu sur le côté au survol ; `Toggle` donne une ligne
+  cochée, `Picker` un sous-menu de choix cochés, `Section!["Titre"; …]` un groupe titré sous un filet ; le
+  raccourci d'un bouton (`.keyboard_shortcut`) s'affiche à droite (`⇧⌘S` sur Mac, `Ctrl+Shift+S` ailleurs) et
+  marche menu fermé. `.vk` : `Menu`, `Toggle`, `Picker`, `Section` dans le menu ; C : `veka_menu`,
+  `veka_toggle`, `veka_picker`, `veka_section`.
+- Menu contextuel : un clic droit part de la vue la plus profonde sous le pointeur ; sur une ligne de
+  `List`, il choisit d'abord la ligne si elle ne l'est pas (#16). `.context_menu_on(ContextMenuTarget::Background,
+  …)` ne s'ouvre que sur le fond de la liste (`.vk` `.contextMenu(on: .background)`, C
+  `veka_context_menu_on`). `RowContext` dit sur quelle ligne le menu s'est ouvert.
+- Clavier : `Key::catalog()` (les touches nommées et F1 à F24), `Key::id`, `Key::label(mac)`,
+  `shortcut_label`, `shortcut_id` / `parse_shortcut_id` (`"ctrl+shift+s"`). `ShortcutRecorder(Bind<Shortcut>)`
+  enregistre un raccourci (Ctrl, ⌘ ou Alt, ou une touche F ; Échap abandonne, Retour arrière efface).
+  `.vk` : `.onKeyPress { press in }` sans touche reçoit toutes les touches (`press.key`, `press.shortcut`,
+  `press.label`…), `ShortcutRecorder($texte)` ; C : `veka_on_any_key`, `veka_key_label`,
+  `veka_shortcut_recorder`.
+- Presse-papiers : texte et données typées (`write_clipboard(ClipboardContent::text("Lampe").with_data(
+  "krampus/actor", octets))`, `clipboard_data(kind)`, `clipboard_has(kind)`) ; les données restent valables
+  tant que le texte du système n'a pas changé. `.vk` : `clipboardText()`, `setClipboardText(t)`,
+  `setClipboard(text:, kind:, data:)`, `clipboardData(kind)`, `clipboardHas(kind)` ; C :
+  `veka_clipboard_text`, `veka_clipboard_set_text`, `veka_clipboard_set`, `veka_clipboard_data`.
+- Polices : `register_font(octets)` et `register_font_file(chemin)` rendent les familles ajoutées ;
+  `Font::custom("Inter", 17)` ; `merge_font(famille)` comble les glyphes manquants de toutes les polices
+  (emoji, symboles). `.vk` : `registerFont("Inter.ttf")`, `mergeFont(…)`, `.font(custom: famille, size: 17)` ;
+  C : `veka_font_register_file`, `veka_font_register`, `veka_font_merge`, `veka_font_custom`.
+- Taille du texte : `.dynamic_type_size(DynamicTypeSize::XLarge)` (de `XSmall` à `Accessibility5`, `.body` de
+  14 à 53 points) ; les styles et les polices custom suivent, pas `Font::System`. `.vk`
+  `.dynamicTypeSize(.xLarge)`, C `veka_dynamic_type_size`.
+- Dépôt (#8) : `.drop_hint(|items, lieu| …)` montre une étiquette près du curseur pendant qu'un glisser est
+  sur la cible (`DropHint::Label("Attacher Lampe à Pièce")`), ou la raison d'un refus en rouge
+  (`DropHint::Refused(…)`, qui refuse aussi le dépôt). `.vk` `.dropHint { items, location in "…" }` ou
+  `.refused("…")` ; C `veka_drop_hint`.
+- `Chart` (#14) : l'échantillon sous le pointeur est marqué (trait, points) avec ses valeurs dans une
+  infobulle ; `.x_selection(Bind<Option<usize>>)` comme `chartXSelection`, `.sample_label(|i| …)`,
+  `.hover_tooltip(false)`. `.vk` `Chart(…, selection: $survol, tooltip: true)` (-1 : aucun) ; C
+  `veka_chart_ex(…, selection, tooltip)`.
+- `ColorPicker` (#11) : `.inline_components(true)` met les champs R, V, B, A dans la ligne à côté de la
+  pastille (pour un inspecteur) ; la pastille montre la couleur opaque à gauche et avec son alpha sur le damier
+  à droite. `.vk` `ColorPicker(…, inline: true)`, C `veka_color_picker_inline`.
+- Exemple `inspecteur` en Rust, `.vk` et C : le même dessin en Rust et en `.vk` (testé).
