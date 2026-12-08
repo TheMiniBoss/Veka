@@ -2,6 +2,22 @@
 
 Le plus récent en premier.
 
+## 0.8.0: Grid, theme by states, draggable number fields and the 8th KrampusEngine audit (step 14, PR 4)
+- `LazyVGrid` with fixed, flexible and adaptive columns (`GridItem`), built lazily like a `LazyVStack`;
+  `.vk` `LazyVGrid(adaptive: 80) { … }`, C `veka_lazy_vgrid`.
+- A theme can color controls per state: `ButtonAccent.Hovered`, `.Pressed`, `.Focused`, `.Disabled`
+  (`Theme::state_color`, `ControlState`), for buttons, toggles, sliders and text fields.
+- `NumberFormat::draggable(step)`: dragging a number field changes its value, a click types in it; `.vk`
+  `dragStep:`, C `drag_step`.
+- Table columns with weights: `TableColumn::weight(w)` shares the width left by the fixed columns (dragging
+  the edge changes the weight); `.vk` `.weight(2)`, C `VekaTableColumn.weight`.
+- Escape cancels a drag in progress, and the app can too: `cancel_drag()`, `.vk` `cancelDrag()`, C
+  `veka_drag_cancel`; `Surface::cancel_drag`, `Surface::is_dragging`.
+- `.on_drop_move(|items, location| …)`: the drop destination reads the dragged items at each move (to draw a
+  preview of the drop); `.vk` `.onDropMove { items, location in … }`, C `veka_on_drop_move`.
+- `.on_right_click(|location| …)`: runs before the context menu around opens (a viewport selects the object
+  under the pointer first); `.vk` `.onRightClick { location in … }`, C `veka_on_right_click`.
+
 ## 0.7.0: Veka's own Abstract Waves look
 - New defaults for Abstract Waves, tuned in the Abstract Waves Studio: amplitude 2, speed 1.571,
   refraction 26.703, dispersion 8 and new finer constants (bezel 16 high and 0.5 wide, lens 4, reflection 2,

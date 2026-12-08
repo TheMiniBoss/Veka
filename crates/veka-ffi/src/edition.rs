@@ -42,6 +42,9 @@ pub struct VekaNumberFormat {
     pub has_range: bool,
     pub min: f64,
     pub max: f64,
+    /// Dragging the field sideways changes the value by this much per point (a click types in it);
+    /// 0: not draggable.
+    pub drag_step: f64,
 }
 
 /// A plain number, no fixed precision, no range.
@@ -53,6 +56,7 @@ pub extern "C" fn veka_number_format() -> VekaNumberFormat {
         has_range: false,
         min: 0.0,
         max: 0.0,
+        drag_step: 0.0,
     }
 }
 
@@ -67,6 +71,9 @@ fn number_format(f: &VekaNumberFormat) -> NumberFormat {
     }
     if f.has_range {
         n = n.range(f.min..=f.max);
+    }
+    if f.drag_step > 0.0 {
+        n = n.draggable(f.drag_step);
     }
     n
 }

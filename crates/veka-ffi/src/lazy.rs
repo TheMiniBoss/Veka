@@ -239,3 +239,61 @@ pub unsafe extern "C" fn veka_on_delete(
         })))
     })
 }
+
+/// How a column of a `veka_lazy_vgrid` takes its width.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VekaGridItemKind {
+    /// Always `min` wide.
+    Fixed,
+    /// A share of the width left, between `min` and `max`.
+    Flexible,
+    /// As many columns as fit, each between `min` and `max`.
+    Adaptive,
+}
+
+/// A column of a `veka_lazy_vgrid` (`max` ≤ 0: no limit).
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct VekaGridItem {
+    pub kind: VekaGridItemKind,
+    pub min: f32,
+    pub max: f32,
+}
+
+/// A lazy vertical grid: the `count` elements (views or `veka_for_each`, consumed) fill rows of the
+/// `column_count` columns; in a `veka_scroll_view`, only the rows near the visible part are built.
+/// `spacing` is between rows, `column_spacing` between columns.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_lazy_vgrid(
+    columns: *const VekaGridItem,
+    column_count: usize,
+    spacing: f32,
+    column_spacing: f32,
+    items: *const *mut VekaElement,
+    count: usize,
+) -> *mut VekaElement {
+    guard(std::ptr::null_mut(), || {
+        // SAFETY: contract of the API.
+        let children = unsafe { take_all(items, count) }?;
+        if columns.is_null() || column_count == 0 {
+            return Err("veka_lazy_vgrid: no column".into());
+        }
+        // SAFETY: `column_count` columns (contract of the API).
+        let columns = unsafe { std::slice::from_raw_parts(columns, column_count) };
+        let max = |m: f32| if m > 0.0 { m } else { f32::INFINITY };
+        let columns = columns
+            .iter()
+            .map(|c| match c.kind {
+                VekaGridItemKind::Fixed => veka_ui::views::GridItem::fixed(c.min),
+                VekaGridItemKind::Flexible => veka_ui::views::GridItem::flexible_range(c.min, max(c.max)),
+                VekaGridItemKind::Adaptive => veka_ui::views::GridItem::adaptive_range(c.min, max(c.max)),
+            })
+            .collect();
+        let cells = ForEach::chain(children.into_iter().map(ForEach::from_child).collect());
+        let grid = veka_ui::views::LazyVGrid(columns, cells)
+            .spacing(spacing)
+            .column_spacing(column_spacing);
+        Ok(boxed(veka_ui::View::into_element(grid)))
+    })
+}

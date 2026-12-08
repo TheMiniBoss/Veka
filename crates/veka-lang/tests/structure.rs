@@ -179,3 +179,25 @@ fn defilement_en_vk() {
         s.texts()
     );
 }
+
+/// #2 of the KrampusEngine audit: `.weight(…)` shares the width between columns.
+#[test]
+fn des_colonnes_par_poids_en_vk() {
+    let (_p, s) = surface(
+        "view Vue {
+    let fichiers = [{ nom: \"b.png\", taille: 30, sorte: \"png\" }]
+    Table(fichiers, id: .nom) {
+        TableColumn(\"Nom\", value: .nom).weight(3)
+        TableColumn(\"Taille\", value: .taille).weight(1)
+        TableColumn(\"Sorte\", value: .sorte).width(50)
+    }
+}",
+    );
+    let (nom, taille, sorte) = (
+        text_rect(&s, "Nom").x(),
+        text_rect(&s, "Taille").x(),
+        text_rect(&s, "Sorte").x(),
+    );
+    let (a, b) = (taille - nom - 16.0, sorte - taille - 16.0);
+    assert!((a / b - 3.0).abs() < 0.05, "{a} {b}");
+}

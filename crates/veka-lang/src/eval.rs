@@ -1701,6 +1701,30 @@ impl Cx {
                 let h = self.handler_n(c);
                 child.on_editing_changed(move |editing| h(vec![Val::Bool(editing)]))
             }
+            // `.onDropMove { items, location in … }`: each move of a drag the destinations take.
+            "onDropMove" => {
+                let c = trailing.ok_or_else(|| {
+                    err(
+                        span,
+                        "`.onDropMove { items, location in … }` : la fermeture manque",
+                    )
+                })?;
+                let h = self.handler_n(c);
+                child.on_drop_move(move |items, at| {
+                    let items = items
+                        .iter()
+                        .map(|i| Val::Str(Rc::from(i.as_text().unwrap_or_default())))
+                        .collect();
+                    h(vec![Val::Array(Rc::new(items)), g::point_val(at)]);
+                })
+            }
+            // `.onRightClick { location in … }`: before the context menu around opens.
+            "onRightClick" => {
+                let c = trailing
+                    .ok_or_else(|| err(span, "`.onRightClick { location in … }` : la fermeture manque"))?;
+                let h = self.handler_n(c);
+                child.on_right_click(move |at| h(vec![g::point_val(at)]))
+            }
             "onScrollGeometryChange" => {
                 let c = trailing
                     .ok_or_else(|| err(span, "`.onScrollGeometryChange { g in … }` : la fermeture manque"))?;
@@ -2090,6 +2114,18 @@ impl Cx {
                 args,
                 trailing,
             } => match &callee.kind {
+                // `.weight(2)`: the column stretches, sharing the width left by weight.
+                ExprKind::Member { recv, name } if name == "weight" => {
+                    let col = self.table_column(recv)?;
+                    let a = args
+                        .first()
+                        .ok_or_else(|| err(e.span, "`.weight(…)` : un nombre attendu"))?;
+                    let w = self
+                        .eval(&a.value)?
+                        .as_f64()
+                        .ok_or_else(|| err(a.value.span, "`.weight` : un nombre attendu"))?;
+                    Ok(col.weight(w as f32))
+                }
                 ExprKind::Member { recv, name } if name == "width" => {
                     let col = self.table_column(recv)?;
                     let mut nums = [None, None, None];
@@ -2231,7 +2267,11 @@ impl Cx {
                 Some(p) => {
                     params = params.with_static(p.name, Value::Action(self.action(c)));
                 }
-                None if matches!(entry.name, "LazyVStack" | "LazyHStack" | "List" | "Section") => {
+                None if matches!(
+                    entry.name,
+                    "LazyVStack" | "LazyHStack" | "LazyVGrid" | "List" | "Section"
+                ) =>
+                {
                     children = self.lazy_body(&c.body)?;
                 }
                 None if entry.children == Children::Many && entry.kind == EntryKind::Primitive => {
@@ -2515,7 +2555,7 @@ impl Cx {
             ExprKind::Ident(n)
                 if matches!(
                     n.as_str(),
-                    "setClipboard" | "setClipboardText" | "registerFont" | "mergeFont"
+                    "setClipboard" | "setClipboardText" | "registerFont" | "mergeFont" | "cancelDrag"
                 ) =>
             {
                 self.eval(e)?;
@@ -2841,6 +2881,7 @@ const BUILTINS: &[&str] = &[
     "clipboardHas",
     "registerFont",
     "mergeFont",
+    "cancelDrag",
     "sin",
     "cos",
     "tan",
@@ -3186,6 +3227,11 @@ fn builtin(name: &str, args: &[(Option<String>, Val)]) -> Result<Val, String> {
         // `mergeFont("Noto Emoji")`: its glyphs fill the gaps of every font.
         "mergeFont" => {
             veka_ui::merge_font(&text_arg(0)?);
+            Val::Unit
+        }
+        // `cancelDrag()`: the drag in progress stops, as with Escape.
+        "cancelDrag" => {
+            veka_ui::views::cancel_drag();
             Val::Unit
         }
         "rgb" => Val::Color(veka_foundation::Color::rgb(f(n(0)?), f(n(1)?), f(n(2)?))),

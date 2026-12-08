@@ -835,6 +835,9 @@ impl Surface {
                 self.waves.press(position, self.now);
                 // Un clic donne le focus à la vue qui peut le prendre sous le pointeur, ou le retire.
                 let target = hit.and_then(|h| self.focusable_ancestor(h));
+                // A view that takes the focus itself keeps it if it has it, and gets it later otherwise.
+                let target = target
+                    .filter(|&t| self.tree.focused == Some(t) || self.tree.nodes[t].prim.focus_on_press());
                 self.set_focus(target);
                 self.button = PointerButton::Primary;
                 self.press(hit, position, &mut actions);
@@ -964,6 +967,10 @@ impl Surface {
         actions.append(&mut self.deferred_actions);
         for a in actions {
             a.call();
+        }
+        // `cancel_drag()` called by an action (or anywhere since the last event).
+        if crate::views::drag::take_drag_cancel() {
+            self.cancel_drag();
         }
         self.needs_frame()
     }
@@ -1119,6 +1126,9 @@ impl Surface {
         }
         if let Some(p) = r.drag {
             self.start_drag(id, p);
+        }
+        if r.take_focus && self.can_focus(id) {
+            self.set_focus(Some(id));
         }
         if let Some(m) = r.message {
             // A sheet or popover whose content refuses to be closed by the user (Escape).
@@ -1458,6 +1468,10 @@ impl Surface {
     /// Une touche appuyée : la vue qui a le focus et ses parents, puis Tab, puis les raccourcis.
     fn key_down(&mut self, event: KeyEvent, actions: &mut Vec<crate::Action>) {
         self.modifiers = event.modifiers;
+        // Escape cancels a drag in progress before anything else.
+        if event.key == veka_foundation::Key::Escape && self.cancel_drag_into(actions) {
+            return;
+        }
         let up = |from: Option<NodeId>| {
             std::iter::successors(from.filter(|&n| self.tree.nodes.contains_key(n)), |&n| {
                 self.tree.nodes[n].parent

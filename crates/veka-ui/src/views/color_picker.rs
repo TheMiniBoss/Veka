@@ -427,6 +427,7 @@ impl View for ColorPickerView {
                     secure: false,
                     multiline: false,
                     deferred: true,
+                    number_drag: None,
                 },
                 Vec::new(),
             );

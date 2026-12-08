@@ -265,6 +265,8 @@ pub struct Environment {
     pub drop_accepts: Option<crate::views::DropAccepts>,
     /// `.drop_hint`: the label of the drop destinations inside, next to the pointer.
     pub drop_hint: Option<crate::views::DropHintFn>,
+    /// `.on_drop_move`: the drop destinations inside tell each move of a drag they take.
+    pub drop_move: Option<crate::views::DropMoveFn>,
 }
 
 /// Qualité des effets qui lisent l'arrière-plan (flou, verre).
@@ -331,6 +333,7 @@ impl Default for Environment {
             on_move: None,
             drop_accepts: None,
             drop_hint: None,
+            drop_move: None,
         }
     }
 }
@@ -370,6 +373,29 @@ impl Environment {
     /// Couleur unie (moyenne d'un dégradé), résolue.
     pub fn color(&self, paint: &Paint) -> Color {
         self.palette().color(paint)
+    }
+
+    /// The color of `token` for a control in `state`, when the theme sets one for that state
+    /// (`ButtonAccent.Hovered`…); `None`: the control shades its normal color itself.
+    pub fn state_color(
+        &self,
+        token: &Token,
+        state: veka_colora::ControlState,
+    ) -> Option<veka_foundation::Color> {
+        let p = self.palette();
+        p.state_token(token, state)
+            .map(|t| p.color(&Paint::Token(t, veka_colora::Hierarchy::Primary)))
+    }
+
+    /// The color of `token` in `state`: the theme's, or `shade(normal)`.
+    pub fn color_in_state(
+        &self,
+        token: &Token,
+        state: veka_colora::ControlState,
+        shade: impl FnOnce(veka_foundation::Color) -> veka_foundation::Color,
+    ) -> veka_foundation::Color {
+        self.state_color(token, state)
+            .unwrap_or_else(|| shade(self.color(&Paint::from(token.clone()))))
     }
 
     /// Valeur d'un jeton.

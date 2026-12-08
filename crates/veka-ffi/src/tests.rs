@@ -2315,6 +2315,7 @@ mod structure_en_c {
                     width: 0.0,
                     max_width: 0.0,
                     sortable: true,
+                    weight: 0.0,
                 },
                 VekaTableColumn {
                     title: c"Taille".as_ptr(),
@@ -2322,6 +2323,7 @@ mod structure_en_c {
                     width: 60.0,
                     max_width: 60.0,
                     sortable: true,
+                    weight: 0.0,
                 },
             ];
             let t = veka_table(
@@ -2740,5 +2742,310 @@ mod graphique_survol_en_c {
         });
         s.frame();
         assert!(s.texts().contains(&"survol 1".to_string()), "{:?}", s.texts());
+    }
+}
+
+mod grille_en_c {
+    use super::*;
+
+    unsafe extern "C" fn case(_cx: *mut VekaContext, i: usize, _u: *mut c_void) -> *mut VekaElement {
+        let t = std::ffi::CString::new(format!("c{i}")).unwrap();
+        unsafe { veka_frame(veka_text(t.as_ptr()), 40.0, 40.0) }
+    }
+
+    #[test]
+    fn une_grille_en_c() {
+        unsafe {
+            let cols = [VekaGridItem {
+                kind: VekaGridItemKind::Adaptive,
+                min: 80.0,
+                max: 0.0,
+            }];
+            let cells = [veka_for_each(1000, Some(case), std::ptr::null_mut())];
+            let grid = veka_lazy_vgrid(cols.as_ptr(), 1, 0.0, 0.0, cells.as_ptr(), 1);
+            assert!(veka_lazy_vgrid(std::ptr::null(), 0, 0.0, 0.0, std::ptr::null(), 0).is_null());
+            let scroll = veka_scroll_view(0, grid);
+            let mut s = Surface::new(take(scroll).unwrap());
+            s.resize(Size::new(400.0, 300.0), 1.0);
+            s.frame();
+            let t = s.texts();
+            let y0 = s.rects_of("Text")[0].y();
+            let row = s
+                .rects_of("Text")
+                .iter()
+                .filter(|r| (r.y() - y0).abs() < 0.5)
+                .count();
+            assert_eq!(row, 5, "{t:?}");
+            assert!(t.len() < 100);
+        }
+    }
+}
+
+mod champ_glissable_en_c {
+    use super::*;
+
+    thread_local! {
+        static X: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    }
+
+    unsafe extern "C" fn setup(cx: *mut VekaContext, _u: *mut c_void) {
+        X.with(|s| s.set(veka_state_new_number(cx, 1.0) as usize));
+    }
+
+    unsafe extern "C" fn body(_cx: *mut VekaContext, _u: *mut c_void) -> *mut VekaElement {
+        let st = X.with(|s| s.get()) as *mut VekaState;
+        let mut f = veka_number_format();
+        f.drag_step = 0.1;
+        f.precision = 1;
+        unsafe { veka_frame(veka_number_field(c"X".as_ptr(), st, &f), 80.0, -1.0) }
+    }
+
+    #[test]
+    fn un_champ_glissable_en_c() {
+        let mut s = Surface::new(component(app::window_view(
+            Some(setup),
+            Some(body),
+            std::ptr::null_mut(),
+        )));
+        s.resize(Size::new(300.0, 100.0), 1.0);
+        s.frame();
+        let f = s.rects_of("TextField")[0].center();
+        let b = PointerButton::Primary;
+        s.handle(InputEvent::PointerDown {
+            position: f,
+            button: b,
+        });
+        s.handle(InputEvent::PointerMoved {
+            position: veka_ui::Point::new(f.x + 20.0, f.y),
+        });
+        s.handle(InputEvent::PointerUp {
+            position: veka_ui::Point::new(f.x + 20.0, f.y),
+            button: b,
+        });
+        s.frame();
+        let st = X.with(|s| s.get()) as *mut VekaState;
+        assert!((veka_state_get_number(std::ptr::null_mut(), st) - 3.0).abs() < 1e-9);
+    }
+}
+
+/// The 8th KrampusEngine audit in C: column weights (#2), a drag cancelled by Escape or by the app (#19),
+/// the dragged items read at each move (#8), a right click that selects before the menu (#16).
+mod audit8_en_c {
+    use super::*;
+    use crate::structure::{VekaTableColumn, veka_table};
+    use veka_ui::Point;
+
+    thread_local! {
+        static LOG: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+    }
+
+    fn log(s: String) {
+        LOG.with(|l| l.borrow_mut().push(s));
+    }
+
+    fn logged() -> Vec<String> {
+        LOG.with(|l| l.borrow().clone())
+    }
+
+    unsafe extern "C" fn depose(
+        _cx: *mut VekaContext,
+        _i: *const VekaDragItem,
+        _n: usize,
+        x: f32,
+        _y: f32,
+        _u: *mut c_void,
+    ) {
+        log(format!("drop {x}"));
+    }
+
+    unsafe extern "C" fn cible(_cx: *mut VekaContext, on: bool, _u: *mut c_void) {
+        log(format!("targeted {on}"));
+    }
+
+    unsafe extern "C" fn bouge(
+        _cx: *mut VekaContext,
+        items: *const VekaDragItem,
+        n: usize,
+        x: f32,
+        _y: f32,
+        _u: *mut c_void,
+    ) {
+        let items = unsafe { std::slice::from_raw_parts(items, n) };
+        let data = unsafe { std::slice::from_raw_parts(items[0].data, items[0].len) };
+        log(format!("move {} {x}", String::from_utf8_lossy(data)));
+        if x > 40.0 {
+            veka_drag_cancel();
+        }
+    }
+
+    unsafe extern "C" fn clic_droit(_cx: *mut VekaContext, x: f32, _y: f32, _u: *mut c_void) {
+        log(format!("right {x}"));
+    }
+
+    unsafe extern "C" fn rien(_cx: *mut VekaContext, _u: *mut c_void) {}
+
+    fn ev(s: &mut Surface, e: InputEvent) {
+        s.handle(e);
+        s.frame();
+    }
+
+    fn moved(s: &mut Surface, x: f32, y: f32) {
+        ev(
+            s,
+            InputEvent::PointerMoved {
+                position: Point::new(x, y),
+            },
+        );
+    }
+
+    fn button(s: &mut Surface, down: bool, button: PointerButton, x: f32, y: f32) {
+        let position = Point::new(x, y);
+        ev(
+            s,
+            if down {
+                InputEvent::PointerDown { position, button }
+            } else {
+                InputEvent::PointerUp { position, button }
+            },
+        );
+    }
+
+    #[test]
+    fn glisser_annule_apercu_et_clic_droit_en_c() {
+        LOG.with(|l| l.borrow_mut().clear());
+        unsafe {
+            let data = b"Lampe";
+            let source = veka_draggable(
+                veka_frame(veka_rectangle(), 60.0, 60.0),
+                c"asset".as_ptr(),
+                data.as_ptr(),
+                data.len(),
+            );
+            let kinds = [c"asset".as_ptr()];
+            let dest = veka_drop_destination(
+                veka_frame(veka_rectangle(), 100.0, 60.0),
+                kinds.as_ptr(),
+                kinds.len(),
+                Some(depose),
+                Some(cible),
+                std::ptr::null_mut(),
+            );
+            let dest = veka_on_drop_move(dest, Some(bouge), std::ptr::null_mut());
+            assert!(veka_on_drop_move(std::ptr::null_mut(), None, std::ptr::null_mut()).is_null());
+            let dest = veka_on_right_click(dest, Some(clic_droit), std::ptr::null_mut());
+            let items = [veka_button(
+                c"Supprimer".as_ptr(),
+                Some(rien),
+                std::ptr::null_mut(),
+            )];
+            let dest = veka_context_menu(dest, items.as_ptr(), items.len());
+            let row = [source, dest];
+            let mut s = Surface::new(take(veka_hstack(20.0, row.as_ptr(), row.len())).unwrap());
+            s.resize(Size::new(400.0, 100.0), 1.0);
+            s.frame();
+            let src = s.rects_of("draggable")[0].center();
+            let dst = s.rects_of("dropDestination")[0];
+            let b = PointerButton::Primary;
+
+            // Escape cancels.
+            button(&mut s, true, b, src.x, src.y);
+            moved(&mut s, src.x + 10.0, src.y);
+            moved(&mut s, dst.x() + 10.0, dst.y() + 5.0);
+            ev(
+                &mut s,
+                InputEvent::Key {
+                    key: veka_foundation::Key::Escape,
+                    modifiers: veka_foundation::Modifiers::NONE,
+                    pressed: true,
+                    repeat: false,
+                },
+            );
+            button(&mut s, false, b, dst.x() + 10.0, dst.y() + 5.0);
+            // `veka_drag_cancel` from the move callback.
+            button(&mut s, true, b, src.x, src.y);
+            moved(&mut s, src.x + 10.0, src.y);
+            moved(&mut s, dst.x() + 50.0, dst.y() + 5.0);
+            assert!(!s.is_dragging());
+            button(&mut s, false, b, dst.x() + 50.0, dst.y() + 5.0);
+            // A right click.
+            button(
+                &mut s,
+                true,
+                PointerButton::Secondary,
+                dst.x() + 30.0,
+                dst.y() + 5.0,
+            );
+            button(
+                &mut s,
+                false,
+                PointerButton::Secondary,
+                dst.x() + 30.0,
+                dst.y() + 5.0,
+            );
+            assert_eq!(
+                logged(),
+                [
+                    "targeted true",
+                    "move Lampe 10",
+                    "targeted false",
+                    "targeted true",
+                    "move Lampe 50",
+                    "targeted false",
+                    "right 30"
+                ]
+            );
+            let shown = s
+                .rects_of("Text")
+                .into_iter()
+                .zip(s.texts())
+                .find(|(_, t)| t == "Supprimer");
+            assert!(shown.is_some_and(|(r, _)| r.width() > 0.0), "the menu opened");
+        }
+    }
+
+    unsafe extern "C" fn cellule(
+        _cx: *mut VekaContext,
+        _r: usize,
+        column: usize,
+        _u: *mut c_void,
+    ) -> *mut VekaElement {
+        unsafe { veka_text([c"a", c"b", c"c"][column].as_ptr()) }
+    }
+
+    #[test]
+    fn colonnes_par_poids_en_c() {
+        unsafe {
+            let col = |title: &'static std::ffi::CStr, width: f32, weight: f32| VekaTableColumn {
+                title: title.as_ptr(),
+                min_width: width,
+                width,
+                max_width: width,
+                sortable: false,
+                weight,
+            };
+            let cols = [
+                col(c"Nom", 0.0, 2.0),
+                col(c"Taille", 0.0, 1.0),
+                col(c"Sorte", 50.0, 0.0),
+            ];
+            let t = veka_table(
+                1,
+                cols.as_ptr(),
+                cols.len(),
+                Some(cellule),
+                None,
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+            );
+            let mut s = Surface::new(take(t).unwrap());
+            s.resize(Size::new(400.0, 300.0), 1.0);
+            s.frame();
+            let x = |t: &str| {
+                let i = s.texts().iter().position(|x| x == t).expect(t);
+                s.rects_of("Text")[i].x()
+            };
+            let (a, b) = (x("Taille") - x("Nom") - 16.0, x("Sorte") - x("Taille") - 16.0);
+            assert!((a / b - 2.0).abs() < 0.05, "{a} {b}");
+        }
     }
 }

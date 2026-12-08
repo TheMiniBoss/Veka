@@ -214,3 +214,145 @@ fn le_point_survole_d_un_graphique_en_vk() {
     pointer(&mut s, "move", r.x() + 300.0, r.max_y() + 50.0);
     assert_eq!(s.texts()[0], "survol -1");
 }
+
+#[test]
+fn une_grille_paresseuse_en_vk() {
+    let (_p, s) = surface(
+        "view Vue {
+    ScrollView {
+        LazyVGrid(columns: [100, .flexible], spacing: 4, columnSpacing: 10) {
+            ForEach(0..<1000) { i in
+                Text(\"c\\(i)\").frame(width: 40, height: 30)
+            }
+        }
+    }
+}
+",
+    );
+    let texts = s.texts();
+    let r = |t: &str| s.rects_of("Text")[texts.iter().position(|x| x == t).unwrap()];
+    // Fixed 100, then the rest (400 - 100 - 10 = 290): the cells are centered in their column.
+    assert!((r("c0").center().x - 50.0).abs() < 0.5, "{:?}", r("c0"));
+    assert!((r("c1").center().x - 255.0).abs() < 0.5, "{:?}", r("c1"));
+    assert!((r("c2").y() - r("c0").y() - 34.0).abs() < 0.5);
+    assert!(texts.len() < 100);
+}
+
+#[test]
+fn un_theme_par_etats_en_vk() {
+    let p = Program::new(
+        "theme Etats {
+    ButtonAccent.Hovered: #FF0000
+}
+
+view Vue {
+    VStack {
+        Button(\"OK\") { }
+    }
+    .padding(20)
+    .theme(Etats)
+}
+",
+    );
+    assert!(p.errors().is_empty(), "{:?}", p.errors());
+    let mut s = Surface::new(p.view("Vue"));
+    s.resize(Size::new(200.0, 100.0), 1.0);
+    s.frame();
+    let red = |s: &mut Surface| {
+        s.frame().commands.iter().any(|c| {
+            matches!(c, veka_graphics::DrawCommand::FillShape { paint: veka_ui::Paint::Solid(c), .. }
+                if *c == veka_ui::Color::rgb(1.0, 0.0, 0.0))
+        })
+    };
+    assert!(!red(&mut s));
+    let b = s.rects_of("Button")[0].center();
+    pointer(&mut s, "move", b.x, b.y);
+    assert!(red(&mut s));
+}
+
+#[test]
+fn un_champ_nombre_glissable_en_vk() {
+    let (_p, mut s) = surface(
+        "view Vue {
+    @State var x = 10
+    VStack {
+        Text(\"x \\(x)\")
+        TextField(\"X\", value: $x, in: 0...100, dragStep: 1).frame(width: 80)
+    }
+}
+",
+    );
+    let f = s.rects_of("TextField")[0].center();
+    pointer(&mut s, "move", f.x, f.y);
+    pointer(&mut s, "down", f.x, f.y);
+    pointer(&mut s, "move", f.x + 15.0, f.y);
+    pointer(&mut s, "up", f.x + 15.0, f.y);
+    assert_eq!(s.texts()[0], "x 25");
+}
+
+/// #8, #19, #16 of the KrampusEngine audit in `.vk`: the destination reads the dragged items at each move,
+/// `cancelDrag()` and Escape stop the drag, a right click selects before the menu opens.
+#[test]
+fn apercu_annulation_et_clic_droit_en_vk() {
+    let (_p, mut s) = surface(
+        "view Vue {
+    @State var apercu = \"rien\"
+    @State var choix = \"rien\"
+    VStack {
+        Text(\"apercu \\(apercu) choix \\(choix)\")
+        HStack(spacing: 60) {
+            Text(\"Lampe\").frame(width: 60, height: 60).draggable(\"Lampe\", kind: \"asset\")
+            Rectangle()
+                .frame(width: 100, height: 60)
+                .dropDestination(for: [\"asset\"]) { items, location in apercu = \"posé\" }
+                .onDropMove { items, location in
+                    apercu = \"\\(items[0]) \\(location.x)\"
+                    if location.x > 80 {
+                        cancelDrag()
+                    }
+                }
+                .onRightClick { location in choix = location.x < 50 ? \"gauche\" : \"droite\" }
+                .contextMenu {
+                    Button(\"Supprimer \\(choix)\") {}
+                }
+        }
+    }
+}
+",
+    );
+    let src = s.rects_of("draggable")[0].center();
+    let r = s.rects_of("dropDestination")[0];
+    pointer(&mut s, "down", src.x, src.y);
+    pointer(&mut s, "move", src.x + 10.0, src.y);
+    pointer(&mut s, "move", r.x() + 10.0, r.center().y);
+    assert_eq!(s.texts()[0], "apercu Lampe 10.0 choix rien");
+    // Escape: no drop.
+    s.handle(InputEvent::Key {
+        key: KeyEquivalent::Escape,
+        modifiers: Modifiers::NONE,
+        pressed: true,
+        repeat: false,
+    });
+    pointer(&mut s, "up", r.x() + 10.0, r.center().y);
+    assert_eq!(s.texts()[0], "apercu Lampe 10.0 choix rien");
+    // `cancelDrag()` from the closure.
+    pointer(&mut s, "down", src.x, src.y);
+    pointer(&mut s, "move", src.x + 10.0, src.y);
+    pointer(&mut s, "move", r.x() + 90.0, r.center().y);
+    assert!(!s.is_dragging());
+    pointer(&mut s, "up", r.x() + 90.0, r.center().y);
+    assert_eq!(s.texts()[0], "apercu Lampe 90.0 choix rien");
+
+    let position = Point::new(r.x() + 80.0, r.center().y);
+    for down in [true, false] {
+        let button = PointerButton::Secondary;
+        s.handle(if down {
+            InputEvent::PointerDown { position, button }
+        } else {
+            InputEvent::PointerUp { position, button }
+        });
+    }
+    s.frame();
+    assert_eq!(s.texts()[0], "apercu Lampe 90.0 choix droite");
+    assert!(s.texts().iter().any(|t| t == "Supprimer droite"));
+}

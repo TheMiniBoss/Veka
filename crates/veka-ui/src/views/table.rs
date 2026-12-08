@@ -22,11 +22,11 @@ use std::cmp::Ordering;
 use std::rc::Rc;
 
 use veka_colora::Token;
-use veka_foundation::{Cursor, Point, Rect};
+use veka_foundation::{Cursor, Point, Rect, Size};
 
 use crate::element::{Element, Key, View, component};
 use crate::env::Font;
-use crate::layout::{Alignment, Axis, Flex, FlexFrame, Frame};
+use crate::layout::{Alignment, Axis, Flex, FlexFrame};
 use crate::state::State;
 use crate::views::{DragGesture, ForEach, ListSelection, Rectangle, Text, list, stack};
 
@@ -47,6 +47,8 @@ pub struct TableColumn<T> {
     width: f32,
     min: f32,
     max: f32,
+    /// Stretched: shares the width left by the other columns with the other stretched ones.
+    weight: Option<f32>,
     compare: Option<Compare<T>>,
 }
 
@@ -58,6 +60,7 @@ impl<T> Clone for TableColumn<T> {
             width: self.width,
             min: self.min,
             max: self.max,
+            weight: self.weight,
             compare: self.compare.clone(),
         }
     }
@@ -75,6 +78,7 @@ pub fn TableColumn<T: 'static>(
         width: 120.0,
         min: 40.0,
         max: 1000.0,
+        weight: None,
         compare: None,
     }
 }
@@ -90,6 +94,14 @@ impl<T: 'static> TableColumn<T> {
     /// Its width at first, and how far it can be resized.
     pub fn width_range(mut self, min: f32, ideal: f32, max: f32) -> Self {
         (self.min, self.width, self.max) = (min, ideal.clamp(min, max.max(min)), max.max(min));
+        self
+    }
+
+    /// Stretched: the column takes `weight` shares of the width left by the fixed columns (a column of
+    /// weight 2 is twice as wide as one of weight 1), never less than its minimum (`width_range`, 40 by
+    /// default). Dragging its edge changes its weight. Without any weight, the last column stretches.
+    pub fn weight(mut self, weight: f32) -> Self {
+        self.weight = Some(weight.max(0.01));
         self
     }
 
@@ -178,21 +190,155 @@ impl crate::primitive::Primitive for ResizeHandle {
     }
 }
 
-/// A cell of `width` (flexible when the column has no maximum), its content on the leading side.
-fn cell(content: Element, width: f32, flexible: bool) -> Element {
-    if flexible {
-        content.wrap(FlexFrame {
-            width: Flex::new().min(width).max(f32::INFINITY),
-            height: Flex::new(),
-            alignment: Alignment::Leading,
-        })
-    } else {
-        content.wrap(Frame {
-            width: Some(width),
-            height: None,
-            alignment: Alignment::Leading,
-        })
+/// How a column takes its width in a row.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum ColumnSize {
+    Fixed(f32),
+    Weighted { weight: f32, min: f32 },
+}
+
+/// The widths of the columns in `width` (the handles and gaps taken out): the fixed ones first, then the
+/// rest shared by weight, each stretched one at least its minimum.
+pub fn table_column_widths(sizes: &[ColumnSize], width: f32) -> Vec<f32> {
+    let n = sizes.len();
+    let between = n.saturating_sub(1) as f32;
+    let mut rest = width - between * (HANDLE + GAP);
+    let mut weights = 0.0;
+    for s in sizes {
+        match s {
+            ColumnSize::Fixed(w) => rest -= w,
+            ColumnSize::Weighted { weight, .. } => weights += weight,
+        }
     }
+    // A column whose share falls under its minimum keeps the minimum; the others share what is left.
+    let mut pinned = vec![false; n];
+    loop {
+        let mut changed = false;
+        for (i, s) in sizes.iter().enumerate() {
+            if let ColumnSize::Weighted { weight, min } = *s
+                && !pinned[i]
+                && weights > 0.0
+                && rest.max(0.0) * weight / weights < min
+            {
+                pinned[i] = true;
+                rest -= min;
+                weights -= weight;
+                changed = true;
+            }
+        }
+        if !changed {
+            break;
+        }
+    }
+    sizes
+        .iter()
+        .enumerate()
+        .map(|(i, s)| match *s {
+            ColumnSize::Fixed(w) => w,
+            ColumnSize::Weighted { min, .. } if pinned[i] => min,
+            ColumnSize::Weighted { weight, min } => (rest.max(0.0) * weight / weights.max(1e-6)).max(min),
+        })
+        .collect()
+}
+
+/// The widths of the columns as the header drew them, and the width of the row.
+type Drawn = Rc<std::cell::RefCell<(Vec<f32>, f32)>>;
+
+/// A row of the table (the header, or one row): its cells take the widths of the columns, with a handle
+/// between two of them. The header tells the widths it drew (to resize a stretched column).
+struct ColumnsRow {
+    sizes: Rc<Vec<ColumnSize>>,
+    drawn: Option<Drawn>,
+}
+
+impl crate::primitive::Primitive for ColumnsRow {
+    fn name(&self) -> &'static str {
+        "TableRow"
+    }
+
+    fn size_that_fits(&self, cx: &mut crate::primitive::LayoutCx<'_>, p: crate::primitive::Proposal) -> Size {
+        let least: f32 = self
+            .sizes
+            .iter()
+            .map(|s| match s {
+                ColumnSize::Fixed(w) => *w,
+                ColumnSize::Weighted { min, .. } => *min,
+            })
+            .sum::<f32>()
+            + self.sizes.len().saturating_sub(1) as f32 * (HANDLE + GAP);
+        let width = p.width.unwrap_or(least).max(least);
+        let widths = table_column_widths(&self.sizes, width);
+        let mut height: f32 = 0.0;
+        for (k, c) in cx.children().into_iter().enumerate() {
+            let w = if k % 2 == 1 {
+                HANDLE
+            } else {
+                widths.get(k / 2).copied().unwrap_or(0.0)
+            };
+            height = height.max(
+                cx.measure(c, crate::primitive::Proposal::new(Some(w), p.height))
+                    .height,
+            );
+        }
+        Size::new(width, height)
+    }
+
+    fn place(&self, cx: &mut crate::primitive::LayoutCx<'_>, rect: Rect) {
+        let widths = table_column_widths(&self.sizes, rect.width());
+        if let Some(d) = &self.drawn {
+            *d.borrow_mut() = (widths.clone(), rect.width());
+        }
+        let mut x = rect.x();
+        for (k, c) in cx.children().into_iter().enumerate() {
+            let w = if k % 2 == 1 {
+                HANDLE
+            } else {
+                widths.get(k / 2).copied().unwrap_or(0.0)
+            };
+            let s = cx.measure(c, crate::primitive::Proposal::new(Some(w), Some(rect.height())));
+            let y = rect.y() + (rect.height() - s.height) / 2.0;
+            cx.place(c, Rect::new(x, y, w, s.height));
+            x += w + GAP / 2.0;
+        }
+    }
+}
+
+/// The weight that gives the stretched column `i` the width `target` in a row `row_width` wide, the other
+/// weights kept.
+fn weight_for(sizes: &[ColumnSize], i: usize, target: f32, row_width: f32) -> f32 {
+    let ColumnSize::Weighted { weight, .. } = sizes[i] else {
+        return target;
+    };
+    let others: f32 = sizes
+        .iter()
+        .enumerate()
+        .filter(|(k, _)| *k != i)
+        .map(|(_, s)| match s {
+            ColumnSize::Weighted { weight, .. } => *weight,
+            ColumnSize::Fixed(_) => 0.0,
+        })
+        .sum();
+    let current = table_column_widths(sizes, row_width);
+    // The width the stretched columns share now.
+    let shared: f32 = sizes
+        .iter()
+        .zip(&current)
+        .filter(|(s, _)| matches!(s, ColumnSize::Weighted { .. }))
+        .map(|(_, w)| w)
+        .sum();
+    if others <= 0.0 || shared <= target + 1.0 {
+        return weight;
+    }
+    (target * others / (shared - target)).max(0.01)
+}
+
+/// A cell: its content on the leading side, as wide as its column.
+fn cell(content: Element) -> Element {
+    content.wrap(FlexFrame {
+        width: Flex::new().min(0.0).max(f32::INFINITY),
+        height: Flex::new(),
+        alignment: Alignment::Leading,
+    })
 }
 
 impl<T: Clone + 'static> View for TableView<T> {
@@ -206,15 +352,37 @@ impl<T: Clone + 'static> View for TableView<T> {
             alternating,
         } = self;
         component(move || {
-            let widths = State::new(columns.iter().map(|c| c.width).collect::<Vec<f32>>());
+            // A width for a fixed or resizable column, a weight for a stretched one.
+            let widths = State::new(
+                columns
+                    .iter()
+                    .map(|c| c.weight.unwrap_or(c.width))
+                    .collect::<Vec<f32>>(),
+            );
+            let drawn = State::new(Rc::new(std::cell::RefCell::new((Vec::<f32>::new(), 0.0f32))));
+            let drawn = drawn.get();
             let own_sort = State::new(None::<TableSort>);
             let sort = sort.clone().unwrap_or_else(|| own_sort.into());
             let current = (sort.get)();
             let w = widths.get();
             let last = columns.len().saturating_sub(1);
-            let flex: Rc<Vec<bool>> = Rc::new(
-                (0..columns.len())
-                    .map(|i| i == last && columns[i].max >= 1000.0)
+            let weighted = columns.iter().any(|c| c.weight.is_some());
+            let sizes: Rc<Vec<ColumnSize>> = Rc::new(
+                columns
+                    .iter()
+                    .enumerate()
+                    .map(|(i, c)| match c.weight {
+                        Some(_) => ColumnSize::Weighted {
+                            weight: w[i],
+                            min: c.min,
+                        },
+                        // Without any weight, the last column stretches from its width.
+                        None if !weighted && i == last && c.max >= 1000.0 => ColumnSize::Weighted {
+                            weight: 1.0,
+                            min: w[i],
+                        },
+                        None => ColumnSize::Fixed(w[i]),
+                    })
                     .collect(),
             );
 
@@ -241,7 +409,7 @@ impl<T: Clone + 'static> View for TableView<T> {
                         set(Some(TableSort { column: i, ascending }));
                     });
                 }
-                head.push(cell(title, w[i], flex[i]));
+                head.push(cell(title));
                 if i < last {
                     let resizable = c.min < c.max;
                     let mut handle = stack(
@@ -253,11 +421,22 @@ impl<T: Clone + 'static> View for TableView<T> {
                     if resizable {
                         // The drag is measured from the handle, which moves with the width: the new width is
                         // the one drawn plus the distance from the handle.
-                        let (min, max, drawn) = (c.min, c.max, w[i]);
+                        let (min, max) = (c.min, c.max);
+                        let stretched = matches!(sizes[i], ColumnSize::Weighted { .. });
+                        let (sizes, drawn) = (sizes.clone(), drawn.clone());
+                        let fallback = w[i];
                         handle = handle.wrap(ResizeHandle).gesture(
                             DragGesture::new().minimum_distance(0.0).on_changed(move |v| {
+                                // The widths of the last layout, where the handle is now.
+                                let (drawn_widths, row_width) = drawn.borrow().clone();
+                                let shown = drawn_widths.get(i).copied().unwrap_or(fallback);
                                 let mut all = widths.get();
-                                all[i] = (drawn + v.translation.x).clamp(min, max);
+                                let target = (shown + v.translation.x).clamp(min, max);
+                                if stretched {
+                                    all[i] = weight_for(&sizes, i, target, row_width);
+                                } else {
+                                    all[i] = target;
+                                }
                                 widths.set(all);
                             }),
                         );
@@ -265,8 +444,14 @@ impl<T: Clone + 'static> View for TableView<T> {
                     head.push(handle);
                 }
             }
-            let header = stack(Axis::Horizontal, Some(GAP / 2.0), head)
-                .padding_insets(veka_foundation::Insets::new(6.0, EDGE, 6.0, EDGE));
+            let header = Element::new(
+                ColumnsRow {
+                    sizes: sizes.clone(),
+                    drawn: Some(drawn.clone()),
+                },
+                head,
+            )
+            .padding_insets(veka_foundation::Insets::new(6.0, EDGE, 6.0, EDGE));
 
             // The rows, sorted.
             let mut order: Vec<usize> = (0..rows.len()).collect();
@@ -278,18 +463,23 @@ impl<T: Clone + 'static> View for TableView<T> {
                     if s.ascending { o } else { o.reverse() }
                 });
             }
-            let (rows2, columns2, id2, flex2, w2) =
-                (rows.clone(), columns.clone(), id.clone(), flex.clone(), w.clone());
+            let (rows2, columns2, id2, sizes2) = (rows.clone(), columns.clone(), id.clone(), sizes.clone());
             let body = ForEach::from_fn(order.len(), move |k| {
                 let row = &rows2[order[k]];
                 let mut cells = Vec::new();
                 for (i, c) in columns2.iter().enumerate() {
-                    cells.push(cell((c.cell)(row), w2[i], flex2[i]));
+                    cells.push(cell((c.cell)(row)));
                     if i < last {
                         cells.push(Rectangle().fill(veka_foundation::Color::Clear).frame(HANDLE, 1));
                     }
                 }
-                let mut e = stack(Axis::Horizontal, Some(GAP / 2.0), cells);
+                let mut e = Element::new(
+                    ColumnsRow {
+                        sizes: sizes2.clone(),
+                        drawn: None,
+                    },
+                    cells,
+                );
                 e.key = Some(id2(row));
                 e
             });

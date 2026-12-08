@@ -207,8 +207,15 @@ impl Primitive for TogglePrim {
             off
         };
         let accent = env.color(&Paint::from(Token::ToggleAccent));
+        let state = super::button::control_state(env.disabled, pressed, hovered, false);
+        let themed = (
+            env.state_color(&Token::ToggleBackground, state),
+            env.state_color(&Token::ToggleAccent, state),
+        );
         let mut fill = off.mix(accent, t);
-        if pressed {
+        if themed.0.is_some() || themed.1.is_some() {
+            fill = themed.0.unwrap_or(off).mix(themed.1.unwrap_or(accent), t);
+        } else if pressed {
             fill = darken(fill, 0.15);
         } else if hovered {
             fill = darken(fill, 0.06);
@@ -382,13 +389,16 @@ impl Primitive for SliderPrim {
         } else {
             bg
         };
+        let state = super::button::control_state(env.disabled, dragging, hovered, false);
+        let bg = env.state_color(&Token::SliderBackground, state).unwrap_or(bg);
         cx.list().fill(Shape::Capsule, track, bg);
         let x = track.x() + track.width() * f;
         let filled = Rect::new(track.x(), track.y(), x - track.x(), track.height());
         cx.list().fill(
             Shape::Capsule,
             filled,
-            env.color(&Paint::from(Token::SliderAccent)),
+            env.state_color(&Token::SliderAccent, state)
+                .unwrap_or_else(|| env.color(&Paint::from(Token::SliderAccent))),
         );
         let knob = Rect::new(x - KNOB * 0.5, cy - KNOB * 0.5, KNOB, KNOB);
         let shade = if dragging {

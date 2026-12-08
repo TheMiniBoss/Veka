@@ -316,3 +316,135 @@ fn une_etiquette_suit_le_curseur_sur_une_destination() {
     assert_eq!(*l.borrow(), ["targeted true", "targeted false"]);
     assert_eq!(s.drop_hint_shown(), None);
 }
+
+fn escape(s: &mut Surface) {
+    s.handle(InputEvent::Key {
+        key: KeyEquivalent::Escape,
+        modifiers: Modifiers::NONE,
+        pressed: true,
+        repeat: false,
+    });
+    s.frame();
+}
+
+/// #19 of the KrampusEngine audit: Escape cancels a drag in progress, nothing is dropped.
+#[test]
+fn echap_annule_un_glisser() {
+    let l = log();
+    let mut s = surface(scene(&l, &["demo/item"]));
+    let src = s.rects_of("draggable")[0].center();
+    let dst = s.rects_of("dropDestination")[0];
+    ev(&mut s, "down", src.x, src.y);
+    ev(&mut s, "move", src.x + 10.0, src.y);
+    ev(&mut s, "move", dst.x() + 10.0, dst.y() + 20.0);
+    assert!(s.is_dragging());
+    escape(&mut s);
+    assert!(!s.is_dragging());
+    // The pointer goes on and is released on the destination: no drop, no new drag.
+    ev(&mut s, "move", dst.x() + 20.0, dst.y() + 20.0);
+    ev(&mut s, "up", dst.x() + 20.0, dst.y() + 20.0);
+    assert_eq!(*l.borrow(), ["targeted true", "targeted false"]);
+}
+
+/// #19: the app cancels the drag itself (`cancel_drag()`), from a callback of the drag.
+#[test]
+fn l_app_annule_un_glisser() {
+    let l = log();
+    let view = scene(&l, &["demo/item"]).on_drop_move(|_, at| {
+        if at.x > 40.0 {
+            cancel_drag();
+        }
+    });
+    let mut s = surface(view);
+    let src = s.rects_of("draggable")[0].center();
+    let dst = s.rects_of("dropDestination")[0];
+    ev(&mut s, "down", src.x, src.y);
+    ev(&mut s, "move", src.x + 10.0, src.y);
+    ev(&mut s, "move", dst.x() + 10.0, dst.y() + 20.0);
+    assert!(s.is_dragging());
+    ev(&mut s, "move", dst.x() + 50.0, dst.y() + 20.0);
+    assert!(!s.is_dragging());
+    ev(&mut s, "up", dst.x() + 50.0, dst.y() + 20.0);
+    assert_eq!(*l.borrow(), ["targeted true", "targeted false"]);
+}
+
+/// #8: the destination reads the dragged items at each move (to draw a preview of the drop).
+#[test]
+fn la_destination_lit_le_contenu_glisse_pendant_le_deplacement() {
+    let l = log();
+    let m = l.clone();
+    let view = scene(&l, &["demo/item"]).on_drop_move(move |items, at| {
+        m.borrow_mut().push(format!(
+            "move {} at {} {}",
+            items[0].as_text().unwrap_or("?"),
+            at.x,
+            at.y
+        ))
+    });
+    let mut s = surface(view);
+    let src = s.rects_of("draggable")[0].center();
+    let dst = s.rects_of("dropDestination")[0];
+    ev(&mut s, "down", src.x, src.y);
+    ev(&mut s, "move", src.x + 10.0, src.y);
+    ev(&mut s, "move", dst.x() + 10.0, dst.y() + 20.0);
+    ev(&mut s, "move", dst.x() + 30.0, dst.y() + 25.0);
+    ev(&mut s, "up", dst.x() + 30.0, dst.y() + 25.0);
+    assert_eq!(
+        *l.borrow(),
+        [
+            "targeted true",
+            "move hello at 10 20",
+            "move hello at 30 25",
+            "targeted false",
+            "drop hello at 30 25"
+        ]
+    );
+}
+
+/// #16: a right click in a viewport selects the object under the pointer, then the context menu opens for it.
+#[test]
+fn un_clic_droit_selectionne_puis_ouvre_le_menu() {
+    let choisi = Rc::new(RefCell::new(None::<State<String>>));
+    let c = choisi.clone();
+    let mut s = surface(component(move || {
+        let selection = State::new("rien".to_string());
+        *c.borrow_mut() = Some(selection);
+        Rectangle()
+            .frame(200, 200)
+            .on_right_click(move |p| selection.set(if p.x < 100.0 { "Lampe" } else { "Caméra" }.into()))
+            .context_menu(vec![Button(format!("Supprimer {}", selection.get()), || {})])
+    }));
+    let r = s.rects_of("onRightClick")[0];
+    // Closed: the item is not shown.
+    let closed = s
+        .rects_of("Text")
+        .into_iter()
+        .zip(s.texts())
+        .find(|(_, t)| t == "Supprimer rien");
+    assert!(closed.is_some_and(|(r, _)| r.width() == 0.0));
+    press(
+        &mut s,
+        true,
+        PointerButton::Secondary,
+        r.x() + 150.0,
+        r.y() + 50.0,
+    );
+    press(
+        &mut s,
+        false,
+        PointerButton::Secondary,
+        r.x() + 150.0,
+        r.y() + 50.0,
+    );
+    let sel = choisi.borrow().unwrap();
+    assert_eq!(sel.get(), "Caméra");
+    // The menu is open and shows the object just selected.
+    let texts = s.texts();
+    assert!(texts.iter().any(|t| t == "Supprimer Caméra"), "{texts:?}");
+    let shown = s
+        .rects_of("Text")
+        .into_iter()
+        .zip(texts)
+        .find(|(_, t)| t == "Supprimer Caméra");
+    assert!(shown.is_some_and(|(r, _)| r.width() > 0.0));
+}

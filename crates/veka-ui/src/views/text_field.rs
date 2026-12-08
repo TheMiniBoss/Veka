@@ -42,7 +42,23 @@ pub struct TextFieldPrim {
     /// The text is written to the state only at the end of editing (Enter, focus lost), as with a value
     /// and a format (`TextField(value:format:)`); Escape gives the last value back.
     pub deferred: bool,
+    /// A number field one drags sideways to change the value (`NumberFormat::draggable`); a click
+    /// without dragging types in it.
+    pub number_drag: Option<NumberDrag>,
 }
+
+/// How a draggable number field changes its value.
+#[derive(Clone)]
+pub struct NumberDrag {
+    pub get: Rc<dyn Fn() -> f64>,
+    pub set: Rc<dyn Fn(f64)>,
+    pub format: NumberFormat,
+    /// Value per point dragged (Shift: ×10, Alt: ×0.1).
+    pub step: f64,
+}
+
+/// Points the pointer moves before a press on a draggable number field becomes a drag.
+const DRAG_START: f32 = 3.0;
 
 impl std::fmt::Debug for TextFieldPrim {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -81,6 +97,10 @@ pub struct TextFieldState {
     reported: Option<CursorInfo>,
     /// The text being edited of a deferred field, not yet written to the state.
     draft: Option<String>,
+    /// A press on a draggable number field: where it started, the value then, and whether it drags.
+    number_press: Option<(f32, f64, bool)>,
+    /// It has the focus (for the cursor of a draggable number field).
+    has_focus: bool,
     /// The selection last read from or written to `.text_selection`.
     synced: Option<Range<usize>>,
 }
@@ -386,11 +406,22 @@ impl Primitive for TextFieldPrim {
 
     fn cursor_at(
         &self,
-        _state: &dyn std::any::Any,
+        state: &dyn std::any::Any,
         _rect: Rect,
         _p: Point,
     ) -> Option<veka_foundation::Cursor> {
+        // A draggable number field that is not being typed in: ↔.
+        let editing = state
+            .downcast_ref::<TextFieldState>()
+            .is_some_and(|st| st.has_focus);
+        if self.number_drag.is_some() && !editing {
+            return Some(veka_foundation::Cursor::ResizeHorizontal);
+        }
         Some(veka_foundation::Cursor::Text)
+    }
+
+    fn focus_on_press(&self) -> bool {
+        self.number_drag.is_none()
     }
 
     fn size_that_fits(&self, cx: &mut LayoutCx<'_>, p: Proposal) -> Size {
@@ -457,8 +488,11 @@ impl Primitive for TextFieldPrim {
         let plain = env.text_field_plain || self.multiline;
         if !plain {
             let shape = Shape::RoundedRectangle(CornerRadii::all(6.0));
-            cx.list()
-                .fill(shape, rect, env.color(&Token::TextFieldBackground.into()));
+            let state = super::button::control_state(env.disabled, false, false, focused);
+            let bg = env
+                .state_color(&Token::TextFieldBackground, state)
+                .unwrap_or_else(|| env.color(&Token::TextFieldBackground.into()));
+            cx.list().fill(shape, rect, bg);
             cx.list()
                 .stroke(shape, rect, env.color(&Token::Separator.into()), 1.0);
         }
@@ -535,6 +569,7 @@ impl Primitive for TextFieldPrim {
     }
 
     fn focus_changed(&self, cx: &mut EventCx<'_>, focused: bool) -> EventResult {
+        cx.state::<TextFieldState>().has_focus = focused;
         let commit = if focused { None } else { self.commit(cx) };
         let editing = cx.env().on_editing_changed.clone();
         if commit.is_none() && editing.is_none() {
@@ -621,7 +656,71 @@ impl TextFieldPrim {
         r
     }
 
+    /// A press on a draggable number field that is not focused: a drag changes the value, a click
+    /// takes the focus to type.
+    fn number_pointer(&self, cx: &mut EventCx<'_>, event: PointerEvent) -> Option<EventResult> {
+        let drag = self.number_drag.as_ref()?;
+        if cx.is_focused() {
+            return None;
+        }
+        let modifiers = cx.modifiers();
+        Some(match event {
+            PointerEvent::Down { position } => {
+                let v = (drag.get)();
+                cx.state::<TextFieldState>().number_press = Some((position.x, v, false));
+                result(true, None)
+            }
+            PointerEvent::Move { position, .. } => {
+                let Some((x0, v0, active)) = cx.state::<TextFieldState>().number_press else {
+                    return Some(EventResult::default());
+                };
+                let dx = position.x - x0;
+                if !active && dx.abs() < DRAG_START {
+                    return Some(result(true, None));
+                }
+                cx.state::<TextFieldState>().number_press = Some((x0, v0, true));
+                let mut step = drag.step;
+                if modifiers.contains(Modifiers::SHIFT) {
+                    step *= 10.0;
+                }
+                if modifiers.contains(Modifiers::ALT) {
+                    step *= 0.1;
+                }
+                let mut v = v0 + f64::from(dx) * step;
+                if drag.format.style == NumberStyle::Integer {
+                    v = v.round();
+                } else if let Some(p) = drag.format.precision {
+                    let k = 10f64.powi(p as i32);
+                    v = (v * k).round() / k;
+                }
+                if let Some((lo, hi)) = drag.format.range {
+                    v = v.clamp(lo, hi);
+                }
+                let set = drag.set.clone();
+                let get = drag.get.clone();
+                let mut r = result(true, None);
+                if (get() - v).abs() > f64::EPSILON {
+                    r.action = Some(Action::new(move || set(v)));
+                }
+                r.repaint = true;
+                r.relayout = true;
+                r
+            }
+            PointerEvent::Up { .. } => {
+                let press = cx.state::<TextFieldState>().number_press.take();
+                let mut r = result(true, None);
+                // A click: type in the field, its text all chosen.
+                r.take_focus = matches!(press, Some((_, _, false)));
+                r
+            }
+            _ => EventResult::default(),
+        })
+    }
+
     fn pointer_inner(&self, cx: &mut EventCx<'_>, event: PointerEvent) -> EventResult {
+        if let Some(r) = self.number_pointer(cx, event) {
+            return r;
+        }
         match event {
             PointerEvent::Down { position } => {
                 let now = cx.now();
@@ -886,6 +985,7 @@ fn prim(placeholder: String, text: State<String>, secure: bool, multiline: bool)
         secure,
         multiline,
         deferred: false,
+        number_drag: None,
     }
 }
 
@@ -1067,6 +1167,8 @@ pub struct NumberFormat {
     pub precision: Option<u8>,
     /// The values allowed: a value typed outside is brought back inside.
     pub range: Option<(f64, f64)>,
+    /// Dragging the field sideways changes the value by this much per point (`.draggable(step)`).
+    pub drag: Option<f64>,
 }
 
 impl NumberFormat {
@@ -1075,6 +1177,7 @@ impl NumberFormat {
             style: NumberStyle::Number,
             precision: None,
             range: None,
+            drag: None,
         }
     }
 
@@ -1083,6 +1186,7 @@ impl NumberFormat {
             style: NumberStyle::Percent,
             precision: None,
             range: None,
+            drag: None,
         }
     }
 
@@ -1091,12 +1195,20 @@ impl NumberFormat {
             style: NumberStyle::Integer,
             precision: None,
             range: None,
+            drag: None,
         }
     }
 
     /// Always `digits` after the decimal point.
     pub const fn precision(mut self, digits: u8) -> Self {
         self.precision = Some(digits);
+        self
+    }
+
+    /// The field can be dragged sideways to change the value by `step` per point (Shift: ×10, Alt:
+    /// ×0.1), as the number fields of an inspector; a click without dragging types in it.
+    pub const fn draggable(mut self, step: f64) -> Self {
+        self.drag = Some(step);
         self
     }
 
@@ -1208,6 +1320,12 @@ pub fn value_field(placeholder: String, value: super::Bind<f64>, format: NumberF
             secure: false,
             multiline: false,
             deferred: true,
+            number_drag: format.drag.map(|step| NumberDrag {
+                get: value.get.clone(),
+                set: value.set.clone(),
+                format,
+                step,
+            }),
         },
         Vec::new(),
     )

@@ -419,6 +419,16 @@ typedef enum VekaListStyle {
   VEKA_LIST_STYLE_INSET,
 } VekaListStyle;
 
+// How a column of a `veka_lazy_vgrid` takes its width.
+typedef enum VekaGridItemKind {
+  // Always `min` wide.
+  VEKA_GRID_ITEM_KIND_FIXED,
+  // A share of the width left, between `min` and `max`.
+  VEKA_GRID_ITEM_KIND_FLEXIBLE,
+  // As many columns as fit, each between `min` and `max`.
+  VEKA_GRID_ITEM_KIND_ADAPTIVE,
+} VekaGridItemKind;
+
 // Where the three colors of Abstract Waves come from.
 typedef enum VekaWavesPalette {
   // Drawn from the app's accent color.
@@ -709,6 +719,9 @@ typedef struct VekaNumberFormat {
   bool has_range;
   double min;
   double max;
+  // Dragging the field sideways changes the value by this much per point (a click types in it);
+  // 0: not draggable.
+  double drag_step;
 } VekaNumberFormat;
 
 // `editing` is `true` when a text field begins editing (takes the focus), `false` when it ends.
@@ -917,6 +930,13 @@ typedef struct VekaElement *(*VekaRowFn)(struct VekaContext *cx, size_t index, v
 // Reçoit les identités des lignes à effacer (`count` entiers, valides pendant l'appel).
 typedef void (*VekaDeleteFn)(struct VekaContext *cx, const int64_t *ids, size_t count, void *user);
 
+// A column of a `veka_lazy_vgrid` (`max` ≤ 0: no limit).
+typedef struct VekaGridItem {
+  enum VekaGridItemKind kind;
+  float min;
+  float max;
+} VekaGridItem;
+
 // The finer constants of Abstract Waves (the Flow studio's). The defaults are Veka's look; the values in
 // parentheses are the Flow 6.0 prototype's.
 typedef struct VekaWavesTuning {
@@ -1016,6 +1036,9 @@ typedef void (*VekaCursorFn)(struct VekaContext *cx,
 // `user`. Returns true when it takes the key.
 typedef bool (*VekaKeyFn)(struct VekaContext *cx, const char *key, uint32_t modifiers, void *user);
 
+// A right click in a view, at (`x`, `y`) in the view.
+typedef void (*VekaRightClickFn)(struct VekaContext *cx, float x, float y, void *user);
+
 // A column of `veka_table`. Widths of 0 take the defaults (120 points, from 40 to 1000); the same `min`,
 // `width` and `max` give a fixed width.
 typedef struct VekaTableColumn {
@@ -1025,6 +1048,9 @@ typedef struct VekaTableColumn {
   float max_width;
   // A click on its header sorts the rows with the `compare` function of the table.
   bool sortable;
+  // Above 0, the column stretches: it takes `weight` shares of the width left by the fixed columns
+  // (`min_width` stays its minimum). 0: none (without any weight, the last column stretches).
+  float weight;
 } VekaTableColumn;
 
 // Builds the cell of row `row` in column `column`.
@@ -1733,6 +1759,19 @@ struct VekaElement *veka_drop_hint(struct VekaElement *element,
                                    VekaDropHintFn hint,
                                    void *user);
 
+// Calls `moved(cx, items, count, x, y, user)` each time a drag that the drop destinations of `element` take
+// moves over them (`x`, `y` in the destination), to draw a preview of the drop (an asset placed in a
+// viewport). The items are valid during the call. The drag left, dropped or was cancelled when their
+// `targeted` callback gets `false`. Put it after `veka_drop_destination`.
+struct VekaElement *veka_on_drop_move(struct VekaElement *element,
+                                      VekaDropFn moved,
+                                      void *user);
+
+// Cancels the drag in progress started in a window of the app, as Escape does: nothing is dropped and the
+// destination under the pointer gets `targeted` false. Call it from a callback (a drop move, a key); it
+// takes effect at the end of the current event.
+void veka_drag_cancel(void);
+
 // The views inside `element` take no clicks, keys, focus, drops or shortcuts, and are drawn lighter
 // (`true`). Their tooltips still show.
 struct VekaElement *veka_disabled(struct VekaElement *element, bool disabled);
@@ -2247,6 +2286,16 @@ struct VekaElement *veka_on_delete(struct VekaElement *element,
                                    VekaDeleteFn callback,
                                    void *user);
 
+// A lazy vertical grid: the `count` elements (views or `veka_for_each`, consumed) fill rows of the
+// `column_count` columns; in a `veka_scroll_view`, only the rows near the visible part are built.
+// `spacing` is between rows, `column_spacing` between columns.
+struct VekaElement *veka_lazy_vgrid(const struct VekaGridItem *columns,
+                                    size_t column_count,
+                                    float spacing,
+                                    float column_spacing,
+                                    struct VekaElement *const *items,
+                                    size_t count);
+
 // Abstract Waves with Veka's settings: amplitude 2, waves of 81 points, refraction 26.7, dispersion 8,
 // the Veka palette, always colored, interactive, corners of 16 (the Flow 6.0 prototype had amplitude 0.65,
 // refraction 26, dispersion 1.9 and the `VekaWavesTuning` values in parentheses).
@@ -2347,6 +2396,13 @@ const char *veka_key_label(const char *key,
 // A field that records a shortcut into `shortcut`, a text state (`"ctrl+shift+s"`, `""`: none): a click,
 // then the keys (with Ctrl, ⌘ or Alt, or F1 to F24); Escape gives up, Backspace clears.
 struct VekaElement *veka_shortcut_recorder(struct VekaState *shortcut);
+
+// Calls `f(cx, x, y, user)` on a right click in `element`, before the context menu around it opens: a
+// viewport selects the object under the pointer, and the menu shows for it. Put it inside
+// `veka_context_menu`: `veka_context_menu(veka_on_right_click(viewport, f, user), items, n)`.
+struct VekaElement *veka_on_right_click(struct VekaElement *element,
+                                        VekaRightClickFn f,
+                                        void *user);
 
 // Des panneaux côte à côte, séparés par des poignées que l'on glisse. Les `count` éléments sont
 // consommés. `.frame(minWidth:…)` (par `veka_modifier`) règle chaque panneau.

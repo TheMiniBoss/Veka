@@ -67,16 +67,25 @@ impl Primitive for ButtonPrim {
 
     fn paint(&self, cx: &mut PaintCx<'_>, rect: Rect) {
         let st = *cx.state::<ButtonState>();
-        let base = cx.env().resolve(&cx.env().accent);
+        let env = cx.env();
+        let state = control_state(env.disabled, st.pressed, st.hovered, false);
+        // A theme may give the accent's token a color per state (`ButtonAccent.Hovered`…).
+        let themed = match &env.accent {
+            veka_colora::Paint::Token(t, _) => env.state_color(t, state),
+            _ => None,
+        };
+        let base = env.resolve(&env.accent);
         let dark = match (st.pressed, st.hovered) {
             (true, _) => 0.25,
             (false, true) => 0.1,
             _ => 0.0,
         };
-        let paint = if dark > 0.0 {
-            base.map_colors(|c| c.mix(veka_foundation::Color::Black.with_alpha(c.a), dark))
-        } else {
-            base
+        let paint = match themed {
+            Some(c) => veka_colora::Paint::Solid(c),
+            None if dark > 0.0 => {
+                base.map_colors(|c| c.mix(veka_foundation::Color::Black.with_alpha(c.a), dark))
+            }
+            None => base,
         };
         cx.list().fill(Shape::Capsule, rect, paint);
         cx.paint_children();
@@ -122,5 +131,26 @@ impl Primitive for ButtonPrim {
             reveal: false,
             ..Default::default()
         }
+    }
+}
+
+/// The state a control paints: disabled, then pressed, hovered, focused.
+pub(crate) fn control_state(
+    disabled: bool,
+    pressed: bool,
+    hovered: bool,
+    focused: bool,
+) -> veka_colora::ControlState {
+    use veka_colora::ControlState as S;
+    if disabled {
+        S::Disabled
+    } else if pressed {
+        S::Pressed
+    } else if hovered {
+        S::Hovered
+    } else if focused {
+        S::Focused
+    } else {
+        S::Normal
     }
 }

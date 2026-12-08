@@ -69,7 +69,14 @@ Tout arrive en même temps en Rust, en `.vk` (mêmes noms qu'en SwiftUI) et en C
   échantillon survolé de `Chart` avec infobulle (#14), composantes de couleur en ligne et aperçu de l'alpha en
   deux moitiés (#11).
 - PR 4 : grille paresseuse `LazyVGrid` (#3), thème par états (#10), `.draggable` sur le champ nombre (glisser
-  change la valeur, cliquer pour taper ; en plus du champ SwiftUI) (#4). La version 0.7.0 vient avec la PR 4.
+  change la valeur, cliquer pour taper ; en plus du champ SwiftUI) (#4). La version 0.8.0 vient avec la PR 4.
+
+## 6 ter. Ajouts de l'audit KrampusEngine n° 8 (dans la PR 4)
+
+- #2 : poids des colonnes de `Table` (le Profiler, l'Input Mapping, les Raccourcis).
+- #19 : annuler un glisser en cours avec Échap, ou par l'app (aperçu d'un asset glissé dans le Viewport).
+- #8 : lire l'asset glissé à chaque déplacement, pour dessiner l'aperçu de pose.
+- #16 : clic droit du Viewport qui sélectionne l'acteur sous le curseur avant d'ouvrir le menu.
 
 ## 7. Construit
 
@@ -155,3 +162,38 @@ Tout arrive en même temps en Rust, en `.vk` (mêmes noms qu'en SwiftUI) et en C
   pastille (pour un inspecteur) ; la pastille montre la couleur opaque à gauche et avec son alpha sur le damier
   à droite. `.vk` `ColorPicker(…, inline: true)`, C `veka_color_picker_inline`.
 - Exemple `inspecteur` en Rust, `.vk` et C : le même dessin en Rust et en `.vk` (testé).
+
+### PR 4, grille, thème par états, champ nombre glissable
+
+- `LazyVGrid(colonnes, cases)` comme celle de SwiftUI : `GridItem::fixed(w)`, `GridItem::flexible()` (et
+  `flexible_range`), `GridItem::adaptive(min)` (autant de colonnes que la place permet). Seules les lignes
+  proches de la vue qui défile sont construites ; la grille suit la largeur. `.spacing` (entre les lignes),
+  `.column_spacing`, `.alignment`. `grid_column_widths` donne les largeurs. `.vk` :
+  `LazyVGrid(adaptive: 80) { ForEach(…) { … } }` ou `LazyVGrid(columns: [120, .flexible, .flexible])` ;
+  C : `veka_lazy_vgrid(colonnes, n, spacing, column_spacing, items, count)` avec `VekaGridItem`.
+- Thème par états (#10) : un thème donne à un jeton de contrôle une couleur par état, avec le suffixe
+  `.Hovered`, `.Pressed`, `.Focused` ou `.Disabled` (`ButtonAccent.Hovered: #FF0000` en `.vk`,
+  `Theme::state_color(Token::ButtonAccent, ControlState::Hovered, clair, sombre)` en Rust,
+  `veka_theme_set_color(t, "ButtonAccent.Hovered", …)` en C). Le jeton suit la chaîne des jetons de contrôle
+  (`ButtonAccent` → `ThemeAccent` → `Tint`) tant que le thème ne fixe pas le jeton lui-même ; sans couleur
+  d'état, le contrôle garde son ombrage. Boutons, interrupteurs, curseurs et champs de texte.
+- Champ nombre glissable (#4) : `NumberFormat::…draggable(pas)` : glisser sur le champ sur le côté change la
+  valeur de `pas` par point (Maj : ×10, Alt : ×0,1), dans la plage et à la précision du format ; un clic sans
+  glisser donne le focus pour taper ; le curseur est ↔. `.vk` `TextField("X", value: $x, dragStep: 0.1)`,
+  C `format.drag_step`.
+- Poids des colonnes (#2 du 8e audit) : `TableColumn::weight(w)` étire la colonne ; les colonnes étirées se
+  partagent la largeur que laissent les colonnes fixes selon leur poids, chacune au moins à son minimum
+  (`width_range`, 40 par défaut). Tirer le bord d'une colonne étirée change son poids. Sans aucun poids, la
+  dernière colonne s'étire comme avant. `table_column_widths` donne les largeurs. `.vk`
+  `TableColumn("Nom", value: .nom).weight(2)`, C `VekaTableColumn.weight` (0 : aucun).
+- Annuler un glisser (#19) : Échap arrête le glisser en cours avant toute autre chose ; rien n'est déposé et
+  la destination sous le pointeur reçoit `targeted(false)`. L'app le fait aussi avec `cancel_drag()` (depuis
+  une action ou un rappel, effet à la fin de l'événement), `Surface::cancel_drag()` ; `Surface::is_dragging()`.
+  `.vk` `cancelDrag()`, C `veka_drag_cancel()`.
+- Lire le contenu glissé (#8) : `.on_drop_move(|items, lieu| …)` après `.drop_destination`, appelé à chaque
+  déplacement d'un glisser que la destination prend, avec les éléments (sorte et octets) et le lieu dans la
+  vue, comme `dropUpdated` du `DropDelegate` de SwiftUI. `.vk` `.onDropMove { items, location in … }`, C
+  `veka_on_drop_move(el, f, user)` (même rappel que le dépôt).
+- Clic droit qui sélectionne (#16) : `.on_right_click(|lieu| …)` à l'intérieur de `.context_menu` est appelé
+  au clic droit, avant que le menu s'ouvre ; le menu se construit ensuite avec la sélection à jour.
+  `.vk` `.onRightClick { location in … }`, C `veka_on_right_click(el, f, user)`.

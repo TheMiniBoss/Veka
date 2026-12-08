@@ -18,6 +18,9 @@ pub struct VekaTableColumn {
     pub max_width: f32,
     /// A click on its header sorts the rows with the `compare` function of the table.
     pub sortable: bool,
+    /// Above 0, the column stretches: it takes `weight` shares of the width left by the fixed columns
+    /// (`min_width` stays its minimum). 0: none (without any weight, the last column stretches).
+    pub weight: f32,
 }
 
 /// Builds the cell of row `row` in column `column`.
@@ -87,6 +90,9 @@ pub unsafe extern "C" fn veka_table(
                 } else {
                     col.width_range(min, width, max)
                 };
+            }
+            if spec.weight > 0.0 {
+                col = col.weight(spec.weight);
             }
             if spec.sortable
                 && let Some(compare) = compare

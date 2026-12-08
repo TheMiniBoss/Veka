@@ -383,3 +383,46 @@ pub unsafe extern "C" fn veka_drop_hint(
         })))
     })
 }
+
+/// Calls `moved(cx, items, count, x, y, user)` each time a drag that the drop destinations of `element` take
+/// moves over them (`x`, `y` in the destination), to draw a preview of the drop (an asset placed in a
+/// viewport). The items are valid during the call. The drag left, dropped or was cancelled when their
+/// `targeted` callback gets `false`. Put it after `veka_drop_destination`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_on_drop_move(
+    element: *mut VekaElement,
+    moved: VekaDropFn,
+    user: *mut c_void,
+) -> *mut VekaElement {
+    guard(std::ptr::null_mut(), || {
+        // SAFETY: contract of the API.
+        let e = unsafe { take(element) }?;
+        let moved = moved.ok_or("veka_on_drop_move : fonction NULL")?;
+        let user = user as usize;
+        Ok(boxed(e.on_drop_move(move |items, at| {
+            let kinds: Vec<CString> = items
+                .iter()
+                .map(|i| CString::new(i.kind.as_bytes()).unwrap_or_default())
+                .collect();
+            let c: Vec<VekaDragItem> = items
+                .iter()
+                .zip(&kinds)
+                .map(|(i, k)| VekaDragItem {
+                    kind: k.as_ptr(),
+                    data: i.data.as_ptr(),
+                    len: i.data.len(),
+                })
+                .collect();
+            // SAFETY: function and `user` given by the C, valid while the view exists.
+            unsafe { moved(context(), c.as_ptr(), c.len(), at.x, at.y, user as *mut c_void) };
+        })))
+    })
+}
+
+/// Cancels the drag in progress started in a window of the app, as Escape does: nothing is dropped and the
+/// destination under the pointer gets `targeted` false. Call it from a callback (a drop move, a key); it
+/// takes effect at the end of the current event.
+#[unsafe(no_mangle)]
+pub extern "C" fn veka_drag_cancel() {
+    veka_ui::views::cancel_drag();
+}

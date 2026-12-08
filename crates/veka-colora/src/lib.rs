@@ -17,7 +17,7 @@ pub use space::{
     ColorSpace, OkLch, Oklab, from_space, lerp_in_space, linear_to_oklab, mix, oklab_to_linear, to_space,
 };
 pub use theme::{
-    ColorAdjust, ColorMatrix, Palette, Theme, ThemeColor, UNKNOWN, control_target, control_tokens,
-    default_color, default_tokens,
+    ColorAdjust, ColorMatrix, ControlState, Palette, Theme, ThemeColor, UNKNOWN, control_target,
+    control_tokens, default_color, default_tokens,
 };
 pub use veka_foundation::{Color, ColorScheme};

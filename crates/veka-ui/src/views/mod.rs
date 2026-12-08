@@ -9,7 +9,7 @@ mod chart;
 mod code;
 mod color_picker;
 mod controls;
-mod drag;
+pub(crate) mod drag;
 mod effects;
 mod gestures;
 mod host;
@@ -49,7 +49,8 @@ pub use controls::{
 };
 pub use drag::{
     DragItem, DraggablePrim, DropAccepts, DropAcceptsPrim, DropDestinationPrim, DropEvent, DropHint,
-    DropHintFn, DropHintPrim, FILE_KIND, HELP_DELAY, HelpContent, HelpPrim, Payload, TEXT_KIND, help_rect,
+    DropHintFn, DropHintPrim, DropMoveFn, DropMovePrim, FILE_KIND, HELP_DELAY, HelpContent, HelpPrim,
+    Payload, TEXT_KIND, cancel_drag, help_rect,
 };
 pub use effects::{BackdropBlur, CompositingGroup, Glass, GlassGroup, GlassPrim, LiquidDistortion};
 pub use gestures::{
@@ -63,7 +64,10 @@ pub(crate) use keyboard::handled as key_handled;
 pub use keyboard::{
     FocusBinding, Focusable, KeyPress, KeyPressPrim, KeyPressResult, KeyboardShortcut, paint_focus_ring,
 };
-pub use lazy::{ForEach, IntoRows, LazyRows, LazyStack, LazyState, lazy_stack};
+pub use lazy::{
+    ForEach, GridItem, IntoRows, LazyGrid, LazyRows, LazyStack, LazyState, LazyVGrid, LazyVGridView,
+    grid_column_widths, lazy_stack,
+};
 pub use list::{
     IntoListPart, ListEnv, ListPart, ListPrim, ListRowPrim, ListSelection, ListState, ListStyle, OnDelete,
     OnMove, Section, SectionRows, list, list_parts_from_children,
@@ -73,7 +77,7 @@ pub use material::{
 };
 pub use menu::{
     ContextMenuPrim, ContextMenuState, ContextMenuTarget, ContextOpened, ContextRequest, Menu,
-    MenuButtonPrim, SubmenuPrim, TabItemPrim, TabView, tab_parts, tab_view_element,
+    MenuButtonPrim, RightClickPrim, SubmenuPrim, TabItemPrim, TabView, tab_parts, tab_view_element,
 };
 pub use modifiers::{
     Background, DISABLED_OPACITY, DisabledPrim, EnvModifier, Length, PreferredColorScheme, TapGesture,
@@ -90,7 +94,7 @@ pub use scroll::{
 pub(crate) use scroll::{has_scroll_requests, reveal_offset, take_scroll_requests};
 pub use shape::ShapePrim;
 pub use split::{HSplitView, SPLIT_HANDLE, SplitState, SplitViewPrim, VSplitView, split_view};
-pub use table::{Table, TableColumn, TableSort, TableView};
+pub use table::{ColumnSize, Table, TableColumn, TableSort, TableView, table_column_widths};
 pub use text::{TextPrim, TextState};
 pub use text_field::{
     CursorHandler, CursorInfo, EditingHandler, EditorFrame, FieldEnv, FieldValue, NumberFormat, NumberStyle,
