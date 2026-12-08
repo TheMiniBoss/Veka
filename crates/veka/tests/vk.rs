@@ -1224,7 +1224,11 @@ fn essai_editeur(mut s: Surface) -> Vec<String> {
     press(&mut s, "down", h);
     press(&mut s, "move", Point::new(h.x + 20.0, h.y + 10.0));
     press(&mut s, "up", Point::new(h.x + 20.0, h.y + 10.0));
-    assert!(s.texts().iter().any(|t| t.contains("#1  60, 170")), "{:?}", s.texts());
+    assert!(
+        s.texts().iter().any(|t| t.contains("#1  60, 170")),
+        "{:?}",
+        s.texts()
+    );
     // A point from the palette, dropped on the grid.
     let src = s.rects_of("draggable")[0].center();
     let to = Point::new(canvas.x() + 200.0, canvas.y() + 250.0);
@@ -1232,7 +1236,11 @@ fn essai_editeur(mut s: Surface) -> Vec<String> {
     press(&mut s, "move", Point::new(src.x + 10.0, src.y));
     press(&mut s, "move", to);
     press(&mut s, "up", to);
-    assert!(s.texts().iter().any(|t| t.contains("#5  200, 250")), "{:?}", s.texts());
+    assert!(
+        s.texts().iter().any(|t| t.contains("#5  200, 250")),
+        "{:?}",
+        s.texts()
+    );
     assert!(fills(&mut s) > avant);
     // A file from another app.
     assert!(s.external_drag(veka::ui::ExternalDrag::Dropped {
@@ -1240,7 +1248,11 @@ fn essai_editeur(mut s: Surface) -> Vec<String> {
         payload: veka::ui::views::Payload::files(["/tmp/courbe.txt"]),
     }));
     s.frame();
-    assert!(s.texts().iter().any(|t| t == "Dropped: /tmp/courbe.txt"), "{:?}", s.texts());
+    assert!(
+        s.texts().iter().any(|t| t == "Dropped: /tmp/courbe.txt"),
+        "{:?}",
+        s.texts()
+    );
     // The first row goes after the last.
     let rows = s.rects_of("ListRow");
     let (a, z) = (rows[0].center(), rows[rows.len() - 1]);

@@ -1777,7 +1777,10 @@ mod glisser_deposer_en_c {
         for i in items {
             let kind = unsafe { CStr::from_ptr(i.kind) }.to_str().unwrap();
             let data = unsafe { std::slice::from_raw_parts(i.data, i.len) };
-            log(format!("drop {kind} {} at {x} {y}", String::from_utf8_lossy(data)));
+            log(format!(
+                "drop {kind} {} at {x} {y}",
+                String::from_utf8_lossy(data)
+            ));
         }
     }
 

@@ -57,10 +57,18 @@ fn glisser_une_vue_sur_une_destination() {
     ev(&mut s, "down", src.x, src.y);
     ev(&mut s, "move", src.x + 10.0, src.y);
     // The dragged view follows in transparency.
-    assert!(s.frame().commands.iter().any(|c| matches!(c, DrawCommand::PushLayer { opacity } if *opacity < 1.0)));
+    assert!(
+        s.frame()
+            .commands
+            .iter()
+            .any(|c| matches!(c, DrawCommand::PushLayer { opacity } if *opacity < 1.0))
+    );
     ev(&mut s, "move", dst.x() + 10.0, dst.y() + 20.0);
     ev(&mut s, "up", dst.x() + 10.0, dst.y() + 20.0);
-    assert_eq!(*l.borrow(), ["targeted true", "targeted false", "drop hello at 10 20"]);
+    assert_eq!(
+        *l.borrow(),
+        ["targeted true", "targeted false", "drop hello at 10 20"]
+    );
 }
 
 #[test]
@@ -105,7 +113,10 @@ fn un_fichier_depose_depuis_une_autre_app() {
         payload: payload.clone()
     }));
     assert!(s.external_drag(ExternalDrag::Dropped { position: p, payload }));
-    assert_eq!(*l.borrow(), ["targeted true", "targeted false", "drop /tmp/a.png at 5 6"]);
+    assert_eq!(
+        *l.borrow(),
+        ["targeted true", "targeted false", "drop /tmp/a.png at 5 6"]
+    );
 }
 
 #[test]
@@ -113,9 +124,12 @@ fn deplacer_une_ligne_de_liste() {
     let moves = log();
     let m = moves.clone();
     let mut s = surface(
-        List![ForEach(vec![1i64, 2, 3], |&i| Text(format!("Ligne {i}")).id(i))].on_move(move |keys, target, after| {
-            m.borrow_mut().push(format!("{keys:?} -> {target:?} after {after}"));
-        }),
+        List![ForEach(vec![1i64, 2, 3], |&i| Text(format!("Ligne {i}")).id(i))].on_move(
+            move |keys, target, after| {
+                m.borrow_mut()
+                    .push(format!("{keys:?} -> {target:?} after {after}"));
+            },
+        ),
     );
     let rows = s.rects_of("ListRow");
     let (a, c) = (rows[0].center(), rows[2]);
@@ -123,7 +137,13 @@ fn deplacer_une_ligne_de_liste() {
     ev(&mut s, "move", a.x, a.y + 10.0);
     ev(&mut s, "move", a.x, c.max_y() - 3.0);
     // The place where it goes shows.
-    assert!(s.frame().commands.iter().any(|c| matches!(c, DrawCommand::FillShape { shape: Shape::Capsule, .. })));
+    assert!(s.frame().commands.iter().any(|c| matches!(
+        c,
+        DrawCommand::FillShape {
+            shape: Shape::Capsule,
+            ..
+        }
+    )));
     ev(&mut s, "up", a.x, c.max_y() - 3.0);
     assert_eq!(*moves.borrow(), ["[Int(1)] -> Int(3) after true"]);
 }

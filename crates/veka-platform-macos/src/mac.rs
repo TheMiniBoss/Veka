@@ -19,10 +19,11 @@ use objc2_app_kit::{
     NSAppearance, NSAppearanceCustomization, NSAppearanceNameAqua, NSAppearanceNameDarkAqua, NSApplication,
     NSApplicationActivationPolicy, NSApplicationDelegate, NSApplicationTerminateReply, NSBackingStoreType,
     NSColor, NSColorSpace, NSDragOperation, NSDraggingContext, NSDraggingDestination, NSDraggingInfo,
-    NSDraggingItem, NSDraggingSession, NSDraggingSource, NSEvent, NSEventModifierFlags, NSEventPhase, NSEventType, NSMenu, NSMenuItem,
-    NSPasteboard, NSPasteboardTypeFileURL, NSPasteboardTypeString, NSPasteboardWriting, NSResponder, NSRunningApplication,
-    NSSystemColorsDidChangeNotification, NSTextInputClient, NSTrackingArea, NSTrackingAreaOptions, NSView,
-    NSWindow, NSWindowButton, NSWindowDelegate, NSWindowStyleMask, NSWindowTitleVisibility, NSWorkspace,
+    NSDraggingItem, NSDraggingSession, NSDraggingSource, NSEvent, NSEventModifierFlags, NSEventPhase,
+    NSEventType, NSMenu, NSMenuItem, NSPasteboard, NSPasteboardTypeFileURL, NSPasteboardTypeString,
+    NSPasteboardWriting, NSResponder, NSRunningApplication, NSSystemColorsDidChangeNotification,
+    NSTextInputClient, NSTrackingArea, NSTrackingAreaOptions, NSView, NSWindow, NSWindowButton,
+    NSWindowDelegate, NSWindowStyleMask, NSWindowTitleVisibility, NSWorkspace,
     NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification,
 };
 use objc2_foundation::{
@@ -35,9 +36,9 @@ use raw_window_handle::{
     WindowHandle,
 };
 use veka_platform::{
-    Appearance, Chrome, Color, ColorScheme, DragData, Ime, Instant, Key, Modifiers, MouseButton, Platform, PlatformApp,
-    PlatformContext, PlatformError, PlatformEvent, PlatformWindow, Point, Rect, RegionKind, Result,
-    ScrollPhase, Size, Vector, WindowAction, WindowDesc, WindowId, WindowInfo, WindowRegion,
+    Appearance, Chrome, Color, ColorScheme, DragData, Ime, Instant, Key, Modifiers, MouseButton, Platform,
+    PlatformApp, PlatformContext, PlatformError, PlatformEvent, PlatformWindow, Point, Rect, RegionKind,
+    Result, ScrollPhase, Size, Vector, WindowAction, WindowDesc, WindowId, WindowInfo, WindowRegion,
 };
 
 /// Une ligne de molette, en points.
@@ -602,9 +603,9 @@ impl VekaView {
         for item in items {
             let writer: Retained<ProtocolObject<dyn NSPasteboardWriting>> = match item {
                 DragData::Text(t) => ProtocolObject::from_retained(NSString::from_str(t)),
-                DragData::File(path) => ProtocolObject::from_retained(NSURL::fileURLWithPath(&NSString::from_str(
-                    &path.to_string_lossy(),
-                ))),
+                DragData::File(path) => ProtocolObject::from_retained(NSURL::fileURLWithPath(
+                    &NSString::from_str(&path.to_string_lossy()),
+                )),
             };
             let d = NSDraggingItem::initWithPasteboardWriter(NSDraggingItem::alloc(), &writer);
             // SAFETY: no image: the system shows its own.

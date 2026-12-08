@@ -28,18 +28,31 @@ fn dessin(ctx: &mut GraphicsContext<'_>, size: Size, points: &[Pt], zoom: f32, c
     let pas = 40.0 * zoom;
     let mut x = 0.0;
     while x <= size.width {
-        ctx.stroke(Path::line(Point::new(x, 0.0), Point::new(x, size.height)), Token::Separator, 1.0);
+        ctx.stroke(
+            Path::line(Point::new(x, 0.0), Point::new(x, size.height)),
+            Token::Separator,
+            1.0,
+        );
         x += pas;
     }
     let mut y = 0.0;
     while y <= size.height {
-        ctx.stroke(Path::line(Point::new(0.0, y), Point::new(size.width, y)), Token::Separator, 1.0);
+        ctx.stroke(
+            Path::line(Point::new(0.0, y), Point::new(size.width, y)),
+            Token::Separator,
+            1.0,
+        );
         y += pas;
     }
     let n = points.len();
     let tirets = StrokeStyle::new(1.0).dash([3.0, 3.0], 0.0);
     for i in 0..n.saturating_sub(1) {
-        let (a, b, c, d) = (points[i.saturating_sub(1)], points[i], points[i + 1], points[(i + 2).min(n - 1)]);
+        let (a, b, c, d) = (
+            points[i.saturating_sub(1)],
+            points[i],
+            points[i + 1],
+            points[(i + 2).min(n - 1)],
+        );
         let (c1, c2) = controls(a, b, c, d);
         let (pb, pc, c1, c2) = (z(Point::new(b.x, b.y)), z(Point::new(c.x, c.y)), z(c1), z(c2));
         let mut courbe = Path::new();
@@ -52,7 +65,11 @@ fn dessin(ctx: &mut GraphicsContext<'_>, size: Size, points: &[Pt], zoom: f32, c
     }
     for p in points {
         let at = z(Point::new(p.x, p.y));
-        let couleur = if Some(p.id) == choisi { Token::Orange } else { Token::Blue };
+        let couleur = if Some(p.id) == choisi {
+            Token::Orange
+        } else {
+            Token::Blue
+        };
         ctx.fill(Path::circle(at, 7.0), couleur);
         ctx.stroke(Path::circle(at, 7.0), Color::White, 2.0);
     }
@@ -60,10 +77,26 @@ fn dessin(ctx: &mut GraphicsContext<'_>, size: Size, points: &[Pt], zoom: f32, c
 
 pub fn vue() -> impl View {
     let points = State::new(vec![
-        Pt { id: 1, x: 40.0, y: 160.0 },
-        Pt { id: 2, x: 140.0, y: 60.0 },
-        Pt { id: 3, x: 260.0, y: 180.0 },
-        Pt { id: 4, x: 360.0, y: 80.0 },
+        Pt {
+            id: 1,
+            x: 40.0,
+            y: 160.0,
+        },
+        Pt {
+            id: 2,
+            x: 140.0,
+            y: 60.0,
+        },
+        Pt {
+            id: 3,
+            x: 260.0,
+            y: 180.0,
+        },
+        Pt {
+            id: 4,
+            x: 360.0,
+            y: 80.0,
+        },
     ]);
     let prochain = State::new(5i64);
     let choisi = State::new(None::<i64>);
@@ -110,8 +143,15 @@ pub fn vue() -> impl View {
 
     let (z, sel) = (zoom.get(), choisi.get());
     let grille = Canvas(move |ctx, size| points.with(|v| dessin(ctx, size, v, z, sel)))
-        .frame_flex(Flex::new().min(320).max(f32::INFINITY), Flex::new().min(320).max(f32::INFINITY))
-        .background(if cible.get() { Token::Selection } else { Token::Fill })
+        .frame_flex(
+            Flex::new().min(320).max(f32::INFINITY),
+            Flex::new().min(320).max(f32::INFINITY),
+        )
+        .background(if cible.get() {
+            Token::Selection
+        } else {
+            Token::Fill
+        })
         .gesture(
             DragGesture::new()
                 .minimum_distance(0.0)
@@ -155,7 +195,13 @@ pub fn vue() -> impl View {
                 if &*first.kind == KIND_POINT {
                     let z = zoom.get();
                     let id = prochain.get();
-                    points.update(|v| v.push(Pt { id, x: at.x / z, y: at.y / z }));
+                    points.update(|v| {
+                        v.push(Pt {
+                            id,
+                            x: at.x / z,
+                            y: at.y / z,
+                        })
+                    });
                     prochain.set(id + 1);
                 } else {
                     message.set(format!("Dropped: {}", first.as_text().unwrap_or("?")));

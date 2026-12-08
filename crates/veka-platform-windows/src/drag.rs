@@ -10,8 +10,12 @@ use veka_platform::{DragData, PlatformEvent, Point, WindowId};
 use windows::Win32::Foundation::{
     DRAGDROP_S_CANCEL, DRAGDROP_S_DROP, DRAGDROP_S_USEDEFAULTCURSORS, GlobalFree, HGLOBAL, HWND, POINTL, S_OK,
 };
-use windows::Win32::System::Com::{DVASPECT_CONTENT, FORMATETC, IDataObject, STGMEDIUM, STGMEDIUM_0, TYMED_HGLOBAL};
-use windows::Win32::System::Memory::{GMEM_MOVEABLE, GMEM_ZEROINIT, GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock};
+use windows::Win32::System::Com::{
+    DVASPECT_CONTENT, FORMATETC, IDataObject, STGMEDIUM, STGMEDIUM_0, TYMED_HGLOBAL,
+};
+use windows::Win32::System::Memory::{
+    GMEM_MOVEABLE, GMEM_ZEROINIT, GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock,
+};
 use windows::Win32::System::Ole::{
     CF_HDROP, CF_UNICODETEXT, CLIPBOARD_FORMAT, DROPEFFECT, DROPEFFECT_COPY, DROPEFFECT_NONE, DoDragDrop,
     IDropSource, IDropSource_Impl, IDropTarget, IDropTarget_Impl, RegisterDragDrop, ReleaseStgMedium,
@@ -86,14 +90,22 @@ impl IDropTarget_Impl for DropTarget_Impl {
         Ok(())
     }
 
-    fn DragOver(&self, _keys: MODIFIERKEYS_FLAGS, pt: &POINTL, effect: *mut DROPEFFECT) -> windows::core::Result<()> {
+    fn DragOver(
+        &self,
+        _keys: MODIFIERKEYS_FLAGS,
+        pt: &POINTL,
+        effect: *mut DROPEFFECT,
+    ) -> windows::core::Result<()> {
         self.over(pt, effect);
         Ok(())
     }
 
     fn DragLeave(&self) -> windows::core::Result<()> {
         self.items.borrow_mut().clear();
-        self.send(PlatformEvent::DragLeft { window: self.window }, std::ptr::null_mut());
+        self.send(
+            PlatformEvent::DragLeft { window: self.window },
+            std::ptr::null_mut(),
+        );
         Ok(())
     }
 
@@ -152,7 +164,9 @@ fn read(data: &IDataObject) -> Vec<DragData> {
                 let len = DragQueryFileW(hdrop, i, None) as usize;
                 let mut buf = vec![0u16; len + 1];
                 DragQueryFileW(hdrop, i, Some(&mut buf));
-                out.push(DragData::File(PathBuf::from(String::from_utf16_lossy(&buf[..len]))));
+                out.push(DragData::File(PathBuf::from(String::from_utf16_lossy(
+                    &buf[..len],
+                ))));
             }
             ReleaseStgMedium(&mut m);
         }

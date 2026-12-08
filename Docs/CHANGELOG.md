@@ -2,6 +2,16 @@
 
 Le plus récent en premier.
 
+## 0.3.0: Drag and drop, tooltips and the curve editor (step 13)
+- `.draggable(payload)` and `.dropDestination(for:isTargeted:)` (Rust `draggable`, `drop_destination`,
+  `drop_destination_targeted`): items with a kind and bytes; the dragged view follows the pointer.
+- Drag and drop with other apps, both ways, for text and files: OLE on Windows, AppKit on macOS; host mode
+  with `veka_host_external_drag` and `veka_host_take_drag`.
+- `.onMove { ids, target, after in … }`: rows of a `List` are dragged to another place.
+- `.help("…")` tooltips after a short rest of the pointer.
+- `.vk`: `.flatMap { … }` on arrays. C: `veka_draggable`, `veka_drop_destination`, `veka_help`, `veka_on_move`.
+- Example `editeur_courbes` in Rust, `.vk` and C. Step 13 complete. `Docs/VEKA_ETAPE13.md`.
+
 ## Gestures (step 13, PR 2)
 - `DragGesture` (location, translation, velocity, predicted end), `SpatialTapGesture` (location, double click),
   `MagnifyGesture` (trackpad pinch on macOS, ⌃ + wheel on Windows), with `.gesture`, `.highPriorityGesture` and

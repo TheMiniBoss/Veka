@@ -69,7 +69,11 @@ impl Surface {
         out
     }
 
-    fn event_cx<R>(&mut self, id: NodeId, f: impl FnOnce(&dyn crate::primitive::Primitive, &mut EventCx<'_>) -> R) -> R {
+    fn event_cx<R>(
+        &mut self,
+        id: NodeId,
+        f: impl FnOnce(&dyn crate::primitive::Primitive, &mut EventCx<'_>) -> R,
+    ) -> R {
         let focused = self.tree.focused == Some(id);
         let node = &mut self.tree.nodes[id];
         let prim = node.prim.clone();
@@ -93,7 +97,13 @@ impl Surface {
             .find(|&id| self.event_cx(id, |prim, cx| prim.accepts_drop(cx, payload)))
     }
 
-    fn send_drop(&mut self, id: NodeId, event: DropEvent, payload: &Payload, actions: &mut Vec<crate::Action>) {
+    fn send_drop(
+        &mut self,
+        id: NodeId,
+        event: DropEvent,
+        payload: &Payload,
+        actions: &mut Vec<crate::Action>,
+    ) {
         if !self.tree.nodes.contains_key(id) {
             return;
         }
@@ -311,7 +321,12 @@ impl Surface {
         let (Some(node), true, Some(p)) = (self.help.node, self.help.shown, self.pointer) else {
             return;
         };
-        let Some(help) = self.tree.nodes.get(node).and_then(|_| downcast::<HelpPrim>(&self.tree, node)) else {
+        let Some(help) = self
+            .tree
+            .nodes
+            .get(node)
+            .and_then(|_| downcast::<HelpPrim>(&self.tree, node))
+        else {
             return;
         };
         let text = help.text.clone();

@@ -895,9 +895,9 @@ impl Surface {
             InputEvent::PointerMoved { .. } | InputEvent::PointerLeft | InputEvent::PointerUp { .. } => {
                 self.update_help(false)
             }
-            InputEvent::PointerDown { .. } | InputEvent::Key { pressed: true, .. } | InputEvent::Scroll { .. } => {
-                self.update_help(true)
-            }
+            InputEvent::PointerDown { .. }
+            | InputEvent::Key { pressed: true, .. }
+            | InputEvent::Scroll { .. } => self.update_help(true),
             _ => {}
         }
         // Les actions tournent quand plus rien n'est emprunté : elles peuvent modifier l'état.

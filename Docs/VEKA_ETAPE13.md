@@ -1,7 +1,7 @@
 # Step 13: Canvas, gestures, drag and drop, tooltips
 
 Status: **approved** (all recommended choices). Three PRs: (1) Canvas and Path, (2) gestures, (3) drag and drop
-and tooltips, with the `editeur_courbes` example. PR 1 and PR 2 done.
+and tooltips, with the `editeur_courbes` example. All three done (version 0.3.0).
 
 Choices: lyon tessellation for paths, no Chart view (a Canvas draws charts), external drag and drop (files and
 text, both ways), a C API with callbacks and a context.
@@ -153,3 +153,38 @@ phase }`, a geometry `{ x, y, width, height }`.
 - `.onScrollWheel` takes the wheel unless a `ScrollView` inside it took it first.
 - The pinch comes from the trackpad on macOS (`magnifyWithEvent:`) and from ⌃ + wheel on Windows (a precision
   touchpad sends its pinch so); in host mode, `VEKA_HOST_EVENT_KIND_MAGNIFY`.
+
+## 3. Drag and drop, tooltips (PR 3)
+
+```swift
+Text("● Point")
+    .draggable("point", kind: "veka/point")
+    .help("Drag onto the grid to add a point")
+Canvas { ctx, size in … }
+    .dropDestination(for: ["veka/point", "text", "file"], isTargeted: $cible) { items, location in … }
+List { ForEach(points) { p in Text("#\(p.id)").id(p.id) } }
+    .onMove { ids, target, after in … }
+```
+
+- An item has a **kind** (free text, as `veka/point`) and bytes. `"text"` (UTF-8) and `"file"` (a path) are
+  understood by the system and go to and come from other apps.
+- `.draggable(payload)`: past 4 points the view follows the pointer at 60 % opacity. A destination takes only
+  the items of its kinds; `isTargeted` / `targeted(bool)` highlights it; the location is in the view.
+- Out of the window, the text and file items go on to other apps: OLE `DoDragDrop` on Windows,
+  `beginDraggingSession` on macOS. In: an OLE `IDropTarget` on each window, `registerForDraggedTypes` on macOS
+  (files and text). The platform API: `PlatformEvent::DragOver` / `DragLeft` / `Dropped`,
+  `PlatformContext::set_drop_accepted`, `PlatformWindow::start_drag`. In Rust without a window:
+  `Surface::external_drag` and `Surface::take_external_drag`.
+- `.onMove { ids, target, after in … }` (Rust `on_move`, C `veka_on_move`): the rows of the lists inside can be
+  dragged; a line shows where they go; the closure gets the identities moved, the row dropped on, and whether
+  they go after it.
+- `.help("…")`: a tooltip after the pointer rests 0.7 s on the view, under the pointer and inside the window;
+  a press hides it until the pointer leaves the view.
+- C: `veka_draggable`, `veka_drop_destination` (`VekaDragItem`), `veka_help`, `veka_on_move`; host mode:
+  `veka_host_external_drag` and `veka_host_take_drag`.
+- `.vk` gets `.flatMap { … }` on arrays (to reorder in `.onMove`).
+
+The example `editeur_courbes` (Rust, `.vk`, C): a Catmull-Rom curve drawn as Bézier segments, its handles
+dragged on the canvas, a palette point dragged onto the grid, zoom with the wheel or a pinch, the points
+reordered in a list, tooltips, and text or files dropped from other apps.
+

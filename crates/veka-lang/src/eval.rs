@@ -829,7 +829,10 @@ impl Cx {
                         v => {
                             return Err(err(
                                 span,
-                                format!("`.flatMap` : la fermeture doit rendre un tableau, pas {}", v.type_name()),
+                                format!(
+                                    "`.flatMap` : la fermeture doit rendre un tableau, pas {}",
+                                    v.type_name()
+                                ),
                             ));
                         }
                     }
@@ -859,7 +862,9 @@ impl Cx {
             _ => {
                 return Err(err(
                     span,
-                    format!("`.{name} {{ … }}` : inconnu (filter, map, flatMap, contains, allSatisfy, count)"),
+                    format!(
+                        "`.{name} {{ … }}` : inconnu (filter, map, flatMap, contains, allSatisfy, count)"
+                    ),
                 ));
             }
         })
@@ -1600,11 +1605,16 @@ impl Cx {
                 child.help(t.to_string())
             }
             "onMove" => {
-                let c = trailing.ok_or_else(|| err(span, "`.onMove { ids, cible, apres in … }` : la fermeture manque"))?;
+                let c = trailing
+                    .ok_or_else(|| err(span, "`.onMove { ids, cible, apres in … }` : la fermeture manque"))?;
                 let h = self.handler_n(c);
                 child.on_move(move |keys, target, after| {
                     let ids = keys.into_iter().map(g::key_val).collect();
-                    h(vec![Val::Array(Rc::new(ids)), g::key_val(target), Val::Bool(after)]);
+                    h(vec![
+                        Val::Array(Rc::new(ids)),
+                        g::key_val(target),
+                        Val::Bool(after),
+                    ]);
                 })
             }
             _ => {
@@ -1622,7 +1632,10 @@ impl Cx {
                         v => {
                             return Err(err(
                                 a.value.span,
-                                format!("`.dropDestination(for:)` : une sorte ou une liste de sortes attendue, pas {}", v.type_name()),
+                                format!(
+                                    "`.dropDestination(for:)` : une sorte ou une liste de sortes attendue, pas {}",
+                                    v.type_name()
+                                ),
                             ));
                         }
                     },
@@ -1634,13 +1647,20 @@ impl Cx {
                         v => {
                             return Err(err(
                                 a.value.span,
-                                format!("`.dropDestination(isTargeted:)` : un état attendu (`$nom`), pas {}", v.type_name()),
+                                format!(
+                                    "`.dropDestination(isTargeted:)` : un état attendu (`$nom`), pas {}",
+                                    v.type_name()
+                                ),
                             ));
                         }
                     },
                 };
-                let c = trailing
-                    .ok_or_else(|| err(span, "`.dropDestination(for: …) { items, location in … }` : la fermeture manque"))?;
+                let c = trailing.ok_or_else(|| {
+                    err(
+                        span,
+                        "`.dropDestination(for: …) { items, location in … }` : la fermeture manque",
+                    )
+                })?;
                 let h = self.handler_n(c);
                 let kinds: Vec<&str> = kinds.iter().map(|k| &**k).collect();
                 let on_drop = move |items: Vec<veka_ui::views::DragItem>, at| {

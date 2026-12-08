@@ -24,16 +24,31 @@ pub struct VekaDragItem {
 
 /// Items dropped at (`x`, `y`) in the view.
 pub type VekaDropFn = Option<
-    unsafe extern "C" fn(cx: *mut VekaContext, items: *const VekaDragItem, count: usize, x: f32, y: f32, user: *mut c_void),
+    unsafe extern "C" fn(
+        cx: *mut VekaContext,
+        items: *const VekaDragItem,
+        count: usize,
+        x: f32,
+        y: f32,
+        user: *mut c_void,
+    ),
 >;
 
 /// A drag the view takes came over it (`targeted` true), or left or dropped.
-pub type VekaTargetedFn = Option<unsafe extern "C" fn(cx: *mut VekaContext, targeted: bool, user: *mut c_void)>;
+pub type VekaTargetedFn =
+    Option<unsafe extern "C" fn(cx: *mut VekaContext, targeted: bool, user: *mut c_void)>;
 
 /// The rows `ids` (`count`, valid during the call) were dragged onto the row `target`; `after` is true when
 /// they go after it.
 pub type VekaMoveFn = Option<
-    unsafe extern "C" fn(cx: *mut VekaContext, ids: *const i64, count: usize, target: i64, after: bool, user: *mut c_void),
+    unsafe extern "C" fn(
+        cx: *mut VekaContext,
+        ids: *const i64,
+        count: usize,
+        target: i64,
+        after: bool,
+        user: *mut c_void,
+    ),
 >;
 
 /// `element` can be dragged with one item of `kind` (NULL: `"text"`) and the `len` bytes at `data`
@@ -146,11 +161,19 @@ pub unsafe extern "C" fn veka_on_move(
             let Some(target) = int(&target) else { return };
             let ids: Vec<i64> = keys.iter().filter_map(int).collect();
             // SAFETY: function and `user` given by the C, valid while the view exists.
-            unsafe { callback(context(), ids.as_ptr(), ids.len(), target, after, user as *mut c_void) };
+            unsafe {
+                callback(
+                    context(),
+                    ids.as_ptr(),
+                    ids.len(),
+                    target,
+                    after,
+                    user as *mut c_void,
+                )
+            };
         })))
     })
 }
-
 
 // --- Host mode ----------------------------------------------------------------------------------------
 
@@ -212,7 +235,11 @@ pub unsafe extern "C" fn veka_host_external_drag(
 /// the system). Calls `out(cx, items, count, 0, 0, user)` with its text and file items and returns 1,
 /// or returns 0 when there is none. Ask after each event.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn veka_host_take_drag(host: *mut crate::VekaHost, out: VekaDropFn, user: *mut c_void) -> i32 {
+pub unsafe extern "C" fn veka_host_take_drag(
+    host: *mut crate::VekaHost,
+    out: VekaDropFn,
+    user: *mut c_void,
+) -> i32 {
     guard(-1, || {
         let host = crate::host::host_ref(host)?;
         let Some(payload) = host.surface().take_external_drag() else {
