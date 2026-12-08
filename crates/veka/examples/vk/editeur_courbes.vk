@@ -15,7 +15,11 @@ view EditeurCourbes {
         VStack(alignment: .leading, spacing: 10) {
             Text("Palette")
                 .font(.headline)
-            Text("● Point")
+            // A drawn dot: not every font has U+25CF.
+            HStack(spacing: 6) {
+                Circle().fill(.Blue).frame(width: 10, height: 10)
+                Text("Point")
+            }
                 .padding(8)
                 .background(.Fill)
                 .draggable("point", kind: "veka/point")

@@ -247,7 +247,12 @@ static VekaElement *body(VekaContext *cx, void *user) {
     veka_state_get_int(cx, e->version);
 
     const char *point = "point";
-    VekaElement *chip = veka_background_paint(veka_padding(veka_text("● Point"), 8),
+    /* A drawn dot: not every font has U+25CF. */
+    VekaElement *puce[] = {
+        veka_frame(veka_fill_paint(veka_circle(), veka_token("Blue", VEKA_HIERARCHY_PRIMARY)), 10, 10),
+        veka_text("Point"),
+    };
+    VekaElement *chip = veka_background_paint(veka_padding(veka_hstack(6, puce, 2), 8),
                                               veka_token("Fill", VEKA_HIERARCHY_PRIMARY));
     chip = veka_help(veka_draggable(chip, KIND_POINT, (const uint8_t *)point, strlen(point)),
                      "Drag onto the grid to add a point");

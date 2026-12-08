@@ -2,6 +2,10 @@
 
 Le plus récent en premier.
 
+## Curve editor palette dot
+- The palette's point in `editeur_courbes` is a drawn circle: the `●` glyph was missing from the font on
+  macOS.
+
 ## 0.3.0: Drag and drop, tooltips and the curve editor (step 13)
 - `.draggable(payload)` and `.dropDestination(for:isTargeted:)` (Rust `draggable`, `drop_destination`,
   `drop_destination_targeted`): items with a kind and bytes; the dragged view follows the pointer.
