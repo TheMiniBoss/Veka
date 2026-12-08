@@ -23,6 +23,7 @@ use std::rc::Rc;
 
 use veka_colora::Token;
 use veka_foundation::{Cursor, Point, Rect, Size};
+use veka_graphics::Shape;
 
 use crate::element::{Element, Key, View, component};
 use crate::env::Font;
@@ -169,6 +170,43 @@ impl<T: Clone + 'static> TableView<T> {
         self.alternating = on;
         self
     }
+
+    /// Lines between the cells, like the grid of an `NSTableView`: `vertical` between the columns,
+    /// `horizontal` under each row (independent of the alternating rows). Same as
+    /// `.table_grid_lines(vertical, horizontal)` around the table.
+    pub fn grid_lines(self, vertical: bool, horizontal: bool) -> Element {
+        self.into_element().table_grid_lines(vertical, horizontal)
+    }
+}
+
+/// The lines between the cells of the tables in a subtree: vertical, horizontal.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct TableGridLines {
+    pub vertical: bool,
+    pub horizontal: bool,
+}
+
+/// The primitive of `.table_grid_lines`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct TableGridPrim(TableGridLines);
+
+impl crate::primitive::Primitive for TableGridPrim {
+    fn name(&self) -> &'static str {
+        "tableGridLines"
+    }
+
+    fn update_env(&self, env: &mut crate::env::Environment) -> bool {
+        env.table_grid = self.0;
+        true
+    }
+}
+
+impl Element {
+    /// Lines between the cells of the tables in the subtree: `vertical` between the columns, `horizontal`
+    /// under each row (independent of the alternating rows).
+    pub fn table_grid_lines(self, vertical: bool, horizontal: bool) -> Element {
+        self.wrap(TableGridPrim(TableGridLines { vertical, horizontal }))
+    }
 }
 
 /// The handle of a resizable column: it takes the pointer over its whole width and shows the left-right
@@ -301,7 +339,35 @@ impl crate::primitive::Primitive for ColumnsRow {
             x += w + GAP / 2.0;
         }
     }
+
+    fn paint(&self, cx: &mut crate::primitive::PaintCx<'_>, rect: Rect) {
+        cx.paint_children();
+        let grid = cx.env().table_grid;
+        if !grid.vertical && !grid.horizontal {
+            return;
+        }
+        let color = cx.env().color(&veka_colora::Paint::from(Token::Separator));
+        // The row's padding above and below: the lines meet from one row to the next.
+        let (top, bottom) = (rect.y() - PAD_Y, rect.max_y() + PAD_Y);
+        if grid.vertical {
+            let widths = table_column_widths(&self.sizes, rect.width());
+            let mut x = rect.x();
+            for w in widths.iter().take(widths.len().saturating_sub(1)) {
+                x += w + GAP / 2.0;
+                let line = Rect::new(x + HANDLE / 2.0 - 0.5, top, 1.0, bottom - top);
+                cx.list().fill(Shape::Rectangle, line, color);
+                x += HANDLE + GAP / 2.0;
+            }
+        }
+        if grid.horizontal && self.drawn.is_none() {
+            let line = Rect::new(rect.x() - EDGE, bottom - 0.5, rect.width() + 2.0 * EDGE, 1.0);
+            cx.list().fill(Shape::Rectangle, line, color);
+        }
+    }
 }
+
+/// The space above and below the cells of a row (as a `List` row and the header).
+const PAD_Y: f32 = 6.0;
 
 /// The weight that gives the stretched column `i` the width `target` in a row `row_width` wide, the other
 /// weights kept.

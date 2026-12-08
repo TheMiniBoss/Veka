@@ -1718,6 +1718,27 @@ impl Cx {
                     h(vec![Val::Array(Rc::new(items)), g::point_val(at)]);
                 })
             }
+            // `.contextMenuAccepts { location in … }`: `false` opens no context menu there.
+            "contextMenuAccepts" => {
+                let c = trailing.ok_or_else(|| {
+                    err(span, "`.contextMenuAccepts { location in … }` : la fermeture manque (elle rend `true` ou `false`)")
+                })?;
+                let cx = self.clone();
+                let c = Rc::new(c.clone());
+                child.context_menu_accepts(move |at| {
+                    let mut cx = cx.clone();
+                    if let Some(p) = c.params.first() {
+                        cx.locals.push((p.clone(), g::point_val(at)));
+                    }
+                    match cx.closure_value(&c.body, span) {
+                        Ok(v) => v.as_bool().unwrap_or(false),
+                        Err(d) => {
+                            crate::program::report(d);
+                            false
+                        }
+                    }
+                })
+            }
             // `.onRightClick { location in … }`: before the context menu around opens.
             "onRightClick" => {
                 let c = trailing
@@ -2051,6 +2072,7 @@ impl Cx {
             )
         })?;
         let (mut data, mut selection, mut id, mut alternating) = (None, ListSelection::None, None, true);
+        let mut grid = (false, false);
         for a in args {
             match a.label.as_deref() {
                 None if data.is_none() => data = Some(self.eval(&a.value)?),
@@ -2069,12 +2091,27 @@ impl Cx {
                         .as_bool()
                         .ok_or_else(|| err(a.value.span, "`alternatingRows:` : `true` ou `false` attendu"))?;
                 }
+                // `gridLines: .vertical`, `.horizontal`, `.both` or `.none`: lines between the cells.
+                Some("gridLines") => {
+                    grid = match self.eval(&a.value)?.enum_name() {
+                        Some("vertical") => (true, false),
+                        Some("horizontal") => (false, true),
+                        Some("both") => (true, true),
+                        Some("none") => (false, false),
+                        _ => {
+                            return Err(err(
+                                a.value.span,
+                                "`gridLines:` : `.vertical`, `.horizontal`, `.both` ou `.none` attendu",
+                            ));
+                        }
+                    };
+                }
                 Some(l) => {
                     return Err(err(
                         a.value.span,
                         format!(
                             "`Table` n'a pas de paramètre `{l}`{}",
-                            suggest(l, ["selection", "id", "alternatingRows"].into_iter())
+                            suggest(l, ["selection", "id", "alternatingRows", "gridLines"].into_iter())
                         ),
                     ));
                 }
@@ -2098,11 +2135,10 @@ impl Cx {
             Some(other) => Key::Str(Rc::from(other.to_string())),
             None => Key::Str(Rc::from(v.to_string())),
         };
-        Ok(veka_ui::View::into_element(
-            Table(rows, key, columns)
-                .selection(selection)
-                .alternating_rows(alternating),
-        ))
+        Ok(Table(rows, key, columns)
+            .selection(selection)
+            .alternating_rows(alternating)
+            .grid_lines(grid.0, grid.1))
     }
 
     /// Une `TableColumn("Nom", value: .champ) { ligne in … }`, avec ses `.width(…)`.
@@ -2555,7 +2591,12 @@ impl Cx {
             ExprKind::Ident(n)
                 if matches!(
                     n.as_str(),
-                    "setClipboard" | "setClipboardText" | "registerFont" | "mergeFont" | "cancelDrag"
+                    "setClipboard"
+                        | "setClipboardText"
+                        | "registerFont"
+                        | "mergeFont"
+                        | "cancelDrag"
+                        | "openContextMenu"
                 ) =>
             {
                 self.eval(e)?;
@@ -2882,6 +2923,7 @@ const BUILTINS: &[&str] = &[
     "registerFont",
     "mergeFont",
     "cancelDrag",
+    "openContextMenu",
     "sin",
     "cos",
     "tan",
@@ -3227,6 +3269,19 @@ fn builtin(name: &str, args: &[(Option<String>, Val)]) -> Result<Val, String> {
         // `mergeFont("Noto Emoji")`: its glyphs fill the gaps of every font.
         "mergeFont" => {
             veka_ui::merge_font(&text_arg(0)?);
+            Val::Unit
+        }
+        // `openContextMenu()`: the context menu under the pointer opens, as with a right click;
+        // `openContextMenu(x, y)` at a point of the window.
+        "openContextMenu" => {
+            let at = match (args.first(), args.get(1)) {
+                (Some((_, x)), Some((_, y))) => match (x.as_f64(), y.as_f64()) {
+                    (Some(x), Some(y)) => Some(veka_foundation::Point::new(x as f32, y as f32)),
+                    _ => None,
+                },
+                _ => None,
+            };
+            veka_ui::views::open_context_menu(at);
             Val::Unit
         }
         // `cancelDrag()`: the drag in progress stops, as with Escape.

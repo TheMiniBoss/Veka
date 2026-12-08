@@ -803,7 +803,11 @@ impl TextFieldPrim {
             }
             // Plusieurs lignes : Tab et Maj+Tab indentent au lieu de changer de champ (sauf en lecture seule).
             // A value field gives its last value back.
-            Key::Escape if self.deferred && cx.state::<TextFieldState>().draft.is_some() => {
+            Key::Escape
+                if (self.deferred && cx.state::<TextFieldState>().draft.is_some())
+                    || cx.env().on_cancel.is_some() =>
+            {
+                let cancel = cx.env().on_cancel.clone();
                 let st = cx.state::<TextFieldState>();
                 st.draft = None;
                 st.undo.clear();
@@ -812,6 +816,7 @@ impl TextFieldPrim {
                     handled: true,
                     repaint: true,
                     relayout: true,
+                    action: cancel,
                     ..Default::default()
                 };
             }
@@ -1066,6 +1071,7 @@ impl Primitive for EditorFrame {
 #[derive(Clone, Debug, PartialEq)]
 pub enum FieldEnv {
     OnSubmit(Action),
+    OnCancel(Action),
     Plain(bool),
     ReadOnly(bool),
     Syntax(Option<super::CodeSyntax>),
@@ -1078,6 +1084,7 @@ impl Primitive for FieldEnv {
     fn name(&self) -> &'static str {
         match self {
             FieldEnv::OnSubmit(_) => "onSubmit",
+            FieldEnv::OnCancel(_) => "onCancel",
             FieldEnv::Plain(_) => "textFieldStyle",
             FieldEnv::ReadOnly(_) => "readOnly",
             FieldEnv::Syntax(_) => "codeHighlighting",
@@ -1090,6 +1097,7 @@ impl Primitive for FieldEnv {
     fn update_env(&self, env: &mut crate::env::Environment) -> bool {
         match self {
             FieldEnv::OnSubmit(a) => env.on_submit = Some(a.clone()),
+            FieldEnv::OnCancel(a) => env.on_cancel = Some(a.clone()),
             FieldEnv::Plain(p) => env.text_field_plain = *p,
             FieldEnv::ReadOnly(r) => env.text_read_only = *r,
             FieldEnv::Syntax(s) => env.code_syntax = *s,
@@ -1102,6 +1110,11 @@ impl Primitive for FieldEnv {
 }
 
 impl Element {
+    /// Action on Escape in a text field of the subtree, after a value field dropped what was typed.
+    pub fn on_cancel(self, action: impl FnMut() + 'static) -> Element {
+        self.wrap(FieldEnv::OnCancel(Action::new(action)))
+    }
+
     /// Action à l'appui sur Entrée dans un champ de texte du sous-arbre, comme `.onSubmit` de SwiftUI.
     pub fn on_submit(self, action: impl FnMut() + 'static) -> Element {
         self.wrap(FieldEnv::OnSubmit(Action::new(action)))

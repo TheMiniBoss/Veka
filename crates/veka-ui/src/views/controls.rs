@@ -303,6 +303,7 @@ pub fn Slider(value: impl Into<Bind<f64>>, range: RangeInclusive<f64>) -> Elemen
             lo: *range.start(),
             hi: *range.end(),
             step: None,
+            click_to_edit: None,
         },
         Vec::new(),
     )
@@ -316,6 +317,9 @@ pub struct SliderPrim {
     pub hi: f64,
     /// `.step` : la valeur va de `step` en `step` depuis `lo`.
     pub step: Option<f64>,
+    /// `.exact_entry(true)`: a click that does not move calls it (to type the value) instead of moving the
+    /// knob; dragging still moves it.
+    pub click_to_edit: Option<Rc<dyn Fn()>>,
 }
 
 impl std::fmt::Debug for SliderPrim {
@@ -348,6 +352,8 @@ impl SliderPrim {
 pub struct SliderState {
     dragging: bool,
     hovered: bool,
+    /// `.exact_entry`: where the press started, until the pointer moves.
+    press: Option<Point>,
 }
 
 impl Primitive for SliderPrim {
@@ -419,13 +425,20 @@ impl Primitive for SliderPrim {
             knob.inset(veka_foundation::Insets::all(-1.0)),
             Color::Black.with_alpha(shade),
         );
-        let mut k = env.color(&Paint::from(Token::SliderKnob));
-        if k.a == 0.0 {
-            k = Color::White;
-        }
-        if dragging {
-            k = darken(k, 0.06);
-        }
+        // The theme's `SliderKnob.Hovered`, `.Pressed`, `.Disabled`; otherwise Veka's shade.
+        let k = match env.state_color(&Token::SliderKnob, state) {
+            Some(k) => k,
+            None => {
+                let mut k = env.color(&Paint::from(Token::SliderKnob));
+                if k.a == 0.0 {
+                    k = Color::White;
+                }
+                if dragging {
+                    k = darken(k, 0.06);
+                }
+                k
+            }
+        };
         cx.list().fill(Shape::Circle, knob, k);
     }
 
@@ -443,18 +456,32 @@ impl Primitive for SliderPrim {
             r.action = Some(crate::element::Action::new(move || set(v)));
         };
         match event {
+            PointerEvent::Down { position } if self.click_to_edit.is_some() => {
+                // The value stays until the pointer moves: a click without moving types the value.
+                st.press = Some(position);
+            }
             PointerEvent::Down { position } => {
                 st.dragging = true;
                 set_at(position);
             }
             PointerEvent::Move { position, inside } => {
                 st.hovered = inside;
+                if let Some(p) = st.press
+                    && (position.x - p.x).hypot(position.y - p.y) >= 3.0
+                {
+                    st.press = None;
+                    st.dragging = true;
+                }
                 if st.dragging {
                     set_at(position);
                 }
             }
             PointerEvent::Up { position, inside } => {
-                if st.dragging {
+                if st.press.take().is_some() {
+                    if inside && let Some(f) = self.click_to_edit.clone() {
+                        r.action = Some(crate::element::Action::new(move || f()));
+                    }
+                } else if st.dragging {
                     set_at(position);
                 }
                 st.dragging = false;
@@ -474,6 +501,63 @@ impl Element {
             ..s
         })
         .unwrap_or_else(|e| e)
+    }
+}
+
+impl Element {
+    /// A slider whose value can also be typed, as in a game editor's inspector: a click that does not move
+    /// opens a number field in its place (Enter or a click elsewhere keeps the value typed, Escape goes back
+    /// to the value before); dragging still moves the knob. Put it on a `Slider`.
+    pub fn exact_entry(self, on: bool) -> Element {
+        if !on {
+            return self;
+        }
+        let mut found = None;
+        let e = self
+            .map_primitive(|s: SliderPrim| {
+                found = Some(s.clone());
+                s
+            })
+            .unwrap_or_else(|e| e);
+        let Some(s) = found else {
+            return e;
+        };
+        crate::element::component(move || {
+            let editing = State::new(false);
+            let focus = State::new(false);
+            // The field told it took the focus: its end closes it.
+            let started = State::new(false);
+            if editing.get() {
+                let mut format = super::NumberFormat::number().range(s.lo.min(s.hi)..=s.hi.max(s.lo));
+                if let Some(step) = s.step.filter(|st| *st > 0.0 && *st < 1.0) {
+                    format = format.precision((-step.log10()).ceil().clamp(0.0, 6.0) as u8);
+                }
+                let value = s.value.clone();
+                super::text_field::value_field(String::new(), value, format)
+                    .on_submit(move || editing.set(false))
+                    .on_cancel(move || editing.set(false))
+                    .focused(focus)
+                    .on_editing_changed(move |on| {
+                        if on {
+                            started.set(true);
+                        } else if started.get() {
+                            started.set(false);
+                            editing.set(false);
+                        }
+                    })
+            } else {
+                Element::new(
+                    SliderPrim {
+                        click_to_edit: Some(Rc::new(move || {
+                            editing.set(true);
+                            focus.set(true);
+                        })),
+                        ..s.clone()
+                    },
+                    Vec::new(),
+                )
+            }
+        })
     }
 }
 

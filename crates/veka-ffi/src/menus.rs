@@ -361,3 +361,55 @@ pub unsafe extern "C" fn veka_on_right_click(
         })))
     })
 }
+
+/// The context menus of `element` open on the release of the right button, and only if the pointer did
+/// not move (`on`): a drag with the right button (an orbit in a viewport) opens none, even when a gesture
+/// takes the button (`veka_spatial_tap_gesture_buttons`).
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_context_menu_on_release(
+    element: *mut VekaElement,
+    on: bool,
+) -> *mut VekaElement {
+    guard(std::ptr::null_mut(), || {
+        // SAFETY: contract of the API.
+        let e = unsafe { take(element) }?;
+        Ok(boxed(e.context_menu_on_release(on)))
+    })
+}
+
+/// Says whether a right click at (`x`, `y`) in the view opens the context menu.
+pub type VekaContextAcceptsFn = Option<unsafe extern "C" fn(x: f32, y: f32, user: *mut c_void) -> bool>;
+
+/// `accepts(x, y, user)` says whether a right click there opens the context menu around `element`: `false`
+/// opens none (nothing to select under the pointer). Put it inside `veka_context_menu`, with
+/// `veka_on_right_click` to select.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_context_menu_accepts(
+    element: *mut VekaElement,
+    accepts: VekaContextAcceptsFn,
+    user: *mut c_void,
+) -> *mut VekaElement {
+    guard(std::ptr::null_mut(), || {
+        // SAFETY: contract of the API.
+        let e = unsafe { take(element) }?;
+        let f = accepts.ok_or("veka_context_menu_accepts : fonction NULL")?;
+        let user = user as usize;
+        // SAFETY: function and `user` given by the C, valid while the view exists.
+        Ok(boxed(e.context_menu_accepts(move |p| unsafe {
+            f(p.x, p.y, user as *mut c_void)
+        })))
+    })
+}
+
+/// Opens the context menu of the view at (`x`, `y`) in the window, as a right click there would. Call it
+/// from a callback; it takes effect at the end of the current event.
+#[unsafe(no_mangle)]
+pub extern "C" fn veka_context_menu_open(x: f32, y: f32) {
+    views::open_context_menu(Some(veka_ui::Point::new(x, y)));
+}
+
+/// Opens the context menu of the view under the pointer (a menu key, Shift+F10).
+#[unsafe(no_mangle)]
+pub extern "C" fn veka_context_menu_open_at_pointer() {
+    views::open_context_menu(None);
+}

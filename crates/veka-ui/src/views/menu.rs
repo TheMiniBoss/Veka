@@ -108,11 +108,15 @@ fn menu_rows(items: Vec<Element>) -> (Element, Actions) {
         let mut item = item;
         let mut shortcut = None;
         let mut disabled = false;
+        // A `.help` on the item: the row keeps it (a tooltip on a submenu row too).
+        let mut help = None;
         loop {
             if let Some(k) = item.primitive::<crate::views::KeyboardShortcut>() {
                 shortcut = Some(k.clone());
             } else if let Some(d) = item.primitive::<crate::views::DisabledPrim>() {
                 disabled |= d.disabled;
+            } else if let Some(h) = item.primitive::<crate::views::HelpPrim>() {
+                help.get_or_insert_with(|| h.clone());
             } else {
                 break;
             }
@@ -205,6 +209,11 @@ fn menu_rows(items: Vec<Element>) -> (Element, Actions) {
             ));
             inert.push(true);
             actions.push(None);
+        }
+        if let Some(h) = help
+            && let Some(last) = rows.pop()
+        {
+            rows.push(last.wrap(h));
         }
     }
     let menu = Element::new(MenuPrim { current: None, inert }, rows);
@@ -558,7 +567,83 @@ impl Primitive for RightClickPrim {
     }
 }
 
+/// The primitive of `.context_menu_accepts(f)`: a right click where `f(location)` is `false` opens no menu.
+#[derive(Clone)]
+pub struct ContextAcceptsPrim(pub Rc<dyn Fn(Point) -> bool>);
+
+impl std::fmt::Debug for ContextAcceptsPrim {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("ContextAccepts")
+    }
+}
+
+impl Primitive for ContextAcceptsPrim {
+    fn name(&self) -> &'static str {
+        "contextMenuAccepts"
+    }
+
+    fn message(&self, cx: &mut EventCx<'_>, message: &dyn Any) -> EventResult {
+        let Some(c) = message.downcast_ref::<ContextRequest>() else {
+            return EventResult::default();
+        };
+        let rect = cx.rect();
+        let at = Point::new(c.position.x - rect.x(), c.position.y - rect.y());
+        EventResult {
+            handled: true,
+            // Refused: the request stops here, no menu opens.
+            message: (self.0)(at).then(|| Rc::new(*c) as Rc<dyn Any>),
+            ..Default::default()
+        }
+    }
+}
+
+/// The primitive of `.context_menu_on_release(on)`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct ContextOnReleasePrim(bool);
+
+impl Primitive for ContextOnReleasePrim {
+    fn name(&self) -> &'static str {
+        "contextMenuOnRelease"
+    }
+
+    fn update_env(&self, env: &mut crate::env::Environment) -> bool {
+        env.context_on_release = self.0;
+        true
+    }
+}
+
+thread_local! {
+    static CONTEXT_OPEN: std::cell::Cell<Option<Option<Point>>> = const { std::cell::Cell::new(None) };
+}
+
+/// Opens the context menu of the view under `at` (window coordinates; `None`: under the pointer), as a
+/// right click there would (`.on_right_click` and `.context_menu_accepts` run first). Call it from an
+/// action; it takes effect at the end of the current event. Outside an event, use
+/// `Surface::open_context_menu_at`.
+pub fn open_context_menu(at: Option<Point>) {
+    CONTEXT_OPEN.with(|c| c.set(Some(at)));
+}
+
+/// Takes the request of [`open_context_menu`].
+pub(crate) fn take_context_open() -> Option<Option<Point>> {
+    CONTEXT_OPEN.with(|c| c.take())
+}
+
 impl Element {
+    /// A right click opens the context menus of the subtree on release, and only if the pointer did not
+    /// move: a drag with the right button (an orbit in a viewport, a gesture that takes the button) opens
+    /// none.
+    pub fn context_menu_on_release(self, on: bool) -> Element {
+        self.wrap(ContextOnReleasePrim(on))
+    }
+
+    /// `f(location)` says whether a right click there opens the context menu around (location in the view):
+    /// `false` opens none (nothing selectable under the pointer). Put it inside `.context_menu`, with
+    /// `.on_right_click` if it selects.
+    pub fn context_menu_accepts(self, f: impl Fn(Point) -> bool + 'static) -> Element {
+        self.wrap(ContextAcceptsPrim(Rc::new(f)))
+    }
+
     /// `f(location)` on a right click in the view (location in the view), before the context menu around it
     /// opens: a viewport selects the object under the pointer, and the menu shows for it. Put it inside
     /// `.context_menu`: `viewport.on_right_click(|p| …).context_menu(items)`.

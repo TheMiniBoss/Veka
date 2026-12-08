@@ -224,6 +224,7 @@ pub(crate) const DRAG_MODIFIERS: &[&str] = &[
     "dropHint",
     "onDropMove",
     "onRightClick",
+    "contextMenuAccepts",
     "help",
     "onMove",
     "onEditingChanged",
