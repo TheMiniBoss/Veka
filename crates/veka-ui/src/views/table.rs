@@ -62,7 +62,10 @@ impl<T> Clone for TableColumn<T> {
 
 /// A column titled `title`, where each row shows as `cell(row)`. 120 points wide, from 40 to 1000.
 #[allow(non_snake_case)]
-pub fn TableColumn<T: 'static>(title: impl Into<String>, cell: impl Fn(&T) -> Element + 'static) -> TableColumn<T> {
+pub fn TableColumn<T: 'static>(
+    title: impl Into<String>,
+    cell: impl Fn(&T) -> Element + 'static,
+) -> TableColumn<T> {
     TableColumn {
         title: title.into(),
         cell: Rc::new(cell),
@@ -202,14 +205,14 @@ impl<T: Clone + 'static> View for TableView<T> {
         component(move || {
             let widths = State::new(columns.iter().map(|c| c.width).collect::<Vec<f32>>());
             let own_sort = State::new(None::<TableSort>);
-            // The width of the column being resized when the drag began (negative: no drag).
-            let start = State::new(-1.0f32);
             let sort = sort.clone().unwrap_or_else(|| own_sort.into());
             let current = (sort.get)();
             let w = widths.get();
             let last = columns.len().saturating_sub(1);
             let flex: Rc<Vec<bool>> = Rc::new(
-                (0..columns.len()).map(|i| i == last && columns[i].max >= 1000.0).collect(),
+                (0..columns.len())
+                    .map(|i| i == last && columns[i].max >= 1000.0)
+                    .collect(),
             );
 
             // The header: titles, a sort arrow, and handles to resize.
@@ -245,19 +248,15 @@ impl<T: Clone + 'static> View for TableView<T> {
                     )
                     .frame(HANDLE, 18);
                     if resizable {
-                        let (min, max) = (c.min, c.max);
+                        // The drag is measured from the handle, which moves with the width: the new width is
+                        // the one drawn plus the distance from the handle.
+                        let (min, max, drawn) = (c.min, c.max, w[i]);
                         handle = handle.wrap(ResizeHandle).gesture(
-                            DragGesture::new()
-                                .minimum_distance(0.0)
-                                .on_changed(move |v| {
-                                    let mut all = widths.get();
-                                    if start.get() < 0.0 {
-                                        start.set(all[i]);
-                                    }
-                                    all[i] = (start.get() + v.translation.x).clamp(min, max);
-                                    widths.set(all);
-                                })
-                                .on_ended(move |_| start.set(-1.0)),
+                            DragGesture::new().minimum_distance(0.0).on_changed(move |v| {
+                                let mut all = widths.get();
+                                all[i] = (drawn + v.translation.x).clamp(min, max);
+                                widths.set(all);
+                            }),
                         );
                     }
                     head.push(handle);
@@ -276,7 +275,8 @@ impl<T: Clone + 'static> View for TableView<T> {
                     if s.ascending { o } else { o.reverse() }
                 });
             }
-            let (rows2, columns2, id2, flex2, w2) = (rows.clone(), columns.clone(), id.clone(), flex.clone(), w.clone());
+            let (rows2, columns2, id2, flex2, w2) =
+                (rows.clone(), columns.clone(), id.clone(), flex.clone(), w.clone());
             let body = ForEach::from_fn(order.len(), move |k| {
                 let row = &rows2[order[k]];
                 let mut cells = Vec::new();

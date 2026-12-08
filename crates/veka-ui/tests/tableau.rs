@@ -80,10 +80,15 @@ fn noms(s: &Surface) -> Vec<String> {
 }
 
 fn table(choisi: State<Option<Key>>) -> TableView<Fichier> {
-    Table(fichiers(), |f: &Fichier| Key::from(f.nom.as_str()), vec![
-        TableColumn("Nom", |f: &Fichier| Text(f.nom.clone())).sort_by(|a, b| a.nom.cmp(&b.nom)),
-        TableColumn("Taille", |f: &Fichier| Text(f.taille.to_string())).sort_by_key(|f: &Fichier| f.taille),
-    ])
+    Table(
+        fichiers(),
+        |f: &Fichier| Key::from(f.nom.as_str()),
+        vec![
+            TableColumn("Nom", |f: &Fichier| Text(f.nom.clone())).sort_by(|a, b| a.nom.cmp(&b.nom)),
+            TableColumn("Taille", |f: &Fichier| Text(f.taille.to_string()))
+                .sort_by_key(|f: &Fichier| f.taille),
+        ],
+    )
     .selection(choisi)
 }
 
@@ -122,10 +127,15 @@ fn un_tri_garde_dans_l_app() {
             column: 1,
             ascending: false,
         }));
-        Table(fichiers(), |f: &Fichier| Key::from(f.nom.as_str()), vec![
-            TableColumn("Nom", |f: &Fichier| Text(f.nom.clone())),
-            TableColumn("Taille", |f: &Fichier| Text(f.taille.to_string())).sort_by_key(|f: &Fichier| f.taille),
-        ])
+        Table(
+            fichiers(),
+            |f: &Fichier| Key::from(f.nom.as_str()),
+            vec![
+                TableColumn("Nom", |f: &Fichier| Text(f.nom.clone())),
+                TableColumn("Taille", |f: &Fichier| Text(f.taille.to_string()))
+                    .sort_by_key(|f: &Fichier| f.taille),
+            ],
+        )
         .sort_order(tri)
     }));
     assert_eq!(noms(&s), ["b.png", "a.png", "c.png"]);
@@ -138,16 +148,21 @@ fn un_tri_garde_dans_l_app() {
 #[test]
 fn le_bord_d_une_colonne_se_tire() {
     let mut s = surface(component(|| {
-        Table(fichiers(), |f: &Fichier| Key::from(f.nom.as_str()), vec![
-            TableColumn("Nom", |f: &Fichier| Text(f.nom.clone())).width_range(60.0, 120.0, 200.0),
-            TableColumn("Taille", |f: &Fichier| Text(f.taille.to_string())),
-        ])
+        Table(
+            fichiers(),
+            |f: &Fichier| Key::from(f.nom.as_str()),
+            vec![
+                TableColumn("Nom", |f: &Fichier| Text(f.nom.clone())).width_range(60.0, 120.0, 200.0),
+                TableColumn("Taille", |f: &Fichier| Text(f.taille.to_string())),
+            ],
+        )
     }));
     let before = text_rect(&s, "Taille").x();
     let cell_before = text_rect(&s, "30").x();
     // The handle sits between the two titles.
     let edge = s.rects_of("TableColumnHandle")[0].center();
-    assert_eq!(s.cursor_at_for_test(edge), Cursor::ResizeHorizontal);
+    moved(&mut s, edge);
+    assert_eq!(s.cursor(), veka_foundation::Cursor::ResizeHorizontal);
     drag(&mut s, edge, Point::new(edge.x + 40.0, edge.y));
     let after = text_rect(&s, "Taille").x();
     assert!((after - before - 40.0).abs() < 0.5, "{before} -> {after}");
