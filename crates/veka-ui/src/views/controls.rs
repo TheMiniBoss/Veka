@@ -392,15 +392,21 @@ impl Primitive for SliderPrim {
         );
         let knob = Rect::new(x - KNOB * 0.5, cy - KNOB * 0.5, KNOB, KNOB);
         let shade = if dragging {
-            0.25
+            0.38
         } else if hovered {
-            0.18
+            0.32
         } else {
-            0.12
+            0.26
         };
+        // A soft shadow under the knob, then a ring: a white knob stays visible on a light window.
         cx.list().fill(
             Shape::Circle,
-            knob.inset(veka_foundation::Insets::all(-0.5)),
+            Rect::new(knob.x(), knob.y() + 1.0, KNOB, KNOB).inset(veka_foundation::Insets::all(-1.0)),
+            Color::Black.with_alpha(0.12),
+        );
+        cx.list().fill(
+            Shape::Circle,
+            knob.inset(veka_foundation::Insets::all(-1.0)),
             Color::Black.with_alpha(shade),
         );
         let mut k = env.color(&Paint::from(Token::SliderKnob));
