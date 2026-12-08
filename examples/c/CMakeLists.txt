@@ -42,8 +42,8 @@ endif()
 add_dependencies(veka veka_cargo)
 
 # Les exemples : compteur (étape 1), fenetre_perso (étape 2), colora (étape 3), anima (étape 4) et
-# boutique (étape 5, le langage .vk), verre (étape 6), fusion (étape 8), formulaire (étape 9), liste (étape 10), milliers et contacts (étape 11), controles (les contrôles).
-foreach(exemple compteur fenetre_perso colora anima boutique verre fusion formulaire liste milliers contacts controles)
+# boutique (étape 5, le langage .vk), verre (étape 6), fusion (étape 8), formulaire (étape 9), liste (étape 10), milliers et contacts (étape 11), controles (les contrôles), editeur_courbes (étape 13).
+foreach(exemple compteur fenetre_perso colora anima boutique verre fusion formulaire liste milliers contacts controles editeur_courbes)
     add_executable(${exemple} ${exemple}.c)
     target_link_libraries(${exemple} PRIVATE veka)
     if(MSVC)
@@ -59,5 +59,9 @@ foreach(exemple compteur fenetre_perso colora anima boutique verre fusion formul
         set_target_properties(${exemple} PROPERTIES BUILD_RPATH "${VEKA_LIB_DIR}")
     endif()
 endforeach()
+# `editeur_courbes` uses `hypotf`.
+if(NOT WIN32)
+    target_link_libraries(editeur_courbes PRIVATE m)
+endif()
 # `boutique` lit `boutique.vk` dans ce dossier.
 target_compile_definitions(boutique PRIVATE VEKA_VK_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
