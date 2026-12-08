@@ -2,6 +2,18 @@
 
 Le plus récent en premier.
 
+## 0.6.0: Abstract Waves tuning and the Abstract Waves Studio
+- Every constant of the Abstract Waves shader can be tuned (`WavesTuning`): frequency, bend, folds, fibers,
+  bezel, pressure, pulse (strength, speed, width, decay), reflection, shininess, specular, rim, shadow,
+  tint, veil, clarity and lens. The defaults are the Flow 6.0 prototype's: rendering is unchanged.
+  `.vk` takes them as settings of `.abstractWaves(...)` (`bezelHeight:`, `pulseDecay:`…), Rust with
+  `.tuning(WavesTuning { … })`, C with `VekaWavesTuning` in `VekaAbstractWaves`.
+- `.backdropQuality(.off | .low | .high)` (Rust `backdrop_quality`): quality of the backdrop effects of a
+  subtree.
+- Example `abstract_waves_studio`: a live preview laid out like the prototype, a slider for every value,
+  the spectrum, activation, motion, multilayer refraction, quality and preview theme; copy and paste the
+  settings as JSON in the Flow studio's format; back to the V6.0 values in one click.
+
 ## Abstract Waves in C, documentation and load test
 - C: `veka_abstract_waves`, `veka_abstract_waves_group` and `veka_abstract_waves_default`, with
   `VekaAbstractWaves` (every setting), `VekaWavesPalette` and `VekaWavesChroma`; the spectrum can be a

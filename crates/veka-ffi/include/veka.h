@@ -849,6 +849,54 @@ typedef struct VekaElement *(*VekaRowFn)(struct VekaContext *cx, size_t index, v
 // Reçoit les identités des lignes à effacer (`count` entiers, valides pendant l'appel).
 typedef void (*VekaDeleteFn)(struct VekaContext *cx, const int64_t *ids, size_t count, void *user);
 
+// The finer constants of Abstract Waves (the Flow studio's). Defaults: the Flow 6.0 prototype's.
+typedef struct VekaWavesTuning {
+  // Frequency of the waves (1).
+  float frequency;
+  // Bending of the waves (1).
+  float bend;
+  // Height of the folds (1.45).
+  float fold_height;
+  // Height of the fine fibers (0.12).
+  float fiber_height;
+  // Frequency of the fibers (3.5).
+  float fiber_frequency;
+  // Height of the rounded edge (4.8).
+  float bezel_height;
+  // Width of the rounded edge, in points (5.8).
+  float bezel_width;
+  // Depth of the dent under a press (1).
+  float pressure;
+  // Strength of the pulse ring (1).
+  float pulse;
+  // Speed of the ring, in points per second (175).
+  float pulse_speed;
+  // Width of the ring, in points (36).
+  float pulse_width;
+  // Decay of the ring, per second (1.95).
+  float pulse_decay;
+  // Strength of the reflection (1).
+  float reflection;
+  // How far the reflection is taken (29).
+  float reflection_offset;
+  // Sharpness of the highlights (29).
+  float shininess;
+  // Strength of the highlights (1).
+  float specular;
+  // Strength of the rim (1).
+  float rim;
+  // Shadow of the relief (0.13).
+  float shadow;
+  // Strength of the spectrum's tint (1).
+  float tint;
+  // Neutral veil over what is seen through (0.10).
+  float veil;
+  // 0 the full matter, 1 only what is seen through, refracted (0).
+  float clarity;
+  // Strength of the lens of a magnifying surface (1).
+  float lens;
+} VekaWavesTuning;
+
 // Settings of Abstract Waves, a translucent, refractive, undulating matter. Start from
 // `veka_abstract_waves_default`.
 typedef struct VekaAbstractWaves {
@@ -878,6 +926,8 @@ typedef struct VekaAbstractWaves {
   int32_t interactive;
   enum VekaBackdropShape shape;
   float corner_radius;
+  // The finer constants.
+  struct VekaWavesTuning tuning;
 } VekaAbstractWaves;
 
 // Fonction appelée quand le curseur d'un `TextEditor` bouge : `line` et `column` (à partir de 1), `offset`

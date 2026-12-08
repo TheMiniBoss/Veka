@@ -9,7 +9,7 @@ use veka_foundation::{Color, ColorScheme, Rect};
 
 use veka_graphics::{
     AbstractWavesMaterial, BackdropEffect, ChromaFocus, DrawCommand, MAX_GLASS_SHAPES, MaterialEffect,
-    MaterialKind, Shape,
+    MaterialKind, Shape, WavesTuning,
 };
 
 use crate::element::Element;
@@ -251,6 +251,8 @@ pub struct AbstractWaves {
     pub chroma: Chroma,
     /// Presses dent the field and send pulses through the surface.
     pub interactive: bool,
+    /// The finer constants of the shader; the prototype's by default.
+    pub tuning: WavesTuning,
 }
 
 impl Default for AbstractWaves {
@@ -272,6 +274,7 @@ impl Default for AbstractWaves {
             palette: None,
             chroma: Chroma::Always,
             interactive: true,
+            tuning: WavesTuning::default(),
         }
     }
 }
@@ -326,6 +329,11 @@ impl AbstractWaves {
         Self { chroma, ..self }
     }
 
+    /// The finer constants (relief, pulses, light, paint).
+    pub fn tuning(self, tuning: WavesTuning) -> Self {
+        Self { tuning, ..self }
+    }
+
     pub fn interactive(self, interactive: bool) -> Self {
         Self { interactive, ..self }
     }
@@ -361,6 +369,7 @@ impl AbstractWaves {
             spectrum: self.resolve_spectrum(env),
             chroma: if self.chroma == Chroma::Always { 1.0 } else { 0.0 },
             interactive: self.interactive,
+            tuning: self.tuning,
             ..AbstractWavesMaterial::default()
         }
     }

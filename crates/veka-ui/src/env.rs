@@ -155,6 +155,19 @@ pub enum BackdropQuality {
     High,
 }
 
+impl BackdropQuality {
+    pub const NAMES: [&'static str; 3] = ["off", "low", "high"];
+
+    pub fn from_name(name: &str) -> Option<BackdropQuality> {
+        Some(match name {
+            "off" => BackdropQuality::Off,
+            "low" => BackdropQuality::Low,
+            "high" => BackdropQuality::High,
+            _ => return None,
+        })
+    }
+}
+
 impl Default for Environment {
     fn default() -> Self {
         Self {
