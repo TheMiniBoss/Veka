@@ -2,7 +2,7 @@
 
 Le plus récent en premier.
 
-## Grid, theme by states, draggable number fields and the 8th KrampusEngine audit (step 14, PR 4)
+## 0.8.0: Grid, theme by states, draggable number fields and the 8th KrampusEngine audit (step 14, PR 4)
 - `LazyVGrid` with fixed, flexible and adaptive columns (`GridItem`), built lazily like a `LazyVStack`;
   `.vk` `LazyVGrid(adaptive: 80) { … }`, C `veka_lazy_vgrid`.
 - A theme can color controls per state: `ButtonAccent.Hovered`, `.Pressed`, `.Focused`, `.Disabled`
