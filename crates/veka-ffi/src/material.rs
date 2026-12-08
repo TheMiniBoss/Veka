@@ -15,7 +15,7 @@ use crate::{VekaElement, build_boxed, guard, take};
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum VekaWavesPalette {
-    /// Drawn from the app's accent color (the default).
+    /// Drawn from the app's accent color.
     Accent,
     /// The prototype's palette (pink, purple, blue).
     Original,
@@ -24,6 +24,8 @@ pub enum VekaWavesPalette {
     Aurora,
     Sunset,
     Silver,
+    /// The gradient of the Veka logo (blue, light blue, cyan), as on the website. The default.
+    Veka,
 }
 
 /// When Abstract Waves shows its colors.
@@ -38,7 +40,8 @@ pub enum VekaWavesChroma {
     Monochrome,
 }
 
-/// The finer constants of Abstract Waves (the Flow studio's). Defaults: the Flow 6.0 prototype's.
+/// The finer constants of Abstract Waves (the Flow studio's). The defaults are Veka's look; the values in
+/// parentheses are the Flow 6.0 prototype's.
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct VekaWavesTuning {
@@ -181,8 +184,9 @@ pub struct VekaAbstractWaves {
     pub tuning: VekaWavesTuning,
 }
 
-/// Abstract Waves with the prototype's settings: amplitude 0.65, waves of 81 points, refraction 26,
-/// dispersion 1.9, colors from the accent, always colored, interactive, corners of 16.
+/// Abstract Waves with Veka's settings: amplitude 2, waves of 81 points, refraction 26.7, dispersion 8,
+/// the Veka palette, always colored, interactive, corners of 16 (the Flow 6.0 prototype had amplitude 0.65,
+/// refraction 26, dispersion 1.9 and the `VekaWavesTuning` values in parentheses).
 #[unsafe(no_mangle)]
 pub extern "C" fn veka_abstract_waves_default() -> VekaAbstractWaves {
     let w = AbstractWaves::default();
@@ -197,12 +201,12 @@ pub extern "C" fn veka_abstract_waves_default() -> VekaAbstractWaves {
         magnification: w.magnification,
         blur: w.blur,
         opacity: w.opacity,
-        palette: VekaWavesPalette::Accent,
+        palette: VekaWavesPalette::Veka,
         chroma: VekaWavesChroma::Always,
         interactive: 1,
         shape: VekaBackdropShape::RoundedRectangle,
         corner_radius: 16.0,
-        tuning: WavesTuning::default().into(),
+        tuning: w.tuning.into(),
     }
 }
 
@@ -234,7 +238,8 @@ fn abstract_waves(s: &VekaAbstractWaves, spectrum: Option<veka_colora::Paint>) -
             VekaWavesChroma::Monochrome => Chroma::Monochrome,
         });
     let palette = match s.palette {
-        VekaWavesPalette::Accent => None,
+        VekaWavesPalette::Accent => Some(WavesPalette::Accent),
+        VekaWavesPalette::Veka => Some(WavesPalette::Veka),
         VekaWavesPalette::Original => Some(WavesPalette::Original),
         VekaWavesPalette::Amethyst => Some(WavesPalette::Amethyst),
         VekaWavesPalette::Ocean => Some(WavesPalette::Ocean),

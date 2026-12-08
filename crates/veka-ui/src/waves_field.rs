@@ -7,7 +7,7 @@ use veka_graphics::WaveField;
 
 /// The prototype's easing constant for pressure (1 − e^(−8t)).
 const EASE: f64 = 8.0;
-/// A pulse is invisible after this age (it decays as e^(−1.95t)).
+/// A pulse is invisible after this age (it decays as e^(−1.95t) at the slowest, the prototype's decay).
 const PULSE_LIFE: f64 = 4.0;
 
 #[derive(Debug, Default)]

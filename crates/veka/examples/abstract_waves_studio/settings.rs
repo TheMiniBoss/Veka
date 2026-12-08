@@ -7,56 +7,59 @@ use veka::prelude::*;
 use veka::ui::WavesTuning;
 use veka::ui::views::{AbstractWaves, Chroma};
 
-/// One number of the `material` object: its JSON key, its range in the studio, its default.
+/// One number of the `material` object: its JSON key, its range in the studio, its default (Veka's) and
+/// its Flow 6.0 prototype value.
 pub struct Knob {
     pub key: &'static str,
     pub group: &'static str,
     pub min: f64,
     pub max: f64,
     pub default: f64,
+    pub v6: f64,
 }
 
-const fn knob(group: &'static str, key: &'static str, min: f64, max: f64, default: f64) -> Knob {
+const fn knob(group: &'static str, key: &'static str, min: f64, max: f64, default: f64, v6: f64) -> Knob {
     Knob {
         key,
         group,
         min,
         max,
         default,
+        v6,
     }
 }
 
-/// Every number of `material`, in the studio's order. The defaults are the Flow 6.0 prototype's.
+/// Every number of `material`, in the studio's order: Veka's default, then the prototype's value.
 pub const KNOBS: &[Knob] = &[
-    knob("Waves", "amplitude", 0.0, 200.0, 65.0),
-    knob("Waves", "frequency", 0.25, 3.0, 1.0),
-    knob("Waves", "waveSpeed", 0.0, 4.0, 1.0),
-    knob("Waves", "bend", 0.0, 3.0, 1.0),
-    knob("Waves", "foldHeight", 0.0, 6.0, 1.45),
-    knob("Waves", "fiberHeight", 0.0, 1.0, 0.12),
-    knob("Waves", "fiberFrequency", 0.0, 10.0, 3.5),
-    knob("Optics", "refraction", 0.0, 120.0, 26.0),
-    knob("Optics", "dispersion", 0.0, 8.0, 1.9),
-    knob("Optics", "lens", 0.0, 4.0, 1.0),
-    knob("Optics", "clarity", 0.0, 1.0, 0.0),
-    knob("Edge", "bezelHeight", 0.0, 16.0, 4.8),
-    knob("Edge", "bezelWidth", 0.5, 20.0, 5.8),
-    knob("Edge", "rim", 0.0, 3.0, 1.0),
-    knob("Light", "specular", 0.0, 3.0, 1.0),
-    knob("Light", "shininess", 1.0, 120.0, 29.0),
-    knob("Light", "reflection", 0.0, 2.0, 1.0),
-    knob("Light", "reflectionOffset", 0.0, 80.0, 29.0),
-    knob("Light", "shadow", 0.0, 1.0, 0.13),
-    knob("Paint", "tint", 0.0, 5.0, 1.0),
-    knob("Paint", "veil", 0.0, 0.6, 0.10),
-    knob("Interaction", "pressure", 0.0, 4.0, 1.0),
-    knob("Interaction", "pulse", 0.0, 4.0, 1.0),
-    knob("Interaction", "pulseSpeed", 20.0, 500.0, 175.0),
-    knob("Interaction", "pulseWidth", 2.0, 120.0, 36.0),
-    knob("Interaction", "pulseDecay", 0.1, 10.0, 1.95),
-    knob("Shape", "fusion", 0.0, 60.0, 18.0),
-    knob("Shape", "stiffness", 10.0, 600.0, 170.0),
-    knob("Shape", "damping", 1.0, 60.0, 21.0),
+    knob("Waves", "amplitude", 0.0, 200.0, 200.0, 65.0),
+    knob("Waves", "frequency", 0.25, 3.0, 0.953, 1.0),
+    knob("Waves", "waveSpeed", 0.0, 4.0, 1.571, 1.0),
+    knob("Waves", "bend", 0.0, 3.0, 1.08, 1.0),
+    knob("Waves", "foldHeight", 0.0, 6.0, 2.423, 1.45),
+    knob("Waves", "fiberHeight", 0.0, 1.0, 0.173, 0.12),
+    knob("Waves", "fiberFrequency", 0.0, 10.0, 2.335, 3.5),
+    knob("Optics", "refraction", 0.0, 120.0, 26.703, 26.0),
+    knob("Optics", "dispersion", 0.0, 8.0, 8.0, 1.9),
+    knob("Optics", "lens", 0.0, 4.0, 4.0, 1.0),
+    knob("Optics", "clarity", 0.0, 1.0, 0.0, 0.0),
+    knob("Edge", "bezelHeight", 0.0, 16.0, 16.0, 4.8),
+    knob("Edge", "bezelWidth", 0.5, 20.0, 0.5, 5.8),
+    knob("Edge", "rim", 0.0, 3.0, 0.799, 1.0),
+    knob("Light", "specular", 0.0, 3.0, 0.387, 1.0),
+    knob("Light", "shininess", 1.0, 120.0, 58.865, 29.0),
+    knob("Light", "reflection", 0.0, 2.0, 2.0, 1.0),
+    knob("Light", "reflectionOffset", 0.0, 80.0, 17.802, 29.0),
+    knob("Light", "shadow", 0.0, 1.0, 0.0, 0.13),
+    knob("Paint", "tint", 0.0, 5.0, 1.442, 1.0),
+    knob("Paint", "veil", 0.0, 0.6, 0.094, 0.10),
+    knob("Interaction", "pressure", 0.0, 4.0, 0.714, 1.0),
+    knob("Interaction", "pulse", 0.0, 4.0, 1.571, 1.0),
+    knob("Interaction", "pulseSpeed", 20.0, 500.0, 190.11, 175.0),
+    knob("Interaction", "pulseWidth", 2.0, 120.0, 39.929, 36.0),
+    knob("Interaction", "pulseDecay", 0.1, 10.0, 10.0, 1.95),
+    knob("Shape", "fusion", 0.0, 60.0, 9.725, 18.0),
+    knob("Shape", "stiffness", 10.0, 600.0, 364.973, 170.0),
+    knob("Shape", "damping", 1.0, 60.0, 28.393, 21.0),
 ];
 
 /// The activations of the spectrum, as in the JSON.
@@ -65,6 +68,8 @@ pub const ACTIVATIONS: [&str; 3] = ["always", "focus", "monochrome"];
 pub const THEMES: [&str; 3] = ["color", "dark", "light"];
 /// The prototype's palette.
 pub const ORIGINAL: [&str; 3] = ["#ff3276", "#b34bdd", "#526dff"];
+/// The gradient of the Veka logo, as on the website: the default.
+pub const VEKA: [&str; 3] = ["#0a78ff", "#12b4ff", "#00f0d0"];
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Settings {
@@ -82,12 +87,23 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             values: KNOBS.iter().map(|k| k.default).collect(),
-            colors: ORIGINAL.map(String::from),
+            colors: VEKA.map(String::from),
             activation: "always".into(),
             motion: true,
             multilayer: true,
             high_quality: true,
             theme: "dark".into(),
+        }
+    }
+}
+
+impl Settings {
+    /// The Flow 6.0 prototype: its numbers and its palette.
+    pub fn v6() -> Self {
+        Self {
+            values: KNOBS.iter().map(|k| k.v6).collect(),
+            colors: ORIGINAL.map(String::from),
+            ..Self::default()
         }
     }
 }

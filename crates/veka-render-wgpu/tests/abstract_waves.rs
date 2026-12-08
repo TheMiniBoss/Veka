@@ -2,7 +2,8 @@
 //!
 //! `fixtures/abstract_waves/` holds the prototype's scene texture and two frames of its WebGL output
 //! (panel closed, panel open with its slider), rendered by Chromium at 760 × 565. Veka draws the same
-//! scene with the same surfaces, shapes and settings: the result must match.
+//! scene with the same surfaces, shapes and settings: the result must match. The tests use the prototype's settings (`AbstractWavesMaterial::v6()`), not Veka's
+//! defaults.
 //!
 //! `VEKA_DUMP_DIR=dir` writes the images (`dir/*.rgba`, 760 × 565, or the given size).
 //!
@@ -72,7 +73,7 @@ fn waves(s: &Surface) -> (Shape, Rect, BackdropEffect) {
         chroma: s.chroma,
         intensity: s.intensity,
         magnification: s.lens,
-        ..AbstractWavesMaterial::default()
+        ..AbstractWavesMaterial::v6()
     };
     let mut effect = MaterialEffect::new(MaterialKind::AbstractWaves(material));
     let shape = Shape::RoundedRectangle(CornerRadii::all(s.radius));
@@ -286,7 +287,7 @@ fn is_recognizable_on_a_uniform_background() {
         l.fill(Shape::Rectangle, Rect::new(0.0, 0.0, w as f32, h as f32), bg);
         let material = AbstractWavesMaterial {
             light,
-            ..AbstractWavesMaterial::default()
+            ..AbstractWavesMaterial::v6()
         };
         l.backdrop(
             Shape::RoundedRectangle(CornerRadii::all(24.0)),
@@ -370,18 +371,18 @@ fn takes_its_color_with_focus_or_a_press() {
     let focus = |from, to, since| AbstractWavesMaterial {
         chroma: 0.0,
         focus: Some(veka_graphics::ChromaFocus { from, to, since }),
-        ..AbstractWavesMaterial::default()
+        ..AbstractWavesMaterial::v6()
     };
     let at = |time| veka_graphics::WaveField {
         time,
         ..Default::default()
     };
-    let always = render(AbstractWavesMaterial::default(), at(5.0));
+    let always = render(AbstractWavesMaterial::v6(), at(5.0));
     let rest = render(focus(0.0, 0.0, -100.0), at(5.0));
     let monochrome = render(
         AbstractWavesMaterial {
             chroma: 0.0,
-            ..AbstractWavesMaterial::default()
+            ..AbstractWavesMaterial::v6()
         },
         at(5.0),
     );
@@ -451,7 +452,7 @@ fn stripes(l: &mut DrawList, w: u32, h: u32) {
 
 fn surface(rects: &[Rect], smoothness: f32) -> (Shape, Rect, BackdropEffect) {
     let shape = Shape::RoundedRectangle(CornerRadii::all(20.0));
-    let mut effect = MaterialEffect::new(MaterialKind::AbstractWaves(AbstractWavesMaterial::default()));
+    let mut effect = MaterialEffect::new(MaterialKind::AbstractWaves(AbstractWavesMaterial::v6()));
     let mut bounds = rects[0];
     if rects.len() > 1 {
         for (k, r) in rects.iter().enumerate() {
@@ -555,7 +556,7 @@ fn a_surface_refracts_the_surface_behind_it() {
             let material = AbstractWavesMaterial {
                 magnification: 1.0,
                 intensity: 0.6,
-                ..AbstractWavesMaterial::default()
+                ..AbstractWavesMaterial::v6()
             };
             l.backdrop(
                 Shape::Capsule,
@@ -605,7 +606,7 @@ fn refracts_text_and_shapes() {
         Shape::RoundedRectangle(CornerRadii::all(20.0)),
         Rect::new(20.0, 15.0, 160.0, 70.0),
         BackdropEffect::Material(Box::new(MaterialEffect::new(MaterialKind::AbstractWaves(
-            AbstractWavesMaterial::default(),
+            AbstractWavesMaterial::v6(),
         )))),
     );
     let img = render_to_rgba_with_stats(&gpu, &l, frame(w, h)).0;
@@ -655,7 +656,7 @@ fn glass_is_unchanged_by_the_materials() {
         Shape::RoundedRectangle(CornerRadii::all(20.0)),
         Rect::new(150.0, 20.0, 80.0, 60.0),
         BackdropEffect::Material(Box::new(MaterialEffect::new(MaterialKind::AbstractWaves(
-            AbstractWavesMaterial::default(),
+            AbstractWavesMaterial::v6(),
         )))),
     );
     let ia = render_to_rgba_with_stats(&gpu, &a, frame(w, h)).0;
@@ -843,7 +844,7 @@ fn every_tuning_value_reaches_the_shader() {
         let material = AbstractWavesMaterial {
             magnification: 1.0,
             tuning,
-            ..AbstractWavesMaterial::default()
+            ..AbstractWavesMaterial::v6()
         };
         l.backdrop(
             Shape::RoundedRectangle(CornerRadii::all(24.0)),
@@ -854,7 +855,7 @@ fn every_tuning_value_reaches_the_shader() {
         );
         render_to_rgba_with_stats(&gpu, &l, frame(w, h)).0
     };
-    let base = render(veka_graphics::WavesTuning::default());
+    let base = render(veka_graphics::WavesTuning::V6);
     type Set = fn(&mut veka_graphics::WavesTuning);
     let changes: [(&str, Set); 22] = [
         ("frequency", |t| t.frequency = 1.6),
@@ -881,7 +882,7 @@ fn every_tuning_value_reaches_the_shader() {
         ("lens", |t| t.lens = 3.0),
     ];
     for (name, set) in changes {
-        let mut t = veka_graphics::WavesTuning::default();
+        let mut t = veka_graphics::WavesTuning::V6;
         set(&mut t);
         let img = render(t);
         let differ = img.chunks(4).zip(base.chunks(4)).filter(|(a, b)| a != b).count();

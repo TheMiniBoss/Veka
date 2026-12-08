@@ -74,7 +74,7 @@ pub enum MaterialKind {
 /// ([`WaveField`] in the draw list), so that waves stay continuous from one surface to another.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct AbstractWavesMaterial {
-    /// Height of the waves, from 0 to 1 (0.65 in the prototype).
+    /// Height of the waves: 2 by default, 0.65 in the prototype.
     pub amplitude: f32,
     /// Size of the waves, in points (81).
     pub wave_size: f32,
@@ -84,7 +84,7 @@ pub struct AbstractWavesMaterial {
     pub intensity: f32,
     /// Displacement of the background by the relief, in points per unit of slope (26).
     pub refraction: f32,
-    /// Separation of colors by the relief (1.9). Scaled by `chroma`, as in the prototype.
+    /// Separation of colors by the relief (8; 1.9 in the prototype). Scaled by `chroma`, as in the prototype.
     pub dispersion: f32,
     /// Specular highlights and rim, from 0 to 1.
     pub highlight: f32,
@@ -106,12 +106,13 @@ pub struct AbstractWavesMaterial {
     pub strain_since: f32,
     /// Light environment: 0 dark, 1 light (the neutral tone mixed into the surface).
     pub light: f32,
-    /// The finer constants of the shader (relief, pulses, light, paint); the prototype's by default.
+    /// The finer constants of the shader (relief, pulses, light, paint).
     pub tuning: WavesTuning,
 }
 
-/// The finer constants of Abstract Waves, as the Flow studio exposes them. The defaults are the Flow 6.0
-/// prototype's: Veka matches it unless they are changed.
+/// The finer constants of Abstract Waves, as the Flow studio exposes them. The defaults are the Veka look,
+/// tuned in the Abstract Waves Studio; [`WavesTuning::V6`] holds the Flow 6.0 prototype's. The values in
+/// parentheses below are the prototype's.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct WavesTuning {
     /// Frequency of the waves (1: one wave per `wave_size`).
@@ -160,36 +161,85 @@ pub struct WavesTuning {
     pub lens: f32,
 }
 
+impl WavesTuning {
+    /// The constants of the Flow 6.0 prototype.
+    pub const V6: Self = Self {
+        frequency: 1.0,
+        bend: 1.0,
+        fold_height: 1.45,
+        fiber_height: 0.12,
+        fiber_frequency: 3.5,
+        bezel_height: 4.8,
+        bezel_width: 5.8,
+        pressure: 1.0,
+        pulse: 1.0,
+        pulse_speed: 175.0,
+        pulse_width: 36.0,
+        pulse_decay: 1.95,
+        reflection: 1.0,
+        reflection_offset: 29.0,
+        shininess: 29.0,
+        specular: 1.0,
+        rim: 1.0,
+        shadow: 0.13,
+        tint: 1.0,
+        veil: 0.10,
+        clarity: 0.0,
+        lens: 1.0,
+    };
+}
+
 impl Default for WavesTuning {
+    /// The Veka look, tuned in the Abstract Waves Studio from the prototype ([`WavesTuning::V6`]).
     fn default() -> Self {
         Self {
-            frequency: 1.0,
-            bend: 1.0,
-            fold_height: 1.45,
-            fiber_height: 0.12,
-            fiber_frequency: 3.5,
-            bezel_height: 4.8,
-            bezel_width: 5.8,
-            pressure: 1.0,
-            pulse: 1.0,
-            pulse_speed: 175.0,
-            pulse_width: 36.0,
-            pulse_decay: 1.95,
-            reflection: 1.0,
-            reflection_offset: 29.0,
-            shininess: 29.0,
-            specular: 1.0,
-            rim: 1.0,
-            shadow: 0.13,
-            tint: 1.0,
-            veil: 0.10,
+            frequency: 0.953,
+            bend: 1.08,
+            fold_height: 2.423,
+            fiber_height: 0.173,
+            fiber_frequency: 2.335,
+            bezel_height: 16.0,
+            bezel_width: 0.5,
+            pressure: 0.714,
+            pulse: 1.571,
+            pulse_speed: 190.11,
+            pulse_width: 39.929,
+            pulse_decay: 10.0,
+            reflection: 2.0,
+            reflection_offset: 17.802,
+            shininess: 58.865,
+            specular: 0.387,
+            rim: 0.799,
+            shadow: 0.0,
+            tint: 1.442,
+            veil: 0.094,
             clarity: 0.0,
-            lens: 1.0,
+            lens: 4.0,
         }
     }
 }
 
 impl AbstractWavesMaterial {
+    /// The settings of the Flow 6.0 prototype (the defaults are the Veka look, tuned from it).
+    pub fn v6() -> Self {
+        Self {
+            amplitude: 0.65,
+            speed: 1.0,
+            refraction: 26.0,
+            dispersion: 1.9,
+            spectrum: Self::ORIGINAL,
+            tuning: WavesTuning::V6,
+            ..Self::default()
+        }
+    }
+
+    /// The gradient of the Veka logo (#0A78FF, #12B4FF, #00F0D0), as on the website. The default.
+    pub const VEKA: [Color; 3] = [
+        Color::rgb(0x0A as f32 / 255.0, 0x78 as f32 / 255.0, 1.0),
+        Color::rgb(0x12 as f32 / 255.0, 0xB4 as f32 / 255.0, 1.0),
+        Color::rgb(0.0, 0xF0 as f32 / 255.0, 0xD0 as f32 / 255.0),
+    ];
+
     /// The historical palette of the prototype.
     pub const ORIGINAL: [Color; 3] = [
         Color::rgb(1.0, 0x32 as f32 / 255.0, 0x76 as f32 / 255.0),
@@ -220,14 +270,14 @@ impl AbstractWavesMaterial {
 impl Default for AbstractWavesMaterial {
     fn default() -> Self {
         Self {
-            amplitude: 0.65,
+            amplitude: 2.0,
             wave_size: 81.0,
-            speed: 1.0,
+            speed: 1.571,
             intensity: 1.0,
-            refraction: 26.0,
-            dispersion: 1.9,
+            refraction: 26.703,
+            dispersion: 8.0,
             highlight: 1.0,
-            spectrum: Self::ORIGINAL,
+            spectrum: Self::VEKA,
             chroma: 1.0,
             focus: None,
             interactive: true,

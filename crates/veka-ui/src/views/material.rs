@@ -140,9 +140,14 @@ impl Chroma {
     }
 }
 
-/// The palettes of the prototype.
+/// The palettes of Abstract Waves: Veka's (the default), the app's accent, and the prototype's.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum WavesPalette {
+    /// The gradient of the Veka logo (blue, light blue, cyan), as on the website. The default.
+    Veka,
+    /// Built around the app's accent ([`spectrum_from_accent`]).
+    Accent,
+    /// The Flow 6.0 prototype's palette (pink, purple, blue).
     Original,
     Amethyst,
     Ocean,
@@ -152,10 +157,14 @@ pub enum WavesPalette {
 }
 
 impl WavesPalette {
-    pub const NAMES: [&'static str; 6] = ["original", "amethyst", "ocean", "aurora", "sunset", "silver"];
+    pub const NAMES: [&'static str; 8] = [
+        "veka", "accent", "original", "amethyst", "ocean", "aurora", "sunset", "silver",
+    ];
 
     pub fn from_name(name: &str) -> Option<WavesPalette> {
         Some(match name {
+            "veka" => WavesPalette::Veka,
+            "accent" => WavesPalette::Accent,
             "original" => WavesPalette::Original,
             "amethyst" => WavesPalette::Amethyst,
             "ocean" => WavesPalette::Ocean,
@@ -166,8 +175,10 @@ impl WavesPalette {
         })
     }
 
+    /// The three colors. [`WavesPalette::Accent`] depends on the environment: Veka's colors here.
     pub fn colors(self) -> [Color; 3] {
         let hex = match self {
+            WavesPalette::Veka | WavesPalette::Accent => [0x0a78ff, 0x12b4ff, 0x00f0d0],
             WavesPalette::Original => [0xff3276, 0xb34bdd, 0x526dff],
             WavesPalette::Amethyst => [0xe4b7ff, 0xa88af4, 0x6673ff],
             WavesPalette::Ocean => [0x2dded1, 0x30a6fa, 0x756bff],
@@ -245,7 +256,7 @@ pub struct AbstractWaves {
     /// The spectrum: a gradient (sampled at its start, middle and end), or one color around which the
     /// three are built. Wins over `palette`.
     pub spectrum: Option<Paint>,
-    /// One of the prototype's palettes. Neither this nor `spectrum`: built around the app's accent.
+    /// One of the palettes. Neither this nor `spectrum`: Veka's ([`WavesPalette::Veka`]).
     pub palette: Option<WavesPalette>,
     /// When the surface takes its colors.
     pub chroma: Chroma,
@@ -274,7 +285,7 @@ impl Default for AbstractWaves {
             palette: None,
             chroma: Chroma::Always,
             interactive: true,
-            tuning: WavesTuning::default(),
+            tuning: m.tuning,
         }
     }
 }
@@ -344,9 +355,9 @@ impl AbstractWaves {
             let p = env.resolve(p);
             return gradient_colors(&p).unwrap_or_else(|| spectrum_from_accent(p.average()));
         }
-        match self.palette {
-            Some(p) => p.colors(),
-            None => spectrum_from_accent(env.resolve(&env.accent).average()),
+        match self.palette.unwrap_or(WavesPalette::Veka) {
+            WavesPalette::Accent => spectrum_from_accent(env.resolve(&env.accent).average()),
+            p => p.colors(),
         }
     }
 
@@ -683,12 +694,16 @@ mod tests {
     }
 
     #[test]
-    fn the_default_spectrum_follows_the_accent() {
+    fn the_default_spectrum_is_veka_and_the_accent_palette_follows_the_accent() {
         let env = Environment {
             accent: Paint::Solid(Color::hex(0x30a6fa)),
             ..Default::default()
         };
-        let s = Material::abstract_waves().settings(&env);
+        let d = Material::abstract_waves().settings(&env);
+        assert_eq!(d.spectrum, WavesPalette::Veka.colors());
+        let s = Material::abstract_waves()
+            .palette(WavesPalette::Accent)
+            .settings(&env);
         assert!(close(s.spectrum[1], Color::hex(0x30a6fa)));
         // The spread keeps the original's direction: a warmer and a cooler neighbour.
         assert_ne!(s.spectrum[0], s.spectrum[2]);

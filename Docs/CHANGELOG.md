@@ -18,6 +18,17 @@ Le plus récent en premier.
 - `.on_right_click(|location| …)`: runs before the context menu around opens (a viewport selects the object
   under the pointer first); `.vk` `.onRightClick { location in … }`, C `veka_on_right_click`.
 
+## 0.7.0: Veka's own Abstract Waves look
+- New defaults for Abstract Waves, tuned in the Abstract Waves Studio: amplitude 2, speed 1.571,
+  refraction 26.703, dispersion 8 and new finer constants (bezel 16 high and 0.5 wide, lens 4, reflection 2,
+  pulse decay 10…). The Flow 6.0 prototype stays available: Rust `AbstractWavesMaterial::v6()` and
+  `WavesTuning::V6`, the Studio's **V6.0** button.
+- The default colors are the gradient of the Veka logo, as on the website (#0A78FF, #12B4FF, #00F0D0):
+  palette `.veka` (C `VekaWavesPalette_Veka`). `.accent` (Rust `WavesPalette::Accent`) builds them from the
+  app's accent, which was the default before.
+- Studio: opens on Veka's defaults (smoothness 9.725, spring 364.973 / 28.393); **Reset** and **V6.0**
+  buttons; the preview's slider covers the whole amplitude range (0 to 200 %).
+
 ## Menus, keyboard, clipboard and fonts (step 14, PR 3)
 - Full menus: submenus, checked toggles, pickers as submenus, titled sections, shortcuts shown on the right
   and working while the menu is closed. A right click starts from the deepest view and chooses the list row

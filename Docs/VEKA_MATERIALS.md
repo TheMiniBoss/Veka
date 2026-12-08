@@ -40,48 +40,51 @@ VekaElement *bar = veka_abstract_waves_group(row, 18.0f, NULL, NULL);
 
 ### Settings
 
-Every setting is optional; the defaults are the prototype's.
+Every setting is optional. The defaults are Veka's look, tuned in the Abstract Waves Studio from the Flow 6.0
+prototype; the V6.0 column gives the prototype's values (Rust `AbstractWavesMaterial::v6()`,
+`WavesTuning::V6`).
 
-| `.vk` | Default | Effect |
-| --- | --- | --- |
-| `amplitude` | 0.65 | Height of the waves, 0 to 1. |
-| `waveSize` | 81 | Size of the waves, in points. |
-| `speed` | 1 | Speed of the field; 0 freezes it. |
-| `intensity` | 1 | Relief of this surface (small controls use 0.4 to 0.8). |
-| `refraction` | 26 | Displacement of the background by the relief. |
-| `dispersion` | 1.9 | Separation of colors by the relief. |
-| `highlight` | 1 | Specular highlights and rim, 0 to 1. |
-| `magnification` | 0 | Magnifying lens, 0 to 1 (a slider thumb). |
-| `blur` | 0 | Slight blur of what is seen through, in points. |
-| `opacity` | 1 | Opacity of the matter (animatable: a selection that fades in). |
-| `shape`, `cornerRadius` | rounded, 16 | `.capsule`, `.circle`, `.ellipse`, `.rectangle` or rounded corners. |
-| `spectrum` | the accent | A color (two neighbours are drawn from it) or a gradient (its start, middle and end). |
-| `palette` | the accent | A preset: `.original`, `.amethyst`, `.ocean`, `.aurora`, `.sunset`, `.silver`. |
-| `chroma` | `.always` | `.focus`: colored when the surface holds the keyboard focus or the last press, eased in and out; `.monochrome`: never colored. |
-| `interactive` | true | A press dents the field under the pointer and sends a pulse ring through it. |
+| `.vk` | Default | V6.0 | Effect |
+| --- | --- | --- | --- |
+| `amplitude` | 2 | 0.65 | Height of the waves. |
+| `waveSize` | 81 | 81 | Size of the waves, in points. |
+| `speed` | 1.571 | 1 | Speed of the field; 0 freezes it. |
+| `intensity` | 1 | 1 | Relief of this surface (small controls use 0.4 to 0.8). |
+| `refraction` | 26.703 | 26 | Displacement of the background by the relief. |
+| `dispersion` | 8 | 1.9 | Separation of colors by the relief. |
+| `highlight` | 1 | 1 | Specular highlights and rim, 0 to 1. |
+| `magnification` | 0 | 0 | Magnifying lens, 0 to 1 (a slider thumb). |
+| `blur` | 0 | 0 | Slight blur of what is seen through, in points. |
+| `opacity` | 1 | 1 | Opacity of the matter (animatable: a selection that fades in). |
+| `shape`, `cornerRadius` | rounded, 16 | rounded, 16 | `.capsule`, `.circle`, `.ellipse`, `.rectangle` or rounded corners. |
+| `spectrum` | the Veka palette | the original palette | A color (two neighbours are drawn from it) or a gradient (its start, middle and end). |
+| `palette` | `.veka` | `.original` | A preset: `.veka`, `.accent`, `.original`, `.amethyst`, `.ocean`, `.aurora`, `.sunset`, `.silver`. |
+| `chroma` | `.always` | `.always` | `.focus`: colored when the surface holds the keyboard focus or the last press, eased in and out; `.monochrome`: never colored. |
+| `interactive` | true | true | A press dents the field under the pointer and sends a pulse ring through it. |
 
-By default the three colors come from the app's accent: the prototype's spread (in OkLch) moved around the
+By default the three colors are the gradient of the Veka logo, as on the website: #0A78FF, #12B4FF, #00F0D0.
+`.accent` draws them from the app's accent instead: the prototype's spread (in OkLch) moved around the
 accent, so the original accent #B34BDD gives the original palette back.
 
 #### Finer constants
 
 The shader's constants, as the Flow studio names them, are settings too (Rust `WavesTuning`, C
-`VekaWavesTuning`). Their defaults are the prototype's.
+`VekaWavesTuning`).
 
-| `.vk` | Default | Effect |
-| --- | --- | --- |
-| `frequency`, `bend` | 1, 1 | Frequency and bending of the waves. |
-| `foldHeight` | 1.45 | Height of the folds. |
-| `fiberHeight`, `fiberFrequency` | 0.12, 3.5 | Height and frequency of the fine fibers. |
-| `bezelHeight`, `bezelWidth` | 4.8, 5.8 | Height and width (points) of the rounded edge. |
-| `pressure` | 1 | Depth of the dent under a press. |
-| `pulse`, `pulseSpeed`, `pulseWidth`, `pulseDecay` | 1, 175, 36, 1.95 | Strength, speed (pt/s), width (pt) and decay (1/s) of the pulse ring. |
-| `reflection`, `reflectionOffset` | 1, 29 | Strength of the reflection and how far it is taken. |
-| `specular`, `shininess` | 1, 29 | Strength and sharpness of the highlights. |
-| `rim`, `shadow` | 1, 0.13 | Rim light and shadow of the relief. |
-| `tint`, `veil` | 1, 0.10 | Strength of the spectrum's tint and of the neutral veil. |
-| `clarity` | 0 | 0 the full matter, 1 only what is seen through, refracted. |
-| `lens` | 1 | Strength of the lens of a magnifying surface. |
+| `.vk` | Default | V6.0 | Effect |
+| --- | --- | --- | --- |
+| `frequency`, `bend` | 0.953, 1.08 | 1, 1 | Frequency and bending of the waves. |
+| `foldHeight` | 2.423 | 1.45 | Height of the folds. |
+| `fiberHeight`, `fiberFrequency` | 0.173, 2.335 | 0.12, 3.5 | Height and frequency of the fine fibers. |
+| `bezelHeight`, `bezelWidth` | 16, 0.5 | 4.8, 5.8 | Height and width (points) of the rounded edge. |
+| `pressure` | 0.714 | 1 | Depth of the dent under a press. |
+| `pulse`, `pulseSpeed`, `pulseWidth`, `pulseDecay` | 1.571, 190.11, 39.929, 10 | 1, 175, 36, 1.95 | Strength, speed (pt/s), width (pt) and decay (1/s) of the pulse ring. |
+| `reflection`, `reflectionOffset` | 2, 17.802 | 1, 29 | Strength of the reflection and how far it is taken. |
+| `specular`, `shininess` | 0.387, 58.865 | 1, 29 | Strength and sharpness of the highlights. |
+| `rim`, `shadow` | 0.799, 0 | 1, 0.13 | Rim light and shadow of the relief. |
+| `tint`, `veil` | 1.442, 0.094 | 1, 0.10 | Strength of the spectrum's tint and of the neutral veil. |
+| `clarity` | 0 | 0 | 0 the full matter, 1 only what is seen through, refracted. |
+| `lens` | 4 | 1 | Strength of the lens of a magnifying surface. |
 
 `.backdropQuality(.low)` on a subtree lowers the quality of its effects.
 
@@ -89,9 +92,10 @@ The shader's constants, as the Flow studio names them, are settings too (Rust `W
 
 `cargo run --example abstract_waves_studio`: a live preview laid out like the prototype and a slider for
 every value, with the spectrum, the activation, motion, multilayer refraction, quality and the preview
-theme. **Copy JSON** and **Paste JSON** exchange the settings with the Flow studio's format
-(`material`, `spectrum`, `render`, `preview`); `amplitude` is in percent there. **Reset to V6.0** brings
-back the prototype's values.
+theme. It opens on Veka's defaults (group smoothness 9.725, spring stiffness 364.973 and damping
+28.393 for the geometry). **Copy** and **Paste** exchange the settings with the Flow studio's format
+(`material`, `spectrum`, `render`, `preview`); `amplitude` is in percent there. **Reset** brings back
+Veka's defaults and **V6.0** loads the prototype's values and palette.
 
 ### Groups, morphing and layers
 

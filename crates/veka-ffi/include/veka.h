@@ -431,7 +431,7 @@ typedef enum VekaGridItemKind {
 
 // Where the three colors of Abstract Waves come from.
 typedef enum VekaWavesPalette {
-  // Drawn from the app's accent color (the default).
+  // Drawn from the app's accent color.
   VEKA_WAVES_PALETTE_ACCENT,
   // The prototype's palette (pink, purple, blue).
   VEKA_WAVES_PALETTE_ORIGINAL,
@@ -440,6 +440,8 @@ typedef enum VekaWavesPalette {
   VEKA_WAVES_PALETTE_AURORA,
   VEKA_WAVES_PALETTE_SUNSET,
   VEKA_WAVES_PALETTE_SILVER,
+  // The gradient of the Veka logo (blue, light blue, cyan), as on the website. The default.
+  VEKA_WAVES_PALETTE_VEKA,
 } VekaWavesPalette;
 
 // When Abstract Waves shows its colors.
@@ -935,7 +937,8 @@ typedef struct VekaGridItem {
   float max;
 } VekaGridItem;
 
-// The finer constants of Abstract Waves (the Flow studio's). Defaults: the Flow 6.0 prototype's.
+// The finer constants of Abstract Waves (the Flow studio's). The defaults are Veka's look; the values in
+// parentheses are the Flow 6.0 prototype's.
 typedef struct VekaWavesTuning {
   // Frequency of the waves (1).
   float frequency;
@@ -2293,8 +2296,9 @@ struct VekaElement *veka_lazy_vgrid(const struct VekaGridItem *columns,
                                     struct VekaElement *const *items,
                                     size_t count);
 
-// Abstract Waves with the prototype's settings: amplitude 0.65, waves of 81 points, refraction 26,
-// dispersion 1.9, colors from the accent, always colored, interactive, corners of 16.
+// Abstract Waves with Veka's settings: amplitude 2, waves of 81 points, refraction 26.7, dispersion 8,
+// the Veka palette, always colored, interactive, corners of 16 (the Flow 6.0 prototype had amplitude 0.65,
+// refraction 26, dispersion 1.9 and the `VekaWavesTuning` values in parentheses).
 struct VekaAbstractWaves veka_abstract_waves_default(void);
 
 // Places Abstract Waves behind `element` (consumed). `waves` (NULL: the defaults) sets the matter;
