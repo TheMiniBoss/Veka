@@ -2,13 +2,21 @@
 
 Le plus récent en premier.
 
-## Grid, theme by states and draggable number fields (step 14, PR 4)
+## Grid, theme by states, draggable number fields and the 8th KrampusEngine audit (step 14, PR 4)
 - `LazyVGrid` with fixed, flexible and adaptive columns (`GridItem`), built lazily like a `LazyVStack`;
   `.vk` `LazyVGrid(adaptive: 80) { … }`, C `veka_lazy_vgrid`.
 - A theme can color controls per state: `ButtonAccent.Hovered`, `.Pressed`, `.Focused`, `.Disabled`
   (`Theme::state_color`, `ControlState`), for buttons, toggles, sliders and text fields.
 - `NumberFormat::draggable(step)`: dragging a number field changes its value, a click types in it; `.vk`
   `dragStep:`, C `drag_step`.
+- Table columns with weights: `TableColumn::weight(w)` shares the width left by the fixed columns (dragging
+  the edge changes the weight); `.vk` `.weight(2)`, C `VekaTableColumn.weight`.
+- Escape cancels a drag in progress, and the app can too: `cancel_drag()`, `.vk` `cancelDrag()`, C
+  `veka_drag_cancel`; `Surface::cancel_drag`, `Surface::is_dragging`.
+- `.on_drop_move(|items, location| …)`: the drop destination reads the dragged items at each move (to draw a
+  preview of the drop); `.vk` `.onDropMove { items, location in … }`, C `veka_on_drop_move`.
+- `.on_right_click(|location| …)`: runs before the context menu around opens (a viewport selects the object
+  under the pointer first); `.vk` `.onRightClick { location in … }`, C `veka_on_right_click`.
 
 ## Menus, keyboard, clipboard and fonts (step 14, PR 3)
 - Full menus: submenus, checked toggles, pickers as submenus, titled sections, shortcuts shown on the right

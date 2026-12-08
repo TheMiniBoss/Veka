@@ -1033,6 +1033,9 @@ typedef void (*VekaCursorFn)(struct VekaContext *cx,
 // `user`. Returns true when it takes the key.
 typedef bool (*VekaKeyFn)(struct VekaContext *cx, const char *key, uint32_t modifiers, void *user);
 
+// A right click in a view, at (`x`, `y`) in the view.
+typedef void (*VekaRightClickFn)(struct VekaContext *cx, float x, float y, void *user);
+
 // A column of `veka_table`. Widths of 0 take the defaults (120 points, from 40 to 1000); the same `min`,
 // `width` and `max` give a fixed width.
 typedef struct VekaTableColumn {
@@ -1042,6 +1045,9 @@ typedef struct VekaTableColumn {
   float max_width;
   // A click on its header sorts the rows with the `compare` function of the table.
   bool sortable;
+  // Above 0, the column stretches: it takes `weight` shares of the width left by the fixed columns
+  // (`min_width` stays its minimum). 0: none (without any weight, the last column stretches).
+  float weight;
 } VekaTableColumn;
 
 // Builds the cell of row `row` in column `column`.
@@ -1750,6 +1756,19 @@ struct VekaElement *veka_drop_hint(struct VekaElement *element,
                                    VekaDropHintFn hint,
                                    void *user);
 
+// Calls `moved(cx, items, count, x, y, user)` each time a drag that the drop destinations of `element` take
+// moves over them (`x`, `y` in the destination), to draw a preview of the drop (an asset placed in a
+// viewport). The items are valid during the call. The drag left, dropped or was cancelled when their
+// `targeted` callback gets `false`. Put it after `veka_drop_destination`.
+struct VekaElement *veka_on_drop_move(struct VekaElement *element,
+                                      VekaDropFn moved,
+                                      void *user);
+
+// Cancels the drag in progress started in a window of the app, as Escape does: nothing is dropped and the
+// destination under the pointer gets `targeted` false. Call it from a callback (a drop move, a key); it
+// takes effect at the end of the current event.
+void veka_drag_cancel(void);
+
 // The views inside `element` take no clicks, keys, focus, drops or shortcuts, and are drawn lighter
 // (`true`). Their tooltips still show.
 struct VekaElement *veka_disabled(struct VekaElement *element, bool disabled);
@@ -2373,6 +2392,13 @@ const char *veka_key_label(const char *key,
 // A field that records a shortcut into `shortcut`, a text state (`"ctrl+shift+s"`, `""`: none): a click,
 // then the keys (with Ctrl, ⌘ or Alt, or F1 to F24); Escape gives up, Backspace clears.
 struct VekaElement *veka_shortcut_recorder(struct VekaState *shortcut);
+
+// Calls `f(cx, x, y, user)` on a right click in `element`, before the context menu around it opens: a
+// viewport selects the object under the pointer, and the menu shows for it. Put it inside
+// `veka_context_menu`: `veka_context_menu(veka_on_right_click(viewport, f, user), items, n)`.
+struct VekaElement *veka_on_right_click(struct VekaElement *element,
+                                        VekaRightClickFn f,
+                                        void *user);
 
 // Des panneaux côte à côte, séparés par des poignées que l'on glisse. Les `count` éléments sont
 // consommés. `.frame(minWidth:…)` (par `veka_modifier`) règle chaque panneau.

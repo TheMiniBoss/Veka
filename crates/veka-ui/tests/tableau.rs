@@ -187,3 +187,73 @@ fn une_ligne_se_choisit_et_les_lignes_alternent() {
     assert_eq!(choisi.get(), Some(Key::from("a.png")));
     assert_eq!(s.rects_of("ListRow").len(), 3);
 }
+
+/// #2 of the KrampusEngine audit: columns with weights share the width left by the fixed ones.
+#[test]
+fn des_colonnes_se_partagent_la_place_selon_leur_poids() {
+    let mut s = surface(component(|| {
+        Table(
+            fichiers(),
+            |f: &Fichier| Key::from(f.nom.as_str()),
+            vec![
+                TableColumn("Nom", |f: &Fichier| Text(f.nom.clone())).weight(2.0),
+                TableColumn("Taille", |f: &Fichier| Text(f.taille.to_string())).weight(1.0),
+                TableColumn("Type", |_: &Fichier| Text("png")).width(50),
+            ],
+        )
+    }));
+    let nom = text_rect(&s, "Nom").x();
+    let taille = text_rect(&s, "Taille").x();
+    let kind = text_rect(&s, "Type").x();
+    // The width of a column: from its title to the next one's.
+    let (a, b) = (taille - nom, kind - taille);
+    assert!(((a - 16.0) / (b - 16.0) - 2.0).abs() < 0.05, "{a} {b}");
+    // The fixed column keeps its width at the end of the row.
+    assert!(kind > 300.0, "{kind}");
+    // The cells follow the header.
+    assert!((text_rect(&s, "30").x() - taille).abs() < 0.5);
+
+    // Dragging the edge of a stretched column changes its weight: it grows by the distance.
+    let edge = s.rects_of("TableColumnHandle")[0].center();
+    drag(&mut s, edge, Point::new(edge.x + 30.0, edge.y));
+    let after = text_rect(&s, "Taille").x();
+    assert!((after - taille - 30.0).abs() < 1.0, "{taille} -> {after}");
+    // The table is still as wide: the fixed column has not moved.
+    assert!((text_rect(&s, "Type").x() - kind).abs() < 0.5);
+}
+
+#[test]
+fn les_largeurs_par_poids() {
+    use veka_ui::views::{ColumnSize, table_column_widths};
+    let w = table_column_widths(
+        &[
+            ColumnSize::Weighted {
+                weight: 1.0,
+                min: 40.0,
+            },
+            ColumnSize::Weighted {
+                weight: 3.0,
+                min: 40.0,
+            },
+            ColumnSize::Fixed(100.0),
+        ],
+        // Two gaps of a handle (8) and a gap (8).
+        432.0,
+    );
+    assert_eq!(w, vec![75.0, 225.0, 100.0]);
+    // A column whose share is under its minimum keeps it; the other takes the rest.
+    let w = table_column_widths(
+        &[
+            ColumnSize::Weighted {
+                weight: 1.0,
+                min: 80.0,
+            },
+            ColumnSize::Weighted {
+                weight: 9.0,
+                min: 40.0,
+            },
+        ],
+        216.0,
+    );
+    assert_eq!(w, vec![80.0, 120.0]);
+}

@@ -212,6 +212,31 @@ impl Surface {
         self.needs_paint = true;
     }
 
+    /// Cancels the drag started in this window, if one is in progress: nothing is dropped, the destination
+    /// under the pointer learns that it left (`targeted(false)`). Escape does it too. Returns `true` if a
+    /// drag stopped.
+    pub fn cancel_drag(&mut self) -> bool {
+        let mut actions = Vec::new();
+        let stopped = self.cancel_drag_into(&mut actions);
+        for a in actions {
+            a.call();
+        }
+        stopped
+    }
+
+    pub(super) fn cancel_drag_into(&mut self, actions: &mut Vec<crate::Action>) -> bool {
+        if self.drag.as_ref().is_none_or(|d| d.source.is_none()) {
+            return false;
+        }
+        self.end_drag(actions);
+        true
+    }
+
+    /// Whether a drag started in this window is in progress.
+    pub fn is_dragging(&self) -> bool {
+        self.drag.as_ref().is_some_and(|d| d.source.is_some())
+    }
+
     /// A drag that left the window with text or files: the platform carries it to other apps (taken
     /// once).
     pub fn take_external_drag(&mut self) -> Option<Payload> {

@@ -968,6 +968,10 @@ impl Surface {
         for a in actions {
             a.call();
         }
+        // `cancel_drag()` called by an action (or anywhere since the last event).
+        if crate::views::drag::take_drag_cancel() {
+            self.cancel_drag();
+        }
         self.needs_frame()
     }
 
@@ -1464,6 +1468,10 @@ impl Surface {
     /// Une touche appuyée : la vue qui a le focus et ses parents, puis Tab, puis les raccourcis.
     fn key_down(&mut self, event: KeyEvent, actions: &mut Vec<crate::Action>) {
         self.modifiers = event.modifiers;
+        // Escape cancels a drag in progress before anything else.
+        if event.key == veka_foundation::Key::Escape && self.cancel_drag_into(actions) {
+            return;
+        }
         let up = |from: Option<NodeId>| {
             std::iter::successors(from.filter(|&n| self.tree.nodes.contains_key(n)), |&n| {
                 self.tree.nodes[n].parent

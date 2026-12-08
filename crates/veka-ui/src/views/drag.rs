@@ -110,6 +110,22 @@ impl Payload {
     }
 }
 
+thread_local! {
+    static CANCEL_DRAG: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Cancels the drag in progress (started in a window of the app), as Escape does: nothing is dropped and the
+/// destination under the pointer gets `targeted(false)`. Call it from an action or a drop callback; it takes
+/// effect at the end of the current event.
+pub fn cancel_drag() {
+    CANCEL_DRAG.with(|c| c.set(true));
+}
+
+/// Takes the request of [`cancel_drag`].
+pub(crate) fn take_drag_cancel() -> bool {
+    CANCEL_DRAG.with(|c| c.replace(false))
+}
+
 /// A drag over a drop destination.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum DropEvent {
@@ -269,6 +285,17 @@ impl Primitive for DropDestinationPrim {
                 }));
             }
         }
+        if let DropEvent::Over(p) = event
+            && let Some(f) = cx.env().drop_move.clone()
+        {
+            let items = payload.of_kinds(&self.kinds);
+            let at = Point::new(p.x - rect.x(), p.y - rect.y());
+            actions.push(Action::new(move || {
+                if let Ok(mut f) = f.0.try_borrow_mut() {
+                    f(items.clone(), at);
+                }
+            }));
+        }
         if let DropEvent::Dropped(p) = event {
             let items = payload.of_kinds(&self.kinds);
             let at = Point::new(p.x - rect.x(), p.y - rect.y());
@@ -373,6 +400,41 @@ impl Primitive for DropHintPrim {
 
     fn update_env(&self, env: &mut crate::env::Environment) -> bool {
         env.drop_hint = Some(self.0.clone());
+        true
+    }
+}
+
+// --- `.on_drop_move` --------------------------------------------------------------------------------
+
+/// `.on_drop_move(f)`: `f(items, location)` each time a drag the drop destinations inside take moves over
+/// them.
+#[derive(Clone)]
+#[allow(clippy::type_complexity)]
+pub struct DropMoveFn(pub Rc<RefCell<dyn FnMut(Vec<DragItem>, Point)>>);
+
+impl PartialEq for DropMoveFn {
+    fn eq(&self, other: &Self) -> bool {
+        Rc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+impl std::fmt::Debug for DropMoveFn {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("DropMove")
+    }
+}
+
+/// The primitive of `.on_drop_move(f)`.
+#[derive(Clone, Debug)]
+pub struct DropMovePrim(pub DropMoveFn);
+
+impl Primitive for DropMovePrim {
+    fn name(&self) -> &'static str {
+        "onDropMove"
+    }
+
+    fn update_env(&self, env: &mut crate::env::Environment) -> bool {
+        env.drop_move = Some(self.0.clone());
         true
     }
 }
@@ -487,6 +549,14 @@ impl Element {
     /// Put it after `.drop_destination`.
     pub fn drop_hint(self, f: impl Fn(&[DragItem], Point) -> Option<DropHint> + 'static) -> Element {
         self.wrap(DropHintPrim(DropHintFn(Rc::new(f))))
+    }
+
+    /// `f(items, location)` each time a drag that the drop destinations of the view take moves over them
+    /// (location in the destination), like `dropUpdated` of SwiftUI's `DropDelegate`: the items are there
+    /// to draw a preview of the drop (an asset placed in a viewport). The drag left or was cancelled when
+    /// `targeted(false)` comes. Put it after `.drop_destination`.
+    pub fn on_drop_move(self, f: impl FnMut(Vec<DragItem>, Point) + 'static) -> Element {
+        self.wrap(DropMovePrim(DropMoveFn(Rc::new(RefCell::new(f)))))
     }
 
     /// A tooltip: `text` shows after the pointer rests on the view a moment, like `.help` of SwiftUI.

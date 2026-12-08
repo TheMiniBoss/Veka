@@ -336,3 +336,28 @@ pub extern "C" fn veka_shortcut_recorder(shortcut: *mut VekaState) -> *mut VekaE
         ))))
     })
 }
+
+/// A right click in a view, at (`x`, `y`) in the view.
+pub type VekaRightClickFn =
+    Option<unsafe extern "C" fn(cx: *mut VekaContext, x: f32, y: f32, user: *mut c_void)>;
+
+/// Calls `f(cx, x, y, user)` on a right click in `element`, before the context menu around it opens: a
+/// viewport selects the object under the pointer, and the menu shows for it. Put it inside
+/// `veka_context_menu`: `veka_context_menu(veka_on_right_click(viewport, f, user), items, n)`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_on_right_click(
+    element: *mut VekaElement,
+    f: VekaRightClickFn,
+    user: *mut c_void,
+) -> *mut VekaElement {
+    guard(std::ptr::null_mut(), || {
+        // SAFETY: contract of the API.
+        let e = unsafe { take(element) }?;
+        let f = f.ok_or("veka_on_right_click : fonction NULL")?;
+        let user = user as usize;
+        // SAFETY: function and `user` given by the C, valid while the view exists.
+        Ok(boxed(e.on_right_click(move |p| unsafe {
+            f(context(), p.x, p.y, user as *mut c_void)
+        })))
+    })
+}

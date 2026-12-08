@@ -521,7 +521,51 @@ impl Primitive for ContextMenuPrim {
     }
 }
 
+/// The primitive of `.on_right_click(f)`: `f(location)` on a right click in the view, before a context
+/// menu around it opens.
+#[derive(Clone)]
+pub struct RightClickPrim(pub Rc<std::cell::RefCell<dyn FnMut(Point)>>);
+
+impl std::fmt::Debug for RightClickPrim {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("RightClick")
+    }
+}
+
+impl Primitive for RightClickPrim {
+    fn name(&self) -> &'static str {
+        "onRightClick"
+    }
+
+    fn message(&self, cx: &mut EventCx<'_>, message: &dyn Any) -> EventResult {
+        let Some(c) = message.downcast_ref::<ContextRequest>() else {
+            return EventResult::default();
+        };
+        let rect = cx.rect();
+        let at = Point::new(c.position.x - rect.x(), c.position.y - rect.y());
+        let f = self.0.clone();
+        EventResult {
+            handled: true,
+            action: Some(Action::new(move || {
+                if let Ok(mut f) = f.try_borrow_mut() {
+                    f(at);
+                }
+            })),
+            // The request goes on to the context menu around.
+            message: Some(Rc::new(*c)),
+            ..Default::default()
+        }
+    }
+}
+
 impl Element {
+    /// `f(location)` on a right click in the view (location in the view), before the context menu around it
+    /// opens: a viewport selects the object under the pointer, and the menu shows for it. Put it inside
+    /// `.context_menu`: `viewport.on_right_click(|p| …).context_menu(items)`.
+    pub fn on_right_click(self, f: impl FnMut(Point) + 'static) -> Element {
+        self.wrap(RightClickPrim(Rc::new(std::cell::RefCell::new(f))))
+    }
+
     /// Un menu qui s'ouvre au clic droit sur la vue, comme `.contextMenu` de SwiftUI.
     pub fn context_menu(self, items: Vec<Element>) -> Element {
         self.context_menu_on(ContextMenuTarget::All, items)
