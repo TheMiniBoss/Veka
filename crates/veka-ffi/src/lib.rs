@@ -29,6 +29,7 @@ mod drag;
 mod edition;
 mod effects;
 mod elements;
+mod fonts;
 mod gestures;
 mod host;
 mod keyboard;

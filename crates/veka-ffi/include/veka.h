@@ -315,6 +315,22 @@ typedef enum VekaWindowControl {
   VEKA_WINDOW_CONTROL_FULLSCREEN,
 } VekaWindowControl;
 
+// The size of text a person chose (SwiftUI's `DynamicTypeSize`).
+typedef enum VekaDynamicTypeSize {
+  VEKA_DYNAMIC_TYPE_SIZE_X_SMALL,
+  VEKA_DYNAMIC_TYPE_SIZE_SMALL,
+  VEKA_DYNAMIC_TYPE_SIZE_MEDIUM,
+  VEKA_DYNAMIC_TYPE_SIZE_LARGE,
+  VEKA_DYNAMIC_TYPE_SIZE_X_LARGE,
+  VEKA_DYNAMIC_TYPE_SIZE_XX_LARGE,
+  VEKA_DYNAMIC_TYPE_SIZE_XXX_LARGE,
+  VEKA_DYNAMIC_TYPE_SIZE_ACCESSIBILITY1,
+  VEKA_DYNAMIC_TYPE_SIZE_ACCESSIBILITY2,
+  VEKA_DYNAMIC_TYPE_SIZE_ACCESSIBILITY3,
+  VEKA_DYNAMIC_TYPE_SIZE_ACCESSIBILITY4,
+  VEKA_DYNAMIC_TYPE_SIZE_ACCESSIBILITY5,
+} VekaDynamicTypeSize;
+
 // How a gesture shares the pointer with the others under it.
 typedef enum VekaGesturePriority {
   // The innermost gesture that recognizes first wins (`.gesture`).
@@ -1873,6 +1889,26 @@ struct VekaElement *veka_window_button(enum VekaWindowControl control);
 
 // Une barre de titre prête à l'emploi (titre et boutons placés comme sur le système).
 struct VekaElement *veka_title_bar(const char *title);
+
+// Registers the font file at `path` (TTF, OTF or a collection). Returns its first family, for
+// `veka_font_custom`, or `""` when the file can't be read or isn't a font. Valid until the next call.
+const char *veka_font_register_file(const char *path);
+
+// Registers a font from `len` bytes of `data` (copied). Returns its first family, or `""`.
+const char *veka_font_register(const uint8_t *data, size_t len);
+
+// Merges `family` into every font: its glyphs (emoji, symbols, another script) fill their gaps.
+void veka_font_merge(const char *family);
+
+// The text of the content in `family` (registered with `veka_font_register*`) at `size` points; it grows
+// with the size of text like the styles.
+struct VekaElement *veka_font_custom(struct VekaElement *element,
+                                     const char *family,
+                                     float size);
+
+// The size of text of the content: its text styles and custom fonts follow it.
+struct VekaElement *veka_dynamic_type_size(struct VekaElement *element,
+                                           enum VekaDynamicTypeSize size);
 
 // A drag on `element`: `changed` while it moves (once past `minimum_distance` points; 0 from the press),
 // `ended` at the release. Either may be NULL.

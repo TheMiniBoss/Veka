@@ -2472,7 +2472,12 @@ impl Cx {
                 with_animation(spec, || cx.exec(&body.body))
             }
             // The clipboard: a call that writes, as an action.
-            ExprKind::Ident(n) if n == "setClipboard" || n == "setClipboardText" => {
+            ExprKind::Ident(n)
+                if matches!(
+                    n.as_str(),
+                    "setClipboard" | "setClipboardText" | "registerFont" | "mergeFont"
+                ) =>
+            {
                 self.eval(e)?;
                 Ok(())
             }
@@ -2794,6 +2799,8 @@ const BUILTINS: &[&str] = &[
     "setClipboard",
     "clipboardData",
     "clipboardHas",
+    "registerFont",
+    "mergeFont",
     "sin",
     "cos",
     "tan",
@@ -3129,6 +3136,18 @@ fn builtin(name: &str, args: &[(Option<String>, Val)]) -> Result<Val, String> {
                 .unwrap_or_default(),
         ),
         "clipboardHas" => Val::Bool(veka_ui::clipboard_has(&text_arg(0)?)),
+        // `registerFont("Inter.ttf")`: the family it adds (for `.font(custom:)`), "" when it fails.
+        "registerFont" => Val::from(
+            veka_ui::register_font_file(text_arg(0)?)
+                .ok()
+                .and_then(|f| f.into_iter().next())
+                .unwrap_or_default(),
+        ),
+        // `mergeFont("Noto Emoji")`: its glyphs fill the gaps of every font.
+        "mergeFont" => {
+            veka_ui::merge_font(&text_arg(0)?);
+            Val::Unit
+        }
         "rgb" => Val::Color(veka_foundation::Color::rgb(f(n(0)?), f(n(1)?), f(n(2)?))),
         "rgba" => Val::Color(veka_foundation::Color::rgba(
             f(n(0)?),

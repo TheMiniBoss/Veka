@@ -17,7 +17,7 @@ use veka_graphics::{CornerRadii, Shape};
 use veka_text::Weight;
 
 use crate::element::{Action, Element};
-use crate::env::Font;
+use crate::env::{DynamicTypeSize, Font};
 use crate::layout::{Alignment, Axis, DEFAULT_SPACER_MIN, DEFAULT_SPACING, Spacer, Stack};
 use crate::views;
 use crate::window;
@@ -645,6 +645,20 @@ const FONTS: &[&str] = &[
     "footnote",
     "caption",
     "caption2",
+];
+const DYNAMIC_TYPE_SIZES: &[&str] = &[
+    "xSmall",
+    "small",
+    "medium",
+    "large",
+    "xLarge",
+    "xxLarge",
+    "xxxLarge",
+    "accessibility1",
+    "accessibility2",
+    "accessibility3",
+    "accessibility4",
+    "accessibility5",
 ];
 const WEIGHTS: &[&str] = &[
     "thin",
@@ -1743,13 +1757,46 @@ fn builtin_entries() -> Vec<Entry> {
             name: "font",
             kind: Modifier,
             children: One,
-            doc: "style de texte",
-            params: const { &[p("style", ValueType::Enum(FONTS), true, "style")] },
+            doc: "style de texte, ou police de l'app : `.font(custom: \"Inter\", size: 17)`",
+            params: const {
+                &[
+                    p("style", ValueType::Enum(FONTS), false, "style"),
+                    p(
+                        "custom",
+                        ValueType::String,
+                        false,
+                        "famille enregistrée (registerFont)",
+                    ),
+                    p(
+                        "size",
+                        ValueType::Number,
+                        false,
+                        "taille de la police custom (17 par défaut)",
+                    ),
+                ]
+            },
             build: |p, c| {
-                one(c).font(
-                    p.enumeration("style")
+                let font = match p.string("custom") {
+                    Some(family) => Font::custom(family, p.number("size").unwrap_or(17.0)),
+                    _ => p
+                        .enumeration("style")
                         .and_then(Font::from_name)
                         .unwrap_or(Font::Body),
+                };
+                one(c).font(font)
+            },
+        },
+        Entry {
+            name: "dynamicTypeSize",
+            kind: Modifier,
+            children: One,
+            doc: "taille du texte choisie (les styles et polices custom suivent)",
+            params: const { &[p("size", ValueType::Enum(DYNAMIC_TYPE_SIZES), true, "taille")] },
+            build: |p, c| {
+                one(c).dynamic_type_size(
+                    p.enumeration("size")
+                        .and_then(DynamicTypeSize::from_name)
+                        .unwrap_or_default(),
                 )
             },
         },

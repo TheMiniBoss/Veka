@@ -2554,3 +2554,51 @@ fn presse_papiers_en_c() {
         assert!(veka_clipboard_data(c"krampus/actor".as_ptr(), &mut len).is_null());
     }
 }
+
+#[test]
+fn polices_en_c() {
+    use crate::fonts::*;
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../fonts/LTFlodeNeue/LTFlodeNeue-Bold.otf\0"
+    );
+    unsafe {
+        let fam = CStr::from_ptr(veka_font_register_file(path.as_ptr().cast()))
+            .to_str()
+            .unwrap()
+            .to_owned();
+        assert!(!fam.is_empty());
+        assert_eq!(
+            CStr::from_ptr(veka_font_register_file(c"/nulle/part.ttf".as_ptr())).to_bytes(),
+            b""
+        );
+        assert_eq!(
+            CStr::from_ptr(veka_font_register(b"rien".as_ptr(), 4)).to_bytes(),
+            b""
+        );
+        let bytes = std::fs::read(&path[..path.len() - 1]).unwrap();
+        assert_eq!(
+            CStr::from_ptr(veka_font_register(bytes.as_ptr(), bytes.len()))
+                .to_str()
+                .unwrap(),
+            fam
+        );
+        let fam_c = std::ffi::CString::new(fam).unwrap();
+        veka_font_merge(fam_c.as_ptr());
+        let lignes = [
+            veka_text(c"Normal".as_ptr()),
+            veka_font_custom(veka_text(c"Grand".as_ptr()), fam_c.as_ptr(), 30.0),
+            veka_dynamic_type_size(
+                veka_font(veka_text(c"Corps".as_ptr()), VekaFont::Body),
+                VekaDynamicTypeSize::Accessibility3,
+            ),
+        ];
+        let el = take(veka_vstack(0.0, lignes.as_ptr(), lignes.len())).unwrap();
+        let mut s = Surface::new(el);
+        s.resize(Size::new(600.0, 400.0), 1.0);
+        s.frame();
+        let h: Vec<f32> = s.rects_of("Text").iter().map(|r| r.height()).collect();
+        assert!(h[1] > h[0] * 1.4, "{h:?}");
+        assert!(h[2] > h[0] * 1.8, "{h:?}");
+    }
+}
