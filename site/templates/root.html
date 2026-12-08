@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="{{default}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Veka</title>
+<meta name="robots" content="noindex">
+<script>
+(function(){
+  var langs=[{{languages}}],pick="{{default}}",saved=null;
+  try{saved=localStorage.getItem("veka-lang")}catch(e){}
+  if(saved&&langs.indexOf(saved)>=0)pick=saved;
+  else for(var i=0;i<(navigator.languages||[]).length;i++){var l=navigator.languages[i].slice(0,2).toLowerCase();if(langs.indexOf(l)>=0){pick=l;break}}
+  location.replace(pick+"/index.html");
+})();
+</script>
+<noscript><meta http-equiv="refresh" content="0; url={{default}}/index.html"></noscript>
+</head>
+<body><p><a href="{{default}}/index.html">Veka</a></p></body>
+</html>
