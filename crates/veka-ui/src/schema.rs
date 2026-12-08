@@ -438,6 +438,34 @@ const INTERPOLATIONS: &[&str] = &["none", "low", "medium", "high", "auto"];
 const CODE_SYNTAXES: &[&str] = &["vk", "none"];
 const LIST_STYLES: &[&str] = &["plain", "inset", "insetGrouped"];
 const SCROLL_BOUNCES: &[&str] = &["always", "automatic", "basedOnSize", "never"];
+const UNIT_POINTS: &[&str] = &[
+    "topLeading",
+    "top",
+    "topTrailing",
+    "leading",
+    "center",
+    "trailing",
+    "bottomLeading",
+    "bottom",
+    "bottomTrailing",
+];
+
+/// A `UnitPoint` by its name (`top`, `bottomTrailing`…).
+pub fn unit_point(name: &str) -> Option<veka_colora::UnitPoint> {
+    use veka_colora::UnitPoint as U;
+    Some(match name {
+        "topLeading" => U::TOP_LEADING,
+        "top" => U::TOP,
+        "topTrailing" => U::TOP_TRAILING,
+        "leading" => U::LEADING,
+        "center" => U::CENTER,
+        "trailing" => U::TRAILING,
+        "bottomLeading" => U::BOTTOM_LEADING,
+        "bottom" => U::BOTTOM,
+        "bottomTrailing" => U::BOTTOM_TRAILING,
+        _ => return None,
+    })
+}
 
 /// Les styles de `.textFieldStyle`.
 const FIELD_STYLES: &[&str] = &["roundedBorder", "plain", "automatic"];
@@ -2197,6 +2225,17 @@ fn builtin_entries() -> Vec<Entry> {
                     _ => views::ListStyle::Plain,
                 };
                 one(c).list_style(v)
+            },
+        },
+        Entry {
+            name: "defaultScrollAnchor",
+            kind: Modifier,
+            children: One,
+            doc: "où commencent les vues qui défilent du sous-arbre ; `.bottom` : à la fin, et elles y restent quand le contenu s'allonge (une console)",
+            params: const { &[p("anchor", ValueType::Enum(UNIT_POINTS), true, "point")] },
+            build: |p, c| match p.enumeration("anchor").and_then(unit_point) {
+                Some(u) => one(c).default_scroll_anchor(u),
+                Option::None => one(c),
             },
         },
         Entry {

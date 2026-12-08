@@ -135,3 +135,47 @@ fn arbre_en_vk() {
         s.texts()
     );
 }
+
+#[test]
+fn defilement_en_vk() {
+    let (_p, mut s) = surface(
+        "view Vue {
+    @State var n = 30
+    @State var bas = false
+    @State var hauteur = 0
+    VStack {
+        Text(\"bas \\(bas) hauteur \\(hauteur)\")
+        Button(\"Plus\") { n = n + 1 }
+        List {
+            ForEach(0..<n) { i in Text(\"Ligne \\(i)\") }
+        }
+        .onScrollGeometryChange { g in
+            bas = g.atBottom
+            hauteur = g.contentHeight
+        }
+        .defaultScrollAnchor(.bottom)
+    }
+}",
+    );
+    for _ in 0..4 {
+        s.frame();
+    }
+    assert!(s.texts().contains(&"Ligne 29".to_string()), "{:?}", s.texts());
+    assert!(!s.texts().contains(&"Ligne 0".to_string()));
+    assert!(
+        s.texts().iter().any(|t| t.starts_with("bas true")),
+        "{:?}",
+        s.texts()
+    );
+    let p = text_rect(&s, "Plus").center();
+    click(&mut s, p);
+    for _ in 0..4 {
+        s.frame();
+    }
+    assert!(s.texts().contains(&"Ligne 30".to_string()), "{:?}", s.texts());
+    assert!(
+        s.texts().iter().any(|t| t.starts_with("bas true")),
+        "{:?}",
+        s.texts()
+    );
+}

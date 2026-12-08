@@ -120,3 +120,69 @@ pub unsafe extern "C" fn veka_alternating_row_backgrounds(
         Ok(boxed(e.alternating_row_backgrounds(on)))
     })
 }
+
+/// The scroll views of the subtree start at the point (`x`, `y`) of their content, from (0, 0) at the top
+/// left to (1, 1) at the bottom right; at the bottom (`y` = 1), a view at the end stays there when its
+/// content grows, like a console.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_default_scroll_anchor(
+    element: *mut VekaElement,
+    x: f32,
+    y: f32,
+) -> *mut VekaElement {
+    guard(std::ptr::null_mut(), || {
+        // SAFETY: API contract.
+        let e = unsafe { take(element) }?;
+        Ok(boxed(e.default_scroll_anchor(veka_ui::UnitPoint::new(x, y))))
+    })
+}
+
+/// What a scroll view shows of its content.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default)]
+pub struct VekaScrollGeometry {
+    /// How far the content has moved (positive: up or to the left).
+    pub offset_x: f32,
+    pub offset_y: f32,
+    pub content_width: f32,
+    pub content_height: f32,
+    /// The size of the view.
+    pub width: f32,
+    pub height: f32,
+    /// The bottom of the content is in view.
+    pub at_bottom: bool,
+}
+
+/// Receives the geometry of a scroll view (valid during the call).
+pub type VekaScrollGeometryFn = Option<
+    unsafe extern "C" fn(cx: *mut VekaContext, geometry: *const VekaScrollGeometry, user: *mut c_void),
+>;
+
+/// `callback` is called when the offset of a scroll view or a list (`element`), the size of its content or
+/// its own size change. `user` must stay valid as long as the view exists.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_on_scroll_geometry(
+    element: *mut VekaElement,
+    callback: VekaScrollGeometryFn,
+    user: *mut c_void,
+) -> *mut VekaElement {
+    guard(std::ptr::null_mut(), || {
+        // SAFETY: API contract.
+        let e = unsafe { take(element) }?;
+        let callback = callback.ok_or("veka_on_scroll_geometry: function NULL")?;
+        let user = user as usize;
+        Ok(boxed(e.on_scroll_geometry_change(move |g| {
+            let c = VekaScrollGeometry {
+                offset_x: g.content_offset.x,
+                offset_y: g.content_offset.y,
+                content_width: g.content_size.width,
+                content_height: g.content_size.height,
+                width: g.container_size.width,
+                height: g.container_size.height,
+                at_bottom: g.is_at_bottom(),
+            };
+            // SAFETY: function and `user` given by the C code.
+            unsafe { callback(context(), &c, user as *mut c_void) };
+        })))
+    })
+}

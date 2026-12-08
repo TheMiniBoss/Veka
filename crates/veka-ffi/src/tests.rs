@@ -2366,4 +2366,47 @@ mod structure_en_c {
         assert_eq!(OUVERTS.with(|o| *o.borrow()), [false, false, true, false]);
         assert!(!s.texts().contains(&"main.vk".to_string()));
     }
+
+    thread_local! {
+        static GEO: std::cell::Cell<(f32, bool)> = const { std::cell::Cell::new((0.0, false)) };
+    }
+
+    unsafe extern "C" fn ligne(_cx: *mut VekaContext, i: usize, _u: *mut c_void) -> *mut VekaElement {
+        let t = std::ffi::CString::new(format!("Ligne {i}")).unwrap();
+        unsafe { veka_text(t.as_ptr()) }
+    }
+
+    unsafe extern "C" fn geo(
+        _cx: *mut VekaContext,
+        g: *const crate::structure::VekaScrollGeometry,
+        _u: *mut c_void,
+    ) {
+        let g = unsafe { *g };
+        GEO.with(|c| c.set((g.content_height, g.at_bottom)));
+    }
+
+    unsafe extern "C" fn console(_cx: *mut VekaContext, _user: *mut c_void) -> *mut VekaElement {
+        unsafe {
+            let rows = [crate::lazy::veka_for_each(30, Some(ligne), std::ptr::null_mut())];
+            let l = crate::lazy::veka_list(std::ptr::null_mut(), rows.as_ptr(), 1);
+            let l = crate::structure::veka_on_scroll_geometry(l, Some(geo), std::ptr::null_mut());
+            crate::structure::veka_default_scroll_anchor(l, 0.5, 1.0)
+        }
+    }
+
+    #[test]
+    fn defilement_en_c() {
+        let mut s = Surface::new(component(app::window_view(
+            None,
+            Some(console),
+            std::ptr::null_mut(),
+        )));
+        s.resize(Size::new(300.0, 200.0), 1.0);
+        for _ in 0..4 {
+            s.frame();
+        }
+        assert!(!s.texts().contains(&"Ligne 0".to_string()), "{:?}", s.texts());
+        let (h, bas) = GEO.with(|c| c.get());
+        assert!(h > 200.0 && bas, "{h} {bas}");
+    }
 }

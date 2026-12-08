@@ -314,6 +314,19 @@ impl Surface {
         let mut out = Vec::new();
         let mut present = std::collections::HashSet::new();
         for id in self.live_nodes(self.root) {
+            if let Some(f) =
+                downcast::<crate::views::ScrollViewPrim>(&self.tree, id).and_then(|p| p.on_geometry.clone())
+            {
+                present.insert(id);
+                let node = &mut self.tree.nodes[id];
+                if let Some(st) = node.state.downcast_mut::<crate::views::ScrollState>() {
+                    let g = st.geometry();
+                    if st.take_geometry_change(g) {
+                        out.push(crate::Action::new(move || f(g)));
+                    }
+                }
+                continue;
+            }
             if let Some(g) = downcast::<GeometryChangePrim>(&self.tree, id) {
                 present.insert(id);
                 let rect = self.tree.nodes[id].rect;

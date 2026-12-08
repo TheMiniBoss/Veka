@@ -113,6 +113,8 @@ pub struct ScrollViewPrim {
     pub axes: ScrollAxes,
     /// `.on_scroll_offset_change` : appelé quand le décalage affiché change.
     pub on_offset: Option<Rc<dyn Fn(Vector)>>,
+    /// `.on_scroll_geometry_change`: called when the offset, the size of the content or of the view change.
+    pub on_geometry: Option<Rc<dyn Fn(ScrollGeometry)>>,
     /// Un contenu plus petit que la vue est étiré jusqu'à elle (le texte d'un `TextEditor`, qu'on
     /// peut cliquer sous la dernière ligne).
     pub fill_viewport: bool,
@@ -333,6 +335,46 @@ pub struct ScrollState {
     pending: Option<(Vector, bool)>,
     /// Le décalage du dernier placement du contenu.
     placed: Vector,
+    /// The last geometry sent to `.on_scroll_geometry_change`.
+    reported_geometry: Option<ScrollGeometry>,
+    /// Laid out once: the default anchor is applied.
+    laid_out: bool,
+}
+
+/// What a scroll view shows of its content, as SwiftUI's `ScrollGeometry`.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct ScrollGeometry {
+    /// How far the content has moved (positive: up or to the left).
+    pub content_offset: Vector,
+    /// The size of the content.
+    pub content_size: Size,
+    /// The size of the view.
+    pub container_size: Size,
+}
+
+impl ScrollGeometry {
+    /// The part of the content in view, in the content's coordinates.
+    pub fn visible_rect(&self) -> Rect {
+        Rect::new(
+            self.content_offset.x,
+            self.content_offset.y,
+            self.container_size.width,
+            self.container_size.height,
+        )
+    }
+
+    /// The largest offset, without going past the edges.
+    pub fn max_offset(&self) -> Vector {
+        Vector::new(
+            (self.content_size.width - self.container_size.width).max(0.0),
+            (self.content_size.height - self.container_size.height).max(0.0),
+        )
+    }
+
+    /// The bottom of the content is in view (to within half a point).
+    pub fn is_at_bottom(&self) -> bool {
+        self.content_offset.y >= self.max_offset().y - 0.5
+    }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -346,6 +388,20 @@ impl ScrollState {
     /// Le décalage affiché (positif : le contenu est monté ou parti à gauche).
     pub fn offset(&self) -> Vector {
         Vector::new(self.axes[0].pos, self.axes[1].pos)
+    }
+
+    /// Notes `g` as sent to `.on_scroll_geometry_change`: false when it was already.
+    pub(crate) fn take_geometry_change(&mut self, g: ScrollGeometry) -> bool {
+        self.reported_geometry.replace(g) != Some(g)
+    }
+
+    /// The offset, the size of the content and of the view.
+    pub fn geometry(&self) -> ScrollGeometry {
+        ScrollGeometry {
+            content_offset: self.offset(),
+            content_size: Size::new(self.axes[0].content, self.axes[1].content),
+            container_size: Size::new(self.axes[0].view, self.axes[1].view),
+        }
     }
 
     /// Le plus grand décalage, sans dépasser les bords.
@@ -564,8 +620,12 @@ impl Primitive for ScrollViewPrim {
         let axes = self.axes;
         let offset = cx.state_and_text(|st: &mut ScrollState, _, env| {
             st.viewport = rect;
+            let first = !std::mem::replace(&mut st.laid_out, true);
+            let anchor = env.scroll_anchor;
             for i in 0..2 {
                 let a = &mut st.axes[i];
+                // At the end before this layout (a console that keeps to its last line).
+                let was_at_end = a.pos >= a.max - 0.5;
                 let (content, view) = if i == 0 {
                     (size.width, rect.width())
                 } else {
@@ -590,6 +650,16 @@ impl Primitive for ScrollViewPrim {
                 }
                 if env.scroll_disabled && !a.moving() {
                     a.pos = a.clamp(a.pos);
+                }
+                // `.default_scroll_anchor`: the start, then the end kept when the content grows.
+                if let Some(u) = anchor
+                    && axes.has(i)
+                    && !a.moving()
+                {
+                    let f = if i == 0 { u.x } else { u.y }.clamp(0.0, 1.0);
+                    if first || (f >= 1.0 && was_at_end) {
+                        a.pos = a.max * f;
+                    }
                 }
             }
             if let Some((t, animated)) = st.pending.take() {
@@ -965,6 +1035,7 @@ pub fn scroll_view(axes: impl Into<ScrollAxes>, content: Element) -> Element {
         ScrollViewPrim {
             axes: axes.into(),
             on_offset: None,
+            on_geometry: None,
             fill_viewport: false,
         },
         vec![content],
@@ -987,6 +1058,7 @@ pub enum ScrollEnv {
     Indicators(ScrollIndicators),
     Disabled(bool),
     Bounce(ScrollBounce),
+    Anchor(Option<UnitPoint>),
 }
 
 impl Primitive for ScrollEnv {
@@ -995,6 +1067,7 @@ impl Primitive for ScrollEnv {
             ScrollEnv::Indicators(_) => "scrollIndicators",
             ScrollEnv::Disabled(_) => "scrollDisabled",
             ScrollEnv::Bounce(_) => "scrollBounceBehavior",
+            ScrollEnv::Anchor(_) => "defaultScrollAnchor",
         }
     }
 
@@ -1003,6 +1076,7 @@ impl Primitive for ScrollEnv {
             ScrollEnv::Indicators(v) => env.scroll_indicators = v,
             ScrollEnv::Disabled(v) => env.scroll_disabled = v,
             ScrollEnv::Bounce(v) => env.scroll_bounce = v,
+            ScrollEnv::Anchor(v) => env.scroll_anchor = v,
         }
         true
     }
@@ -1024,6 +1098,23 @@ impl Element {
         self.wrap(ScrollEnv::Bounce(v))
     }
 
+    /// Where the scroll views of the subtree start (`UnitPoint::BOTTOM`: at the end), like SwiftUI's
+    /// `.defaultScrollAnchor`. At the bottom (or trailing side), a view that is at the end stays there when
+    /// its content grows: a console, a chat.
+    pub fn default_scroll_anchor(self, anchor: UnitPoint) -> Element {
+        self.wrap(ScrollEnv::Anchor(Some(anchor)))
+    }
+
+    /// Called when the offset of a `ScrollView`, the size of its content or its own size change (to apply
+    /// to the `ScrollView` itself, or a `List`), like SwiftUI's `.onScrollGeometryChange`.
+    pub fn on_scroll_geometry_change(self, f: impl Fn(ScrollGeometry) + 'static) -> Element {
+        let f: Rc<dyn Fn(ScrollGeometry)> = Rc::new(f);
+        self.map_scroll_view(move |mut p| {
+            p.on_geometry = Some(f.clone());
+            p
+        })
+    }
+
     /// Appelé quand le décalage d'une `ScrollView` change (à appliquer à la `ScrollView` elle-même),
     /// comme `.onScrollGeometryChange` de SwiftUI. Le décalage est positif quand le contenu est monté.
     pub fn on_scroll_offset_change(self, f: impl Fn(Vector) + 'static) -> Element {
@@ -1035,6 +1126,25 @@ impl Element {
             Ok(e) => e,
             // Pas une `ScrollView` : sans effet.
             Err(e) => e,
+        }
+    }
+}
+
+impl Element {
+    /// Changes the `ScrollView` this element is, or the one of the `List` it is (otherwise, nothing).
+    fn map_scroll_view(self, f: impl Fn(ScrollViewPrim) -> ScrollViewPrim) -> Element {
+        match self.map_primitive::<ScrollViewPrim>(&f) {
+            Ok(e) => e,
+            Err(mut e) => {
+                if e.primitive::<crate::views::ListPrim>().is_some()
+                    && let crate::element::ElementKind::Primitive { children, .. } = &mut e.kind
+                    && let Some(c) = children.first_mut()
+                {
+                    let child = std::mem::replace(c, crate::views::Text(""));
+                    *c = child.map_primitive::<ScrollViewPrim>(&f).unwrap_or_else(|c| c);
+                }
+                e
+            }
         }
     }
 }

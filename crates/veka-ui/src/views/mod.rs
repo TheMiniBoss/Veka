@@ -82,8 +82,8 @@ pub use present::{
     DismissPresentation, InteractiveDismissDisabled, LayerState, PresentPrim, Presentation, PresentationLayer,
 };
 pub use scroll::{
-    ScrollAxes, ScrollBounce, ScrollEnv, ScrollIndicators, ScrollState, ScrollViewPrim, ScrollViewProxy,
-    ScrollViewReader, scroll_view,
+    ScrollAxes, ScrollBounce, ScrollEnv, ScrollGeometry, ScrollIndicators, ScrollState, ScrollViewPrim,
+    ScrollViewProxy, ScrollViewReader, scroll_view,
 };
 pub(crate) use scroll::{has_scroll_requests, reveal_offset, take_scroll_requests};
 pub use shape::ShapePrim;

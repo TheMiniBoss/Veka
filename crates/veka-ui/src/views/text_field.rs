@@ -902,6 +902,7 @@ pub fn text_editor_element(prim: TextFieldPrim) -> Element {
         crate::views::ScrollViewPrim {
             axes: crate::views::ScrollAxes::VERTICAL,
             on_offset: None,
+            on_geometry: None,
             fill_viewport: true,
         },
         vec![Element::new(prim, Vec::new())],

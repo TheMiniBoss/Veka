@@ -825,6 +825,7 @@ pub fn list(selection: ListSelection, parts: Vec<ListPart>) -> Element {
         ScrollViewPrim {
             axes: ScrollAxes::VERTICAL,
             on_offset: None,
+            on_geometry: None,
             fill_viewport: false,
         },
         vec![stack],

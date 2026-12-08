@@ -1648,6 +1648,12 @@ impl Cx {
                 let h = self.handler_n(c);
                 child.on_editing_changed(move |editing| h(vec![Val::Bool(editing)]))
             }
+            "onScrollGeometryChange" => {
+                let c = trailing
+                    .ok_or_else(|| err(span, "`.onScrollGeometryChange { g in … }` : la fermeture manque"))?;
+                let h = self.handler_n(c);
+                child.on_scroll_geometry_change(move |g| h(vec![g::scroll_geometry_val(g)]))
+            }
             "onMove" => {
                 let c = trailing
                     .ok_or_else(|| err(span, "`.onMove { ids, cible, apres in … }` : la fermeture manque"))?;
