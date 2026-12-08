@@ -26,6 +26,7 @@ mod present;
 mod scroll;
 mod shape;
 mod split;
+mod table;
 mod text;
 mod text_field;
 
@@ -81,12 +82,13 @@ pub use present::{
     DismissPresentation, InteractiveDismissDisabled, LayerState, PresentPrim, Presentation, PresentationLayer,
 };
 pub use scroll::{
-    ScrollAxes, ScrollBounce, ScrollEnv, ScrollIndicators, ScrollState, ScrollViewPrim, ScrollViewProxy,
-    ScrollViewReader, scroll_view,
+    ScrollAxes, ScrollBounce, ScrollEnv, ScrollGeometry, ScrollIndicators, ScrollState, ScrollViewPrim,
+    ScrollViewProxy, ScrollViewReader, scroll_view,
 };
 pub(crate) use scroll::{has_scroll_requests, reveal_offset, take_scroll_requests};
 pub use shape::ShapePrim;
 pub use split::{HSplitView, SPLIT_HANDLE, SplitState, SplitViewPrim, VSplitView, split_view};
+pub use table::{Table, TableColumn, TableSort, TableView};
 pub use text::{TextPrim, TextState};
 pub use text_field::{
     CursorHandler, CursorInfo, EditingHandler, EditorFrame, FieldEnv, FieldValue, NumberFormat, NumberStyle,

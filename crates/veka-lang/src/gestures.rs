@@ -224,6 +224,7 @@ pub(crate) const DRAG_MODIFIERS: &[&str] = &[
     "help",
     "onMove",
     "onEditingChanged",
+    "onScrollGeometryChange",
 ];
 
 /// A list key as a value.
@@ -236,4 +237,19 @@ pub(crate) fn key_val(k: veka_ui::Key) -> Val {
 
 pub(crate) fn point_val(p: Point) -> Val {
     point(p)
+}
+
+/// A `ScrollGeometry` for `.onScrollGeometryChange { g in … }`: `g.offsetY`, `g.contentHeight`, `g.height`,
+/// `g.atBottom`…
+pub(crate) fn scroll_geometry_val(g: veka_ui::views::ScrollGeometry) -> Val {
+    let f = |v: f32| Val::Float(v as f64);
+    Val::record([
+        ("offsetX", f(g.content_offset.x)),
+        ("offsetY", f(g.content_offset.y)),
+        ("contentWidth", f(g.content_size.width)),
+        ("contentHeight", f(g.content_size.height)),
+        ("width", f(g.container_size.width)),
+        ("height", f(g.container_size.height)),
+        ("atBottom", Val::Bool(g.is_at_bottom())),
+    ])
 }

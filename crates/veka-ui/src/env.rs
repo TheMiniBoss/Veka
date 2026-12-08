@@ -143,8 +143,12 @@ pub struct Environment {
     pub text_selection: Option<crate::views::SelectionBinding>,
     /// `.scroll_bounce` : les bords élastiques.
     pub scroll_bounce: crate::views::ScrollBounce,
+    /// `.default_scroll_anchor`: where a scroll view starts, and the end it keeps to when its content grows.
+    pub scroll_anchor: Option<veka_colora::UnitPoint>,
     /// `.list_style` : l'apparence des listes.
     pub list_style: crate::views::ListStyle,
+    /// `.alternating_row_backgrounds`: every other row of a list is shaded.
+    pub list_alternating: bool,
     /// `.on_delete` : l'action des listes à l'appui sur Suppr.
     pub on_delete: Option<crate::views::OnDelete>,
     /// `.on_move` : rows of the lists can be dragged to another place.
@@ -209,7 +213,9 @@ impl Default for Environment {
             text_selection: None,
             interactive_dismiss_disabled: false,
             scroll_bounce: crate::views::ScrollBounce::Always,
+            scroll_anchor: None,
             list_style: crate::views::ListStyle::Plain,
+            list_alternating: false,
             on_delete: None,
             on_move: None,
             drop_accepts: None,

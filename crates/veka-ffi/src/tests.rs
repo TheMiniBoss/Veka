@@ -2181,3 +2181,232 @@ fn abstract_waves_in_c() {
         assert!(veka_abstract_waves(std::ptr::null_mut(), std::ptr::null(), std::ptr::null_mut()).is_null());
     }
 }
+
+mod structure_en_c {
+    use super::*;
+    use crate::structure::{VekaTableColumn, veka_alternating_row_backgrounds, veka_table};
+
+    thread_local! {
+        static CHOIX: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    }
+
+    const NOMS: [&std::ffi::CStr; 3] = [c"b.png", c"a.png", c"c.png"];
+    const TAILLES: [&std::ffi::CStr; 3] = [c"30", c"12", c"7"];
+
+    unsafe extern "C" fn cellule(
+        _cx: *mut VekaContext,
+        row: usize,
+        column: usize,
+        _u: *mut c_void,
+    ) -> *mut VekaElement {
+        let t = if column == 0 { NOMS[row] } else { TAILLES[row] };
+        unsafe { veka_text(t.as_ptr()) }
+    }
+
+    unsafe extern "C" fn compare(a: usize, b: usize, column: usize, _u: *mut c_void) -> i32 {
+        let o = if column == 0 {
+            NOMS[a].cmp(NOMS[b])
+        } else {
+            [30, 12, 7][a].cmp(&[30, 12, 7][b])
+        };
+        o as i32
+    }
+
+    unsafe extern "C" fn body(cx: *mut VekaContext, _user: *mut c_void) -> *mut VekaElement {
+        unsafe {
+            let choix = veka_state_new_int(cx, -1);
+            CHOIX.with(|c| c.set(choix as usize));
+            let cols = [
+                VekaTableColumn {
+                    title: c"Nom".as_ptr(),
+                    min_width: 0.0,
+                    width: 0.0,
+                    max_width: 0.0,
+                    sortable: true,
+                },
+                VekaTableColumn {
+                    title: c"Taille".as_ptr(),
+                    min_width: 60.0,
+                    width: 60.0,
+                    max_width: 60.0,
+                    sortable: true,
+                },
+            ];
+            let t = veka_table(
+                3,
+                cols.as_ptr(),
+                cols.len(),
+                Some(cellule),
+                Some(compare),
+                std::ptr::null_mut(),
+                choix,
+            );
+            veka_alternating_row_backgrounds(t, false)
+        }
+    }
+
+    fn clic(s: &mut Surface, p: veka_ui::Point) {
+        s.handle(InputEvent::PointerDown {
+            position: p,
+            button: PointerButton::Primary,
+        });
+        s.handle(InputEvent::PointerUp {
+            position: p,
+            button: PointerButton::Primary,
+        });
+        s.frame();
+    }
+
+    fn rect(s: &Surface, t: &str) -> veka_ui::Rect {
+        let i = s.texts().iter().position(|x| x.starts_with(t)).expect(t);
+        s.rects_of("Text")[i]
+    }
+
+    fn noms(s: &Surface) -> Vec<String> {
+        s.texts().into_iter().filter(|t| t.ends_with(".png")).collect()
+    }
+
+    #[test]
+    fn table_en_c() {
+        let mut s = Surface::new(component(app::window_view(
+            None,
+            Some(body),
+            std::ptr::null_mut(),
+        )));
+        s.resize(Size::new(400.0, 300.0), 1.0);
+        s.frame();
+        assert_eq!(noms(&s), ["b.png", "a.png", "c.png"]);
+        let p = rect(&s, "Taille").center();
+        clic(&mut s, p);
+        assert_eq!(noms(&s), ["c.png", "a.png", "b.png"]);
+        let p = rect(&s, "Nom").center();
+        clic(&mut s, p);
+        assert_eq!(noms(&s), ["a.png", "b.png", "c.png"]);
+        let p = rect(&s, "c.png").center();
+        clic(&mut s, p);
+        let choix = CHOIX.with(|c| c.get()) as *mut VekaState;
+        assert_eq!(
+            veka_state_get_int(std::ptr::null_mut(), choix),
+            2,
+            "a row is known by its number"
+        );
+
+        let none = unsafe {
+            veka_table(
+                1,
+                std::ptr::null(),
+                0,
+                Some(cellule),
+                None,
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+            )
+        };
+        assert!(none.is_null());
+    }
+
+    thread_local! {
+        static ARBRE: std::cell::Cell<(usize, usize)> = const { std::cell::Cell::new((0, 0)) };
+        static OUVERTS: std::cell::RefCell<[bool; 4]> = const { std::cell::RefCell::new([false; 4]) };
+    }
+
+    /// 0 `src` holds 1 `main.vk`; 2 `doc` holds 3 `guide.md`.
+    unsafe extern "C" fn noeud(_cx: *mut VekaContext, i: usize, _u: *mut c_void) -> *mut VekaElement {
+        let noms = [c"src", c"main.vk", c"doc", c"guide.md"];
+        unsafe { veka_text(noms[i].as_ptr()) }
+    }
+
+    unsafe extern "C" fn arbre(cx: *mut VekaContext, _user: *mut c_void) -> *mut VekaElement {
+        unsafe {
+            let choix = veka_state_new_int(cx, -1);
+            let cible = veka_state_new_int(cx, -1);
+            ARBRE.with(|a| a.set((choix as usize, cible as usize)));
+            let parents = [-1i32, 0, -1, 2];
+            let ouverts = OUVERTS.with(|o| o.as_ptr() as *mut bool);
+            crate::panneaux::veka_outline_group_ex(
+                parents.as_ptr(),
+                parents.len(),
+                Some(noeud),
+                std::ptr::null_mut(),
+                choix,
+                ouverts,
+                cible,
+            )
+        }
+    }
+
+    #[test]
+    fn arbre_en_c() {
+        OUVERTS.with(|o| *o.borrow_mut() = [true, false, false, false]);
+        let mut s = Surface::new(component(app::window_view(
+            None,
+            Some(arbre),
+            std::ptr::null_mut(),
+        )));
+        s.resize(Size::new(400.0, 300.0), 1.0);
+        s.frame();
+        assert!(s.texts().contains(&"main.vk".to_string()), "{:?}", s.texts());
+        let (choix, cible) = ARBRE.with(|a| a.get());
+        let (choix, cible) = (choix as *mut VekaState, cible as *mut VekaState);
+        let p = rect(&s, "main.vk").center();
+        clic(&mut s, p);
+        assert_eq!(veka_state_get_int(std::ptr::null_mut(), choix), 1);
+
+        veka_state_set_int(std::ptr::null_mut(), cible, 3);
+        for _ in 0..3 {
+            s.frame();
+        }
+        assert!(s.texts().contains(&"guide.md".to_string()), "{:?}", s.texts());
+        assert_eq!(OUVERTS.with(|o| *o.borrow()), [true, false, true, false]);
+        assert_eq!(veka_state_get_int(std::ptr::null_mut(), cible), -1);
+
+        // A click on the chevron of `src` closes it, in the C array.
+        let p = s.rects_of("Text")[0].center();
+        clic(&mut s, p);
+        assert_eq!(OUVERTS.with(|o| *o.borrow()), [false, false, true, false]);
+        assert!(!s.texts().contains(&"main.vk".to_string()));
+    }
+
+    thread_local! {
+        static GEO: std::cell::Cell<(f32, bool)> = const { std::cell::Cell::new((0.0, false)) };
+    }
+
+    unsafe extern "C" fn ligne(_cx: *mut VekaContext, i: usize, _u: *mut c_void) -> *mut VekaElement {
+        let t = std::ffi::CString::new(format!("Ligne {i}")).unwrap();
+        unsafe { veka_text(t.as_ptr()) }
+    }
+
+    unsafe extern "C" fn geo(
+        _cx: *mut VekaContext,
+        g: *const crate::structure::VekaScrollGeometry,
+        _u: *mut c_void,
+    ) {
+        let g = unsafe { *g };
+        GEO.with(|c| c.set((g.content_height, g.at_bottom)));
+    }
+
+    unsafe extern "C" fn console(_cx: *mut VekaContext, _user: *mut c_void) -> *mut VekaElement {
+        unsafe {
+            let rows = [crate::lazy::veka_for_each(30, Some(ligne), std::ptr::null_mut())];
+            let l = crate::lazy::veka_list(std::ptr::null_mut(), rows.as_ptr(), 1);
+            let l = crate::structure::veka_on_scroll_geometry(l, Some(geo), std::ptr::null_mut());
+            crate::structure::veka_default_scroll_anchor(l, 0.5, 1.0)
+        }
+    }
+
+    #[test]
+    fn defilement_en_c() {
+        let mut s = Surface::new(component(app::window_view(
+            None,
+            Some(console),
+            std::ptr::null_mut(),
+        )));
+        s.resize(Size::new(300.0, 200.0), 1.0);
+        for _ in 0..4 {
+            s.frame();
+        }
+        assert!(!s.texts().contains(&"Ligne 0".to_string()), "{:?}", s.texts());
+        let (h, bas) = GEO.with(|c| c.get());
+        assert!(h > 200.0 && bas, "{h} {bas}");
+    }
+}

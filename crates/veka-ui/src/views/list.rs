@@ -15,7 +15,7 @@ use crate::primitive::{
     EventCx, EventResult, KeyEvent, LayoutCx, PaintCx, PointerEvent, Primitive, Proposal,
 };
 use crate::state::State;
-use crate::views::{ForEach, IntoRows, ScrollAxes, ScrollViewPrim, ScrollViewProxy, lazy_stack};
+use crate::views::{Bind, ForEach, IntoRows, ScrollAxes, ScrollViewPrim, ScrollViewProxy, lazy_stack};
 
 /// Marges d'une ligne.
 const ROW_PADDING: Insets = Insets::new(6.0, 12.0, 6.0, 12.0);
@@ -294,6 +294,10 @@ impl Primitive for ListRowPrim {
                 let bg = env.color(&Paint::from(Token::Background));
                 cx.list().fill(Shape::RoundedRectangle(radii), body, bg);
             }
+            if env.list_alternating && !self.selected && self.index % 2 == 1 {
+                let shade = env.color(&Paint::from(Token::Fill)).opacity(0.5);
+                cx.list().fill(Shape::Rectangle, body, shade);
+            }
             if self.selected {
                 let accent = env.color(&env.accent);
                 let sel = if inset {
@@ -312,7 +316,7 @@ impl Primitive for ListRowPrim {
                     Shape::RoundedRectangle(CornerRadii::all(6.0))
                 };
                 cx.list().fill(shape, sel, accent);
-            } else if !self.last {
+            } else if !self.last && !env.list_alternating {
                 // Le filet sous la ligne, aligné sur le texte.
                 let sep = env.color(&Paint::from(Token::Separator));
                 let line = Rect::new(
@@ -693,6 +697,7 @@ impl std::fmt::Debug for OnMove {
 #[derive(Clone, Debug, PartialEq)]
 pub enum ListEnv {
     Style(ListStyle),
+    Alternating(bool),
     OnDelete(OnDelete),
     OnMove(OnMove),
 }
@@ -701,6 +706,7 @@ impl Primitive for ListEnv {
     fn name(&self) -> &'static str {
         match self {
             ListEnv::Style(_) => "listStyle",
+            ListEnv::Alternating(_) => "alternatingRowBackgrounds",
             ListEnv::OnDelete(_) => "onDelete",
             ListEnv::OnMove(_) => "onMove",
         }
@@ -709,6 +715,7 @@ impl Primitive for ListEnv {
     fn update_env(&self, env: &mut crate::env::Environment) -> bool {
         match self {
             ListEnv::Style(s) => env.list_style = *s,
+            ListEnv::Alternating(a) => env.list_alternating = *a,
             ListEnv::OnDelete(f) => env.on_delete = Some(f.clone()),
             ListEnv::OnMove(f) => env.on_move = Some(f.clone()),
         }
@@ -720,6 +727,12 @@ impl Element {
     /// Le style des listes du sous-arbre, comme `.listStyle` de SwiftUI.
     pub fn list_style(self, style: ListStyle) -> Element {
         self.wrap(ListEnv::Style(style))
+    }
+
+    /// Every other row of the lists in the subtree is shaded, like SwiftUI's `.alternatingRowBackgrounds()`
+    /// (a `Table` has it by default).
+    pub fn alternating_row_backgrounds(self, on: bool) -> Element {
+        self.wrap(ListEnv::Alternating(on))
     }
 
     /// Suppr (ou ⌫) efface les lignes choisies d'une liste du sous-arbre : `f` reçoit leurs identités,
@@ -812,6 +825,7 @@ pub fn list(selection: ListSelection, parts: Vec<ListPart>) -> Element {
         ScrollViewPrim {
             axes: ScrollAxes::VERTICAL,
             on_offset: None,
+            on_geometry: None,
             fill_viewport: false,
         },
         vec![stack],
@@ -922,6 +936,39 @@ impl ListSelection {
                     s(v);
                 }
             }),
+        }
+    }
+}
+
+impl Bind<HashSet<Key>> {
+    /// A set of identities kept in an array state of the schema (`$ouverts` in `.vk`), in order.
+    pub fn keys_from_binding(b: crate::schema::Binding) -> Self {
+        match ListSelection::from_binding(crate::schema::Binding {
+            get: Rc::new({
+                let g = b.get.clone();
+                move || match g() {
+                    v @ crate::schema::Value::Array(_) => v,
+                    _ => crate::schema::Value::Array(Rc::from(Vec::new())),
+                }
+            }),
+            set: b.set,
+        }) {
+            ListSelection::Multi { get, set } => Bind { get, set },
+            _ => unreachable!("an array gives a set"),
+        }
+    }
+}
+
+impl Bind<Option<Key>> {
+    /// An identity kept in a number or text state of the schema (`-1` or `""`: none).
+    pub fn key_from_binding(b: crate::schema::Binding) -> Self {
+        match ListSelection::from_binding(b) {
+            ListSelection::Single { get, set } => Bind { get, set },
+            ListSelection::Multi { get, set } => Bind {
+                get: Rc::new(move || get().into_iter().next()),
+                set: Rc::new(move |k: Option<Key>| set(k.into_iter().collect())),
+            },
+            ListSelection::None => unreachable!("a binding gives a selection"),
         }
     }
 }
