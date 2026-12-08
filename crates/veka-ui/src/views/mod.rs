@@ -5,6 +5,7 @@
 mod anima;
 mod button;
 mod canvas;
+mod chart;
 mod code;
 mod color_picker;
 mod controls;
@@ -34,6 +35,7 @@ pub use anima::{
 };
 pub use button::{ButtonPrim, ButtonState};
 pub use canvas::{Canvas, CanvasDraw, CanvasPrim, CanvasState, GraphicsContext};
+pub use chart::{Chart, ChartSeries, ChartView};
 pub use code::{CodeKind, CodeSyntax, code_color, highlight, highlight_colors};
 pub use color_picker::{ColorPicker, ColorPickerView};
 pub use controls::{
@@ -42,8 +44,8 @@ pub use controls::{
     StepperState, Toggle, TogglePrim, ToggleState, picker_element,
 };
 pub use drag::{
-    DragItem, DraggablePrim, DropDestinationPrim, DropEvent, FILE_KIND, HELP_DELAY, HelpPrim, Payload,
-    TEXT_KIND, help_rect,
+    DragItem, DraggablePrim, DropAccepts, DropAcceptsPrim, DropDestinationPrim, DropEvent, FILE_KIND,
+    HELP_DELAY, HelpContent, HelpPrim, Payload, TEXT_KIND, help_rect,
 };
 pub use effects::{BackdropBlur, CompositingGroup, Glass, GlassGroup, GlassPrim, LiquidDistortion};
 pub use gestures::{

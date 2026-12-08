@@ -175,6 +175,60 @@ pub unsafe extern "C" fn veka_on_move(
     })
 }
 
+/// Whether a drop destination takes the `count` items (valid during the call) at (`x`, `y`) in the view.
+pub type VekaDropAcceptsFn = Option<
+    unsafe extern "C" fn(items: *const VekaDragItem, count: usize, x: f32, y: f32, user: *mut c_void) -> bool,
+>;
+
+/// The drop destinations of `element` look at a drag before taking it: `accepts` gets the items of their
+/// kinds and the location, while the drag is over the view, and returns `false` to refuse it there (no
+/// highlight, no drop). Put it after `veka_drop_destination`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_drop_accepts(
+    element: *mut VekaElement,
+    accepts: VekaDropAcceptsFn,
+    user: *mut c_void,
+) -> *mut VekaElement {
+    guard(std::ptr::null_mut(), || {
+        // SAFETY: contract of the API.
+        let e = unsafe { take(element) }?;
+        let accepts = accepts.ok_or("veka_drop_accepts : fonction NULL")?;
+        let user = user as usize;
+        Ok(boxed(e.drop_accepts(move |items, at| {
+            let kinds: Vec<CString> = items
+                .iter()
+                .map(|i| CString::new(i.kind.as_bytes()).unwrap_or_default())
+                .collect();
+            let c: Vec<VekaDragItem> = items
+                .iter()
+                .zip(&kinds)
+                .map(|(i, k)| VekaDragItem {
+                    kind: k.as_ptr(),
+                    data: i.data.as_ptr(),
+                    len: i.data.len(),
+                })
+                .collect();
+            // SAFETY: function and `user` given by the C, valid while the view exists.
+            unsafe { accepts(c.as_ptr(), c.len(), at.x, at.y, user as *mut c_void) }
+        })))
+    })
+}
+
+/// A tooltip that shows the view `tip` (consumed: an image, a text with its shortcut…) at its ideal size.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_help_view(
+    element: *mut VekaElement,
+    tip: *mut VekaElement,
+) -> *mut VekaElement {
+    guard(std::ptr::null_mut(), || {
+        // SAFETY: contract of the API.
+        let e = unsafe { take(element) }?;
+        // SAFETY: contract of the API.
+        let tip = unsafe { take(tip) }?;
+        Ok(boxed(e.help_view(tip)))
+    })
+}
+
 // --- Host mode ----------------------------------------------------------------------------------------
 
 /// What a drag from another app did over the host's view (`veka_host_external_drag`).

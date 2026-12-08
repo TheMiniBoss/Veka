@@ -1600,9 +1600,47 @@ impl Cx {
                 child.draggable(Payload::new(&kind, data.as_bytes()))
             }
             "help" => {
-                let a = first().ok_or_else(|| err(span, "`.help(…)` : un texte attendu"))?;
-                let t = text(self, a)?;
-                child.help(t.to_string())
+                let a = first().ok_or_else(|| err(span, "`.help(…)` : un texte ou une vue attendu"))?;
+                // A view (`Image(…)`, `HStack { … }`) shows as it is; anything else as a text.
+                let view = match &a.value.kind {
+                    ExprKind::Call { .. } => self.element(&a.value).ok(),
+                    _ => None,
+                };
+                match view {
+                    Some(v) => child.help_view(v),
+                    None => {
+                        let t = text(self, a)?;
+                        child.help(t.to_string())
+                    }
+                }
+            }
+            "dropAccepts" => {
+                let c = trailing.ok_or_else(|| {
+                    err(span, "`.dropAccepts { items, location in … }` : la fermeture manque (elle rend `true` ou `false`)")
+                })?;
+                let cx = self.clone();
+                let c = Rc::new(c.clone());
+                child.drop_accepts(move |items, at| {
+                    let mut cx = cx.clone();
+                    let items = items
+                        .iter()
+                        .map(|i| Val::Str(Rc::from(i.as_text().unwrap_or_default())))
+                        .collect();
+                    for (p, v) in c
+                        .params
+                        .iter()
+                        .zip([Val::Array(Rc::new(items)), g::point_val(at)])
+                    {
+                        cx.locals.push((p.clone(), v));
+                    }
+                    match cx.closure_value(&c.body, span) {
+                        Ok(v) => v.as_bool().unwrap_or(false),
+                        Err(d) => {
+                            crate::program::report(d);
+                            false
+                        }
+                    }
+                })
             }
             "onMove" => {
                 let c = trailing

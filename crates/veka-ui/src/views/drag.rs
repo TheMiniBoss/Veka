@@ -28,7 +28,7 @@ use veka_foundation::{Point, Rect};
 use veka_graphics::Shape;
 
 use crate::element::{Action, Element};
-use crate::primitive::{EventCx, EventResult, PointerEvent, Primitive};
+use crate::primitive::{EventCx, EventResult, LayoutCx, PaintCx, PointerEvent, Primitive, Proposal};
 
 /// The kind of a text item (UTF-8), shared with other apps.
 pub const TEXT_KIND: &str = "text";
@@ -227,8 +227,18 @@ impl Primitive for DropDestinationPrim {
         Box::<DropState>::default()
     }
 
-    fn accepts_drop(&self, _cx: &EventCx<'_>, payload: &Payload) -> bool {
-        !payload.of_kinds(&self.kinds).is_empty()
+    fn accepts_drop(&self, cx: &EventCx<'_>, payload: &Payload, at: Point) -> bool {
+        let items = payload.of_kinds(&self.kinds);
+        if items.is_empty() {
+            return false;
+        }
+        match &cx.env().drop_accepts {
+            Some(f) => {
+                let rect = cx.rect();
+                (f.0)(&items, Point::new(at.x - rect.x(), at.y - rect.y()))
+            }
+            None => true,
+        }
     }
 
     fn drop_event(&self, cx: &mut EventCx<'_>, event: DropEvent, payload: &Payload) -> EventResult {
@@ -277,17 +287,86 @@ pub(crate) fn chain(actions: Vec<Action>) -> Option<Action> {
     }
 }
 
+// --- `.drop_accepts` --------------------------------------------------------------------------------
+
+/// `.drop_accepts(f)`: `f(items, location)` says whether a drop destination inside takes a drag there.
+#[derive(Clone)]
+#[allow(clippy::type_complexity)]
+pub struct DropAccepts(pub Rc<dyn Fn(&[DragItem], Point) -> bool>);
+
+impl PartialEq for DropAccepts {
+    fn eq(&self, other: &Self) -> bool {
+        Rc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+impl std::fmt::Debug for DropAccepts {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("DropAccepts")
+    }
+}
+
+/// The primitive of `.drop_accepts(f)`.
+#[derive(Clone, Debug)]
+pub struct DropAcceptsPrim(pub DropAccepts);
+
+impl Primitive for DropAcceptsPrim {
+    fn name(&self) -> &'static str {
+        "dropAccepts"
+    }
+
+    fn update_env(&self, env: &mut crate::env::Environment) -> bool {
+        env.drop_accepts = Some(self.0.clone());
+        true
+    }
+}
+
 // --- `.help` ----------------------------------------------------------------------------------------
 
-/// The primitive of `.help(text)`: a tooltip after a short hover.
+/// What a tooltip shows.
+#[derive(Clone, Debug, PartialEq)]
+pub enum HelpContent {
+    Text(String),
+    /// The view's second child (an image, a text with a shortcut…), laid out at its ideal size.
+    View,
+}
+
+/// The primitive of `.help(text)` and `.help_view(view)`: a tooltip after a short hover.
 #[derive(Clone, Debug, PartialEq)]
 pub struct HelpPrim {
-    pub text: String,
+    pub content: HelpContent,
 }
+
+/// Where the view of a tooltip waits, away from the pointer, until it shows.
+pub(crate) const HELP_PARKED: f32 = -1.0e6;
 
 impl Primitive for HelpPrim {
     fn name(&self) -> &'static str {
         "help"
+    }
+
+    fn size_that_fits(&self, cx: &mut LayoutCx<'_>, proposal: Proposal) -> veka_foundation::Size {
+        match cx.children().first() {
+            Some(&c) => cx.measure(c, proposal),
+            None => veka_foundation::Size::ZERO,
+        }
+    }
+
+    fn place(&self, cx: &mut LayoutCx<'_>, rect: Rect) {
+        let children = cx.children();
+        if let Some(&c) = children.first() {
+            cx.place(c, rect);
+        }
+        if let Some(&tip) = children.get(1) {
+            let size = cx.measure(tip, Proposal::IDEAL);
+            cx.place(tip, Rect::new(HELP_PARKED, HELP_PARKED, size.width, size.height));
+        }
+    }
+
+    fn paint(&self, cx: &mut PaintCx<'_>, _rect: Rect) {
+        if let Some(&c) = cx.children().first() {
+            cx.paint_child(c);
+        }
     }
 }
 
@@ -339,8 +418,28 @@ impl Element {
         })
     }
 
+    /// The drop destinations of the view look at a drag before taking it: `f(items, location)` gets the
+    /// items of their kinds (kind and bytes) and the location in the destination, while the drag is over
+    /// it; `false` refuses it there (no highlight, no drop). Put it after `.drop_destination`.
+    pub fn drop_accepts(self, f: impl Fn(&[DragItem], Point) -> bool + 'static) -> Element {
+        self.wrap(DropAcceptsPrim(DropAccepts(Rc::new(f))))
+    }
+
     /// A tooltip: `text` shows after the pointer rests on the view a moment, like `.help` of SwiftUI.
     pub fn help(self, text: impl Into<String>) -> Element {
-        self.wrap(HelpPrim { text: text.into() })
+        self.wrap(HelpPrim {
+            content: HelpContent::Text(text.into()),
+        })
+    }
+
+    /// A tooltip that shows a view (an image, a text with its shortcut…) at its ideal size, in the same
+    /// bubble as [`help`](Self::help).
+    pub fn help_view(self, tip: Element) -> Element {
+        Element::new(
+            HelpPrim {
+                content: HelpContent::View,
+            },
+            vec![self, tip],
+        )
     }
 }

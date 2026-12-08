@@ -142,6 +142,9 @@ impl Host {
     /// host can put it over its own scene. [`set_opaque_background`](Self::set_opaque_background)
     /// gives the theme's background back.
     pub fn new(gpu: Gpu, root: impl View) -> Host {
+        // Ctrl+C / Ctrl+V in a Veka field use the system clipboard here too, not an internal one.
+        #[cfg(any(windows, target_os = "macos"))]
+        veka_ui::set_clipboard(std::rc::Rc::new(crate::SystemClipboard));
         let mut surface = Surface::new(root);
         let mut env = surface.environment().clone();
         env.background = veka_ui::Color::Clear.into();

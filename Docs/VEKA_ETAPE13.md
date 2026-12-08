@@ -1,10 +1,11 @@
 # Step 13: Canvas, gestures, drag and drop, tooltips
 
 Status: **approved** (all recommended choices). Three PRs: (1) Canvas and Path, (2) gestures, (3) drag and drop
-and tooltips, with the `editeur_courbes` example. All three done (version 0.3.0).
+and tooltips, with the `editeur_courbes` example. All three done (version 0.3.0). The gaps found while using
+them are filled in section 4 (version 0.3.2).
 
-Choices: lyon tessellation for paths, no Chart view (a Canvas draws charts), external drag and drop (files and
-text, both ways), a C API with callbacks and a context.
+Choices: lyon tessellation for paths, a small `Chart` on top of a Canvas (section 4), external drag and drop
+(files and text, both ways), a C API with callbacks and a context.
 
 ## 1. Canvas and Path (PR 1)
 
@@ -188,3 +189,35 @@ The example `editeur_courbes` (Rust, `.vk`, C): a Catmull-Rom curve drawn as Bé
 dragged on the canvas, a palette point dragged onto the grid, zoom with the wheel or a pinch, the points
 reordered in a list, tooltips, and text or files dropped from other apps.
 
+
+## 4. Gaps filled (0.3.2)
+
+```swift
+Rectangle()
+    .gesture(SpatialTapGesture(button: .right).onEnded { v in log = "\(v.button) \(v.modifiers.shift)" })
+    .help(HStack { Image("save.png"); Text("Ctrl+S") })
+Canvas { ctx, size in ctx.drawImage(sprite, x: 0, y: 0, width: 32, height: 32, tint: .red) }
+    .dropDestination(for: ["veka/point"]) { items, location in … }
+    .dropAccepts { items, location in items[0] != "locked" }
+Chart(values: frameTimes, rule: 16.7, area: true)
+```
+
+- **Right-click action** (#16): `SpatialTapGesture::buttons([PointerButton::Secondary])`, `.vk`
+  `SpatialTapGesture(button: .right)` or `buttons: [.left, .right]`, C `veka_spatial_tap_gesture_buttons`
+  with `VEKA_BUTTON_*` bits. The tap gets the press and the context menu stays closed. Its value has `button`
+  and `modifiers`; a drag value has `modifiers` too. Dragging with the right or middle button is left to host
+  mode, which already passes the raw buttons.
+- **Tinted textures** (#18): `GraphicsContext::draw_image_tinted`, `.vk` `drawImage(…, tint:)`, C
+  `veka_canvas_texture_tinted`: the image's colors multiplied by the tint (a white sprite takes its color).
+- **Refusing a drop from its data** (#8): `.drop_accepts(|items, at| …)`, `.vk` `.dropAccepts { items, location
+  in … }`, C `veka_drop_accepts`: asked while the drag hovers the destination; `false` means no highlight and
+  no drop there.
+- **Tooltips with a view** (#7): `.help_view(view)`, `.vk` `.help(HStack { … })` (any view call), C
+  `veka_help_view`. The view is laid out at its ideal size and drawn in the bubble.
+- **System clipboard in host mode** (#17): `Host::new` installs it as `App::run` does. On Windows, a hidden
+  message-only window owns the clipboard when the thread has no Veka window.
+- **`Chart`** (#14): a line chart for curves such as the Profiler's frame times. `Chart(values)` with
+  `.series(values, color)`, `.rule(y, color)` (a dashed reference line), `.area(true)`, `.y_range(lo, hi)`,
+  `.grid(n)`, `.labels(bool)`, `.line_width(w)`. NaN leaves a gap. `.vk`: `Chart(values:, color:, area:, rule:,
+  ruleColor:, min:, max:, grid:, labels:, lineWidth:)`. C: `veka_chart(series, count, style)` with
+  `VekaChartSeries` and `veka_chart_style()`.

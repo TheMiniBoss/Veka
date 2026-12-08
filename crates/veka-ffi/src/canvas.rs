@@ -484,6 +484,45 @@ pub unsafe extern "C" fn veka_canvas_texture(
     }
 }
 
+/// As `veka_canvas_texture`, its colors multiplied by `tint` (a white sprite takes the tint's color;
+/// white leaves it as it is).
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_canvas_texture_tinted(
+    ctx: *mut VekaCanvasCtx,
+    texture: *const VekaTexture,
+    x: f32,
+    y: f32,
+    width: f32,
+    height: f32,
+    u0: f32,
+    v0: f32,
+    u1: f32,
+    v1: f32,
+    filter: VekaFilter,
+    tint: VekaColor,
+) {
+    // SAFETY: contract of the API.
+    let Some(t) = (unsafe { texture.as_ref() }) else {
+        crate::set_error("NULL texture");
+        return;
+    };
+    // SAFETY: contract of the API.
+    if let Some(g) = unsafe { graphics(ctx) } {
+        let filter = match filter {
+            VekaFilter::Linear => ImageFilter::Linear,
+            VekaFilter::Nearest => ImageFilter::Nearest,
+            VekaFilter::Auto => ImageFilter::Auto,
+        };
+        g.draw_image_tinted(
+            &t.image,
+            Rect::new(x, y, width, height),
+            Rect::new(u0, v0, u1 - u0, v1 - v0),
+            filter,
+            veka_ui::Color::from(tint),
+        );
+    }
+}
+
 /// Only what falls inside the rectangle is drawn after this (until the end of the layer).
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_canvas_clip(ctx: *mut VekaCanvasCtx, x: f32, y: f32, width: f32, height: f32) {
@@ -546,4 +585,109 @@ pub unsafe extern "C" fn veka_canvas_end_layer(ctx: *mut VekaCanvasCtx) {
     if let Some(g) = unsafe { graphics(ctx) } {
         g.end_layer();
     }
+}
+
+// --- The chart -----------------------------------------------------------------------------------
+
+/// One line of a chart: `count` values, spread evenly across the width (NaN leaves a gap).
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct VekaChartSeries {
+    pub values: *const f32,
+    pub count: usize,
+    pub color: VekaColor,
+}
+
+/// How a chart looks. Start from `veka_chart_style()`.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct VekaChartStyle {
+    /// Fills the area under the first series, lighter.
+    pub area: bool,
+    /// A horizontal reference line at `rule` (a budget, a limit), in `rule_color`.
+    pub has_rule: bool,
+    pub rule: f32,
+    pub rule_color: VekaColor,
+    /// The values at the bottom and the top; otherwise from 0 to a little above the largest value.
+    pub has_range: bool,
+    pub min: f32,
+    pub max: f32,
+    /// Grid intervals (4; 0 for none).
+    pub grid: u32,
+    /// The grid's values on the left.
+    pub labels: bool,
+    pub line_width: f32,
+}
+
+/// The default style: no area, no rule, automatic range, 4 grid intervals with labels, lines of 2.
+#[unsafe(no_mangle)]
+pub extern "C" fn veka_chart_style() -> VekaChartStyle {
+    VekaChartStyle {
+        area: false,
+        has_rule: false,
+        rule: 0.0,
+        rule_color: VekaColor {
+            r: 0.2,
+            g: 0.78,
+            b: 0.35,
+            a: 1.0,
+        },
+        has_range: false,
+        min: 0.0,
+        max: 1.0,
+        grid: 4,
+        labels: true,
+        line_width: 2.0,
+    }
+}
+
+/// A line chart of `count` series (copied; at least one), drawn with `style` (NULL: the default).
+///
+/// # Safety
+/// `series` points to `count` series whose `values` point to `count` floats each; `style` is NULL or
+/// valid.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_chart(
+    series: *const VekaChartSeries,
+    count: usize,
+    style: *const VekaChartStyle,
+) -> *mut VekaElement {
+    guard(std::ptr::null_mut(), || {
+        if series.is_null() || count == 0 {
+            return Err("veka_chart: no series".into());
+        }
+        // SAFETY: `count` series (contract of the API).
+        let series = unsafe { std::slice::from_raw_parts(series, count) };
+        let values = |s: &VekaChartSeries| -> Result<Vec<f32>, String> {
+            if s.count == 0 {
+                return Ok(Vec::new());
+            }
+            if s.values.is_null() {
+                return Err("veka_chart: NULL values".into());
+            }
+            // SAFETY: `s.count` floats (contract of the API).
+            Ok(unsafe { std::slice::from_raw_parts(s.values, s.count) }.to_vec())
+        };
+        // SAFETY: NULL or a valid style (contract of the API).
+        let style = unsafe { style.as_ref() }
+            .copied()
+            .unwrap_or_else(|| veka_chart_style());
+        let mut c =
+            veka_ui::views::Chart(values(&series[0])?).color(veka_foundation::Color::from(series[0].color));
+        for s in &series[1..] {
+            c = c.series(values(s)?, veka_foundation::Color::from(s.color));
+        }
+        if style.has_rule {
+            c = c.rule(style.rule, veka_foundation::Color::from(style.rule_color));
+        }
+        if style.has_range {
+            c = c.y_range(style.min, style.max);
+        }
+        let c = c
+            .grid(style.grid)
+            .labels(style.labels)
+            .area(style.area)
+            .line_width(style.line_width);
+        Ok(boxed(veka_ui::View::into_element(c)))
+    })
 }

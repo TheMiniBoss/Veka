@@ -256,6 +256,8 @@ pub enum DrawCommand {
         opacity: f32,
         /// How its pixels are sampled.
         filter: ImageFilter,
+        /// Multiplies its colors (white: as it is). A white sprite takes the color of `tint`.
+        tint: veka_foundation::Color,
     },
     PushClip {
         shape: Shape,
@@ -342,6 +344,7 @@ impl DrawList {
             source,
             opacity,
             filter,
+            tint: veka_foundation::Color::White,
         });
     }
 
@@ -693,9 +696,10 @@ impl fmt::Display for DrawList {
                     source,
                     opacity,
                     filter,
+                    tint,
                 } => writeln!(
                     f,
-                    "image #{} {}×{} {} src={} opacity={}{}",
+                    "image #{} {}×{} {} src={} opacity={}{}{}",
                     image.id,
                     image.width,
                     image.height,
@@ -706,6 +710,11 @@ impl fmt::Display for DrawList {
                         ImageFilter::Linear => "",
                         ImageFilter::Nearest => " nearest",
                         ImageFilter::Auto => " auto",
+                    },
+                    if *tint == veka_foundation::Color::White {
+                        String::new()
+                    } else {
+                        format!(" tint={tint:?}")
                     }
                 )?,
                 DrawCommand::PushClip { shape, rect: x } => writeln!(f, "clip {shape:?} {}", rect(x))?,

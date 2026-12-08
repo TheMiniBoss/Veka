@@ -172,3 +172,106 @@ fn une_infobulle_apres_un_moment() {
     ev(&mut s, "down", r.x, r.y);
     assert_eq!(glyphs(&mut s), 1);
 }
+
+fn press(s: &mut Surface, down: bool, button: PointerButton, x: f32, y: f32) {
+    let position = Point::new(x, y);
+    s.handle(if down {
+        InputEvent::PointerDown { position, button }
+    } else {
+        InputEvent::PointerUp { position, button }
+    });
+    s.frame();
+}
+
+#[test]
+fn un_clic_droit_qui_agit_sans_menu() {
+    let l = log();
+    let a = l.clone();
+    let mut s = surface(
+        Rectangle()
+            .frame(200, 200)
+            .gesture(
+                SpatialTapGesture::new()
+                    .buttons([PointerButton::Secondary])
+                    .on_ended(move |v| {
+                        a.borrow_mut().push(format!(
+                            "{:?} shift {}",
+                            v.button,
+                            v.modifiers.contains(Modifiers::SHIFT)
+                        ))
+                    }),
+            )
+            .context_menu(vec![Button("Menu", || {})]),
+    );
+    let c = s.rects_of("gesture")[0].center();
+    let avant = s.draw_list().commands.len();
+    s.handle(InputEvent::Modifiers(Modifiers::SHIFT));
+    press(&mut s, true, PointerButton::Secondary, c.x, c.y);
+    press(&mut s, false, PointerButton::Secondary, c.x, c.y);
+    assert_eq!(*l.borrow(), ["Secondary shift true"]);
+    assert_eq!(
+        s.draw_list().commands.len(),
+        avant,
+        "the context menu stays closed"
+    );
+    // The left button does not click it.
+    ev(&mut s, "down", c.x, c.y);
+    ev(&mut s, "up", c.x, c.y);
+    assert_eq!(l.borrow().len(), 1);
+}
+
+#[test]
+fn une_destination_refuse_selon_les_donnees() {
+    let l = log();
+    let (a, b) = (l.clone(), l.clone());
+    let view = HStack![spacing: 100;
+        Text("source").frame(80, 80).draggable(Payload::new("demo/item", "non")),
+        Rectangle()
+            .frame(80, 80)
+            .drop_destination_targeted(
+                &["demo/item"],
+                move |_, _| a.borrow_mut().push("drop".into()),
+                move |t| b.borrow_mut().push(format!("targeted {t}")),
+            )
+            .drop_accepts(|items, at| items[0].as_text() == Some("oui") && at.x >= 0.0),
+    ];
+    let mut s = surface(view);
+    let src = s.rects_of("draggable")[0].center();
+    let dst = s.rects_of("dropDestination")[0].center();
+    ev(&mut s, "down", src.x, src.y);
+    ev(&mut s, "move", src.x + 10.0, src.y);
+    ev(&mut s, "move", dst.x, dst.y);
+    ev(&mut s, "up", dst.x, dst.y);
+    assert!(l.borrow().is_empty(), "{:?}", l.borrow());
+}
+
+#[test]
+fn une_infobulle_qui_montre_une_vue() {
+    let tip = HStack![spacing: 4; Circle().fill(Color::Red).frame(12, 12), Text("Ctrl+S")];
+    let mut s = surface(Text("?").frame(60, 30).help_view(tip));
+    let r = s.rects_of("help")[0].center();
+    s.set_now(Instant::from_nanos(1_000_000_000));
+    ev(&mut s, "move", r.x, r.y);
+    let circles = |s: &mut Surface| {
+        s.draw_list()
+            .commands
+            .iter()
+            .filter(|c| {
+                matches!(
+                    c,
+                    DrawCommand::FillShape {
+                        shape: Shape::Circle,
+                        ..
+                    }
+                )
+            })
+            .count()
+    };
+    assert_eq!(circles(&mut s), 0);
+    assert_eq!(glyphs(&mut s), 1);
+    s.frame_at(Instant::from_nanos(2_000_000_000));
+    assert_eq!(circles(&mut s), 1);
+    assert_eq!(glyphs(&mut s), 2);
+    // The tip is not under the pointer: the view keeps its size.
+    assert_eq!(s.rects_of("help")[0].size, Size::new(60.0, 30.0));
+}

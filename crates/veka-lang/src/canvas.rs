@@ -255,7 +255,14 @@ pub(crate) fn context_call(g: &mut GraphicsContext<'_>, name: &str, args: &Args)
                 Some("auto") => ImageFilter::Auto,
                 _ => ImageFilter::Linear,
             };
-            g.draw_image_region(&img, r, Rect::new(0.0, 0.0, 1.0, 1.0), filter);
+            match labelled(args, "tint") {
+                // Its colors multiplied by the tint (a white sprite takes its color).
+                Some(t) => {
+                    let tint = to_paint(t).map_err(|m| format!("{w} : `tint:` : {m}"))?;
+                    g.draw_image_tinted(&img, r, Rect::new(0.0, 0.0, 1.0, 1.0), filter, tint);
+                }
+                None => g.draw_image_region(&img, r, Rect::new(0.0, 0.0, 1.0, 1.0), filter),
+            }
         }
         "clip" => g.clip(rect(args, w)?),
         "translate" => g.translate(number(arg(args, "x", 0), w)?, number(arg(args, "y", 1), w)?),

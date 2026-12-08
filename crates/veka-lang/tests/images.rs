@@ -100,3 +100,25 @@ fn interpolation_en_vk() {
     assert_eq!(filtres("high"), ImageFilter::Linear);
     assert_eq!(filtres("auto"), ImageFilter::Auto);
 }
+
+#[test]
+fn image_teintee_dans_un_canvas_en_vk() {
+    let p = Program::new(
+        "view Vue {\n    @State var logo = loadImage(\"logo.png\")\n    Canvas { ctx, size in\n        ctx.drawImage(logo, x: 0, y: 0, width: 40, height: 20, tint: .red)\n    }\n}\n",
+    );
+    assert!(p.errors().is_empty(), "{:?}", p.errors());
+    p.set_system(Rc::new(Fichiers));
+    let mut s = Surface::new(p.view("Vue"));
+    s.resize(Size::new(300.0, 300.0), 1.0);
+    let tints: Vec<_> = s
+        .frame()
+        .commands
+        .iter()
+        .filter_map(|c| match c {
+            DrawCommand::Image { tint, .. } => Some(*tint),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(tints.len(), 1);
+    assert_ne!(tints[0], Color::White);
+}
