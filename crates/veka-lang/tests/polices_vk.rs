@@ -23,9 +23,11 @@ fn heights(s: &Surface) -> Vec<f32> {
 
 #[test]
 fn une_police_et_la_taille_du_texte_en_vk() {
+    // A `.vk` string: Windows backslashes would be escapes.
+    let font = FONT.replace('\\', "/");
     let src = format!(
         "view Vue {{
-            @State var famille = registerFont(\"{FONT}\")
+            @State var famille = registerFont(\"{font}\")
             VStack {{
                 Text(famille)
                 Text(\"Grand\").font(custom: famille, size: 30)
