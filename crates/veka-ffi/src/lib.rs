@@ -52,6 +52,7 @@ pub use drag::*;
 pub use edition::*;
 pub use effects::*;
 pub use elements::*;
+pub use fonts::*;
 pub use gestures::*;
 pub use host::*;
 pub use keyboard::*;

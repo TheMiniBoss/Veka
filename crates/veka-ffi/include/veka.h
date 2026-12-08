@@ -1499,6 +1499,17 @@ struct VekaElement *veka_chart(const struct VekaChartSeries *series,
                                size_t count,
                                const struct VekaChartStyle *style);
 
+// As `veka_chart`, with the sample under the pointer in `selection` (an int state, -1 for none; NULL:
+// kept by the chart), and `tooltip` to mark it with its values (`veka_chart` does).
+//
+// # Safety
+// As `veka_chart`; `selection` is NULL or an int state.
+struct VekaElement *veka_chart_ex(const struct VekaChartSeries *series,
+                                  size_t count,
+                                  const struct VekaChartStyle *style,
+                                  struct VekaState *selection,
+                                  bool tooltip);
+
 // The text of the clipboard (`""` when it has none). Valid until the next call.
 const char *veka_clipboard_text(void);
 

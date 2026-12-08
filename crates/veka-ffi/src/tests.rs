@@ -2681,3 +2681,51 @@ fn polices_en_c() {
         assert!(h[2] > h[0] * 1.8, "{h:?}");
     }
 }
+
+mod graphique_survol_en_c {
+    use super::*;
+
+    thread_local! {
+        static SURVOL: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    }
+
+    unsafe extern "C" fn setup(cx: *mut VekaContext, _u: *mut c_void) {
+        SURVOL.with(|s| s.set(veka_state_new_int(cx, -1) as usize));
+    }
+
+    unsafe extern "C" fn body(cx: *mut VekaContext, _u: *mut c_void) -> *mut VekaElement {
+        let st = SURVOL.with(|s| s.get()) as *mut VekaState;
+        let label = std::ffi::CString::new(format!("survol {}", veka_state_get_int(cx, st))).unwrap();
+        let values = [1.0f32, 2.0, 3.0, 4.0, 5.0];
+        let series = [VekaChartSeries {
+            values: values.as_ptr(),
+            count: values.len(),
+            color: veka_rgb(0.0, 0.5, 1.0),
+        }];
+        let mut style = veka_chart_style();
+        style.labels = false;
+        style.grid = 0;
+        unsafe {
+            let chart = veka_frame(veka_chart_ex(series.as_ptr(), 1, &style, st, true), 400.0, 80.0);
+            let rows = [veka_text(label.as_ptr()), chart];
+            veka_vstack(0.0, rows.as_ptr(), rows.len())
+        }
+    }
+
+    #[test]
+    fn le_point_survole_en_c() {
+        let mut s = Surface::new(component(app::window_view(
+            Some(setup),
+            Some(body),
+            std::ptr::null_mut(),
+        )));
+        s.resize(Size::new(400.0, 200.0), 1.0);
+        s.frame();
+        let r = s.rects_of("Canvas")[0];
+        s.handle(InputEvent::PointerMoved {
+            position: veka_ui::Point::new(r.x() + 100.0, r.center().y),
+        });
+        s.frame();
+        assert!(s.texts().contains(&"survol 1".to_string()), "{:?}", s.texts());
+    }
+}

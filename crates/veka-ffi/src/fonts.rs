@@ -65,10 +65,7 @@ pub unsafe extern "C" fn veka_font_custom(
     size: f32,
 ) -> *mut VekaElement {
     // SAFETY: API contract.
-    let family = match unsafe { string(family, "veka_font_custom") } {
-        Ok(f) => f,
-        Err(_) => "",
-    };
+    let family: &str = unsafe { string(family, "veka_font_custom") }.unwrap_or_default();
     let params = Params::new()
         .with("custom", Value::String(Rc::from(family)))
         .with("size", Value::Float(size as f64));

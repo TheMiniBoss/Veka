@@ -194,3 +194,23 @@ fn une_etiquette_de_depot_en_vk() {
     pointer(&mut s, "up", r.x() + 80.0, r.center().y);
     assert_eq!(s.texts()[0], "recu rien");
 }
+
+#[test]
+fn le_point_survole_d_un_graphique_en_vk() {
+    let (_p, mut s) = surface(
+        "view Vue {
+    @State var survol = -1
+    VStack(spacing: 0) {
+        Text(\"survol \\(survol)\")
+        Chart(values: [1, 2, 3, 4, 5], labels: false, grid: 0, selection: $survol)
+            .frame(width: 400, height: 80)
+    }
+}
+",
+    );
+    let r = s.rects_of("Canvas")[0];
+    pointer(&mut s, "move", r.x() + 300.0, r.center().y);
+    assert_eq!(s.texts()[0], "survol 3");
+    pointer(&mut s, "move", r.x() + 300.0, r.max_y() + 50.0);
+    assert_eq!(s.texts()[0], "survol -1");
+}

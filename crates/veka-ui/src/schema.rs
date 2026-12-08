@@ -1293,10 +1293,22 @@ fn builtin_entries() -> Vec<Entry> {
                         "les valeurs de la grille à gauche (oui)",
                     ),
                     p("lineWidth", ValueType::Number, false, "épaisseur de la ligne (2)"),
+                    p(
+                        "selection",
+                        ValueType::Binding,
+                        false,
+                        "l'échantillon sous le pointeur (`$survol`, un entier, -1 pour aucun)",
+                    ),
+                    p(
+                        "tooltip",
+                        ValueType::Bool,
+                        false,
+                        "marque l'échantillon survolé avec ses valeurs (oui)",
+                    ),
                 ]
             },
             children: None,
-            doc: "une courbe de valeurs, avec sa grille (`Chart(values: temps, rule: 16.7, area: true)`)",
+            doc: "une courbe de valeurs, avec sa grille et l'infobulle du point survolé (`Chart(values: temps, rule: 16.7, area: true)`)",
             build: |p, _| {
                 let values: Vec<f32> = match p.get("values") {
                     Some(Value::Array(a)) => a
@@ -1326,9 +1338,20 @@ fn builtin_entries() -> Vec<Entry> {
                 if let Some(w) = p.number("lineWidth") {
                     c = c.line_width(w);
                 }
+                if let Some(b) = p.binding("selection") {
+                    let n = number_bind(b);
+                    c = c.x_selection(views::Bind::new(
+                        move || {
+                            let v = (n.get)();
+                            (v >= 0.0).then_some(v as usize)
+                        },
+                        move |i: Option<usize>| (n.set)(i.map_or(-1.0, |i| i as f64)),
+                    ));
+                }
                 let c = c
                     .area(p.bool("area").unwrap_or(false))
-                    .labels(p.bool("labels").unwrap_or(true));
+                    .labels(p.bool("labels").unwrap_or(true))
+                    .hover_tooltip(p.bool("tooltip").unwrap_or(true));
                 crate::View::into_element(c)
             },
         },

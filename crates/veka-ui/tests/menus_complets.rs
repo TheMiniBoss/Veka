@@ -8,6 +8,8 @@ use veka_ui::prelude::*;
 use veka_ui::views::ContextMenuTarget;
 use veka_ui::{InputEvent, PointerButton};
 
+type Handed = Rc<Cell<Option<(State<bool>, State<usize>)>>>;
+
 fn surface(view: impl View + 'static) -> Surface {
     let mut s = Surface::new(view);
     s.resize(Size::new(500.0, 400.0), 1.0);
@@ -50,7 +52,7 @@ fn open_widths(s: &Surface) -> Vec<f32> {
 #[test]
 fn un_menu_complet() {
     let log: Rc<RefCell<Vec<String>>> = Rc::default();
-    let handed: Rc<Cell<Option<(State<bool>, State<usize>)>>> = Rc::default();
+    let handed: Handed = Rc::default();
     let (l, h) = (log.clone(), handed.clone());
     let mut s = surface(component(move || {
         let grille = State::new(false);
