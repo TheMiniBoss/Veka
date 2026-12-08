@@ -294,6 +294,10 @@ impl Primitive for ListRowPrim {
                 let bg = env.color(&Paint::from(Token::Background));
                 cx.list().fill(Shape::RoundedRectangle(radii), body, bg);
             }
+            if env.list_alternating && !self.selected && self.index % 2 == 1 {
+                let shade = env.color(&Paint::from(Token::Fill)).opacity(0.5);
+                cx.list().fill(Shape::Rectangle, body, shade);
+            }
             if self.selected {
                 let accent = env.color(&env.accent);
                 let sel = if inset {
@@ -312,7 +316,7 @@ impl Primitive for ListRowPrim {
                     Shape::RoundedRectangle(CornerRadii::all(6.0))
                 };
                 cx.list().fill(shape, sel, accent);
-            } else if !self.last {
+            } else if !self.last && !env.list_alternating {
                 // Le filet sous la ligne, aligné sur le texte.
                 let sep = env.color(&Paint::from(Token::Separator));
                 let line = Rect::new(
@@ -693,6 +697,7 @@ impl std::fmt::Debug for OnMove {
 #[derive(Clone, Debug, PartialEq)]
 pub enum ListEnv {
     Style(ListStyle),
+    Alternating(bool),
     OnDelete(OnDelete),
     OnMove(OnMove),
 }
@@ -701,6 +706,7 @@ impl Primitive for ListEnv {
     fn name(&self) -> &'static str {
         match self {
             ListEnv::Style(_) => "listStyle",
+            ListEnv::Alternating(_) => "alternatingRowBackgrounds",
             ListEnv::OnDelete(_) => "onDelete",
             ListEnv::OnMove(_) => "onMove",
         }
@@ -709,6 +715,7 @@ impl Primitive for ListEnv {
     fn update_env(&self, env: &mut crate::env::Environment) -> bool {
         match self {
             ListEnv::Style(s) => env.list_style = *s,
+            ListEnv::Alternating(a) => env.list_alternating = *a,
             ListEnv::OnDelete(f) => env.on_delete = Some(f.clone()),
             ListEnv::OnMove(f) => env.on_move = Some(f.clone()),
         }
@@ -720,6 +727,12 @@ impl Element {
     /// Le style des listes du sous-arbre, comme `.listStyle` de SwiftUI.
     pub fn list_style(self, style: ListStyle) -> Element {
         self.wrap(ListEnv::Style(style))
+    }
+
+    /// Every other row of the lists in the subtree is shaded, like SwiftUI's `.alternatingRowBackgrounds()`
+    /// (a `Table` has it by default).
+    pub fn alternating_row_backgrounds(self, on: bool) -> Element {
+        self.wrap(ListEnv::Alternating(on))
     }
 
     /// Suppr (ou ⌫) efface les lignes choisies d'une liste du sous-arbre : `f` reçoit leurs identités,
