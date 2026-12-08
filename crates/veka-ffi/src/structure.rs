@@ -127,6 +127,21 @@ pub unsafe extern "C" fn veka_alternating_row_backgrounds(
     })
 }
 
+/// Lines between the cells of the tables in `element`: `vertical` between the columns, `horizontal` under
+/// each row, independent of the alternating rows (`veka_alternating_row_backgrounds`).
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_table_grid_lines(
+    element: *mut VekaElement,
+    vertical: bool,
+    horizontal: bool,
+) -> *mut VekaElement {
+    guard(std::ptr::null_mut(), || {
+        // SAFETY: API contract.
+        let e = unsafe { take(element) }?;
+        Ok(boxed(e.table_grid_lines(vertical, horizontal)))
+    })
+}
+
 /// The scroll views of the subtree start at the point (`x`, `y`) of their content, from (0, 0) at the top
 /// left to (1, 1) at the bottom right; at the bottom (`y` = 1), a view at the end stays there when its
 /// content grows, like a console.

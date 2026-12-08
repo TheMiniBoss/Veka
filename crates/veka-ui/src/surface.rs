@@ -178,6 +178,8 @@ pub struct Surface {
     claimed_by: Option<NodeId>,
     /// The drag in progress, and one that left the window for the platform to carry on.
     drag: Option<drag::DragSession>,
+    /// A right press whose context menu opens on release, if the pointer stays put: where, and the view.
+    context_press: Option<(Point, NodeId)>,
     external_out: Option<crate::views::Payload>,
     /// The tooltip.
     help: drag::Help,
@@ -237,6 +239,7 @@ impl Surface {
             gestures: Default::default(),
             claimed_by: None,
             drag: None,
+            context_press: None,
             external_out: None,
             help: Default::default(),
             modifiers: veka_foundation::Modifiers::NONE,
@@ -787,6 +790,12 @@ impl Surface {
         }
         match event {
             InputEvent::PointerMoved { position } => {
+                if self
+                    .context_press
+                    .is_some_and(|(p, _)| (position.x - p.x).hypot(position.y - p.y) >= 3.0)
+                {
+                    self.context_press = None;
+                }
                 if self.captured.is_some() || !self.gestures.followers.is_empty() {
                     self.follow(position, false, &mut actions);
                     if self.drag.is_some() {
@@ -857,9 +866,22 @@ impl Surface {
                 // A drag gesture that takes this button gets the press first.
                 let overlays = self.open_overlays();
                 let hit = self.hit_test(position);
+                // `.context_menu_on_release`: the menu waits for the release, if the pointer stays put
+                // (a drag with this button, an orbit in a viewport, does not open it).
+                let deepest = hit
+                    .map(|h| self.deepest_in(h, position))
+                    .or_else(|| self.deepest_at(position));
+                let on_release = button == PointerButton::Secondary
+                    && overlays.is_empty()
+                    && deepest.is_some_and(|d| self.tree.nodes[d].env.context_on_release);
+                self.context_press = if on_release {
+                    deepest.map(|d| (position, d))
+                } else {
+                    None
+                };
                 if overlays.is_empty() && self.press_button(hit, position, button, &mut actions) {
                     // Taken by a gesture.
-                } else if button == PointerButton::Middle {
+                } else if button == PointerButton::Middle || on_release {
                 } else if !overlays.is_empty() {
                     if hit.is_none() {
                         for o in overlays.into_iter().rev() {
@@ -963,6 +985,25 @@ impl Surface {
             | InputEvent::Scroll { .. } => self.update_help(true),
             _ => {}
         }
+        // `.context_menu_on_release`: the right button is up where it went down.
+        if let InputEvent::PointerUp {
+            position,
+            button: PointerButton::Secondary,
+        } = event
+            && let Some((from, target)) = self.context_press.take()
+        {
+            if self.button == PointerButton::Secondary {
+                self.button = PointerButton::Primary;
+            }
+            if (position.x - from.x).hypot(position.y - from.y) < 3.0 && self.tree.nodes.contains_key(target)
+            {
+                let request = crate::views::ContextRequest {
+                    position: from,
+                    on_row: false,
+                };
+                self.send_message(Some(target), &request, &mut actions);
+            }
+        }
         // Les actions tournent quand plus rien n'est emprunté : elles peuvent modifier l'état.
         actions.append(&mut self.deferred_actions);
         for a in actions {
@@ -972,7 +1013,39 @@ impl Surface {
         if crate::views::drag::take_drag_cancel() {
             self.cancel_drag();
         }
+        // `open_context_menu(…)` called by an action.
+        if let Some(at) = crate::views::menu::take_context_open() {
+            self.open_context_menu_at(at);
+        }
         self.needs_frame()
+    }
+
+    /// Opens the context menu of the view under `at` (window coordinates; `None`: the pointer), as a right
+    /// click there does. Returns `true` if a view was there.
+    pub fn open_context_menu_at(&mut self, at: Option<Point>) -> bool {
+        let Some(position) = at.or(self.pointer) else {
+            return false;
+        };
+        if self.needs_layout || state::has_dirty(self.id) {
+            self.frame();
+        }
+        let Some(target) = self
+            .hit_test(position)
+            .map(|h| self.deepest_in(h, position))
+            .or_else(|| self.deepest_at(position))
+        else {
+            return false;
+        };
+        let mut actions = Vec::new();
+        let request = crate::views::ContextRequest {
+            position,
+            on_row: false,
+        };
+        self.send_message(Some(target), &request, &mut actions);
+        for a in actions {
+            a.call();
+        }
+        true
     }
 
     /// Rectangles des nœuds dont le primitive s'appelle `name`, dans l'ordre de l'arbre

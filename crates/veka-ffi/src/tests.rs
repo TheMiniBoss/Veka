@@ -3049,3 +3049,154 @@ mod audit8_en_c {
         }
     }
 }
+
+/// The 9th KrampusEngine audit in C: a slider whose value can be typed, table grid lines, a context menu on
+/// release that a callback can refuse, opened by the app too.
+mod audit9_en_c {
+    use super::*;
+    use crate::structure::{VekaTableColumn, veka_table, veka_table_grid_lines};
+    use veka_ui::Point;
+
+    thread_local! {
+        static V: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    }
+
+    unsafe extern "C" fn rien(_cx: *mut VekaContext, _u: *mut c_void) {}
+
+    unsafe extern "C" fn accepte(x: f32, _y: f32, _u: *mut c_void) -> bool {
+        x < 150.0
+    }
+
+    unsafe extern "C" fn cellule(
+        _cx: *mut VekaContext,
+        _r: usize,
+        _c: usize,
+        _u: *mut c_void,
+    ) -> *mut VekaElement {
+        unsafe { veka_text(c"a".as_ptr()) }
+    }
+
+    unsafe extern "C" fn body(cx: *mut VekaContext, _u: *mut c_void) -> *mut VekaElement {
+        unsafe {
+            let v = veka_state_new_number(cx, 5.0);
+            V.with(|c| c.set(v as usize));
+            let slider = veka_frame(
+                veka_slider_exact_entry(veka_slider(v, 0.0, 10.0, 0.0), true),
+                200.0,
+                -1.0,
+            );
+            let items = [veka_button(
+                c"Supprimer".as_ptr(),
+                Some(rien),
+                std::ptr::null_mut(),
+            )];
+            let zone = veka_context_menu_accepts(
+                veka_frame(veka_rectangle(), 200.0, 80.0),
+                Some(accepte),
+                std::ptr::null_mut(),
+            );
+            let zone =
+                veka_context_menu_on_release(veka_context_menu(zone, items.as_ptr(), items.len()), true);
+            let col = |t: &'static std::ffi::CStr| VekaTableColumn {
+                title: t.as_ptr(),
+                min_width: 0.0,
+                width: 0.0,
+                max_width: 0.0,
+                sortable: false,
+                weight: 0.0,
+            };
+            let cols = [col(c"A"), col(c"B")];
+            let table = veka_table(
+                2,
+                cols.as_ptr(),
+                cols.len(),
+                Some(cellule),
+                None,
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+            );
+            let table = veka_frame(veka_table_grid_lines(table, true, true), -1.0, 100.0);
+            let all = [slider, zone, table];
+            veka_vstack(8.0, all.as_ptr(), all.len())
+        }
+    }
+
+    fn ev(s: &mut Surface, e: InputEvent) {
+        s.handle(e);
+        s.frame();
+    }
+
+    fn press(s: &mut Surface, button: PointerButton, p: Point) {
+        ev(s, InputEvent::PointerDown { position: p, button });
+        ev(s, InputEvent::PointerUp { position: p, button });
+    }
+
+    fn ouvert(s: &Surface) -> bool {
+        s.rects_of("Text")
+            .into_iter()
+            .zip(s.texts())
+            .any(|(r, t)| t == "Supprimer" && r.width() > 0.0)
+    }
+
+    #[test]
+    fn audit9_en_c() {
+        let mut s = Surface::new(component(app::window_view(
+            None,
+            Some(body),
+            std::ptr::null_mut(),
+        )));
+        s.resize(Size::new(400.0, 300.0), 1.0);
+        s.frame();
+        let v = V.with(|c| c.get()) as *mut VekaState;
+        assert_eq!(s.rects_of("tableGridLines").len(), 1);
+        // The slider: a click without moving opens the field.
+        let r = s.rects_of("Slider")[0];
+        press(
+            &mut s,
+            PointerButton::Primary,
+            Point::new(r.x() + 10.0, r.center().y),
+        );
+        assert!(s.rects_of("Slider").is_empty());
+        assert!((veka_state_get_number(std::ptr::null_mut(), v) - 5.0).abs() < 1e-9);
+        ev(
+            &mut s,
+            InputEvent::Key {
+                key: veka_foundation::Key::Escape,
+                modifiers: veka_foundation::Modifiers::NONE,
+                pressed: true,
+                repeat: false,
+            },
+        );
+        assert_eq!(s.rects_of("Slider").len(), 1);
+        // The context menu: on release, refused on the right, opened by the app.
+        let z = s.rects_of("contextMenuAccepts")[0];
+        let p = Point::new(z.x() + 50.0, z.center().y);
+        ev(
+            &mut s,
+            InputEvent::PointerDown {
+                position: p,
+                button: PointerButton::Secondary,
+            },
+        );
+        assert!(!ouvert(&s));
+        ev(
+            &mut s,
+            InputEvent::PointerUp {
+                position: p,
+                button: PointerButton::Secondary,
+            },
+        );
+        assert!(ouvert(&s));
+        press(&mut s, PointerButton::Primary, Point::new(390.0, 290.0));
+        assert!(!ouvert(&s));
+        press(
+            &mut s,
+            PointerButton::Secondary,
+            Point::new(z.x() + 180.0, z.center().y),
+        );
+        assert!(!ouvert(&s));
+        veka_context_menu_open(p.x, p.y);
+        ev(&mut s, InputEvent::PointerMoved { position: p });
+        assert!(ouvert(&s));
+    }
+}

@@ -703,16 +703,33 @@ impl Primitive for ScrollViewPrim {
         let ink = env.text_style().color;
         let mut thumbs = Vec::new();
         for i in 0..2 {
-            let wide = st.hover == Some(i) || st.grab.is_some_and(|g| g.0 == i);
-            if let Some(t) = Self::thumb(st, rect, i, wide) {
-                thumbs.push(t);
+            let grabbed = st.grab.is_some_and(|g| g.0 == i);
+            let hovered = st.hover == Some(i);
+            if let Some(t) = Self::thumb(st, rect, i, hovered || grabbed) {
+                // The theme's `ScrollThumb`, `.Hovered`, `.Pressed`; otherwise the text color, faded.
+                let state = if grabbed {
+                    veka_colora::ControlState::Pressed
+                } else if hovered {
+                    veka_colora::ControlState::Hovered
+                } else {
+                    veka_colora::ControlState::Normal
+                };
+                let token = veka_colora::Token::ScrollThumb;
+                let color = env.state_color(&token, state).unwrap_or_else(|| {
+                    if env.theme_sets(&token) {
+                        env.color(&veka_colora::Paint::from(token.clone()))
+                    } else {
+                        ink.with_alpha(0.45)
+                    }
+                });
+                thumbs.push((t, color));
             }
         }
-        for t in thumbs {
+        for (t, color) in thumbs {
             cx.list().fill(
                 Shape::RoundedRectangle(CornerRadii::all(t.width().min(t.height()) / 2.0)),
                 t,
-                ink.with_alpha(0.45 * alpha),
+                color.with_alpha(color.a * alpha),
             );
         }
     }

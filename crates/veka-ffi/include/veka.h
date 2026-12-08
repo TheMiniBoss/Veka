@@ -1039,6 +1039,9 @@ typedef bool (*VekaKeyFn)(struct VekaContext *cx, const char *key, uint32_t modi
 // A right click in a view, at (`x`, `y`) in the view.
 typedef void (*VekaRightClickFn)(struct VekaContext *cx, float x, float y, void *user);
 
+// Says whether a right click at (`x`, `y`) in the view opens the context menu.
+typedef bool (*VekaContextAcceptsFn)(float x, float y, void *user);
+
 // A column of `veka_table`. Widths of 0 take the defaults (120 points, from 40 to 1000); the same `min`,
 // `width` and `max` give a fixed width.
 typedef struct VekaTableColumn {
@@ -1681,6 +1684,12 @@ struct VekaElement *veka_slider(struct VekaState *value,
                                 double min,
                                 double max,
                                 double step);
+
+// The slider `element` (from `veka_slider`) also lets its value be typed (`on`): a click that does not move
+// opens a number field in its place (Enter or a click elsewhere keeps the value typed, Escape goes back);
+// dragging still moves the knob.
+struct VekaElement *veka_slider_exact_entry(struct VekaElement *element,
+                                            bool on);
 
 // Deux boutons − et + avec un libellé, reliés à un état entier, de `min` à `max` par pas de `step`.
 struct VekaElement *veka_stepper(const char *title,
@@ -2404,6 +2413,27 @@ struct VekaElement *veka_on_right_click(struct VekaElement *element,
                                         VekaRightClickFn f,
                                         void *user);
 
+// The context menus of `element` open on the release of the right button, and only if the pointer did
+// not move (`on`): a drag with the right button (an orbit in a viewport) opens none, even when a gesture
+// takes the button (`veka_spatial_tap_gesture_buttons`).
+struct VekaElement *veka_context_menu_on_release(struct VekaElement *element,
+                                                 bool on);
+
+// `accepts(x, y, user)` says whether a right click there opens the context menu around `element`: `false`
+// opens none (nothing to select under the pointer). Put it inside `veka_context_menu`, with
+// `veka_on_right_click` to select.
+struct VekaElement *veka_context_menu_accepts(struct VekaElement *element,
+                                              VekaContextAcceptsFn accepts,
+                                              void *user);
+
+// Opens the context menu of the view at (`x`, `y`) in the window, as a right click there would. Call it
+// from a callback; it takes effect at the end of the current event.
+void veka_context_menu_open(float x,
+                            float y);
+
+// Opens the context menu of the view under the pointer (a menu key, Shift+F10).
+void veka_context_menu_open_at_pointer(void);
+
 // Des panneaux côte à côte, séparés par des poignées que l'on glisse. Les `count` éléments sont
 // consommés. `.frame(minWidth:…)` (par `veka_modifier`) règle chaque panneau.
 struct VekaElement *veka_hsplit_view(struct VekaElement *const *items,
@@ -2507,6 +2537,12 @@ struct VekaElement *veka_table(size_t rows,
 // Every other row of the lists in the subtree is shaded (`on`), or none (a table has it by default).
 struct VekaElement *veka_alternating_row_backgrounds(struct VekaElement *element,
                                                      bool on);
+
+// Lines between the cells of the tables in `element`: `vertical` between the columns, `horizontal` under
+// each row, independent of the alternating rows (`veka_alternating_row_backgrounds`).
+struct VekaElement *veka_table_grid_lines(struct VekaElement *element,
+                                          bool vertical,
+                                          bool horizontal);
 
 // The scroll views of the subtree start at the point (`x`, `y`) of their content, from (0, 0) at the top
 // left to (1, 1) at the bottom right; at the bottom (`y` = 1), a view at the end stays there when its

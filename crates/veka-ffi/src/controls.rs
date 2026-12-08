@@ -44,6 +44,18 @@ pub extern "C" fn veka_slider(value: *mut VekaState, min: f64, max: f64, step: f
     })
 }
 
+/// The slider `element` (from `veka_slider`) also lets its value be typed (`on`): a click that does not move
+/// opens a number field in its place (Enter or a click elsewhere keeps the value typed, Escape goes back);
+/// dragging still moves the knob.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_slider_exact_entry(element: *mut VekaElement, on: bool) -> *mut VekaElement {
+    guard(std::ptr::null_mut(), || {
+        // SAFETY: API contract.
+        let e = unsafe { crate::take(element) }?;
+        Ok(boxed(e.exact_entry(on)))
+    })
+}
+
 /// Deux boutons − et + avec un libellé, reliés à un état entier, de `min` à `max` par pas de `step`.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_stepper(

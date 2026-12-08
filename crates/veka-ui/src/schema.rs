@@ -1044,16 +1044,23 @@ fn builtin_entries() -> Vec<Entry> {
                     p("value", ValueType::Binding, true, "état relié (`$volume`)"),
                     p("in", ValueType::Any, false, "plage (`0...1` par défaut)"),
                     p("step", ValueType::Number, false, "pas"),
+                    p(
+                        "exactEntry",
+                        ValueType::Bool,
+                        false,
+                        "un clic sans bouger ouvre la saisie de la valeur",
+                    ),
                 ]
             },
             build: |p, _| {
                 let b = p.binding("value").expect("vérifié par le schéma");
                 let (lo, hi) = range_param(p, "in").unwrap_or((0.0, 1.0));
                 let e = views::Slider(number_bind(b), lo..=hi);
-                match p.number("step") {
+                let e = match p.number("step") {
                     Some(s) => e.step(s as f64),
                     Option::None => e,
-                }
+                };
+                e.exact_entry(p.bool("exactEntry").unwrap_or(false))
             },
         },
         Entry {
@@ -1215,14 +1222,28 @@ fn builtin_entries() -> Vec<Entry> {
             kind: Modifier,
             children: Many,
             doc: "un menu qui s'ouvre au clic droit sur la vue (`.contextMenu { Button(\"Renommer\") { … } }`) ; `on: .background` : seulement à côté des lignes d'une liste ; le clic droit choisit la ligne sous le pointeur",
-            params: const { &[p("on", ValueType::Enum(CONTEXT_TARGETS), false, "où il s'ouvre")] },
+            params: const {
+                &[
+                    p("on", ValueType::Enum(CONTEXT_TARGETS), false, "où il s'ouvre"),
+                    p(
+                        "onRelease",
+                        ValueType::Bool,
+                        false,
+                        "s'ouvre au relâchement, si le pointeur n'a pas bougé",
+                    ),
+                ]
+            },
             build: |p, c| {
                 let (view, items) = split_first(c);
                 let target = match p.enumeration("on") {
                     Some("background") => views::ContextMenuTarget::Background,
                     _ => views::ContextMenuTarget::All,
                 };
-                view.context_menu_on(target, items)
+                let e = view.context_menu_on(target, items);
+                match p.bool("onRelease") {
+                    Some(true) => e.context_menu_on_release(true),
+                    _ => e,
+                }
             },
         },
         Entry {

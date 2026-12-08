@@ -2,6 +2,28 @@
 
 Le plus récent en premier.
 
+## 0.9.0: Details of the 9th KrampusEngine audit
+- Tables can draw lines between cells: `Table(…).grid_lines(vertical, horizontal)` or
+  `.table_grid_lines(…)` on any view, independent of alternating rows. In `.vk` it is
+  `Table(…, gridLines: .both)`, in C `veka_table_grid_lines`.
+- `Slider(…).exact_entry(true)`: clicking without moving opens a number field in place of the slider. Enter
+  or a click elsewhere keeps the typed value, Escape restores the previous one, and dragging still moves the
+  knob. In `.vk` it is `exactEntry: true`, in C `veka_slider_exact_entry`. New `.on_cancel` for text fields.
+- A `.help` on a menu item that opens a submenu no longer turns the item into plain text: the item keeps
+  its tooltip.
+- Theme tokens: `SliderKnob.Hovered`, `.Pressed` and `.Disabled` replace the knob's built-in shade. The new
+  `ScrollThumb` token, with `.Hovered` and `.Pressed`, colors the scroll thumb (by default, the faded text
+  color).
+- Context menus:
+  - `.context_menu_on_release(true)` opens the menu when the right button is released, only if the pointer
+    did not move, even when a gesture takes the button.
+  - `.context_menu_accepts(|location| bool)` can refuse the menu.
+  - `open_context_menu(at)` and `Surface::open_context_menu_at` open it from code.
+  - In `.vk`: `.contextMenu(onRelease: true)`, `.contextMenuAccepts { location in … }` and
+    `openContextMenu()`.
+  - In C: `veka_context_menu_on_release`, `veka_context_menu_accepts`, `veka_context_menu_open` and
+    `veka_context_menu_open_at_pointer`.
+
 ## Repository cleanup (no version change)
 - Removed the design documents of finished steps (2 to 11, 13, 14) and the step 1 plan, and `Docs/TODO.md`; the open
   items now live in the README roadmap. README rewritten for 0.8.0. Fixed broken links to removed files.

@@ -19,7 +19,7 @@ mod keyboard;
 mod lazy;
 mod list;
 mod material;
-mod menu;
+pub(crate) mod menu;
 mod modifiers;
 mod outline;
 mod present;
@@ -76,8 +76,9 @@ pub use material::{
     AbstractWaves, Chroma, Material, MaterialGroup, MaterialPrim, WavesPalette, spectrum_from_accent,
 };
 pub use menu::{
-    ContextMenuPrim, ContextMenuState, ContextMenuTarget, ContextOpened, ContextRequest, Menu,
-    MenuButtonPrim, RightClickPrim, SubmenuPrim, TabItemPrim, TabView, tab_parts, tab_view_element,
+    ContextAcceptsPrim, ContextMenuPrim, ContextMenuState, ContextMenuTarget, ContextOpened, ContextRequest,
+    Menu, MenuButtonPrim, RightClickPrim, SubmenuPrim, TabItemPrim, TabView, open_context_menu, tab_parts,
+    tab_view_element,
 };
 pub use modifiers::{
     Background, DISABLED_OPACITY, DisabledPrim, EnvModifier, Length, PreferredColorScheme, TapGesture,
@@ -94,7 +95,7 @@ pub use scroll::{
 pub(crate) use scroll::{has_scroll_requests, reveal_offset, take_scroll_requests};
 pub use shape::ShapePrim;
 pub use split::{HSplitView, SPLIT_HANDLE, SplitState, SplitViewPrim, VSplitView, split_view};
-pub use table::{ColumnSize, Table, TableColumn, TableSort, TableView, table_column_widths};
+pub use table::{ColumnSize, Table, TableColumn, TableGridLines, TableSort, TableView, table_column_widths};
 pub use text::{TextPrim, TextState};
 pub use text_field::{
     CursorHandler, CursorInfo, EditingHandler, EditorFrame, FieldEnv, FieldValue, NumberFormat, NumberStyle,

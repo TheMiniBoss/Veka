@@ -227,6 +227,8 @@ pub struct Environment {
     pub material_depth: u8,
     /// `.on_submit` : l'action des champs de texte à l'appui sur Entrée.
     pub on_submit: Option<crate::Action>,
+    /// `.on_cancel`: the action of the text fields on Escape (their draft is dropped first).
+    pub on_cancel: Option<crate::Action>,
     /// `.on_cursor_change` : appelé quand le curseur d'un `TextEditor` bouge.
     pub on_cursor: Option<crate::views::CursorHandler>,
     /// `.text_field_style(.plain)` : champs de texte sans cadre.
@@ -257,6 +259,10 @@ pub struct Environment {
     pub list_style: crate::views::ListStyle,
     /// `.alternating_row_backgrounds`: every other row of a list is shaded.
     pub list_alternating: bool,
+    /// `.context_menu_on_release`: a right click opens the context menu on release, if the pointer stayed.
+    pub context_on_release: bool,
+    /// `.table_grid_lines`: lines between the cells of a `Table`.
+    pub table_grid: crate::views::TableGridLines,
     /// `.on_delete` : l'action des listes à l'appui sur Suppr.
     pub on_delete: Option<crate::views::OnDelete>,
     /// `.on_move` : rows of the lists can be dragged to another place.
@@ -315,6 +321,7 @@ impl Default for Environment {
             in_glass_group: false,
             material_depth: 0,
             on_submit: None,
+            on_cancel: None,
             on_cursor: None,
             text_field_plain: false,
             text_read_only: false,
@@ -329,6 +336,11 @@ impl Default for Environment {
             scroll_anchor: None,
             list_style: crate::views::ListStyle::Plain,
             list_alternating: false,
+            context_on_release: false,
+            table_grid: crate::views::TableGridLines {
+                vertical: false,
+                horizontal: false,
+            },
             on_delete: None,
             on_move: None,
             drop_accepts: None,
@@ -385,6 +397,11 @@ impl Environment {
         let p = self.palette();
         p.state_token(token, state)
             .map(|t| p.color(&Paint::Token(t, veka_colora::Hierarchy::Primary)))
+    }
+
+    /// Whether the theme sets `token` itself.
+    pub fn theme_sets(&self, token: &Token) -> bool {
+        self.palette().sets(token)
     }
 
     /// The color of `token` in `state`: the theme's, or `shade(normal)`.

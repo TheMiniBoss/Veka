@@ -140,6 +140,7 @@ const CONTROLS: &[(&str, &str)] = &[
     ("TextFieldAccent", "ThemeAccent"),
     ("TextFieldBackground", "Background"),
     ("TextFieldText", "ThemeText"),
+    ("ScrollThumb", "ThemeText"),
 ];
 
 /// Les 26 jetons de couleur de Veka (sans les jetons de contrôle).
@@ -221,6 +222,11 @@ impl Theme {
 }
 
 impl Palette<'_> {
+    /// Whether the theme sets `token` itself (not through the token it stands for).
+    pub fn sets(&self, token: &Token) -> bool {
+        self.theme.is_some_and(|t| t.find_color(token).is_some())
+    }
+
     /// The token a control paints with in `state`, when the theme sets one: `token.State`, or the same
     /// for the token it stands for (`ButtonAccent` → `ThemeAccent` → `Tint`) until the theme sets that
     /// token itself. `None`: Veka's own shade of the normal color.

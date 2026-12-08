@@ -129,6 +129,7 @@ tokens!(
     TextFieldAccent,
     TextFieldBackground,
     TextFieldText,
+    ScrollThumb,
 );
 
 impl Token {
