@@ -1,7 +1,8 @@
 ---
 title: Logo
 summary: Le logo de Veka, en couleur et en blanc, avec ou sans le nom.
-order: 10
+order: 90
+group: identity
 ---
 Le logo de Veka est un « V » formé de deux feuilles qui se replient. Il existe en version couleur, pour les fonds clairs, et en version blanche, pour les fonds sombres, avec ou sans le nom.
 

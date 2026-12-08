@@ -433,7 +433,45 @@ fn toc_html(lang: &Language, page: &Page) -> String {
     html
 }
 
+/// The sidebar of a section whose pages are one flat list (the design guidelines).
+fn flat_sidebar_html(lang: &Language, page: &Page, section: &str) -> String {
+    let mut html = format!(
+        "<nav class=\"sidebar\" aria-label=\"{}\">",
+        esc(&lang.t("doc.nav"))
+    );
+    if let Some(hub) = lang.page(&format!("{section}/index")) {
+        html.push_str(&format!(
+            "<a class=\"side-home\"{} href=\"{}\">{}</a>",
+            if page.reference == hub.reference {
+                " aria-current=\"page\""
+            } else {
+                ""
+            },
+            esc(&rel_url(&page.out, &hub.out)),
+            esc(hub.title())
+        ));
+    }
+    html.push_str("<ul class=\"side-flat\">");
+    for p in children(lang, section) {
+        html.push_str(&format!(
+            "<li><a href=\"{}\"{}>{}</a></li>",
+            esc(&rel_url(&page.out, &p.out)),
+            if p.reference == page.reference {
+                " aria-current=\"page\""
+            } else {
+                ""
+            },
+            esc(p.title())
+        ));
+    }
+    html.push_str("</ul></nav>");
+    html
+}
+
 fn sidebar_html(lang: &Language, page: &Page) -> String {
+    if page.section() == "design" {
+        return flat_sidebar_html(lang, page, "design");
+    }
     let mut html = format!(
         "<nav class=\"sidebar\" aria-label=\"{}\">",
         esc(&lang.t("doc.nav"))
@@ -512,12 +550,15 @@ fn breadcrumbs(lang: &Language, page: &Page) -> String {
 
 fn prev_next(lang: &Language, page: &Page) -> String {
     let mut flat: Vec<&Page> = Vec::new();
-    if let Some(hub) = lang.page("docs/index") {
-        flat.push(hub);
-    }
-    for (index, pages) in doc_groups(lang) {
-        flat.push(index);
-        flat.extend(pages);
+    if page.section() == "design" {
+        flat.extend(lang.page("design/index"));
+        flat.extend(children(lang, "design"));
+    } else {
+        flat.extend(lang.page("docs/index"));
+        for (index, pages) in doc_groups(lang) {
+            flat.push(index);
+            flat.extend(pages);
+        }
     }
     let Some(position) = flat.iter().position(|p| p.reference == page.reference) else {
         return String::new();
@@ -654,7 +695,7 @@ fn write(path: &Path, content: &str) -> Result<(), String> {
 
 fn render_page(site: &Site, lang: &Language, page: &Page) -> Result<String, String> {
     let layout = page.meta("layout").unwrap_or_else(|| {
-        if page.reference.starts_with("docs/") {
+        if page.reference.starts_with("docs/") || (page.section() == "design" && !page.is_index()) {
             "doc"
         } else if page.is_index() && page.reference != "index" {
             "section"
