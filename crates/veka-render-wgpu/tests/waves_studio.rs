@@ -78,7 +78,7 @@ fn reads_and_writes_the_flow_json() {
 #[test]
 fn the_studio_draws_its_preview_and_inspector() {
     let mut s = Surface::new(veka::ui::component(studio::studio));
-    s.resize(Size::new(1200.0, 640.0), 1.0);
+    s.resize(Size::new(1240.0, 840.0), 1.0);
     let list = s.frame().clone();
     let materials = list
         .commands
@@ -97,9 +97,12 @@ fn the_studio_draws_its_preview_and_inspector() {
     assert_eq!(materials, 5);
     let texts = s.texts();
     for t in [
-        "Copy JSON",
-        "Paste JSON",
-        "Reset to V6.0",
+        "Copy",
+        "Paste",
+        "Reset V6.0",
+        "Spectral Continuum",
+        "Design system",
+        "Activation",
         "refraction",
         "pulseDecay",
         "bezelHeight",
@@ -109,8 +112,8 @@ fn the_studio_draws_its_preview_and_inspector() {
     // Rendered on the GPU, when there is one.
     if let Ok(gpu) = veka_render_wgpu::Gpu::headless() {
         let frame = veka_render_wgpu::FrameInfo {
-            width: 1200,
-            height: 640,
+            width: 1240,
+            height: 840,
             scale: 1.0,
         };
         let (img, stats) = veka_render_wgpu::render_to_rgba_with_stats(&gpu, &list, frame);
