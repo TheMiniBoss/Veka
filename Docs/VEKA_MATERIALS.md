@@ -63,6 +63,36 @@ Every setting is optional; the defaults are the prototype's.
 By default the three colors come from the app's accent: the prototype's spread (in OkLch) moved around the
 accent, so the original accent #B34BDD gives the original palette back.
 
+#### Finer constants
+
+The shader's constants, as the Flow studio names them, are settings too (Rust `WavesTuning`, C
+`VekaWavesTuning`). Their defaults are the prototype's.
+
+| `.vk` | Default | Effect |
+| --- | --- | --- |
+| `frequency`, `bend` | 1, 1 | Frequency and bending of the waves. |
+| `foldHeight` | 1.45 | Height of the folds. |
+| `fiberHeight`, `fiberFrequency` | 0.12, 3.5 | Height and frequency of the fine fibers. |
+| `bezelHeight`, `bezelWidth` | 4.8, 5.8 | Height and width (points) of the rounded edge. |
+| `pressure` | 1 | Depth of the dent under a press. |
+| `pulse`, `pulseSpeed`, `pulseWidth`, `pulseDecay` | 1, 175, 36, 1.95 | Strength, speed (pt/s), width (pt) and decay (1/s) of the pulse ring. |
+| `reflection`, `reflectionOffset` | 1, 29 | Strength of the reflection and how far it is taken. |
+| `specular`, `shininess` | 1, 29 | Strength and sharpness of the highlights. |
+| `rim`, `shadow` | 1, 0.13 | Rim light and shadow of the relief. |
+| `tint`, `veil` | 1, 0.10 | Strength of the spectrum's tint and of the neutral veil. |
+| `clarity` | 0 | 0 the full matter, 1 only what is seen through, refracted. |
+| `lens` | 1 | Strength of the lens of a magnifying surface. |
+
+`.backdropQuality(.low)` on a subtree lowers the quality of its effects.
+
+### Abstract Waves Studio
+
+`cargo run --example abstract_waves_studio`: a live preview laid out like the prototype and a slider for
+every value, with the spectrum, the activation, motion, multilayer refraction, quality and the preview
+theme. **Copy JSON** and **Paste JSON** exchange the settings with the Flow studio's format
+(`material`, `spectrum`, `render`, `preview`); `amplitude` is in percent there. **Reset to V6.0** brings
+back the prototype's values.
+
 ### Groups, morphing and layers
 
 - **Fusion**: in a `.materialGroup`, the shapes of the `.material()` (and `.glass()`) members fuse like

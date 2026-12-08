@@ -109,15 +109,15 @@ fn preview(settings: State<Settings>, open: State<bool>, dragging: State<bool>) 
             .frame(if held { 52 } else { 38 }, if held { 39 } else { 33 })
             .material(s.waves(0.6).magnification(1.0).shape(Shape::Capsule))
             .offset((value.clamp(0.0, 100.0) as f32 / 100.0 - 0.5) * 234.0, 0.0);
-        let spring_end = spring.clone();
+        let spring_end = spring;
         ZStack![track, thumb].frame(242, 43).gesture(
             DragGesture::new()
                 .minimum_distance(0.0)
                 .on_changed(move |v| {
-                    with_animation(spring.clone(), || dragging.set(true));
+                    with_animation(spring, || dragging.set(true));
                     (amplitude.set)(((v.location.x as f64 - 4.0) / 234.0 * 100.0).clamp(0.0, 100.0));
                 })
-                .on_ended(move |_| with_animation(spring_end.clone(), || dragging.set(false))),
+                .on_ended(move |_| with_animation(spring_end, || dragging.set(false))),
         )
     } else {
         Slider(amplitude, 0.0..=100.0)
@@ -126,7 +126,7 @@ fn preview(settings: State<Settings>, open: State<bool>, dragging: State<bool>) 
     let panel = VStack![alignment: Alignment::Leading, spacing: 12;
         Text(if is_open { "Controls  −" } else { "Controls  +" })
             .font(Font::Headline)
-            .on_tap(move || with_animation(panel_spring.clone(), || open.toggle())),
+            .on_tap(move || with_animation(panel_spring, || open.toggle())),
         if is_open {
             VStack![alignment: Alignment::Leading, spacing: 12;
                 Text("SPECTRAL MATERIAL").font(Font::Caption).foreground(muted),
@@ -252,14 +252,11 @@ fn inspector(settings: State<Settings>, status: State<String>) -> Element {
                 settings.update(|s| s.colors[c] = hex)
             },
         );
-        rows.push(
-            HStack![
-                ColorPicker(["Start", "Middle", "End"][c], bind).supports_opacity(false),
-                Spacer(),
-                Text(s.colors[c].clone()).font(Font::Footnote),
-            ]
-            .into(),
-        );
+        rows.push(HStack![
+            ColorPicker(["Start", "Middle", "End"][c], bind).supports_opacity(false),
+            Spacer(),
+            Text(s.colors[c].clone()).font(Font::Footnote),
+        ]);
     }
     rows.push(choice(
         settings,
