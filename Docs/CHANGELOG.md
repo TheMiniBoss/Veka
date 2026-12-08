@@ -2,6 +2,16 @@
 
 Le plus récent en premier.
 
+## 0.11.0: Plugins in a C host (docking, PR B)
+- `veka_plugins_load(dir)` loads every plugin package of a folder (the newest of each id) and
+  `veka_plugin_load(dir)` one package, with the checks of Veka's own apps: plugin interface, version of
+  Veka, safe mode. Errors come one per line in `veka_last_error`.
+- The `.vk` files a C host loads (`veka_vk_load`, `veka_vk_load_file`) see the functions and views of the
+  loaded plugins. `veka_app_new` lets plugins build views.
+- `veka_plugin_view("prefix.Name", params, n, children, m)`: a view of a plugin from C.
+- `veka_state_value(state, kind)`: a state of the host as a parameter, read and changed like `$name` in `.vk`
+  (`VekaStateKind`: int, number, bool, color, string).
+
 ## 0.10.0: Native views in plugins (docking, PR A)
 - Plugins can give views, written `prefix.Name(label: value, …) { children }` in `.vk`
   (`dock.Space(layout: $layout) { … }`). Plugin interface 1.1: `register_view`, `arg_label`, `child_count`,

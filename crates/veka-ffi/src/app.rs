@@ -49,6 +49,8 @@ pub(crate) fn window_view(
 #[unsafe(no_mangle)]
 pub extern "C" fn veka_app_new() -> *mut VekaApp {
     guard(std::ptr::null_mut(), || {
+        // The views of plugins work in the app's `.vk` files.
+        crate::install_plugin_views();
         Ok(Box::into_raw(Box::new(VekaApp { app: App::new() })))
     })
 }

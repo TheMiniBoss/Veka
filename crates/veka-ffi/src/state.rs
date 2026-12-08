@@ -7,7 +7,11 @@
 use veka_foundation::Color;
 use veka_ui::State;
 
-use crate::value::VekaColor;
+use std::rc::Rc;
+
+use veka_ui::schema::{Binding, Value};
+
+use crate::value::{VekaColor, VekaStateKind, VekaStateValue};
 
 use crate::{VekaContext, guard};
 
@@ -117,5 +121,47 @@ pub extern "C" fn veka_state_set_color(_cx: *mut VekaContext, s: *mut VekaState,
     guard((), || {
         state::<Color>(s)?.set(Color::from(value));
         Ok(())
+    })
+}
+
+/// A state as a binding of the schema (`veka_state_value`).
+pub(crate) fn binding(v: VekaStateValue) -> Result<Binding, String> {
+    fn make<T: Clone + 'static>(s: State<T>, get: fn(T) -> Value, set: fn(&Value) -> Option<T>) -> Binding {
+        Binding {
+            get: Rc::new(move || get(s.get())),
+            set: Rc::new(move |v| {
+                if let Some(t) = set(&v) {
+                    s.set(t);
+                }
+            }),
+        }
+    }
+    Ok(match v.kind {
+        VekaStateKind::Int => make(state::<i64>(v.state)?, Value::Int, |v| match *v {
+            Value::Int(i) => Some(i),
+            Value::Float(f) => Some(f as i64),
+            _ => None,
+        }),
+        VekaStateKind::Number => make(state::<f64>(v.state)?, Value::Float, |v| match *v {
+            Value::Int(i) => Some(i as f64),
+            Value::Float(f) => Some(f),
+            _ => None,
+        }),
+        VekaStateKind::Bool => make(state::<bool>(v.state)?, Value::Bool, |v| match *v {
+            Value::Bool(b) => Some(b),
+            _ => None,
+        }),
+        VekaStateKind::Color => make(state::<Color>(v.state)?, Value::Color, |v| match *v {
+            Value::Color(c) => Some(c),
+            _ => None,
+        }),
+        VekaStateKind::String => make(
+            state::<String>(v.state)?,
+            |s| Value::String(Rc::from(s)),
+            |v| match v {
+                Value::String(s) | Value::Enum(s) => Some(s.to_string()),
+                _ => None,
+            },
+        ),
     })
 }

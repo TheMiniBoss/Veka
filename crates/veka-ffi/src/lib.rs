@@ -38,6 +38,7 @@ mod lazy;
 mod material;
 mod menus;
 mod panneaux;
+mod plugins;
 mod scroll;
 mod state;
 mod structure;
@@ -61,6 +62,7 @@ pub use lazy::*;
 pub use material::*;
 pub use menus::*;
 pub use panneaux::*;
+pub use plugins::*;
 pub use scroll::*;
 pub use state::*;
 pub use value::*;
@@ -192,6 +194,16 @@ pub fn install_plugin_views() {
         to_c: |e| boxed(e).cast(),
         from_c,
     });
+}
+
+/// Takes back an element of the C interface as an [`Element`] (tests and Rust hosts).
+///
+/// # Safety
+/// `element` is null or a `VekaElement *` not consumed yet.
+#[doc(hidden)]
+pub unsafe fn element_from_c(element: *mut VekaElement) -> Option<Element> {
+    // SAFETY: see above.
+    unsafe { take(element) }.ok()
 }
 
 /// Le message de la dernière erreur sur ce fil, ou NULL. Valable jusqu'à la prochaine erreur.
