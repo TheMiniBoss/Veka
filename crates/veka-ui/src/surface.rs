@@ -132,6 +132,8 @@ pub struct Surface {
     scale: f32,
     list: DrawList,
     needs_layout: bool,
+    /// The fonts of the app this surface's text system has taken.
+    fonts_applied: crate::fonts::Applied,
     needs_paint: bool,
     hovered: Option<NodeId>,
     captured: Option<NodeId>,
@@ -210,6 +212,7 @@ impl Surface {
             scale: 1.0,
             list: DrawList::new(),
             needs_layout: true,
+            fonts_applied: (0, 0),
             needs_paint: true,
             hovered: None,
             captured: None,
@@ -450,6 +453,11 @@ impl Surface {
     /// Ré-évalue les vues dont l'état a changé, refait le layout si besoin et produit la liste de dessin.
     /// Les animations restent à l'heure de la dernière image (voir [`frame_at`](Self::frame_at)).
     pub fn frame(&mut self) -> &DrawList {
+        if crate::fonts::apply(&mut self.text, &mut self.fonts_applied) {
+            // New fonts: every text is measured again.
+            self.tree.invalidate_text();
+            self.needs_layout = true;
+        }
         for a in std::mem::take(&mut self.deferred_actions) {
             a.call();
         }
@@ -859,8 +867,16 @@ impl Surface {
                             self.send_message(parent, &crate::primitive::DismissOverlay, &mut actions);
                         }
                     }
-                } else if let Some(h) = hit.or_else(|| self.deepest_at(position)) {
-                    let request = crate::views::ContextRequest { position };
+                } else if let Some(h) = hit
+                    // The deepest view under the pointer inside what takes it (a list row takes the
+                    // pointer, its content may have its own context menu).
+                    .map(|h| self.deepest_in(h, position))
+                    .or_else(|| self.deepest_at(position))
+                {
+                    let request = crate::views::ContextRequest {
+                        position,
+                        on_row: false,
+                    };
                     self.send_message(Some(h), &request, &mut actions);
                 }
             }
@@ -1001,6 +1017,15 @@ impl Surface {
 
     /// Le nœud le plus profond dont le rectangle contient `p`, qu'il reçoive le pointeur ou non (un texte).
     fn deepest_at(&self, p: Point) -> Option<NodeId> {
+        self.deepest_from(self.root, p)
+    }
+
+    /// The deepest node under `p` in the subtree of `id` (`id` itself if none of its children is).
+    fn deepest_in(&self, id: NodeId, p: Point) -> NodeId {
+        self.deepest_from(id, p).unwrap_or(id)
+    }
+
+    fn deepest_from(&self, from: NodeId, p: Point) -> Option<NodeId> {
         fn walk(tree: &Tree, id: NodeId, p: Point) -> Option<NodeId> {
             let node = &tree.nodes[id];
             if !node.rect.contains(p) {
@@ -1013,7 +1038,7 @@ impl Surface {
             }
             Some(id)
         }
-        walk(&self.tree, self.root, p)
+        walk(&self.tree, from, p)
     }
 
     /// Le nœud le plus haut (dernier dessiné) qui reçoit le pointeur en `p`.

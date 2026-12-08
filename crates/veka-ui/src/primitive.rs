@@ -121,6 +121,16 @@ pub trait Primitive: Any {
         false
     }
 
+    /// A drop destination: the label it shows next to the pointer while `payload` is over it.
+    fn drop_hint(
+        &self,
+        _cx: &EventCx<'_>,
+        _payload: &crate::views::Payload,
+        _at: veka_foundation::Point,
+    ) -> Option<crate::views::DropHint> {
+        None
+    }
+
     /// A drag it accepts is over it, left, or dropped on it.
     fn drop_event(
         &self,

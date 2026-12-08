@@ -87,6 +87,145 @@ impl Key {
     }
 }
 
+/// The keys that have a name of their own (all but the characters), in the order of a keyboard.
+pub const NAMED_KEYS: [Key; 15] = [
+    Key::Escape,
+    Key::Tab,
+    Key::Enter,
+    Key::Backspace,
+    Key::Delete,
+    Key::Insert,
+    Key::Home,
+    Key::End,
+    Key::PageUp,
+    Key::PageDown,
+    Key::ArrowLeft,
+    Key::ArrowRight,
+    Key::ArrowUp,
+    Key::ArrowDown,
+    Key::SPACE,
+];
+
+impl Key {
+    /// Every key of the catalog that is not a letter or a digit: [`NAMED_KEYS`], then F1 to F24.
+    pub fn catalog() -> impl Iterator<Item = Key> {
+        NAMED_KEYS.into_iter().chain((1..=24).map(Key::F))
+    }
+
+    /// A stable name that [`Key::from_name`] reads back, the same everywhere: `"a"`, `"space"`, `"f5"`,
+    /// `"return"`, `"leftArrow"`.
+    pub fn id(self) -> String {
+        match self {
+            Key::Character(' ') => "space".into(),
+            Key::Character(c) => c.to_string(),
+            Key::F(n) => format!("f{n}"),
+            k => k.name().into(),
+        }
+    }
+
+    /// The name shown to a person, as menus write it on `mac` (`"↩"`, `"⌫"`, `"→"`, `"A"`) or elsewhere
+    /// (`"Enter"`, `"Backspace"`, `"Right"`, `"A"`).
+    pub fn label(self, mac: bool) -> String {
+        let (m, o) = match self {
+            Key::Character(' ') => ("Space", "Space"),
+            Key::Character(c) => return c.to_uppercase().collect(),
+            Key::F(n) => return format!("F{n}"),
+            Key::Enter => ("↩", "Enter"),
+            Key::Tab => ("⇥", "Tab"),
+            Key::Escape => ("⎋", "Esc"),
+            Key::Backspace => ("⌫", "Backspace"),
+            Key::Delete => ("⌦", "Delete"),
+            Key::Insert => ("Insert", "Insert"),
+            Key::ArrowLeft => ("←", "Left"),
+            Key::ArrowRight => ("→", "Right"),
+            Key::ArrowUp => ("↑", "Up"),
+            Key::ArrowDown => ("↓", "Down"),
+            Key::Home => ("↖", "Home"),
+            Key::End => ("↘", "End"),
+            Key::PageUp => ("⇞", "Page Up"),
+            Key::PageDown => ("⇟", "Page Down"),
+        };
+        (if mac { m } else { o }).into()
+    }
+}
+
+/// A shortcut as a menu shows it: `"⇧⌘S"` on `mac` (in the Mac's order: ⌃ ⌥ ⇧ ⌘), `"Ctrl+Shift+S"`
+/// elsewhere.
+pub fn shortcut_label(key: Key, modifiers: Modifiers, mac: bool) -> String {
+    let mut out = String::new();
+    if mac {
+        for (m, s) in [
+            (Modifiers::CONTROL, "⌃"),
+            (Modifiers::ALT, "⌥"),
+            (Modifiers::SHIFT, "⇧"),
+            (Modifiers::META, "⌘"),
+        ] {
+            if modifiers.contains(m) {
+                out.push_str(s);
+            }
+        }
+    } else {
+        for (m, s) in [
+            (Modifiers::CONTROL, "Ctrl+"),
+            (Modifiers::META, "Win+"),
+            (Modifiers::ALT, "Alt+"),
+            (Modifiers::SHIFT, "Shift+"),
+        ] {
+            if modifiers.contains(m) {
+                out.push_str(s);
+            }
+        }
+    }
+    out.push_str(&key.label(mac));
+    out
+}
+
+/// A shortcut as a stable text, the same on every platform: `"ctrl+shift+s"`, `"meta+f5"`, `"alt+space"`
+/// (modifiers in the order ctrl, alt, shift, meta, then [`Key::id`]).
+pub fn shortcut_id(key: Key, modifiers: Modifiers) -> String {
+    let mut out = String::new();
+    for (m, s) in [
+        (Modifiers::CONTROL, "ctrl+"),
+        (Modifiers::ALT, "alt+"),
+        (Modifiers::SHIFT, "shift+"),
+        (Modifiers::META, "meta+"),
+    ] {
+        if modifiers.contains(m) {
+            out.push_str(s);
+        }
+    }
+    out.push_str(&key.id());
+    out
+}
+
+/// Reads a [`shortcut_id`] back. `"cmd"` and `"command"` are ⌘ on the Mac and Ctrl elsewhere; `"+"` alone
+/// is the plus key.
+pub fn parse_shortcut_id(text: &str) -> Option<(Key, Modifiers)> {
+    let text = text.trim();
+    if text.is_empty() {
+        return None;
+    }
+    let (mods, key) = match text.strip_suffix("++") {
+        Some(m) => (m, "+"),
+        None => match text.rfind('+') {
+            Some(i) if i + 1 < text.len() => (&text[..i], &text[i + 1..]),
+            _ => ("", text),
+        },
+    };
+    let mut m = Modifiers::NONE;
+    for part in mods.split('+').filter(|p| !p.is_empty()) {
+        m |= match part.to_ascii_lowercase().as_str() {
+            "ctrl" | "control" => Modifiers::CONTROL,
+            "alt" | "option" => Modifiers::ALT,
+            "shift" => Modifiers::SHIFT,
+            "meta" | "win" | "super" => Modifiers::META,
+            "cmd" | "command" => Modifiers::COMMAND,
+            _ => return None,
+        };
+    }
+    Some((Key::from_name(key)?, m))
+}
+
 /// Les touches de modification tenues.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct Modifiers(u8);

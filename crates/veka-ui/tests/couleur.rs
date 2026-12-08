@@ -154,3 +154,36 @@ fn hsb_et_hexadecimal() {
     assert_eq!(parse_hex("#0f0"), Some(Color::rgb(0.0, 1.0, 0.0)));
     assert_eq!(parse_hex("zz"), None);
 }
+
+#[test]
+fn les_composantes_en_ligne_et_l_alpha_en_deux_moities() {
+    let etat: Rc<Cell<Option<State<Color>>>> = Rc::new(Cell::new(None));
+    let e = etat.clone();
+    let mut s = Surface::new(component(move || {
+        let c = State::new(Color::rgba(0.0, 0.0, 1.0, 0.5));
+        e.set(Some(c));
+        VStack![ColorPicker("Fond", c).inline_components(true), Spacer()].padding(20)
+    }));
+    s.resize(Size::new(500.0, 400.0), 1.0);
+    s.frame();
+    let couleur = etat.get().unwrap();
+    // R, G, B, A in the row, closed.
+    assert_eq!(s.rects_of("Popover")[0].width(), 0.0);
+    // (The closed panel's fields are laid out elsewhere, never shown.)
+    let row = s.rects_of("Text")[0];
+    let fields: Vec<Rect> = s
+        .rects_of("TextField")
+        .into_iter()
+        .filter(|r| (r.width() - 38.0).abs() < 0.5 && (r.center().y - row.center().y).abs() < 10.0)
+        .collect();
+    assert_eq!(fields.len(), 4, "{fields:?} {:?}", s.rects_of("TextField"));
+    // Typing in the G field changes the color.
+    saisir(&mut s, fields[1], "255");
+    assert!((couleur.get().g - 1.0).abs() < 1e-3, "{:?}", couleur.get());
+    // The swatch: the left half opaque, the right half with its alpha.
+    let opaque = s.frame().commands.iter().any(|c| {
+        matches!(c, veka_graphics::DrawCommand::FillPath { paint, .. }
+            if format!("{paint:?}").contains("a: 1.0") && format!("{paint:?}").contains("g: 1.0"))
+    });
+    assert!(opaque);
+}

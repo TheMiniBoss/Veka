@@ -11,14 +11,20 @@
 //! # }
 //! ```
 
+use std::cell::Cell;
 use std::rc::Rc;
 
 use veka_colora::{Paint, Token};
 use veka_foundation::{Point, Rect, Size};
 use veka_graphics::{LineCap, LineJoin, Path, StrokeStyle};
 
+use crate::component;
 use crate::element::{Element, View};
-use crate::views::{Canvas, GraphicsContext};
+use crate::state::State;
+use crate::views::{Bind, Canvas, GraphicsContext};
+
+/// The label of a sample in the tooltip (`|i| format!("Frame {i}")`).
+type SampleLabel = Rc<dyn Fn(usize) -> String>;
 
 /// One line of a [`Chart`].
 #[derive(Clone, Debug)]
@@ -28,8 +34,9 @@ pub struct ChartSeries {
 }
 
 /// A line chart: one or more series, spread evenly across the width, with horizontal grid lines and
-/// their values on the left. Build it with [`Chart`].
-#[derive(Clone, Debug)]
+/// their values on the left. The sample under the pointer is marked, with its values in a tooltip.
+/// Build it with [`Chart`].
+#[derive(Clone)]
 pub struct ChartView {
     series: Vec<ChartSeries>,
     rules: Vec<(f32, Paint)>,
@@ -38,6 +45,19 @@ pub struct ChartView {
     labels: bool,
     area: bool,
     line_width: f32,
+    selection: Option<Bind<Option<usize>>>,
+    hover: bool,
+    sample_label: Option<SampleLabel>,
+}
+
+impl std::fmt::Debug for ChartView {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ChartView")
+            .field("series", &self.series)
+            .field("rules", &self.rules)
+            .field("y_range", &self.y_range)
+            .finish_non_exhaustive()
+    }
 }
 
 /// A line chart of `values` (blue). Non-finite values leave a gap in the line.
@@ -53,6 +73,9 @@ pub fn Chart(values: impl Into<Vec<f32>>) -> ChartView {
         labels: true,
         area: false,
         line_width: 2.0,
+        selection: None,
+        hover: true,
+        sample_label: None,
     }
 }
 
@@ -109,6 +132,25 @@ impl ChartView {
         self
     }
 
+    /// The sample under the pointer (an index in the series), as SwiftUI's `chartXSelection`: the app
+    /// reads it, and setting it marks that sample with its tooltip.
+    pub fn x_selection(mut self, selection: impl Into<Bind<Option<usize>>>) -> Self {
+        self.selection = Some(selection.into());
+        self
+    }
+
+    /// Marks the sample under the pointer with its values in a tooltip (`true` by default).
+    pub fn hover_tooltip(mut self, show: bool) -> Self {
+        self.hover = show;
+        self
+    }
+
+    /// The title of a sample in the tooltip (by default its number, from 0).
+    pub fn sample_label(mut self, f: impl Fn(usize) -> String + 'static) -> Self {
+        self.sample_label = Some(Rc::new(f));
+        self
+    }
+
     /// The range drawn, from [`y_range`](Self::y_range) or the values and rules.
     pub fn range(&self) -> (f32, f32) {
         if let Some((lo, hi)) = self.y_range {
@@ -135,7 +177,13 @@ impl ChartView {
         (lo, hi)
     }
 
-    fn draw(&self, ctx: &mut GraphicsContext<'_>, size: Size) {
+    fn draw(
+        &self,
+        ctx: &mut GraphicsContext<'_>,
+        size: Size,
+        selected: Option<usize>,
+        geometry: &Cell<(Rect, usize)>,
+    ) {
         let (lo, hi) = self.range();
         let label = |v: f32| {
             let span = hi - lo;
@@ -172,6 +220,8 @@ impl ChartView {
             (size.height - 2.0 * pad).max(1.0),
         );
         let y_of = |v: f32| plot.max_y() - (v - lo) / (hi - lo) * plot.height();
+        let samples = self.series.iter().map(|s| s.values.len()).max().unwrap_or(0);
+        geometry.set((plot, samples));
 
         for i in 0..=self.grid.max(1) {
             if self.grid == 0 {
@@ -267,12 +317,130 @@ impl ChartView {
                 dash.clone(),
             );
         }
+
+        if let Some(i) = selected.filter(|&i| i < samples) {
+            self.draw_selection(ctx, plot, i, samples, &x_of, &y_of, &style);
+        }
+    }
+
+    /// The sample `i`: a vertical line, a dot on each series, and their values in a tooltip.
+    #[allow(clippy::too_many_arguments)]
+    fn draw_selection(
+        &self,
+        ctx: &mut GraphicsContext<'_>,
+        plot: Rect,
+        i: usize,
+        samples: usize,
+        x_of: &dyn Fn(usize, usize) -> f32,
+        y_of: &dyn Fn(f32) -> f32,
+        style: &veka_text::TextStyle,
+    ) {
+        let x = x_of(i, samples).round() + 0.5;
+        ctx.stroke(
+            Path::line(Point::new(x, plot.y()), Point::new(x, plot.max_y())),
+            Token::Gray,
+            1.0,
+        );
+        let mut lines = vec![match &self.sample_label {
+            Some(f) => f(i),
+            None => format!("{i}"),
+        }];
+        for s in &self.series {
+            let Some(v) = s.values.get(i).copied().filter(|v| v.is_finite()) else {
+                continue;
+            };
+            let p = Point::new(x_of(i, s.values.len()), y_of(v));
+            ctx.fill(Path::circle(p, self.line_width + 2.0), Token::WindowBackground);
+            ctx.fill(Path::circle(p, self.line_width + 1.0), s.paint.clone());
+            lines.push(value_text(v));
+        }
+
+        // The tooltip, at the right of the line (at its left near the right edge).
+        let mut text_style = style.clone();
+        text_style.color = ctx.environment().color(&Token::Foreground.into());
+        let line_h = ctx.measure_text_styled("0", &text_style).height;
+        let dot = line_h * 0.5;
+        let width = lines
+            .iter()
+            .enumerate()
+            .map(|(k, l)| ctx.measure_text_styled(l, &text_style).width + if k > 0 { dot + 4.0 } else { 0.0 })
+            .fold(0.0f32, f32::max);
+        let (pad_x, pad_y) = (6.0, 4.0);
+        let size = Size::new(width + 2.0 * pad_x, line_h * lines.len() as f32 + 2.0 * pad_y);
+        let left = if x + 8.0 + size.width <= plot.max_x() {
+            x + 8.0
+        } else {
+            (x - 8.0 - size.width).max(0.0)
+        };
+        let bubble = Rect::new(left, plot.y(), size.width, size.height);
+        ctx.fill(Path::rounded_rect(bubble, 5.0), Token::WindowBackground);
+        ctx.stroke(Path::rounded_rect(bubble, 5.0), Token::Separator, 1.0);
+        let mut y = bubble.y() + pad_y;
+        let mut colors = self
+            .series
+            .iter()
+            .filter(|s| s.values.get(i).is_some_and(|v| v.is_finite()));
+        for (k, l) in lines.iter().enumerate() {
+            let mut at = Point::new(bubble.x() + pad_x, y);
+            if k > 0
+                && let Some(s) = colors.next()
+            {
+                ctx.fill(
+                    Path::circle(Point::new(at.x + dot / 2.0, y + line_h / 2.0), dot / 2.0),
+                    s.paint.clone(),
+                );
+                at.x += dot + 4.0;
+            }
+            ctx.draw_text_styled(l, at, text_style.clone());
+            y += line_h;
+        }
+    }
+}
+
+/// A value in the tooltip: whole numbers without decimals, others with up to two.
+fn value_text(v: f32) -> String {
+    if v.fract() == 0.0 && v.abs() < 1e9 {
+        format!("{}", v as i64)
+    } else {
+        let t = format!("{v:.2}");
+        t.trim_end_matches('0').trim_end_matches('.').to_string()
     }
 }
 
 impl View for ChartView {
     fn into_element(self) -> Element {
-        let chart = Rc::new(self);
-        Canvas(move |ctx, size| chart.draw(ctx, size))
+        component(move || {
+            let chart = Rc::new(self.clone());
+            let own = State::new(None::<usize>);
+            let selection: Bind<Option<usize>> = chart.selection.clone().unwrap_or_else(|| own.into());
+            let selected = if chart.hover || chart.selection.is_some() {
+                (selection.get)()
+            } else {
+                None
+            };
+            let geometry = Rc::new(Cell::new((Rect::ZERO, 0usize)));
+            let g = geometry.clone();
+            let c = chart.clone();
+            let canvas = Canvas(move |ctx, size| c.draw(ctx, size, selected, &g));
+            if !chart.hover && chart.selection.is_none() {
+                return canvas;
+            }
+            let set = selection.set.clone();
+            canvas.on_continuous_hover(move |phase| {
+                let (plot, n) = geometry.get();
+                let index = phase.location().filter(|_| n > 0).map(|p| {
+                    if n == 1 {
+                        0
+                    } else {
+                        let t = ((p.x - plot.x()) / plot.width()).clamp(0.0, 1.0);
+                        (t * (n - 1) as f32).round() as usize
+                    }
+                });
+                if index != selected {
+                    set(index);
+                }
+            })
+        })
+        .into_element()
     }
 }

@@ -1,0 +1,91 @@
+// Un inspecteur d'objet (étape 14) : `cargo run --example vk -- inspecteur`.
+// Un menu avec sections, sous-menu et raccourcis ; un clic droit pour copier ou coller le nom ; la couleur
+// avec ses composantes dans la ligne ; un raccourci à enregistrer ; la courbe des images avec l'infobulle
+// du point survolé ; un objet à glisser sur une pièce, avec l'étiquette du dépôt près du curseur.
+
+view Inspecteur {
+    @State var nom = "Lampe"
+    @State var couleur = rgb(1, 0.8, 0.3)
+    @State var raccourci = "ctrl+l"
+    @State var survol = -1
+    @State var attache = "Rien d'attaché"
+    @State var dernier = "Aucune action"
+    @State var grille = true
+
+    VStack(alignment: .leading, spacing: 12) {
+        HStack {
+            Menu("Objet") {
+                Section("Créer") {
+                    Button("Lampe") {
+                        nom = "Lampe"
+                    }
+                    Button("Caméra") {
+                        nom = "Caméra"
+                    }
+                }
+                Menu("Couleur") {
+                    Button("Rouge") {
+                        couleur = rgb(1, 0.25, 0.2)
+                    }
+                    Button("Bleu") {
+                        couleur = rgb(0.2, 0.45, 1)
+                    }
+                }
+                Toggle("Grille", isOn: $grille)
+                Divider()
+                Button("Dupliquer") {
+                    dernier = "Dupliquer \(nom)"
+                }
+                .keyboardShortcut("d", modifiers: .command)
+            }
+            Spacer()
+            Text(dernier)
+                .font(.footnote)
+        }
+        TextField("Nom", text: $nom)
+            .contextMenu {
+                Button("Copier le nom") {
+                    setClipboardText(nom)
+                }
+                Button("Coller le nom") {
+                    nom = clipboardText()
+                }
+            }
+        ColorPicker("Couleur", selection: $couleur, inline: true)
+        HStack {
+            Text("Raccourci")
+            Spacer()
+            ShortcutRecorder($raccourci)
+        }
+        Chart(values: [16.4, 16.9, 17.1, 33.2, 16.6, 16.8, 18.0, 16.5], rule: 16.7, area: true, grid: grille ? 4 : 0, selection: $survol)
+            .frame(height: 90)
+        Text(survol < 0 ? "Survolez la courbe" : "Image \(survol)")
+            .font(.footnote)
+        HStack(spacing: 16) {
+            Text(nom)
+                .padding(10)
+                .background(.Fill, shape: .capsule)
+                .draggable(nom, kind: "objet")
+            Text("Pièce")
+                .frame(width: 110, height: 44)
+                .background(.Fill)
+                .dropDestination(for: ["objet"]) { items, location in
+                    attache = "\(items[0]) attaché à Pièce"
+                }
+                .dropHint { items, location in
+                    "Attacher \(items[0]) à Pièce"
+                }
+            Text("Verrouillé")
+                .frame(width: 110, height: 44)
+                .background(.Fill)
+                .dropDestination(for: ["objet"]) { items, location in
+                    attache = "?"
+                }
+                .dropHint { items, location in
+                    .refused("Ce groupe est verrouillé")
+                }
+        }
+        Text(attache)
+    }
+    .padding(20)
+}

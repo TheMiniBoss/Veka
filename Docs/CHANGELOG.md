@@ -13,6 +13,27 @@ Le plus récent en premier.
 - Studio: opens on Veka's defaults (smoothness 9.725, spring 364.973 / 28.393); **Reset** and **V6.0**
   buttons; the preview's slider covers the whole amplitude range (0 to 200 %).
 
+## Menus, keyboard, clipboard and fonts (step 14, PR 3)
+- Full menus: submenus, checked toggles, pickers as submenus, titled sections, shortcuts shown on the right
+  and working while the menu is closed. A right click starts from the deepest view and chooses the list row
+  first; `.context_menu_on(.background)` opens only on a list's background.
+- Keys: `Key::catalog()`, stable ids and labels, `shortcut_label`, `ShortcutRecorder`; `.vk`
+  `.onKeyPress { press in }` for any key; C `veka_on_any_key`, `veka_key_label`, `veka_shortcut_recorder`.
+- Clipboard with typed data (`write_clipboard`, `clipboard_data`, `clipboard_has`), in `.vk` and C.
+- Fonts from files or bytes (`register_font`, `Font::custom`), a font merged into all others
+  (`merge_font`), and the size of text (`.dynamic_type_size`), in `.vk` and C.
+- `.drop_hint`: a label next to the pointer over a drop destination, or the reason it refuses.
+- `Chart` marks the hovered sample with its values (`.x_selection`, `.sample_label`).
+- `ColorPicker.inline_components(true)` and a swatch showing the alpha in two halves.
+- Example `inspecteur` in Rust, `.vk` and C.
+
+## Website: the design guidelines
+- `site/content/fr/design/`: the Veka design guidelines in French (principles, colors, typography, materials,
+  motion, layout, components, accessibility), written from the real values of the library (Colora tokens,
+  text styles, Abstract Waves settings, Anima springs). The accessibility page says what is not supported yet.
+- The pages of a section other than the documentation can use the documentation layout (flat sidebar,
+  previous and next, table of contents).
+
 ## CI: macOS jobs on a self-hosted runner
 - The macOS jobs of CI and packaging run on the project's own Mac (`self-hosted, macOS, ARM64, veka-mac`);
   pull requests from forks stay on GitHub's runners.

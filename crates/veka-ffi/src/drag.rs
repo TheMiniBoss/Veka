@@ -320,3 +320,66 @@ pub unsafe extern "C" fn veka_host_take_drag(
         Ok(1)
     })
 }
+
+/// The label of a drop destination next to the pointer: returns the text (copied at once, NULL or `""`:
+/// none) for the `count` items (valid during the call) at (`x`, `y`) in the view, and sets `*refused` to
+/// refuse the drag there with that text as the reason.
+pub type VekaDropHintFn = Option<
+    unsafe extern "C" fn(
+        items: *const VekaDragItem,
+        count: usize,
+        x: f32,
+        y: f32,
+        refused: *mut bool,
+        user: *mut c_void,
+    ) -> *const c_char,
+>;
+
+/// A label next to the pointer while a drag is over the drop destinations of `element` ("Attach Lamp to
+/// Room"), or the reason they refuse it. Put it after `veka_drop_destination`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_drop_hint(
+    element: *mut VekaElement,
+    hint: VekaDropHintFn,
+    user: *mut c_void,
+) -> *mut VekaElement {
+    guard(std::ptr::null_mut(), || {
+        // SAFETY: contract of the API.
+        let e = unsafe { take(element) }?;
+        let hint = hint.ok_or("veka_drop_hint : fonction NULL")?;
+        let user = user as usize;
+        Ok(boxed(e.drop_hint(move |items, at| {
+            let kinds: Vec<CString> = items
+                .iter()
+                .map(|i| CString::new(i.kind.as_bytes()).unwrap_or_default())
+                .collect();
+            let c: Vec<VekaDragItem> = items
+                .iter()
+                .zip(&kinds)
+                .map(|(i, k)| VekaDragItem {
+                    kind: k.as_ptr(),
+                    data: i.data.as_ptr(),
+                    len: i.data.len(),
+                })
+                .collect();
+            let mut refused = false;
+            // SAFETY: function and `user` given by the C, valid while the view exists.
+            let text = unsafe { hint(c.as_ptr(), c.len(), at.x, at.y, &mut refused, user as *mut c_void) };
+            if text.is_null() {
+                return None;
+            }
+            // SAFETY: a C string from the callback, read at once.
+            let text = unsafe { std::ffi::CStr::from_ptr(text) }
+                .to_string_lossy()
+                .into_owned();
+            if text.is_empty() {
+                return None;
+            }
+            Some(if refused {
+                veka_ui::views::DropHint::Refused(text)
+            } else {
+                veka_ui::views::DropHint::Label(text)
+            })
+        })))
+    })
+}

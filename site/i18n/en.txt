@@ -64,3 +64,5 @@ dl.macos = macOS (disk image)
 dl.other = Other files
 dl.all = All releases on GitHub
 dl.notes = Release notes
+group.guidelines = Interface guidelines
+group.identity = Visual identity

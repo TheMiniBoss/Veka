@@ -17,7 +17,7 @@ use veka_graphics::{CornerRadii, Shape};
 use veka_text::Weight;
 
 use crate::element::{Action, Element};
-use crate::env::Font;
+use crate::env::{DynamicTypeSize, Font};
 use crate::layout::{Alignment, Axis, DEFAULT_SPACER_MIN, DEFAULT_SPACING, Spacer, Stack};
 use crate::views;
 use crate::window;
@@ -438,6 +438,7 @@ const INTERPOLATIONS: &[&str] = &["none", "low", "medium", "high", "auto"];
 const CODE_SYNTAXES: &[&str] = &["vk", "none"];
 const LIST_STYLES: &[&str] = &["plain", "inset", "insetGrouped"];
 const SCROLL_BOUNCES: &[&str] = &["always", "automatic", "basedOnSize", "never"];
+const CONTEXT_TARGETS: &[&str] = &["all", "background"];
 const UNIT_POINTS: &[&str] = &[
     "topLeading",
     "top",
@@ -644,6 +645,20 @@ const FONTS: &[&str] = &[
     "footnote",
     "caption",
     "caption2",
+];
+const DYNAMIC_TYPE_SIZES: &[&str] = &[
+    "xSmall",
+    "small",
+    "medium",
+    "large",
+    "xLarge",
+    "xxLarge",
+    "xxxLarge",
+    "accessibility1",
+    "accessibility2",
+    "accessibility3",
+    "accessibility4",
+    "accessibility5",
 ];
 const WEIGHTS: &[&str] = &[
     "thin",
@@ -1078,8 +1093,40 @@ fn builtin_entries() -> Vec<Entry> {
             kind: Primitive,
             params: const { &[p("title", ValueType::String, true, "titre du bouton")] },
             children: Many,
-            doc: "un bouton qui ouvre un menu : ses `Button` sont les lignes, ses `Divider` des filets (`Menu(\"Fichier\") { Button(\"Ouvrir\") { … } Divider() … }`)",
+            doc: "un bouton qui ouvre un menu : ses `Button` sont les lignes (avec leur `.keyboardShortcut` à droite), ses `Divider` des filets, un `Menu` un sous-menu, un `Toggle` une ligne cochée, un `Picker` un sous-menu de choix, une `Section` un groupe titré (`Menu(\"Fichier\") { Button(\"Ouvrir\") { … } Divider() … }`)",
             build: |p, c| views::Menu(p.string("title").unwrap_or_default(), c),
+        },
+        Entry {
+            name: "ShortcutRecorder",
+            kind: Primitive,
+            params: const {
+                &[p(
+                    "shortcut",
+                    ValueType::Binding,
+                    true,
+                    "état texte du raccourci (`\"ctrl+shift+s\"`, `\"\"` : aucun)",
+                )]
+            },
+            children: None,
+            doc: "un champ qui saisit un raccourci : un clic, puis les touches (avec ⌘, Ctrl ou Alt, ou F1 à F24) ; Échap renonce, ⌫ efface",
+            build: |p, _| {
+                let Some(b) = p.binding("shortcut") else {
+                    return views::Text("");
+                };
+                let (g, s) = (b.get, b.set);
+                views::ShortcutRecorder(views::Bind::new(
+                    move || match g() {
+                        Value::String(t) => veka_foundation::parse_shortcut_id(&t),
+                        _ => Option::None,
+                    },
+                    move |v: views::Shortcut| {
+                        s(Value::String(Rc::from(
+                            v.map(|(k, m)| veka_foundation::shortcut_id(k, m))
+                                .unwrap_or_default(),
+                        )))
+                    },
+                ))
+            },
         },
         Entry {
             name: "TabView",
@@ -1101,11 +1148,15 @@ fn builtin_entries() -> Vec<Entry> {
             name: "contextMenu",
             kind: Modifier,
             children: Many,
-            doc: "un menu qui s'ouvre au clic droit sur la vue (`.contextMenu { Button(\"Renommer\") { … } }`)",
-            params: NO_PARAMS,
-            build: |_, c| {
+            doc: "un menu qui s'ouvre au clic droit sur la vue (`.contextMenu { Button(\"Renommer\") { … } }`) ; `on: .background` : seulement à côté des lignes d'une liste ; le clic droit choisit la ligne sous le pointeur",
+            params: const { &[p("on", ValueType::Enum(CONTEXT_TARGETS), false, "où il s'ouvre")] },
+            build: |p, c| {
                 let (view, items) = split_first(c);
-                view.context_menu(items)
+                let target = match p.enumeration("on") {
+                    Some("background") => views::ContextMenuTarget::Background,
+                    _ => views::ContextMenuTarget::All,
+                };
+                view.context_menu_on(target, items)
             },
         },
         Entry {
@@ -1179,6 +1230,12 @@ fn builtin_entries() -> Vec<Entry> {
                         false,
                         "les nombres tapés : `.byte` (0 à 255, par défaut) ou `.unit` (0 à 1)",
                     ),
+                    p(
+                        "inline",
+                        ValueType::Bool,
+                        false,
+                        "les champs R, V, B, A dans la ligne, à côté de la pastille (inspecteur)",
+                    ),
                 ]
             },
             children: None,
@@ -1198,7 +1255,8 @@ fn builtin_entries() -> Vec<Entry> {
                     .channel_range(match p.enumeration("channelRange") {
                         Some("unit") => views::ChannelRange::Unit,
                         _ => views::ChannelRange::Byte,
-                    });
+                    })
+                    .inline_components(p.bool("inline").unwrap_or(false));
                 crate::View::into_element(v)
             },
         },
@@ -1242,10 +1300,22 @@ fn builtin_entries() -> Vec<Entry> {
                         "les valeurs de la grille à gauche (oui)",
                     ),
                     p("lineWidth", ValueType::Number, false, "épaisseur de la ligne (2)"),
+                    p(
+                        "selection",
+                        ValueType::Binding,
+                        false,
+                        "l'échantillon sous le pointeur (`$survol`, un entier, -1 pour aucun)",
+                    ),
+                    p(
+                        "tooltip",
+                        ValueType::Bool,
+                        false,
+                        "marque l'échantillon survolé avec ses valeurs (oui)",
+                    ),
                 ]
             },
             children: None,
-            doc: "une courbe de valeurs, avec sa grille (`Chart(values: temps, rule: 16.7, area: true)`)",
+            doc: "une courbe de valeurs, avec sa grille et l'infobulle du point survolé (`Chart(values: temps, rule: 16.7, area: true)`)",
             build: |p, _| {
                 let values: Vec<f32> = match p.get("values") {
                     Some(Value::Array(a)) => a
@@ -1275,9 +1345,20 @@ fn builtin_entries() -> Vec<Entry> {
                 if let Some(w) = p.number("lineWidth") {
                     c = c.line_width(w);
                 }
+                if let Some(b) = p.binding("selection") {
+                    let n = number_bind(b);
+                    c = c.x_selection(views::Bind::new(
+                        move || {
+                            let v = (n.get)();
+                            (v >= 0.0).then_some(v as usize)
+                        },
+                        move |i: Option<usize>| (n.set)(i.map_or(-1.0, |i| i as f64)),
+                    ));
+                }
                 let c = c
                     .area(p.bool("area").unwrap_or(false))
-                    .labels(p.bool("labels").unwrap_or(true));
+                    .labels(p.bool("labels").unwrap_or(true))
+                    .hover_tooltip(p.bool("tooltip").unwrap_or(true));
                 crate::View::into_element(c)
             },
         },
@@ -1706,13 +1787,46 @@ fn builtin_entries() -> Vec<Entry> {
             name: "font",
             kind: Modifier,
             children: One,
-            doc: "style de texte",
-            params: const { &[p("style", ValueType::Enum(FONTS), true, "style")] },
+            doc: "style de texte, ou police de l'app : `.font(custom: \"Inter\", size: 17)`",
+            params: const {
+                &[
+                    p("style", ValueType::Enum(FONTS), false, "style"),
+                    p(
+                        "custom",
+                        ValueType::String,
+                        false,
+                        "famille enregistrée (registerFont)",
+                    ),
+                    p(
+                        "size",
+                        ValueType::Number,
+                        false,
+                        "taille de la police custom (17 par défaut)",
+                    ),
+                ]
+            },
             build: |p, c| {
-                one(c).font(
-                    p.enumeration("style")
+                let font = match p.string("custom") {
+                    Some(family) => Font::custom(family, p.number("size").unwrap_or(17.0)),
+                    _ => p
+                        .enumeration("style")
                         .and_then(Font::from_name)
                         .unwrap_or(Font::Body),
+                };
+                one(c).font(font)
+            },
+        },
+        Entry {
+            name: "dynamicTypeSize",
+            kind: Modifier,
+            children: One,
+            doc: "taille du texte choisie (les styles et polices custom suivent)",
+            params: const { &[p("size", ValueType::Enum(DYNAMIC_TYPE_SIZES), true, "taille")] },
+            build: |p, c| {
+                one(c).dynamic_type_size(
+                    p.enumeration("size")
+                        .and_then(DynamicTypeSize::from_name)
+                        .unwrap_or_default(),
                 )
             },
         },

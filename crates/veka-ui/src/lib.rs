@@ -28,6 +28,7 @@ mod anim;
 mod clipboard;
 mod element;
 mod env;
+mod fonts;
 mod layout;
 pub mod macros;
 mod primitive;
@@ -40,9 +41,13 @@ pub mod views;
 mod waves_field;
 pub mod window;
 
-pub use clipboard::{Clipboard, clipboard_text, set_clipboard, set_clipboard_text};
+pub use clipboard::{
+    Clipboard, ClipboardContent, clipboard_data, clipboard_has, clipboard_text, set_clipboard,
+    set_clipboard_text, write_clipboard,
+};
 pub use element::{Action, Element, Key, View, component, component_tagged};
-pub use env::{BackdropQuality, Environment, Font, ThemeRef};
+pub use env::{BackdropQuality, DynamicTypeSize, Environment, Font, ThemeRef};
+pub use fonts::{merge_font, register_font, register_font_file};
 pub use layout::{Alignment, Axis, Flex};
 pub use primitive::{
     EventCx, EventResult, KeyEvent, LayoutCx, PaintCx, PointerEvent, Primitive, Proposal, ScrollEvent,
