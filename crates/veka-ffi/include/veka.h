@@ -688,6 +688,16 @@ typedef bool (*VekaDropAcceptsFn)(const struct VekaDragItem *items,
                                   float y,
                                   void *user);
 
+// The label of a drop destination next to the pointer: returns the text (copied at once, NULL or `""`:
+// none) for the `count` items (valid during the call) at (`x`, `y`) in the view, and sets `*refused` to
+// refuse the drag there with that text as the reason.
+typedef const char *(*VekaDropHintFn)(const struct VekaDragItem *items,
+                                      size_t count,
+                                      float x,
+                                      float y,
+                                      bool *refused,
+                                      void *user);
+
 // The format of a number field. Start from `veka_number_format()`.
 typedef struct VekaNumberFormat {
   enum VekaNumberStyle style;
@@ -1702,6 +1712,12 @@ int32_t veka_host_external_drag(struct VekaHost *host,
 int32_t veka_host_take_drag(struct VekaHost *host,
                             VekaDropFn out,
                             void *user);
+
+// A label next to the pointer while a drag is over the drop destinations of `element` ("Attach Lamp to
+// Room"), or the reason they refuse it. Put it after `veka_drop_destination`.
+struct VekaElement *veka_drop_hint(struct VekaElement *element,
+                                   VekaDropHintFn hint,
+                                   void *user);
 
 // The views inside `element` take no clicks, keys, focus, drops or shortcuts, and are drawn lighter
 // (`true`). Their tooltips still show.

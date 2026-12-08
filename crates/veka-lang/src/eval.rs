@@ -1655,6 +1655,46 @@ impl Cx {
                     }
                 })
             }
+            // `.dropHint { items, location in "Attacher \(items[0]) à Pièce" }`, or `.refused("raison")`
+            // to refuse there and say why; `""` shows nothing.
+            "dropHint" => {
+                let c = trailing.ok_or_else(|| {
+                    err(span, "`.dropHint { items, location in … }` : la fermeture manque (elle rend un texte ou `.refused(\"raison\")`)")
+                })?;
+                let cx = self.clone();
+                let c = Rc::new(c.clone());
+                child.drop_hint(move |items, at| {
+                    let mut cx = cx.clone();
+                    let items = items
+                        .iter()
+                        .map(|i| Val::Str(Rc::from(i.as_text().unwrap_or_default())))
+                        .collect();
+                    for (p, v) in c
+                        .params
+                        .iter()
+                        .zip([Val::Array(Rc::new(items)), g::point_val(at)])
+                    {
+                        cx.locals.push((p.clone(), v));
+                    }
+                    match cx.closure_value(&c.body, span) {
+                        Ok(Val::Sym(s)) if s.name == "refused" => {
+                            let why = match s.args.as_deref() {
+                                Some([(_, Val::Str(t)), ..]) => t.to_string(),
+                                Some([(_, v), ..]) => v.to_string(),
+                                _ => String::new(),
+                            };
+                            Some(veka_ui::views::DropHint::Refused(why))
+                        }
+                        Ok(Val::Unit) => None,
+                        Ok(Val::Str(t)) if t.is_empty() => None,
+                        Ok(v) => Some(veka_ui::views::DropHint::Label(v.to_string())),
+                        Err(d) => {
+                            crate::program::report(d);
+                            None
+                        }
+                    }
+                })
+            }
             "onEditingChanged" => {
                 let c = trailing
                     .ok_or_else(|| err(span, "`.onEditingChanged { editing in … }` : la fermeture manque"))?;

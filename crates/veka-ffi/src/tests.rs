@@ -1973,6 +1973,85 @@ mod ecarts_etape13_en_c {
             assert_eq!(dashes, 1, "the rule");
         }
     }
+
+    unsafe extern "C" fn etiquette(
+        _i: *const VekaDragItem,
+        _n: usize,
+        x: f32,
+        _y: f32,
+        refused: *mut bool,
+        _u: *mut c_void,
+    ) -> *const std::ffi::c_char {
+        if x < 30.0 {
+            c"Attacher".as_ptr()
+        } else {
+            unsafe { *refused = true };
+            c"Pas ici".as_ptr()
+        }
+    }
+
+    #[test]
+    fn etiquette_de_depot_en_c() {
+        use veka_ui::views::DropHint;
+        unsafe {
+            let data = b"p1";
+            let source = veka_draggable(
+                veka_frame(veka_rectangle(), 60.0, 60.0),
+                c"point".as_ptr(),
+                data.as_ptr(),
+                data.len(),
+            );
+            let kinds = [c"point".as_ptr()];
+            let dest = veka_drop_destination(
+                veka_frame(veka_rectangle(), 60.0, 60.0),
+                kinds.as_ptr(),
+                kinds.len(),
+                Some(depose),
+                None,
+                std::ptr::null_mut(),
+            );
+            let dest = veka_drop_hint(dest, Some(etiquette), std::ptr::null_mut());
+            assert!(veka_drop_hint(std::ptr::null_mut(), None, std::ptr::null_mut()).is_null());
+            let row = [source, dest];
+            let mut s = Surface::new(take(veka_hstack(20.0, row.as_ptr(), row.len())).unwrap());
+            s.resize(Size::new(400.0, 100.0), 1.0);
+            s.frame();
+            let ev = |s: &mut Surface, e: InputEvent| {
+                s.handle(e);
+                s.frame();
+            };
+            let src = s.rects_of("draggable")[0].center();
+            let dst = s.rects_of("dropDestination")[0];
+            let b = PointerButton::Primary;
+            ev(
+                &mut s,
+                InputEvent::PointerDown {
+                    position: src,
+                    button: b,
+                },
+            );
+            ev(
+                &mut s,
+                InputEvent::PointerMoved {
+                    position: Point::new(src.x + 10.0, src.y),
+                },
+            );
+            ev(
+                &mut s,
+                InputEvent::PointerMoved {
+                    position: Point::new(dst.x() + 10.0, dst.y() + 5.0),
+                },
+            );
+            assert_eq!(s.drop_hint_shown(), Some(DropHint::Label("Attacher".into())));
+            ev(
+                &mut s,
+                InputEvent::PointerMoved {
+                    position: Point::new(dst.x() + 50.0, dst.y() + 5.0),
+                },
+            );
+            assert_eq!(s.drop_hint_shown(), Some(DropHint::Refused("Pas ici".into())));
+        }
+    }
 }
 
 mod edition_en_c {
