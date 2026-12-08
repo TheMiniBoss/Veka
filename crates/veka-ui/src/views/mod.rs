@@ -71,8 +71,8 @@ pub use material::{
     AbstractWaves, Chroma, Material, MaterialGroup, MaterialPrim, WavesPalette, spectrum_from_accent,
 };
 pub use menu::{
-    ContextMenuPrim, ContextMenuState, ContextRequest, Menu, TabItemPrim, TabView, tab_parts,
-    tab_view_element,
+    ContextMenuPrim, ContextMenuState, ContextMenuTarget, ContextOpened, ContextRequest, Menu,
+    MenuButtonPrim, SubmenuPrim, TabItemPrim, TabView, tab_parts, tab_view_element,
 };
 pub use modifiers::{
     Background, DISABLED_OPACITY, DisabledPrim, EnvModifier, Length, PreferredColorScheme, TapGesture,

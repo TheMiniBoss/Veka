@@ -859,8 +859,16 @@ impl Surface {
                             self.send_message(parent, &crate::primitive::DismissOverlay, &mut actions);
                         }
                     }
-                } else if let Some(h) = hit.or_else(|| self.deepest_at(position)) {
-                    let request = crate::views::ContextRequest { position };
+                } else if let Some(h) = hit
+                    // The deepest view under the pointer inside what takes it (a list row takes the
+                    // pointer, its content may have its own context menu).
+                    .map(|h| self.deepest_in(h, position))
+                    .or_else(|| self.deepest_at(position))
+                {
+                    let request = crate::views::ContextRequest {
+                        position,
+                        on_row: false,
+                    };
                     self.send_message(Some(h), &request, &mut actions);
                 }
             }
@@ -1001,6 +1009,15 @@ impl Surface {
 
     /// Le nœud le plus profond dont le rectangle contient `p`, qu'il reçoive le pointeur ou non (un texte).
     fn deepest_at(&self, p: Point) -> Option<NodeId> {
+        self.deepest_from(self.root, p)
+    }
+
+    /// The deepest node under `p` in the subtree of `id` (`id` itself if none of its children is).
+    fn deepest_in(&self, id: NodeId, p: Point) -> NodeId {
+        self.deepest_from(id, p).unwrap_or(id)
+    }
+
+    fn deepest_from(&self, from: NodeId, p: Point) -> Option<NodeId> {
         fn walk(tree: &Tree, id: NodeId, p: Point) -> Option<NodeId> {
             let node = &tree.nodes[id];
             if !node.rect.contains(p) {
@@ -1013,7 +1030,7 @@ impl Surface {
             }
             Some(id)
         }
-        walk(&self.tree, self.root, p)
+        walk(&self.tree, from, p)
     }
 
     /// Le nœud le plus haut (dernier dessiné) qui reçoit le pointeur en `p`.

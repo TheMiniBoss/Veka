@@ -63,6 +63,14 @@ Tout arrive en même temps en Rust, en `.vk` (mêmes noms qu'en SwiftUI) et en C
 5. Polices : fichiers et octets, plus fusion d'une police de symboles.
 6. Presse-papiers : texte et données typées.
 
+## 6 bis. Ajouts de l'audit KrampusEngine n° 7 (validés)
+
+- PR 3 : clic droit qui sélectionne et ouvre le menu (#16), étiquette près du curseur pendant un dépôt (#8),
+  échantillon survolé de `Chart` avec infobulle (#14), composantes de couleur en ligne et aperçu de l'alpha en
+  deux moitiés (#11).
+- PR 4 : grille paresseuse `LazyVGrid` (#3), thème par états (#10), `.draggable` sur le champ nombre (glisser
+  change la valeur, cliquer pour taper ; en plus du champ SwiftUI) (#4). La version 0.7.0 vient avec la PR 4.
+
 ## 7. Construit
 
 ### PR 1, édition

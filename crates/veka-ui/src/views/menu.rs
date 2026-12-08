@@ -31,13 +31,115 @@ use crate::views::{
 /// Les actions des lignes d'un menu : `None` pour un filet ou un texte.
 type Actions = Rc<Vec<Option<Action>>>;
 
-/// Le menu (la couche) et les actions de ses lignes, à partir des vues : un `Button` devient une ligne
-/// qu'on choisit, un `Divider` un filet, le reste une ligne de texte qu'on ne choisit pas.
+/// The items of a menu with its sections opened: a [`Section`](crate::views::Section) gives a separator
+/// (but at the top), its title as a line that is not chosen, then its rows.
+fn flatten(items: Vec<Element>) -> Vec<Element> {
+    let mut out = Vec::with_capacity(items.len());
+    for item in items {
+        if let Some(sec) = item.primitive::<crate::views::SectionRows>() {
+            let sec = sec.0.clone();
+            if !out.is_empty() {
+                out.push(Divider());
+            }
+            if let Some(h) = sec.header {
+                out.push(h.font(Font::Caption).foreground(Token::Gray));
+            }
+            for rows in sec.rows {
+                for i in 0..rows.count {
+                    out.extend(flatten(vec![(rows.build)(i)]));
+                }
+            }
+        } else {
+            out.push(item);
+        }
+    }
+    out
+}
+
+/// A line of a menu: its label on the leading side and, if any, a shortcut on the trailing side.
+fn line(label: Element, shortcut: Option<String>, check: Option<bool>) -> Element {
+    let mut parts = Vec::with_capacity(4);
+    if let Some(on) = check {
+        parts.push(
+            crate::views::Text("✓")
+                .opacity(if on { 1.0 } else { 0.0 })
+                .frame_width(12),
+        );
+    }
+    parts.push(label);
+    if let Some(s) = shortcut {
+        parts.push(Spacer().frame_width(24));
+        parts.push(crate::views::Text(s).foreground(Token::Gray));
+    }
+    if parts.len() == 1 {
+        return parts.pop().expect("a label");
+    }
+    stack(Axis::Horizontal, Some(6.0), parts)
+}
+
+/// The text of a `Text`, or `""`.
+fn text_of(e: &Element) -> String {
+    e.primitive::<TextPrim>()
+        .map(|t| t.content.clone())
+        .unwrap_or_default()
+}
+
+/// The shortcut of an item, as menus show it on this platform.
+fn shortcut_text(k: &crate::views::KeyboardShortcut) -> String {
+    veka_foundation::shortcut_label(k.key, k.modifiers, cfg!(target_os = "macos"))
+}
+
+/// Le menu (la couche) et les actions de ses lignes, à partir des vues :
+/// - un `Button` devient une ligne qu'on choisit, avec son raccourci à droite s'il en a un
+///   (`.keyboard_shortcut`, qui marche aussi menu fermé) ;
+/// - un `Toggle`, une ligne cochée ou non, qui l'inverse ;
+/// - un `Menu`, un sous-menu qui s'ouvre au survol ;
+/// - un `Picker`, un sous-menu de ses choix, le choix courant coché ;
+/// - une `Section`, un filet, son titre et ses lignes ;
+/// - un `Divider`, un filet ; `.disabled(true)`, une ligne pâle qu'on ne choisit pas ;
+/// - le reste, une ligne de texte qu'on ne choisit pas.
 fn menu_rows(items: Vec<Element>) -> (Element, Actions) {
+    let items = flatten(items);
     let mut rows = Vec::with_capacity(items.len());
     let mut inert = Vec::with_capacity(items.len());
     let mut actions = Vec::with_capacity(items.len());
     for (i, item) in items.into_iter().enumerate() {
+        // The wrappers that a menu reads: a shortcut, a disabled line.
+        let mut item = item;
+        let mut shortcut = None;
+        let mut disabled = false;
+        loop {
+            if let Some(k) = item.primitive::<crate::views::KeyboardShortcut>() {
+                shortcut = Some(k.clone());
+            } else if let Some(d) = item.primitive::<crate::views::DisabledPrim>() {
+                disabled |= d.disabled;
+            } else {
+                break;
+            }
+            match item.children().first() {
+                Some(c) => item = c.clone(),
+                None => break,
+            }
+        }
+        let item_row = |label: Element, action: Option<Action>, check: Option<bool>| {
+            let row = Element::new(
+                MenuItemPrim {
+                    index: i,
+                    inert: disabled,
+                    action: action.clone().filter(|_| !disabled),
+                },
+                vec![line(label, shortcut.as_ref().map(shortcut_text), check)],
+            );
+            let row = match shortcut {
+                Some(k) if !disabled => row.wrap(k.clone()),
+                _ => row,
+            };
+            if disabled {
+                row.opacity(crate::views::DISABLED_OPACITY)
+            } else {
+                row
+            }
+        };
         if item.primitive::<DividerPrim>().is_some() {
             rows.push(Divider().padding_hv(0, 3));
             inert.push(true);
@@ -48,20 +150,56 @@ fn menu_rows(items: Vec<Element>) -> (Element, Actions) {
                 .first()
                 .cloned()
                 .unwrap_or_else(|| crate::views::Text(""));
-            actions.push(Some(b.action.clone()));
-            rows.push(Element::new(
-                MenuItemPrim {
-                    index: i,
-                    inert: false,
-                },
-                vec![label],
-            ));
-            inert.push(false);
+            let a = b.action.clone();
+            rows.push(item_row(label, Some(a.clone()), None));
+            inert.push(disabled);
+            actions.push((!disabled).then_some(a));
+        } else if let Some(t) = item.primitive::<crate::views::TogglePrim>() {
+            let on = (t.is_on.get)();
+            let set = t.is_on.set.clone();
+            let a = Action::new(move || set(!on));
+            let label = item
+                .children()
+                .first()
+                .cloned()
+                .unwrap_or_else(|| crate::views::Text(""));
+            rows.push(item_row(label, Some(a.clone()), Some(on)));
+            inert.push(disabled);
+            actions.push((!disabled).then_some(a));
+        } else if let Some(sub) = item.primitive::<MenuButtonPrim>() {
+            let title = sub.title.clone();
+            rows.push(submenu(i, title, sub.items.clone(), disabled));
+            inert.push(disabled);
+            actions.push(None);
+        } else if let Some(p) = item.primitive::<PickerPrim>() {
+            // Its children: the label, a text per choice, the chevron and the menu.
+            let ch = item.children();
+            let labels: Vec<String> = ch[1..ch.len().saturating_sub(2)].iter().map(text_of).collect();
+            let current = (p.index.get)();
+            let choices = labels
+                .into_iter()
+                .enumerate()
+                .map(|(k, l)| {
+                    let set = p.index.set.clone();
+                    let on = current == Some(k);
+                    Element::new(
+                        crate::views::TogglePrim {
+                            is_on: Bind::new(move || on, move |_| set(Some(k))),
+                        },
+                        vec![crate::views::Text(l)],
+                    )
+                })
+                .collect();
+            let title = ch.first().map(text_of).unwrap_or_default();
+            rows.push(submenu(i, title, choices, disabled));
+            inert.push(disabled);
+            actions.push(None);
         } else {
             rows.push(Element::new(
                 MenuItemPrim {
                     index: i,
                     inert: true,
+                    action: None,
                 },
                 vec![item],
             ));
@@ -73,14 +211,186 @@ fn menu_rows(items: Vec<Element>) -> (Element, Actions) {
     (menu, Rc::new(actions))
 }
 
+/// A line that opens a menu of `items` on its trailing side, when the pointer is over it.
+fn submenu(index: usize, title: String, items: Vec<Element>, disabled: bool) -> Element {
+    let (menu, actions) = menu_rows(items);
+    let label = stack(
+        Axis::Horizontal,
+        Some(6.0),
+        vec![
+            crate::views::Text(title),
+            Spacer().frame_width(24),
+            crate::views::Text("›").foreground(Token::Gray),
+        ],
+    );
+    let row = Element::new(
+        SubmenuPrim {
+            index,
+            actions,
+            disabled,
+        },
+        vec![label, menu],
+    );
+    if disabled {
+        row.opacity(crate::views::DISABLED_OPACITY)
+    } else {
+        row
+    }
+}
+
+/// A line of a menu that opens another menu (its second child) beside it while it is highlighted.
+#[derive(Clone)]
+pub struct SubmenuPrim {
+    index: usize,
+    actions: Actions,
+    disabled: bool,
+}
+
+impl std::fmt::Debug for SubmenuPrim {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Submenu({}, {})", self.index, self.actions.len())
+    }
+}
+
+impl SubmenuPrim {
+    /// Is the line highlighted in its menu (the nearest `Menu` above)?
+    fn highlighted(&self, cx: &LayoutCx<'_>) -> bool {
+        let mut at = cx.tree.nodes[cx.node].parent;
+        while let Some(id) = at {
+            let node = &cx.tree.nodes[id];
+            if node.prim.name() == "Menu" {
+                return node
+                    .state
+                    .downcast_ref::<crate::views::MenuState>()
+                    .is_some_and(|st| st.highlight() == Some(self.index));
+            }
+            at = node.parent;
+        }
+        false
+    }
+}
+
+impl Primitive for SubmenuPrim {
+    fn name(&self) -> &'static str {
+        "Submenu"
+    }
+
+    fn size_that_fits(&self, cx: &mut LayoutCx<'_>, p: Proposal) -> Size {
+        let s = cx
+            .children()
+            .first()
+            .map_or(Size::ZERO, |&c| cx.measure(c, Proposal::new(None, None)));
+        let pad = crate::views::controls::ITEM_PADDING;
+        let w = s.width + pad.horizontal();
+        Size::new(
+            p.width
+                .filter(|w| w.is_finite())
+                .unwrap_or(w)
+                .max(w.min(p.width.unwrap_or(w))),
+            s.height + pad.vertical(),
+        )
+    }
+
+    fn place(&self, cx: &mut LayoutCx<'_>, rect: Rect) {
+        let ch = cx.children();
+        let (Some(&label), Some(&menu)) = (ch.first(), ch.get(1)) else {
+            return;
+        };
+        let inner = rect.inset(crate::views::controls::ITEM_PADDING);
+        let s = cx.measure(label, Proposal::new(None, None));
+        cx.place(
+            label,
+            Rect::new(
+                inner.x(),
+                inner.y() + (inner.height() - s.height) * 0.5,
+                inner.width().max(0.0),
+                s.height,
+            ),
+        );
+        let open = !self.disabled && rect.width() > 0.0 && self.highlighted(cx);
+        if open {
+            // On the trailing side of the line, or the leading side if the window ends first.
+            let win = cx.window_rect();
+            let m = cx.measure(menu, Proposal::new(None, None));
+            let mut x = rect.max_x() + 2.0;
+            if x + m.width > win.max_x() {
+                x = (rect.x() - m.width - 2.0).max(win.x());
+            }
+            let y = (rect.y() - 4.0).min(win.max_y() - m.height).max(win.y());
+            let r = Rect::new(x, y, m.width, m.height);
+            cx.measure(menu, Proposal::exact(r.size));
+            cx.place(menu, r);
+        } else {
+            hide(cx, menu, rect.origin);
+        }
+    }
+
+    fn hit_shape(&self) -> Option<veka_graphics::Shape> {
+        Some(veka_graphics::Shape::Rectangle)
+    }
+
+    fn pointer(&self, _cx: &mut EventCx<'_>, event: crate::primitive::PointerEvent) -> EventResult {
+        use crate::primitive::PointerEvent;
+        let message: Option<Rc<dyn Any>> = match event {
+            _ if self.disabled => None,
+            PointerEvent::Move { inside: true, .. } => Some(Rc::new(MenuMessage::Hover(self.index))),
+            _ => None,
+        };
+        EventResult {
+            handled: true,
+            relayout: message.is_some(),
+            message,
+            ..Default::default()
+        }
+    }
+
+    fn message(&self, _cx: &mut EventCx<'_>, message: &dyn Any) -> EventResult {
+        // A line of the submenu is chosen: its action, then the whole menu closes.
+        if let Some(MenuMessage::Choose(i)) = message.downcast_ref::<MenuMessage>() {
+            return EventResult {
+                handled: true,
+                action: run(&self.actions, *i),
+                message: Some(Rc::new(MenuMessage::Choose(self.index))),
+                ..Default::default()
+            };
+        }
+        EventResult::default()
+    }
+}
+
 fn run(actions: &Actions, i: usize) -> Option<Action> {
     actions.get(i).and_then(|a| a.clone())
 }
 
+/// What `Menu` is made of, kept so that a menu inside a menu becomes a submenu.
+#[derive(Clone)]
+pub struct MenuButtonPrim {
+    title: String,
+    items: Vec<Element>,
+}
+
+impl std::fmt::Debug for MenuButtonPrim {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "MenuButton({:?})", self.title)
+    }
+}
+
+impl Primitive for MenuButtonPrim {
+    fn name(&self) -> &'static str {
+        "MenuButton"
+    }
+}
+
 /// Un bouton qui ouvre un menu, comme `Menu` de SwiftUI. Les `Button` du contenu sont les lignes, les
-/// `Divider` des filets.
+/// `Divider` des filets ; un `Menu` dedans est un sous-menu, un `Toggle` une ligne cochée, un `Picker` un
+/// sous-menu de ses choix, une `Section` un groupe avec son titre.
 #[allow(non_snake_case)]
 pub fn Menu(title: impl Into<String>, items: Vec<Element>) -> Element {
+    let title = title.into();
+    let kept = MenuButtonPrim {
+        title: title.clone(),
+        items: items.clone(),
+    };
     let (menu, actions) = menu_rows(items);
     let index = Bind::new(
         || Some(0usize),
@@ -102,12 +412,14 @@ pub fn Menu(title: impl Into<String>, items: Vec<Element>) -> Element {
             menu,
         ],
     )
+    .wrap(kept)
 }
 
 /// Le primitive de `.context_menu` : ses enfants sont la vue et le menu.
 #[derive(Clone)]
 pub struct ContextMenuPrim {
     actions: Actions,
+    target: ContextMenuTarget,
 }
 
 impl std::fmt::Debug for ContextMenuPrim {
@@ -127,6 +439,22 @@ pub struct ContextMenuState {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ContextRequest {
     pub position: Point,
+    /// A row of a list is under the pointer (it was chosen on the way): a menu `.background` lets it pass.
+    pub on_row: bool,
+}
+
+/// Sent up by a context menu that opens: the list row it is in gets chosen.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ContextOpened;
+
+/// Where a `.context_menu` opens, as SwiftUI's `.contextMenu(on:)`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ContextMenuTarget {
+    /// Anywhere in the view.
+    #[default]
+    All,
+    /// Only beside the rows of a list in the view (its background).
+    Background,
 }
 
 impl Primitive for ContextMenuPrim {
@@ -175,8 +503,12 @@ impl Primitive for ContextMenuPrim {
             ..Default::default()
         };
         if let Some(c) = message.downcast_ref::<ContextRequest>() {
+            if c.on_row && self.target == ContextMenuTarget::Background {
+                return EventResult::default();
+            }
             st.open = true;
             st.anchor = c.position;
+            r.message = Some(Rc::new(ContextOpened));
         } else if message.is::<DismissOverlay>() {
             st.open = false;
         } else if let Some(MenuMessage::Choose(i)) = message.downcast_ref::<MenuMessage>() {
@@ -191,10 +523,16 @@ impl Primitive for ContextMenuPrim {
 
 impl Element {
     /// Un menu qui s'ouvre au clic droit sur la vue, comme `.contextMenu` de SwiftUI.
-    pub fn context_menu(mut self, items: Vec<Element>) -> Element {
+    pub fn context_menu(self, items: Vec<Element>) -> Element {
+        self.context_menu_on(ContextMenuTarget::All, items)
+    }
+
+    /// A context menu that opens only on `target`: `Background` keeps it to the space beside the rows of a
+    /// list (each row may have its own), like `.contextMenu(on:)`.
+    pub fn context_menu_on(mut self, target: ContextMenuTarget, items: Vec<Element>) -> Element {
         let (menu, actions) = menu_rows(items);
         let key = self.key.take();
-        let mut e = Element::new(ContextMenuPrim { actions }, vec![self, menu]);
+        let mut e = Element::new(ContextMenuPrim { actions, target }, vec![self, menu]);
         e.key = key;
         e
     }

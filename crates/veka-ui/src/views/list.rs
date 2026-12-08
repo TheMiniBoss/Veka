@@ -217,7 +217,38 @@ impl ListRowPrim {
     }
 }
 
+/// A right click on a row, sent to its list: the row is chosen (if it is not already), then the request
+/// goes on, marked as on a row.
+#[derive(Clone, Debug)]
+struct RowContext {
+    index: usize,
+    key: Key,
+    request: Option<crate::views::ContextRequest>,
+}
+
 impl Primitive for ListRowPrim {
+    fn message(&self, _cx: &mut EventCx<'_>, message: &dyn Any) -> EventResult {
+        if self.kind != RowKind::Row {
+            return EventResult::default();
+        }
+        let request = if let Some(r) = message.downcast_ref::<crate::views::ContextRequest>() {
+            Some(crate::views::ContextRequest { on_row: true, ..*r })
+        } else if message.is::<crate::views::ContextOpened>() {
+            None
+        } else {
+            return EventResult::default();
+        };
+        EventResult {
+            handled: true,
+            message: Some(Rc::new(RowContext {
+                index: self.index,
+                key: self.key.clone(),
+                request,
+            })),
+            ..Default::default()
+        }
+    }
+
     fn name(&self) -> &'static str {
         match self.kind {
             RowKind::Row => "ListRow",
@@ -549,6 +580,23 @@ impl ListPrim {
 impl Primitive for ListPrim {
     fn name(&self) -> &'static str {
         "List"
+    }
+
+    // #16: a right click chooses the row under it (keeping the selection if the row is in it), then the
+    // context menu opens.
+    fn message(&self, cx: &mut EventCx<'_>, message: &dyn Any) -> EventResult {
+        let Some(rc) = message.downcast_ref::<RowContext>() else {
+            return EventResult::default();
+        };
+        if !self.selection.selected().contains(&rc.key) {
+            self.choose(cx.state::<ListState>(), rc.index, rc.key.clone(), Modifiers::NONE);
+        }
+        EventResult {
+            handled: true,
+            repaint: true,
+            message: rc.request.map(|r| Rc::new(r) as Rc<dyn Any>),
+            ..Default::default()
+        }
     }
 
     fn create_state(&self) -> Box<dyn Any> {
