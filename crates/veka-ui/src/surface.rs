@@ -835,6 +835,9 @@ impl Surface {
                 self.waves.press(position, self.now);
                 // Un clic donne le focus à la vue qui peut le prendre sous le pointeur, ou le retire.
                 let target = hit.and_then(|h| self.focusable_ancestor(h));
+                // A view that takes the focus itself keeps it if it has it, and gets it later otherwise.
+                let target = target
+                    .filter(|&t| self.tree.focused == Some(t) || self.tree.nodes[t].prim.focus_on_press());
                 self.set_focus(target);
                 self.button = PointerButton::Primary;
                 self.press(hit, position, &mut actions);
@@ -1119,6 +1122,9 @@ impl Surface {
         }
         if let Some(p) = r.drag {
             self.start_drag(id, p);
+        }
+        if r.take_focus && self.can_focus(id) {
+            self.set_focus(Some(id));
         }
         if let Some(m) = r.message {
             // A sheet or popover whose content refuses to be closed by the user (Escape).

@@ -717,6 +717,9 @@ typedef struct VekaNumberFormat {
   bool has_range;
   double min;
   double max;
+  // Dragging the field sideways changes the value by this much per point (a click types in it);
+  // 0: not draggable.
+  double drag_step;
 } VekaNumberFormat;
 
 // `editing` is `true` when a text field begins editing (takes the focus), `false` when it ends.

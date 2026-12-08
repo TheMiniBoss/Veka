@@ -157,6 +157,12 @@ pub trait Primitive: Any {
         false
     }
 
+    /// A press gives it the focus (`true`). `false`: it takes the focus itself, with
+    /// [`EventResult::take_focus`] (a draggable number field, once the press was not a drag).
+    fn focus_on_press(&self) -> bool {
+        true
+    }
+
     /// Du texte tapé ou composé (IME), envoyé seulement à la vue qui a le focus.
     fn text_input(&self, _cx: &mut EventCx<'_>, _input: &TextInput) -> EventResult {
         EventResult::default()
@@ -565,6 +571,8 @@ pub struct EventResult {
     /// Starts dragging these items (`.draggable`): Veka moves them with the pointer to a drop
     /// destination, or out of the window.
     pub drag: Option<crate::views::Payload>,
+    /// The view takes the focus (a draggable number field clicked without dragging).
+    pub take_focus: bool,
 }
 
 /// Un défilement reçu par un primitive (étape 10). `delta` en points, `y` positif vers le bas du contenu.

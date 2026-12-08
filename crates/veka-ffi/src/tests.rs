@@ -2778,3 +2778,50 @@ mod grille_en_c {
         }
     }
 }
+
+mod champ_glissable_en_c {
+    use super::*;
+
+    thread_local! {
+        static X: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    }
+
+    unsafe extern "C" fn setup(cx: *mut VekaContext, _u: *mut c_void) {
+        X.with(|s| s.set(veka_state_new_number(cx, 1.0) as usize));
+    }
+
+    unsafe extern "C" fn body(_cx: *mut VekaContext, _u: *mut c_void) -> *mut VekaElement {
+        let st = X.with(|s| s.get()) as *mut VekaState;
+        let mut f = veka_number_format();
+        f.drag_step = 0.1;
+        f.precision = 1;
+        unsafe { veka_frame(veka_number_field(c"X".as_ptr(), st, &f), 80.0, -1.0) }
+    }
+
+    #[test]
+    fn un_champ_glissable_en_c() {
+        let mut s = Surface::new(component(app::window_view(
+            Some(setup),
+            Some(body),
+            std::ptr::null_mut(),
+        )));
+        s.resize(Size::new(300.0, 100.0), 1.0);
+        s.frame();
+        let f = s.rects_of("TextField")[0].center();
+        let b = PointerButton::Primary;
+        s.handle(InputEvent::PointerDown {
+            position: f,
+            button: b,
+        });
+        s.handle(InputEvent::PointerMoved {
+            position: veka_ui::Point::new(f.x + 20.0, f.y),
+        });
+        s.handle(InputEvent::PointerUp {
+            position: veka_ui::Point::new(f.x + 20.0, f.y),
+            button: b,
+        });
+        s.frame();
+        let st = X.with(|s| s.get()) as *mut VekaState;
+        assert!((veka_state_get_number(std::ptr::null_mut(), st) - 3.0).abs() < 1e-9);
+    }
+}

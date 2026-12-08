@@ -489,6 +489,9 @@ fn number_field(p: &Params) -> Element {
     if let Some((lo, hi)) = range_param(p, "in") {
         format = format.range(lo..=hi);
     }
+    if let Some(step) = p.number("dragStep") {
+        format = format.draggable(f64::from(step));
+    }
     // A whole-number state stays whole.
     if matches!((b.get)(), Value::Int(_))
         && format.style == views::NumberStyle::Number
@@ -547,6 +550,7 @@ fn text_field(p: &Params, secure: bool, multiline: bool) -> Element {
         secure,
         multiline,
         deferred: false,
+        number_drag: None,
     };
     if multiline {
         views::text_editor_element(prim)
@@ -1621,6 +1625,12 @@ fn builtin_entries() -> Vec<Entry> {
                         ValueType::Any,
                         false,
                         "avec `value:` : les valeurs permises (`0...100`)",
+                    ),
+                    p(
+                        "dragStep",
+                        ValueType::Number,
+                        false,
+                        "avec `value:` : glisser sur le champ change la valeur de tant par point (un clic pour taper)",
                     ),
                 ]
             },

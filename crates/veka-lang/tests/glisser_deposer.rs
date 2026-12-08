@@ -269,3 +269,23 @@ view Vue {
     pointer(&mut s, "move", b.x, b.y);
     assert!(red(&mut s));
 }
+
+#[test]
+fn un_champ_nombre_glissable_en_vk() {
+    let (_p, mut s) = surface(
+        "view Vue {
+    @State var x = 10
+    VStack {
+        Text(\"x \\(x)\")
+        TextField(\"X\", value: $x, in: 0...100, dragStep: 1).frame(width: 80)
+    }
+}
+",
+    );
+    let f = s.rects_of("TextField")[0].center();
+    pointer(&mut s, "move", f.x, f.y);
+    pointer(&mut s, "down", f.x, f.y);
+    pointer(&mut s, "move", f.x + 15.0, f.y);
+    pointer(&mut s, "up", f.x + 15.0, f.y);
+    assert_eq!(s.texts()[0], "x 25");
+}
