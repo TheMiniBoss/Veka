@@ -2,6 +2,16 @@
 
 Le plus récent en premier.
 
+## 0.5.0: Abstract Waves fusion, morphing and layers
+- A `.material()` drawn inside a member of a `.materialGroup` (a slider's track and thumb over a panel)
+  is a surface of its own, drawn over the group and refracting it, instead of fusing with it.
+- Abstract Waves stretch while a surface is resized (a panel opening), with the speed of the resize, and
+  relax once it is still, like the prototype.
+- GPU tests: fused surfaces have no inner edge, the field stays continuous while a surface moves, a
+  surface refracts the surface behind it.
+- Example `abstract_waves`: a slider made of matter whose thumb swells while dragged, the orb detaches the
+  open panel, the "···" of a row grows into its menu.
+
 ## 0.4.1: Step 13 gaps: right-click taps, tinted textures, drop checks, view tooltips, Chart
 - Fix: in host mode, Ctrl+C / Ctrl+V in a Veka field use the system clipboard (not an internal one). On
   Windows a hidden window owns the clipboard when there is no Veka window.

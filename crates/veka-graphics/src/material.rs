@@ -102,6 +102,8 @@ pub struct AbstractWavesMaterial {
     pub blur: f32,
     /// Deformation from the surface being stretched, from -1 to 1.
     pub strain: f32,
+    /// Field time at which `strain` was measured: it relaxes from there (e^(−8t)).
+    pub strain_since: f32,
     /// Light environment: 0 dark, 1 light (the neutral tone mixed into the surface).
     pub light: f32,
 }
@@ -145,6 +147,7 @@ impl Default for AbstractWavesMaterial {
             magnification: 0.0,
             blur: 0.0,
             strain: 0.0,
+            strain_since: 0.0,
             light: 0.0,
         }
     }

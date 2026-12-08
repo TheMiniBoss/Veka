@@ -1,7 +1,9 @@
 // Abstract Waves (Veka Material System), laid out like its reference, the Flow 6.0 prototype
 // (`Flow-Studio-v6.0.html`): a sidebar with its active item, a bell, a list of projects, and a
 // "Controls" panel fused with its orb. Open the panel: its slider changes the amplitude of the waves; the
-// track and the thumb refract the panel under them. `cargo run --example vk -- abstract_waves`.
+// track and the thumb are matter too, drawn over the panel and refracting it, and the thumb swells while
+// it is dragged. The orb detaches the open panel (the fusion stretches, then lets go); the "···" of a row
+// grows into its menu. `cargo run --example vk -- abstract_waves`.
 
 view AbstractWaves {
     @State var open = false
@@ -9,6 +11,8 @@ view AbstractWaves {
     @State var light = false
     @State var moving = true
     @State var focused = false
+    @State var detached = false
+    @State var dragging = false
 
     ZStack {
         Rectangle()
@@ -33,6 +37,7 @@ view AbstractWaves {
                             .onTapGesture {
                                 withAnimation(.spring(0.45, 0.8)) {
                                     open.toggle()
+                                    detached = false
                                 }
                             }
                         if open {
@@ -40,7 +45,29 @@ view AbstractWaves {
                                 .font(.caption)
                                 .foregroundColor(.Gray)
                             Text("Amplitude \(Int(amplitude))%")
-                            Slider(value: $amplitude, in: 0...100)
+                            // A slider made of matter: a track and a magnifying thumb over the panel.
+                            ZStack {
+                                Text("")
+                                    .frame(234, 9)
+                                    .material(.abstractWaves(intensity: 0.5, shape: .capsule))
+                                Text("")
+                                    .frame(dragging ? 52 : 38, dragging ? 39 : 33)
+                                    .material(.abstractWaves(intensity: 0.6, magnification: 1, shape: .capsule))
+                                    .offset((amplitude / 100 - 0.5) * 234, 0)
+                            }
+                            .frame(242, 43)
+                            .gesture(DragGesture(minimumDistance: 0)
+                                .onChanged { v in
+                                    withAnimation(.spring(0.25, 0.8)) {
+                                        dragging = true
+                                    }
+                                    amplitude = min(100.0, max(0.0, (v.location.x - 4) / 234 * 100))
+                                }
+                                .onEnded { v in
+                                    withAnimation(.spring(0.25, 0.8)) {
+                                        dragging = false
+                                    }
+                                })
                             Toggle("Motion", isOn: $moving)
                             Toggle("Light environment", isOn: $light)
                             Toggle("Chromatic focus", isOn: $focused)
@@ -49,9 +76,21 @@ view AbstractWaves {
                     .padding(15)
                     .frame(open ? 272 : 172, open ? 270 : 50, alignment: .leading)
                     .material(.abstractWaves(cornerRadius: 24))
+                    .offset(0, detached ? -74 : 0)
+                    // The orb opens the panel, then detaches it from itself and brings it back.
                     Text("+")
                         .frame(44, 44)
                         .material(.abstractWaves(shape: .circle))
+                        .offset(detached ? 36 : 0, detached ? 110 : 0)
+                        .onTapGesture {
+                            withAnimation(.spring(0.55, 0.75)) {
+                                if open {
+                                    detached.toggle()
+                                } else {
+                                    open = true
+                                }
+                            }
+                        }
                 }
                 .materialGroup(.abstractWaves(amplitude: amplitude / 100, speed: moving ? 1 : 0, intensity: open ? 0.68 : 1, chroma: focused ? .focus : .always), smoothness: 18)
                 .padding(vertical: 49)
@@ -101,6 +140,8 @@ view Sidebar {
 }
 
 view Workspace {
+    @State var menu = -1
+
     VStack(alignment: .leading, spacing: 6) {
         Text("Overview")
             .font(.largeTitle)
@@ -123,17 +164,35 @@ view Workspace {
         Text("RECENT")
             .font(.caption)
             .foregroundColor(.Gray)
-        ForEach(["Abstract Waves", "Spectral Glass", "Fluid Motion", "Optical Field"]) { name in
+        ForEach(0..<4) { i in
             ZStack {
                 RoundedRectangle(9)
                     .fill(.Gray)
                     .opacity(0.08)
                 HStack {
-                    Text(name)
+                    Text(i == 0 ? "Abstract Waves" : i == 1 ? "Spectral Glass" : i == 2 ? "Fluid Motion" : "Optical Field")
                     Spacer()
-                    Text("···")
+                    // The "···" button grows into the row's menu, in matter.
+                    HStack(spacing: 10) {
+                        if menu == i {
+                            Text("Open")
+                            Text("Rename")
+                            Text("Delete")
+                        } else {
+                            Text("···")
+                        }
+                    }
+                    .font(.footnote)
+                    .padding(horizontal: 10)
+                    .frame(menu == i ? 156 : 34, 31)
+                    .material(.abstractWaves(intensity: 0.5, opacity: menu == i ? 1 : 0, cornerRadius: 12))
+                    .onTapGesture {
+                        withAnimation(.spring(0.4, 0.8)) {
+                            menu = menu == i ? -1 : i
+                        }
+                    }
                 }
-                .padding(12)
+                .padding(horizontal: 12)
             }
             .frame(height: 43)
         }

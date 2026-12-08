@@ -424,6 +424,164 @@ fn takes_its_color_with_focus_or_a_press() {
     assert!((still - outside).abs() < 1.0, "still {still} outside {outside}");
 }
 
+/// A flat background: what changes is the matter itself (waves, rim, color), not a refracted pattern.
+fn flat(l: &mut DrawList, w: u32, h: u32) {
+    l.fill(
+        Shape::Rectangle,
+        Rect::new(0.0, 0.0, w as f32, h as f32),
+        Color::rgb(0.32, 0.33, 0.36),
+    );
+}
+
+/// A striped background (so refraction shows), `w` × `h`.
+fn stripes(l: &mut DrawList, w: u32, h: u32) {
+    l.fill(
+        Shape::Rectangle,
+        Rect::new(0.0, 0.0, w as f32, h as f32),
+        Color::rgb(0.1, 0.1, 0.12),
+    );
+    for i in 0..(w / 8) {
+        l.fill(
+            Shape::Rectangle,
+            Rect::new(i as f32 * 8.0, 0.0, 3.0, h as f32),
+            Color::rgb(0.8, 0.8, 0.85),
+        );
+    }
+}
+
+fn surface(rects: &[Rect], smoothness: f32) -> (Shape, Rect, BackdropEffect) {
+    let shape = Shape::RoundedRectangle(CornerRadii::all(20.0));
+    let mut effect = MaterialEffect::new(MaterialKind::AbstractWaves(AbstractWavesMaterial::default()));
+    let mut bounds = rects[0];
+    if rects.len() > 1 {
+        for (k, r) in rects.iter().enumerate() {
+            effect.shapes[k] = GlassShape { shape, rect: *r };
+            bounds = bounds.union(r);
+        }
+        effect.count = rects.len() as u8;
+        effect.smoothness = smoothness;
+    }
+    (shape, bounds, BackdropEffect::Material(Box::new(effect)))
+}
+
+/// Largest difference of one channel between two images along row `y`, from `x0` to `x1`.
+fn row_diff(a: &[u8], b: &[u8], w: u32, y: u32, x0: u32, x1: u32) -> i32 {
+    (x0..x1)
+        .flat_map(|x| {
+            let (p, q) = (px(a, w, x, y), px(b, w, x, y));
+            (0..3).map(move |i| (p[i] as i32 - q[i] as i32).abs())
+        })
+        .max()
+        .unwrap()
+}
+
+#[test]
+fn fused_surfaces_have_no_inner_edge() {
+    // Two overlapping surfaces of a group read as one: across the old edges, the same matter as a single
+    // surface covering both (no rim, no seam). Drawn apart (no group), the upper one shows its rim over
+    // the other. On a flat background: refraction moves nothing, the matter alone is compared.
+    let Some(gpu) = gpu() else { return };
+    let (w, h) = (240, 120);
+    let a = Rect::new(20.0, 20.0, 110.0, 80.0);
+    let b = Rect::new(100.0, 20.0, 120.0, 80.0);
+    let draw = |parts: &[(Shape, Rect, BackdropEffect)]| {
+        let mut l = DrawList::new();
+        flat(&mut l, w, h);
+        l.waves.time = 1.5;
+        for (shape, rect, effect) in parts {
+            l.backdrop(*shape, *rect, effect.clone());
+        }
+        render_to_rgba_with_stats(&gpu, &l, frame(w, h)).0
+    };
+    let single = draw(&[surface(&[Rect::new(20.0, 20.0, 200.0, 80.0)], 0.0)]);
+    let fused = draw(&[surface(&[a, b], 18.0)]);
+    let apart = draw(&[surface(&[a], 0.0), surface(&[b], 0.0)]);
+    dump("fused", &fused);
+    dump("apart", &apart);
+    // Rows across both old edges (x = 100 and x = 130), away from the outer rims.
+    let (mut fused_diff, mut apart_diff) = (0, 0);
+    for y in (35..86).step_by(5) {
+        fused_diff = fused_diff.max(row_diff(&fused, &single, w, y, 90, 140));
+        apart_diff = apart_diff.max(row_diff(&apart, &single, w, y, 90, 140));
+    }
+    assert!(fused_diff <= 6, "fused {fused_diff}");
+    assert!(
+        apart_diff > fused_diff * 3 + 10,
+        "apart {apart_diff} fused {fused_diff}"
+    );
+}
+
+#[test]
+fn the_field_stays_continuous_while_a_surface_moves() {
+    // The field lives in window points: a surface moved, resized or morphing shows the waves of the
+    // window under it, not its own copy carried along. The middle of two different rectangles that both
+    // cover a point shows the same matter there.
+    let Some(gpu) = gpu() else { return };
+    let (w, h) = (240, 160);
+    let draw = |r: Rect| {
+        let mut l = DrawList::new();
+        flat(&mut l, w, h);
+        l.waves.time = 2.0;
+        let (shape, rect, effect) = surface(&[r], 0.0);
+        l.backdrop(shape, rect, effect);
+        render_to_rgba_with_stats(&gpu, &l, frame(w, h)).0
+    };
+    let from = draw(Rect::new(20.0, 20.0, 160.0, 100.0));
+    let to = draw(Rect::new(50.0, 40.0, 170.0, 110.0));
+    // Deep inside both (far from both rims): same pixels.
+    let mut worst = 0;
+    for y in (75..100).step_by(2) {
+        worst = worst.max(row_diff(&from, &to, w, y, 100, 150));
+    }
+    assert!(worst <= 6, "{worst}");
+}
+
+#[test]
+fn a_surface_refracts_the_surface_behind_it() {
+    // Multilayer: a small surface over a larger one bends the matter of the larger one (the engine
+    // recaptures the composed area), without any slider-specific code.
+    let Some(gpu) = gpu() else { return };
+    let (w, h) = (240, 120);
+    let thumb = Rect::new(100.0, 45.0, 44.0, 30.0);
+    let draw = |with_thumb: bool, with_panel: bool| {
+        let mut l = DrawList::new();
+        stripes(&mut l, w, h);
+        l.waves.time = 1.0;
+        if with_panel {
+            let (shape, rect, effect) = surface(&[Rect::new(20.0, 20.0, 200.0, 80.0)], 0.0);
+            l.backdrop(shape, rect, effect);
+        }
+        if with_thumb {
+            let material = AbstractWavesMaterial {
+                magnification: 1.0,
+                intensity: 0.6,
+                ..AbstractWavesMaterial::default()
+            };
+            l.backdrop(
+                Shape::Capsule,
+                thumb,
+                BackdropEffect::Material(Box::new(MaterialEffect::new(MaterialKind::AbstractWaves(
+                    material,
+                )))),
+            );
+        }
+        let (img, stats) = render_to_rgba_with_stats(&gpu, &l, frame(w, h));
+        (img, stats)
+    };
+    let (panel, _) = draw(false, true);
+    let (both, stats) = draw(true, true);
+    let (thumb_only, _) = draw(true, false);
+    dump("layers", &both);
+    assert_eq!(stats.effects, 2, "{stats:?}");
+    // Under the thumb the image changes, and differs from the thumb over the bare background: what it
+    // bends is the panel's matter.
+    let changed = row_diff(&both, &panel, w, 60, 106, 138);
+    let not_bare = row_diff(&both, &thumb_only, w, 60, 106, 138);
+    assert!(changed > 20 && not_bare > 20, "{changed} {not_bare}");
+    // Outside the thumb, the panel is untouched.
+    assert!(row_diff(&both, &panel, w, 60, 30, 90) <= 1);
+}
+
 #[test]
 fn refracts_text_and_shapes() {
     // Stripes behind a surface: they are bent by the relief, not just blurred or tinted.
@@ -511,41 +669,123 @@ fn glass_is_unchanged_by_the_materials() {
 
 #[test]
 fn the_vk_demo_renders() {
-    // `examples/vk/abstract_waves.vk`, the comparison demo, closed then open (slider over the panel).
+    // `examples/vk/abstract_waves.vk`, the comparison demo: closed, open (the slider's track and thumb
+    // drawn over the panel), the thumb dragged, the panel detached from its orb, a row's menu.
     let Some(gpu) = gpu() else { return };
     use veka::prelude::*;
+    use veka::ui::{InputEvent, PointerButton};
     let src = include_str!("../../veka/examples/vk/abstract_waves.vk");
     let program = veka::lang::Program::new(src);
     assert!(program.errors().is_empty());
     let mut s = veka::ui::Surface::new(program.view("AbstractWaves"));
     s.resize(Size::new(760.0, 565.0), 2.0);
-    let list = s.frame().clone();
     let frame = FrameInfo {
         scale: 2.0,
         ..frame(1520, 1130)
     };
-    let (img, stats) = render_to_rgba_with_stats(&gpu, &list, frame);
-    dump("demo", &img);
-    assert_eq!(stats.effects, 3, "{stats:?}");
-    // Open the panel: it grows, and its slider's track and thumb are drawn over the matter.
-    let p = Point::new(420.0, 491.0);
-    s.handle(veka::ui::InputEvent::PointerDown {
-        position: p,
-        button: veka::ui::PointerButton::Primary,
-    });
-    s.handle(veka::ui::InputEvent::PointerUp {
-        position: p,
-        button: veka::ui::PointerButton::Primary,
-    });
-    for k in 1..=60 {
-        s.frame_at(veka_foundation::Instant::from_nanos(k * 1_000_000_000 / 60));
-    }
-    let list = s.frame().clone();
-    let img = render_to_rgba_with_stats(&gpu, &list, frame).0;
-    dump("demo-open", &img);
+    let mut tick = 0u64;
+    let mut settle = |s: &mut veka::ui::Surface| {
+        for _ in 0..60 {
+            tick += 1;
+            s.frame_at(veka_foundation::Instant::from_nanos(tick * 1_000_000_000 / 60));
+        }
+    };
+    let render = |s: &mut veka::ui::Surface, name: &str| {
+        let list = s.frame().clone();
+        let (img, stats) = render_to_rgba_with_stats(&gpu, &list, frame);
+        dump(name, &img);
+        (img, stats.effects)
+    };
+    let down = |s: &mut veka::ui::Surface, p: Point| {
+        s.handle(InputEvent::PointerDown {
+            position: p,
+            button: PointerButton::Primary,
+        })
+    };
+    let up = |s: &mut veka::ui::Surface, p: Point| {
+        s.handle(InputEvent::PointerUp {
+            position: p,
+            button: PointerButton::Primary,
+        })
+    };
+    let tap = |s: &mut veka::ui::Surface, p: Point| {
+        down(s, p);
+        up(s, p);
+    };
+    settle(&mut s);
+    assert_eq!(render(&mut s, "demo").1, 3);
+    // Open the panel: the slider's track and thumb are surfaces of their own, over the panel's matter.
+    tap(&mut s, Point::new(420.0, 491.0));
+    settle(&mut s);
     assert!(
         s.texts().iter().any(|t| t.starts_with("Amplitude")),
         "{:?}",
         s.texts()
     );
+    assert_eq!(render(&mut s, "demo-open").1, 5);
+    let thumb = |s: &veka::ui::Surface| {
+        let r = s.rects_of("material");
+        r.iter()
+            .copied()
+            .find(|r| {
+                r.height() > 32.0
+                    && r.height() < 42.0
+                    && r.width() > 36.0
+                    && r.width() < 60.0
+                    && r.origin.y > 300.0
+            })
+            .expect("thumb")
+    };
+    // Drag along the slider (its layout centre is the track's middle): the thumb swells while held and
+    // the amplitude follows the pointer.
+    let c = thumb(&s).center();
+    down(&mut s, c);
+    s.handle(InputEvent::PointerMoved {
+        position: Point::new(c.x - 60.0, c.y),
+    });
+    settle(&mut s);
+    assert!(thumb(&s).width() > 50.0, "{:?}", thumb(&s));
+    assert!(s.texts().iter().any(|t| t == "Amplitude 24%"), "{:?}", s.texts());
+    render(&mut s, "demo-drag");
+    up(&mut s, Point::new(c.x - 60.0, c.y));
+    settle(&mut s);
+    assert!(thumb(&s).width() < 40.0);
+    // The orb detaches the panel: the group's panel shape rises away from the orb (offsets included).
+    let panel = |s: &mut veka::ui::Surface| {
+        s.frame()
+            .commands
+            .iter()
+            .find_map(|c| match c {
+                veka_graphics::DrawCommand::Backdrop {
+                    effect: BackdropEffect::Material(m),
+                    ..
+                } if m.count == 2 => Some(m.shapes[0].rect),
+                _ => None,
+            })
+            .expect("panel and orb")
+    };
+    let before = panel(&mut s);
+    let orb = s
+        .rects_of("material")
+        .into_iter()
+        .find(|r| (r.width() - 44.0).abs() < 0.5 && (r.height() - 44.0).abs() < 0.5)
+        .expect("orb");
+    tap(&mut s, orb.center());
+    settle(&mut s);
+    let after = panel(&mut s);
+    assert!(after.origin.y < before.origin.y - 60.0, "{before:?} {after:?}");
+    render(&mut s, "demo-detached");
+    // The "···" of the first row grows into its menu.
+    tap(&mut s, orb.center());
+    settle(&mut s);
+    let more = s
+        .rects_of("material")
+        .into_iter()
+        .find(|r| (r.width() - 34.0).abs() < 0.5 && r.origin.y < 300.0)
+        .expect("row button");
+    tap(&mut s, more.center());
+    settle(&mut s);
+    assert!(s.texts().iter().any(|t| t == "Rename"), "{:?}", s.texts());
+    let (_, effects) = render(&mut s, "demo-menu");
+    assert_eq!(effects, 6);
 }
