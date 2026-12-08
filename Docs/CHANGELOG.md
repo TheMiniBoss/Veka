@@ -2,6 +2,9 @@
 
 Le plus récent en premier.
 
+## 0.3.1: Slider knob visible in light mode
+- The slider's knob has a stronger ring and a soft shadow: white on a white window it was almost invisible.
+
 ## Curve editor palette dot
 - The palette's point in `editeur_courbes` is a drawn circle: the `●` glyph was missing from the font on
   macOS.
