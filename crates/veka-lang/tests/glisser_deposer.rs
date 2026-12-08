@@ -88,3 +88,73 @@ fn deplacer_des_lignes_en_vk() {
     pointer(&mut s, "up", a.x, c.max_y() - 3.0);
     assert_eq!(s.texts()[0], "log a c true");
 }
+
+#[test]
+fn refuser_un_depot_selon_les_donnees_en_vk() {
+    let (_p, mut s) = surface(
+        "view Vue {
+    @State var recu = \"rien\"
+    VStack {
+        Text(\"recu \\(recu)\")
+        HStack(spacing: 60) {
+            Text(\"non\").frame(width: 60, height: 60).draggable(\"non\", kind: \"point\")
+            Rectangle()
+                .frame(width: 100, height: 60)
+                .dropDestination(for: [\"point\"]) { items, location in recu = items[0] }
+                .dropAccepts { items, location in items[0] == \"oui\" || location.x < 10 }
+        }
+    }
+}
+",
+    );
+    let src = s.rects_of("draggable")[0].center();
+    let dst = s.rects_of("dropDestination")[0].center();
+    pointer(&mut s, "down", src.x, src.y);
+    pointer(&mut s, "move", src.x + 10.0, src.y);
+    pointer(&mut s, "move", dst.x, dst.y);
+    pointer(&mut s, "up", dst.x, dst.y);
+    assert_eq!(s.texts()[0], "recu rien");
+    // Near its left edge, it takes anything.
+    let r = s.rects_of("dropDestination")[0];
+    pointer(&mut s, "down", src.x, src.y);
+    pointer(&mut s, "move", src.x + 10.0, src.y);
+    pointer(&mut s, "move", r.x() + 5.0, r.center().y);
+    pointer(&mut s, "up", r.x() + 5.0, r.center().y);
+    assert_eq!(s.texts()[0], "recu non");
+}
+
+#[test]
+fn clic_droit_infobulle_vue_et_graphique_en_vk() {
+    let (_p, mut s) = surface(
+        "view Vue {
+    @State var log = \"\"
+    VStack {
+        Text(\"log \\(log)\")
+        Rectangle()
+            .frame(width: 100, height: 60)
+            .gesture(SpatialTapGesture(button: .right).onEnded { v in log = \"\\(v.button) \\(v.modifiers.shift)\" })
+            .help(HStack { Circle().frame(width: 8, height: 8); Text(\"Astuce\") })
+        Chart(values: [16.1, 16.9, 33.0, 16.5], rule: 16.7, area: true)
+            .frame(width: 200, height: 80)
+    }
+}
+",
+    );
+    let c = s.rects_of("gesture")[0].center();
+    let position = Point::new(c.x, c.y);
+    pointer(&mut s, "down", c.x, c.y);
+    pointer(&mut s, "up", c.x, c.y);
+    assert_eq!(s.texts()[0], "log ");
+    s.handle(InputEvent::PointerDown {
+        position,
+        button: PointerButton::Secondary,
+    });
+    s.handle(InputEvent::PointerUp {
+        position,
+        button: PointerButton::Secondary,
+    });
+    s.frame();
+    assert_eq!(s.texts()[0], "log right false");
+    assert_eq!(s.rects_of("help").len(), 1);
+    assert_eq!(s.rects_of("Canvas")[0].size, Size::new(200.0, 80.0));
+}

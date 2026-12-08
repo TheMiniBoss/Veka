@@ -139,6 +139,8 @@ pub struct Environment {
     pub on_delete: Option<crate::views::OnDelete>,
     /// `.on_move` : rows of the lists can be dragged to another place.
     pub on_move: Option<crate::views::OnMove>,
+    /// `.drop_accepts`: the drop destinations inside look at a drag before taking it.
+    pub drop_accepts: Option<crate::views::DropAccepts>,
 }
 
 /// Qualité des effets qui lisent l'arrière-plan (flou, verre).
@@ -183,6 +185,7 @@ impl Default for Environment {
             list_style: crate::views::ListStyle::Plain,
             on_delete: None,
             on_move: None,
+            drop_accepts: None,
         }
     }
 }

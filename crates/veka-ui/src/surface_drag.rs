@@ -6,7 +6,7 @@ use veka_graphics::{CornerRadii, DrawCommand, Shape};
 use super::Surface;
 use crate::primitive::EventCx;
 use crate::tree::{NodeId, Tree};
-use crate::views::{DropEvent, HELP_DELAY, HelpPrim, NoHitTestingPrim, Payload};
+use crate::views::{DropEvent, HELP_DELAY, HelpContent, HelpPrim, NoHitTestingPrim, Payload};
 
 /// A drag in progress.
 pub(crate) struct DragSession {
@@ -86,6 +86,7 @@ impl Surface {
             env: &env,
             now: self.now,
             modifiers: self.modifiers,
+            button: self.button,
         };
         f(prim.as_ref(), &mut cx)
     }
@@ -94,7 +95,7 @@ impl Surface {
     fn drop_target(&mut self, p: Point, payload: &Payload) -> Option<NodeId> {
         self.under(p)
             .into_iter()
-            .find(|&id| self.event_cx(id, |prim, cx| prim.accepts_drop(cx, payload)))
+            .find(|&id| self.event_cx(id, |prim, cx| prim.accepts_drop(cx, payload, p)))
     }
 
     fn send_drop(
@@ -329,20 +330,40 @@ impl Surface {
         else {
             return;
         };
-        let text = help.text.clone();
+        let content = help.content.clone();
         let env = self.tree.nodes[node].env.clone();
-        let mut style = env.text_style();
-        style.size = 12.0;
-        style.color = env.color(&veka_colora::Paint::from(veka_colora::Token::Foreground));
-        let layout = self.text.layout(&text, &style, Some(280.0));
         let pad = (8.0, 5.0);
-        let size = Size::new(layout.size.width + 2.0 * pad.0, layout.size.height + 2.0 * pad.1);
-        let rect = crate::views::help_rect(p, size, Rect::from_origin_size(Point::ZERO, self.size));
+        let window = Rect::from_origin_size(Point::ZERO, self.size);
         let shape = Shape::RoundedRectangle(CornerRadii::all(6.0));
         let bg = env.color(&veka_colora::Paint::from(veka_colora::Token::WindowBackground));
         let line = env.color(&veka_colora::Paint::from(veka_colora::Token::Separator));
-        self.list.fill(shape, rect, bg);
-        self.list.stroke(shape, rect, line, 1.0);
-        layout.draw(&mut self.list, Point::new(rect.x() + pad.0, rect.y() + pad.1));
+        match content {
+            HelpContent::Text(text) => {
+                let mut style = env.text_style();
+                style.size = 12.0;
+                style.color = env.color(&veka_colora::Paint::from(veka_colora::Token::Foreground));
+                let layout = self.text.layout(&text, &style, Some(280.0));
+                let size = Size::new(layout.size.width + 2.0 * pad.0, layout.size.height + 2.0 * pad.1);
+                let rect = crate::views::help_rect(p, size, window);
+                self.list.fill(shape, rect, bg);
+                self.list.stroke(shape, rect, line, 1.0);
+                layout.draw(&mut self.list, Point::new(rect.x() + pad.0, rect.y() + pad.1));
+            }
+            HelpContent::View => {
+                let Some(&tip) = self.tree.live_children(node).get(1) else {
+                    return;
+                };
+                let at = self.tree.nodes[tip].rect;
+                let size = Size::new(at.width() + 2.0 * pad.0, at.height() + 2.0 * pad.1);
+                let rect = crate::views::help_rect(p, size, window);
+                self.list.fill(shape, rect, bg);
+                self.list.stroke(shape, rect, line, 1.0);
+                let (dx, dy) = (rect.x() + pad.0 - at.x(), rect.y() + pad.1 - at.y());
+                self.list
+                    .push(DrawCommand::PushTransform(Transform2D::translation(dx, dy)));
+                crate::tree::paint(&self.tree, &mut self.list, tip);
+                self.list.push(DrawCommand::PopTransform);
+            }
+        }
     }
 }

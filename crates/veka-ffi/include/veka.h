@@ -12,6 +12,15 @@
 #include <stddef.h>
 #include <stdint.h>
 
+// The left mouse button, for `veka_spatial_tap_gesture_buttons`.
+#define VEKA_BUTTON_PRIMARY 1
+
+// The right mouse button.
+#define VEKA_BUTTON_SECONDARY 2
+
+// The middle mouse button.
+#define VEKA_BUTTON_MIDDLE 4
+
 #define VEKA_KEY_ENTER 1114112
 
 #define VEKA_KEY_TAB 1114113
@@ -537,6 +546,32 @@ typedef struct VekaColor {
   float a;
 } VekaColor;
 
+// How a chart looks. Start from `veka_chart_style()`.
+typedef struct VekaChartStyle {
+  // Fills the area under the first series, lighter.
+  bool area;
+  // A horizontal reference line at `rule` (a budget, a limit), in `rule_color`.
+  bool has_rule;
+  float rule;
+  struct VekaColor rule_color;
+  // The values at the bottom and the top; otherwise from 0 to a little above the largest value.
+  bool has_range;
+  float min;
+  float max;
+  // Grid intervals (4; 0 for none).
+  uint32_t grid;
+  // The grid's values on the left.
+  bool labels;
+  float line_width;
+} VekaChartStyle;
+
+// One line of a chart: `count` values, spread evenly across the width (NaN leaves a gap).
+typedef struct VekaChartSeries {
+  const float *values;
+  size_t count;
+  struct VekaColor color;
+} VekaChartSeries;
+
 // Un point dans le rectangle d'une forme : (0, 0) en haut à gauche, (1, 1) en bas à droite.
 typedef struct VekaUnitPoint {
   float x;
@@ -580,6 +615,13 @@ typedef void (*VekaMoveFn)(struct VekaContext *cx,
                            int64_t target,
                            bool after,
                            void *user);
+
+// Whether a drop destination takes the `count` items (valid during the call) at (`x`, `y`) in the view.
+typedef bool (*VekaDropAcceptsFn)(const struct VekaDragItem *items,
+                                  size_t count,
+                                  float x,
+                                  float y,
+                                  void *user);
 
 // Réglages d'un flou d'arrière-plan. Partir de `veka_backdrop_default` ou de
 // `veka_frosted_glass_default`.
@@ -665,6 +707,8 @@ typedef struct VekaDragValue {
   float predicted_end_y;
   // Seconds since the press.
   double time;
+  // The `VEKA_MODIFIER_*` keys held.
+  uint32_t modifiers;
 } VekaDragValue;
 
 // A drag moved or ended.
@@ -672,6 +716,14 @@ typedef void (*VekaDragFn)(struct VekaContext *cx, const struct VekaDragValue *v
 
 // A click (or double click…) at (`x`, `y`).
 typedef void (*VekaTapFn)(struct VekaContext *cx, float x, float y, uint32_t count, void *user);
+
+// A click with the mouse button that made it: `VEKA_BUTTON_PRIMARY`, `_SECONDARY` or `_MIDDLE`.
+typedef void (*VekaTapButtonFn)(struct VekaContext *cx,
+                                float x,
+                                float y,
+                                uint32_t count,
+                                uint32_t button,
+                                void *user);
 
 // A pinch: the scale since it started (1 at the start), and where it started.
 typedef void (*VekaMagnifyFn)(struct VekaContext *cx,
@@ -1183,6 +1235,21 @@ void veka_canvas_texture(struct VekaCanvasCtx *ctx,
                          float v1,
                          enum VekaFilter filter);
 
+// As `veka_canvas_texture`, its colors multiplied by `tint` (a white sprite takes the tint's color;
+// white leaves it as it is).
+void veka_canvas_texture_tinted(struct VekaCanvasCtx *ctx,
+                                const struct VekaTexture *texture,
+                                float x,
+                                float y,
+                                float width,
+                                float height,
+                                float u0,
+                                float v0,
+                                float u1,
+                                float v1,
+                                enum VekaFilter filter,
+                                struct VekaColor tint);
+
 // Only what falls inside the rectangle is drawn after this (until the end of the layer).
 void veka_canvas_clip(struct VekaCanvasCtx *ctx, float x, float y, float width, float height);
 
@@ -1205,6 +1272,18 @@ void veka_canvas_begin_layer(struct VekaCanvasCtx *ctx,
 
 // Closes the layer of the last `veka_canvas_begin_layer`.
 void veka_canvas_end_layer(struct VekaCanvasCtx *ctx);
+
+// The default style: no area, no rule, automatic range, 4 grid intervals with labels, lines of 2.
+struct VekaChartStyle veka_chart_style(void);
+
+// A line chart of `count` series (copied; at least one), drawn with `style` (NULL: the default).
+//
+// # Safety
+// `series` points to `count` series whose `values` point to `count` floats each; `style` is NULL or
+// valid.
+struct VekaElement *veka_chart(const struct VekaChartSeries *series,
+                               size_t count,
+                               const struct VekaChartStyle *style);
 
 // Un point quelconque (`VEKA_UNIT_CENTER`… pour les points usuels).
 struct VekaUnitPoint veka_unit_point(float x, float y);
@@ -1373,6 +1452,17 @@ struct VekaElement *veka_help(struct VekaElement *element, const char *text);
 struct VekaElement *veka_on_move(struct VekaElement *element,
                                  VekaMoveFn callback,
                                  void *user);
+
+// The drop destinations of `element` look at a drag before taking it: `accepts` gets the items of their
+// kinds and the location, while the drag is over the view, and returns `false` to refuse it there (no
+// highlight, no drop). Put it after `veka_drop_destination`.
+struct VekaElement *veka_drop_accepts(struct VekaElement *element,
+                                      VekaDropAcceptsFn accepts,
+                                      void *user);
+
+// A tooltip that shows the view `tip` (consumed: an image, a text with its shortcut…) at its ideal size.
+struct VekaElement *veka_help_view(struct VekaElement *element,
+                                   struct VekaElement *tip);
 
 // Host mode: a drag from another app (the engine's content browser, the system) over the view, at
 // (`x`, `y`) in points, with `count` items (copied). Returns 1 if a view takes it there (show a copy
@@ -1552,6 +1642,15 @@ struct VekaElement *veka_spatial_tap_gesture(struct VekaElement *element,
                                              VekaTapFn tapped,
                                              enum VekaGesturePriority priority,
                                              void *user);
+
+// As `veka_spatial_tap_gesture`, for the mouse buttons of `buttons` (`VEKA_BUTTON_*` bits):
+// `VEKA_BUTTON_SECONDARY` for an action on a right click, without the context menu.
+struct VekaElement *veka_spatial_tap_gesture_buttons(struct VekaElement *element,
+                                                     uint32_t count,
+                                                     uint32_t buttons,
+                                                     VekaTapButtonFn tapped,
+                                                     enum VekaGesturePriority priority,
+                                                     void *user);
 
 // A pinch on `element` (trackpad; ⌃ + wheel on Windows): `changed` while the fingers move, `ended`
 // when they lift. Either may be NULL.

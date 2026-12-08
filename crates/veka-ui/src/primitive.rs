@@ -102,11 +102,22 @@ pub trait Primitive: Any {
         None
     }
 
+    /// Whether the view takes a press of `button` (only the left one, unless it says so): a gesture can
+    /// follow a drag with the right or middle button.
+    fn takes_button(&self, button: crate::PointerButton) -> bool {
+        button == crate::PointerButton::Primary
+    }
+
     /// Another gesture claimed the press this one was following: forget it.
     fn cancel_pointer(&self, _cx: &mut EventCx<'_>) {}
 
     /// A drop destination: does it take `payload`?
-    fn accepts_drop(&self, _cx: &EventCx<'_>, _payload: &crate::views::Payload) -> bool {
+    fn accepts_drop(
+        &self,
+        _cx: &EventCx<'_>,
+        _payload: &crate::views::Payload,
+        _at: veka_foundation::Point,
+    ) -> bool {
         false
     }
 
@@ -464,6 +475,8 @@ pub struct EventCx<'a> {
     pub(crate) now: f64,
     /// Les touches de modification tenues (Maj, ⌘…), pour un clic qui étend une sélection.
     pub(crate) modifiers: veka_foundation::Modifiers,
+    /// The mouse button of the press in progress.
+    pub(crate) button: crate::PointerButton,
 }
 
 impl EventCx<'_> {
@@ -500,6 +513,11 @@ impl EventCx<'_> {
     /// Les touches de modification tenues.
     pub fn modifiers(&self) -> veka_foundation::Modifiers {
         self.modifiers
+    }
+
+    /// The mouse button of the press in progress (the left one outside a press).
+    pub fn button(&self) -> crate::PointerButton {
+        self.button
     }
 }
 

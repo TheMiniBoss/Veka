@@ -1846,3 +1846,131 @@ mod glisser_deposer_en_c {
         }
     }
 }
+
+mod ecarts_etape13_en_c {
+    use std::cell::RefCell;
+    use std::ffi::c_void;
+
+    use veka_graphics::DrawCommand;
+    use veka_ui::{InputEvent, Point, PointerButton, Size, Surface};
+
+    use super::super::*;
+
+    thread_local! {
+        static LOG: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
+    }
+
+    fn log(s: String) {
+        LOG.with(|l| l.borrow_mut().push(s));
+    }
+
+    unsafe extern "C" fn clic(
+        _cx: *mut VekaContext,
+        x: f32,
+        _y: f32,
+        count: u32,
+        button: u32,
+        _u: *mut c_void,
+    ) {
+        log(format!("tap {count} button {button} at {x}"));
+    }
+
+    unsafe extern "C" fn depose(
+        _cx: *mut VekaContext,
+        _i: *const VekaDragItem,
+        _n: usize,
+        _x: f32,
+        _y: f32,
+        _u: *mut c_void,
+    ) {
+        log("drop".into());
+    }
+
+    unsafe extern "C" fn refuse(_i: *const VekaDragItem, n: usize, x: f32, _y: f32, _u: *mut c_void) -> bool {
+        log(format!("accepts? {n} at {x}"));
+        false
+    }
+
+    #[test]
+    fn clic_droit_depot_refuse_infobulle_et_graphique_en_c() {
+        unsafe {
+            let tap = veka_spatial_tap_gesture_buttons(
+                veka_frame(veka_rectangle(), 60.0, 60.0),
+                1,
+                VEKA_BUTTON_SECONDARY,
+                Some(clic),
+                VekaGesturePriority::Normal,
+                std::ptr::null_mut(),
+            );
+            let tap = veka_help_view(tap, veka_text(c"Astuce".as_ptr()));
+            let data = b"p1";
+            let source = veka_draggable(
+                veka_frame(veka_rectangle(), 60.0, 60.0),
+                c"point".as_ptr(),
+                data.as_ptr(),
+                data.len(),
+            );
+            let kinds = [c"point".as_ptr()];
+            let dest = veka_drop_destination(
+                veka_frame(veka_rectangle(), 60.0, 60.0),
+                kinds.as_ptr(),
+                kinds.len(),
+                Some(depose),
+                None,
+                std::ptr::null_mut(),
+            );
+            let dest = veka_drop_accepts(dest, Some(refuse), std::ptr::null_mut());
+            let values = [1.0f32, 3.0, f32::NAN, 2.0];
+            let series = [VekaChartSeries {
+                values: values.as_ptr(),
+                count: values.len(),
+                color: veka_rgb(0.0, 0.5, 1.0),
+            }];
+            let mut style = veka_chart_style();
+            style.has_rule = true;
+            style.rule = 2.5;
+            let chart = veka_frame(veka_chart(series.as_ptr(), series.len(), &style), 120.0, 60.0);
+            assert!(veka_chart(std::ptr::null(), 0, std::ptr::null()).is_null());
+            let row = [tap, source, dest, chart];
+            let e = veka_hstack(20.0, row.as_ptr(), row.len());
+            let mut s = Surface::new(take(e).unwrap());
+            s.resize(Size::new(400.0, 100.0), 1.0);
+            s.frame();
+            let ev = |s: &mut Surface, kind: u8, x: f32, y: f32, button: PointerButton| {
+                let position = Point::new(x, y);
+                s.handle(match kind {
+                    0 => InputEvent::PointerMoved { position },
+                    1 => InputEvent::PointerDown { position, button },
+                    _ => InputEvent::PointerUp { position, button },
+                });
+                s.frame();
+            };
+            let t = s.rects_of("gesture")[0].center();
+            ev(&mut s, 1, t.x, t.y, PointerButton::Primary);
+            ev(&mut s, 2, t.x, t.y, PointerButton::Primary);
+            ev(&mut s, 1, t.x, t.y, PointerButton::Secondary);
+            ev(&mut s, 2, t.x, t.y, PointerButton::Secondary);
+            let src = s.rects_of("draggable")[0].center();
+            let dst = s.rects_of("dropDestination")[0];
+            ev(&mut s, 1, src.x, src.y, PointerButton::Primary);
+            ev(&mut s, 0, src.x + 10.0, src.y, PointerButton::Primary);
+            ev(&mut s, 0, dst.x() + 3.0, dst.y() + 4.0, PointerButton::Primary);
+            ev(&mut s, 2, dst.x() + 3.0, dst.y() + 4.0, PointerButton::Primary);
+            let l = LOG.with(|l| l.borrow().clone());
+            assert_eq!(
+                l[0],
+                format!("tap 1 button 2 at {}", t.x - s.rects_of("gesture")[0].x())
+            );
+            assert!(l[1..].iter().all(|m| m.starts_with("accepts? 1 at 3")), "{l:?}");
+            assert!(!l.contains(&"drop".to_string()), "{l:?}");
+            assert_eq!(s.rects_of("help").len(), 1);
+            let dashes = s
+                .draw_list()
+                .commands
+                .iter()
+                .filter(|c| matches!(c, DrawCommand::StrokePath { style, .. } if !style.dash.is_empty()))
+                .count();
+            assert_eq!(dashes, 1, "the rule");
+        }
+    }
+}
