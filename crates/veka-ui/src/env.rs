@@ -114,6 +114,9 @@ pub struct Environment {
     pub backdrop_quality: BackdropQuality,
     /// Dans un `glass_group` : les verres donnent leur forme au groupe.
     pub in_glass_group: bool,
+    /// Materials between this node and its group (`material_group`): 1, the member that gives its shape
+    /// to the group; more, a material drawn over that member (a slider over a panel), on its own.
+    pub material_depth: u8,
     /// `.on_submit` : l'action des champs de texte à l'appui sur Entrée.
     pub on_submit: Option<crate::Action>,
     /// `.on_cursor_change` : appelé quand le curseur d'un `TextEditor` bouge.
@@ -162,6 +165,19 @@ pub enum BackdropQuality {
     High,
 }
 
+impl BackdropQuality {
+    pub const NAMES: [&'static str; 3] = ["off", "low", "high"];
+
+    pub fn from_name(name: &str) -> Option<BackdropQuality> {
+        Some(match name {
+            "off" => BackdropQuality::Off,
+            "low" => BackdropQuality::Low,
+            "high" => BackdropQuality::High,
+            _ => return None,
+        })
+    }
+}
+
 impl Default for Environment {
     fn default() -> Self {
         Self {
@@ -180,6 +196,7 @@ impl Default for Environment {
             reduce_transparency: false,
             backdrop_quality: BackdropQuality::High,
             in_glass_group: false,
+            material_depth: 0,
             on_submit: None,
             on_cursor: None,
             text_field_plain: false,

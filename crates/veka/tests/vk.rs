@@ -1170,7 +1170,7 @@ view Waves {
     VStack(spacing: 10) {
         Text("a").frame(80, 40).material(.abstractWaves(speed: 0, palette: .ocean, chroma: .focus))
         Text("b").frame(80, 40).material(.abstractWaves(speed: 0, spectrum: LinearGradient(colors: [.red, .blue]), chroma: .monochrome, interactive: false))
-        Text("c").frame(80, 40).material(.abstractWaves(speed: 0))
+        Text("c").frame(80, 40).material(.abstractWaves(speed: 0, bezelHeight: 8.9, pulseWidth: 12, tint: 3, clarity: 0.5))
     }
 }
 "#;
@@ -1199,6 +1199,14 @@ view Waves {
     assert!(waves[1].focus.is_none());
     assert!(!waves[1].interactive);
     assert!(waves[2].interactive);
+    // The finer constants (the Flow studio's): set ones change, the others keep the prototype's.
+    let t = waves[2].tuning;
+    assert_eq!(
+        (t.bezel_height, t.pulse_width, t.tint, t.clarity),
+        (8.9, 12.0, 3.0, 0.5)
+    );
+    assert_eq!(t.shininess, 29.0);
+    assert_eq!(waves[0].tuning, veka::ui::WavesTuning::default());
     // A frozen field is still: no frames, until a press sends a pulse through it.
     assert!(!s.is_animating());
     press(&mut s, "down", Point::new(40.0, 20.0));
@@ -1212,6 +1220,63 @@ view Waves {
     s.frame();
     let texts = s.texts().join(" ");
     assert!(texts.contains("unknown palette `.neon`"), "{texts}");
+}
+
+#[test]
+fn abstract_waves_stretch_while_resized_and_nest_in_groups() {
+    use veka::graphics::{BackdropEffect, DrawCommand, MaterialKind};
+    let src = r#"
+view Panel {
+    @State var tall = false
+    VStack {
+        VStack {
+            Text("grow")
+                .onTapGesture {
+                    withAnimation(.spring(0.5, 0.8)) {
+                        tall.toggle()
+                    }
+                }
+            Text("").frame(120, 9).material(.abstractWaves(shape: .capsule))
+        }
+        .frame(200, tall ? 260 : 60)
+        .material(.abstractWaves(speed: 0, cornerRadius: 20))
+        Text("+").frame(40, 40).material(.abstractWaves(shape: .circle))
+    }
+    .materialGroup(.abstractWaves(speed: 0), smoothness: 18)
+}
+"#;
+    let mut s = surface(program(src).view("Panel"));
+    let waves = |s: &mut Surface| -> Vec<(u8, f32)> {
+        s.frame()
+            .commands
+            .iter()
+            .filter_map(|c| match c {
+                DrawCommand::Backdrop {
+                    effect: BackdropEffect::Material(m),
+                    ..
+                } => match &m.kind {
+                    MaterialKind::AbstractWaves(w) => Some((m.count, w.strain)),
+                    _ => None,
+                },
+                _ => None,
+            })
+            .collect()
+    };
+    // The panel and the orb fuse; the track inside the panel is drawn on its own, over them.
+    let w = waves(&mut s);
+    assert_eq!(w.iter().map(|w| w.0).collect::<Vec<_>>(), [2, 0], "{w:?}");
+    assert_eq!(w[0].1, 0.0);
+    let p = s.rects_of("Text")[0].center();
+    press(&mut s, "down", p);
+    press(&mut s, "up", p);
+    let mut peak: f32 = 0.0;
+    for k in 1..=90u64 {
+        s.frame_at(veka_foundation::Instant::from_nanos(k * 1_000_000_000 / 60));
+        peak = peak.max(waves(&mut s)[0].1);
+    }
+    // Growing: the waves stretch (up to 1), then relax once the panel is still.
+    assert!(peak > 0.3, "{peak}");
+    assert!(waves(&mut s)[0].1 < peak * 0.2, "{:?}", waves(&mut s));
 }
 
 #[test]

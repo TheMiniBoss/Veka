@@ -453,6 +453,11 @@ impl Element {
         self.wrap(super::EnvModifier::IgnoreReduceMotion)
     }
 
+    /// Quality of the backdrop effects (blur, glass, materials) of this subtree.
+    pub fn backdrop_quality(self, quality: crate::env::BackdropQuality) -> Element {
+        self.wrap(super::EnvModifier::BackdropQuality(quality))
+    }
+
     /// Relie cette vue aux autres vues de même `id` : quand l'une disparaît et qu'une autre apparaît
     /// dans la même animation, la nouvelle part de la place et de la taille de l'ancienne (qui est
     /// retirée tout de suite). Comme `matchedGeometryEffect` de SwiftUI, sans espace de noms.

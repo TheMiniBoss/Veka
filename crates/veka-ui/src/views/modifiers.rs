@@ -36,6 +36,8 @@ pub enum EnvModifier {
     ColorAdjust(ColorAdjust),
     /// `.ignore_reduce_motion()`.
     IgnoreReduceMotion,
+    /// `.backdrop_quality(…)`: quality of the backdrop effects of the subtree.
+    BackdropQuality(crate::env::BackdropQuality),
 }
 
 impl EnvModifier {
@@ -55,6 +57,7 @@ impl EnvModifier {
                 ColorAdjust::Grayscale(_) => "grayscale",
             },
             EnvModifier::IgnoreReduceMotion => "ignoreReduceMotion",
+            EnvModifier::BackdropQuality(_) => "backdropQuality",
         }
     }
 }
@@ -77,6 +80,7 @@ impl Primitive for EnvModifier {
             EnvModifier::ColorScheme(s) => env.color_scheme = *s,
             EnvModifier::ColorAdjust(a) => env.adjust(*a),
             EnvModifier::IgnoreReduceMotion => env.ignore_reduce_motion = true,
+            EnvModifier::BackdropQuality(q) => env.backdrop_quality = *q,
         }
         true
     }

@@ -102,8 +102,91 @@ pub struct AbstractWavesMaterial {
     pub blur: f32,
     /// Deformation from the surface being stretched, from -1 to 1.
     pub strain: f32,
+    /// Field time at which `strain` was measured: it relaxes from there (e^(−8t)).
+    pub strain_since: f32,
     /// Light environment: 0 dark, 1 light (the neutral tone mixed into the surface).
     pub light: f32,
+    /// The finer constants of the shader (relief, pulses, light, paint); the prototype's by default.
+    pub tuning: WavesTuning,
+}
+
+/// The finer constants of Abstract Waves, as the Flow studio exposes them. The defaults are the Flow 6.0
+/// prototype's: Veka matches it unless they are changed.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct WavesTuning {
+    /// Frequency of the waves (1: one wave per `wave_size`).
+    pub frequency: f32,
+    /// Bending of the waves (1).
+    pub bend: f32,
+    /// Height of the folds (1.45).
+    pub fold_height: f32,
+    /// Height of the fine fibers (0.12).
+    pub fiber_height: f32,
+    /// Frequency of the fibers along the waves (3.5).
+    pub fiber_frequency: f32,
+    /// Height of the bezel, the rounded edge (4.8).
+    pub bezel_height: f32,
+    /// Width of the bezel, in points (5.8).
+    pub bezel_width: f32,
+    /// Depth of the dent under a press (1).
+    pub pressure: f32,
+    /// Strength of the pulse ring (1).
+    pub pulse: f32,
+    /// Speed of the ring, in points per second (175).
+    pub pulse_speed: f32,
+    /// Width of the ring, in points (36).
+    pub pulse_width: f32,
+    /// Decay of the ring, per second (1.95).
+    pub pulse_decay: f32,
+    /// Strength of the reflection (1).
+    pub reflection: f32,
+    /// How far the reflection is taken, in points per unit of slope (29).
+    pub reflection_offset: f32,
+    /// Sharpness of the specular highlights (29).
+    pub shininess: f32,
+    /// Strength of the specular highlights (1).
+    pub specular: f32,
+    /// Strength of the rim (1).
+    pub rim: f32,
+    /// Shadow of the relief (0.13).
+    pub shadow: f32,
+    /// Strength of the spectrum's tint (1).
+    pub tint: f32,
+    /// Neutral veil over what is seen through (0.10).
+    pub veil: f32,
+    /// Clarity: 0 the full matter, 1 only what is seen through, refracted.
+    pub clarity: f32,
+    /// Strength of the lens of a magnifying surface (1).
+    pub lens: f32,
+}
+
+impl Default for WavesTuning {
+    fn default() -> Self {
+        Self {
+            frequency: 1.0,
+            bend: 1.0,
+            fold_height: 1.45,
+            fiber_height: 0.12,
+            fiber_frequency: 3.5,
+            bezel_height: 4.8,
+            bezel_width: 5.8,
+            pressure: 1.0,
+            pulse: 1.0,
+            pulse_speed: 175.0,
+            pulse_width: 36.0,
+            pulse_decay: 1.95,
+            reflection: 1.0,
+            reflection_offset: 29.0,
+            shininess: 29.0,
+            specular: 1.0,
+            rim: 1.0,
+            shadow: 0.13,
+            tint: 1.0,
+            veil: 0.10,
+            clarity: 0.0,
+            lens: 1.0,
+        }
+    }
 }
 
 impl AbstractWavesMaterial {
@@ -120,10 +203,16 @@ impl AbstractWavesMaterial {
             .iter()
             .map(|s| s.rect.width().max(s.rect.height()))
             .fold(0.0f32, f32::max);
-        // Steepest slope of the relief ≈ 1.5: refraction, reflection (29 + an offset of 28) and lens.
-        self.refraction.abs() * 1.6 * (1.0 + 0.32 * self.magnification.max(0.0))
-            + 72.0
-            + 0.12 * size * self.magnification.max(0.0)
+        // Steepest slope of the relief ≈ 1.5 (more with higher folds or bezels): refraction, reflection
+        // (29 + an offset of 28) and lens.
+        let t = &self.tuning;
+        let slope = (t.fold_height.abs() / 1.45)
+            .max(t.bezel_height.abs() / 4.8)
+            .max(1.0);
+        let lens = self.magnification.max(0.0) * t.lens.max(0.0);
+        (self.refraction.abs() * 1.6 * (1.0 + 0.32 * lens) + t.reflection_offset.abs() * 1.5) * slope
+            + 28.5
+            + 0.12 * size * lens
             + self.blur.max(0.0) * 2.0
     }
 }
@@ -145,7 +234,9 @@ impl Default for AbstractWavesMaterial {
             magnification: 0.0,
             blur: 0.0,
             strain: 0.0,
+            strain_since: 0.0,
             light: 0.0,
+            tuning: WavesTuning::default(),
         }
     }
 }

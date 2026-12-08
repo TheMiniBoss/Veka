@@ -15,6 +15,9 @@ veka-ui.workspace = true
 veka-lang.workspace = true
 veka-app = { workspace = true, optional = true }
 
+[dev-dependencies]
+serde_json = "1"
+
 [features]
 default = ["app"]
 # Les fenêtres natives (`App`). Sans elle, Veka n'a que le cœur, sans aucun appel au système.

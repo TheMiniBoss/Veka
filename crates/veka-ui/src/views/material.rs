@@ -9,7 +9,7 @@ use veka_foundation::{Color, ColorScheme, Rect};
 
 use veka_graphics::{
     AbstractWavesMaterial, BackdropEffect, ChromaFocus, DrawCommand, MAX_GLASS_SHAPES, MaterialEffect,
-    MaterialKind, Shape,
+    MaterialKind, Shape, WavesTuning,
 };
 
 use crate::element::Element;
@@ -251,6 +251,8 @@ pub struct AbstractWaves {
     pub chroma: Chroma,
     /// Presses dent the field and send pulses through the surface.
     pub interactive: bool,
+    /// The finer constants of the shader; the prototype's by default.
+    pub tuning: WavesTuning,
 }
 
 impl Default for AbstractWaves {
@@ -272,6 +274,7 @@ impl Default for AbstractWaves {
             palette: None,
             chroma: Chroma::Always,
             interactive: true,
+            tuning: WavesTuning::default(),
         }
     }
 }
@@ -326,6 +329,11 @@ impl AbstractWaves {
         Self { chroma, ..self }
     }
 
+    /// The finer constants (relief, pulses, light, paint).
+    pub fn tuning(self, tuning: WavesTuning) -> Self {
+        Self { tuning, ..self }
+    }
+
     pub fn interactive(self, interactive: bool) -> Self {
         Self { interactive, ..self }
     }
@@ -361,17 +369,56 @@ impl AbstractWaves {
             spectrum: self.resolve_spectrum(env),
             chroma: if self.chroma == Chroma::Always { 1.0 } else { 0.0 },
             interactive: self.interactive,
+            tuning: self.tuning,
             ..AbstractWavesMaterial::default()
         }
     }
 }
 
-/// Remembers the keyboard focus of a surface, so the renderer can ease its color in and out.
+/// Remembers the keyboard focus of a surface, so the renderer can ease its color in and out, and its
+/// height, for the strain of a resize.
 #[derive(Default)]
 struct FocusMemo {
     focused: Cell<Option<bool>>,
     from: Cell<f32>,
     since: Cell<f32>,
+    height: Cell<Option<(f32, f32)>>,
+    strain: Cell<f32>,
+}
+
+/// Strain of a surface whose height changes (a panel opening): the waves stretch with the speed of the
+/// resize, like the prototype (`clamp(velocity / 350, −1, 1)`, eased). Returns the strain and the field
+/// time it was measured at; the renderer relaxes it from there.
+fn resize_strain(cx: &mut PaintCx<'_>, height: f32) -> (f32, f32) {
+    let time = cx.list().waves.time;
+    let memo = cx.state::<FocusMemo>();
+    let mut strain = memo.strain.get();
+    if let Some((h, at)) = memo.height.get() {
+        let dt = time - at;
+        if dt > 1e-4 {
+            // What is left of the last strain, then eased toward the new one.
+            strain *= (-8.0 * dt).exp();
+            let target = ((height - h) / dt / 350.0).clamp(-1.0, 1.0);
+            let k = 1.0 - (-8.0 * dt.min(0.1)).exp();
+            strain += (target - strain) * k;
+        } else if dt >= 0.0 {
+            return (strain, at);
+        }
+    }
+    memo.height.set(Some((height, time)));
+    memo.strain.set(strain);
+    if strain.abs() > 0.002 {
+        let list = cx.list();
+        list.waves.settling_until = list.waves.settling_until.max(time + 0.7);
+    }
+    (strain, time)
+}
+
+fn with_strain(effect: &mut MaterialEffect, (strain, since): (f32, f32)) {
+    if let MaterialKind::AbstractWaves(w) = &mut effect.kind {
+        w.strain = strain;
+        w.strain_since = since;
+    }
 }
 
 /// The focus easing of the surface painted by `cx` (its own focus or a child's).
@@ -435,11 +482,20 @@ impl Primitive for MaterialPrim {
         "material"
     }
 
+    fn update_env(&self, env: &mut Environment) -> bool {
+        if env.in_glass_group {
+            env.material_depth = env.material_depth.saturating_add(1);
+            true
+        } else {
+            false
+        }
+    }
+
     fn paint(&self, cx: &mut PaintCx<'_>, rect: Rect) {
         let env: &Environment = cx.env();
         let shape = self.material.shape();
         let alpha = opacity(&self.material);
-        if env.in_glass_group {
+        if env.in_glass_group && env.material_depth <= 1 {
             // The group takes the shape.
             cx.list().backdrop(shape, rect, BackdropEffect::GlassMember);
         } else if no_transparency(env) {
@@ -449,7 +505,8 @@ impl Primitive for MaterialPrim {
             let animates = self.material.animates(env);
             let env = env.clone();
             let focus = focus_easing(cx);
-            let effect = self.material.effect(&env, Some(focus));
+            let mut effect = self.material.effect(&env, Some(focus));
+            with_strain(&mut effect, resize_strain(cx, rect.height()));
             push_with_opacity(
                 cx,
                 alpha,
@@ -497,8 +554,9 @@ impl Primitive for MaterialGroup {
     }
 
     fn update_env(&self, env: &mut Environment) -> bool {
-        let changed = !env.in_glass_group;
+        let changed = !env.in_glass_group || env.material_depth != 0;
         env.in_glass_group = true;
+        env.material_depth = 0;
         changed
     }
 
@@ -543,6 +601,7 @@ impl Primitive for MaterialGroup {
         }
         effect.count = n as u8;
         effect.smoothness = self.smoothness.max(0.0);
+        with_strain(&mut effect, resize_strain(cx, shapes[0].rect.height()));
         let command = DrawCommand::Backdrop {
             shape: Shape::Rectangle,
             rect: bounds,
