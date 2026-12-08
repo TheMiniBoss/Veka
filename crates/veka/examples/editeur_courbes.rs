@@ -108,7 +108,8 @@ pub fn vue() -> impl View {
     let liste = points.get();
     let palette = VStack![alignment: Alignment::Leading, spacing: 10;
         Text("Palette").font(Font::Headline),
-        Text("● Point")
+        // A drawn dot: not every font has U+25CF.
+        HStack![spacing: 6; Circle().fill(Token::Blue).frame(10, 10), Text("Point")]
             .padding(8)
             .background(Token::Fill)
             .draggable(Payload::new(KIND_POINT, "point"))
