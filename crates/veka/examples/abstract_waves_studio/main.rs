@@ -9,7 +9,7 @@ use veka::prelude::*;
 
 #[allow(dead_code)]
 fn main() {
-    let window = Window::new("Abstract Waves Studio").size(Size::new(1200.0, 640.0));
+    let window = Window::new("Abstract Waves Studio").size(Size::new(1240.0, 900.0));
     if let Err(e) = App::new().window_with(window, studio::studio).run() {
         eprintln!("Veka: {e}");
         std::process::exit(1);

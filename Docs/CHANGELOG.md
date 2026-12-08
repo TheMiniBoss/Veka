@@ -2,6 +2,13 @@
 
 Le plus récent en premier.
 
+## 0.6.1: Abstract Waves Studio layout like the prototype
+- The Studio preview follows the prototype: a header with the bell, the sidebar, the "Spectral Continuum"
+  project card with its ribbon, rows with an icon and a subtitle, and a larger open panel with the
+  Amplitude slider, the Motion toggle and Apply.
+- The inspector shows the spectrum, activation and render settings first, labels sit above their pickers,
+  the buttons fit on one line, and the window opens at 1240×900.
+
 ## 0.6.0: Abstract Waves tuning and the Abstract Waves Studio
 - Every constant of the Abstract Waves shader can be tuned (`WavesTuning`): frequency, bend, folds, fibers,
   bezel, pressure, pulse (strength, speed, width, decay), reflection, shininess, specular, rim, shadow,
