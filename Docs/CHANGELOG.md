@@ -21,6 +21,17 @@ Le plus récent en premier.
 - `.default_scroll_anchor(UnitPoint::BOTTOM)`: a scroll view starts at the end and stays there as its content
   grows (`.vk` `.defaultScrollAnchor(.bottom)`, C `veka_default_scroll_anchor`).
 
+## The Veka website (source and generator)
+- `site/`: the website published at https://theminiboss.github.io/Veka/. Pages are Markdown in
+  `site/content/<language>/`, templates in `site/templates/`, UI strings in `site/i18n/<language>.txt`, assets
+  in `site/assets/`. French first; a language exists as soon as its content folder does (English later).
+- `cargo xtask site [--out DIR] [--serve [PORT]]` builds it into `target/site` (Markdown with tabs of code,
+  callouts, highlighted code, links between pages checked at build time, search index, sitemap).
+- Home page and hero use the Abstract Waves shader of the Flow 6.0 prototype in WebGL, with a static fallback.
+- Downloads page reads the latest stable and test Releases from GitHub.
+- `.github/workflows/site.yml` builds the site on every PR and publishes it on GitHub Pages on a merge into
+  `main` (Settings > Pages > Source: GitHub Actions). No version bump: this is not part of the library.
+
 ## 0.6.2: Abstract Waves Studio closer to the prototype
 - The open panel holds only the matter slider, as in the prototype; the orb opens and closes it.
 - The header's round button and the bottom bar are empty, like the reference.

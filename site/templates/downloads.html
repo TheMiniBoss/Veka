@@ -1,0 +1,18 @@
+<section class="page-hero">
+  <div class="wrap">
+    <p class="eyebrow">{{m:eyebrow}}</p>
+    <h1>{{title}}</h1>
+    <p class="lead">{{summary}}</p>
+  </div>
+</section>
+<div class="wrap page">
+  <div class="releases" id="releases"
+    data-api="https://api.github.com/repos/TheMiniBoss/Veka/releases?per_page=30"
+    data-page="https://github.com/TheMiniBoss/Veka/releases"
+    data-loading="{{t:dl.loading}}" data-failed="{{t:dl.failed}}" data-none="{{t:dl.none}}"
+    data-stable="{{t:dl.stable}}" data-beta="{{t:dl.beta}}" data-stable-text="{{t:dl.stable.text}}" data-beta-text="{{t:dl.beta.text}}"
+    data-windows="{{t:dl.windows}}" data-macos="{{t:dl.macos}}" data-other="{{t:dl.other}}" data-all="{{t:dl.all}}" data-notes="{{t:dl.notes}}">
+    <p class="muted">{{t:dl.loading}}</p>
+  </div>
+  <div class="prose">{{content}}</div>
+</div>

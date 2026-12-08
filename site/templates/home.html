@@ -1,0 +1,56 @@
+<section class="hero" data-hero>
+  <canvas class="hero-canvas" aria-hidden="true"></canvas>
+  <div class="wrap hero-inner">
+    <div class="hero-copy">
+      <p class="eyebrow">{{m:hero_eyebrow}}</p>
+      <h1>{{m:hero_title}}</h1>
+      <p class="lead">{{m:hero_lead}}</p>
+      <div class="actions">
+        <a class="btn primary" href="{{href_downloads}}">{{t:home.cta.download}}</a>
+        <a class="btn" href="{{href_start}}">{{t:home.cta.start}}</a>
+      </div>
+    </div>
+    <div class="hero-stage" aria-hidden="true">
+      <div class="stage-window" data-waves>
+        <div class="stage-bar"><i></i><i></i><i></i><span>counter.vk</span></div>
+        <pre><code>{{hero_code}}</code></pre>
+      </div>
+      <div class="chip chip-a" data-waves>Windows</div>
+      <div class="chip chip-b" data-waves>macOS</div>
+      <div class="chip chip-c" data-waves>Rust · C · .vk</div>
+    </div>
+  </div>
+</section>
+
+<section class="section wrap">
+  <h2 class="section-title">{{t:home.why.title}}</h2>
+  <div class="features">
+    <div class="feature"><h3>{{t:home.f1.title}}</h3><p>{{t:home.f1.text}}</p></div>
+    <div class="feature"><h3>{{t:home.f2.title}}</h3><p>{{t:home.f2.text}}</p></div>
+    <div class="feature"><h3>{{t:home.f3.title}}</h3><p>{{t:home.f3.text}}</p></div>
+    <div class="feature"><h3>{{t:home.f4.title}}</h3><p>{{t:home.f4.text}}</p></div>
+  </div>
+</section>
+
+<section class="section wrap">
+  <div class="section-head"><h2 class="section-title">{{t:home.platforms.title}}</h2><a class="more" href="{{href_platforms}}">{{t:home.more}}</a></div>
+  {{home_platforms}}
+</section>
+
+<section class="section wrap">
+  <div class="section-head"><h2 class="section-title">{{t:home.tech.title}}</h2><a class="more" href="{{href_technologies}}">{{t:home.more}}</a></div>
+  {{home_technologies}}
+</section>
+
+<section class="section wrap">
+  <div class="band glass">
+    <div>
+      <h2>{{t:home.band.title}}</h2>
+      <p>{{t:home.band.text}}</p>
+    </div>
+    <div class="actions">
+      <a class="btn primary" href="{{href_docs}}">{{t:home.band.docs}}</a>
+      <a class="btn" href="{{href_design}}">{{t:home.band.design}}</a>
+    </div>
+  </div>
+</section>
