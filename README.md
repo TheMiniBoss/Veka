@@ -2,8 +2,10 @@
 
 Bibliothèque d’interface utilisateur en Rust pour Windows et macOS, utilisable depuis Rust, C, C++, C#, Unreal et Unity.
 
-État : **étape 1** (une fenêtre avec du texte, des formes, des piles et un bouton, en Rust et en C).
-Conception : [`Docs/VEKA_ETAPE1.md`](Docs/VEKA_ETAPE1.md). Suite : [`Docs/TODO.md`](Docs/TODO.md).
+État : **0.8.0** (version de test), étape 14 terminée : contrôles d'éditeur (tableaux, grilles, champs nombre
+déplaçables, menus), thèmes par états, matériau Abstract Waves et son Studio. Le détail de chaque version est dans
+[`Docs/CHANGELOG.md`](Docs/CHANGELOG.md), la conception de l'architecture dans [`Docs/VEKA_ETAPE1.md`](Docs/VEKA_ETAPE1.md).
+Site et documentation : GitHub Pages du dépôt (`site/`).
 
 ## Installer
 
@@ -71,6 +73,22 @@ cmake --build build/c
 build/c/compteur                 # Windows : build\c\Debug\compteur.exe
 ```
 
+## En `.vk`
+
+Le langage de Veka, rechargé à chaud : `veka app.vk`. Exemples dans [`crates/veka/examples/vk/`](crates/veka/examples/vk/)
+et [`apps/editor/editor.vk`](apps/editor/editor.vk) (Veka Editor est lui-même écrit en `.vk`).
+
+## Ce que contient Veka
+
+- **Colora** (couleurs, thèmes, modes de fusion), **Anima** (animations, timelines), **matériaux** (verre, Abstract Waves) :
+  [`Docs/VEKA_MATERIALS.md`](Docs/VEKA_MATERIALS.md).
+- **Veka Editor** et les projets `.veka` : [`Docs/VEKA_EDITEUR.md`](Docs/VEKA_EDITEUR.md).
+- **Plugins** et **add-ons** : [`Docs/PLUGINS.md`](Docs/PLUGINS.md), [`Docs/ADDONS.md`](Docs/ADDONS.md).
+- **Mode hôte** (Veka dans un jeu ou un moteur existant, ex. SFML) : [`Docs/HOST_MODE.md`](Docs/HOST_MODE.md).
+- **Serveur MCP** pour les agents : [`crates/veka-mcp`](crates/veka-mcp/README.md).
+- Versions et mises à jour : [`Docs/VERSIONING.md`](Docs/VERSIONING.md), [`Docs/VEKA_UPDATES.md`](Docs/VEKA_UPDATES.md),
+  [`Docs/VEKA_INSTALLER.md`](Docs/VEKA_INSTALLER.md).
+
 ## Prérequis
 
 - Rust : la version est fixée par `rust-toolchain.toml` (rustup l’installe tout seul).
@@ -82,10 +100,27 @@ build/c/compteur                 # Windows : build\c\Debug\compteur.exe
 | Crate | Rôle |
 |---|---|
 | `veka` | façade : `use veka::prelude::*` |
-| `veka-foundation`, `veka-graphics`, `veka-text`, `veka-ui` | le cœur, sans aucun appel au système (compile pour WebAssembly) |
+| `veka-foundation`, `veka-graphics`, `veka-text`, `veka-ui`, `veka-colora`, `veka-anima`, `veka-lang` | le cœur, sans aucun appel au système (compile pour WebAssembly) |
 | `veka-render`, `veka-render-wgpu` | rendu GPU (DirectX 12, Metal) |
-| `veka-platform`, `veka-platform-windows`, `veka-platform-macos` | fenêtres natives (Win32, AppKit) |
-| `veka-app` | l’hôte : plateforme → vue → rendu |
-| `veka-ffi` | l’interface C (`veka.dll`, `libveka.dylib`, `veka.h`) |
+| `veka-platform`, `veka-platform-windows`, `veka-platform-macos`, `veka-system` | fenêtres natives (Win32, AppKit) et réglages du système |
+| `veka-app`, `veka-run` | l'hôte : plateforme → vue → rendu ; lancement des `.vk` |
+| `veka-ffi`, `veka-plugin` | l'interface C (`veka.h`) et l'interface des plugins (`veka_plugin.h`) |
+| `veka-project`, `veka-editor`, `veka-tooling`, `veka-mcp` | projets `.veka`, Veka Editor, outils, serveur MCP |
 
-Tâches du dépôt : `cargo xtask check-core` (cœur sans OS) et `cargo xtask header` (régénère `veka.h`).
+Tâches du dépôt (`cargo xtask …`) : `check-core` (cœur sans OS), `header` (régénère `veka.h`), `bump`, `package`, `site`.
+
+## Contribuer
+
+Branches `type/sujet` (`feature/…`, `fix/…`, `chore/…`), commits et PR en anglais. Chaque PR suit
+[`Docs/VERSIONING.md`](Docs/VERSIONING.md) et ajoute une entrée au CHANGELOG (la plus récente en premier).
+
+## Feuille de route
+
+- Liaisons C++, C#, Unreal et Unity sur `veka.h`.
+- Langage `.vk` : tout faire sans autre langage (maths, hasard, temps…).
+- Interface multilingue (Veka et l'éditeur), licence de Veka, `OFL.txt` de la police.
+- Essais sur le Mac : mode clair / sombre en direct, vibrancy, étape 2 (transparence, plein écran).
+- Texte et teinte en dégradé, images comme remplissage, chiffres qui défilent, morphing de formes.
+- Verre : clics sur la forme fusionnée, plus de 8 formes par groupe, calques à la taille du groupe.
+- Performances : un seul GPU partagé entre les fenêtres, mesure du coût GPU, rechargement par événements système.
+- Accessibilité : dites ce dont votre projet a besoin en ouvrant une issue.

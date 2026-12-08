@@ -2,6 +2,10 @@
 
 Le plus récent en premier.
 
+## Repository cleanup (no version change)
+- Removed the design documents of finished steps (2 to 11, 13, 14) and the step 1 plan, and `Docs/TODO.md`; the open
+  items now live in the README roadmap. README rewritten for 0.8.0. Fixed broken links to removed files.
+
 ## 0.8.0: Grid, theme by states, draggable number fields and the 8th KrampusEngine audit (step 14, PR 4)
 - `LazyVGrid` with fixed, flexible and adaptive columns (`GridItem`), built lazily like a `LazyVStack`;
   `.vk` `LazyVGrid(adaptive: 80) { … }`, C `veka_lazy_vgrid`.

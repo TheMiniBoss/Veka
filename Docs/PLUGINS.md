@@ -2,7 +2,7 @@
 
 A plugin is native code that extends Veka: a dynamic library per platform (`.dll`, `.dylib`, `.so`) with a
 `plugin.vk` manifest. Version 1 of the interface lets a plugin add **`.vk` functions**; native views come next
-(PR 4 of `conception/VEKA_PLUGINS.md`), then languages, renderers and editor extensions (v2).
+(PR 4 of the plugin plan), then languages, renderers and editor extensions (v2).
 
 An add-on never contains native code: an add-on that needs some depends on a plugin (`Docs/ADDONS.md`).
 
