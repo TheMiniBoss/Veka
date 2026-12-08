@@ -2,7 +2,7 @@
 
 Status: **approved** (all recommended choices). Three PRs: (1) Canvas and Path, (2) gestures, (3) drag and drop
 and tooltips, with the `editeur_courbes` example. All three done (version 0.3.0). The gaps found while using
-them are filled in section 4 (version 0.3.2).
+them are filled in section 4 (version 0.4.1).
 
 Choices: lyon tessellation for paths, a small `Chart` on top of a Canvas (section 4), external drag and drop
 (files and text, both ways), a C API with callbacks and a context.
@@ -190,7 +190,7 @@ dragged on the canvas, a palette point dragged onto the grid, zoom with the whee
 reordered in a list, tooltips, and text or files dropped from other apps.
 
 
-## 4. Gaps filled (0.3.2)
+## 4. Gaps filled (0.4.1)
 
 ```swift
 Rectangle()

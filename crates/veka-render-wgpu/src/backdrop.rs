@@ -86,14 +86,19 @@ pub(crate) struct WavesInstance {
     pub cc: [f32; 4],
     /// Pointer (pt), pressure, window width (pt).
     pub f1: [f32; 4],
-    /// Pulse origin (pt), pulse age (s).
+    /// Pulse origin (pt), pulse age (s), interactive.
     pub f2: [f32; 4],
+    /// Focus: from, to, since (field time), focus mode.
+    pub f3: [f32; 4],
+    /// Previous pulse origin (pt), field time.
+    pub f4: [f32; 4],
 }
 
-const WAVES_ATTRS: [wgpu::VertexAttribute; 13] = wgpu::vertex_attr_array![
+const WAVES_ATTRS: [wgpu::VertexAttribute; 15] = wgpu::vertex_attr_array![
     0 => Float32x4, 1 => Float32x4, 2 => Float32x4, 3 => Float32x4,
     4 => Float32x4, 5 => Float32x4, 6 => Float32x4, 7 => Float32x4,
-    8 => Float32x4, 9 => Float32x4, 10 => Float32x4, 11 => Float32x4, 12 => Float32x4
+    8 => Float32x4, 9 => Float32x4, 10 => Float32x4, 11 => Float32x4, 12 => Float32x4,
+    13 => Float32x4, 14 => Float32x4
 ];
 
 /// Une forme d'un verre, lue par le shader dans un tampon de stockage.

@@ -3,10 +3,13 @@
 //! A material reads what is drawn behind the view and transforms it with its own shader. The list of
 //! materials is closed ([`Material`]); each one shares capture, shapes, fusion and groups with the glass.
 
+use std::cell::Cell;
 use veka_colora::{Paint, Token};
 use veka_foundation::{Color, ColorScheme, Rect};
+
 use veka_graphics::{
-    AbstractWavesMaterial, BackdropEffect, DrawCommand, MAX_GLASS_SHAPES, MaterialEffect, MaterialKind, Shape,
+    AbstractWavesMaterial, BackdropEffect, ChromaFocus, DrawCommand, MAX_GLASS_SHAPES, MaterialEffect,
+    MaterialKind, Shape,
 };
 
 use crate::element::Element;
@@ -35,12 +38,16 @@ impl Material {
         }
     }
 
-    /// The renderer's settings, colors resolved in `env`.
-    fn effect(&self, env: &Environment) -> MaterialEffect {
+    /// The renderer's settings, colors resolved in `env`; `focus`: the focus color's easing.
+    fn effect(&self, env: &Environment, focus: Option<ChromaFocus>) -> MaterialEffect {
         let low = env.backdrop_quality == BackdropQuality::Low;
         match self {
             Material::AbstractWaves(w) => {
-                let mut e = MaterialEffect::new(MaterialKind::AbstractWaves(w.settings(env)));
+                let mut m = w.settings(env);
+                if w.chroma == Chroma::Focus {
+                    m.focus = focus;
+                }
+                let mut e = MaterialEffect::new(MaterialKind::AbstractWaves(m));
                 e.low_quality = low;
                 e
             }
@@ -51,7 +58,7 @@ impl Material {
     fn fallback(&self, env: &Environment) -> Color {
         let base = env.resolve(&Paint::from(Token::WindowBackground)).average();
         match self {
-            Material::AbstractWaves(_) => base.mix(AbstractWavesMaterial::ORIGINAL[1], 0.12),
+            Material::AbstractWaves(w) => base.mix(w.resolve_spectrum(env)[1], 0.12),
         }
     }
 
@@ -107,6 +114,108 @@ impl From<AbstractWaves> for Material {
     }
 }
 
+/// When an Abstract Waves surface takes the colors of its spectrum.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Chroma {
+    /// Always colored.
+    #[default]
+    Always,
+    /// Neutral at rest; colored while the surface or a child has the keyboard focus, or after a press
+    /// inside it. The color eases in and out.
+    Focus,
+    /// Always neutral: waves, refraction and light stay.
+    Monochrome,
+}
+
+impl Chroma {
+    pub const NAMES: [&'static str; 3] = ["always", "focus", "monochrome"];
+
+    pub fn from_name(name: &str) -> Option<Chroma> {
+        Some(match name {
+            "always" => Chroma::Always,
+            "focus" => Chroma::Focus,
+            "monochrome" => Chroma::Monochrome,
+            _ => return None,
+        })
+    }
+}
+
+/// The palettes of the prototype.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WavesPalette {
+    Original,
+    Amethyst,
+    Ocean,
+    Aurora,
+    Sunset,
+    Silver,
+}
+
+impl WavesPalette {
+    pub const NAMES: [&'static str; 6] = ["original", "amethyst", "ocean", "aurora", "sunset", "silver"];
+
+    pub fn from_name(name: &str) -> Option<WavesPalette> {
+        Some(match name {
+            "original" => WavesPalette::Original,
+            "amethyst" => WavesPalette::Amethyst,
+            "ocean" => WavesPalette::Ocean,
+            "aurora" => WavesPalette::Aurora,
+            "sunset" => WavesPalette::Sunset,
+            "silver" => WavesPalette::Silver,
+            _ => return None,
+        })
+    }
+
+    pub fn colors(self) -> [Color; 3] {
+        let hex = match self {
+            WavesPalette::Original => [0xff3276, 0xb34bdd, 0x526dff],
+            WavesPalette::Amethyst => [0xe4b7ff, 0xa88af4, 0x6673ff],
+            WavesPalette::Ocean => [0x2dded1, 0x30a6fa, 0x756bff],
+            WavesPalette::Aurora => [0xb8ee68, 0x32dcb3, 0x3399ff],
+            WavesPalette::Sunset => [0xffc46d, 0xf87972, 0xd34bd6],
+            WavesPalette::Silver => [0xe2e2e8, 0xaaaab8, 0x858598],
+        };
+        hex.map(Color::hex)
+    }
+}
+
+/// The three colors of a spectrum around `accent`: the historical palette's spread (lightness, chroma and
+/// hue offsets in OkLch, measured around its middle color), moved onto the accent. The original accent
+/// (#B34BDD) gives the original palette back.
+pub fn spectrum_from_accent(accent: Color) -> [Color; 3] {
+    use veka_colora::{ColorSpace, from_space, to_space};
+    let accent = Color { a: 1.0, ..accent };
+    let o = WavesPalette::Original
+        .colors()
+        .map(|c| to_space(c, ColorSpace::OkLch));
+    let a = to_space(accent, ColorSpace::OkLch);
+    let around = |k: usize| {
+        let l = (a[0] + o[k][0] - o[1][0]).clamp(0.0, 1.0);
+        let c = a[1] * o[k][1] / o[1][1].max(1e-4);
+        let h = (a[2] + o[k][2] - o[1][2]).rem_euclid(360.0);
+        let c = from_space([l, c, h, 1.0], ColorSpace::OkLch);
+        Color {
+            r: c.r.clamp(0.0, 1.0),
+            g: c.g.clamp(0.0, 1.0),
+            b: c.b.clamp(0.0, 1.0),
+            a: 1.0,
+        }
+    };
+    [around(0), accent, around(2)]
+}
+
+/// The start, middle and end of a resolved gradient paint.
+fn gradient_colors(p: &Paint) -> Option<[Color; 3]> {
+    let g = match p {
+        Paint::Linear(g) => &g.gradient,
+        Paint::Radial(g) => &g.gradient,
+        Paint::Elliptical(g) => &g.gradient,
+        Paint::Angular(g) => &g.gradient,
+        _ => return None,
+    };
+    Some([g.sample(0.0), g.sample(0.5), g.sample(1.0)].map(|c| Color { a: 1.0, ..c }))
+}
+
 /// Abstract Waves: a translucent matter whose continuous wave field bends, colors and lights what is
 /// behind it. The field is shared by the whole window: waves flow from one surface to the next.
 #[derive(Clone, Debug, PartialEq)]
@@ -133,6 +242,15 @@ pub struct AbstractWaves {
     pub opacity: f32,
     /// Shape (otherwise a rounded rectangle of 16 points).
     pub shape: Option<Shape>,
+    /// The spectrum: a gradient (sampled at its start, middle and end), or one color around which the
+    /// three are built. Wins over `palette`.
+    pub spectrum: Option<Paint>,
+    /// One of the prototype's palettes. Neither this nor `spectrum`: built around the app's accent.
+    pub palette: Option<WavesPalette>,
+    /// When the surface takes its colors.
+    pub chroma: Chroma,
+    /// Presses dent the field and send pulses through the surface.
+    pub interactive: bool,
 }
 
 impl Default for AbstractWaves {
@@ -150,6 +268,10 @@ impl Default for AbstractWaves {
             blur: m.blur,
             opacity: 1.0,
             shape: None,
+            spectrum: None,
+            palette: None,
+            chroma: Chroma::Always,
+            interactive: true,
         }
     }
 }
@@ -185,6 +307,41 @@ impl AbstractWaves {
         }
     }
 
+    /// A gradient (or one color) for the spectrum.
+    pub fn spectrum(self, spectrum: impl Into<Paint>) -> Self {
+        Self {
+            spectrum: Some(spectrum.into()),
+            ..self
+        }
+    }
+
+    pub fn palette(self, palette: WavesPalette) -> Self {
+        Self {
+            palette: Some(palette),
+            ..self
+        }
+    }
+
+    pub fn chroma(self, chroma: Chroma) -> Self {
+        Self { chroma, ..self }
+    }
+
+    pub fn interactive(self, interactive: bool) -> Self {
+        Self { interactive, ..self }
+    }
+
+    /// The three colors, resolved in `env`.
+    pub fn resolve_spectrum(&self, env: &Environment) -> [Color; 3] {
+        if let Some(p) = &self.spectrum {
+            let p = env.resolve(p);
+            return gradient_colors(&p).unwrap_or_else(|| spectrum_from_accent(p.average()));
+        }
+        match self.palette {
+            Some(p) => p.colors(),
+            None => spectrum_from_accent(env.resolve(&env.accent).average()),
+        }
+    }
+
     fn settings(&self, env: &Environment) -> AbstractWavesMaterial {
         AbstractWavesMaterial {
             amplitude: self.amplitude.max(0.0),
@@ -201,9 +358,48 @@ impl AbstractWaves {
             } else {
                 0.0
             },
+            spectrum: self.resolve_spectrum(env),
+            chroma: if self.chroma == Chroma::Always { 1.0 } else { 0.0 },
+            interactive: self.interactive,
             ..AbstractWavesMaterial::default()
         }
     }
+}
+
+/// Remembers the keyboard focus of a surface, so the renderer can ease its color in and out.
+#[derive(Default)]
+struct FocusMemo {
+    focused: Cell<Option<bool>>,
+    from: Cell<f32>,
+    since: Cell<f32>,
+}
+
+/// The focus easing of the surface painted by `cx` (its own focus or a child's).
+fn focus_easing(cx: &mut PaintCx<'_>) -> ChromaFocus {
+    let focused = cx.contains_focus();
+    let time = cx.list().waves.time;
+    let memo = cx.state::<FocusMemo>();
+    let to = if focused { 1.0 } else { 0.0 };
+    match memo.focused.get() {
+        None => {
+            memo.from.set(to);
+            memo.since.set(-100.0);
+        }
+        Some(was) if was != focused => {
+            // From where the easing is now.
+            let prev = if was { 1.0 } else { 0.0 };
+            let k = 1.0 - (-8.0 * (time - memo.since.get()).max(0.0)).exp();
+            memo.from.set(memo.from.get() + (prev - memo.from.get()) * k);
+            memo.since.set(time);
+        }
+        _ => {}
+    }
+    memo.focused.set(Some(focused));
+    let (from, since) = (memo.from.get(), memo.since.get());
+    // e^(−8t) is below 1/255 after 0.7 s.
+    let list = cx.list();
+    list.waves.settling_until = list.waves.settling_until.max(since + 0.7);
+    ChromaFocus { from, to, since }
 }
 
 fn no_transparency(env: &Environment) -> bool {
@@ -251,7 +447,9 @@ impl Primitive for MaterialPrim {
             cx.list().fill(shape, rect, fill);
         } else if alpha > 0.0 {
             let animates = self.material.animates(env);
-            let effect = self.material.effect(env);
+            let env = env.clone();
+            let focus = focus_easing(cx);
+            let effect = self.material.effect(&env, Some(focus));
             push_with_opacity(
                 cx,
                 alpha,
@@ -264,6 +462,10 @@ impl Primitive for MaterialPrim {
             cx.list().waves.animated |= animates;
         }
         cx.paint_children();
+    }
+
+    fn create_state(&self) -> Box<dyn std::any::Any> {
+        Box::<FocusMemo>::default()
     }
 
     fn animatable(&self, _env: &Environment) -> Option<veka_anima::AnimatableData> {
@@ -300,6 +502,10 @@ impl Primitive for MaterialGroup {
         changed
     }
 
+    fn create_state(&self) -> Box<dyn std::any::Any> {
+        Box::<FocusMemo>::default()
+    }
+
     fn paint(&self, cx: &mut PaintCx<'_>, _rect: Rect) {
         let start = cx.list().commands.len();
         cx.paint_children();
@@ -308,7 +514,9 @@ impl Primitive for MaterialGroup {
         let flat = no_transparency(env);
         let fill = self.material.fallback(env).opacity(alpha);
         let animates = self.material.animates(env);
-        let mut effect = self.material.effect(env);
+        let env = env.clone();
+        let focus = focus_easing(cx);
+        let mut effect = self.material.effect(&env, Some(focus));
         let shapes = super::effects::collect_members(cx.list(), start);
         if shapes.is_empty() {
             return;
@@ -395,5 +603,80 @@ impl Element {
             smoothness,
             material: material.into(),
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn close(a: Color, b: Color) -> bool {
+        (a.r - b.r).abs() < 0.01 && (a.g - b.g).abs() < 0.01 && (a.b - b.b).abs() < 0.01
+    }
+
+    #[test]
+    fn the_original_accent_gives_the_original_palette_back() {
+        let s = spectrum_from_accent(Color::hex(0xb34bdd));
+        let o = WavesPalette::Original.colors();
+        for k in 0..3 {
+            assert!(close(s[k], o[k]), "{k}: {:?} {:?}", s[k], o[k]);
+        }
+    }
+
+    #[test]
+    fn the_default_spectrum_follows_the_accent() {
+        let env = Environment {
+            accent: Paint::Solid(Color::hex(0x30a6fa)),
+            ..Default::default()
+        };
+        let s = Material::abstract_waves().settings(&env);
+        assert!(close(s.spectrum[1], Color::hex(0x30a6fa)));
+        // The spread keeps the original's direction: a warmer and a cooler neighbour.
+        assert_ne!(s.spectrum[0], s.spectrum[2]);
+        assert_eq!(s.chroma, 1.0);
+    }
+
+    #[test]
+    fn palette_spectrum_and_chroma_settings() {
+        let env = Environment::default();
+        let p = Material::abstract_waves()
+            .palette(WavesPalette::Ocean)
+            .settings(&env);
+        assert_eq!(p.spectrum, WavesPalette::Ocean.colors());
+        let g = veka_colora::LinearGradient::new([Color::hex(0xff0000), Color::hex(0x0000ff)]);
+        let s = Material::abstract_waves().spectrum(g).settings(&env);
+        assert!(close(s.spectrum[0], Color::hex(0xff0000)));
+        assert!(close(s.spectrum[2], Color::hex(0x0000ff)));
+        let m = Material::abstract_waves()
+            .chroma(Chroma::Monochrome)
+            .settings(&env);
+        assert_eq!(m.chroma, 0.0);
+        let f = Material::AbstractWaves(Material::abstract_waves().chroma(Chroma::Focus));
+        let focus = ChromaFocus {
+            from: 0.0,
+            to: 1.0,
+            since: 2.0,
+        };
+        let e = f.effect(&env, Some(focus));
+        let MaterialKind::AbstractWaves(w) = &e.kind else {
+            unreachable!()
+        };
+        assert_eq!(w.chroma, 0.0);
+        assert_eq!(w.focus, Some(focus));
+        let a = Material::AbstractWaves(Material::abstract_waves()).effect(&env, Some(focus));
+        let MaterialKind::AbstractWaves(w) = &a.kind else {
+            unreachable!()
+        };
+        assert_eq!(w.focus, None, "always colored: no focus easing");
+    }
+
+    #[test]
+    fn names_round_trip() {
+        for n in WavesPalette::NAMES {
+            assert!(WavesPalette::from_name(n).is_some(), "{n}");
+        }
+        for n in Chroma::NAMES {
+            assert!(Chroma::from_name(n).is_some(), "{n}");
+        }
     }
 }

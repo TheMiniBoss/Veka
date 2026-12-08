@@ -331,6 +331,99 @@ fn is_recognizable_on_a_uniform_background() {
     }
 }
 
+/// Mean chromatic spread (|r − g| + |b − g|) inside a 200 × 80 surface at (20, 20).
+fn colorfulness(img: &[u8], w: u32) -> f32 {
+    let mut sum = 0;
+    let mut n = 0;
+    for y in (25..95).step_by(3) {
+        for x in (25..215).step_by(3) {
+            let c = px(img, w, x, y);
+            sum += (c[0] as i32 - c[1] as i32).abs() + (c[2] as i32 - c[1] as i32).abs();
+            n += 1;
+        }
+    }
+    sum as f32 / n as f32
+}
+
+#[test]
+fn takes_its_color_with_focus_or_a_press() {
+    // `chroma: .focus`: neutral at rest, colored once focused (eased) or while pressed.
+    let Some(gpu) = gpu() else { return };
+    let (w, h) = (240, 120);
+    let render = |material: AbstractWavesMaterial, field: veka_graphics::WaveField| {
+        let mut l = DrawList::new();
+        l.fill(
+            Shape::Rectangle,
+            Rect::new(0.0, 0.0, w as f32, h as f32),
+            Color::rgb(0.094, 0.098, 0.118),
+        );
+        l.backdrop(
+            Shape::RoundedRectangle(CornerRadii::all(24.0)),
+            Rect::new(20.0, 20.0, 200.0, 80.0),
+            BackdropEffect::Material(Box::new(MaterialEffect::new(MaterialKind::AbstractWaves(
+                material,
+            )))),
+        );
+        l.waves = field;
+        colorfulness(&render_to_rgba_with_stats(&gpu, &l, frame(w, h)).0, w)
+    };
+    let focus = |from, to, since| AbstractWavesMaterial {
+        chroma: 0.0,
+        focus: Some(veka_graphics::ChromaFocus { from, to, since }),
+        ..AbstractWavesMaterial::default()
+    };
+    let at = |time| veka_graphics::WaveField {
+        time,
+        ..Default::default()
+    };
+    let always = render(AbstractWavesMaterial::default(), at(5.0));
+    let rest = render(focus(0.0, 0.0, -100.0), at(5.0));
+    let monochrome = render(
+        AbstractWavesMaterial {
+            chroma: 0.0,
+            ..AbstractWavesMaterial::default()
+        },
+        at(5.0),
+    );
+    assert!(always > rest * 2.0 + 2.0, "always {always} rest {rest}");
+    assert!(
+        (rest - monochrome).abs() < 0.5,
+        "rest {rest} monochrome {monochrome}"
+    );
+    // Focused at t = 5: halfway after ~0.09 s, colored after 1 s.
+    let early = render(focus(0.0, 1.0, 5.0), at(5.02));
+    let late = render(focus(0.0, 1.0, 5.0), at(6.0));
+    assert!(
+        early < late - 1.0 && late > always * 0.9,
+        "{early} {late} {always}"
+    );
+    // A press inside the surface colors it; one outside does not.
+    let pressed = |origin| veka_graphics::WaveField {
+        time: 6.0,
+        pulse_origin: origin,
+        pulse_age: 1.0,
+        ..Default::default()
+    };
+    let inside = render(
+        focus(0.0, 0.0, -100.0),
+        pressed(veka_foundation::Point::new(120.0, 60.0)),
+    );
+    let outside = render(
+        focus(0.0, 0.0, -100.0),
+        pressed(veka_foundation::Point::new(5.0, 5.0)),
+    );
+    assert!(inside > outside + 2.0, "inside {inside} outside {outside}");
+    // `interactive: false` ignores the press.
+    let still = render(
+        AbstractWavesMaterial {
+            interactive: false,
+            ..focus(0.0, 0.0, -100.0)
+        },
+        pressed(veka_foundation::Point::new(120.0, 60.0)),
+    );
+    assert!((still - outside).abs() < 1.0, "still {still} outside {outside}");
+}
+
 #[test]
 fn refracts_text_and_shapes() {
     // Stripes behind a surface: they are bent by the relief, not just blurred or tinted.
@@ -435,7 +528,7 @@ fn the_vk_demo_renders() {
     dump("demo", &img);
     assert_eq!(stats.effects, 3, "{stats:?}");
     // Open the panel: it grows, and its slider's track and thumb are drawn over the matter.
-    let p = Point::new(330.0, 491.0);
+    let p = Point::new(420.0, 491.0);
     s.handle(veka::ui::InputEvent::PointerDown {
         position: p,
         button: veka::ui::PointerButton::Primary,

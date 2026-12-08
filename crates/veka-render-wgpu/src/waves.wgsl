@@ -24,7 +24,9 @@ struct WavesIn {
     @location(9) cb: vec4f,
     @location(10) cc: vec4f,
     @location(11) f1: vec4f,      // pointer (pt), pressure, window width (pt)
-    @location(12) f2: vec4f,      // pulse origin (pt), pulse age (s)
+    @location(12) f2: vec4f,      // pulse origin (pt), pulse age (s), interactive
+    @location(13) f3: vec4f,      // focus: from, to, since (field time), focus mode
+    @location(14) f4: vec4f,      // previous pulse origin (pt), field time
 };
 
 struct WavesOut {
@@ -42,6 +44,8 @@ struct WavesOut {
     @location(10) @interpolate(flat) cc: vec4f,
     @location(11) @interpolate(flat) f1: vec4f,
     @location(12) @interpolate(flat) f2: vec4f,
+    @location(13) @interpolate(flat) f3: vec4f,
+    @location(14) @interpolate(flat) f4: vec4f,
 };
 
 @vertex
@@ -70,6 +74,8 @@ fn waves_vs(@builtin(vertex_index) vi: u32, i: WavesIn) -> WavesOut {
     o.cc = i.cc;
     o.f1 = i.f1;
     o.f2 = i.f2;
+    o.f3 = i.f3;
+    o.f4 = i.f4;
     return o;
 }
 
@@ -175,6 +181,11 @@ fn waves_fs(i: WavesOut) -> @location(0) vec4f {
     s_pressure = i.f1.z;
     s_pulse_origin = i.f2.xy;
     s_pulse_age = i.f2.z;
+    if (i.f2.w < 0.5) {
+        // Not interactive: no dent, no pulse.
+        s_pressure = 0.0;
+        s_pulse_age = 10.0;
+    }
 
     let p = i.pos.xy / s_scale;
     let d = -w_field(p);
@@ -183,7 +194,20 @@ fn waves_fs(i: WavesOut) -> @location(0) vec4f {
     if (mask <= 0.0) {
         discard;
     }
-    let chroma = i.m2.z;
+    var chroma = i.m2.z;
+    if (i.f3.w > 0.5) {
+        // Chromatic focus: keyboard focus, or (interactive) the last press landed inside this surface. Both ease in and
+        // out with the prototype's constant.
+        let time = i.f4.z;
+        let kf = mix(i.f3.x, i.f3.y, 1.0 - exp(-8.0 * max(time - i.f3.z, 0.0)));
+        var kp = 0.0;
+        if (i.f2.w > 0.5) {
+            let was = select(0.0, 1.0, w_field(i.f4.xy) < 0.0);
+            let now = select(0.0, 1.0, w_field(i.f2.xy) < 0.0);
+            kp = mix(was, now, 1.0 - exp(-8.0 * max(i.f2.z, 0.0)));
+        }
+        chroma = max(chroma, max(kf, kp));
+    }
     let lens = i.m2.w;
     let highlight = i.m3.x;
     let light_mode = i.m3.z;

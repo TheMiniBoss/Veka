@@ -90,8 +90,12 @@ pub struct AbstractWavesMaterial {
     pub highlight: f32,
     /// The three colors of the spectrum (already resolved by Colora).
     pub spectrum: [Color; 3],
-    /// How colored the surface is: 0 neutral, 1 full spectrum (animated by the UI on focus).
+    /// How colored the surface is at rest: 0 neutral, 1 full spectrum.
     pub chroma: f32,
+    /// Color that comes with focus ([`ChromaFocus`]); `None`: only `chroma`.
+    pub focus: Option<ChromaFocus>,
+    /// Presses dent the field and send pulses through this surface.
+    pub interactive: bool,
     /// Magnifying lens (the slider thumb of the prototype), from 0 to 1.
     pub magnification: f32,
     /// Slight blur of what is seen through, in points (0 in the prototype).
@@ -136,12 +140,25 @@ impl Default for AbstractWavesMaterial {
             highlight: 1.0,
             spectrum: Self::ORIGINAL,
             chroma: 1.0,
+            focus: None,
+            interactive: true,
             magnification: 0.0,
             blur: 0.0,
             strain: 0.0,
             light: 0.0,
         }
     }
+}
+
+/// Color that comes with focus: the surface takes the spectrum while it (or a child) has the keyboard
+/// focus, or after a press inside it, and goes back to `chroma` otherwise. The renderer eases between the
+/// two with the prototype's constant (1 − e^(−8t)).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ChromaFocus {
+    /// Keyboard focus: value before the last change, value after it, and when it changed (field time).
+    pub from: f32,
+    pub to: f32,
+    pub since: f32,
 }
 
 /// The wave field shared by every Abstract Waves surface of a window, in window points.
@@ -155,8 +172,12 @@ pub struct WaveField {
     pub pulse_origin: Point,
     /// Age of the last pulse, in seconds (large: no pulse).
     pub pulse_age: f32,
+    /// Origin of the pulse before it: a surface that held it fades out its focus color.
+    pub previous_origin: Point,
     /// A surface of the list animates the field: the host must draw new frames.
     pub animated: bool,
+    /// Field time until which a focus color is still easing: the host draws frames until then.
+    pub settling_until: f32,
 }
 
 impl Default for WaveField {
@@ -164,9 +185,11 @@ impl Default for WaveField {
         Self {
             time: 0.0,
             pressure: 0.0,
-            pulse_origin: Point::ZERO,
+            pulse_origin: Point::new(-1e5, -1e5),
             pulse_age: 10.0,
+            previous_origin: Point::new(-1e5, -1e5),
             animated: false,
+            settling_until: 0.0,
         }
     }
 }

@@ -1438,8 +1438,13 @@ impl Painter {
                                     field.pulse_origin.x,
                                     field.pulse_origin.y,
                                     field.pulse_age.max(0.0),
-                                    0.0,
+                                    if w.interactive { 1.0 } else { 0.0 },
                                 ],
+                                f3: match w.focus {
+                                    Some(f) => [f.from, f.to, f.since, 1.0],
+                                    None => [0.0; 4],
+                                },
+                                f4: [field.previous_origin.x, field.previous_origin.y, field.time, 0.0],
                             });
                             self.waves_capture.push(c);
                             (Kind::Waves, self.waves.len() as u32 - 1)
