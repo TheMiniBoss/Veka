@@ -744,6 +744,7 @@ impl Platform for WindowsPlatform {
 const WHEEL_DELTA: f32 = 120.0;
 /// `MK_SHIFT` dans le `wParam` de `WM_MOUSEWHEEL`.
 const MK_SHIFT_BIT: usize = 0x0004;
+const MK_CONTROL_BIT: usize = 0x0008;
 /// Une ligne, en points, pour la molette.
 const LINE: f32 = 20.0;
 
@@ -1021,6 +1022,16 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
             WM_MOUSEWHEEL | WM_MOUSEHWHEEL => {
                 let raw = ((wparam.0 >> 16) & 0xffff) as u16 as i16;
                 let amount = raw as f32 / WHEEL_DELTA;
+                // ⌃ + wheel, and a precision touchpad's pinch (sent as ⌃ + wheel): a pinch, 10 % per notch.
+                let pinch = msg == WM_MOUSEWHEEL && (wparam.0 & MK_CONTROL_BIT) != 0;
+                if pinch {
+                    push(PlatformEvent::Magnify {
+                        window,
+                        position: client_point(hwnd, lparam, scale),
+                        delta: amount * 0.1,
+                        phase: ScrollPhase::Wheel,
+                    });
+                }
                 let horizontal = msg == WM_MOUSEHWHEEL || (wparam.0 & MK_SHIFT_BIT) != 0;
                 // Un cran vaut 120 : moins, c'est un pavé tactile de précision (ou une molette fine).
                 let notch = raw % 120 == 0;
@@ -1031,16 +1042,18 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
                 } else {
                     Vector::new(0.0, -amount * wheel_lines() * LINE)
                 };
-                push(PlatformEvent::Scroll {
-                    window,
-                    position: client_point(hwnd, lparam, scale),
-                    delta,
-                    phase: if notch {
-                        ScrollPhase::Wheel
-                    } else {
-                        ScrollPhase::Changed
-                    },
-                });
+                if !pinch {
+                    push(PlatformEvent::Scroll {
+                        window,
+                        position: client_point(hwnd, lparam, scale),
+                        delta,
+                        phase: if notch {
+                            ScrollPhase::Wheel
+                        } else {
+                            ScrollPhase::Changed
+                        },
+                    });
+                }
             }
             WM_KEYDOWN | WM_KEYUP | WM_SYSKEYDOWN | WM_SYSKEYUP => {
                 if let Some(key) = key_of(VIRTUAL_KEY(wparam.0 as u16)) {

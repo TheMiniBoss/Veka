@@ -9,6 +9,7 @@ mod code;
 mod color_picker;
 mod controls;
 mod effects;
+mod gestures;
 mod host;
 mod image;
 mod indent;
@@ -40,6 +41,11 @@ pub use controls::{
     StepperState, Toggle, TogglePrim, ToggleState, picker_element,
 };
 pub use effects::{BackdropBlur, CompositingGroup, Glass, GlassGroup, GlassPrim, LiquidDistortion};
+pub use gestures::{
+    ContentShapePrim, DragGesture, DragValue, GeometryChangePrim, Gesture, GesturePrim, GesturePriority,
+    GestureState, HoverPhase, HoverPrim, MagnifyGesture, MagnifyValue, NoHitTestingPrim, ScrollWheelPrim,
+    ScrollWheelValue, SpatialTapGesture, SpatialTapValue,
+};
 pub use host::{HostPassthroughPrim, ZoneHandler};
 pub use image::{ContentMode, Image, ImageFilter, ImagePrim};
 pub(crate) use keyboard::handled as key_handled;

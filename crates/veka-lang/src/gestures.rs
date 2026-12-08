@@ -1,0 +1,170 @@
+//! Gestures in `.vk`, as in SwiftUI:
+//!
+//! ```text
+//! Circle()
+//!     .gesture(DragGesture(minimumDistance: 0)
+//!         .onChanged { v in offset = v.translation }
+//!         .onEnded { v in offset = { width: 0, height: 0 } })
+//!     .onHover { inside in survol = inside }
+//! ```
+//!
+//! Values are records: a drag `{ location, startLocation, translation, velocity, predictedEndLocation,
+//! predictedEndTranslation, time }` (points `{ x, y }`, sizes `{ width, height }`), a tap `{ location, count }`, a
+//! pinch `{ magnification, startLocation }`, a hover `{ active, location }`, the wheel `{ location, delta,
+//! phase }`, a geometry `{ x, y, width, height }`.
+
+use std::rc::Rc;
+
+use veka_foundation::{Point, Rect, ScrollPhase, Vector};
+use veka_ui::views::{
+    DragGesture, DragValue, Gesture, HoverPhase, MagnifyGesture, MagnifyValue, ScrollWheelValue,
+    SpatialTapGesture, SpatialTapValue,
+};
+
+use crate::eval::Handler;
+use crate::value::Val;
+
+/// The names of the gestures.
+pub(crate) const GESTURES: &[&str] = &["DragGesture", "SpatialTapGesture", "MagnifyGesture"];
+
+/// The modifiers of gestures that take a closure with a value (outside the schema).
+pub(crate) const MODIFIERS: &[&str] = &[
+    "gesture",
+    "highPriorityGesture",
+    "simultaneousGesture",
+    "onHover",
+    "onContinuousHover",
+    "onScrollWheel",
+    "onGeometryChange",
+];
+
+type Args = [(Option<String>, Val)];
+
+fn labelled<'a>(args: &'a Args, name: &str) -> Option<&'a Val> {
+    args.iter()
+        .find(|(l, _)| l.as_deref() == Some(name))
+        .map(|(_, v)| v)
+}
+
+fn point(p: Point) -> Val {
+    Val::record([("x", Val::Float(p.x.into())), ("y", Val::Float(p.y.into()))])
+}
+
+fn size(v: Vector) -> Val {
+    Val::record([
+        ("width", Val::Float(v.x.into())),
+        ("height", Val::Float(v.y.into())),
+    ])
+}
+
+fn drag(v: DragValue) -> Val {
+    Val::record([
+        ("location", point(v.location)),
+        ("startLocation", point(v.start_location)),
+        ("translation", size(v.translation)),
+        ("velocity", size(v.velocity)),
+        ("predictedEndLocation", point(v.predicted_end_location)),
+        ("predictedEndTranslation", size(v.predicted_end_translation)),
+        ("time", Val::Float(v.time)),
+    ])
+}
+
+fn tap(v: SpatialTapValue) -> Val {
+    Val::record([
+        ("location", point(v.location)),
+        ("count", Val::Int(v.count.into())),
+    ])
+}
+
+fn magnify(v: MagnifyValue) -> Val {
+    Val::record([
+        ("magnification", Val::Float(v.magnification.into())),
+        ("startLocation", point(v.start_location)),
+    ])
+}
+
+pub(crate) fn hover(p: HoverPhase) -> Val {
+    Val::record([
+        ("active", Val::Bool(p.location().is_some())),
+        ("location", point(p.location().unwrap_or(Point::ZERO))),
+    ])
+}
+
+pub(crate) fn wheel(w: ScrollWheelValue) -> Val {
+    let phase = match w.phase {
+        ScrollPhase::Began => "began",
+        ScrollPhase::Changed => "changed",
+        ScrollPhase::Ended => "ended",
+        ScrollPhase::Wheel => "wheel",
+    };
+    Val::record([
+        ("location", point(w.location)),
+        (
+            "delta",
+            Val::record([
+                ("x", Val::Float(w.delta.x.into())),
+                ("y", Val::Float(w.delta.y.into())),
+            ]),
+        ),
+        ("phase", Val::Str(Rc::from(phase))),
+    ])
+}
+
+pub(crate) fn rect(r: Rect) -> Val {
+    Val::record([
+        ("x", Val::Float(r.x().into())),
+        ("y", Val::Float(r.y().into())),
+        ("width", Val::Float(r.width().into())),
+        ("height", Val::Float(r.height().into())),
+    ])
+}
+
+/// `DragGesture(minimumDistance: 0)`, `SpatialTapGesture(count: 2)`, `MagnifyGesture()`.
+pub(crate) fn gesture_value(name: &str, args: &Args) -> Result<Val, String> {
+    let number = |label: &str| -> Result<Option<f64>, String> {
+        match labelled(args, label).or_else(|| args.iter().find(|(l, _)| l.is_none()).map(|(_, v)| v)) {
+            None => Ok(None),
+            Some(v) => v
+                .as_f64()
+                .map(Some)
+                .ok_or_else(|| format!("`{name}({label}:)` : un nombre attendu")),
+        }
+    };
+    let g = match name {
+        "DragGesture" => {
+            let mut g = DragGesture::new();
+            if let Some(d) = number("minimumDistance")? {
+                g = g.minimum_distance(d as f32);
+            }
+            Gesture::Drag(g)
+        }
+        "SpatialTapGesture" => {
+            let mut g = SpatialTapGesture::new();
+            if let Some(n) = number("count")? {
+                g = g.count(n.round().max(1.0) as u32);
+            }
+            Gesture::SpatialTap(g)
+        }
+        _ => Gesture::Magnify(MagnifyGesture::new()),
+    };
+    Ok(Val::Gesture(Rc::new(g)))
+}
+
+/// `gesture.onChanged { v in … }`, `.onEnded { v in … }`.
+pub(crate) fn with_callback(g: &Gesture, name: &str, h: Handler) -> Result<Val, String> {
+    let g = match (g.clone(), name) {
+        (Gesture::Drag(d), "onChanged") => Gesture::Drag(d.on_changed(move |v| h(drag(v)))),
+        (Gesture::Drag(d), "onEnded") => Gesture::Drag(d.on_ended(move |v| h(drag(v)))),
+        (Gesture::SpatialTap(t), "onEnded") => Gesture::SpatialTap(t.on_ended(move |v| h(tap(v)))),
+        (Gesture::Magnify(m), "onChanged") => Gesture::Magnify(m.on_changed(move |v| h(magnify(v)))),
+        (Gesture::Magnify(m), "onEnded") => Gesture::Magnify(m.on_ended(move |v| h(magnify(v)))),
+        (g, _) => {
+            let possible = match g {
+                Gesture::SpatialTap(_) => "onEnded",
+                _ => "onChanged, onEnded",
+            };
+            return Err(format!("`{g:?}` n'a pas de `.{name}` ; possibles : {possible}"));
+        }
+    };
+    Ok(Val::Gesture(Rc::new(g)))
+}

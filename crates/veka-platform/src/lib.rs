@@ -276,6 +276,14 @@ pub enum PlatformEvent {
         delta: Vector,
         phase: ScrollPhase,
     },
+    /// A pinch on the trackpad (macOS), or ⌃ + wheel (Windows: a precision touchpad's pinch comes so).
+    /// `delta`: the change of scale (0.1: 10 % bigger).
+    Magnify {
+        window: WindowId,
+        position: Point,
+        delta: f32,
+        phase: ScrollPhase,
+    },
     /// Une touche appuyée ou relâchée (étape 9). `repeat` : répétition d'une touche tenue.
     Key {
         window: WindowId,

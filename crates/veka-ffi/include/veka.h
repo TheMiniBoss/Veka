@@ -278,6 +278,24 @@ typedef enum VekaWindowControl {
   VEKA_WINDOW_CONTROL_FULLSCREEN,
 } VekaWindowControl;
 
+// How a gesture shares the pointer with the others under it.
+typedef enum VekaGesturePriority {
+  // The innermost gesture that recognizes first wins (`.gesture`).
+  VEKA_GESTURE_PRIORITY_NORMAL,
+  // Asked before the gestures of the views inside (`.highPriorityGesture`).
+  VEKA_GESTURE_PRIORITY_HIGH,
+  // Recognized along with the others (`.simultaneousGesture`).
+  VEKA_GESTURE_PRIORITY_SIMULTANEOUS,
+} VekaGesturePriority;
+
+// The shape of a view's hit area.
+typedef enum VekaHitShape {
+  VEKA_HIT_SHAPE_RECTANGLE,
+  VEKA_HIT_SHAPE_CAPSULE,
+  VEKA_HIT_SHAPE_CIRCLE,
+  VEKA_HIT_SHAPE_ELLIPSE,
+} VekaHitShape;
+
 // The kinds of host events.
 typedef enum VekaHostEventKind {
   VEKA_HOST_EVENT_KIND_POINTER_MOVED,
@@ -299,6 +317,8 @@ typedef enum VekaHostEventKind {
   VEKA_HOST_EVENT_KIND_FOCUS_LOST,
   // The host window gained the focus.
   VEKA_HOST_EVENT_KIND_FOCUS_GAINED,
+  // A pinch: `x`, `y`, `dx` (the change of scale: 0.1 is 10 % bigger), `phase`.
+  VEKA_HOST_EVENT_KIND_MAGNIFY,
 } VekaHostEventKind;
 
 // The cursor Veka wants.
@@ -589,6 +609,65 @@ typedef struct VekaParam {
   const char *name;
   struct VekaValue value;
 } VekaParam;
+
+// A drag, given to `veka_drag_gesture`'s callbacks.
+typedef struct VekaDragValue {
+  float x;
+  float y;
+  float start_x;
+  float start_y;
+  float translation_x;
+  float translation_y;
+  // Points per second.
+  float velocity_x;
+  float velocity_y;
+  // Where the drag would stop if the view kept its velocity and slowed down.
+  float predicted_end_x;
+  float predicted_end_y;
+  // Seconds since the press.
+  double time;
+} VekaDragValue;
+
+// A drag moved or ended.
+typedef void (*VekaDragFn)(struct VekaContext *cx, const struct VekaDragValue *value, void *user);
+
+// A click (or double click…) at (`x`, `y`).
+typedef void (*VekaTapFn)(struct VekaContext *cx, float x, float y, uint32_t count, void *user);
+
+// A pinch: the scale since it started (1 at the start), and where it started.
+typedef void (*VekaMagnifyFn)(struct VekaContext *cx,
+                              float magnification,
+                              float x,
+                              float y,
+                              void *user);
+
+// The pointer entered (`inside` true) or left the view.
+typedef void (*VekaHoverFn)(struct VekaContext *cx, bool inside, void *user);
+
+// The pointer moved over the view (`active` true, at `x`, `y`) or left it (`active` false).
+typedef void (*VekaContinuousHoverFn)(struct VekaContext *cx,
+                                      bool active,
+                                      float x,
+                                      float y,
+                                      void *user);
+
+// The wheel over the view: `dx`, `dy` in points (positive `dy`: towards the bottom of the content);
+// `phase`: 0 wheel notch, 1 gesture began, 2 changed, 3 ended.
+typedef void (*VekaScrollWheelFn)(struct VekaContext *cx,
+                                  float x,
+                                  float y,
+                                  float dx,
+                                  float dy,
+                                  uint32_t phase,
+                                  void *user);
+
+// The view's rectangle in the window, when it appears and each time it changes.
+typedef void (*VekaGeometryFn)(struct VekaContext *cx,
+                               float x,
+                               float y,
+                               float width,
+                               float height,
+                               void *user);
 
 // An event of the host. Fill `kind` and the fields it names; the others are ignored.
 typedef struct VekaHostEvent {
@@ -1375,6 +1454,57 @@ struct VekaElement *veka_window_button(enum VekaWindowControl control);
 
 // Une barre de titre prête à l'emploi (titre et boutons placés comme sur le système).
 struct VekaElement *veka_title_bar(const char *title);
+
+// A drag on `element`: `changed` while it moves (once past `minimum_distance` points; 0 from the press),
+// `ended` at the release. Either may be NULL.
+struct VekaElement *veka_drag_gesture(struct VekaElement *element,
+                                      float minimum_distance,
+                                      VekaDragFn changed,
+                                      VekaDragFn ended,
+                                      enum VekaGesturePriority priority,
+                                      void *user);
+
+// `count` clicks in a row on `element` (2: a double click): `tapped(cx, x, y, count, user)`.
+struct VekaElement *veka_spatial_tap_gesture(struct VekaElement *element,
+                                             uint32_t count,
+                                             VekaTapFn tapped,
+                                             enum VekaGesturePriority priority,
+                                             void *user);
+
+// A pinch on `element` (trackpad; ⌃ + wheel on Windows): `changed` while the fingers move, `ended`
+// when they lift. Either may be NULL.
+struct VekaElement *veka_magnify_gesture(struct VekaElement *element,
+                                         VekaMagnifyFn changed,
+                                         VekaMagnifyFn ended,
+                                         void *user);
+
+// `hover(cx, true, user)` when the pointer enters `element`, `hover(cx, false, user)` when it leaves.
+struct VekaElement *veka_on_hover(struct VekaElement *element,
+                                  VekaHoverFn hover,
+                                  void *user);
+
+// `hover(cx, true, x, y, user)` each time the pointer moves over `element`, then `hover(cx, false, 0, 0,
+// user)` when it leaves.
+struct VekaElement *veka_on_continuous_hover(struct VekaElement *element,
+                                             VekaContinuousHoverFn hover,
+                                             void *user);
+
+// `wheel(…)` for each turn of the wheel or move on the trackpad over `element`, which takes it (a scroll
+// view around does not scroll).
+struct VekaElement *veka_on_scroll_wheel(struct VekaElement *element,
+                                         VekaScrollWheelFn wheel,
+                                         void *user);
+
+// `changed(…)` with `element`'s rectangle in the window when it appears and each time it changes.
+struct VekaElement *veka_on_geometry_change(struct VekaElement *element,
+                                            VekaGeometryFn changed,
+                                            void *user);
+
+// The pointer is taken over all of `shape` (in `element`'s rectangle), its gaps included.
+struct VekaElement *veka_content_shape(struct VekaElement *element, enum VekaHitShape shape);
+
+// `false`: `element` and what it holds let the pointer through to the views behind.
+struct VekaElement *veka_allows_hit_testing(struct VekaElement *element, bool allows);
 
 // Opens the system's default GPU (a software one if there is none). Free it with `veka_gpu_free`, or
 // give it to `veka_host_new`, which takes it.

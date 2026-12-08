@@ -96,6 +96,15 @@ pub trait Primitive: Any {
         EventResult::default()
     }
 
+    /// A gesture (`.gesture`, `.on_tap`): it follows a press that a view inside did not take, along
+    /// with the other gestures around, until one of them claims it ([`EventResult::claim`]).
+    fn gesture_priority(&self) -> Option<crate::views::GesturePriority> {
+        None
+    }
+
+    /// Another gesture claimed the press this one was following: forget it.
+    fn cancel_pointer(&self, _cx: &mut EventCx<'_>) {}
+
     /// Si `false`, les enfants ne reçoivent jamais le pointeur : ce primitive le prend pour eux
     /// (un bouton de fenêtre qui contient une icône, par exemple).
     fn hit_children(&self) -> bool {
@@ -502,6 +511,9 @@ pub struct EventResult {
     pub message: Option<Rc<dyn Any>>,
     /// La disposition change (un menu s'ouvre) : Veka refait le layout.
     pub relayout: bool,
+    /// A gesture recognized the press: the other gestures following it are cancelled (see
+    /// [`Primitive::gesture_priority`]).
+    pub claim: bool,
 }
 
 /// Un défilement reçu par un primitive (étape 10). `delta` en points, `y` positif vers le bas du contenu.

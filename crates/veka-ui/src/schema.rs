@@ -1868,11 +1868,59 @@ fn builtin_entries() -> Vec<Entry> {
             kind: Modifier,
             children: One,
             doc: "action au clic",
-            params: const { &[p("action", ValueType::Action, true, "action")] },
+            params: const {
+                &[
+                    p(
+                        "count",
+                        ValueType::Number,
+                        false,
+                        "nombre de clics (2 : double-clic)",
+                    ),
+                    p("action", ValueType::Action, true, "action"),
+                ]
+            },
             build: |p, c| {
                 let a = p.action("action").expect("vérifié par le schéma");
-                one(c).wrap(views::TapGesture { action: a })
+                match p.number("count").map(|n| n.round() as u32) {
+                    Some(n) if n > 1 => one(c).gesture(
+                        views::SpatialTapGesture::new()
+                            .count(n)
+                            .on_ended(move |_| a.call()),
+                    ),
+                    _ => one(c).wrap(views::TapGesture { action: a }),
+                }
             },
+        },
+        Entry {
+            name: "contentShape",
+            kind: Modifier,
+            children: One,
+            doc: "forme qui reçoit le pointeur, espaces compris",
+            params: const {
+                &[p(
+                    "shape",
+                    ValueType::Enum(BACKDROP_SHAPES),
+                    false,
+                    "forme (rectangle par défaut)",
+                )]
+            },
+            build: |p, c| {
+                let shape = match p.enumeration("shape") {
+                    Some("capsule") => Shape::Capsule,
+                    Some("circle") => Shape::Circle,
+                    Some("ellipse") => Shape::Ellipse,
+                    _ => Shape::Rectangle,
+                };
+                one(c).content_shape(shape)
+            },
+        },
+        Entry {
+            name: "allowsHitTesting",
+            kind: Modifier,
+            children: One,
+            doc: "`false` : la vue laisse passer le pointeur aux vues derrière",
+            params: const { &[p("enabled", ValueType::Bool, true, "faux pour laisser passer")] },
+            build: |p, c| one(c).allows_hit_testing(p.bool("enabled").unwrap_or(true)),
         },
         Entry {
             name: "focusable",
