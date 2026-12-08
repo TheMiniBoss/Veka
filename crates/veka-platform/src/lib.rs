@@ -213,6 +213,15 @@ pub enum Ime {
     Commit(String),
 }
 
+/// What goes between apps in a drag and drop.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DragData {
+    /// A text.
+    Text(String),
+    /// A file, by its path.
+    File(std::path::PathBuf),
+}
+
 /// Événement envoyé par la plateforme à l'application.
 #[derive(Debug, Clone, PartialEq)]
 pub enum PlatformEvent {
@@ -284,6 +293,23 @@ pub enum PlatformEvent {
         delta: f32,
         phase: ScrollPhase,
     },
+    /// A drag from another app came over the window, or moved on it. The app says whether it takes it
+    /// there with [`PlatformContext::set_drop_accepted`].
+    DragOver {
+        window: WindowId,
+        position: Point,
+        items: Vec<DragData>,
+    },
+    /// The drag from another app left the window, or was cancelled.
+    DragLeft {
+        window: WindowId,
+    },
+    /// The drag from another app was dropped at `position`.
+    Dropped {
+        window: WindowId,
+        position: Point,
+        items: Vec<DragData>,
+    },
     /// Une touche appuyée ou relâchée (étape 9). `repeat` : répétition d'une touche tenue.
     Key {
         window: WindowId,
@@ -347,6 +373,12 @@ pub trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
     fn set_ime_area(&self, area: Option<Rect>) {
         let _ = area;
     }
+    /// Starts a drag of `items` to other apps, from the press in progress in the window (the pointer left
+    /// the window while dragging a view). Returns `false` when the platform does not know how.
+    fn start_drag(&self, items: Vec<DragData>) -> bool {
+        let _ = items;
+        false
+    }
     /// L'état actuel (agrandie, plein écran, active).
     fn info(&self) -> WindowInfo;
     /// Agit sur la fenêtre. Une action que la plateforme ne sait pas encore faire est ignorée.
@@ -366,6 +398,11 @@ pub trait PlatformContext {
     /// Mode clair / sombre et couleur d'accent du système.
     fn appearance(&self) -> Appearance {
         Appearance::default()
+    }
+    /// During a [`PlatformEvent::DragOver`] or [`PlatformEvent::Dropped`]: whether a view takes the drag
+    /// there (the system shows a copy cursor, and the drop goes through).
+    fn set_drop_accepted(&mut self, accepted: bool) {
+        let _ = accepted;
     }
     /// De quoi réveiller la boucle depuis un autre fil, si la plateforme le sait.
     fn waker(&self) -> Option<Waker> {

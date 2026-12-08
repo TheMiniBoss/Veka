@@ -175,6 +175,16 @@ typedef enum VekaPickerStyle {
   VEKA_PICKER_STYLE_MENU,
 } VekaPickerStyle;
 
+// What a drag from another app did over the host's view (`veka_host_external_drag`).
+typedef enum VekaExternalDragPhase {
+  // Came over the view, or moved on it.
+  VEKA_EXTERNAL_DRAG_PHASE_OVER,
+  // Left the view, or was cancelled.
+  VEKA_EXTERNAL_DRAG_PHASE_EXITED,
+  // Dropped.
+  VEKA_EXTERNAL_DRAG_PHASE_DROPPED,
+} VekaExternalDragPhase;
+
 // Forme découpée par un effet.
 typedef enum VekaBackdropShape {
   VEKA_BACKDROP_SHAPE_RECTANGLE,
@@ -1363,6 +1373,23 @@ struct VekaElement *veka_help(struct VekaElement *element, const char *text);
 struct VekaElement *veka_on_move(struct VekaElement *element,
                                  VekaMoveFn callback,
                                  void *user);
+
+// Host mode: a drag from another app (the engine's content browser, the system) over the view, at
+// (`x`, `y`) in points, with `count` items (copied). Returns 1 if a view takes it there (show a copy
+// cursor), 0 if not, -1 on error.
+int32_t veka_host_external_drag(struct VekaHost *host,
+                                enum VekaExternalDragPhase phase,
+                                float x,
+                                float y,
+                                const struct VekaDragItem *items,
+                                size_t count);
+
+// Host mode: a drag of a view that left the host's view, for the host to carry on (to the engine or
+// the system). Calls `out(cx, items, count, 0, 0, user)` with its text and file items and returns 1,
+// or returns 0 when there is none. Ask after each event.
+int32_t veka_host_take_drag(struct VekaHost *host,
+                            VekaDropFn out,
+                            void *user);
 
 // Flou d'arrière-plan : rayon 20, rectangle, teinte du fond de la fenêtre à 15 %, saturation 1,4.
 struct VekaBackdrop veka_backdrop_default(void);

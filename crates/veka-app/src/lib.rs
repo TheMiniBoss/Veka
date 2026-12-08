@@ -39,7 +39,7 @@ use veka_lang::Diagnostic;
 pub use veka_lang::{Program, Val};
 
 use veka_platform::{
-    Ime, MouseButton, Platform, PlatformApp, PlatformContext, PlatformError, PlatformEvent, Rect, WindowId,
+    DragData, Ime, MouseButton, Platform, PlatformApp, PlatformContext, PlatformError, PlatformEvent, Rect, WindowId,
 };
 use veka_render::{FrameInfo, RenderError, Renderer};
 use veka_render_wgpu::{SurfaceOptions, WindowRenderer};
@@ -48,6 +48,7 @@ use veka_ui::{
     Axis, BackdropQuality, Color, Element, Font, InputEvent, PointerButton, State, Surface, TextInput, View,
     WindowAction, component, views,
 };
+use veka_ui::{ExternalDrag, views::DragItem, views::Payload};
 
 pub use veka_platform::{Chrome, Size, SystemBackdrop, WindowDesc};
 
@@ -902,12 +903,27 @@ impl Host {
         self.after_input(ctx, id);
     }
 
+    /// A drag from another app over the window `id`.
+    fn external_drag(&mut self, ctx: &mut dyn PlatformContext, id: WindowId, event: ExternalDrag) {
+        let Some(w) = self.windows.get_mut(&id) else {
+            return;
+        };
+        w.surface.set_now(ctx.now());
+        let taken = w.surface.external_drag(event);
+        ctx.set_drop_accepted(taken);
+        self.after_input(ctx, id);
+    }
+
     /// Après un événement : repeint, exécute les actions de fenêtre, traite les demandes.
     fn after_input(&mut self, ctx: &mut dyn PlatformContext, id: WindowId) {
         self.watch.runtime_errors();
         let Some(w) = self.windows.get_mut(&id) else {
             return;
         };
+        // A drag that left the window: the system carries it on to other apps.
+        if let Some(out) = w.surface.take_external_drag() {
+            ctx.window(id).start_drag(drag_data(&out));
+        }
         let actions = w.surface.take_window_actions();
         let force_close = w.surface.take_force_close();
         if w.surface.needs_frame() {
@@ -1209,6 +1225,31 @@ impl Host {
                     phase,
                 },
             ),
+            PlatformEvent::DragOver {
+                window,
+                position,
+                items,
+            } => self.external_drag(
+                ctx,
+                window,
+                ExternalDrag::Over {
+                    position,
+                    payload: payload_of(items),
+                },
+            ),
+            PlatformEvent::DragLeft { window } => self.external_drag(ctx, window, ExternalDrag::Exited),
+            PlatformEvent::Dropped {
+                window,
+                position,
+                items,
+            } => self.external_drag(
+                ctx,
+                window,
+                ExternalDrag::Dropped {
+                    position,
+                    payload: payload_of(items),
+                },
+            ),
             PlatformEvent::Ime { window, ime } => {
                 let Some(w) = self.windows.get_mut(&window) else {
                     return;
@@ -1224,4 +1265,33 @@ impl Host {
             }
         }
     }
+}
+
+/// The items of a drag from another app.
+fn payload_of(items: Vec<DragData>) -> Payload {
+    Payload {
+        items: items
+            .into_iter()
+            .map(|i| match i {
+                DragData::Text(t) => DragItem::text(&t),
+                DragData::File(p) => DragItem::file(&p.to_string_lossy()),
+            })
+            .collect(),
+    }
+}
+
+/// The text and files of a drag, for other apps.
+fn drag_data(payload: &Payload) -> Vec<DragData> {
+    payload
+        .items
+        .iter()
+        .filter_map(|i| {
+            let text = i.as_text()?;
+            match &*i.kind {
+                veka_ui::views::TEXT_KIND => Some(DragData::Text(text.to_string())),
+                veka_ui::views::FILE_KIND => Some(DragData::File(text.into())),
+                _ => None,
+            }
+        })
+        .collect()
 }

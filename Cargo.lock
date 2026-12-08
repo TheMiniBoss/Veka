@@ -1761,6 +1761,7 @@ dependencies = [
  "raw-window-handle",
  "veka-platform",
  "windows",
+ "windows-core",
 ]
 
 [[package]]

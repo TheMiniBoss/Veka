@@ -151,3 +151,91 @@ pub unsafe extern "C" fn veka_on_move(
     })
 }
 
+
+// --- Host mode ----------------------------------------------------------------------------------------
+
+/// What a drag from another app did over the host's view (`veka_host_external_drag`).
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VekaExternalDragPhase {
+    /// Came over the view, or moved on it.
+    Over,
+    /// Left the view, or was cancelled.
+    Exited,
+    /// Dropped.
+    Dropped,
+}
+
+/// Host mode: a drag from another app (the engine's content browser, the system) over the view, at
+/// (`x`, `y`) in points, with `count` items (copied). Returns 1 if a view takes it there (show a copy
+/// cursor), 0 if not, -1 on error.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_host_external_drag(
+    host: *mut crate::VekaHost,
+    phase: VekaExternalDragPhase,
+    x: f32,
+    y: f32,
+    items: *const VekaDragItem,
+    count: usize,
+) -> i32 {
+    guard(-1, || {
+        let mut payload = Payload::default();
+        for i in 0..count {
+            // SAFETY: `count` items at `items`, by the contract of the API.
+            let item = unsafe { &*items.add(i) };
+            let kind = if item.kind.is_null() {
+                TEXT_KIND
+            } else {
+                // SAFETY: contract of the API.
+                unsafe { string(item.kind, "veka_host_external_drag : kind") }?
+            };
+            let data: &[u8] = if item.data.is_null() || item.len == 0 {
+                &[]
+            } else {
+                // SAFETY: `len` bytes at `data`.
+                unsafe { std::slice::from_raw_parts(item.data, item.len) }
+            };
+            payload.items.push(DragItem::new(kind, data));
+        }
+        let position = veka_foundation::Point::new(x, y);
+        let event = match phase {
+            VekaExternalDragPhase::Over => veka_ui::ExternalDrag::Over { position, payload },
+            VekaExternalDragPhase::Exited => veka_ui::ExternalDrag::Exited,
+            VekaExternalDragPhase::Dropped => veka_ui::ExternalDrag::Dropped { position, payload },
+        };
+        let host = crate::host::host_ref(host)?;
+        Ok(i32::from(host.surface().external_drag(event)))
+    })
+}
+
+/// Host mode: a drag of a view that left the host's view, for the host to carry on (to the engine or
+/// the system). Calls `out(cx, items, count, 0, 0, user)` with its text and file items and returns 1,
+/// or returns 0 when there is none. Ask after each event.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_host_take_drag(host: *mut crate::VekaHost, out: VekaDropFn, user: *mut c_void) -> i32 {
+    guard(-1, || {
+        let host = crate::host::host_ref(host)?;
+        let Some(payload) = host.surface().take_external_drag() else {
+            return Ok(0);
+        };
+        let out = out.ok_or("veka_host_take_drag : fonction NULL")?;
+        let kinds: Vec<CString> = payload
+            .items
+            .iter()
+            .map(|i| CString::new(i.kind.as_bytes()).unwrap_or_default())
+            .collect();
+        let c: Vec<VekaDragItem> = payload
+            .items
+            .iter()
+            .zip(&kinds)
+            .map(|(i, k)| VekaDragItem {
+                kind: k.as_ptr(),
+                data: i.data.as_ptr(),
+                len: i.data.len(),
+            })
+            .collect();
+        // SAFETY: function and `user` given by the C.
+        unsafe { out(std::ptr::null_mut(), c.as_ptr(), c.len(), 0.0, 0.0, user) };
+        Ok(1)
+    })
+}

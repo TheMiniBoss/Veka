@@ -88,12 +88,9 @@ impl Surface {
 
     /// The drop destination under `p` that takes `payload`.
     fn drop_target(&mut self, p: Point, payload: &Payload) -> Option<NodeId> {
-        for id in self.under(p) {
-            if self.event_cx(id, |prim, cx| prim.accepts_drop(cx, payload)) {
-                return Some(id);
-            }
-        }
-        None
+        self.under(p)
+            .into_iter()
+            .find(|&id| self.event_cx(id, |prim, cx| prim.accepts_drop(cx, payload)))
     }
 
     fn send_drop(&mut self, id: NodeId, event: DropEvent, payload: &Payload, actions: &mut Vec<crate::Action>) {

@@ -199,7 +199,7 @@ fn phase_of(p: u32) -> ScrollPhase {
     }
 }
 
-fn host_ref<'a>(host: *mut VekaHost) -> Result<&'a mut Host, String> {
+pub(crate) fn host_ref<'a>(host: *mut VekaHost) -> Result<&'a mut Host, String> {
     // SAFETY: contract of the API (a host from `veka_host_new`, used on the interface thread).
     unsafe { host.as_mut() }
         .map(|h| &mut h.host)
