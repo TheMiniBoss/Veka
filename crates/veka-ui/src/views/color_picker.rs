@@ -51,6 +51,7 @@ pub fn ColorPicker(title: impl Into<String>, selection: impl Into<Bind<Color>>) 
         selection: selection.into(),
         opacity: true,
         range: ChannelRange::Byte,
+        inline: false,
     }
 }
 
@@ -71,9 +72,17 @@ pub struct ColorPickerView {
     selection: Bind<Color>,
     opacity: bool,
     range: ChannelRange,
+    inline: bool,
 }
 
 impl ColorPickerView {
+    /// Shows the channels' number fields in the picker's row, beside the swatch (for an inspector);
+    /// a click on the swatch still opens the panel.
+    pub fn inline_components(mut self, yes: bool) -> Self {
+        self.inline = yes;
+        self
+    }
+
     /// Avec (par défaut) ou sans curseur d'opacité.
     pub fn supports_opacity(mut self, yes: bool) -> Self {
         self.opacity = yes;
@@ -132,7 +141,87 @@ struct Channel {
     set: fn(Color, f32) -> Color,
 }
 
-fn channel(sel: &Bind<Color>, ch: Channel) -> Element {
+/// The channels shown: R, G, B or H, S, B, then A when `opacity`.
+fn channels(range: ChannelRange, hsb: bool, opacity: bool) -> Vec<Channel> {
+    let byte = range == ChannelRange::Byte;
+    let max = if byte { 255.0 } else { 1.0 };
+    let percent = if byte { 100.0 } else { 1.0 };
+    let c = |name, max, get, set| Channel {
+        name,
+        max,
+        integer: byte || name == "H",
+        get,
+        set,
+    };
+    let mut out = if hsb {
+        vec![
+            c(
+                "H",
+                360.0,
+                |c| to_hsb(c).0,
+                |c, v| {
+                    let (_, s, b) = to_hsb(c);
+                    from_hsb(v, s, b, c.a)
+                },
+            ),
+            c(
+                "S",
+                percent,
+                |c| to_hsb(c).1,
+                |c, v| {
+                    let (h, _, b) = to_hsb(c);
+                    from_hsb(h, v.clamp(0.0, 1.0), b, c.a)
+                },
+            ),
+            c(
+                "B",
+                percent,
+                |c| to_hsb(c).2,
+                |c, v| {
+                    let (h, s, _) = to_hsb(c);
+                    from_hsb(h, s, v.clamp(0.0, 1.0), c.a)
+                },
+            ),
+        ]
+    } else {
+        vec![
+            c(
+                "R",
+                max,
+                |c| c.r,
+                |c, v| Color {
+                    r: v.clamp(0.0, 1.0),
+                    ..c
+                },
+            ),
+            c(
+                "G",
+                max,
+                |c| c.g,
+                |c, v| Color {
+                    g: v.clamp(0.0, 1.0),
+                    ..c
+                },
+            ),
+            c(
+                "B",
+                max,
+                |c| c.b,
+                |c, v| Color {
+                    b: v.clamp(0.0, 1.0),
+                    ..c
+                },
+            ),
+        ]
+    };
+    if opacity {
+        out.push(c("A", max, |c| c.a, |c, v| c.with_alpha(v.clamp(0.0, 1.0))));
+    }
+    out
+}
+
+/// The number field of a channel, and its value as `scale × channel`.
+fn channel_value(sel: &Bind<Color>, ch: &Channel) -> (Bind<f64>, NumberFormat) {
     let (g, s, now) = (sel.get.clone(), sel.set.clone(), sel.get.clone());
     let scale = if ch.name == "H" { 1.0 } else { ch.max };
     let (get, set) = (ch.get, ch.set);
@@ -150,6 +239,26 @@ fn channel(sel: &Bind<Color>, ch: Channel) -> Element {
         NumberFormat::number().precision(3)
     }
     .range(0.0..=ch.max);
+    (value, format)
+}
+
+/// A channel inline in the row of the picker: its letter and its number field.
+fn inline_channel(sel: &Bind<Color>, ch: Channel) -> Element {
+    let (value, format) = channel_value(sel, &ch);
+    stack(
+        Axis::Horizontal,
+        Some(3.0),
+        vec![
+            Text(ch.name.to_owned())
+                .font(Font::Caption)
+                .foreground(Token::Gray),
+            value_field(String::new(), value, format).frame_width(if ch.integer { 38 } else { 46 }),
+        ],
+    )
+}
+
+fn channel(sel: &Bind<Color>, ch: Channel) -> Element {
+    let (value, format) = channel_value(sel, &ch);
     stack(
         Axis::Horizontal,
         Some(8.0),
@@ -195,8 +304,9 @@ pub fn parse_hex(text: &str) -> Option<Color> {
     }
 }
 
-/// A checkerboard under `color`, to see its transparency.
-fn checkered(color: Color, width: f32, height: f32, radius: f32) -> Element {
+/// A checkerboard under `color`, to see its transparency. `split`: the left half shows the color opaque,
+/// the right half with its alpha over the checkerboard (as the color wells of macOS).
+fn checkered(color: Color, width: f32, height: f32, radius: f32, split: bool) -> Element {
     let board = Canvas(move |ctx, size| {
         let cell = 5.0;
         ctx.clip_shape(
@@ -226,15 +336,27 @@ fn checkered(color: Color, width: f32, height: f32, radius: f32) -> Element {
                 }
             }
         }
+        let half = if split { size.width / 2.0 } else { 0.0 };
+        if split {
+            ctx.fill(
+                veka_graphics::Path::rect(veka_foundation::Rect::new(0.0, 0.0, half, size.height)),
+                color.with_alpha(1.0),
+            );
+        }
+        ctx.fill(
+            veka_graphics::Path::rect(veka_foundation::Rect::new(
+                half,
+                0.0,
+                size.width - half,
+                size.height,
+            )),
+            color,
+        );
     });
     stack(
         Axis::Depth,
         None,
-        vec![
-            board,
-            RoundedRectangle(radius).fill(color),
-            RoundedRectangle(radius).stroke(Token::Separator, 1),
-        ],
+        vec![board, RoundedRectangle(radius).stroke(Token::Separator, 1)],
     )
     .frame(width, height)
 }
@@ -246,18 +368,28 @@ impl View for ColorPickerView {
             selection,
             opacity,
             range,
+            inline,
         } = self;
         component(move || {
             let open = State::new(false);
             let hsb = State::new(false);
             let color = (selection.get)();
-            let swatch = checkered(color, 30.0, 18.0, 5.0);
-            let header = stack(
-                Axis::Horizontal,
-                Some(8.0),
-                vec![Text(title.clone()), Spacer(), swatch],
-            )
-            .on_tap(move || open.set(!open.get()));
+            let swatch = checkered(color, 30.0, 18.0, 5.0, opacity);
+            let header = if inline {
+                let mut items = vec![Text(title.clone()), Spacer()];
+                for ch in channels(range, hsb.get(), opacity) {
+                    items.push(inline_channel(&selection, ch));
+                }
+                items.push(swatch.on_tap(move || open.set(!open.get())));
+                stack(Axis::Horizontal, Some(8.0), items)
+            } else {
+                stack(
+                    Axis::Horizontal,
+                    Some(8.0),
+                    vec![Text(title.clone()), Spacer(), swatch],
+                )
+                .on_tap(move || open.set(!open.get()))
+            };
             let mut rows = Vec::new();
             for line in PRESETS.chunks(6) {
                 let cells = line
@@ -275,96 +407,8 @@ impl View for ColorPickerView {
             }
             rows.push(Divider());
             rows.push(Picker("", hsb, [(false, "RGB"), (true, "HSB")]));
-            let byte = range == ChannelRange::Byte;
-            let max = if byte { 255.0 } else { 1.0 };
-            let percent = if byte { 100.0 } else { 1.0 };
-            let c = |name, max, get, set| Channel {
-                name,
-                max,
-                integer: byte || name == "H",
-                get,
-                set,
-            };
-            if hsb.get() {
-                rows.push(channel(
-                    &selection,
-                    c(
-                        "H",
-                        360.0,
-                        |c| to_hsb(c).0,
-                        |c, v| {
-                            let (_, s, b) = to_hsb(c);
-                            from_hsb(v, s, b, c.a)
-                        },
-                    ),
-                ));
-                rows.push(channel(
-                    &selection,
-                    c(
-                        "S",
-                        percent,
-                        |c| to_hsb(c).1,
-                        |c, v| {
-                            let (h, _, b) = to_hsb(c);
-                            from_hsb(h, v.clamp(0.0, 1.0), b, c.a)
-                        },
-                    ),
-                ));
-                rows.push(channel(
-                    &selection,
-                    c(
-                        "B",
-                        percent,
-                        |c| to_hsb(c).2,
-                        |c, v| {
-                            let (h, s, _) = to_hsb(c);
-                            from_hsb(h, s, v.clamp(0.0, 1.0), c.a)
-                        },
-                    ),
-                ));
-            } else {
-                rows.push(channel(
-                    &selection,
-                    c(
-                        "R",
-                        max,
-                        |c| c.r,
-                        |c, v| Color {
-                            r: v.clamp(0.0, 1.0),
-                            ..c
-                        },
-                    ),
-                ));
-                rows.push(channel(
-                    &selection,
-                    c(
-                        "G",
-                        max,
-                        |c| c.g,
-                        |c, v| Color {
-                            g: v.clamp(0.0, 1.0),
-                            ..c
-                        },
-                    ),
-                ));
-                rows.push(channel(
-                    &selection,
-                    c(
-                        "B",
-                        max,
-                        |c| c.b,
-                        |c, v| Color {
-                            b: v.clamp(0.0, 1.0),
-                            ..c
-                        },
-                    ),
-                ));
-            }
-            if opacity {
-                rows.push(channel(
-                    &selection,
-                    c("A", max, |c| c.a, |c, v| c.with_alpha(v.clamp(0.0, 1.0))),
-                ));
+            for ch in channels(range, hsb.get(), opacity) {
+                rows.push(channel(&selection, ch));
             }
             let (get, set) = (selection.get.clone(), selection.set.clone());
             let keep = selection.get.clone();
@@ -390,7 +434,7 @@ impl View for ColorPickerView {
                 Axis::Horizontal,
                 Some(8.0),
                 vec![
-                    checkered(color, 44.0, 24.0, 5.0),
+                    checkered(color, 44.0, 24.0, 5.0, opacity),
                     Spacer(),
                     hex_field.frame_width(110),
                 ],

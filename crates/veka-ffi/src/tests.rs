@@ -2098,6 +2098,12 @@ mod edition_en_c {
                     VekaChannelRange::Unit,
                 ),
                 veka_interactive_dismiss_disabled(veka_text(c"t".as_ptr()), true),
+                veka_color_picker_inline(
+                    c"I".as_ptr(),
+                    veka_state_new_color(cx, veka_rgb(0.0, 1.0, 0.0)),
+                    true,
+                    VekaChannelRange::Unit,
+                ),
             ];
             veka_vstack(8.0, items.as_ptr(), items.len())
         }
@@ -2165,6 +2171,13 @@ mod edition_en_c {
         assert_eq!(EDITING.with(|e| e.borrow().clone()), "+-");
         assert_eq!(s.rects_of("disabled").len(), 1);
         assert_eq!(s.rects_of("interactiveDismissDisabled").len(), 1);
+        // The inline picker: R, G, B, A beside its swatch.
+        let inline = s
+            .rects_of("TextField")
+            .into_iter()
+            .filter(|r| (r.width() - 46.0).abs() < 0.5)
+            .count();
+        assert_eq!(inline, 4);
     }
 }
 

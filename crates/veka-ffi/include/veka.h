@@ -1766,6 +1766,13 @@ struct VekaElement *veka_color_picker_range(const char *title,
                                             bool with_opacity,
                                             enum VekaChannelRange range);
 
+// As `veka_color_picker_range`, with the channels' number fields in the row beside the swatch (for an
+// inspector); a click on the swatch opens the panel.
+struct VekaElement *veka_color_picker_inline(const char *title,
+                                             struct VekaState *selection,
+                                             bool with_opacity,
+                                             enum VekaChannelRange range);
+
 // Put on the content of a sheet or popover: Escape and a click beside it no longer close it (`true`),
 // only its state.
 struct VekaElement *veka_interactive_dismiss_disabled(struct VekaElement *element,

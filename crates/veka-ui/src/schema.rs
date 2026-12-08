@@ -1230,6 +1230,12 @@ fn builtin_entries() -> Vec<Entry> {
                         false,
                         "les nombres tapés : `.byte` (0 à 255, par défaut) ou `.unit` (0 à 1)",
                     ),
+                    p(
+                        "inline",
+                        ValueType::Bool,
+                        false,
+                        "les champs R, V, B, A dans la ligne, à côté de la pastille (inspecteur)",
+                    ),
                 ]
             },
             children: None,
@@ -1249,7 +1255,8 @@ fn builtin_entries() -> Vec<Entry> {
                     .channel_range(match p.enumeration("channelRange") {
                         Some("unit") => views::ChannelRange::Unit,
                         _ => views::ChannelRange::Byte,
-                    });
+                    })
+                    .inline_components(p.bool("inline").unwrap_or(false));
                 crate::View::into_element(v)
             },
         },
