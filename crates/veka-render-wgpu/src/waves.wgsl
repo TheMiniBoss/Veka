@@ -176,7 +176,8 @@ fn waves_fs(i: WavesOut) -> @location(0) vec4f {
     s_wave = max(i.m1.y, 1.0);
     s_intensity = i.m1.z;
     s_clock = i.m4.y;
-    s_strain = i.m4.z;
+    // Strain of a surface being resized, relaxing since it was measured.
+    s_strain = i.m4.z * exp(-8.0 * max(i.f4.z - i.f4.w, 0.0));
     s_pointer = i.f1.xy;
     s_pressure = i.f1.z;
     s_pulse_origin = i.f2.xy;

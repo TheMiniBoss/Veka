@@ -1443,7 +1443,12 @@ impl Painter {
                                     Some(f) => [f.from, f.to, f.since, 1.0],
                                     None => [0.0; 4],
                                 },
-                                f4: [field.previous_origin.x, field.previous_origin.y, field.time, 0.0],
+                                f4: [
+                                    field.previous_origin.x,
+                                    field.previous_origin.y,
+                                    field.time,
+                                    w.strain_since,
+                                ],
                             });
                             self.waves_capture.push(c);
                             (Kind::Waves, self.waves.len() as u32 - 1)

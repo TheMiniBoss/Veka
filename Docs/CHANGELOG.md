@@ -2,6 +2,16 @@
 
 Le plus récent en premier.
 
+## 0.5.0: Abstract Waves fusion, morphing and layers
+- A `.material()` drawn inside a member of a `.materialGroup` (a slider's track and thumb over a panel)
+  is a surface of its own, drawn over the group and refracting it, instead of fusing with it.
+- Abstract Waves stretch while a surface is resized (a panel opening), with the speed of the resize, and
+  relax once it is still, like the prototype.
+- GPU tests: fused surfaces have no inner edge, the field stays continuous while a surface moves, a
+  surface refracts the surface behind it.
+- Example `abstract_waves`: a slider made of matter whose thumb swells while dragged, the orb detaches the
+  open panel, the "···" of a row grows into its menu.
+
 ## 0.4.0: Abstract Waves material (Veka Material System)
 - Veka Material System: `.material(...)` and `.materialGroup(..., smoothness:)` place a graphic material
   behind a view (Rust `material`, `material_group`). The list of materials is closed; the first one is
