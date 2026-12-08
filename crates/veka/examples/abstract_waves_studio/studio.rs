@@ -169,19 +169,19 @@ fn preview(settings: State<Settings>, open: State<bool>, dragging: State<bool>) 
             .foreground(muted)
             .frame(if held { 52 } else { 38 }, if held { 39 } else { 33 })
             .material(s.waves(0.6).magnification(1.0).shape(Shape::Capsule))
-            .offset((value.clamp(0.0, 100.0) as f32 / 100.0 - 0.5) * 234.0, 0.0);
+            .offset((value.clamp(0.0, 200.0) as f32 / 200.0 - 0.5) * 234.0, 0.0);
         let spring_end = spring;
         ZStack![track, thumb].frame(242, 43).gesture(
             DragGesture::new()
                 .minimum_distance(0.0)
                 .on_changed(move |v| {
                     with_animation(spring, || dragging.set(true));
-                    (amplitude.set)(((v.location.x as f64 - 4.0) / 234.0 * 100.0).clamp(0.0, 100.0));
+                    (amplitude.set)(((v.location.x as f64 - 4.0) / 234.0 * 200.0).clamp(0.0, 200.0));
                 })
                 .on_ended(move |_| with_animation(spring_end, || dragging.set(false))),
         )
     } else {
-        Slider(amplitude, 0.0..=100.0)
+        Slider(amplitude, 0.0..=200.0)
     };
     let panel_spring = s.spring();
     let header = HStack![spacing: 8;
@@ -282,9 +282,13 @@ fn inspector(settings: State<Settings>, status: State<String>) -> Element {
                     Err(e) => status.set(format!("Not loaded: {e}")),
                 }
             }),
-            Button("Reset V6.0", move || {
+            Button("Reset", move || {
                 settings.set(Settings::default());
-                status.set("Back to the prototype's values.".into());
+                status.set("Back to Veka's defaults.".into());
+            }),
+            Button("V6.0", move || {
+                settings.set(Settings::v6());
+                status.set("The Flow 6.0 prototype's values.".into());
             }),
         ],
         leading(Text(status.get()).font(Font::Footnote).foreground(Color::Gray)),
@@ -366,7 +370,7 @@ fn inspector(settings: State<Settings>, status: State<String>) -> Element {
 
 pub fn studio() -> impl View {
     let settings = State::new(Settings::default());
-    let status = State::new(String::from("Values of the Flow 6.0 prototype."));
+    let status = State::new(String::from("Veka defaults. V6.0 loads the Flow 6.0 prototype."));
     let open = State::new(true);
     let dragging = State::new(false);
     HStack![spacing: 0;
