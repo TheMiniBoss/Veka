@@ -2,7 +2,7 @@
 
 An add-on is a package of Veka elements written in `.vk` (views, timelines, themes, resources). It never contains
 native code: what needs native code is a plugin (`Docs/PLUGINS.md`), and an add-on can depend on one.
-Design: `conception/VEKA_PLUGINS.md` (validated). This is PR 1 of that plan.
+Design: `Docs/PLUGINS.md`. This is PR 1 of that plan.
 
 ## The package
 

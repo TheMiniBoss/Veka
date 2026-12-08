@@ -26,4 +26,4 @@ Une interface accessible est plus facile pour tout le monde. Voici l'état des l
 > [!WARNING]
 > Aucune prise en charge des **lecteurs d'écran** (Narrator, VoiceOver) n'existe encore dans Veka : les vues ne publient pas leur rôle ni leur libellé au système. D'ici là, une application Veka ne peut pas être annoncée par un lecteur d'écran.
 
-Si l'accessibilité est une exigence de votre projet, dites-le sur la [feuille de route](https://github.com/TheMiniBoss/Veka/blob/main/Docs/TODO.md) du dépôt : cela aide à fixer les priorités.
+Si l'accessibilité est une exigence de votre projet, dites-le sur la [feuille de route](https://github.com/TheMiniBoss/Veka/blob/main/README.md#feuille-de-route) du dépôt : cela aide à fixer les priorités.
