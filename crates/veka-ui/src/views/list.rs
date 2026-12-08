@@ -15,7 +15,7 @@ use crate::primitive::{
     EventCx, EventResult, KeyEvent, LayoutCx, PaintCx, PointerEvent, Primitive, Proposal,
 };
 use crate::state::State;
-use crate::views::{ForEach, IntoRows, ScrollAxes, ScrollViewPrim, ScrollViewProxy, lazy_stack};
+use crate::views::{Bind, ForEach, IntoRows, ScrollAxes, ScrollViewPrim, ScrollViewProxy, lazy_stack};
 
 /// Marges d'une ligne.
 const ROW_PADDING: Insets = Insets::new(6.0, 12.0, 6.0, 12.0);
@@ -935,6 +935,39 @@ impl ListSelection {
                     s(v);
                 }
             }),
+        }
+    }
+}
+
+impl Bind<HashSet<Key>> {
+    /// A set of identities kept in an array state of the schema (`$ouverts` in `.vk`), in order.
+    pub fn keys_from_binding(b: crate::schema::Binding) -> Self {
+        match ListSelection::from_binding(crate::schema::Binding {
+            get: Rc::new({
+                let g = b.get.clone();
+                move || match g() {
+                    v @ crate::schema::Value::Array(_) => v,
+                    _ => crate::schema::Value::Array(Rc::from(Vec::new())),
+                }
+            }),
+            set: b.set,
+        }) {
+            ListSelection::Multi { get, set } => Bind { get, set },
+            _ => unreachable!("an array gives a set"),
+        }
+    }
+}
+
+impl Bind<Option<Key>> {
+    /// An identity kept in a number or text state of the schema (`-1` or `""`: none).
+    pub fn key_from_binding(b: crate::schema::Binding) -> Self {
+        match ListSelection::from_binding(b) {
+            ListSelection::Single { get, set } => Bind { get, set },
+            ListSelection::Multi { get, set } => Bind {
+                get: Rc::new(move || get().into_iter().next()),
+                set: Rc::new(move |k: Option<Key>| set(k.into_iter().collect())),
+            },
+            ListSelection::None => unreachable!("a binding gives a selection"),
         }
     }
 }

@@ -18,7 +18,10 @@ use crate::element::{Element, Key, View, component};
 use crate::env::Font;
 use crate::layout::{Alignment, Axis};
 use crate::state::{State, with_animation};
-use crate::views::{Bind, Rectangle, Spacer, Text, stack, stack_aligned};
+use crate::views::{
+    Bind, ForEach, ListPart, ListSelection, Rectangle, ScrollViewProxy, Spacer, Text, list, stack,
+    stack_aligned,
+};
 use veka_anima::Animation;
 
 /// Les enfants d'un nœud.
@@ -147,6 +150,9 @@ pub fn OutlineGroup<T: Clone + 'static>(
         id: None,
         indent: INDENT,
         open_all: false,
+        expanded: None,
+        selection: ListSelection::None,
+        reveal: None,
     }
 }
 
@@ -158,9 +164,32 @@ pub struct OutlineGroupView<T> {
     id: Option<Rc<NodeId<T>>>,
     indent: f32,
     open_all: bool,
+    expanded: Option<Bind<HashSet<Key>>>,
+    selection: ListSelection,
+    reveal: Option<Bind<Option<Key>>>,
 }
 
 impl<T> OutlineGroupView<T> {
+    /// The nodes open, kept in a state of the app (by their identity): the app opens and closes them
+    /// itself, and keeps them as they are when the view is rebuilt. `expanded(true)` is then ignored.
+    pub fn expanded_items(mut self, open: impl Into<Bind<HashSet<Key>>>) -> Self {
+        self.expanded = Some(open.into());
+        self
+    }
+
+    /// The rows can be chosen, as in a `List` (`State<Option<Key>>` or `State<HashSet<Key>>`): the tree is
+    /// then shown in a list, which scrolls, with the keyboard of a list.
+    pub fn selection(mut self, selection: impl Into<ListSelection>) -> Self {
+        self.selection = selection.into();
+        self
+    }
+
+    /// When the app puts a node's identity in `target`, its parents open and the view scrolls to it; then
+    /// `target` goes back to `None`.
+    pub fn reveal(mut self, target: impl Into<Bind<Option<Key>>>) -> Self {
+        self.reveal = Some(target.into());
+        self
+    }
     /// L'identité d'un nœud (`None` : sa place dans l'arbre, `0/2/1`).
     pub fn id(mut self, id: impl Fn(&T) -> Option<Key> + 'static) -> Self {
         self.id = Some(Rc::new(id));
@@ -189,25 +218,164 @@ impl<T: Clone + 'static> View for OutlineGroupView<T> {
             id,
             indent,
             open_all,
+            expanded,
+            selection,
+            reveal,
         } = self;
         component(move || {
-            let open = State::new(HashSet::<Key>::new());
-            // Les nœuds que l'utilisateur a changés : avec `expanded(true)`, c'est l'inverse du départ.
-            let flipped = open.get();
+            let own = State::new(HashSet::<Key>::new());
+            // Without a state of the app: the nodes the user changed (with `expanded(true)`, the reverse of
+            // the start). With one: the nodes open.
+            let open = match &expanded {
+                Some(b) => Opened::App(b.clone()),
+                None => Opened::Own {
+                    flipped: own,
+                    open_all,
+                },
+            };
+            let shown = open.current();
             let mut rows = Vec::new();
             let walk = Walk {
                 children: &children,
                 row: &row,
                 id: id.as_deref(),
                 indent,
-                open_all,
-                flipped: &flipped,
-                state: open,
+                shown: &shown,
+                open: &open,
             };
             walk.items(&roots, 0, "", &mut rows);
-            stack_aligned(Axis::Vertical, Alignment::Leading, Some(0.0), rows)
+            let mut e = if matches!(selection, ListSelection::None) {
+                stack_aligned(Axis::Vertical, Alignment::Leading, Some(0.0), rows)
+            } else {
+                let rows = Rc::new(rows);
+                let body = ForEach::from_fn(rows.len(), move |i| rows[i].clone());
+                list(selection.clone(), vec![ListPart::Rows(body)])
+            };
+            if let Some(target) = &reveal {
+                let (target, open, roots, children, id) = (
+                    target.clone(),
+                    open.clone(),
+                    roots.clone(),
+                    children.clone(),
+                    id.clone(),
+                );
+                // Reads the target when it runs: the wrappers stay the same, so the list keeps its scroll.
+                let go = move || {
+                    let Some(key) = (target.get)() else { return };
+                    let mut path = Vec::new();
+                    if find(&roots, &key, &children, id.as_deref(), "", &mut path) {
+                        for k in &path {
+                            open.set(k, true);
+                        }
+                        ScrollViewProxy.scroll_to(key.clone(), None);
+                    }
+                    (target.set)(None);
+                };
+                let now = (reveal.as_ref().expect("a target").get)();
+                // When the view appears with a target, then each time the target changes.
+                let go2 = go.clone();
+                e = e.on_appear(go2).on_change(now, go);
+            }
+            e
         })
     }
+}
+
+/// Where the open nodes are kept.
+#[derive(Clone)]
+enum Opened {
+    App(Bind<HashSet<Key>>),
+    Own {
+        flipped: State<HashSet<Key>>,
+        open_all: bool,
+    },
+}
+
+/// The nodes open now, as a set to read while building the rows.
+enum Shown {
+    Open(HashSet<Key>),
+    Flipped(HashSet<Key>, bool),
+}
+
+impl Shown {
+    fn is_open(&self, key: &Key) -> bool {
+        match self {
+            Shown::Open(s) => s.contains(key),
+            Shown::Flipped(s, all) => *all != s.contains(key),
+        }
+    }
+}
+
+impl Opened {
+    fn current(&self) -> Shown {
+        match self {
+            Opened::App(b) => Shown::Open((b.get)()),
+            Opened::Own { flipped, open_all } => Shown::Flipped(flipped.get(), *open_all),
+        }
+    }
+
+    fn set(&self, key: &Key, on: bool) {
+        match self {
+            Opened::App(b) => {
+                let mut s = (b.get)();
+                let changed = if on { s.insert(key.clone()) } else { s.remove(key) };
+                if changed {
+                    (b.set)(s);
+                }
+            }
+            Opened::Own { flipped, open_all } => {
+                // Flipped when its state differs from the start.
+                let flip = on != *open_all;
+                if flipped.get().contains(key) != flip {
+                    flipped.update(|s| {
+                        if flip {
+                            s.insert(key.clone());
+                        } else {
+                            s.remove(key);
+                        }
+                    });
+                }
+            }
+        }
+    }
+}
+
+/// The identity of a node at `here` (its place in the tree, `0/2/1`, without `.id`).
+fn key_of<T>(item: &T, id: Option<&NodeId<T>>, here: &str) -> Key {
+    id.and_then(|f| f(item))
+        .unwrap_or_else(|| Key::Str(here.to_string().into()))
+}
+
+fn place(path: &str, i: usize) -> String {
+    if path.is_empty() {
+        i.to_string()
+    } else {
+        format!("{path}/{i}")
+    }
+}
+
+/// Finds `target` under `items`: `path` gets the identities of its parents, from the top.
+fn find<T>(
+    items: &[T],
+    target: &Key,
+    children: &Children<T>,
+    id: Option<&NodeId<T>>,
+    path_here: &str,
+    path: &mut Vec<Key>,
+) -> bool {
+    for (i, item) in items.iter().enumerate() {
+        let here = place(path_here, i);
+        let key = key_of(item, id, &here);
+        if &key == target {
+            return true;
+        }
+        path.push(key);
+        if find(&children(item), target, children, id, &here, path) {
+            return true;
+        }
+        path.pop();
+    }
+    false
 }
 
 /// Le parcours qui construit les lignes visibles.
@@ -216,43 +384,30 @@ struct Walk<'a, T> {
     row: &'a Rc<dyn Fn(&T) -> Element>,
     id: Option<&'a NodeId<T>>,
     indent: f32,
-    open_all: bool,
-    flipped: &'a HashSet<Key>,
-    state: State<HashSet<Key>>,
+    shown: &'a Shown,
+    open: &'a Opened,
 }
 
 impl<T: Clone + 'static> Walk<'_, T> {
     fn items(&self, items: &[T], depth: usize, path: &str, out: &mut Vec<Element>) {
         for (i, item) in items.iter().enumerate() {
-            let here = if path.is_empty() {
-                i.to_string()
-            } else {
-                format!("{path}/{i}")
-            };
-            let key = self
-                .id
-                .and_then(|f| f(item))
-                .unwrap_or_else(|| Key::Str(here.clone().into()));
+            let here = place(path, i);
+            let key = key_of(item, self.id, &here);
             let kids = (self.children)(item);
-            let is_open = !kids.is_empty() && (self.open_all != self.flipped.contains(&key));
-            let state = self.state;
+            let is_open = !kids.is_empty() && self.shown.is_open(&key);
+            let open = self.open.clone();
             let toggle_key = key.clone();
             let lead = if kids.is_empty() {
                 Rectangle().fill(Color::Clear).frame(CHEVRON_WIDTH, CHEVRON_WIDTH)
             } else {
                 chevron(is_open).on_tap(move || {
-                    with_animation(Animation::smooth(), || {
-                        state.update(|s| {
-                            if !s.remove(&toggle_key) {
-                                s.insert(toggle_key.clone());
-                            }
-                        });
-                    });
+                    with_animation(Animation::smooth(), || open.set(&toggle_key, !is_open));
                 })
             };
-            let line = stack(Axis::Horizontal, Some(4.0), vec![lead, (self.row)(item)])
+            let mut line = stack(Axis::Horizontal, Some(4.0), vec![lead, (self.row)(item)])
                 .padding_insets(Insets::new(0.0, depth as f32 * self.indent, 0.0, 0.0))
-                .id(key);
+                .id(key.clone());
+            line.key = Some(key);
             out.push(line);
             if is_open {
                 self.items(&kids, depth + 1, &here, out);

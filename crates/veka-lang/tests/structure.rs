@@ -88,3 +88,40 @@ fn une_table_sans_colonne_dit_ce_qui_manque() {
         s.texts()
     );
 }
+
+#[test]
+fn arbre_en_vk() {
+    let (_p, mut s) = surface(
+        "view Vue {
+    @State var choix = \"\"
+    @State var ouverts = [\"src\"]
+    @State var cible = \"\"
+    let arbre = [
+        { nom: \"src\", enfants: [{ nom: \"main.vk\", enfants: [] }, { nom: \"util\", enfants: [{ nom: \"fs.vk\", enfants: [] }] }] },
+        { nom: \"doc\", enfants: [{ nom: \"guide.md\", enfants: [] }] }
+    ]
+    VStack {
+        Text(\"choix \\(choix) ouverts \\(ouverts)\")
+        Button(\"Voir\") { cible = \"guide.md\" }
+        OutlineGroup(arbre, children: .enfants, id: .nom, expanded: $ouverts, selection: $choix, reveal: $cible) { n in
+            Text(n.nom)
+        }
+    }
+}",
+    );
+    assert!(s.texts().iter().any(|t| t == "main.vk"), "src opens from the state: {:?}", s.texts());
+    assert!(!s.texts().iter().any(|t| t == "guide.md"));
+    let p = text_rect(&s, "main.vk").center();
+    click(&mut s, p);
+    assert!(s.texts().iter().any(|t| t.starts_with("choix main.vk")), "{:?}", s.texts());
+
+    let p = text_rect(&s, "Voir").center();
+    click(&mut s, p);
+    s.frame();
+    assert!(s.texts().iter().any(|t| t == "guide.md"), "{:?}", s.texts());
+    assert!(
+        s.texts().iter().any(|t| t.contains("ouverts [\"doc\", \"src\"]") || t.contains("ouverts [doc, src]")),
+        "{:?}",
+        s.texts()
+    );
+}

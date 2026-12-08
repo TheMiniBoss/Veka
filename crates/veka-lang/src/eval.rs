@@ -1839,6 +1839,9 @@ impl Cx {
     }
 
     /// `OutlineGroup(données, children: .enfants) { nœud in … }` : un arbre dont chaque nœud se déplie.
+    /// `selection: $choix` le montre dans une liste dont on choisit les lignes, `expanded: $ouverts` (un
+    /// tableau d'identités) garde les nœuds ouverts, et `reveal: $cible` ouvre les parents d'un nœud et
+    /// fait défiler jusqu'à lui.
     /// Les données sont des enregistrements ; le champ `children:` (`.children` par défaut) donne les
     /// enfants d'un nœud, et un champ `id` (ou celui de `id:`) son identité.
     fn outline_group(&mut self, args: &[Arg], trailing: Option<&Closure>, span: Span) -> R<Element> {
@@ -1851,6 +1854,7 @@ impl Cx {
         let mut data = None;
         let (mut kids, mut id) = (Rc::<str>::from("children"), Rc::<str>::from("id"));
         let (mut indent, mut expanded) = (None, false);
+        let (mut open_items, mut selection, mut reveal) = (None, None, None);
         for a in args {
             let field = |cx: &Self, what: &str| -> R<Rc<str>> {
                 let v = cx.eval(&a.value)?;
@@ -1873,18 +1877,34 @@ impl Cx {
                             as f32,
                     );
                 }
-                Some("expanded") => {
-                    expanded = self
-                        .eval(&a.value)?
-                        .as_bool()
-                        .ok_or_else(|| err(a.value.span, "`expanded:` : `true` ou `false` attendu"))?;
-                }
+                Some("expanded") => match self.eval(&a.value)? {
+                    Val::Binding(b) => open_items = Some(veka_ui::views::Bind::keys_from_binding(b)),
+                    v => {
+                        expanded = v.as_bool().ok_or_else(|| {
+                            err(
+                                a.value.span,
+                                "`expanded:` : `true`, `false` ou un état tableau (`$ouverts`) attendu",
+                            )
+                        })?;
+                    }
+                },
+                Some("selection") => match self.eval(&a.value)? {
+                    Val::Binding(b) => selection = Some(veka_ui::views::ListSelection::from_binding(b)),
+                    _ => return Err(err(a.value.span, "`selection:` : un état attendu (`$choix`)")),
+                },
+                Some("reveal") => match self.eval(&a.value)? {
+                    Val::Binding(b) => reveal = Some(veka_ui::views::Bind::key_from_binding(b)),
+                    _ => return Err(err(a.value.span, "`reveal:` : un état attendu (`$cible`)")),
+                },
                 Some(l) => {
                     return Err(err(
                         a.value.span,
                         format!(
                             "`OutlineGroup` n'a pas de paramètre `{l}`{}",
-                            suggest(l, ["children", "id", "indent", "expanded"].into_iter())
+                            suggest(
+                                l,
+                                ["children", "id", "indent", "expanded", "selection", "reveal"].into_iter()
+                            )
                         ),
                     ));
                 }
@@ -1923,6 +1943,15 @@ impl Cx {
             .expanded(expanded);
         if let Some(i) = indent {
             g = g.indent(i);
+        }
+        if let Some(o) = open_items {
+            g = g.expanded_items(o);
+        }
+        if let Some(sel) = selection {
+            g = g.selection(sel);
+        }
+        if let Some(r) = reveal {
+            g = g.reveal(r);
         }
         Ok(veka_ui::View::into_element(g))
     }
