@@ -5,7 +5,7 @@ use std::rc::Rc;
 
 use veka_ui::schema::{Params, Value};
 use veka_ui::views::{AbstractWaves, Chroma, Material, WavesPalette};
-use veka_ui::{CornerRadii, Shape};
+use veka_ui::{CornerRadii, Shape, WavesTuning};
 
 use crate::colora::{VekaPaint, take_paint};
 use crate::effects::VekaBackdropShape;
@@ -36,6 +36,114 @@ pub enum VekaWavesChroma {
     Focus,
     /// Never colored.
     Monochrome,
+}
+
+/// The finer constants of Abstract Waves (the Flow studio's). Defaults: the Flow 6.0 prototype's.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct VekaWavesTuning {
+    /// Frequency of the waves (1).
+    pub frequency: f32,
+    /// Bending of the waves (1).
+    pub bend: f32,
+    /// Height of the folds (1.45).
+    pub fold_height: f32,
+    /// Height of the fine fibers (0.12).
+    pub fiber_height: f32,
+    /// Frequency of the fibers (3.5).
+    pub fiber_frequency: f32,
+    /// Height of the rounded edge (4.8).
+    pub bezel_height: f32,
+    /// Width of the rounded edge, in points (5.8).
+    pub bezel_width: f32,
+    /// Depth of the dent under a press (1).
+    pub pressure: f32,
+    /// Strength of the pulse ring (1).
+    pub pulse: f32,
+    /// Speed of the ring, in points per second (175).
+    pub pulse_speed: f32,
+    /// Width of the ring, in points (36).
+    pub pulse_width: f32,
+    /// Decay of the ring, per second (1.95).
+    pub pulse_decay: f32,
+    /// Strength of the reflection (1).
+    pub reflection: f32,
+    /// How far the reflection is taken (29).
+    pub reflection_offset: f32,
+    /// Sharpness of the highlights (29).
+    pub shininess: f32,
+    /// Strength of the highlights (1).
+    pub specular: f32,
+    /// Strength of the rim (1).
+    pub rim: f32,
+    /// Shadow of the relief (0.13).
+    pub shadow: f32,
+    /// Strength of the spectrum's tint (1).
+    pub tint: f32,
+    /// Neutral veil over what is seen through (0.10).
+    pub veil: f32,
+    /// 0 the full matter, 1 only what is seen through, refracted (0).
+    pub clarity: f32,
+    /// Strength of the lens of a magnifying surface (1).
+    pub lens: f32,
+}
+
+impl From<VekaWavesTuning> for WavesTuning {
+    fn from(t: VekaWavesTuning) -> Self {
+        WavesTuning {
+            frequency: t.frequency,
+            bend: t.bend,
+            fold_height: t.fold_height,
+            fiber_height: t.fiber_height,
+            fiber_frequency: t.fiber_frequency,
+            bezel_height: t.bezel_height,
+            bezel_width: t.bezel_width,
+            pressure: t.pressure,
+            pulse: t.pulse,
+            pulse_speed: t.pulse_speed,
+            pulse_width: t.pulse_width,
+            pulse_decay: t.pulse_decay,
+            reflection: t.reflection,
+            reflection_offset: t.reflection_offset,
+            shininess: t.shininess,
+            specular: t.specular,
+            rim: t.rim,
+            shadow: t.shadow,
+            tint: t.tint,
+            veil: t.veil,
+            clarity: t.clarity,
+            lens: t.lens,
+        }
+    }
+}
+
+impl From<WavesTuning> for VekaWavesTuning {
+    fn from(t: WavesTuning) -> Self {
+        VekaWavesTuning {
+            frequency: t.frequency,
+            bend: t.bend,
+            fold_height: t.fold_height,
+            fiber_height: t.fiber_height,
+            fiber_frequency: t.fiber_frequency,
+            bezel_height: t.bezel_height,
+            bezel_width: t.bezel_width,
+            pressure: t.pressure,
+            pulse: t.pulse,
+            pulse_speed: t.pulse_speed,
+            pulse_width: t.pulse_width,
+            pulse_decay: t.pulse_decay,
+            reflection: t.reflection,
+            reflection_offset: t.reflection_offset,
+            shininess: t.shininess,
+            specular: t.specular,
+            rim: t.rim,
+            shadow: t.shadow,
+            tint: t.tint,
+            veil: t.veil,
+            clarity: t.clarity,
+            lens: t.lens,
+        }
+    }
 }
 
 /// Settings of Abstract Waves, a translucent, refractive, undulating matter. Start from
@@ -69,6 +177,8 @@ pub struct VekaAbstractWaves {
     pub interactive: i32,
     pub shape: VekaBackdropShape,
     pub corner_radius: f32,
+    /// The finer constants.
+    pub tuning: VekaWavesTuning,
 }
 
 /// Abstract Waves with the prototype's settings: amplitude 0.65, waves of 81 points, refraction 26,
@@ -92,6 +202,7 @@ pub extern "C" fn veka_abstract_waves_default() -> VekaAbstractWaves {
         interactive: 1,
         shape: VekaBackdropShape::RoundedRectangle,
         corner_radius: 16.0,
+        tuning: WavesTuning::default().into(),
     }
 }
 
@@ -116,6 +227,7 @@ fn abstract_waves(s: &VekaAbstractWaves, spectrum: Option<veka_colora::Paint>) -
         .opacity(s.opacity)
         .shape(shape)
         .interactive(s.interactive != 0)
+        .tuning(s.tuning.into())
         .chroma(match s.chroma {
             VekaWavesChroma::Always => Chroma::Always,
             VekaWavesChroma::Focus => Chroma::Focus,

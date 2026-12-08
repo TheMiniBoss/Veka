@@ -822,3 +822,69 @@ fn a_hundred_surfaces_stay_bounded() {
     let (b, _) = render_to_rgba_with_stats(&gpu, &dense, frame(500, 500));
     assert!(a == b);
 }
+
+#[test]
+fn every_tuning_value_reaches_the_shader() {
+    // Each finer constant (the Flow studio's) changes the image; the defaults give the prototype (see the
+    // fidelity tests above).
+    let Some(gpu) = gpu() else { return };
+    let (w, h) = (240, 120);
+    let render = |tuning: veka_graphics::WavesTuning| {
+        let mut l = DrawList::new();
+        stripes(&mut l, w, h);
+        l.waves = veka_graphics::WaveField {
+            time: 2.0,
+            pressure: 1.0,
+            pulse_origin: veka_foundation::Point::new(90.0, 60.0),
+            pulse_age: 0.2,
+            ..Default::default()
+        };
+        l.pointer = Some(veka_foundation::Point::new(150.0, 60.0));
+        let material = AbstractWavesMaterial {
+            magnification: 1.0,
+            tuning,
+            ..AbstractWavesMaterial::default()
+        };
+        l.backdrop(
+            Shape::RoundedRectangle(CornerRadii::all(24.0)),
+            Rect::new(20.0, 20.0, 200.0, 80.0),
+            BackdropEffect::Material(Box::new(MaterialEffect::new(MaterialKind::AbstractWaves(
+                material,
+            )))),
+        );
+        render_to_rgba_with_stats(&gpu, &l, frame(w, h)).0
+    };
+    let base = render(veka_graphics::WavesTuning::default());
+    type Set = fn(&mut veka_graphics::WavesTuning);
+    let changes: [(&str, Set); 22] = [
+        ("frequency", |t| t.frequency = 1.6),
+        ("bend", |t| t.bend = 2.5),
+        ("fold_height", |t| t.fold_height = 4.0),
+        ("fiber_height", |t| t.fiber_height = 0.8),
+        ("fiber_frequency", |t| t.fiber_frequency = 7.0),
+        ("bezel_height", |t| t.bezel_height = 9.0),
+        ("bezel_width", |t| t.bezel_width = 14.0),
+        ("pressure", |t| t.pressure = 3.0),
+        ("pulse", |t| t.pulse = 3.0),
+        ("pulse_speed", |t| t.pulse_speed = 60.0),
+        ("pulse_width", |t| t.pulse_width = 10.0),
+        ("pulse_decay", |t| t.pulse_decay = 8.0),
+        ("reflection", |t| t.reflection = 0.0),
+        ("reflection_offset", |t| t.reflection_offset = 60.0),
+        ("shininess", |t| t.shininess = 4.0),
+        ("specular", |t| t.specular = 3.0),
+        ("rim", |t| t.rim = 3.0),
+        ("shadow", |t| t.shadow = 0.8),
+        ("tint", |t| t.tint = 4.0),
+        ("veil", |t| t.veil = 0.5),
+        ("clarity", |t| t.clarity = 1.0),
+        ("lens", |t| t.lens = 3.0),
+    ];
+    for (name, set) in changes {
+        let mut t = veka_graphics::WavesTuning::default();
+        set(&mut t);
+        let img = render(t);
+        let differ = img.chunks(4).zip(base.chunks(4)).filter(|(a, b)| a != b).count();
+        assert!(differ > 50, "{name}: {differ} pixels changed");
+    }
+}

@@ -1170,7 +1170,7 @@ view Waves {
     VStack(spacing: 10) {
         Text("a").frame(80, 40).material(.abstractWaves(speed: 0, palette: .ocean, chroma: .focus))
         Text("b").frame(80, 40).material(.abstractWaves(speed: 0, spectrum: LinearGradient(colors: [.red, .blue]), chroma: .monochrome, interactive: false))
-        Text("c").frame(80, 40).material(.abstractWaves(speed: 0))
+        Text("c").frame(80, 40).material(.abstractWaves(speed: 0, bezelHeight: 8.9, pulseWidth: 12, tint: 3, clarity: 0.5))
     }
 }
 "#;
@@ -1199,6 +1199,14 @@ view Waves {
     assert!(waves[1].focus.is_none());
     assert!(!waves[1].interactive);
     assert!(waves[2].interactive);
+    // The finer constants (the Flow studio's): set ones change, the others keep the prototype's.
+    let t = waves[2].tuning;
+    assert_eq!(
+        (t.bezel_height, t.pulse_width, t.tint, t.clarity),
+        (8.9, 12.0, 3.0, 0.5)
+    );
+    assert_eq!(t.shininess, 29.0);
+    assert_eq!(waves[0].tuning, veka::ui::WavesTuning::default());
     // A frozen field is still: no frames, until a press sends a pulse through it.
     assert!(!s.is_animating());
     press(&mut s, "down", Point::new(40.0, 20.0));

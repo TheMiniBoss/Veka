@@ -1910,6 +1910,27 @@ fn builtin_entries() -> Vec<Entry> {
             build: |_, c| one(c).ignore_reduce_motion(),
         },
         Entry {
+            name: "backdropQuality",
+            kind: Modifier,
+            children: One,
+            doc: "quality of the backdrop effects (blur, glass, materials) of the subtree: off, low or high",
+            params: const {
+                &[p(
+                    "quality",
+                    ValueType::Enum(&crate::env::BackdropQuality::NAMES),
+                    true,
+                    "`.off` (flat tones), `.low` (fewer texture reads) or `.high`",
+                )]
+            },
+            build: |p, c| {
+                let q = p
+                    .enumeration("quality")
+                    .and_then(crate::env::BackdropQuality::from_name)
+                    .unwrap_or_default();
+                one(c).backdrop_quality(q)
+            },
+        },
+        Entry {
             name: "onAppear",
             kind: Modifier,
             children: One,

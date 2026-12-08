@@ -1397,6 +1397,29 @@ impl Painter {
                             let veka_graphics::MaterialKind::AbstractWaves(w) = &m.kind else {
                                 continue;
                             };
+                            // The finer constants follow the shapes, in two records of the same buffer.
+                            let tuning = self.glass_shapes.len();
+                            let k = &w.tuning;
+                            self.glass_shapes.push(GlassShapeGpu {
+                                rect: [k.frequency, k.bend, k.fold_height, k.fiber_height],
+                                radii: [
+                                    k.fiber_frequency,
+                                    k.bezel_height,
+                                    k.bezel_width.max(0.01),
+                                    k.pressure,
+                                ],
+                                kind: [k.pulse, k.pulse_speed, k.pulse_width.max(0.01), k.pulse_decay],
+                            });
+                            self.glass_shapes.push(GlassShapeGpu {
+                                rect: [
+                                    k.reflection,
+                                    k.reflection_offset,
+                                    k.shininess.max(0.0),
+                                    k.specular,
+                                ],
+                                radii: [k.rim, k.shadow, k.tint, k.veil],
+                                kind: [k.clarity.clamp(0.0, 1.0), k.lens, 0.0, 0.0],
+                            });
                             let field = &list.waves;
                             let pointer = list.pointer.unwrap_or(veka_foundation::Point::new(-1e5, -1e5));
                             // The spectrum stays encoded sRGB: the shader mixes like the prototype.
@@ -1438,11 +1461,13 @@ impl Painter {
                                     field.pulse_origin.x,
                                     field.pulse_origin.y,
                                     field.pulse_age.max(0.0),
-                                    if w.interactive { 1.0 } else { 0.0 },
+                                    // Interactive (1) and focus easing (2).
+                                    if w.interactive { 1.0 } else { 0.0 }
+                                        + if w.focus.is_some() { 2.0 } else { 0.0 },
                                 ],
                                 f3: match w.focus {
-                                    Some(f) => [f.from, f.to, f.since, 1.0],
-                                    None => [0.0; 4],
+                                    Some(f) => [f.from, f.to, f.since, tuning as f32],
+                                    None => [0.0, 0.0, 0.0, tuning as f32],
                                 },
                                 f4: [
                                     field.previous_origin.x,

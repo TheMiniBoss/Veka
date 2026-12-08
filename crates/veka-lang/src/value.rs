@@ -499,6 +499,28 @@ pub fn to_material(v: &Val) -> Result<veka_ui::views::Material, String> {
                 "palette",
                 "chroma",
                 "interactive",
+                "frequency",
+                "bend",
+                "foldHeight",
+                "fiberHeight",
+                "fiberFrequency",
+                "bezelHeight",
+                "bezelWidth",
+                "pressure",
+                "pulse",
+                "pulseSpeed",
+                "pulseWidth",
+                "pulseDecay",
+                "reflection",
+                "reflectionOffset",
+                "shininess",
+                "specular",
+                "rim",
+                "shadow",
+                "tint",
+                "veil",
+                "clarity",
+                "lens",
             ];
             for x in a.iter() {
                 match x.0.as_deref() {
@@ -528,6 +550,33 @@ pub fn to_material(v: &Val) -> Result<veka_ui::views::Material, String> {
             set("magnification", &mut w.magnification);
             set("blur", &mut w.blur);
             set("opacity", &mut w.opacity);
+            let t = &mut w.tuning;
+            for (label, f) in [
+                ("frequency", &mut t.frequency),
+                ("bend", &mut t.bend),
+                ("foldHeight", &mut t.fold_height),
+                ("fiberHeight", &mut t.fiber_height),
+                ("fiberFrequency", &mut t.fiber_frequency),
+                ("bezelHeight", &mut t.bezel_height),
+                ("bezelWidth", &mut t.bezel_width),
+                ("pressure", &mut t.pressure),
+                ("pulse", &mut t.pulse),
+                ("pulseSpeed", &mut t.pulse_speed),
+                ("pulseWidth", &mut t.pulse_width),
+                ("pulseDecay", &mut t.pulse_decay),
+                ("reflection", &mut t.reflection),
+                ("reflectionOffset", &mut t.reflection_offset),
+                ("shininess", &mut t.shininess),
+                ("specular", &mut t.specular),
+                ("rim", &mut t.rim),
+                ("shadow", &mut t.shadow),
+                ("tint", &mut t.tint),
+                ("veil", &mut t.veil),
+                ("clarity", &mut t.clarity),
+                ("lens", &mut t.lens),
+            ] {
+                set(label, f);
+            }
             let corner = num(a, usize::MAX, "cornerRadius");
             let shape = match arg(a, usize::MAX, "shape").and_then(Val::enum_name) {
                 Some("rectangle") => Some(Shape::Rectangle),

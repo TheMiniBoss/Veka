@@ -2016,6 +2016,11 @@ fn abstract_waves_in_c() {
         w.chroma = VekaWavesChroma::Focus;
         w.interactive = 0;
         w.shape = VekaBackdropShape::Capsule;
+        assert_eq!(
+            veka_ui::WavesTuning::from(w.tuning),
+            veka_ui::WavesTuning::default()
+        );
+        w.tuning.bezel_height = 8.9;
         let c = veka_abstract_waves(veka_text(c"B".as_ptr()), &w, std::ptr::null_mut());
         let rust = Text("B").material(
             AbstractWaves::default()
@@ -2024,7 +2029,11 @@ fn abstract_waves_in_c() {
                 .palette(WavesPalette::Ocean)
                 .chroma(Chroma::Focus)
                 .interactive(false)
-                .shape(Shape::Capsule),
+                .shape(Shape::Capsule)
+                .tuning(veka_ui::WavesTuning {
+                    bezel_height: 8.9,
+                    ..Default::default()
+                }),
         );
         let (a, b) = (draw(Box::from_raw(c).element), draw(rust));
         assert_eq!(a.to_string(), b.to_string());
@@ -2033,6 +2042,7 @@ fn abstract_waves_in_c() {
         assert_eq!(got.spectrum, WavesPalette::Ocean.colors());
         assert!(!got.interactive);
         assert!(got.focus.is_some());
+        assert_eq!(got.tuning.bezel_height, 8.9);
 
         // A spectrum paint wins over the palette.
         let red = veka_solid(VekaColor {
