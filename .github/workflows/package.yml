@@ -158,7 +158,8 @@ jobs:
     name: Image disque macOS
     needs: version
     if: needs.version.outputs.skip != 'true'
-    runs-on: macos-latest
+    # The project's own Mac; fork PRs stay on GitHub's runners (public repository).
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'macos-latest' || fromJSON('["self-hosted","macOS","ARM64","veka-mac"]') }}
     env:
       VEKA_BUILD: ${{ needs.version.outputs.build }}
       VEKA_CHANNEL: ${{ needs.version.outputs.channel }}
@@ -169,6 +170,7 @@ jobs:
           rustup show active-toolchain || rustup toolchain install
           rustup target add aarch64-apple-darwin x86_64-apple-darwin
       - uses: Swatinem/rust-cache@v2
+        if: runner.environment == 'github-hosted'
       - run: cargo xtask package --universal
       - name: Vérification de l'app et du SDK
         run: |
