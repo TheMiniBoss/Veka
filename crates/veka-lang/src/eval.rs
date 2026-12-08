@@ -3556,6 +3556,14 @@ fn check_view_expr(e: &Expr, module: &Module, schema: &Schema, out: &mut Vec<Dia
     }
 }
 
+/// The order of two values of a `Table` column: numbers by value, the rest by their text.
+fn compare_vals(a: &Val, b: &Val) -> std::cmp::Ordering {
+    match (a.as_f64(), b.as_f64()) {
+        (Some(x), Some(y)) if !matches!(a, Val::Bool(_)) => x.total_cmp(&y),
+        _ => a.to_string().cmp(&b.to_string()),
+    }
+}
+
 #[cfg(test)]
 mod path_tests {
     use super::*;
@@ -3578,13 +3586,5 @@ mod path_tests {
         assert_eq!(run("fileExtension", &["a/b.tar.gz"]), "gz");
         assert_eq!(run("fileExtension", &["a/.cache"]), "");
         assert!(builtin("fileName", &[]).is_err());
-    }
-}
-
-/// The order of two values of a `Table` column: numbers by value, the rest by their text.
-fn compare_vals(a: &Val, b: &Val) -> std::cmp::Ordering {
-    match (a.as_f64(), b.as_f64()) {
-        (Some(x), Some(y)) if !matches!(a, Val::Bool(_)) => x.total_cmp(&y),
-        _ => a.to_string().cmp(&b.to_string()),
     }
 }

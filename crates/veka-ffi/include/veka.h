@@ -994,6 +994,25 @@ typedef struct VekaElement *(*VekaCellFn)(struct VekaContext *cx,
 // Compares rows `a` and `b` in column `column`: negative, 0 or positive.
 typedef int32_t (*VekaCompareFn)(size_t a, size_t b, size_t column, void *user);
 
+// What a scroll view shows of its content.
+typedef struct VekaScrollGeometry {
+  // How far the content has moved (positive: up or to the left).
+  float offset_x;
+  float offset_y;
+  float content_width;
+  float content_height;
+  // The size of the view.
+  float width;
+  float height;
+  // The bottom of the content is in view.
+  bool at_bottom;
+} VekaScrollGeometry;
+
+// Receives the geometry of a scroll view (valid during the call).
+typedef void (*VekaScrollGeometryFn)(struct VekaContext *cx,
+                                     const struct VekaScrollGeometry *geometry,
+                                     void *user);
+
 // Reçoit un `emit` qu'aucune vue du fichier n'écoute. `value` n'est valable que pendant l'appel
 // (NULL pour un événement sans valeur).
 typedef void (*VekaVkEventFn)(const char *view,
@@ -2223,6 +2242,21 @@ struct VekaElement *veka_outline_group(const int32_t *parents,
                                        VekaRowFn row,
                                        void *user);
 
+// `veka_outline_group` with more: `selection`, an integer state holding the chosen node (its number, -1:
+// none), shows the tree in a list whose rows are chosen with a click or the arrows; `expanded`, `count`
+// booleans that say which nodes are open, read and written by the view (`NULL`: the view keeps them,
+// closed at first); `reveal`, an integer state: when the code puts a node's number in it, its parents
+// open and the list scrolls to it, then it goes back to -1. Each may be NULL. `expanded` and `user`
+// must stay valid as long as the view exists; a change made to `expanded` by the C code shows at the next
+// change of a state.
+struct VekaElement *veka_outline_group_ex(const int32_t *parents,
+                                          size_t count,
+                                          VekaRowFn row,
+                                          void *user,
+                                          struct VekaState *selection,
+                                          bool *expanded,
+                                          struct VekaState *reveal);
+
 // Une vue qui défile : `axes` est `VEKA_SCROLL_VERTICAL`, `VEKA_SCROLL_HORIZONTAL` ou les deux.
 // `content` est consommé.
 struct VekaElement *veka_scroll_view(uint32_t axes, struct VekaElement *content);
@@ -2288,6 +2322,19 @@ struct VekaElement *veka_table(size_t rows,
 // Every other row of the lists in the subtree is shaded (`on`), or none (a table has it by default).
 struct VekaElement *veka_alternating_row_backgrounds(struct VekaElement *element,
                                                      bool on);
+
+// The scroll views of the subtree start at the point (`x`, `y`) of their content, from (0, 0) at the top
+// left to (1, 1) at the bottom right; at the bottom (`y` = 1), a view at the end stays there when its
+// content grows, like a console.
+struct VekaElement *veka_default_scroll_anchor(struct VekaElement *element,
+                                               float x,
+                                               float y);
+
+// `callback` is called when the offset of a scroll view or a list (`element`), the size of its content or
+// its own size change. `user` must stay valid as long as the view exists.
+struct VekaElement *veka_on_scroll_geometry(struct VekaElement *element,
+                                            VekaScrollGeometryFn callback,
+                                            void *user);
 
 // Couleur opaque.
 struct VekaColor veka_rgb(float r, float g, float b);

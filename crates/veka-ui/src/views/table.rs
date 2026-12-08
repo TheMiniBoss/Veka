@@ -37,6 +37,9 @@ const HANDLE: f32 = 8.0;
 /// The space between two columns.
 const GAP: f32 = 8.0;
 
+/// How two rows compare in a column.
+type Compare<T> = Rc<dyn Fn(&T, &T) -> Ordering>;
+
 /// A column of a [`Table`]: its title, how a row shows in it, its width, and how rows compare in it.
 pub struct TableColumn<T> {
     title: String,
@@ -44,7 +47,7 @@ pub struct TableColumn<T> {
     width: f32,
     min: f32,
     max: f32,
-    compare: Option<Rc<dyn Fn(&T, &T) -> Ordering>>,
+    compare: Option<Compare<T>>,
 }
 
 impl<T> Clone for TableColumn<T> {
