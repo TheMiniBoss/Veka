@@ -214,7 +214,6 @@ fn le_point_survole_d_un_graphique_en_vk() {
     pointer(&mut s, "move", r.x() + 300.0, r.max_y() + 50.0);
     assert_eq!(s.texts()[0], "survol -1");
 }
-<<<<<<< HEAD
 
 #[test]
 fn une_grille_paresseuse_en_vk() {
@@ -290,5 +289,3 @@ fn un_champ_nombre_glissable_en_vk() {
     pointer(&mut s, "up", f.x + 15.0, f.y);
     assert_eq!(s.texts()[0], "x 25");
 }
-=======
->>>>>>> 51ea8a9053c568fac1ab93ab2f57a6b487305742
