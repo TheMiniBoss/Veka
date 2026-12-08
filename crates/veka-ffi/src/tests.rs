@@ -2304,4 +2304,66 @@ mod structure_en_c {
         };
         assert!(none.is_null());
     }
+
+    thread_local! {
+        static ARBRE: std::cell::Cell<(usize, usize)> = const { std::cell::Cell::new((0, 0)) };
+        static OUVERTS: std::cell::RefCell<[bool; 4]> = const { std::cell::RefCell::new([false; 4]) };
+    }
+
+    /// 0 `src` holds 1 `main.vk`; 2 `doc` holds 3 `guide.md`.
+    unsafe extern "C" fn noeud(_cx: *mut VekaContext, i: usize, _u: *mut c_void) -> *mut VekaElement {
+        let noms = [c"src", c"main.vk", c"doc", c"guide.md"];
+        unsafe { veka_text(noms[i].as_ptr()) }
+    }
+
+    unsafe extern "C" fn arbre(cx: *mut VekaContext, _user: *mut c_void) -> *mut VekaElement {
+        unsafe {
+            let choix = veka_state_new_int(cx, -1);
+            let cible = veka_state_new_int(cx, -1);
+            ARBRE.with(|a| a.set((choix as usize, cible as usize)));
+            let parents = [-1i32, 0, -1, 2];
+            let ouverts = OUVERTS.with(|o| o.as_ptr() as *mut bool);
+            crate::panneaux::veka_outline_group_ex(
+                parents.as_ptr(),
+                parents.len(),
+                Some(noeud),
+                std::ptr::null_mut(),
+                choix,
+                ouverts,
+                cible,
+            )
+        }
+    }
+
+    #[test]
+    fn arbre_en_c() {
+        OUVERTS.with(|o| *o.borrow_mut() = [true, false, false, false]);
+        let mut s = Surface::new(component(app::window_view(
+            None,
+            Some(arbre),
+            std::ptr::null_mut(),
+        )));
+        s.resize(Size::new(400.0, 300.0), 1.0);
+        s.frame();
+        assert!(s.texts().contains(&"main.vk".to_string()), "{:?}", s.texts());
+        let (choix, cible) = ARBRE.with(|a| a.get());
+        let (choix, cible) = (choix as *mut VekaState, cible as *mut VekaState);
+        let p = rect(&s, "main.vk").center();
+        clic(&mut s, p);
+        assert_eq!(veka_state_get_int(std::ptr::null_mut(), choix), 1);
+
+        veka_state_set_int(std::ptr::null_mut(), cible, 3);
+        for _ in 0..3 {
+            s.frame();
+        }
+        assert!(s.texts().contains(&"guide.md".to_string()), "{:?}", s.texts());
+        assert_eq!(OUVERTS.with(|o| *o.borrow()), [true, false, true, false]);
+        assert_eq!(veka_state_get_int(std::ptr::null_mut(), cible), -1);
+
+        // A click on the chevron of `src` closes it, in the C array.
+        let p = s.rects_of("Text")[0].center();
+        clic(&mut s, p);
+        assert_eq!(OUVERTS.with(|o| *o.borrow()), [false, false, true, false]);
+        assert!(!s.texts().contains(&"main.vk".to_string()));
+    }
 }

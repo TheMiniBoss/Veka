@@ -224,10 +224,13 @@ impl<T: Clone + 'static> View for OutlineGroupView<T> {
         } = self;
         component(move || {
             let own = State::new(HashSet::<Key>::new());
+            // Counts the changes made to a state of the app, which may not be watched (a C array).
+            let tick = State::new(0u64);
+            tick.get();
             // Without a state of the app: the nodes the user changed (with `expanded(true)`, the reverse of
             // the start). With one: the nodes open.
             let open = match &expanded {
-                Some(b) => Opened::App(b.clone()),
+                Some(b) => Opened::App(b.clone(), tick),
                 None => Opened::Own {
                     flipped: own,
                     open_all,
@@ -284,7 +287,7 @@ impl<T: Clone + 'static> View for OutlineGroupView<T> {
 /// Where the open nodes are kept.
 #[derive(Clone)]
 enum Opened {
-    App(Bind<HashSet<Key>>),
+    App(Bind<HashSet<Key>>, State<u64>),
     Own {
         flipped: State<HashSet<Key>>,
         open_all: bool,
@@ -309,18 +312,19 @@ impl Shown {
 impl Opened {
     fn current(&self) -> Shown {
         match self {
-            Opened::App(b) => Shown::Open((b.get)()),
+            Opened::App(b, _) => Shown::Open((b.get)()),
             Opened::Own { flipped, open_all } => Shown::Flipped(flipped.get(), *open_all),
         }
     }
 
     fn set(&self, key: &Key, on: bool) {
         match self {
-            Opened::App(b) => {
+            Opened::App(b, tick) => {
                 let mut s = (b.get)();
                 let changed = if on { s.insert(key.clone()) } else { s.remove(key) };
                 if changed {
                     (b.set)(s);
+                    tick.update(|t| *t += 1);
                 }
             }
             Opened::Own { flipped, open_all } => {

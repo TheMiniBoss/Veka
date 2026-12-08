@@ -61,6 +61,50 @@ pub unsafe extern "C" fn veka_outline_group(
     row: VekaRowFn,
     user: *mut c_void,
 ) -> *mut VekaElement {
+    // SAFETY: contract of the API.
+    unsafe {
+        outline(
+            parents,
+            count,
+            row,
+            user,
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+        )
+    }
+}
+
+/// `veka_outline_group` with more: `selection`, an integer state holding the chosen node (its number, -1:
+/// none), shows the tree in a list whose rows are chosen with a click or the arrows; `expanded`, `count`
+/// booleans that say which nodes are open, read and written by the view (`NULL`: the view keeps them,
+/// closed at first); `reveal`, an integer state: when the code puts a node's number in it, its parents
+/// open and the list scrolls to it, then it goes back to -1. Each may be NULL. `expanded` and `user`
+/// must stay valid as long as the view exists; a change made to `expanded` by the C code shows at the next
+/// change of a state.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_outline_group_ex(
+    parents: *const i32,
+    count: usize,
+    row: VekaRowFn,
+    user: *mut c_void,
+    selection: *mut VekaState,
+    expanded: *mut bool,
+    reveal: *mut VekaState,
+) -> *mut VekaElement {
+    // SAFETY: contract of the API.
+    unsafe { outline(parents, count, row, user, selection, expanded, reveal) }
+}
+
+unsafe fn outline(
+    parents: *const i32,
+    count: usize,
+    row: VekaRowFn,
+    user: *mut c_void,
+    selection: *mut VekaState,
+    expanded: *mut bool,
+    reveal: *mut VekaState,
+) -> *mut VekaElement {
     guard(std::ptr::null_mut(), || {
         let row = row.ok_or("veka_outline_group : fonction NULL")?;
         if parents.is_null() && count > 0 {
@@ -98,6 +142,42 @@ pub unsafe extern "C" fn veka_outline_group(
         )
         // Le numéro du nœud : son identité reste la même quand d'autres nœuds se déplient.
         .id(|&i: &usize| Some(Key::Int(i as i64)));
-        Ok(boxed(group.into_element()))
+        let group = if selection.is_null() {
+            group
+        } else {
+            group.selection(views::ListSelection::from_binding(crate::keyboard::int_binding(
+                selection,
+            )?))
+        };
+        let group = if reveal.is_null() {
+            group
+        } else {
+            group.reveal(Bind::key_from_binding(crate::keyboard::int_binding(reveal)?))
+        };
+        if expanded.is_null() {
+            return Ok(boxed(group.into_element()));
+        }
+        let open = expanded as usize;
+        let read = move || {
+            (0..count)
+                // SAFETY: `count` booleans, valid as long as the view exists (contract of the API).
+                .filter(|&i| unsafe { *(open as *const bool).add(i) })
+                .map(|i| Key::Int(i as i64))
+                .collect::<std::collections::HashSet<Key>>()
+        };
+        let write = move |keys: std::collections::HashSet<Key>| {
+            for i in 0..count {
+                // SAFETY: as above.
+                unsafe { *(open as *mut bool).add(i) = keys.contains(&Key::Int(i as i64)) };
+            }
+        };
+        Ok(boxed(
+            group
+                .expanded_items(Bind {
+                    get: std::rc::Rc::new(read),
+                    set: std::rc::Rc::new(write),
+                })
+                .into_element(),
+        ))
     })
 }

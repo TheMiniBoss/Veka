@@ -109,18 +109,28 @@ fn arbre_en_vk() {
     }
 }",
     );
-    assert!(s.texts().iter().any(|t| t == "main.vk"), "src opens from the state: {:?}", s.texts());
+    assert!(
+        s.texts().iter().any(|t| t == "main.vk"),
+        "src opens from the state: {:?}",
+        s.texts()
+    );
     assert!(!s.texts().iter().any(|t| t == "guide.md"));
     let p = text_rect(&s, "main.vk").center();
     click(&mut s, p);
-    assert!(s.texts().iter().any(|t| t.starts_with("choix main.vk")), "{:?}", s.texts());
+    assert!(
+        s.texts().iter().any(|t| t.starts_with("choix main.vk")),
+        "{:?}",
+        s.texts()
+    );
 
     let p = text_rect(&s, "Voir").center();
     click(&mut s, p);
     s.frame();
     assert!(s.texts().iter().any(|t| t == "guide.md"), "{:?}", s.texts());
     assert!(
-        s.texts().iter().any(|t| t.contains("ouverts [\"doc\", \"src\"]") || t.contains("ouverts [doc, src]")),
+        s.texts()
+            .iter()
+            .any(|t| t.contains("ouverts [\"doc\", \"src\"]") || t.contains("ouverts [doc, src]")),
         "{:?}",
         s.texts()
     );
