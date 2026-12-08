@@ -82,5 +82,9 @@ fn une_table_sans_colonne_dit_ce_qui_manque() {
     let mut s = Surface::new(p.view("Vue"));
     s.resize(Size::new(400.0, 300.0), 1.0);
     s.frame();
-    assert!(s.texts().iter().any(|t| t.contains("TableColumn")), "{:?}", s.texts());
+    assert!(
+        s.texts().iter().any(|t| t.contains("TableColumn")),
+        "{:?}",
+        s.texts()
+    );
 }

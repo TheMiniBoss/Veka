@@ -2200,6 +2200,14 @@ fn builtin_entries() -> Vec<Entry> {
             },
         },
         Entry {
+            name: "alternatingRowBackgrounds",
+            kind: Modifier,
+            children: One,
+            doc: "une ligne sur deux des listes du sous-arbre est teintée",
+            params: const { &[p("on", ValueType::Bool, false, "vrai par défaut")] },
+            build: |p, c| one(c).alternating_row_backgrounds(p.bool("on").unwrap_or(true)),
+        },
+        Entry {
             name: "disabled",
             kind: Modifier,
             children: One,
