@@ -15,7 +15,9 @@ mod edit;
 pub use edit::{EditBuffer, EditOp, EditView};
 
 use parley::fontique::{Blob, Collection, CollectionOptions, SourceCache};
-use parley::{FontContext, FontFamily, FontWeight, LayoutContext, PositionedLayoutItem, StyleProperty};
+use parley::{
+    FontContext, FontFamily, FontFamilyName, FontWeight, LayoutContext, PositionedLayoutItem, StyleProperty,
+};
 use veka_foundation::{Color, Point, Size};
 use veka_graphics::{DrawList, FontRef, Glyph};
 
@@ -102,6 +104,8 @@ pub struct TextSystem {
     fonts: FontContext,
     layout: LayoutContext<Color>,
     default_family: Arc<str>,
+    /// Families tried after the style's own, for the characters it lacks (a symbol font merged in).
+    fallbacks: Vec<Arc<str>>,
 }
 
 impl std::fmt::Debug for TextSystem {
@@ -142,6 +146,7 @@ impl TextSystem {
             },
             layout: LayoutContext::new(),
             default_family: DEFAULT_FAMILY.into(),
+            fallbacks: Vec::new(),
         }
     }
 
@@ -163,14 +168,34 @@ impl TextSystem {
         self.default_family = family.into();
     }
 
+    /// Merges `family` into every text: its glyphs serve for the characters the text's own font lacks
+    /// (icons of a symbol font, for example). The first fallback added is tried first.
+    pub fn add_fallback_family(&mut self, family: impl Into<Arc<str>>) {
+        let f = family.into();
+        if !self.fallbacks.contains(&f) {
+            self.fallbacks.push(f);
+        }
+    }
+
+    /// The font family of a text: its own, then the fallbacks.
+    fn families<'a>(&'a self, family: &'a str) -> FontFamily<'a> {
+        if self.fallbacks.is_empty() {
+            return FontFamily::named(family);
+        }
+        let mut list = vec![FontFamilyName::named(family)];
+        list.extend(self.fallbacks.iter().map(|f| FontFamilyName::named(f)));
+        FontFamily::List(list.into())
+    }
+
     /// Met en page `text`. Avec `max_width`, le texte revient à la ligne pour tenir dans la largeur.
     pub fn layout(&mut self, text: &str, style: &TextStyle, max_width: Option<f32>) -> TextLayout {
         let family = style
             .family
             .clone()
             .unwrap_or_else(|| self.default_family.clone());
+        let families = self.families(&family).into_owned();
         let mut builder = self.layout.ranged_builder(&mut self.fonts, text, 1.0, false);
-        builder.push_default(StyleProperty::FontFamily(FontFamily::named(&family)));
+        builder.push_default(StyleProperty::FontFamily(families));
         builder.push_default(StyleProperty::FontSize(style.size));
         builder.push_default(StyleProperty::FontWeight(FontWeight::new(style.weight.0)));
         builder.push_default(StyleProperty::Brush(style.color));
@@ -192,8 +217,9 @@ impl TextSystem {
             .family
             .clone()
             .unwrap_or_else(|| self.default_family.clone());
+        let families = self.families(&family).into_owned();
         let mut builder = self.layout.ranged_builder(&mut self.fonts, text, 1.0, false);
-        builder.push_default(StyleProperty::FontFamily(FontFamily::named(&family)));
+        builder.push_default(StyleProperty::FontFamily(families));
         builder.push_default(StyleProperty::FontSize(style.size));
         builder.push_default(StyleProperty::FontWeight(FontWeight::new(style.weight.0)));
         builder.push_default(StyleProperty::Brush(style.color));

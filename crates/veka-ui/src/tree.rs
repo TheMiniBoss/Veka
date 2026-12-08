@@ -84,6 +84,16 @@ pub(crate) struct Tree {
 }
 
 impl Tree {
+    /// Every text is measured again (fonts were added).
+    pub fn invalidate_text(&mut self) {
+        for (_, node) in self.nodes.iter_mut() {
+            node.cache.clear();
+            if let Some(t) = node.state.downcast_mut::<crate::views::TextState>() {
+                t.clear();
+            }
+        }
+    }
+
     pub fn new(surface: u32) -> Self {
         Self {
             nodes: SlotMap::with_key(),

@@ -132,6 +132,8 @@ pub struct Surface {
     scale: f32,
     list: DrawList,
     needs_layout: bool,
+    /// The fonts of the app this surface's text system has taken.
+    fonts_applied: crate::fonts::Applied,
     needs_paint: bool,
     hovered: Option<NodeId>,
     captured: Option<NodeId>,
@@ -210,6 +212,7 @@ impl Surface {
             scale: 1.0,
             list: DrawList::new(),
             needs_layout: true,
+            fonts_applied: (0, 0),
             needs_paint: true,
             hovered: None,
             captured: None,
@@ -450,6 +453,11 @@ impl Surface {
     /// Ré-évalue les vues dont l'état a changé, refait le layout si besoin et produit la liste de dessin.
     /// Les animations restent à l'heure de la dernière image (voir [`frame_at`](Self::frame_at)).
     pub fn frame(&mut self) -> &DrawList {
+        if crate::fonts::apply(&mut self.text, &mut self.fonts_applied) {
+            // New fonts: every text is measured again.
+            self.tree.invalidate_text();
+            self.needs_layout = true;
+        }
         for a in std::mem::take(&mut self.deferred_actions) {
             a.call();
         }

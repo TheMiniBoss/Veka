@@ -35,6 +35,95 @@ pub enum Font {
         size: f32,
         weight: Weight,
     },
+    /// A font of the app (`register_font`), by its family: `Font::custom("Inter", 15.0)`. It follows the
+    /// size of the text (`dynamic_type_size`), as SwiftUI's `Font.custom(_:size:)`.
+    Custom {
+        family: &'static str,
+        size: f32,
+        weight: Weight,
+    },
+}
+
+/// The size of text the person chose, as SwiftUI's `DynamicTypeSize`: the text styles (`.body`,
+/// `.title`…) and custom fonts grow or shrink with it; margins and `Font::System` sizes do not.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum DynamicTypeSize {
+    XSmall,
+    Small,
+    Medium,
+    #[default]
+    Large,
+    XLarge,
+    XxLarge,
+    XxxLarge,
+    Accessibility1,
+    Accessibility2,
+    Accessibility3,
+    Accessibility4,
+    Accessibility5,
+}
+
+impl DynamicTypeSize {
+    /// All of them, from the smallest.
+    pub const ALL: [DynamicTypeSize; 12] = [
+        DynamicTypeSize::XSmall,
+        DynamicTypeSize::Small,
+        DynamicTypeSize::Medium,
+        DynamicTypeSize::Large,
+        DynamicTypeSize::XLarge,
+        DynamicTypeSize::XxLarge,
+        DynamicTypeSize::XxxLarge,
+        DynamicTypeSize::Accessibility1,
+        DynamicTypeSize::Accessibility2,
+        DynamicTypeSize::Accessibility3,
+        DynamicTypeSize::Accessibility4,
+        DynamicTypeSize::Accessibility5,
+    ];
+
+    /// The size of `.body` at this setting (17 at `.large`, as on Apple's systems).
+    pub fn body_size(self) -> f32 {
+        match self {
+            DynamicTypeSize::XSmall => 14.0,
+            DynamicTypeSize::Small => 15.0,
+            DynamicTypeSize::Medium => 16.0,
+            DynamicTypeSize::Large => 17.0,
+            DynamicTypeSize::XLarge => 19.0,
+            DynamicTypeSize::XxLarge => 21.0,
+            DynamicTypeSize::XxxLarge => 23.0,
+            DynamicTypeSize::Accessibility1 => 28.0,
+            DynamicTypeSize::Accessibility2 => 33.0,
+            DynamicTypeSize::Accessibility3 => 40.0,
+            DynamicTypeSize::Accessibility4 => 47.0,
+            DynamicTypeSize::Accessibility5 => 53.0,
+        }
+    }
+
+    /// How much the text styles grow, from `.large`.
+    pub fn scale(self) -> f32 {
+        self.body_size() / 17.0
+    }
+
+    /// Its name in the schema and `.vk` (`"xSmall"`, `"large"`, `"accessibility3"`).
+    pub fn name(self) -> &'static str {
+        match self {
+            DynamicTypeSize::XSmall => "xSmall",
+            DynamicTypeSize::Small => "small",
+            DynamicTypeSize::Medium => "medium",
+            DynamicTypeSize::Large => "large",
+            DynamicTypeSize::XLarge => "xLarge",
+            DynamicTypeSize::XxLarge => "xxLarge",
+            DynamicTypeSize::XxxLarge => "xxxLarge",
+            DynamicTypeSize::Accessibility1 => "accessibility1",
+            DynamicTypeSize::Accessibility2 => "accessibility2",
+            DynamicTypeSize::Accessibility3 => "accessibility3",
+            DynamicTypeSize::Accessibility4 => "accessibility4",
+            DynamicTypeSize::Accessibility5 => "accessibility5",
+        }
+    }
+
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|d| d.name() == name)
+    }
 }
 
 impl Font {
@@ -50,14 +139,31 @@ impl Font {
             Font::Footnote => 13.0,
             Font::Caption => 12.0,
             Font::Caption2 => 11.0,
-            Font::System { size, .. } => size,
+            Font::System { size, .. } | Font::Custom { size, .. } => size,
+        }
+    }
+
+    /// A font of the app by its family (`register_font`), regular weight.
+    pub fn custom(family: &str, size: f32) -> Font {
+        Font::Custom {
+            family: crate::fonts::intern(family),
+            size,
+            weight: Weight::Regular,
+        }
+    }
+
+    /// Its size with the text size chosen: everything but `Font::System` follows it.
+    pub fn scaled_size(&self, d: DynamicTypeSize) -> f32 {
+        match self {
+            Font::System { size, .. } => *size,
+            _ => self.size() * d.scale(),
         }
     }
 
     pub fn weight(&self) -> Weight {
         match *self {
             Font::Headline => Weight::SemiBold,
-            Font::System { weight, .. } => weight,
+            Font::System { weight, .. } | Font::Custom { weight, .. } => weight,
             _ => Weight::Regular,
         }
     }
@@ -85,6 +191,8 @@ impl Font {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Environment {
     pub font: Font,
+    /// `.dynamic_type_size`: the size of text.
+    pub dynamic_type_size: DynamicTypeSize,
     /// Graisse imposée (`.font_weight()`), sinon celle de la police.
     pub font_weight: Option<Weight>,
     /// Couleur du texte et des formes sans remplissage explicite.
@@ -186,6 +294,7 @@ impl Default for Environment {
     fn default() -> Self {
         Self {
             font: Font::Body,
+            dynamic_type_size: DynamicTypeSize::Large,
             font_weight: None,
             foreground: Token::Foreground.into(),
             accent: Token::ButtonAccent.into(),
@@ -282,8 +391,11 @@ impl Environment {
 
     pub fn text_style(&self) -> TextStyle {
         TextStyle {
-            family: None,
-            size: self.font.size(),
+            family: match self.font {
+                Font::Custom { family, .. } => Some(family.into()),
+                _ => None,
+            },
+            size: self.font.scaled_size(self.dynamic_type_size),
             weight: self.font_weight.unwrap_or(self.font.weight()),
             color: self.color(&self.foreground),
         }

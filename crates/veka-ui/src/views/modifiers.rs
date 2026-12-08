@@ -38,6 +38,8 @@ pub enum EnvModifier {
     IgnoreReduceMotion,
     /// `.backdrop_quality(…)`: quality of the backdrop effects of the subtree.
     BackdropQuality(crate::env::BackdropQuality),
+    /// `.dynamic_type_size(…)`: the size of text in the subtree.
+    DynamicTypeSize(crate::env::DynamicTypeSize),
 }
 
 impl EnvModifier {
@@ -58,6 +60,7 @@ impl EnvModifier {
             },
             EnvModifier::IgnoreReduceMotion => "ignoreReduceMotion",
             EnvModifier::BackdropQuality(_) => "backdropQuality",
+            EnvModifier::DynamicTypeSize(_) => "dynamicTypeSize",
         }
     }
 }
@@ -73,6 +76,7 @@ impl Primitive for EnvModifier {
                 env.font = *f;
                 env.font_weight = None;
             }
+            EnvModifier::DynamicTypeSize(d) => env.dynamic_type_size = *d,
             EnvModifier::FontWeight(w) => env.font_weight = Some(*w),
             EnvModifier::Foreground(p) => env.foreground = p.clone(),
             EnvModifier::Accent(p) => env.accent = p.clone(),
@@ -335,6 +339,12 @@ impl Element {
     /// Couleur d'accent (fond des boutons…).
     pub fn tint(self, paint: impl Into<Paint>) -> Element {
         self.wrap(EnvModifier::Accent(paint.into()))
+    }
+
+    /// The size of text in the subtree, like SwiftUI's `.dynamicTypeSize(.xLarge)`: text styles and custom
+    /// fonts follow it.
+    pub fn dynamic_type_size(self, size: crate::env::DynamicTypeSize) -> Element {
+        self.wrap(EnvModifier::DynamicTypeSize(size))
     }
 
     pub fn font(self, font: Font) -> Element {
