@@ -2,6 +2,13 @@
 
 Le plus récent en premier.
 
+## Website: the design guidelines
+- `site/content/fr/design/`: the Veka design guidelines in French (principles, colors, typography, materials,
+  motion, layout, components, accessibility), written from the real values of the library (Colora tokens,
+  text styles, Abstract Waves settings, Anima springs). The accessibility page says what is not supported yet.
+- The pages of a section other than the documentation can use the documentation layout (flat sidebar,
+  previous and next, table of contents).
+
 ## CI: macOS jobs on a self-hosted runner
 - The macOS jobs of CI and packaging run on the project's own Mac (`self-hosted, macOS, ARM64, veka-mac`);
   pull requests from forks stay on GitHub's runners.
