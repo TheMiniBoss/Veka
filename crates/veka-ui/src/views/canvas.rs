@@ -21,7 +21,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use veka_colora::Paint;
-use veka_foundation::{Point, Rect, Size, Transform2D};
+use veka_foundation::{Color, Point, Rect, Size, Transform2D};
 use veka_graphics::{
     BlendMode, DrawCommand, FillRule, Image as ImageData, ImageFilter, Path, Shape, StrokeStyle,
 };
@@ -106,6 +106,11 @@ impl GraphicsContext<'_> {
         self.text.layout(text, &self.env.text_style(), None).size
     }
 
+    /// The size `text` takes with `style`.
+    pub fn measure_text_styled(&mut self, text: &str, style: &TextStyle) -> Size {
+        self.text.layout(text, style, None).size
+    }
+
     /// Draws `text` in the canvas's font and color (`.font`, `.foregroundColor`), its top left corner at
     /// `at`.
     pub fn draw_text(&mut self, text: &str, at: Point) {
@@ -126,12 +131,27 @@ impl GraphicsContext<'_> {
 
     /// Draws the part `source` (0 to 1) of `image` in `rect`, its pixels sampled with `filter`.
     pub fn draw_image_region(&mut self, image: &ImageData, rect: Rect, source: Rect, filter: ImageFilter) {
+        self.draw_image_tinted(image, rect, source, filter, Color::White);
+    }
+
+    /// As [`draw_image_region`](Self::draw_image_region), its colors multiplied by `tint` (a white
+    /// sprite takes the tint's color; white leaves it as it is).
+    pub fn draw_image_tinted(
+        &mut self,
+        image: &ImageData,
+        rect: Rect,
+        source: Rect,
+        filter: ImageFilter,
+        tint: impl Into<Paint>,
+    ) {
+        let tint = self.env.color(&tint.into());
         self.push(DrawCommand::Image {
             image: image.clone(),
             rect,
             source,
             opacity: 1.0,
             filter,
+            tint,
         });
     }
 

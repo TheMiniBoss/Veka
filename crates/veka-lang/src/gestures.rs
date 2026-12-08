@@ -66,13 +66,49 @@ fn drag(v: DragValue) -> Val {
         ("predictedEndLocation", point(v.predicted_end_location)),
         ("predictedEndTranslation", size(v.predicted_end_translation)),
         ("time", Val::Float(v.time)),
+        ("modifiers", modifiers(v.modifiers)),
     ])
+}
+
+/// The keys held: `{ shift, control, option, command }` (`command`: ⌘, or the Windows key).
+fn modifiers(m: veka_foundation::Modifiers) -> Val {
+    use veka_foundation::Modifiers as M;
+    Val::record([
+        ("shift", Val::Bool(m.contains(M::SHIFT))),
+        ("control", Val::Bool(m.contains(M::CONTROL))),
+        ("option", Val::Bool(m.contains(M::ALT))),
+        ("command", Val::Bool(m.contains(M::META))),
+    ])
+}
+
+/// `.left`, `.right`, `.middle` (or the same as text).
+fn button_of(v: &Val) -> Option<veka_ui::PointerButton> {
+    let name = match v {
+        Val::Sym(s) => s.name.as_str(),
+        Val::Str(s) => s,
+        _ => return None,
+    };
+    Some(match name {
+        "left" | "primary" => veka_ui::PointerButton::Primary,
+        "right" | "secondary" => veka_ui::PointerButton::Secondary,
+        "middle" => veka_ui::PointerButton::Middle,
+        _ => return None,
+    })
 }
 
 fn tap(v: SpatialTapValue) -> Val {
     Val::record([
         ("location", point(v.location)),
         ("count", Val::Int(v.count.into())),
+        (
+            "button",
+            Val::Str(Rc::from(match v.button {
+                veka_ui::PointerButton::Primary => "left",
+                veka_ui::PointerButton::Secondary => "right",
+                veka_ui::PointerButton::Middle => "middle",
+            })),
+        ),
+        ("modifiers", modifiers(v.modifiers)),
     ])
 }
 
@@ -143,6 +179,16 @@ pub(crate) fn gesture_value(name: &str, args: &Args) -> Result<Val, String> {
             if let Some(n) = number("count")? {
                 g = g.count(n.round().max(1.0) as u32);
             }
+            // `buttons: [.left, .right]`, or `button: .right`.
+            if let Some(b) = labelled(args, "buttons").or_else(|| labelled(args, "button")) {
+                let list = match b {
+                    Val::Array(a) => a.iter().map(button_of).collect::<Option<Vec<_>>>(),
+                    v => button_of(v).map(|b| vec![b]),
+                };
+                let list = list
+                    .ok_or_else(|| format!("`{name}(button:)` : `.left`, `.right` ou `.middle` attendu"))?;
+                g = g.buttons(list);
+            }
             Gesture::SpatialTap(g)
         }
         _ => Gesture::Magnify(MagnifyGesture::new()),
@@ -171,7 +217,7 @@ pub(crate) fn with_callback(g: &Gesture, name: &str, h: Handler) -> Result<Val, 
 
 /// The drag and drop modifiers: `.draggable(…)`, `.dropDestination(for:…) { items, location in … }`,
 /// `.help(…)`, `.onMove { ids, target, after in … }`.
-pub(crate) const DRAG_MODIFIERS: &[&str] = &["draggable", "dropDestination", "help", "onMove"];
+pub(crate) const DRAG_MODIFIERS: &[&str] = &["draggable", "dropDestination", "dropAccepts", "help", "onMove"];
 
 /// A list key as a value.
 pub(crate) fn key_val(k: veka_ui::Key) -> Val {

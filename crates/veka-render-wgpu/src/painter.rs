@@ -1072,6 +1072,7 @@ impl Painter {
                     source,
                     opacity: o,
                     filter,
+                    tint,
                 } => {
                     let max = device.limits().max_texture_dimension_2d;
                     if image.width > max || image.height > max {
@@ -1122,7 +1123,7 @@ impl Painter {
                     self.images.push(GlyphInstance {
                         rect: [r[0], r[1], r[2] - r[0], r[3] - r[1]],
                         uv: [source.x(), source.y(), source.max_x(), source.max_y()],
-                        color: [a, a, a, a],
+                        color: premul(*tint, a),
                     });
                 }
                 DrawCommand::PushClip { rect, .. } => {

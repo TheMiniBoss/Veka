@@ -1107,6 +1107,85 @@ fn builtin_entries() -> Vec<Entry> {
             },
         },
         Entry {
+            name: "Chart",
+            kind: Primitive,
+            params: const {
+                &[
+                    p(
+                        "values",
+                        ValueType::Any,
+                        true,
+                        "les valeurs, de gauche à droite (`[16.1, 16.9, 33.0]`)",
+                    ),
+                    p("color", ValueType::Paint, false, "couleur de la ligne (bleu)"),
+                    p("area", ValueType::Bool, false, "remplit le dessous de la ligne"),
+                    p(
+                        "rule",
+                        ValueType::Number,
+                        false,
+                        "une ligne de repère horizontale à cette valeur",
+                    ),
+                    p("ruleColor", ValueType::Paint, false, "couleur du repère (vert)"),
+                    p("min", ValueType::Number, false, "valeur du bas (0 par défaut)"),
+                    p(
+                        "max",
+                        ValueType::Number,
+                        false,
+                        "valeur du haut (un peu au-dessus du maximum)",
+                    ),
+                    p(
+                        "grid",
+                        ValueType::Number,
+                        false,
+                        "intervalles de la grille (4 ; 0 pour aucun)",
+                    ),
+                    p(
+                        "labels",
+                        ValueType::Bool,
+                        false,
+                        "les valeurs de la grille à gauche (oui)",
+                    ),
+                    p("lineWidth", ValueType::Number, false, "épaisseur de la ligne (2)"),
+                ]
+            },
+            children: None,
+            doc: "une courbe de valeurs, avec sa grille (`Chart(values: temps, rule: 16.7, area: true)`)",
+            build: |p, _| {
+                let values: Vec<f32> = match p.get("values") {
+                    Some(Value::Array(a)) => a
+                        .iter()
+                        .map(|v| value_number(v).map_or(f32::NAN, |n| n as f32))
+                        .collect(),
+                    _ => Vec::new(),
+                };
+                let mut c = views::Chart(values);
+                if let Some(paint) = p.paint("color") {
+                    c = c.color(paint);
+                }
+                if let Some(y) = p.number("rule") {
+                    c = c.rule(
+                        y,
+                        p.paint("ruleColor")
+                            .unwrap_or_else(|| veka_colora::Token::Green.into()),
+                    );
+                }
+                if p.number("min").is_some() || p.number("max").is_some() {
+                    let (lo, hi) = c.range();
+                    c = c.y_range(p.number("min").unwrap_or(lo), p.number("max").unwrap_or(hi));
+                }
+                if let Some(g) = p.number("grid") {
+                    c = c.grid(g.max(0.0) as u32);
+                }
+                if let Some(w) = p.number("lineWidth") {
+                    c = c.line_width(w);
+                }
+                let c = c
+                    .area(p.bool("area").unwrap_or(false))
+                    .labels(p.bool("labels").unwrap_or(true));
+                crate::View::into_element(c)
+            },
+        },
+        Entry {
             name: "resizable",
             kind: Modifier,
             children: One,

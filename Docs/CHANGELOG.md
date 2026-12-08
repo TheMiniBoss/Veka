@@ -2,6 +2,18 @@
 
 Le plus récent en premier.
 
+## 0.4.1: Step 13 gaps: right-click taps, tinted textures, drop checks, view tooltips, Chart
+- Fix: in host mode, Ctrl+C / Ctrl+V in a Veka field use the system clipboard (not an internal one). On
+  Windows a hidden window owns the clipboard when there is no Veka window.
+- `SpatialTapGesture` on the right or middle button, without opening the context menu (`.vk`
+  `button: .right`, C `veka_spatial_tap_gesture_buttons`); tap and drag values carry the modifiers.
+- Tinted images in a Canvas: `draw_image_tinted`, `.vk` `drawImage(…, tint:)`, C `veka_canvas_texture_tinted`.
+- `.dropAccepts { items, location in … }` (Rust `drop_accepts`, C `veka_drop_accepts`): a destination refuses
+  a drag from its data while it hovers.
+- Tooltips with a view: `.help_view(view)`, `.vk` `.help(HStack { … })`, C `veka_help_view`.
+- `Chart`: a small line chart (series, reference line, area, grid with values), in Rust, `.vk` and C
+  (`veka_chart`). `Docs/VEKA_ETAPE13.md` section 4.
+
 ## 0.4.0: Abstract Waves material (Veka Material System)
 - Veka Material System: `.material(...)` and `.materialGroup(..., smoothness:)` place a graphic material
   behind a view (Rust `material`, `material_group`). The list of materials is closed; the first one is

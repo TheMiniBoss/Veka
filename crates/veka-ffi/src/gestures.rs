@@ -43,6 +43,8 @@ pub struct VekaDragValue {
     pub predicted_end_y: f32,
     /// Seconds since the press.
     pub time: f64,
+    /// The `VEKA_MODIFIER_*` keys held.
+    pub modifiers: u32,
 }
 
 impl From<DragValue> for VekaDragValue {
@@ -59,6 +61,7 @@ impl From<DragValue> for VekaDragValue {
             predicted_end_x: v.predicted_end_location.x,
             predicted_end_y: v.predicted_end_location.y,
             time: v.time,
+            modifiers: u32::from(v.modifiers.bits()),
         }
     }
 }
@@ -179,6 +182,64 @@ pub unsafe extern "C" fn veka_spatial_tap_gesture(
                 v.count,
                 user as *mut c_void,
             )
+        });
+    }
+    // SAFETY: contract of the API.
+    unsafe { with(element, |e| attach(e, g.into(), priority)) }
+}
+
+/// A click with the mouse button that made it: `VEKA_BUTTON_PRIMARY`, `_SECONDARY` or `_MIDDLE`.
+pub type VekaTapButtonFn = Option<
+    unsafe extern "C" fn(cx: *mut VekaContext, x: f32, y: f32, count: u32, button: u32, user: *mut c_void),
+>;
+
+/// The left mouse button, for `veka_spatial_tap_gesture_buttons`.
+pub const VEKA_BUTTON_PRIMARY: u32 = 1;
+/// The right mouse button.
+pub const VEKA_BUTTON_SECONDARY: u32 = 2;
+/// The middle mouse button.
+pub const VEKA_BUTTON_MIDDLE: u32 = 4;
+
+/// As `veka_spatial_tap_gesture`, for the mouse buttons of `buttons` (`VEKA_BUTTON_*` bits):
+/// `VEKA_BUTTON_SECONDARY` for an action on a right click, without the context menu.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_spatial_tap_gesture_buttons(
+    element: *mut VekaElement,
+    count: u32,
+    buttons: u32,
+    tapped: VekaTapButtonFn,
+    priority: VekaGesturePriority,
+    user: *mut c_void,
+) -> *mut VekaElement {
+    use veka_ui::PointerButton as B;
+    let user = user as usize;
+    let which = [
+        (VEKA_BUTTON_PRIMARY, B::Primary),
+        (VEKA_BUTTON_SECONDARY, B::Secondary),
+        (VEKA_BUTTON_MIDDLE, B::Middle),
+    ]
+    .into_iter()
+    .filter(|(bit, _)| buttons & bit != 0)
+    .map(|(_, b)| b);
+    let mut g = SpatialTapGesture::new().count(count).buttons(which);
+    if let Some(f) = tapped {
+        g = g.on_ended(move |v| {
+            let button = match v.button {
+                B::Primary => VEKA_BUTTON_PRIMARY,
+                B::Secondary => VEKA_BUTTON_SECONDARY,
+                B::Middle => VEKA_BUTTON_MIDDLE,
+            };
+            // SAFETY: function and `user` given by the C (contract of the API).
+            unsafe {
+                f(
+                    context(),
+                    v.location.x,
+                    v.location.y,
+                    v.count,
+                    button,
+                    user as *mut c_void,
+                )
+            }
         });
     }
     // SAFETY: contract of the API.

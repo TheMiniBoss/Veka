@@ -371,7 +371,12 @@ impl Primitive for ListRowPrim {
         }
     }
 
-    fn accepts_drop(&self, cx: &EventCx<'_>, payload: &crate::views::Payload) -> bool {
+    fn accepts_drop(
+        &self,
+        cx: &EventCx<'_>,
+        payload: &crate::views::Payload,
+        _at: veka_foundation::Point,
+    ) -> bool {
         self.kind == RowKind::Row
             && cx.env().on_move.is_some()
             && payload.items.iter().any(|i| &*i.kind == LIST_ROW_KIND)

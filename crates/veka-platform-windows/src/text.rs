@@ -12,13 +12,52 @@ use windows::Win32::UI::Input::Ime::{
     IACE_DEFAULT, IME_COMPOSITION_STRING, ImmAssociateContextEx, ImmGetCompositionStringW, ImmGetContext,
     ImmReleaseContext, ImmSetCandidateWindow, ImmSetCompositionWindow,
 };
+use windows::Win32::UI::WindowsAndMessaging::{CreateWindowExW, HWND_MESSAGE, WINDOW_EX_STYLE, WINDOW_STYLE};
+use windows::core::w;
 
 /// `CF_UNICODETEXT` (dans `Win32_System_Ole`, qu'on n'importe pas pour une constante).
 const CF_UNICODETEXT: u32 = 13;
 
+thread_local! {
+    /// Une fenêtre « message-only », créée au besoin quand ce fil n'a aucune fenêtre Veka (mode
+    /// hôte) : sans propriétaire, `EmptyClipboard` fait échouer `SetClipboardData`.
+    static OWNER: std::cell::Cell<Option<HWND>> = const { std::cell::Cell::new(None) };
+}
+
+/// La fenêtre qui possède le presse-papiers : une fenêtre Veka de ce fil, sinon une fenêtre cachée.
+fn clipboard_owner() -> Option<HWND> {
+    if let Some(h) = super::win::any_hwnd() {
+        return Some(h);
+    }
+    OWNER.with(|cell| {
+        if cell.get().is_none() {
+            // SAFETY : la classe `STATIC` est prédéfinie ; la fenêtre, enfant de `HWND_MESSAGE`, ne
+            // s'affiche jamais et vit jusqu'à la fin du fil.
+            let hwnd = unsafe {
+                CreateWindowExW(
+                    WINDOW_EX_STYLE(0),
+                    w!("STATIC"),
+                    w!("VekaClipboard"),
+                    WINDOW_STYLE(0),
+                    0,
+                    0,
+                    0,
+                    0,
+                    Some(HWND_MESSAGE),
+                    None,
+                    None,
+                    None,
+                )
+            };
+            cell.set(hwnd.ok());
+        }
+        cell.get()
+    })
+}
+
 /// Ouvre le presse-papiers, le temps de `f`. Une fenêtre doit le posséder pour pouvoir y écrire.
 fn with_clipboard<T>(f: impl FnOnce() -> Option<T>) -> Option<T> {
-    let owner = super::win::any_hwnd();
+    let owner = clipboard_owner();
     // SAFETY : `owner` est une fenêtre de ce fil, ou aucune ; le presse-papiers est refermé ensuite.
     unsafe {
         // Une autre app peut le tenir un instant : on réessaie un peu.

@@ -141,6 +141,8 @@ pub struct Surface {
     now: f64,
     /// Les touches de modification tenues (lues aux derniers événements du clavier).
     modifiers: veka_foundation::Modifiers,
+    /// The mouse button of the press in progress.
+    button: PointerButton,
     /// Les vues `.on_animation_end` dont le sous-arbre s'animait à l'image précédente.
     animating_watchers: Vec<NodeId>,
     /// Les vues `.on_appear` déjà apparues, et la dernière empreinte des vues `.on_change`.
@@ -232,6 +234,7 @@ impl Surface {
             external_out: None,
             help: Default::default(),
             modifiers: veka_foundation::Modifiers::NONE,
+            button: PointerButton::Primary,
         }
     }
 
@@ -806,6 +809,7 @@ impl Surface {
                 // Un clic donne le focus à la vue qui peut le prendre sous le pointeur, ou le retire.
                 let target = hit.and_then(|h| self.focusable_ancestor(h));
                 self.set_focus(target);
+                self.button = PointerButton::Primary;
                 self.press(hit, position, &mut actions);
                 // La vue qui prend le focus apprend aussi le clic quand il tombe sur un de ses enfants
                 // (une `List` choisit la ligne cliquée).
@@ -817,12 +821,16 @@ impl Surface {
             }
             InputEvent::PointerDown {
                 position,
-                button: PointerButton::Secondary,
+                button: button @ (PointerButton::Secondary | PointerButton::Middle),
             } => {
                 // Le clic droit ouvre le menu contextuel de la vue dessous ; un menu ouvert se ferme d'abord.
+                // A drag gesture that takes this button gets the press first.
                 let overlays = self.open_overlays();
                 let hit = self.hit_test(position);
-                if !overlays.is_empty() {
+                if overlays.is_empty() && self.press_button(hit, position, button, &mut actions) {
+                    // Taken by a gesture.
+                } else if button == PointerButton::Middle {
+                } else if !overlays.is_empty() {
                     if hit.is_none() {
                         for o in overlays.into_iter().rev() {
                             let parent = self.tree.nodes[o].parent;
@@ -834,10 +842,7 @@ impl Surface {
                     self.send_message(Some(h), &request, &mut actions);
                 }
             }
-            InputEvent::PointerUp {
-                position,
-                button: PointerButton::Primary,
-            } => {
+            InputEvent::PointerUp { position, button } if button == self.button => {
                 self.waves.release();
                 let first = self.captured.filter(|c| self.tree.nodes.contains_key(*c));
                 let pressed = first.is_some() || !self.gestures.followers.is_empty();
@@ -1038,6 +1043,7 @@ impl Surface {
                 env: &env,
                 now: self.now,
                 modifiers: self.modifiers,
+                button: self.button,
             },
             event,
         );
@@ -1094,6 +1100,7 @@ impl Surface {
                     env: &env,
                     now: self.now,
                     modifiers: self.modifiers,
+                    button: self.button,
                 },
                 m,
             );
@@ -1226,6 +1233,7 @@ impl Surface {
                 env: &env,
                 now: self.now,
                 modifiers: self.modifiers,
+                button: self.button,
             },
             input,
         );
@@ -1402,6 +1410,7 @@ impl Surface {
                     env: &env,
                     now: self.now,
                     modifiers: self.modifiers,
+                    button: self.button,
                 },
                 &event,
             );
@@ -1506,6 +1515,7 @@ impl Surface {
                     env: &env,
                     now: self.now,
                     modifiers: self.modifiers,
+                    button: self.button,
                 },
                 &event,
             );
@@ -1575,6 +1585,7 @@ impl Surface {
                 env: &env,
                 now,
                 modifiers: self.modifiers,
+                button: self.button,
             });
             if r.moved {
                 // Seul le contenu de cette vue bouge : on ne replace que lui.

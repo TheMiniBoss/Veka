@@ -83,6 +83,44 @@ impl Surface {
         }
     }
 
+    /// A press of the right or middle button: the gestures under the pointer that take it follow it.
+    /// Returns `true` if one does.
+    pub(super) fn press_button(
+        &mut self,
+        hit: Option<NodeId>,
+        position: Point,
+        button: crate::PointerButton,
+        actions: &mut Vec<crate::Action>,
+    ) -> bool {
+        self.gestures.followers.clear();
+        let Some(hit) = hit.or_else(|| self.deepest_at(position)) else {
+            return false;
+        };
+        self.button = button;
+        let mut chain = Vec::new();
+        let mut at = Some(hit);
+        while let Some(id) = at {
+            if self.tree.nodes[id].prim.takes_button(button)
+                && self.send(id, PointerEvent::Down { position }, actions)
+            {
+                chain.push(id);
+            }
+            at = self.tree.nodes[id].parent;
+        }
+        if chain.is_empty() {
+            self.button = crate::PointerButton::Primary;
+            return false;
+        }
+        chain.sort_by_key(|&id| u8::from(self.priority(id) != Some(GesturePriority::High)));
+        let mut chain = chain.into_iter();
+        self.captured = chain.next();
+        self.gestures.followers = chain.collect();
+        if let Some(winner) = self.claimed_by.take() {
+            self.cancel_others(winner);
+        }
+        true
+    }
+
     /// Sends a move or a release to the views following the press, in order. Returns those still
     /// following.
     pub(super) fn follow(&mut self, position: Point, up: bool, actions: &mut Vec<crate::Action>) {
@@ -110,6 +148,7 @@ impl Surface {
         if up {
             self.captured = None;
             self.gestures.followers.clear();
+            self.button = crate::PointerButton::Primary;
         }
     }
 
@@ -151,6 +190,7 @@ impl Surface {
             env: &env,
             now: self.now,
             modifiers: self.modifiers,
+            button: self.button,
         });
     }
 

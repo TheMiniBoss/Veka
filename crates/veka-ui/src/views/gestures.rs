@@ -84,6 +84,8 @@ pub struct SpatialTapValue {
     /// 1 for a click, 2 for a double click…
     pub count: u32,
     pub modifiers: Modifiers,
+    /// The mouse button that clicked.
+    pub button: crate::PointerButton,
 }
 
 /// A pinch on the trackpad (or ⌃ + wheel on Windows), given to `MagnifyGesture`.
@@ -171,6 +173,8 @@ impl DragGesture {
 #[derive(Clone)]
 pub struct SpatialTapGesture {
     count: u32,
+    /// The mouse buttons it takes (the left one by default).
+    buttons: Vec<crate::PointerButton>,
     on_ended: Option<Callback<SpatialTapValue>>,
 }
 
@@ -184,6 +188,7 @@ impl SpatialTapGesture {
     pub fn new() -> Self {
         Self {
             count: 1,
+            buttons: vec![crate::PointerButton::Primary],
             on_ended: None,
         }
     }
@@ -191,6 +196,13 @@ impl SpatialTapGesture {
     /// The number of clicks: 2 for a double click.
     pub fn count(mut self, count: u32) -> Self {
         self.count = count.max(1);
+        self
+    }
+
+    /// The mouse buttons it takes: `[PointerButton::Secondary]` for an action on a right click (the
+    /// context menu does not open then). `SpatialTapValue::button` says which one clicked.
+    pub fn buttons(mut self, buttons: impl IntoIterator<Item = crate::PointerButton>) -> Self {
+        self.buttons = buttons.into_iter().collect();
         self
     }
 
@@ -401,6 +413,13 @@ impl Primitive for GesturePrim {
         self.cancel(cx.state::<GestureState>());
     }
 
+    fn takes_button(&self, button: crate::PointerButton) -> bool {
+        match &self.gesture {
+            Gesture::SpatialTap(g) => g.buttons.contains(&button),
+            _ => button == crate::PointerButton::Primary,
+        }
+    }
+
     fn create_state(&self) -> Box<dyn std::any::Any> {
         Box::<GestureState>::default()
     }
@@ -412,6 +431,11 @@ impl Primitive for GesturePrim {
     fn pointer(&self, cx: &mut EventCx<'_>, event: PointerEvent) -> EventResult {
         let now = cx.now();
         let modifiers = cx.modifiers();
+        let button = cx.button();
+        if !self.takes_button(button) {
+            // A press of a button this gesture does not take (a left click on a right-click tap).
+            return EventResult::default();
+        }
         let (position, down, up) = match event {
             PointerEvent::Down { position } => (position, true, false),
             PointerEvent::Move { position, .. } => (position, false, false),
@@ -487,6 +511,7 @@ impl Primitive for GesturePrim {
                                 location: p,
                                 count: n,
                                 modifiers,
+                                button,
                             },
                         );
                     }
