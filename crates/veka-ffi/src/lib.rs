@@ -20,6 +20,7 @@
 #![allow(clippy::missing_safety_doc)]
 
 mod anima;
+mod api_table;
 mod app;
 mod canvas;
 mod clipboard;
@@ -176,6 +177,21 @@ fn build(name: &str, params: Params, children: Vec<Element>) -> Result<Element, 
 
 fn build_boxed(name: &str, params: Params, children: Vec<Element>) -> Result<*mut VekaElement, String> {
     build(name, params, children).map(boxed)
+}
+
+/// Lets the plugins of this process build views: gives Veka's plugin loader the `VekaApi` table
+/// (`veka_api.h`) and how an element crosses it. The apps of Veka in Rust (the editor, `veka run`, an
+/// exported app) call it when they start; calling it again does nothing.
+pub fn install_plugin_views() {
+    unsafe fn from_c(p: *mut std::ffi::c_void) -> Option<Element> {
+        // SAFETY: a `VekaElement *` not consumed yet (contract of `ViewBridge::from_c`).
+        unsafe { take(p.cast()) }.ok()
+    }
+    veka_app::plugins::set_view_bridge(veka_app::plugins::ViewBridge {
+        table: std::ptr::from_ref(&api_table::VEKA_API).cast(),
+        to_c: |e| boxed(e).cast(),
+        from_c,
+    });
 }
 
 /// Le message de la dernière erreur sur ce fil, ou NULL. Valable jusqu'à la prochaine erreur.

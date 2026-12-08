@@ -745,6 +745,27 @@ pub(crate) fn to_simple(v: &Val) -> Value {
     }
 }
 
+impl Val {
+    /// What a `$` binding gives (`Binding.get`), as a value: a boolean, a number, a text, a color or a
+    /// list of them (anything else is `()`).
+    pub fn from_binding(v: &Value) -> Val {
+        match v {
+            Value::Bool(b) => Val::Bool(*b),
+            Value::Int(i) => Val::Int(*i),
+            Value::Float(f) => Val::Float(*f),
+            Value::String(s) | Value::Enum(s) => Val::Str(s.clone()),
+            Value::Color(c) => Val::Color(*c),
+            Value::Array(a) => Val::Array(Rc::new(a.iter().map(Val::from_binding).collect())),
+            _ => Val::Unit,
+        }
+    }
+
+    /// The value given to a `$` binding (`Binding.set`); the state keeps its type.
+    pub fn to_binding(&self) -> Value {
+        to_simple(self)
+    }
+}
+
 /// L'inverse de [`to_simple`], au type de l'ancienne valeur (`None` : type différent).
 pub(crate) fn from_simple(v: &Value, old: &Val) -> Option<Val> {
     let new = match v {

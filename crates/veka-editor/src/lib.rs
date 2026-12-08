@@ -12,6 +12,9 @@ pub mod library;
 pub mod player;
 pub mod update;
 
+/// Lets plugins build views (`VekaApi`): called first by `VekaEditor`, `VekaPlayer` and `veka`.
+pub use veka_c::install_plugin_views;
+
 use std::ffi::OsString;
 use std::path::PathBuf;
 

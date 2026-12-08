@@ -11,7 +11,7 @@ use std::ffi::{c_char, c_void};
 /// The major version of the plugin interface: a plugin built for another major is refused.
 pub const VEKA_PLUGIN_ABI_MAJOR: u32 = 1;
 /// The minor version: a plugin built for a minor up to this one is accepted.
-pub const VEKA_PLUGIN_ABI_MINOR: u32 = 0;
+pub const VEKA_PLUGIN_ABI_MINOR: u32 = 1;
 /// The version of the interface, `(major << 16) | minor`: given to `veka_plugin_entry`, and written by
 /// the plugin in [`VekaPlugin::abi`].
 pub const VEKA_PLUGIN_ABI: u32 = (VEKA_PLUGIN_ABI_MAJOR << 16) | VEKA_PLUGIN_ABI_MINOR;
@@ -40,6 +40,9 @@ pub const VEKA_PLUGIN_KIND_LIST: VekaPluginKind = 5;
 pub const VEKA_PLUGIN_KIND_RECORD: VekaPluginKind = 6;
 /// Anything else (a color, a view, an image…): it can be given back as it is with `set_result`.
 pub const VEKA_PLUGIN_KIND_OTHER: VekaPluginKind = 7;
+/// A `$state` of the view (interface 1.1): `get_…`, `len`, `item` and `key` read its current value, and
+/// `binding_retain` keeps it to change it later.
+pub const VEKA_PLUGIN_KIND_BINDING: VekaPluginKind = 8;
 
 /// Veka's side of one loaded plugin: given back to the functions of the table.
 pub struct VekaPluginHost {
@@ -54,6 +57,11 @@ pub struct VekaPluginCall {
 
 /// A `.vk` value, owned by its [`VekaPluginCall`].
 pub struct VekaPluginValue {
+    _private: [u8; 0],
+}
+
+/// A `$state` kept by the plugin (`binding_retain`), until `binding_release`.
+pub struct VekaPluginBinding {
     _private: [u8; 0],
 }
 
@@ -156,6 +164,52 @@ pub struct VekaPluginApi {
     pub set_result: unsafe extern "C" fn(call: *mut VekaPluginCall, value: *const VekaPluginValue),
     /// The function failed: the `.vk` shows `message` (UTF-8) where it was called.
     pub set_error: unsafe extern "C" fn(call: *mut VekaPluginCall, message: *const c_char),
+
+    // --- Interface 1.1: views ---------------------------------------------------------------------------
+    /// The table of every function of `veka.h`, to build views: a `const VekaApi *` (`veka_api.h`). The
+    /// plugin calls `veka->vstack(…)` where an app calls `veka_vstack(…)`, and links to nothing. Null when
+    /// this Veka cannot build plugin views.
+    pub veka: unsafe extern "C" fn(host: *mut VekaPluginHost) -> *const c_void,
+    /// Registers the view `name` (a capital letter, then letters, digits and `_`): the `.vk` writes it
+    /// `prefix.Name(label: value, …) { children }`. `build` reads its arguments from the call (`arg_label`
+    /// gives their labels), takes its children (`take_child`) and gives its element with `set_view`, or
+    /// fails with `set_error`. It is called each time the view is evaluated, inside its own component: the
+    /// `veka->state_new_…` it makes belong to that view. Only during `veka_plugin_entry`. `false`: the name
+    /// is invalid or taken.
+    pub register_view: unsafe extern "C" fn(
+        host: *mut VekaPluginHost,
+        name: *const c_char,
+        build: VekaPluginFn,
+        user: *mut c_void,
+    ) -> bool,
+    /// The label of the argument `index` (`layout` in `layout: $x`), like `get_string`; null when it has
+    /// none or past the end.
+    pub arg_label:
+        unsafe extern "C" fn(call: *mut VekaPluginCall, index: usize, len: *mut usize) -> *const c_char,
+    /// The number of child views given in the block `{ … }` of a view.
+    pub child_count: unsafe extern "C" fn(call: *mut VekaPluginCall) -> usize,
+    /// The child `index`, a `VekaElement *` now owned by the plugin (give it to a `veka->…` function, or
+    /// free it with `veka->element_free`). Null past the end or when already taken.
+    pub take_child: unsafe extern "C" fn(call: *mut VekaPluginCall, index: usize) -> *mut c_void,
+    /// The element of the view (a `VekaElement *`, consumed).
+    pub set_view: unsafe extern "C" fn(call: *mut VekaPluginCall, element: *mut c_void),
+    /// The current value of the `$state` `value` (a new value of the call), null for another kind.
+    pub binding_get: unsafe extern "C" fn(
+        call: *mut VekaPluginCall,
+        value: *const VekaPluginValue,
+    ) -> *const VekaPluginValue,
+    /// Keeps the `$state` `value` (of kind `VEKA_PLUGIN_KIND_BINDING`) after the call: null for another
+    /// kind. Free it with `binding_release`.
+    pub binding_retain: unsafe extern "C" fn(
+        call: *mut VekaPluginCall,
+        value: *const VekaPluginValue,
+    ) -> *mut VekaPluginBinding,
+    pub binding_release: unsafe extern "C" fn(binding: *mut VekaPluginBinding),
+    /// Reads and changes a kept `$state`, on the UI thread (in an action): `f` is called at once with a
+    /// call whose only argument is the current value; the result it sets (`set_result`) becomes the new
+    /// value, and the view is evaluated again. Without a result, the state is unchanged.
+    pub binding_update:
+        unsafe extern "C" fn(binding: *mut VekaPluginBinding, f: VekaPluginFn, user: *mut c_void),
 }
 
 /// What the plugin gives Veka, filled by `veka_plugin_entry`.

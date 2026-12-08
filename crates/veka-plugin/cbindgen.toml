@@ -37,4 +37,4 @@ after_includes = """
 """
 
 [export]
-include = ["VekaPluginApi", "VekaPlugin", "VekaPluginEntry", "VekaPluginKind"]
+include = ["VekaPluginApi", "VekaPlugin", "VekaPluginEntry", "VekaPluginKind", "VekaPluginBinding"]

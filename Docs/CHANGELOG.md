@@ -2,6 +2,23 @@
 
 Le plus récent en premier.
 
+## 0.10.0: Native views in plugins (docking, PR A)
+- Plugins can give views, written `prefix.Name(label: value, …) { children }` in `.vk`
+  (`dock.Space(layout: $layout) { … }`). Plugin interface 1.1: `register_view`, `arg_label`, `child_count`,
+  `take_child`, `set_view`, and `$state` arguments (kind `BINDING`, `binding_get`, `binding_retain`,
+  `binding_update`, `binding_release`). Each view of a plugin is its own component, so its states stay its
+  own. A plugin built for 1.0 still loads.
+- `VekaApi`: every function of `veka.h` in one table (`veka_api.h`), given to plugins by `api->veka(host)`, so
+  that they build views like a C app (`vk->vstack(…)`) without linking to Veka. `cargo xtask header` writes it
+  from `veka.h`, keeps its order in `crates/veka-ffi/api_order.txt` (append only), and copies its types for
+  Rust plugins into `veka_plugin::veka`.
+- `veka-plugin`: `Plugin::view`, `ViewCall`, `Binding`, `Element` (freed unless given to Veka),
+  `veka_plugin::veka()` and `veka_plugin::action`.
+- C: `veka_action_owned(callback, user, free)`, an action that frees its data when Veka no longer needs it.
+- The editor, `veka` and exported apps contain the C interface (`veka-ffi` is also an `rlib`) to give the table
+  to plugins. The examples `plugin-rust` (`hello.Card`, `hello.Counter`) and `plugin-c` (`hello_c.Badge`) have
+  views.
+
 ## 0.9.0: Details of the 9th KrampusEngine audit
 - Tables can draw lines between cells: `Table(…).grid_lines(vertical, horizontal)` or
   `.table_grid_lines(…)` on any view, independent of alternating rows. In `.vk` it is

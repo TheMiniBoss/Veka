@@ -553,6 +553,15 @@ impl crate::System for PluginsOnly {
             None
         }
     }
+
+    fn view(
+        &self,
+        name: &str,
+        args: &[(Option<String>, Val)],
+        children: Vec<Element>,
+    ) -> Option<Result<Element, String>> {
+        self.0.view(name, args, children)
+    }
 }
 
 /// `VkPreview(source: code, view: "Verre", params: { … })` : compile le texte et affiche la vue. Un texte

@@ -122,6 +122,12 @@ fn is_const(module: &Module, e: &Expr) -> bool {
     }
 }
 
+/// `prefix.Name`: a view of a plugin (a capital letter after a plugin's prefix).
+fn is_plugin_view_name(recv: &Expr, name: &str) -> bool {
+    matches!(&recv.kind, ExprKind::Ident(p)
+        if name.starts_with(|c: char| c.is_ascii_uppercase()) && crate::is_plugin_prefix(p))
+}
+
 /// Une fonction système ou `source(…)` : leur résultat dépend du disque ou de l'hôte, jamais constant.
 fn is_system(n: &str) -> bool {
     n == "source" || SYSTEM_FNS.contains(&n)
@@ -1245,12 +1251,18 @@ impl Cx {
                     self.tl_handlers.borrow_mut().push((tl, filter, h));
                     self.element_h(recv, handlers)
                 }
+                ExprKind::Member { recv, name } if self.is_plugin_view(recv, name) => {
+                    self.plugin_view(recv, name, args, trailing.as_ref(), span)
+                }
                 ExprKind::Member { recv, name } => {
                     let child = self.element_h(recv, handlers)?;
                     self.modifier(child, name, args, trailing.as_ref(), callee.span, &e.cache)
                 }
                 _ => Err(err(span, "une vue attendue")),
             },
+            ExprKind::Member { recv, name } if self.is_plugin_view(recv, name) => {
+                self.plugin_view(recv, name, &[], None, span)
+            }
             ExprKind::Member { recv, name } => {
                 let child = self.element_h(recv, handlers)?;
                 self.modifier(child, name, &[], None, span, &e.cache)
@@ -1263,6 +1275,51 @@ impl Cx {
                 }
             }
             _ => Err(err(span, "une vue attendue (`Text(…)`, `VStack { … }`…)")),
+        }
+    }
+
+    /// `prefix.Name`: a view of a plugin (a capital letter; `prefix` is a plugin's and not a local name).
+    fn is_plugin_view(&self, recv: &Expr, name: &str) -> bool {
+        matches!(&recv.kind, ExprKind::Ident(p)
+            if name.starts_with(|c: char| c.is_ascii_uppercase())
+                && crate::is_plugin_prefix(p)
+                && self.lookup_at(p, &recv.cache.back).is_none())
+    }
+
+    /// `dock.Space(layout: $disposition) { … }`: the plugin builds the view from its arguments (values and
+    /// `$` bindings, with their labels) and the views of the block.
+    fn plugin_view(
+        &mut self,
+        recv: &Expr,
+        name: &str,
+        args: &[Arg],
+        trailing: Option<&Closure>,
+        span: Span,
+    ) -> R<Element> {
+        let ExprKind::Ident(p) = &recv.kind else {
+            return Err(err(span, "une vue attendue"));
+        };
+        let full = format!("{p}.{name}");
+        let Some(system) = self.host.system.borrow().clone() else {
+            return Err(err(
+                span,
+                format!("`{full}` : les plugins ne sont pas chargés dans cet hôte"),
+            ));
+        };
+        let mut values = Vec::with_capacity(args.len());
+        for a in args {
+            values.push((a.label.clone(), self.eval(&a.value)?));
+        }
+        let children = match trailing {
+            Some(c) => self.body(&c.body)?,
+            None => Vec::new(),
+        };
+        match system.view(&full, &values, children) {
+            Some(r) => r.map_err(|m| err(span, format!("`{full}` : {m}"))),
+            None => Err(err(
+                span,
+                format!("`{full}` : le plugin `{p}` n'a pas de vue `{name}`"),
+            )),
         }
     }
 
@@ -3729,6 +3786,12 @@ fn check_view_expr(e: &Expr, module: &Module, schema: &Schema, out: &mut Vec<Dia
                     }
                 }
             }
+            // `prefix.Name(…) { … }`: a view of a plugin; its block holds views.
+            ExprKind::Member { recv, name } if is_plugin_view_name(recv, name) => {
+                for s in trailing.iter().flat_map(|c| &c.body) {
+                    check_stmt(s, module, schema, out);
+                }
+            }
             ExprKind::Member { recv, name } => {
                 check_view_expr(recv, module, schema, out);
                 if matches!(
@@ -3755,6 +3818,7 @@ fn check_view_expr(e: &Expr, module: &Module, schema: &Schema, out: &mut Vec<Dia
             }
             _ => {}
         },
+        ExprKind::Member { recv, name } if is_plugin_view_name(recv, name) => {}
         ExprKind::Member { recv, name } if crate::printer::is_view_like(recv) => {
             check_view_expr(recv, module, schema, out);
             if schema.get(name).is_none_or(|e| e.kind != EntryKind::Modifier) && name != "id" && name != "tag"

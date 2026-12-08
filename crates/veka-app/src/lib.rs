@@ -623,6 +623,15 @@ impl veka_lang::System for HostThenFiles {
             .and_then(|h| h.call(name, args))
             .or_else(|| self.files.call(name, args))
     }
+
+    fn view(
+        &self,
+        name: &str,
+        args: &[(Option<String>, Val)],
+        children: Vec<veka_ui::Element>,
+    ) -> Option<Result<veka_ui::Element, String>> {
+        plugins::PluginSystem.view(name, args, children)
+    }
 }
 
 /// Les fonctions système du `.vk` : fichiers, et dialogues sur Windows et macOS.

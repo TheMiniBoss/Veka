@@ -37,7 +37,7 @@
 #define VEKA_PLUGIN_ABI_MAJOR 1
 
 // The minor version: a plugin built for a minor up to this one is accepted.
-#define VEKA_PLUGIN_ABI_MINOR 0
+#define VEKA_PLUGIN_ABI_MINOR 1
 
 // The version of the interface, `(major << 16) | minor`: given to `veka_plugin_entry`, and written by
 // the plugin in [`VekaPlugin::abi`].
@@ -51,6 +51,9 @@
 
 // The plugin cannot work. During `veka_plugin_entry`, it is shown with the reason the plugin was refused.
 #define VEKA_PLUGIN_LOG_ERROR 2
+
+// A `$state` kept by the plugin (`binding_retain`), until `binding_release`.
+typedef struct VekaPluginBinding VekaPluginBinding;
 
 // One call of a `.vk` function of the plugin: its arguments, and where its result goes. Every value
 // read or made through it lives until the function returns.
@@ -141,6 +144,42 @@ typedef struct VekaPluginApi {
   void (*set_result)(struct VekaPluginCall *call, const struct VekaPluginValue *value);
   // The function failed: the `.vk` shows `message` (UTF-8) where it was called.
   void (*set_error)(struct VekaPluginCall *call, const char *message);
+  // The table of every function of `veka.h`, to build views: a `const VekaApi *` (`veka_api.h`). The
+  // plugin calls `veka->vstack(…)` where an app calls `veka_vstack(…)`, and links to nothing. Null when
+  // this Veka cannot build plugin views.
+  const void *(*veka)(struct VekaPluginHost *host);
+  // Registers the view `name` (a capital letter, then letters, digits and `_`): the `.vk` writes it
+  // `prefix.Name(label: value, …) { children }`. `build` reads its arguments from the call (`arg_label`
+  // gives their labels), takes its children (`take_child`) and gives its element with `set_view`, or
+  // fails with `set_error`. It is called each time the view is evaluated, inside its own component: the
+  // `veka->state_new_…` it makes belong to that view. Only during `veka_plugin_entry`. `false`: the name
+  // is invalid or taken.
+  bool (*register_view)(struct VekaPluginHost *host,
+                        const char *name,
+                        VekaPluginFn build,
+                        void *user);
+  // The label of the argument `index` (`layout` in `layout: $x`), like `get_string`; null when it has
+  // none or past the end.
+  const char *(*arg_label)(struct VekaPluginCall *call, size_t index, size_t *len);
+  // The number of child views given in the block `{ … }` of a view.
+  size_t (*child_count)(struct VekaPluginCall *call);
+  // The child `index`, a `VekaElement *` now owned by the plugin (give it to a `veka->…` function, or
+  // free it with `veka->element_free`). Null past the end or when already taken.
+  void *(*take_child)(struct VekaPluginCall *call, size_t index);
+  // The element of the view (a `VekaElement *`, consumed).
+  void (*set_view)(struct VekaPluginCall *call, void *element);
+  // The current value of the `$state` `value` (a new value of the call), null for another kind.
+  const struct VekaPluginValue *(*binding_get)(struct VekaPluginCall *call,
+                                               const struct VekaPluginValue *value);
+  // Keeps the `$state` `value` (of kind `VEKA_PLUGIN_KIND_BINDING`) after the call: null for another
+  // kind. Free it with `binding_release`.
+  struct VekaPluginBinding *(*binding_retain)(struct VekaPluginCall *call,
+                                              const struct VekaPluginValue *value);
+  void (*binding_release)(struct VekaPluginBinding *binding);
+  // Reads and changes a kept `$state`, on the UI thread (in an action): `f` is called at once with a
+  // call whose only argument is the current value; the result it sets (`set_result`) becomes the new
+  // value, and the view is evaluated again. Without a result, the state is unchanged.
+  void (*binding_update)(struct VekaPluginBinding *binding, VekaPluginFn f, void *user);
 } VekaPluginApi;
 
 // What the plugin gives Veka, filled by `veka_plugin_entry`.
@@ -183,5 +222,9 @@ typedef int32_t (*VekaPluginEntry)(const struct VekaPluginApi *api,
 
 // Anything else (a color, a view, an image…): it can be given back as it is with `set_result`.
 #define VEKA_PLUGIN_KIND_OTHER 7
+
+// A `$state` of the view (interface 1.1): `get_…`, `len`, `item` and `key` read its current value, and
+// `binding_retain` keeps it to change it later.
+#define VEKA_PLUGIN_KIND_BINDING 8
 
 #endif  /* VEKA_PLUGIN_H */
