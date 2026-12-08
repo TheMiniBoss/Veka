@@ -2471,6 +2471,11 @@ impl Cx {
                 let mut cx = self.clone();
                 with_animation(spec, || cx.exec(&body.body))
             }
+            // The clipboard: a call that writes, as an action.
+            ExprKind::Ident(n) if n == "setClipboard" || n == "setClipboardText" => {
+                self.eval(e)?;
+                Ok(())
+            }
             ExprKind::Ident(n) if n == "openWindow" || n == "dismissWindow" => {
                 let args = self.args(args)?;
                 let id = match args.as_slice() {
@@ -2784,6 +2789,11 @@ fn compare(a: &Val, b: &Val) -> std::cmp::Ordering {
 
 /// Les noms de la bibliothèque (pour « vouliez-vous dire »).
 const BUILTINS: &[&str] = &[
+    "clipboardText",
+    "setClipboardText",
+    "setClipboard",
+    "clipboardData",
+    "clipboardHas",
     "sin",
     "cos",
     "tan",
@@ -3080,7 +3090,45 @@ fn builtin(name: &str, args: &[(Option<String>, Val)]) -> Result<Val, String> {
             .ok_or_else(|| format!("`{name}` : un nombre attendu en argument {}", i + 1))
     };
     let f = |v: f64| v as f32;
+    let text_arg = |i: usize| -> Result<String, String> {
+        match args.get(i) {
+            Some((_, Val::Str(s))) => Ok(s.to_string()),
+            Some((_, v)) => Ok(v.to_string()),
+            None => Err(format!("`{name}` : un texte attendu en argument {}", i + 1)),
+        }
+    };
     Ok(match name {
+        "clipboardText" => Val::from(veka_ui::clipboard_text().unwrap_or_default()),
+        "setClipboardText" => {
+            veka_ui::set_clipboard_text(&text_arg(0)?);
+            Val::Unit
+        }
+        // `setClipboard(text: "Lampe", kind: "krampus/actor", data: "{…}")`.
+        "setClipboard" => {
+            let get = |l: &str| {
+                args.iter()
+                    .find(|(k, _)| k.as_deref() == Some(l))
+                    .map(|(_, v)| match v {
+                        Val::Str(s) => s.to_string(),
+                        v => v.to_string(),
+                    })
+            };
+            let mut c = veka_ui::ClipboardContent {
+                text: get("text"),
+                data: Vec::new(),
+            };
+            if let (Some(k), Some(d)) = (get("kind"), get("data")) {
+                c = c.with_data(k, d.into_bytes());
+            }
+            veka_ui::write_clipboard(c);
+            Val::Unit
+        }
+        "clipboardData" => Val::from(
+            veka_ui::clipboard_data(&text_arg(0)?)
+                .map(|d| String::from_utf8_lossy(&d).into_owned())
+                .unwrap_or_default(),
+        ),
+        "clipboardHas" => Val::Bool(veka_ui::clipboard_has(&text_arg(0)?)),
         "rgb" => Val::Color(veka_foundation::Color::rgb(f(n(0)?), f(n(1)?), f(n(2)?))),
         "rgba" => Val::Color(veka_foundation::Color::rgba(
             f(n(0)?),

@@ -40,7 +40,10 @@ pub mod views;
 mod waves_field;
 pub mod window;
 
-pub use clipboard::{Clipboard, clipboard_text, set_clipboard, set_clipboard_text};
+pub use clipboard::{
+    Clipboard, ClipboardContent, clipboard_data, clipboard_has, clipboard_text, set_clipboard,
+    set_clipboard_text, write_clipboard,
+};
 pub use element::{Action, Element, Key, View, component, component_tagged};
 pub use env::{BackdropQuality, Environment, Font, ThemeRef};
 pub use layout::{Alignment, Axis, Flex};

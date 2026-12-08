@@ -2531,3 +2531,19 @@ mod menus_clavier_en_c {
         assert!(unsafe { veka_key_label(c"nope".as_ptr(), 0, false) }.is_null());
     }
 }
+
+#[test]
+fn presse_papiers_en_c() {
+    use crate::clipboard::*;
+    unsafe {
+        veka_clipboard_set(c"Lampe".as_ptr(), c"krampus/actor".as_ptr(), [1u8, 2, 3].as_ptr(), 3);
+        assert_eq!(std::ffi::CStr::from_ptr(veka_clipboard_text()).to_str().unwrap(), "Lampe");
+        let mut len = 0usize;
+        let d = veka_clipboard_data(c"krampus/actor".as_ptr(), &mut len);
+        assert_eq!(std::slice::from_raw_parts(d, len), [1, 2, 3]);
+        assert!(veka_clipboard_data(c"image/png".as_ptr(), &mut len).is_null());
+        veka_clipboard_set_text(c"autre".as_ptr());
+        assert!(veka_clipboard_data(c"krampus/actor".as_ptr(), &mut len).is_null());
+    }
+}
+

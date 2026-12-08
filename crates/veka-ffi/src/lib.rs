@@ -22,6 +22,7 @@
 mod anima;
 mod app;
 mod canvas;
+mod clipboard;
 mod colora;
 mod controls;
 mod drag;

@@ -158,3 +158,22 @@ fn touches_en_vk() {
         s.texts()
     );
 }
+
+#[test]
+fn presse_papiers_en_vk() {
+    let (_p, mut s) = surface(
+        "view Vue {
+    @State var lu = \"\"
+    VStack {
+        Text(\"lu \\(lu)\")
+        Button(\"Copier\") { setClipboard(text: \"Lampe\", kind: \"krampus/actor\", data: \"7\") }
+        Button(\"Coller\") { lu = clipboardHas(\"krampus/actor\") ? clipboardData(\"krampus/actor\") + \" \" + clipboardText() : \"rien\" }
+    }
+}",
+    );
+    let p = shown(&s, "Copier").center();
+    click(&mut s, p);
+    let p = shown(&s, "Coller").center();
+    click(&mut s, p);
+    assert!(has(&s, "lu 7 Lampe"), "{:?}", s.texts());
+}

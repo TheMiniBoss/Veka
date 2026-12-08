@@ -1473,6 +1473,24 @@ struct VekaElement *veka_chart(const struct VekaChartSeries *series,
                                size_t count,
                                const struct VekaChartStyle *style);
 
+// The text of the clipboard (`""` when it has none). Valid until the next call.
+const char *veka_clipboard_text(void);
+
+// Puts `text` on the clipboard.
+void veka_clipboard_set_text(const char *text);
+
+// Puts `text` (may be NULL) and `len` bytes of `data` of `kind` on the clipboard. Other apps see the text;
+// those that know `kind` read the data with `veka_clipboard_data`.
+void veka_clipboard_set(const char *text,
+                        const char *kind,
+                        const uint8_t *data,
+                        size_t len);
+
+// The data of `kind` on the clipboard and its length in `len`, or NULL when there is none. Valid until
+// the next call.
+const uint8_t *veka_clipboard_data(const char *kind,
+                                   size_t *len);
+
 // Un point quelconque (`VEKA_UNIT_CENTER`… pour les points usuels).
 struct VekaUnitPoint veka_unit_point(float x, float y);
 
