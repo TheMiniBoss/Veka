@@ -81,6 +81,8 @@ pub enum VekaHostEventKind {
     FocusLost,
     /// The host window gained the focus.
     FocusGained,
+    /// A pinch: `x`, `y`, `dx` (the change of scale: 0.1 is 10 % bigger), `phase`.
+    Magnify,
 }
 
 /// An event of the host. Fill `kind` and the fields it names; the others are ignored.
@@ -285,6 +287,11 @@ pub unsafe extern "C" fn veka_host_event(host: *mut VekaHost, event: *const Veka
             VekaHostEventKind::Scroll => InputEvent::Scroll {
                 position,
                 delta: Vector::new(e.dx, e.dy),
+                phase: phase_of(e.phase),
+            },
+            VekaHostEventKind::Magnify => InputEvent::Magnify {
+                position,
+                delta: e.dx,
                 phase: phase_of(e.phase),
             },
             VekaHostEventKind::KeyDown | VekaHostEventKind::KeyUp => {

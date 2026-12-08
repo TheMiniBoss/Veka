@@ -2,6 +2,15 @@
 
 Le plus récent en premier.
 
+## Gestures (step 13, PR 2)
+- `DragGesture` (location, translation, velocity, predicted end), `SpatialTapGesture` (location, double click),
+  `MagnifyGesture` (trackpad pinch on macOS, ⌃ + wheel on Windows), with `.gesture`, `.highPriorityGesture` and
+  `.simultaneousGesture`: the gestures under the pointer share the press and the first to recognize wins.
+- `.onHover`, `.onContinuousHover`, `.onScrollWheel`, `.onGeometryChange`, `.contentShape`,
+  `.allowsHitTesting`, `.onTapGesture(count:)`.
+- In Rust, `.vk` and C (`veka_drag_gesture`, `veka_spatial_tap_gesture`, `veka_magnify_gesture`,
+  `veka_on_hover`…); host mode: `VEKA_HOST_EVENT_KIND_MAGNIFY`. `Docs/VEKA_ETAPE13.md`.
+
 ## Canvas and paths (step 13, PR 1)
 - `Canvas { ctx, size in … }` (`.vk`), `Canvas(|ctx, size| …)` (Rust), `veka_canvas(draw, user)` (C): a view
   that draws paths, text and images in its rectangle, with transforms, clips, opacity and layers.

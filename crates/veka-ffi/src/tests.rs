@@ -1658,3 +1658,93 @@ mod canvas_en_c {
         }
     }
 }
+
+mod gestes_en_c {
+    use std::cell::RefCell;
+    use std::ffi::c_void;
+
+    use veka_ui::{InputEvent, Point, PointerButton, Size, Surface};
+
+    use super::super::*;
+
+    thread_local! {
+        static LOG: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
+    }
+
+    fn log(s: String) {
+        LOG.with(|l| l.borrow_mut().push(s));
+    }
+
+    unsafe extern "C" fn glisse(_cx: *mut VekaContext, v: *const VekaDragValue, _u: *mut c_void) {
+        let v = unsafe { &*v };
+        log(format!("drag {} {}", v.translation_x, v.translation_y));
+    }
+
+    unsafe extern "C" fn fini(_cx: *mut VekaContext, v: *const VekaDragValue, _u: *mut c_void) {
+        let v = unsafe { &*v };
+        log(format!("end {}", v.x));
+    }
+
+    unsafe extern "C" fn survol(_cx: *mut VekaContext, inside: bool, _u: *mut c_void) {
+        log(format!("hover {inside}"));
+    }
+
+    unsafe extern "C" fn double(_cx: *mut VekaContext, x: f32, _y: f32, n: u32, _u: *mut c_void) {
+        log(format!("tap {n} at {x}"));
+    }
+
+    unsafe extern "C" fn geometrie(_cx: *mut VekaContext, _x: f32, _y: f32, w: f32, h: f32, _u: *mut c_void) {
+        log(format!("rect {w} {h}"));
+    }
+
+    #[test]
+    fn des_gestes_en_c() {
+        unsafe {
+            let e = veka_frame(veka_rectangle(), 100.0, 100.0);
+            let e = veka_drag_gesture(
+                e,
+                0.0,
+                Some(glisse),
+                Some(fini),
+                VekaGesturePriority::Normal,
+                std::ptr::null_mut(),
+            );
+            let e = veka_spatial_tap_gesture(
+                e,
+                2,
+                Some(double),
+                VekaGesturePriority::Simultaneous,
+                std::ptr::null_mut(),
+            );
+            let e = veka_on_hover(e, Some(survol), std::ptr::null_mut());
+            let e = veka_on_geometry_change(e, Some(geometrie), std::ptr::null_mut());
+            let e = veka_allows_hit_testing(veka_content_shape(e, VekaHitShape::Rectangle), true);
+            let mut s = Surface::new(take(e).unwrap());
+            s.resize(Size::new(100.0, 100.0), 1.0);
+            s.frame();
+            let ev = |s: &mut Surface, kind: u8, x: f32| {
+                let position = Point::new(x, 50.0);
+                let button = PointerButton::Primary;
+                s.handle(match kind {
+                    0 => InputEvent::PointerMoved { position },
+                    1 => InputEvent::PointerDown { position, button },
+                    _ => InputEvent::PointerUp { position, button },
+                });
+            };
+            ev(&mut s, 0, 10.0);
+            ev(&mut s, 1, 10.0);
+            ev(&mut s, 0, 30.0);
+            ev(&mut s, 2, 30.0);
+            ev(&mut s, 1, 40.0);
+            ev(&mut s, 2, 40.0);
+            ev(&mut s, 1, 40.0);
+            ev(&mut s, 2, 40.0);
+            let l = LOG.with(|l| l.borrow().clone());
+            assert_eq!(l[0], "rect 100 100");
+            assert_eq!(l[1], "hover true");
+            assert!(l.contains(&"drag 20 0".to_string()), "{l:?}");
+            assert!(l.contains(&"end 30".to_string()), "{l:?}");
+            assert_eq!(l.last().map(String::as_str), Some("tap 2 at 40"), "{l:?}");
+        }
+    }
+}

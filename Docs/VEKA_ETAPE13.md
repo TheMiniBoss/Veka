@@ -1,7 +1,7 @@
 # Step 13: Canvas, gestures, drag and drop, tooltips
 
 Status: **approved** (all recommended choices). Three PRs: (1) Canvas and Path, (2) gestures, (3) drag and drop
-and tooltips, with the `editeur_courbes` example. PR 1 done.
+and tooltips, with the `editeur_courbes` example. PR 1 and PR 2 done.
 
 Choices: lyon tessellation for paths, no Chart view (a Canvas draws charts), external drag and drop (files and
 text, both ways), a C API with callbacks and a context.
@@ -101,3 +101,55 @@ end of the canvas.
   on each side; a line thinner than one pixel is drawn one pixel wide, its alpha scaled by its width.
 - The canvas records its drawing when it is laid out (where text can be laid out) and replays it when it is
   painted.
+
+## 2. Gestures (PR 2)
+
+Gestures with SwiftUI's names. Locations are in the view's own coordinates, in points, from its top left
+corner. A gesture that started keeps the pointer until it is released, even outside the view or the window.
+
+```swift
+// .vk
+Circle()
+    .frame(width: 40, height: 40)
+    .offset(x: dx, y: dy)
+    .gesture(DragGesture(minimumDistance: 0)
+        .onChanged { v in dx = v.translation.width; dy = v.translation.height }
+        .onEnded { v in dx = 0; dy = 0 })
+    .onHover { inside in survol = inside }
+    .onTapGesture(count: 2) { reset() }
+```
+
+```rust
+// Rust
+Circle()
+    .gesture(DragGesture::new().on_changed(move |v| offset.set(v.translation)))
+    .on_hover(|inside| …)
+```
+
+| `.vk` | Rust | C |
+| --- | --- | --- |
+| `.gesture(DragGesture(minimumDistance:).onChanged { v in }.onEnded { v in })` | `DragGesture::new().minimum_distance(…).on_changed(…).on_ended(…)` | `veka_drag_gesture` (`VekaDragValue`) |
+| `.gesture(SpatialTapGesture(count:).onEnded { v in })`, `.onTapGesture(count: 2) { }` | `SpatialTapGesture::new().count(2).on_ended(…)` | `veka_spatial_tap_gesture` |
+| `.gesture(MagnifyGesture().onChanged { m in }.onEnded { m in })` | `MagnifyGesture::new()…` | `veka_magnify_gesture` |
+| `.highPriorityGesture(…)`, `.simultaneousGesture(…)` | `high_priority_gesture`, `simultaneous_gesture` | `VekaGesturePriority` |
+| `.onHover { inside in }`, `.onContinuousHover { phase in }` | `on_hover`, `on_continuous_hover` (`HoverPhase`) | `veka_on_hover`, `veka_on_continuous_hover` |
+| `.onScrollWheel { w in }` | `on_scroll_wheel` (`ScrollWheelValue`) | `veka_on_scroll_wheel` |
+| `.onGeometryChange { r in }` | `on_geometry_change` | `veka_on_geometry_change` |
+| `.contentShape(.rectangle)`, `.allowsHitTesting(false)` | `content_shape`, `allows_hit_testing` | `veka_content_shape`, `veka_allows_hit_testing` |
+
+Values in `.vk` are records: a drag `{ location, startLocation, translation, velocity, predictedEndLocation,
+predictedEndTranslation, time }` (points `{ x, y }`, sizes `{ width, height }`), a tap `{ location, count }`, a
+pinch `{ magnification, startLocation }`, a hover phase `{ active, location }`, the wheel `{ location, delta,
+phase }`, a geometry `{ x, y, width, height }`.
+
+### Who gets the pointer
+
+- A control (button, slider, text field) keeps its press for itself.
+- Otherwise the press goes to the gestures of the view under the pointer and of its parents. They all follow
+  it; the innermost one that recognizes first (a drag past its minimum distance, a tap at the release) wins and
+  the others are cancelled. `.highPriorityGesture` is asked before the gestures inside it;
+  `.simultaneousGesture` is never cancelled and never cancels.
+- `.onTapGesture` takes part: a click without moving is a tap, a drag cancels it.
+- `.onScrollWheel` takes the wheel unless a `ScrollView` inside it took it first.
+- The pinch comes from the trackpad on macOS (`magnifyWithEvent:`) and from ⌃ + wheel on Windows (a precision
+  touchpad sends its pinch so); in host mode, `VEKA_HOST_EVENT_KIND_MAGNIFY`.

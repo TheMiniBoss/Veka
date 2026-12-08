@@ -22,6 +22,7 @@
 pub mod ast;
 mod canvas;
 mod eval;
+mod gestures;
 mod imports;
 mod lexer;
 mod parser;

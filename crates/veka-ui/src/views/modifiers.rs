@@ -209,6 +209,14 @@ impl Primitive for TapGesture {
         Some(Shape::Rectangle)
     }
 
+    fn gesture_priority(&self) -> Option<crate::views::GesturePriority> {
+        Some(crate::views::GesturePriority::Normal)
+    }
+
+    fn cancel_pointer(&self, cx: &mut EventCx<'_>) {
+        cx.state::<TapState>().tracking = false;
+    }
+
     fn pointer(&self, cx: &mut EventCx<'_>, event: PointerEvent) -> EventResult {
         let st = cx.state::<TapState>();
         match event {
@@ -224,6 +232,7 @@ impl Primitive for TapGesture {
                 st.tracking = false;
                 EventResult {
                     handled: true,
+                    claim: fire,
                     action: fire.then(|| self.action.clone()),
                     ..Default::default()
                 }

@@ -648,6 +648,10 @@ impl Cx {
                         && args.is_empty()
                     {
                         let r = self.eval(recv)?;
+                        if let Val::Gesture(g) = &r {
+                            return crate::gestures::with_callback(g, name, self.handler(c))
+                                .map_err(|m| err(span, m));
+                        }
                         return self.closure_method(r, name, c, span);
                     }
                     return Err(err(span, "une fermeture `{ }` n'a pas de valeur ici"));
@@ -727,6 +731,9 @@ impl Cx {
                                 span,
                                 format!("`{n}` est une timeline : `@Timeline var x = {n}(…)`"),
                             ));
+                        }
+                        if crate::gestures::GESTURES.contains(&n.as_str()) {
+                            return crate::gestures::gesture_value(n, &args).map_err(|m| err(span, m));
                         }
                         if n == "source" {
                             return match args.as_slice() {
@@ -1380,6 +1387,9 @@ impl Cx {
                 }
             }));
         }
+        if let Some(e) = self.gesture_modifier(&child, name, args, trailing, span)? {
+            return Ok(e);
+        }
         if name == "onCursorChange" {
             let c =
                 trailing.ok_or_else(|| err(span, "`.onCursorChange { c in … }` : la fermeture manque"))?;
@@ -1460,11 +1470,58 @@ impl Cx {
                         suggest(
                             name,
                             mods.chain(["id", "tag", "onDelete", "onCursorChange", "onChange"])
+                                .chain(crate::gestures::MODIFIERS.iter().copied())
                         )
                     ),
                 ))
             }
         }
+    }
+
+    /// `.gesture(g)`, `.onHover { inside in … }`, `.onScrollWheel { w in … }`… (`None`: not one of them).
+    fn gesture_modifier(
+        &mut self,
+        child: &Element,
+        name: &str,
+        args: &[Arg],
+        trailing: Option<&Closure>,
+        span: Span,
+    ) -> R<Option<Element>> {
+        use crate::gestures as g;
+        if !g::MODIFIERS.contains(&name) {
+            return Ok(None);
+        }
+        let child = child.clone();
+        if name.ends_with("esture") {
+            let a = args.first().ok_or_else(|| {
+                err(
+                    span,
+                    format!("`.{name}(…)` : un geste attendu (`DragGesture()…`)"),
+                )
+            })?;
+            let gesture = match self.eval(&a.value)? {
+                Val::Gesture(g) => (*g).clone(),
+                v => {
+                    return Err(err(
+                        a.value.span,
+                        format!("`.{name}(…)` : un geste attendu, trouvé {}", v.type_name()),
+                    ));
+                }
+            };
+            return Ok(Some(match name {
+                "highPriorityGesture" => child.high_priority_gesture(gesture),
+                "simultaneousGesture" => child.simultaneous_gesture(gesture),
+                _ => child.gesture(gesture),
+            }));
+        }
+        let c = trailing.ok_or_else(|| err(span, format!("`.{name} {{ v in … }}` : la fermeture manque")))?;
+        let h = self.handler(c);
+        Ok(Some(match name {
+            "onHover" => child.on_hover(move |inside| h(Val::Bool(inside))),
+            "onContinuousHover" => child.on_continuous_hover(move |p| h(g::hover(p))),
+            "onScrollWheel" => child.on_scroll_wheel(move |w| h(g::wheel(w))),
+            _ => child.on_geometry_change(move |r| h(g::rect(r))),
+        }))
     }
 
     /// `Image("logo.png")` (lu par le système de l'hôte) ou `Image(image)` (une valeur de `loadImage`).
@@ -3037,7 +3094,8 @@ fn check_view_expr(e: &Expr, module: &Module, schema: &Schema, out: &mut Vec<Dia
                 if matches!(
                     name.as_str(),
                     "id" | "tag" | "on" | "onTimelineEvent" | "onDelete" | "onCursorChange" | "onChange"
-                ) {
+                ) || crate::gestures::MODIFIERS.contains(&name.as_str())
+                {
                     return;
                 }
                 match schema.get(name) {

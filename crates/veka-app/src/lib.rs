@@ -1195,6 +1195,20 @@ impl Host {
                     phase,
                 },
             ),
+            PlatformEvent::Magnify {
+                window,
+                position,
+                delta,
+                phase,
+            } => self.input(
+                ctx,
+                window,
+                InputEvent::Magnify {
+                    position,
+                    delta,
+                    phase,
+                },
+            ),
             PlatformEvent::Ime { window, ime } => {
                 let Some(w) = self.windows.get_mut(&window) else {
                     return;

@@ -195,6 +195,11 @@ define_class!(
             self.scroll(event);
         }
 
+        #[unsafe(method(magnifyWithEvent:))]
+        fn magnify_with_event(&self, event: &NSEvent) {
+            self.magnify(event);
+        }
+
         #[unsafe(method(mouseMoved:))]
         fn mouse_moved(&self, event: &NSEvent) {
             self.moved(event);
@@ -663,6 +668,25 @@ impl VekaView {
             window: self.id(),
             position: self.position(event),
             delta,
+            phase,
+        });
+        pump();
+    }
+
+    /// A pinch on the trackpad.
+    fn magnify(&self, event: &NSEvent) {
+        let phase = event.phase();
+        let phase = if phase.intersects(NSEventPhase::Began | NSEventPhase::MayBegin) {
+            ScrollPhase::Began
+        } else if phase.intersects(NSEventPhase::Ended | NSEventPhase::Cancelled) {
+            ScrollPhase::Ended
+        } else {
+            ScrollPhase::Changed
+        };
+        push(PlatformEvent::Magnify {
+            window: self.id(),
+            position: self.position(event),
+            delta: event.magnification() as f32,
             phase,
         });
         pump();

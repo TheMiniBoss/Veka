@@ -17,6 +17,9 @@ use crate::primitive::{
 use crate::state;
 use crate::tree::{self, NodeId, Tree};
 
+#[path = "surface_gestures.rs"]
+mod gestures;
+
 /// Bouton de souris.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PointerButton {
@@ -56,6 +59,12 @@ pub enum InputEvent {
     Scroll {
         position: Point,
         delta: veka_foundation::Vector,
+        phase: veka_foundation::ScrollPhase,
+    },
+    /// A pinch on the trackpad (or ⌃ + wheel): `delta` is the change of scale (0.1: 10 % bigger).
+    Magnify {
+        position: Point,
+        delta: f32,
         phase: veka_foundation::ScrollPhase,
     },
 }
@@ -153,6 +162,10 @@ pub struct Surface {
     reveal_cursor: Option<NodeId>,
     /// Host mode: the last rectangle given to each `host_passthrough` zone.
     zone_rects: std::collections::HashMap<NodeId, Rect>,
+    /// Gestures, hover, geometry changes.
+    gestures: gestures::Gestures,
+    /// The gesture that recognized the press during the last event ([`EventResult::claim`]).
+    claimed_by: Option<NodeId>,
 }
 
 impl std::fmt::Debug for Surface {
@@ -204,6 +217,8 @@ impl Surface {
             reveal_focus: false,
             reveal_cursor: None,
             zone_rects: Default::default(),
+            gestures: Default::default(),
+            claimed_by: None,
             modifiers: veka_foundation::Modifiers::NONE,
         }
     }
@@ -473,10 +488,17 @@ impl Surface {
         for a in self.finished_animations() {
             a.call();
         }
+        let mut after = Vec::new();
+        after.extend(self.geometry_changes(tree_changed));
         if tree_changed {
-            for a in self.lifecycle_actions() {
-                a.call();
-            }
+            after.extend(self.lifecycle_actions());
+            // The views may have moved under a still pointer.
+            self.update_hover(&mut after);
+        }
+        for a in after {
+            a.call();
+        }
+        if tree_changed {
             self.notify_zones();
         }
         &self.list
@@ -707,9 +729,8 @@ impl Surface {
         }
         match event {
             InputEvent::PointerMoved { position } => {
-                if let Some(c) = self.captured.filter(|c| self.tree.nodes.contains_key(*c)) {
-                    let inside = self.inside(c, position);
-                    self.send(c, PointerEvent::Move { position, inside }, &mut actions);
+                if self.captured.is_some() || !self.gestures.followers.is_empty() {
+                    self.follow(position, false, &mut actions);
                 } else {
                     let hit = self.hit_test(position);
                     if hit != self.hovered {
@@ -750,11 +771,7 @@ impl Surface {
                 // Un clic donne le focus à la vue qui peut le prendre sous le pointeur, ou le retire.
                 let target = hit.and_then(|h| self.focusable_ancestor(h));
                 self.set_focus(target);
-                if let Some(h) = hit
-                    && self.send(h, PointerEvent::Down { position }, &mut actions)
-                {
-                    self.captured = Some(h);
-                }
+                self.press(hit, position, &mut actions);
                 // La vue qui prend le focus apprend aussi le clic quand il tombe sur un de ses enfants
                 // (une `List` choisit la ligne cliquée).
                 if let Some(t) = target
@@ -786,9 +803,11 @@ impl Surface {
                 position,
                 button: PointerButton::Primary,
             } => {
-                if let Some(c) = self.captured.take().filter(|c| self.tree.nodes.contains_key(*c)) {
-                    let inside = self.inside(c, position);
-                    self.send(c, PointerEvent::Up { position, inside }, &mut actions);
+                let first = self.captured.filter(|c| self.tree.nodes.contains_key(*c));
+                let pressed = first.is_some() || !self.gestures.followers.is_empty();
+                if pressed {
+                    let inside = first.is_some_and(|c| self.inside(c, position));
+                    self.follow(position, true, &mut actions);
                     if !inside {
                         // Relâché ailleurs : ce qui est sous le pointeur devient survolé.
                         self.hovered = self.hit_test(position);
@@ -834,8 +853,23 @@ impl Surface {
                 position,
                 delta,
                 phase,
-            } => self.scroll(position, crate::primitive::ScrollEvent { delta, phase }),
+            } => self.scroll(
+                position,
+                crate::primitive::ScrollEvent { delta, phase },
+                &mut actions,
+            ),
+            InputEvent::Magnify {
+                position,
+                delta,
+                phase,
+            } => self.magnify(position, delta, phase, &mut actions),
             _ => {}
+        }
+        if matches!(
+            event,
+            InputEvent::PointerMoved { .. } | InputEvent::PointerLeft | InputEvent::PointerUp { .. }
+        ) {
+            self.update_hover(&mut actions);
         }
         // Les actions tournent quand plus rien n'est emprunté : elles peuvent modifier l'état.
         for a in actions {
@@ -980,6 +1014,9 @@ impl Surface {
             self.needs_paint = true;
         }
         actions.extend(r.action);
+        if r.claim {
+            self.claimed_by = Some(id);
+        }
         if let Some(m) = r.message {
             self.send_message(self.tree.nodes[id].parent, &*m, actions);
         }
@@ -1368,7 +1405,12 @@ impl Surface {
     }
 
     /// Un défilement : à la vue qui a le geste en cours, sinon de la vue sous le pointeur vers la racine.
-    fn scroll(&mut self, position: Point, event: crate::primitive::ScrollEvent) {
+    fn scroll(
+        &mut self,
+        position: Point,
+        event: crate::primitive::ScrollEvent,
+        actions: &mut Vec<crate::Action>,
+    ) {
         use veka_foundation::ScrollPhase;
         let latched = self
             .scroll_latch
@@ -1385,11 +1427,23 @@ impl Surface {
         let chain: Vec<NodeId> = match latched {
             Some(n) => vec![n],
             None => {
-                let start = self.hit_test(position).unwrap_or(self.root);
+                let start = self
+                    .through_content_shape(self.hit_test(position), position)
+                    .or_else(|| self.deepest_at(position))
+                    .unwrap_or(self.root);
                 std::iter::successors(Some(start), |&n| self.tree.nodes[n].parent).collect()
             }
         };
+
         for id in chain {
+            // `.on_scroll_wheel` takes the wheel unless a `ScrollView` inside it took it first.
+            if self
+                .wheel(&[id], position, event.delta, event.phase, actions)
+                .is_some()
+            {
+                self.scroll_latch = (event.phase != ScrollPhase::Ended).then_some((id, self.now));
+                return;
+            }
             let focused = self.tree.focused == Some(id);
             let node = &mut self.tree.nodes[id];
             let prim = node.prim.clone();
@@ -1563,6 +1617,7 @@ impl Surface {
         if self.captured.is_some_and(|h| !alive(&self.tree, h)) {
             self.captured = None;
         }
+        self.revalidate_gestures();
     }
 }
 
