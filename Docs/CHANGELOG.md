@@ -2,6 +2,15 @@
 
 Le plus récent en premier.
 
+## Abstract Waves in C, documentation and load test
+- C: `veka_abstract_waves`, `veka_abstract_waves_group` and `veka_abstract_waves_default`, with
+  `VekaAbstractWaves` (every setting), `VekaWavesPalette` and `VekaWavesChroma`; the spectrum can be a
+  `VekaPaint`.
+- The schema documents every setting of `.abstractWaves(...)` (MCP `describe_component`, editor).
+- `Docs/VEKA_MATERIALS.md`: the Veka Material System and Abstract Waves (settings, groups, layers,
+  accessibility, performance).
+- Load test: 100 surfaces, captures and passes bounded; surfaces apart from each other share one capture.
+
 ## 0.5.0: Abstract Waves fusion, morphing and layers
 - A `.material()` drawn inside a member of a `.materialGroup` (a slider's track and thumb over a panel)
   is a surface of its own, drawn over the group and refracting it, instead of fusing with it.
