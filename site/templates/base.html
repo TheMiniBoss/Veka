@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="{{lang}}" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{page_title}}</title>
+<meta name="description" content="{{description}}">
+<meta name="theme-color" content="#05070d">
+<link rel="canonical" href="{{canonical}}">
+{{alternates}}<meta property="og:title" content="{{page_title}}">
+<meta property="og:description" content="{{description}}">
+<meta property="og:image" content="https://theminiboss.github.io/Veka/assets/img/og.png">
+<link rel="icon" type="image/png" href="{{root}}assets/img/favicon.png">
+<link rel="apple-touch-icon" href="{{root}}assets/img/apple-touch-icon.png">
+<script>
+try{var t=localStorage.getItem("veka-theme");if(!t)t=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";document.documentElement.dataset.theme=t;localStorage.setItem("veka-lang","{{lang}}")}catch(e){}
+</script>
+<link rel="stylesheet" href="{{root}}assets/css/site.css">
+<script src="{{root}}assets/js/site.js" defer data-search="{{search_url}}" data-root="{{root}}"></script>
+</head>
+<body class="{{body_class}}">
+<a class="skip" href="#main">{{t:ui.skip}}</a>
+<header class="topbar">
+  <div class="wrap bar">
+    <a class="brand" href="{{home_href}}" aria-label="Veka">
+      <img class="logo logo-dark" src="{{root}}assets/img/logo-white.png" alt="Veka" height="26">
+      <img class="logo logo-light" src="{{root}}assets/img/logo-color.png" alt="Veka" height="26">
+    </a>
+    <nav class="mainnav" id="mainnav" aria-label="{{t:ui.nav}}">{{nav}}</nav>
+    <div class="tools">
+      <button type="button" class="icon-btn" data-search-open aria-label="{{t:ui.search}}" title="{{t:ui.search}} ( / )">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 20l-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+      {{lang_switch}}
+      <button type="button" class="icon-btn" data-theme-toggle aria-label="{{t:ui.theme}}" title="{{t:ui.theme}}">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      </button>
+      <button type="button" class="icon-btn burger" data-menu aria-expanded="false" aria-controls="mainnav" aria-label="{{t:ui.menu}}">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+<main id="main">
+{{body}}
+</main>
+<footer class="footer">
+  <div class="wrap foot">
+    <div class="foot-brand">
+      <img class="logo logo-dark" src="{{root}}assets/img/mark-white.png" alt="" height="30">
+      <img class="logo logo-light" src="{{root}}assets/img/mark-color.png" alt="" height="30">
+      <p>{{t:footer.tagline}}</p>
+    </div>
+    <nav class="foot-links" aria-label="{{t:footer.links}}">
+      <a href="{{href_docs}}">{{t:footer.docs}}</a>
+      <a href="{{href_downloads}}">{{t:footer.downloads}}</a>
+      <a href="https://github.com/TheMiniBoss/Veka" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://github.com/TheMiniBoss/Veka/issues" target="_blank" rel="noopener">{{t:footer.issues}}</a>
+    </nav>
+  </div>
+</footer>
+<div class="search" id="search" hidden>
+  <div class="search-box glass" role="dialog" aria-modal="true" aria-label="{{t:ui.search}}">
+    <input type="search" id="search-input" placeholder="{{t:ui.search.placeholder}}" autocomplete="off" spellcheck="false">
+    <ul id="search-results" data-empty="{{t:ui.search.empty}}"></ul>
+  </div>
+</div>
+</body>
+</html>
