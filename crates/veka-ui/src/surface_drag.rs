@@ -93,9 +93,10 @@ impl Surface {
 
     /// The drop destination under `p` that takes `payload`.
     fn drop_target(&mut self, p: Point, payload: &Payload) -> Option<NodeId> {
-        self.under(p)
-            .into_iter()
-            .find(|&id| self.event_cx(id, |prim, cx| prim.accepts_drop(cx, payload, p)))
+        self.under(p).into_iter().find(|&id| {
+            !self.tree.nodes[id].env.disabled
+                && self.event_cx(id, |prim, cx| prim.accepts_drop(cx, payload, p))
+        })
     }
 
     fn send_drop(

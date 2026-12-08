@@ -153,6 +153,11 @@ pub trait Primitive: Any {
     }
 
     /// La vue reçoit du texte quand elle a le focus (l'hôte active alors l'IME).
+    /// The view took (`true`) or lost the keyboard focus.
+    fn focus_changed(&self, _cx: &mut EventCx<'_>, _focused: bool) -> EventResult {
+        EventResult::default()
+    }
+
     fn accepts_text(&self) -> bool {
         false
     }

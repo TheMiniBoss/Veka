@@ -443,8 +443,65 @@ const SCROLL_BOUNCES: &[&str] = &["always", "automatic", "basedOnSize", "never"]
 const FIELD_STYLES: &[&str] = &["roundedBorder", "plain", "automatic"];
 
 /// Un `TextField` ou un `SecureField` relié à un état du schéma.
+const NUMBER_FORMATS: &[&str] = &["number", "percent", "integer"];
+const CHANNEL_RANGES: &[&str] = &["byte", "unit"];
+
+/// `TextField("X", value: $x, format: .number)`.
+fn number_field(p: &Params) -> Element {
+    let b = p.binding("value").expect("vérifié par l'appelant");
+    let mut format = match p.enumeration("format") {
+        Some("percent") => views::NumberFormat::percent(),
+        Some("integer") => views::NumberFormat::integer(),
+        _ => views::NumberFormat::number(),
+    };
+    if let Some(d) = p.number("precision") {
+        format = format.precision(d.clamp(0.0, 12.0) as u8);
+    }
+    if let Some((lo, hi)) = range_param(p, "in") {
+        format = format.range(lo..=hi);
+    }
+    // A whole-number state stays whole.
+    if matches!((b.get)(), Value::Int(_))
+        && format.style == views::NumberStyle::Number
+        && format.precision.is_none()
+    {
+        format.style = views::NumberStyle::Integer;
+    }
+    views::value_field(
+        p.string("placeholder").unwrap_or_default().to_owned(),
+        number_bind(b),
+        format,
+    )
+}
+
+/// `.textSelection($sel)`: `[start, end]` in bytes, or `[]` while nothing is known.
+fn selection_bind(b: Binding) -> views::Bind<Option<std::ops::Range<usize>>> {
+    let (get, set) = (b.get.clone(), b.set.clone());
+    views::Bind::new(
+        move || match get() {
+            Value::Array(a) if a.len() == 2 => {
+                let n = |v: &Value| value_number(v).map(|n| n.max(0.0) as usize);
+                Some(n(&a[0])?..n(&a[1])?)
+            }
+            _ => None,
+        },
+        move |r: Option<std::ops::Range<usize>>| {
+            let v = match r {
+                Some(r) => Value::Array(Rc::from(vec![
+                    Value::Int(r.start as i64),
+                    Value::Int(r.end as i64),
+                ])),
+                None => Value::Array(Rc::from(Vec::new())),
+            };
+            set(v);
+        },
+    )
+}
+
 fn text_field(p: &Params, secure: bool, multiline: bool) -> Element {
-    let b = p.binding("text").expect("vérifié par le schéma");
+    let Some(b) = p.binding("text") else {
+        return views::Text("TextField : `text:` ou `value:` attendu");
+    };
     let get = b.get.clone();
     let set = b.set.clone();
     let prim = views::TextFieldPrim {
@@ -460,6 +517,7 @@ fn text_field(p: &Params, secure: bool, multiline: bool) -> Element {
         }),
         secure,
         multiline,
+        deferred: false,
     };
     if multiline {
         views::text_editor_element(prim)
@@ -1087,6 +1145,12 @@ fn builtin_entries() -> Vec<Entry> {
                         false,
                         "avec un curseur d'opacité (par défaut)",
                     ),
+                    p(
+                        "channelRange",
+                        ValueType::Enum(CHANNEL_RANGES),
+                        false,
+                        "les nombres tapés : `.byte` (0 à 255, par défaut) ou `.unit` (0 à 1)",
+                    ),
                 ]
             },
             children: None,
@@ -1102,7 +1166,11 @@ fn builtin_entries() -> Vec<Entry> {
                     move |c| set(Value::Color(c)),
                 );
                 let v = views::ColorPicker(p.string("title").unwrap_or_default(), bind)
-                    .supports_opacity(p.bool("supportsOpacity").unwrap_or(true));
+                    .supports_opacity(p.bool("supportsOpacity").unwrap_or(true))
+                    .channel_range(match p.enumeration("channelRange") {
+                        Some("unit") => views::ChannelRange::Unit,
+                        _ => views::ChannelRange::Byte,
+                    });
                 crate::View::into_element(v)
             },
         },
@@ -1358,10 +1426,40 @@ fn builtin_entries() -> Vec<Entry> {
                         false,
                         "texte affiché quand le champ est vide",
                     ),
-                    p("text", ValueType::Binding, true, "état relié (`$nom`)"),
+                    p("text", ValueType::Binding, false, "état texte relié (`$nom`)"),
+                    p(
+                        "value",
+                        ValueType::Binding,
+                        false,
+                        "ou un état nombre (`$largeur`), écrit à la fin de l'édition",
+                    ),
+                    p(
+                        "format",
+                        ValueType::Enum(NUMBER_FORMATS),
+                        false,
+                        "avec `value:` : `.number` (par défaut), `.percent` ou `.integer`",
+                    ),
+                    p(
+                        "precision",
+                        ValueType::Number,
+                        false,
+                        "avec `value:` : chiffres après la virgule",
+                    ),
+                    p(
+                        "in",
+                        ValueType::Any,
+                        false,
+                        "avec `value:` : les valeurs permises (`0...100`)",
+                    ),
                 ]
             },
-            build: |p, _| text_field(p, false, false),
+            build: |p, _| {
+                if p.binding("value").is_some() {
+                    number_field(p)
+                } else {
+                    text_field(p, false, false)
+                }
+            },
         },
         Entry {
             name: "SecureField",
@@ -2100,6 +2198,40 @@ fn builtin_entries() -> Vec<Entry> {
                 };
                 one(c).list_style(v)
             },
+        },
+        Entry {
+            name: "disabled",
+            kind: Modifier,
+            children: One,
+            doc: "les vues du sous-arbre ne prennent plus ni clic, ni clavier, ni focus, et sont plus pâles ; leurs infobulles restent",
+            params: const { &[p("disabled", ValueType::Bool, false, "vrai par défaut")] },
+            build: |p, c| one(c).disabled(p.bool("disabled").unwrap_or(true)),
+        },
+        Entry {
+            name: "textSelection",
+            kind: Modifier,
+            children: One,
+            doc: "la sélection des champs de texte, dans les deux sens : `[début, fin]` en octets (`[]` : inconnue)",
+            params: const {
+                &[p(
+                    "selection",
+                    ValueType::Binding,
+                    true,
+                    "état relié (`$selection`)",
+                )]
+            },
+            build: |p, c| {
+                let b = p.binding("selection").expect("vérifié par le schéma");
+                one(c).text_selection(selection_bind(b))
+            },
+        },
+        Entry {
+            name: "interactiveDismissDisabled",
+            kind: Modifier,
+            children: One,
+            doc: "sur le contenu d'une feuille ou d'une bulle : Échap et un clic à côté ne la ferment plus",
+            params: const { &[p("disabled", ValueType::Bool, false, "vrai par défaut")] },
+            build: |p, c| one(c).interactive_dismiss_disabled(p.bool("disabled").unwrap_or(true)),
         },
         Entry {
             name: "scrollDisabled",
