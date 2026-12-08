@@ -542,6 +542,35 @@ typedef struct VekaStop {
   float location;
 } VekaStop;
 
+// One dropped item, valid during the callback.
+typedef struct VekaDragItem {
+  // The kind, NUL-terminated (`"text"`, `"file"`, or one of your app's).
+  const char *kind;
+  // The bytes (a text or a file's path in UTF-8, without NUL), `len` long.
+  const uint8_t *data;
+  size_t len;
+} VekaDragItem;
+
+// Items dropped at (`x`, `y`) in the view.
+typedef void (*VekaDropFn)(struct VekaContext *cx,
+                           const struct VekaDragItem *items,
+                           size_t count,
+                           float x,
+                           float y,
+                           void *user);
+
+// A drag the view takes came over it (`targeted` true), or left or dropped.
+typedef void (*VekaTargetedFn)(struct VekaContext *cx, bool targeted, void *user);
+
+// The rows `ids` (`count`, valid during the call) were dragged onto the row `target`; `after` is true when
+// they go after it.
+typedef void (*VekaMoveFn)(struct VekaContext *cx,
+                           const int64_t *ids,
+                           size_t count,
+                           int64_t target,
+                           bool after,
+                           void *user);
+
 // Réglages d'un flou d'arrière-plan. Partir de `veka_backdrop_default` ou de
 // `veka_frosted_glass_default`.
 typedef struct VekaBackdrop {
@@ -1308,6 +1337,32 @@ struct VekaElement *veka_picker(const char *title,
 
 // Un filet : horizontal dans une `veka_vstack`, vertical dans une `veka_hstack`.
 struct VekaElement *veka_divider(void);
+
+// `element` can be dragged with one item of `kind` (NULL: `"text"`) and the `len` bytes at `data`
+// (copied). The view follows the pointer in transparency; a text or file goes out to other apps.
+struct VekaElement *veka_draggable(struct VekaElement *element,
+                                   const char *kind,
+                                   const uint8_t *data,
+                                   size_t len);
+
+// `drop(cx, items, count, x, y, user)` when items of one of the `kind_count` `kinds` are dropped on
+// `element` (only those items; `kind_count` 0: any). `targeted` (may be NULL) is told when a drag it
+// takes is over the view, to highlight it.
+struct VekaElement *veka_drop_destination(struct VekaElement *element,
+                                          const char *const *kinds,
+                                          size_t kind_count,
+                                          VekaDropFn drop,
+                                          VekaTargetedFn targeted,
+                                          void *user);
+
+// A tooltip: `text` shows after the pointer rests on `element` a moment.
+struct VekaElement *veka_help(struct VekaElement *element, const char *text);
+
+// The rows of the lists in `element` can be dragged to another place: `callback` gets their identities
+// (rows identified by a text in `.vk` are not passed).
+struct VekaElement *veka_on_move(struct VekaElement *element,
+                                 VekaMoveFn callback,
+                                 void *user);
 
 // Flou d'arrière-plan : rayon 20, rectangle, teinte du fond de la fenêtre à 15 %, saturation 1,4.
 struct VekaBackdrop veka_backdrop_default(void);

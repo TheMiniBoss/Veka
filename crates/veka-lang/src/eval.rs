@@ -1390,6 +1390,9 @@ impl Cx {
         if let Some(e) = self.gesture_modifier(&child, name, args, trailing, span)? {
             return Ok(e);
         }
+        if let Some(e) = self.drag_modifier(&child, name, args, trailing, span)? {
+            return Ok(e);
+        }
         if name == "onCursorChange" {
             let c =
                 trailing.ok_or_else(|| err(span, "`.onCursorChange { c in … }` : la fermeture manque"))?;
@@ -1471,6 +1474,7 @@ impl Cx {
                             name,
                             mods.chain(["id", "tag", "onDelete", "onCursorChange", "onChange"])
                                 .chain(crate::gestures::MODIFIERS.iter().copied())
+                                .chain(crate::gestures::DRAG_MODIFIERS.iter().copied())
                         )
                     ),
                 ))
@@ -1521,6 +1525,122 @@ impl Cx {
             "onContinuousHover" => child.on_continuous_hover(move |p| h(g::hover(p))),
             "onScrollWheel" => child.on_scroll_wheel(move |w| h(g::wheel(w))),
             _ => child.on_geometry_change(move |r| h(g::rect(r))),
+        }))
+    }
+
+    /// A closure `{ a, b in … }` that takes several values.
+    fn handler_n(&self, c: &Closure) -> Rc<dyn Fn(Vec<Val>)> {
+        let cx = self.clone();
+        let body = Rc::new(c.body.clone());
+        let params = c.params.clone();
+        Rc::new(move |vals| {
+            let mut cx = cx.clone();
+            for (p, v) in params.iter().zip(vals) {
+                cx.locals.push((p.clone(), v));
+            }
+            if let Err(d) = cx.exec(&body) {
+                crate::program::report(d);
+            }
+        })
+    }
+
+    /// `.draggable("texte", kind: "sorte")`, `.dropDestination(for: ["sorte"], isTargeted: $cible) { items,
+    /// location in … }`, `.help("…")`, `.onMove { ids, cible, apres in … }` (`None`: not one of them).
+    fn drag_modifier(
+        &mut self,
+        child: &Element,
+        name: &str,
+        args: &[Arg],
+        trailing: Option<&Closure>,
+        span: Span,
+    ) -> R<Option<Element>> {
+        use crate::gestures as g;
+        use veka_ui::views::Payload;
+        if !g::DRAG_MODIFIERS.contains(&name) {
+            return Ok(None);
+        }
+        let child = child.clone();
+        let labelled = |l: &str| args.iter().find(|a| a.label.as_deref() == Some(l));
+        let first = || args.iter().find(|a| a.label.is_none());
+        let text = |cx: &mut Self, a: &Arg| -> R<Rc<str>> {
+            Ok(match cx.eval(&a.value)? {
+                Val::Str(s) => s,
+                v => Rc::from(v.to_string()),
+            })
+        };
+        Ok(Some(match name {
+            "draggable" => {
+                let a = first().ok_or_else(|| err(span, "`.draggable(…)` : une valeur attendue"))?;
+                let data = text(self, a)?;
+                let kind = match labelled("kind") {
+                    Some(k) => text(self, k)?,
+                    None => Rc::from(veka_ui::views::TEXT_KIND),
+                };
+                child.draggable(Payload::new(&kind, data.as_bytes()))
+            }
+            "help" => {
+                let a = first().ok_or_else(|| err(span, "`.help(…)` : un texte attendu"))?;
+                let t = text(self, a)?;
+                child.help(t.to_string())
+            }
+            "onMove" => {
+                let c = trailing.ok_or_else(|| err(span, "`.onMove { ids, cible, apres in … }` : la fermeture manque"))?;
+                let h = self.handler_n(c);
+                child.on_move(move |keys, target, after| {
+                    let ids = keys.into_iter().map(g::key_val).collect();
+                    h(vec![Val::Array(Rc::new(ids)), g::key_val(target), Val::Bool(after)]);
+                })
+            }
+            _ => {
+                let kinds: Vec<Rc<str>> = match labelled("for") {
+                    None => Vec::new(),
+                    Some(a) => match self.eval(&a.value)? {
+                        Val::Array(xs) => xs
+                            .iter()
+                            .map(|v| match v {
+                                Val::Str(s) => s.clone(),
+                                v => Rc::from(v.to_string()),
+                            })
+                            .collect(),
+                        Val::Str(s) => vec![s],
+                        v => {
+                            return Err(err(
+                                a.value.span,
+                                format!("`.dropDestination(for:)` : une sorte ou une liste de sortes attendue, pas {}", v.type_name()),
+                            ));
+                        }
+                    },
+                };
+                let targeted = match labelled("isTargeted") {
+                    None => None,
+                    Some(a) => match self.eval(&a.value)? {
+                        Val::Binding(b) => Some(b),
+                        v => {
+                            return Err(err(
+                                a.value.span,
+                                format!("`.dropDestination(isTargeted:)` : un état attendu (`$nom`), pas {}", v.type_name()),
+                            ));
+                        }
+                    },
+                };
+                let c = trailing
+                    .ok_or_else(|| err(span, "`.dropDestination(for: …) { items, location in … }` : la fermeture manque"))?;
+                let h = self.handler_n(c);
+                let kinds: Vec<&str> = kinds.iter().map(|k| &**k).collect();
+                let on_drop = move |items: Vec<veka_ui::views::DragItem>, at| {
+                    let items = items
+                        .iter()
+                        .map(|i| Val::Str(Rc::from(i.as_text().unwrap_or_default())))
+                        .collect();
+                    h(vec![Val::Array(Rc::new(items)), g::point_val(at)]);
+                };
+                match targeted {
+                    Some(b) => child.drop_destination_targeted(&kinds, on_drop, move |t| {
+                        (b.set)(veka_ui::schema::Value::Bool(t))
+                    }),
+                    None => child.drop_destination(&kinds, on_drop),
+                }
+            }
         }))
     }
 
@@ -3095,6 +3215,7 @@ fn check_view_expr(e: &Expr, module: &Module, schema: &Schema, out: &mut Vec<Dia
                     name.as_str(),
                     "id" | "tag" | "on" | "onTimelineEvent" | "onDelete" | "onCursorChange" | "onChange"
                 ) || crate::gestures::MODIFIERS.contains(&name.as_str())
+                    || crate::gestures::DRAG_MODIFIERS.contains(&name.as_str())
                 {
                     return;
                 }
