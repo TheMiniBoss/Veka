@@ -253,3 +253,26 @@ pub(crate) fn scroll_geometry_val(g: veka_ui::views::ScrollGeometry) -> Val {
         ("atBottom", Val::Bool(g.is_at_bottom())),
     ])
 }
+
+/// A key for `.onKeyPress { press in … }`.
+pub(crate) fn key_press_val(press: veka_ui::views::KeyPress) -> Val {
+    use veka_foundation::Modifiers as M;
+    let m = press.modifiers;
+    Val::record([
+        ("key", Val::from(press.key.id())),
+        ("shortcut", Val::from(veka_foundation::shortcut_id(press.key, m))),
+        (
+            "label",
+            Val::from(veka_foundation::shortcut_label(
+                press.key,
+                m,
+                cfg!(target_os = "macos"),
+            )),
+        ),
+        ("shift", Val::Bool(m.contains(M::SHIFT))),
+        ("control", Val::Bool(m.contains(M::CONTROL))),
+        ("alt", Val::Bool(m.contains(M::ALT))),
+        ("meta", Val::Bool(m.contains(M::META))),
+        ("repeat", Val::Bool(press.repeat)),
+    ])
+}

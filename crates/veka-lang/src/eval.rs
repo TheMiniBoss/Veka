@@ -1577,6 +1577,19 @@ impl Cx {
     ) -> R<Option<Element>> {
         use crate::gestures as g;
         use veka_ui::views::Payload;
+        // `.onKeyPress { press in … }`: any key, given as `press.key` (`"a"`, `"return"`, `"f5"`),
+        // `press.shortcut` (`"ctrl+shift+s"`), `press.label` (as shown) and `press.shift`, `press.control`,
+        // `press.alt`, `press.meta`.
+        if name == "onKeyPress"
+            && args.is_empty()
+            && let Some(c) = trailing
+        {
+            let h = self.handler_n(c);
+            return Ok(Some(child.clone().on_any_key_press(move |press| {
+                h(vec![g::key_press_val(press)]);
+                veka_ui::views::KeyPressResult::Handled
+            })));
+        }
         if !g::DRAG_MODIFIERS.contains(&name) {
             return Ok(None);
         }

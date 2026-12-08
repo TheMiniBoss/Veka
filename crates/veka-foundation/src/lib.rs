@@ -14,6 +14,6 @@ mod window;
 pub use color::{Color, ColorScheme, linear_to_srgb, srgb_to_linear};
 pub use cursor::Cursor;
 pub use geometry::{Insets, Point, Rect, Size, Transform2D, Vector};
-pub use key::{Key, Modifiers, NAMED_KEYS, ScrollPhase, shortcut_label};
+pub use key::{Key, Modifiers, NAMED_KEYS, ScrollPhase, parse_shortcut_id, shortcut_id, shortcut_label};
 pub use time::Instant;
 pub use window::{RegionKind, WindowAction, WindowControl, WindowInfo, WindowRegion};

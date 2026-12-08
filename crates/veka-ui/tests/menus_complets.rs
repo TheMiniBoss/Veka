@@ -204,3 +204,75 @@ fn le_catalogue_des_touches() {
     assert_eq!(K::Enter.label(true), "↩");
     assert_eq!(K::F(5).label(false), "F5");
 }
+
+fn press(s: &mut Surface, k: KeyEquivalent, m: Modifiers) {
+    s.handle(InputEvent::Key {
+        key: k,
+        modifiers: m,
+        pressed: true,
+        repeat: false,
+    });
+    s.frame();
+}
+
+#[test]
+fn un_raccourci_se_saisit() {
+    let handed: Rc<Cell<Option<State<veka_ui::views::Shortcut>>>> = Rc::default();
+    let h = handed.clone();
+    let mut s = surface(component(move || {
+        let r = State::new(None);
+        h.set(Some(r));
+        VStack![ShortcutRecorder(r), Spacer()]
+    }));
+    let r = handed.get().unwrap();
+    assert!(s.texts().contains(&"Aucun raccourci".to_string()));
+    // Not focused: keys pass.
+    press(&mut s, KeyEquivalent::Character('k'), Modifiers::COMMAND);
+    assert_eq!(r.get(), None);
+    let p = text_rect(&s, "Aucun raccourci").center();
+    click(&mut s, p);
+    assert!(
+        s.texts().contains(&"Tapez le raccourci…".to_string()),
+        "{:?}",
+        s.texts()
+    );
+    // A key alone is not a shortcut.
+    press(&mut s, KeyEquivalent::Character('k'), Modifiers::NONE);
+    assert_eq!(r.get(), None);
+    press(
+        &mut s,
+        KeyEquivalent::Character('k'),
+        Modifiers::SHIFT | Modifiers::CONTROL,
+    );
+    assert_eq!(
+        r.get(),
+        Some((
+            KeyEquivalent::Character('k'),
+            Modifiers::SHIFT | Modifiers::CONTROL
+        ))
+    );
+    let label = veka_foundation::shortcut_label(
+        KeyEquivalent::Character('k'),
+        Modifiers::SHIFT | Modifiers::CONTROL,
+        cfg!(target_os = "macos"),
+    );
+    assert!(s.texts().contains(&label), "{:?}", s.texts());
+    // Again, then ⌫ clears.
+    let p = text_rect(&s, &label).center();
+    click(&mut s, p);
+    press(&mut s, KeyEquivalent::Backspace, Modifiers::NONE);
+    assert_eq!(r.get(), None);
+
+    use veka_foundation::{parse_shortcut_id, shortcut_id};
+    let id = shortcut_id(KeyEquivalent::F(5), Modifiers::SHIFT | Modifiers::META);
+    assert_eq!(id, "shift+meta+f5");
+    assert_eq!(
+        parse_shortcut_id(&id),
+        Some((KeyEquivalent::F(5), Modifiers::SHIFT | Modifiers::META))
+    );
+    assert_eq!(
+        parse_shortcut_id("ctrl++"),
+        Some((KeyEquivalent::Character('+'), Modifiers::CONTROL))
+    );
+    assert_eq!(parse_shortcut_id("hyper+x"), None);
+}

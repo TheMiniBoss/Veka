@@ -23,6 +23,7 @@ mod menu;
 mod modifiers;
 mod outline;
 mod present;
+mod recorder;
 mod scroll;
 mod shape;
 mod split;
@@ -81,6 +82,7 @@ pub use outline::{DisclosureGroup, DisclosureGroupView, OutlineGroup, OutlineGro
 pub use present::{
     DismissPresentation, InteractiveDismissDisabled, LayerState, PresentPrim, Presentation, PresentationLayer,
 };
+pub use recorder::{Shortcut, ShortcutRecorder};
 pub use scroll::{
     ScrollAxes, ScrollBounce, ScrollEnv, ScrollGeometry, ScrollIndicators, ScrollState, ScrollViewPrim,
     ScrollViewProxy, ScrollViewReader, scroll_view,

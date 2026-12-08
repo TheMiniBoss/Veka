@@ -426,6 +426,14 @@ typedef enum VekaWavesChroma {
   VEKA_WAVES_CHROMA_MONOCHROME,
 } VekaWavesChroma;
 
+// Where `veka_context_menu_on` opens its menu.
+typedef enum VekaContextTarget {
+  // Anywhere in the view.
+  VEKA_CONTEXT_TARGET_ALL = 0,
+  // Only beside the rows of a list in the view.
+  VEKA_CONTEXT_TARGET_BACKGROUND = 1,
+} VekaContextTarget;
+
 // Les barres de défilement.
 typedef enum VekaScrollIndicators {
   // Pendant le défilement et au survol.
@@ -973,6 +981,11 @@ typedef void (*VekaCursorFn)(struct VekaContext *cx,
                              float width,
                              float height,
                              void *user);
+
+// Receives any key: its stable name (`"a"`, `"return"`, `"f5"`, valid during the call), the modifiers
+// held (`VEKA_MODIFIER_SHIFT`, `_CONTROL`, `_OPTION`, `_META`: the keys themselves, never `_COMMAND`) and
+// `user`. Returns true when it takes the key.
+typedef bool (*VekaKeyFn)(struct VekaContext *cx, const char *key, uint32_t modifiers, void *user);
 
 // A column of `veka_table`. Widths of 0 take the defaults (120 points, from 40 to 1000); the same `min`,
 // `width` and `max` give a fixed width.
@@ -2163,8 +2176,12 @@ struct VekaElement *veka_abstract_waves_group(struct VekaElement *element,
                                               struct VekaPaint *spectrum);
 
 // Un bouton qui ouvre un menu. Les `count` éléments sont consommés : les `veka_button` sont les
-// lignes, les `veka_divider` des filets, le reste du texte qu'on ne choisit pas.
-struct VekaElement *veka_menu(const char *title, struct VekaElement *const *items, size_t count);
+// lignes (avec leur `veka_keyboard_shortcut` affiché à droite), les `veka_divider` des filets, un
+// `veka_menu` un sous-menu, un `veka_toggle` une ligne cochée, un `veka_picker` un sous-menu de choix,
+// une `veka_section` un groupe titré, le reste du texte qu'on ne choisit pas.
+struct VekaElement *veka_menu(const char *title,
+                              struct VekaElement *const *items,
+                              size_t count);
 
 // Donne à `element` (consommé) un menu qui s'ouvre au clic droit. Les `count` éléments sont consommés.
 struct VekaElement *veka_context_menu(struct VekaElement *element,
@@ -2218,6 +2235,26 @@ struct VekaElement *veka_image_rgba(uint32_t width,
 // format n'est pas reconnu ou si le fichier est abîmé.
 struct VekaElement *veka_image_decode(const uint8_t *data,
                                       size_t len);
+
+// `veka_context_menu` that opens only on `target`. A right click on a list row chooses it first.
+struct VekaElement *veka_context_menu_on(struct VekaElement *element,
+                                         enum VekaContextTarget target,
+                                         struct VekaElement *const *items,
+                                         size_t count);
+
+// Every key pressed while this subtree has the focus (or nothing has it) goes to `callback`.
+struct VekaElement *veka_on_any_key(struct VekaElement *element, VekaKeyFn callback, void *user);
+
+// How a shortcut shows in a menu (`"⇧⌘S"` on the Mac, `"Ctrl+Shift+S"` elsewhere when `mac` is false),
+// from a key name (`"s"`, `"f5"`, `"return"`) and modifiers. Valid until the next call; NULL for an
+// unknown key.
+const char *veka_key_label(const char *key,
+                           uint32_t modifiers,
+                           bool mac);
+
+// A field that records a shortcut into `shortcut`, a text state (`"ctrl+shift+s"`, `""`: none): a click,
+// then the keys (with Ctrl, ⌘ or Alt, or F1 to F24); Escape gives up, Backspace clears.
+struct VekaElement *veka_shortcut_recorder(struct VekaState *shortcut);
 
 // Des panneaux côte à côte, séparés par des poignées que l'on glisse. Les `count` éléments sont
 // consommés. `.frame(minWidth:…)` (par `veka_modifier`) règle chaque panneau.

@@ -438,6 +438,7 @@ const INTERPOLATIONS: &[&str] = &["none", "low", "medium", "high", "auto"];
 const CODE_SYNTAXES: &[&str] = &["vk", "none"];
 const LIST_STYLES: &[&str] = &["plain", "inset", "insetGrouped"];
 const SCROLL_BOUNCES: &[&str] = &["always", "automatic", "basedOnSize", "never"];
+const CONTEXT_TARGETS: &[&str] = &["all", "background"];
 const UNIT_POINTS: &[&str] = &[
     "topLeading",
     "top",
@@ -1078,8 +1079,40 @@ fn builtin_entries() -> Vec<Entry> {
             kind: Primitive,
             params: const { &[p("title", ValueType::String, true, "titre du bouton")] },
             children: Many,
-            doc: "un bouton qui ouvre un menu : ses `Button` sont les lignes, ses `Divider` des filets (`Menu(\"Fichier\") { Button(\"Ouvrir\") { … } Divider() … }`)",
+            doc: "un bouton qui ouvre un menu : ses `Button` sont les lignes (avec leur `.keyboardShortcut` à droite), ses `Divider` des filets, un `Menu` un sous-menu, un `Toggle` une ligne cochée, un `Picker` un sous-menu de choix, une `Section` un groupe titré (`Menu(\"Fichier\") { Button(\"Ouvrir\") { … } Divider() … }`)",
             build: |p, c| views::Menu(p.string("title").unwrap_or_default(), c),
+        },
+        Entry {
+            name: "ShortcutRecorder",
+            kind: Primitive,
+            params: const {
+                &[p(
+                    "shortcut",
+                    ValueType::Binding,
+                    true,
+                    "état texte du raccourci (`\"ctrl+shift+s\"`, `\"\"` : aucun)",
+                )]
+            },
+            children: None,
+            doc: "un champ qui saisit un raccourci : un clic, puis les touches (avec ⌘, Ctrl ou Alt, ou F1 à F24) ; Échap renonce, ⌫ efface",
+            build: |p, _| {
+                let Some(b) = p.binding("shortcut") else {
+                    return views::Text("");
+                };
+                let (g, s) = (b.get, b.set);
+                views::ShortcutRecorder(views::Bind::new(
+                    move || match g() {
+                        Value::String(t) => veka_foundation::parse_shortcut_id(&t),
+                        _ => Option::None,
+                    },
+                    move |v: views::Shortcut| {
+                        s(Value::String(Rc::from(
+                            v.map(|(k, m)| veka_foundation::shortcut_id(k, m))
+                                .unwrap_or_default(),
+                        )))
+                    },
+                ))
+            },
         },
         Entry {
             name: "TabView",
@@ -1101,11 +1134,15 @@ fn builtin_entries() -> Vec<Entry> {
             name: "contextMenu",
             kind: Modifier,
             children: Many,
-            doc: "un menu qui s'ouvre au clic droit sur la vue (`.contextMenu { Button(\"Renommer\") { … } }`)",
-            params: NO_PARAMS,
-            build: |_, c| {
+            doc: "un menu qui s'ouvre au clic droit sur la vue (`.contextMenu { Button(\"Renommer\") { … } }`) ; `on: .background` : seulement à côté des lignes d'une liste ; le clic droit choisit la ligne sous le pointeur",
+            params: const { &[p("on", ValueType::Enum(CONTEXT_TARGETS), false, "où il s'ouvre")] },
+            build: |p, c| {
                 let (view, items) = split_first(c);
-                view.context_menu(items)
+                let target = match p.enumeration("on") {
+                    Some("background") => views::ContextMenuTarget::Background,
+                    _ => views::ContextMenuTarget::All,
+                };
+                view.context_menu_on(target, items)
             },
         },
         Entry {

@@ -2410,3 +2410,124 @@ mod structure_en_c {
         assert!(h > 200.0 && bas, "{h} {bas}");
     }
 }
+
+mod menus_clavier_en_c {
+    use super::*;
+    use crate::menus::{
+        VekaContextTarget, veka_context_menu_on, veka_key_label, veka_menu, veka_on_any_key,
+        veka_shortcut_recorder,
+    };
+
+    thread_local! {
+        static TOUCHE: std::cell::RefCell<String> = const { std::cell::RefCell::new(String::new()) };
+        static ETATS: std::cell::Cell<(usize, usize)> = const { std::cell::Cell::new((0, 0)) };
+    }
+
+    unsafe extern "C" fn touche(
+        _cx: *mut VekaContext,
+        key: *const c_char,
+        mods: u32,
+        _u: *mut c_void,
+    ) -> bool {
+        let k = unsafe { std::ffi::CStr::from_ptr(key) }
+            .to_str()
+            .unwrap()
+            .to_owned();
+        TOUCHE.with(|t| *t.borrow_mut() = format!("{mods}+{k}"));
+        true
+    }
+
+    unsafe extern "C" fn rien(_cx: *mut VekaContext, _u: *mut c_void) {}
+
+    unsafe extern "C" fn body(cx: *mut VekaContext, _user: *mut c_void) -> *mut VekaElement {
+        unsafe {
+            let grille = veka_state_new_bool(cx, false);
+            let raccourci = crate::keyboard::veka_state_new_string(cx, c"".as_ptr());
+            ETATS.with(|e| e.set((grille as usize, raccourci as usize)));
+            let sous = [veka_button(c"PNG".as_ptr(), Some(rien), std::ptr::null_mut())];
+            let items = [
+                veka_toggle(c"Grille".as_ptr(), grille),
+                veka_menu(c"Exporter".as_ptr(), sous.as_ptr(), 1),
+            ];
+            let fond = [veka_button(c"Nouveau".as_ptr(), Some(rien), std::ptr::null_mut())];
+            let zone = veka_on_any_key(veka_text(c"zone".as_ptr()), Some(touche), std::ptr::null_mut());
+            let enfants = [
+                veka_menu(c"Affichage".as_ptr(), items.as_ptr(), items.len()),
+                veka_shortcut_recorder(raccourci),
+                veka_context_menu_on(zone, VekaContextTarget::Background, fond.as_ptr(), 1),
+            ];
+            veka_vstack(0.0, enfants.as_ptr(), enfants.len())
+        }
+    }
+
+    fn shown(s: &Surface, t: &str) -> veka_ui::Rect {
+        s.texts()
+            .iter()
+            .zip(s.rects_of("Text"))
+            .find(|(x, r)| *x == t && r.width() > 0.0)
+            .map(|(_, r)| r)
+            .unwrap_or_else(|| panic!("{t} in {:?}", s.texts()))
+    }
+
+    fn clic(s: &mut Surface, p: veka_ui::Point) {
+        s.handle(InputEvent::PointerMoved { position: p });
+        s.handle(InputEvent::PointerDown {
+            position: p,
+            button: PointerButton::Primary,
+        });
+        s.handle(InputEvent::PointerUp {
+            position: p,
+            button: PointerButton::Primary,
+        });
+        s.frame();
+    }
+
+    fn touche_pressee(s: &mut Surface, k: veka_ui::prelude::KeyEquivalent, m: veka_ui::prelude::Modifiers) {
+        s.handle(InputEvent::Key {
+            key: k,
+            modifiers: m,
+            pressed: true,
+            repeat: false,
+        });
+        s.frame();
+    }
+
+    #[test]
+    fn menus_et_touches_en_c() {
+        use veka_ui::prelude::{KeyEquivalent as K, Modifiers as M};
+        let mut s = Surface::new(component(app::window_view(
+            None,
+            Some(body),
+            std::ptr::null_mut(),
+        )));
+        s.resize(Size::new(500.0, 400.0), 1.0);
+        s.frame();
+        let (grille, raccourci) = ETATS.with(|e| e.get());
+        let (grille, raccourci) = (grille as *mut VekaState, raccourci as *mut VekaState);
+
+        let p = s.rects_of("Picker")[0].center();
+        clic(&mut s, p);
+        let p = shown(&s, "Grille").center();
+        clic(&mut s, p);
+        assert!(veka_state_get_bool(std::ptr::null_mut(), grille));
+        assert_eq!(s.rects_of("Submenu").len(), 1);
+
+        touche_pressee(&mut s, K::F(3), M::SHIFT);
+        assert_eq!(TOUCHE.with(|t| t.borrow().clone()), "1+f3");
+
+        let p = shown(&s, "Aucun raccourci").center();
+        clic(&mut s, p);
+        touche_pressee(&mut s, K::Character('p'), M::CONTROL);
+        let r = crate::keyboard::veka_state_get_string(std::ptr::null_mut(), raccourci);
+        assert_eq!(unsafe { std::ffi::CStr::from_ptr(r) }.to_str().unwrap(), "ctrl+p");
+
+        let l = unsafe { veka_key_label(c"s".as_ptr(), 1 | 8, true) };
+        assert_eq!(unsafe { std::ffi::CStr::from_ptr(l) }.to_str().unwrap(), "⇧⌘S");
+        let l = unsafe { veka_key_label(c"return".as_ptr(), 2, false) };
+        assert_eq!(
+            unsafe { std::ffi::CStr::from_ptr(l) }.to_str().unwrap(),
+            "Ctrl+Enter"
+        );
+        assert!(unsafe { veka_key_label(c"nope".as_ptr(), 0, false) }.is_null());
+    }
+}

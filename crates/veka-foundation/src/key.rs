@@ -180,6 +180,52 @@ pub fn shortcut_label(key: Key, modifiers: Modifiers, mac: bool) -> String {
     out
 }
 
+/// A shortcut as a stable text, the same on every platform: `"ctrl+shift+s"`, `"meta+f5"`, `"alt+space"`
+/// (modifiers in the order ctrl, alt, shift, meta, then [`Key::id`]).
+pub fn shortcut_id(key: Key, modifiers: Modifiers) -> String {
+    let mut out = String::new();
+    for (m, s) in [
+        (Modifiers::CONTROL, "ctrl+"),
+        (Modifiers::ALT, "alt+"),
+        (Modifiers::SHIFT, "shift+"),
+        (Modifiers::META, "meta+"),
+    ] {
+        if modifiers.contains(m) {
+            out.push_str(s);
+        }
+    }
+    out.push_str(&key.id());
+    out
+}
+
+/// Reads a [`shortcut_id`] back. `"cmd"` and `"command"` are ⌘ on the Mac and Ctrl elsewhere; `"+"` alone
+/// is the plus key.
+pub fn parse_shortcut_id(text: &str) -> Option<(Key, Modifiers)> {
+    let text = text.trim();
+    if text.is_empty() {
+        return None;
+    }
+    let (mods, key) = match text.strip_suffix("++") {
+        Some(m) => (m, "+"),
+        None => match text.rfind('+') {
+            Some(i) if i + 1 < text.len() => (&text[..i], &text[i + 1..]),
+            _ => ("", text),
+        },
+    };
+    let mut m = Modifiers::NONE;
+    for part in mods.split('+').filter(|p| !p.is_empty()) {
+        m |= match part.to_ascii_lowercase().as_str() {
+            "ctrl" | "control" => Modifiers::CONTROL,
+            "alt" | "option" => Modifiers::ALT,
+            "shift" => Modifiers::SHIFT,
+            "meta" | "win" | "super" => Modifiers::META,
+            "cmd" | "command" => Modifiers::COMMAND,
+            _ => return None,
+        };
+    }
+    Some((Key::from_name(key)?, m))
+}
+
 /// Les touches de modification tenues.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct Modifiers(u8);
