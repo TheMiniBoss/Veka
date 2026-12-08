@@ -114,7 +114,7 @@ pub enum VekaHitShape {
     Ellipse,
 }
 
-unsafe fn with(element: *mut VekaElement, f: impl FnOnce(Element) -> Element) -> *mut VekaElement {
+pub(crate) unsafe fn with(element: *mut VekaElement, f: impl FnOnce(Element) -> Element) -> *mut VekaElement {
     guard(std::ptr::null_mut(), || {
         // SAFETY: contract of the API.
         let e = unsafe { take(element) }?;

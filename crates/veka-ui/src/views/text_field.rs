@@ -39,6 +39,9 @@ pub struct TextFieldPrim {
     pub secure: bool,
     /// Plusieurs lignes (`TextEditor`) : Entrée va à la ligne, les lignes se coupent à la largeur.
     pub multiline: bool,
+    /// The text is written to the state only at the end of editing (Enter, focus lost), as with a value
+    /// and a format (`TextField(value:format:)`); Escape gives the last value back.
+    pub deferred: bool,
 }
 
 impl std::fmt::Debug for TextFieldPrim {
@@ -47,6 +50,7 @@ impl std::fmt::Debug for TextFieldPrim {
             .field("placeholder", &self.placeholder)
             .field("secure", &self.secure)
             .field("multiline", &self.multiline)
+            .field("deferred", &self.deferred)
             .finish()
     }
 }
@@ -75,6 +79,10 @@ pub struct TextFieldState {
     colored: Option<(String, Option<(super::CodeSyntax, veka_foundation::ColorScheme)>)>,
     /// Le dernier curseur donné à `.on_cursor_change`.
     reported: Option<CursorInfo>,
+    /// The text being edited of a deferred field, not yet written to the state.
+    draft: Option<String>,
+    /// The selection last read from or written to `.text_selection`.
+    synced: Option<Range<usize>>,
 }
 
 /// Où est le curseur d'un `TextEditor` : la ligne et la colonne (à partir de 1, en caractères), l'octet, et
@@ -85,6 +93,39 @@ pub struct CursorInfo {
     pub column: usize,
     pub offset: usize,
     pub rect: Rect,
+}
+
+/// The function of `.on_editing_changed`: `true` when editing begins, `false` when it ends.
+#[derive(Clone)]
+pub struct EditingHandler(pub Rc<dyn Fn(bool)>);
+
+impl std::fmt::Debug for EditingHandler {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("EditingHandler")
+    }
+}
+
+impl PartialEq for EditingHandler {
+    fn eq(&self, other: &Self) -> bool {
+        Rc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+/// The state of `.text_selection`: the selection of the field, in bytes of its text (empty: the cursor),
+/// `None` while nothing is known.
+#[derive(Clone)]
+pub struct SelectionBinding(pub super::Bind<Option<Range<usize>>>);
+
+impl std::fmt::Debug for SelectionBinding {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("SelectionBinding")
+    }
+}
+
+impl PartialEq for SelectionBinding {
+    fn eq(&self, other: &Self) -> bool {
+        Rc::ptr_eq(&self.0.get, &other.0.get)
+    }
 }
 
 /// La fonction de `.on_cursor_change`.
@@ -211,6 +252,12 @@ impl TextFieldPrim {
         }
         st.typing = typing && changed;
         st.refresh(text);
+        if self.deferred {
+            if changed {
+                st.draft = Some(after);
+            }
+            return None;
+        }
         changed.then(|| self.write(after))
     }
 
@@ -280,6 +327,10 @@ impl TextFieldPrim {
         }
         st.typing = false;
         st.refresh(text);
+        if self.deferred {
+            st.draft = Some(old);
+            return None;
+        }
         Some(self.write(old))
     }
 
@@ -367,6 +418,7 @@ impl Primitive for TextFieldPrim {
     fn place(&self, cx: &mut LayoutCx<'_>, rect: Rect) {
         let value = (self.get)();
         cx.state_and_text(|st: &mut TextFieldState, text, env| {
+            let value = st.draft.clone().unwrap_or(value);
             let insets = self.insets(env);
             let style = self.style(env);
             st.area = rect.inset(insets);
@@ -379,6 +431,18 @@ impl Primitive for TextFieldPrim {
             }
             // L'état a pu changer ailleurs : l'éditeur le suit.
             st.buffer(&style, self.secure).set_text(&value);
+            // A selection set by the code.
+            if let Some(want) = env.text_selection.as_ref().and_then(|b| (b.0.get)())
+                && st.synced.as_ref() != Some(&want)
+            {
+                let len = value.len();
+                let (start, end) = (want.start.min(len), want.end.min(len));
+                if value.is_char_boundary(start) && value.is_char_boundary(end) {
+                    st.buffer(&style, self.secure)
+                        .apply(text, EditOp::Select { start, end });
+                }
+                st.synced = Some(want);
+            }
             let mut ph = style.clone();
             ph.color = env.color(&Token::Placeholder.into());
             st.placeholder = Some(Rc::new(text.layout(&self.placeholder, &ph, None)));
@@ -452,19 +516,44 @@ impl Primitive for TextFieldPrim {
     fn pointer(&self, cx: &mut EventCx<'_>, event: PointerEvent) -> EventResult {
         let r = self.pointer_inner(cx, event);
         let r = reveal_if(self.multiline && !matches!(event, PointerEvent::Up { .. }), r);
+        let r = self.report_selection(cx, r);
         self.report_cursor(cx, r)
     }
 
     fn key(&self, cx: &mut EventCx<'_>, event: &KeyEvent) -> EventResult {
         let r = self.key_inner(cx, event);
         let r = reveal_if(self.multiline, r);
+        let r = self.report_selection(cx, r);
         self.report_cursor(cx, r)
     }
 
     fn text_input(&self, cx: &mut EventCx<'_>, input: &TextInput) -> EventResult {
         let r = self.text_input_inner(cx, input);
         let r = reveal_if(self.multiline, r);
+        let r = self.report_selection(cx, r);
         self.report_cursor(cx, r)
+    }
+
+    fn focus_changed(&self, cx: &mut EventCx<'_>, focused: bool) -> EventResult {
+        let commit = if focused { None } else { self.commit(cx) };
+        let editing = cx.env().on_editing_changed.clone();
+        if commit.is_none() && editing.is_none() {
+            return EventResult::default();
+        }
+        let action = Action::new(move || {
+            if let Some(c) = &commit {
+                c.call();
+            }
+            if let Some(e) = &editing {
+                (e.0)(focused);
+            }
+        });
+        EventResult {
+            repaint: true,
+            relayout: true,
+            action: Some(action),
+            ..Default::default()
+        }
     }
 
     fn reveal_rect(&self, state: &dyn std::any::Any, _rect: Rect) -> Option<Rect> {
@@ -475,6 +564,37 @@ impl Primitive for TextFieldPrim {
 }
 
 impl TextFieldPrim {
+    /// Writes the draft of a deferred field to its state (the end of editing), and forgets it.
+    fn commit(&self, cx: &mut EventCx<'_>) -> Option<Action> {
+        let draft = cx.state::<TextFieldState>().draft.take()?;
+        Some(self.write(draft))
+    }
+
+    /// If the selection moved, writes it to `.text_selection`.
+    fn report_selection(&self, cx: &mut EventCx<'_>, mut r: EventResult) -> EventResult {
+        let Some(binding) = cx.env().text_selection.clone() else {
+            return r;
+        };
+        let st = cx.state::<TextFieldState>();
+        let Some(sel) = st.buffer.as_ref().map(EditBuffer::selection) else {
+            return r;
+        };
+        if st.synced.as_ref() == Some(&sel) {
+            return r;
+        }
+        st.synced = Some(sel.clone());
+        let previous = r.action.take();
+        r.action = Some(Action::new(move || {
+            if let Some(a) = &previous {
+                a.call();
+            }
+            if (binding.0.get)() != Some(sel.clone()) {
+                (binding.0.set)(Some(sel.clone()));
+            }
+        }));
+        r
+    }
+
     /// Si le curseur a bougé depuis le dernier appel, ajoute l'appel de `.on_cursor_change` aux actions.
     fn report_cursor(&self, cx: &mut EventCx<'_>, mut r: EventResult) -> EventResult {
         let Some(handler) = cx.env().on_cursor.clone() else {
@@ -583,6 +703,19 @@ impl TextFieldPrim {
                 );
             }
             // Plusieurs lignes : Tab et Maj+Tab indentent au lieu de changer de champ (sauf en lecture seule).
+            // A value field gives its last value back.
+            Key::Escape if self.deferred && cx.state::<TextFieldState>().draft.is_some() => {
+                let st = cx.state::<TextFieldState>();
+                st.draft = None;
+                st.undo.clear();
+                st.redo.clear();
+                return EventResult {
+                    handled: true,
+                    repaint: true,
+                    relayout: true,
+                    ..Default::default()
+                };
+            }
             Key::Tab if multi && m.without_shift().is_empty() && !cx.env().text_read_only => {
                 return result(
                     true,
@@ -603,6 +736,24 @@ impl TextFieldPrim {
             Key::Delete => &[EditOp::Delete],
             Key::Enter => {
                 let submit = cx.env().on_submit.clone();
+                if self.deferred {
+                    let commit = self.commit(cx);
+                    let action = Action::new(move || {
+                        if let Some(c) = &commit {
+                            c.call();
+                        }
+                        if let Some(s) = &submit {
+                            s.call();
+                        }
+                    });
+                    return EventResult {
+                        handled: true,
+                        repaint: true,
+                        relayout: true,
+                        action: Some(action),
+                        ..Default::default()
+                    };
+                }
                 return EventResult {
                     handled: submit.is_some(),
                     repaint: false,
@@ -734,6 +885,7 @@ fn prim(placeholder: String, text: State<String>, secure: bool, multiline: bool)
         }),
         secure,
         multiline,
+        deferred: false,
     }
 }
 
@@ -817,6 +969,8 @@ pub enum FieldEnv {
     ReadOnly(bool),
     Syntax(Option<super::CodeSyntax>),
     OnCursor(CursorHandler),
+    OnEditing(EditingHandler),
+    Selection(SelectionBinding),
 }
 
 impl Primitive for FieldEnv {
@@ -827,6 +981,8 @@ impl Primitive for FieldEnv {
             FieldEnv::ReadOnly(_) => "readOnly",
             FieldEnv::Syntax(_) => "codeHighlighting",
             FieldEnv::OnCursor(_) => "onCursorChange",
+            FieldEnv::OnEditing(_) => "onEditingChanged",
+            FieldEnv::Selection(_) => "textSelection",
         }
     }
 
@@ -837,6 +993,8 @@ impl Primitive for FieldEnv {
             FieldEnv::ReadOnly(r) => env.text_read_only = *r,
             FieldEnv::Syntax(s) => env.code_syntax = *s,
             FieldEnv::OnCursor(h) => env.on_cursor = Some(h.clone()),
+            FieldEnv::OnEditing(h) => env.on_editing_changed = Some(h.clone()),
+            FieldEnv::Selection(b) => env.text_selection = Some(b.clone()),
         }
         true
     }
@@ -866,9 +1024,190 @@ impl Element {
         self.wrap(FieldEnv::OnCursor(CursorHandler(Rc::new(f))))
     }
 
+    /// Calls `f(true)` when a text field of the subtree begins editing (takes the focus) and `f(false)` when
+    /// it ends (Enter on a value field, another click, Tab), like SwiftUI's `onEditingChanged`: one undo
+    /// step per edit.
+    pub fn on_editing_changed(self, f: impl Fn(bool) + 'static) -> Element {
+        self.wrap(FieldEnv::OnEditing(EditingHandler(Rc::new(f))))
+    }
+
+    /// The selection of the text fields of the subtree, both ways, in bytes of their text (an empty range
+    /// is the cursor), like SwiftUI's `TextField(text:selection:)`. Set it to `Some(0..text.len())` to
+    /// select everything.
+    pub fn text_selection(self, selection: impl Into<super::Bind<Option<Range<usize>>>>) -> Element {
+        self.wrap(FieldEnv::Selection(SelectionBinding(selection.into())))
+    }
+
     /// Les champs de texte du sous-arbre en lecture seule (`true`) : le texte se sélectionne et se copie
     /// (clic, glisser, Maj + flèches, ⌘A, ⌘C), mais la frappe, le collage et les annulations ne le changent pas.
     pub fn read_only(self, read_only: bool) -> Element {
         self.wrap(FieldEnv::ReadOnly(read_only))
     }
+}
+
+// --- Value fields (`TextField(value:format:)`) ---------------------------------------------------------
+
+/// How a value field shows its number.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NumberStyle {
+    /// `12.5`.
+    Number,
+    /// `50%` for 0.5.
+    Percent,
+    /// A whole number: `12`.
+    Integer,
+}
+
+/// The format of a value field, like SwiftUI's `.number`, `.percent`: `NumberFormat::number().precision(2)`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct NumberFormat {
+    pub style: NumberStyle,
+    /// Digits after the decimal point; `None`: as many as needed (up to 6).
+    pub precision: Option<u8>,
+    /// The values allowed: a value typed outside is brought back inside.
+    pub range: Option<(f64, f64)>,
+}
+
+impl NumberFormat {
+    pub const fn number() -> Self {
+        NumberFormat {
+            style: NumberStyle::Number,
+            precision: None,
+            range: None,
+        }
+    }
+
+    pub const fn percent() -> Self {
+        NumberFormat {
+            style: NumberStyle::Percent,
+            precision: None,
+            range: None,
+        }
+    }
+
+    pub const fn integer() -> Self {
+        NumberFormat {
+            style: NumberStyle::Integer,
+            precision: None,
+            range: None,
+        }
+    }
+
+    /// Always `digits` after the decimal point.
+    pub const fn precision(mut self, digits: u8) -> Self {
+        self.precision = Some(digits);
+        self
+    }
+
+    /// The values allowed.
+    pub fn range(mut self, range: std::ops::RangeInclusive<f64>) -> Self {
+        self.range = Some((*range.start(), *range.end()));
+        self
+    }
+
+    /// The text of `v`.
+    pub fn format(&self, v: f64) -> String {
+        let digits = |v: f64| match self.precision {
+            Some(p) => format!("{:.*}", p as usize, v),
+            None => {
+                let s = format!("{v:.6}");
+                let s = s.trim_end_matches('0').trim_end_matches('.');
+                if s == "-0" { "0".to_owned() } else { s.to_owned() }
+            }
+        };
+        match self.style {
+            NumberStyle::Number => digits(v),
+            NumberStyle::Percent => format!("{}%", digits(v * 100.0)),
+            NumberStyle::Integer => format!("{}", v.round() as i64),
+        }
+    }
+
+    /// The value of `text`, brought into the range; `None` if it is not a number. A comma works as a
+    /// decimal point, spaces are ignored, and a percent may end with `%`.
+    pub fn parse(&self, text: &str) -> Option<f64> {
+        let t: String = text
+            .chars()
+            .filter(|c| !c.is_whitespace() && *c != '\u{202f}')
+            .map(|c| if c == ',' { '.' } else { c })
+            .collect();
+        let (t, percent) = match t.strip_suffix('%') {
+            Some(t) => (t.to_owned(), true),
+            None => (t, false),
+        };
+        let mut v: f64 = t.parse().ok().filter(|v: &f64| v.is_finite())?;
+        if percent || self.style == NumberStyle::Percent {
+            v /= 100.0;
+        }
+        if self.style == NumberStyle::Integer {
+            v = v.round();
+        }
+        if let Some((lo, hi)) = self.range {
+            v = v.clamp(lo, hi);
+        }
+        Some(v)
+    }
+}
+
+/// A number a value field can edit.
+pub trait FieldValue: Copy + PartialEq + 'static {
+    fn to_f64(self) -> f64;
+    fn from_f64(v: f64) -> Self;
+}
+
+macro_rules! field_value {
+    ($($t:ty),*) => {$(
+        impl FieldValue for $t {
+            fn to_f64(self) -> f64 {
+                self as f64
+            }
+            fn from_f64(v: f64) -> Self {
+                v as $t
+            }
+        }
+    )*};
+}
+field_value!(f64, f32, i64, i32, u32, u64, usize);
+
+/// A field that edits a number, like SwiftUI's `TextField("Width", value: $width, format: .number)`. The
+/// value is written at the end of editing (Enter, another click, Tab); text that is not a number gives
+/// the last value back, and so does Escape.
+pub fn TextFieldValue<T: FieldValue>(
+    placeholder: impl Into<String>,
+    value: State<T>,
+    format: NumberFormat,
+) -> Element {
+    value_field(
+        placeholder.into(),
+        super::Bind::new(
+            move || value.try_with(|v| v.to_f64()).unwrap_or(0.0),
+            move |v: f64| {
+                let v = T::from_f64(v);
+                if value.is_alive() && value.try_with(|old| *old != v).unwrap_or(false) {
+                    value.set(v);
+                }
+            },
+        ),
+        format,
+    )
+}
+
+/// A value field on any number binding (`.vk` and C).
+pub fn value_field(placeholder: String, value: super::Bind<f64>, format: NumberFormat) -> Element {
+    let get = value.get.clone();
+    let set = value.set.clone();
+    Element::new(
+        TextFieldPrim {
+            placeholder,
+            get: Rc::new(move || format.format(get())),
+            set: Rc::new(move |text: String| {
+                if let Some(v) = format.parse(&text) {
+                    set(v);
+                }
+            }),
+            secure: false,
+            multiline: false,
+            deferred: true,
+        },
+        Vec::new(),
+    )
 }

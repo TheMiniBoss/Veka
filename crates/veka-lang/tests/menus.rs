@@ -280,7 +280,11 @@ view Couleurs {
     let mut s = surface(p.view("Couleurs"), 400.0, 500.0);
     let pastille = s.rects_of("frame")[0];
     click(&mut s, pastille.center());
-    assert!(s.texts().contains(&"#0000FF".to_string()), "{:?}", s.texts());
+    // Three channels with their number fields, and the hexadecimal field.
+    assert_eq!(
+        s.rects_of("TextField").iter().filter(|r| r.width() > 0.0).count(),
+        4
+    );
     assert_eq!(s.rects_of("Slider").iter().filter(|r| r.width() > 0.0).count(), 3);
     let cases: Vec<_> = s
         .rects_of("RoundedRectangle")

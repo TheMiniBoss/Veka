@@ -1,0 +1,86 @@
+# Étape 14 : les contrôles d'un éditeur
+
+Statut : **validé** (2026-12-08). Choix 2 et 3 comme SwiftUI, le reste recommandé. Trois PR ; la PR 1 est faite.
+
+## 1. Objectif
+
+Veka a les contrôles d'une app (boutons, champs, listes, menus simples). Un éditeur de jeu ou d'outil en
+demande davantage : des tableaux à colonnes, des champs nombre qu'on fait glisser, des menus complets, des
+commandes grisées, ses propres polices. Cette étape ajoute ces contrôles, avec les noms de SwiftUI et d'AppKit
+quand ils existent.
+
+Manques de l'audit KrampusEngine couverts : **#10 à #21**, et le reste de **#14** (catalogue des touches).
+Ce que l'audit range dans Veka mais qui reste à l'hôte : l'horloge (#22, l'hôte donne déjà l'heure) et la
+logique d'un filtre de journal (#20, une simple recherche de texte).
+
+## 2. Ce que ça ajoute, contrôle par contrôle
+
+| # | Besoin | Proposé (Rust / `.vk`) | En C |
+|---|---|---|---|
+| 10 | Tableaux | `Table(rows, selection:) { TableColumn("Nom") { … } }` : en-tête figé, colonnes redimensionnables (largeur fixe, mini, maxi, extensible), lignes alternées, bordures, tri au clic sur l'en-tête, lignes paresseuses comme `List` | `veka_table`, `veka_table_column` |
+| 11 | Menus complets | `Menu` imbriqué (sous-menus), `Toggle` dans un menu (coche), `Picker` dans un menu (choix unique), raccourci affiché à droite (`.keyboard_shortcut` le montre tout seul), `Section` et titres ; `context_menu` qui ne s'ouvre que sur le fond (`.context_menu(on: .background)`) | `veka_menu` accepte des menus, `veka_menu_toggle`, `veka_menu_picker` |
+| 12 | Grisé | `.disabled(bool)` sur toute vue et tout sous-arbre : plus d'action, aspect grisé, **infobulle toujours visible** (étape 13) | `veka_disabled` |
+| 13 | Champs nombre | Comme SwiftUI : `TextField("X", value: $x, format: .number)` (aussi `.number.precision(2)`, `.percent`) ; Entrée ou la perte du focus valide, une saisie invalide revient à la dernière valeur ; bornes en option ; `.onEditingChanged(début/fin)` pour **un seul undo par édition**. Un vecteur s'écrit avec plusieurs champs dans un `HStack` | `veka_number_field` |
+| 14 | Touches | Catalogue des touches (nom stable, nom affiché selon le clavier et la plateforme), `.on_key_press(any)` qui reçoit n'importe quelle touche, et une vue `ShortcutRecorder` pour saisir un raccourci | `veka_key_name`, `veka_on_any_key`, `veka_shortcut_recorder` |
+| 15 | Polices et taille du texte | Charger une police TTF/OTF (fichier ou octets), lui fusionner une police de symboles, `Font.custom(nom, size:)` ; taille du texte comme SwiftUI : `.dynamicTypeSize(.xLarge)` (de `.xSmall` à `.accessibility5`), qui agrandit les polices de style (`.body`, `.title`…), pas les marges | `veka_font_register`, `veka_font_custom`, `veka_dynamic_type_size` |
+| 16 | Défilement | Position et taille du contenu lisibles (`.on_scroll_geometry_change`), et « rester en bas » d'une liste qui s'allonge (`.default_scroll_anchor(.bottom)`, comme une console) | `veka_on_scroll_geometry`, `veka_scroll_anchor` |
+| 17 | Arbre | `OutlineGroup` avec sélection (simple ou multiple), **état ouvert/fermé par nœud** dans un état, et `reveal(id)` qui ouvre les parents et fait défiler jusqu'au nœud | `veka_outline_group` avec `selection` et `expanded`, `veka_reveal` |
+| 18 | Presse-papiers | `Clipboard.read_text()`, `write_text()`, et des données typées (`krampus/actor`) en plus du texte | `veka_clipboard_get`, `veka_clipboard_set` |
+| 19 | Couleur | `ColorPicker` avec saisie numérique (RGB, RGBA, HSV, hexadécimal, 0-1 ou 0-255) et aperçu de l'alpha sur damier | options de `veka_color_picker` |
+| 20 | Champs texte | `.on_editing_changed` (fin d'édition aussi par clic ailleurs), sélection par le code (`select_all`, plage), tabulation dans `TextEditor` | `veka_on_editing_changed`, `veka_text_select` |
+| 21 | Feuilles | `.interactive_dismiss_disabled()` : Échap et clic à côté ne ferment plus ; ou un rappel qui peut refuser la fermeture | `veka_dismiss_disabled`, `veka_on_dismiss_request` |
+
+Tout arrive en même temps en Rust, en `.vk` (mêmes noms qu'en SwiftUI) et en C, avec le schéma et le MCP à jour.
+
+## 3. Exemple et tests
+
+- Exemple `inspecteur` en Rust, `.vk` et C : un faux inspecteur d'éditeur de jeu, avec un arbre (sélection,
+  révélation), un tableau trié, des champs nombre, une couleur, un menu complet avec raccourcis,
+  des commandes grisées avec leur infobulle, un réglage de taille du texte et une police chargée.
+- Tests sans fenêtre pour chaque contrôle (clavier compris), et images de référence pour les nouveaux visuels.
+- Essais sur le PC et sur le Mac (menus, polices, noms des touches selon le clavier).
+
+## 4. Plan
+
+- **PR 1, édition** : `.disabled`, champs nombre (`TextField(value:format:)`), fin d'édition et sélection des champs texte,
+  couleur numérique, feuilles à fermeture contrôlée.
+- **PR 2, structure** : `Table`, arbre avec sélection et révélation, défilement lisible et ancré en bas.
+- **PR 3, menus, clavier et texte** : menus complets, catalogue des touches et enregistreur de raccourci,
+  presse-papiers, polices et échelle, exemple `inspecteur`.
+
+## 5. Hors de cette étape
+
+- Docking : plugin `veka/dock`.
+- Graphiques complets : plus tard.
+- Relancer ensuite l'audit KrampusEngine : il ne devrait rester que #5 (docking).
+
+## 6. Choix validés
+
+1. Contenu : les 12 manques en une étape, en trois PR.
+2. Champs nombre : comme SwiftUI, `TextField(value:format:)` (pas de champ à part qu'on fait glisser).
+3. Taille : comme SwiftUI, la taille du texte (`dynamicTypeSize`), pas une échelle globale.
+4. Tableaux : `Table` paresseux, avec tri et colonnes redimensionnables.
+5. Polices : fichiers et octets, plus fusion d'une police de symboles.
+6. Presse-papiers : texte et données typées.
+
+## 7. Construit
+
+### PR 1, édition
+
+- `.disabled(bool)` (`DisabledPrim`) : le pointeur s'arrête sur la vue grisée (rien dedans ni derrière ne le
+  reçoit) ; le clavier, le focus, Tab, les raccourcis, les dépôts et la saisie ignorent le sous-arbre ; un champ
+  grisé pendant qu'il a le focus le perd. Le sous-arbre est dessiné à 40 % d'opacité. Les infobulles
+  cherchent toujours sous le pointeur, donc elles restent.
+- Champs nombre : `TextFieldValue(placeholder, State<T>, NumberFormat)` (T : f64, f32, i64, i32…),
+  `value_field` pour une liaison quelconque. Le texte est un brouillon tant qu'on tape ; Entrée, un clic
+  ailleurs ou Tab l'écrivent (bornes appliquées), un texte qui n'est pas un nombre et Échap rendent la dernière
+  valeur. Virgule ou point, espaces ignorés, `%` permis.
+- `Primitive::focus_changed` : la vue qui perd puis celle qui prend le focus. Les champs s'en servent pour
+  écrire le brouillon et appeler `.on_editing_changed`.
+- `.text_selection(Bind<Option<Range<usize>>>)` : la sélection en octets, lue après chaque événement et
+  appliquée quand le code la change.
+- `ColorPicker` : RGB ou HSB (sélecteur), champs nombre à côté des curseurs, champ hexadécimal (`#RGB`,
+  `#RRGGBB`, `#RRGGBBAA`), damier sous la pastille, `.channel_range(Byte | Unit)`.
+- `.interactive_dismiss_disabled(bool)` sur le contenu d'une feuille ou d'une bulle : Échap et le clic à côté
+  sont ignorés.
+- Tab dans `TextEditor` indentait déjà (étape 12).

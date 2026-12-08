@@ -217,7 +217,14 @@ pub(crate) fn with_callback(g: &Gesture, name: &str, h: Handler) -> Result<Val, 
 
 /// The drag and drop modifiers: `.draggable(…)`, `.dropDestination(for:…) { items, location in … }`,
 /// `.help(…)`, `.onMove { ids, target, after in … }`.
-pub(crate) const DRAG_MODIFIERS: &[&str] = &["draggable", "dropDestination", "dropAccepts", "help", "onMove"];
+pub(crate) const DRAG_MODIFIERS: &[&str] = &[
+    "draggable",
+    "dropDestination",
+    "dropAccepts",
+    "help",
+    "onMove",
+    "onEditingChanged",
+];
 
 /// A list key as a value.
 pub(crate) fn key_val(k: veka_ui::Key) -> Val {

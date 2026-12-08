@@ -1642,6 +1642,12 @@ impl Cx {
                     }
                 })
             }
+            "onEditingChanged" => {
+                let c = trailing
+                    .ok_or_else(|| err(span, "`.onEditingChanged { editing in … }` : la fermeture manque"))?;
+                let h = self.handler_n(c);
+                child.on_editing_changed(move |editing| h(vec![Val::Bool(editing)]))
+            }
             "onMove" => {
                 let c = trailing
                     .ok_or_else(|| err(span, "`.onMove { ids, cible, apres in … }` : la fermeture manque"))?;

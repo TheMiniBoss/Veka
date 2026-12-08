@@ -2,6 +2,21 @@
 
 Le plus récent en premier.
 
+## Editing controls (step 14, PR 1)
+- `.disabled(true)` on any view: no clicks, keys, focus, drops or shortcuts in the subtree, drawn lighter;
+  its tooltips still show (`.vk` `.disabled()`, C `veka_disabled`).
+- Number fields as in SwiftUI: `TextFieldValue("X", x, NumberFormat::number())`, `.vk`
+  `TextField("X", value: $x, format: .number | .percent | .integer, precision:, in:)`, C `veka_number_field`
+  and `veka_int_field`. The value is written at the end of editing; invalid text and Escape give it back.
+- `.on_editing_changed { editing in … }` (C `veka_on_editing_changed`): one undo step per edit.
+- `.text_selection(binding)`: the selection of a text field, read and set by the code (`.vk`
+  `.textSelection($sel)`, C `veka_text_selection`).
+- `ColorPicker`: number fields next to its sliders, RGB or HSB, a hexadecimal field (with alpha), a
+  checkerboard under transparent colors, and `.channel_range(Unit)` for 0 to 1 (C `veka_color_picker_range`).
+- `.interactive_dismiss_disabled()` on the content of a sheet or popover: Escape and a click beside it no
+  longer close it (C `veka_interactive_dismiss_disabled`).
+- `GraphicsContext::clip_shape`. Design of step 14 in `Docs/VEKA_ETAPE14.md`.
+
 ## 0.4.1: Step 13 gaps: right-click taps, tinted textures, drop checks, view tooltips, Chart
 - Fix: in host mode, Ctrl+C / Ctrl+V in a Veka field use the system clipboard (not an internal one). On
   Windows a hidden window owns the clipboard when there is no Veka window.

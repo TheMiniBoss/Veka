@@ -194,6 +194,24 @@ typedef enum VekaExternalDragPhase {
   VEKA_EXTERNAL_DRAG_PHASE_DROPPED,
 } VekaExternalDragPhase;
 
+// How a number field shows its number.
+typedef enum VekaNumberStyle {
+  // `12.5`.
+  VEKA_NUMBER_STYLE_NUMBER,
+  // `50%` for 0.5.
+  VEKA_NUMBER_STYLE_PERCENT,
+  // A whole number.
+  VEKA_NUMBER_STYLE_INTEGER,
+} VekaNumberStyle;
+
+// The numbers typed in a color picker.
+typedef enum VekaChannelRange {
+  // 0 to 255 (hue in degrees, saturation and brightness in percent).
+  VEKA_CHANNEL_RANGE_BYTE,
+  // 0 to 1.
+  VEKA_CHANNEL_RANGE_UNIT,
+} VekaChannelRange;
+
 // Forme découpée par un effet.
 typedef enum VekaBackdropShape {
   VEKA_BACKDROP_SHAPE_RECTANGLE,
@@ -622,6 +640,20 @@ typedef bool (*VekaDropAcceptsFn)(const struct VekaDragItem *items,
                                   float x,
                                   float y,
                                   void *user);
+
+// The format of a number field. Start from `veka_number_format()`.
+typedef struct VekaNumberFormat {
+  enum VekaNumberStyle style;
+  // Digits after the decimal point; -1: as many as needed.
+  int32_t precision;
+  // The values allowed, from `min` to `max`.
+  bool has_range;
+  double min;
+  double max;
+} VekaNumberFormat;
+
+// `editing` is `true` when a text field begins editing (takes the focus), `false` when it ends.
+typedef void (*VekaEditingFn)(struct VekaContext *cx, bool editing, void *user);
 
 // Réglages d'un flou d'arrière-plan. Partir de `veka_backdrop_default` ou de
 // `veka_frosted_glass_default`.
@@ -1480,6 +1512,47 @@ int32_t veka_host_external_drag(struct VekaHost *host,
 int32_t veka_host_take_drag(struct VekaHost *host,
                             VekaDropFn out,
                             void *user);
+
+// The views inside `element` take no clicks, keys, focus, drops or shortcuts, and are drawn lighter
+// (`true`). Their tooltips still show.
+struct VekaElement *veka_disabled(struct VekaElement *element, bool disabled);
+
+// A plain number, no fixed precision, no range.
+struct VekaNumberFormat veka_number_format(void);
+
+// A field that edits a number state (`veka_state_new_number`), like SwiftUI's
+// `TextField(value:format:)`: the value is written at the end of editing (Enter, another click, Tab);
+// text that is not a number, or Escape, gives the last value back. `format` NULL: a plain number.
+struct VekaElement *veka_number_field(const char *placeholder,
+                                      struct VekaState *value,
+                                      const struct VekaNumberFormat *format);
+
+// As `veka_number_field`, for a whole-number state (`veka_state_new_int`).
+struct VekaElement *veka_int_field(const char *placeholder,
+                                   struct VekaState *value,
+                                   const struct VekaNumberFormat *format);
+
+// Calls `changed` when a text field of `element` begins or ends editing (one undo step per edit).
+struct VekaElement *veka_on_editing_changed(struct VekaElement *element,
+                                            VekaEditingFn changed,
+                                            void *user);
+
+// The selection of the text fields of `element`, both ways, in two whole-number states: its start and
+// end in bytes of the text (equal: the cursor; -1 while nothing is known). Set both to select by code.
+struct VekaElement *veka_text_selection(struct VekaElement *element,
+                                        struct VekaState *start,
+                                        struct VekaState *end);
+
+// As `veka_color_picker`, with the numbers of its fields in `range`.
+struct VekaElement *veka_color_picker_range(const char *title,
+                                            struct VekaState *selection,
+                                            bool with_opacity,
+                                            enum VekaChannelRange range);
+
+// Put on the content of a sheet or popover: Escape and a click beside it no longer close it (`true`),
+// only its state.
+struct VekaElement *veka_interactive_dismiss_disabled(struct VekaElement *element,
+                                                      bool disabled);
 
 // Flou d'arrière-plan : rayon 20, rectangle, teinte du fond de la fenêtre à 15 %, saturation 1,4.
 struct VekaBackdrop veka_backdrop_default(void);

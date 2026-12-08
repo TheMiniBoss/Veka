@@ -1974,3 +1974,117 @@ mod ecarts_etape13_en_c {
         }
     }
 }
+
+mod edition_en_c {
+    use super::*;
+
+    thread_local! {
+        static ETATS: std::cell::Cell<[usize; 4]> = const { std::cell::Cell::new([0; 4]) };
+        static EDITING: std::cell::RefCell<String> = const { std::cell::RefCell::new(String::new()) };
+    }
+
+    unsafe extern "C" fn rien(_cx: *mut VekaContext, _u: *mut c_void) {}
+
+    unsafe extern "C" fn editing(_cx: *mut VekaContext, on: bool, _u: *mut c_void) {
+        EDITING.with(|e| e.borrow_mut().push(if on { '+' } else { '-' }));
+    }
+
+    unsafe extern "C" fn body(cx: *mut VekaContext, _user: *mut c_void) -> *mut VekaElement {
+        unsafe {
+            let x = veka_state_new_number(cx, 1.5);
+            let n = veka_state_new_int(cx, 3);
+            let (a, b) = (veka_state_new_int(cx, -1), veka_state_new_int(cx, -1));
+            ETATS.with(|e| e.set([x as usize, n as usize, a as usize, b as usize]));
+            let mut f = veka_number_format();
+            f.has_range = true;
+            f.min = 0.0;
+            f.max = 10.0;
+            let texte = veka_state_new_string(cx, c"abc".as_ptr());
+            let items = [
+                veka_on_editing_changed(
+                    veka_number_field(c"X".as_ptr(), x, &f),
+                    Some(editing),
+                    std::ptr::null_mut(),
+                ),
+                veka_int_field(std::ptr::null(), n, std::ptr::null()),
+                veka_text_selection(veka_text_field(c"T".as_ptr(), texte), a, b),
+                veka_disabled(
+                    veka_button(c"Non".as_ptr(), Some(rien), std::ptr::null_mut()),
+                    true,
+                ),
+                veka_color_picker_range(
+                    c"C".as_ptr(),
+                    veka_state_new_color(cx, veka_rgb(1.0, 0.0, 0.0)),
+                    true,
+                    VekaChannelRange::Unit,
+                ),
+                veka_interactive_dismiss_disabled(veka_text(c"t".as_ptr()), true),
+            ];
+            veka_vstack(8.0, items.as_ptr(), items.len())
+        }
+    }
+
+    fn clic(s: &mut Surface, p: veka_ui::Point) {
+        s.handle(InputEvent::PointerDown {
+            position: p,
+            button: PointerButton::Primary,
+        });
+        s.handle(InputEvent::PointerUp {
+            position: p,
+            button: PointerButton::Primary,
+        });
+        s.frame();
+    }
+
+    fn touche(s: &mut Surface, key: veka_ui::prelude::KeyEquivalent, modifiers: veka_ui::prelude::Modifiers) {
+        s.handle(InputEvent::Key {
+            key,
+            modifiers,
+            pressed: true,
+            repeat: false,
+        });
+        s.frame();
+    }
+
+    #[test]
+    fn edition_en_c() {
+        use veka_ui::prelude::{KeyEquivalent as K, Modifiers as M};
+        let mut s = Surface::new(component(app::window_view(
+            None,
+            Some(body),
+            std::ptr::null_mut(),
+        )));
+        s.resize(Size::new(300.0, 400.0), 1.0);
+        s.frame();
+        let [x, n, a, b] = ETATS.with(|e| e.get()).map(|p| p as *mut VekaState);
+        let champs = s.rects_of("TextField");
+        assert!(!champs.is_empty(), "{:?}", unsafe {
+            std::ffi::CStr::from_ptr(veka_last_error())
+        });
+        clic(&mut s, champs[0].center());
+        touche(&mut s, K::Character('a'), M::COMMAND);
+        for c in "42".chars() {
+            s.handle(InputEvent::Char(c));
+        }
+        touche(&mut s, K::Enter, M::NONE);
+        assert_eq!(veka_state_get_number(std::ptr::null_mut(), x), 10.0, "clamped");
+        clic(&mut s, champs[1].center());
+        touche(&mut s, K::Character('a'), M::COMMAND);
+        for c in "7.6".chars() {
+            s.handle(InputEvent::Char(c));
+        }
+        clic(&mut s, champs[2].center());
+        assert_eq!(veka_state_get_int(std::ptr::null_mut(), n), 8);
+        touche(&mut s, K::End, M::NONE);
+        assert_eq!(
+            (
+                veka_state_get_int(std::ptr::null_mut(), a),
+                veka_state_get_int(std::ptr::null_mut(), b)
+            ),
+            (3, 3)
+        );
+        assert_eq!(EDITING.with(|e| e.borrow().clone()), "+-");
+        assert_eq!(s.rects_of("disabled").len(), 1);
+        assert_eq!(s.rects_of("interactiveDismissDisabled").len(), 1);
+    }
+}

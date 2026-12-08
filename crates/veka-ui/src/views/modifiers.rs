@@ -422,3 +422,57 @@ impl crate::primitive::Primitive for PreferredColorScheme {
         self.scheme
     }
 }
+
+/// `.disabled(true)`: the views inside take no clicks, keys, focus, drops or shortcuts, and are drawn
+/// lighter. Their tooltips still show. Like SwiftUI's `.disabled`, it stays on for the whole subtree.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct DisabledPrim {
+    pub disabled: bool,
+}
+
+/// The opacity of a disabled subtree.
+pub const DISABLED_OPACITY: f32 = 0.4;
+
+impl Primitive for DisabledPrim {
+    fn name(&self) -> &'static str {
+        "disabled"
+    }
+
+    fn update_env(&self, env: &mut Environment) -> bool {
+        if self.disabled && !env.disabled {
+            env.disabled = true;
+            true
+        } else {
+            false
+        }
+    }
+
+    // The pointer stops here: nothing inside gets it, nothing behind either.
+    fn hits_before_children(
+        &self,
+        _state: &dyn std::any::Any,
+        rect: Rect,
+        p: veka_foundation::Point,
+    ) -> bool {
+        self.disabled && rect.contains(p)
+    }
+
+    fn paint(&self, cx: &mut PaintCx<'_>, _rect: Rect) {
+        if self.disabled {
+            cx.list().push(veka_graphics::DrawCommand::PushLayer {
+                opacity: DISABLED_OPACITY,
+            });
+            cx.paint_children();
+            cx.list().push(veka_graphics::DrawCommand::PopLayer);
+        } else {
+            cx.paint_children();
+        }
+    }
+}
+
+impl Element {
+    /// The views inside take no input and are drawn lighter (`true`), like SwiftUI's `.disabled`.
+    pub fn disabled(self, disabled: bool) -> Element {
+        self.wrap(DisabledPrim { disabled })
+    }
+}
