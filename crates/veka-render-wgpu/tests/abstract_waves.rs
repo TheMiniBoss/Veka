@@ -789,3 +789,36 @@ fn the_vk_demo_renders() {
     let (_, effects) = render(&mut s, "demo-menu");
     assert_eq!(effects, 6);
 }
+
+#[test]
+fn a_hundred_surfaces_stay_bounded() {
+    // Load test. Surfaces further apart than their reach (what their refraction and reflection read
+    // around them) share one capture of the background. Closer ones recapture what the previous one
+    // composed, so that each refracts its neighbours: at most one capture (a copy, no blur pyramid) and
+    // two passes per surface. Drawing the frame twice gives the same image: no state is kept.
+    let Some(gpu) = gpu() else { return };
+    let grid = |n: u32, step: f32, size: u32| {
+        let mut l = DrawList::new();
+        stripes(&mut l, size, size);
+        l.waves.time = 3.0;
+        for i in 0..n * n {
+            let (x, y) = ((i % n) as f32 * step + 5.0, (i / n) as f32 * step + 5.0);
+            let (shape, rect, effect) = surface(&[Rect::new(x, y, 40.0, 40.0)], 0.0);
+            l.backdrop(shape, rect, effect);
+        }
+        l
+    };
+    let sparse = grid(3, 170.0, 500);
+    let (_, stats) = render_to_rgba_with_stats(&gpu, &sparse, frame(500, 500));
+    assert_eq!((stats.effects, stats.captures), (9, 1), "{stats:?}");
+
+    let dense = grid(10, 50.0, 500);
+    let start = std::time::Instant::now();
+    let (a, stats) = render_to_rgba_with_stats(&gpu, &dense, frame(500, 500));
+    eprintln!("100 surfaces: {stats:?} in {:?}", start.elapsed());
+    assert_eq!(stats.effects, 100, "{stats:?}");
+    assert!(stats.captures <= 100, "{stats:?}");
+    assert!(stats.passes <= 2 * 100 + 4, "{stats:?}");
+    let (b, _) = render_to_rgba_with_stats(&gpu, &dense, frame(500, 500));
+    assert!(a == b);
+}

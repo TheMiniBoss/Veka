@@ -1804,13 +1804,13 @@ fn builtin_entries() -> Vec<Entry> {
             name: "material",
             kind: Modifier,
             children: One,
-            doc: "places a material behind the view (Veka Material System): `.abstractWaves(...)`",
+            doc: "places a material behind the view (Veka Material System): `.abstractWaves(...)`, a translucent, refractive, undulating matter whose wave field is shared by the window; a press dents it and sends a pulse",
             params: const {
                 &[p(
                     "material",
                     ValueType::Material,
                     true,
-                    "the material, e.g. `.abstractWaves(amplitude: 0.65)`",
+                    "the material: `.abstractWaves(amplitude: 0.65, waveSize: 81, speed: 1, intensity: 1, refraction: 26, dispersion: 1.9, highlight: 1, magnification: 0, blur: 0, opacity: 1, spectrum: <color or gradient>, palette: .original|.amethyst|.ocean|.aurora|.sunset|.silver, chroma: .always|.focus|.monochrome, interactive: true, shape: .capsule|.circle|..., cornerRadius: 16)`, every setting optional (colors from the accent by default)",
                 )]
             },
             build: |p, c| match p.material("material") {
@@ -1822,7 +1822,7 @@ fn builtin_entries() -> Vec<Entry> {
             name: "materialGroup",
             kind: Modifier,
             children: One,
-            doc: "one surface of the material for the `material` and `glass` of the subtree, which fuse like drops",
+            doc: "one surface of the material for the `material` and `glass` of the subtree, which fuse like drops; a `material` inside a member (a slider over a panel) stays a surface of its own, drawn over the group",
             params: const {
                 &[
                     p("material", ValueType::Material, true, "the material of the group"),

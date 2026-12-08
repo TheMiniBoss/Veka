@@ -1974,3 +1974,86 @@ mod ecarts_etape13_en_c {
         }
     }
 }
+
+#[test]
+fn abstract_waves_in_c() {
+    use veka_graphics::{BackdropEffect, DrawCommand, MaterialKind};
+    use veka_ui::prelude::*;
+    use veka_ui::views::{AbstractWaves, Chroma, Material, WavesPalette};
+    let draw = |e: Element| {
+        let mut s = Surface::new(e);
+        s.resize(Size::new(300.0, 100.0), 1.0);
+        s.frame().clone()
+    };
+    let waves = |l: &veka_graphics::DrawList| -> Vec<(u8, veka_graphics::AbstractWavesMaterial)> {
+        l.commands
+            .iter()
+            .filter_map(|c| match c {
+                DrawCommand::Backdrop {
+                    effect: BackdropEffect::Material(m),
+                    ..
+                } => match &m.kind {
+                    MaterialKind::AbstractWaves(w) => Some((m.count, *w)),
+                    _ => None,
+                },
+                _ => None,
+            })
+            .collect()
+    };
+    unsafe {
+        // The defaults are those of Rust.
+        let c = veka_abstract_waves(veka_text(c"A".as_ptr()), std::ptr::null(), std::ptr::null_mut());
+        let rust = Text("A").material(
+            Material::abstract_waves().shape(Shape::RoundedRectangle(veka_ui::CornerRadii::all(16.0))),
+        );
+        assert_eq!(draw(Box::from_raw(c).element).to_string(), draw(rust).to_string());
+
+        // Every setting reaches the renderer.
+        let mut w = veka_abstract_waves_default();
+        w.amplitude = 0.3;
+        w.magnification = 1.0;
+        w.palette = VekaWavesPalette::Ocean;
+        w.chroma = VekaWavesChroma::Focus;
+        w.interactive = 0;
+        w.shape = VekaBackdropShape::Capsule;
+        let c = veka_abstract_waves(veka_text(c"B".as_ptr()), &w, std::ptr::null_mut());
+        let rust = Text("B").material(
+            AbstractWaves::default()
+                .amplitude(0.3)
+                .magnification(1.0)
+                .palette(WavesPalette::Ocean)
+                .chroma(Chroma::Focus)
+                .interactive(false)
+                .shape(Shape::Capsule),
+        );
+        let (a, b) = (draw(Box::from_raw(c).element), draw(rust));
+        assert_eq!(a.to_string(), b.to_string());
+        let got = waves(&a)[0].1;
+        assert_eq!(got.amplitude, 0.3);
+        assert_eq!(got.spectrum, WavesPalette::Ocean.colors());
+        assert!(!got.interactive);
+        assert!(got.focus.is_some());
+
+        // A spectrum paint wins over the palette.
+        let red = veka_solid(VekaColor {
+            r: 1.0,
+            g: 0.0,
+            b: 0.0,
+            a: 1.0,
+        });
+        let c = veka_abstract_waves(veka_text(c"C".as_ptr()), &w, red);
+        let got = waves(&draw(Box::from_raw(c).element))[0].1;
+        assert_eq!(got.spectrum[1], veka_foundation::Color::rgb(1.0, 0.0, 0.0));
+
+        // A group: one surface for two members.
+        let a = veka_abstract_waves(veka_text(c"A".as_ptr()), std::ptr::null(), std::ptr::null_mut());
+        let b = veka_abstract_waves(veka_text(c"B".as_ptr()), std::ptr::null(), std::ptr::null_mut());
+        let row = veka_hstack(4.0, [a, b].as_ptr(), 2);
+        let grp = veka_abstract_waves_group(row, 18.0, std::ptr::null(), std::ptr::null_mut());
+        assert!(!grp.is_null());
+        let l = draw(Box::from_raw(grp).element);
+        assert_eq!(waves(&l).iter().map(|w| w.0).collect::<Vec<_>>(), [2]);
+
+        assert!(veka_abstract_waves(std::ptr::null_mut(), std::ptr::null(), std::ptr::null_mut()).is_null());
+    }
+}

@@ -385,6 +385,29 @@ typedef enum VekaListStyle {
   VEKA_LIST_STYLE_INSET,
 } VekaListStyle;
 
+// Where the three colors of Abstract Waves come from.
+typedef enum VekaWavesPalette {
+  // Drawn from the app's accent color (the default).
+  VEKA_WAVES_PALETTE_ACCENT,
+  // The prototype's palette (pink, purple, blue).
+  VEKA_WAVES_PALETTE_ORIGINAL,
+  VEKA_WAVES_PALETTE_AMETHYST,
+  VEKA_WAVES_PALETTE_OCEAN,
+  VEKA_WAVES_PALETTE_AURORA,
+  VEKA_WAVES_PALETTE_SUNSET,
+  VEKA_WAVES_PALETTE_SILVER,
+} VekaWavesPalette;
+
+// When Abstract Waves shows its colors.
+typedef enum VekaWavesChroma {
+  // Always colored.
+  VEKA_WAVES_CHROMA_ALWAYS,
+  // Colored when the surface holds the keyboard focus or the last press, neutral otherwise.
+  VEKA_WAVES_CHROMA_FOCUS,
+  // Never colored.
+  VEKA_WAVES_CHROMA_MONOCHROME,
+} VekaWavesChroma;
+
 // Les barres de défilement.
 typedef enum VekaScrollIndicators {
   // Pendant le défilement et au survol.
@@ -825,6 +848,37 @@ typedef struct VekaElement *(*VekaRowFn)(struct VekaContext *cx, size_t index, v
 
 // Reçoit les identités des lignes à effacer (`count` entiers, valides pendant l'appel).
 typedef void (*VekaDeleteFn)(struct VekaContext *cx, const int64_t *ids, size_t count, void *user);
+
+// Settings of Abstract Waves, a translucent, refractive, undulating matter. Start from
+// `veka_abstract_waves_default`.
+typedef struct VekaAbstractWaves {
+  // Height of the waves, from 0 to 1.
+  float amplitude;
+  // Size of the waves, in points.
+  float wave_size;
+  // Speed of the field: 1 normal, 0 frozen.
+  float speed;
+  // Relief of this surface (1: a panel; small controls use less).
+  float intensity;
+  // Displacement of the background by the relief.
+  float refraction;
+  // Separation of colors by the relief.
+  float dispersion;
+  // Specular highlights and rim, from 0 to 1.
+  float highlight;
+  // Magnifying lens, from 0 to 1 (a slider thumb).
+  float magnification;
+  // Slight blur of what is seen through, in points.
+  float blur;
+  // Opacity of the matter, from 0 to 1.
+  float opacity;
+  enum VekaWavesPalette palette;
+  enum VekaWavesChroma chroma;
+  // Non-zero: a press dents the field and sends a pulse through it.
+  int32_t interactive;
+  enum VekaBackdropShape shape;
+  float corner_radius;
+} VekaAbstractWaves;
 
 // Fonction appelée quand le curseur d'un `TextEditor` bouge : `line` et `column` (à partir de 1), `offset`
 // (octets), et le rectangle du curseur dans la fenêtre.
@@ -1926,6 +1980,25 @@ struct VekaElement *veka_list_style(struct VekaElement *element, enum VekaListSt
 struct VekaElement *veka_on_delete(struct VekaElement *element,
                                    VekaDeleteFn callback,
                                    void *user);
+
+// Abstract Waves with the prototype's settings: amplitude 0.65, waves of 81 points, refraction 26,
+// dispersion 1.9, colors from the accent, always colored, interactive, corners of 16.
+struct VekaAbstractWaves veka_abstract_waves_default(void);
+
+// Places Abstract Waves behind `element` (consumed). `waves` (NULL: the defaults) sets the matter;
+// `spectrum` (consumed, NULL: from the palette or the accent) gives its colors: a gradient (its start,
+// middle and end) or one color (with two neighbours drawn from it).
+struct VekaElement *veka_abstract_waves(struct VekaElement *element,
+                                        const struct VekaAbstractWaves *waves,
+                                        struct VekaPaint *spectrum);
+
+// One surface of Abstract Waves for every `veka_abstract_waves` (and `veka_glass`) of `element`
+// (consumed): their shapes fuse like drops closer than `smoothness` points, with one continuous matter.
+// A material inside a member (a slider over a panel) stays a surface of its own, drawn over the group.
+struct VekaElement *veka_abstract_waves_group(struct VekaElement *element,
+                                              float smoothness,
+                                              const struct VekaAbstractWaves *waves,
+                                              struct VekaPaint *spectrum);
 
 // Un bouton qui ouvre un menu. Les `count` éléments sont consommés : les `veka_button` sont les
 // lignes, les `veka_divider` des filets, le reste du texte qu'on ne choisit pas.
