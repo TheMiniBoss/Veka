@@ -10,6 +10,12 @@ Le plus récent en premier.
 - C: `veka_drag_gesture_buttons(element, minimum_distance, buttons, changed, ended, priority, user)` with
   `VEKA_BUTTON_*` bits, and `VekaDragValue.button`.
 
+## Design Lab for the controls
+- Example `design_lab`: the controls of Veka one at a time (button, prominent and plain buttons, toggle,
+  slider, stepper, segmented and menu pickers), in Abstract Waves, classic or both side by side, on a dark,
+  light or colored background, with Veka's spectrum or an app tint, enabled or disabled, with a list of what
+  to check on each. Previous / Next go through them in order.
+
 ## 0.20.0: Controls made of Abstract Waves (components, set 1)
 - Controls are drawn with **Abstract Waves** by default, Veka's own look. The look they had before stays
   available, unchanged, as a backup: `ControlStyle::Classic`, for a whole app (`App::control_style`,

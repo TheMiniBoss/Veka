@@ -1,0 +1,363 @@
+//! The views of the Design Lab: the list of controls, the stage, the options and the checklist.
+
+use veka::prelude::*;
+use veka::ui::ControlStyle;
+use veka::ui::views::{ButtonStyle, PickerStyle};
+
+/// One control of the lab: its name, what it is, and what to check on it.
+pub struct Specimen {
+    pub name: &'static str,
+    pub about: &'static str,
+    pub checks: &'static [&'static str],
+}
+
+/// Every control, in the order of the list.
+pub const SPECIMENS: &[Specimen] = &[
+    Specimen {
+        name: "Button",
+        about: "A capsule of calm matter over a light neutral base.",
+        checks: &[
+            "At rest: still matter, no flowing waves.",
+            "Press: it swells with a spring, the matter dents and a pulse goes through it.",
+            "Release: it settles back without bouncing too much.",
+            "Disabled: lighter, no press.",
+        ],
+    },
+    Specimen {
+        name: "Prominent button",
+        about: "The main action of a screen: the spectrum under the matter, a white label.",
+        checks: &[
+            "The label stays readable on every background.",
+            "The colors follow the tint (Veka's logo gradient by default).",
+            "Press: same swell and pulse as the button.",
+        ],
+    },
+    Specimen {
+        name: "Plain button",
+        about: "The label alone, in the accent color, in both looks.",
+        checks: &["No matter at all.", "The label takes the tint."],
+    },
+    Specimen {
+        name: "Toggle",
+        about: "Flat at rest, the spectrum when on; the knob turns into matter while held.",
+        checks: &[
+            "Off and on at rest: flat, no matter.",
+            "Hold the knob: it turns into matter and stretches.",
+            "Release: it slides, switches and turns back flat.",
+        ],
+    },
+    Specimen {
+        name: "Slider",
+        about: "The filled part in the spectrum; the knob becomes a swelling magnifying lens while held.",
+        checks: &[
+            "At rest: flat track, white knob.",
+            "Drag: the knob is a lens that magnifies the track under it.",
+            "Release: it shrinks back to a white knob.",
+        ],
+    },
+    Specimen {
+        name: "Stepper",
+        about: "Two halves; the pressed half lights up in matter.",
+        checks: &[
+            "Press minus, then plus: only the pressed half turns into matter.",
+            "The value stops at the ends of its range (0 to 10).",
+        ],
+    },
+    Specimen {
+        name: "Segmented picker",
+        about: "The selection slides as a drop stretched toward the chosen segment.",
+        checks: &[
+            "At rest: a flat selection.",
+            "Choose another segment: the selection becomes matter while it moves, then flat again.",
+            "Press a segment: it turns into matter while held.",
+        ],
+    },
+    Specimen {
+        name: "Menu picker",
+        about: "A button of matter that opens a menu (its morph comes in set 2).",
+        checks: &[
+            "The button looks like a Button.",
+            "Click: the menu opens, the choice is applied.",
+        ],
+    },
+];
+
+/// The looks a control can be seen in.
+pub const LOOKS: [&str; 3] = ["Abstract Waves", "Classic", "Both"];
+/// The backgrounds of the stage.
+pub const BACKGROUNDS: [&str; 3] = ["Dark", "Light", "Color"];
+/// The tints: none (Veka's gradient), or an app tint.
+pub const TINTS: [(&str, u32); 4] = [
+    ("Veka", 0),
+    ("Orange", 0xff8a3d),
+    ("Green", 0x34c759),
+    ("Pink", 0xff3276),
+];
+
+/// What the lab shows: the control, how, and the values of the controls.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Lab {
+    pub index: usize,
+    pub look: String,
+    pub background: String,
+    pub tint: String,
+    pub disabled: bool,
+}
+
+impl Default for Lab {
+    fn default() -> Self {
+        Self {
+            index: 0,
+            look: LOOKS[0].into(),
+            background: BACKGROUNDS[0].into(),
+            tint: TINTS[0].0.into(),
+            disabled: false,
+        }
+    }
+}
+
+/// The values the controls change, shared by both looks.
+#[derive(Clone, Copy)]
+struct Values {
+    on: State<bool>,
+    level: State<f64>,
+    count: State<i64>,
+    segment: State<String>,
+    size: State<String>,
+    presses: State<i64>,
+}
+
+fn leading(e: Element) -> Element {
+    HStack![spacing: 0; e, Spacer()]
+}
+
+/// The control of `index`, in its own frame.
+fn specimen(index: usize, v: Values) -> Element {
+    let press = move || v.presses.update(|n| *n += 1);
+    match index {
+        0 => Button("Continue", press),
+        1 => Button("Save changes", press).button_style(ButtonStyle::Prominent),
+        2 => Button("Learn more", press).button_style(ButtonStyle::Plain),
+        3 => Toggle("Notifications", v.on).frame_width(260),
+        4 => Slider(v.level, 0.0..=100.0).frame_width(260),
+        5 => Stepper("Copies", v.count, 0..=10).frame_width(260),
+        6 => Picker(
+            "",
+            v.segment,
+            ["Day", "Week", "Month", "Year"].map(|s| (s.to_string(), s)),
+        ),
+        _ => Picker(
+            "Size",
+            v.size,
+            ["Small", "Medium", "Large"].map(|s| (s.to_string(), s)),
+        )
+        .picker_style(PickerStyle::Menu),
+    }
+}
+
+/// The value the control holds, for the readout under it.
+fn readout(index: usize, v: Values) -> String {
+    match index {
+        0..=2 => format!("Pressed {} times", v.presses.get()),
+        3 => format!("On: {}", v.on.get()),
+        4 => format!("Value: {:.0}", v.level.get()),
+        5 => format!("Copies: {}", v.count.get()),
+        6 => format!("Selection: {}", v.segment.get()),
+        _ => format!("Size: {}", v.size.get()),
+    }
+}
+
+fn picker(
+    label: &'static str,
+    lab: State<Lab>,
+    options: Vec<&'static str>,
+    field: fn(&mut Lab) -> &mut String,
+) -> Element {
+    let bind = Bind::new(
+        move || {
+            let mut l = lab.get();
+            field(&mut l).clone()
+        },
+        move |v: String| lab.update(|l| *field(l) = v),
+    );
+    VStack![alignment: Alignment::Leading, spacing: 4;
+        leading(Text(label).font(Font::Caption).foreground(Color::Gray)),
+        leading(Picker("", bind, options.into_iter().map(|o| (o.to_string(), o))).picker_style(PickerStyle::Menu)),
+    ]
+}
+
+/// The list of controls on the left.
+fn sidebar(lab: State<Lab>) -> Element {
+    let current = lab.get().index;
+    let mut rows: Vec<Element> = vec![leading(
+        Text("CONTROLS").font(Font::Caption).foreground(Color::Gray),
+    )];
+    for (i, s) in SPECIMENS.iter().enumerate() {
+        let selected = i == current;
+        let row = leading(
+            Text(format!("{}. {}", i + 1, s.name))
+                .font(Font::Body)
+                .font_weight(if selected {
+                    Weight::SemiBold
+                } else {
+                    Weight::Regular
+                }),
+        )
+        .padding_hv(10.0, 6.0)
+        .background_shape(
+            if selected {
+                Color::Gray.opacity(0.25)
+            } else {
+                Color::Clear
+            },
+            Shape::RoundedRectangle(CornerRadii::all(8.0)),
+        )
+        .on_tap(move || lab.update(|l| l.index = i));
+        rows.push(row);
+    }
+    rows.push(Spacer().frame_height(14));
+    rows.push(picker("LOOK", lab, LOOKS.to_vec(), |l| &mut l.look));
+    rows.push(picker("BACKGROUND", lab, BACKGROUNDS.to_vec(), |l| {
+        &mut l.background
+    }));
+    rows.push(picker("TINT", lab, TINTS.iter().map(|t| t.0).collect(), |l| {
+        &mut l.tint
+    }));
+    rows.push(Spacer().frame_height(6));
+    rows.push(Toggle(
+        "Disabled",
+        Bind::new(
+            move || lab.get().disabled,
+            move |v| lab.update(|l| l.disabled = v),
+        ),
+    ));
+    rows.push(Spacer());
+    stack(Axis::Vertical, Some(2.0), rows)
+        .padding(12)
+        .control_style(ControlStyle::Classic)
+}
+
+/// The top bar: previous, next, and the options in use.
+fn options(lab: State<Lab>) -> Element {
+    let l = lab.get();
+    let n = SPECIMENS.len();
+    HStack![spacing: 14;
+        Button("Previous", move || lab.update(|l| l.index = (l.index + n - 1) % n)),
+        Button("Next", move || lab.update(|l| l.index = (l.index + 1) % n)),
+        Text(format!("{} / {}", l.index + 1, n)).foreground(Color::Gray),
+        Spacer(),
+        Text(format!("{}  /  {}  /  {}", l.look, l.background, l.tint)).font(Font::Footnote).foreground(Color::Gray),
+    ]
+    .padding(14)
+    .control_style(ControlStyle::Classic)
+}
+
+/// The stage: the control on the chosen background, in one look or both.
+fn stage(lab: State<Lab>, v: Values) -> Element {
+    let l = lab.get();
+    let dark = l.background != "Light";
+    let ink = if dark {
+        Color::hex(0xf2eff6)
+    } else {
+        Color::hex(0x1b1a20)
+    };
+    let background: Element = match l.background.as_str() {
+        "Color" => ZStack![
+            Rectangle().fill(
+                LinearGradient::new([Color::hex(0x2a1b5c), Color::hex(0x0f5f6e), Color::hex(0x7a2a4f)])
+                    .from(UnitPoint::TOP_LEADING)
+                    .to(UnitPoint::BOTTOM_TRAILING)
+            ),
+            Circle()
+                .fill(Color::hex(0xff8a3d))
+                .frame(200, 200)
+                .offset(-160.0, 60.0),
+            Circle()
+                .fill(Color::hex(0x3dd6ff))
+                .frame(150, 150)
+                .offset(180.0, -90.0),
+        ],
+        "Light" => Rectangle().fill(Color::hex(0xe9e9ee)),
+        _ => Rectangle().fill(Color::hex(0x18191e)),
+    };
+    let tint = TINTS.iter().find(|t| t.0 == l.tint).map(|t| t.1).unwrap_or(0);
+    let look = |style: ControlStyle, title: &'static str| {
+        let mut e = specimen(l.index, v).disabled(l.disabled).control_style(style);
+        if tint != 0 {
+            e = e.tint(Color::hex(tint));
+        }
+        VStack![spacing: 18;
+            Text(title).font(Font::Caption).foreground(ink.opacity(0.6)),
+            e,
+        ]
+        .frame_width(300)
+    };
+    let looks: Element = match l.look.as_str() {
+        "Classic" => look(ControlStyle::Classic, "CLASSIC"),
+        "Both" => HStack![spacing: 24;
+            look(ControlStyle::AbstractWaves, "ABSTRACT WAVES"),
+            look(ControlStyle::Classic, "CLASSIC"),
+        ],
+        _ => look(ControlStyle::AbstractWaves, "ABSTRACT WAVES"),
+    };
+    let s = &SPECIMENS[l.index];
+    ZStack![
+        background,
+        VStack![spacing: 22;
+            Text(s.name).font(Font::Title).foreground(ink),
+            Text(s.about)
+                .font(Font::Footnote)
+                .foreground(ink.opacity(0.7))
+                .frame_width(560),
+            Spacer().frame_height(10),
+            looks,
+            Text(readout(l.index, v)).font(Font::Footnote).foreground(ink.opacity(0.6)),
+        ]
+        .padding(24),
+    ]
+    .preferred_color_scheme(Some(if dark {
+        ColorScheme::Dark
+    } else {
+        ColorScheme::Light
+    }))
+}
+
+/// What to check on the current control.
+fn checklist(lab: State<Lab>) -> Element {
+    let s = &SPECIMENS[lab.get().index];
+    let mut rows: Vec<Element> = vec![leading(
+        Text("WHAT TO CHECK").font(Font::Caption).foreground(Color::Gray),
+    )];
+    for (i, c) in s.checks.iter().enumerate() {
+        rows.push(leading(Text(format!("{}.  {c}", i + 1)).font(Font::Footnote)));
+    }
+    stack(Axis::Vertical, Some(5.0), rows).padding(14)
+}
+
+pub fn lab() -> impl View {
+    lab_with(Lab::default())
+}
+
+/// The lab, opened on `start`.
+pub fn lab_with(start: Lab) -> impl View {
+    let lab = State::new(start);
+    let values = Values {
+        on: State::new(true),
+        level: State::new(40.0),
+        count: State::new(3),
+        segment: State::new(String::from("Week")),
+        size: State::new(String::from("Medium")),
+        presses: State::new(0),
+    };
+    HStack![spacing: 0;
+        sidebar(lab).frame_width(220),
+        Divider(),
+        VStack![spacing: 0;
+            options(lab),
+            Divider(),
+            stage(lab, values),
+            Divider(),
+            checklist(lab).frame_height(150),
+        ],
+    ]
+}
