@@ -53,3 +53,5 @@ Après une tentative, donnez le focus au premier champ qui demande une correctio
 Affichez la confirmation à l'endroit où la personne vient d'agir. Si la tâche prend du temps, indiquez qu'elle est en cours et empêchez un second envoi tant que le premier est actif. Quand l'action échoue, laissez à disposition les données saisies et l'action qui permet de reprendre.
 
 Pour assembler les contrôles, reprenez le [guide du formulaire](@/docs/guides/form.md). Vérifiez ensuite le contraste des messages et le parcours au clavier avec la page [Accessibilité](@/design/accessibility.md).
+
+Pour le choix d'un fichier et la reprise après une erreur réseau, voir [Téléchargements et mises à jour](@/design/downloads-and-updates.md).

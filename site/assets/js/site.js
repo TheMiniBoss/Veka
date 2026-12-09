@@ -1,4 +1,4 @@
-/* Veka website: theme, menu, tabs, copy buttons, table of contents, downloads, hero waves. */
+/* Veka website: theme, menu, tabs, copy buttons, table of contents, hero waves. */
 (() => {
   "use strict";
   const $ = (s, r = document) => r.querySelector(s);
@@ -106,62 +106,6 @@
       scheduleToc();
     });
     scheduleToc();
-  }
-
-  // Downloads: the latest stable and beta Releases, read from the public GitHub API.
-  const rel = $("#releases");
-  if (rel) renderReleases(rel);
-  async function renderReleases(el) {
-    const d = el.dataset;
-    const fail = () => {
-      el.replaceChildren(Object.assign(document.createElement("p"), { className: "muted" }));
-      el.firstChild.append(d.failed + " ");
-      const a = Object.assign(document.createElement("a"), { href: d.page, textContent: d.all });
-      el.firstChild.append(a);
-    };
-    let releases;
-    try {
-      const res = await fetch(d.api, { headers: { Accept: "application/vnd.github+json" } });
-      if (!res.ok) throw new Error(res.status);
-      releases = (await res.json()).filter((r) => !r.draft);
-    } catch { return fail(); }
-    const stable = releases.find((r) => !r.prerelease);
-    const beta = releases.find((r) => r.prerelease);
-    el.replaceChildren();
-    const kind = (asset) => (/\.exe$/i.test(asset.name) ? d.windows : /\.dmg$/i.test(asset.name) ? d.macos : null);
-    const size = (n) => (n > 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.round(n / 1024) + " KB");
-    const card = (r, title, text) => {
-      const c = document.createElement("section");
-      c.className = "rel glass";
-      const h = document.createElement("h2");
-      h.append(title + " ");
-      const v = document.createElement("span");
-      v.className = "ver"; v.textContent = r ? r.name || r.tag_name : "";
-      h.append(v);
-      const p = document.createElement("p");
-      p.textContent = r ? text : d.none;
-      c.append(h, p);
-      if (r) {
-        const ul = document.createElement("ul");
-        r.assets.filter(kind).forEach((a) => {
-          const li = document.createElement("li");
-          const link = document.createElement("a");
-          link.href = a.browser_download_url;
-          link.append(kind(a));
-          const s = document.createElement("small");
-          s.textContent = a.name + " · " + size(a.size);
-          link.append(s); li.append(link); ul.append(li);
-        });
-        c.append(ul);
-        const links = document.createElement("div");
-        links.className = "links";
-        const notes = Object.assign(document.createElement("a"), { href: r.html_url, textContent: d.notes });
-        const all = Object.assign(document.createElement("a"), { href: d.page, textContent: d.all });
-        links.append(notes, all); c.append(links);
-      }
-      return c;
-    };
-    el.append(card(stable, d.stable, d.stableText), card(beta, d.beta, d.betaText));
   }
 
   // Hero: the Abstract Waves material in WebGL.

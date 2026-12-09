@@ -277,17 +277,52 @@ tr:last-child td { border-bottom: 0; }
 .hub-group li a::after { content: " ›"; }
 
 /* ---------- Downloads ---------- */
-.releases { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 22px; margin-bottom: 40px; }
-.rel { padding: 28px; }
-.rel h2 { font-size: 1.5rem; margin-bottom: 6px; }
-.rel .ver { color: var(--accent); font-weight: 700; }
-.rel p { color: var(--muted); margin: 8px 0 18px; font-size: 0.95rem; }
-.rel ul { list-style: none; padding: 0; margin: 0 0 18px; display: grid; gap: 10px; }
-.rel li a { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 12px; }
-.rel li a:hover { border-color: var(--accent); }
-.rel li small { color: var(--muted); }
-.rel .links { display: flex; gap: 16px; font-size: 0.9rem; }
-.rel .links a { color: var(--accent); }
+.download-hero { padding-block: clamp(36px, 6vw, 72px) 32px; }
+.download-hero h1 { font-size: clamp(2rem, 7.5vw, 4.4rem); overflow-wrap: anywhere; }
+.download-page { padding-top: 32px; }
+.download-picker { margin-bottom: 36px; }
+.download-picker [hidden] { display: none; }
+.download-toolbar { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 16px; }
+.download-toolbar .btn { min-height: 44px; padding: 8px 18px; font-size: 0.94rem; }
+.download-platforms { min-inline-size: 0; margin: 0; border: 0; padding: 0; }
+.download-platforms legend { margin-bottom: 6px; color: var(--muted); font-size: 0.9rem; }
+.download-platforms > div { display: flex; flex-wrap: wrap; gap: 4px; }
+.download-platforms label { position: relative; }
+.download-platforms input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.download-platforms span {
+  display: flex; align-items: center; min-height: 44px; padding: 4px 14px;
+  border: 1px solid var(--line); border-radius: 99px; cursor: pointer;
+  color: var(--muted); font-size: 0.94rem;
+}
+.download-platforms label:hover span { color: var(--fg); }
+.download-platforms input:checked + span {
+  border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--fg);
+}
+.download-platforms input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 3px; }
+@media (forced-colors: active) {
+  .download-platforms input:checked + span { border-color: Highlight; }
+  .download-platforms input:focus-visible + span { outline-color: Highlight; }
+}
+.download-feedback { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.download-feedback p { margin: 14px 0; }
+.download-feedback p:empty { margin: 0; }
+.releases { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 20px; }
+.releases:not(:empty) { margin-top: 20px; }
+.rel { padding: clamp(18px, 3vw, 30px); }
+.rel h2 { font-size: 1.5rem; }
+.rel-version { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 10px 0; font-size: 0.93rem; }
+.rel-version strong { color: var(--accent); overflow-wrap: anywhere; }
+.rel-version time, .rel-summary, .rel-empty { color: var(--muted); }
+.rel-summary { margin: 8px 0 18px; font-size: 0.95rem; }
+.rel-installers { display: grid; gap: 10px; list-style: none; padding: 0; margin: 0 0 18px; }
+.rel-installers a {
+  display: grid; gap: 3px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px;
+  background: color-mix(in srgb, var(--bg) 62%, transparent);
+}
+.rel-installers a:hover { border-color: var(--accent); }
+.rel-installers small { color: var(--muted); overflow-wrap: anywhere; }
+.rel-links { display: flex; flex-wrap: wrap; gap: 10px 18px; font-size: 0.9rem; }
+.rel-links a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
 
 /* ---------- Veka-rendered web controls ---------- */
 [data-veka-control] { position: relative; }

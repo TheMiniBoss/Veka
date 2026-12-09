@@ -4,6 +4,8 @@ Le plus récent en premier.
 
 ## Website: Abstract Waves controls, search, and reading
 - The website now paints the home-page action buttons and the theme switch with live Veka controls on WebGPU.
+- The downloads page filters installers by platform, shows published dates and checksums, and handles unavailable releases and API errors.
+- Added interface guidelines for downloads and updates.
 - Added search filters, links to matching headings, keyboard navigation, and a retry action.
 - Added a compact table of contents for narrow screens and guidelines for validating forms and showing feedback.
 - Added a catalogue of Abstract Waves controls with light and dark captures from the Veka renderer.
