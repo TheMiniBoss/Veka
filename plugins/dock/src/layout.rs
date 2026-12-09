@@ -67,8 +67,8 @@ impl Side {
     }
 
     /// Where a drop at (`x`, `y`, in a zone of `width` × `height`) puts a panel: near an edge (a fifth of
-    /// the zone, at most 48 points), a new zone on that side; on its middle (a fifth of the zone around it,
-    /// at most 40 points), in its tabs; anywhere else, `None`: the panel floats there, inside the space.
+    /// the zone, at most 48 points), a new zone on that side; on its middle (a quarter of the zone on each
+    /// side of it, at most 60 points), in its tabs; anywhere else, `None`: the panel floats there, inside the space.
     pub fn drop_at(x: f32, y: f32, width: f32, height: f32) -> Option<Side> {
         if width <= 0.0 || height <= 0.0 {
             return Some(Side::Center);
@@ -87,7 +87,7 @@ impl Side {
         if let Some((_, _, side)) = near {
             return Some(side);
         }
-        let (ch, cv) = ((width * 0.2).min(40.0), (height * 0.2).min(40.0));
+        let (ch, cv) = ((width * 0.25).min(60.0), (height * 0.25).min(60.0));
         ((x - width / 2.0).abs() <= ch && (y - height / 2.0).abs() <= cv).then_some(Side::Center)
     }
 

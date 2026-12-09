@@ -9,8 +9,8 @@ Le plus récent en premier.
   × closes it; its corner resizes it.
 - The layout keeps them: `overlay id x y w h` lines, from the space's top left corner, the last on top. New
   functions `dock.overlays` and `dock.overlay`; `dock.dock` docks them back too.
-- The sides of a zone take at most 48 points and its middle 40 points around the center, so that there is room
-  to float a panel.
+- The sides of a zone take at most 48 points and its middle at most 60 points on each side of the center, so
+  that there is room to float a panel.
 
 ## 0.14.0: Floating panels in real windows (docking, PR E)
 - Veka's own apps open the floating windows views declare (`Element::floating_window`, C `veka_floating_window`)

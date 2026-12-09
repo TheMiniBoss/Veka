@@ -943,11 +943,11 @@ fn own(e: *mut VekaElement) -> Element {
     unsafe { Element::from_raw(e) }.unwrap_or_else(|| Element::vstack(0.0, Vec::new()))
 }
 
-/// A small square of the secondary foreground.
+/// A small square of the foreground.
 fn dot(w: f32, h: f32) -> Element {
     let api = veka();
     own(unsafe { (api.rectangle)() }).wrap(|e| unsafe {
-        let e = (api.fill_paint)(e, (api.token)(c"Foreground".as_ptr(), VekaHierarchy::Secondary));
+        let e = (api.fill_paint)(e, (api.token)(c"Foreground".as_ptr(), VekaHierarchy::Primary));
         (api.frame)(e, w, h)
     })
 }
@@ -958,19 +958,19 @@ fn window_icon() -> Element {
     let body = own(unsafe { (api.rectangle)() }).wrap(|e| unsafe {
         let e = (api.stroke_paint)(
             e,
-            (api.token)(c"Foreground".as_ptr(), VekaHierarchy::Secondary),
-            1.2,
+            (api.token)(c"Foreground".as_ptr(), VekaHierarchy::Primary),
+            1.5,
         );
-        (api.frame)(e, 12.0, 7.0)
+        (api.frame)(e, 14.0, 9.0)
     });
-    tappable(Element::vstack(0.0, vec![dot(12.0, 3.0), body]))
+    tappable(Element::vstack(0.0, vec![dot(14.0, 4.0), body]))
 }
 
 /// Drawn: the dots of a corner that resizes.
 fn grip_icon() -> Element {
     let api = veka();
     let rows: Vec<*mut VekaElement> = (1..=3)
-        .map(|n| Element::hstack(2.0, (0..n).map(|_| dot(2.0, 2.0)).collect()).into_raw())
+        .map(|n| Element::hstack(2.0, (0..n).map(|_| dot(3.0, 3.0)).collect()).into_raw())
         .collect();
     // SAFETY: the elements are consumed.
     let e = own(unsafe {
