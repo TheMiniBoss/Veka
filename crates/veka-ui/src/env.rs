@@ -263,6 +263,8 @@ pub struct Environment {
     pub context_on_release: bool,
     /// `.table_grid_lines`: lines between the cells of a `Table`.
     pub table_grid: crate::views::TableGridLines,
+    /// `.on_table_column_resize`: told the sizes of a table's columns when the person resized one.
+    pub on_table_column_resize: Option<crate::views::OnColumnResize>,
     /// `.on_delete` : l'action des listes à l'appui sur Suppr.
     pub on_delete: Option<crate::views::OnDelete>,
     /// `.on_move` : rows of the lists can be dragged to another place.
@@ -341,6 +343,7 @@ impl Default for Environment {
                 vertical: false,
                 horizontal: false,
             },
+            on_table_column_resize: None,
             on_delete: None,
             on_move: None,
             drop_accepts: None,

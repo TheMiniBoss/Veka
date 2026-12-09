@@ -1130,6 +1130,20 @@ typedef struct VekaElement *(*VekaCellFn)(struct VekaContext *cx,
 // Compares rows `a` and `b` in column `column`: negative, 0 or positive.
 typedef int32_t (*VekaCompareFn)(size_t a, size_t b, size_t column, void *user);
 
+// The size of a column after the person resized its table: its `width` in points, and its `weight` when it
+// stretches (0 otherwise). Given back as the `width` and `weight` of its `VekaTableColumn`, they restore it
+// (a stretched one: its `weight`; another one: its `width`).
+typedef struct VekaTableColumnSize {
+  float width;
+  float weight;
+} VekaTableColumnSize;
+
+// Receives the sizes of the `count` columns of a table (valid during the call).
+typedef void (*VekaTableColumnsFn)(struct VekaContext *cx,
+                                   const struct VekaTableColumnSize *sizes,
+                                   size_t count,
+                                   void *user);
+
 // What a scroll view shows of its content.
 typedef struct VekaScrollGeometry {
   // How far the content has moved (positive: up or to the left).
@@ -2724,6 +2738,13 @@ struct VekaElement *veka_alternating_row_backgrounds(struct VekaElement *element
 struct VekaElement *veka_table_grid_lines(struct VekaElement *element,
                                           bool vertical,
                                           bool horizontal);
+
+// `callback` gets the size of every column of the tables in `element` when the person has resized one (at
+// the release), so that the host keeps them (in its settings) and gives them back to `veka_table` at the
+// next start. `user` must stay valid as long as the view exists.
+struct VekaElement *veka_table_on_column_resize(struct VekaElement *element,
+                                                VekaTableColumnsFn callback,
+                                                void *user);
 
 // The scroll views of the subtree start at the point (`x`, `y`) of their content, from (0, 0) at the top
 // left to (1, 1) at the bottom right; at the bottom (`y` = 1), a view at the end stays there when its

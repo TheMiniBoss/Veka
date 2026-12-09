@@ -257,3 +257,73 @@ fn les_largeurs_par_poids() {
     );
     assert_eq!(w, vec![80.0, 120.0]);
 }
+
+/// A table built from `sizes` (or the declared widths): two stretched columns and a resizable one.
+fn sized_table(
+    sizes: Option<Vec<TableColumnSize>>,
+    seen: Rc<std::cell::RefCell<Vec<TableColumnSize>>>,
+) -> Element {
+    let s = sizes.unwrap_or_else(|| {
+        vec![
+            TableColumnSize {
+                width: 0.0,
+                weight: 2.0,
+            },
+            TableColumnSize {
+                width: 0.0,
+                weight: 1.0,
+            },
+            TableColumnSize {
+                width: 80.0,
+                weight: 0.0,
+            },
+        ]
+    });
+    Table(
+        fichiers(),
+        |f: &Fichier| Key::from(f.nom.as_str()),
+        vec![
+            TableColumn("Nom", |f: &Fichier| Text(f.nom.clone())).weight(s[0].weight),
+            TableColumn("Taille", |f: &Fichier| Text(f.taille.to_string())).weight(s[1].weight),
+            TableColumn("Type", |_: &Fichier| Text("png")).width_range(40.0, s[2].width, 300.0),
+        ],
+    )
+    .on_column_resize(move |sizes| *seen.borrow_mut() = sizes.to_vec())
+}
+
+/// #1 of the audit of 0.17.0: the sizes of the columns after a resize, to keep them and restore the table.
+#[test]
+fn les_tailles_des_colonnes_se_gardent() {
+    let seen = Rc::new(std::cell::RefCell::new(Vec::new()));
+    let s2 = seen.clone();
+    let mut s = surface(component(move || sized_table(None, s2.clone())));
+    assert!(seen.borrow().is_empty());
+    // A stretched column and the fixed one resized: told at each release.
+    let edge = s.rects_of("TableColumnHandle")[0].center();
+    drag(&mut s, edge, Point::new(edge.x + 30.0, edge.y));
+    let first = seen.borrow().clone();
+    assert_eq!(first.len(), 3, "{first:?}");
+    assert!(first[0].weight > 2.0 && first[1].weight == 1.0, "{first:?}");
+    assert!(first[0].width > 0.0 && first[1].width > 0.0, "{first:?}");
+    let edge = s.rects_of("TableColumnHandle")[1].center();
+    drag(&mut s, edge, Point::new(edge.x - 20.0, edge.y));
+    let sizes = seen.borrow().clone();
+    assert_eq!(
+        sizes[2],
+        TableColumnSize {
+            width: 80.0,
+            weight: 0.0
+        },
+        "{sizes:?}"
+    );
+    let shown = |s: &Surface| ["Taille", "Type"].map(|t| text_rect(s, t).x());
+    let before = shown(&s);
+
+    // Given back as widths and weights, they draw the same table.
+    let again = Rc::new(std::cell::RefCell::new(Vec::new()));
+    let restored = surface(component(move || sized_table(Some(sizes.clone()), again.clone())));
+    let after = shown(&restored);
+    for (a, b) in before.iter().zip(after) {
+        assert!((a - b).abs() < 0.5, "{before:?} -> {after:?}");
+    }
+}

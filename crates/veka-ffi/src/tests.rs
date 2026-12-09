@@ -3392,3 +3392,155 @@ mod fenetres_flottantes_en_c {
         }
     }
 }
+
+/// The audit of 0.17.0 in C: the sizes of a table's columns after a resize, given back to restore it.
+mod tailles_de_colonnes_en_c {
+    use super::*;
+    use crate::structure::{VekaTableColumn, VekaTableColumnSize, veka_table, veka_table_on_column_resize};
+    use veka_ui::Point;
+
+    thread_local! {
+        static VUES: std::cell::RefCell<Vec<VekaTableColumnSize>> = const { std::cell::RefCell::new(Vec::new()) };
+        static DONNEES: std::cell::RefCell<Option<Vec<VekaTableColumnSize>>> = const { std::cell::RefCell::new(None) };
+    }
+
+    unsafe extern "C" fn cellule(
+        _cx: *mut VekaContext,
+        _r: usize,
+        _c: usize,
+        _u: *mut c_void,
+    ) -> *mut VekaElement {
+        unsafe { veka_text(c"a".as_ptr()) }
+    }
+
+    unsafe extern "C" fn tailles(
+        _cx: *mut VekaContext,
+        sizes: *const VekaTableColumnSize,
+        count: usize,
+        _u: *mut c_void,
+    ) {
+        let s = unsafe { std::slice::from_raw_parts(sizes, count) }.to_vec();
+        VUES.with(|v| *v.borrow_mut() = s);
+    }
+
+    unsafe extern "C" fn body(_cx: *mut VekaContext, _u: *mut c_void) -> *mut VekaElement {
+        // The declared sizes, or the ones kept.
+        let kept = DONNEES.with(|d| d.borrow().clone());
+        let (w0, w1) = match kept.as_deref() {
+            Some([a, b, ..]) => (a.weight, b.width),
+            _ => (1.0, 100.0),
+        };
+        let cols = [
+            VekaTableColumn {
+                title: c"Nom".as_ptr(),
+                min_width: 0.0,
+                width: 0.0,
+                max_width: 0.0,
+                sortable: false,
+                weight: w0,
+            },
+            VekaTableColumn {
+                title: c"Taille".as_ptr(),
+                min_width: 40.0,
+                width: w1,
+                max_width: 300.0,
+                sortable: false,
+                weight: 0.0,
+            },
+            VekaTableColumn {
+                title: c"Type".as_ptr(),
+                min_width: 0.0,
+                width: 0.0,
+                max_width: 0.0,
+                sortable: false,
+                weight: 1.0,
+            },
+        ];
+        unsafe {
+            let table = veka_table(
+                2,
+                cols.as_ptr(),
+                cols.len(),
+                Some(cellule),
+                None,
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+            );
+            veka_table_on_column_resize(table, Some(tailles), std::ptr::null_mut())
+        }
+    }
+
+    fn surface() -> Surface {
+        let mut s = Surface::new(component(app::window_view(
+            None,
+            Some(body),
+            std::ptr::null_mut(),
+        )));
+        s.resize(Size::new(400.0, 300.0), 1.0);
+        s.frame();
+        s
+    }
+
+    fn ev(s: &mut Surface, e: InputEvent) {
+        s.handle(e);
+        s.frame();
+    }
+
+    fn drag(s: &mut Surface, from: Point, to: Point) {
+        ev(s, InputEvent::PointerMoved { position: from });
+        ev(
+            s,
+            InputEvent::PointerDown {
+                position: from,
+                button: PointerButton::Primary,
+            },
+        );
+        ev(
+            s,
+            InputEvent::PointerMoved {
+                position: Point::new((from.x + to.x) / 2.0, from.y),
+            },
+        );
+        ev(s, InputEvent::PointerMoved { position: to });
+        ev(
+            s,
+            InputEvent::PointerUp {
+                position: to,
+                button: PointerButton::Primary,
+            },
+        );
+    }
+
+    fn titres(s: &Surface) -> Vec<f32> {
+        s.rects_of("Text")
+            .into_iter()
+            .zip(s.texts())
+            .filter(|(_, t)| t == "Taille" || t == "Type")
+            .map(|(r, _)| r.x())
+            .collect()
+    }
+
+    #[test]
+    fn tailles_de_colonnes_en_c() {
+        let mut s = surface();
+        assert!(VUES.with(|v| v.borrow().is_empty()));
+        // The fixed column, then the stretched one.
+        let edge = s.rects_of("TableColumnHandle")[1].center();
+        drag(&mut s, edge, Point::new(edge.x + 30.0, edge.y));
+        let edge = s.rects_of("TableColumnHandle")[0].center();
+        drag(&mut s, edge, Point::new(edge.x - 20.0, edge.y));
+        let sizes = VUES.with(|v| v.borrow().clone());
+        assert_eq!(sizes.len(), 3, "{sizes:?}");
+        assert!(sizes[1].width > 120.0 && sizes[1].weight == 0.0, "{sizes:?}");
+        assert!(sizes[0].weight < 1.0 && sizes[0].width > 0.0, "{sizes:?}");
+        assert!(sizes[2].weight == 1.0, "{sizes:?}");
+        let before = titres(&s);
+
+        // A new start with the sizes kept: the same table.
+        DONNEES.with(|d| *d.borrow_mut() = Some(sizes));
+        let after = titres(&surface());
+        for (a, b) in before.iter().zip(&after) {
+            assert!((a - b).abs() < 0.5, "{before:?} -> {after:?}");
+        }
+    }
+}

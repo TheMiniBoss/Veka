@@ -2,6 +2,13 @@
 
 Le plus récent en premier.
 
+## 0.18.0: Resized table columns can be kept
+- `Table::on_column_resize(f)` and `.on_table_column_resize(f)`: when the person has resized a column (at the
+  release), `f` gets the size of every column (`TableColumnSize`: its width, and its weight when it stretches).
+  Given back as the columns' widths and weights, they restore the table at the next start.
+- In C: `veka_table_on_column_resize(element, callback, user)` and `VekaTableColumnSize`; the sizes go back in
+  `VekaTableColumn.width` and `weight` (KrampusEngine keeps them in its settings, as imgui.ini did).
+
 ## 0.17.0: Floating tab groups (docking, PR H)
 - `veka/dock`: panels floating inside the space form groups, like ImGui's floating dock nodes. A tab or a whole
   floating group dropped on a floating group joins its tabs (on its bar where the pointer is, with a mark; on

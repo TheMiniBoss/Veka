@@ -142,6 +142,54 @@ pub unsafe extern "C" fn veka_table_grid_lines(
     })
 }
 
+/// The size of a column after the person resized its table: its `width` in points, and its `weight` when it
+/// stretches (0 otherwise). Given back as the `width` and `weight` of its `VekaTableColumn`, they restore it
+/// (a stretched one: its `weight`; another one: its `width`).
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default)]
+pub struct VekaTableColumnSize {
+    pub width: f32,
+    pub weight: f32,
+}
+
+/// Receives the sizes of the `count` columns of a table (valid during the call).
+pub type VekaTableColumnsFn = Option<
+    unsafe extern "C" fn(
+        cx: *mut VekaContext,
+        sizes: *const VekaTableColumnSize,
+        count: usize,
+        user: *mut c_void,
+    ),
+>;
+
+/// `callback` gets the size of every column of the tables in `element` when the person has resized one (at
+/// the release), so that the host keeps them (in its settings) and gives them back to `veka_table` at the
+/// next start. `user` must stay valid as long as the view exists.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_table_on_column_resize(
+    element: *mut VekaElement,
+    callback: VekaTableColumnsFn,
+    user: *mut c_void,
+) -> *mut VekaElement {
+    guard(std::ptr::null_mut(), || {
+        // SAFETY: API contract.
+        let e = unsafe { take(element) }?;
+        let callback = callback.ok_or("veka_table_on_column_resize: function NULL")?;
+        let user = user as usize;
+        Ok(boxed(e.on_table_column_resize(move |sizes| {
+            let c: Vec<VekaTableColumnSize> = sizes
+                .iter()
+                .map(|s| VekaTableColumnSize {
+                    width: s.width,
+                    weight: s.weight,
+                })
+                .collect();
+            // SAFETY: function and `user` given by the C code; the sizes live for the call.
+            unsafe { callback(context(), c.as_ptr(), c.len(), user as *mut c_void) };
+        })))
+    })
+}
+
 /// The scroll views of the subtree start at the point (`x`, `y`) of their content, from (0, 0) at the top
 /// left to (1, 1) at the bottom right; at the bottom (`y` = 1), a view at the end stays there when its
 /// content grows, like a console.

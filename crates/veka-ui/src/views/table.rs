@@ -177,6 +177,54 @@ impl<T: Clone + 'static> TableView<T> {
     pub fn grid_lines(self, vertical: bool, horizontal: bool) -> Element {
         self.into_element().table_grid_lines(vertical, horizontal)
     }
+
+    /// `f` gets the size of every column when the person has resized one (at the release), to keep them:
+    /// given back as the columns' widths and weights, they restore the table. Same as
+    /// `.on_table_column_resize(f)` around the table.
+    pub fn on_column_resize(self, f: impl Fn(&[TableColumnSize]) + 'static) -> Element {
+        self.into_element().on_table_column_resize(f)
+    }
+}
+
+/// The size of a column after the person resized the table: its `width` in points, and its `weight` when it
+/// stretches (0 otherwise). Given back to `TableColumn::width` and `TableColumn::weight` (or
+/// `VekaTableColumn` in C), they restore it.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct TableColumnSize {
+    pub width: f32,
+    pub weight: f32,
+}
+
+/// What `.on_table_column_resize` calls.
+#[derive(Clone)]
+#[allow(clippy::type_complexity)]
+pub struct OnColumnResize(pub Rc<dyn Fn(&[TableColumnSize])>);
+
+impl PartialEq for OnColumnResize {
+    fn eq(&self, other: &Self) -> bool {
+        Rc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+impl std::fmt::Debug for OnColumnResize {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("OnColumnResize")
+    }
+}
+
+/// The primitive of `.on_table_column_resize`.
+#[derive(Clone, Debug, PartialEq)]
+struct TableResizePrim(OnColumnResize);
+
+impl crate::primitive::Primitive for TableResizePrim {
+    fn name(&self) -> &'static str {
+        "onTableColumnResize"
+    }
+
+    fn update_env(&self, env: &mut crate::env::Environment) -> bool {
+        env.on_table_column_resize = Some(self.0.clone());
+        true
+    }
 }
 
 /// The lines between the cells of the tables in a subtree: vertical, horizontal.
@@ -206,6 +254,12 @@ impl Element {
     /// under each row (independent of the alternating rows).
     pub fn table_grid_lines(self, vertical: bool, horizontal: bool) -> Element {
         self.wrap(TableGridPrim(TableGridLines { vertical, horizontal }))
+    }
+
+    /// `f` gets the size of every column of the tables in the subtree when the person has resized one (at
+    /// the release), to keep them (see [`TableColumnSize`]).
+    pub fn on_table_column_resize(self, f: impl Fn(&[TableColumnSize]) + 'static) -> Element {
+        self.wrap(TableResizePrim(OnColumnResize(Rc::new(f))))
     }
 }
 
@@ -282,11 +336,15 @@ pub fn table_column_widths(sizes: &[ColumnSize], width: f32) -> Vec<f32> {
 /// The widths of the columns as the header drew them, and the width of the row.
 type Drawn = Rc<std::cell::RefCell<(Vec<f32>, f32)>>;
 
+/// Where the header keeps the `.on_table_column_resize` of its place (read at the end of a resize).
+type Report = Rc<std::cell::RefCell<Option<OnColumnResize>>>;
+
 /// A row of the table (the header, or one row): its cells take the widths of the columns, with a handle
 /// between two of them. The header tells the widths it drew (to resize a stretched column).
 struct ColumnsRow {
     sizes: Rc<Vec<ColumnSize>>,
     drawn: Option<Drawn>,
+    report: Option<Report>,
 }
 
 impl crate::primitive::Primitive for ColumnsRow {
@@ -325,6 +383,9 @@ impl crate::primitive::Primitive for ColumnsRow {
         let widths = table_column_widths(&self.sizes, rect.width());
         if let Some(d) = &self.drawn {
             *d.borrow_mut() = (widths.clone(), rect.width());
+        }
+        if let Some(r) = &self.report {
+            *r.borrow_mut() = cx.env().on_table_column_resize.clone();
         }
         let mut x = rect.x();
         for (k, c) in cx.children().into_iter().enumerate() {
@@ -427,6 +488,7 @@ impl<T: Clone + 'static> View for TableView<T> {
             );
             let drawn = State::new(Rc::new(std::cell::RefCell::new((Vec::<f32>::new(), 0.0f32))));
             let drawn = drawn.get();
+            let report = State::new(Report::default()).get();
             let own_sort = State::new(None::<TableSort>);
             let sort = sort.clone().unwrap_or_else(|| own_sort.into());
             let current = (sort.get)();
@@ -491,20 +553,55 @@ impl<T: Clone + 'static> View for TableView<T> {
                         let stretched = matches!(sizes[i], ColumnSize::Weighted { .. });
                         let (sizes, drawn) = (sizes.clone(), drawn.clone());
                         let fallback = w[i];
+                        let (ended_drawn, report) = (drawn.clone(), report.clone());
+                        let weights: Vec<bool> = sizes
+                            .iter()
+                            .enumerate()
+                            .map(|(k, s)| {
+                                matches!(s, ColumnSize::Weighted { .. }) && columns[k].weight.is_some()
+                            })
+                            .collect();
                         handle = handle.wrap(ResizeHandle).gesture(
-                            DragGesture::new().minimum_distance(0.0).on_changed(move |v| {
-                                // The widths of the last layout, where the handle is now.
-                                let (drawn_widths, row_width) = drawn.borrow().clone();
-                                let shown = drawn_widths.get(i).copied().unwrap_or(fallback);
-                                let mut all = widths.get();
-                                let target = (shown + v.translation.x).clamp(min, max);
-                                if stretched {
-                                    all[i] = weight_for(&sizes, i, target, row_width);
-                                } else {
-                                    all[i] = target;
-                                }
-                                widths.set(all);
-                            }),
+                            DragGesture::new()
+                                .minimum_distance(0.0)
+                                .on_ended(move |_| {
+                                    let Some(f) = report.borrow().clone() else {
+                                        return;
+                                    };
+                                    let (drawn_widths, _) = ended_drawn.borrow().clone();
+                                    let all = widths.get();
+                                    let sizes: Vec<TableColumnSize> = all
+                                        .iter()
+                                        .enumerate()
+                                        .map(|(k, &v)| {
+                                            if weights[k] {
+                                                TableColumnSize {
+                                                    width: drawn_widths.get(k).copied().unwrap_or(0.0),
+                                                    weight: v,
+                                                }
+                                            } else {
+                                                TableColumnSize {
+                                                    width: v,
+                                                    weight: 0.0,
+                                                }
+                                            }
+                                        })
+                                        .collect();
+                                    (f.0)(&sizes);
+                                })
+                                .on_changed(move |v| {
+                                    // The widths of the last layout, where the handle is now.
+                                    let (drawn_widths, row_width) = drawn.borrow().clone();
+                                    let shown = drawn_widths.get(i).copied().unwrap_or(fallback);
+                                    let mut all = widths.get();
+                                    let target = (shown + v.translation.x).clamp(min, max);
+                                    if stretched {
+                                        all[i] = weight_for(&sizes, i, target, row_width);
+                                    } else {
+                                        all[i] = target;
+                                    }
+                                    widths.set(all);
+                                }),
                         );
                     }
                     head.push(handle);
@@ -514,6 +611,7 @@ impl<T: Clone + 'static> View for TableView<T> {
                 ColumnsRow {
                     sizes: sizes.clone(),
                     drawn: Some(drawn.clone()),
+                    report: Some(report.clone()),
                 },
                 head,
             )
@@ -543,6 +641,7 @@ impl<T: Clone + 'static> View for TableView<T> {
                     ColumnsRow {
                         sizes: sizes2.clone(),
                         drawn: None,
+                        report: None,
                     },
                     cells,
                 );

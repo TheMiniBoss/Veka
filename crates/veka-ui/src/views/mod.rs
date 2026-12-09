@@ -97,7 +97,10 @@ pub use shape::ShapePrim;
 pub use split::{
     HSplitView, SPLIT_HANDLE, SplitState, SplitViewPrim, VSplitView, split_view, split_view_fractions,
 };
-pub use table::{ColumnSize, Table, TableColumn, TableGridLines, TableSort, TableView, table_column_widths};
+pub use table::{
+    ColumnSize, OnColumnResize, Table, TableColumn, TableColumnSize, TableGridLines, TableSort, TableView,
+    table_column_widths,
+};
 pub use text::{TextPrim, TextState};
 pub use text_field::{
     CursorHandler, CursorInfo, EditingHandler, EditorFrame, FieldEnv, FieldValue, NumberFormat, NumberStyle,
