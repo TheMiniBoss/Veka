@@ -265,3 +265,149 @@ pub(crate) fn menu_button(cx: &mut PaintCx<'_>, bar: Rect, active: bool, hovered
     cx.list().fill(Shape::Capsule, bar, track_fill(&env));
     paint_matter(cx, Shape::Capsule, bar, &w);
 }
+
+/// The matter of menus and popovers: calm, and it blurs what it shows through, so what is behind does not
+/// read as a ghost under the rows (over a nearly opaque veil of the menu's color).
+fn menu_matter(env: &Environment) -> AbstractWaves {
+    control_matter(env)
+        .chroma(Chroma::Monochrome)
+        .intensity(0.45)
+        .highlight(0.6)
+        .blur(10.0)
+        .interactive(false)
+}
+
+/// A drawn chevron (⌄) centered on `c`: crisp at any size, whatever the font has.
+pub(crate) fn chevron(cx: &mut PaintCx<'_>, c: veka_foundation::Point, color: Color) {
+    use veka_foundation::Point;
+    let mut path = veka_graphics::Path::new();
+    path.move_to(Point::new(c.x - 4.0, c.y - 2.0))
+        .line_to(Point::new(c.x, c.y + 2.0))
+        .line_to(Point::new(c.x + 4.0, c.y - 2.0));
+    let style = veka_graphics::StrokeStyle {
+        cap: veka_graphics::LineCap::Round,
+        join: veka_graphics::LineJoin::Round,
+        ..veka_graphics::StrokeStyle::new(1.6)
+    };
+    cx.list().stroke_path(std::sync::Arc::new(path), color, style);
+}
+
+/// The radius of a menu's corners in Abstract Waves.
+pub(crate) const MENU_RADIUS: f32 = 14.0;
+
+/// A menu in Abstract Waves: a translucent surface of matter over a veil of the menu's color, so its rows
+/// stay readable on any window. When its control announced a morph, the surface grows out of the control
+/// (see [`super::morph`]) and the rows come once it is mostly there. `highlight`: the row under the
+/// pointer or the arrows, a soft pill.
+pub(crate) fn menu(cx: &mut PaintCx<'_>, rect: Rect, highlight: Option<Rect>) {
+    use veka_foundation::Color;
+    use veka_graphics::{CornerRadii, DrawCommand};
+    let env = cx.env().clone();
+    let time = cx.list().waves.time;
+    let morph = super::morph::frame_for(cx.node, time);
+    let (r, radius, content) = match &morph {
+        Some(m) => {
+            let (r, radius) = super::morph::morph_rect(m, rect, MENU_RADIUS);
+            (r, radius, super::morph::content_opacity(m))
+        }
+        None => (rect, MENU_RADIUS, 1.0),
+    };
+    // Reduce motion: the whole menu fades in place.
+    let alpha = match &morph {
+        Some(m) if m.fade_only => m.progress.clamp(0.0, 1.0),
+        _ => 1.0,
+    };
+    if r.width() <= 0.5 || r.height() <= 0.5 || alpha <= 0.0 {
+        return;
+    }
+    if alpha < 1.0 {
+        cx.list().push(DrawCommand::PushLayer { opacity: alpha });
+    }
+    let shape = Shape::RoundedRectangle(CornerRadii::all(radius));
+    // A soft shadow under the surface.
+    cx.list()
+        .fill(shape, grown(r, 6.0), Color::Black.with_alpha(0.06));
+    cx.list()
+        .fill(shape, grown(r, 1.0), Color::Black.with_alpha(0.10));
+    let mut veil = env.color(&Paint::from(Token::MenuBackground));
+    if veil.a == 0.0 {
+        veil = env.color(&Paint::from(Token::Background));
+    }
+    cx.list().fill(shape, r, veil.with_alpha(veil.a * 0.93));
+    let w = menu_matter(&env);
+    paint_matter(cx, shape, r, &w);
+    if content > 0.0 {
+        cx.list().push(DrawCommand::PushClip { shape, rect: r });
+        if content < 1.0 {
+            cx.list().push(DrawCommand::PushLayer { opacity: content });
+        }
+        if let Some(h) = highlight {
+            let mut a = env.color(&Paint::from(Token::MenuAccent));
+            if a.a == 0.0 {
+                a = env.color(&env.accent);
+            }
+            cx.list().fill(Shape::Capsule, h, a.with_alpha(a.a * 0.22));
+        }
+        cx.paint_children();
+        if content < 1.0 {
+            cx.list().push(DrawCommand::PopLayer);
+        }
+        cx.list().push(DrawCommand::PopClip);
+    }
+    if alpha < 1.0 {
+        cx.list().push(DrawCommand::PopLayer);
+    }
+}
+
+/// A menu that was closed, shrinking back into its control: the surface alone (no rows), drawn by the
+/// control. `m.progress` goes from 1 (the menu, at `menu`) to 0 (the control).
+pub(crate) fn menu_ghost(cx: &mut PaintCx<'_>, m: &super::morph::MorphFrame, menu: Rect) {
+    use veka_graphics::{CornerRadii, DrawCommand};
+    if m.progress <= 0.0 || menu.width() <= 0.0 {
+        return;
+    }
+    let env = cx.env().clone();
+    let (r, radius) = super::morph::morph_rect(m, menu, MENU_RADIUS);
+    let alpha = if m.fade_only {
+        m.progress.clamp(0.0, 1.0)
+    } else {
+        1.0
+    };
+    if r.width() <= 0.5 || r.height() <= 0.5 {
+        return;
+    }
+    if alpha < 1.0 {
+        cx.list().push(DrawCommand::PushLayer { opacity: alpha });
+    }
+    let shape = Shape::RoundedRectangle(CornerRadii::all(radius));
+    let mut veil = env.color(&Paint::from(Token::MenuBackground));
+    if veil.a == 0.0 {
+        veil = env.color(&Paint::from(Token::Background));
+    }
+    cx.list().fill(shape, r, veil.with_alpha(veil.a * 0.93));
+    let w = control_matter(&env)
+        .chroma(Chroma::Monochrome)
+        .intensity(0.45)
+        .highlight(0.6)
+        .interactive(false);
+    paint_matter(cx, shape, r, &w);
+    if alpha < 1.0 {
+        cx.list().push(DrawCommand::PopLayer);
+    }
+}
+
+/// A tooltip's bubble in Abstract Waves (drawn by the surface, over everything): a veil of the window's
+/// color under a calm matter, so its text reads on any window.
+pub(crate) fn tooltip(list: &mut veka_graphics::DrawList, env: &Environment, rect: Rect) {
+    use veka_graphics::CornerRadii;
+    let shape = Shape::RoundedRectangle(CornerRadii::all((rect.height() * 0.5).min(10.0)));
+    list.fill(shape, grown(rect, 3.0), Color::Black.with_alpha(0.06));
+    let veil = env.color(&Paint::from(Token::WindowBackground));
+    list.fill(shape, rect, veil.with_alpha(veil.a * 0.82));
+    let w = control_matter(env)
+        .chroma(Chroma::Monochrome)
+        .intensity(0.4)
+        .highlight(0.5)
+        .interactive(false);
+    super::material::push_matter(list, env, shape, rect, &w);
+}

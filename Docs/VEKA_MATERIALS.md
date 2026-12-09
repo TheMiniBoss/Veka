@@ -143,6 +143,13 @@ the guidelines' few surfaces at once.
 **Next**), see it in Abstract Waves, in the classic look or both side by side, on a dark, light or colored
 background, with Veka's spectrum or an app tint, enabled or disabled. Under the stage, **What to check**
 lists what to verify on that control (rest, press, release, disabled).
+### Morph
+
+A control and what it presents share one surface of matter (Apple's morph, with Abstract Waves): a
+`Picker` in menu style or a `Menu` grows into its menu, a context menu grows out of the point of the click,
+a `.popover` out of its view. The surface follows a spring (response 0.4 s, damping 0.82); the rows come
+once it is mostly there. Closed, the menu takes no more clicks and its matter shrinks back into the control.
+With « Reduce motion », menus and popovers only fade.
 
 ### Accessibility and quality
 

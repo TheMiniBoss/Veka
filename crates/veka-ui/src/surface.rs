@@ -529,6 +529,9 @@ impl Surface {
             self.update_regions();
             self.update_preferred_scheme();
         }
+        for id in std::mem::take(&mut self.tree.tick_requests) {
+            self.start_moving(id);
+        }
         self.scroll_frame(now);
         self.needs_layout |= std::mem::take(&mut self.tree.relayout);
         self.help_tick();

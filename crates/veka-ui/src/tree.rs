@@ -81,6 +81,8 @@ pub(crate) struct Tree {
     pub focused: Option<NodeId>,
     /// Un layout de plus est demandé (une `LazyVStack` a mesuré des lignes nouvelles).
     pub relayout: bool,
+    /// Nodes that asked for ticks during layout ([`crate::primitive::LayoutCx::request_tick`]).
+    pub tick_requests: Vec<NodeId>,
 }
 
 impl Tree {
@@ -102,6 +104,7 @@ impl Tree {
             anims: HashMap::new(),
             focused: None,
             relayout: false,
+            tick_requests: Vec::new(),
         }
     }
 
