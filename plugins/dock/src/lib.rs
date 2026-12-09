@@ -309,6 +309,17 @@ fn place_at(rt: &Runtime, x: f32, y: f32, moved: Option<&str>) -> Place {
         } else {
             g.panels.len()
         };
+        if std::env::var_os("VEKA_DOCK_DEBUG").is_some() {
+            let mut tabs: Vec<_> = rt.group_tabs.iter().filter(|((k, _), _)| k == key).collect();
+            tabs.sort_by_key(|((_, i), _)| *i);
+            eprintln!(
+                "[dock] join at ({x:.1}, {y:.1}) space {:?} group {key} frame {:?} bar {:?} tabs {:?} -> {index}",
+                rt.space,
+                g.frame,
+                rt.group_bars.get(key),
+                tabs
+            );
+        }
         return Place::Join(key.clone(), index);
     }
     // On a tab bar: between the tabs, where the pointer is (before the first tab whose middle is after it).
@@ -467,6 +478,9 @@ unsafe extern "C" fn on_drop(
     with_target(user, |rt, t| {
         set_hover(rt, "");
         if matches!(t, Target::Space) && rt.panels.iter().any(|p| p.id == id) {
+            if std::env::var_os("VEKA_DOCK_DEBUG").is_some() {
+                eprintln!("[dock] tab drag at ({x:.1}, {y:.1}) in the space");
+            }
             let place = place_at(rt, rt.space[0] + x, rt.space[1] + y, None);
             change(rt, |l| put_one(l, &id, &place));
         }
@@ -487,6 +501,9 @@ unsafe extern "C" fn on_drop_moved(
     };
     with_target(user, |rt, t| {
         if matches!(t, Target::Space) && rt.panels.iter().any(|p| p.id == id) {
+            if std::env::var_os("VEKA_DOCK_DEBUG").is_some() {
+                eprintln!("[dock] tab drag at ({x:.1}, {y:.1}) in the space");
+            }
             let place = place_at(rt, rt.space[0] + x, rt.space[1] + y, None);
             set_hover(rt, &place_text(&place));
         }
@@ -633,6 +650,16 @@ fn overlay_place(rt: &Runtime, id: &str, v: &VekaDragValue) -> Option<Place> {
     let [sx, sy, _, _] = rt.space;
     // The pointer in the window: the bar is at the top left corner of the group.
     let (px, py) = (sx + x + v.x, sy + y + v.y);
+    if std::env::var_os("VEKA_DOCK_DEBUG").is_some() {
+        eprintln!(
+            "[dock] bar drag of {id}: v ({:.1}, {:.1}) start ({:.1}, {:.1}) frame {:?}",
+            v.x,
+            v.y,
+            v.start_x,
+            v.start_y,
+            [x, y, w, h]
+        );
+    }
     let place = place_at(rt, px, py, Some(id));
     Some(match place {
         Place::Dock(..) | Place::Insert(..) | Place::Join(..) => place,
