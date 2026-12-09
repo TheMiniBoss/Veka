@@ -525,6 +525,40 @@ impl DockLayout {
         true
     }
 
+    /// Brings the panel `id` to the front: shown again when closed, its tab chosen in its zone or its group,
+    /// its group put over the others. `false` when nothing changes (already in front, unknown, or in its own
+    /// window: the host raises that one).
+    pub fn bring_forward(&mut self, id: &str) -> bool {
+        if self.hidden.iter().any(|h| h == id) {
+            return self.show(id);
+        }
+        if let Some(path) = self.find(id) {
+            let index = match self.node_mut(&path) {
+                Some(Node::Tabs { panels, .. }) => panels.iter().position(|p| p == id),
+                _ => None,
+            };
+            return index.is_some_and(|i| self.activate(&path, i));
+        }
+        if let Some(g) = self.group_of(id) {
+            let index = self.overlays[g].panels.iter().position(|p| p == id).unwrap_or(0);
+            let frame = self.overlays[g].frame;
+            let chosen = self.activate_in_group(id, index);
+            return self.move_group(id, frame) | chosen;
+        }
+        false
+    }
+
+    /// The panels in their own window float inside the space instead (for a host without other windows): each
+    /// one alone, at its frame moved by `-origin` (the top left corner of the space in the window).
+    pub fn windows_inside(&mut self, [ox, oy]: [f32; 2]) -> bool {
+        let floating = std::mem::take(&mut self.floating);
+        let changed = !floating.is_empty();
+        for (id, [x, y, w, h]) in floating {
+            self.overlays.push(Group::one(&id, [x - ox, y - oy, w, h]));
+        }
+        changed
+    }
+
     /// Puts the panel `id` in its own window at `frame` (x, y, width, height), or moves that window.
     pub fn float(&mut self, id: &str, frame: [f32; 4]) -> bool {
         if let Some((_, r)) = self.floating.iter_mut().find(|(f, _)| f == id) {
