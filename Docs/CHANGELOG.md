@@ -8,6 +8,11 @@ Le plus récent en premier.
   A click still sets the opposite of the bound value; the host clears the mixed state when the items agree.
 - C: `veka_toggle_mixed(element, mixed)`.
 
+## Design Lab: fields, tabs, color picker, scroll bar and sheets
+- The Design Lab (`design_lab`) also tests the components of set 3 one by one: text field, secure field,
+  text editor, tab view, color picker, scroll bar and sheet, each with what to check. The options now sit at
+  the top of the sidebar and the list of the 19 controls scrolls under them.
+
 ## 0.23.0: Fields, tabs, scroll bars and sheets made of Abstract Waves (components, set 3)
 - `TextField`, `SecureField` and `TextEditor`: a flat, rounded well at rest (a hairline, no hard border).
   With the focus, the field turns into a thin pane of calm matter over its color, with a ring of the

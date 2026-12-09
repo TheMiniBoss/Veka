@@ -145,7 +145,8 @@ the guidelines' few surfaces at once. The focus ring is a ring of the spectrum.
 #### Design Lab
 
 `cargo run --example design_lab` tests the controls one by one (buttons, toggle, slider,
-stepper, pickers, menu, context menu, popover, tooltip): pick one in the list (or **Previous** /
+stepper, pickers, menu, context menu, popover, tooltip, text fields, text editor, tabs, color picker,
+scroll bar, sheet): pick one in the list (or **Previous** /
 **Next**), see it in Abstract Waves, in the classic look or both side by side, on a dark, light or colored
 background, with Veka's spectrum or an app tint, enabled or disabled. Under the stage, **What to check**
 lists what to verify on that control (rest, press, release, disabled).

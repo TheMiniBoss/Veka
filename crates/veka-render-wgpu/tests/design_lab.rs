@@ -127,7 +127,7 @@ fn previous_next_and_the_list_go_through_every_control() {
 }
 
 #[test]
-fn the_menu_and_the_popover_open_from_their_button() {
+fn the_menu_the_popover_and_the_sheet_open_from_their_button() {
     let index = |name: &str| SPECIMENS.iter().position(|s| s.name == name).unwrap();
     let mut s = open(Lab {
         index: index("Menu"),
@@ -165,4 +165,30 @@ fn the_menu_and_the_popover_open_from_their_button() {
         "{:?}",
         s.texts()
     );
+
+    let mut s = open(Lab {
+        index: index("Sheet"),
+        ..Lab::default()
+    });
+    s.frame();
+    let button = text_rect(&s, "Open settings").center();
+    click(&mut s, button);
+    for i in 1..=40 {
+        s.frame_at(veka::foundation::Instant::from_nanos(i * 16_000_000));
+    }
+    assert!(
+        s.texts().iter().any(|t| t == "Sheet shown: true"),
+        "{:?}",
+        s.texts()
+    );
+    assert!(s.texts().iter().any(|t| t == "Done"), "{:?}", s.texts());
+    if let (Ok(gpu), Ok(dir)) = (veka_render_wgpu::Gpu::headless(), std::env::var("VEKA_DUMP_DIR")) {
+        let frame = veka_render_wgpu::FrameInfo {
+            width: W as u32,
+            height: H as u32,
+            scale: 1.0,
+        };
+        let img = veka_render_wgpu::render_to_rgba(&gpu, &s.frame().clone(), frame);
+        std::fs::write(format!("{dir}/lab-sheet-open.rgba"), &img).unwrap();
+    }
 }
