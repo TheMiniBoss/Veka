@@ -21,6 +21,7 @@ mod list;
 mod material;
 pub(crate) mod menu;
 mod modifiers;
+pub(crate) mod morph;
 mod outline;
 mod present;
 mod recorder;
@@ -31,6 +32,7 @@ mod table;
 mod text;
 mod text_field;
 mod waves_controls;
+pub(crate) use waves_controls::tooltip as waves_tooltip;
 
 pub use anima::{
     AnimationEndPrim, AnimationPrim, MatchedGeometryPrim, OffsetPrim, OnAppearPrim, OnChangePrim,

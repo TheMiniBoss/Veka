@@ -54,6 +54,15 @@ impl std::fmt::Debug for PresentPrim {
     }
 }
 
+/// The state of a presentation, in Abstract Waves: a popover grows out of its view, and back.
+#[derive(Default)]
+pub struct PresentState {
+    presented: bool,
+    morph: super::morph::Morph,
+    anchor: Rect,
+    layer: Rect,
+}
+
 /// Le message de la couche à sa vue : il faut la fermer.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct DismissPresentation;
@@ -73,13 +82,29 @@ impl Primitive for PresentPrim {
         }
     }
 
+    fn create_state(&self) -> Box<dyn Any> {
+        Box::<PresentState>::default()
+    }
+
     fn place(&self, cx: &mut LayoutCx<'_>, rect: Rect) {
         let ch = cx.children();
         let (Some(&content), Some(&layer)) = (ch.first(), ch.get(1)) else {
             return;
         };
         cx.place(content, rect);
-        if !(self.presented.get)() {
+        let presented = (self.presented.get)();
+        if self.kind == Presentation::Popover && cx.env().waves_controls() {
+            let start = cx.state_and_text::<PresentState, _>(|st, _, _| {
+                st.anchor = rect;
+                let changed = st.presented != presented;
+                st.presented = presented;
+                changed && st.morph.set_open(presented)
+            });
+            if start {
+                cx.request_tick();
+            }
+        }
+        if !presented {
             hide(cx, layer, rect.origin);
             return;
         }
@@ -107,7 +132,43 @@ impl Primitive for PresentPrim {
                 let r = Rect::new(x, y, s.width, s.height);
                 cx.measure(layer, Proposal::exact(r.size));
                 cx.place(layer, r);
+                cx.state_and_text::<PresentState, _>(|st, _, _| st.layer = r);
             }
+        }
+    }
+
+    fn paint(&self, cx: &mut PaintCx<'_>, _rect: Rect) {
+        cx.paint_children();
+        if self.kind != Presentation::Popover || !cx.env().waves_controls() {
+            return;
+        }
+        let st = cx.state::<PresentState>();
+        let (morph, anchor, layer, presented) = (st.morph, st.anchor, st.layer, st.presented);
+        if !morph.visible() {
+            return;
+        }
+        // The popover grows out of its view (its whole frame, capped to a button's roundness), and back.
+        let radius = (anchor.height() * 0.5).min(14.0);
+        let fade = cx.env().reduces_motion();
+        if presented {
+            if let Some(&l) = cx.children().get(1) {
+                let time = cx.list().waves.time;
+                super::morph::announce(l, anchor, radius, morph.progress, fade, time);
+            }
+        } else {
+            let m = super::morph::MorphFrame::new(anchor, radius, morph.progress, fade);
+            super::waves_controls::menu_ghost(cx, &m, layer);
+        }
+    }
+
+    fn tick(&self, cx: &mut EventCx<'_>) -> crate::primitive::TickResult {
+        let now = cx.now();
+        let st = cx.state::<PresentState>();
+        let active = st.morph.moving() && st.morph.step(now);
+        crate::primitive::TickResult {
+            repaint: true,
+            active,
+            ..Default::default()
         }
     }
 
@@ -225,6 +286,10 @@ impl Primitive for PresentationLayer {
         }
         let env = cx.env().clone();
         let panel = cx.state::<LayerState>().panel;
+        if self.kind == Presentation::Popover && env.waves_controls() {
+            super::waves_controls::menu(cx, panel, None);
+            return;
+        }
         if self.kind == Presentation::Sheet {
             cx.list()
                 .fill(Shape::Rectangle, rect, Color::Black.with_alpha(0.3));

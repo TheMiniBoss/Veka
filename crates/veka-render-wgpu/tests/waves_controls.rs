@@ -205,3 +205,158 @@ fn the_controls_render_in_both_looks() {
     }
     render(&gpu, &mut s, "waves-light-held");
 }
+
+/// The rectangles of the Abstract Waves surfaces of a frame.
+fn matter_rects(list: &DrawList) -> Vec<veka::foundation::Rect> {
+    list.commands
+        .iter()
+        .filter_map(|c| match c {
+            DrawCommand::Backdrop {
+                effect: BackdropEffect::Material(_),
+                rect,
+                ..
+            } => Some(*rect),
+            _ => None,
+        })
+        .collect()
+}
+
+/// The open menu (the segmented picker has a menu too, never open).
+fn open_menu(s: &Surface) -> veka::foundation::Rect {
+    s.rects_of("Menu")
+        .into_iter()
+        .find(|r| r.width() > 0.0)
+        .unwrap_or_default()
+}
+
+fn at(s: &mut Surface, frame: u64) -> DrawList {
+    s.frame_at(veka::foundation::Instant::from_nanos(frame * 16_666_667))
+        .clone()
+}
+
+fn click_at(s: &mut Surface, p: Point, frame: u64) {
+    s.handle(InputEvent::PointerMoved { position: p });
+    s.handle(InputEvent::PointerDown {
+        position: p,
+        button: PointerButton::Primary,
+    });
+    s.handle(InputEvent::PointerUp {
+        position: p,
+        button: PointerButton::Primary,
+    });
+    at(s, frame);
+}
+
+#[test]
+fn the_menu_button_morphs_into_its_menu_and_back() {
+    let mut s = surface(ControlStyle::AbstractWaves, ColorScheme::Dark);
+    let picker = s.rects_of("Picker")[1];
+    let button = Point::new(picker.max_x() - 20.0, picker.center().y);
+    at(&mut s, 1);
+    click_at(&mut s, button, 2);
+    let menu = open_menu(&s);
+    assert!(menu.width() > 0.0, "open at once: its rows take clicks");
+    assert!(
+        (menu.y() - picker.y()).abs() < 0.5,
+        "over its button: {menu:?} {picker:?}"
+    );
+    // A few frames in: one surface between the button and the menu, larger than the button.
+    let early = at(&mut s, 5);
+    let grown = matter_rects(&early)
+        .into_iter()
+        .find(|r| r.height() > picker.height() + 2.0 && r.height() < menu.height() - 2.0);
+    assert!(grown.is_some(), "{:?}", matter_rects(&early));
+    // Rested: the menu's surface is the menu.
+    let mut list = at(&mut s, 6);
+    for f in 7..80 {
+        list = at(&mut s, f);
+    }
+    assert!(
+        matter_rects(&list)
+            .iter()
+            .any(|r| (r.height() - menu.height()).abs() < 0.5),
+        "{:?}",
+        matter_rects(&list)
+    );
+    let Some(gpu) = gpu() else { return };
+    let mut s2 = surface(ControlStyle::AbstractWaves, ColorScheme::Dark);
+    let p2 = s2.rects_of("Picker")[1];
+    at(&mut s2, 1);
+    click_at(&mut s2, Point::new(p2.max_x() - 20.0, p2.center().y), 2);
+    for f in 3..=6 {
+        at(&mut s2, f);
+    }
+    render(&gpu, &mut s2, "morph-opening");
+    for f in 7..60 {
+        at(&mut s2, f);
+    }
+    render(&gpu, &mut s2, "menu-open");
+    drop(list);
+    // Chosen: the menu is gone at once, its matter shrinks back into the button.
+    let items: Vec<_> = s
+        .rects_of("MenuItem")
+        .into_iter()
+        .filter(|r| r.width() > 0.0)
+        .collect();
+    click_at(&mut s, items[1].center(), 81);
+    assert_eq!(open_menu(&s).width(), 0.0);
+    let closing = at(&mut s, 84);
+    assert!(
+        matter_rects(&closing)
+            .iter()
+            .any(|r| r.height() > picker.height() + 2.0),
+        "the surface shrinks back: {:?}",
+        matter_rects(&closing)
+    );
+    render(&gpu, &mut s, "morph-closing");
+}
+
+#[test]
+fn the_classic_menu_opens_under_its_button() {
+    let mut s = surface(ControlStyle::Classic, ColorScheme::Light);
+    let picker = s.rects_of("Picker")[1];
+    click_at(&mut s, Point::new(picker.max_x() - 20.0, picker.center().y), 2);
+    let menu = open_menu(&s);
+    assert!(menu.y() >= picker.max_y(), "{menu:?} {picker:?}");
+    assert!(matter_rects(s.draw_list()).is_empty());
+}
+
+#[test]
+fn a_popover_grows_out_of_its_view() {
+    let shown = std::rc::Rc::new(std::cell::Cell::new(None::<State<bool>>));
+    let keep = shown.clone();
+    let mut s = Surface::new(component(move || {
+        let open = State::new(false);
+        keep.set(Some(open));
+        VStack![
+            Button("Info", || {}).popover(open, Text("A popover of matter").padding(8)),
+            Spacer(),
+        ]
+        .padding(40)
+    }));
+    s.set_system_appearance(ColorScheme::Dark, None);
+    s.resize(Size::new(W as f32, H as f32), 1.0);
+    at(&mut s, 1);
+    let button = s.rects_of("Button")[0];
+    shown.take().unwrap().set(true);
+    at(&mut s, 2);
+    let early = at(&mut s, 4);
+    let layer = s.rects_of("Popover")[0];
+    assert!(layer.width() > 0.0);
+    let mid = matter_rects(&early)
+        .into_iter()
+        .find(|r| r.width() > button.width() + 2.0 && r.width() < layer.width() - 2.0);
+    assert!(mid.is_some(), "{:?} {button:?} {layer:?}", matter_rects(&early));
+    let mut list = early;
+    for f in 5..80 {
+        list = at(&mut s, f);
+    }
+    assert!(
+        matter_rects(&list)
+            .iter()
+            .any(|r| (r.width() - (layer.width() - 24.0)).abs() < 1.0
+                || (r.width() - layer.width()).abs() < 1.0),
+        "{:?} {layer:?}",
+        matter_rects(&list)
+    );
+}

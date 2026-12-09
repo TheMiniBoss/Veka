@@ -206,12 +206,14 @@ fn picker_en_menu_s_ouvre_au_dessus_et_se_ferme() {
     let bouton = Point::new(picker.max_x() - 20.0, picker.center().y);
     assert_eq!(s.rects_of("Menu")[0].width(), 0.0, "fermé");
     // Fermé : le libellé, le choix courant et le chevron, sans les autres choix par-dessus.
-    assert_eq!(glyph_runs(&s), 4, "Taille, Moyen, ⌄ et le bouton");
+    // Abstract Waves draws the chevron (a path, not a glyph).
+    assert_eq!(glyph_runs(&s), 3, "Taille, Moyen et le bouton");
     click(&mut s, bouton);
     let menu = s.rects_of("Menu")[0];
+    // Abstract Waves: the menu grows out of its button, from where the button is.
     assert!(
-        menu.width() > 0.0 && menu.y() >= picker.max_y(),
-        "{menu:?} sous {picker:?}"
+        menu.width() > 0.0 && (menu.y() - picker.y()).abs() < 0.5,
+        "{menu:?} sur {picker:?}"
     );
     let items = s.rects_of("MenuItem");
     assert_eq!(items.len(), 3);
