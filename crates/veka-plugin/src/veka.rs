@@ -1053,6 +1053,24 @@ pub type VekaCellFn = Option<
 #[doc = " Compares rows `a` and `b` in column `column`: negative, 0 or positive."]
 pub type VekaCompareFn =
     Option<unsafe extern "C" fn(a: usize, b: usize, column: usize, user: *mut c_void) -> i32>;
+#[doc = " The size of a column after the person resized its table: its `width` in points, and its `weight` when it"]
+#[doc = " stretches (0 otherwise). Given back as the `width` and `weight` of its `VekaTableColumn`, they restore it"]
+#[doc = " (a stretched one: its `weight`; another one: its `width`)."]
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default)]
+pub struct VekaTableColumnSize {
+    pub width: f32,
+    pub weight: f32,
+}
+#[doc = " Receives the sizes of the `count` columns of a table (valid during the call)."]
+pub type VekaTableColumnsFn = Option<
+    unsafe extern "C" fn(
+        cx: *mut VekaContext,
+        sizes: *const VekaTableColumnSize,
+        count: usize,
+        user: *mut c_void,
+    ),
+>;
 #[doc = " What a scroll view shows of its content."]
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default)]
@@ -2704,6 +2722,14 @@ pub struct VekaApi {
         count: usize,
         fractions: *const f32,
         changed: VekaFractionsFn,
+        user: *mut c_void,
+    ) -> *mut VekaElement,
+    #[doc = " `callback` gets the size of every column of the tables in `element` when the person has resized one (at"]
+    #[doc = " the release), so that the host keeps them (in its settings) and gives them back to `veka_table` at the"]
+    #[doc = " next start. `user` must stay valid as long as the view exists."]
+    pub table_on_column_resize: unsafe extern "C" fn(
+        element: *mut VekaElement,
+        callback: VekaTableColumnsFn,
         user: *mut c_void,
     ) -> *mut VekaElement,
 }
