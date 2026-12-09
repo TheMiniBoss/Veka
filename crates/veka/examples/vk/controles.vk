@@ -30,6 +30,16 @@ view Controles {
             Text("Orange")
         }
         .pickerStyle(.menu)
+        HStack(spacing: 12) {
+            Button("Réinitialiser") {
+                taille = 60.0
+                nombre = 3
+            }
+            Button("Enregistrer") { }
+                .buttonStyle(.prominent)
+            Button("Aide") { }
+                .buttonStyle(.plain)
+        }
         Divider()
         HStack(spacing: 8) {
             if visible {

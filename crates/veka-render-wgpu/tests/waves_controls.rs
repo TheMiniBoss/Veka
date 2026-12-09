@@ -190,4 +190,15 @@ fn the_controls_render_in_both_looks() {
     press(&mut s, Point::new(picker.max_x() - 30.0, picker.center().y));
     assert_eq!(materials(s.frame()), 4, "the pressed segment is matter");
     render(&gpu, &mut s, "waves-light-segment");
+    // Light, the slider's knob held: it stays visible.
+    let mut s = surface(ControlStyle::AbstractWaves, ColorScheme::Light);
+    let slider = s.rects_of("Slider")[0];
+    press(
+        &mut s,
+        Point::new(slider.x() + 10.0 + (slider.width() - 20.0) * 0.6, slider.center().y),
+    );
+    for i in 1..=30 {
+        s.frame_at(veka::foundation::Instant::from_nanos(i * 16_000_000));
+    }
+    render(&gpu, &mut s, "waves-light-held");
 }
