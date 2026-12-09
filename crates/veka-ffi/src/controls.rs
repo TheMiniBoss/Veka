@@ -56,6 +56,17 @@ pub unsafe extern "C" fn veka_slider_exact_entry(element: *mut VekaElement, on: 
     })
 }
 
+/// The toggle `element` (from `veka_toggle`) is neither on nor off (`mixed`): the knob in the middle with a
+/// dash. A click still sets the opposite of the bound value; clear the mixed state when there is one value again.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_toggle_mixed(element: *mut VekaElement, mixed: bool) -> *mut VekaElement {
+    guard(std::ptr::null_mut(), || {
+        // SAFETY: API contract.
+        let e = unsafe { crate::take(element) }?;
+        Ok(boxed(e.toggle_mixed(mixed)))
+    })
+}
+
 /// Deux boutons − et + avec un libellé, reliés à un état entier, de `min` à `max` par pas de `step`.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_stepper(

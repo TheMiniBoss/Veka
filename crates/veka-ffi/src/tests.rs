@@ -1128,6 +1128,56 @@ mod controles {
     }
 }
 
+mod interrupteur_mixte_en_c {
+    use super::*;
+
+    thread_local! {
+        static ETAT: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    }
+
+    unsafe extern "C" fn body(cx: *mut VekaContext, _user: *mut c_void) -> *mut VekaElement {
+        unsafe {
+            let on = veka_state_new_bool(cx, false);
+            ETAT.with(|e| e.set(on as usize));
+            veka_toggle_mixed(veka_toggle(c"Sélection".as_ptr(), on), true)
+        }
+    }
+
+    #[test]
+    fn mixte_dessine_un_tiret_et_bascule() {
+        let mut s = Surface::new(component(app::window_view(
+            None,
+            Some(body),
+            std::ptr::null_mut(),
+        )));
+        s.resize(Size::new(300.0, 200.0), 1.0);
+        s.frame();
+        let tirets = s
+            .draw_list()
+            .commands
+            .iter()
+            .filter(|c| {
+                matches!(c, veka_graphics::DrawCommand::FillShape { rect, .. }
+                    if (rect.width() - 10.0).abs() < 0.01 && (rect.height() - 2.0).abs() < 0.01)
+            })
+            .count();
+        assert_eq!(tirets, 1);
+        let on = ETAT.with(|e| e.get()) as *mut VekaState;
+        let t = s.rects_of("Toggle")[0];
+        let p = t.center();
+        s.handle(InputEvent::PointerDown {
+            position: p,
+            button: PointerButton::Primary,
+        });
+        s.handle(InputEvent::PointerUp {
+            position: p,
+            button: PointerButton::Primary,
+        });
+        s.frame();
+        assert!(veka_state_get_bool(std::ptr::null_mut(), on));
+    }
+}
+
 mod panneaux {
     use super::*;
 

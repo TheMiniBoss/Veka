@@ -189,6 +189,7 @@ fn menu_rows(items: Vec<Element>) -> (Element, Actions) {
                     Element::new(
                         crate::views::TogglePrim {
                             is_on: Bind::new(move || on, move |_| set(Some(k))),
+                            mixed: false,
                         },
                         vec![crate::views::Text(l)],
                     )

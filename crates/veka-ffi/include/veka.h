@@ -1775,6 +1775,11 @@ struct VekaElement *veka_slider(struct VekaState *value,
 struct VekaElement *veka_slider_exact_entry(struct VekaElement *element,
                                             bool on);
 
+// The toggle `element` (from `veka_toggle`) is neither on nor off (`mixed`): the knob in the middle with a
+// dash. A click still sets the opposite of the bound value; clear the mixed state when there is one value again.
+struct VekaElement *veka_toggle_mixed(struct VekaElement *element,
+                                      bool mixed);
+
 // Deux boutons − et + avec un libellé, reliés à un état entier, de `min` à `max` par pas de `step`.
 struct VekaElement *veka_stepper(const char *title,
                                  struct VekaState *value,

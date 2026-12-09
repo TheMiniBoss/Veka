@@ -2753,4 +2753,7 @@ pub struct VekaApi {
         priority: VekaGesturePriority,
         user: *mut c_void,
     ) -> *mut VekaElement,
+    #[doc = " The toggle `element` (from `veka_toggle`) is neither on nor off (`mixed`): the knob in the middle with a"]
+    #[doc = " dash. A click still sets the opposite of the bound value; clear the mixed state when there is one value again."]
+    pub toggle_mixed: unsafe extern "C" fn(element: *mut VekaElement, mixed: bool) -> *mut VekaElement,
 }

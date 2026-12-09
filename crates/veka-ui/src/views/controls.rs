@@ -130,7 +130,10 @@ const SWITCH: Size = Size::new(38.0, 22.0);
 pub fn Toggle(label: impl Into<String>, is_on: impl Into<Bind<bool>>) -> Element {
     let label = label.into();
     Element::new(
-        TogglePrim { is_on: is_on.into() },
+        TogglePrim {
+            is_on: is_on.into(),
+            mixed: false,
+        },
         vec![crate::views::Text(label)],
     )
 }
@@ -139,6 +142,8 @@ pub fn Toggle(label: impl Into<String>, is_on: impl Into<Bind<bool>>) -> Element
 #[derive(Clone)]
 pub struct TogglePrim {
     pub is_on: Bind<bool>,
+    /// Neither on nor off (`.toggle_mixed(true)`): the knob in the middle with a dash.
+    pub mixed: bool,
 }
 
 impl std::fmt::Debug for TogglePrim {
@@ -186,8 +191,11 @@ impl Primitive for TogglePrim {
 
     fn paint(&self, cx: &mut PaintCx<'_>, rect: Rect) {
         let on = (self.is_on.get)();
+        let mixed = self.mixed;
         let st = cx.state::<ToggleState>();
-        let t = if st.animating {
+        let t = if mixed {
+            0.5
+        } else if st.animating {
             st.shown
         } else if on {
             1.0
@@ -202,9 +210,18 @@ impl Primitive for TogglePrim {
             SWITCH.width,
             SWITCH.height,
         );
+        // Mixed: a dash on the knob, in the middle of the track.
+        let dash = |cx: &mut PaintCx<'_>| {
+            if mixed {
+                let c = track.center();
+                let d = Rect::new(c.x - 5.0, c.y - 1.0, 10.0, 2.0);
+                cx.list().fill(Shape::Capsule, d, Color::Black.with_alpha(0.55));
+            }
+        };
         if env.waves_controls() {
             let stretch = st.stretch;
             super::waves_controls::toggle(cx, track, t, stretch);
+            dash(cx);
             cx.paint_children();
             return;
         }
@@ -238,6 +255,7 @@ impl Primitive for TogglePrim {
             Color::Black.with_alpha(0.12),
         );
         cx.list().fill(Shape::Circle, knob, Color::White);
+        dash(cx);
         cx.paint_children();
     }
 
@@ -266,7 +284,9 @@ impl Primitive for TogglePrim {
                 r.animate = !reduce;
                 if inside {
                     let on = (self.is_on.get)();
-                    if !st.animating {
+                    if self.mixed {
+                        st.shown = 0.5;
+                    } else if !st.animating {
                         st.shown = if on { 1.0 } else { 0.0 };
                     }
                     st.animating = !reduce;
@@ -553,6 +573,14 @@ impl Element {
 }
 
 impl Element {
+    /// A toggle that is neither on nor off, as for a selection whose items differ: the knob sits in the
+    /// middle with a dash. A click still sets the opposite of the bound value; the host clears the mixed
+    /// state when it has one value again. Put it on a `Toggle`.
+    pub fn toggle_mixed(self, mixed: bool) -> Element {
+        self.map_primitive(|t: TogglePrim| TogglePrim { mixed, ..t })
+            .unwrap_or_else(|e| e)
+    }
+
     /// A slider whose value can also be typed, as in a game editor's inspector: a click that does not move
     /// opens a number field in its place (Enter or a click elsewhere keeps the value typed, Escape goes back
     /// to the value before); dragging still moves the knob. Put it on a `Slider`.

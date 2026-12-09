@@ -2,6 +2,12 @@
 
 Le plus récent en premier.
 
+## 0.24.0: Mixed toggle
+- `Toggle(...).toggle_mixed(true)`: a toggle that is neither on nor off, as for a selection whose items
+  differ. The knob sits in the middle of the track with a dash, in the classic look and in Abstract Waves.
+  A click still sets the opposite of the bound value; the host clears the mixed state when the items agree.
+- C: `veka_toggle_mixed(element, mixed)`.
+
 ## Design Lab: fields, tabs, color picker, scroll bar and sheets
 - The Design Lab (`design_lab`) also tests the components of set 3 one by one: text field, secure field,
   text editor, tab view, color picker, scroll bar and sheet, each with what to check. The options now sit at
