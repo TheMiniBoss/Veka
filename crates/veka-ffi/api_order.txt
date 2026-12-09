@@ -374,3 +374,4 @@ veka_host_window_render
 veka_split_view_fractions
 veka_table_on_column_resize
 veka_plugin_call_text
+veka_drag_gesture_buttons

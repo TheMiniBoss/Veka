@@ -2,19 +2,33 @@
 
 Le plus récent en premier.
 
-## 0.22.0: Fields, tabs, scroll bars and sheets made of Abstract Waves (components, set 3)
+## 0.23.0: Fields, tabs, scroll bars and sheets made of Abstract Waves (components, set 3)
 - `TextField`, `SecureField` and `TextEditor`: a flat, rounded well at rest (a hairline, no hard border).
   With the focus, the field turns into a thin pane of calm matter over its color, with a ring of the
   spectrum around it.
 - The focus ring of every control is a ring of the spectrum in Abstract Waves.
 - `TabView`: the tabs are a segmented capsule centered over the content; the selection slides and turns
   into matter as it moves. The classic look keeps its underlined tabs.
-- `ColorPicker`: round swatches and presets; its panel is a popover of matter that grows out of the picker.
-- Scroll bars: a thin flat capsule; the dragged thumb turns into matter.
+- `ColorPicker`: a round swatch and round presets; its panel is a popover of matter that grows out of the picker.
+- Scroll bars: a thin flat capsule; the dragged thumb turns into matter tinted by the spectrum.
 - `.sheet`: a surface of matter over the window's color that grows out of the button that presented it (or
   zooms in when it was put on a whole window) while the window dims, and shrinks back when it closes.
 - `ByControlStyle` (internal): a view made of other views with one look per `ControlStyle`.
+- A popover keeps 8 points from the window's edges, so its border and shadow are never cut (both looks).
 - Tests: fields, tabs, scroll thumb and sheet morph in Abstract Waves, both looks rendered.
+
+## Design Lab: menus, popovers and tooltips
+- The Design Lab (`design_lab`) also tests the controls of set 2 one by one: the menu picker's morph, a
+  `Menu` with a divider and a submenu, a context menu on a card, a popover and a tooltip, each with what to
+  check (the morph out of the control and back, closing with Escape or a click beside).
+
+## 0.22.0: Drags with the right or the middle button
+- `DragGesture::buttons([…])`: a drag with the right or the middle mouse button (a camera panned in a
+  viewport); `DragValue::button` tells the button that started it. The view keeps the pointer until the
+  release, with the moves, the velocity and the release as a left drag. A right click that does not move still
+  opens the menu of `.context_menu_on_release`; a right drag does not.
+- C: `veka_drag_gesture_buttons(element, minimum_distance, buttons, changed, ended, priority, user)` with
+  `VEKA_BUTTON_*` bits, and `VekaDragValue.button`.
 
 ## 0.21.0: The morph of Abstract Waves: menus and popovers grow out of their control (components, set 2)
 - A control and what it presents share **one surface of matter**: when a menu opens, the surface leaves the
@@ -29,6 +43,7 @@ Le plus récent en premier.
 - `LayoutCx::request_tick`: a primitive starts an animation from a change seen at layout.
 - Tests: the menu button's morph (open at once, the surface between the button and the menu, back into the
   button), a popover growing out of its view, the classic menu under its button.
+
 ## Design Lab for the controls
 - Example `design_lab`: the controls of Veka one at a time (button, prominent and plain buttons, toggle,
   slider, stepper, segmented and menu pickers), in Abstract Waves, classic or both side by side, on a dark,

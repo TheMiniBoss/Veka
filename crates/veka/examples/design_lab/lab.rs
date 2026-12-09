@@ -74,10 +74,47 @@ pub const SPECIMENS: &[Specimen] = &[
     },
     Specimen {
         name: "Menu picker",
-        about: "A button of matter that opens a menu (its morph comes in set 2).",
+        about: "A button of matter whose menu morphs out of it.",
         checks: &[
             "The button looks like a Button.",
-            "Click: the menu opens, the choice is applied.",
+            "Click: the capsule grows into the menu with a spring, its rows fade in once it is mostly there.",
+            "Choose: the menu shrinks back into the button, the choice is applied.",
+            "Escape or a click beside it closes it the same way.",
+        ],
+    },
+    Specimen {
+        name: "Menu",
+        about: "A button that opens a menu of actions, morphing out of the button.",
+        checks: &[
+            "Click: the menu leaves the button with its exact capsule shape and grows into place.",
+            "A row runs its action and the menu shrinks back into the button.",
+            "The divider and the submenu show inside the matter.",
+        ],
+    },
+    Specimen {
+        name: "Context menu",
+        about: "A right click on the card opens a menu that morphs from the pointer.",
+        checks: &[
+            "Right click on the card: the menu grows from the point clicked.",
+            "Right click elsewhere on the card: it opens again from the new point.",
+            "A row runs its action and the menu closes.",
+        ],
+    },
+    Specimen {
+        name: "Popover",
+        about: "A bubble of matter that morphs out of its button.",
+        checks: &[
+            "Click the button: the popover grows out of it with a spring.",
+            "Its content stays readable on every background.",
+            "Click beside it or press Escape: it shrinks back into the button.",
+        ],
+    },
+    Specimen {
+        name: "Tooltip",
+        about: "Hover the button: its help shows as a small surface of matter.",
+        checks: &[
+            "Hover and wait: the tooltip appears near the pointer.",
+            "Its text is readable; it fades out when the pointer leaves.",
         ],
     },
 ];
@@ -125,6 +162,8 @@ struct Values {
     segment: State<String>,
     size: State<String>,
     presses: State<i64>,
+    last: State<String>,
+    popover: State<bool>,
 }
 
 fn leading(e: Element) -> Element {
@@ -146,12 +185,53 @@ fn specimen(index: usize, v: Values) -> Element {
             v.segment,
             ["Day", "Week", "Month", "Year"].map(|s| (s.to_string(), s)),
         ),
-        _ => Picker(
+        7 => Picker(
             "Size",
             v.size,
             ["Small", "Medium", "Large"].map(|s| (s.to_string(), s)),
         )
         .picker_style(PickerStyle::Menu),
+        8 => Menu(
+            "Actions",
+            vec![
+                Button("Duplicate", move || v.last.set("Duplicate".into())),
+                Button("Rename", move || v.last.set("Rename".into())),
+                Divider(),
+                Menu(
+                    "Share",
+                    vec![
+                        Button("Mail", move || v.last.set("Share / Mail".into())),
+                        Button("Messages", move || v.last.set("Share / Messages".into())),
+                    ],
+                ),
+                Divider(),
+                Button("Delete", move || v.last.set("Delete".into())),
+            ],
+        ),
+        9 => Text("Right click here")
+            .font(Font::Footnote)
+            .frame(240, 110)
+            .background_shape(
+                Color::Gray.opacity(0.18),
+                Shape::RoundedRectangle(CornerRadii::all(14.0)),
+            )
+            .context_menu(vec![
+                Button("Copy", move || v.last.set("Copy".into())),
+                Button("Paste", move || v.last.set("Paste".into())),
+                Divider(),
+                Button("Get info", move || v.last.set("Get info".into())),
+            ]),
+        10 => Button("Show details", move || v.popover.toggle()).popover(
+            v.popover,
+            VStack![alignment: Alignment::Leading, spacing: 6;
+                Text("Details").font(Font::Headline),
+                Text("A popover made of matter.").font(Font::Footnote),
+                Button("Close", move || v.popover.set(false)),
+            ]
+            .padding(14)
+            .frame_width(220),
+        ),
+        _ => Button("Hover me", press).help("A tooltip made of matter"),
     }
 }
 
@@ -163,7 +243,10 @@ fn readout(index: usize, v: Values) -> String {
         4 => format!("Value: {:.0}", v.level.get()),
         5 => format!("Copies: {}", v.count.get()),
         6 => format!("Selection: {}", v.segment.get()),
-        _ => format!("Size: {}", v.size.get()),
+        7 => format!("Size: {}", v.size.get()),
+        8 | 9 => format!("Last action: {}", v.last.get()),
+        10 => format!("Popover shown: {}", v.popover.get()),
+        _ => format!("Pressed {} times", v.presses.get()),
     }
 }
 
@@ -348,6 +431,8 @@ pub fn lab_with(start: Lab) -> impl View {
         segment: State::new(String::from("Week")),
         size: State::new(String::from("Medium")),
         presses: State::new(0),
+        last: State::new(String::from("none")),
+        popover: State::new(false),
     };
     HStack![spacing: 0;
         sidebar(lab).frame_width(220),

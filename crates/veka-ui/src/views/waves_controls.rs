@@ -507,9 +507,9 @@ pub(crate) fn field(cx: &mut PaintCx<'_>, rect: Rect, focused: bool, themed: Opt
         cx.list().fill(shape, rect, bg);
         let w = control_matter(&env)
             .chroma(Chroma::Monochrome)
-            .intensity(0.3)
+            .intensity(0.45)
             .magnification(0.0)
-            .highlight(0.35)
+            .highlight(0.45)
             .interactive(false);
         paint_matter(cx, shape, rect, &w);
     } else {
@@ -540,14 +540,11 @@ pub(crate) fn scroll_thumb(cx: &mut PaintCx<'_>, thumb: Rect, color: Color, grab
         cx.list().push(DrawCommand::PushLayer { opacity: alpha });
     }
     if grabbed {
+        // The spectrum under the matter: a held thumb reads on a dark window too.
         let env = cx.env().clone();
-        knob(
-            cx,
-            grown(thumb, 1.0),
-            color,
-            1.0,
-            &knob_matter(&env).magnification(0.3),
-        );
+        let r = grown(thumb, 1.5);
+        knob(cx, r, color, 1.0, &knob_matter(&env).magnification(0.3));
+        cx.list().fill(Shape::Capsule, r, spectrum_fill(&env, 0.55));
     } else {
         cx.list().fill(Shape::Capsule, thumb, color);
     }

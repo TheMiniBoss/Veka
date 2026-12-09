@@ -75,6 +75,8 @@ pub struct DragValue {
     pub modifiers: Modifiers,
     /// Seconds since the press.
     pub time: f64,
+    /// The mouse button that started the drag.
+    pub button: crate::PointerButton,
 }
 
 /// A click with its place, given to `SpatialTapGesture`.
@@ -132,6 +134,7 @@ pub struct ScrollWheelValue {
 #[derive(Clone)]
 pub struct DragGesture {
     minimum_distance: f32,
+    buttons: Vec<crate::PointerButton>,
     on_changed: Option<Callback<DragValue>>,
     on_ended: Option<Callback<DragValue>>,
 }
@@ -147,6 +150,7 @@ impl DragGesture {
     pub fn new() -> Self {
         Self {
             minimum_distance: 10.0,
+            buttons: vec![crate::PointerButton::Primary],
             on_changed: None,
             on_ended: None,
         }
@@ -155,6 +159,14 @@ impl DragGesture {
     /// How far the pointer must move before the drag starts; 0: at the press.
     pub fn minimum_distance(mut self, d: f32) -> Self {
         self.minimum_distance = d.max(0.0);
+        self
+    }
+
+    /// The mouse buttons that drag (the left one by default): `[Secondary, Middle]` for a camera panned
+    /// with the right or the middle button. A right click that does not move still opens the context menu
+    /// of `.context_menu_on_release`; a right drag does not.
+    pub fn buttons(mut self, buttons: impl IntoIterator<Item = crate::PointerButton>) -> Self {
+        self.buttons = buttons.into_iter().collect();
         self
     }
 
@@ -325,7 +337,13 @@ fn distance(a: Point, b: Point) -> f32 {
     ((a.x - b.x).powi(2) + (a.y - b.y).powi(2)).sqrt()
 }
 
-fn drag_value(st: &GestureState, location: Point, now: f64, modifiers: Modifiers) -> DragValue {
+fn drag_value(
+    st: &GestureState,
+    location: Point,
+    now: f64,
+    modifiers: Modifiers,
+    button: crate::PointerButton,
+) -> DragValue {
     let (start, t0) = st.down.unwrap_or((location, now));
     // Velocity over the last 0.1 s.
     let velocity = st
@@ -350,6 +368,7 @@ fn drag_value(st: &GestureState, location: Point, now: f64, modifiers: Modifiers
         predicted_end_translation: Vector::new(translation.x + ahead.x, translation.y + ahead.y),
         modifiers,
         time: now - t0,
+        button,
     }
 }
 
@@ -416,6 +435,7 @@ impl Primitive for GesturePrim {
     fn takes_button(&self, button: crate::PointerButton) -> bool {
         match &self.gesture {
             Gesture::SpatialTap(g) => g.buttons.contains(&button),
+            Gesture::Drag(g) => g.buttons.contains(&button),
             _ => button == crate::PointerButton::Primary,
         }
     }
@@ -470,7 +490,7 @@ impl Primitive for GesturePrim {
                     r.claim = true;
                 }
                 if st.dragging {
-                    let v = drag_value(st, p, now, modifiers);
+                    let v = drag_value(st, p, now, modifiers, button);
                     r.action = if up {
                         both(call(&g.on_changed, v), call(&g.on_ended, v))
                     } else {

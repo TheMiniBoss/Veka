@@ -3544,3 +3544,87 @@ mod tailles_de_colonnes_en_c {
         }
     }
 }
+
+/// A drag with the right or the middle button in C (a camera panned in a viewport), and the context menu of
+/// a right click that does not move.
+mod glisser_boutons_en_c {
+    use super::*;
+    use crate::gestures::{
+        VEKA_BUTTON_MIDDLE, VEKA_BUTTON_SECONDARY, VekaDragValue, VekaGesturePriority,
+        veka_drag_gesture_buttons,
+    };
+    use std::cell::RefCell;
+    use veka_ui::Point;
+
+    thread_local! {
+        static LOG: RefCell<Vec<(bool, VekaDragValue)>> = const { RefCell::new(Vec::new()) };
+    }
+
+    unsafe extern "C" fn bouge(_cx: *mut VekaContext, v: *const VekaDragValue, _u: *mut c_void) {
+        LOG.with(|l| l.borrow_mut().push((false, unsafe { *v })));
+    }
+
+    unsafe extern "C" fn lache(_cx: *mut VekaContext, v: *const VekaDragValue, _u: *mut c_void) {
+        LOG.with(|l| l.borrow_mut().push((true, unsafe { *v })));
+    }
+
+    #[test]
+    fn glisser_boutons_en_c() {
+        unsafe {
+            let e = veka_drag_gesture_buttons(
+                veka_frame(veka_rectangle(), 200.0, 100.0),
+                0.0,
+                VEKA_BUTTON_SECONDARY | VEKA_BUTTON_MIDDLE,
+                Some(bouge),
+                Some(lache),
+                VekaGesturePriority::Normal,
+                std::ptr::null_mut(),
+            );
+            let mut s = Surface::new(take(e).unwrap());
+            s.resize(Size::new(300.0, 200.0), 1.0);
+            s.frame();
+            let ev = |s: &mut Surface, e: InputEvent| {
+                s.handle(e);
+                s.frame();
+            };
+            let p = s.rects_of("gesture")[0].center();
+            for b in [
+                PointerButton::Primary,
+                PointerButton::Secondary,
+                PointerButton::Middle,
+            ] {
+                ev(&mut s, InputEvent::PointerMoved { position: p });
+                ev(
+                    &mut s,
+                    InputEvent::PointerDown {
+                        position: p,
+                        button: b,
+                    },
+                );
+                for k in 1..=3 {
+                    let q = Point::new(p.x + 10.0 * k as f32, p.y);
+                    ev(&mut s, InputEvent::PointerMoved { position: q });
+                }
+                let q = Point::new(p.x + 30.0, p.y);
+                ev(
+                    &mut s,
+                    InputEvent::PointerUp {
+                        position: q,
+                        button: b,
+                    },
+                );
+            }
+            let log = LOG.with(|l| l.borrow().clone());
+            // The left button: nothing; the right and the middle ones: moves, then a release.
+            let ends: Vec<&VekaDragValue> = log.iter().filter(|(end, _)| *end).map(|(_, v)| v).collect();
+            assert_eq!(ends.len(), 2, "{log:?}");
+            assert_eq!(ends[0].button, VEKA_BUTTON_SECONDARY);
+            assert_eq!(ends[1].button, VEKA_BUTTON_MIDDLE);
+            assert!(
+                ends.iter().all(|v| (v.translation_x - 30.0).abs() < 0.5),
+                "{ends:?}"
+            );
+            assert!(log.iter().filter(|(end, _)| !*end).count() >= 6, "{log:?}");
+        }
+    }
+}

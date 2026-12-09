@@ -28,6 +28,8 @@ use crate::views::controls::hide;
 /// Le retrait de la feuille par rapport aux bords de la fenêtre.
 const SHEET_MARGIN: f32 = 40.0;
 /// L'écart entre une vue et son popover.
+/// The margin a popover keeps from the window's edges.
+const POPOVER_EDGE: f32 = 8.0;
 const POPOVER_GAP: f32 = 6.0;
 /// Les marges du contenu d'un popover.
 const POPOVER_PADDING: f32 = 12.0;
@@ -109,6 +111,21 @@ impl Primitive for PresentPrim {
             return;
         }
         let win = cx.window_rect();
+        // A popover keeps a small margin from the window's edges (its border and shadow stay whole), when
+        // the window is large enough.
+        let room = |w: f32| {
+            if w > 2.0 * POPOVER_EDGE + 40.0 {
+                POPOVER_EDGE
+            } else {
+                0.0
+            }
+        };
+        let inner = win.inset(veka_foundation::Insets::new(
+            room(win.height()),
+            room(win.width()),
+            room(win.height()),
+            room(win.width()),
+        ));
         match self.kind {
             Presentation::Sheet => {
                 cx.measure(layer, Proposal::exact(win.size));
@@ -119,17 +136,18 @@ impl Primitive for PresentPrim {
                 let s = cx.measure(layer, Proposal::new(None, None));
                 // Below the anchor; above when it does not fit below and there is more room above; then
                 // moved (over the anchor if need be) so that it stays in the window, cut only if taller.
-                let s = Size::new(s.width, s.height.min(win.height()));
+                let s = Size::new(s.width, s.height.min(inner.height()));
                 let below = rect.max_y() + POPOVER_GAP;
                 let above = rect.y() - POPOVER_GAP - s.height;
-                let y = if below + s.height <= win.max_y() || win.max_y() - rect.max_y() >= rect.y() - win.y()
+                let y = if below + s.height <= inner.max_y()
+                    || inner.max_y() - rect.max_y() >= rect.y() - inner.y()
                 {
                     below
                 } else {
                     above
                 };
-                let y = y.min(win.max_y() - s.height).max(win.y());
-                let x = rect.x().min(win.max_x() - s.width).max(win.x());
+                let y = y.min(inner.max_y() - s.height).max(inner.y());
+                let x = rect.x().min(inner.max_x() - s.width).max(inner.x());
                 let r = Rect::new(x, y, s.width, s.height);
                 cx.measure(layer, Proposal::exact(r.size));
                 cx.place(layer, r);

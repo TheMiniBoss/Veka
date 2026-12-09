@@ -376,7 +376,7 @@ impl View for ColorPickerView {
             let color = (selection.get)();
             // Abstract Waves: round swatches, as its capsules.
             let swatch = super::waves_controls::by_control_style(
-                checkered(color, 30.0, 18.0, 9.0, opacity),
+                checkered(color, 22.0, 22.0, 11.0, opacity),
                 checkered(color, 30.0, 18.0, 5.0, opacity),
             );
             let header = if inline {
