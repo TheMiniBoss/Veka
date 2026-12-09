@@ -2,6 +2,10 @@
 
 Le plus récent en premier.
 
+## Website PRs never raise the version
+- The `Version` check refuses a PR that raises the version while it only changes the website or the docs
+  (`site/`, `Docs/`, `README.md`), so merging such a PR never publishes a Release.
+
 ## Website: Abstract Waves controls, search, and reading
 - The website now paints the home-page action buttons and the theme switch with live Veka controls on WebGPU.
 - The downloads page filters installers by platform, shows published dates and checksums, and handles unavailable releases and API errors.
