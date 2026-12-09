@@ -460,7 +460,7 @@ fn focus_easing(cx: &mut PaintCx<'_>) -> ChromaFocus {
     ChromaFocus { from, to, since }
 }
 
-fn no_transparency(env: &Environment) -> bool {
+pub(crate) fn no_transparency(env: &Environment) -> bool {
     env.reduce_transparency || env.backdrop_quality == BackdropQuality::Off
 }
 
@@ -657,6 +657,47 @@ impl Primitive for MaterialGroup {
             material,
         }))
     }
+}
+
+/// Draws one surface of Abstract Waves matter for a control (a button, a toggle's track or knob…),
+/// without children.
+///
+/// Without transparency the surface is a flat tone: the control fill, or the spectrum's middle color when
+/// the surface is always colored.
+pub(crate) fn paint_matter(cx: &mut PaintCx<'_>, shape: Shape, rect: Rect, waves: &AbstractWaves) {
+    let alpha = waves.opacity.clamp(0.0, 1.0);
+    if alpha <= 0.0 || rect.width() <= 0.0 || rect.height() <= 0.0 {
+        return;
+    }
+    let env = cx.env().clone();
+    if no_transparency(&env) {
+        let colored = match waves.chroma {
+            Chroma::Always => 1.0,
+            Chroma::Monochrome | Chroma::Focus => 0.0,
+        };
+        let mut neutral = env.color(&Paint::from(Token::Fill));
+        if neutral.a == 0.0 {
+            neutral = Color::Gray.with_alpha(0.2);
+        }
+        let tone = neutral.mix(waves.resolve_spectrum(&env)[1], colored * 0.85);
+        cx.list().fill(shape, rect, tone.with_alpha(tone.a * alpha));
+        return;
+    }
+    let material = Material::AbstractWaves(AbstractWaves {
+        shape: Some(shape),
+        ..waves.clone()
+    });
+    let effect = material.effect(&env, None);
+    push_with_opacity(
+        cx,
+        alpha,
+        DrawCommand::Backdrop {
+            shape,
+            rect,
+            effect: BackdropEffect::Material(Box::new(effect)),
+        },
+    );
+    cx.list().waves.animated |= material.animates(&env);
 }
 
 impl Element {

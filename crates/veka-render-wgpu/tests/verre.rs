@@ -25,7 +25,9 @@ fn verre_hors_ecran() {
         height: 1120,
         scale,
     };
+    // The classic controls: only the glass of the example reads the background.
     let mut surface = Surface::new(component(verre::vue));
+    surface.set_control_style(veka::ui::ControlStyle::Classic);
     surface.resize(Size::new(900.0, 560.0), scale);
     let list = surface.frame().clone();
     let (img, stats) = render_to_rgba_with_stats(&gpu, &list, frame);

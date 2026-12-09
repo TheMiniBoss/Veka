@@ -46,7 +46,7 @@ pub use clipboard::{
     set_clipboard_text, write_clipboard,
 };
 pub use element::{Action, Element, Key, View, component, component_tagged, component_with_data};
-pub use env::{BackdropQuality, DynamicTypeSize, Environment, Font, ThemeRef};
+pub use env::{BackdropQuality, ControlStyle, DynamicTypeSize, Environment, Font, ThemeRef};
 pub use fonts::{merge_font, register_font, register_font_file};
 pub use layout::{Alignment, Axis, Flex};
 pub use primitive::{
@@ -81,10 +81,10 @@ pub mod prelude {
     };
     pub use crate::{
         Alignment, AngularGradient, Axis, BackdropQuality, BlendMode, Color, ColorScheme, ColorSpace,
-        CornerRadii, Element, EllipticalGradient, Environment, FillRule, Flex, Font, Gradient, Hierarchy,
-        ImageData, Ink, Insets, Key, LineCap, LineJoin, LinearGradient, MeshGradient, Paint, Path, Point,
-        RadialGradient, Rect, Shape, Size, State, Stop, StrokeStyle, Surface, Theme, Token, UnitPoint, View,
-        Weight, WindowAction, WindowControl, WindowInfo, component,
+        ControlStyle, CornerRadii, Element, EllipticalGradient, Environment, FillRule, Flex, Font, Gradient,
+        Hierarchy, ImageData, Ink, Insets, Key, LineCap, LineJoin, LinearGradient, MeshGradient, Paint, Path,
+        Point, RadialGradient, Rect, Shape, Size, State, Stop, StrokeStyle, Surface, Theme, Token, UnitPoint,
+        View, Weight, WindowAction, WindowControl, WindowInfo, component,
     };
     pub use crate::{Animation, Curve, Edge, Keyframe, Timeline, TimelineState, Transition, with_animation};
     pub use crate::{

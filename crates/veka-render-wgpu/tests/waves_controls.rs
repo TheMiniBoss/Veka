@@ -1,0 +1,207 @@
+//! The controls in Abstract Waves (`ControlStyle::AbstractWaves`, the default) and in the classic look.
+//!
+//! `VEKA_DUMP_DIR=dir` writes the pictures (`dir/*.rgba`, 760 × 420).
+//!
+//! Without a GPU (nor a software one such as lavapipe or WARP), the tests stop without failing.
+
+use veka::prelude::*;
+use veka::ui::{InputEvent, PointerButton};
+use veka_graphics::{BackdropEffect, DrawCommand, DrawList};
+use veka_render_wgpu::{FrameInfo, Gpu, render_to_rgba};
+
+const W: u32 = 760;
+const H: u32 = 420;
+
+fn gpu() -> Option<Gpu> {
+    match Gpu::headless() {
+        Ok(g) => Some(g),
+        Err(e) => {
+            eprintln!("no GPU, test skipped: {e:?}");
+            None
+        }
+    }
+}
+
+/// Every control of the first set, over a background with colors and text the matter can bend.
+fn gallery() -> impl View {
+    let on = State::new(true);
+    let off = State::new(false);
+    let value = State::new(0.6f64);
+    let count = State::new(2i64);
+    let shape = State::new(1i64);
+    let color = State::new("Blue".to_string());
+    ZStack![
+        HStack![spacing: 0;
+            Rectangle().fill(Color::hex(0xff3276)).frame_width(120),
+            Rectangle().fill(Color::hex(0x12b4ff)).frame_width(120),
+            Rectangle().fill(Color::hex(0x00f0d0)).frame_width(120),
+            Spacer(),
+        ],
+        VStack![spacing: 14;
+            HStack![spacing: 12;
+                Button("Cancel", || {}),
+                Button("Save", || {}).button_style(ButtonStyle::Prominent),
+                Button("More", || {}).button_style(ButtonStyle::Plain),
+            ],
+            Toggle("Show the shapes", on),
+            Toggle("Snap to grid", off),
+            HStack![spacing: 12; Text("Size"), Slider(value, 0.0..=1.0)],
+            Stepper(format!("Count: {}", count.get()), count, 1..=4),
+            Picker("Shape", shape, [(0, "Circle"), (1, "Square"), (2, "Capsule")]),
+            Picker("Color", color, ["Blue", "Green"].map(|c| (c.to_string(), c)))
+                .picker_style(PickerStyle::Menu),
+        ]
+        .padding(24)
+        .frame_width(460),
+    ]
+}
+
+fn surface(style: ControlStyle, scheme: ColorScheme) -> Surface {
+    let mut s = Surface::new(component(gallery));
+    s.set_system_appearance(scheme, None);
+    s.set_control_style(style);
+    s.resize(Size::new(W as f32, H as f32), 1.0);
+    s.frame();
+    s
+}
+
+fn materials(list: &DrawList) -> usize {
+    list.commands
+        .iter()
+        .filter(|c| {
+            matches!(
+                c,
+                DrawCommand::Backdrop {
+                    effect: BackdropEffect::Material(_),
+                    ..
+                }
+            )
+        })
+        .count()
+}
+
+fn render(gpu: &Gpu, s: &mut Surface, name: &str) -> Vec<u8> {
+    let list = s.frame().clone();
+    let img = render_to_rgba(
+        gpu,
+        &list,
+        FrameInfo {
+            width: W,
+            height: H,
+            scale: 1.0,
+        },
+    );
+    if let Ok(dir) = std::env::var("VEKA_DUMP_DIR") {
+        std::fs::write(format!("{dir}/{name}.rgba"), &img).expect("write");
+    }
+    img
+}
+
+fn press(s: &mut Surface, p: Point) {
+    s.handle(InputEvent::PointerMoved { position: p });
+    s.handle(InputEvent::PointerDown {
+        position: p,
+        button: PointerButton::Primary,
+    });
+}
+
+#[test]
+fn at_rest_only_the_buttons_are_matter() {
+    let mut s = surface(ControlStyle::AbstractWaves, ColorScheme::Dark);
+    // Cancel, Save, and the picker's menu button: the plain button has no background; toggles,
+    // slider, stepper and segmented picker are flat until touched.
+    assert_eq!(materials(s.draw_list()), 3);
+    let classic = surface(ControlStyle::Classic, ColorScheme::Dark);
+    assert_eq!(materials(classic.draw_list()), 0);
+    // Reduced transparency: flat tones only.
+    s.set_reduce_transparency(true);
+    let list = s.frame().clone();
+    assert_eq!(materials(&list), 0);
+}
+
+#[test]
+fn a_held_knob_turns_into_matter_then_back() {
+    let mut s = surface(ControlStyle::AbstractWaves, ColorScheme::Dark);
+    let slider = s.rects_of("Slider")[0];
+    let knob = Point::new(
+        slider.x() + 10.0 + (slider.width() - 20.0) * 0.6,
+        slider.center().y,
+    );
+    press(&mut s, knob);
+    for i in 1..=30 {
+        s.frame_at(veka::foundation::Instant::from_nanos(i * 16_000_000));
+    }
+    assert_eq!(
+        materials(s.draw_list()),
+        4,
+        "the knob is a lens of matter while held"
+    );
+    s.handle(InputEvent::PointerUp {
+        position: knob,
+        button: PointerButton::Primary,
+    });
+    for i in 31..=90 {
+        s.frame_at(veka::foundation::Instant::from_nanos(i * 16_000_000));
+    }
+    assert_eq!(materials(s.draw_list()), 3, "released, it is a knob again");
+}
+
+#[test]
+fn the_controls_render_in_both_looks() {
+    let Some(gpu) = gpu() else { return };
+    for (style, scheme, name) in [
+        (ControlStyle::AbstractWaves, ColorScheme::Dark, "waves-dark"),
+        (ControlStyle::AbstractWaves, ColorScheme::Light, "waves-light"),
+        (ControlStyle::Classic, ColorScheme::Light, "classic-light"),
+    ] {
+        let mut s = surface(style, scheme);
+        let img = render(&gpu, &mut s, name);
+        assert_eq!(img.len(), (W * H * 4) as usize);
+        // The prominent button is colored: blue dominates somewhere inside it.
+        let save = s.rects_of("Button")[1];
+        let mut blue = 0;
+        for y in (save.y() as u32 + 4)..(save.max_y() as u32 - 4) {
+            for x in (save.x() as u32 + 6)..(save.max_x() as u32 - 6) {
+                let i = ((y * W + x) * 4) as usize;
+                if img[i + 2] as i32 > img[i] as i32 + 40 {
+                    blue += 1;
+                }
+            }
+        }
+        assert!(blue > 20, "{name}: {blue}");
+    }
+    // Held: the slider's knob as matter, for the picture.
+    let mut s = surface(ControlStyle::AbstractWaves, ColorScheme::Dark);
+    let slider = s.rects_of("Slider")[0];
+    press(
+        &mut s,
+        Point::new(
+            slider.x() + 10.0 + (slider.width() - 20.0) * 0.6,
+            slider.center().y,
+        ),
+    );
+    for i in 1..=30 {
+        s.frame_at(veka::foundation::Instant::from_nanos(i * 16_000_000));
+    }
+    render(&gpu, &mut s, "waves-dark-held");
+    // A segment pressed (« Capsule »), light: it turns into matter before the selection comes.
+    let mut s = surface(ControlStyle::AbstractWaves, ColorScheme::Light);
+    let picker = s.rects_of("Picker")[0];
+    press(&mut s, Point::new(picker.max_x() - 30.0, picker.center().y));
+    assert_eq!(materials(s.frame()), 4, "the pressed segment is matter");
+    render(&gpu, &mut s, "waves-light-segment");
+    // Light, the slider's knob held: it stays visible.
+    let mut s = surface(ControlStyle::AbstractWaves, ColorScheme::Light);
+    let slider = s.rects_of("Slider")[0];
+    press(
+        &mut s,
+        Point::new(
+            slider.x() + 10.0 + (slider.width() - 20.0) * 0.6,
+            slider.center().y,
+        ),
+    );
+    for i in 1..=30 {
+        s.frame_at(veka::foundation::Instant::from_nanos(i * 16_000_000));
+    }
+    render(&gpu, &mut s, "waves-light-held");
+}

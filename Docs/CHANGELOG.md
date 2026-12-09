@@ -2,6 +2,23 @@
 
 Le plus récent en premier.
 
+## 0.20.0: Controls made of Abstract Waves (components, set 1)
+- Controls are drawn with **Abstract Waves** by default, Veka's own look. The look they had before stays
+  available, unchanged, as a backup: `ControlStyle::Classic`, for a whole app (`App::control_style`,
+  `Surface::set_control_style`) or a part of it (`.control_style(…)`, `.controlStyle(.classic)` in `.vk`).
+- `Button`: a capsule of matter over a light neutral base; pressed, it swells with a spring and the press
+  dents the matter and sends a pulse through it. `.button_style(ButtonStyle::Prominent)` (`.buttonStyle(.prominent)`)
+  for the main action of a screen: the logo's gradient (or the app's tint) under the matter, a white label;
+  `ButtonStyle::Plain`: the label alone, in the accent color (both looks).
+- `Toggle`, `Slider`, `Stepper` and segmented `Picker`, following the design guidelines (few surfaces of matter
+  at once, no permanent loop): flat at rest, with the spectrum's gradient where something is on or filled; the
+  part being touched turns into matter while held (the toggle's knob stretches, the slider's knob becomes a
+  swelling magnifying lens, the stepper's half lights up) or while it moves (the picker's selection, stretched
+  toward the chosen segment like a drop), then turns back. The `Picker` in menu style is a button of matter.
+- The matter of controls is calm (its field does not flow at rest) and follows « Reduce motion » and
+  « Reduce transparency » (flat tones). Themes that color controls by state keep working in the classic look.
+- Tests: `veka-render-wgpu/tests/waves_controls.rs` (both looks, light and dark, a held knob).
+
 ## 0.19.0: One-window docking and panels brought forward (docking)
 - `veka/dock`: `dock.Space(allowNativeWindows: false)` keeps every panel inside the space, for a host with one
   window (an SFML editor): a double click on a tab floats it inside the space, floating groups have no window

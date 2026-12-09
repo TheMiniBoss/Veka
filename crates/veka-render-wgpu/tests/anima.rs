@@ -31,7 +31,9 @@ fn anima_image_par_image() {
         }
     };
     let (w, h, scale) = (860u32, 720u32, 1.0);
+    // The classic controls: this test follows the animations of the example, frame by frame.
     let mut s = Surface::new(component(exemple::vue));
+    s.set_control_style(veka::ui::ControlStyle::Classic);
     s.resize(Size::new(w as f32, h as f32), scale);
     let t = |s: &mut Surface, secs: f64| s.frame_at(Instant::from_nanos((secs * 1e9) as u64)).clone();
     let rendu = |list: &veka::graphics::DrawList| {

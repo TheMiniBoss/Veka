@@ -33,7 +33,12 @@ fn theme() -> Theme {
 
 #[test]
 fn le_bouton_prend_la_couleur_de_son_etat() {
-    let mut s = Surface::new(VStack![Button("OK", || {})].padding(20).theme(theme()));
+    let mut s = Surface::new(
+        VStack![Button("OK", || {})]
+            .padding(20)
+            .theme(theme())
+            .control_style(ControlStyle::Classic),
+    );
     s.resize(Size::new(200.0, 100.0), 1.0);
     s.frame();
     assert!(!fills(&mut s).contains(&ROUGE));

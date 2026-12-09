@@ -157,6 +157,15 @@ fn no_work_at_rest() {
     let frame = h.render_rgba(2.0).expect("a picture");
     assert_eq!((frame.width, frame.height), (800, 600));
     assert_eq!(frame.pixels.len(), 800 * 600 * 4);
+    // The button is made of Abstract Waves matter: its press swells it and sends a pulse through the
+    // field, a few seconds of frames at most, then rest.
+    if h.needs_frame() {
+        h.event(up(button));
+        // Frames as a host draws them, 60 per second, until the field rests.
+        for i in 0..400 {
+            h.render_rgba(3.0 + i as f64 / 60.0);
+        }
+    }
     assert!(!h.needs_frame());
     // The picture is not empty: the panel's background is drawn.
     let panel = h.surface().rects_of("background")[0];

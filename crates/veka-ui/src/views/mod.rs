@@ -30,12 +30,13 @@ mod split;
 mod table;
 mod text;
 mod text_field;
+mod waves_controls;
 
 pub use anima::{
     AnimationEndPrim, AnimationPrim, MatchedGeometryPrim, OffsetPrim, OnAppearPrim, OnChangePrim,
     OnCloseRequestPrim, OpacityPrim, RotationPrim, ScaleEffectPrim, TransitionPrim, value_key,
 };
-pub use button::{ButtonPrim, ButtonState};
+pub use button::{ButtonPrim, ButtonState, ButtonStyle};
 pub use canvas::{Canvas, CanvasDraw, CanvasPrim, CanvasState, GraphicsContext};
 pub use chart::{Chart, ChartSeries, ChartView};
 pub use code::{CodeKind, CodeSyntax, code_color, highlight, highlight_colors};

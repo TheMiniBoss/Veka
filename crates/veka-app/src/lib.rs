@@ -87,6 +87,7 @@ pub struct App {
     refresher: Refresher,
     hot_reload: bool,
     backdrop_quality: BackdropQuality,
+    control_style: veka_ui::ControlStyle,
 }
 
 /// Re-evaluates the `.vk` views from any thread: background work (network, computation) changed what
@@ -131,6 +132,7 @@ impl Default for App {
             refresher: Refresher::default(),
             hot_reload: cfg!(debug_assertions),
             backdrop_quality: BackdropQuality::High,
+            control_style: veka_ui::ControlStyle::AbstractWaves,
         }
     }
 }
@@ -523,6 +525,13 @@ impl App {
         self
     }
 
+    /// How the controls of every window are drawn: Abstract Waves (the default) or
+    /// [`ControlStyle::Classic`](veka_ui::ControlStyle::Classic), the look Veka had before, unchanged.
+    pub fn control_style(mut self, style: veka_ui::ControlStyle) -> Self {
+        self.control_style = style;
+        self
+    }
+
     /// Ouvre les fenêtres avec la plateforme de l'OS et tourne jusqu'à la fermeture de la dernière.
     pub fn run(self) -> Result<(), AppError> {
         #[cfg(any(windows, target_os = "macos"))]
@@ -550,6 +559,7 @@ impl App {
             error: None,
             exit_after_first_frame,
             backdrop_quality: self.backdrop_quality,
+            control_style: self.control_style,
             programs: self.programs,
             launch_files: self.launch_files,
             refresher: self.refresher,
@@ -750,6 +760,7 @@ struct Host {
     error: Option<AppError>,
     exit_after_first_frame: bool,
     backdrop_quality: BackdropQuality,
+    control_style: veka_ui::ControlStyle,
     programs: Vec<Program>,
     launch_files: veka_system::LaunchFiles,
     refresher: Refresher,
@@ -875,6 +886,7 @@ impl Host {
         surface.set_reduce_motion(appearance.reduce_motion);
         surface.set_reduce_transparency(appearance.reduce_transparency);
         surface.set_backdrop_quality(self.backdrop_quality);
+        surface.set_control_style(self.control_style);
         let (width, height) = window.pixel_size();
         let frame = FrameInfo {
             width,

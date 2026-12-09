@@ -37,7 +37,12 @@ fn clair_et_sombre() {
 #[test]
 fn theme_et_jetons_de_controle() {
     let theme = Theme::new("Marque").color_all(Token::Tint, Color::Red);
-    let p = fills(Button("Ok", || {}).theme(theme), ColorScheme::Light);
+    let p = fills(
+        Button("Ok", || {})
+            .theme(theme)
+            .control_style(ControlStyle::Classic),
+        ColorScheme::Light,
+    );
     // Le bouton prend ButtonAccent → ThemeAccent → Tint, redéfini par le thème.
     assert!(p.contains(&Paint::Solid(Color::Red)), "{p:?}");
 }
