@@ -14,8 +14,10 @@
 //! The layout lives in a text state of the app ([`layout::DockLayout`]): the app saves it where it wants
 //! (`.onChange(of: layout) { … }`), and gives the starting layout by putting its text in the state. A
 //! double click on a tab puts its panel in its own window; a double click on that window's bar docks it
-//! back. The functions `dock.hidden`, `dock.floating`, `dock.show`, `dock.close`, `dock.float` and
-//! `dock.dock` read and change a layout's text.
+//! back. A tab dropped away from the sides and the middle of a zone floats inside the space; such a panel
+//! is moved by its bar, and docked by dropping its bar on a side or the middle of a zone. The functions
+//! `dock.hidden`, `dock.floating`, `dock.overlays`, `dock.show`, `dock.close`, `dock.float`, `dock.overlay`
+//! and `dock.dock` read and change a layout's text.
 
 pub mod layout;
 
@@ -26,8 +28,8 @@ use std::rc::Rc;
 use std::sync::atomic::{AtomicI64, Ordering};
 
 use veka_plugin::veka::{
-    VekaColor, VekaContext, VekaDragItem, VekaElement, VekaGesturePriority, VekaHierarchy, VekaParam,
-    VekaState,
+    VekaColor, VekaContext, VekaDragItem, VekaDragValue, VekaElement, VekaGesturePriority, VekaHierarchy,
+    VekaParam, VekaState,
 };
 use veka_plugin::{Binding, Element, Plugin, Value, ViewCall, veka};
 
@@ -54,9 +56,11 @@ fn text_arg(args: &[Value], i: usize, what: &str) -> Result<String, String> {
     }
 }
 
-/// `dock.hidden(layout)`, `dock.floating(layout)`: the ids of the closed or floating panels.
+/// `dock.hidden(layout)`, `dock.floating(layout)`, `dock.overlays(layout)`: the ids of the closed panels,
+/// of those in their own window, of those floating inside the space.
 /// `dock.show(layout, id)`, `dock.close(layout, id)`, `dock.dock(layout, id)`,
-/// `dock.float(layout, id, x, y, width, height)`: the layout's text, changed.
+/// `dock.float(layout, id, x, y, width, height)`, `dock.overlay(layout, id, x, y, width, height)`: the
+/// layout's text, changed.
 fn functions(plugin: &mut Plugin) -> Result<(), String> {
     let list = |ids: Vec<String>| Value::List(ids.into_iter().map(Value::Text).collect());
     plugin
@@ -68,6 +72,10 @@ fn functions(plugin: &mut Plugin) -> Result<(), String> {
         .function("floating", move |args| {
             let l = DockLayout::parse(&text_arg(args, 0, "floating(layout)")?);
             Ok(list(l.floating.into_iter().map(|(id, _)| id).collect()))
+        })?
+        .function("overlays", move |args| {
+            let l = DockLayout::parse(&text_arg(args, 0, "overlays(layout)")?);
+            Ok(list(l.overlays.into_iter().map(|(id, _)| id).collect()))
         })?;
     type Change = fn(&mut DockLayout, &str) -> bool;
     let changes: [(&str, Change); 3] = [
@@ -82,20 +90,28 @@ fn functions(plugin: &mut Plugin) -> Result<(), String> {
             Ok(Value::Text(l.to_text()))
         })?;
     }
-    plugin.function("float", |args| {
-        let mut l = DockLayout::parse(&text_arg(args, 0, "float(layout, id, x, y, width, height)")?);
-        let id = text_arg(args, 1, "float(layout, id, …)")?;
-        let n: Vec<f32> = args[2..]
-            .iter()
-            .filter_map(|v| v.as_number().map(|n| n as f32))
-            .collect();
-        let frame = match n[..] {
-            [x, y, w, h] => [x, y, w, h],
-            _ => [40.0, 40.0, 360.0, 260.0],
-        };
-        l.float(&id, frame);
-        Ok(Value::Text(l.to_text()))
-    })?;
+    for (name, inside) in [("float", false), ("overlay", true)] {
+        plugin.function(name, move |args| {
+            let mut l = DockLayout::parse(&text_arg(args, 0, "the layout")?);
+            let id = text_arg(args, 1, "the id of a panel")?;
+            let n: Vec<f32> = args
+                .get(2..)
+                .unwrap_or_default()
+                .iter()
+                .filter_map(|v| v.as_number().map(|n| n as f32))
+                .collect();
+            let frame = match n[..] {
+                [x, y, w, h] => [x, y, w, h],
+                _ => [40.0, 40.0, 360.0, 260.0],
+            };
+            if inside {
+                l.overlay(&id, frame);
+            } else {
+                l.float(&id, frame);
+            }
+            Ok(Value::Text(l.to_text()))
+        })?;
+    }
     Ok(())
 }
 
@@ -137,6 +153,14 @@ enum Target {
     Float(String, Path),
     /// The window of a floating panel: moved, closed, or docked back.
     Floating(String),
+    /// The whole space: drops, and its rectangle.
+    Space,
+    /// The bar of a panel floating inside the space: moved, docked back, or put in its own window.
+    Overlay(String),
+    /// The corner of a panel floating inside the space: resized.
+    Grip(String),
+    /// Puts the panel floating inside the space in its own window.
+    PopOut(String),
 }
 
 /// A space between two evaluations: what its callbacks need.
@@ -146,8 +170,14 @@ struct Runtime {
     targets: Vec<Target>,
     /// The rectangle of each zone of tabs in the window (x, y, width, height), from its geometry.
     sizes: HashMap<Path, [f32; 4]>,
-    /// The state that shows where a drag would drop (`"0.1:left"`), to draw it.
+    /// The rectangle of the space in the window.
+    space: [f32; 4],
+    /// The state that shows where a drag would drop (`"0.1:left"`, or `"float:x:y:w:h"`), to draw it.
     hover: *mut VekaState,
+    /// The state of a panel inside the space being moved: `"id move dx dy"`.
+    moving: *mut VekaState,
+    /// The frames of the panels floating inside the space, from the last build.
+    overlays: Vec<(String, [f32; 4])>,
 }
 
 thread_local! {
@@ -195,16 +225,82 @@ fn change(rt: &Runtime, f: impl FnOnce(&mut DockLayout) -> bool) {
     }
 }
 
-fn set_hover(rt: &Runtime, text: &str) {
+fn set_text(state: *mut VekaState, text: &str) {
     let api = veka();
-    // SAFETY: the state of the space, alive while the space is shown.
+    // SAFETY: a state of the space, alive while the space is shown.
     unsafe {
-        let now = (api.state_get_string)(std::ptr::null_mut(), rt.hover);
+        let now = (api.state_get_string)(std::ptr::null_mut(), state);
         let same = !now.is_null() && CStr::from_ptr(now).to_bytes() == text.as_bytes();
         if !same {
             let c = CString::new(text).unwrap_or_default();
-            (api.state_set_string)(std::ptr::null_mut(), rt.hover, c.as_ptr());
+            (api.state_set_string)(std::ptr::null_mut(), state, c.as_ptr());
         }
+    }
+}
+
+fn get_text(state: *mut VekaState) -> String {
+    // SAFETY: a state of the space, alive while the space is shown.
+    unsafe {
+        let p = (veka().state_get_string)(std::ptr::null_mut(), state);
+        if p.is_null() {
+            String::new()
+        } else {
+            CStr::from_ptr(p).to_string_lossy().into_owned()
+        }
+    }
+}
+
+fn set_hover(rt: &Runtime, text: &str) {
+    set_text(rt.hover, text);
+}
+
+/// Where a drop at the point `(x, y)` of the window puts a panel.
+enum Place {
+    /// On a side or in the tabs of a zone.
+    Dock(Path, Side),
+    /// Floating inside the space, at this frame (from the space's top left corner).
+    Inside([f32; 4]),
+}
+
+/// The size a panel gets when it starts floating inside the space.
+const OVERLAY_SIZE: (f32, f32) = (320.0, 240.0);
+
+/// Where a panel dropped at `(x, y)` (in the window) goes: the zone under the point decides (its sides, its
+/// middle), and elsewhere the panel floats there, its bar under the pointer.
+fn place_at(rt: &Runtime, x: f32, y: f32) -> Place {
+    let zone = rt
+        .sizes
+        .iter()
+        .find(|(_, [zx, zy, w, h])| x >= *zx && y >= *zy && x <= zx + w && y <= zy + h);
+    if let Some((path, [zx, zy, w, h])) = zone
+        && let Some(side) = Side::drop_at(x - zx, y - zy, *w, *h)
+    {
+        return Place::Dock(path.clone(), side);
+    }
+    let [sx, sy, sw, sh] = rt.space;
+    let (w, h) = (OVERLAY_SIZE.0.min(sw.max(1.0)), OVERLAY_SIZE.1.min(sh.max(1.0)));
+    Place::Inside(clamp_frame(rt, [x - sx - 40.0, y - sy - 12.0, w, h]))
+}
+
+/// Keeps a frame inside the space: at least its bar stays reachable.
+fn clamp_frame(rt: &Runtime, [x, y, w, h]: [f32; 4]) -> [f32; 4] {
+    let [_, _, sw, sh] = rt.space;
+    if sw <= 0.0 || sh <= 0.0 {
+        return [x.max(0.0), y.max(0.0), w, h];
+    }
+    let (w, h) = (w.clamp(120.0, sw.max(120.0)), h.clamp(80.0, sh.max(80.0)));
+    [
+        x.clamp(0.0, (sw - w).max(0.0)),
+        y.clamp(0.0, (sh - 24.0).max(0.0)),
+        w,
+        h,
+    ]
+}
+
+fn place_text(p: &Place) -> String {
+    match p {
+        Place::Dock(path, side) => format!("{}:{}", path_text(path), side.name()),
+        Place::Inside([x, y, w, h]) => format!("float:{x}:{y}:{w}:{h}"),
     }
 }
 
@@ -226,12 +322,6 @@ unsafe fn dragged(items: *const VekaDragItem, count: usize) -> Option<String> {
             String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(i.data, i.len) }).into_owned()
         })
     })
-}
-
-/// The side of the zone of a target that a point falls on.
-fn side_in(rt: &Runtime, path: &Path, x: f32, y: f32) -> Side {
-    let [_, _, w, h] = rt.sizes.get(path).copied().unwrap_or_default();
-    Side::at(x, y, w, h)
 }
 
 fn path_text(path: &Path) -> String {
@@ -262,11 +352,11 @@ unsafe extern "C" fn on_drop(
     };
     with_target(user, |rt, t| {
         set_hover(rt, "");
-        if let Target::Zone(path) = t
-            && rt.panels.iter().any(|p| p.id == id)
-        {
-            let side = side_in(rt, &path, x, y);
-            change(rt, |l| l.dock(&id, &path, side));
+        if matches!(t, Target::Space) && rt.panels.iter().any(|p| p.id == id) {
+            match place_at(rt, rt.space[0] + x, rt.space[1] + y) {
+                Place::Dock(path, side) => change(rt, |l| l.dock(&id, &path, side)),
+                Place::Inside(frame) => change(rt, |l| l.overlay(&id, frame)),
+            }
         }
     });
 }
@@ -284,11 +374,9 @@ unsafe extern "C" fn on_drop_moved(
         return;
     };
     with_target(user, |rt, t| {
-        if let Target::Zone(path) = t
-            && rt.panels.iter().any(|p| p.id == id)
-        {
-            let side = side_in(rt, &path, x, y);
-            set_hover(rt, &format!("{}:{}", path_text(&path), side.name()));
+        if matches!(t, Target::Space) && rt.panels.iter().any(|p| p.id == id) {
+            let place = place_at(rt, rt.space[0] + x, rt.space[1] + y);
+            set_hover(rt, &place_text(&place));
         }
     });
 }
@@ -307,10 +395,12 @@ unsafe extern "C" fn on_zone_size(
     height: f32,
     user: *mut c_void,
 ) {
-    with_target(user, |rt, t| {
-        if let Target::Zone(path) = t {
+    with_target(user, |rt, t| match t {
+        Target::Zone(path) => {
             rt.sizes.insert(path, [x, y, width, height]);
         }
+        Target::Space => rt.space = [x, y, width, height],
+        _ => {}
     });
 }
 
@@ -328,10 +418,93 @@ unsafe extern "C" fn on_tab_twice(_cx: *mut VekaContext, _x: f32, _y: f32, _coun
 /// A double click on the bar of a floating panel: back in the tabs of the first zone.
 unsafe extern "C" fn on_float_twice(_cx: *mut VekaContext, _x: f32, _y: f32, _count: u32, user: *mut c_void) {
     with_target(user, |rt, t| {
-        if let Target::Floating(id) = t {
+        if let Target::Floating(id) | Target::Overlay(id) = t {
             change(rt, |l| l.unfloat(&id));
         }
     });
+}
+
+/// The window button of a panel floating inside the space: it goes in its own window, where it is.
+unsafe extern "C" fn on_pop_out(_cx: *mut VekaContext, user: *mut c_void) {
+    with_target(user, |rt, t| {
+        if let Target::PopOut(id) = t
+            && let Some((_, [x, y, w, h])) = rt.overlays.iter().find(|(o, _)| *o == id).cloned()
+        {
+            let [sx, sy, _, _] = rt.space;
+            change(rt, |l| l.float(&id, [sx + x, sy + y, w, h]));
+        }
+    });
+}
+
+/// The bar of a panel inside the space is dragged: it follows the pointer, and shows where it would dock.
+unsafe extern "C" fn on_overlay_drag(_cx: *mut VekaContext, value: *const VekaDragValue, user: *mut c_void) {
+    // SAFETY: from Veka, for the time of the callback.
+    let Some(v) = (unsafe { value.as_ref() }) else {
+        return;
+    };
+    with_target(user, |rt, t| match t {
+        Target::Overlay(id) => {
+            set_text(
+                rt.moving,
+                &format!("{id} move {} {}", v.translation_x, v.translation_y),
+            );
+            let hover = match overlay_place(rt, &id, v) {
+                Some(Place::Dock(path, side)) => place_text(&Place::Dock(path, side)),
+                _ => String::new(),
+            };
+            set_hover(rt, &hover);
+        }
+        Target::Grip(id) => {
+            // The new size shows as an outline: the panel itself keeps its size until the release (the
+            // corner stays where the drag started).
+            if let Some((_, [x, y, w, h])) = rt.overlays.iter().find(|(o, _)| *o == id).cloned() {
+                let frame = clamp_frame(rt, [x, y, w + v.translation_x, h + v.translation_y]);
+                set_hover(rt, &place_text(&Place::Inside(frame)));
+            }
+        }
+        _ => {}
+    });
+}
+
+/// The bar of a panel inside the space is released: docked on the side or the middle of a zone under the
+/// pointer, else moved there. The corner: resized.
+unsafe extern "C" fn on_overlay_drop(_cx: *mut VekaContext, value: *const VekaDragValue, user: *mut c_void) {
+    // SAFETY: from Veka, for the time of the callback.
+    let Some(v) = (unsafe { value.as_ref() }) else {
+        return;
+    };
+    with_target(user, |rt, t| {
+        set_text(rt.moving, "");
+        set_hover(rt, "");
+        match t {
+            Target::Overlay(id) => match overlay_place(rt, &id, v) {
+                Some(Place::Dock(path, side)) => change(rt, |l| l.dock(&id, &path, side)),
+                Some(Place::Inside(frame)) => change(rt, |l| l.overlay(&id, frame)),
+                None => {}
+            },
+            Target::Grip(id) => {
+                if let Some((_, [x, y, w, h])) = rt.overlays.iter().find(|(o, _)| *o == id).cloned() {
+                    let frame = clamp_frame(rt, [x, y, w + v.translation_x, h + v.translation_y]);
+                    change(rt, |l| l.overlay(&id, frame));
+                }
+            }
+            _ => {}
+        }
+    });
+}
+
+/// Where the panel `id` floating inside the space goes when its bar is released with `v`: a zone under
+/// the pointer when on its sides or middle, else its frame moved by the drag.
+fn overlay_place(rt: &Runtime, id: &str, v: &VekaDragValue) -> Option<Place> {
+    let [x, y, w, h] = rt.overlays.iter().find(|(o, _)| o == id)?.1;
+    let [sx, sy, _, _] = rt.space;
+    // The pointer in the window: the bar is at the top left corner of the panel.
+    let (px, py) = (sx + x + v.x, sy + y + v.y);
+    let place = place_at(rt, px, py);
+    Some(match place {
+        Place::Dock(..) => place,
+        Place::Inside(_) => Place::Inside(clamp_frame(rt, [x + v.translation_x, y + v.translation_y, w, h])),
+    })
 }
 
 /// The person moved or resized the window of a floating panel.
@@ -417,29 +590,37 @@ fn space(call: &mut ViewCall) -> Result<Element, String> {
     layout.fit(&ids);
 
     // SAFETY: the states of this view's component (`_cx` is not read).
-    let (number, hover) = unsafe {
+    let (number, hover, moving) = unsafe {
         let n = (api.state_new_int)(std::ptr::null_mut(), NEXT.fetch_add(1, Ordering::Relaxed));
         let number = (api.state_get_int)(std::ptr::null_mut(), n);
         let hover = (api.state_new_string)(std::ptr::null_mut(), c"".as_ptr());
-        (number, hover)
+        let moving = (api.state_new_string)(std::ptr::null_mut(), c"".as_ptr());
+        (number, hover, moving)
     };
-    // SAFETY: see above.
-    let hover_text = unsafe {
-        let p = (api.state_get_string)(std::ptr::null_mut(), hover);
-        if p.is_null() {
-            String::new()
-        } else {
-            CStr::from_ptr(p).to_string_lossy().into_owned()
-        }
-    };
+    let hover_text = get_text(hover);
+    let moving_text = get_text(moving);
     let mut b = Builder {
         space: number,
         panels: &panels,
         contents,
         targets: Vec::new(),
         hover: hover_text,
+        moving: moving_text,
     };
-    let mut root = b.node(&layout.root, &mut Vec::new());
+    let body = b.node(&layout.root, &mut Vec::new());
+    // Over the zones: the panels floating inside the space, then where a drop would make one float.
+    let mut layers = vec![body];
+    for (id, frame) in &layout.overlays {
+        layers.push(b.overlay(id, *frame));
+    }
+    layers.push(b.float_preview());
+    let space_user = b.target(Target::Space);
+    let kinds = [KIND.as_ptr()];
+    let mut root = zstack(layers).wrap(|e| unsafe {
+        let e = (api.on_geometry_change)(e, Some(on_zone_size), space_user);
+        let e = (api.drop_destination)(e, kinds.as_ptr(), 1, Some(on_drop), Some(on_targeted), space_user);
+        (api.on_drop_move)(e, Some(on_drop_moved), space_user)
+    });
     for (id, frame) in &layout.floating {
         root = b.floating(root, id, *frame);
     }
@@ -451,12 +632,17 @@ fn space(call: &mut ViewCall) -> Result<Element, String> {
             panels: Vec::new(),
             targets: Vec::new(),
             sizes: HashMap::new(),
+            space: [0.0; 4],
             hover,
+            moving,
+            overlays: Vec::new(),
         });
         rt.layout = binding.map(Rc::new);
         rt.panels = panels.clone();
         rt.targets = targets;
         rt.hover = hover;
+        rt.moving = moving;
+        rt.overlays = layout.overlays.clone();
     });
     Ok(root)
 }
@@ -467,8 +653,10 @@ struct Builder<'a> {
     panels: &'a [PanelInfo],
     contents: HashMap<String, Element>,
     targets: Vec<Target>,
-    /// Where a drag would drop: `"path:side"`.
+    /// Where a drag would drop: `"path:side"`, or `"float:x:y:w:h"`.
     hover: String,
+    /// The panel inside the space being moved: `"id move dx dy"`.
+    moving: String,
 }
 
 impl Builder<'_> {
@@ -554,6 +742,118 @@ impl Builder<'_> {
         })
     }
 
+    /// A panel floating inside the space, at `frame`: a bar (its title, a button to put it in its own window, ×;
+    /// dragged to move it or dock it, double clicked to dock it back), the panel, and a corner to resize it.
+    fn overlay(&mut self, id: &str, [x, y, w, h]: [f32; 4]) -> Element {
+        let api = veka();
+        let Some(info) = self.panels.iter().find(|p| p.id == id).cloned() else {
+            return positioned(own(unsafe { (api.spacer)() }), [0.0, 0.0, 0.0, 0.0]);
+        };
+        let content = self
+            .contents
+            .remove(id)
+            .unwrap_or_else(|| Element::vstack(0.0, Vec::new()));
+        // Being moved: the panel follows the drag, the layout changes at the release.
+        let (mut dx, mut dy) = (0.0, 0.0);
+        let mut words = self.moving.split(' ');
+        if words.next() == Some(id) && words.next() == Some("move") {
+            dx = words.next().and_then(|n| n.parse().ok()).unwrap_or(0.0);
+            dy = words.next().and_then(|n| n.parse().ok()).unwrap_or(0.0);
+        }
+        let bar_user = self.target(Target::Overlay(id.to_string()));
+        let pop = self.target(Target::PopOut(id.to_string()));
+        let secondary = |e: Element| {
+            e.wrap(|e| unsafe {
+                (api.foreground_paint)(e, (api.token)(c"Foreground".as_ptr(), VekaHierarchy::Secondary))
+            })
+        };
+        let mut items = vec![
+            Element::text(&info.title),
+            own(unsafe { (api.spacer)() }),
+            window_icon().wrap(|e| unsafe {
+                let e = (api.help)(e, c"In its own window".as_ptr());
+                (api.on_tap)(e, Some(on_pop_out), pop)
+            }),
+        ];
+        if info.closable {
+            let close = self.target(Target::Close(id.to_string()));
+            items.push(secondary(
+                Element::text("×").wrap(|e| unsafe { (api.on_tap)(e, Some(on_tab), close) }),
+            ));
+        }
+        let bar = Element::hstack(8.0, items).wrap(|e| unsafe {
+            let e = modifier(e, c"padding", &[(c"horizontal", 10.0), (c"vertical", 5.0)]);
+            let e = (api.background_paint)(e, (api.token)(c"Fill".as_ptr(), VekaHierarchy::Secondary));
+            let e = (api.spatial_tap_gesture)(
+                e,
+                2,
+                Some(on_float_twice),
+                VekaGesturePriority::Simultaneous,
+                bar_user,
+            );
+            (api.drag_gesture)(
+                e,
+                3.0,
+                Some(on_overlay_drag),
+                Some(on_overlay_drop),
+                VekaGesturePriority::Normal,
+                bar_user,
+            )
+        });
+        let grip_user = self.target(Target::Grip(id.to_string()));
+        let grip = grip_icon().wrap(|e| unsafe {
+            let e = (api.help)(e, c"Resize".as_ptr());
+            (api.drag_gesture)(
+                e,
+                1.0,
+                Some(on_overlay_drag),
+                Some(on_overlay_drop),
+                VekaGesturePriority::Normal,
+                grip_user,
+            )
+        });
+        let foot = Element::hstack(0.0, vec![own(unsafe { (api.spacer)() }), grip]);
+        let panel = Element::vstack(0.0, vec![bar, frame_max(content), foot]).wrap(|e| unsafe {
+            (api.background_paint)(
+                e,
+                (api.token)(c"WindowBackground".as_ptr(), VekaHierarchy::Primary),
+            )
+        });
+        // Its edge, over it (it lets the pointer through).
+        let edge = own(unsafe { (api.rectangle)() }).wrap(|e| unsafe {
+            let e = (api.stroke_paint)(e, (api.token)(c"Separator".as_ptr(), VekaHierarchy::Primary), 1.0);
+            (api.allows_hit_testing)(e, false)
+        });
+        let panel = zstack(vec![panel, edge]).wrap(|e| unsafe { (api.offset)(e, dx, dy) });
+        positioned(panel, [x, y, w, h])
+    }
+
+    /// Where a dragged tab would float inside the space: an outline there, nothing otherwise (always in
+    /// the tree, so that the drag goes on).
+    fn float_preview(&self) -> Element {
+        let api = veka();
+        let frame: Option<Vec<f32>> = self
+            .hover
+            .strip_prefix("float:")
+            .map(|r| r.split(':').filter_map(|n| n.parse().ok()).collect::<Vec<f32>>());
+        let (frame, alpha) = match frame.as_deref() {
+            Some(&[x, y, w, h]) => ([x, y, w, h], 0.25),
+            _ => ([0.0, 0.0, 0.0, 0.0], 0.0),
+        };
+        let area = own(unsafe { (api.rectangle)() }).wrap(|e| unsafe {
+            (api.fill)(
+                e,
+                VekaColor {
+                    r: 0.04,
+                    g: 0.52,
+                    b: 1.0,
+                    a: alpha,
+                },
+            )
+        });
+        positioned(area, frame).wrap(|e| unsafe { (api.allows_hit_testing)(e, false) })
+    }
+
     /// A zone: its tab bar, the shown panel, and where a drag would drop.
     fn zone(&mut self, ids: &[String], active: usize, path: &Path) -> Element {
         let api = veka();
@@ -583,12 +883,7 @@ impl Builder<'_> {
         // the tree, and a drag that started on one goes on while the space is built again.
         let body = zstack(vec![body, preview(side)]);
         let user = self.target(Target::Zone(path.clone()));
-        let kinds = [KIND.as_ptr()];
-        body.wrap(|e| unsafe {
-            let e = (api.on_geometry_change)(e, Some(on_zone_size), user);
-            let e = (api.drop_destination)(e, kinds.as_ptr(), 1, Some(on_drop), Some(on_targeted), user);
-            (api.on_drop_move)(e, Some(on_drop_moved), user)
-        })
+        body.wrap(|e| unsafe { (api.on_geometry_change)(e, Some(on_zone_size), user) })
     }
 
     /// A tab: its title (and a close button), shown on click, dragged to move the panel.
@@ -646,6 +941,86 @@ fn zstack(items: Vec<Element>) -> Element {
 fn own(e: *mut VekaElement) -> Element {
     // SAFETY: a new element of Veka, or null.
     unsafe { Element::from_raw(e) }.unwrap_or_else(|| Element::vstack(0.0, Vec::new()))
+}
+
+/// A small square of the foreground.
+fn dot(w: f32, h: f32) -> Element {
+    let api = veka();
+    own(unsafe { (api.rectangle)() }).wrap(|e| unsafe {
+        let e = (api.fill_paint)(e, (api.token)(c"Foreground".as_ptr(), VekaHierarchy::Primary));
+        (api.frame)(e, w, h)
+    })
+}
+
+/// Drawn, not a character (fonts may lack one): a small window, its title bar filled.
+fn window_icon() -> Element {
+    let api = veka();
+    let body = own(unsafe { (api.rectangle)() }).wrap(|e| unsafe {
+        let e = (api.stroke_paint)(
+            e,
+            (api.token)(c"Foreground".as_ptr(), VekaHierarchy::Primary),
+            1.5,
+        );
+        (api.frame)(e, 14.0, 9.0)
+    });
+    tappable(Element::vstack(0.0, vec![dot(14.0, 4.0), body]))
+}
+
+/// Drawn: the dots of a corner that resizes.
+fn grip_icon() -> Element {
+    let api = veka();
+    let rows: Vec<*mut VekaElement> = (1..=3)
+        .map(|n| Element::hstack(2.0, (0..n).map(|_| dot(3.0, 3.0)).collect()).into_raw())
+        .collect();
+    // SAFETY: the elements are consumed.
+    let e = own(unsafe {
+        (api.vstack_aligned)(
+            2.0,
+            veka_plugin::veka::VekaAlignment::Trailing,
+            rows.as_ptr(),
+            rows.len(),
+        )
+    });
+    tappable(e)
+}
+
+/// Room around a small drawing, all of it taking the pointer.
+fn tappable(e: Element) -> Element {
+    let api = veka();
+    e.wrap(|e| unsafe {
+        let e = modifier(e, c"padding", &[(c"all", 4.0)]);
+        (api.content_shape)(e, veka_plugin::veka::VekaHitShape::Rectangle)
+    })
+}
+
+/// `e` at `frame` (x, y, width, height) from the top left corner of the place it is given (the space).
+fn positioned(e: Element, [x, y, w, h]: [f32; 4]) -> Element {
+    let api = veka();
+    let gap = |w: f32, h: f32| {
+        Element::vstack(0.0, Vec::new()).wrap(|e| unsafe {
+            modifier(
+                e,
+                c"frame",
+                &[(c"width", f64::from(w)), (c"height", f64::from(h))],
+            )
+        })
+    };
+    let sized = e.wrap(|e| unsafe {
+        modifier(
+            e,
+            c"frame",
+            &[(c"width", f64::from(w)), (c"height", f64::from(h))],
+        )
+    });
+    let row = Element::hstack(
+        0.0,
+        vec![gap(x.max(0.0), 0.0), sized, own(unsafe { (api.spacer)() })],
+    );
+    let column = Element::vstack(
+        0.0,
+        vec![gap(0.0, y.max(0.0)), row, own(unsafe { (api.spacer)() })],
+    );
+    frame_max(column)
 }
 
 /// `.frame(maxWidth: .infinity, maxHeight: .infinity)`.

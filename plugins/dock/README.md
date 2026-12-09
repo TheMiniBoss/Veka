@@ -20,8 +20,13 @@ view Editor {
 - Each child of `dock.Space` is a `dock.Panel(id:, title:, closable:)`. The `id` (no spaces) names the panel in
   the layout; `closable: false` hides its ×.
 - A click on a tab shows its panel. Dragging a tab onto a zone shows where it goes: near a side, the zone is cut
-  in two (left, right, top, bottom); in the middle, the panel joins its tabs. Escape cancels the drag. The handles
-  between zones are dragged like those of an `HSplitView`.
+  in two (left, right, top, bottom); on its middle, the panel joins its tabs; anywhere else, the panel floats
+  there, inside the space, over the zones. Escape cancels the drag. The handles between zones are dragged like
+  those of an `HSplitView`.
+- A panel floating inside the space has a bar: dragged, it moves the panel, and dropped on a side or the middle
+  of a zone it docks it there (the zone shows where); a double click docks it back in the first zone; ⧉ puts it
+  in its own window; × closes it. Its corner (◢) resizes it. This works in a host's window too (an SFML or
+  game editor), where there are no other windows.
 - A double click on a tab puts its panel in its own window, next to the app's; a double click on that window's
   bar docks it back in the first zone. Closing that window closes the panel (a panel with `closable: false` goes
   back to the first zone instead). Where the person moves it is kept in the layout.
@@ -33,9 +38,12 @@ view Editor {
 - `dock.show(layout, id)`: the layout with the closed panel `id` back, in the first zone.
 - `dock.close(layout, id)`: the layout with `id` closed.
 - `dock.floating(layout)`: the ids of the panels in their own windows.
+- `dock.overlays(layout)`: the ids of the panels floating inside the space.
+- `dock.overlay(layout, id, x, y, width, height)`: the layout with `id` floating inside the space at that frame.
 - `dock.float(layout, id, x, y, width, height)`: the layout with `id` in its own window, at that frame (points
   from the top left corner of the app's window).
-- `dock.dock(layout, id)`: the layout with the floating panel `id` back in the first zone.
+- `dock.dock(layout, id)`: the layout with the floating panel `id` (in its window or inside the space) back in
+  the first zone.
 
 When the layout changes (a drag, a close, a window moved), the state changes: watch it to save it.
 In `.vk`, `.onChange(of: layout) { l in let ok = writeFile("layout.txt", l) }`; in Rust or C, compare it with the
@@ -56,13 +64,17 @@ split horizontal
     0.3 tabs console*
 hidden profiler
 float console 620 80 400 260
+overlay assets 40 60 320 240
 ```
 
 - `split horizontal` cuts its zone in columns, `split vertical` in rows; each child line starts with its share.
 - `tabs` lists the panels of a zone; `*` marks the one shown.
 - `hidden` lists the panels the person closed: they stay out until the app removes them from this line
   (`dock.show`).
-- Each `float` line is a panel in its own window, with its frame: `x y width height`.
+- Each `float` line is a panel in its own window, with its frame: `x y width height` (from the top left corner
+  of the app's window).
+- Each `overlay` line is a panel floating inside the space, with its frame from the space's top left corner;
+  the last one is on top.
 - An empty text puts every panel in the tabs of one zone. An unknown id is ignored, and a panel missing from the
   text goes to the first zone.
 

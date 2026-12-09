@@ -2,6 +2,16 @@
 
 Le plus récent en premier.
 
+## 0.15.0: Panels floating inside the dock space (docking, PR F)
+- `veka/dock`: a tab dropped away from the sides and the middle of a zone floats there, inside the space, over
+  the zones: in any window, a host's too (an SFML editor). Its bar moves it, and docks it when dropped on a side
+  or the middle of a zone (the zone shows where); a double click docks it back; ⧉ puts it in its own window;
+  × closes it; its corner resizes it.
+- The layout keeps them: `overlay id x y w h` lines, from the space's top left corner, the last on top. New
+  functions `dock.overlays` and `dock.overlay`; `dock.dock` docks them back too.
+- The sides of a zone take at most 48 points and its middle at most 60 points on each side of the center, so
+  that there is room to float a panel.
+
 ## 0.14.0: Floating panels in real windows (docking, PR E)
 - Veka's own apps open the floating windows views declare (`Element::floating_window`, C `veka_floating_window`)
   as windows of the system, owned by the app's window, on Windows and macOS: moved and resized by the person
