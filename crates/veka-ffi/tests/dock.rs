@@ -104,6 +104,19 @@ view Floating {
         Text("[\(layout)]")
     }
 }
+view Order {
+    @State var layout = "veka-dock 1\nsplit horizontal\n  0.5 tabs a* b c\n  0.5 tabs d*\n"
+    VStack(spacing: 0) {
+        dock.Space(layout: $layout) {
+            dock.Panel(id: "a", title: "Alpha") { Text("alpha body") }
+            dock.Panel(id: "b", title: "Beta") { Text("beta body") }
+            dock.Panel(id: "c", title: "Gamma") { Text("gamma body") }
+            dock.Panel(id: "d", title: "Delta") { Text("delta body") }
+        }
+        .frame(height: 300)
+        Text("[\(layout)]")
+    }
+}
 view NotAPanel {
     @State var layout = ""
     dock.Space(layout: $layout) {
@@ -451,6 +464,21 @@ fn dock_plugin() {
         "{l}"
     );
     assert_eq!(f.floating_windows().len(), 1);
+
+    // Tabs in another order: dragged along their bar, or onto the bar of another zone.
+    let mut o = surface(&program, "Order");
+    let after_gamma = {
+        let g = rect_of(&o, "Gamma");
+        Point::new(g.max_x() + 8.0, g.center().y)
+    };
+    drag_tab(&mut o, "Alpha", after_gamma, false);
+    assert!(layout(&o).contains("tabs b c a*\n"), "{}", layout(&o));
+    let before_beta = {
+        let b = rect_of(&o, "Beta");
+        Point::new(b.x() + 4.0, b.center().y)
+    };
+    drag_tab(&mut o, "Delta", before_beta, false);
+    assert_eq!(layout(&o), "veka-dock 1\ntabs d* b c a\n");
 
     // The editor example in `.vk` (`examples/dock_editor.vk`): it reads and saves its layout in the
     // current folder, a temporary one here.

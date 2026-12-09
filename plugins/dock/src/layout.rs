@@ -485,6 +485,60 @@ impl DockLayout {
         }
     }
 
+    /// Puts the panel `id` in the tabs of the zone `target`, at `index` (before the tab that is there now;
+    /// past the end: last), shown: a tab dragged along its own bar changes its place. `false` when nothing
+    /// changes.
+    pub fn insert(&mut self, id: &str, target: &[usize], index: usize) -> bool {
+        let Some(Node::Tabs { panels, active }) = self.node_mut(target) else {
+            return false;
+        };
+        if let Some(from) = panels.iter().position(|p| p == id) {
+            let to = if from < index { index - 1 } else { index }.min(panels.len() - 1);
+            let was_active = *active == from;
+            if to == from {
+                if was_active {
+                    return false;
+                }
+                *active = to;
+                return true;
+            }
+            let p = panels.remove(from);
+            panels.insert(to, p);
+            *active = to;
+            return true;
+        }
+        // From another zone or floating: mark the place, take the panel out (paths change when its zone
+        // closes), and put it where the mark is.
+        const MARK: &str = "\u{0}insert";
+        let index = index.min(panels.len());
+        panels.insert(index, MARK.to_string());
+        if *active >= index {
+            *active += 1;
+        }
+        if !self.remove(id) {
+            if let Some(path) = self.find(MARK)
+                && let Some(Node::Tabs { panels, active }) = self.node_mut(&path)
+            {
+                let i = panels.iter().position(|p| p == MARK).unwrap_or(0);
+                panels.remove(i);
+                if *active > i {
+                    *active -= 1;
+                }
+            }
+            return false;
+        }
+        let Some(path) = self.find(MARK) else {
+            return false;
+        };
+        let Some(Node::Tabs { panels, active }) = self.node_mut(&path) else {
+            return false;
+        };
+        let i = panels.iter().position(|p| p == MARK).unwrap_or(0);
+        panels[i] = id.to_string();
+        *active = i;
+        true
+    }
+
     /// Moves the panel `id` onto the zone `target`, at `side`: in its tabs (center), or in a new zone that
     /// cuts it in two. `false` when nothing changes.
     pub fn dock(&mut self, id: &str, target: &[usize], side: Side) -> bool {
@@ -895,6 +949,30 @@ hidden profiler
         u.fit(&ids(&["a", "b"]));
         assert_eq!(u.overlays.len(), 1);
         assert!(u.floating.is_empty() && u.find("a").is_none());
+    }
+
+    #[test]
+    fn tabs_in_another_order() {
+        let mut l = DockLayout::parse("veka-dock 1\nsplit horizontal\n  0.5 tabs a* b c\n  0.5 tabs d*\n");
+        // Along its own bar: before the tab at the index.
+        assert!(l.insert("a", &[0], 2));
+        assert!(l.to_text().contains("tabs b a* c\n"), "{}", l.to_text());
+        assert!(l.insert("a", &[0], 3));
+        assert!(l.to_text().contains("tabs b c a*\n"), "{}", l.to_text());
+        assert!(l.insert("a", &[0], 0));
+        assert!(l.to_text().contains("tabs a* b c\n"), "{}", l.to_text());
+        assert!(!l.insert("a", &[0], 1), "already there and shown");
+        // From another zone: at its place; the zone it left closes.
+        assert!(l.insert("d", &[0], 1));
+        assert_eq!(l.to_text(), "veka-dock 1\ntabs a d* b c\n");
+        // A floating panel too.
+        assert!(l.overlay("b", [0.0, 0.0, 200.0, 100.0]));
+        assert!(l.insert("b", &[], 0));
+        assert_eq!(l.to_text(), "veka-dock 1\ntabs b* a d c\n");
+        // A closed panel does not come back this way.
+        assert!(l.close("c"));
+        assert!(!l.insert("c", &[], 0));
+        assert_eq!(l.to_text(), "veka-dock 1\ntabs b* a d\nhidden c\n");
     }
 
     #[test]
