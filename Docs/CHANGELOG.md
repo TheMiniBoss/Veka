@@ -2,6 +2,10 @@
 
 Le plus récent en premier.
 
+## Website: advanced guides
+- Added French guides for animation, themes and dark mode, custom windows, drag and drop, images and
+  canvas, and plugins. The Guides overview links to both parts of the path.
+
 ## Website: concepts and basic guides
 - Added French documentation for view composition, state and bindings, materials and colors, host mode,
   forms, lists and tables, and keyboard focus. The first-window tutorial now includes a C tab and links to

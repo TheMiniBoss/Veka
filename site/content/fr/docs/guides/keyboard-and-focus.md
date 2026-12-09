@@ -78,3 +78,5 @@ Pour rendre une vue personnalisée accessible avec Tab, ajoutez `.focusable()` e
 Un **raccourci** active un bouton depuis la fenêtre. Le modificateur Command correspond à Ctrl sous Windows et à Cmd sous macOS. Gardez le bouton visible pour que l'action reste trouvable à la souris.
 
 La navigation au clavier est disponible. La prise en charge de Narrator et VoiceOver reste à faire. Pour vérifier votre interface, suivez les [conseils d'accessibilité](@/design/accessibility.md).
+
+Poursuivez avec [l'ouverture animée d'un panneau](@/docs/guides/animation.md).
