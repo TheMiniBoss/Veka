@@ -266,6 +266,32 @@ pub(crate) fn menu_button(cx: &mut PaintCx<'_>, bar: Rect, active: bool, hovered
     paint_matter(cx, Shape::Capsule, bar, &w);
 }
 
+/// The matter of menus and popovers: calm, and it blurs what it shows through, so what is behind does not
+/// read as a ghost under the rows (over a nearly opaque veil of the menu's color).
+fn menu_matter(env: &Environment) -> AbstractWaves {
+    control_matter(env)
+        .chroma(Chroma::Monochrome)
+        .intensity(0.45)
+        .highlight(0.6)
+        .blur(10.0)
+        .interactive(false)
+}
+
+/// A drawn chevron (⌄) centered on `c`: crisp at any size, whatever the font has.
+pub(crate) fn chevron(cx: &mut PaintCx<'_>, c: veka_foundation::Point, color: Color) {
+    use veka_foundation::Point;
+    let mut path = veka_graphics::Path::new();
+    path.move_to(Point::new(c.x - 4.0, c.y - 2.0))
+        .line_to(Point::new(c.x, c.y + 2.0))
+        .line_to(Point::new(c.x + 4.0, c.y - 2.0));
+    let style = veka_graphics::StrokeStyle {
+        cap: veka_graphics::LineCap::Round,
+        join: veka_graphics::LineJoin::Round,
+        ..veka_graphics::StrokeStyle::new(1.6)
+    };
+    cx.list().stroke_path(std::sync::Arc::new(path), color, style);
+}
+
 /// The radius of a menu's corners in Abstract Waves.
 pub(crate) const MENU_RADIUS: f32 = 14.0;
 
@@ -307,12 +333,8 @@ pub(crate) fn menu(cx: &mut PaintCx<'_>, rect: Rect, highlight: Option<Rect>) {
     if veil.a == 0.0 {
         veil = env.color(&Paint::from(Token::Background));
     }
-    cx.list().fill(shape, r, veil.with_alpha(veil.a * 0.78));
-    let w = control_matter(&env)
-        .chroma(Chroma::Monochrome)
-        .intensity(0.45)
-        .highlight(0.6)
-        .interactive(false);
+    cx.list().fill(shape, r, veil.with_alpha(veil.a * 0.93));
+    let w = menu_matter(&env);
     paint_matter(cx, shape, r, &w);
     if content > 0.0 {
         cx.list().push(DrawCommand::PushClip { shape, rect: r });
@@ -362,7 +384,7 @@ pub(crate) fn menu_ghost(cx: &mut PaintCx<'_>, m: &super::morph::MorphFrame, men
     if veil.a == 0.0 {
         veil = env.color(&Paint::from(Token::Background));
     }
-    cx.list().fill(shape, r, veil.with_alpha(veil.a * 0.78));
+    cx.list().fill(shape, r, veil.with_alpha(veil.a * 0.93));
     let w = control_matter(&env)
         .chroma(Chroma::Monochrome)
         .intensity(0.45)

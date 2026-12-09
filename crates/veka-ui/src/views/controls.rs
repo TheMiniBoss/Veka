@@ -1210,8 +1210,12 @@ impl Primitive for PickerPrim {
                 super::waves_controls::menu_button(cx, bar, open || pressed.is_some(), hovered.is_some());
                 for (i, &c) in ch.iter().enumerate() {
                     let choice = (1..ch.len().saturating_sub(2)).contains(&i);
-                    let chevron = i + 2 == ch.len();
-                    if chevron || (choice && cur == Some(i - 1)) {
+                    if i + 2 == ch.len() {
+                        // A drawn chevron: the font may have no glyph for it.
+                        let at = cx.tree.nodes[c].rect.center();
+                        let fg = env.color(&env.foreground);
+                        super::waves_controls::chevron(cx, at, fg.with_alpha(fg.a * 0.7));
+                    } else if choice && cur == Some(i - 1) {
                         cx.paint_child(c);
                     }
                 }

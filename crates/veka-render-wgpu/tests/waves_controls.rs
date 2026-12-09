@@ -287,6 +287,10 @@ fn the_menu_button_morphs_into_its_menu_and_back() {
         at(&mut s2, f);
     }
     render(&gpu, &mut s2, "morph-opening");
+    for f in 7..60 {
+        at(&mut s2, f);
+    }
+    render(&gpu, &mut s2, "menu-open");
     drop(list);
     // Chosen: the menu is gone at once, its matter shrinks back into the button.
     let items: Vec<_> = s
