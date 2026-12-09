@@ -1,6 +1,6 @@
 ---
 title: Design
-summary: Les guidelines d'interface de Veka : principes, couleurs, typographie, matériaux, mouvement, mise en page, composants, accessibilité, et l'identité visuelle.
+summary: Les guidelines de Veka pour concevoir les interfaces, les interactions, l'accessibilité et l'identité visuelle.
 order: 30
 eyebrow: Identité et guidelines
 ---

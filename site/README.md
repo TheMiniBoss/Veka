@@ -11,6 +11,11 @@ site/
 ```
 
 - Preview: `cargo xtask site --serve` then <http://localhost:8000/fr/index.html>.
+- To include the live Abstract Waves controls, install `cargo install --locked wasm-bindgen-cli --version 0.2.130`,
+  then run `cargo xtask site --web-controls --serve`. The site workflow includes this option. On a browser
+  with WebGPU in a secure context, Veka draws the home-page action buttons and the theme switch on a canvas.
+  Their HTML elements still provide keyboard navigation, accessible labels and links, and work with the
+  site styles in browsers without WebGPU.
 - A page starts with front matter: `title` and `summary` (required), `order`, `layout`
   (`home`, `section`, `hub`, `doc`, `page`, `downloads`), `group`, `status` (`available`, `usable`, `planned`).
 - Link to another page with `[text](@/docs/start/install.md)`: a broken link fails the build.

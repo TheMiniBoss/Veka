@@ -8,12 +8,12 @@
 //! Links between pages are written `@/docs/start/install.md` and checked at build time: a broken link fails the
 //! build. Every URL in the output is relative, so the result works under any base path (and from `file://`).
 //!
-//! `cargo xtask site [--out DIR]` builds; `cargo xtask site --serve [PORT]` builds and serves on localhost.
+//! `cargo xtask site` builds the site; `--web-controls` includes the WebAssembly controls.
 
 use std::collections::{BTreeMap, HashMap};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::ExitCode;
+use std::process::{Command, ExitCode};
 
 mod highlight;
 mod markdown;
@@ -412,15 +412,16 @@ fn alternates(site: &Site, page: &Page) -> String {
     html
 }
 
-fn toc_html(lang: &Language, page: &Page) -> String {
+fn toc_html(lang: &Language, page: &Page, inline: bool) -> String {
     if page.headings.len() < 2 {
         return String::new();
     }
-    let mut html = format!(
-        "<nav class=\"toc\" aria-label=\"{}\"><p class=\"toc-title\">{}</p><ul>",
-        esc(&lang.t("doc.toc")),
-        esc(&lang.t("doc.toc"))
-    );
+    let title = esc(&lang.t("doc.toc"));
+    let mut html = if inline {
+        format!("<details class=\"toc toc-inline\"><summary>{title}</summary><ul>")
+    } else {
+        format!("<nav class=\"toc\" aria-label=\"{title}\"><p class=\"toc-title\">{title}</p><ul>")
+    };
     for h in &page.headings {
         html.push_str(&format!(
             "<li class=\"l{}\"><a href=\"#{}\">{}</a></li>",
@@ -429,7 +430,7 @@ fn toc_html(lang: &Language, page: &Page) -> String {
             esc(&h.text)
         ));
     }
-    html.push_str("</ul></nav>");
+    html.push_str(if inline { "</ul></details>" } else { "</ul></nav>" });
     html
 }
 
@@ -648,23 +649,32 @@ fn json_string(text: &str) -> String {
 
 fn search_index(lang: &Language) -> String {
     let mut entries = Vec::new();
-    for page in lang
-        .pages
-        .iter()
-        .filter(|p| p.section() != "" && p.reference != "index")
-    {
+    for page in lang.pages.iter().filter(|p| !p.section().is_empty()) {
         let section = lang
             .page(&format!("{}/index", page.section()))
             .map_or("", |s| s.meta("nav").unwrap_or(s.title()));
         let text: String = page.text.split_whitespace().collect::<Vec<_>>().join(" ");
-        let text: String = text.chars().take(1200).collect();
+        let headings = page
+            .headings
+            .iter()
+            .map(|h| {
+                format!(
+                    "{{\"id\":{},\"text\":{}}}",
+                    json_string(&h.id),
+                    json_string(&h.text)
+                )
+            })
+            .collect::<Vec<_>>()
+            .join(",");
         // `u` is relative to the language folder (where `search.json` lives).
         entries.push(format!(
-            "{{\"t\":{},\"s\":{},\"u\":{},\"x\":{}}}",
+            "{{\"t\":{},\"s\":{},\"u\":{},\"x\":{},\"summary\":{},\"section\":{},\"headings\":[{headings}]}}",
             json_string(page.title()),
             json_string(section),
             json_string(page.out.split_once('/').map_or(&page.out, |(_, r)| r)),
-            json_string(&text)
+            json_string(&text),
+            json_string(page.summary()),
+            json_string(page.section())
         ));
     }
     format!("[{}]", entries.join(",\n"))
@@ -693,7 +703,7 @@ fn write(path: &Path, content: &str) -> Result<(), String> {
     fs::write(path, content).map_err(|e| format!("{}: {e}", path.display()))
 }
 
-fn render_page(site: &Site, lang: &Language, page: &Page) -> Result<String, String> {
+fn render_page(site: &Site, lang: &Language, page: &Page, web_controls: bool) -> Result<String, String> {
     let layout = page.meta("layout").unwrap_or_else(|| {
         if page.reference.starts_with("docs/") || (page.section() == "design" && !page.is_index()) {
             "doc"
@@ -712,6 +722,14 @@ fn render_page(site: &Site, lang: &Language, page: &Page) -> Result<String, Stri
     let mut vars: HashMap<&'static str, String> = HashMap::new();
     vars.insert("lang", lang.code.clone());
     vars.insert("root", root_prefix.clone());
+    vars.insert(
+        "web_controls_script",
+        if web_controls {
+            format!("<script type=\"module\" src=\"{root_prefix}assets/js/controls.js\"></script>")
+        } else {
+            String::new()
+        },
+    );
     vars.insert("title", esc(page.title()));
     vars.insert("summary", esc(page.summary()));
     vars.insert("content", page.html.clone());
@@ -741,7 +759,8 @@ fn render_page(site: &Site, lang: &Language, page: &Page) -> Result<String, Stri
             String::new()
         },
     );
-    vars.insert("toc", toc_html(lang, page));
+    vars.insert("toc", toc_html(lang, page, false));
+    vars.insert("toc_inline", toc_html(lang, page, true));
     vars.insert("crumbs", breadcrumbs(lang, page));
     vars.insert(
         "prev_next",
@@ -821,7 +840,7 @@ fn render_page(site: &Site, lang: &Language, page: &Page) -> Result<String, Stri
     .fill(&read_template(&site.root, "base.html")?, "base.html")
 }
 
-fn build(root: &Path, out: &Path) -> Result<(), String> {
+fn build(root: &Path, out: &Path, web_controls: bool) -> Result<(), String> {
     let site = load(root)?;
     if out.exists() {
         fs::remove_dir_all(out).map_err(|e| format!("{}: {e}", out.display()))?;
@@ -829,12 +848,18 @@ fn build(root: &Path, out: &Path) -> Result<(), String> {
     let mut count = 0;
     for lang in &site.languages {
         for page in &lang.pages {
-            write(&out.join(&page.out), &render_page(&site, lang, page)?)?;
+            write(
+                &out.join(&page.out),
+                &render_page(&site, lang, page, web_controls)?,
+            )?;
             count += 1;
         }
         write(&out.join(&lang.code).join("search.json"), &search_index(lang))?;
     }
     copy_dir(&root.join("site/assets"), &out.join("assets"))?;
+    if web_controls {
+        build_web_controls(root, out)?;
+    }
     write(&out.join(".nojekyll"), "")?;
 
     // Root: sends the visitor to the language of the browser (JS), or to the default language.
@@ -877,6 +902,7 @@ fn build(root: &Path, out: &Path) -> Result<(), String> {
             ]),
             ..not_found
         },
+        web_controls,
     )?;
     // Every relative URL of the page is made absolute by a <base> tag.
     write(
@@ -943,6 +969,7 @@ fn serve(out: &Path, port: u16) -> Result<(), String> {
             Some("html") => "text/html; charset=utf-8",
             Some("css") => "text/css",
             Some("js") => "text/javascript",
+            Some("wasm") => "application/wasm",
             Some("json") => "application/json",
             Some("svg") => "image/svg+xml",
             Some("png") => "image/png",
@@ -960,11 +987,53 @@ fn serve(out: &Path, port: u16) -> Result<(), String> {
     Ok(())
 }
 
-/// `cargo xtask site [--out DIR] [--serve [PORT]]`
+fn build_web_controls(root: &Path, out: &Path) -> Result<(), String> {
+    let target = root.join("target");
+    let status = super::cargo()
+        .current_dir(root)
+        .args([
+            "build",
+            "--locked",
+            "--profile",
+            "web-controls",
+            "--target",
+            "wasm32-unknown-unknown",
+            "-p",
+            "veka-site-controls",
+        ])
+        .arg("--target-dir")
+        .arg(&target)
+        .status()
+        .map_err(|e| format!("building the web controls: {e}"))?;
+    if !status.success() {
+        return Err("WebAssembly build of the controls failed".into());
+    }
+    let status = Command::new("wasm-bindgen")
+        .args([
+            "--target",
+            "web",
+            "--no-typescript",
+            "--remove-name-section",
+            "--out-name",
+            "veka_controls",
+            "--out-dir",
+        ])
+        .arg(out.join("assets/js/veka-controls"))
+        .arg(target.join("wasm32-unknown-unknown/web-controls/veka_site_controls.wasm"))
+        .status()
+        .map_err(|e| format!("wasm-bindgen (see site/README.md): {e}"))?;
+    if !status.success() {
+        return Err("wasm-bindgen failed to generate the web controls".into());
+    }
+    Ok(())
+}
+
+/// `cargo xtask site [--out DIR] [--web-controls] [--serve [PORT]]`
 pub fn site(args: &[String]) -> ExitCode {
     let root = super::root();
     let mut out = root.join("target/site");
     let mut serve_port = None;
+    let mut web_controls = false;
     let mut iter = args.iter().peekable();
     while let Some(arg) = iter.next() {
         match arg.as_str() {
@@ -975,6 +1044,7 @@ pub fn site(args: &[String]) -> ExitCode {
                     return ExitCode::FAILURE;
                 }
             },
+            "--web-controls" => web_controls = true,
             "--serve" => {
                 serve_port = Some(
                     iter.next_if(|p| p.parse::<u16>().is_ok())
@@ -983,12 +1053,14 @@ pub fn site(args: &[String]) -> ExitCode {
                 );
             }
             other => {
-                eprintln!("unknown option `{other}` (usage: cargo xtask site [--out DIR] [--serve [PORT]])");
+                eprintln!(
+                    "unknown option `{other}` (usage: cargo xtask site [--out DIR] [--web-controls] [--serve [PORT]])"
+                );
                 return ExitCode::FAILURE;
             }
         }
     }
-    if let Err(error) = build(&root, &out) {
+    if let Err(error) = build(&root, &out, web_controls) {
         eprintln!("✗ {error}");
         return ExitCode::FAILURE;
     }
