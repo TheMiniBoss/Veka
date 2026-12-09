@@ -20,7 +20,7 @@ veka --version
 ```
 
 > [!NOTE]
-> Les fichiers ne sont pas encore signés : au premier lancement, Windows demande « Exécuter quand même » et macOS un clic droit puis « Ouvrir ».
+> Consultez [les étapes d'ouverture](@/docs/troubleshooting/unsigned-files.md) si le système affiche un avertissement de signature.
 
 ## Depuis les sources
 

@@ -2,6 +2,10 @@
 
 Le plus récent en premier.
 
+## Website: reference, examples, and troubleshooting
+- Added French reference pages for the .vk language, Rust and C APIs, the command line, and MCP.
+- Added example tours and troubleshooting pages for installation, unsigned releases, and common errors.
+
 ## Website: advanced guides
 - Added French guides for animation, themes and dark mode, custom windows, drag and drop, images and
   canvas, and plugins. The Guides overview links to both parts of the path.

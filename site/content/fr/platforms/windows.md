@@ -12,7 +12,7 @@ Sur Windows, Veka ouvre des fenêtres natives (Win32) et dessine avec DirectX 12
 Téléchargez l'installateur `VekaSetup-<version>-x64.exe` dans la page [Téléchargements](@/downloads/_index.md). Il installe Veka Editor, la commande `veka` et le SDK C dans `%LOCALAPPDATA%\Programs\Veka`, associe les fichiers `.veka` à l'éditeur et définit la variable `VEKA_SDK`.
 
 > [!NOTE]
-> Les fichiers ne sont pas encore signés. Au premier lancement, choisissez « Informations complémentaires », puis « Exécuter quand même ».
+> Consultez [les étapes d'ouverture](@/docs/troubleshooting/unsigned-files.md) si le système affiche un avertissement de signature.
 
 ## Construire soi-même
 
