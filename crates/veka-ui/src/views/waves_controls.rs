@@ -201,6 +201,7 @@ pub(crate) fn stepper(cx: &mut PaintCx<'_>, b: Rect, held: i8, hovered: i8) {
 /// A segmented picker in Abstract Waves: a flat capsule; the selection, white at rest, turns into a lens
 /// of matter while it slides to the chosen segment, stretched toward it like a drop pulled along the bar.
 /// `shown`: where the selection is drawn (in segments), `target`: the chosen segment.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn segmented(
     cx: &mut PaintCx<'_>,
     bar: Rect,
@@ -209,6 +210,7 @@ pub(crate) fn segmented(
     target: Option<usize>,
     hovered: Option<usize>,
     pressed: Option<usize>,
+    dragged: bool,
 ) {
     let env = cx.env().clone();
     cx.list().fill(Shape::Capsule, bar, track_fill(&env));
@@ -228,13 +230,14 @@ pub(crate) fn segmented(
     };
     let to = target.map_or(s, |t| t as f32);
     let gap = (to - s).clamp(-1.0, 1.0);
-    let extra = 0.35 * w * gap.abs();
+    let extra = if dragged { 0.0 } else { 0.35 * w * gap.abs() };
     let mut x = bar.x() + w * s;
     if gap < 0.0 {
         x -= extra;
     }
     let cell = Rect::new(x, bar.y(), w + extra, bar.height()).inset(Insets::all(2.0));
-    let matter = (gap.abs() * 4.0).min(1.0);
+    // Dragged, the selection is matter all along, as a held knob.
+    let matter = if dragged { 1.0 } else { (gap.abs() * 4.0).min(1.0) };
     // Under a label: the window's background, as the classic look (white text stays readable in dark mode).
     let rest = env.color(&Paint::from(Token::Background));
     knob(
@@ -264,6 +267,36 @@ pub(crate) fn menu_button(cx: &mut PaintCx<'_>, bar: Rect, active: bool, hovered
     };
     cx.list().fill(Shape::Capsule, bar, track_fill(&env));
     paint_matter(cx, Shape::Capsule, bar, &w);
+}
+
+/// The look of a surface on its way between a control and what it presents: at the start the control's
+/// own look (a light neutral base under calm matter, as a menu button), at the end the menu's (a nearly
+/// opaque veil of the menu's color under blurring matter, with a shadow). In between the two blend, so
+/// it reads as one widget changing, not one fading into another. Returns the veil, the matter and how
+/// much shadow (0 to 1).
+fn morph_look(env: &Environment, morph: Option<&super::morph::MorphFrame>) -> (Color, AbstractWaves, f32) {
+    let mut veil = env.color(&Paint::from(Token::MenuBackground));
+    if veil.a == 0.0 {
+        veil = env.color(&Paint::from(Token::Background));
+    }
+    let veil = veil.with_alpha(veil.a * 0.93);
+    let menu = menu_matter(env);
+    let look = match morph {
+        Some(m) if !m.fade_only => {
+            let t = (m.progress / 0.6).clamp(0.0, 1.0);
+            t * t * (3.0 - 2.0 * t)
+        }
+        _ => return (veil, menu, 1.0),
+    };
+    let lerp = |a: f32, b: f32| a + (b - a) * look;
+    let base = track_fill(env);
+    let w = control_matter(env)
+        .chroma(Chroma::Monochrome)
+        .intensity(lerp(0.5, menu.intensity))
+        .highlight(lerp(0.45, menu.highlight))
+        .blur(lerp(0.0, menu.blur))
+        .interactive(false);
+    (base.mix(veil, look), w, look)
 }
 
 /// The matter of menus and popovers: calm, and it blurs what it shows through, so what is behind does not
@@ -329,17 +362,13 @@ fn surface(cx: &mut PaintCx<'_>, rect: Rect, to_radius: f32, highlight: Option<R
         cx.list().push(DrawCommand::PushLayer { opacity: alpha });
     }
     let shape = Shape::RoundedRectangle(CornerRadii::all(radius));
+    let (veil, w, shadow) = morph_look(&env, morph.as_ref());
     // A soft shadow under the surface.
     cx.list()
-        .fill(shape, grown(r, 6.0), Color::Black.with_alpha(0.06));
+        .fill(shape, grown(r, 6.0), Color::Black.with_alpha(0.06 * shadow));
     cx.list()
-        .fill(shape, grown(r, 1.0), Color::Black.with_alpha(0.10));
-    let mut veil = env.color(&Paint::from(Token::MenuBackground));
-    if veil.a == 0.0 {
-        veil = env.color(&Paint::from(Token::Background));
-    }
-    cx.list().fill(shape, r, veil.with_alpha(veil.a * 0.93));
-    let w = menu_matter(&env);
+        .fill(shape, grown(r, 1.0), Color::Black.with_alpha(0.10 * shadow));
+    cx.list().fill(shape, r, veil);
     paint_matter(cx, shape, r, &w);
     if content > 0.0 {
         cx.list().push(DrawCommand::PushClip { shape, rect: r });
@@ -390,17 +419,9 @@ fn ghost(cx: &mut PaintCx<'_>, m: &super::morph::MorphFrame, menu: Rect, to_radi
         cx.list().push(DrawCommand::PushLayer { opacity: alpha });
     }
     let shape = Shape::RoundedRectangle(CornerRadii::all(radius));
-    let mut veil = env.color(&Paint::from(Token::MenuBackground));
-    if veil.a == 0.0 {
-        veil = env.color(&Paint::from(Token::Background));
-    }
-    cx.list().fill(shape, r, veil.with_alpha(veil.a * 0.93));
-    let w = control_matter(&env)
-        .chroma(Chroma::Monochrome)
-        .intensity(0.45)
-        .highlight(0.6)
-        .interactive(false);
-    paint_matter(cx, shape, r, &w);
+    let (veil, w, _) = morph_look(&env, Some(m));
+    cx.list().fill(shape, r, veil);
+    paint_matter(cx, shape, r, &w.interactive(false));
     if alpha < 1.0 {
         cx.list().push(DrawCommand::PopLayer);
     }

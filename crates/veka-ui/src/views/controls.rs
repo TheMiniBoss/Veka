@@ -163,6 +163,10 @@ pub struct ToggleState {
     pressed: bool,
     /// Abstract Waves: how far the knob is stretched by the press (0 to 1).
     stretch: f32,
+    /// Where the press began and the knob's place then: a press that moves drags the knob.
+    press: Option<(f32, f32)>,
+    /// The knob follows the pointer (`shown`); released, it goes to the nearer side.
+    dragging: bool,
 }
 
 impl Primitive for TogglePrim {
@@ -193,7 +197,9 @@ impl Primitive for TogglePrim {
         let on = (self.is_on.get)();
         let mixed = self.mixed;
         let st = cx.state::<ToggleState>();
-        let t = if mixed {
+        let t = if st.dragging {
+            st.shown
+        } else if mixed {
             0.5
         } else if st.animating {
             st.shown
@@ -261,17 +267,40 @@ impl Primitive for TogglePrim {
 
     fn pointer(&self, cx: &mut EventCx<'_>, event: PointerEvent) -> EventResult {
         let reduce = cx.env().reduce_motion && !cx.env().ignore_reduce_motion;
+        let disabled = cx.env().disabled;
         let st = cx.state::<ToggleState>();
         let mut r = EventResult {
             handled: true,
             ..Default::default()
         };
+        // How far the knob travels from off to on.
+        let travel = SWITCH.width - SWITCH.height;
         match event {
-            PointerEvent::Move { inside, .. } => {
+            PointerEvent::Move { inside, position } => {
                 r.repaint = st.hovered != inside || st.pressed;
                 st.hovered = inside;
+                // A press that moves drags the knob, as a slider; it goes where the pointer goes.
+                if let Some((x0, t0)) = st.press
+                    && !disabled
+                    && (st.dragging || (position.x - x0).abs() >= 3.0)
+                {
+                    st.dragging = true;
+                    st.shown = (t0 + (position.x - x0) / travel).clamp(0.0, 1.0);
+                    r.repaint = true;
+                }
             }
-            PointerEvent::Down { .. } => {
+            PointerEvent::Down { position } => {
+                let t0 = if self.mixed {
+                    0.5
+                } else if st.animating {
+                    st.shown
+                } else if (self.is_on.get)() {
+                    1.0
+                } else {
+                    0.0
+                };
+                st.press = Some((position.x, t0));
+                st.dragging = false;
                 st.pressed = true;
                 r.repaint = true;
                 // The knob stretches under the press (Abstract Waves).
@@ -280,9 +309,19 @@ impl Primitive for TogglePrim {
             }
             PointerEvent::Up { inside, .. } => {
                 st.pressed = false;
+                st.press = None;
                 r.repaint = true;
                 r.animate = !reduce;
-                if inside {
+                if std::mem::take(&mut st.dragging) {
+                    // Released after a drag: the knob goes to the nearer side, from where it is.
+                    let on = st.shown >= 0.5;
+                    st.animating = !reduce;
+                    st.last = None;
+                    if self.mixed || on != (self.is_on.get)() {
+                        let set = self.is_on.set.clone();
+                        r.action = Some(crate::element::Action::new(move || set(on)));
+                    }
+                } else if inside {
                     let on = (self.is_on.get)();
                     if self.mixed {
                         st.shown = 0.5;
@@ -310,8 +349,9 @@ impl Primitive for TogglePrim {
         let st = cx.state::<ToggleState>();
         let dt = (now - st.last.unwrap_or(now - 1.0 / 60.0)).clamp(0.0, 0.1) as f32;
         st.last = Some(now);
-        let moving = st.animating && approach(&mut st.shown, target, dt);
-        st.animating = moving;
+        // While dragged, the knob is where the pointer is.
+        let moving = st.animating && !st.dragging && approach(&mut st.shown, target, dt);
+        st.animating = moving || (st.animating && st.dragging);
         let stretch = if st.pressed { 1.0 } else { 0.0 };
         let stretching = approach(&mut st.stretch, stretch, dt);
         let active = moving || stretching;
@@ -1014,6 +1054,10 @@ pub struct PickerState {
     bar: Rect,
     count: usize,
     open: bool,
+    /// A press on the chosen segment: the pointer's offset from the selection. Moving drags it.
+    grab: Option<(f32, f32)>,
+    /// The selection follows the pointer (`shown`); released, it goes to the nearest segment.
+    dragging: bool,
     /// Abstract Waves: the button growing into its menu and back, and where the menu was last.
     morph: super::morph::Morph,
     menu_rect: Rect,
@@ -1178,7 +1222,8 @@ impl Primitive for PickerPrim {
         let env = cx.env().clone();
         let st = cx.state::<PickerState>();
         let cur = (self.index.get)();
-        let shown = if st.animating {
+        let dragging = st.dragging;
+        let shown = if st.animating || st.dragging {
             Some(st.shown)
         } else {
             cur.map(|i| i as f32)
@@ -1209,7 +1254,7 @@ impl Primitive for PickerPrim {
                     );
                     super::waves_controls::menu_ghost(cx, &m, menu_rect);
                 }
-                // The button hands its matter to the menu: it fades as the menu grows out of it.
+                // The button hands its matter to the menu: the menu's surface grows out of it.
                 if let Some(&menu) = ch.last()
                     && open
                 {
@@ -1227,7 +1272,28 @@ impl Primitive for PickerPrim {
                 if let Some(&label) = ch.first() {
                     cx.paint_child(label);
                 }
-                let shown = 1.0 - p;
+                // The button *is* the surface that grows: while the morph runs, the surface (drawn by the
+                // menu, or by the button as it shrinks back) has the button's look at its start, so the
+                // capsule is not drawn twice. Only the button's text fades, quickly, while the rows come.
+                // « Reduce motion »: the button stays and the menu fades over it.
+                let fade = env.reduces_motion();
+                let morphing = morph.visible() && !fade;
+                let shown = if fade {
+                    1.0 - p
+                } else {
+                    1.0 - (p / 0.35).clamp(0.0, 1.0)
+                };
+                if !morphing {
+                    if shown < 1.0 {
+                        cx.list().push(veka_graphics::DrawCommand::PushLayer {
+                            opacity: shown.max(0.0),
+                        });
+                    }
+                    super::waves_controls::menu_button(cx, bar, open || pressed.is_some(), hovered.is_some());
+                    if shown < 1.0 {
+                        cx.list().push(veka_graphics::DrawCommand::PopLayer);
+                    }
+                }
                 if shown <= 0.0 {
                     return;
                 }
@@ -1235,7 +1301,6 @@ impl Primitive for PickerPrim {
                     cx.list()
                         .push(veka_graphics::DrawCommand::PushLayer { opacity: shown });
                 }
-                super::waves_controls::menu_button(cx, bar, open || pressed.is_some(), hovered.is_some());
                 for (i, &c) in ch.iter().enumerate() {
                     let choice = (1..ch.len().saturating_sub(2)).contains(&i);
                     if i + 2 == ch.len() {
@@ -1253,7 +1318,7 @@ impl Primitive for PickerPrim {
                 // The menu, a layer, paints itself over everything.
                 return;
             }
-            super::waves_controls::segmented(cx, bar, w, shown, cur, hovered, pressed);
+            super::waves_controls::segmented(cx, bar, w, shown, cur, hovered, pressed, dragging);
             let ch = cx.children();
             for &c in &ch[..ch.len().saturating_sub(2)] {
                 cx.paint_child(c);
@@ -1316,7 +1381,6 @@ impl Primitive for PickerPrim {
         let reduce = cx.env().reduce_motion && !cx.env().ignore_reduce_motion;
         let waves = cx.env().waves_controls();
         let menu = self.style == PickerStyle::Menu;
-        let st = cx.state::<PickerState>();
         let mut r = EventResult {
             handled: true,
             repaint: true,
@@ -1329,10 +1393,53 @@ impl Primitive for PickerPrim {
                 Self::segment_at(st, p)
             }
         };
+        let cur = (self.index.get)();
+        let disabled = cx.env().disabled;
+        let st = cx.state::<PickerState>();
         match event {
-            PointerEvent::Move { position, .. } => st.hovered = at(st, position),
-            PointerEvent::Down { position } => st.pressed = at(st, position),
+            PointerEvent::Move { position, .. } => {
+                st.hovered = at(st, position);
+                if let Some((x0, grab)) = st.grab
+                    && !disabled
+                    && (st.dragging || (position.x - x0).abs() >= 3.0)
+                {
+                    // The selection is dragged, as a slider's knob, and stays in the bar.
+                    st.dragging = true;
+                    st.pressed = None;
+                    let last = st.count.saturating_sub(1) as f32;
+                    st.shown = ((position.x - grab - st.bar.x()) / st.segment.max(1.0)).clamp(0.0, last);
+                } else if st.pressed.is_some() && !menu {
+                    // A press on another segment follows the pointer: released, it chooses where it is.
+                    st.pressed = at(st, position).or(st.pressed);
+                }
+            }
+            PointerEvent::Down { position } => {
+                st.pressed = at(st, position);
+                st.dragging = false;
+                st.grab = match (menu, st.pressed, cur) {
+                    (false, Some(i), Some(c)) if i == c && st.count > 1 => {
+                        let from = if st.animating { st.shown } else { c as f32 };
+                        Some((position.x, position.x - st.bar.x() - st.segment * from))
+                    }
+                    _ => None,
+                };
+            }
+            PointerEvent::Up { .. } if st.dragging => {
+                // Released after a drag: the selection slides to the nearest segment.
+                st.dragging = false;
+                st.grab = None;
+                st.pressed = None;
+                let i = st.shown.round() as usize;
+                st.animating = !reduce;
+                st.last = None;
+                r.animate = st.animating;
+                if cur != Some(i) {
+                    let set = self.index.set.clone();
+                    r.action = Some(crate::element::Action::new(move || set(Some(i))));
+                }
+            }
             PointerEvent::Up { position, .. } => {
+                st.grab = None;
                 let hit = at(st, position).filter(|&i| st.pressed == Some(i));
                 st.pressed = None;
                 if menu {
@@ -1397,7 +1504,7 @@ impl Primitive for PickerPrim {
         let st = cx.state::<PickerState>();
         let dt = (now - st.last.unwrap_or(now - 1.0 / 60.0)).clamp(0.0, 0.1) as f32;
         st.last = Some(now);
-        let sliding = st.animating && approach(&mut st.shown, target, dt);
+        let sliding = st.animating && !st.dragging && approach(&mut st.shown, target, dt);
         st.animating = sliding;
         let morphing = st.morph.moving() && st.morph.step(now);
         TickResult {

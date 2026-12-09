@@ -360,3 +360,90 @@ fn a_popover_grows_out_of_its_view() {
         matter_rects(&list)
     );
 }
+
+#[test]
+fn a_submenu_grows_out_of_its_line() {
+    let mut s = Surface::new(component(|| {
+        VStack![
+            Menu(
+                "Object",
+                vec![
+                    Menu("Color", vec![Button("Red", || {}), Button("Blue", || {})]),
+                    Button("Duplicate", || {}),
+                ],
+            ),
+            Spacer(),
+        ]
+        .padding(40)
+    }));
+    s.set_system_appearance(ColorScheme::Dark, None);
+    s.resize(Size::new(W as f32, H as f32), 1.0);
+    at(&mut s, 1);
+    let menu_button = s.rects_of("Picker")[0];
+    click_at(
+        &mut s,
+        Point::new(menu_button.max_x() - 20.0, menu_button.center().y),
+        2,
+    );
+    for f in 3..60 {
+        at(&mut s, f);
+    }
+    let row = s
+        .rects_of("Submenu")
+        .into_iter()
+        .find(|r| r.width() > 0.0)
+        .expect("the open menu's line");
+    s.handle(InputEvent::PointerMoved {
+        position: row.center(),
+    });
+    at(&mut s, 61);
+    let early = at(&mut s, 63);
+    let sub = s
+        .rects_of("Menu")
+        .into_iter()
+        .rfind(|r| r.width() > 0.0 && r.x() >= row.max_x() - 1.0)
+        .expect("the submenu, beside its line");
+    let between = matter_rects(&early)
+        .into_iter()
+        .find(|r| r.x() < sub.x() - 1.0 && r.max_x() > row.max_x() - 1.0 && r.height() < sub.height() - 1.0);
+    assert!(
+        between.is_some(),
+        "on its way out of the line: {:?} {row:?} {sub:?}",
+        matter_rects(&early)
+    );
+    let mut list = early;
+    for f in 64..120 {
+        list = at(&mut s, f);
+    }
+    assert!(
+        matter_rects(&list)
+            .iter()
+            .any(|r| (r.x() - sub.x()).abs() < 0.5 && (r.height() - sub.height()).abs() < 0.5),
+        "rested: {:?} {sub:?}",
+        matter_rects(&list)
+    );
+    if let Some(gpu) = gpu() {
+        render(&gpu, &mut s, "submenu-open");
+    }
+}
+
+#[test]
+fn the_menu_button_is_the_surface_that_grows() {
+    let mut s = surface(ControlStyle::AbstractWaves, ColorScheme::Dark);
+    let picker = s.rects_of("Picker")[1];
+    let button = Point::new(picker.max_x() - 20.0, picker.center().y);
+    let before = matter_rects(&at(&mut s, 1));
+    let in_picker = |r: &veka::foundation::Rect| {
+        r.y() >= picker.y() - 0.5 && r.max_y() <= picker.max_y() + 0.5 && r.x() >= picker.x() - 0.5
+    };
+    let bar = *before.iter().find(|r| in_picker(r)).expect("the button at rest");
+    click_at(&mut s, button, 2);
+    let early = at(&mut s, 3);
+    // One surface: the button's capsule is not drawn beside the one growing out of it.
+    assert!(!matter_rects(&early).contains(&bar), "{:?}", matter_rects(&early));
+    let Some(gpu) = gpu() else { return };
+    for f in [3, 4, 5, 7] {
+        at(&mut s, f);
+        render(&gpu, &mut s, &format!("morph-frame-{f}"));
+    }
+}

@@ -160,7 +160,8 @@ pub fn content_opacity(m: &MorphFrame) -> f32 {
     if m.fade_only {
         return m.progress.clamp(0.0, 1.0);
     }
-    ((m.progress - 0.45) / 0.45).clamp(0.0, 1.0)
+    // The surface reveals the rows as it grows over them (they are clipped to it), so they can come early.
+    ((m.progress - 0.3) / 0.45).clamp(0.0, 1.0)
 }
 
 #[cfg(test)]

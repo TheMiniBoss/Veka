@@ -281,3 +281,84 @@ fn picker_en_menu_s_ouvre_au_dessus_et_se_ferme() {
     s.frame();
     assert_eq!(s.rects_of("Menu")[0].width(), 0.0);
 }
+
+fn drag(s: &mut Surface, from: Point, to: Point) {
+    s.handle(InputEvent::PointerMoved { position: from });
+    down(s, from);
+    let steps = 8;
+    for i in 1..=steps {
+        let k = i as f32 / steps as f32;
+        s.handle(InputEvent::PointerMoved {
+            position: Point::new(from.x + (to.x - from.x) * k, from.y + (to.y - from.y) * k),
+        });
+    }
+    s.frame();
+}
+
+#[test]
+fn toggle_knob_is_dragged_and_lands_on_the_nearer_side() {
+    for style in [ControlStyle::AbstractWaves, ControlStyle::Classic] {
+        let (cell, v) = with_states(
+            || State::new(false),
+            move |on| VStack![Toggle("Wi-Fi", on)].padding(20).control_style(style),
+        );
+        let mut s = surface(v);
+        let on = cell.get().unwrap();
+        let r = s.rects_of("Toggle")[0];
+        // The knob on the left (off), dragged most of the way right: on.
+        let knob = Point::new(r.max_x() - 30.0, r.center().y);
+        drag(&mut s, knob, Point::new(knob.x + 14.0, knob.y));
+        up(&mut s, Point::new(knob.x + 14.0, knob.y));
+        assert!(on.get(), "{style:?}");
+        run(&mut s, 1.0, 0.5);
+        // Dragged a little to the left only: stays on.
+        let knob = Point::new(r.max_x() - 12.0, r.center().y);
+        drag(&mut s, knob, Point::new(knob.x - 5.0, knob.y));
+        up(&mut s, Point::new(knob.x - 5.0, knob.y));
+        assert!(on.get(), "a short drag back keeps it on ({style:?})");
+        run(&mut s, 2.0, 0.5);
+        // Dragged past the middle and beyond the control: off.
+        drag(&mut s, knob, Point::new(knob.x - 80.0, knob.y + 30.0));
+        up(&mut s, Point::new(knob.x - 80.0, knob.y + 30.0));
+        assert!(!on.get(), "{style:?}");
+    }
+}
+
+#[test]
+fn segmented_selection_is_dragged_to_the_nearest_segment() {
+    for style in [ControlStyle::AbstractWaves, ControlStyle::Classic] {
+        let (cell, v) = with_states(
+            || State::new("S"),
+            move |t| {
+                VStack![Picker(
+                    "Size",
+                    t,
+                    [("S", "Small"), ("M", "Medium"), ("L", "Large")]
+                )]
+                .padding(20)
+                .control_style(style)
+            },
+        );
+        let mut s = surface(v);
+        let t = cell.get().unwrap();
+        let texts = s.rects_of("Text");
+        let (small, medium, large) = (texts[1], texts[2], texts[3]);
+        // The selection (Small) is dragged near Large, released there.
+        drag(
+            &mut s,
+            small.center(),
+            Point::new(large.center().x - 6.0, small.center().y + 12.0),
+        );
+        assert_eq!(t.get(), "S", "chosen only when released");
+        up(
+            &mut s,
+            Point::new(large.center().x - 6.0, small.center().y + 12.0),
+        );
+        assert_eq!(t.get(), "L", "{style:?}");
+        run(&mut s, 1.0, 0.5);
+        // A press on another segment that slides to a third chooses the third.
+        drag(&mut s, small.center(), medium.center());
+        up(&mut s, medium.center());
+        assert_eq!(t.get(), "M", "{style:?}");
+    }
+}
