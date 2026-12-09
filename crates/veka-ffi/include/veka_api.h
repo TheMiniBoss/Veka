@@ -396,6 +396,7 @@ typedef struct VekaApi {
     struct VekaElement *(*table_on_column_resize)(struct VekaElement *element, VekaTableColumnsFn callback, void *user);
     const char *(*plugin_call_text)(const char *name, const struct VekaValue *args, size_t count);
     struct VekaElement *(*drag_gesture_buttons)(struct VekaElement *element, float minimum_distance, uint32_t buttons, VekaDragFn changed, VekaDragFn ended, enum VekaGesturePriority priority, void *user);
+    struct VekaElement *(*toggle_mixed)(struct VekaElement *element, bool mixed);
 } VekaApi;
 
 /* Whether `api` (a const VekaApi *) has the function `f`: false with an older Veka. */

@@ -83,6 +83,38 @@ fn toggle_bascule_au_clic_et_prend_la_largeur() {
     assert!(!on.get());
 }
 
+fn dashes(s: &Surface) -> usize {
+    s.draw_list()
+        .commands
+        .iter()
+        .filter(|c| {
+            matches!(c, veka_graphics::DrawCommand::FillShape { rect, .. }
+                if (rect.width() - 10.0).abs() < 0.01 && (rect.height() - 2.0).abs() < 0.01)
+        })
+        .count()
+}
+
+#[test]
+fn toggle_mixte_montre_un_tiret_et_bascule_au_clic() {
+    let (cell, v) = with_states(
+        || (State::new(false), State::new(true)),
+        |(on, mixed)| VStack![Toggle("Sélection", on).toggle_mixed(mixed.get())].padding(20),
+    );
+    let mut s = surface(v);
+    let (on, mixed) = cell.get().unwrap();
+    assert_eq!(dashes(&s), 1, "le tiret du milieu");
+    let r = s.rects_of("Toggle")[0];
+    // Un clic donne l'inverse de la valeur liée, comme d'habitude.
+    click(&mut s, r.center());
+    assert!(on.get());
+    // L'hôte retire l'état mixte : plus de tiret.
+    mixed.set(false);
+    run(&mut s, 1.0, 0.5);
+    assert_eq!(dashes(&s), 0);
+    click(&mut s, r.center());
+    assert!(!on.get());
+}
+
 #[test]
 fn slider_suit_le_glisser_avec_pas() {
     let (cell, v) = with_states(

@@ -2,6 +2,12 @@
 
 Le plus récent en premier.
 
+## 0.24.0: Mixed toggle
+- `Toggle(...).toggle_mixed(true)`: a toggle that is neither on nor off, as for a selection whose items
+  differ. The knob sits in the middle of the track with a dash, in the classic look and in Abstract Waves.
+  A click still sets the opposite of the bound value; the host clears the mixed state when the items agree.
+- C: `veka_toggle_mixed(element, mixed)`.
+
 ## 0.23.0: Fields, tabs, scroll bars and sheets made of Abstract Waves (components, set 3)
 - `TextField`, `SecureField` and `TextEditor`: a flat, rounded well at rest (a hairline, no hard border).
   With the focus, the field turns into a thin pane of calm matter over its color, with a ring of the
