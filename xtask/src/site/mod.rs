@@ -412,15 +412,16 @@ fn alternates(site: &Site, page: &Page) -> String {
     html
 }
 
-fn toc_html(lang: &Language, page: &Page) -> String {
+fn toc_html(lang: &Language, page: &Page, inline: bool) -> String {
     if page.headings.len() < 2 {
         return String::new();
     }
-    let mut html = format!(
-        "<nav class=\"toc\" aria-label=\"{}\"><p class=\"toc-title\">{}</p><ul>",
-        esc(&lang.t("doc.toc")),
-        esc(&lang.t("doc.toc"))
-    );
+    let title = esc(&lang.t("doc.toc"));
+    let mut html = if inline {
+        format!("<details class=\"toc toc-inline\"><summary>{title}</summary><ul>")
+    } else {
+        format!("<nav class=\"toc\" aria-label=\"{title}\"><p class=\"toc-title\">{title}</p><ul>")
+    };
     for h in &page.headings {
         html.push_str(&format!(
             "<li class=\"l{}\"><a href=\"#{}\">{}</a></li>",
@@ -429,7 +430,7 @@ fn toc_html(lang: &Language, page: &Page) -> String {
             esc(&h.text)
         ));
     }
-    html.push_str("</ul></nav>");
+    html.push_str(if inline { "</ul></details>" } else { "</ul></nav>" });
     html
 }
 
@@ -648,23 +649,32 @@ fn json_string(text: &str) -> String {
 
 fn search_index(lang: &Language) -> String {
     let mut entries = Vec::new();
-    for page in lang
-        .pages
-        .iter()
-        .filter(|p| p.section() != "" && p.reference != "index")
-    {
+    for page in lang.pages.iter().filter(|p| !p.section().is_empty()) {
         let section = lang
             .page(&format!("{}/index", page.section()))
             .map_or("", |s| s.meta("nav").unwrap_or(s.title()));
         let text: String = page.text.split_whitespace().collect::<Vec<_>>().join(" ");
-        let text: String = text.chars().take(1200).collect();
+        let headings = page
+            .headings
+            .iter()
+            .map(|h| {
+                format!(
+                    "{{\"id\":{},\"text\":{}}}",
+                    json_string(&h.id),
+                    json_string(&h.text)
+                )
+            })
+            .collect::<Vec<_>>()
+            .join(",");
         // `u` is relative to the language folder (where `search.json` lives).
         entries.push(format!(
-            "{{\"t\":{},\"s\":{},\"u\":{},\"x\":{}}}",
+            "{{\"t\":{},\"s\":{},\"u\":{},\"x\":{},\"summary\":{},\"section\":{},\"headings\":[{headings}]}}",
             json_string(page.title()),
             json_string(section),
             json_string(page.out.split_once('/').map_or(&page.out, |(_, r)| r)),
-            json_string(&text)
+            json_string(&text),
+            json_string(page.summary()),
+            json_string(page.section())
         ));
     }
     format!("[{}]", entries.join(",\n"))
@@ -741,7 +751,8 @@ fn render_page(site: &Site, lang: &Language, page: &Page) -> Result<String, Stri
             String::new()
         },
     );
-    vars.insert("toc", toc_html(lang, page));
+    vars.insert("toc", toc_html(lang, page, false));
+    vars.insert("toc_inline", toc_html(lang, page, true));
     vars.insert("crumbs", breadcrumbs(lang, page));
     vars.insert(
         "prev_next",

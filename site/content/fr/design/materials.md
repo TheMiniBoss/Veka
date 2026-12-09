@@ -37,6 +37,8 @@ Les réglages qui comptent vraiment, avec leurs valeurs par défaut :
 
 Tous les réglages sont listés dans la page [Matériaux et Abstract Waves](@/technologies/materials.md).
 
+Consultez le [catalogue des composants Abstract Waves](@/design/abstract-waves-controls.md) pour comparer les états des contrôles en clair et en sombre.
+
 ## Plusieurs surfaces : les groupes
 
 Des surfaces proches peuvent **fusionner** comme des gouttes, avec une seule matière continue :

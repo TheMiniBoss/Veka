@@ -16,7 +16,8 @@
 try{var t=localStorage.getItem("veka-theme");if(!t)t=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";document.documentElement.dataset.theme=t;localStorage.setItem("veka-lang","{{lang}}")}catch(e){}
 </script>
 <link rel="stylesheet" href="{{root}}assets/css/site.css">
-<script src="{{root}}assets/js/site.js" defer data-search="{{search_url}}" data-root="{{root}}"></script>
+<script src="{{root}}assets/js/site.js" defer data-root="{{root}}"></script>
+<script src="{{root}}assets/js/search.js" defer data-index="{{search_url}}"></script>
 </head>
 <body class="{{body_class}}">
 <a class="skip" href="#main">{{t:ui.skip}}</a>
@@ -28,7 +29,7 @@ try{var t=localStorage.getItem("veka-theme");if(!t)t=matchMedia("(prefers-color-
     </a>
     <nav class="mainnav" id="mainnav" aria-label="{{t:ui.nav}}">{{nav}}</nav>
     <div class="tools">
-      <button type="button" class="icon-btn" data-search-open aria-label="{{t:ui.search}}" title="{{t:ui.search}} ( / )">
+      <button type="button" class="icon-btn" data-search-open aria-haspopup="dialog" aria-controls="search" aria-keyshortcuts="/ Control+K Meta+K" aria-label="{{t:ui.search}}" title="{{t:ui.search}} ( / )">
         <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 20l-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
       </button>
       {{lang_switch}}
@@ -59,11 +60,28 @@ try{var t=localStorage.getItem("veka-theme");if(!t)t=matchMedia("(prefers-color-
     </nav>
   </div>
 </footer>
-<div class="search" id="search" hidden>
-  <div class="search-box glass" role="dialog" aria-modal="true" aria-label="{{t:ui.search}}">
-    <input type="search" id="search-input" placeholder="{{t:ui.search.placeholder}}" autocomplete="off" spellcheck="false">
-    <ul id="search-results" data-empty="{{t:ui.search.empty}}"></ul>
+<dialog class="search" id="search" aria-label="{{t:ui.search}}">
+  <div class="search-box">
+    <div class="search-bar">
+      <input type="search" id="search-input" aria-label="{{t:ui.search.placeholder}}" placeholder="{{t:ui.search.placeholder}}" autocomplete="off" spellcheck="false" autofocus>
+      <button type="button" class="icon-btn" data-search-close aria-label="{{t:ui.search.close}}" title="{{t:ui.search.close}}">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <div class="search-filters" role="group" aria-label="{{t:ui.search.filters}}">
+      <button type="button" data-search-scope="" aria-pressed="true">{{t:ui.search.all}}</button>
+      <button type="button" data-search-scope="docs" aria-pressed="false">{{t:footer.docs}}</button>
+      <button type="button" data-search-scope="design" aria-pressed="false">{{t:ui.search.design}}</button>
+    </div>
+    <div class="search-info">
+      <p class="search-status" role="status" data-search-status
+         data-loading="{{t:ui.search.loading}}" data-failed="{{t:ui.search.failed}}"
+         data-empty="{{t:ui.search.empty}}" data-suggested="{{t:ui.search.suggested}}"
+         data-one="{{t:ui.search.one}}" data-many="{{t:ui.search.many}}"></p>
+      <button type="button" class="search-retry" data-search-retry hidden>{{t:ui.search.retry}}</button>
+    </div>
+    <ul id="search-results" aria-label="{{t:ui.search.results}}"></ul>
   </div>
-</div>
+</dialog>
 </body>
 </html>

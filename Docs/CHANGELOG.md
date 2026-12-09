@@ -2,6 +2,11 @@
 
 Le plus récent en premier.
 
+## Website: search, reading, and form guidelines
+- Added search filters, links to matching headings, keyboard navigation, and a retry action.
+- Added a compact table of contents for narrow screens and guidelines for validating forms and showing feedback.
+- Added a catalogue of Abstract Waves controls with light and dark captures from the Veka renderer.
+
 ## Website: reference, examples, and troubleshooting
 - Added French reference pages for the .vk language, Rust and C APIs, the command line, and MCP.
 - Added example tours and troubleshooting pages for installation, unsigned releases, and common errors.

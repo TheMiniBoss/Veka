@@ -16,3 +16,5 @@ VStack {
 ```
 
 Tous les réglages du shader sont ajustables (fréquence, relief, reflets, teinte, clarté…). L'exemple `abstract_waves_studio` du dépôt les expose avec un curseur chacun.
+
+Découvrez le rendu des contrôles dans le [catalogue des composants Abstract Waves](@/design/abstract-waves-controls.md).
