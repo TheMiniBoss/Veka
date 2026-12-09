@@ -195,7 +195,10 @@ fn the_controls_render_in_both_looks() {
     let slider = s.rects_of("Slider")[0];
     press(
         &mut s,
-        Point::new(slider.x() + 10.0 + (slider.width() - 20.0) * 0.6, slider.center().y),
+        Point::new(
+            slider.x() + 10.0 + (slider.width() - 20.0) * 0.6,
+            slider.center().y,
+        ),
     );
     for i in 1..=30 {
         s.frame_at(veka::foundation::Instant::from_nanos(i * 16_000_000));

@@ -2732,4 +2732,10 @@ pub struct VekaApi {
         callback: VekaTableColumnsFn,
         user: *mut c_void,
     ) -> *mut VekaElement,
+    #[doc = " Calls the function `name` of a loaded plugin (`\"prefix.name\"`, `\"dock.activate\"`) with `count` arguments"]
+    #[doc = " (`veka_string`, `veka_number`, `veka_int`, `veka_bool`…) and gives its result as text: a text as it is,"]
+    #[doc = " a list one item per line, a number or a boolean written out. The text stays valid until the next call"]
+    #[doc = " (copy it to keep it). NULL with the reason in `veka_last_error` when the function is unknown or fails."]
+    pub plugin_call_text:
+        unsafe extern "C" fn(name: *const c_char, args: *const VekaValue, count: usize) -> *const c_char,
 }
