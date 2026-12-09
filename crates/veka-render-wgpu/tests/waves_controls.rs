@@ -401,8 +401,7 @@ fn a_submenu_grows_out_of_its_line() {
     let sub = s
         .rects_of("Menu")
         .into_iter()
-        .filter(|r| r.width() > 0.0 && r.x() >= row.max_x() - 1.0)
-        .last()
+        .rfind(|r| r.width() > 0.0 && r.x() >= row.max_x() - 1.0)
         .expect("the submenu, beside its line");
     let between = matter_rects(&early)
         .into_iter()
@@ -441,11 +440,7 @@ fn the_menu_button_is_the_surface_that_grows() {
     click_at(&mut s, button, 2);
     let early = at(&mut s, 3);
     // One surface: the button's capsule is not drawn beside the one growing out of it.
-    assert!(
-        !matter_rects(&early).iter().any(|r| *r == bar),
-        "{:?}",
-        matter_rects(&early)
-    );
+    assert!(!matter_rects(&early).contains(&bar), "{:?}", matter_rects(&early));
     let Some(gpu) = gpu() else { return };
     for f in [3, 4, 5, 7] {
         at(&mut s, f);

@@ -1,0 +1,25 @@
+---
+title: Téléchargements et mises à jour
+summary: Aidez la personne à choisir un fichier et à reprendre son parcours après un échec.
+order: 77
+group: guidelines
+---
+Un téléchargement engage la personne à ouvrir un fichier sur sa machine. Elle doit pouvoir vérifier sa version, sa compatibilité et sa taille avant de le récupérer.
+
+## Présentez les versions disponibles
+
+Indiquez le canal de publication, la date et les changements importants. Présentez d'abord la version stable lorsqu'elle existe. Si la seule version disponible est une version de test, donnez-lui son nom et précisez à qui elle s'adresse.
+
+Affichez les systèmes pour lesquels des fichiers sont publiés. Si plusieurs architectures sont disponibles pour un même système, nommez-les près de l'action. Laissez la personne changer de système pour préparer une installation sur une autre machine.
+
+## Donnez un nom précis à chaque action
+
+« Windows (installateur) » permet de reconnaître le fichier attendu. Placez la taille et le nom du fichier près du lien. Gardez les notes de version et la somme de contrôle à portée de main. Dans une fenêtre Veka, un `Picker` peut servir à choisir le système, tandis que le bouton principal lance le téléchargement du fichier choisi.
+
+## Aidez à reprendre après un échec
+
+Distinguez une version indisponible d'une liste que l'application n'a pas réussi à lire. Proposez « Réessayer » après une erreur de chargement et gardez le choix du système. Lorsqu'une page de versions est accessible directement, laissez son lien visible pendant le chargement.
+
+Avant une mise à jour qui ferme l'application, indiquez quand elle va redémarrer et donnez à la personne le temps d'enregistrer son travail. Après le redémarrage, rendez la nouvelle version consultable depuis l'application.
+
+La page [Téléchargements](@/downloads/_index.md) applique ces principes à Veka. Pour les messages d'erreur et les confirmations dans une fenêtre, consultez [Formulaires et retours](@/design/forms-and-feedback.md).

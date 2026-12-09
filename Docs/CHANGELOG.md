@@ -16,6 +16,27 @@ Le plus récent en premier.
   the rows are revealed by the growing surface. A closing menu shrinks back into exactly the button.
 - Tests: toggle and segmented drags in both looks, a submenu out of its line, one surface during the morph.
 
+## Website: Abstract Waves controls, search, and reading
+- The website now paints the home-page action buttons and the theme switch with live Veka controls on WebGPU.
+- The downloads page filters installers by platform, shows published dates and checksums, and handles unavailable releases and API errors.
+- Added interface guidelines for downloads and updates.
+- Added search filters, links to matching headings, keyboard navigation, and a retry action.
+- Added a compact table of contents for narrow screens and guidelines for validating forms and showing feedback.
+- Added a catalogue of Abstract Waves controls with light and dark captures from the Veka renderer.
+
+## Website: reference, examples, and troubleshooting
+- Added French reference pages for the .vk language, Rust and C APIs, the command line, and MCP.
+- Added example tours and troubleshooting pages for installation, unsigned releases, and common errors.
+
+## Website: advanced guides
+- Added French guides for animation, themes and dark mode, custom windows, drag and drop, images and
+  canvas, and plugins. The Guides overview links to both parts of the path.
+
+## Website: concepts and basic guides
+- Added French documentation for view composition, state and bindings, materials and colors, host mode,
+  forms, lists and tables, and keyboard focus. The first-window tutorial now includes a C tab and links to
+  the concepts path.
+
 ## 0.24.0: Mixed toggle
 - `Toggle(...).toggle_mixed(true)`: a toggle that is neither on nor off, as for a selection whose items
   differ. The knob sits in the middle of the track with a dash, in the classic look and in Abstract Waves.

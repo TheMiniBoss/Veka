@@ -1,0 +1,100 @@
+---
+title: Déposer un créneau dans une zone
+summary: Transmettez une donnée d'une vue à une autre en la faisant glisser.
+order: 70
+---
+Faites glisser « 14 h » sur « Déposer ici ». La zone accepte les données de type `creneau`, défini par cet exemple. Le texte en bas affiche la valeur reçue.
+
+```rust tab
+use veka::prelude::*;
+
+fn depot() -> impl View {
+    let recu = State::new(String::from("Aucun créneau"));
+    let source = Text("14 h")
+        .frame(72, 48)
+        .background(Token::Fill)
+        .draggable(Payload::new("creneau", "14 h"));
+    let cible = Text("Déposer ici")
+        .frame(128, 48)
+        .background(Token::Fill)
+        .drop_destination(&["creneau"], move |items, _| {
+            if let Some(heure) = items.first().and_then(|item| item.as_text()) {
+                recu.set(heure.to_owned());
+            }
+        });
+
+    VStack![spacing: 12;
+        HStack![spacing: 24; source, cible],
+        Text(recu.get()),
+    ]
+    .padding(24)
+}
+```
+
+```vk tab
+view Depot {
+    @State var recu = "Aucun créneau"
+
+    VStack(spacing: 12) {
+        HStack(spacing: 24) {
+            Text("14 h").frame(72, 48).background(.Fill)
+                .draggable("14 h", kind: "creneau")
+            Text("Déposer ici").frame(128, 48).background(.Fill)
+                .dropDestination(for: ["creneau"]) { items, location in
+                    recu = items[0]
+                }
+        }
+        Text(recu)
+    }
+    .padding(24)
+}
+```
+
+```c tab
+#include <string.h>
+#include "veka.h"
+
+static void setup(VekaContext *cx, void *user) {
+    *(VekaState **)user = veka_state_new_string(cx, "Aucun créneau");
+}
+
+static void recevoir(VekaContext *cx, const VekaDragItem *items, size_t count,
+                     float x, float y, void *user) {
+    (void)x;
+    (void)y;
+    char heure[32];
+    if (count == 0 || items[0].len >= sizeof heure) return;
+    memcpy(heure, items[0].data, items[0].len);
+    heure[items[0].len] = '\0';
+    veka_state_set_string(cx, *(VekaState **)user, heure);
+}
+
+static VekaElement *depot(VekaContext *cx, void *user) {
+    const char *types[] = {"creneau"};
+    VekaElement *source = veka_background_paint(veka_frame(veka_text("14 h"), 72, 48),
+        veka_token("Fill", VEKA_HIERARCHY_PRIMARY));
+    VekaElement *cible = veka_background_paint(veka_frame(veka_text("Déposer ici"), 128, 48),
+        veka_token("Fill", VEKA_HIERARCHY_PRIMARY));
+    VekaElement *zones[] = {
+        veka_draggable(source, "creneau", (const uint8_t *)"14 h", 4),
+        veka_drop_destination(cible, types, 1, recevoir, NULL, user),
+    };
+    VekaElement *lignes[] = {
+        veka_hstack(24, zones, 2),
+        veka_text(veka_state_get_string(cx, *(VekaState **)user)),
+    };
+    return veka_padding(veka_vstack(12, lignes, 2), 24);
+}
+```
+
+En C, passez l'adresse d'une variable `VekaState *recu = NULL` aux fonctions de la fenêtre.
+
+## Choisissez la donnée que vous transportez
+
+La source associe la valeur « 14 h » à un type. La cible reçoit uniquement les éléments dont le type figure dans sa liste. La position du dépôt est exprimée en points dans la cible. Ici, seule la valeur compte.
+
+En C, les octets reçus sont valides pendant le rappel et le texte n'est pas terminé par un zéro. L'exemple le copie dans un tampon avant d'écrire l'état. En `.vk`, les éléments sont déjà présentés comme des valeurs.
+
+Pour recevoir un fichier, déclarez le type `file`. La valeur reçue est le chemin du fichier. Gardez aussi une [action accessible au clavier](@/docs/guides/keyboard-and-focus.md) pour les tâches que vous proposez par glisser-déposer.
+
+Si votre interface doit [afficher une image ou tracer une forme](@/docs/guides/images-and-canvas.md), utilisez les vues du guide suivant.
