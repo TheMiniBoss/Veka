@@ -94,7 +94,9 @@ pub use scroll::{
 };
 pub(crate) use scroll::{has_scroll_requests, reveal_offset, take_scroll_requests};
 pub use shape::ShapePrim;
-pub use split::{HSplitView, SPLIT_HANDLE, SplitState, SplitViewPrim, VSplitView, split_view};
+pub use split::{
+    HSplitView, SPLIT_HANDLE, SplitState, SplitViewPrim, VSplitView, split_view, split_view_fractions,
+};
 pub use table::{ColumnSize, Table, TableColumn, TableGridLines, TableSort, TableView, table_column_widths};
 pub use text::{TextPrim, TextState};
 pub use text_field::{

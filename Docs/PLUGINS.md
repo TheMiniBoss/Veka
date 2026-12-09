@@ -125,8 +125,18 @@ view App {
   current value and sets the new one with `set_result`); `binding_release` frees it. The state keeps its type.
 - An action that owns its data: `veka_action_owned(callback, user, free)` calls `free(user)` when Veka no longer
   needs the action. A view built again and again gives each build its own `user` (for example a kept `$state`).
+- **Children that are views of plugins** (interface 1.2): `child_call(call, i)` gives, for the child `i`, a call
+  that holds its arguments when it is itself a view of a plugin (`dock.Panel(id: "scene") { … }` inside
+  `dock.Space { … }`), read like the view's own (`arg_count`, `arg`, `arg_label`), and `view_name` gives its
+  full name. A view reads them without building the child. Rust: `ViewCall::child_views()`.
 - Views need a Veka that gives `VekaApi`: the editor, `veka` and exported apps do. A plugin checks it and can work
   without views on an older Veka (`examples/plugin-c` does).
+
+## The plugins shipped with Veka
+
+`veka/dock` (`plugins/dock`, see its README): panels in zones, splits and tabs, rearranged by dragging their
+tabs. It is in the installers (`plugins/` next to the editor on Windows, `Contents/PlugIns` on macOS) and is
+used like any plugin.
 
 ## Plugins in a C host
 
@@ -261,5 +271,5 @@ installed, with its author and the sha256 of its files; the registry will announ
 
 ## Not yet
 
-- `veka/dock`, built on the views of plugins.
+- Floating panels of `veka/dock` in their own windows.
 - « Discover » (the registry, PR 6).

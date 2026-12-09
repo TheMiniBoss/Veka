@@ -3,7 +3,7 @@
     id: "veka/hello-c",
     name: "Hello C",
     version: "1.0.0",
-    abi: "1.1",
+    abi: "1.2",
     kind: "runtime",
     // `.vk`: hello_c.greet("Ada"), hello_c.add(2, 3.5), hello_c.range(3), hello_c.Badge(label:, on:) { … }
     prefix: "hello_c",

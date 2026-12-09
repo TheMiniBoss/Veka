@@ -992,6 +992,11 @@ pub type VekaRightClickFn =
     Option<unsafe extern "C" fn(cx: *mut VekaContext, x: f32, y: f32, user: *mut c_void)>;
 #[doc = " Says whether a right click at (`x`, `y`) in the view opens the context menu."]
 pub type VekaContextAcceptsFn = Option<unsafe extern "C" fn(x: f32, y: f32, user: *mut c_void) -> bool>;
+#[doc = " Told the new shares of a split view's panels (`count`, valid during the call) when the person releases"]
+#[doc = " a handle."]
+pub type VekaFractionsFn = Option<
+    unsafe extern "C" fn(cx: *mut VekaContext, fractions: *const f32, count: usize, user: *mut c_void),
+>;
 #[doc = " Défile verticalement."]
 pub const VEKA_SCROLL_VERTICAL: u32 = 1;
 #[doc = " Défile horizontalement."]
@@ -2688,4 +2693,16 @@ pub struct VekaApi {
         now: f64,
         target: *const VekaHostTarget,
     ) -> i32,
+    #[doc = " A split view whose shares are kept by the app (to save a layout): side by side, or one under the other"]
+    #[doc = " when `vertical`. `fractions` (NULL: their ideal sizes) gives the share of each of the `count` panels"]
+    #[doc = " (consumed), applied each time it changes; `changed` (may be NULL) gets the new shares when the person"]
+    #[doc = " releases a handle."]
+    pub split_view_fractions: unsafe extern "C" fn(
+        vertical: bool,
+        items: *const *mut VekaElement,
+        count: usize,
+        fractions: *const f32,
+        changed: VekaFractionsFn,
+        user: *mut c_void,
+    ) -> *mut VekaElement,
 }

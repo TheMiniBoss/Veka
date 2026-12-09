@@ -347,10 +347,21 @@ impl veka_lang::System for PluginSystem {
             ("veka-plugin-view", &*name).hash(&mut h);
             h.finish()
         };
-        // Its own component: the states the plugin makes while building belong to this view.
-        Some(Ok(veka_ui::component_tagged(tag, "plugin view", move || {
-            build_view(f, bridge, &args, &children).unwrap_or_else(|m| error_view(&format!("`{name}` : {m}")))
-        })))
+        let declared: Rc<dyn std::any::Any> = Rc::new(Declared {
+            name: name.clone(),
+            args: args.clone(),
+        });
+        // Its own component: the states the plugin makes while building belong to this view. Its name
+        // and arguments stay readable on the element, for a view of a plugin that contains it.
+        Some(Ok(veka_ui::component_with_data(
+            tag,
+            "plugin view",
+            Some(declared),
+            move || {
+                build_view(f, bridge, &name, &args, &children)
+                    .unwrap_or_else(|m| error_view(&format!("`{name}` : {m}")))
+            },
+        )))
     }
 }
 
@@ -383,7 +394,16 @@ impl Call {
             children: RefCell::new(Vec::new()),
             view: RefCell::new(None),
             bridge: None,
+            name: None,
+            child_calls: Vec::new(),
         }
+    }
+
+    /// The call of a declared view: its name and arguments, without children.
+    fn declared(d: &Declared) -> Self {
+        let mut c = Self::with_args(d.args.iter().cloned());
+        c.name = CString::new(&*d.name).ok();
+        c
     }
 }
 
@@ -399,12 +419,21 @@ fn call(f: Function, args: &[Val]) -> Result<Val, String> {
 fn build_view(
     f: Function,
     bridge: ViewBridge,
+    name: &str,
     args: &[(Option<String>, Val)],
     children: &[Element],
 ) -> Result<Element, String> {
     let mut call = Call::with_args(args.iter().cloned());
     call.children = RefCell::new(children.iter().cloned().map(Some).collect());
     call.bridge = Some(bridge);
+    call.name = CString::new(name).ok();
+    call.child_calls = children
+        .iter()
+        .map(|c| {
+            let d = c.component_data()?.downcast_ref::<Declared>()?;
+            Some(Box::new(Call::declared(d)))
+        })
+        .collect();
     // SAFETY: a view the plugin registered, with its own pointer.
     unsafe { (f.call)(f.user, std::ptr::from_ref(&call).cast_mut().cast()) };
     if let Some(Err(m)) = call.result.into_inner() {
@@ -465,6 +494,16 @@ struct Call {
     /// The element given by `set_view`.
     view: RefCell<Option<Element>>,
     bridge: Option<ViewBridge>,
+    /// The full name of the view (`dock.Panel`), for `view_name`.
+    name: Option<CString>,
+    /// For each child that is a view of a plugin, a call with its arguments (`child_call`).
+    child_calls: Vec<Option<Box<Call>>>,
+}
+
+/// What a view of a plugin keeps on its element, for the view that contains it (`child_call`).
+struct Declared {
+    name: Rc<str>,
+    args: Rc<[(Option<String>, Val)]>,
 }
 
 /// A value (`VekaPluginValue*`).
@@ -555,6 +594,8 @@ static API: VekaPluginApi = VekaPluginApi {
     binding_retain: api_binding_retain,
     binding_release: api_binding_release,
     binding_update: api_binding_update,
+    child_call: api_child_call,
+    view_name: api_view_name,
 };
 
 /// # Safety
@@ -931,6 +972,25 @@ unsafe extern "C" fn api_take_child(call: *mut VekaPluginCall, index: usize) -> 
         return std::ptr::null_mut();
     };
     (bridge.to_c)(child)
+}
+
+unsafe extern "C" fn api_child_call(call: *mut VekaPluginCall, index: usize) -> *mut VekaPluginCall {
+    // SAFETY: per veka_plugin.h.
+    unsafe { call_ref(call) }
+        .and_then(|c| c.child_calls.get(index)?.as_deref())
+        .map_or(std::ptr::null_mut(), |c| std::ptr::from_ref(c).cast_mut().cast())
+}
+
+unsafe extern "C" fn api_view_name(call: *mut VekaPluginCall, len: *mut usize) -> *const c_char {
+    // SAFETY: per veka_plugin.h.
+    let Some(name) = (unsafe { call_ref(call) }).and_then(|c| c.name.as_ref()) else {
+        return std::ptr::null();
+    };
+    if !len.is_null() {
+        // SAFETY: the plugin gives a place for the length.
+        unsafe { *len = name.as_bytes().len() };
+    }
+    name.as_ptr()
 }
 
 unsafe extern "C" fn api_set_view(call: *mut VekaPluginCall, element: *mut c_void) {

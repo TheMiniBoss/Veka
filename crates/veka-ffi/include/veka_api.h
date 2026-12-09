@@ -392,6 +392,7 @@ typedef struct VekaApi {
     int32_t (*host_window_pixel_size)(struct VekaHost *host, const char *id, uint32_t *width, uint32_t *height);
     int32_t (*host_window_render_rgba)(struct VekaHost *host, const char *id, double now, uint8_t *pixels, size_t capacity, uint32_t *width, uint32_t *height);
     int32_t (*host_window_render)(struct VekaHost *host, const char *id, double now, const struct VekaHostTarget *target);
+    struct VekaElement *(*split_view_fractions)(bool vertical, struct VekaElement *const *items, size_t count, const float *fractions, VekaFractionsFn changed, void *user);
 } VekaApi;
 
 /* Whether `api` (a const VekaApi *) has the function `f`: false with an older Veka. */

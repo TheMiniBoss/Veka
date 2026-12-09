@@ -1,0 +1,18 @@
+// The manifest of the `veka/dock` plugin. Build it (`cargo build -p veka-plugin-dock --release`), then put
+// this file and the library in `bin/` in the project's `Plugins/veka/dock/` folder.
+{
+    id: "veka/dock",
+    name: "Dock",
+    version: "1.0.0",
+    abi: "1.2",
+    kind: "runtime",
+    description: "Panels in zones, splits and tabs, rearranged by dragging their tabs.",
+    author: "Veka",
+    license: "MIT",
+    binaries: {
+        windows: "bin/veka_plugin_dock.dll",
+        macos: "bin/libveka_plugin_dock.dylib",
+        linux: "bin/libveka_plugin_dock.so",
+    },
+    provides: ["views"],
+}

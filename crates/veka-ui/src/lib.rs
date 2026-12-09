@@ -45,7 +45,7 @@ pub use clipboard::{
     Clipboard, ClipboardContent, clipboard_data, clipboard_has, clipboard_text, set_clipboard,
     set_clipboard_text, write_clipboard,
 };
-pub use element::{Action, Element, Key, View, component, component_tagged};
+pub use element::{Action, Element, Key, View, component, component_tagged, component_with_data};
 pub use env::{BackdropQuality, DynamicTypeSize, Environment, Font, ThemeRef};
 pub use fonts::{merge_font, register_font, register_font_file};
 pub use layout::{Alignment, Axis, Flex};

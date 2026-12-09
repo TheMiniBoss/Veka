@@ -1100,6 +1100,13 @@ typedef void (*VekaRightClickFn)(struct VekaContext *cx, float x, float y, void 
 // Says whether a right click at (`x`, `y`) in the view opens the context menu.
 typedef bool (*VekaContextAcceptsFn)(float x, float y, void *user);
 
+// Told the new shares of a split view's panels (`count`, valid during the call) when the person releases
+// a handle.
+typedef void (*VekaFractionsFn)(struct VekaContext *cx,
+                                const float *fractions,
+                                size_t count,
+                                void *user);
+
 // A column of `veka_table`. Widths of 0 take the defaults (120 points, from 40 to 1000); the same `min`,
 // `width` and `max` give a fixed width.
 typedef struct VekaTableColumn {
@@ -2580,6 +2587,17 @@ struct VekaElement *veka_hsplit_view(struct VekaElement *const *items,
 // Des panneaux l'un sous l'autre, séparés par des poignées. Les `count` éléments sont consommés.
 struct VekaElement *veka_vsplit_view(struct VekaElement *const *items,
                                      size_t count);
+
+// A split view whose shares are kept by the app (to save a layout): side by side, or one under the other
+// when `vertical`. `fractions` (NULL: their ideal sizes) gives the share of each of the `count` panels
+// (consumed), applied each time it changes; `changed` (may be NULL) gets the new shares when the person
+// releases a handle.
+struct VekaElement *veka_split_view_fractions(bool vertical,
+                                              struct VekaElement *const *items,
+                                              size_t count,
+                                              const float *fractions,
+                                              VekaFractionsFn changed,
+                                              void *user);
 
 // Un titre qui montre ou cache `content` (consommé). `is_expanded` : un état booléen qui garde
 // l'ouverture ; NULL : le groupe la garde lui-même, replié au départ.

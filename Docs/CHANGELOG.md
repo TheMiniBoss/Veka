@@ -2,6 +2,20 @@
 
 Le plus récent en premier.
 
+## 0.13.0: The `veka/dock` plugin (docking, PR D)
+- New plugin `veka/dock` (`plugins/dock`), shipped in the installers: `dock.Space(layout: $layout) {
+  dock.Panel(id:, title:, closable:) { … } }`. Panels in zones, splits and tabs; a click on a tab shows it;
+  dragging a tab onto a side of a zone cuts it, onto its middle joins its tabs, with a preview; Escape cancels;
+  the handles between zones keep their shares; a × closes a panel.
+- The layout is a text state of the app, stable and readable (`veka-dock 1`, `split`, `tabs`, `hidden`): the app
+  saves it and gives the starting layout. Unknown ids are ignored, missing panels go to the first zone.
+- From C: `veka_plugin_view("dock.Space", …)` with `dock.Panel` children and a text state.
+- Plugin interface 1.2: `child_call` and `view_name` read the arguments of a child that is a view of a plugin
+  (Rust `ViewCall::child_views`). The example plugins now say `abi: "1.2"`.
+- Split views whose shares the app keeps: `views::split_view_fractions` (C `veka_split_view_fractions`), told the
+  new shares when a handle is released.
+- `veka_ui::component_with_data` and `Element::component_data`: data on a view, read without building it.
+
 ## 0.12.0: Floating windows in host mode (docking, PR C)
 - A view declares windows of its own: `Element::floating_window(id, title, frame, content)` with `.on_move` and
   `.on_close` (C `veka_floating_window`). Their content shares the states of the main area.

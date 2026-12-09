@@ -77,6 +77,8 @@ pub(crate) enum ElementKind {
         /// Distingue des vues qui partagent la même fonction (vues d'un fichier `.vk`).
         tag: u64,
         name: &'static str,
+        /// What the code that made the view attached to it ([`component_with_data`]).
+        data: Option<Rc<dyn Any>>,
     },
 }
 
@@ -104,6 +106,14 @@ impl fmt::Debug for Element {
 }
 
 impl Element {
+    /// The data attached to a view made by [`component_with_data`], without building it.
+    pub fn component_data(&self) -> Option<&Rc<dyn Any>> {
+        match &self.kind {
+            ElementKind::Component { data, .. } => data.as_ref(),
+            ElementKind::Primitive { .. } => None,
+        }
+    }
+
     /// Un primitive et ses enfants.
     pub fn new(prim: impl Primitive, children: Vec<Element>) -> Self {
         Self {
@@ -217,6 +227,7 @@ where
             type_id: TypeId::of::<F>(),
             tag: 0,
             name: std::any::type_name::<F>(),
+            data: None,
         },
         key: None,
     }
@@ -225,12 +236,24 @@ where
 /// Comme [`component`], pour des vues décrites par des données (un fichier `.vk`) : deux vues de même
 /// `tag` sont la même vue (elles gardent leurs états), deux `tag` différents ne le sont jamais.
 pub fn component_tagged(tag: u64, name: &'static str, render: impl Fn() -> Element + 'static) -> Element {
+    component_with_data(tag, name, None, render)
+}
+
+/// Comme [`component_tagged`], avec des données que l'on relit sur l'élément sans construire la vue
+/// ([`Element::component_data`]) : les arguments d'une vue de plugin, lus par la vue qui la contient.
+pub fn component_with_data(
+    tag: u64,
+    name: &'static str,
+    data: Option<Rc<dyn Any>>,
+    render: impl Fn() -> Element + 'static,
+) -> Element {
     Element {
         kind: ElementKind::Component {
             render: Rc::new(render),
             type_id: TypeId::of::<ComponentTagged>(),
             tag,
             name,
+            data,
         },
         key: None,
     }

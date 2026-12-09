@@ -371,3 +371,4 @@ veka_host_window_needs_frame
 veka_host_window_pixel_size
 veka_host_window_render_rgba
 veka_host_window_render
+veka_split_view_fractions

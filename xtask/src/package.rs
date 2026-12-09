@@ -5,7 +5,8 @@
 //!   `Applications`. `--universal` : Apple Silicon et Intel.
 //!
 //! Contenu : Veka Editor, la commande `veka` (compilée sous le nom `veka-run`), et le SDK (`veka.h`, `veka_plugin.h`, bibliothèques dynamique et
-//! statique, `VekaConfig.cmake`, un exemple).
+//! statique, `VekaConfig.cmake`, un exemple), and the plugins shipped with Veka (`veka/dock`), in `plugins/`
+//! (Windows) or `Contents/PlugIns` (macOS).
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
@@ -14,7 +15,16 @@ use crate::bundle::{copy, file_version, info_plist, release_build, release_name,
 use crate::{cargo, root};
 
 /// Les binaires à construire.
-const PACKAGES: [&str; 3] = ["veka-editor", "veka-run", "veka-ffi"];
+const PACKAGES: [&str; 4] = ["veka-editor", "veka-run", "veka-ffi", "veka-plugin-dock"];
+
+/// The plugins shipped with Veka: (folder in `plugins/`, its crate's folder, the library's file name on
+/// Windows and macOS).
+const BUNDLED_PLUGINS: [(&str, &str, &str, &str); 1] = [(
+    "veka/dock",
+    "plugins/dock",
+    "veka_plugin_dock.dll",
+    "libveka_plugin_dock.dylib",
+)];
 
 pub fn package(args: &[String]) -> ExitCode {
     let universal = args.iter().any(|a| a == "--universal");
@@ -104,6 +114,18 @@ fn sdk(dest: &Path, products: &Path, libs: &[&str], static_libs: &str) -> Result
     copy_dir(&root.join("installer/sdk"), dest)
 }
 
+/// The plugins shipped with Veka, as packages (`plugin.vk` and `bin/`) in `dest`.
+fn bundled_plugins(dest: &Path, products: &Path) -> Result<(), String> {
+    for (id, src, windows, macos) in BUNDLED_PLUGINS {
+        let lib = if cfg!(windows) { windows } else { macos };
+        let package = dest.join(id);
+        std::fs::create_dir_all(package.join("bin")).map_err(|e| format!("{} : {e}", package.display()))?;
+        copy(&root().join(src).join("plugin.vk"), &package.join("plugin.vk"))?;
+        copy(&products.join(lib), &package.join("bin").join(lib))?;
+    }
+    Ok(())
+}
+
 fn copy_dir(from: &Path, to: &Path) -> Result<(), String> {
     std::fs::create_dir_all(to).map_err(|e| format!("{} : {e}", to.display()))?;
     let entries = std::fs::read_dir(from).map_err(|e| format!("{} : {e}", from.display()))?;
@@ -150,6 +172,7 @@ fn windows_setup() -> Result<PathBuf, String> {
         &["veka.dll", "veka.dll.lib", "veka.lib"],
         &static_libs,
     )?;
+    bundled_plugins(&stage.join("plugins"), &products)?;
     let version = version();
     let file_version = file_version();
     let ver_name = release_name();
@@ -206,7 +229,10 @@ fn mac_products(universal: bool) -> Result<(PathBuf, String), String> {
         "veka-run",
         "libveka.dylib",
         "libveka.a",
-    ] {
+    ]
+    .into_iter()
+    .chain(BUNDLED_PLUGINS.iter().map(|p| p.3))
+    {
         run(Command::new("lipo")
             .arg("-create")
             .args(dirs.iter().map(|d| d.join(f)))
@@ -245,6 +271,7 @@ pub fn mac_app(universal: bool) -> Result<PathBuf, String> {
         &["libveka.dylib", "libveka.a"],
         &static_libs,
     )?;
+    bundled_plugins(&contents.join("PlugIns"), &products)?;
     // L'identifiant de la dylib : `@rpath/…`, pas le chemin de la machine de build.
     run(Command::new("install_name_tool")
         .args(["-id", "@rpath/libveka.dylib"])
@@ -256,11 +283,17 @@ pub fn mac_app(universal: bool) -> Result<PathBuf, String> {
     .map_err(|e| e.to_string())?;
     std::fs::write(contents.join("PkgInfo"), "APPL????").map_err(|e| e.to_string())?;
     // Signature ad hoc (obligatoire sur Apple Silicon) : le code imbriqué d'abord, puis l'app.
+    let plugins = BUNDLED_PLUGINS
+        .iter()
+        .map(|(id, _, _, lib)| contents.join("PlugIns").join(id).join("bin").join(lib));
     for code in [
         bin.join("veka"),
         macos.join("VekaPlayer"),
         resources.join("sdk/lib/libveka.dylib"),
-    ] {
+    ]
+    .into_iter()
+    .chain(plugins)
+    {
         run(Command::new("codesign")
             .args(["--force", "--sign", "-"])
             .arg(code))?;
