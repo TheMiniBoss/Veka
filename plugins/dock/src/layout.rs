@@ -119,9 +119,9 @@ pub struct DockLayout {
     /// The panels in their own window, with its frame: x, y, width, height (from the top left corner of
     /// the app's window).
     pub floating: Vec<(String, [f32; 4])>,
-    /// The panels floating inside the space, over its zones, with their frame: x, y, width, height (from
-    /// the top left corner of the space). The last one is on top.
-    pub overlays: Vec<(String, [f32; 4])>,
+    /// The groups of panels floating inside the space, over its zones, each with its tabs and its frame.
+    /// The last one is on top.
+    pub overlays: Vec<Group>,
     /// The panels the person closed: they stay out of the layout.
     pub hidden: Vec<String>,
 }
@@ -138,6 +138,38 @@ impl Default for DockLayout {
             hidden: Vec::new(),
         }
     }
+}
+
+/// A group of panels floating inside the space: tabs in a frame of its own.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Group {
+    pub panels: Vec<String>,
+    /// The index of the shown panel.
+    pub active: usize,
+    /// x, y, width, height, from the top left corner of the space.
+    pub frame: [f32; 4],
+}
+
+impl Group {
+    fn one(id: &str, frame: [f32; 4]) -> Group {
+        Group {
+            panels: vec![id.to_string()],
+            active: 0,
+            frame,
+        }
+    }
+
+    pub fn shown(&self) -> Option<&str> {
+        self.panels.get(self.active).map(String::as_str)
+    }
+}
+
+/// The finite numbers among `words`.
+fn numbers<'a>(words: impl Iterator<Item = &'a str>) -> Vec<f32> {
+    words
+        .filter_map(|n| n.parse().ok())
+        .filter(|n: &f32| n.is_finite())
+        .collect()
 }
 
 /// The path of a zone: the index of each child from the root.
@@ -164,29 +196,44 @@ impl DockLayout {
             if let Some(rest) = line.strip_prefix("hidden") {
                 layout.hidden.extend(rest.split_whitespace().map(str::to_string));
                 i += 1;
-            } else if let Some((rest, inside)) = line
-                .strip_prefix("float ")
-                .map(|r| (r, false))
-                .or_else(|| line.strip_prefix("overlay ").map(|r| (r, true)))
-            {
+            } else if let Some(rest) = line.strip_prefix("float ") {
                 let mut w = rest.split_whitespace();
                 let id = w.next().unwrap_or("").to_string();
-                let n: Vec<f32> = w
-                    .filter_map(|n| n.parse().ok())
-                    .filter(|n: &f32| n.is_finite())
-                    .collect();
-                let taken = layout
-                    .floating
-                    .iter()
-                    .chain(&layout.overlays)
-                    .any(|(f, _)| *f == id);
-                if !id.is_empty() && n.len() == 4 && !taken {
-                    let list = if inside {
-                        &mut layout.overlays
-                    } else {
-                        &mut layout.floating
+                let n = numbers(w);
+                if !id.is_empty() && n.len() == 4 && !layout.floats(&id) {
+                    layout
+                        .floating
+                        .push((id, [n[0], n[1], n[2].max(1.0), n[3].max(1.0)]));
+                }
+                i += 1;
+            } else if let Some(rest) = line.strip_prefix("overlay ") {
+                // `overlay a* b c x y w h`: the panels (the shown one marked when there are several), then
+                // the frame.
+                let words: Vec<&str> = rest.split_whitespace().collect();
+                if words.len() >= 5 {
+                    let (ids, n) = words.split_at(words.len() - 4);
+                    let n = numbers(n.iter().copied());
+                    let mut g = Group {
+                        panels: Vec::new(),
+                        active: 0,
+                        frame: [0.0; 4],
                     };
-                    list.push((id, [n[0], n[1], n[2].max(1.0), n[3].max(1.0)]));
+                    for w in ids {
+                        let (id, star) = match w.strip_suffix('*') {
+                            Some(id) => (id, true),
+                            None => (*w, false),
+                        };
+                        if !id.is_empty() && !layout.floats(id) && !g.panels.iter().any(|p| p == id) {
+                            if star {
+                                g.active = g.panels.len();
+                            }
+                            g.panels.push(id.to_string());
+                        }
+                    }
+                    if n.len() == 4 && !g.panels.is_empty() {
+                        g.frame = [n[0], n[1], n[2].max(1.0), n[3].max(1.0)];
+                        layout.overlays.push(g);
+                    }
                 }
                 i += 1;
             } else if indent == 0 && root.is_none() {
@@ -209,16 +256,25 @@ impl DockLayout {
     pub fn to_text(&self) -> String {
         let mut out = format!("{HEADER}\n");
         write_node(&mut out, &self.root, 0, None);
-        let frames = self.floating.iter().map(|f| ("float", f));
-        for (kind, (id, [x, y, w, h])) in frames.chain(self.overlays.iter().map(|f| ("overlay", f))) {
-            let _ = writeln!(
-                out,
-                "{kind} {id} {} {} {} {}",
-                x.round(),
-                y.round(),
-                w.round(),
-                h.round()
-            );
+        let frame =
+            |[x, y, w, h]: [f32; 4]| format!("{} {} {} {}", x.round(), y.round(), w.round(), h.round());
+        for (id, f) in &self.floating {
+            let _ = writeln!(out, "float {id} {}", frame(*f));
+        }
+        for g in &self.overlays {
+            let ids: Vec<String> = g
+                .panels
+                .iter()
+                .enumerate()
+                .map(|(i, p)| {
+                    if g.panels.len() > 1 && i == g.active {
+                        format!("{p}*")
+                    } else {
+                        p.clone()
+                    }
+                })
+                .collect();
+            let _ = writeln!(out, "overlay {} {}", ids.join(" "), frame(g.frame));
         }
         if !self.hidden.is_empty() {
             let _ = writeln!(out, "hidden {}", self.hidden.join(" "));
@@ -244,15 +300,27 @@ impl DockLayout {
     pub fn fit(&mut self, ids: &[String]) {
         self.hidden.retain(|h| ids.contains(h));
         let mut seen: Vec<String> = Vec::new();
-        for list in [&mut self.floating, &mut self.overlays] {
-            list.retain(|(f, _)| {
+        self.floating.retain(|(f, _)| {
+            let keep = ids.contains(f) && !seen.contains(f);
+            if keep {
+                seen.push(f.clone());
+            }
+            keep
+        });
+        for g in &mut self.overlays {
+            let shown = g.shown().map(str::to_string);
+            g.panels.retain(|f| {
                 let keep = ids.contains(f) && !seen.contains(f);
                 if keep {
                     seen.push(f.clone());
                 }
                 keep
             });
+            g.active = shown
+                .and_then(|s| g.panels.iter().position(|p| *p == s))
+                .unwrap_or(0);
         }
+        self.overlays.retain(|g| !g.panels.is_empty());
         let root = std::mem::replace(
             &mut self.root,
             Node::Tabs {
@@ -363,62 +431,133 @@ impl DockLayout {
         self.floating.iter().find(|(f, _)| f == id).map(|(_, r)| *r)
     }
 
-    /// Puts the panel `id` in its own window at `frame` (x, y, width, height), or moves that window.
-    pub fn float(&mut self, id: &str, frame: [f32; 4]) -> bool {
-        self.place(id, frame, false)
-    }
-
-    /// The frame of the panel `id` when it floats inside the space.
+    /// The frame of the group the panel `id` floats in, inside the space.
     pub fn overlay_frame(&self, id: &str) -> Option<[f32; 4]> {
-        self.overlays.iter().find(|(f, _)| f == id).map(|(_, r)| *r)
+        self.group_of(id).map(|g| self.overlays[g].frame)
     }
 
-    /// Makes the panel `id` float inside the space at `frame` (x, y, width, height from the space's top
-    /// left corner), on top of the others, or moves it there.
+    /// The index of the group the panel `id` floats in, inside the space.
+    pub fn group_of(&self, id: &str) -> Option<usize> {
+        self.overlays
+            .iter()
+            .position(|g| g.panels.iter().any(|p| p == id))
+    }
+
+    /// Whether `id` floats (in its own window or inside the space).
+    fn floats(&self, id: &str) -> bool {
+        self.floating.iter().any(|(f, _)| f == id) || self.group_of(id).is_some()
+    }
+
+    /// Makes the panel `id` float alone inside the space at `frame` (x, y, width, height from the space's
+    /// top left corner), on top of the others: out of its zone, or of its group. Alone in its group
+    /// already: the group moves there.
     pub fn overlay(&mut self, id: &str, frame: [f32; 4]) -> bool {
-        self.place(id, frame, true)
+        if let Some(g) = self.group_of(id)
+            && self.overlays[g].panels.len() == 1
+        {
+            return self.move_group(id, frame);
+        }
+        if self.hidden.iter().any(|h| h == id) || !self.remove(id) {
+            return false;
+        }
+        self.overlays.push(Group::one(id, frame));
+        true
     }
 
-    fn place(&mut self, id: &str, frame: [f32; 4], inside: bool) -> bool {
-        let list = if inside {
-            &mut self.overlays
-        } else {
-            &mut self.floating
+    /// Moves the group the panel `id` floats in to `frame`, on top of the others.
+    pub fn move_group(&mut self, id: &str, frame: [f32; 4]) -> bool {
+        let Some(g) = self.group_of(id) else {
+            return false;
         };
-        if let Some(i) = list.iter().position(|(f, _)| f == id) {
-            let last = list.len() - 1;
-            if list[i].1 == frame && (!inside || i == last) {
+        let last = self.overlays.len() - 1;
+        if self.overlays[g].frame == frame && g == last {
+            return false;
+        }
+        let mut group = self.overlays.remove(g);
+        group.frame = frame;
+        self.overlays.push(group);
+        true
+    }
+
+    /// Puts the panel `id` in the group of the panel `member` (floating inside the space), at `index`
+    /// (before the tab there; `None` or past the end: last), shown. `false` when nothing changes.
+    pub fn join(&mut self, id: &str, member: &str, index: Option<usize>) -> bool {
+        let Some(g) = self.group_of(member) else {
+            return false;
+        };
+        let group = &mut self.overlays[g];
+        let end = group.panels.len();
+        if let Some(from) = group.panels.iter().position(|p| p == id) {
+            let index = index.unwrap_or(end);
+            let to = if from < index { index - 1 } else { index }.min(end - 1);
+            if to == from && group.active == from {
                 return false;
             }
-            let mut e = list.remove(i);
-            e.1 = frame;
-            // A panel inside the space that moves comes on top; a window keeps its place.
-            if inside {
-                list.push(e);
-            } else {
-                list.insert(i, e);
-            }
+            let p = group.panels.remove(from);
+            group.panels.insert(to, p);
+            group.active = to;
             return true;
         }
         if self.hidden.iter().any(|h| h == id) || !self.remove(id) {
             return false;
         }
-        let list = if inside {
-            &mut self.overlays
-        } else {
-            &mut self.floating
+        // Its group may have moved in the list (the one `id` left closed).
+        let Some(g) = self.group_of(member) else {
+            return false;
         };
-        list.push((id.to_string(), frame));
+        let group = &mut self.overlays[g];
+        let index = index.unwrap_or(group.panels.len()).min(group.panels.len());
+        group.panels.insert(index, id.to_string());
+        group.active = index;
+        true
+    }
+
+    /// Shows the tab `index` of the group of the panel `member`.
+    pub fn activate_in_group(&mut self, member: &str, index: usize) -> bool {
+        let Some(g) = self.group_of(member) else {
+            return false;
+        };
+        let group = &mut self.overlays[g];
+        if index >= group.panels.len() || group.active == index {
+            return false;
+        }
+        group.active = index;
+        true
+    }
+
+    /// Puts the panel `id` in its own window at `frame` (x, y, width, height), or moves that window.
+    pub fn float(&mut self, id: &str, frame: [f32; 4]) -> bool {
+        if let Some((_, r)) = self.floating.iter_mut().find(|(f, _)| f == id) {
+            if *r == frame {
+                return false;
+            }
+            *r = frame;
+            return true;
+        }
+        if self.hidden.iter().any(|h| h == id) || !self.remove(id) {
+            return false;
+        }
+        self.floating.push((id.to_string(), frame));
         true
     }
 
     /// Takes the panel `id` out of the layout (its zone closes when it was alone, unless it is the last).
     pub fn remove(&mut self, id: &str) -> bool {
-        for list in [&mut self.floating, &mut self.overlays] {
-            if let Some(i) = list.iter().position(|(f, _)| f == id) {
-                list.remove(i);
-                return true;
+        if let Some(i) = self.floating.iter().position(|(f, _)| f == id) {
+            self.floating.remove(i);
+            return true;
+        }
+        if let Some(g) = self.group_of(id) {
+            let group = &mut self.overlays[g];
+            let i = group.panels.iter().position(|p| p == id).unwrap_or(0);
+            group.panels.remove(i);
+            if group.active > i || group.active >= group.panels.len() {
+                group.active = group.active.saturating_sub(1);
             }
+            if group.panels.is_empty() {
+                self.overlays.remove(g);
+            }
+            return true;
         }
         let Some(path) = self.find(id) else {
             return false;
@@ -468,8 +607,7 @@ impl DockLayout {
     /// Docks the floating panel `id` (in its own window or inside the space) back, in the tabs of the first
     /// zone.
     pub fn unfloat(&mut self, id: &str) -> bool {
-        let floats = self.floating.iter().chain(&self.overlays).any(|(f, _)| f == id);
-        if !floats || !self.remove(id) {
+        if !self.floats(id) || !self.remove(id) {
             return false;
         }
         self.put_back(id);
@@ -923,7 +1061,10 @@ hidden profiler
         assert!(l.overlay("scene", [0.0, 0.0, 200.0, 150.0]));
         assert!(l.overlay("console", [70.0, 60.0, 320.0, 240.0]));
         assert_eq!(
-            l.overlays.iter().map(|(i, _)| i.as_str()).collect::<Vec<_>>(),
+            l.overlays
+                .iter()
+                .map(|g| g.panels[0].as_str())
+                .collect::<Vec<_>>(),
             ["scene", "console"]
         );
         assert!(!l.overlay("console", [70.0, 60.0, 320.0, 240.0]));
@@ -973,6 +1114,47 @@ hidden profiler
         assert!(l.close("c"));
         assert!(!l.insert("c", &[], 0));
         assert_eq!(l.to_text(), "veka-dock 1\ntabs b* a d\nhidden c\n");
+    }
+
+    #[test]
+    fn floating_groups() {
+        let all = ids(&["a", "b", "c", "d"]);
+        let mut l = DockLayout::parse("veka-dock 1\ntabs a* b c d\n");
+        assert!(l.overlay("b", [10.0, 20.0, 300.0, 200.0]));
+        // Another panel joins its group: tabs in one frame, the new one shown.
+        assert!(l.join("c", "b", None));
+        assert_eq!(
+            l.to_text(),
+            "veka-dock 1\ntabs a* d\noverlay b c* 10 20 300 200\n"
+        );
+        assert!(l.join("d", "b", Some(0)));
+        assert_eq!(l.overlays[0].panels, ["d", "b", "c"]);
+        // The text goes and comes back.
+        let mut back = DockLayout::parse(&l.to_text());
+        back.fit(&all);
+        assert_eq!(back, l);
+        // In another order, another tab shown.
+        assert!(l.join("d", "b", Some(3)));
+        assert_eq!(l.overlays[0].panels, ["b", "c", "d"]);
+        assert!(l.activate_in_group("b", 0));
+        // The group moves as one.
+        assert!(l.move_group("c", [50.0, 60.0, 300.0, 200.0]));
+        assert_eq!(l.overlay_frame("d"), Some([50.0, 60.0, 300.0, 200.0]));
+        // A tab dragged out floats alone; one docked or closed leaves the group.
+        assert!(l.overlay("d", [0.0, 0.0, 200.0, 100.0]));
+        assert_eq!(l.overlays.len(), 2);
+        assert!(l.insert("c", &[], 0));
+        assert!(l.close("b"));
+        assert_eq!(
+            l.to_text(),
+            "veka-dock 1\ntabs c* a\noverlay d 0 0 200 100\nhidden b\n"
+        );
+        // Unknown and repeated ids leave; a group left empty goes.
+        let mut u = DockLayout::parse("tabs a\noverlay x* a b 1 2 3 4\noverlay ghost 1 2 3 4\n");
+        u.fit(&ids(&["a", "b"]));
+        assert_eq!(u.overlays.len(), 1);
+        assert_eq!(u.overlays[0].panels, ["a", "b"]);
+        assert_eq!(u.overlays[0].active, 0);
     }
 
     #[test]

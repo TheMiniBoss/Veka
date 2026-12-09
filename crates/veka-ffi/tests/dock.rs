@@ -117,6 +117,30 @@ view Order {
         Text("[\(layout)]")
     }
 }
+view Groups {
+    @State var layout = "veka-dock 1\ntabs a* d\noverlay b 20 40 260 180\noverlay c 320 40 260 180\n"
+    VStack(spacing: 0) {
+        dock.Space(layout: $layout) {
+            dock.Panel(id: "a", title: "Alpha") { Text("alpha body") }
+            dock.Panel(id: "b", title: "Beta") { Text("beta body") }
+            dock.Panel(id: "c", title: "Gamma") { Text("gamma body") }
+            dock.Panel(id: "d", title: "Delta") { Text("delta body") }
+        }
+        .frame(height: 300)
+        Text("[\(layout)]")
+        Spacer()
+    }
+}
+view Far {
+    @State var layout = "veka-dock 1\ntabs a*\noverlay b* 1700 240 320 240\n"
+    VStack(spacing: 0) {
+        dock.Space(layout: $layout) {
+            dock.Panel(id: "a", title: "Alpha") { Text("alpha body") }
+            dock.Panel(id: "b", title: "Beta") { Text("beta body") }
+        }
+        Text("[\(layout)]")
+    }
+}
 view NotAPanel {
     @State var layout = ""
     dock.Space(layout: $layout) {
@@ -416,13 +440,13 @@ fn dock_plugin() {
     };
     let before = frame(&l, "b");
     // Its bar moves it.
-    let to = rect_of(&f, "Beta").center() + Vector::new(60.0, 40.0);
+    let to = rect_of(&f, "Beta").center() + Vector::new(60.0, -20.0);
     // (Away from the sides and the middle of the zone under it.)
     drag_tab(&mut f, "Beta", to, false);
     let after = frame(&layout(&f), "b");
     assert_eq!(
         (after[0] - before[0], after[1] - before[1]),
-        (60.0, 40.0),
+        (60.0, -20.0),
         "{}",
         layout(&f)
     );
@@ -479,6 +503,104 @@ fn dock_plugin() {
     };
     drag_tab(&mut o, "Delta", before_beta, false);
     assert_eq!(layout(&o), "veka-dock 1\ntabs d* b c a\n");
+
+    // Groups floating inside the space: a group dropped on another joins its tabs.
+    let mut g = surface(&program, "Groups");
+    let beta_body = rect_of(&g, "beta body").center();
+    drag_tab(&mut g, "Gamma", beta_body, false);
+    assert!(
+        layout(&g).contains("\noverlay b c* 20 40 260 180\n"),
+        "{}",
+        layout(&g)
+    );
+    assert!(g.texts().contains(&"gamma body".to_string()), "{:?}", g.texts());
+    // Its tabs: a click shows one, a tab dragged away floats alone again.
+    let beta = rect_of(&g, "Beta").center();
+    click_at(&mut g, beta);
+    assert!(
+        layout(&g).contains("\noverlay b* c 20 40 260 180\n"),
+        "{}",
+        layout(&g)
+    );
+    drag_tab(&mut g, "Gamma", Point::new(450.0, 240.0), false);
+    let l = layout(&g);
+    assert!(
+        l.contains("\noverlay b 20 40 260 180\n") && l.contains("\noverlay c "),
+        "{l}"
+    );
+    // Back in the group, before Beta: then the whole group docks onto a tab bar.
+    let before_beta = {
+        let b = rect_of(&g, "Beta");
+        Point::new(b.x() + 2.0, b.center().y)
+    };
+    drag_tab(&mut g, "Gamma", before_beta, false);
+    assert!(
+        layout(&g).contains("\noverlay c* b 20 40 260 180\n"),
+        "{}",
+        layout(&g)
+    );
+    // Its first tab out and back before the other: the group, now named after Beta, still takes it where
+    // the pointer is (its bar did not move, the rectangles told for Gamma's group must not be used).
+    drag_tab(&mut g, "Gamma", Point::new(450.0, 240.0), false);
+    let before_beta = {
+        let b = rect_of(&g, "Beta");
+        Point::new(b.x() + 2.0, b.center().y)
+    };
+    drag_tab(&mut g, "Gamma", before_beta, false);
+    assert!(
+        layout(&g).contains("\noverlay c* b 20 40 260 180\n"),
+        "{}",
+        layout(&g)
+    );
+    let bar_end = {
+        let b = rect_of(&g, "Beta");
+        Point::new(b.max_x() + 40.0, b.center().y)
+    };
+    let after_delta = {
+        let d = rect_of(&g, "Delta");
+        Point::new(d.max_x() + 8.0, d.center().y)
+    };
+    drag_from(&mut g, bar_end, after_delta);
+    assert_eq!(layout(&g), "veka-dock 1\ntabs a d c* b\n");
+
+    // A group joined at its first tab takes the name of the new one, at the same place: its bar is still
+    // found, a tab dropped before its first one goes first.
+    let mut h = surface(&program, "Groups");
+    let beta_bar = {
+        let b = rect_of(&h, "Beta");
+        Point::new(b.max_x() + 60.0, b.center().y)
+    };
+    let before_gamma = {
+        let c = rect_of(&h, "Gamma");
+        Point::new(c.x() + 2.0, c.center().y)
+    };
+    drag_from(&mut h, beta_bar, before_gamma);
+    assert!(
+        layout(&h).contains("\noverlay b* c 320 40 260 180\n"),
+        "{}",
+        layout(&h)
+    );
+    let before_beta = {
+        let b = rect_of(&h, "Beta");
+        Point::new(b.x() + 2.0, b.center().y)
+    };
+    drag_tab(&mut h, "Delta", before_beta, false);
+    assert!(
+        layout(&h).contains("\noverlay d* b c 320 40 260 180\n"),
+        "{}",
+        layout(&h)
+    );
+
+    // A group placed in a larger window (opened smaller): it shows inside the space, its place is kept.
+    let mut far = surface(&program, "Far");
+    far.frame();
+    let beta = rect_of(&far, "Beta");
+    assert!(beta.max_x() <= 600.0 && beta.max_y() <= 400.0, "{beta:?}");
+    assert!(
+        layout(&far).contains("\noverlay b* 1700 240 320 240\n"),
+        "{}",
+        layout(&far)
+    );
 
     // The editor example in `.vk` (`examples/dock_editor.vk`): it reads and saves its layout in the
     // current folder, a temporary one here.

@@ -2,6 +2,21 @@
 
 Le plus récent en premier.
 
+## 0.17.0: Floating tab groups (docking, PR H)
+- `veka/dock`: panels floating inside the space form groups, like ImGui's floating dock nodes. A tab or a whole
+  floating group dropped on a floating group joins its tabs (on its bar where the pointer is, with a mark; on
+  its body last). A group moves, resizes and docks as one by its bar (onto a side, the middle or a tab bar of a
+  zone, or another group); a click shows one of its tabs, each tab is dragged out on its own; a double click on
+  the bar docks the whole group back.
+- The layout keeps them: `overlay a* b c x y w h` (the panels in order, `*` on the shown one), the old
+  one-panel lines still read. `DockLayout::join`, `move_group`, `activate_in_group`, `group_of`.
+- Floating groups are kept inside the space (a layout made for a larger space, a smaller window), also when
+  the window opens smaller than when they were placed or is made smaller; their place in the layout is kept.
+- A group being moved lets the one under it show through, with the mark where it would join.
+- Fix: the rectangles of zones and tabs that are gone are forgotten, so a drop is not placed with stale ones.
+- Fix: a floating group renamed at the same place (a tab joined before its first one) still finds its bar, so a
+  tab dropped there goes where the pointer is, not last.
+
 ## 0.16.0: Tabs in another order by dragging (docking, PR G)
 - `veka/dock`: a tab dropped on a tab bar goes between the tabs where the pointer is, with a blue mark during
   the drag: along its own bar it changes its place, from another zone (or floating) it joins that zone there

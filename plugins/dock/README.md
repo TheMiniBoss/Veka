@@ -26,9 +26,13 @@ view Editor {
 - Dropped on a tab bar, a tab goes between the tabs where the pointer is (a blue mark shows the place): along
   its own bar it changes its place, from another zone it joins this one there. The order is kept in the layout.
 - A panel floating inside the space has a bar: dragged, it moves the panel, and dropped on a side or the middle
-  of a zone it docks it there (the zone shows where); a double click docks it back in the first zone; ⧉ puts it
-  in its own window; × closes it. Its corner (◢) resizes it. This works in a host's window too (an SFML or
+  of a zone it docks it there (the zone shows where); a double click docks it back in the first zone; its window button puts it
+  in its own window; × closes it. Its corner resizes it. This works in a host's window too (an SFML or
   game editor), where there are no other windows.
+- Floating panels form groups, like ImGui's floating dock nodes: a tab or a floating group dropped on a floating
+  group joins its tabs (on its bar: where the pointer is; on its body: last). The group moves, resizes and docks
+  as one by its bar (the free part when it has several tabs); each tab is shown by a click and dragged out on its
+  own (to float alone, join a zone or another group); a double click on the bar docks the whole group back.
 - A double click on a tab puts its panel in its own window, next to the app's; a double click on that window's
   bar docks it back in the first zone. Closing that window closes the panel (a panel with `closable: false` goes
   back to the first zone instead). Where the person moves it is kept in the layout.
@@ -40,8 +44,9 @@ view Editor {
 - `dock.show(layout, id)`: the layout with the closed panel `id` back, in the first zone.
 - `dock.close(layout, id)`: the layout with `id` closed.
 - `dock.floating(layout)`: the ids of the panels in their own windows.
-- `dock.overlays(layout)`: the ids of the panels floating inside the space.
-- `dock.overlay(layout, id, x, y, width, height)`: the layout with `id` floating inside the space at that frame.
+- `dock.overlays(layout)`: the ids of the panels floating inside the space (in all groups).
+- `dock.overlay(layout, id, x, y, width, height)`: the layout with `id` floating alone inside the space at that
+  frame (out of its group, if it was in one).
 - `dock.float(layout, id, x, y, width, height)`: the layout with `id` in its own window, at that frame (points
   from the top left corner of the app's window).
 - `dock.dock(layout, id)`: the layout with the floating panel `id` (in its window or inside the space) back in
@@ -66,7 +71,7 @@ split horizontal
     0.3 tabs console*
 hidden profiler
 float console 620 80 400 260
-overlay assets 40 60 320 240
+overlay assets* scene 40 60 320 240
 ```
 
 - `split horizontal` cuts its zone in columns, `split vertical` in rows; each child line starts with its share.
@@ -75,8 +80,8 @@ overlay assets 40 60 320 240
   (`dock.show`).
 - Each `float` line is a panel in its own window, with its frame: `x y width height` (from the top left corner
   of the app's window).
-- Each `overlay` line is a panel floating inside the space, with its frame from the space's top left corner;
-  the last one is on top.
+- Each `overlay` line is a group floating inside the space: its panels in tab order (`*` marks the one shown
+  when there are several), then its frame from the space's top left corner; the last one is on top.
 - An empty text puts every panel in the tabs of one zone. An unknown id is ignored, and a panel missing from the
   text goes to the first zone.
 
