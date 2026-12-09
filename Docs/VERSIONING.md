@@ -11,6 +11,7 @@ All crates share the workspace version.
 | A big feature or a step (new material, host mode, plugins…) | **Minor**: `cargo xtask bump minor` (0.2.0 → 0.3.0). Done in the PR that completes it. |
 | Bug fixes | **Fix**: `cargo xtask bump patch` (0.3.0 → 0.3.1). |
 | Anything else (docs, CI, tests, refactors, small additions) | **Nothing.** No Release is published for the merge. |
+| Website or docs only (`site/`, `Docs/`, `README.md`) | **Never.** The `Version` check refuses a raise in such a PR. |
 | 1.0 | **Major**: only when TheMiniBoss decides. |
 
 `cargo xtask bump …` edits `Cargo.toml` and `Cargo.lock`. The same PR adds the version to its CHANGELOG

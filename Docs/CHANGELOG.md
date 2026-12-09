@@ -2,6 +2,10 @@
 
 Le plus récent en premier.
 
+## Website PRs never raise the version
+- The `Version` check refuses a PR that raises the version while it only changes the website or the docs
+  (`site/`, `Docs/`, `README.md`), so merging such a PR never publishes a Release.
+
 ## 0.24.0: Mixed toggle
 - `Toggle(...).toggle_mixed(true)`: a toggle that is neither on nor off, as for a selection whose items
   differ. The knob sits in the middle of the track with a dash, in the classic look and in Abstract Waves.
