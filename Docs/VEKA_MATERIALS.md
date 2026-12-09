@@ -137,6 +137,13 @@ The matter of controls is calm (`speed` 0: no permanent loop, `intensity` 0.4 to
 Veka's, or the app's tint when it set one (`.tint`). Only buttons are matter at rest, so a form stays within
 the guidelines' few surfaces at once.
 
+#### Design Lab
+
+`cargo run --example design_lab` tests the controls one by one: pick one in the list (or **Previous** /
+**Next**), see it in Abstract Waves, in the classic look or both side by side, on a dark, light or colored
+background, with Veka's spectrum or an app tint, enabled or disabled. Under the stage, **What to check**
+lists what to verify on that control (rest, press, release, disabled).
+
 ### Accessibility and quality
 
 - Reduced motion: the field is frozen, presses neither dent it nor send pulses; the focus color still
