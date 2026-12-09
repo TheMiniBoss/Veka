@@ -307,6 +307,15 @@ impl LayoutCx<'_> {
         self.tree.nodes[child].prim.name()
     }
 
+    /// Asks for [`Primitive::tick`] from the next frame on, as an event's `animate` does: a change seen at
+    /// layout (a popover presented by a state) starts an animation.
+    pub fn request_tick(&mut self) {
+        let id = self.node;
+        if !self.tree.tick_requests.contains(&id) {
+            self.tree.tick_requests.push(id);
+        }
+    }
+
     pub fn measure(&mut self, child: NodeId, proposal: Proposal) -> Size {
         crate::tree::measure(self.tree, self.text, child, proposal)
     }

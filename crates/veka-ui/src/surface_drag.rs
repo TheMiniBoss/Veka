@@ -426,8 +426,12 @@ impl Surface {
                 let layout = self.text.layout(&text, &style, Some(280.0));
                 let size = Size::new(layout.size.width + 2.0 * pad.0, layout.size.height + 2.0 * pad.1);
                 let rect = crate::views::help_rect(p, size, window);
-                self.list.fill(shape, rect, bg);
-                self.list.stroke(shape, rect, line, 1.0);
+                if env.waves_controls() {
+                    crate::views::waves_tooltip(&mut self.list, &env, rect);
+                } else {
+                    self.list.fill(shape, rect, bg);
+                    self.list.stroke(shape, rect, line, 1.0);
+                }
                 layout.draw(&mut self.list, Point::new(rect.x() + pad.0, rect.y() + pad.1));
             }
             HelpContent::View => {
@@ -437,8 +441,12 @@ impl Surface {
                 let at = self.tree.nodes[tip].rect;
                 let size = Size::new(at.width() + 2.0 * pad.0, at.height() + 2.0 * pad.1);
                 let rect = crate::views::help_rect(p, size, window);
-                self.list.fill(shape, rect, bg);
-                self.list.stroke(shape, rect, line, 1.0);
+                if env.waves_controls() {
+                    crate::views::waves_tooltip(&mut self.list, &env, rect);
+                } else {
+                    self.list.fill(shape, rect, bg);
+                    self.list.stroke(shape, rect, line, 1.0);
+                }
                 let (dx, dy) = (rect.x() + pad.0 - at.x(), rect.y() + pad.1 - at.y());
                 self.list
                     .push(DrawCommand::PushTransform(Transform2D::translation(dx, dy)));

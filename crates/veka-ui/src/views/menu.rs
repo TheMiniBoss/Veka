@@ -21,7 +21,7 @@ use veka_foundation::{Point, Rect, Size};
 use crate::element::{Action, Element, Key};
 use crate::env::Font;
 use crate::layout::{Axis, Flex};
-use crate::primitive::{DismissOverlay, EventCx, EventResult, LayoutCx, Primitive, Proposal};
+use crate::primitive::{DismissOverlay, EventCx, EventResult, LayoutCx, PaintCx, Primitive, Proposal};
 use crate::views::controls::hide;
 use crate::views::{
     Bind, ButtonPrim, Divider, DividerPrim, MenuItemPrim, MenuMessage, MenuPrim, PickerPrim, PickerStyle,
@@ -442,6 +442,9 @@ impl std::fmt::Debug for ContextMenuPrim {
 pub struct ContextMenuState {
     open: bool,
     anchor: Point,
+    /// Abstract Waves: the menu grows out of the point of the click, and back.
+    morph: super::morph::Morph,
+    menu_rect: Rect,
 }
 
 /// Le message d'un clic droit, envoyé de la vue sous le pointeur vers ses parents.
@@ -498,12 +501,14 @@ impl Primitive for ContextMenuPrim {
             let r = Rect::new(x, y, s.width, s.height);
             cx.measure(menu, Proposal::exact(r.size));
             cx.place(menu, r);
+            cx.state_and_text::<ContextMenuState, _>(|st, _, _| st.menu_rect = r);
         } else {
             hide(cx, menu, rect.origin);
         }
     }
 
     fn message(&self, cx: &mut EventCx<'_>, message: &dyn Any) -> EventResult {
+        let waves = cx.env().waves_controls();
         let st = cx.state::<ContextMenuState>();
         let mut r = EventResult {
             handled: true,
@@ -526,7 +531,41 @@ impl Primitive for ContextMenuPrim {
         } else {
             return EventResult::default();
         }
+        if waves {
+            let open = st.open;
+            r.animate = st.morph.set_open(open);
+        }
         r
+    }
+
+    fn paint(&self, cx: &mut PaintCx<'_>, _rect: Rect) {
+        cx.paint_children();
+        let st = cx.state::<ContextMenuState>();
+        let (morph, anchor, open, menu_rect) = (st.morph, st.anchor, st.open, st.menu_rect);
+        if !cx.env().waves_controls() || !morph.visible() {
+            return;
+        }
+        // A drop of matter at the point of the click grows into the menu, and back.
+        let from = Rect::new(anchor.x - 8.0, anchor.y - 8.0, 16.0, 16.0);
+        let fade = cx.env().reduces_motion();
+        if !open {
+            let m = super::morph::MorphFrame::new(from, 8.0, morph.progress, fade);
+            super::waves_controls::menu_ghost(cx, &m, menu_rect);
+        } else if let Some(&menu) = cx.children().get(1) {
+            let time = cx.list().waves.time;
+            super::morph::announce(menu, from, 8.0, morph.progress, fade, time);
+        }
+    }
+
+    fn tick(&self, cx: &mut EventCx<'_>) -> crate::primitive::TickResult {
+        let now = cx.now();
+        let st = cx.state::<ContextMenuState>();
+        let active = st.morph.moving() && st.morph.step(now);
+        crate::primitive::TickResult {
+            repaint: true,
+            active,
+            ..Default::default()
+        }
     }
 }
 

@@ -986,6 +986,9 @@ pub struct PickerState {
     bar: Rect,
     count: usize,
     open: bool,
+    /// Abstract Waves: the button growing into its menu and back, and where the menu was last.
+    morph: super::morph::Morph,
+    menu_rect: Rect,
 }
 
 /// Les messages d'un menu à son `Picker`.
@@ -1072,7 +1075,9 @@ impl Primitive for PickerPrim {
         }
         let bar = labeled_place(cx, rect, control);
         let current = (self.index.get)();
+        let waves = cx.env().waves_controls();
         let open = cx.state_and_text::<PickerState, _>(|st, _, _| st.open);
+        let mut menu_rect = None;
         let mut segment = 0.0;
         match self.style {
             PickerStyle::Segmented => {
@@ -1108,19 +1113,29 @@ impl Primitive for PickerPrim {
                     let s = cx.measure(menu, Proposal::new(None, None));
                     let w = s.width.max(bar.width());
                     let mut y = bar.max_y() + 4.0;
-                    if y + s.height > win.max_y() && bar.y() - 4.0 - s.height >= win.y() {
+                    if waves {
+                        // Abstract Waves: the menu grows out of its button, from where the button is.
+                        y = bar.y();
+                        if y + s.height > win.max_y() {
+                            y = (bar.max_y() - s.height).max(win.y());
+                        }
+                    } else if y + s.height > win.max_y() && bar.y() - 4.0 - s.height >= win.y() {
                         y = bar.y() - 4.0 - s.height;
                     }
                     let x = bar.x().min(win.max_x() - w).max(win.x());
                     let r = Rect::new(x, y, w, s.height);
                     cx.measure(menu, Proposal::exact(r.size));
                     cx.place(menu, r);
+                    menu_rect = Some(r);
                 } else {
                     hide(cx, menu, bar.origin);
                 }
             }
         }
         cx.state_and_text::<PickerState, _>(|st, _, _| {
+            if let Some(r) = menu_rect {
+                st.menu_rect = r;
+            }
             st.segment = segment;
             st.bar = bar;
             st.count = n;
@@ -1149,14 +1164,61 @@ impl Primitive for PickerPrim {
         };
         if env.waves_controls() {
             if self.style == PickerStyle::Menu {
-                super::waves_controls::menu_button(cx, bar, open || pressed.is_some(), hovered.is_some());
+                let (morph, menu_rect) = {
+                    let st = cx.state::<PickerState>();
+                    (st.morph, st.menu_rect)
+                };
+                let p = morph.progress.clamp(0.0, 1.0);
                 let ch = cx.children();
+                // Closed while it shrinks: the menu is gone (it takes no more clicks), its matter goes
+                // back into the button.
+                if !open && morph.visible() {
+                    let m = super::morph::MorphFrame::new(
+                        bar,
+                        bar.height() * 0.5,
+                        morph.progress,
+                        env.reduces_motion(),
+                    );
+                    super::waves_controls::menu_ghost(cx, &m, menu_rect);
+                }
+                // The button hands its matter to the menu: it fades as the menu grows out of it.
+                if let Some(&menu) = ch.last()
+                    && open
+                {
+                    let time = cx.list().waves.time;
+                    super::morph::announce(
+                        menu,
+                        bar,
+                        bar.height() * 0.5,
+                        morph.progress,
+                        env.reduces_motion(),
+                        time,
+                    );
+                }
+                // The label is beside the button, not in it: it stays.
+                if let Some(&label) = ch.first() {
+                    cx.paint_child(label);
+                }
+                let shown = 1.0 - p;
+                if shown <= 0.0 {
+                    return;
+                }
+                if shown < 1.0 {
+                    cx.list()
+                        .push(veka_graphics::DrawCommand::PushLayer { opacity: shown });
+                }
+                super::waves_controls::menu_button(cx, bar, open || pressed.is_some(), hovered.is_some());
                 for (i, &c) in ch.iter().enumerate() {
                     let choice = (1..ch.len().saturating_sub(2)).contains(&i);
-                    if !choice || cur == Some(i - 1) {
+                    let chevron = i + 2 == ch.len();
+                    if chevron || (choice && cur == Some(i - 1)) {
                         cx.paint_child(c);
                     }
                 }
+                if shown < 1.0 {
+                    cx.list().push(veka_graphics::DrawCommand::PopLayer);
+                }
+                // The menu, a layer, paints itself over everything.
                 return;
             }
             super::waves_controls::segmented(cx, bar, w, shown, cur, hovered, pressed);
@@ -1220,6 +1282,7 @@ impl Primitive for PickerPrim {
 
     fn pointer(&self, cx: &mut EventCx<'_>, event: PointerEvent) -> EventResult {
         let reduce = cx.env().reduce_motion && !cx.env().ignore_reduce_motion;
+        let waves = cx.env().waves_controls();
         let menu = self.style == PickerStyle::Menu;
         let st = cx.state::<PickerState>();
         let mut r = EventResult {
@@ -1244,6 +1307,9 @@ impl Primitive for PickerPrim {
                     if hit.is_some() {
                         st.open = !st.open;
                         r.relayout = true;
+                        if waves {
+                            r.animate |= st.morph.set_open(st.open);
+                        }
                     }
                 } else if let Some(i) = hit {
                     let cur = (self.index.get)();
@@ -1268,6 +1334,7 @@ impl Primitive for PickerPrim {
     }
 
     fn message(&self, cx: &mut EventCx<'_>, message: &dyn Any) -> EventResult {
+        let waves = cx.env().waves_controls();
         let st = cx.state::<PickerState>();
         let mut r = EventResult {
             handled: true,
@@ -1284,6 +1351,10 @@ impl Primitive for PickerPrim {
         } else {
             return EventResult::default();
         }
+        if waves {
+            // The menu shrinks back into its button.
+            r.animate = st.morph.set_open(false);
+        }
         st.hovered = None;
         r
     }
@@ -1294,11 +1365,12 @@ impl Primitive for PickerPrim {
         let st = cx.state::<PickerState>();
         let dt = (now - st.last.unwrap_or(now - 1.0 / 60.0)).clamp(0.0, 0.1) as f32;
         st.last = Some(now);
-        let active = st.animating && approach(&mut st.shown, target, dt);
-        st.animating = active;
+        let sliding = st.animating && approach(&mut st.shown, target, dt);
+        st.animating = sliding;
+        let morphing = st.morph.moving() && st.morph.step(now);
         TickResult {
             repaint: true,
-            active,
+            active: sliding || morphing,
             ..Default::default()
         }
     }
@@ -1424,6 +1496,10 @@ impl Primitive for MenuPrim {
         let env = cx.env().clone();
         let st = cx.state::<MenuState>();
         let hl = st.highlight.and_then(|i| st.rows.get(i).copied());
+        if env.waves_controls() {
+            super::waves_controls::menu(cx, rect, hl);
+            return;
+        }
         let shape = Shape::RoundedRectangle(CornerRadii::all(8.0));
         cx.list().fill(
             shape,

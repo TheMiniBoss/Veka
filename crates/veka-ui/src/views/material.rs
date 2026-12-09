@@ -665,12 +665,23 @@ impl Primitive for MaterialGroup {
 /// Without transparency the surface is a flat tone: the control fill, or the spectrum's middle color when
 /// the surface is always colored.
 pub(crate) fn paint_matter(cx: &mut PaintCx<'_>, shape: Shape, rect: Rect, waves: &AbstractWaves) {
+    let env = cx.env().clone();
+    push_matter(cx.list(), &env, shape, rect, waves);
+}
+
+/// [`paint_matter`] straight into a draw list (what the surface draws itself, such as a tooltip).
+pub(crate) fn push_matter(
+    list: &mut veka_graphics::DrawList,
+    env: &Environment,
+    shape: Shape,
+    rect: Rect,
+    waves: &AbstractWaves,
+) {
     let alpha = waves.opacity.clamp(0.0, 1.0);
     if alpha <= 0.0 || rect.width() <= 0.0 || rect.height() <= 0.0 {
         return;
     }
-    let env = cx.env().clone();
-    if no_transparency(&env) {
+    if no_transparency(env) {
         let colored = match waves.chroma {
             Chroma::Always => 1.0,
             Chroma::Monochrome | Chroma::Focus => 0.0,
@@ -679,25 +690,28 @@ pub(crate) fn paint_matter(cx: &mut PaintCx<'_>, shape: Shape, rect: Rect, waves
         if neutral.a == 0.0 {
             neutral = Color::Gray.with_alpha(0.2);
         }
-        let tone = neutral.mix(waves.resolve_spectrum(&env)[1], colored * 0.85);
-        cx.list().fill(shape, rect, tone.with_alpha(tone.a * alpha));
+        let tone = neutral.mix(waves.resolve_spectrum(env)[1], colored * 0.85);
+        list.fill(shape, rect, tone.with_alpha(tone.a * alpha));
         return;
     }
     let material = Material::AbstractWaves(AbstractWaves {
         shape: Some(shape),
         ..waves.clone()
     });
-    let effect = material.effect(&env, None);
-    push_with_opacity(
-        cx,
-        alpha,
-        DrawCommand::Backdrop {
-            shape,
-            rect,
-            effect: BackdropEffect::Material(Box::new(effect)),
-        },
-    );
-    cx.list().waves.animated |= material.animates(&env);
+    let effect = material.effect(env, None);
+    let command = DrawCommand::Backdrop {
+        shape,
+        rect,
+        effect: BackdropEffect::Material(Box::new(effect)),
+    };
+    if alpha < 1.0 {
+        list.push(DrawCommand::PushLayer { opacity: alpha });
+        list.push(command);
+        list.push(DrawCommand::PopLayer);
+    } else {
+        list.push(command);
+    }
+    list.waves.animated |= material.animates(env);
 }
 
 impl Element {
