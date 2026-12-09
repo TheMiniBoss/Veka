@@ -2,6 +2,14 @@
 
 Le plus récent en premier.
 
+## 0.21.0: Drags with the right or the middle button
+- `DragGesture::buttons([…])`: a drag with the right or the middle mouse button (a camera panned in a
+  viewport); `DragValue::button` tells the button that started it. The view keeps the pointer until the
+  release, with the moves, the velocity and the release as a left drag. A right click that does not move still
+  opens the menu of `.context_menu_on_release`; a right drag does not.
+- C: `veka_drag_gesture_buttons(element, minimum_distance, buttons, changed, ended, priority, user)` with
+  `VEKA_BUTTON_*` bits, and `VekaDragValue.button`.
+
 ## 0.20.0: Controls made of Abstract Waves (components, set 1)
 - Controls are drawn with **Abstract Waves** by default, Veka's own look. The look they had before stays
   available, unchanged, as a backup: `ControlStyle::Classic`, for a whole app (`App::control_style`,
