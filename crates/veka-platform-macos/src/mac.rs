@@ -23,7 +23,7 @@ use objc2_app_kit::{
     NSEventType, NSMenu, NSMenuItem, NSPasteboard, NSPasteboardTypeFileURL, NSPasteboardTypeString,
     NSPasteboardWriting, NSResponder, NSRunningApplication, NSScreen, NSSystemColorsDidChangeNotification,
     NSTextInputClient, NSTrackingArea, NSTrackingAreaOptions, NSView, NSWindow, NSWindowButton,
-    NSWindowDelegate, NSWindowStyleMask, NSWindowTitleVisibility, NSWorkspace,
+    NSWindowDelegate, NSWindowStyleMask, NSWindowTabbingMode, NSWindowTitleVisibility, NSWorkspace,
     NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification,
 };
 use objc2_foundation::{
@@ -1402,6 +1402,11 @@ impl PlatformContext for Ctx {
             window.setContentMinSize(NSSize::new(min.width as f64, min.height as f64));
         }
         decorate(&window, desc.chrome);
+        // A window owned by another one (a floating panel) stays a window of its own: never a tab of its
+        // owner, which macOS does by default when « prefer tabs » is on.
+        if desc.owner.is_some() {
+            window.setTabbingMode(NSWindowTabbingMode::Disallowed);
+        }
 
         let data = Rc::new(WinData {
             id,

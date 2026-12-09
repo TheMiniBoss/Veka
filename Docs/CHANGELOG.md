@@ -5,7 +5,8 @@ Le plus récent en premier.
 ## 0.14.0: Floating panels in real windows (docking, PR E)
 - Veka's own apps open the floating windows views declare (`Element::floating_window`, C `veka_floating_window`)
   as windows of the system, owned by the app's window, on Windows and macOS: moved and resized by the person
-  (`on_move`), closed with their own button (`on_close`), closed with their parent window.
+  (`on_move`), closed with their own button (`on_close`), closed with their parent window. On macOS they are
+  never turned into tabs of their owner.
 - Platform: `WindowDesc::position` and `::owner`, `PlatformWindow::position` and `set_frame`,
   `PlatformEvent::WindowMoved`.
 - `veka/dock`: a double click on a tab puts its panel in its own window; a double click on its bar docks it back;

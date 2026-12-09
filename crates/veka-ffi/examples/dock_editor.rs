@@ -66,7 +66,7 @@ fn lines(texts: &[&str]) -> Element {
 }
 
 fn editor() -> impl View {
-    let layout = State::new(std::fs::read_to_string(LAYOUT_FILE).unwrap_or_default());
+    let layout = State::new(std::fs::read_to_string(LAYOUT_FILE).unwrap_or_else(|_| DEFAULT_LAYOUT.into()));
     // The layout changed (a drag, a close, a window moved…): saved for the next launch.
     let saved = State::new(String::new());
     if layout.get() != saved.get() {

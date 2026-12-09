@@ -5,8 +5,12 @@
 // (double-click that window's bar to dock it back), close a panel with ×. The layout is saved in
 // `dock_editor_layout.txt` and restored at the next launch.
 
+func defaultLayout() {
+    "veka-dock 1\nsplit horizontal\n  0.22 tabs scene* assets\n  0.56 split vertical\n    0.72 tabs viewport*\n    0.28 tabs console*\n  0.22 tabs inspector*\n"
+}
+
 view Editor {
-    @State var layout = fileExists("dock_editor_layout.txt") ? readFile("dock_editor_layout.txt") : ""
+    @State var layout = fileExists("dock_editor_layout.txt") ? readFile("dock_editor_layout.txt") : defaultLayout()
     VStack(spacing: 0) {
         HStack(spacing: 8) {
             Text("Editor").font(.headline)
@@ -17,7 +21,7 @@ view Editor {
                 }
             }
             Button("Reset layout") {
-                layout = "veka-dock 1\nsplit horizontal\n  0.22 tabs scene* assets\n  0.56 split vertical\n    0.72 tabs viewport*\n    0.28 tabs console*\n  0.22 tabs inspector*\n"
+                layout = defaultLayout()
             }
         }
         .padding(8)

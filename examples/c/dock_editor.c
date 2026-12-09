@@ -143,7 +143,7 @@ static void reset_layout(VekaContext *cx, void *user) {
 
 static void setup(VekaContext *cx, void *user) {
     Editor *e = user;
-    e->layout = veka_state_new_string(cx, e->initial ? e->initial : "");
+    e->layout = veka_state_new_string(cx, e->initial ? e->initial : DEFAULT_LAYOUT);
 }
 
 static VekaElement *panel(const char *id, const char *title, int closable, VekaElement *content) {
