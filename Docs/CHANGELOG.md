@@ -10,7 +10,9 @@ Le plus récent en premier.
   the bar docks the whole group back.
 - The layout keeps them: `overlay a* b c x y w h` (the panels in order, `*` on the shown one), the old
   one-panel lines still read. `DockLayout::join`, `move_group`, `activate_in_group`, `group_of`.
-- Floating groups are kept inside the space (a layout made for a larger space, a smaller window).
+- Floating groups are kept inside the space (a layout made for a larger space, a smaller window), also when
+  the window opens smaller than when they were placed or is made smaller; their place in the layout is kept.
+- A group being moved lets the one under it show through, with the mark where it would join.
 - Fix: the rectangles of zones and tabs that are gone are forgotten, so a drop is not placed with stale ones.
 - Fix: a floating group renamed at the same place (a tab joined before its first one) still finds its bar, so a
   tab dropped there goes where the pointer is, not last.

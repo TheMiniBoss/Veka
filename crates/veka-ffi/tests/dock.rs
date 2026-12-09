@@ -131,6 +131,16 @@ view Groups {
         Spacer()
     }
 }
+view Far {
+    @State var layout = "veka-dock 1\ntabs a*\noverlay b* 1700 240 320 240\n"
+    VStack(spacing: 0) {
+        dock.Space(layout: $layout) {
+            dock.Panel(id: "a", title: "Alpha") { Text("alpha body") }
+            dock.Panel(id: "b", title: "Beta") { Text("beta body") }
+        }
+        Text("[\(layout)]")
+    }
+}
 view NotAPanel {
     @State var layout = ""
     dock.Space(layout: $layout) {
@@ -579,6 +589,17 @@ fn dock_plugin() {
         layout(&h).contains("\noverlay d* b c 320 40 260 180\n"),
         "{}",
         layout(&h)
+    );
+
+    // A group placed in a larger window (opened smaller): it shows inside the space, its place is kept.
+    let mut far = surface(&program, "Far");
+    far.frame();
+    let beta = rect_of(&far, "Beta");
+    assert!(beta.max_x() <= 600.0 && beta.max_y() <= 400.0, "{beta:?}");
+    assert!(
+        layout(&far).contains("\noverlay b* 1700 240 320 240\n"),
+        "{}",
+        layout(&far)
     );
 
     // The editor example in `.vk` (`examples/dock_editor.vk`): it reads and saves its layout in the

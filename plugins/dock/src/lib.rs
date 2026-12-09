@@ -188,6 +188,9 @@ struct Runtime {
     hover: *mut VekaState,
     /// The state of a panel inside the space being moved: `"id move dx dy"`.
     moving: *mut VekaState,
+    /// The state that holds the size of the space (`"w h"`): a new size builds the space again, so that the
+    /// floating groups are kept inside it (a window opened smaller than when they were placed).
+    size: *mut VekaState,
     /// The groups floating inside the space, from the last build.
     overlays: Vec<Group>,
     /// The rectangle of the tab bar of each group (by its first panel), and of each of its tabs.
@@ -511,7 +514,12 @@ unsafe extern "C" fn on_zone_size(
         Target::Zone(path) => {
             rt.sizes.insert(path, [x, y, width, height]);
         }
-        Target::Space => rt.space = [x, y, width, height],
+        Target::Space => {
+            rt.space = [x, y, width, height];
+            if !rt.overlays.is_empty() {
+                set_text(rt.size, &format!("{width} {height}"));
+            }
+        }
         Target::Bar(path) => {
             rt.bars.insert(path, [x, y, width, height]);
         }
@@ -737,12 +745,13 @@ fn space(call: &mut ViewCall) -> Result<Element, String> {
     layout.fit(&ids);
 
     // SAFETY: the states of this view's component (`_cx` is not read).
-    let (number, hover, moving) = unsafe {
+    let (number, hover, moving, size) = unsafe {
         let n = (api.state_new_int)(std::ptr::null_mut(), NEXT.fetch_add(1, Ordering::Relaxed));
         let number = (api.state_get_int)(std::ptr::null_mut(), n);
         let hover = (api.state_new_string)(std::ptr::null_mut(), c"".as_ptr());
         let moving = (api.state_new_string)(std::ptr::null_mut(), c"".as_ptr());
-        (number, hover, moving)
+        let size = (api.state_new_string)(std::ptr::null_mut(), c"".as_ptr());
+        (number, hover, moving, size)
     };
     let hover_text = get_text(hover);
     let moving_text = get_text(moving);
@@ -792,6 +801,7 @@ fn space(call: &mut ViewCall) -> Result<Element, String> {
             tabs: HashMap::new(),
             hover,
             moving,
+            size,
             overlays: Vec::new(),
             group_bars: HashMap::new(),
             group_tabs: HashMap::new(),
@@ -801,6 +811,7 @@ fn space(call: &mut ViewCall) -> Result<Element, String> {
         rt.targets = targets;
         rt.hover = hover;
         rt.moving = moving;
+        rt.size = size;
         rt.overlays = layout.overlays.clone();
         // Forget the rectangles of zones, tabs and groups that are gone (the others stay: they are told
         // again only when they change).
@@ -953,7 +964,8 @@ impl Builder<'_> {
         // Being moved: the group follows the drag, the layout changes at the release.
         let (mut dx, mut dy) = (0.0, 0.0);
         let mut words = self.moving.split(' ');
-        if words.next() == Some(key.as_str()) && words.next() == Some("move") {
+        let moved = words.next() == Some(key.as_str()) && words.next() == Some("move");
+        if moved {
             dx = words.next().and_then(|n| n.parse().ok()).unwrap_or(0.0);
             dy = words.next().and_then(|n| n.parse().ok()).unwrap_or(0.0);
         }
@@ -1053,7 +1065,11 @@ impl Builder<'_> {
             let e = (api.stroke_paint)(e, (api.token)(c"Separator".as_ptr(), VekaHierarchy::Primary), 1.0);
             (api.allows_hit_testing)(e, false)
         });
-        let panel = zstack(vec![panel, edge]).wrap(|e| unsafe { (api.offset)(e, dx, dy) });
+        // Moved, it lets the group under it show through (the mark where it would join).
+        let panel = zstack(vec![panel, edge]).wrap(|e| unsafe {
+            let e = (api.offset)(e, dx, dy);
+            (api.opacity)(e, if moved { 0.5 } else { 1.0 })
+        });
         // Its identity is its name (its first panel): a group that takes another name at the same place is
         // a new view, so its bar and tabs tell their rectangles under the new name.
         let identity = {
