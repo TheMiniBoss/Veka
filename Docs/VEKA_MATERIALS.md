@@ -156,6 +156,8 @@ A control and what it presents share one surface of matter (Apple's morph, with 
 `Picker` in menu style or a `Menu` grows into its menu, a context menu grows out of the point of the click,
 a `.popover` out of its view, a `.sheet` out of its button. The surface follows a spring (response 0.4 s, damping 0.82); the rows come
 once it is mostly there. Closed, the menu takes no more clicks and its matter shrinks back into the control.
+It reads as one widget changing, not two crossfading: the control is not drawn under the surface while it
+grows, and the surface blends from the control's look to the menu's. Submenus grow out of their line.
 With « Reduce motion », menus, popovers and sheets only fade.
 
 ### Accessibility and quality

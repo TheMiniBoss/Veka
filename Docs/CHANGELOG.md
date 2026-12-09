@@ -2,6 +2,20 @@
 
 Le plus récent en premier.
 
+## 0.25.0: Controls dragged with the mouse, and a morph that reads as one widget
+- `Toggle`: the knob can be dragged, as a slider's; released, it goes to the nearer side (the switch turns
+  on or off only then). A click still toggles it.
+- Segmented `Picker` (and the tabs of `TabView` in Abstract Waves): the selection can be dragged along the
+  bar and lands on the nearest segment when released; a press on another segment that slides chooses where
+  it is released. In Abstract Waves the dragged selection is matter.
+- Both work in the classic look too.
+- Submenus grow out of their line in Abstract Waves, with the same spring as menus.
+- The morph reads as one widget changing: the menu button is no longer drawn under the surface that grows
+  out of it (the surface *is* the button), the surface goes from the button's look (a light base under calm
+  matter) to the menu's (an opaque veil, blurring matter, a shadow), the button's text leaves quickly and
+  the rows are revealed by the growing surface. A closing menu shrinks back into exactly the button.
+- Tests: toggle and segmented drags in both looks, a submenu out of its line, one surface during the morph.
+
 ## 0.24.0: Mixed toggle
 - `Toggle(...).toggle_mixed(true)`: a toggle that is neither on nor off, as for a selection whose items
   differ. The knob sits in the middle of the track with a dash, in the classic look and in Abstract Waves.

@@ -248,6 +248,13 @@ fn submenu(index: usize, title: String, items: Vec<Element>, disabled: bool) -> 
     }
 }
 
+/// The state of a submenu's line, in Abstract Waves: its menu growing out of it.
+#[derive(Default)]
+pub struct SubmenuState {
+    morph: super::morph::Morph,
+    row: Rect,
+}
+
 /// A line of a menu that opens another menu (its second child) beside it while it is highlighted.
 #[derive(Clone)]
 pub struct SubmenuPrim {
@@ -332,6 +339,47 @@ impl Primitive for SubmenuPrim {
             cx.place(menu, r);
         } else {
             hide(cx, menu, rect.origin);
+        }
+        // Abstract Waves: the submenu grows out of its line.
+        if cx.env().waves_controls() {
+            let start = cx.state_and_text::<SubmenuState, _>(|st, _, _| {
+                st.row = rect;
+                st.morph.set_open(open)
+            });
+            if start {
+                cx.request_tick();
+            }
+        }
+    }
+
+    fn create_state(&self) -> Box<dyn Any> {
+        Box::<SubmenuState>::default()
+    }
+
+    fn paint(&self, cx: &mut crate::primitive::PaintCx<'_>, _rect: Rect) {
+        cx.paint_children();
+        let st = cx.state::<SubmenuState>();
+        let (morph, row) = (st.morph, st.row);
+        if !cx.env().waves_controls() || !morph.visible() {
+            return;
+        }
+        if let Some(&menu) = cx.children().get(1) {
+            let fade = cx.env().reduces_motion();
+            let time = cx.list().waves.time;
+            // The line's highlight is a capsule: the surface leaves it with its shape.
+            let radius = row.height() * 0.5;
+            super::morph::announce(menu, row, radius, morph.progress, fade, time);
+        }
+    }
+
+    fn tick(&self, cx: &mut EventCx<'_>) -> crate::primitive::TickResult {
+        let now = cx.now();
+        let st = cx.state::<SubmenuState>();
+        let active = st.morph.moving() && st.morph.step(now);
+        crate::primitive::TickResult {
+            repaint: true,
+            active,
+            ..Default::default()
         }
     }
 
