@@ -58,7 +58,8 @@ fn text_arg(args: &[Value], i: usize, what: &str) -> Result<String, String> {
 
 /// `dock.hidden(layout)`, `dock.floating(layout)`, `dock.overlays(layout)`: the ids of the closed panels,
 /// of those in their own window, of those floating inside the space.
-/// `dock.show(layout, id)`, `dock.close(layout, id)`, `dock.dock(layout, id)`,
+/// `dock.show(layout, id)`, `dock.close(layout, id)`, `dock.dock(layout, id)`, `dock.activate(layout, id)`
+/// (shown again when closed, its tab chosen, its group over the others),
 /// `dock.float(layout, id, x, y, width, height)`, `dock.overlay(layout, id, x, y, width, height)`: the
 /// layout's text, changed.
 fn functions(plugin: &mut Plugin) -> Result<(), String> {
@@ -78,8 +79,9 @@ fn functions(plugin: &mut Plugin) -> Result<(), String> {
             Ok(list(l.overlays.into_iter().flat_map(|g| g.panels).collect()))
         })?;
     type Change = fn(&mut DockLayout, &str) -> bool;
-    let changes: [(&str, Change); 3] = [
+    let changes: [(&str, Change); 4] = [
         ("show", |l, id| l.show(id)),
+        ("activate", |l, id| l.bring_forward(id)),
         ("close", |l, id| l.close(id)),
         ("dock", |l, id| l.unfloat(id)),
     ];
@@ -170,11 +172,18 @@ enum Target {
     Bar(Path),
     /// A tab of a zone (its index): its rectangle.
     TabAt(Path, usize),
+    /// A click in a panel or on its tab: it becomes the focused panel (`focused:`).
+    Focus(String),
 }
 
 /// A space between two evaluations: what its callbacks need.
 struct Runtime {
     layout: Option<Rc<Binding>>,
+    /// `focused:`: the text state that holds the id of the panel the person last clicked in.
+    focused: Option<Rc<Binding>>,
+    /// `allowNativeWindows:` (true by default): panels may go in their own window; false: they float inside
+    /// the space instead (a host with one window).
+    native: bool,
     panels: Vec<PanelInfo>,
     targets: Vec<Target>,
     /// The rectangle of each zone of tabs in the window (x, y, width, height), from its geometry.
@@ -238,6 +247,9 @@ fn change(rt: &Runtime, f: impl FnOnce(&mut DockLayout) -> bool) {
     let ids: Vec<String> = rt.panels.iter().map(|p| p.id.clone()).collect();
     let mut l = DockLayout::parse(b.get().as_str().unwrap_or(""));
     l.fit(&ids);
+    if !rt.native {
+        l.windows_inside([rt.space[0], rt.space[1]]);
+    }
     if f(&mut l) {
         b.set(l.to_text());
     }
@@ -536,13 +548,42 @@ unsafe extern "C" fn on_zone_size(
     });
 }
 
+/// A click in a panel or on its tab: it is the focused panel (`focused:`).
+unsafe extern "C" fn on_focus(_cx: *mut VekaContext, _x: f32, _y: f32, _count: u32, user: *mut c_void) {
+    with_target(user, |rt, t| {
+        if let (Target::Focus(id), Some(b)) = (t, rt.focused.clone())
+            && b.get().as_str() != Some(id.as_str())
+        {
+            b.set(Value::Text(id));
+        }
+    });
+}
+
+/// The panel `id` tells `focused:` when the person clicks in it (along the clicks of its content).
+fn focusing(b: &mut Builder<'_>, e: Element, id: &str) -> Element {
+    let api = veka();
+    let user = b.target(Target::Focus(id.to_string()));
+    e.wrap(|e| unsafe {
+        (api.spatial_tap_gesture)(e, 1, Some(on_focus), VekaGesturePriority::Simultaneous, user)
+    })
+}
+
 /// A double click on a tab: its panel goes in its own window, over its zone.
 unsafe extern "C" fn on_tab_twice(_cx: *mut VekaContext, _x: f32, _y: f32, _count: u32, user: *mut c_void) {
     with_target(user, |rt, t| {
         if let Target::Float(id, path) = t {
             let [x, y, w, h] = rt.sizes.get(&path).copied().unwrap_or([0.0, 0.0, 360.0, 260.0]);
             let frame = [x + 30.0, y + 30.0, w.max(240.0), h.max(160.0)];
-            change(rt, |l| l.float(&id, frame));
+            if rt.native {
+                change(rt, |l| l.float(&id, frame));
+            } else {
+                // One window: it floats inside the space, over its zone.
+                let [sx, sy, _, _] = rt.space;
+                let [fx, fy, fw, fh] = frame;
+                let (w, h) = OVERLAY_SIZE;
+                let inside = clamp_frame(rt, [fx - sx, fy - sy, fw.min(w), fh.min(h)]);
+                change(rt, |l| l.overlay(&id, inside));
+            }
         }
     });
 }
@@ -705,6 +746,12 @@ unsafe extern "C" fn on_shares(
 fn space(call: &mut ViewCall) -> Result<Element, String> {
     let api = veka();
     let binding = call.binding("layout");
+    let focused = call.binding("focused");
+    let native = match call.arg("allowNativeWindows") {
+        None | Some(Value::Nothing) => true,
+        Some(Value::Bool(b)) => *b,
+        Some(_) => return Err("Space(allowNativeWindows:): a boolean expected".into()),
+    };
     let text = match call.arg("layout") {
         Some(Value::Text(t)) => t.clone(),
         None | Some(Value::Nothing) => String::new(),
@@ -758,6 +805,10 @@ fn space(call: &mut ViewCall) -> Result<Element, String> {
     // The groups floating inside the space are shown inside it (a layout made for a larger space, or a
     // window made smaller): the frames the callbacks use too.
     let space_rect = SPACES.with(|s| s.borrow().get(&number).map(|rt| rt.space));
+    if !native {
+        let [x, y, _, _] = space_rect.unwrap_or_default();
+        layout.windows_inside([x, y]);
+    }
     if let Some(r) = space_rect {
         for g in &mut layout.overlays {
             g.frame = clamp_to(r, g.frame);
@@ -770,6 +821,7 @@ fn space(call: &mut ViewCall) -> Result<Element, String> {
         targets: Vec::new(),
         hover: hover_text,
         moving: moving_text,
+        native,
     };
     let body = b.node(&layout.root, &mut Vec::new());
     // Over the zones: the panels floating inside the space, then where a drop would make one float.
@@ -802,6 +854,8 @@ fn space(call: &mut ViewCall) -> Result<Element, String> {
             hover,
             moving,
             size,
+            focused: None,
+            native: true,
             overlays: Vec::new(),
             group_bars: HashMap::new(),
             group_tabs: HashMap::new(),
@@ -812,6 +866,8 @@ fn space(call: &mut ViewCall) -> Result<Element, String> {
         rt.hover = hover;
         rt.moving = moving;
         rt.size = size;
+        rt.focused = focused.map(Rc::new);
+        rt.native = native;
         rt.overlays = layout.overlays.clone();
         // Forget the rectangles of zones, tabs and groups that are gone (the others stay: they are told
         // again only when they change).
@@ -858,6 +914,8 @@ struct Builder<'a> {
     hover: String,
     /// The panel inside the space being moved: `"id move dx dy"`.
     moving: String,
+    /// Panels may go in their own window.
+    native: bool,
 }
 
 impl Builder<'_> {
@@ -920,7 +978,8 @@ impl Builder<'_> {
             let e = (api.background_paint)(e, (api.token)(c"Fill".as_ptr(), VekaHierarchy::Tertiary));
             (api.spatial_tap_gesture)(e, 2, Some(on_float_twice), VekaGesturePriority::Normal, user)
         });
-        let window = Element::vstack(0.0, vec![bar, frame_max(content)]);
+        let content = focusing(self, frame_max(content), id);
+        let window = Element::vstack(0.0, vec![bar, content]);
         let (cid, title) = (
             CString::new(id).unwrap_or_default(),
             CString::new(info.title).unwrap_or_default(),
@@ -1000,6 +1059,7 @@ impl Builder<'_> {
                 let e = (api.on_tap)(e, Some(on_group_tab), tab_user);
                 (api.on_geometry_change)(e, Some(on_zone_size), tab_user)
             });
+            tab = focusing(self, tab, &info.id);
             if several && active {
                 tab = tab.wrap(|e| unsafe {
                     (api.background_paint)(
@@ -1016,10 +1076,12 @@ impl Builder<'_> {
         }
         items.push(insert_mark(insert == Some(infos.len())));
         items.push(own(unsafe { (api.spacer)() }));
-        items.push(window_icon().wrap(|e| unsafe {
-            let e = (api.help)(e, c"In its own window".as_ptr());
-            (api.on_tap)(e, Some(on_pop_out), pop)
-        }));
+        if self.native {
+            items.push(window_icon().wrap(|e| unsafe {
+                let e = (api.help)(e, c"In its own window".as_ptr());
+                (api.on_tap)(e, Some(on_pop_out), pop)
+            }));
+        }
         let group_bar = self.target(Target::GroupBar(key.clone()));
         let bar = Element::hstack(2.0, items).wrap(|e| unsafe {
             let e = modifier(e, c"padding", &[(c"horizontal", 4.0)]);
@@ -1054,7 +1116,8 @@ impl Builder<'_> {
             )
         });
         let foot = Element::hstack(0.0, vec![own(unsafe { (api.spacer)() }), grip]);
-        let panel = Element::vstack(0.0, vec![bar, frame_max(content), foot]).wrap(|e| unsafe {
+        let content = focusing(self, frame_max(content), &shown.id);
+        let panel = Element::vstack(0.0, vec![bar, content, foot]).wrap(|e| unsafe {
             (api.background_paint)(
                 e,
                 (api.token)(c"WindowBackground".as_ptr(), VekaHierarchy::Primary),
@@ -1134,11 +1197,16 @@ impl Builder<'_> {
             let e = (api.background_paint)(e, (api.token)(c"Fill".as_ptr(), VekaHierarchy::Tertiary));
             (api.on_geometry_change)(e, Some(on_zone_size), bar_user)
         });
-        let content = ids
-            .get(active)
-            .and_then(|id| self.contents.remove(id))
-            .unwrap_or_else(|| Element::vstack(0.0, Vec::new()));
-        let content = frame_max(content);
+        let content = match ids.get(active) {
+            Some(id) => {
+                let c = self
+                    .contents
+                    .remove(id)
+                    .unwrap_or_else(|| Element::vstack(0.0, Vec::new()));
+                focusing(self, frame_max(c), id)
+            }
+            None => frame_max(Element::vstack(0.0, Vec::new())),
+        };
         let body = Element::vstack(0.0, vec![bar, content]);
         let side = self
             .hover
@@ -1167,11 +1235,12 @@ impl Builder<'_> {
         let user = self.target(Target::Tab(path.clone(), index));
         let twice = self.target(Target::Float(info.id.clone(), path.clone()));
         let id = info.id.as_bytes();
-        let mut tab = Element::hstack(6.0, items).wrap(|e| unsafe {
+        let tab = Element::hstack(6.0, items).wrap(|e| unsafe {
             let e = modifier(e, c"padding", &[(c"horizontal", 10.0), (c"vertical", 5.0)]);
             let e = (api.on_tap)(e, Some(on_tab), user);
             (api.spatial_tap_gesture)(e, 2, Some(on_tab_twice), VekaGesturePriority::Simultaneous, twice)
         });
+        let mut tab = focusing(self, tab, &info.id);
         if shown {
             tab = tab.wrap(|e| unsafe {
                 (api.background_paint)(

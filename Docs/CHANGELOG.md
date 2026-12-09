@@ -2,6 +2,16 @@
 
 Le plus récent en premier.
 
+## 0.19.0: One-window docking and panels brought forward (docking)
+- `veka/dock`: `dock.Space(allowNativeWindows: false)` keeps every panel inside the space, for a host with one
+  window (an SFML editor): a double click on a tab floats it inside the space, floating groups have no window
+  button, and the `float` lines of a saved layout show as panels floating inside the space.
+- `dock.activate(layout, id)`: the panel in front (shown again when closed, its tab chosen, its group over the
+  others), for commands like "Show Console".
+- `dock.Space(focused: $focus)`: the space writes the id of the panel the person last clicked in.
+- C: `veka_plugin_call_text(name, args, count)` calls a function of a loaded plugin (`"dock.activate"`) and
+  gives its result as text.
+
 ## 0.18.0: Resized table columns can be kept
 - `Table::on_column_resize(f)` and `.on_table_column_resize(f)`: when the person has resized a column (at the
   release), `f` gets the size of every column (`TableColumnSize`: its width, and its weight when it stretches).

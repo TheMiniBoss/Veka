@@ -141,6 +141,21 @@ view Far {
         Text("[\(layout)]")
     }
 }
+view OneWindow {
+    @State var layout = "veka-dock 1\ntabs a* b\nfloat c 100 120 260 160\n"
+    @State var focus = ""
+    VStack(spacing: 0) {
+        dock.Space(layout: $layout, focused: $focus, allowNativeWindows: false) {
+            dock.Panel(id: "a", title: "Alpha") { Text("alpha body") }
+            dock.Panel(id: "b", title: "Beta") { Text("beta body") }
+            dock.Panel(id: "c", title: "Gamma") { Text("gamma body") }
+        }
+        .frame(height: 300)
+        Text("[\(layout)]")
+        Text("focus \(focus)")
+        Spacer()
+    }
+}
 view NotAPanel {
     @State var layout = ""
     dock.Space(layout: $layout) {
@@ -673,6 +688,74 @@ fn dock_plugin() {
         veka::Val::from(vec![veka::Val::from("b"), veka::Val::from("c")])
     );
     assert!(veka::plugin_view("dock.Nope", vec![], vec![]).is_err());
+
+    // One window (a host without other windows): a panel in its own window floats inside the space, a
+    // double click on a tab too; the window button is gone. A click in a panel tells `focused:`.
+    let mut one = surface(&program, "OneWindow");
+    assert!(one.floating_windows().is_empty());
+    assert!(
+        one.texts().contains(&"gamma body".to_string()),
+        "{:?}",
+        one.texts()
+    );
+    let gamma = rect_of(&one, "gamma body").center();
+    click_at(&mut one, gamma);
+    assert!(one.texts().contains(&"focus c".to_string()), "{:?}", one.texts());
+    let beta = rect_of(&one, "Beta").center();
+    click_at(&mut one, beta);
+    assert!(one.texts().contains(&"focus b".to_string()), "{:?}", one.texts());
+    click_at(&mut one, beta);
+    click_at(&mut one, beta);
+    let l = layout(&one);
+    assert!(
+        !l.contains("\nfloat ") && l.contains("\noverlay b ") && l.contains("\noverlay c "),
+        "{l}"
+    );
+    assert!(one.floating_windows().is_empty());
+    assert!(
+        one.texts().contains(&"beta body".to_string()),
+        "{:?}",
+        one.texts()
+    );
+    let alpha = rect_of(&one, "Alpha").center();
+    click_at(&mut one, alpha);
+    assert!(one.texts().contains(&"focus a".to_string()), "{:?}", one.texts());
+
+    // `dock.activate`: a closed panel shown, a tab chosen, a group put over the others; from C too.
+    let activate = |layout: &str, id: &str| {
+        veka::plugin_call(
+            "dock.activate",
+            vec![veka::Val::from(layout), veka::Val::from(id)],
+        )
+        .unwrap()
+    };
+    assert_eq!(
+        activate("veka-dock 1\ntabs hierarchy* curve\n", "curve"),
+        veka::Val::from("veka-dock 1\ntabs hierarchy curve*\n")
+    );
+    assert_eq!(
+        activate("veka-dock 1\ntabs a*\nhidden b\n", "b"),
+        veka::Val::from("veka-dock 1\ntabs a b*\n")
+    );
+    assert_eq!(
+        activate(
+            "veka-dock 1\ntabs a*\noverlay b* c 10 10 200 100\noverlay d 50 50 200 100\n",
+            "c"
+        ),
+        veka::Val::from("veka-dock 1\ntabs a*\noverlay d 50 50 200 100\noverlay b c* 10 10 200 100\n")
+    );
+    let from_c = unsafe {
+        let args = [
+            veka::veka_string(c"veka-dock 1\ntabs hierarchy* curve\n".as_ptr()),
+            veka::veka_string(c"curve".as_ptr()),
+        ];
+        let t = veka::veka_plugin_call_text(c"dock.activate".as_ptr(), args.as_ptr(), args.len());
+        assert!(!t.is_null());
+        std::ffi::CStr::from_ptr(t).to_str().unwrap().to_string()
+    };
+    assert_eq!(from_c, "veka-dock 1\ntabs hierarchy curve*\n");
+    let unknown = unsafe { veka::veka_plugin_call_text(c"dock.nope".as_ptr(), std::ptr::null(), 0) };
+    assert!(unknown.is_null());
 
     // A child that is not a panel: the error, where the space is.
     let bad = surface(&program, "NotAPanel").texts();

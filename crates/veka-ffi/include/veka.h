@@ -2657,6 +2657,14 @@ int32_t veka_plugin_load(const char *dir);
 // when all loaded, -1 otherwise: `veka_last_error` gives one reason per line, and the others are loaded.
 int32_t veka_plugins_load(const char *dir);
 
+// Calls the function `name` of a loaded plugin (`"prefix.name"`, `"dock.activate"`) with `count` arguments
+// (`veka_string`, `veka_number`, `veka_int`, `veka_bool`…) and gives its result as text: a text as it is,
+// a list one item per line, a number or a boolean written out. The text stays valid until the next call
+// (copy it to keep it). NULL with the reason in `veka_last_error` when the function is unknown or fails.
+const char *veka_plugin_call_text(const char *name,
+                                  const struct VekaValue *args,
+                                  size_t count);
+
 // A view of a loaded plugin from C: `name` is `"prefix.Name"` (`"dock.Space"`), `params` its labelled
 // arguments (`veka_string`, `veka_number`, a state with `veka_state_value`…), `children` the views of its
 // block (consumed). NULL with the reason in `veka_last_error` when the view is unknown; an error of the
