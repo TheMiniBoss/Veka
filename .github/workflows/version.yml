@@ -1,6 +1,7 @@
 name: Version
 
-# A PR never lowers the version in Cargo.toml (see Docs/VERSIONING.md).
+# A PR never lowers the version in Cargo.toml, and a PR that only changes the website or the docs never
+# raises it (see Docs/VERSIONING.md).
 on:
   pull_request:
 
@@ -26,3 +27,10 @@ jobs:
           fi
           # The CHANGELOG's newest entry names a version it raises (`## 0.2.0: …`).
           grep -q "^## $new\b" Docs/CHANGELOG.md || { echo "::error::Docs/CHANGELOG.md has no entry titled '## $new: …'"; exit 1; }
+          # A PR that changes only the website or the docs never raises the version: it does not touch
+          # Veka's code, so its merge must not publish a Release.
+          code=$(git diff --name-only "$BASE...HEAD" |
+            grep -vE '^(site/|Docs/|README\.md$|Cargo\.toml$|Cargo\.lock$)' || true)
+          if [ -z "$code" ]; then
+            echo "::error::this PR only changes the website or the docs: it must not raise the version ($old -> $new)"; exit 1
+          fi
