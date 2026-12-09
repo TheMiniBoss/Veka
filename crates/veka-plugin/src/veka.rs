@@ -743,6 +743,41 @@ pub enum VekaFilter {
     #[doc = " Smoothed when the image is drawn smaller than its pixels, sharp at 100 % or more."]
     Auto,
 }
+#[doc = " What the host does with a floating window."]
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VekaWindowChangeKind {
+    #[doc = " Open the window `id` at `x`, `y`, `width`, `height` (points, from the top left corner of the"]
+    #[doc = " host's Veka area) with `title`; then draw it (`veka_host_window_render…`) and give it its events"]
+    #[doc = " (`veka_host_window_event`)."]
+    Open,
+    #[doc = " The views moved or resized it."]
+    Move,
+    #[doc = " Its title changed."]
+    Title,
+    #[doc = " Close it: the view that declared it is gone."]
+    Close,
+}
+#[doc = " A change of a floating window, given to the `VekaWindowFn` of the host. Its strings are valid during"]
+#[doc = " the call."]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct VekaWindowChange {
+    pub kind: VekaWindowChangeKind,
+    pub id: *const c_char,
+    pub x: f32,
+    pub y: f32,
+    pub width: f32,
+    pub height: f32,
+    #[doc = " `Open` and `Title`; NULL otherwise."]
+    pub title: *const c_char,
+}
+#[doc = " Called by Veka, after it drew the main picture (`veka_host_render…`), for each change of the floating"]
+#[doc = " windows. It may call the `veka_host_window_…` functions."]
+pub type VekaWindowFn = Option<unsafe extern "C" fn(change: *const VekaWindowChange, user: *mut c_void)>;
+#[doc = " A function of a floating window: the person moved it (its new frame), or asked to close it."]
+pub type VekaWindowMovedFn =
+    Option<unsafe extern "C" fn(x: f32, y: f32, width: f32, height: f32, user: *mut c_void)>;
 #[doc = " Maj."]
 pub const VEKA_MODIFIER_SHIFT: u32 = 1;
 #[doc = " Ctrl, sur toutes les plateformes."]
@@ -2577,4 +2612,80 @@ pub struct VekaApi {
     #[doc = " A state as a parameter (`veka_state_new_…` of the same `kind`), read and changed by the view: like"]
     #[doc = " `$name` in `.vk`, for a view of a plugin (`veka_plugin_view`) or a parameter that takes a state."]
     pub state_value: unsafe extern "C" fn(state: *mut VekaState, kind: VekaStateKind) -> VekaValue,
+    #[doc = " Says how the host opens, moves and closes the floating windows the views declare"]
+    #[doc = " (`veka_floating_window`). Without it, they are not shown. `user` is given back to `callback`."]
+    pub host_set_window_callback:
+        unsafe extern "C" fn(host: *mut VekaHost, callback: VekaWindowFn, user: *mut c_void) -> i32,
+    #[doc = " A floating window: a real window next to the host's, that shows `content` (consumed) while `element`"]
+    #[doc = " (consumed, returned) is shown. `id` names it; `x`, `y`, `width`, `height` are its frame in points from"]
+    #[doc = " the top left corner of the Veka area. `on_move` (may be NULL) gets the frame the person gave it (keep it"]
+    #[doc = " in a state); `on_close` (may be NULL) is called when the person asks to close it. `user` must stay valid"]
+    #[doc = " as long as the view exists. In host mode, the host opens it (`veka_host_set_window_callback`)."]
+    pub floating_window: unsafe extern "C" fn(
+        element: *mut VekaElement,
+        id: *const c_char,
+        title: *const c_char,
+        x: f32,
+        y: f32,
+        width: f32,
+        height: f32,
+        content: *mut VekaElement,
+        on_move: VekaWindowMovedFn,
+        on_close: VekaActionFn,
+        user: *mut c_void,
+    ) -> *mut VekaElement,
+    #[doc = " The size of the floating window `id` in points and its display scale (at first, its frame and the"]
+    #[doc = " scale of the main window). Returns 0, -1 on error."]
+    pub host_window_resize: unsafe extern "C" fn(
+        host: *mut VekaHost,
+        id: *const c_char,
+        width: f32,
+        height: f32,
+        scale: f32,
+    ) -> i32,
+    #[doc = " The person moved or resized the floating window `id` (its new frame, like in `Open`): the view is told"]
+    #[doc = " (`on_move`). Returns 0, -1 on error."]
+    pub host_window_moved: unsafe extern "C" fn(
+        host: *mut VekaHost,
+        id: *const c_char,
+        x: f32,
+        y: f32,
+        width: f32,
+        height: f32,
+    ) -> i32,
+    #[doc = " The person asked to close the floating window `id`: the view decides (`on_close`); a `Close` follows"]
+    #[doc = " when it removes the window. Returns 0, -1 on error."]
+    pub host_window_close: unsafe extern "C" fn(host: *mut VekaHost, id: *const c_char) -> i32,
+    #[doc = " Gives Veka an event of the floating window `id` (positions in points of that window). Returns what"]
+    #[doc = " Veka took (`VEKA_TAKEN_*`)."]
+    pub host_window_event:
+        unsafe extern "C" fn(host: *mut VekaHost, id: *const c_char, event: *const VekaHostEvent) -> u32,
+    #[doc = " The cursor the views of the floating window `id` ask for."]
+    pub host_window_cursor: unsafe extern "C" fn(host: *mut VekaHost, id: *const c_char) -> VekaCursor,
+    #[doc = " 1 if the floating window `id` must be drawn, 0 at rest, -1 on error (an unknown window is at rest)."]
+    pub host_window_needs_frame: unsafe extern "C" fn(host: *mut VekaHost, id: *const c_char) -> i32,
+    #[doc = " The size of the picture of the floating window `id` in pixels. Returns 0, -1 for an unknown window."]
+    pub host_window_pixel_size: unsafe extern "C" fn(
+        host: *mut VekaHost,
+        id: *const c_char,
+        width: *mut u32,
+        height: *mut u32,
+    ) -> i32,
+    #[doc = " Like `veka_host_render_rgba`, for the floating window `id`."]
+    pub host_window_render_rgba: unsafe extern "C" fn(
+        host: *mut VekaHost,
+        id: *const c_char,
+        now: f64,
+        pixels: *mut u8,
+        capacity: usize,
+        width: *mut u32,
+        height: *mut u32,
+    ) -> i32,
+    #[doc = " Like `veka_host_render`, for the floating window `id`, into its own texture of the host."]
+    pub host_window_render: unsafe extern "C" fn(
+        host: *mut VekaHost,
+        id: *const c_char,
+        now: f64,
+        target: *const VekaHostTarget,
+    ) -> i32,
 }

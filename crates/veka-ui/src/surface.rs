@@ -591,6 +591,29 @@ impl Surface {
         }
     }
 
+    /// The floating windows the views declare ([`Element::floating_window`]), in the order of the tree.
+    /// Two declarations of the same id: the first one.
+    pub fn floating_windows(&self) -> Vec<crate::views::FloatingWindow> {
+        use crate::views::FloatingWindowPrim;
+        let mut out: Vec<crate::views::FloatingWindow> = Vec::new();
+        for id in self.live_nodes(self.root) {
+            let any = self.tree.nodes[id].prim.as_ref() as &dyn std::any::Any;
+            if let Some(w) = any.downcast_ref::<FloatingWindowPrim>()
+                && !out.iter().any(|o| o.id == w.id)
+            {
+                out.push(w.into());
+            }
+        }
+        out
+    }
+
+    /// Replaces the root view (a floating window whose declaration was built again): the views that stay
+    /// the same keep their states.
+    pub fn set_root(&mut self, root: impl View) {
+        self.tree.reconcile_children(self.root, vec![root.into_element()]);
+        self.needs_layout = true;
+    }
+
     /// Host mode: does Veka take the pointer at `p`? `true` over a view that reacts or a background (or
     /// while a menu is open); `false` in the void and over a `host_passthrough` zone.
     pub fn pointer_taken(&mut self, p: Point) -> bool {

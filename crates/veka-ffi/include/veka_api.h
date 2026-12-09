@@ -381,6 +381,17 @@ typedef struct VekaApi {
     int32_t (*plugins_load)(const char *dir);
     struct VekaElement *(*plugin_view)(const char *name, const struct VekaParam *params_ptr, size_t params_count, struct VekaElement *const *children, size_t children_count);
     struct VekaValue (*state_value)(struct VekaState *state, enum VekaStateKind kind);
+    int32_t (*host_set_window_callback)(struct VekaHost *host, VekaWindowFn callback, void *user);
+    struct VekaElement *(*floating_window)(struct VekaElement *element, const char *id, const char *title, float x, float y, float width, float height, struct VekaElement *content, VekaWindowMovedFn on_move, VekaActionFn on_close, void *user);
+    int32_t (*host_window_resize)(struct VekaHost *host, const char *id, float width, float height, float scale);
+    int32_t (*host_window_moved)(struct VekaHost *host, const char *id, float x, float y, float width, float height);
+    int32_t (*host_window_close)(struct VekaHost *host, const char *id);
+    uint32_t (*host_window_event)(struct VekaHost *host, const char *id, const struct VekaHostEvent *event);
+    enum VekaCursor (*host_window_cursor)(struct VekaHost *host, const char *id);
+    int32_t (*host_window_needs_frame)(struct VekaHost *host, const char *id);
+    int32_t (*host_window_pixel_size)(struct VekaHost *host, const char *id, uint32_t *width, uint32_t *height);
+    int32_t (*host_window_render_rgba)(struct VekaHost *host, const char *id, double now, uint8_t *pixels, size_t capacity, uint32_t *width, uint32_t *height);
+    int32_t (*host_window_render)(struct VekaHost *host, const char *id, double now, const struct VekaHostTarget *target);
 } VekaApi;
 
 /* Whether `api` (a const VekaApi *) has the function `f`: false with an older Veka. */

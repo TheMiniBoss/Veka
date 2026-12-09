@@ -3200,3 +3200,195 @@ mod audit9_en_c {
         assert!(ouvert(&s));
     }
 }
+
+mod fenetres_flottantes_en_c {
+    use std::cell::{Cell, RefCell};
+    use std::ffi::{CStr, c_void};
+
+    use super::super::*;
+
+    /// A change received: kind, id, x, y, title.
+    type Change = (VekaWindowChangeKind, String, f32, f32, String);
+
+    thread_local! {
+        /// The states of the body: open, x.
+        static STATES: Cell<(usize, usize)> = const { Cell::new((0, 0)) };
+        static CHANGES: RefCell<Vec<Change>> =
+            const { RefCell::new(Vec::new()) };
+    }
+
+    unsafe extern "C" fn open_it(cx: *mut VekaContext, _: *mut c_void) {
+        let open = STATES.with(|s| s.get().0) as *mut VekaState;
+        veka_state_set_bool(cx, open, true);
+    }
+
+    unsafe extern "C" fn close_it(cx: *mut VekaContext, _: *mut c_void) {
+        let open = STATES.with(|s| s.get().0) as *mut VekaState;
+        veka_state_set_bool(cx, open, false);
+    }
+
+    unsafe extern "C" fn moved(x: f32, _y: f32, _w: f32, _h: f32, _: *mut c_void) {
+        let s = STATES.with(|s| s.get().1) as *mut VekaState;
+        veka_state_set_number(std::ptr::null_mut(), s, x as f64);
+    }
+
+    unsafe extern "C" fn body(cx: *mut VekaContext, _: *mut c_void) -> *mut VekaElement {
+        unsafe {
+            let open = veka_state_new_bool(cx, false);
+            let x = veka_state_new_number(cx, 100.0);
+            STATES.with(|s| s.set((open as usize, x as usize)));
+            let float = veka_button(c"Float".as_ptr(), Some(open_it), std::ptr::null_mut());
+            let main = veka_vstack(0.0, [float].as_ptr(), 1);
+            if !veka_state_get_bool(cx, open) {
+                return main;
+            }
+            veka_floating_window(
+                main,
+                c"panel".as_ptr(),
+                c"Panel".as_ptr(),
+                veka_state_get_number(cx, x) as f32,
+                20.0,
+                200.0,
+                100.0,
+                veka_text(c"inside".as_ptr()),
+                Some(moved),
+                Some(close_it),
+                std::ptr::null_mut(),
+            )
+        }
+    }
+
+    unsafe extern "C" fn on_window(change: *const VekaWindowChange, _: *mut c_void) {
+        let c = unsafe { &*change };
+        let text = |p: *const std::ffi::c_char| {
+            if p.is_null() {
+                String::new()
+            } else {
+                unsafe { CStr::from_ptr(p) }.to_string_lossy().into_owned()
+            }
+        };
+        CHANGES.with(|v| {
+            v.borrow_mut()
+                .push((c.kind, text(c.id), c.x, c.width, text(c.title)))
+        });
+    }
+
+    fn changes() -> Vec<(VekaWindowChangeKind, String, f32, f32, String)> {
+        CHANGES.with(|v| std::mem::take(&mut *v.borrow_mut()))
+    }
+
+    fn render(host: *mut VekaHost, now: f64) {
+        let (mut w, mut h) = (0u32, 0u32);
+        unsafe { veka_host_pixel_size(host, &mut w, &mut h) };
+        let mut pixels = vec![0u8; (w * h * 4) as usize];
+        unsafe {
+            veka_host_render_rgba(host, now, pixels.as_mut_ptr(), pixels.len(), &mut w, &mut h);
+        }
+    }
+
+    fn event(kind: VekaHostEventKind, x: f32, y: f32) -> VekaHostEvent {
+        VekaHostEvent {
+            kind,
+            x,
+            y,
+            button: 0,
+            dx: 0.0,
+            dy: 0.0,
+            phase: 0,
+            key: 0,
+            modifiers: 0,
+            repeat: false,
+            character: 0,
+        }
+    }
+
+    #[test]
+    fn a_floating_window_from_c() {
+        unsafe {
+            let host = veka_host_new(std::ptr::null_mut(), None, Some(body), std::ptr::null_mut());
+            if host.is_null() {
+                // No GPU on this machine.
+                return;
+            }
+            assert_eq!(
+                veka_host_set_window_callback(host, Some(on_window), std::ptr::null_mut()),
+                0
+            );
+            veka_host_resize(host, 400.0, 300.0, 1.0);
+            render(host, 0.0);
+            assert!(changes().is_empty());
+
+            // A click on the button: the view declares the window, the host is asked to open it.
+            let p = host_ref(host).unwrap().surface().rects_of("Button")[0].center();
+            for k in [VekaHostEventKind::PointerDown, VekaHostEventKind::PointerUp] {
+                veka_host_event(host, &event(k, p.x, p.y));
+            }
+            render(host, 0.1);
+            assert_eq!(
+                changes(),
+                [(
+                    VekaWindowChangeKind::Open,
+                    "panel".into(),
+                    100.0,
+                    200.0,
+                    "Panel".into()
+                )]
+            );
+
+            // The host draws it.
+            let (mut w, mut h) = (0u32, 0u32);
+            assert_eq!(
+                veka_host_window_pixel_size(host, c"panel".as_ptr(), &mut w, &mut h),
+                0
+            );
+            assert_eq!((w, h), (200, 100));
+            assert_eq!(veka_host_window_needs_frame(host, c"panel".as_ptr()), 1);
+            let mut pixels = vec![0u8; (w * h * 4) as usize];
+            assert_eq!(
+                veka_host_window_render_rgba(
+                    host,
+                    c"panel".as_ptr(),
+                    0.1,
+                    pixels.as_mut_ptr(),
+                    pixels.len(),
+                    &mut w,
+                    &mut h
+                ),
+                1
+            );
+            assert_eq!(veka_host_window_needs_frame(host, c"panel".as_ptr()), 0);
+            let e = event(VekaHostEventKind::PointerMoved, 10.0, 10.0);
+            assert_eq!(
+                veka_host_window_event(host, c"panel".as_ptr(), &e),
+                VEKA_TAKEN_POINTER
+            );
+
+            // The person moves it: the view keeps the new place, nothing comes back.
+            assert_eq!(
+                veka_host_window_moved(host, c"panel".as_ptr(), 150.0, 20.0, 200.0, 100.0),
+                0
+            );
+            render(host, 0.2);
+            assert!(changes().is_empty());
+
+            // The person closes it: the view removes it.
+            assert_eq!(veka_host_window_close(host, c"panel".as_ptr()), 0);
+            render(host, 0.3);
+            assert_eq!(
+                changes(),
+                [(
+                    VekaWindowChangeKind::Close,
+                    "panel".into(),
+                    0.0,
+                    0.0,
+                    String::new()
+                )]
+            );
+            assert_eq!(
+                veka_host_window_pixel_size(host, c"panel".as_ptr(), &mut w, &mut h),
+                -1
+            );
+            veka_host_free(host);
+        }
+    }
+}

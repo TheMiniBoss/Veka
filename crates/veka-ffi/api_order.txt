@@ -360,3 +360,14 @@ veka_plugin_load
 veka_plugins_load
 veka_plugin_view
 veka_state_value
+veka_host_set_window_callback
+veka_floating_window
+veka_host_window_resize
+veka_host_window_moved
+veka_host_window_close
+veka_host_window_event
+veka_host_window_cursor
+veka_host_window_needs_frame
+veka_host_window_pixel_size
+veka_host_window_render_rgba
+veka_host_window_render
