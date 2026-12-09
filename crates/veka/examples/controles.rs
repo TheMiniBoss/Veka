@@ -1,5 +1,5 @@
 //! Les contrôles : `Toggle`, `Slider`, `Stepper`, `Picker` (segmenté et en menu) et `Divider`, qui règlent
-//! une forme en direct. `cargo run --example controles` (même dessin que `vk/controles.vk`, testé).
+//! une forme en direct, et les trois styles de bouton. `cargo run --example controles` (même dessin que `vk/controles.vk`, testé).
 
 use veka::prelude::*;
 
@@ -32,6 +32,14 @@ pub fn vue() -> impl View {
         Stepper(format!("Nombre : {}", nombre.get()), nombre, 1..=4),
         Picker("Forme", forme, [(0, "Cercle"), (1, "Carré"), (2, "Capsule")]),
         Picker("Couleur", couleur, ["Bleu", "Vert", "Orange"].map(|c| (c.to_string(), c))).picker_style(PickerStyle::Menu),
+        HStack![spacing: 12;
+            Button("Réinitialiser", move || {
+                taille.set(60.0);
+                nombre.set(3);
+            }),
+            Button("Enregistrer", || {}).button_style(ButtonStyle::Prominent),
+            Button("Aide", || {}).button_style(ButtonStyle::Plain),
+        ],
         Divider(),
         stack(Axis::Horizontal, Some(8.0), formes).frame_height(110),
         Spacer(),

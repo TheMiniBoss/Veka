@@ -63,18 +63,22 @@ fn knob(cx: &mut PaintCx<'_>, rect: Rect, rest_color: Color, matter: f32, waves:
         Rect::new(rect.x(), rect.y() + 1.0, rect.width(), rect.height()).inset(Insets::all(-1.0)),
         Color::Black.with_alpha(0.06 + 0.06 * rest),
     );
-    if rest > 0.0 {
-        cx.list().fill(
-            shape,
-            rect.inset(Insets::all(-0.75)),
-            Color::Black.with_alpha(0.16 * rest),
-        );
-    }
+    // The ring stays while the knob is matter: on a light window, clear matter over a light track
+    // would almost vanish.
+    cx.list().fill(
+        shape,
+        rect.inset(Insets::all(-0.75)),
+        Color::Black.with_alpha(0.22 * rest + 0.12 * (1.0 - rest)),
+    );
     if rest > 0.0 {
         cx.list()
             .fill(shape, rect, rest_color.with_alpha(rest_color.a * rest));
     }
     if matter > 0.0 {
+        // A light neutral base under the matter, so it reads as a knob on any window.
+        let base = track_fill(&cx.env().clone());
+        cx.list()
+            .fill(shape, rect, base.with_alpha(base.a * matter.clamp(0.0, 1.0)));
         let w = AbstractWaves {
             opacity: matter.clamp(0.0, 1.0),
             ..waves.clone()
@@ -179,7 +183,10 @@ pub(crate) fn stepper(cx: &mut PaintCx<'_>, b: Rect, held: i8, hovered: i8) {
         let seg = Rect::new(x, b.y(), half, b.height());
         if held == dir {
             let w = control_matter(&env).chroma(Chroma::Always).intensity(0.55);
-            paint_matter(cx, Shape::Capsule, grown(seg, 1.5), &w);
+            let r = grown(seg, 1.5);
+            // The spectrum under the matter: the held half reads on a light window too.
+            cx.list().fill(Shape::Capsule, r, spectrum_fill(&env, 0.55));
+            paint_matter(cx, Shape::Capsule, r, &w);
         } else {
             let fg = env.color(&env.foreground);
             cx.list().fill(
