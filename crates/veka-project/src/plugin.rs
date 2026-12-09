@@ -26,7 +26,7 @@
 //! ```
 //!
 //! Plugins are found like add-ons, in `Plugins/` folders: the project's, the user's library, and the
-//! ones shipped with Veka (`plugins/` next to the executable, `Contents/PlugIns` in a macOS bundle). A
+//! ones shipped with Veka (`plugins/` next to the executable, `Contents/Resources/plugins` in a macOS bundle). A
 //! project activates them in its manifest (`plugins: [{ id, version }]`); they are loaded when Veka starts.
 
 use std::collections::BTreeMap;
@@ -512,7 +512,8 @@ pub fn bundled_plugins_dir() -> Option<PathBuf> {
     let exe = std::env::current_exe().ok()?;
     let dir = exe.parent()?;
     if dir.ends_with("Contents/MacOS") {
-        return Some(dir.parent()?.join("PlugIns"));
+        // In `Resources`: `Contents/PlugIns` may only hold code, and a package has its `plugin.vk`.
+        return Some(dir.parent()?.join("Resources/plugins"));
     }
     Some(dir.join("plugins"))
 }

@@ -3,7 +3,8 @@
 Le plus récent en premier.
 
 ## 0.13.0: The `veka/dock` plugin (docking, PR D)
-- New plugin `veka/dock` (`plugins/dock`), shipped in the installers: `dock.Space(layout: $layout) {
+- New plugin `veka/dock` (`plugins/dock`), shipped in the installers (`plugins/` next to the editor;
+  `Contents/Resources/plugins` in the macOS app, where Veka now looks for the plugins it ships): `dock.Space(layout: $layout) {
   dock.Panel(id:, title:, closable:) { … } }`. Panels in zones, splits and tabs; a click on a tab shows it;
   dragging a tab onto a side of a zone cuts it, onto its middle joins its tabs, with a preview; Escape cancels;
   the handles between zones keep their shares; a × closes a panel.

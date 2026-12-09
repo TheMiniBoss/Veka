@@ -6,7 +6,7 @@
 //!
 //! Contenu : Veka Editor, la commande `veka` (compilée sous le nom `veka-run`), et le SDK (`veka.h`, `veka_plugin.h`, bibliothèques dynamique et
 //! statique, `VekaConfig.cmake`, un exemple), and the plugins shipped with Veka (`veka/dock`), in `plugins/`
-//! (Windows) or `Contents/PlugIns` (macOS).
+//! (Windows) or `Contents/Resources/plugins` (macOS: `Contents/PlugIns` may only hold code).
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
@@ -271,7 +271,7 @@ pub fn mac_app(universal: bool) -> Result<PathBuf, String> {
         &["libveka.dylib", "libveka.a"],
         &static_libs,
     )?;
-    bundled_plugins(&contents.join("PlugIns"), &products)?;
+    bundled_plugins(&resources.join("plugins"), &products)?;
     // L'identifiant de la dylib : `@rpath/…`, pas le chemin de la machine de build.
     run(Command::new("install_name_tool")
         .args(["-id", "@rpath/libveka.dylib"])
@@ -285,7 +285,7 @@ pub fn mac_app(universal: bool) -> Result<PathBuf, String> {
     // Signature ad hoc (obligatoire sur Apple Silicon) : le code imbriqué d'abord, puis l'app.
     let plugins = BUNDLED_PLUGINS
         .iter()
-        .map(|(id, _, _, lib)| contents.join("PlugIns").join(id).join("bin").join(lib));
+        .map(|(id, _, _, lib)| resources.join("plugins").join(id).join("bin").join(lib));
     for code in [
         bin.join("veka"),
         macos.join("VekaPlayer"),

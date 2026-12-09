@@ -50,7 +50,8 @@ Like add-ons, in `Plugins/` folders, the first one wins:
 1. the project: `MyApp/Plugins/<author>/<name>/` (optionally `/<version>/`);
 2. the user's library: `%LOCALAPPDATA%\Veka\Library\Plugins\…`, `~/Library/Application Support/Veka/Library/Plugins/…`,
    `$XDG_DATA_HOME/veka/library/Plugins/…`, or `$VEKA_LIBRARY/Plugins/…`;
-3. the plugins shipped with Veka: `plugins/` next to the executable (`Contents/PlugIns` in a macOS bundle).
+3. the plugins shipped with Veka: `plugins/` next to the executable (`Contents/Resources/plugins` in a macOS
+   bundle).
 
 A project activates the plugins it uses in its manifest, with semver requests, one version per project:
 
@@ -135,7 +136,7 @@ view App {
 ## The plugins shipped with Veka
 
 `veka/dock` (`plugins/dock`, see its README): panels in zones, splits and tabs, rearranged by dragging their
-tabs. It is in the installers (`plugins/` next to the editor on Windows, `Contents/PlugIns` on macOS) and is
+tabs. It is in the installers (`plugins/` next to the editor on Windows, `Contents/Resources/plugins` on macOS) and is
 used like any plugin.
 
 ## Plugins in a C host

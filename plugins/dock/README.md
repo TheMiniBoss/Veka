@@ -1,7 +1,7 @@
 # `veka/dock`
 
 Panels laid out in zones, splits and tabs, that the person rearranges by dragging their tabs, like the docking
-of an editor. The plugin ships with Veka (`plugins/` next to the editor, `Contents/PlugIns` on macOS).
+of an editor. The plugin ships with Veka (`plugins/` next to the editor, `Contents/Resources/plugins` on macOS).
 
 ## In `.vk`
 
