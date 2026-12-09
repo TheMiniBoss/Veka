@@ -1,0 +1,560 @@
+//! The `veka/dock` plugin: panels laid out in zones, splits and tabs, that the person rearranges by
+//! dragging a tab onto a side or the center of a zone.
+//!
+//! ```text
+//! @State var layout = ""
+//!
+//! dock.Space(layout: $layout) {
+//!     dock.Panel(id: "scene", title: "Scene") { Tree() }
+//!     dock.Panel(id: "inspector", title: "Inspector") { Inspector() }
+//!     dock.Panel(id: "viewport", title: "Viewport", closable: false) { Viewport() }
+//! }
+//! ```
+//!
+//! The layout lives in a text state of the app ([`layout::DockLayout`]): the app saves it where it wants,
+//! and gives the starting layout by putting its text in the state.
+
+pub mod layout;
+
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::ffi::{CStr, CString, c_void};
+use std::rc::Rc;
+use std::sync::atomic::{AtomicI64, Ordering};
+
+use veka_plugin::veka::{
+    VekaColor, VekaContext, VekaDragItem, VekaElement, VekaHierarchy, VekaParam, VekaState,
+};
+use veka_plugin::{Binding, Element, Plugin, Value, ViewCall, veka};
+
+use crate::layout::{DockLayout, Node, Path, Side};
+
+/// The kind of the drag of a tab: its data is the id of the panel.
+const KIND: &CStr = c"veka.dock.panel";
+
+fn init(plugin: &mut Plugin) -> Result<(), String> {
+    if !plugin.can_build_views() {
+        return Err("this Veka cannot build the views of plugins (plugin interface 1.2 needed)".into());
+    }
+    plugin.view("Space", space)?.view("Panel", panel)?;
+    Ok(())
+}
+
+veka_plugin::veka_plugin!(init);
+
+// --- dock.Panel ------------------------------------------------------------------------------------------
+
+/// `dock.Panel(id:, title:, closable:) { … }`: its content. Its arguments are read by the space around.
+fn panel(call: &mut ViewCall) -> Result<Element, String> {
+    let mut items = call.take_children();
+    Ok(match items.len() {
+        1 => items.pop().unwrap_or_else(|| Element::vstack(0.0, Vec::new())),
+        _ => Element::vstack(0.0, items),
+    })
+}
+
+/// A panel declared in a space.
+#[derive(Clone, Debug)]
+struct PanelInfo {
+    id: String,
+    title: String,
+    closable: bool,
+}
+
+// --- The runtime of a space ------------------------------------------------------------------------------
+
+/// What a callback of a space acts on: its index is in the `user` pointer, with the space's number.
+#[derive(Clone, Debug)]
+enum Target {
+    /// Shows the tab `index` of the zone.
+    Tab(Path, usize),
+    /// Closes the panel.
+    Close(String),
+    /// A zone of tabs: drops, and its size.
+    Zone(Path),
+    /// The shares of a cut.
+    Split(Path),
+}
+
+/// A space between two evaluations: what its callbacks need.
+struct Runtime {
+    layout: Option<Rc<Binding>>,
+    panels: Vec<PanelInfo>,
+    targets: Vec<Target>,
+    /// The size of each zone of tabs, from its geometry.
+    sizes: HashMap<Path, (f32, f32)>,
+    /// The state that shows where a drag would drop (`"0.1:left"`), to draw it.
+    hover: *mut VekaState,
+}
+
+thread_local! {
+    static SPACES: RefCell<HashMap<i64, Runtime>> = RefCell::new(HashMap::new());
+}
+
+/// The number of the next space.
+static NEXT: AtomicI64 = AtomicI64::new(1);
+
+/// Bits of `user` for the index of the target; the rest is the space's number.
+const TARGET_BITS: u32 = 20;
+
+fn user_of(space: i64, target: usize) -> *mut c_void {
+    (((space as usize) << TARGET_BITS) | target) as *mut c_void
+}
+
+/// The space and the target of a callback.
+fn target_of(user: *mut c_void) -> (i64, usize) {
+    let u = user as usize;
+    ((u >> TARGET_BITS) as i64, u & ((1 << TARGET_BITS) - 1))
+}
+
+/// Runs `f` on the space and the target of a callback.
+fn with_target<R>(user: *mut c_void, f: impl FnOnce(&mut Runtime, Target) -> R) -> Option<R> {
+    let (space, index) = target_of(user);
+    SPACES.with(|s| {
+        let mut s = s.borrow_mut();
+        let rt = s.get_mut(&space)?;
+        let t = rt.targets.get(index)?.clone();
+        Some(f(rt, t))
+    })
+}
+
+/// Changes the layout of a space: read from its state, fitted to its panels, changed by `f`, and written
+/// back when `f` says it changed.
+fn change(rt: &Runtime, f: impl FnOnce(&mut DockLayout) -> bool) {
+    let Some(b) = rt.layout.clone() else {
+        return;
+    };
+    let ids: Vec<String> = rt.panels.iter().map(|p| p.id.clone()).collect();
+    let mut l = DockLayout::parse(b.get().as_str().unwrap_or(""));
+    l.fit(&ids);
+    if f(&mut l) {
+        b.set(l.to_text());
+    }
+}
+
+fn set_hover(rt: &Runtime, text: &str) {
+    let api = veka();
+    // SAFETY: the state of the space, alive while the space is shown.
+    unsafe {
+        let now = (api.state_get_string)(std::ptr::null_mut(), rt.hover);
+        let same = !now.is_null() && CStr::from_ptr(now).to_bytes() == text.as_bytes();
+        if !same {
+            let c = CString::new(text).unwrap_or_default();
+            (api.state_set_string)(std::ptr::null_mut(), rt.hover, c.as_ptr());
+        }
+    }
+}
+
+/// The id of the panel a drag carries.
+///
+/// # Safety
+/// `items` and `count` come from Veka for the time of the callback.
+unsafe fn dragged(items: *const VekaDragItem, count: usize) -> Option<String> {
+    if items.is_null() {
+        return None;
+    }
+    // SAFETY: per the contract.
+    let items = unsafe { std::slice::from_raw_parts(items, count) };
+    items.iter().find_map(|i| {
+        // SAFETY: per the contract.
+        let kind = unsafe { CStr::from_ptr(i.kind) };
+        (kind == KIND && !i.data.is_null()).then(|| {
+            // SAFETY: per the contract.
+            String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(i.data, i.len) }).into_owned()
+        })
+    })
+}
+
+/// The side of the zone of a target that a point falls on.
+fn side_in(rt: &Runtime, path: &Path, x: f32, y: f32) -> Side {
+    let (w, h) = rt.sizes.get(path).copied().unwrap_or((0.0, 0.0));
+    Side::at(x, y, w, h)
+}
+
+fn path_text(path: &Path) -> String {
+    path.iter().map(usize::to_string).collect::<Vec<_>>().join(".")
+}
+
+// --- The callbacks ---------------------------------------------------------------------------------------
+
+unsafe extern "C" fn on_tab(_cx: *mut VekaContext, user: *mut c_void) {
+    with_target(user, |rt, t| match t {
+        Target::Tab(path, index) => change(rt, |l| l.activate(&path, index)),
+        Target::Close(id) => change(rt, |l| l.close(&id)),
+        _ => {}
+    });
+}
+
+unsafe extern "C" fn on_drop(
+    _cx: *mut VekaContext,
+    items: *const VekaDragItem,
+    count: usize,
+    x: f32,
+    y: f32,
+    user: *mut c_void,
+) {
+    // SAFETY: from Veka, for the time of the callback.
+    let Some(id) = (unsafe { dragged(items, count) }) else {
+        return;
+    };
+    with_target(user, |rt, t| {
+        set_hover(rt, "");
+        if let Target::Zone(path) = t
+            && rt.panels.iter().any(|p| p.id == id)
+        {
+            let side = side_in(rt, &path, x, y);
+            change(rt, |l| l.dock(&id, &path, side));
+        }
+    });
+}
+
+unsafe extern "C" fn on_drop_moved(
+    _cx: *mut VekaContext,
+    items: *const VekaDragItem,
+    count: usize,
+    x: f32,
+    y: f32,
+    user: *mut c_void,
+) {
+    // SAFETY: from Veka, for the time of the callback.
+    let Some(id) = (unsafe { dragged(items, count) }) else {
+        return;
+    };
+    with_target(user, |rt, t| {
+        if let Target::Zone(path) = t
+            && rt.panels.iter().any(|p| p.id == id)
+        {
+            let side = side_in(rt, &path, x, y);
+            set_hover(rt, &format!("{}:{}", path_text(&path), side.name()));
+        }
+    });
+}
+
+unsafe extern "C" fn on_targeted(_cx: *mut VekaContext, targeted: bool, user: *mut c_void) {
+    if !targeted {
+        with_target(user, |rt, _| set_hover(rt, ""));
+    }
+}
+
+unsafe extern "C" fn on_zone_size(
+    _cx: *mut VekaContext,
+    _x: f32,
+    _y: f32,
+    width: f32,
+    height: f32,
+    user: *mut c_void,
+) {
+    with_target(user, |rt, t| {
+        if let Target::Zone(path) = t {
+            rt.sizes.insert(path, (width, height));
+        }
+    });
+}
+
+unsafe extern "C" fn on_shares(
+    _cx: *mut VekaContext,
+    fractions: *const f32,
+    count: usize,
+    user: *mut c_void,
+) {
+    if fractions.is_null() {
+        return;
+    }
+    // SAFETY: from Veka, for the time of the callback.
+    let shares = unsafe { std::slice::from_raw_parts(fractions, count) }.to_vec();
+    with_target(user, |rt, t| {
+        if let Target::Split(path) = t {
+            change(rt, |l| l.set_shares(&path, &shares));
+        }
+    });
+}
+
+// --- dock.Space ------------------------------------------------------------------------------------------
+
+/// `dock.Space(layout: $layout) { dock.Panel(…) { … } … }`.
+fn space(call: &mut ViewCall) -> Result<Element, String> {
+    let api = veka();
+    let binding = call.binding("layout");
+    let text = match call.arg("layout") {
+        Some(Value::Text(t)) => t.clone(),
+        None | Some(Value::Nothing) => String::new(),
+        Some(_) => return Err("Space(layout:): a text `$state` expected".into()),
+    };
+    let declared = call.child_views();
+    let children = call.take_children();
+    if declared.len() != children.len() {
+        return Err("this Veka cannot read the panels (plugin interface 1.2 needed)".into());
+    }
+    let mut panels = Vec::new();
+    let mut contents: HashMap<String, Element> = HashMap::new();
+    for (d, el) in declared.into_iter().zip(children) {
+        let Some(d) = d.filter(|d| d.name.ends_with(".Panel")) else {
+            return Err("each child of a Space is a `Panel(id:, title:) { … }`".into());
+        };
+        let id = match d.arg("id") {
+            Some(Value::Text(t)) if !t.is_empty() && !t.contains(char::is_whitespace) => t.clone(),
+            _ => return Err("Panel(id:): a text without spaces expected".into()),
+        };
+        if contents.contains_key(&id) {
+            return Err(format!("two panels with the id `{id}`"));
+        }
+        let title = match d.arg("title") {
+            Some(Value::Text(t)) => t.clone(),
+            _ => id.clone(),
+        };
+        let closable = !matches!(d.arg("closable"), Some(Value::Bool(false)));
+        panels.push(PanelInfo {
+            id: id.clone(),
+            title,
+            closable,
+        });
+        contents.insert(id, el);
+    }
+    let ids: Vec<String> = panels.iter().map(|p| p.id.clone()).collect();
+    let mut layout = DockLayout::parse(&text);
+    layout.fit(&ids);
+
+    // SAFETY: the states of this view's component (`_cx` is not read).
+    let (number, hover) = unsafe {
+        let n = (api.state_new_int)(std::ptr::null_mut(), NEXT.fetch_add(1, Ordering::Relaxed));
+        let number = (api.state_get_int)(std::ptr::null_mut(), n);
+        let hover = (api.state_new_string)(std::ptr::null_mut(), c"".as_ptr());
+        (number, hover)
+    };
+    // SAFETY: see above.
+    let hover_text = unsafe {
+        let p = (api.state_get_string)(std::ptr::null_mut(), hover);
+        if p.is_null() {
+            String::new()
+        } else {
+            CStr::from_ptr(p).to_string_lossy().into_owned()
+        }
+    };
+    let mut b = Builder {
+        space: number,
+        panels: &panels,
+        contents,
+        targets: Vec::new(),
+        hover: hover_text,
+    };
+    let root = b.node(&layout.root, &mut Vec::new());
+    let targets = std::mem::take(&mut b.targets);
+    SPACES.with(|s| {
+        let mut s = s.borrow_mut();
+        let rt = s.entry(number).or_insert_with(|| Runtime {
+            layout: None,
+            panels: Vec::new(),
+            targets: Vec::new(),
+            sizes: HashMap::new(),
+            hover,
+        });
+        rt.layout = binding.map(Rc::new);
+        rt.panels = panels.clone();
+        rt.targets = targets;
+        rt.hover = hover;
+    });
+    Ok(root)
+}
+
+/// Builds the elements of a layout.
+struct Builder<'a> {
+    space: i64,
+    panels: &'a [PanelInfo],
+    contents: HashMap<String, Element>,
+    targets: Vec<Target>,
+    /// Where a drag would drop: `"path:side"`.
+    hover: String,
+}
+
+impl Builder<'_> {
+    fn target(&mut self, t: Target) -> *mut c_void {
+        self.targets.push(t);
+        user_of(self.space, self.targets.len() - 1)
+    }
+
+    fn node(&mut self, n: &Node, path: &mut Path) -> Element {
+        match n {
+            Node::Tabs { panels, active } => self.zone(panels, *active, path),
+            Node::Split { vertical, children } => {
+                let mut items = Vec::with_capacity(children.len());
+                let mut shares = Vec::with_capacity(children.len());
+                for (i, (s, c)) in children.iter().enumerate() {
+                    path.push(i);
+                    items.push(self.node(c, path).into_raw());
+                    path.pop();
+                    shares.push(*s);
+                }
+                let user = self.target(Target::Split(path.clone()));
+                // SAFETY: the elements are consumed; the callback and `user` live as long as the space.
+                let e = unsafe {
+                    (veka().split_view_fractions)(
+                        *vertical,
+                        items.as_ptr(),
+                        items.len(),
+                        shares.as_ptr(),
+                        Some(on_shares),
+                        user,
+                    )
+                };
+                own(e)
+            }
+        }
+    }
+
+    /// A zone: its tab bar, the shown panel, and where a drag would drop.
+    fn zone(&mut self, ids: &[String], active: usize, path: &Path) -> Element {
+        let api = veka();
+        let mut tabs = Vec::new();
+        for (i, id) in ids.iter().enumerate() {
+            let info = self.panels.iter().find(|p| &p.id == id).cloned();
+            let Some(info) = info else { continue };
+            tabs.push(self.tab(&info, i == active, path, i));
+        }
+        tabs.push(own(unsafe { (api.spacer)() }));
+        let bar = Element::hstack(0.0, tabs).wrap(|e| unsafe {
+            (api.background_paint)(e, (api.token)(c"Fill".as_ptr(), VekaHierarchy::Tertiary))
+        });
+        let content = ids
+            .get(active)
+            .and_then(|id| self.contents.remove(id))
+            .unwrap_or_else(|| Element::vstack(0.0, Vec::new()));
+        let content = frame_max(content);
+        let body = Element::vstack(0.0, vec![bar, content]);
+        let key = path_text(path);
+        let side = self
+            .hover
+            .split_once(':')
+            .filter(|(p, _)| *p == key)
+            .and_then(|(_, s)| Side::from_name(s));
+        // The preview is always there (empty without a drag over the zone): the tabs keep their place in
+        // the tree, and a drag that started on one goes on while the space is built again.
+        let body = zstack(vec![body, preview(side)]);
+        let user = self.target(Target::Zone(path.clone()));
+        let kinds = [KIND.as_ptr()];
+        body.wrap(|e| unsafe {
+            let e = (api.on_geometry_change)(e, Some(on_zone_size), user);
+            let e = (api.drop_destination)(e, kinds.as_ptr(), 1, Some(on_drop), Some(on_targeted), user);
+            (api.on_drop_move)(e, Some(on_drop_moved), user)
+        })
+    }
+
+    /// A tab: its title (and a close button), shown on click, dragged to move the panel.
+    fn tab(&mut self, info: &PanelInfo, shown: bool, path: &Path, index: usize) -> Element {
+        let api = veka();
+        let title = Element::text(&info.title);
+        let mut items = vec![title];
+        if info.closable {
+            let user = self.target(Target::Close(info.id.clone()));
+            let close = Element::text("×").wrap(|e| unsafe { (api.on_tap)(e, Some(on_tab), user) });
+            items.push(close.wrap(|e| unsafe {
+                (api.foreground_paint)(e, (api.token)(c"Foreground".as_ptr(), VekaHierarchy::Secondary))
+            }));
+        }
+        let user = self.target(Target::Tab(path.clone(), index));
+        let id = info.id.as_bytes();
+        let mut tab = Element::hstack(6.0, items).wrap(|e| unsafe {
+            let e = modifier(e, c"padding", &[(c"horizontal", 10.0), (c"vertical", 5.0)]);
+            (api.on_tap)(e, Some(on_tab), user)
+        });
+        if shown {
+            tab = tab.wrap(|e| unsafe {
+                (api.background_paint)(
+                    e,
+                    (api.token)(c"WindowBackground".as_ptr(), VekaHierarchy::Primary),
+                )
+            });
+        }
+        tab.wrap(|e| unsafe { (api.draggable)(e, KIND.as_ptr(), id.as_ptr(), id.len()) })
+    }
+}
+
+/// Applies a function of `veka.h` to an element; a failure gives an empty column (the error is in the
+/// log).
+trait Wrap {
+    fn wrap(self, f: impl FnOnce(*mut VekaElement) -> *mut VekaElement) -> Element;
+}
+
+impl Wrap for Element {
+    fn wrap(self, f: impl FnOnce(*mut VekaElement) -> *mut VekaElement) -> Element {
+        own(f(self.into_raw()))
+    }
+}
+
+/// The elements one over the other.
+fn zstack(items: Vec<Element>) -> Element {
+    let raw: Vec<*mut VekaElement> = items.into_iter().map(Element::into_raw).collect();
+    // SAFETY: the elements are consumed.
+    own(unsafe { (veka().zstack)(raw.as_ptr(), raw.len()) })
+}
+
+/// Takes an element made by a function of `veka.h` (null: an empty column, the error is in the log).
+fn own(e: *mut VekaElement) -> Element {
+    // SAFETY: a new element of Veka, or null.
+    unsafe { Element::from_raw(e) }.unwrap_or_else(|| Element::vstack(0.0, Vec::new()))
+}
+
+/// `.frame(maxWidth: .infinity, maxHeight: .infinity)`.
+fn frame_max(e: Element) -> Element {
+    e.wrap(|e| unsafe {
+        modifier(
+            e,
+            c"frame",
+            &[(c"maxWidth", f64::INFINITY), (c"maxHeight", f64::INFINITY)],
+        )
+    })
+}
+
+/// A modifier of the schema with number parameters.
+///
+/// # Safety
+/// `e` is an element not yet consumed.
+unsafe fn modifier(e: *mut VekaElement, name: &CStr, params: &[(&CStr, f64)]) -> *mut VekaElement {
+    let api = veka();
+    let params: Vec<VekaParam> = params
+        .iter()
+        // SAFETY: a plain value.
+        .map(|(n, v)| VekaParam {
+            name: n.as_ptr(),
+            value: unsafe { (api.number)(*v) },
+        })
+        .collect();
+    // SAFETY: per the contract.
+    unsafe { (api.modifier)(e, name.as_ptr(), params.as_ptr(), params.len()) }
+}
+
+/// Where a drop would put the panel: half of the zone on a side, all of it in the center; nothing without
+/// a drag over the zone.
+fn preview(side: Option<Side>) -> Element {
+    let api = veka();
+    let area = own(unsafe { (api.rectangle)() }).wrap(|e| unsafe {
+        let e = (api.fill)(
+            e,
+            VekaColor {
+                r: 0.04,
+                g: 0.52,
+                b: 1.0,
+                a: 0.25,
+            },
+        );
+        (api.allows_hit_testing)(e, false)
+    });
+    let empty = || own(unsafe { (api.spacer)() }).wrap(|e| unsafe { (api.allows_hit_testing)(e, false) });
+    let half = |e: Element| frame_max(e);
+    let both = |a: Element, b: Element, vertical: bool| {
+        let (a, b) = (half(a), half(b));
+        if vertical {
+            Element::vstack(0.0, vec![a, b])
+        } else {
+            Element::hstack(0.0, vec![a, b])
+        }
+    };
+    let e = match side {
+        None => frame_max(empty()),
+        Some(Side::Center) => frame_max(area),
+        Some(Side::Left) => both(area, empty(), false),
+        Some(Side::Right) => both(empty(), area, false),
+        Some(Side::Top) => both(area, empty(), true),
+        Some(Side::Bottom) => both(empty(), area, true),
+    };
+    e.wrap(|e| unsafe { (api.allows_hit_testing)(e, false) })
+}

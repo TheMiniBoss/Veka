@@ -15,6 +15,7 @@
 //! (`.frame_flex(Flex::new().min(…))`) ni au-dessus de son maximum.
 
 use std::any::Any;
+use std::rc::Rc;
 
 use veka_colora::{Paint, Token};
 use veka_foundation::{Point, Rect, Size};
@@ -48,13 +49,63 @@ pub fn VSplitView(children: Vec<Element>) -> Element {
 /// Des panneaux séparés par des poignées, sur l'axe `axis` (utilisé par les macros `HSplitView!` et
 /// `VSplitView!`).
 pub fn split_view(axis: Axis, children: Vec<Element>) -> Element {
-    Element::new(SplitViewPrim { axis }, children)
+    Element::new(
+        SplitViewPrim {
+            axis,
+            fractions: None,
+            on_change: None,
+        },
+        children,
+    )
+}
+
+/// A split view whose shares are kept by the app: `fractions` (one per panel, normalized) are applied
+/// each time they change, and `on_change` gets the new shares when the person releases a handle.
+pub fn split_view_fractions(
+    axis: Axis,
+    children: Vec<Element>,
+    fractions: Vec<f32>,
+    on_change: impl Fn(Vec<f32>) + 'static,
+) -> Element {
+    Element::new(
+        SplitViewPrim {
+            axis,
+            fractions: Some(fractions),
+            on_change: Some(Rc::new(on_change)),
+        },
+        children,
+    )
 }
 
 /// Le primitive de `HSplitView` et de `VSplitView`.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone)]
 pub struct SplitViewPrim {
     pub axis: Axis,
+    /// The shares given by the app ([`split_view_fractions`]).
+    pub fractions: Option<Vec<f32>>,
+    /// Told the new shares when a handle is released.
+    pub on_change: Option<Rc<dyn Fn(Vec<f32>)>>,
+}
+
+impl PartialEq for SplitViewPrim {
+    fn eq(&self, other: &Self) -> bool {
+        self.axis == other.axis
+            && self.fractions == other.fractions
+            && match (&self.on_change, &other.on_change) {
+                (None, None) => true,
+                (Some(a), Some(b)) => Rc::ptr_eq(a, b),
+                _ => false,
+            }
+    }
+}
+
+impl std::fmt::Debug for SplitViewPrim {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("SplitViewPrim")
+            .field("axis", &self.axis)
+            .field("fractions", &self.fractions)
+            .finish_non_exhaustive()
+    }
 }
 
 /// L'état d'une `SplitView` : la part de chaque panneau, et ce qu'il faut pour glisser les poignées.
@@ -77,6 +128,8 @@ pub struct SplitState {
     hover: Option<usize>,
     /// La poignée tenue, et l'écart entre le pointeur et le début du filet.
     drag: Option<(usize, f32)>,
+    /// The shares given by the app, last applied (`split_view_fractions`).
+    given: Option<Vec<f32>>,
 }
 
 impl SplitState {
@@ -335,7 +388,18 @@ impl Primitive for SplitViewPrim {
             });
             hi.push(if g { h.max(i) } else { f32::INFINITY });
         }
+        let given = self.fractions.as_ref().filter(|f| f.len() == n);
         let sizes = cx.state_and_text::<SplitState, _>(|st, _, _| {
+            if let Some(f) = given
+                && st.given.as_ref() != Some(f)
+            {
+                let sum: f32 = f.iter().map(|x| x.max(0.0)).sum();
+                if sum > EPS && f.iter().all(|x| x.is_finite()) {
+                    st.fractions = f.iter().map(|x| x.max(0.0) / sum).collect();
+                    st.basis = avail;
+                }
+                st.given = Some(f.clone());
+            }
             let sizes = st.fit(avail, &lo, &hi, &ideal, &grows);
             st.avail = avail;
             st.lo = lo;
@@ -458,6 +522,9 @@ impl Primitive for SplitViewPrim {
                 let held = st.drag.take().is_some();
                 // Relâchée ailleurs que sur le filet : il n'est plus survolé.
                 st.hover = st.hit(axis, position);
+                if held && let Some(f) = &self.on_change {
+                    f(st.fractions.clone());
+                }
                 EventResult {
                     handled: held,
                     repaint: true,

@@ -1,0 +1,16 @@
+[package]
+name = "veka-plugin-dock"
+version = "1.0.0"
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+description = "The `veka/dock` plugin: panels in zones, splits and tabs that the person rearranges by dragging."
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+veka-plugin.workspace = true
+
+[lints]
+workspace = true

@@ -30,6 +30,54 @@ pub unsafe extern "C" fn veka_vsplit_view(items: *const *mut VekaElement, count:
     })
 }
 
+/// Told the new shares of a split view's panels (`count`, valid during the call) when the person releases
+/// a handle.
+pub type VekaFractionsFn = Option<
+    unsafe extern "C" fn(cx: *mut crate::VekaContext, fractions: *const f32, count: usize, user: *mut c_void),
+>;
+
+/// A split view whose shares are kept by the app (to save a layout): side by side, or one under the other
+/// when `vertical`. `fractions` (NULL: their ideal sizes) gives the share of each of the `count` panels
+/// (consumed), applied each time it changes; `changed` (may be NULL) gets the new shares when the person
+/// releases a handle.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_split_view_fractions(
+    vertical: bool,
+    items: *const *mut VekaElement,
+    count: usize,
+    fractions: *const f32,
+    changed: VekaFractionsFn,
+    user: *mut c_void,
+) -> *mut VekaElement {
+    guard(std::ptr::null_mut(), || {
+        // SAFETY: contract of the API.
+        let children = unsafe { take_all(items, count) }?;
+        let axis = if vertical {
+            veka_ui::Axis::Vertical
+        } else {
+            veka_ui::Axis::Horizontal
+        };
+        let given = if fractions.is_null() {
+            Vec::new()
+        } else {
+            // SAFETY: `count` floats, per the contract.
+            unsafe { std::slice::from_raw_parts(fractions, count) }.to_vec()
+        };
+        let user = user as usize;
+        Ok(boxed(views::split_view_fractions(
+            axis,
+            children,
+            given,
+            move |f| {
+                if let Some(changed) = changed {
+                    // SAFETY: function and `user` given by the C.
+                    unsafe { changed(context(), f.as_ptr(), f.len(), user as *mut c_void) }
+                }
+            },
+        )))
+    })
+}
+
 /// Un titre qui montre ou cache `content` (consommé). `is_expanded` : un état booléen qui garde
 /// l'ouverture ; NULL : le groupe la garde lui-même, replié au départ.
 #[unsafe(no_mangle)]

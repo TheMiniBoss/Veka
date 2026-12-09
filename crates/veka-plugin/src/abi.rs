@@ -11,7 +11,7 @@ use std::ffi::{c_char, c_void};
 /// The major version of the plugin interface: a plugin built for another major is refused.
 pub const VEKA_PLUGIN_ABI_MAJOR: u32 = 1;
 /// The minor version: a plugin built for a minor up to this one is accepted.
-pub const VEKA_PLUGIN_ABI_MINOR: u32 = 1;
+pub const VEKA_PLUGIN_ABI_MINOR: u32 = 2;
 /// The version of the interface, `(major << 16) | minor`: given to `veka_plugin_entry`, and written by
 /// the plugin in [`VekaPlugin::abi`].
 pub const VEKA_PLUGIN_ABI: u32 = (VEKA_PLUGIN_ABI_MAJOR << 16) | VEKA_PLUGIN_ABI_MINOR;
@@ -210,6 +210,15 @@ pub struct VekaPluginApi {
     /// value, and the view is evaluated again. Without a result, the state is unchanged.
     pub binding_update:
         unsafe extern "C" fn(binding: *mut VekaPluginBinding, f: VekaPluginFn, user: *mut c_void),
+
+    // --- Interface 1.2: children that are views of plugins ---------------------------------------------
+    /// When the child `index` of a view is itself a view of a plugin (`dock.Panel(id: "scene") { … }` in
+    /// `dock.Space { … }`), a call that holds its arguments, read like those of the view (`arg_count`,
+    /// `arg`, `arg_label`, `view_name`), whether the child was taken or not. Valid until the view's call
+    /// ends. Null for another child, or past the end.
+    pub child_call: unsafe extern "C" fn(call: *mut VekaPluginCall, index: usize) -> *mut VekaPluginCall,
+    /// The full name of the view of a call (`"dock.Panel"`), like `get_string`; null for a function.
+    pub view_name: unsafe extern "C" fn(call: *mut VekaPluginCall, len: *mut usize) -> *const c_char,
 }
 
 /// What the plugin gives Veka, filled by `veka_plugin_entry`.

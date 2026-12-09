@@ -30,7 +30,7 @@ use std::ffi::{CStr, CString, c_char, c_void};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::ptr::NonNull;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicPtr, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicPtr, Ordering};
 
 use abi::{VekaPlugin, VekaPluginApi, VekaPluginBinding, VekaPluginCall, VekaPluginHost, VekaPluginValue};
 
@@ -331,6 +331,10 @@ pub unsafe fn __entry(
             std::ptr::null()
         };
         VEKA.store(table.cast_mut().cast(), Ordering::Release);
+        // Interface 1.2: the children that are views of plugins.
+        let child_calls = api_abi & 0xffff >= 2
+            && (*api).size as usize >= std::mem::offset_of!(VekaPluginApi, view_name) + size_of::<usize>();
+        CHILD_CALLS.store(child_calls, Ordering::Release);
     }
     let result = catch_unwind(AssertUnwindSafe(|| init(&mut plugin)));
     let message = match result {
@@ -507,6 +511,8 @@ pub unsafe fn c_str<'a>(p: *const c_char) -> Option<&'a str> {
 
 /// The table of `veka.h`, set by the entry function.
 static VEKA: AtomicPtr<veka::VekaApi> = AtomicPtr::new(std::ptr::null_mut());
+/// Whether Veka gives `child_call` and `view_name` (plugin interface 1.2).
+static CHILD_CALLS: AtomicBool = AtomicBool::new(false);
 
 /// The functions of `veka.h` (`veka().vstack(…)` is `veka_vstack(…)`), to build views. Their rules are
 /// those of `veka.h`: an element given to a function is consumed, a string is UTF-8 ending with a 0.
@@ -681,6 +687,38 @@ impl ViewCall {
         }
     }
 
+    /// For each child of the block `{ … }`, in order: its name and arguments when it is a view of a plugin
+    /// (`dock.Panel(id: "scene") { … }`), `None` for another view. The children can be taken before or
+    /// after. Empty when Veka is older than plugin interface 1.2.
+    pub fn child_views(&self) -> Vec<Option<ChildView>> {
+        if !CHILD_CALLS.load(Ordering::Acquire) {
+            return Vec::new();
+        }
+        // SAFETY: see `binding`; `child_call` is there (interface 1.2, checked above).
+        unsafe {
+            let api = &*self.api;
+            (0..(api.child_count)(self.call))
+                .map(|i| {
+                    let c = (api.child_call)(self.call, i);
+                    if c.is_null() {
+                        return None;
+                    }
+                    let mut len = 0;
+                    let n = (api.view_name)(c, &mut len);
+                    let name = if n.is_null() {
+                        String::new()
+                    } else {
+                        String::from_utf8_lossy(std::slice::from_raw_parts(n.cast::<u8>(), len)).into_owned()
+                    };
+                    Some(ChildView {
+                        name,
+                        args: labelled_args(api, c),
+                    })
+                })
+                .collect()
+        }
+    }
+
     /// The child views of the block `{ … }`, now owned by the plugin.
     pub fn take_children(&mut self) -> Vec<Element> {
         // SAFETY: see `binding`.
@@ -690,6 +728,25 @@ impl ViewCall {
                 .filter_map(|i| Element::from_raw((api.take_child)(self.call, i).cast()))
                 .collect()
         }
+    }
+}
+
+/// A child of a view that is itself a view of a plugin ([`ViewCall::child_views`]).
+#[derive(Clone, Debug, PartialEq)]
+pub struct ChildView {
+    /// Its full name: `"dock.Panel"`.
+    pub name: String,
+    /// Its arguments, with their labels. A `$state` gives its current value.
+    pub args: Vec<(Option<String>, Value)>,
+}
+
+impl ChildView {
+    /// The argument labelled `label`.
+    pub fn arg(&self, label: &str) -> Option<&Value> {
+        self.args
+            .iter()
+            .find(|(l, _)| l.as_deref() == Some(label))
+            .map(|(_, v)| v)
     }
 }
 
@@ -762,12 +819,12 @@ impl Drop for Binding {
     }
 }
 
-unsafe extern "C" fn view_trampoline(user: *mut c_void, call: *mut VekaPluginCall) {
-    // SAFETY: `user` is the `RegisteredView` given to `register_view`, alive while the plugin is loaded.
-    let reg = unsafe { &*user.cast::<RegisteredView>() };
-    // SAFETY: the table and the call come from Veka for the time of this call.
-    let api = unsafe { &*reg.api };
-    let args = (0..unsafe { (api.arg_count)(call) })
+/// The arguments of a view's call, with their labels.
+///
+/// # Safety
+/// `call` is a call of a view, alive during this function.
+unsafe fn labelled_args(api: &VekaPluginApi, call: *mut VekaPluginCall) -> Vec<(Option<String>, Value)> {
+    (0..unsafe { (api.arg_count)(call) })
         .map(|i| unsafe {
             let mut len = 0;
             let l = (api.arg_label)(call, i, &mut len);
@@ -776,7 +833,16 @@ unsafe extern "C" fn view_trampoline(user: *mut c_void, call: *mut VekaPluginCal
             });
             (label, read(api, call, (api.arg)(call, i)))
         })
-        .collect();
+        .collect()
+}
+
+unsafe extern "C" fn view_trampoline(user: *mut c_void, call: *mut VekaPluginCall) {
+    // SAFETY: `user` is the `RegisteredView` given to `register_view`, alive while the plugin is loaded.
+    let reg = unsafe { &*user.cast::<RegisteredView>() };
+    // SAFETY: the table and the call come from Veka for the time of this call.
+    let api = unsafe { &*reg.api };
+    // SAFETY: see above.
+    let args = unsafe { labelled_args(api, call) };
     let mut view = ViewCall {
         api: reg.api,
         call,

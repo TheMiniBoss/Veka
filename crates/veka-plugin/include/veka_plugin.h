@@ -37,7 +37,7 @@
 #define VEKA_PLUGIN_ABI_MAJOR 1
 
 // The minor version: a plugin built for a minor up to this one is accepted.
-#define VEKA_PLUGIN_ABI_MINOR 1
+#define VEKA_PLUGIN_ABI_MINOR 2
 
 // The version of the interface, `(major << 16) | minor`: given to `veka_plugin_entry`, and written by
 // the plugin in [`VekaPlugin::abi`].
@@ -180,6 +180,13 @@ typedef struct VekaPluginApi {
   // call whose only argument is the current value; the result it sets (`set_result`) becomes the new
   // value, and the view is evaluated again. Without a result, the state is unchanged.
   void (*binding_update)(struct VekaPluginBinding *binding, VekaPluginFn f, void *user);
+  // When the child `index` of a view is itself a view of a plugin (`dock.Panel(id: "scene") { … }` in
+  // `dock.Space { … }`), a call that holds its arguments, read like those of the view (`arg_count`,
+  // `arg`, `arg_label`, `view_name`), whether the child was taken or not. Valid until the view's call
+  // ends. Null for another child, or past the end.
+  struct VekaPluginCall *(*child_call)(struct VekaPluginCall *call, size_t index);
+  // The full name of the view of a call (`"dock.Panel"`), like `get_string`; null for a function.
+  const char *(*view_name)(struct VekaPluginCall *call, size_t *len);
 } VekaPluginApi;
 
 // What the plugin gives Veka, filled by `veka_plugin_entry`.
