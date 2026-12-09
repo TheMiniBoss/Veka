@@ -11,7 +11,7 @@ use veka_project::semver::Version;
 use veka_project::{InstalledPlugin, PluginLibrary, PluginManifest};
 use veka_ui::schema::Value;
 
-use crate::value::{VekaParam, params};
+use crate::value::{VekaParam, VekaValue, params};
 use crate::{VekaElement, boxed, guard, string, take_all};
 
 /// Whether the safe mode asks to load no plugin (`VEKA_SAFE_MODE=1`).
@@ -204,6 +204,58 @@ pub unsafe extern "C" fn veka_plugins_load(dir: *const c_char) -> i32 {
         all.sort_by(|a, b| (&a.manifest.id, b.manifest.version).cmp(&(&b.manifest.id, a.manifest.version)));
         all.dedup_by(|b, a| a.manifest.id == b.manifest.id);
         result(load(&all))
+    })
+}
+
+thread_local! {
+    /// The text of the last `veka_plugin_call_text`.
+    static CALLED: std::cell::RefCell<std::ffi::CString> = std::cell::RefCell::new(std::ffi::CString::default());
+}
+
+/// Calls the function `name` of a loaded plugin (`"prefix.name"`, `"dock.activate"`) with `count` arguments
+/// (`veka_string`, `veka_number`, `veka_int`, `veka_bool`…) and gives its result as text: a text as it is,
+/// a list one item per line, a number or a boolean written out. The text stays valid until the next call
+/// (copy it to keep it). NULL with the reason in `veka_last_error` when the function is unknown or fails.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_plugin_call_text(
+    name: *const c_char,
+    args: *const VekaValue,
+    count: usize,
+) -> *const c_char {
+    guard(std::ptr::null(), || {
+        // SAFETY: contract of the API.
+        let name = unsafe { string(name, "nom de fonction") }?;
+        if count > 0 && args.is_null() {
+            return Err(format!("{name}: arguments NULL"));
+        }
+        let named: Vec<VekaParam> = (0..count)
+            .map(|i| VekaParam {
+                name: c"argument".as_ptr(),
+                // SAFETY: `count` values (contract of the API).
+                value: unsafe { *args.add(i) },
+            })
+            .collect();
+        // SAFETY: the values given by the C code.
+        let values = unsafe { params(named.as_ptr(), named.len()) }?;
+        let vals: Vec<Val> = values.0.iter().map(|(_, v)| Val::from_binding(v)).collect();
+        let text = match plugin_call(name, vals)? {
+            Val::Str(s) => s.to_string(),
+            Val::Array(items) => items
+                .iter()
+                .map(|v| match v {
+                    Val::Str(s) => s.to_string(),
+                    v => v.to_string(),
+                })
+                .collect::<Vec<_>>()
+                .join("\n"),
+            Val::Unit => String::new(),
+            v => v.to_string(),
+        };
+        let c = std::ffi::CString::new(text).map_err(|_| format!("{name}: a text with a NUL"))?;
+        Ok(CALLED.with(|t| {
+            *t.borrow_mut() = c;
+            t.borrow().as_ptr()
+        }))
     })
 }
 

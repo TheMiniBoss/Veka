@@ -37,6 +37,11 @@ view Editor {
   bar docks it back in the first zone. Closing that window closes the panel (a panel with `closable: false` goes
   back to the first zone instead). Where the person moves it is kept in the layout.
 - Only the panel shown in each zone is built.
+- `focused: $focus` (a text state, optional): the space writes there the id of the panel the person last
+  clicked in (its content or its tab), so that the app routes its shortcuts to it.
+- `allowNativeWindows: false` (a host with one window, like an SFML editor): no panel goes in its own window. A
+  double click on a tab makes it float inside the space, floating groups have no window button, and the `float`
+  lines of a saved layout are shown as panels floating inside the space (and saved so at the next change).
 
 ## Functions
 
@@ -51,6 +56,9 @@ view Editor {
   from the top left corner of the app's window).
 - `dock.dock(layout, id)`: the layout with the floating panel `id` (in its window or inside the space) back in
   the first zone.
+- `dock.activate(layout, id)`: the layout with `id` in front: shown again when closed, its tab chosen in its zone
+  or its group, its group over the others (for commands like "Show Console"). Give it the keyboard focus with
+  `.focused(…)` on a field of its content, and set `focused:` to its id.
 
 When the layout changes (a drag, a close, a window moved), the state changes: watch it to save it.
 In `.vk`, `.onChange(of: layout) { l in let ok = writeFile("layout.txt", l) }`; in Rust or C, compare it with the
@@ -98,6 +106,17 @@ VekaElement *space = veka_plugin_view("dock.Space", params, 1, panels, 3);
 ```
 
 Load the plugin first: `veka_plugin_load("<Veka>/plugins/veka/dock")` or `veka_plugins_load(…)`.
+
+The other parameters: `{"focused", veka_state_value(focus, VEKA_STATE_KIND_STRING)}` and
+`{"allowNativeWindows", veka_bool(false)}`. The functions are called with `veka_plugin_call_text`, which gives
+their result as text (valid until the next call):
+
+```c
+VekaValue args[] = {veka_string(veka_state_get_string(cx, layout)), veka_string("console")};
+const char *front = veka_plugin_call_text("dock.activate", args, 2);
+if (front) veka_state_set_string(cx, layout, front);
+veka_state_set_string(cx, focus, "console");
+```
 
 ## Build
 
