@@ -2,6 +2,11 @@
 
 Le plus récent en premier.
 
+## Design Lab: menus, popovers and tooltips
+- The Design Lab (`design_lab`) also tests the controls of set 2 one by one: the menu picker's morph, a
+  `Menu` with a divider and a submenu, a context menu on a card, a popover and a tooltip, each with what to
+  check (the morph out of the control and back, closing with Escape or a click beside).
+
 ## 0.22.0: Drags with the right or the middle button
 - `DragGesture::buttons([…])`: a drag with the right or the middle mouse button (a camera panned in a
   viewport); `DragValue::button` tells the button that started it. The view keeps the pointer until the
