@@ -424,7 +424,7 @@ unsafe extern "C" fn on_float_twice(_cx: *mut VekaContext, _x: f32, _y: f32, _co
     });
 }
 
-/// The ⧉ of a panel floating inside the space: it goes in its own window, where it is.
+/// The window button of a panel floating inside the space: it goes in its own window, where it is.
 unsafe extern "C" fn on_pop_out(_cx: *mut VekaContext, user: *mut c_void) {
     with_target(user, |rt, t| {
         if let Target::PopOut(id) = t
@@ -742,7 +742,7 @@ impl Builder<'_> {
         })
     }
 
-    /// A panel floating inside the space, at `frame`: a bar (its title, ⧉ to put it in its own window, ×;
+    /// A panel floating inside the space, at `frame`: a bar (its title, a button to put it in its own window, ×;
     /// dragged to move it or dock it, double clicked to dock it back), the panel, and a corner to resize it.
     fn overlay(&mut self, id: &str, [x, y, w, h]: [f32; 4]) -> Element {
         let api = veka();
@@ -770,7 +770,10 @@ impl Builder<'_> {
         let mut items = vec![
             Element::text(&info.title),
             own(unsafe { (api.spacer)() }),
-            secondary(Element::text("⧉").wrap(|e| unsafe { (api.on_tap)(e, Some(on_pop_out), pop) })),
+            window_icon().wrap(|e| unsafe {
+                let e = (api.help)(e, c"In its own window".as_ptr());
+                (api.on_tap)(e, Some(on_pop_out), pop)
+            }),
         ];
         if info.closable {
             let close = self.target(Target::Close(id.to_string()));
@@ -798,7 +801,8 @@ impl Builder<'_> {
             )
         });
         let grip_user = self.target(Target::Grip(id.to_string()));
-        let grip = secondary(Element::text("◢")).wrap(|e| unsafe {
+        let grip = grip_icon().wrap(|e| unsafe {
+            let e = (api.help)(e, c"Resize".as_ptr());
             (api.drag_gesture)(
                 e,
                 1.0,
@@ -937,6 +941,56 @@ fn zstack(items: Vec<Element>) -> Element {
 fn own(e: *mut VekaElement) -> Element {
     // SAFETY: a new element of Veka, or null.
     unsafe { Element::from_raw(e) }.unwrap_or_else(|| Element::vstack(0.0, Vec::new()))
+}
+
+/// A small square of the secondary foreground.
+fn dot(w: f32, h: f32) -> Element {
+    let api = veka();
+    own(unsafe { (api.rectangle)() }).wrap(|e| unsafe {
+        let e = (api.fill_paint)(e, (api.token)(c"Foreground".as_ptr(), VekaHierarchy::Secondary));
+        (api.frame)(e, w, h)
+    })
+}
+
+/// Drawn, not a character (fonts may lack one): a small window, its title bar filled.
+fn window_icon() -> Element {
+    let api = veka();
+    let body = own(unsafe { (api.rectangle)() }).wrap(|e| unsafe {
+        let e = (api.stroke_paint)(
+            e,
+            (api.token)(c"Foreground".as_ptr(), VekaHierarchy::Secondary),
+            1.2,
+        );
+        (api.frame)(e, 12.0, 7.0)
+    });
+    tappable(Element::vstack(0.0, vec![dot(12.0, 3.0), body]))
+}
+
+/// Drawn: the dots of a corner that resizes.
+fn grip_icon() -> Element {
+    let api = veka();
+    let rows: Vec<*mut VekaElement> = (1..=3)
+        .map(|n| Element::hstack(2.0, (0..n).map(|_| dot(2.0, 2.0)).collect()).into_raw())
+        .collect();
+    // SAFETY: the elements are consumed.
+    let e = own(unsafe {
+        (api.vstack_aligned)(
+            2.0,
+            veka_plugin::veka::VekaAlignment::Trailing,
+            rows.as_ptr(),
+            rows.len(),
+        )
+    });
+    tappable(e)
+}
+
+/// Room around a small drawing, all of it taking the pointer.
+fn tappable(e: Element) -> Element {
+    let api = veka();
+    e.wrap(|e| unsafe {
+        let e = modifier(e, c"padding", &[(c"all", 4.0)]);
+        (api.content_shape)(e, veka_plugin::veka::VekaHitShape::Rectangle)
+    })
 }
 
 /// `e` at `frame` (x, y, width, height) from the top left corner of the place it is given (the space).

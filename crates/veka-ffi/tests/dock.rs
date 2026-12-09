@@ -157,6 +157,15 @@ fn click_at(s: &mut Surface, p: Point) {
 /// Drags the tab `title` to `to`, in steps; `escape` presses Escape before the release.
 fn drag_tab(s: &mut Surface, title: &str, to: Point, escape: bool) {
     let from = rect_of(s, title).center();
+    drag_points(s, from, to, escape);
+}
+
+/// Drags from `from` to `to`, in steps.
+fn drag_from(s: &mut Surface, from: Point, to: Point) {
+    drag_points(s, from, to, false);
+}
+
+fn drag_points(s: &mut Surface, from: Point, to: Point, escape: bool) {
     send(
         s,
         [
@@ -405,8 +414,9 @@ fn dock_plugin() {
         layout(&f)
     );
     // Its corner resizes it.
-    let grip = rect_of(&f, "◢").center();
-    drag_tab(&mut f, "◢", grip + Vector::new(30.0, 20.0), false);
+    // (The window button and the corner of the panel are drawn, with a tooltip.)
+    let grip = f.rects_of("help")[1].center();
+    drag_from(&mut f, grip, grip + Vector::new(30.0, 20.0));
     let sized = frame(&layout(&f), "b");
     assert_eq!(
         (sized[2] - after[2], sized[3] - after[3]),
@@ -428,11 +438,11 @@ fn dock_plugin() {
     click_at(&mut f, bar);
     assert!(!layout(&f).contains("overlay"), "{}", layout(&f));
     assert!(layout(&f).contains("tabs a c*"), "{}", layout(&f));
-    // ⧉ puts it in its own window, where it is.
+    // Its window button puts it in its own window, where it is.
     let gamma_from = rect_of(&f, "Gamma").center();
     drag_tab(&mut f, "Gamma", Point::new(gamma_from.x + 40.0, 230.0), false);
     let inside = frame(&layout(&f), "c");
-    let pop = rect_of(&f, "⧉").center();
+    let pop = f.rects_of("help")[0].center();
     click_at(&mut f, pop);
     let l = layout(&f);
     assert!(!l.contains("overlay"), "{l}");
