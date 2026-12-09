@@ -93,7 +93,7 @@ impl Primitive for PresentPrim {
         };
         cx.place(content, rect);
         let presented = (self.presented.get)();
-        if self.kind == Presentation::Popover && cx.env().waves_controls() {
+        if cx.env().waves_controls() {
             let start = cx.state_and_text::<PresentState, _>(|st, _, _| {
                 st.anchor = rect;
                 let changed = st.presented != presented;
@@ -113,6 +113,7 @@ impl Primitive for PresentPrim {
             Presentation::Sheet => {
                 cx.measure(layer, Proposal::exact(win.size));
                 cx.place(layer, win);
+                cx.state_and_text::<PresentState, _>(|st, _, _| st.layer = win);
             }
             Presentation::Popover => {
                 let s = cx.measure(layer, Proposal::new(None, None));
@@ -139,7 +140,7 @@ impl Primitive for PresentPrim {
 
     fn paint(&self, cx: &mut PaintCx<'_>, _rect: Rect) {
         cx.paint_children();
-        if self.kind != Presentation::Popover || !cx.env().waves_controls() {
+        if !cx.env().waves_controls() {
             return;
         }
         let st = cx.state::<PresentState>();
@@ -147,9 +148,28 @@ impl Primitive for PresentPrim {
         if !morph.visible() {
             return;
         }
+        let fade = cx.env().reduces_motion();
+        if self.kind == Presentation::Sheet {
+            // The sheet's panel, where its layer put it last (it stays there while the sheet closes).
+            let Some(&l) = cx.children().get(1) else {
+                return;
+            };
+            let panel = cx.tree.nodes[l]
+                .state
+                .downcast_ref::<LayerState>()
+                .map_or(layer, |s| s.last_panel);
+            let (from, radius) = super::waves_controls::sheet_origin(anchor, panel);
+            if presented {
+                let time = cx.list().waves.time;
+                super::morph::announce(l, from, radius, morph.progress, fade, time);
+            } else {
+                let m = super::morph::MorphFrame::new(from, radius, morph.progress, fade);
+                super::waves_controls::sheet_ghost(cx, &m, layer, panel);
+            }
+            return;
+        }
         // The popover grows out of its view (its whole frame, capped to a button's roundness), and back.
         let radius = (anchor.height() * 0.5).min(14.0);
-        let fade = cx.env().reduces_motion();
         if presented {
             if let Some(&l) = cx.children().get(1) {
                 let time = cx.list().waves.time;
@@ -201,6 +221,8 @@ pub struct PresentationLayer {
 #[derive(Default)]
 pub struct LayerState {
     panel: Rect,
+    /// The last panel of an open sheet: a closing sheet shrinks from there.
+    last_panel: Rect,
 }
 
 impl Primitive for PresentationLayer {
@@ -265,6 +287,7 @@ impl Primitive for PresentationLayer {
         cx.measure(c, Proposal::exact(panel.size));
         cx.place(c, panel);
         cx.state_and_text::<LayerState, _>(|st, _, _| {
+            st.last_panel = panel;
             st.panel = match self.kind {
                 Presentation::Sheet => panel,
                 Presentation::Popover => rect,
@@ -288,6 +311,10 @@ impl Primitive for PresentationLayer {
         let panel = cx.state::<LayerState>().panel;
         if self.kind == Presentation::Popover && env.waves_controls() {
             super::waves_controls::menu(cx, panel, None);
+            return;
+        }
+        if self.kind == Presentation::Sheet && env.waves_controls() {
+            super::waves_controls::sheet(cx, rect, panel);
             return;
         }
         if self.kind == Presentation::Sheet {

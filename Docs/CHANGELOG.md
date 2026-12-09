@@ -2,6 +2,20 @@
 
 Le plus récent en premier.
 
+## 0.22.0: Fields, tabs, scroll bars and sheets made of Abstract Waves (components, set 3)
+- `TextField`, `SecureField` and `TextEditor`: a flat, rounded well at rest (a hairline, no hard border).
+  With the focus, the field turns into a thin pane of calm matter over its color, with a ring of the
+  spectrum around it.
+- The focus ring of every control is a ring of the spectrum in Abstract Waves.
+- `TabView`: the tabs are a segmented capsule centered over the content; the selection slides and turns
+  into matter as it moves. The classic look keeps its underlined tabs.
+- `ColorPicker`: round swatches and presets; its panel is a popover of matter that grows out of the picker.
+- Scroll bars: a thin flat capsule; the dragged thumb turns into matter.
+- `.sheet`: a surface of matter over the window's color that grows out of the button that presented it (or
+  zooms in when it was put on a whole window) while the window dims, and shrinks back when it closes.
+- `ByControlStyle` (internal): a view made of other views with one look per `ControlStyle`.
+- Tests: fields, tabs, scroll thumb and sheet morph in Abstract Waves, both looks rendered.
+
 ## 0.21.0: The morph of Abstract Waves: menus and popovers grow out of their control (components, set 2)
 - A control and what it presents share **one surface of matter**: when a menu opens, the surface leaves the
   button with its exact capsule and grows with a spring (`.snappy`, a slight bounce) into the menu's rounded

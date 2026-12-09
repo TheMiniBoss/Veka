@@ -300,6 +300,11 @@ pub(crate) const MENU_RADIUS: f32 = 14.0;
 /// (see [`super::morph`]) and the rows come once it is mostly there. `highlight`: the row under the
 /// pointer or the arrows, a soft pill.
 pub(crate) fn menu(cx: &mut PaintCx<'_>, rect: Rect, highlight: Option<Rect>) {
+    surface(cx, rect, MENU_RADIUS, highlight);
+}
+
+/// A surface over the window (a menu, a popover, a sheet) with corners of `to_radius`: see [`menu`].
+fn surface(cx: &mut PaintCx<'_>, rect: Rect, to_radius: f32, highlight: Option<Rect>) {
     use veka_foundation::Color;
     use veka_graphics::{CornerRadii, DrawCommand};
     let env = cx.env().clone();
@@ -307,10 +312,10 @@ pub(crate) fn menu(cx: &mut PaintCx<'_>, rect: Rect, highlight: Option<Rect>) {
     let morph = super::morph::frame_for(cx.node, time);
     let (r, radius, content) = match &morph {
         Some(m) => {
-            let (r, radius) = super::morph::morph_rect(m, rect, MENU_RADIUS);
+            let (r, radius) = super::morph::morph_rect(m, rect, to_radius);
             (r, radius, super::morph::content_opacity(m))
         }
-        None => (rect, MENU_RADIUS, 1.0),
+        None => (rect, to_radius, 1.0),
     };
     // Reduce motion: the whole menu fades in place.
     let alpha = match &morph {
@@ -362,12 +367,17 @@ pub(crate) fn menu(cx: &mut PaintCx<'_>, rect: Rect, highlight: Option<Rect>) {
 /// A menu that was closed, shrinking back into its control: the surface alone (no rows), drawn by the
 /// control. `m.progress` goes from 1 (the menu, at `menu`) to 0 (the control).
 pub(crate) fn menu_ghost(cx: &mut PaintCx<'_>, m: &super::morph::MorphFrame, menu: Rect) {
+    ghost(cx, m, menu, MENU_RADIUS);
+}
+
+/// A surface that was closed (a menu, a popover, a sheet) shrinking back: see [`menu_ghost`].
+fn ghost(cx: &mut PaintCx<'_>, m: &super::morph::MorphFrame, menu: Rect, to_radius: f32) {
     use veka_graphics::{CornerRadii, DrawCommand};
     if m.progress <= 0.0 || menu.width() <= 0.0 {
         return;
     }
     let env = cx.env().clone();
-    let (r, radius) = super::morph::morph_rect(m, menu, MENU_RADIUS);
+    let (r, radius) = super::morph::morph_rect(m, menu, to_radius);
     let alpha = if m.fade_only {
         m.progress.clamp(0.0, 1.0)
     } else {
@@ -410,4 +420,177 @@ pub(crate) fn tooltip(list: &mut veka_graphics::DrawList, env: &Environment, rec
         .highlight(0.5)
         .interactive(false);
     super::material::push_matter(list, env, shape, rect, &w);
+}
+
+// --- Set 3: fields, tabs, scroll bars, sheets -----------------------------------------------------------
+
+/// Two looks of one view: `children[0]` in Abstract Waves, `children[1]` in the classic look. Only the
+/// look of the environment's [`crate::ControlStyle`] is laid out and painted; the other is hidden (no
+/// size, no clicks). For views made of other views (a `TabView`, a `ColorPicker`'s swatches).
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct ByControlStyle;
+
+impl ByControlStyle {
+    fn shown(cx_env: &Environment) -> usize {
+        if cx_env.waves_controls() { 0 } else { 1 }
+    }
+}
+
+impl crate::primitive::Primitive for ByControlStyle {
+    fn name(&self) -> &'static str {
+        "ByControlStyle"
+    }
+
+    fn size_that_fits(
+        &self,
+        cx: &mut crate::primitive::LayoutCx<'_>,
+        p: crate::primitive::Proposal,
+    ) -> veka_foundation::Size {
+        let i = Self::shown(cx.env());
+        match cx.children().get(i) {
+            Some(&c) => cx.measure(c, p),
+            None => veka_foundation::Size::ZERO,
+        }
+    }
+
+    fn place(&self, cx: &mut crate::primitive::LayoutCx<'_>, rect: Rect) {
+        let i = Self::shown(cx.env());
+        for (n, c) in cx.children().into_iter().enumerate() {
+            if n == i {
+                cx.measure(c, crate::primitive::Proposal::exact(rect.size));
+                cx.place(c, rect);
+            } else {
+                // Far out of the window: what overflows a zero size takes no clicks.
+                super::controls::hide(cx, c, veka_foundation::Point::new(-1.0e6, -1.0e6));
+            }
+        }
+    }
+
+    fn paint(&self, cx: &mut PaintCx<'_>, _rect: Rect) {
+        let i = Self::shown(cx.env());
+        if let Some(&c) = cx.children().get(i) {
+            cx.paint_child(c);
+        }
+    }
+}
+
+/// A view with a look for each [`crate::ControlStyle`]: `waves` in Abstract Waves, `classic` otherwise.
+pub(crate) fn by_control_style(
+    waves: crate::element::Element,
+    classic: crate::element::Element,
+) -> crate::element::Element {
+    crate::element::Element::new(ByControlStyle, vec![waves, classic])
+}
+
+/// The radius of a text field's corners in Abstract Waves: round, as a capsule for a one-line field.
+pub(crate) fn field_radius(rect: Rect) -> f32 {
+    (rect.height() * 0.5).min(10.0)
+}
+
+/// A text field's frame in Abstract Waves. At rest a flat, soft well (no hard border: a hairline only,
+/// so it stays visible on a light window). With the focus it turns into a thin pane of matter over the
+/// window's color (calm, so the text stays readable) with a ring of the spectrum around it, in place of
+/// the focus ring. `themed`: the theme's background for the field's state, if any.
+pub(crate) fn field(cx: &mut PaintCx<'_>, rect: Rect, focused: bool, themed: Option<Color>) {
+    use veka_graphics::CornerRadii;
+    let env = cx.env().clone();
+    let shape = Shape::RoundedRectangle(CornerRadii::all(field_radius(rect)));
+    let fill = themed.unwrap_or_else(|| track_fill(&env));
+    if focused {
+        let mut bg = env.color(&Paint::from(Token::TextFieldBackground));
+        if bg.a == 0.0 {
+            bg = env.color(&Paint::from(Token::Background));
+        }
+        // Mostly the field's color, so the text reads; the matter shows a little through it. A theme's
+        // color is kept as it is.
+        let bg = themed.unwrap_or(bg.with_alpha(bg.a * 0.85));
+        cx.list().fill(shape, rect, bg);
+        let w = control_matter(&env)
+            .chroma(Chroma::Monochrome)
+            .intensity(0.3)
+            .magnification(0.0)
+            .highlight(0.35)
+            .interactive(false);
+        paint_matter(cx, shape, rect, &w);
+    } else {
+        cx.list().fill(shape, rect, fill);
+    }
+    let fg = env.color(&env.foreground);
+    cx.list().stroke(shape, rect, fg.with_alpha(fg.a * 0.08), 1.0);
+    if focused {
+        focus_ring(cx, rect, field_radius(rect));
+    }
+}
+
+/// The focus ring in Abstract Waves: a ring of the spectrum (Veka's gradient, or the app's tint) around
+/// `rect`, a little out of it.
+pub(crate) fn focus_ring(cx: &mut PaintCx<'_>, rect: Rect, radius: f32) {
+    use veka_graphics::CornerRadii;
+    let env = cx.env().clone();
+    let r = grown(rect, 2.5);
+    let shape = Shape::RoundedRectangle(CornerRadii::all(radius + 2.5));
+    cx.list().stroke(shape, r, spectrum_fill(&env, 0.9), 2.5);
+}
+
+/// A scroll bar's thumb in Abstract Waves: a thin flat capsule; while it is dragged it turns into
+/// matter, a little wider. `color`: the classic color (theme or faded text); `alpha`: the bar's fade.
+pub(crate) fn scroll_thumb(cx: &mut PaintCx<'_>, thumb: Rect, color: Color, grabbed: bool, alpha: f32) {
+    use veka_graphics::DrawCommand;
+    if alpha < 1.0 {
+        cx.list().push(DrawCommand::PushLayer { opacity: alpha });
+    }
+    if grabbed {
+        let env = cx.env().clone();
+        knob(
+            cx,
+            grown(thumb, 1.0),
+            color,
+            1.0,
+            &knob_matter(&env).magnification(0.3),
+        );
+    } else {
+        cx.list().fill(Shape::Capsule, thumb, color);
+    }
+    if alpha < 1.0 {
+        cx.list().push(DrawCommand::PopLayer);
+    }
+}
+
+/// The radius of a sheet's corners in Abstract Waves.
+pub(crate) const SHEET_RADIUS: f32 = 18.0;
+
+/// A sheet in Abstract Waves: the window dims, and the sheet, a surface of matter over the window's
+/// color, grows out of the view that presented it (see [`super::morph`]); its content comes once it is
+/// mostly there. `window`: the dimmed rectangle; `panel`: the sheet's.
+pub(crate) fn sheet(cx: &mut PaintCx<'_>, window: Rect, panel: Rect) {
+    let time = cx.list().waves.time;
+    let dim = super::morph::frame_for(cx.node, time).map_or(1.0, |m| m.progress.clamp(0.0, 1.0));
+    cx.list()
+        .fill(Shape::Rectangle, window, Color::Black.with_alpha(0.3 * dim));
+    surface(cx, panel, SHEET_RADIUS, None);
+}
+
+/// Where a sheet grows from: the view that presented it when it is a control (a button), or a slightly
+/// smaller sheet when the view is large (a sheet put on a whole window zooms in).
+pub(crate) fn sheet_origin(anchor: Rect, panel: Rect) -> (Rect, f32) {
+    let small = anchor.width() * anchor.height() < 0.5 * panel.width() * panel.height();
+    if small && anchor.width() > 0.0 && anchor.height() > 0.0 {
+        (anchor, (anchor.height() * 0.5).min(MENU_RADIUS))
+    } else {
+        let s = veka_foundation::Size::new(panel.width() * 0.9, panel.height() * 0.9);
+        (panel.centered(s), SHEET_RADIUS)
+    }
+}
+
+/// A sheet that was closed, shrinking back into where it came from, while the window brightens again.
+pub(crate) fn sheet_ghost(cx: &mut PaintCx<'_>, m: &super::morph::MorphFrame, window: Rect, panel: Rect) {
+    if m.progress <= 0.0 || panel.width() <= 0.0 {
+        return;
+    }
+    cx.list().fill(
+        Shape::Rectangle,
+        window,
+        Color::Black.with_alpha(0.3 * m.progress.clamp(0.0, 1.0)),
+    );
+    ghost(cx, m, panel, SHEET_RADIUS);
 }

@@ -775,6 +775,18 @@ pub fn TabView<T: Clone + PartialEq + 'static>(
 /// Un `TabView` à partir des titres, des vues et de la place de l'onglet choisi (le `.vk`, le C).
 pub fn tab_view_element(titles: Vec<String>, contents: Vec<Element>, index: Bind<Option<usize>>) -> Element {
     let current = (index.get)().filter(|&i| i < contents.len());
+    // Abstract Waves: the tabs are a segmented capsule over the content, centered; the selection is a
+    // knob that slides and turns into matter as it moves.
+    let waves_bar = stack(
+        Axis::Horizontal,
+        Some(0.0),
+        vec![
+            Spacer(),
+            super::controls::picker_element(String::new(), titles.clone(), index.clone()),
+            Spacer(),
+        ],
+    )
+    .padding_hv(12, 8);
     let mut tabs = Vec::with_capacity(titles.len());
     for (i, title) in titles.into_iter().enumerate() {
         let on = current == Some(i);
@@ -793,10 +805,14 @@ pub fn tab_view_element(titles: Vec<String>, contents: Vec<Element>, index: Bind
     let body = current
         .and_then(|i| contents.into_iter().nth(i))
         .unwrap_or_else(|| crate::views::Text(""));
+    let classic_bar = stack(Axis::Vertical, Some(0.0), vec![bar, Divider()]);
     stack(
         Axis::Vertical,
         Some(0.0),
-        vec![bar, Divider(), body.frame_flex(all, all)],
+        vec![
+            super::waves_controls::by_control_style(waves_bar.frame_flex(all, Flex::new()), classic_bar),
+            body.frame_flex(all, all),
+        ],
     )
 }
 
