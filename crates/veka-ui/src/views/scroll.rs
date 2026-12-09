@@ -722,10 +722,16 @@ impl Primitive for ScrollViewPrim {
                         ink.with_alpha(0.45)
                     }
                 });
-                thumbs.push((t, color));
+                thumbs.push((t, color, grabbed));
             }
         }
-        for (t, color) in thumbs {
+        if env.waves_controls() {
+            for (t, color, grabbed) in thumbs {
+                super::waves_controls::scroll_thumb(cx, t, color, grabbed, alpha);
+            }
+            return;
+        }
+        for (t, color, _) in thumbs {
             cx.list().fill(
                 Shape::RoundedRectangle(CornerRadii::all(t.width().min(t.height()) / 2.0)),
                 t,

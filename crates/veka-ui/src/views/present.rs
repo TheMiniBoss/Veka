@@ -28,6 +28,8 @@ use crate::views::controls::hide;
 /// Le retrait de la feuille par rapport aux bords de la fenêtre.
 const SHEET_MARGIN: f32 = 40.0;
 /// L'écart entre une vue et son popover.
+/// The margin a popover keeps from the window's edges.
+const POPOVER_EDGE: f32 = 8.0;
 const POPOVER_GAP: f32 = 6.0;
 /// Les marges du contenu d'un popover.
 const POPOVER_PADDING: f32 = 12.0;
@@ -93,7 +95,7 @@ impl Primitive for PresentPrim {
         };
         cx.place(content, rect);
         let presented = (self.presented.get)();
-        if self.kind == Presentation::Popover && cx.env().waves_controls() {
+        if cx.env().waves_controls() {
             let start = cx.state_and_text::<PresentState, _>(|st, _, _| {
                 st.anchor = rect;
                 let changed = st.presented != presented;
@@ -109,26 +111,43 @@ impl Primitive for PresentPrim {
             return;
         }
         let win = cx.window_rect();
+        // A popover keeps a small margin from the window's edges (its border and shadow stay whole), when
+        // the window is large enough.
+        let room = |w: f32| {
+            if w > 2.0 * POPOVER_EDGE + 40.0 {
+                POPOVER_EDGE
+            } else {
+                0.0
+            }
+        };
+        let inner = win.inset(veka_foundation::Insets::new(
+            room(win.height()),
+            room(win.width()),
+            room(win.height()),
+            room(win.width()),
+        ));
         match self.kind {
             Presentation::Sheet => {
                 cx.measure(layer, Proposal::exact(win.size));
                 cx.place(layer, win);
+                cx.state_and_text::<PresentState, _>(|st, _, _| st.layer = win);
             }
             Presentation::Popover => {
                 let s = cx.measure(layer, Proposal::new(None, None));
                 // Below the anchor; above when it does not fit below and there is more room above; then
                 // moved (over the anchor if need be) so that it stays in the window, cut only if taller.
-                let s = Size::new(s.width, s.height.min(win.height()));
+                let s = Size::new(s.width, s.height.min(inner.height()));
                 let below = rect.max_y() + POPOVER_GAP;
                 let above = rect.y() - POPOVER_GAP - s.height;
-                let y = if below + s.height <= win.max_y() || win.max_y() - rect.max_y() >= rect.y() - win.y()
+                let y = if below + s.height <= inner.max_y()
+                    || inner.max_y() - rect.max_y() >= rect.y() - inner.y()
                 {
                     below
                 } else {
                     above
                 };
-                let y = y.min(win.max_y() - s.height).max(win.y());
-                let x = rect.x().min(win.max_x() - s.width).max(win.x());
+                let y = y.min(inner.max_y() - s.height).max(inner.y());
+                let x = rect.x().min(inner.max_x() - s.width).max(inner.x());
                 let r = Rect::new(x, y, s.width, s.height);
                 cx.measure(layer, Proposal::exact(r.size));
                 cx.place(layer, r);
@@ -139,7 +158,7 @@ impl Primitive for PresentPrim {
 
     fn paint(&self, cx: &mut PaintCx<'_>, _rect: Rect) {
         cx.paint_children();
-        if self.kind != Presentation::Popover || !cx.env().waves_controls() {
+        if !cx.env().waves_controls() {
             return;
         }
         let st = cx.state::<PresentState>();
@@ -147,9 +166,28 @@ impl Primitive for PresentPrim {
         if !morph.visible() {
             return;
         }
+        let fade = cx.env().reduces_motion();
+        if self.kind == Presentation::Sheet {
+            // The sheet's panel, where its layer put it last (it stays there while the sheet closes).
+            let Some(&l) = cx.children().get(1) else {
+                return;
+            };
+            let panel = cx.tree.nodes[l]
+                .state
+                .downcast_ref::<LayerState>()
+                .map_or(layer, |s| s.last_panel);
+            let (from, radius) = super::waves_controls::sheet_origin(anchor, panel);
+            if presented {
+                let time = cx.list().waves.time;
+                super::morph::announce(l, from, radius, morph.progress, fade, time);
+            } else {
+                let m = super::morph::MorphFrame::new(from, radius, morph.progress, fade);
+                super::waves_controls::sheet_ghost(cx, &m, layer, panel);
+            }
+            return;
+        }
         // The popover grows out of its view (its whole frame, capped to a button's roundness), and back.
         let radius = (anchor.height() * 0.5).min(14.0);
-        let fade = cx.env().reduces_motion();
         if presented {
             if let Some(&l) = cx.children().get(1) {
                 let time = cx.list().waves.time;
@@ -201,6 +239,8 @@ pub struct PresentationLayer {
 #[derive(Default)]
 pub struct LayerState {
     panel: Rect,
+    /// The last panel of an open sheet: a closing sheet shrinks from there.
+    last_panel: Rect,
 }
 
 impl Primitive for PresentationLayer {
@@ -265,6 +305,7 @@ impl Primitive for PresentationLayer {
         cx.measure(c, Proposal::exact(panel.size));
         cx.place(c, panel);
         cx.state_and_text::<LayerState, _>(|st, _, _| {
+            st.last_panel = panel;
             st.panel = match self.kind {
                 Presentation::Sheet => panel,
                 Presentation::Popover => rect,
@@ -288,6 +329,10 @@ impl Primitive for PresentationLayer {
         let panel = cx.state::<LayerState>().panel;
         if self.kind == Presentation::Popover && env.waves_controls() {
             super::waves_controls::menu(cx, panel, None);
+            return;
+        }
+        if self.kind == Presentation::Sheet && env.waves_controls() {
+            super::waves_controls::sheet(cx, rect, panel);
             return;
         }
         if self.kind == Presentation::Sheet {

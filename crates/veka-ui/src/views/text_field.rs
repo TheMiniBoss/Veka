@@ -486,7 +486,12 @@ impl Primitive for TextFieldPrim {
         let focused = cx.is_focused();
         // Le cadre d'un `TextEditor` est dessiné autour de sa `ScrollView`.
         let plain = env.text_field_plain || self.multiline;
-        if !plain {
+        let waves = env.waves_controls();
+        if !plain && waves {
+            let state = super::button::control_state(env.disabled, false, false, focused);
+            let themed = env.state_color(&Token::TextFieldBackground, state);
+            super::waves_controls::field(cx, rect, focused, themed);
+        } else if !plain {
             let shape = Shape::RoundedRectangle(CornerRadii::all(6.0));
             let state = super::button::control_state(env.disabled, false, false, focused);
             let bg = env
@@ -542,7 +547,8 @@ impl Primitive for TextFieldPrim {
             );
         }
         list.push(DrawCommand::PopClip);
-        if focused && !plain {
+        // In Abstract Waves the field draws its own ring, under the text.
+        if focused && !plain && !waves {
             crate::views::paint_focus_ring(cx, rect);
         }
     }
@@ -1045,8 +1051,11 @@ impl Primitive for EditorFrame {
     fn paint(&self, cx: &mut PaintCx<'_>, rect: Rect) {
         let env = cx.env().clone();
         let plain = env.text_field_plain;
-        let shape = Shape::RoundedRectangle(CornerRadii::all(6.0));
-        if !plain {
+        let waves = env.waves_controls();
+        let shape = Shape::RoundedRectangle(CornerRadii::all(if waves { 10.0 } else { 6.0 }));
+        if !plain && waves {
+            super::waves_controls::field(cx, rect, cx.contains_focus(), None);
+        } else if !plain {
             cx.list()
                 .fill(shape, rect, env.color(&Token::TextFieldBackground.into()));
         }
@@ -1057,7 +1066,7 @@ impl Primitive for EditorFrame {
         });
         cx.paint_children();
         cx.list().push(DrawCommand::PopClip);
-        if !plain {
+        if !plain && !waves {
             cx.list()
                 .stroke(shape, rect, env.color(&Token::Separator.into()), 1.0);
             if cx.contains_focus() {

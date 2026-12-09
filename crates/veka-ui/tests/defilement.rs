@@ -367,7 +367,8 @@ fn les_barres_apparaissent_en_defilant_puis_s_effacent() {
         t.s.draw_list()
             .to_string()
             .lines()
-            .filter(|l| l.starts_with("fill RoundedRectangle"))
+            // A thumb: rounded in the classic look, a capsule in Abstract Waves.
+            .filter(|l| l.starts_with("fill RoundedRectangle") || l.starts_with("fill Capsule"))
             .count()
     };
     let avant = barres(&t);

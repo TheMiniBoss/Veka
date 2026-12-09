@@ -132,10 +132,15 @@ Button("Save") { save() }.buttonStyle(.prominent)
 | `Stepper` | Flat capsule | The held half turns into colored matter |
 | `Picker` (segmented) | Flat capsule, the selection under its label | The selection turns into matter while it slides, stretched toward the chosen segment |
 | `Picker` (menu) | A capsule of matter | More relief |
+| `TextField`, `SecureField`, `TextEditor` | A flat, rounded well, a hairline around it | With the focus: a thin pane of calm matter over the field's color, a ring of the spectrum around it |
+| `TabView` | The tabs are a segmented capsule, centered over the content | As the segmented `Picker` |
+| `ColorPicker` | Round swatches; its panel is a popover of matter | The panel grows out of the picker |
+| Scroll bars | A thin flat capsule | The dragged thumb turns into matter |
+| `.sheet` | A surface of matter over the window's color; the window dims | Grows out of the button that presented it (or zooms in when it was put on a whole window), and back |
 
 The matter of controls is calm (`speed` 0: no permanent loop, `intensity` 0.4 to 0.8), and the spectrum is
 Veka's, or the app's tint when it set one (`.tint`). Only buttons are matter at rest, so a form stays within
-the guidelines' few surfaces at once.
+the guidelines' few surfaces at once. The focus ring is a ring of the spectrum.
 
 #### Design Lab
 
@@ -148,9 +153,9 @@ lists what to verify on that control (rest, press, release, disabled).
 
 A control and what it presents share one surface of matter (Apple's morph, with Abstract Waves): a
 `Picker` in menu style or a `Menu` grows into its menu, a context menu grows out of the point of the click,
-a `.popover` out of its view. The surface follows a spring (response 0.4 s, damping 0.82); the rows come
+a `.popover` out of its view, a `.sheet` out of its button. The surface follows a spring (response 0.4 s, damping 0.82); the rows come
 once it is mostly there. Closed, the menu takes no more clicks and its matter shrinks back into the control.
-With « Reduce motion », menus and popovers only fade.
+With « Reduce motion », menus, popovers and sheets only fade.
 
 ### Accessibility and quality
 

@@ -51,7 +51,13 @@ impl Primitive for Focusable {
 
 /// L'anneau du focus, comme sur macOS : la couleur d'accent autour de la vue, séparé d'elle par un
 /// petit espace (il se voit aussi autour d'une vue de la couleur d'accent).
+///
+/// In Abstract Waves it is a ring of the spectrum, rounded as the controls.
 pub fn paint_focus_ring(cx: &mut PaintCx<'_>, rect: Rect) {
+    if cx.env().waves_controls() {
+        super::waves_controls::focus_ring(cx, rect, (rect.height() * 0.5).min(10.0));
+        return;
+    }
     let env = cx.env().clone();
     let accent = env.color(&env.accent).with_alpha(0.75);
     let r = rect.inset(veka_foundation::Insets::all(-4.0));
