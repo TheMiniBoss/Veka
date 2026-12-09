@@ -21,7 +21,7 @@ use objc2_app_kit::{
     NSColor, NSColorSpace, NSDragOperation, NSDraggingContext, NSDraggingDestination, NSDraggingInfo,
     NSDraggingItem, NSDraggingSession, NSDraggingSource, NSEvent, NSEventModifierFlags, NSEventPhase,
     NSEventType, NSMenu, NSMenuItem, NSPasteboard, NSPasteboardTypeFileURL, NSPasteboardTypeString,
-    NSPasteboardWriting, NSResponder, NSRunningApplication, NSSystemColorsDidChangeNotification,
+    NSPasteboardWriting, NSResponder, NSRunningApplication, NSScreen, NSSystemColorsDidChangeNotification,
     NSTextInputClient, NSTrackingArea, NSTrackingAreaOptions, NSView, NSWindow, NSWindowButton,
     NSWindowDelegate, NSWindowStyleMask, NSWindowTitleVisibility, NSWorkspace,
     NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification,
@@ -912,6 +912,18 @@ define_class!(
             self.state_changed(notification);
         }
 
+        #[unsafe(method(windowDidMove:))]
+        fn did_move(&self, notification: &NSNotification) {
+            let Some(window) = notification.object().and_then(|o| o.downcast::<NSWindow>().ok()) else {
+                return;
+            };
+            push(PlatformEvent::WindowMoved {
+                window: self.ivars().data.id,
+                position: content_position(&window),
+            });
+            pump();
+        }
+
         #[unsafe(method(windowDidBecomeKey:))]
         fn did_become_key(&self, notification: &NSNotification) {
             // La couleur d'accent n'a pas d'avis sur la vue : on la relit quand la fenêtre revient.
@@ -935,6 +947,29 @@ define_class!(
         }
     }
 );
+
+/// The height of the main screen: AppKit counts up from its bottom, Veka down from its top.
+fn screen_height(mtm: MainThreadMarker) -> f64 {
+    NSScreen::screens(mtm)
+        .firstObject()
+        .map_or(0.0, |s| s.frame().size.height)
+}
+
+/// Where the content's top-left corner is, in points from the top-left of the main screen.
+fn content_position(window: &NSWindow) -> Point {
+    let content = window.contentRectForFrameRect(window.frame());
+    let top = screen_height(MainThreadMarker::from(window)) - (content.origin.y + content.size.height);
+    Point::new(content.origin.x as f32, top as f32)
+}
+
+/// The content rectangle, in AppKit's screen coordinates, of a frame in Veka's (see `content_position`).
+fn appkit_rect(mtm: MainThreadMarker, frame: Rect) -> NSRect {
+    let bottom = screen_height(mtm) - frame.max_y() as f64;
+    NSRect::new(
+        NSPoint::new(frame.x() as f64, bottom),
+        NSSize::new(frame.width() as f64, frame.height() as f64),
+    )
+}
 
 fn window_info(window: &NSWindow) -> WindowInfo {
     WindowInfo {
@@ -1261,6 +1296,16 @@ impl PlatformWindow for MacWindow {
         self.view.start_drag(&items)
     }
 
+    fn position(&self) -> Option<Point> {
+        Some(content_position(&self.window))
+    }
+
+    fn set_frame(&self, frame: Rect) {
+        let content = appkit_rect(MainThreadMarker::from(&*self.window), frame);
+        self.window
+            .setFrame_display(self.window.frameRectForContentRect(content), true);
+    }
+
     fn info(&self) -> WindowInfo {
         window_info(&self.window)
     }
@@ -1373,7 +1418,13 @@ impl PlatformContext for Ctx {
         crate::vibrancy::set_content(&window, &view, desc.backdrop);
         let delegate = WindowDelegate::new(mtm, data.clone());
         window.setDelegate(Some(ProtocolObject::from_ref(&*delegate)));
-        window.center();
+        match desc.position {
+            Some(p) => {
+                let content = appkit_rect(mtm, Rect::new(p.x, p.y, desc.size.width, desc.size.height));
+                window.setFrameOrigin(window.frameRectForContentRect(content).origin);
+            }
+            None => window.center(),
+        }
         // La vue reçoit les touches.
         window.makeFirstResponder(Some(&view));
         window.makeKeyAndOrderFront(None);

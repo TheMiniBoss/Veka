@@ -81,8 +81,8 @@ window, the host does what it does for the main area, with the window's id:
 The windows share the states of the main area: a click in a window changes what the main area shows, and the
 reverse. Rust: `Element::floating_window(id, title, frame, content)` with `.on_move` and `.on_close`, and on
 `Host`: `take_window_changes`, `window_resize`, `window_event`, `window_moved`, `window_close`,
-`window_render_rgba`, `window_render`. In Veka's own apps (not host mode), floating windows come with the
-docking step.
+`window_render_rgba`, `window_render`. In Veka's own apps (`App`, `veka_app_run`, not host mode), Veka opens
+them itself as windows of the system, owned by the app's window, and calls `on_move` and `on_close` the same way.
 
 ## Time and idle
 

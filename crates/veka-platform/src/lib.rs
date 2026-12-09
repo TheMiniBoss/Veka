@@ -140,6 +140,12 @@ pub struct WindowDesc {
     pub resize_margin: f32,
     /// Matériau du système derrière le contenu.
     pub backdrop: SystemBackdrop,
+    /// Where the content's top-left corner goes on the screen, in points from the top-left of the main
+    /// screen. `None`: where the system puts new windows.
+    pub position: Option<Point>,
+    /// A window this one belongs to: it stays in front of it (a floating panel of a view). Ignored where
+    /// the platform does not know how.
+    pub owner: Option<WindowId>,
 }
 
 impl WindowDesc {
@@ -152,7 +158,19 @@ impl WindowDesc {
             chrome: Chrome::System,
             resize_margin: 6.0,
             backdrop: SystemBackdrop::None,
+            position: None,
+            owner: None,
         }
+    }
+
+    pub fn position(mut self, position: Point) -> Self {
+        self.position = Some(position);
+        self
+    }
+
+    pub fn owner(mut self, owner: WindowId) -> Self {
+        self.owner = Some(owner);
+        self
     }
 
     /// Le contenu se dessine sur un fond transparent (fenêtre transparente ou matériau du système).
@@ -252,6 +270,12 @@ pub enum PlatformEvent {
     WindowStateChanged {
         window: WindowId,
         info: WindowInfo,
+    },
+    /// The window moved: `position` is its content's top-left corner on the screen, in points (see
+    /// [`WindowDesc::position`]).
+    WindowMoved {
+        window: WindowId,
+        position: Point,
     },
     /// La fenêtre a été détruite.
     WindowClosed {
@@ -378,6 +402,15 @@ pub trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
     fn start_drag(&self, items: Vec<DragData>) -> bool {
         let _ = items;
         false
+    }
+    /// Where the content's top-left corner is on the screen, in points (see [`WindowDesc::position`]);
+    /// `None` where the platform does not know.
+    fn position(&self) -> Option<Point> {
+        None
+    }
+    /// Moves and sizes the content to `frame`, in points on the screen (see [`WindowDesc::position`]).
+    fn set_frame(&self, frame: Rect) {
+        let _ = frame;
     }
     /// L'état actuel (agrandie, plein écran, active).
     fn info(&self) -> WindowInfo;

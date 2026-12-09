@@ -63,10 +63,10 @@ use windows::Win32::UI::WindowsAndMessaging::{
     WM_CAPTURECHANGED, WM_CHAR, WM_CLOSE, WM_DESTROY, WM_DPICHANGED, WM_DWMCOLORIZATIONCOLORCHANGED,
     WM_ERASEBKGND, WM_GETMINMAXINFO, WM_IME_COMPOSITION, WM_IME_ENDCOMPOSITION, WM_IME_SETCONTEXT,
     WM_IME_STARTCOMPOSITION, WM_KEYDOWN, WM_KEYUP, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONDOWN,
-    WM_MBUTTONUP, WM_MOUSEHWHEEL, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_NCCALCSIZE, WM_NCCREATE, WM_NCHITTEST,
-    WM_NCLBUTTONDBLCLK, WM_NCLBUTTONDOWN, WM_NCLBUTTONUP, WM_NCMOUSELEAVE, WM_NCMOUSEMOVE, WM_PAINT,
-    WM_RBUTTONDOWN, WM_RBUTTONUP, WM_SETTINGCHANGE, WM_SIZE, WM_SYSKEYDOWN, WM_SYSKEYUP, WNDCLASSEXW,
-    WS_EX_NOREDIRECTIONBITMAP, WS_MAXIMIZEBOX, WS_OVERLAPPEDWINDOW, WS_THICKFRAME,
+    WM_MBUTTONUP, WM_MOUSEHWHEEL, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_MOVE, WM_NCCALCSIZE, WM_NCCREATE,
+    WM_NCHITTEST, WM_NCLBUTTONDBLCLK, WM_NCLBUTTONDOWN, WM_NCLBUTTONUP, WM_NCMOUSELEAVE, WM_NCMOUSEMOVE,
+    WM_PAINT, WM_RBUTTONDOWN, WM_RBUTTONUP, WM_SETTINGCHANGE, WM_SIZE, WM_SYSKEYDOWN, WM_SYSKEYUP,
+    WNDCLASSEXW, WS_EX_NOREDIRECTIONBITMAP, WS_MAXIMIZEBOX, WS_OVERLAPPEDWINDOW, WS_THICKFRAME,
 };
 use windows::core::{HSTRING, PCWSTR, w};
 
@@ -114,6 +114,9 @@ struct WinData {
     high_surrogate: Cell<u16>,
     /// La zone du texte édité (points), pour la fenêtre de l'IME. `None` : IME coupé.
     ime_area: Cell<Option<Rect>>,
+    /// The styles it was made with, to turn a content frame into a window frame.
+    style: WINDOW_STYLE,
+    ex_style: WINDOW_EX_STYLE,
 }
 
 /// Une fenêtre Win32 ouverte par Veka.
@@ -231,6 +234,33 @@ impl PlatformWindow for Win32Window {
         true
     }
 
+    fn position(&self) -> Option<Point> {
+        let mut p = POINT { x: 0, y: 0 };
+        // SAFETY : HWND valide (voir `window_handle`).
+        unsafe { ClientToScreen(self.hwnd(), &mut p) }.as_bool().then(|| {
+            let s = self.data.scale.get();
+            Point::new(p.x as f32 / s, p.y as f32 / s)
+        })
+    }
+
+    fn set_frame(&self, frame: Rect) {
+        let d = &self.data;
+        let dpi = (d.scale.get() * BASE_DPI).round() as u32;
+        let r = outer_rect(frame, d.style, d.ex_style, dpi, d.custom);
+        // SAFETY : HWND valide (voir `window_handle`).
+        unsafe {
+            let _ = SetWindowPos(
+                self.hwnd(),
+                None,
+                r.left,
+                r.top,
+                r.right - r.left,
+                r.bottom - r.top,
+                SWP_NOZORDER | SWP_NOACTIVATE,
+            );
+        }
+    }
+
     fn info(&self) -> WindowInfo {
         self.data.info.get()
     }
@@ -321,8 +351,20 @@ impl PlatformContext for Ctx {
             resize_margin: desc.resize_margin,
             info: Cell::new(WindowInfo::default()),
             nc_tracking: Cell::new(false),
+            style,
+            ex_style,
         });
         let (w, h) = outer_size(desc.size, style, ex_style, dpi, custom);
+        // The window's top-left corner that puts the content at `desc.position`.
+        let (x, y) = match desc.position {
+            Some(p) => {
+                let content = Rect::new(p.x, p.y, desc.size.width, desc.size.height);
+                let r = outer_rect(content, style, ex_style, dpi, custom);
+                (r.left, r.top)
+            }
+            None => (CW_USEDEFAULT, CW_USEDEFAULT),
+        };
+        let owner = desc.owner.and_then(|o| self.windows.get(&o)).map(|w| w.hwnd());
         // SAFETY : `data` vit au moins jusqu'à la fin de l'appel ; `WM_NCCREATE` en prend une référence.
         let hwnd = unsafe {
             CreateWindowExW(
@@ -330,11 +372,11 @@ impl PlatformContext for Ctx {
                 CLASS,
                 &HSTRING::from(desc.title.as_str()),
                 style,
-                CW_USEDEFAULT,
-                CW_USEDEFAULT,
+                x,
+                y,
                 w,
                 h,
-                None,
+                owner,
                 None,
                 Some(self.hinstance),
                 Some(Rc::as_ptr(&data) as *const c_void),
@@ -535,6 +577,24 @@ fn outer_size(
         let _ = AdjustWindowRectExForDpi(&mut rect, style, false, ex_style, dpi);
     }
     (rect.right - rect.left, rect.bottom - rect.top)
+}
+
+/// The window rectangle (pixels on the screen) whose content is `content` (points on the screen).
+fn outer_rect(content: Rect, style: WINDOW_STYLE, ex_style: WINDOW_EX_STYLE, dpi: u32, custom: bool) -> RECT {
+    let scale = dpi as f32 / BASE_DPI;
+    let mut rect = RECT {
+        left: (content.x() * scale).round() as i32,
+        top: (content.y() * scale).round() as i32,
+        right: (content.max_x() * scale).round() as i32,
+        bottom: (content.max_y() * scale).round() as i32,
+    };
+    if !custom {
+        // SAFETY : pointeur vers une variable locale.
+        unsafe {
+            let _ = AdjustWindowRectExForDpi(&mut rect, style, false, ex_style, dpi);
+        }
+    }
+    rect
 }
 
 struct Runner {
@@ -941,6 +1001,15 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
                     size,
                     width,
                     height,
+                });
+            }
+            WM_MOVE => {
+                // The content's top-left corner on the screen, in pixels (signed: other screens).
+                let x = (lparam.0 & 0xffff) as u16 as i16 as f32;
+                let y = ((lparam.0 >> 16) & 0xffff) as u16 as i16 as f32;
+                push(PlatformEvent::WindowMoved {
+                    window,
+                    position: Point::new(x / scale, y / scale),
                 });
             }
             WM_DPICHANGED => {

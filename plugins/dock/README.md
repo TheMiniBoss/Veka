@@ -22,7 +22,24 @@ view Editor {
 - A click on a tab shows its panel. Dragging a tab onto a zone shows where it goes: near a side, the zone is cut
   in two (left, right, top, bottom); in the middle, the panel joins its tabs. Escape cancels the drag. The handles
   between zones are dragged like those of an `HSplitView`.
+- A double click on a tab puts its panel in its own window, next to the app's; a double click on that window's
+  bar docks it back in the first zone. Closing that window closes the panel (a panel with `closable: false` goes
+  back to the first zone instead). Where the person moves it is kept in the layout.
 - Only the panel shown in each zone is built.
+
+## Functions
+
+- `dock.hidden(layout)`: the ids of the closed panels, for a menu or buttons that show them again.
+- `dock.show(layout, id)`: the layout with the closed panel `id` back, in the first zone.
+- `dock.close(layout, id)`: the layout with `id` closed.
+- `dock.floating(layout)`: the ids of the panels in their own windows.
+- `dock.float(layout, id, x, y, width, height)`: the layout with `id` in its own window, at that frame (points
+  from the top left corner of the app's window).
+- `dock.dock(layout, id)`: the layout with the floating panel `id` back in the first zone.
+
+When the layout changes (a drag, a close, a window moved), the state changes: watch it to save it.
+In `.vk`, `.onChange(of: layout) { l in let ok = writeFile("layout.txt", l) }`; in Rust or C, compare it with the
+last saved text when the view is built.
 
 ## The layout
 
@@ -38,11 +55,14 @@ split horizontal
     0.7 tabs viewport*
     0.3 tabs console*
 hidden profiler
+float console 620 80 400 260
 ```
 
 - `split horizontal` cuts its zone in columns, `split vertical` in rows; each child line starts with its share.
 - `tabs` lists the panels of a zone; `*` marks the one shown.
-- `hidden` lists the panels the person closed: they stay out until the app removes them from this line.
+- `hidden` lists the panels the person closed: they stay out until the app removes them from this line
+  (`dock.show`).
+- Each `float` line is a panel in its own window, with its frame: `x y width height`.
 - An empty text puts every panel in the tabs of one zone. An unknown id is ignored, and a panel missing from the
   text goes to the first zone.
 
@@ -66,4 +86,15 @@ Load the plugin first: `veka_plugin_load("<Veka>/plugins/veka/dock")` or `veka_p
 `Plugins/veka/dock/` folder. Tests: `cargo test -p veka-plugin-dock` (the layout) and
 `cargo test -p veka-ffi --test dock --test dock_c_host` (the views, from `.vk` and from C).
 
-Not yet: floating panels in their own windows, and the callbacks when the layout changes or a panel closes.
+## The editor example
+
+The same small editor in three languages: `crates/veka-ffi/examples/dock_editor.vk`, `dock_editor.rs` and
+`examples/c/dock_editor.c`. It saves its layout in `dock_editor_layout.txt`, has a button for each closed panel and
+one that resets the layout.
+
+- Rust: `cargo build -p veka-plugin-dock`, then `cargo run -p veka-ffi --example dock_editor` (`-- vk` for the
+  `.vk` one).
+- C: `cmake -S examples/c -B build/c && cmake --build build/c --target dock_editor`, then `build/c/dock_editor`.
+
+From Rust, `veka::load_plugin`, `veka::plugin_view("dock.Space", vec![("layout", veka::plugin_state(&layout))],
+panels)` and `veka::plugin_call("dock.show", …)` do what `.vk` does.
