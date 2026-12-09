@@ -125,3 +125,44 @@ fn previous_next_and_the_list_go_through_every_control() {
     click(&mut s, row);
     assert!(s.texts().iter().any(|t| *t == format!("4 / {n}")));
 }
+
+#[test]
+fn the_menu_and_the_popover_open_from_their_button() {
+    let index = |name: &str| SPECIMENS.iter().position(|s| s.name == name).unwrap();
+    let mut s = open(Lab {
+        index: index("Menu"),
+        ..Lab::default()
+    });
+    s.frame();
+    let actions = text_rect(&s, "Actions").center();
+    click(&mut s, actions);
+    for i in 1..=40 {
+        s.frame_at(veka::foundation::Instant::from_nanos(i * 16_000_000));
+    }
+    assert!(s.texts().iter().any(|t| t == "Duplicate"), "{:?}", s.texts());
+    if let (Ok(gpu), Ok(dir)) = (veka_render_wgpu::Gpu::headless(), std::env::var("VEKA_DUMP_DIR")) {
+        let frame = veka_render_wgpu::FrameInfo {
+            width: W as u32,
+            height: H as u32,
+            scale: 1.0,
+        };
+        let img = veka_render_wgpu::render_to_rgba(&gpu, &s.frame().clone(), frame);
+        std::fs::write(format!("{dir}/lab-menu-open.rgba"), &img).unwrap();
+    }
+
+    let mut s = open(Lab {
+        index: index("Popover"),
+        ..Lab::default()
+    });
+    s.frame();
+    let show = text_rect(&s, "Show details").center();
+    click(&mut s, show);
+    for i in 1..=40 {
+        s.frame_at(veka::foundation::Instant::from_nanos(i * 16_000_000));
+    }
+    assert!(
+        s.texts().iter().any(|t| t == "Popover shown: true"),
+        "{:?}",
+        s.texts()
+    );
+}

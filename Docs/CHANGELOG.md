@@ -2,6 +2,11 @@
 
 Le plus récent en premier.
 
+## Design Lab: menus, popovers and tooltips
+- The Design Lab (`design_lab`) also tests the controls of set 2 one by one: the menu picker's morph, a
+  `Menu` with a divider and a submenu, a context menu on a card, a popover and a tooltip, each with what to
+  check (the morph out of the control and back, closing with Escape or a click beside).
+
 ## 0.22.0: The morph of Abstract Waves: menus and popovers grow out of their control (components, set 2)
 - A control and what it presents share **one surface of matter**: when a menu opens, the surface leaves the
   button with its exact capsule and grows with a spring (`.snappy`, a slight bounce) into the menu's rounded
