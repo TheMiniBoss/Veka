@@ -1,6 +1,11 @@
 ---
 title: Concepts
-summary: Les idées de Veka expliquées simplement. Ce parcours est en cours d'écriture.
+summary: Assemblez des vues, gardez leur état et choisissez comment afficher votre interface.
 order: 20
 ---
-Ce parcours expliquera les vues, l'état, les matériaux et les hôtes. Il arrive bientôt ; en attendant, la conception détaillée est dans le [dépôt](https://github.com/TheMiniBoss/Veka/tree/main/Docs).
+Vous avez ouvert votre [première fenêtre](@/docs/start/first-window.md). Reprenez ce point de départ pour comprendre comment la vue se construit, puis comment elle réagit.
+
+1. [Assembler des vues avec des piles](@/docs/concepts/views-and-stacks.md)
+2. [Garder une valeur et la relier à un contrôle](@/docs/concepts/state.md)
+3. [Choisir une couleur et un matériau](@/docs/concepts/materials-and-colors.md)
+4. [Afficher Veka dans votre application](@/docs/concepts/host-mode.md)
