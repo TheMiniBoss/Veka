@@ -2264,6 +2264,48 @@ fn builtin_entries() -> Vec<Entry> {
             },
         },
         Entry {
+            name: "controlStyle",
+            kind: Modifier,
+            children: One,
+            doc: "how the controls of the subtree are drawn: Abstract Waves (the default) or the classic look",
+            params: const {
+                &[p(
+                    "style",
+                    ValueType::Enum(&crate::env::ControlStyle::NAMES),
+                    true,
+                    "`.abstractWaves` (controls made of Veka's matter) or `.classic` (flat fills)",
+                )]
+            },
+            build: |p, c| {
+                let s = p
+                    .enumeration("style")
+                    .and_then(crate::env::ControlStyle::from_name)
+                    .unwrap_or_default();
+                one(c).control_style(s)
+            },
+        },
+        Entry {
+            name: "buttonStyle",
+            kind: Modifier,
+            children: One,
+            doc: "style of the buttons of the subtree: automatic (calm), prominent (the main action) or plain",
+            params: const {
+                &[p(
+                    "style",
+                    ValueType::Enum(&crate::views::ButtonStyle::NAMES),
+                    true,
+                    "`.automatic`, `.prominent` (one per screen: the main action) or `.plain` (no background)",
+                )]
+            },
+            build: |p, c| {
+                let s = p
+                    .enumeration("style")
+                    .and_then(crate::views::ButtonStyle::from_name)
+                    .unwrap_or_default();
+                one(c).button_style(s)
+            },
+        },
+        Entry {
             name: "onAppear",
             kind: Modifier,
             children: One,

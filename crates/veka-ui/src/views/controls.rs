@@ -58,7 +58,7 @@ const LABEL_GAP: f32 = 12.0;
 const SPEED: f32 = 14.0;
 
 /// Avance `x` vers `target` (une détente douce, pour l'interrupteur et le segment choisi).
-fn approach(x: &mut f32, target: f32, dt: f32) -> bool {
+pub(super) fn approach(x: &mut f32, target: f32, dt: f32) -> bool {
     let k = 1.0 - (-SPEED * dt).exp();
     *x += (target - *x) * k;
     if (target - *x).abs() < 0.002 {
@@ -156,6 +156,8 @@ pub struct ToggleState {
     last: Option<f64>,
     hovered: bool,
     pressed: bool,
+    /// Abstract Waves: how far the knob is stretched by the press (0 to 1).
+    stretch: f32,
 }
 
 impl Primitive for TogglePrim {
@@ -200,6 +202,12 @@ impl Primitive for TogglePrim {
             SWITCH.width,
             SWITCH.height,
         );
+        if env.waves_controls() {
+            let stretch = st.stretch;
+            super::waves_controls::toggle(cx, track, t, stretch);
+            cx.paint_children();
+            return;
+        }
         let off = env.color(&Paint::from(Token::ToggleBackground));
         let off = if off.a == 0.0 {
             env.color(&Paint::from(Token::Fill))
@@ -248,10 +256,14 @@ impl Primitive for TogglePrim {
             PointerEvent::Down { .. } => {
                 st.pressed = true;
                 r.repaint = true;
+                // The knob stretches under the press (Abstract Waves).
+                st.last = None;
+                r.animate = !reduce;
             }
             PointerEvent::Up { inside, .. } => {
                 st.pressed = false;
                 r.repaint = true;
+                r.animate = !reduce;
                 if inside {
                     let on = (self.is_on.get)();
                     if !st.animating {
@@ -278,8 +290,11 @@ impl Primitive for TogglePrim {
         let st = cx.state::<ToggleState>();
         let dt = (now - st.last.unwrap_or(now - 1.0 / 60.0)).clamp(0.0, 0.1) as f32;
         st.last = Some(now);
-        let active = st.animating && approach(&mut st.shown, target, dt);
-        st.animating = active;
+        let moving = st.animating && approach(&mut st.shown, target, dt);
+        st.animating = moving;
+        let stretch = if st.pressed { 1.0 } else { 0.0 };
+        let stretching = approach(&mut st.stretch, stretch, dt);
+        let active = moving || stretching;
         TickResult {
             repaint: true,
             active,
@@ -354,6 +369,9 @@ pub struct SliderState {
     hovered: bool,
     /// `.exact_entry`: where the press started, until the pointer moves.
     press: Option<Point>,
+    /// Abstract Waves: how much the knob has swollen while dragged (0 to 1), and the last tick.
+    grow: f32,
+    last: Option<f64>,
 }
 
 impl Primitive for SliderPrim {
@@ -395,6 +413,12 @@ impl Primitive for SliderPrim {
         } else {
             bg
         };
+        if env.waves_controls() {
+            let grow = cx.state::<SliderState>().grow;
+            let x = track.x() + track.width() * f;
+            super::waves_controls::slider(cx, track, x, grow);
+            return;
+        }
         let state = super::button::control_state(env.disabled, dragging, hovered, false);
         let bg = env.state_color(&Token::SliderBackground, state).unwrap_or(bg);
         cx.list().fill(Shape::Capsule, track, bg);
@@ -442,9 +466,25 @@ impl Primitive for SliderPrim {
         cx.list().fill(Shape::Circle, knob, k);
     }
 
+    fn tick(&self, cx: &mut EventCx<'_>) -> TickResult {
+        let now = cx.now();
+        let st = cx.state::<SliderState>();
+        let dt = (now - st.last.unwrap_or(now - 1.0 / 60.0)).clamp(0.0, 0.1) as f32;
+        st.last = Some(now);
+        let target = if st.dragging { 1.0 } else { 0.0 };
+        let active = approach(&mut st.grow, target, dt);
+        TickResult {
+            repaint: true,
+            active,
+            ..Default::default()
+        }
+    }
+
     fn pointer(&self, cx: &mut EventCx<'_>, event: PointerEvent) -> EventResult {
         let rect = cx.rect();
+        let animate = cx.env().waves_controls() && !cx.env().reduces_motion();
         let st = cx.state::<SliderState>();
+        let was_dragging = st.dragging;
         let mut r = EventResult {
             handled: true,
             repaint: true,
@@ -488,6 +528,14 @@ impl Primitive for SliderPrim {
                 st.hovered = inside;
             }
             PointerEvent::Leave => st.hovered = false,
+        }
+        if st.dragging != was_dragging {
+            if animate {
+                st.last = None;
+                r.animate = true;
+            } else {
+                st.grow = if st.dragging { 1.0 } else { 0.0 };
+            }
         }
         r
     }
@@ -642,6 +690,31 @@ impl StepperPrim {
         (n != v).then_some(n)
     }
 
+    /// The − and + signs, paler at the end of the range, and the separator.
+    fn paint_signs(&self, cx: &mut PaintCx<'_>, env: &crate::env::Environment, b: Rect) {
+        let half = b.width() * 0.5;
+        for (dir, x) in [(-1i8, b.x()), (1, b.x() + half)] {
+            let seg = Rect::new(x, b.y(), half, b.height());
+            let mut fg = env.color(&env.foreground);
+            if self.stepped(dir).is_none() {
+                fg = fg.with_alpha(fg.a * 0.3);
+            }
+            let c = seg.center();
+            cx.list()
+                .fill(Shape::Rectangle, Rect::new(c.x - 5.0, c.y - 0.75, 10.0, 1.5), fg);
+            if dir > 0 {
+                cx.list()
+                    .fill(Shape::Rectangle, Rect::new(c.x - 0.75, c.y - 5.0, 1.5, 10.0), fg);
+            }
+        }
+        let sep = env.color(&Paint::from(Token::Separator));
+        cx.list().fill(
+            Shape::Rectangle,
+            Rect::new(b.x() + half - 0.5, b.y() + 6.0, 1.0, b.height() - 12.0),
+            sep,
+        );
+    }
+
     fn step_action(&self, dir: i8) -> Option<crate::element::Action> {
         let n = self.stepped(dir)?;
         let set = self.value.set.clone();
@@ -675,6 +748,12 @@ impl Primitive for StepperPrim {
         let st = cx.state::<StepperState>();
         let (held, hovered) = (st.held, st.hovered);
         let b = Self::buttons(rect);
+        if env.waves_controls() {
+            super::waves_controls::stepper(cx, b, held, hovered);
+            self.paint_signs(cx, &env, b);
+            cx.paint_children();
+            return;
+        }
         let bg = env.color(&Paint::from(Token::ButtonBackground));
         let bg = if bg.a == 0.0 {
             env.color(&Paint::from(Token::Fill))
@@ -1068,6 +1147,25 @@ impl Primitive for PickerPrim {
         } else {
             bg
         };
+        if env.waves_controls() {
+            if self.style == PickerStyle::Menu {
+                super::waves_controls::menu_button(cx, bar, open || pressed.is_some(), hovered.is_some());
+                let ch = cx.children();
+                for (i, &c) in ch.iter().enumerate() {
+                    let choice = (1..ch.len().saturating_sub(2)).contains(&i);
+                    if !choice || cur == Some(i - 1) {
+                        cx.paint_child(c);
+                    }
+                }
+                return;
+            }
+            super::waves_controls::segmented(cx, bar, w, shown, cur, hovered, pressed);
+            let ch = cx.children();
+            for &c in &ch[..ch.len().saturating_sub(2)] {
+                cx.paint_child(c);
+            }
+            return;
+        }
         if self.style == PickerStyle::Menu {
             let fill = if open || pressed.is_some() {
                 darken(bg, 0.12)

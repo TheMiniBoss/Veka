@@ -458,6 +458,17 @@ impl Element {
         self.wrap(super::EnvModifier::BackdropQuality(quality))
     }
 
+    /// How the controls of this subtree are drawn: Abstract Waves (the default) or the classic look.
+    pub fn control_style(self, style: crate::env::ControlStyle) -> Element {
+        self.wrap(super::EnvModifier::ControlStyle(style))
+    }
+
+    /// The style of the buttons of this subtree, like SwiftUI's `.buttonStyle`: automatic (calm),
+    /// prominent (the screen's main action, colored) or plain (no background).
+    pub fn button_style(self, style: super::ButtonStyle) -> Element {
+        self.wrap(super::EnvModifier::ButtonStyle(style))
+    }
+
     /// Relie cette vue aux autres vues de même `id` : quand l'une disparaît et qu'une autre apparaît
     /// dans la même animation, la nouvelle part de la place et de la taille de l'ancienne (qui est
     /// retirée tout de suite). Comme `matchedGeometryEffect` de SwiftUI, sans espace de noms.

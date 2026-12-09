@@ -150,6 +150,7 @@ view Vue {
             .frame(width: 200)
     }
     .theme(Etats)
+    .controlStyle(.classic)
 }",
     );
     let red = |s: &mut Surface| {

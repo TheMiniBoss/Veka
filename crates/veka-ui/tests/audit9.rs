@@ -153,7 +153,10 @@ fn le_bouton_du_curseur_prend_la_couleur_de_son_etat() {
         .state_color(Token::SliderKnob, ControlState::Pressed, ROUGE, ROUGE);
     let mut s = surface(component(move || {
         let v = State::new(0.5);
-        Slider(v, 0.0..=1.0).frame_width(200).theme(theme.clone())
+        Slider(v, 0.0..=1.0)
+            .frame_width(200)
+            .theme(theme.clone())
+            .control_style(ControlStyle::Classic)
     }));
     assert!(!fills(&mut s).contains(&ROUGE));
     let r = s.rects_of("Slider")[0];

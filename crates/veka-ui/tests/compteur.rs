@@ -78,8 +78,10 @@ fn compteur_donnees() -> impl View {
     b("padding", Params::new().with("all", num(24.0)), vec![pile])
 }
 
+/// These tests check the classic look of the button (its fills, the draw list).
 fn surface(view: Element) -> Surface {
     let mut s = Surface::new(view);
+    s.set_control_style(ControlStyle::Classic);
     s.resize(Size::new(480.0, 320.0), 2.0);
     s.frame();
     s

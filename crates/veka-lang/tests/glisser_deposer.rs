@@ -251,6 +251,7 @@ view Vue {
     }
     .padding(20)
     .theme(Etats)
+    .controlStyle(.classic)
 }
 ",
     );

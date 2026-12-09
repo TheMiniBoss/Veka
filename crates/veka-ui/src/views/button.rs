@@ -12,13 +12,41 @@ pub struct ButtonPrim {
 }
 
 /// État d'un bouton.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct ButtonState {
     pub hovered: bool,
     /// Appuyé et le pointeur est encore dans le bouton.
     pub pressed: bool,
     /// Appui en cours (même si le pointeur est sorti).
     pub tracking: bool,
+    /// Abstract Waves: how far the button is pressed in (0 to 1), eased, and the last tick.
+    press: f32,
+    last: Option<f64>,
+}
+
+/// The style of a button, like SwiftUI's `.buttonStyle` (`.button_style(ButtonStyle::Prominent)`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum ButtonStyle {
+    /// Abstract Waves: a calm capsule of neutral matter. Classic: the accent capsule.
+    #[default]
+    Automatic,
+    /// The main action of a screen (one per screen): colored matter. Classic: the accent capsule.
+    Prominent,
+    /// No background: the label alone, in the accent color.
+    Plain,
+}
+
+impl ButtonStyle {
+    pub const NAMES: [&'static str; 3] = ["automatic", "prominent", "plain"];
+
+    pub fn from_name(name: &str) -> Option<ButtonStyle> {
+        Some(match name {
+            "automatic" => ButtonStyle::Automatic,
+            "prominent" => ButtonStyle::Prominent,
+            "plain" => ButtonStyle::Plain,
+            _ => return None,
+        })
+    }
 }
 
 const PADDING: Insets = Insets::new(8.0, 16.0, 8.0, 16.0);
@@ -37,7 +65,11 @@ impl Primitive for ButtonPrim {
     }
 
     fn update_env(&self, env: &mut Environment) -> bool {
-        env.foreground = veka_colora::Token::ButtonText.into();
+        env.foreground = match (env.button_style, env.waves_controls()) {
+            (ButtonStyle::Plain, _) => env.accent.clone(),
+            (ButtonStyle::Automatic, true) => veka_colora::Token::Foreground.into(),
+            _ => veka_colora::Token::ButtonText.into(),
+        };
         if env.font_weight.is_none() {
             env.font_weight = Some(veka_text::Weight::SemiBold);
         }
@@ -68,7 +100,21 @@ impl Primitive for ButtonPrim {
     fn paint(&self, cx: &mut PaintCx<'_>, rect: Rect) {
         let st = *cx.state::<ButtonState>();
         let env = cx.env();
+        if env.button_style == ButtonStyle::Plain {
+            cx.paint_children();
+            return;
+        }
         let state = control_state(env.disabled, st.pressed, st.hovered, false);
+        if env.waves_controls() {
+            let themed = match &env.accent {
+                veka_colora::Paint::Token(t, _) => env.state_color(t, state),
+                _ => None,
+            };
+            let style = env.button_style;
+            super::waves_controls::button(cx, rect, style, st.press, st.hovered, themed);
+            cx.paint_children();
+            return;
+        }
         // A theme may give the accent's token a color per state (`ButtonAccent.Hovered`…).
         let themed = match &env.accent {
             veka_colora::Paint::Token(t, _) => env.state_color(t, state),
@@ -95,7 +141,28 @@ impl Primitive for ButtonPrim {
         Some(Shape::Capsule)
     }
 
+    fn tick(&self, cx: &mut EventCx<'_>) -> crate::primitive::TickResult {
+        let now = cx.now();
+        let st = cx.state::<ButtonState>();
+        let dt = (now - st.last.unwrap_or(now - 1.0 / 60.0)).clamp(0.0, 0.1) as f32;
+        st.last = Some(now);
+        let target = if st.pressed { 1.0 } else { 0.0 };
+        // A quick spring in, a softer one out.
+        let speed = if target > st.press { 22.0 } else { 10.0 };
+        st.press += (target - st.press) * (1.0 - (-speed * dt).exp());
+        let active = (target - st.press).abs() > 0.002;
+        if !active {
+            st.press = target;
+        }
+        crate::primitive::TickResult {
+            repaint: true,
+            active,
+            ..Default::default()
+        }
+    }
+
     fn pointer(&self, cx: &mut EventCx<'_>, event: PointerEvent) -> EventResult {
+        let waves = cx.env().waves_controls() && !cx.env().reduces_motion();
         let before = *cx.state::<ButtonState>();
         let st = cx.state::<ButtonState>();
         let mut action = None;
@@ -123,11 +190,17 @@ impl Primitive for ButtonPrim {
             }
         }
         let after = *st;
+        let pressed_changed = before.pressed != after.pressed;
+        if pressed_changed && waves {
+            st.last = None;
+        } else if !waves {
+            st.press = if st.pressed { 1.0 } else { 0.0 };
+        }
         EventResult {
             handled: true,
-            repaint: before != after,
+            repaint: before != *st,
             action,
-            animate: false,
+            animate: pressed_changed && waves,
             reveal: false,
             ..Default::default()
         }

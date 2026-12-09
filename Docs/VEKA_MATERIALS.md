@@ -107,6 +107,36 @@ Veka's defaults and **V6.0** loads the prototype's values and palette.
   `.material()` inside a member of a group, such as a slider's track and thumb inside a panel, stays a
   surface of its own drawn over the group.
 
+### Controls
+
+Veka's controls are made of Abstract Waves by default (`ControlStyle::AbstractWaves`); the previous look
+stays available, unchanged, with `ControlStyle::Classic`:
+
+```rust
+App::new().control_style(ControlStyle::Classic);          // the whole app
+form.control_style(ControlStyle::Classic);                 // a part of it
+Button("Save", save).button_style(ButtonStyle::Prominent); // the main action of a screen
+```
+
+```swift
+// .vk
+Form().controlStyle(.classic)
+Button("Save") { save() }.buttonStyle(.prominent)
+```
+
+| Control | At rest | While touched |
+| --- | --- | --- |
+| `Button` | A capsule of neutral matter (`.prominent`: over the spectrum's gradient, white label; `.plain`: no background) | Swells with a spring; the press dents the matter and sends a pulse |
+| `Toggle` | Flat track, the spectrum's gradient when on; white knob | The knob turns into matter and stretches |
+| `Slider` | Flat rail, filled with the spectrum's gradient; white knob | The knob becomes a magnifying lens of matter and swells |
+| `Stepper` | Flat capsule | The held half turns into colored matter |
+| `Picker` (segmented) | Flat capsule, the selection under its label | The selection turns into matter while it slides, stretched toward the chosen segment |
+| `Picker` (menu) | A capsule of matter | More relief |
+
+The matter of controls is calm (`speed` 0: no permanent loop, `intensity` 0.4 to 0.8), and the spectrum is
+Veka's, or the app's tint when it set one (`.tint`). Only buttons are matter at rest, so a form stays within
+the guidelines' few surfaces at once.
+
 ### Accessibility and quality
 
 - Reduced motion: the field is frozen, presses neither dent it nor send pulses; the focus color still

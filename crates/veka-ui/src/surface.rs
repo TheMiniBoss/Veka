@@ -336,6 +336,17 @@ impl Surface {
         }
     }
 
+    /// How the controls of the window are drawn (Abstract Waves by default, or classic).
+    pub fn set_control_style(&mut self, style: crate::env::ControlStyle) {
+        if self.env.control_style != style {
+            self.env = Rc::new(Environment {
+                control_style: style,
+                ..(*self.env).clone()
+            });
+            self.needs_layout = true;
+        }
+    }
+
     pub fn window_info(&self) -> WindowInfo {
         self.env.window
     }
