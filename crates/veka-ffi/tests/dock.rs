@@ -128,6 +128,7 @@ view Groups {
         }
         .frame(height: 300)
         Text("[\(layout)]")
+        Spacer()
     }
 }
 view NotAPanel {
@@ -528,6 +529,19 @@ fn dock_plugin() {
         "{}",
         layout(&g)
     );
+    // Its first tab out and back before the other: the group, now named after Beta, still takes it where
+    // the pointer is (its bar did not move, the rectangles told for Gamma's group must not be used).
+    drag_tab(&mut g, "Gamma", Point::new(450.0, 240.0), false);
+    let before_beta = {
+        let b = rect_of(&g, "Beta");
+        Point::new(b.x() + 2.0, b.center().y)
+    };
+    drag_tab(&mut g, "Gamma", before_beta, false);
+    assert!(
+        layout(&g).contains("\noverlay c* b 20 40 260 180\n"),
+        "{}",
+        layout(&g)
+    );
     let bar_end = {
         let b = rect_of(&g, "Beta");
         Point::new(b.max_x() + 40.0, b.center().y)
@@ -538,6 +552,34 @@ fn dock_plugin() {
     };
     drag_from(&mut g, bar_end, after_delta);
     assert_eq!(layout(&g), "veka-dock 1\ntabs a d c* b\n");
+
+    // A group joined at its first tab takes the name of the new one, at the same place: its bar is still
+    // found, a tab dropped before its first one goes first.
+    let mut h = surface(&program, "Groups");
+    let beta_bar = {
+        let b = rect_of(&h, "Beta");
+        Point::new(b.max_x() + 60.0, b.center().y)
+    };
+    let before_gamma = {
+        let c = rect_of(&h, "Gamma");
+        Point::new(c.x() + 2.0, c.center().y)
+    };
+    drag_from(&mut h, beta_bar, before_gamma);
+    assert!(
+        layout(&h).contains("\noverlay b* c 320 40 260 180\n"),
+        "{}",
+        layout(&h)
+    );
+    let before_beta = {
+        let b = rect_of(&h, "Beta");
+        Point::new(b.x() + 2.0, b.center().y)
+    };
+    drag_tab(&mut h, "Delta", before_beta, false);
+    assert!(
+        layout(&h).contains("\noverlay d* b c 320 40 260 180\n"),
+        "{}",
+        layout(&h)
+    );
 
     // The editor example in `.vk` (`examples/dock_editor.vk`): it reads and saves its layout in the
     // current folder, a temporary one here.

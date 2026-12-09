@@ -1054,7 +1054,15 @@ impl Builder<'_> {
             (api.allows_hit_testing)(e, false)
         });
         let panel = zstack(vec![panel, edge]).wrap(|e| unsafe { (api.offset)(e, dx, dy) });
-        positioned(panel, [x, y, w, h])
+        // Its identity is its name (its first panel): a group that takes another name at the same place is
+        // a new view, so its bar and tabs tell their rectangles under the new name.
+        let identity = {
+            use std::hash::{Hash, Hasher};
+            let mut h = std::collections::hash_map::DefaultHasher::new();
+            key.hash(&mut h);
+            h.finish() as i64
+        };
+        positioned(panel, [x, y, w, h]).wrap(|e| unsafe { (api.id)(e, identity) })
     }
 
     /// Where a dragged tab would float inside the space: an outline there, nothing otherwise (always in

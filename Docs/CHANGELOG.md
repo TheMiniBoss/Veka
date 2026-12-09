@@ -12,6 +12,8 @@ Le plus récent en premier.
   one-panel lines still read. `DockLayout::join`, `move_group`, `activate_in_group`, `group_of`.
 - Floating groups are kept inside the space (a layout made for a larger space, a smaller window).
 - Fix: the rectangles of zones and tabs that are gone are forgotten, so a drop is not placed with stale ones.
+- Fix: a floating group renamed at the same place (a tab joined before its first one) still finds its bar, so a
+  tab dropped there goes where the pointer is, not last.
 
 ## 0.16.0: Tabs in another order by dragging (docking, PR G)
 - `veka/dock`: a tab dropped on a tab bar goes between the tabs where the pointer is, with a blue mark during
