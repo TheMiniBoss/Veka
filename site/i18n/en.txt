@@ -17,6 +17,7 @@ ui.search.one = 1 result
 ui.search.many = {count} results shown
 ui.search.results = Search results
 ui.theme = Switch theme
+ui.theme.dark = Dark mode
 ui.menu = Menu
 ui.copy = Copy
 footer.tagline = Native user interfaces in Rust for Windows and macOS.

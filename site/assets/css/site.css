@@ -289,6 +289,23 @@ tr:last-child td { border-bottom: 0; }
 .rel .links { display: flex; gap: 16px; font-size: 0.9rem; }
 .rel .links a { color: var(--accent); }
 
+/* ---------- Veka-rendered web controls ---------- */
+[data-veka-control] { position: relative; }
+.veka-control-canvas {
+  position: absolute; inset: -5px; width: calc(100% + 10px); height: calc(100% + 10px);
+  display: block; visibility: hidden; pointer-events: none; z-index: -1;
+}
+@media (forced-colors: none) {
+  [data-veka-live] { isolation: isolate; }
+  [data-veka-live] .veka-control-canvas { visibility: visible; }
+  .btn[data-veka-live], .icon-btn[data-veka-live] {
+    background: transparent; border-color: transparent; box-shadow: none;
+    backdrop-filter: none; -webkit-backdrop-filter: none; transform: none;
+  }
+  [data-theme="dark"] .btn.primary[data-veka-live] .veka-control-canvas { filter: brightness(1.16); }
+  [data-veka-live][data-theme-toggle] svg { visibility: hidden; }
+}
+
 /* ---------- Abstract Waves catalogue ---------- */
 .waves-gallery {
   display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));

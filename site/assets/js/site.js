@@ -7,12 +7,16 @@
   const root = script.dataset.root || "";
 
   // Theme.
-  $$("[data-theme-toggle]").forEach((b) => b.addEventListener("click", () => {
-    const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
-    document.documentElement.dataset.theme = next;
-    try { localStorage.setItem("veka-theme", next); } catch {}
-    document.dispatchEvent(new CustomEvent("veka-theme"));
-  }));
+  $$("[data-theme-toggle]").forEach((button) => {
+    button.setAttribute("aria-pressed", String(document.documentElement.dataset.theme === "dark"));
+    button.addEventListener("click", () => {
+      const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
+      document.documentElement.dataset.theme = next;
+      button.setAttribute("aria-pressed", String(next === "dark"));
+      try { localStorage.setItem("veka-theme", next); } catch {}
+      document.dispatchEvent(new CustomEvent("veka-theme"));
+    });
+  });
 
   // Language: remember the choice.
   $$("[data-lang]").forEach((a) => a.addEventListener("click", () => {

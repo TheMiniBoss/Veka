@@ -2,7 +2,8 @@
 
 Le plus récent en premier.
 
-## Website: search, reading, and form guidelines
+## Website: Abstract Waves controls, search, and reading
+- The website now paints the home-page action buttons and the theme switch with live Veka controls on WebGPU.
 - Added search filters, links to matching headings, keyboard navigation, and a retry action.
 - Added a compact table of contents for narrow screens and guidelines for validating forms and showing feedback.
 - Added a catalogue of Abstract Waves controls with light and dark captures from the Veka renderer.

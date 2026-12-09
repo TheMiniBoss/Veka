@@ -8,12 +8,12 @@
 //! Links between pages are written `@/docs/start/install.md` and checked at build time: a broken link fails the
 //! build. Every URL in the output is relative, so the result works under any base path (and from `file://`).
 //!
-//! `cargo xtask site [--out DIR]` builds; `cargo xtask site --serve [PORT]` builds and serves on localhost.
+//! `cargo xtask site` builds the site; `--web-controls` includes the WebAssembly controls.
 
 use std::collections::{BTreeMap, HashMap};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::ExitCode;
+use std::process::{Command, ExitCode};
 
 mod highlight;
 mod markdown;
@@ -703,7 +703,7 @@ fn write(path: &Path, content: &str) -> Result<(), String> {
     fs::write(path, content).map_err(|e| format!("{}: {e}", path.display()))
 }
 
-fn render_page(site: &Site, lang: &Language, page: &Page) -> Result<String, String> {
+fn render_page(site: &Site, lang: &Language, page: &Page, web_controls: bool) -> Result<String, String> {
     let layout = page.meta("layout").unwrap_or_else(|| {
         if page.reference.starts_with("docs/") || (page.section() == "design" && !page.is_index()) {
             "doc"
@@ -722,6 +722,14 @@ fn render_page(site: &Site, lang: &Language, page: &Page) -> Result<String, Stri
     let mut vars: HashMap<&'static str, String> = HashMap::new();
     vars.insert("lang", lang.code.clone());
     vars.insert("root", root_prefix.clone());
+    vars.insert(
+        "web_controls_script",
+        if web_controls {
+            format!("<script type=\"module\" src=\"{root_prefix}assets/js/controls.js\"></script>")
+        } else {
+            String::new()
+        },
+    );
     vars.insert("title", esc(page.title()));
     vars.insert("summary", esc(page.summary()));
     vars.insert("content", page.html.clone());
@@ -832,7 +840,7 @@ fn render_page(site: &Site, lang: &Language, page: &Page) -> Result<String, Stri
     .fill(&read_template(&site.root, "base.html")?, "base.html")
 }
 
-fn build(root: &Path, out: &Path) -> Result<(), String> {
+fn build(root: &Path, out: &Path, web_controls: bool) -> Result<(), String> {
     let site = load(root)?;
     if out.exists() {
         fs::remove_dir_all(out).map_err(|e| format!("{}: {e}", out.display()))?;
@@ -840,12 +848,18 @@ fn build(root: &Path, out: &Path) -> Result<(), String> {
     let mut count = 0;
     for lang in &site.languages {
         for page in &lang.pages {
-            write(&out.join(&page.out), &render_page(&site, lang, page)?)?;
+            write(
+                &out.join(&page.out),
+                &render_page(&site, lang, page, web_controls)?,
+            )?;
             count += 1;
         }
         write(&out.join(&lang.code).join("search.json"), &search_index(lang))?;
     }
     copy_dir(&root.join("site/assets"), &out.join("assets"))?;
+    if web_controls {
+        build_web_controls(root, out)?;
+    }
     write(&out.join(".nojekyll"), "")?;
 
     // Root: sends the visitor to the language of the browser (JS), or to the default language.
@@ -888,6 +902,7 @@ fn build(root: &Path, out: &Path) -> Result<(), String> {
             ]),
             ..not_found
         },
+        web_controls,
     )?;
     // Every relative URL of the page is made absolute by a <base> tag.
     write(
@@ -954,6 +969,7 @@ fn serve(out: &Path, port: u16) -> Result<(), String> {
             Some("html") => "text/html; charset=utf-8",
             Some("css") => "text/css",
             Some("js") => "text/javascript",
+            Some("wasm") => "application/wasm",
             Some("json") => "application/json",
             Some("svg") => "image/svg+xml",
             Some("png") => "image/png",
@@ -971,11 +987,53 @@ fn serve(out: &Path, port: u16) -> Result<(), String> {
     Ok(())
 }
 
-/// `cargo xtask site [--out DIR] [--serve [PORT]]`
+fn build_web_controls(root: &Path, out: &Path) -> Result<(), String> {
+    let target = root.join("target");
+    let status = super::cargo()
+        .current_dir(root)
+        .args([
+            "build",
+            "--locked",
+            "--profile",
+            "web-controls",
+            "--target",
+            "wasm32-unknown-unknown",
+            "-p",
+            "veka-site-controls",
+        ])
+        .arg("--target-dir")
+        .arg(&target)
+        .status()
+        .map_err(|e| format!("building the web controls: {e}"))?;
+    if !status.success() {
+        return Err("WebAssembly build of the controls failed".into());
+    }
+    let status = Command::new("wasm-bindgen")
+        .args([
+            "--target",
+            "web",
+            "--no-typescript",
+            "--remove-name-section",
+            "--out-name",
+            "veka_controls",
+            "--out-dir",
+        ])
+        .arg(out.join("assets/js/veka-controls"))
+        .arg(target.join("wasm32-unknown-unknown/web-controls/veka_site_controls.wasm"))
+        .status()
+        .map_err(|e| format!("wasm-bindgen (see site/README.md): {e}"))?;
+    if !status.success() {
+        return Err("wasm-bindgen failed to generate the web controls".into());
+    }
+    Ok(())
+}
+
+/// `cargo xtask site [--out DIR] [--web-controls] [--serve [PORT]]`
 pub fn site(args: &[String]) -> ExitCode {
     let root = super::root();
     let mut out = root.join("target/site");
     let mut serve_port = None;
+    let mut web_controls = false;
     let mut iter = args.iter().peekable();
     while let Some(arg) = iter.next() {
         match arg.as_str() {
@@ -986,6 +1044,7 @@ pub fn site(args: &[String]) -> ExitCode {
                     return ExitCode::FAILURE;
                 }
             },
+            "--web-controls" => web_controls = true,
             "--serve" => {
                 serve_port = Some(
                     iter.next_if(|p| p.parse::<u16>().is_ok())
@@ -994,12 +1053,14 @@ pub fn site(args: &[String]) -> ExitCode {
                 );
             }
             other => {
-                eprintln!("unknown option `{other}` (usage: cargo xtask site [--out DIR] [--serve [PORT]])");
+                eprintln!(
+                    "unknown option `{other}` (usage: cargo xtask site [--out DIR] [--web-controls] [--serve [PORT]])"
+                );
                 return ExitCode::FAILURE;
             }
         }
     }
-    if let Err(error) = build(&root, &out) {
+    if let Err(error) = build(&root, &out, web_controls) {
         eprintln!("✗ {error}");
         return ExitCode::FAILURE;
     }

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/*", "xtask", "examples/plugin-rust", "plugins/dock"]
+members = ["crates/*", "xtask", "examples/plugin-rust", "plugins/dock", "site/web-controls"]
 default-members = ["crates/*"]
 
 [workspace.package]
@@ -152,3 +152,10 @@ opt-level = 1
 # chaînes mal alignée que le linker d'Xcode 27 refuse (« mis-aligned LINKEDIT string pool »). On la garde intacte.
 [profile.release.package.veka-ffi]
 strip = "none"
+
+# Limit the download size of the website's WebAssembly module.
+[profile.web-controls]
+inherits = "release"
+opt-level = "z"
+lto = "thin"
+codegen-units = 1
