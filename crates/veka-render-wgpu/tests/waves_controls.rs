@@ -184,4 +184,10 @@ fn the_controls_render_in_both_looks() {
         s.frame_at(veka::foundation::Instant::from_nanos(i * 16_000_000));
     }
     render(&gpu, &mut s, "waves-dark-held");
+    // A segment pressed (« Capsule »), light: it turns into matter before the selection comes.
+    let mut s = surface(ControlStyle::AbstractWaves, ColorScheme::Light);
+    let picker = s.rects_of("Picker")[0];
+    press(&mut s, Point::new(picker.max_x() - 30.0, picker.center().y));
+    assert_eq!(materials(s.frame()), 4, "the pressed segment is matter");
+    render(&gpu, &mut s, "waves-light-segment");
 }

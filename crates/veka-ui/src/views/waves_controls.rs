@@ -113,14 +113,19 @@ pub(crate) fn button(
         }
         _ => w.chroma(Chroma::Monochrome),
     };
-    w.intensity += if hovered { 0.12 } else { 0.0 } + 0.2 * press;
+    w.intensity += if hovered { 0.12 } else { 0.0 } + 0.35 * press;
     // The pressed button swells, as a drop being pushed.
-    let r = grown(rect, 2.5 * press);
+    let r = grown(rect, 4.0 * press);
     // Under the matter, a base that makes it a button on any background: a light neutral tone, or for
     // the main action the spectrum (its label is white), which the matter bends and lights.
     let base = match (style, themed) {
         (super::ButtonStyle::Prominent, Some(c)) => Paint::Solid(c),
-        (super::ButtonStyle::Prominent, None) => spectrum_fill(&env, 0.92),
+        (super::ButtonStyle::Prominent, None) => {
+            // The deeper half of the spectrum, a little darker: a white label stays readable.
+            let [a, b, _] = control_matter(&env).resolve_spectrum(&env);
+            let deep = |c: Color| c.mix(Color::Black, 0.12);
+            env.resolve(&Paint::from(veka_colora::LinearGradient::new([deep(a), deep(b)])))
+        }
         _ => Paint::Solid(track_fill(&env)),
     };
     cx.list().fill(Shape::Capsule, r, base);
@@ -201,12 +206,15 @@ pub(crate) fn segmented(
     let env = cx.env().clone();
     cx.list().fill(Shape::Capsule, bar, track_fill(&env));
     let fg = env.color(&env.foreground);
-    for i in [hovered, pressed].into_iter().flatten() {
-        if Some(i) != target {
-            let cell = Rect::new(bar.x() + w * i as f32, bar.y(), w, bar.height()).inset(Insets::all(2.0));
-            let a = if pressed == Some(i) { 0.10 } else { 0.05 };
-            cx.list().fill(Shape::Capsule, cell, fg.with_alpha(fg.a * a));
-        }
+    if let Some(i) = hovered.filter(|&i| Some(i) != target && Some(i) != pressed) {
+        let cell = Rect::new(bar.x() + w * i as f32, bar.y(), w, bar.height()).inset(Insets::all(2.0));
+        cx.list().fill(Shape::Capsule, cell, fg.with_alpha(fg.a * 0.05));
+    }
+    // A segment being pressed turns into matter under the pointer, before the selection comes to it.
+    if let Some(i) = pressed.filter(|&i| Some(i) != target) {
+        let cell = Rect::new(bar.x() + w * i as f32, bar.y(), w, bar.height()).inset(Insets::all(2.0));
+        let lens = knob_matter(&env).magnification(0.4).intensity(0.6);
+        paint_matter(cx, Shape::Capsule, grown(cell, 1.0), &lens);
     }
     let Some(s) = shown else {
         return;
@@ -234,7 +242,12 @@ pub(crate) fn segmented(
 /// The button of a picker in menu style, in Abstract Waves: a capsule of matter, like a button.
 pub(crate) fn menu_button(cx: &mut PaintCx<'_>, bar: Rect, active: bool, hovered: bool) {
     let env = cx.env().clone();
-    let mut w = control_matter(&env).chroma(Chroma::Monochrome).intensity(0.5);
+    // Less light than a button: on a light window, the rim and the reflection of a small capsule read as
+    // a halo around its label.
+    let mut w = control_matter(&env)
+        .chroma(Chroma::Monochrome)
+        .intensity(0.5)
+        .highlight(0.45);
     w.intensity += if active {
         0.2
     } else if hovered {
