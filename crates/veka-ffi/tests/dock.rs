@@ -92,6 +92,18 @@ const APP_VK: &str = r#"view App {
         Text("[\(layout)]")
     }
 }
+view Floating {
+    @State var layout = "veka-dock 1\ntabs a* b c\n"
+    VStack(spacing: 0) {
+        dock.Space(layout: $layout) {
+            dock.Panel(id: "a", title: "Alpha") { Text("alpha body") }
+            dock.Panel(id: "b", title: "Beta") { Text("beta body") }
+            dock.Panel(id: "c", title: "Gamma") { Text("gamma body") }
+        }
+        .frame(height: 300)
+        Text("[\(layout)]")
+    }
+}
 view NotAPanel {
     @State var layout = ""
     dock.Space(layout: $layout) {
@@ -365,6 +377,70 @@ fn dock_plugin() {
         "{}",
         layout(&s)
     );
+
+    // Panels floating inside the space: a tab dropped away from the sides and the middle of a zone.
+    let mut f = surface(&program, "Floating");
+    drag_tab(&mut f, "Beta", Point::new(150.0, 90.0), false);
+    let l = layout(&f);
+    assert!(l.contains("\noverlay b "), "{l}");
+    assert!(f.texts().contains(&"beta body".to_string()), "{:?}", f.texts());
+    let frame = |l: &str, id: &str| -> Vec<f32> {
+        l.lines()
+            .find_map(|x| x.strip_prefix(&format!("overlay {id} ")))
+            .unwrap_or_else(|| panic!("{id} not inside: {l}"))
+            .split(' ')
+            .map(|n| n.parse().unwrap())
+            .collect()
+    };
+    let before = frame(&l, "b");
+    // Its bar moves it.
+    let to = rect_of(&f, "Beta").center() + Vector::new(60.0, 40.0);
+    // (Away from the sides and the middle of the zone under it.)
+    drag_tab(&mut f, "Beta", to, false);
+    let after = frame(&layout(&f), "b");
+    assert_eq!(
+        (after[0] - before[0], after[1] - before[1]),
+        (60.0, 40.0),
+        "{}",
+        layout(&f)
+    );
+    // Its corner resizes it.
+    let grip = rect_of(&f, "◢").center();
+    drag_tab(&mut f, "◢", grip + Vector::new(30.0, 20.0), false);
+    let sized = frame(&layout(&f), "b");
+    assert_eq!(
+        (sized[2] - after[2], sized[3] - after[3]),
+        (30.0, 20.0),
+        "{}",
+        layout(&f)
+    );
+    // Its bar dropped on the right side of a zone: docked there.
+    drag_tab(&mut f, "Beta", Point::new(592.0, 150.0), false);
+    let l = layout(&f);
+    assert!(!l.contains("overlay"), "{l}");
+    assert!(l.contains("split horizontal") && l.contains("tabs b*"), "{l}");
+    // A double click on its bar docks it back in the first zone.
+    let gamma_from = rect_of(&f, "Gamma").center();
+    drag_tab(&mut f, "Gamma", Point::new(gamma_from.x + 40.0, 230.0), false);
+    assert!(layout(&f).contains("\noverlay c "), "{}", layout(&f));
+    let bar = rect_of(&f, "Gamma").center();
+    click_at(&mut f, bar);
+    click_at(&mut f, bar);
+    assert!(!layout(&f).contains("overlay"), "{}", layout(&f));
+    assert!(layout(&f).contains("tabs a c*"), "{}", layout(&f));
+    // ⧉ puts it in its own window, where it is.
+    let gamma_from = rect_of(&f, "Gamma").center();
+    drag_tab(&mut f, "Gamma", Point::new(gamma_from.x + 40.0, 230.0), false);
+    let inside = frame(&layout(&f), "c");
+    let pop = rect_of(&f, "⧉").center();
+    click_at(&mut f, pop);
+    let l = layout(&f);
+    assert!(!l.contains("overlay"), "{l}");
+    assert!(
+        l.contains(&format!("\nfloat c {} {} ", inside[0], inside[1])),
+        "{l}"
+    );
+    assert_eq!(f.floating_windows().len(), 1);
 
     // The editor example in `.vk` (`examples/dock_editor.vk`): it reads and saves its layout in the
     // current folder, a temporary one here.
