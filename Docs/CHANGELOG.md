@@ -8,7 +8,7 @@ Le plus récent en premier.
   light or colored background, with Veka's spectrum or an app tint, enabled or disabled, with a list of what
   to check on each. Previous / Next go through them in order.
 
-## 0.19.0: Controls made of Abstract Waves (components, set 1)
+## 0.20.0: Controls made of Abstract Waves (components, set 1)
 - Controls are drawn with **Abstract Waves** by default, Veka's own look. The look they had before stays
   available, unchanged, as a backup: `ControlStyle::Classic`, for a whole app (`App::control_style`,
   `Surface::set_control_style`) or a part of it (`.control_style(…)`, `.controlStyle(.classic)` in `.vk`).
@@ -24,6 +24,16 @@ Le plus récent en premier.
 - The matter of controls is calm (its field does not flow at rest) and follows « Reduce motion » and
   « Reduce transparency » (flat tones). Themes that color controls by state keep working in the classic look.
 - Tests: `veka-render-wgpu/tests/waves_controls.rs` (both looks, light and dark, a held knob).
+
+## 0.19.0: One-window docking and panels brought forward (docking)
+- `veka/dock`: `dock.Space(allowNativeWindows: false)` keeps every panel inside the space, for a host with one
+  window (an SFML editor): a double click on a tab floats it inside the space, floating groups have no window
+  button, and the `float` lines of a saved layout show as panels floating inside the space.
+- `dock.activate(layout, id)`: the panel in front (shown again when closed, its tab chosen, its group over the
+  others), for commands like "Show Console".
+- `dock.Space(focused: $focus)`: the space writes the id of the panel the person last clicked in.
+- C: `veka_plugin_call_text(name, args, count)` calls a function of a loaded plugin (`"dock.activate"`) and
+  gives its result as text.
 
 ## 0.18.0: Resized table columns can be kept
 - `Table::on_column_resize(f)` and `.on_table_column_resize(f)`: when the person has resized a column (at the
