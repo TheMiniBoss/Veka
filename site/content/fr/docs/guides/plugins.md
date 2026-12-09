@@ -63,3 +63,5 @@ En Rust et en C, les exemples chargent directement le dossier construit par CMak
 > Un plugin exécute du code natif avec les droits de votre application. Installez des plugins dont vous connaissez la provenance.
 
 Pour créer vos propres fonctions et vues, consultez la [documentation des plugins du dépôt](https://github.com/TheMiniBoss/Veka/blob/main/Docs/PLUGINS.md). Pour intégrer un plugin dans un moteur, reprenez le [guide du mode hôte](@/docs/concepts/host-mode.md).
+
+Pour retrouver les signatures, les commandes et les outils, consultez la [Référence](@/docs/reference/_index.md).
