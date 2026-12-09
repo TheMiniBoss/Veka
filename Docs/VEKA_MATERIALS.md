@@ -137,6 +137,14 @@ The matter of controls is calm (`speed` 0: no permanent loop, `intensity` 0.4 to
 Veka's, or the app's tint when it set one (`.tint`). Only buttons are matter at rest, so a form stays within
 the guidelines' few surfaces at once.
 
+### Morph
+
+A control and what it presents share one surface of matter (Apple's morph, with Abstract Waves): a
+`Picker` in menu style or a `Menu` grows into its menu, a context menu grows out of the point of the click,
+a `.popover` out of its view. The surface follows a spring (response 0.4 s, damping 0.82); the rows come
+once it is mostly there. Closed, the menu takes no more clicks and its matter shrinks back into the control.
+With « Reduce motion », menus and popovers only fade.
+
 ### Accessibility and quality
 
 - Reduced motion: the field is frozen, presses neither dent it nor send pulses; the focus color still

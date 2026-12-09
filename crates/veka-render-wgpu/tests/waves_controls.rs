@@ -316,3 +316,43 @@ fn the_classic_menu_opens_under_its_button() {
     assert!(menu.y() >= picker.max_y(), "{menu:?} {picker:?}");
     assert!(matter_rects(s.draw_list()).is_empty());
 }
+
+#[test]
+fn a_popover_grows_out_of_its_view() {
+    let shown = std::rc::Rc::new(std::cell::Cell::new(None::<State<bool>>));
+    let keep = shown.clone();
+    let mut s = Surface::new(component(move || {
+        let open = State::new(false);
+        keep.set(Some(open));
+        VStack![
+            Button("Info", || {}).popover(open, Text("A popover of matter").padding(8)),
+            Spacer(),
+        ]
+        .padding(40)
+    }));
+    s.set_system_appearance(ColorScheme::Dark, None);
+    s.resize(Size::new(W as f32, H as f32), 1.0);
+    at(&mut s, 1);
+    let button = s.rects_of("Button")[0];
+    shown.take().unwrap().set(true);
+    at(&mut s, 2);
+    let early = at(&mut s, 4);
+    let layer = s.rects_of("Popover")[0];
+    assert!(layer.width() > 0.0);
+    let mid = matter_rects(&early)
+        .into_iter()
+        .find(|r| r.width() > button.width() + 2.0 && r.width() < layer.width() - 2.0);
+    assert!(mid.is_some(), "{:?} {button:?} {layer:?}", matter_rects(&early));
+    let mut list = early;
+    for f in 5..80 {
+        list = at(&mut s, f);
+    }
+    assert!(
+        matter_rects(&list)
+            .iter()
+            .any(|r| (r.width() - (layer.width() - 24.0)).abs() < 1.0
+                || (r.width() - layer.width()).abs() < 1.0),
+        "{:?} {layer:?}",
+        matter_rects(&list)
+    );
+}

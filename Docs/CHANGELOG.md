@@ -2,6 +2,20 @@
 
 Le plus récent en premier.
 
+## 0.21.0: The morph of Abstract Waves: menus and popovers grow out of their control (components, set 2)
+- A control and what it presents share **one surface of matter**: when a menu opens, the surface leaves the
+  button with its exact capsule and grows with a spring (`.snappy`, a slight bounce) into the menu's rounded
+  rectangle; the rows come once it is mostly there. When it closes, the menu is gone at once (it takes no more
+  clicks) and its matter shrinks back into the button, which comes back.
+- Morphing: `Picker` in menu style and `Menu` (the menu now opens over its button, as on macOS), context menus
+  (a drop of matter at the point of the click), `.popover` (out of its view).
+- Menus, popovers and tooltips are made of matter over a veil of the menu's color, so their text reads on any
+  window. With « Reduce motion », they fade in and out in place.
+- The classic look (`ControlStyle::Classic`) keeps its menus under their button, without morph.
+- `LayoutCx::request_tick`: a primitive starts an animation from a change seen at layout.
+- Tests: the menu button's morph (open at once, the surface between the button and the menu, back into the
+  button), a popover growing out of its view, the classic menu under its button.
+
 ## 0.20.0: Controls made of Abstract Waves (components, set 1)
 - Controls are drawn with **Abstract Waves** by default, Veka's own look. The look they had before stays
   available, unchanged, as a backup: `ControlStyle::Classic`, for a whole app (`App::control_style`,
