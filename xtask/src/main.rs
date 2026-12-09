@@ -6,7 +6,7 @@
 //!   puis la table `VekaApi` des plugins (`api.rs`).
 //! - `header --check` : échoue si un en-tête n'est pas à jour (CI).
 //! - `bundle [--universal]` (macOS) : `target/package/VekaEditor.app`, l'éditeur en app.
-//! - `site [--out DIR] [--serve [PORT]]` : builds the website (`site/`) into `target/site`.
+//! - `site [--out DIR] [--web-controls] [--serve [PORT]]` : builds the website (`site/`) into `target/site`.
 //! - `package [--universal]` : l'installateur de la plateforme (`VekaSetup-….exe` ou `Veka-….dmg`).
 
 use std::path::PathBuf;
@@ -64,7 +64,7 @@ fn main() -> ExitCode {
         _ => {
             eprintln!(
                 "usage : cargo xtask check-core | header [--check] | bundle | package [--universal] \
-                 | bump minor|patch|major | version | site [--serve]"
+                 | bump minor|patch|major | version | site [--web-controls] [--serve]"
             );
             ExitCode::FAILURE
         }

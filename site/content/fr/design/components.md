@@ -50,3 +50,5 @@ Les **feuilles** (sheets) bloquent la fenêtre pour une tâche courte qui demand
 - **Désactivé** : `.disabled(true)` rend un sous-arbre inerte et plus clair. Expliquez pourquoi dans un texte ou une infobulle plutôt que de laisser l'utilisateur deviner.
 - **Focus** : les champs de texte prennent le focus clavier, `.focusable()` le donne à une autre vue, et `@FocusState` permet de le placer (par exemple dans le premier champ d'un formulaire).
 - **Infobulles** : donnez un `tooltip` aux boutons qui n'ont qu'une icône.
+
+Pour organiser les champs, les erreurs et la confirmation, consultez [Formulaires et retours](@/design/forms-and-feedback.md).

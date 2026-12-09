@@ -1,4 +1,4 @@
-/* Veka website: theme, menu, tabs, copy buttons, search, table of contents, downloads, hero waves. */
+/* Veka website: theme, menu, tabs, copy buttons, table of contents, hero waves. */
 (() => {
   "use strict";
   const $ = (s, r = document) => r.querySelector(s);
@@ -7,12 +7,16 @@
   const root = script.dataset.root || "";
 
   // Theme.
-  $$("[data-theme-toggle]").forEach((b) => b.addEventListener("click", () => {
-    const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
-    document.documentElement.dataset.theme = next;
-    try { localStorage.setItem("veka-theme", next); } catch {}
-    document.dispatchEvent(new CustomEvent("veka-theme"));
-  }));
+  $$("[data-theme-toggle]").forEach((button) => {
+    button.setAttribute("aria-pressed", String(document.documentElement.dataset.theme === "dark"));
+    button.addEventListener("click", () => {
+      const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
+      document.documentElement.dataset.theme = next;
+      button.setAttribute("aria-pressed", String(next === "dark"));
+      try { localStorage.setItem("veka-theme", next); } catch {}
+      document.dispatchEvent(new CustomEvent("veka-theme"));
+    });
+  });
 
   // Language: remember the choice.
   $$("[data-lang]").forEach((a) => a.addEventListener("click", () => {
@@ -58,139 +62,50 @@
     setTimeout(() => (b.textContent = label), 1400);
   }));
 
-  // Table of contents: highlight the section being read.
-  const links = $$(".toc a");
-  if (links.length && "IntersectionObserver" in window) {
-    const byId = new Map(links.map((a) => [a.hash.slice(1), a]));
-    const seen = new Set();
-    const io = new IntersectionObserver((entries) => {
-      entries.forEach((e) => (e.isIntersecting ? seen.add(e.target.id) : seen.delete(e.target.id)));
-      const first = [...byId.keys()].find((id) => seen.has(id));
-      if (first) links.forEach((a) => a.classList.toggle("on", a.hash.slice(1) === first));
-    }, { rootMargin: "-80px 0px -65% 0px" });
-    byId.forEach((_, id) => { const h = document.getElementById(id); if (h) io.observe(h); });
-  }
-
-  // Search.
-  const box = $("#search");
-  const input = $("#search-input");
-  const list = $("#search-results");
-  let index = null;
-  const norm = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-  const searchBase = new URL(script.dataset.search, location.href);
-  async function load() {
-    if (index) return;
-    try { index = (await (await fetch(searchBase)).json()).map((e) => ({ ...e, n: norm(e.t), nx: norm(e.x), ns: norm(e.s) })); }
-    catch { index = []; }
-  }
-  function show(query) {
-    const terms = norm(query).split(/\s+/).filter(Boolean);
-    list.replaceChildren();
-    if (!terms.length) return;
-    const hits = (index || []).map((e) => {
-      let score = 0;
-      for (const t of terms) {
-        if (e.n.includes(t)) score += 10 + (e.n.startsWith(t) ? 5 : 0);
-        else if (e.ns.includes(t)) score += 2;
-        else if (e.nx.includes(t)) score += 1;
-        else return { e, score: 0 };
-      }
-      return { e, score };
-    }).filter((h) => h.score).sort((a, b) => b.score - a.score).slice(0, 8);
-    if (!hits.length) {
-      const li = document.createElement("li");
-      li.className = "none"; li.textContent = list.dataset.empty; list.append(li);
-      return;
+  // Keep the current section visible on both layouts, even between headings.
+  const tocLinks = $$(".toc a");
+  if (tocLinks.length) {
+    const ids = [...new Set(tocLinks.map((a) => a.hash.slice(1)))];
+    const headings = ids.map((id) => document.getElementById(id)).filter(Boolean);
+    let current, frame;
+    function updateToc() {
+      frame = null;
+      const root = document.documentElement;
+      const readingLine = parseFloat(getComputedStyle(root).scrollPaddingTop) + 2;
+      // Short final sections may reach the end of the document before reaching the reading line.
+      const atEnd = scrollY > 0 && scrollY + innerHeight >= root.scrollHeight - 2;
+      const linked = atEnd && headings.find((h) => {
+        const top = h.getBoundingClientRect().top;
+        return "#" + h.id === location.hash && top >= 0 && top < innerHeight;
+      });
+      const cutoff = atEnd ? innerHeight : readingLine;
+      const section = (linked || headings.findLast((h) => h.getBoundingClientRect().top <= cutoff))?.id;
+      if (section === current) return;
+      current = section;
+      tocLinks.forEach((a) => {
+        if (section && a.hash === "#" + section) a.setAttribute("aria-current", "location");
+        else a.removeAttribute("aria-current");
+      });
     }
-    hits.forEach(({ e }, i) => {
-      const li = document.createElement("li");
-      const a = document.createElement("a");
-      a.href = new URL(e.u, searchBase).href;
-      if (i === 0) a.className = "on";
-      a.textContent = e.t;
-      const small = document.createElement("small");
-      small.textContent = e.s;
-      a.append(small); li.append(a); list.append(li);
-    });
-  }
-  function openSearch() { if (!box) return; box.hidden = false; input.value = ""; list.replaceChildren(); input.focus(); load().then(() => show(input.value)); }
-  function closeSearch() { if (box) box.hidden = true; }
-  if (box) {
-    $$("[data-search-open]").forEach((b) => b.addEventListener("click", openSearch));
-    input.addEventListener("input", () => show(input.value));
-    box.addEventListener("click", (e) => { if (e.target === box) closeSearch(); });
-    input.addEventListener("keydown", (e) => {
-      const items = $$("a", list);
-      const at = items.findIndex((a) => a.classList.contains("on"));
-      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-        e.preventDefault();
-        if (!items.length) return;
-        items[at]?.classList.remove("on");
-        const next = (at + (e.key === "ArrowDown" ? 1 : items.length - 1)) % items.length;
-        items[next].classList.add("on"); items[next].scrollIntoView({ block: "nearest" });
-      } else if (e.key === "Enter" && items[at]) location.href = items[at].href;
-    });
-    document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") closeSearch();
-      const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
-      if ((e.key === "/" && !typing) || ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k")) { e.preventDefault(); openSearch(); }
-    });
-  }
-
-  // Downloads: the latest stable and beta Releases, read from the public GitHub API.
-  const rel = $("#releases");
-  if (rel) renderReleases(rel);
-  async function renderReleases(el) {
-    const d = el.dataset;
-    const fail = () => {
-      el.replaceChildren(Object.assign(document.createElement("p"), { className: "muted" }));
-      el.firstChild.append(d.failed + " ");
-      const a = Object.assign(document.createElement("a"), { href: d.page, textContent: d.all });
-      el.firstChild.append(a);
-    };
-    let releases;
-    try {
-      const res = await fetch(d.api, { headers: { Accept: "application/vnd.github+json" } });
-      if (!res.ok) throw new Error(res.status);
-      releases = (await res.json()).filter((r) => !r.draft);
-    } catch { return fail(); }
-    const stable = releases.find((r) => !r.prerelease);
-    const beta = releases.find((r) => r.prerelease);
-    el.replaceChildren();
-    const kind = (asset) => (/\.exe$/i.test(asset.name) ? d.windows : /\.dmg$/i.test(asset.name) ? d.macos : null);
-    const size = (n) => (n > 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.round(n / 1024) + " KB");
-    const card = (r, title, text) => {
-      const c = document.createElement("section");
-      c.className = "rel glass";
-      const h = document.createElement("h2");
-      h.append(title + " ");
-      const v = document.createElement("span");
-      v.className = "ver"; v.textContent = r ? r.name || r.tag_name : "";
-      h.append(v);
-      const p = document.createElement("p");
-      p.textContent = r ? text : d.none;
-      c.append(h, p);
-      if (r) {
-        const ul = document.createElement("ul");
-        r.assets.filter(kind).forEach((a) => {
-          const li = document.createElement("li");
-          const link = document.createElement("a");
-          link.href = a.browser_download_url;
-          link.append(kind(a));
-          const s = document.createElement("small");
-          s.textContent = a.name + " · " + size(a.size);
-          link.append(s); li.append(link); ul.append(li);
-        });
-        c.append(ul);
-        const links = document.createElement("div");
-        links.className = "links";
-        const notes = Object.assign(document.createElement("a"), { href: r.html_url, textContent: d.notes });
-        const all = Object.assign(document.createElement("a"), { href: d.page, textContent: d.all });
-        links.append(notes, all); c.append(links);
+    function scheduleToc() {
+      if (frame == null) frame = requestAnimationFrame(updateToc);
+    }
+    for (const event of ["scroll", "resize", "hashchange", "pageshow"]) {
+      window.addEventListener(event, scheduleToc, { passive: true });
+    }
+    const inlineToc = $(".toc-inline");
+    inlineToc?.addEventListener("click", (event) => {
+      const link = event.target.closest("a");
+      if (!link || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      inlineToc.open = false;
+      const heading = document.getElementById(link.hash.slice(1));
+      if (heading) {
+        heading.tabIndex = -1;
+        heading.focus({ preventScroll: true });
       }
-      return c;
-    };
-    el.append(card(stable, d.stable, d.stableText), card(beta, d.beta, d.betaText));
+      scheduleToc();
+    });
+    scheduleToc();
   }
 
   // Hero: the Abstract Waves material in WebGL.

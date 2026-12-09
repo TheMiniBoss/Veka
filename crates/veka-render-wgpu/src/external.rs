@@ -85,6 +85,7 @@ fn texture_desc(
 }
 
 #[allow(dead_code)]
+#[cfg(not(target_arch = "wasm32"))]
 fn hal_desc(
     width: u32,
     height: u32,
@@ -169,6 +170,7 @@ impl Gpu {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn limits_for(adapter: &wgpu::Adapter) -> wgpu::Limits {
     wgpu::Limits::downlevel_defaults().using_resolution(adapter.limits())
 }
