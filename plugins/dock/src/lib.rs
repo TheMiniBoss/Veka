@@ -161,6 +161,10 @@ enum Target {
     Grip(String),
     /// Puts the panel floating inside the space in its own window.
     PopOut(String),
+    /// The tab bar of a zone: its rectangle.
+    Bar(Path),
+    /// A tab of a zone (its index): its rectangle.
+    TabAt(Path, usize),
 }
 
 /// A space between two evaluations: what its callbacks need.
@@ -172,6 +176,9 @@ struct Runtime {
     sizes: HashMap<Path, [f32; 4]>,
     /// The rectangle of the space in the window.
     space: [f32; 4],
+    /// The rectangle of each tab bar, and of each tab (its zone, its index), in the window.
+    bars: HashMap<Path, [f32; 4]>,
+    tabs: HashMap<(Path, usize), [f32; 4]>,
     /// The state that shows where a drag would drop (`"0.1:left"`, or `"float:x:y:w:h"`), to draw it.
     hover: *mut VekaState,
     /// The state of a panel inside the space being moved: `"id move dx dy"`.
@@ -258,6 +265,8 @@ fn set_hover(rt: &Runtime, text: &str) {
 enum Place {
     /// On a side or in the tabs of a zone.
     Dock(Path, Side),
+    /// In the tabs of a zone, at this place: dropped on its tab bar.
+    Insert(Path, usize),
     /// Floating inside the space, at this frame (from the space's top left corner).
     Inside([f32; 4]),
 }
@@ -268,6 +277,16 @@ const OVERLAY_SIZE: (f32, f32) = (320.0, 240.0);
 /// Where a panel dropped at `(x, y)` (in the window) goes: the zone under the point decides (its sides, its
 /// middle), and elsewhere the panel floats there, its bar under the pointer.
 fn place_at(rt: &Runtime, x: f32, y: f32) -> Place {
+    // On a tab bar: between the tabs, where the pointer is (before the first tab whose middle is after it).
+    let inside = |[rx, ry, w, h]: [f32; 4]| x >= rx && y >= ry && x <= rx + w && y <= ry + h;
+    if let Some((path, _)) = rt.bars.iter().find(|(_, r)| inside(**r)) {
+        let index = rt
+            .tabs
+            .iter()
+            .filter(|((p, _), [tx, _, tw, _])| p == path && tx + tw / 2.0 < x)
+            .count();
+        return Place::Insert(path.clone(), index);
+    }
     let zone = rt
         .sizes
         .iter()
@@ -300,6 +319,7 @@ fn clamp_frame(rt: &Runtime, [x, y, w, h]: [f32; 4]) -> [f32; 4] {
 fn place_text(p: &Place) -> String {
     match p {
         Place::Dock(path, side) => format!("{}:{}", path_text(path), side.name()),
+        Place::Insert(path, index) => format!("{}:at:{index}", path_text(path)),
         Place::Inside([x, y, w, h]) => format!("float:{x}:{y}:{w}:{h}"),
     }
 }
@@ -355,6 +375,7 @@ unsafe extern "C" fn on_drop(
         if matches!(t, Target::Space) && rt.panels.iter().any(|p| p.id == id) {
             match place_at(rt, rt.space[0] + x, rt.space[1] + y) {
                 Place::Dock(path, side) => change(rt, |l| l.dock(&id, &path, side)),
+                Place::Insert(path, index) => change(rt, |l| l.insert(&id, &path, index)),
                 Place::Inside(frame) => change(rt, |l| l.overlay(&id, frame)),
             }
         }
@@ -400,6 +421,12 @@ unsafe extern "C" fn on_zone_size(
             rt.sizes.insert(path, [x, y, width, height]);
         }
         Target::Space => rt.space = [x, y, width, height],
+        Target::Bar(path) => {
+            rt.bars.insert(path, [x, y, width, height]);
+        }
+        Target::TabAt(path, index) => {
+            rt.tabs.insert((path, index), [x, y, width, height]);
+        }
         _ => {}
     });
 }
@@ -449,7 +476,7 @@ unsafe extern "C" fn on_overlay_drag(_cx: *mut VekaContext, value: *const VekaDr
                 &format!("{id} move {} {}", v.translation_x, v.translation_y),
             );
             let hover = match overlay_place(rt, &id, v) {
-                Some(Place::Dock(path, side)) => place_text(&Place::Dock(path, side)),
+                Some(p @ (Place::Dock(..) | Place::Insert(..))) => place_text(&p),
                 _ => String::new(),
             };
             set_hover(rt, &hover);
@@ -479,6 +506,7 @@ unsafe extern "C" fn on_overlay_drop(_cx: *mut VekaContext, value: *const VekaDr
         match t {
             Target::Overlay(id) => match overlay_place(rt, &id, v) {
                 Some(Place::Dock(path, side)) => change(rt, |l| l.dock(&id, &path, side)),
+                Some(Place::Insert(path, index)) => change(rt, |l| l.insert(&id, &path, index)),
                 Some(Place::Inside(frame)) => change(rt, |l| l.overlay(&id, frame)),
                 None => {}
             },
@@ -502,7 +530,7 @@ fn overlay_place(rt: &Runtime, id: &str, v: &VekaDragValue) -> Option<Place> {
     let (px, py) = (sx + x + v.x, sy + y + v.y);
     let place = place_at(rt, px, py);
     Some(match place {
-        Place::Dock(..) => place,
+        Place::Dock(..) | Place::Insert(..) => place,
         Place::Inside(_) => Place::Inside(clamp_frame(rt, [x + v.translation_x, y + v.translation_y, w, h])),
     })
 }
@@ -633,6 +661,8 @@ fn space(call: &mut ViewCall) -> Result<Element, String> {
             targets: Vec::new(),
             sizes: HashMap::new(),
             space: [0.0; 4],
+            bars: HashMap::new(),
+            tabs: HashMap::new(),
             hover,
             moving,
             overlays: Vec::new(),
@@ -857,15 +887,29 @@ impl Builder<'_> {
     /// A zone: its tab bar, the shown panel, and where a drag would drop.
     fn zone(&mut self, ids: &[String], active: usize, path: &Path) -> Element {
         let api = veka();
+        let key = path_text(path);
+        // Where a dragged tab would go in this bar: a mark before that tab (or after the last).
+        let insert: Option<usize> = self
+            .hover
+            .strip_prefix(&format!("{key}:at:"))
+            .and_then(|n| n.parse().ok());
         let mut tabs = Vec::new();
+        let mut shown = 0;
         for (i, id) in ids.iter().enumerate() {
             let info = self.panels.iter().find(|p| &p.id == id).cloned();
             let Some(info) = info else { continue };
-            tabs.push(self.tab(&info, i == active, path, i));
+            tabs.push(insert_mark(insert == Some(shown)));
+            let tab = self.tab(&info, i == active, path, i);
+            let user = self.target(Target::TabAt(path.clone(), shown));
+            tabs.push(tab.wrap(|e| unsafe { (api.on_geometry_change)(e, Some(on_zone_size), user) }));
+            shown += 1;
         }
+        tabs.push(insert_mark(insert == Some(shown)));
         tabs.push(own(unsafe { (api.spacer)() }));
+        let bar_user = self.target(Target::Bar(path.clone()));
         let bar = Element::hstack(0.0, tabs).wrap(|e| unsafe {
-            (api.background_paint)(e, (api.token)(c"Fill".as_ptr(), VekaHierarchy::Tertiary))
+            let e = (api.background_paint)(e, (api.token)(c"Fill".as_ptr(), VekaHierarchy::Tertiary));
+            (api.on_geometry_change)(e, Some(on_zone_size), bar_user)
         });
         let content = ids
             .get(active)
@@ -873,7 +917,6 @@ impl Builder<'_> {
             .unwrap_or_else(|| Element::vstack(0.0, Vec::new()));
         let content = frame_max(content);
         let body = Element::vstack(0.0, vec![bar, content]);
-        let key = path_text(path);
         let side = self
             .hover
             .split_once(':')
@@ -941,6 +984,27 @@ fn zstack(items: Vec<Element>) -> Element {
 fn own(e: *mut VekaElement) -> Element {
     // SAFETY: a new element of Veka, or null.
     unsafe { Element::from_raw(e) }.unwrap_or_else(|| Element::vstack(0.0, Vec::new()))
+}
+
+/// The mark between two tabs where a dragged tab would go: always there (the tree stays the same during a
+/// drag), seen only when `on`.
+fn insert_mark(on: bool) -> Element {
+    let api = veka();
+    own(unsafe { (api.rectangle)() }).wrap(|e| unsafe {
+        let e = (api.fill)(
+            e,
+            VekaColor {
+                r: 0.04,
+                g: 0.52,
+                b: 1.0,
+                a: if on { 1.0 } else { 0.0 },
+            },
+        );
+        let e = (api.frame)(e, 2.0, 20.0);
+        // No room of its own: the tabs stay where they are.
+        let e = (api.frame)(e, 0.0, 20.0);
+        (api.allows_hit_testing)(e, false)
+    })
 }
 
 /// A small square of the foreground.

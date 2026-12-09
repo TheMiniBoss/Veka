@@ -23,6 +23,8 @@ view Editor {
   in two (left, right, top, bottom); on its middle, the panel joins its tabs; anywhere else, the panel floats
   there, inside the space, over the zones. Escape cancels the drag. The handles between zones are dragged like
   those of an `HSplitView`.
+- Dropped on a tab bar, a tab goes between the tabs where the pointer is (a blue mark shows the place): along
+  its own bar it changes its place, from another zone it joins this one there. The order is kept in the layout.
 - A panel floating inside the space has a bar: dragged, it moves the panel, and dropped on a side or the middle
   of a zone it docks it there (the zone shows where); a double click docks it back in the first zone; ⧉ puts it
   in its own window; × closes it. Its corner (◢) resizes it. This works in a host's window too (an SFML or

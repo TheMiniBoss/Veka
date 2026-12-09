@@ -2,6 +2,12 @@
 
 Le plus récent en premier.
 
+## 0.16.0: Tabs in another order by dragging (docking, PR G)
+- `veka/dock`: a tab dropped on a tab bar goes between the tabs where the pointer is, with a blue mark during
+  the drag: along its own bar it changes its place, from another zone (or floating) it joins that zone there
+  instead of at the end. The order is kept in the `tabs` lines of the layout.
+- `DockLayout::insert(id, zone, index)`.
+
 ## 0.15.0: Panels floating inside the dock space (docking, PR F)
 - `veka/dock`: a tab dropped away from the sides and the middle of a zone floats there, inside the space, over
   the zones: in any window, a host's too (an SFML editor). Its bar moves it, and docks it when dropped on a side
