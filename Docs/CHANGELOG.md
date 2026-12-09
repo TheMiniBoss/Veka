@@ -2,7 +2,7 @@
 
 Le plus récent en premier.
 
-## 0.21.0: The morph of Abstract Waves: menus and popovers grow out of their control (components, set 2)
+## 0.22.0: The morph of Abstract Waves: menus and popovers grow out of their control (components, set 2)
 - A control and what it presents share **one surface of matter**: when a menu opens, the surface leaves the
   button with its exact capsule and grows with a spring (`.snappy`, a slight bounce) into the menu's rounded
   rectangle; the rows come once it is mostly there. When it closes, the menu is gone at once (it takes no more
@@ -15,6 +15,15 @@ Le plus récent en premier.
 - `LayoutCx::request_tick`: a primitive starts an animation from a change seen at layout.
 - Tests: the menu button's morph (open at once, the surface between the button and the menu, back into the
   button), a popover growing out of its view, the classic menu under its button.
+
+## 0.21.0: Drags with the right or the middle button
+- `DragGesture::buttons([…])`: a drag with the right or the middle mouse button (a camera panned in a
+  viewport); `DragValue::button` tells the button that started it. The view keeps the pointer until the
+  release, with the moves, the velocity and the release as a left drag. A right click that does not move still
+  opens the menu of `.context_menu_on_release`; a right drag does not.
+- C: `veka_drag_gesture_buttons(element, minimum_distance, buttons, changed, ended, priority, user)` with
+  `VEKA_BUTTON_*` bits, and `VekaDragValue.button`.
+
 ## Design Lab for the controls
 - Example `design_lab`: the controls of Veka one at a time (button, prominent and plain buttons, toggle,
   slider, stepper, segmented and menu pickers), in Abstract Waves, classic or both side by side, on a dark,
