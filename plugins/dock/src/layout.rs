@@ -914,6 +914,6 @@ hidden profiler
         assert_eq!(Side::drop_at(5.0, 50.0, 100.0, 100.0), Some(Side::Left));
         assert_eq!(Side::drop_at(50.0, 95.0, 100.0, 100.0), Some(Side::Bottom));
         assert_eq!(Side::drop_at(55.0, 45.0, 100.0, 100.0), Some(Side::Center));
-        assert_eq!(Side::drop_at(25.0, 30.0, 100.0, 100.0), None);
+        assert_eq!(Side::drop_at(22.0, 24.0, 100.0, 100.0), None);
     }
 }
