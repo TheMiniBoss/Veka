@@ -117,6 +117,66 @@ pub const SPECIMENS: &[Specimen] = &[
             "Its text is readable; it fades out when the pointer leaves.",
         ],
     },
+    Specimen {
+        name: "Text field",
+        about: "Flat at rest; with the focus, a pane of matter and a ring of the spectrum.",
+        checks: &[
+            "At rest: a flat field, the placeholder readable.",
+            "Click in it: the pane turns into matter and the spectrum ring appears.",
+            "Type: the text stays sharp and readable over the matter.",
+            "Click outside or press Tab: it goes back flat.",
+        ],
+    },
+    Specimen {
+        name: "Secure field",
+        about: "A text field whose characters are hidden.",
+        checks: &[
+            "Same focus as the text field: matter pane and spectrum ring.",
+            "The characters are hidden as you type.",
+        ],
+    },
+    Specimen {
+        name: "Text editor",
+        about: "Several lines of text, with the same focus as the fields.",
+        checks: &[
+            "Focus: matter pane and spectrum ring around the whole editor.",
+            "Return adds a line; long text scrolls inside.",
+        ],
+    },
+    Specimen {
+        name: "Tab view",
+        about: "The tabs are a segmented capsule above the page.",
+        checks: &[
+            "The selected tab is shown like a segmented picker's selection.",
+            "Choose another tab: the selection slides as matter, the page changes.",
+        ],
+    },
+    Specimen {
+        name: "Color picker",
+        about: "A round swatch; its editor is a popover that morphs out of it.",
+        checks: &[
+            "The swatch shows the current color.",
+            "Click: the editor grows out of the swatch.",
+            "Change the color: the swatch follows; close and it shrinks back.",
+        ],
+    },
+    Specimen {
+        name: "Scroll bar",
+        about: "A thin thumb at rest; held, it turns into tinted matter.",
+        checks: &[
+            "Scroll with the wheel: the thin thumb shows the position.",
+            "Hold the thumb and drag: it turns into tinted matter and swells.",
+            "Release: it goes back thin.",
+        ],
+    },
+    Specimen {
+        name: "Sheet",
+        about: "A sheet that grows out of the button that opens it.",
+        checks: &[
+            "Click the button: the sheet grows out of it with a spring.",
+            "Done or Escape: it shrinks back into the button.",
+        ],
+    },
 ];
 
 /// The looks a control can be seen in.
@@ -164,6 +224,12 @@ struct Values {
     presses: State<i64>,
     last: State<String>,
     popover: State<bool>,
+    name: State<String>,
+    secret: State<String>,
+    notes: State<String>,
+    tab: State<i64>,
+    color: State<Color>,
+    sheet: State<bool>,
 }
 
 fn leading(e: Element) -> Element {
@@ -231,7 +297,37 @@ fn specimen(index: usize, v: Values) -> Element {
             .padding(14)
             .frame_width(220),
         ),
-        _ => Button("Hover me", press).help("A tooltip made of matter"),
+        11 => Button("Hover me", press).help("A tooltip made of matter"),
+        12 => TextField("Name", v.name).frame_width(260),
+        13 => SecureField("Password", v.secret).frame_width(260),
+        14 => TextEditor(v.notes).frame(260, 100),
+        15 => TabView(
+            v.tab,
+            [
+                (0i64, "General", Text("General settings").padding(20)),
+                (1, "Look", Text("Look settings").padding(20)),
+                (2, "Keys", Text("Key settings").padding(20)),
+            ],
+        )
+        .frame(300, 150),
+        16 => ColorPicker("Color", v.color).into_element().frame_width(260),
+        17 => ScrollView![stack(
+            Axis::Vertical,
+            Some(0.0),
+            (1..=40)
+                .map(|i| leading(Text(format!("Row {i}")).padding_hv(8.0, 4.0)))
+                .collect(),
+        )]
+        .frame(260, 180),
+        _ => Button("Open settings", move || v.sheet.set(true)).sheet(
+            v.sheet,
+            VStack![spacing: 16;
+                Text("Settings").font(Font::Title),
+                Text("A sheet grows out of its button."),
+                Button("Done", move || v.sheet.set(false)).button_style(ButtonStyle::Prominent),
+            ]
+            .padding(32),
+        ),
     }
 }
 
@@ -246,7 +342,22 @@ fn readout(index: usize, v: Values) -> String {
         7 => format!("Size: {}", v.size.get()),
         8 | 9 => format!("Last action: {}", v.last.get()),
         10 => format!("Popover shown: {}", v.popover.get()),
-        _ => format!("Pressed {} times", v.presses.get()),
+        11 => format!("Pressed {} times", v.presses.get()),
+        12 => format!("Name: {}", v.name.get()),
+        13 => format!("{} characters", v.secret.get().chars().count()),
+        14 => format!("{} lines", v.notes.get().lines().count()),
+        15 => format!("Tab: {}", v.tab.get()),
+        16 => {
+            let c = v.color.get();
+            format!(
+                "Color: #{:02x}{:02x}{:02x}",
+                (c.r * 255.0).round() as u8,
+                (c.g * 255.0).round() as u8,
+                (c.b * 255.0).round() as u8
+            )
+        }
+        17 => String::from("40 rows"),
+        _ => format!("Sheet shown: {}", v.sheet.get()),
     }
 }
 
@@ -272,9 +383,17 @@ fn picker(
 /// The list of controls on the left.
 fn sidebar(lab: State<Lab>) -> Element {
     let current = lab.get().index;
-    let mut rows: Vec<Element> = vec![leading(
-        Text("CONTROLS").font(Font::Caption).foreground(Color::Gray),
-    )];
+    // The options first, always in view; the list of controls scrolls under them.
+    let options = VStack![alignment: Alignment::Leading, spacing: 4;
+        picker("LOOK", lab, LOOKS.to_vec(), |l| &mut l.look),
+        picker("BACKGROUND", lab, BACKGROUNDS.to_vec(), |l| &mut l.background),
+        picker("TINT", lab, TINTS.iter().map(|t| t.0).collect(), |l| &mut l.tint),
+        Toggle(
+            "Disabled",
+            Bind::new(move || lab.get().disabled, move |v| lab.update(|l| l.disabled = v)),
+        ),
+    ];
+    let mut rows: Vec<Element> = Vec::new();
     for (i, s) in SPECIMENS.iter().enumerate() {
         let selected = i == current;
         let row = leading(
@@ -286,7 +405,7 @@ fn sidebar(lab: State<Lab>) -> Element {
                     Weight::Regular
                 }),
         )
-        .padding_hv(10.0, 6.0)
+        .padding_hv(10.0, 5.0)
         .background_shape(
             if selected {
                 Color::Gray.opacity(0.25)
@@ -298,26 +417,14 @@ fn sidebar(lab: State<Lab>) -> Element {
         .on_tap(move || lab.update(|l| l.index = i));
         rows.push(row);
     }
-    rows.push(Spacer().frame_height(14));
-    rows.push(picker("LOOK", lab, LOOKS.to_vec(), |l| &mut l.look));
-    rows.push(picker("BACKGROUND", lab, BACKGROUNDS.to_vec(), |l| {
-        &mut l.background
-    }));
-    rows.push(picker("TINT", lab, TINTS.iter().map(|t| t.0).collect(), |l| {
-        &mut l.tint
-    }));
-    rows.push(Spacer().frame_height(6));
-    rows.push(Toggle(
-        "Disabled",
-        Bind::new(
-            move || lab.get().disabled,
-            move |v| lab.update(|l| l.disabled = v),
-        ),
-    ));
-    rows.push(Spacer());
-    stack(Axis::Vertical, Some(2.0), rows)
-        .padding(12)
-        .control_style(ControlStyle::Classic)
+    VStack![alignment: Alignment::Leading, spacing: 8;
+        options,
+        Divider(),
+        leading(Text("CONTROLS").font(Font::Caption).foreground(Color::Gray)),
+        ScrollView![stack(Axis::Vertical, Some(2.0), rows)],
+    ]
+    .padding(12)
+    .control_style(ControlStyle::Classic)
 }
 
 /// The top bar: previous, next, and the options in use.
@@ -433,6 +540,12 @@ pub fn lab_with(start: Lab) -> impl View {
         presses: State::new(0),
         last: State::new(String::from("none")),
         popover: State::new(false),
+        name: State::new(String::new()),
+        secret: State::new(String::new()),
+        notes: State::new(String::from("Notes on\nseveral lines")),
+        tab: State::new(0),
+        color: State::new(Color::hex(0x12b4ff)),
+        sheet: State::new(false),
     };
     HStack![spacing: 0;
         sidebar(lab).frame_width(220),
