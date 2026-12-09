@@ -533,6 +533,8 @@ pub struct VekaDragValue {
     pub time: f64,
     #[doc = " The `VEKA_MODIFIER_*` keys held."]
     pub modifiers: u32,
+    #[doc = " The mouse button that started the drag: `VEKA_BUTTON_PRIMARY`, `_SECONDARY` or `_MIDDLE`."]
+    pub button: u32,
 }
 #[doc = " A drag moved or ended."]
 pub type VekaDragFn =
@@ -2738,4 +2740,17 @@ pub struct VekaApi {
     #[doc = " (copy it to keep it). NULL with the reason in `veka_last_error` when the function is unknown or fails."]
     pub plugin_call_text:
         unsafe extern "C" fn(name: *const c_char, args: *const VekaValue, count: usize) -> *const c_char,
+    #[doc = " As `veka_drag_gesture`, with the mouse buttons of `buttons` (`VEKA_BUTTON_*` bits):"]
+    #[doc = " `VEKA_BUTTON_SECONDARY | VEKA_BUTTON_MIDDLE` for a camera panned with the right or the middle button. The"]
+    #[doc = " value tells the button that started the drag (`button`). A right click that does not move still opens"]
+    #[doc = " the context menu of `veka_context_menu_on_release`; a right drag does not."]
+    pub drag_gesture_buttons: unsafe extern "C" fn(
+        element: *mut VekaElement,
+        minimum_distance: f32,
+        buttons: u32,
+        changed: VekaDragFn,
+        ended: VekaDragFn,
+        priority: VekaGesturePriority,
+        user: *mut c_void,
+    ) -> *mut VekaElement,
 }

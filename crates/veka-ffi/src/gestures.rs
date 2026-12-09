@@ -45,6 +45,31 @@ pub struct VekaDragValue {
     pub time: f64,
     /// The `VEKA_MODIFIER_*` keys held.
     pub modifiers: u32,
+    /// The mouse button that started the drag: `VEKA_BUTTON_PRIMARY`, `_SECONDARY` or `_MIDDLE`.
+    pub button: u32,
+}
+
+/// The `VEKA_BUTTON_*` bit of a mouse button.
+fn button_bit(b: veka_ui::PointerButton) -> u32 {
+    use veka_ui::PointerButton as B;
+    match b {
+        B::Primary => VEKA_BUTTON_PRIMARY,
+        B::Secondary => VEKA_BUTTON_SECONDARY,
+        B::Middle => VEKA_BUTTON_MIDDLE,
+    }
+}
+
+/// The mouse buttons of a mask of `VEKA_BUTTON_*` bits.
+fn buttons_of(mask: u32) -> impl Iterator<Item = veka_ui::PointerButton> {
+    use veka_ui::PointerButton as B;
+    [
+        (VEKA_BUTTON_PRIMARY, B::Primary),
+        (VEKA_BUTTON_SECONDARY, B::Secondary),
+        (VEKA_BUTTON_MIDDLE, B::Middle),
+    ]
+    .into_iter()
+    .filter(move |(bit, _)| mask & bit != 0)
+    .map(|(_, b)| b)
 }
 
 impl From<DragValue> for VekaDragValue {
@@ -62,6 +87,7 @@ impl From<DragValue> for VekaDragValue {
             predicted_end_y: v.predicted_end_location.y,
             time: v.time,
             modifiers: u32::from(v.modifiers.bits()),
+            button: button_bit(v.button),
         }
     }
 }
@@ -141,8 +167,38 @@ pub unsafe extern "C" fn veka_drag_gesture(
     priority: VekaGesturePriority,
     user: *mut c_void,
 ) -> *mut VekaElement {
+    // SAFETY: contract of the API.
+    unsafe {
+        veka_drag_gesture_buttons(
+            element,
+            minimum_distance,
+            VEKA_BUTTON_PRIMARY,
+            changed,
+            ended,
+            priority,
+            user,
+        )
+    }
+}
+
+/// As `veka_drag_gesture`, with the mouse buttons of `buttons` (`VEKA_BUTTON_*` bits):
+/// `VEKA_BUTTON_SECONDARY | VEKA_BUTTON_MIDDLE` for a camera panned with the right or the middle button. The
+/// value tells the button that started the drag (`button`). A right click that does not move still opens
+/// the context menu of `veka_context_menu_on_release`; a right drag does not.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_drag_gesture_buttons(
+    element: *mut VekaElement,
+    minimum_distance: f32,
+    buttons: u32,
+    changed: VekaDragFn,
+    ended: VekaDragFn,
+    priority: VekaGesturePriority,
+    user: *mut c_void,
+) -> *mut VekaElement {
     let user = user as usize;
-    let mut g = DragGesture::new().minimum_distance(minimum_distance);
+    let mut g = DragGesture::new()
+        .minimum_distance(minimum_distance)
+        .buttons(buttons_of(buttons));
     if let Some(f) = changed {
         g = g.on_changed(move |v| {
             let v = VekaDragValue::from(v);
@@ -211,24 +267,11 @@ pub unsafe extern "C" fn veka_spatial_tap_gesture_buttons(
     priority: VekaGesturePriority,
     user: *mut c_void,
 ) -> *mut VekaElement {
-    use veka_ui::PointerButton as B;
     let user = user as usize;
-    let which = [
-        (VEKA_BUTTON_PRIMARY, B::Primary),
-        (VEKA_BUTTON_SECONDARY, B::Secondary),
-        (VEKA_BUTTON_MIDDLE, B::Middle),
-    ]
-    .into_iter()
-    .filter(|(bit, _)| buttons & bit != 0)
-    .map(|(_, b)| b);
-    let mut g = SpatialTapGesture::new().count(count).buttons(which);
+    let mut g = SpatialTapGesture::new().count(count).buttons(buttons_of(buttons));
     if let Some(f) = tapped {
         g = g.on_ended(move |v| {
-            let button = match v.button {
-                B::Primary => VEKA_BUTTON_PRIMARY,
-                B::Secondary => VEKA_BUTTON_SECONDARY,
-                B::Middle => VEKA_BUTTON_MIDDLE,
-            };
+            let button = button_bit(v.button);
             // SAFETY: function and `user` given by the C (contract of the API).
             unsafe {
                 f(

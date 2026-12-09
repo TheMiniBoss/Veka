@@ -851,6 +851,8 @@ typedef struct VekaDragValue {
   double time;
   // The `VEKA_MODIFIER_*` keys held.
   uint32_t modifiers;
+  // The mouse button that started the drag: `VEKA_BUTTON_PRIMARY`, `_SECONDARY` or `_MIDDLE`.
+  uint32_t button;
 } VekaDragValue;
 
 // A drag moved or ended.
@@ -2085,6 +2087,18 @@ struct VekaElement *veka_drag_gesture(struct VekaElement *element,
                                       VekaDragFn ended,
                                       enum VekaGesturePriority priority,
                                       void *user);
+
+// As `veka_drag_gesture`, with the mouse buttons of `buttons` (`VEKA_BUTTON_*` bits):
+// `VEKA_BUTTON_SECONDARY | VEKA_BUTTON_MIDDLE` for a camera panned with the right or the middle button. The
+// value tells the button that started the drag (`button`). A right click that does not move still opens
+// the context menu of `veka_context_menu_on_release`; a right drag does not.
+struct VekaElement *veka_drag_gesture_buttons(struct VekaElement *element,
+                                              float minimum_distance,
+                                              uint32_t buttons,
+                                              VekaDragFn changed,
+                                              VekaDragFn ended,
+                                              enum VekaGesturePriority priority,
+                                              void *user);
 
 // `count` clicks in a row on `element` (2: a double click): `tapped(cx, x, y, count, user)`.
 struct VekaElement *veka_spatial_tap_gesture(struct VekaElement *element,
