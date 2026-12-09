@@ -2,6 +2,11 @@
 
 Le plus récent en premier.
 
+## Website: concepts and basic guides
+- Added French documentation for view composition, state and bindings, materials and colors, host mode,
+  forms, lists and tables, and keyboard focus. The first-window tutorial now includes a C tab and links to
+  the concepts path.
+
 ## 0.24.0: Mixed toggle
 - `Toggle(...).toggle_mixed(true)`: a toggle that is neither on nor off, as for a selection whose items
   differ. The knob sits in the middle of the track with a dash, in the classic look and in Abstract Waves.
