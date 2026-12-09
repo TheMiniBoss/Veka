@@ -156,6 +156,10 @@ veka_plugin_load("plugins/veka/dock");            /* or one package */
   given like `$name` in `.vk` with `veka_state_value(state, VEKA_STATE_KIND_STRING)` (or `_INT`, `_NUMBER`,
   `_BOOL`, `_COLOR`): the plugin reads it and changes it.
 - A plugin may ship its own header with typed functions that call `veka_plugin_view`.
+- From a Rust app (the `veka-ffi` crate, `veka`): `veka::load_plugin(dir)`, then
+  `veka::plugin_view("dock.Space", vec![("layout", veka::plugin_state(&layout))], children)` and
+  `veka::plugin_call("dock.show", vec![Val::from(layout), Val::from(id)])`; `plugin_state` gives a `State` of
+  `String`, `i64`, `f64` or `bool` like `$name`.
 
 ## Writing a plugin in C or C++
 
@@ -272,5 +276,4 @@ installed, with its author and the sha256 of its files; the registry will announ
 
 ## Not yet
 
-- Floating panels of `veka/dock` in their own windows.
 - « Discover » (the registry, PR 6).

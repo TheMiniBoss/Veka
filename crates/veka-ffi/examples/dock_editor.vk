@@ -1,0 +1,62 @@
+// The "editor" example of the `veka/dock` plugin, in `.vk`: `cargo run -p veka-ffi --example dock_editor -- vk`.
+// The same editor in Rust is `dock_editor.rs`, in C `examples/c/dock_editor.c`.
+//
+// Drag a tab onto a side or the middle of a zone, double-click a tab to put its panel in its own window
+// (double-click that window's bar to dock it back), close a panel with ×. The layout is saved in
+// `dock_editor_layout.txt` and restored at the next launch.
+
+func defaultLayout() {
+    "veka-dock 1\nsplit horizontal\n  0.22 tabs scene* assets\n  0.56 split vertical\n    0.72 tabs viewport*\n    0.28 tabs console*\n  0.22 tabs inspector*\n"
+}
+
+view Editor {
+    @State var layout = fileExists("dock_editor_layout.txt") ? readFile("dock_editor_layout.txt") : defaultLayout()
+    VStack(spacing: 0) {
+        HStack(spacing: 8) {
+            Text("Editor").font(.headline)
+            Spacer()
+            ForEach(dock.hidden(layout)) { id in
+                Button("Show \(id)") {
+                    layout = dock.show(layout, id)
+                }
+            }
+            Button("Reset layout") {
+                layout = defaultLayout()
+            }
+        }
+        .padding(8)
+        dock.Space(layout: $layout) {
+            dock.Panel(id: "scene", title: "Scene") {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("World")
+                    Text("  Camera")
+                    Text("  Light")
+                    Text("  Player")
+                    Spacer()
+                }
+                .padding(8)
+            }
+            dock.Panel(id: "assets", title: "Assets") {
+                Text("textures/  models/  sounds/").padding(8)
+            }
+            dock.Panel(id: "viewport", title: "Viewport", closable: false) {
+                Rectangle().fill(#1F242E)
+            }
+            dock.Panel(id: "console", title: "Console") {
+                Text("Ready.").font(.caption).padding(8)
+            }
+            dock.Panel(id: "inspector", title: "Inspector") {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Player")
+                    Text("Position  0, 0, 0")
+                    Text("Speed  4.5")
+                    Spacer()
+                }
+                .padding(8)
+            }
+        }
+    }
+    .onChange(of: layout) { l in
+        let saved = writeFile("dock_editor_layout.txt", l)
+    }
+}

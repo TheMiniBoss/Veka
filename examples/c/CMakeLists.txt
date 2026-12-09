@@ -42,8 +42,8 @@ endif()
 add_dependencies(veka veka_cargo)
 
 # Les exemples : compteur (étape 1), fenetre_perso (étape 2), colora (étape 3), anima (étape 4) et
-# boutique (étape 5, le langage .vk), verre (étape 6), fusion (étape 8), formulaire (étape 9), liste (étape 10), milliers et contacts (étape 11), controles (les contrôles), editeur_courbes (étape 13), inspecteur (étape 14).
-foreach(exemple compteur fenetre_perso colora anima boutique verre fusion formulaire liste milliers contacts controles editeur_courbes inspecteur)
+# boutique (étape 5, le langage .vk), verre (étape 6), fusion (étape 8), formulaire (étape 9), liste (étape 10), milliers et contacts (étape 11), controles (les contrôles), editeur_courbes (étape 13), inspecteur (étape 14), dock_editor (the veka/dock plugin).
+foreach(exemple compteur fenetre_perso colora anima boutique verre fusion formulaire liste milliers contacts controles editeur_courbes inspecteur dock_editor)
     add_executable(${exemple} ${exemple}.c)
     target_link_libraries(${exemple} PRIVATE veka)
     if(MSVC)
@@ -65,3 +65,24 @@ if(NOT WIN32)
 endif()
 # `boutique` lit `boutique.vk` dans ce dossier.
 target_compile_definitions(boutique PRIVATE VEKA_VK_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+
+# `dock_editor` loads the `veka/dock` plugin: cargo builds it, and its package (`plugin.vk` and `bin/`) is
+# made in the build folder.
+set(VEKA_DOCK_PACKAGE "${CMAKE_BINARY_DIR}/plugins/veka/dock")
+if(WIN32)
+    set(VEKA_DOCK_LIB "${VEKA_LIB_DIR}/veka_plugin_dock.dll")
+elseif(APPLE)
+    set(VEKA_DOCK_LIB "${VEKA_LIB_DIR}/libveka_plugin_dock.dylib")
+else()
+    set(VEKA_DOCK_LIB "${VEKA_LIB_DIR}/libveka_plugin_dock.so")
+endif()
+add_custom_target(veka_dock_plugin
+    COMMAND cargo build -p veka-plugin-dock ${VEKA_CARGO_FLAGS}
+    COMMAND "${CMAKE_COMMAND}" -E make_directory "${VEKA_DOCK_PACKAGE}/bin"
+    COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${VEKA_ROOT}/plugins/dock/plugin.vk" "${VEKA_DOCK_PACKAGE}/plugin.vk"
+    COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${VEKA_DOCK_LIB}" "${VEKA_DOCK_PACKAGE}/bin/"
+    WORKING_DIRECTORY "${VEKA_ROOT}"
+    COMMENT "cargo build -p veka-plugin-dock"
+    VERBATIM)
+add_dependencies(dock_editor veka_dock_plugin)
+target_compile_definitions(dock_editor PRIVATE VEKA_DOCK_PACKAGE="${VEKA_DOCK_PACKAGE}")

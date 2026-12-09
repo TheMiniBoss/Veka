@@ -11,8 +11,11 @@
 //! }
 //! ```
 //!
-//! The layout lives in a text state of the app ([`layout::DockLayout`]): the app saves it where it wants,
-//! and gives the starting layout by putting its text in the state.
+//! The layout lives in a text state of the app ([`layout::DockLayout`]): the app saves it where it wants
+//! (`.onChange(of: layout) { … }`), and gives the starting layout by putting its text in the state. A
+//! double click on a tab puts its panel in its own window; a double click on that window's bar docks it
+//! back. The functions `dock.hidden`, `dock.floating`, `dock.show`, `dock.close`, `dock.float` and
+//! `dock.dock` read and change a layout's text.
 
 pub mod layout;
 
@@ -23,7 +26,8 @@ use std::rc::Rc;
 use std::sync::atomic::{AtomicI64, Ordering};
 
 use veka_plugin::veka::{
-    VekaColor, VekaContext, VekaDragItem, VekaElement, VekaHierarchy, VekaParam, VekaState,
+    VekaColor, VekaContext, VekaDragItem, VekaElement, VekaGesturePriority, VekaHierarchy, VekaParam,
+    VekaState,
 };
 use veka_plugin::{Binding, Element, Plugin, Value, ViewCall, veka};
 
@@ -37,6 +41,61 @@ fn init(plugin: &mut Plugin) -> Result<(), String> {
         return Err("this Veka cannot build the views of plugins (plugin interface 1.2 needed)".into());
     }
     plugin.view("Space", space)?.view("Panel", panel)?;
+    functions(plugin)?;
+    Ok(())
+}
+
+// --- Functions on the text of a layout -------------------------------------------------------------------
+
+fn text_arg(args: &[Value], i: usize, what: &str) -> Result<String, String> {
+    match args.get(i) {
+        Some(Value::Text(t)) => Ok(t.clone()),
+        _ => Err(format!("{what}: a text expected")),
+    }
+}
+
+/// `dock.hidden(layout)`, `dock.floating(layout)`: the ids of the closed or floating panels.
+/// `dock.show(layout, id)`, `dock.close(layout, id)`, `dock.dock(layout, id)`,
+/// `dock.float(layout, id, x, y, width, height)`: the layout's text, changed.
+fn functions(plugin: &mut Plugin) -> Result<(), String> {
+    let list = |ids: Vec<String>| Value::List(ids.into_iter().map(Value::Text).collect());
+    plugin
+        .function("hidden", move |args| {
+            Ok(list(
+                DockLayout::parse(&text_arg(args, 0, "hidden(layout)")?).hidden,
+            ))
+        })?
+        .function("floating", move |args| {
+            let l = DockLayout::parse(&text_arg(args, 0, "floating(layout)")?);
+            Ok(list(l.floating.into_iter().map(|(id, _)| id).collect()))
+        })?;
+    type Change = fn(&mut DockLayout, &str) -> bool;
+    let changes: [(&str, Change); 3] = [
+        ("show", |l, id| l.show(id)),
+        ("close", |l, id| l.close(id)),
+        ("dock", |l, id| l.unfloat(id)),
+    ];
+    for (name, f) in changes {
+        plugin.function(name, move |args| {
+            let mut l = DockLayout::parse(&text_arg(args, 0, "the layout")?);
+            f(&mut l, &text_arg(args, 1, "the id of a panel")?);
+            Ok(Value::Text(l.to_text()))
+        })?;
+    }
+    plugin.function("float", |args| {
+        let mut l = DockLayout::parse(&text_arg(args, 0, "float(layout, id, x, y, width, height)")?);
+        let id = text_arg(args, 1, "float(layout, id, …)")?;
+        let n: Vec<f32> = args[2..]
+            .iter()
+            .filter_map(|v| v.as_number().map(|n| n as f32))
+            .collect();
+        let frame = match n[..] {
+            [x, y, w, h] => [x, y, w, h],
+            _ => [40.0, 40.0, 360.0, 260.0],
+        };
+        l.float(&id, frame);
+        Ok(Value::Text(l.to_text()))
+    })?;
     Ok(())
 }
 
@@ -74,6 +133,10 @@ enum Target {
     Zone(Path),
     /// The shares of a cut.
     Split(Path),
+    /// Puts the panel in its own window, next to the zone `Path`.
+    Float(String, Path),
+    /// The window of a floating panel: moved, closed, or docked back.
+    Floating(String),
 }
 
 /// A space between two evaluations: what its callbacks need.
@@ -81,8 +144,8 @@ struct Runtime {
     layout: Option<Rc<Binding>>,
     panels: Vec<PanelInfo>,
     targets: Vec<Target>,
-    /// The size of each zone of tabs, from its geometry.
-    sizes: HashMap<Path, (f32, f32)>,
+    /// The rectangle of each zone of tabs in the window (x, y, width, height), from its geometry.
+    sizes: HashMap<Path, [f32; 4]>,
     /// The state that shows where a drag would drop (`"0.1:left"`), to draw it.
     hover: *mut VekaState,
 }
@@ -167,7 +230,7 @@ unsafe fn dragged(items: *const VekaDragItem, count: usize) -> Option<String> {
 
 /// The side of the zone of a target that a point falls on.
 fn side_in(rt: &Runtime, path: &Path, x: f32, y: f32) -> Side {
-    let (w, h) = rt.sizes.get(path).copied().unwrap_or((0.0, 0.0));
+    let [_, _, w, h] = rt.sizes.get(path).copied().unwrap_or_default();
     Side::at(x, y, w, h)
 }
 
@@ -238,15 +301,54 @@ unsafe extern "C" fn on_targeted(_cx: *mut VekaContext, targeted: bool, user: *m
 
 unsafe extern "C" fn on_zone_size(
     _cx: *mut VekaContext,
-    _x: f32,
-    _y: f32,
+    x: f32,
+    y: f32,
     width: f32,
     height: f32,
     user: *mut c_void,
 ) {
     with_target(user, |rt, t| {
         if let Target::Zone(path) = t {
-            rt.sizes.insert(path, (width, height));
+            rt.sizes.insert(path, [x, y, width, height]);
+        }
+    });
+}
+
+/// A double click on a tab: its panel goes in its own window, over its zone.
+unsafe extern "C" fn on_tab_twice(_cx: *mut VekaContext, _x: f32, _y: f32, _count: u32, user: *mut c_void) {
+    with_target(user, |rt, t| {
+        if let Target::Float(id, path) = t {
+            let [x, y, w, h] = rt.sizes.get(&path).copied().unwrap_or([0.0, 0.0, 360.0, 260.0]);
+            let frame = [x + 30.0, y + 30.0, w.max(240.0), h.max(160.0)];
+            change(rt, |l| l.float(&id, frame));
+        }
+    });
+}
+
+/// A double click on the bar of a floating panel: back in the tabs of the first zone.
+unsafe extern "C" fn on_float_twice(_cx: *mut VekaContext, _x: f32, _y: f32, _count: u32, user: *mut c_void) {
+    with_target(user, |rt, t| {
+        if let Target::Floating(id) = t {
+            change(rt, |l| l.unfloat(&id));
+        }
+    });
+}
+
+/// The person moved or resized the window of a floating panel.
+unsafe extern "C" fn on_float_moved(x: f32, y: f32, width: f32, height: f32, user: *mut c_void) {
+    with_target(user, |rt, t| {
+        if let Target::Floating(id) = t {
+            change(rt, |l| l.float(&id, [x, y, width, height]));
+        }
+    });
+}
+
+/// The person closed the window of a floating panel: it closes, or docks back when it cannot be closed.
+unsafe extern "C" fn on_float_close(_cx: *mut VekaContext, user: *mut c_void) {
+    with_target(user, |rt, t| {
+        if let Target::Floating(id) = t {
+            let closable = rt.panels.iter().any(|p| p.id == id && p.closable);
+            change(rt, |l| if closable { l.close(&id) } else { l.unfloat(&id) });
         }
     });
 }
@@ -337,7 +439,10 @@ fn space(call: &mut ViewCall) -> Result<Element, String> {
         targets: Vec::new(),
         hover: hover_text,
     };
-    let root = b.node(&layout.root, &mut Vec::new());
+    let mut root = b.node(&layout.root, &mut Vec::new());
+    for (id, frame) in &layout.floating {
+        root = b.floating(root, id, *frame);
+    }
     let targets = std::mem::take(&mut b.targets);
     SPACES.with(|s| {
         let mut s = s.borrow_mut();
@@ -401,6 +506,54 @@ impl Builder<'_> {
         }
     }
 
+    /// The window of the floating panel `id`, declared on `body`: a bar with its title (a double click
+    /// docks it back), then the panel.
+    fn floating(&mut self, body: Element, id: &str, [x, y, w, h]: [f32; 4]) -> Element {
+        let api = veka();
+        let Some(info) = self.panels.iter().find(|p| p.id == id).cloned() else {
+            return body;
+        };
+        let user = self.target(Target::Floating(id.to_string()));
+        let content = self
+            .contents
+            .remove(id)
+            .unwrap_or_else(|| Element::vstack(0.0, Vec::new()));
+        let bar = Element::hstack(
+            0.0,
+            vec![
+                Element::text(&info.title).wrap(|e| unsafe {
+                    modifier(e, c"padding", &[(c"horizontal", 10.0), (c"vertical", 5.0)])
+                }),
+                own(unsafe { (api.spacer)() }),
+            ],
+        )
+        .wrap(|e| unsafe {
+            let e = (api.background_paint)(e, (api.token)(c"Fill".as_ptr(), VekaHierarchy::Tertiary));
+            (api.spatial_tap_gesture)(e, 2, Some(on_float_twice), VekaGesturePriority::Normal, user)
+        });
+        let window = Element::vstack(0.0, vec![bar, frame_max(content)]);
+        let (cid, title) = (
+            CString::new(id).unwrap_or_default(),
+            CString::new(info.title).unwrap_or_default(),
+        );
+        // SAFETY: the elements are consumed; the callbacks and `user` live as long as the space.
+        own(unsafe {
+            (api.floating_window)(
+                body.into_raw(),
+                cid.as_ptr(),
+                title.as_ptr(),
+                x,
+                y,
+                w,
+                h,
+                window.into_raw(),
+                Some(on_float_moved),
+                Some(on_float_close),
+                user,
+            )
+        })
+    }
+
     /// A zone: its tab bar, the shown panel, and where a drag would drop.
     fn zone(&mut self, ids: &[String], active: usize, path: &Path) -> Element {
         let api = veka();
@@ -451,10 +604,12 @@ impl Builder<'_> {
             }));
         }
         let user = self.target(Target::Tab(path.clone(), index));
+        let twice = self.target(Target::Float(info.id.clone(), path.clone()));
         let id = info.id.as_bytes();
         let mut tab = Element::hstack(6.0, items).wrap(|e| unsafe {
             let e = modifier(e, c"padding", &[(c"horizontal", 10.0), (c"vertical", 5.0)]);
-            (api.on_tap)(e, Some(on_tab), user)
+            let e = (api.on_tap)(e, Some(on_tab), user);
+            (api.spatial_tap_gesture)(e, 2, Some(on_tab_twice), VekaGesturePriority::Simultaneous, twice)
         });
         if shown {
             tab = tab.wrap(|e| unsafe {

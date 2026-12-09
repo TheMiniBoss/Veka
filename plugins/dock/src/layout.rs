@@ -7,12 +7,14 @@
 //!   0.75 split vertical
 //!     0.7 tabs viewport*
 //!     0.3 tabs console*
+//! float stats 120 80 320 240
 //! hidden profiler
 //! ```
 //!
 //! A `split` cuts its zone in rows (`vertical`) or columns (`horizontal`); each child line starts with its
-//! share. A `tabs` line lists the ids of its panels, the active one marked with `*`. `hidden` lists the
-//! panels the person closed. Indentation is two spaces per level.
+//! share. A `tabs` line lists the ids of its panels, the active one marked with `*`. A `float` line is a
+//! panel in its own window, with its frame (points, from the top-left of the space's window). `hidden`
+//! lists the panels the person closed. Indentation is two spaces per level.
 
 use std::fmt::Write as _;
 
@@ -89,6 +91,8 @@ impl Side {
 #[derive(Clone, Debug, PartialEq)]
 pub struct DockLayout {
     pub root: Node,
+    /// The panels in their own window, with its frame: x, y, width, height.
+    pub floating: Vec<(String, [f32; 4])>,
     /// The panels the person closed: they stay out of the layout.
     pub hidden: Vec<String>,
 }
@@ -100,6 +104,7 @@ impl Default for DockLayout {
                 panels: Vec::new(),
                 active: 0,
             },
+            floating: Vec::new(),
             hidden: Vec::new(),
         }
     }
@@ -129,6 +134,19 @@ impl DockLayout {
             if let Some(rest) = line.strip_prefix("hidden") {
                 layout.hidden.extend(rest.split_whitespace().map(str::to_string));
                 i += 1;
+            } else if let Some(rest) = line.strip_prefix("float ") {
+                let mut w = rest.split_whitespace();
+                let id = w.next().unwrap_or("").to_string();
+                let n: Vec<f32> = w
+                    .filter_map(|n| n.parse().ok())
+                    .filter(|n: &f32| n.is_finite())
+                    .collect();
+                if !id.is_empty() && n.len() == 4 && !layout.floating.iter().any(|(f, _)| *f == id) {
+                    layout
+                        .floating
+                        .push((id, [n[0], n[1], n[2].max(1.0), n[3].max(1.0)]));
+                }
+                i += 1;
             } else if indent == 0 && root.is_none() {
                 root = parse_node(&lines, &mut i, 0, line);
             } else {
@@ -149,6 +167,16 @@ impl DockLayout {
     pub fn to_text(&self) -> String {
         let mut out = format!("{HEADER}\n");
         write_node(&mut out, &self.root, 0, None);
+        for (id, [x, y, w, h]) in &self.floating {
+            let _ = writeln!(
+                out,
+                "float {id} {} {} {} {}",
+                x.round(),
+                y.round(),
+                w.round(),
+                h.round()
+            );
+        }
         if !self.hidden.is_empty() {
             let _ = writeln!(out, "hidden {}", self.hidden.join(" "));
         }
@@ -162,6 +190,7 @@ impl DockLayout {
                 panels: panels.iter().map(|p| p.to_string()).collect(),
                 active: 0,
             },
+            floating: Vec::new(),
             hidden: Vec::new(),
         }
     }
@@ -170,7 +199,14 @@ impl DockLayout {
     /// the tabs of the first zone, unless the person closed it.
     pub fn fit(&mut self, ids: &[String]) {
         self.hidden.retain(|h| ids.contains(h));
-        let mut seen = Vec::new();
+        let mut seen: Vec<String> = Vec::new();
+        self.floating.retain(|(f, _)| {
+            let keep = ids.contains(f) && !seen.contains(f);
+            if keep {
+                seen.push(f.clone());
+            }
+            keep
+        });
         let root = std::mem::replace(
             &mut self.root,
             Node::Tabs {
@@ -276,8 +312,33 @@ impl DockLayout {
         }
     }
 
+    /// The frame of the panel `id` when it is in its own window.
+    pub fn floating_frame(&self, id: &str) -> Option<[f32; 4]> {
+        self.floating.iter().find(|(f, _)| f == id).map(|(_, r)| *r)
+    }
+
+    /// Puts the panel `id` in its own window at `frame` (x, y, width, height), or moves that window.
+    pub fn float(&mut self, id: &str, frame: [f32; 4]) -> bool {
+        if let Some((_, r)) = self.floating.iter_mut().find(|(f, _)| f == id) {
+            if *r == frame {
+                return false;
+            }
+            *r = frame;
+            return true;
+        }
+        if self.hidden.iter().any(|h| h == id) || !self.remove(id) {
+            return false;
+        }
+        self.floating.push((id.to_string(), frame));
+        true
+    }
+
     /// Takes the panel `id` out of the layout (its zone closes when it was alone, unless it is the last).
     pub fn remove(&mut self, id: &str) -> bool {
+        if let Some(i) = self.floating.iter().position(|(f, _)| f == id) {
+            self.floating.remove(i);
+            return true;
+        }
         let Some(path) = self.find(id) else {
             return false;
         };
@@ -319,12 +380,27 @@ impl DockLayout {
             return false;
         };
         self.hidden.remove(i);
+        self.put_back(id);
+        true
+    }
+
+    /// Docks the floating panel `id` back, in the tabs of the first zone.
+    pub fn unfloat(&mut self, id: &str) -> bool {
+        let Some(i) = self.floating.iter().position(|(f, _)| f == id) else {
+            return false;
+        };
+        self.floating.remove(i);
+        self.put_back(id);
+        true
+    }
+
+    /// Adds `id` to the tabs of the first zone, shown.
+    fn put_back(&mut self, id: &str) {
         let path = self.first_tabs();
         if let Some(Node::Tabs { panels, active }) = self.node_mut(&path) {
             panels.push(id.to_string());
             *active = panels.len() - 1;
         }
-        true
     }
 
     /// Moves the panel `id` onto the zone `target`, at `side`: in its tabs (center), or in a new zone that
@@ -656,6 +732,39 @@ hidden profiler
         assert!(l.find("console").is_none(), "a closed panel stays closed");
         assert!(l.show("console"));
         assert_eq!(l.find("console"), Some(vec![0]));
+    }
+
+    #[test]
+    fn floating_panels() {
+        let mut l = DockLayout::parse(EDITOR);
+        assert!(l.float("console", [120.0, 80.0, 320.0, 240.0]));
+        assert_eq!(
+            l.to_text(),
+            "veka-dock 1\nsplit horizontal\n  0.25 tabs scene* inspector\n  0.75 tabs viewport*\nfloat console 120 80 320 240\nhidden profiler\n"
+        );
+        // The text goes and comes back; a floating panel is not missing.
+        let mut back = DockLayout::parse(&l.to_text());
+        back.fit(&ids(&["scene", "inspector", "viewport", "console", "profiler"]));
+        assert_eq!(back, l);
+        // Moved by the person.
+        assert!(l.float("console", [10.0, 20.0, 300.0, 200.0]));
+        assert!(!l.float("console", [10.0, 20.0, 300.0, 200.0]));
+        assert_eq!(l.floating_frame("console"), Some([10.0, 20.0, 300.0, 200.0]));
+        // Docked onto a zone, or back to the first zone.
+        assert!(l.dock("console", &[1], Side::Center));
+        assert!(l.floating.is_empty());
+        assert_eq!(l.find("console"), Some(vec![1]));
+        assert!(l.float("scene", [0.0, 0.0, 100.0, 100.0]));
+        assert!(l.unfloat("scene"));
+        assert_eq!(l.find("scene"), Some(vec![0]));
+        // Closed while floating: hidden.
+        assert!(l.float("scene", [0.0, 0.0, 100.0, 100.0]));
+        assert!(l.close("scene"));
+        assert!(l.floating.is_empty() && l.hidden.contains(&"scene".to_string()));
+        // Unknown floating ids leave.
+        let mut u = DockLayout::parse("float ghost 1 2 3 4\ntabs a\n");
+        u.fit(&ids(&["a"]));
+        assert!(u.floating.is_empty());
     }
 
     #[test]

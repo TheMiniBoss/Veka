@@ -39,8 +39,8 @@ use veka_lang::Diagnostic;
 pub use veka_lang::{Program, Val};
 
 use veka_platform::{
-    DragData, Ime, MouseButton, Platform, PlatformApp, PlatformContext, PlatformError, PlatformEvent, Rect,
-    WindowId,
+    DragData, Ime, MouseButton, Platform, PlatformApp, PlatformContext, PlatformError, PlatformEvent, Point,
+    Rect, WindowId,
 };
 use veka_render::{FrameInfo, RenderError, Renderer};
 use veka_render_wgpu::{SurfaceOptions, WindowRenderer};
@@ -681,6 +681,16 @@ struct HostWindow {
     ime_area: Option<Rect>,
     /// Le nom de la fenêtre, si elle a été ouverte par `open_window`.
     group: Option<String>,
+    /// A floating window declared by a view of another window (`Element::floating_window`).
+    floating: Option<Floating>,
+}
+
+/// What ties a floating window to the window whose view declares it.
+struct Floating {
+    parent: WindowId,
+    decl: veka_ui::views::FloatingWindow,
+    /// Its frame as the view knows it: relative to the parent's content, in points.
+    frame: Rect,
 }
 
 /// Le temps passé par image, cumulé sur une seconde.
@@ -846,7 +856,7 @@ impl Host {
         desc: WindowDesc,
         root: Element,
         group: Option<String>,
-    ) -> Result<(), AppError> {
+    ) -> Result<WindowId, AppError> {
         let transparent = desc.is_transparent();
         let click_through = desc.chrome.is_transparent();
         let id = ctx.create_window(desc).map_err(AppError::Platform)?;
@@ -890,12 +900,126 @@ impl Host {
                 click_through,
                 ime_area: None,
                 group,
+                floating: None,
             },
         );
-        Ok(())
+        Ok(id)
+    }
+
+    /// Opens, moves, retitles and closes the floating windows the view of `parent` declares.
+    fn sync_floating(&mut self, ctx: &mut dyn PlatformContext, parent: WindowId) {
+        let Some(declared) = self
+            .windows
+            .get(&parent)
+            .filter(|w| w.floating.is_none())
+            .map(|w| w.surface.floating_windows())
+        else {
+            return;
+        };
+        let origin = ctx.window(parent).position().unwrap_or(Point::ZERO);
+        let gone: Vec<WindowId> = self
+            .windows
+            .iter()
+            .filter(|(_, w)| {
+                w.floating
+                    .as_ref()
+                    .is_some_and(|f| f.parent == parent && !declared.iter().any(|d| d.id == f.decl.id))
+            })
+            .map(|(&id, _)| id)
+            .collect();
+        for id in gone {
+            self.close(ctx, id);
+        }
+        for d in declared {
+            let open = self.windows.iter_mut().find(|(_, w)| {
+                w.floating
+                    .as_ref()
+                    .is_some_and(|f| f.parent == parent && f.decl.id == d.id)
+            });
+            match open {
+                Some((&id, w)) => {
+                    let Some(f) = w.floating.as_mut() else { continue };
+                    if f.decl.generation != d.generation {
+                        w.surface.set_root(d.content.clone());
+                        ctx.window(id).request_redraw();
+                    }
+                    if d.title != f.decl.title {
+                        ctx.window(id).set_title(&d.title);
+                    }
+                    if d.frame != f.decl.frame && d.frame != f.frame {
+                        f.frame = d.frame;
+                        let screen = Rect::new(
+                            origin.x + d.frame.x(),
+                            origin.y + d.frame.y(),
+                            d.frame.width(),
+                            d.frame.height(),
+                        );
+                        ctx.window(id).set_frame(screen);
+                    }
+                    f.decl = d;
+                }
+                None => {
+                    let desc = WindowDesc::new(d.title.to_string())
+                        .size(d.frame.size)
+                        .position(Point::new(origin.x + d.frame.x(), origin.y + d.frame.y()))
+                        .owner(parent);
+                    match self.open(ctx, desc, d.content.clone(), None) {
+                        Ok(id) => {
+                            if let Some(w) = self.windows.get_mut(&id) {
+                                w.floating = Some(Floating {
+                                    parent,
+                                    frame: d.frame,
+                                    decl: d,
+                                });
+                            }
+                        }
+                        Err(e) => eprintln!("Veka : floating window `{}` : {e:?}", d.id),
+                    }
+                }
+            }
+        }
+    }
+
+    /// The person moved or resized the floating window `id`: its view is told the new frame.
+    fn floating_moved(&mut self, ctx: &mut dyn PlatformContext, id: WindowId) {
+        let Some(f) = self.windows.get(&id).and_then(|w| w.floating.as_ref()) else {
+            return;
+        };
+        let (Some(origin), Some(p)) = (ctx.window(f.parent).position(), ctx.window(id).position()) else {
+            return;
+        };
+        let size = ctx.window(id).size();
+        let frame = Rect::new(p.x - origin.x, p.y - origin.y, size.width, size.height);
+        let Some(f) = self.windows.get_mut(&id).and_then(|w| w.floating.as_mut()) else {
+            return;
+        };
+        if (frame.x() - f.frame.x()).abs() < 0.5
+            && (frame.y() - f.frame.y()).abs() < 0.5
+            && (frame.width() - f.frame.width()).abs() < 0.5
+            && (frame.height() - f.frame.height()).abs() < 0.5
+        {
+            return;
+        }
+        f.frame = frame;
+        if let Some(on_move) = f.decl.on_move.clone() {
+            on_move(frame);
+            let parent = f.parent;
+            self.after_input(ctx, parent);
+        }
     }
 
     fn close(&mut self, ctx: &mut dyn PlatformContext, id: WindowId) {
+        // Its floating windows first.
+        let children: Vec<WindowId> = self
+            .windows
+            .iter()
+            .filter(|(_, w)| w.floating.as_ref().is_some_and(|f| f.parent == id))
+            .map(|(&c, _)| c)
+            .collect();
+        for c in children {
+            self.windows.remove(&c);
+            ctx.close_window(c);
+        }
         // Le renderer d'abord, la fenêtre ensuite.
         self.windows.remove(&id);
         ctx.close_window(id);
@@ -1078,7 +1202,9 @@ impl Host {
                     w.renderer.resize(FrameInfo { width, height, scale });
                     ctx.window(window).request_redraw();
                 }
+                self.floating_moved(ctx, window);
             }
+            PlatformEvent::WindowMoved { window, .. } => self.floating_moved(ctx, window),
             PlatformEvent::ScaleChanged { window, scale } => {
                 if let Some(w) = self.windows.get_mut(&window) {
                     let size = w.surface.size();
@@ -1129,6 +1255,7 @@ impl Host {
                 if w.surface.needs_frame() {
                     ctx.window(window).request_redraw();
                 }
+                self.sync_floating(ctx, window);
             }
             PlatformEvent::WindowStateChanged { window, info } => {
                 if let Some(w) = self.windows.get_mut(&window) {
@@ -1150,6 +1277,15 @@ impl Host {
                 }
             }
             PlatformEvent::CloseRequested { window } => {
+                // A floating window: its view decides (`on_close`), and stops declaring it to close it.
+                if let Some(f) = self.windows.get(&window).and_then(|w| w.floating.as_ref()) {
+                    let parent = f.parent;
+                    if let Some(on_close) = f.decl.on_close.clone() {
+                        on_close.call();
+                    }
+                    self.after_input(ctx, parent);
+                    return;
+                }
                 // `.on_close_request` garde la fenêtre ouverte : la vue décide.
                 let kept = self
                     .windows

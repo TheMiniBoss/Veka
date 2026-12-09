@@ -5,7 +5,7 @@
 use std::ffi::c_char;
 use std::path::Path;
 
-use veka_lang::Val;
+pub use veka_lang::Val;
 use veka_project::library::Source;
 use veka_project::semver::Version;
 use veka_project::{InstalledPlugin, PluginLibrary, PluginManifest};
@@ -39,6 +39,128 @@ fn load(plugins: &[InstalledPlugin]) -> Vec<String> {
     report.errors
 }
 
+// --- From Rust ------------------------------------------------------------------------------------------
+
+/// Rust: loads the plugin whose package is the folder `dir`, like `veka_plugin_load`.
+pub fn load_plugin(dir: &Path) -> Result<(), String> {
+    if safe_mode() {
+        return Err("safe mode (VEKA_SAFE_MODE): plugins are not loaded".into());
+    }
+    let text = std::fs::read_to_string(dir.join("plugin.vk"))
+        .map_err(|e| format!("{}: no plugin.vk ({e})", dir.display()))?;
+    let manifest = PluginManifest::parse(&text).map_err(|d| {
+        let d: Vec<String> = d.iter().map(ToString::to_string).collect();
+        format!("{}/plugin.vk: {}", dir.display(), d.join("; "))
+    })?;
+    result(load(&[InstalledPlugin {
+        manifest,
+        dir: dir.to_path_buf(),
+        source: Source::Bundled,
+    }]))
+    .map(|_| ())
+}
+
+/// Rust: a view of a loaded plugin, like `veka_plugin_view`: `plugin_view("dock.Space", vec![("layout",
+/// plugin_state(&layout))], panels)`. The values are `.vk` values (`Val::from("scene")`, `Val::Bool(false)`).
+pub fn plugin_view(
+    name: &str,
+    args: Vec<(&str, Val)>,
+    children: Vec<veka_ui::Element>,
+) -> Result<veka_ui::Element, String> {
+    crate::install_plugin_views();
+    let args: Vec<(Option<String>, Val)> = args.into_iter().map(|(l, v)| (Some(l.to_string()), v)).collect();
+    use veka_lang::System;
+    match veka_app::plugins::PluginSystem.view(name, &args, children) {
+        Some(r) => r,
+        None => Err(format!("no loaded plugin has the view `{name}`")),
+    }
+}
+
+/// Rust: a function of a loaded plugin, like `prefix.name(…)` in `.vk`: `plugin_call("dock.show",
+/// vec![Val::from(layout), Val::from("scene")])`.
+pub fn plugin_call(name: &str, args: Vec<Val>) -> Result<Val, String> {
+    use veka_lang::System;
+    match veka_app::plugins::PluginSystem.call(name, &args) {
+        Some(r) => r,
+        None => Err(format!("no loaded plugin has the function `{name}`")),
+    }
+}
+
+/// Rust: a state given to a view of a plugin like `$name` in `.vk`: the plugin reads and changes it.
+pub fn plugin_state<T: PluginState>(state: &veka_ui::State<T>) -> Val {
+    Val::Binding(T::binding(*state))
+}
+
+/// The types of state a view of a plugin can read and change.
+pub trait PluginState: Clone + 'static {
+    #[doc(hidden)]
+    fn to_value(self) -> Value;
+    #[doc(hidden)]
+    fn from_value(v: &Value) -> Option<Self>;
+    #[doc(hidden)]
+    fn binding(s: veka_ui::State<Self>) -> veka_ui::schema::Binding {
+        let g = s;
+        veka_ui::schema::Binding {
+            get: std::rc::Rc::new(move || g.get().to_value()),
+            set: std::rc::Rc::new(move |v| {
+                if let Some(t) = Self::from_value(&v) {
+                    s.set(t);
+                }
+            }),
+        }
+    }
+}
+
+impl PluginState for String {
+    fn to_value(self) -> Value {
+        Value::String(self.into())
+    }
+    fn from_value(v: &Value) -> Option<Self> {
+        match v {
+            Value::String(s) => Some(s.to_string()),
+            _ => None,
+        }
+    }
+}
+
+impl PluginState for i64 {
+    fn to_value(self) -> Value {
+        Value::Int(self)
+    }
+    fn from_value(v: &Value) -> Option<Self> {
+        match *v {
+            Value::Int(i) => Some(i),
+            Value::Float(f) => Some(f as i64),
+            _ => None,
+        }
+    }
+}
+
+impl PluginState for f64 {
+    fn to_value(self) -> Value {
+        Value::Float(self)
+    }
+    fn from_value(v: &Value) -> Option<Self> {
+        match *v {
+            Value::Int(i) => Some(i as f64),
+            Value::Float(f) => Some(f),
+            _ => None,
+        }
+    }
+}
+
+impl PluginState for bool {
+    fn to_value(self) -> Value {
+        Value::Bool(self)
+    }
+    fn from_value(v: &Value) -> Option<Self> {
+        match *v {
+            Value::Bool(b) => Some(b),
+            _ => None,
+        }
+    }
+}
+
 fn result(errors: Vec<String>) -> Result<i32, String> {
     if errors.is_empty() {
         Ok(0)
@@ -59,20 +181,7 @@ pub unsafe extern "C" fn veka_plugin_load(dir: *const c_char) -> i32 {
     guard(-1, || {
         // SAFETY: contract of the API.
         let dir = Path::new(unsafe { string(dir, "dossier du plugin") }?);
-        if safe_mode() {
-            return Err("safe mode (VEKA_SAFE_MODE): plugins are not loaded".into());
-        }
-        let text = std::fs::read_to_string(dir.join("plugin.vk"))
-            .map_err(|e| format!("{}: no plugin.vk ({e})", dir.display()))?;
-        let manifest = PluginManifest::parse(&text).map_err(|d| {
-            let d: Vec<String> = d.iter().map(ToString::to_string).collect();
-            format!("{}/plugin.vk: {}", dir.display(), d.join("; "))
-        })?;
-        result(load(&[InstalledPlugin {
-            manifest,
-            dir: dir.to_path_buf(),
-            source: Source::Bundled,
-        }]))
+        load_plugin(dir).map(|()| 0)
     })
 }
 

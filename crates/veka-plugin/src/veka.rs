@@ -2625,7 +2625,8 @@ pub struct VekaApi {
     #[doc = " (consumed, returned) is shown. `id` names it; `x`, `y`, `width`, `height` are its frame in points from"]
     #[doc = " the top left corner of the Veka area. `on_move` (may be NULL) gets the frame the person gave it (keep it"]
     #[doc = " in a state); `on_close` (may be NULL) is called when the person asks to close it. `user` must stay valid"]
-    #[doc = " as long as the view exists. In host mode, the host opens it (`veka_host_set_window_callback`)."]
+    #[doc = " as long as the view exists. In an app (`veka_app_run`), Veka opens it as a window of the system, owned by"]
+    #[doc = " the app's window; in host mode, the host opens it (`veka_host_set_window_callback`)."]
     pub floating_window: unsafe extern "C" fn(
         element: *mut VekaElement,
         id: *const c_char,

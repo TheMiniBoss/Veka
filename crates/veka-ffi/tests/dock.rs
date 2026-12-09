@@ -322,6 +322,122 @@ fn dock_plugin() {
     let l2 = layout(&s);
     assert_ne!(l2, l, "the share changed");
 
+    // A double click on a tab: the panel goes in its own window.
+    let tab = rect_of(&s, "Viewport").center();
+    click_at(&mut s, tab);
+    click_at(&mut s, tab);
+    let l = layout(&s);
+    assert!(l.contains("\nfloat viewport "), "{l}");
+    assert!(!s.texts().contains(&"viewport body".to_string()));
+    let windows = s.floating_windows();
+    assert_eq!(windows.len(), 1);
+    assert_eq!((&*windows[0].id, &*windows[0].title), ("viewport", "Viewport"));
+    // Its window shows a bar with its title, then the panel.
+    let mut w = Surface::new(windows[0].content.clone());
+    w.resize(windows[0].frame.size, 1.0);
+    w.frame();
+    assert_eq!(w.texts(), ["Viewport", "viewport body"]);
+    // Moved by the person: the layout keeps the frame.
+    (windows[0].on_move.clone().unwrap())(Rect::new(200.0, 150.0, 320.0, 240.0));
+    s.frame();
+    assert!(
+        layout(&s).contains("\nfloat viewport 200 150 320 240\n"),
+        "{}",
+        layout(&s)
+    );
+    // A double click on its bar docks it back.
+    let bar = rect_of(&w, "Viewport").center();
+    click_at(&mut w, bar);
+    click_at(&mut w, bar);
+    s.frame();
+    assert!(!layout(&s).contains("float"), "{}", layout(&s));
+    assert!(s.floating_windows().is_empty());
+    assert!(s.texts().contains(&"viewport body".to_string()));
+    // Closing the window of a panel that cannot be closed docks it back too.
+    let tab = rect_of(&s, "Viewport").center();
+    click_at(&mut s, tab);
+    click_at(&mut s, tab);
+    let windows = s.floating_windows();
+    windows[0].on_close.clone().unwrap().call();
+    s.frame();
+    assert!(
+        !layout(&s).contains("float") && !layout(&s).contains("hidden viewport"),
+        "{}",
+        layout(&s)
+    );
+
+    // The editor example in `.vk` (`examples/dock_editor.vk`): it reads and saves its layout in the
+    // current folder, a temporary one here.
+    let work = tmp("editor");
+    std::env::set_current_dir(&work).unwrap();
+    let editor = App::new().window_vk_program(
+        WindowDesc::new("Editor"),
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/dock_editor.vk"),
+        "Editor",
+    );
+    assert!(editor.errors().is_empty(), "{:?}", editor.errors());
+    let mut e = surface(&editor, "Editor");
+    for t in ["Scene", "Viewport", "Console", "Inspector", "Reset layout"] {
+        assert!(e.texts().contains(&t.to_string()), "{t}: {:?}", e.texts());
+    }
+    let close = {
+        let texts = e.texts();
+        let i = texts.iter().position(|t| t == "Console").unwrap();
+        e.rects_of("Text")[i + 1]
+    };
+    click_at(&mut e, close.center());
+    assert!(e.texts().contains(&"Show console".to_string()), "{:?}", e.texts());
+    let saved = fs::read_to_string(work.join("dock_editor_layout.txt")).unwrap();
+    assert!(saved.contains("hidden console"), "{saved}");
+    let show = rect_of(&e, "Show console").center();
+    click_at(&mut e, show);
+    assert!(
+        !e.texts().contains(&"Show console".to_string()),
+        "{:?}",
+        e.texts()
+    );
+    assert!(e.texts().contains(&"Ready.".to_string()), "{:?}", e.texts());
+
+    // From Rust: the same views and functions, a `State` as the layout.
+    let rust_layout = std::rc::Rc::new(std::cell::RefCell::new(String::new()));
+    let seen = rust_layout.clone();
+    let mut r = Surface::new(component(move || {
+        let l = State::new(String::new());
+        *seen.borrow_mut() = l.get();
+        let panels = vec![
+            veka::plugin_view(
+                "dock.Panel",
+                vec![("id", veka::Val::from("a")), ("title", veka::Val::from("Alpha"))],
+                vec![Text("alpha body")],
+            )
+            .unwrap(),
+            veka::plugin_view(
+                "dock.Panel",
+                vec![("id", veka::Val::from("b")), ("title", veka::Val::from("Beta"))],
+                vec![Text("beta body")],
+            )
+            .unwrap(),
+        ];
+        veka::plugin_view("dock.Space", vec![("layout", veka::plugin_state(&l))], panels).unwrap()
+    }));
+    r.resize(Size::new(600.0, 400.0), 1.0);
+    r.frame();
+    assert!(r.texts().contains(&"alpha body".to_string()), "{:?}", r.texts());
+    let beta = rect_of(&r, "Beta").center();
+    click_at(&mut r, beta);
+    let l = rust_layout.borrow().clone();
+    assert!(l.contains("tabs a b*"), "{l}");
+    let hidden = veka::plugin_call(
+        "dock.hidden",
+        vec![veka::Val::from("veka-dock 1\ntabs a*\nhidden b c\n")],
+    )
+    .unwrap();
+    assert_eq!(
+        hidden,
+        veka::Val::from(vec![veka::Val::from("b"), veka::Val::from("c")])
+    );
+    assert!(veka::plugin_view("dock.Nope", vec![], vec![]).is_err());
+
     // A child that is not a panel: the error, where the space is.
     let bad = surface(&program, "NotAPanel").texts();
     assert!(

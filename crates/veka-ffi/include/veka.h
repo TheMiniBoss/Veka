@@ -2262,7 +2262,8 @@ int32_t veka_host_set_window_callback(struct VekaHost *host, VekaWindowFn callba
 // (consumed, returned) is shown. `id` names it; `x`, `y`, `width`, `height` are its frame in points from
 // the top left corner of the Veka area. `on_move` (may be NULL) gets the frame the person gave it (keep it
 // in a state); `on_close` (may be NULL) is called when the person asks to close it. `user` must stay valid
-// as long as the view exists. In host mode, the host opens it (`veka_host_set_window_callback`).
+// as long as the view exists. In an app (`veka_app_run`), Veka opens it as a window of the system, owned by
+// the app's window; in host mode, the host opens it (`veka_host_set_window_callback`).
 struct VekaElement *veka_floating_window(struct VekaElement *element,
                                          const char *id,
                                          const char *title,

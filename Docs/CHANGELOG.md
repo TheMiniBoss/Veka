@@ -2,6 +2,21 @@
 
 Le plus récent en premier.
 
+## 0.14.0: Floating panels in real windows (docking, PR E)
+- Veka's own apps open the floating windows views declare (`Element::floating_window`, C `veka_floating_window`)
+  as windows of the system, owned by the app's window, on Windows and macOS: moved and resized by the person
+  (`on_move`), closed with their own button (`on_close`), closed with their parent window. On macOS they are
+  never turned into tabs of their owner.
+- Platform: `WindowDesc::position` and `::owner`, `PlatformWindow::position` and `set_frame`,
+  `PlatformEvent::WindowMoved`.
+- `veka/dock`: a double click on a tab puts its panel in its own window; a double click on its bar docks it back;
+  closing it closes the panel (or docks back one that cannot close). The layout keeps each window's frame
+  (`float id x y w h`). New functions `dock.hidden`, `dock.show`, `dock.close`, `dock.floating`, `dock.float`,
+  `dock.dock`.
+- Plugins from Rust: `veka::load_plugin`, `plugin_view`, `plugin_call`, `plugin_state`.
+- The editor example of the docking, in `.vk`, Rust and C (`crates/veka-ffi/examples/dock_editor.*`,
+  `examples/c/dock_editor.c`): a saved layout, buttons that show the closed panels again, a reset.
+
 ## 0.13.0: The `veka/dock` plugin (docking, PR D)
 - New plugin `veka/dock` (`plugins/dock`), shipped in the installers (`plugins/` next to the editor;
   `Contents/Resources/plugins` in the macOS app, where Veka now looks for the plugins it ships): `dock.Space(layout: $layout) {
