@@ -1,21 +1,29 @@
-/* Veka website: theme, menu, tabs, copy buttons, table of contents, hero waves. */
+/* Veka website: theme, menu, tabs, copy buttons, table of contents, and the counter example. */
 (() => {
   "use strict";
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-  const script = document.currentScript;
-  const root = script.dataset.root || "";
 
   // Theme.
-  $$("[data-theme-toggle]").forEach((button) => {
-    button.setAttribute("aria-pressed", String(document.documentElement.dataset.theme === "dark"));
-    button.addEventListener("click", () => {
-      const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
-      document.documentElement.dataset.theme = next;
-      button.setAttribute("aria-pressed", String(next === "dark"));
-      try { localStorage.setItem("veka-theme", next); } catch {}
-      document.dispatchEvent(new CustomEvent("veka-theme"));
-    });
+  const systemTheme = matchMedia("(prefers-color-scheme: dark)");
+  const themeToggle = $("[data-theme-toggle]");
+  const root = document.documentElement;
+  let selectedTheme;
+  try { selectedTheme = localStorage.getItem("veka-theme"); } catch {}
+  function applyTheme(theme) {
+    root.dataset.theme = theme;
+    themeToggle?.setAttribute("aria-pressed", String(theme === "dark"));
+    $("meta[name=theme-color]").content = getComputedStyle(root).getPropertyValue("--bg").trim();
+    document.dispatchEvent(new CustomEvent("veka-theme"));
+  }
+  applyTheme(root.dataset.theme);
+  themeToggle?.addEventListener("click", () => {
+    selectedTheme = root.dataset.theme === "light" ? "dark" : "light";
+    try { localStorage.setItem("veka-theme", selectedTheme); } catch {}
+    applyTheme(selectedTheme);
+  });
+  systemTheme.addEventListener("change", ({ matches }) => {
+    if (selectedTheme !== "dark" && selectedTheme !== "light") applyTheme(matches ? "dark" : "light");
   });
 
   // Language: remember the choice.
@@ -25,10 +33,24 @@
 
   // Menu and documentation sidebar on small screens.
   const menu = $("[data-menu]");
-  if (menu) menu.addEventListener("click", () => {
-    const open = $("#mainnav").classList.toggle("open");
-    menu.setAttribute("aria-expanded", String(open));
-  });
+  if (menu) {
+    const nav = $("#mainnav");
+    const setOpen = (open) => {
+      nav.classList.toggle("open", open);
+      menu.setAttribute("aria-expanded", String(open));
+      if (open) $("a", nav)?.focus();
+    };
+    menu.addEventListener("click", () => setOpen(!nav.classList.contains("open")));
+    document.addEventListener("keydown", (event) => {
+      if (!event.defaultPrevented && event.key === "Escape" && nav.classList.contains("open")) {
+        setOpen(false);
+        menu.focus();
+      }
+    });
+    document.addEventListener("pointerdown", (event) => {
+      if (!nav.contains(event.target) && !menu.contains(event.target)) setOpen(false);
+    });
+  }
   const side = $("[data-side-toggle]");
   if (side) side.addEventListener("click", () => {
     const open = side.parentElement.classList.toggle("open");
@@ -50,17 +72,36 @@
     tabs.forEach((t, i) => {
       t.addEventListener("click", () => select(t));
       t.addEventListener("keydown", (e) => {
-        if (e.key === "ArrowRight") select(tabs[(i + 1) % tabs.length]);
-        if (e.key === "ArrowLeft") select(tabs[(i + tabs.length - 1) % tabs.length]);
+        const next = {
+          ArrowRight: tabs[(i + 1) % tabs.length], ArrowLeft: tabs[(i + tabs.length - 1) % tabs.length],
+          Home: tabs[0], End: tabs[tabs.length - 1],
+        }[e.key];
+        if (next) {
+          e.preventDefault();
+          select(next);
+        }
       });
     });
   });
-  $$("[data-copy]").forEach((b) => b.addEventListener("click", async () => {
-    const code = b.closest("figure").querySelector("code").textContent;
-    const label = b.textContent;
-    try { await navigator.clipboard.writeText(code); b.textContent = "✓"; } catch { b.textContent = "×"; }
-    setTimeout(() => (b.textContent = label), 1400);
-  }));
+  $$("[data-copy]").forEach((button) => {
+    const label = $("span", button);
+    const initial = label.textContent;
+    const status = button.nextElementSibling;
+    let timer;
+    button.addEventListener("click", async () => {
+      const code = $("code", button.closest("figure")).textContent;
+      clearTimeout(timer);
+      status.textContent = "";
+      try {
+        await navigator.clipboard.writeText(code);
+        status.textContent = button.dataset.copied;
+      } catch {
+        status.textContent = button.dataset.copyFailed;
+      }
+      label.textContent = status.textContent;
+      timer = setTimeout(() => { label.textContent = initial; }, 1800);
+    });
+  });
 
   // Keep the current section visible on both layouts, even between headings.
   const tocLinks = $$(".toc a");
@@ -108,12 +149,11 @@
     scheduleToc();
   }
 
-  // Hero: the Abstract Waves material in WebGL.
-  const hero = $("[data-hero]");
-  if (hero) {
-    const s = document.createElement("script");
-    s.src = root + "assets/js/waves.js";
-    s.dataset.root = root;
-    document.head.append(s);
+  const counter = $("[data-counter]");
+  if (counter) {
+    const output = $("output", counter);
+    let value = 0;
+    $("button", counter).addEventListener("click", () => { output.value = String(++value); });
+    counter.hidden = false;
   }
 })();

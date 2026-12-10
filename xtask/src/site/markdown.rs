@@ -103,8 +103,10 @@ fn code_figure(ctx: &Context, block: &Block) -> String {
         }
     });
     format!(
-        "<figure class=\"code\"><figcaption><span>{}</span><button type=\"button\" class=\"copy\" data-copy>{}</button></figcaption><pre><code>{}</code></pre></figure>",
+        "<figure class=\"code\"><figcaption><span>{}</span><button type=\"button\" class=\"copy\" data-veka-control=\"button\" data-copy data-copied=\"{}\" data-copy-failed=\"{}\"><span>{}</span></button><span class=\"visually-hidden\" role=\"status\"></span></figcaption><pre><code>{}</code></pre></figure>",
         esc(&label),
+        esc(&tr(ctx, "ui.copied")),
+        esc(&tr(ctx, "ui.copy.failed")),
         esc(&tr(ctx, "ui.copy")),
         highlight(&block.lang, block.code.trim_end_matches('\n')),
     )
@@ -131,7 +133,8 @@ fn tabs_html(ctx: &Context, group: &[Block], serial: usize) -> String {
         ));
     }
     format!(
-        "<div class=\"tabs\" data-tabs><div class=\"tab-list\" role=\"tablist\">{buttons}</div>{panels}</div>"
+        "<div class=\"tabs\" data-tabs><div class=\"tab-list segments\" data-veka-control=\"segmented\" role=\"tablist\" aria-label=\"{}\">{buttons}</div>{panels}</div>",
+        esc(&tr(ctx, "ui.code.language")),
     )
 }
 

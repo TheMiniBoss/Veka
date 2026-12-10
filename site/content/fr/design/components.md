@@ -52,3 +52,5 @@ Les **feuilles** (sheets) bloquent la fenêtre pour une tâche courte qui demand
 - **Infobulles** : donnez un `tooltip` aux boutons qui n'ont qu'une icône.
 
 Pour organiser les champs, les erreurs et la confirmation, consultez [Formulaires et retours](@/design/forms-and-feedback.md).
+
+Pour distinguer les liens, les choix segmentés et les panneaux, consultez [Navigation et panneaux](@/design/navigation-and-panels.md).

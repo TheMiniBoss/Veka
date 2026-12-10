@@ -2,6 +2,11 @@
 
 Le plus récent en premier.
 
+## Website: Abstract Waves in navigation and search
+- Applied Veka's live Abstract Waves controls to the search sheet and field, platform and search filters, code tabs and site actions.
+- Reworked the site layout around its content, replaced the animated home-page background with an interactive .vk counter, and documented navigation and panels in the Human Guidelines.
+- Added a Rust reference example for `ControlTuning`.
+
 ## 0.27.0: One Abstract Waves Studio for the material and the controls, and `ControlTuning`
 - **`ControlTuning`** (public API), as Apple does with Liquid Glass: a few global settings of the controls
   drawn in Abstract Waves, for all of them or one `ControlKind`: `ControlLook { clarity, relief, roundness,

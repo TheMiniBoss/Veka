@@ -43,7 +43,7 @@ function platformOf(name) {
 }
 
 function releaseCard(release, channel, platform) {
-  const card = node("section", "rel glass");
+  const card = node("section", "rel panel");
   card.append(node("h2", "", labels[channel]));
   const version = node("p", "rel-version");
   version.append(node("strong", "", release.tag_name));
@@ -62,6 +62,7 @@ function releaseCard(release, channel, platform) {
     if (!system || (platform !== "all" && system !== platform)) continue;
     const item = node("li");
     const link = releaseLink(asset.browser_download_url, labels[system]);
+    link.dataset.vekaControl = "button";
     link.append(node("small", "", `${sizeFormat.format(asset.size / 1e6)} · ${asset.name}`));
     item.append(link);
     installers.append(item);
