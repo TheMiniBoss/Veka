@@ -2,7 +2,7 @@
 title: Couleurs
 summary: Les jetons de Colora, leurs valeurs claires et sombres, la hiérarchie et les thèmes.
 order: 20
-group: guidelines
+group: design-principles
 ---
 Veka colore tout avec **Colora**. On ne donne presque jamais une couleur en dur : on nomme un **jeton**, et Colora choisit la bonne valeur selon le thème et le mode clair ou sombre.
 

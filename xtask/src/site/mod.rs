@@ -434,44 +434,44 @@ fn toc_html(lang: &Language, page: &Page, inline: bool) -> String {
     html
 }
 
-/// The sidebar of a section whose pages are one flat list (the design guidelines).
-fn flat_sidebar_html(lang: &Language, page: &Page, section: &str) -> String {
+fn design_sidebar(lang: &Language, page: &Page) -> String {
     let mut html = format!(
         "<nav class=\"sidebar\" aria-label=\"{}\">",
-        esc(&lang.t("doc.nav"))
+        esc(&lang.t("design.chapters"))
     );
-    if let Some(hub) = lang.page(&format!("{section}/index")) {
+    if let Some(hub) = lang.page("design/index") {
         html.push_str(&format!(
-            "<a class=\"side-home\"{} href=\"{}\">{}</a>",
-            if page.reference == hub.reference {
-                " aria-current=\"page\""
-            } else {
-                ""
-            },
+            "<a class=\"side-home\" href=\"{}\">{}</a>",
             esc(&rel_url(&page.out, &hub.out)),
             esc(hub.title())
         ));
     }
-    html.push_str("<ul class=\"side-flat\">");
-    for p in children(lang, section) {
+    for (group, pages) in section_groups(lang, "design") {
         html.push_str(&format!(
-            "<li><a href=\"{}\"{}>{}</a></li>",
-            esc(&rel_url(&page.out, &p.out)),
-            if p.reference == page.reference {
-                " aria-current=\"page\""
-            } else {
-                ""
-            },
-            esc(p.title())
+            "<div><p class=\"design-sidebar-label\">{}</p><ul class=\"side-flat\">",
+            esc(&lang.t(&format!("group.{group}")))
         ));
+        for p in pages {
+            html.push_str(&format!(
+                "<li><a href=\"{}\"{}>{}</a></li>",
+                esc(&rel_url(&page.out, &p.out)),
+                if p.reference == page.reference {
+                    " aria-current=\"page\""
+                } else {
+                    ""
+                },
+                esc(p.title())
+            ));
+        }
+        html.push_str("</ul></div>");
     }
-    html.push_str("</ul></nav>");
+    html.push_str("</nav>");
     html
 }
 
 fn sidebar_html(lang: &Language, page: &Page) -> String {
     if page.section() == "design" {
-        return flat_sidebar_html(lang, page, "design");
+        return design_sidebar(lang, page);
     }
     let mut html = format!(
         "<nav class=\"sidebar\" aria-label=\"{}\">",
@@ -583,20 +583,22 @@ fn prev_next(lang: &Language, page: &Page) -> String {
     html
 }
 
-/// The cards of a section landing page, grouped by the `group` of each page when there is one.
-fn section_cards(lang: &Language, page: &Page) -> String {
-    let dir = page.reference.trim_end_matches("/index");
-    let items = children(lang, dir);
-    let mut groups: Vec<(String, Vec<&Page>)> = Vec::new();
-    for item in items {
-        let group = item.meta("group").unwrap_or("").to_string();
-        match groups.iter_mut().find(|(g, _)| *g == group) {
+fn section_groups<'a>(lang: &'a Language, dir: &str) -> Vec<(&'a str, Vec<&'a Page>)> {
+    let mut groups: Vec<(&str, Vec<&Page>)> = Vec::new();
+    for item in children(lang, dir) {
+        let group = item.meta("group").unwrap_or("");
+        match groups.iter_mut().find(|(name, _)| *name == group) {
             Some((_, list)) => list.push(item),
             None => groups.push((group, vec![item])),
         }
     }
+    groups
+}
+
+/// The cards of a section landing page, grouped by the `group` of each page when there is one.
+fn section_cards(lang: &Language, page: &Page) -> String {
     let mut html = String::new();
-    for (group, list) in groups {
+    for (group, list) in section_groups(lang, page.reference.trim_end_matches("/index")) {
         if !group.is_empty() {
             html.push_str(&format!(
                 "<h2 class=\"group-title\">{}</h2>",
@@ -604,6 +606,27 @@ fn section_cards(lang: &Language, page: &Page) -> String {
             ));
         }
         html.push_str(&cards(lang, &page.out, &list));
+    }
+    html
+}
+
+fn design_directory(lang: &Language, page: &Page) -> String {
+    let mut html = String::new();
+    for (group, items) in section_groups(lang, "design") {
+        let id = esc(group);
+        let title = esc(&lang.t(&format!("group.{group}")));
+        html.push_str(&format!(
+            "<section class=\"design-topic\" data-design-group id=\"{id}\" aria-labelledby=\"{id}-title\"><h3 id=\"{id}-title\">{title}</h3>"
+        ));
+        for item in items {
+            html.push_str(&format!(
+                "<a class=\"design-entry\" href=\"{}\"><h4>{}</h4><p>{}</p></a>",
+                esc(&rel_url(&page.out, &item.out)),
+                esc(item.title()),
+                esc(item.summary()),
+            ));
+        }
+        html.push_str("</section>");
     }
     html
 }
@@ -735,6 +758,13 @@ fn render_page(site: &Site, lang: &Language, page: &Page, web_controls: bool) ->
     vars.insert("content", page.html.clone());
     vars.insert("home_href", esc(&rel_url(&page.out, &home.out)));
     vars.insert("hero_code", highlight::highlight("vk", HERO_SAMPLE));
+    if layout == "design" {
+        let materials = lang
+            .page("design/materials")
+            .ok_or_else(|| format!("{} requires design/materials", page.file))?;
+        vars.insert("design_materials", esc(&rel_url(&page.out, &materials.out)));
+        vars.insert("design_directory", design_directory(lang, page));
+    }
     vars.insert(
         "section_cards",
         if layout == "section" {
@@ -758,6 +788,14 @@ fn render_page(site: &Site, lang: &Language, page: &Page, web_controls: bool) ->
         } else {
             String::new()
         },
+    );
+    vars.insert(
+        "sidebar_label",
+        esc(&lang.t(if page.section() == "design" {
+            "design.chapters"
+        } else {
+            "doc.nav"
+        })),
     );
     vars.insert("toc", toc_html(lang, page, false));
     vars.insert("toc_inline", toc_html(lang, page, true));

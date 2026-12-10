@@ -2,7 +2,7 @@
 title: Principes
 summary: Les six idées qui guident le design d'une application Veka.
 order: 10
-group: guidelines
+group: design-principles
 ---
 Une bonne interface Veka se reconnaît à ce qu'on ne la remarque pas : elle est claire, elle respecte le système et elle bouge pour une raison. Ces six principes servent de boussole quand une règle ne répond pas à votre question.
 

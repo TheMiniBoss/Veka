@@ -12,7 +12,7 @@ async function enhance() {
   const kinds = {
     button: ControlKind.Button, prominent: ControlKind.Prominent, toggle: ControlKind.Toggle,
     segmented: ControlKind.Segmented, field: ControlKind.Field, sheet: ControlKind.Sheet,
-    popover: ControlKind.Popover,
+    popover: ControlKind.Popover, material: ControlKind.Material,
   };
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
   const transparency = matchMedia("(prefers-reduced-transparency: reduce)");
@@ -20,9 +20,12 @@ async function enhance() {
   const failed = new WeakSet();
   const strokes = new Map();
   let frame = null;
+  let drawing = false;
+  let repaint = false;
 
   function requestDraw() {
-    if (frame === null) frame = requestAnimationFrame(draw);
+    if (drawing) repaint = true;
+    else if (frame === null) frame = requestAnimationFrame(draw);
   }
 
   function detach(element) {
@@ -36,7 +39,6 @@ async function enhance() {
   }
 
   async function paint(element, entry, now) {
-    entry.drawing = true;
     try {
       const pixels = await entry.control.draw(now);
       if (controls.get(element) !== entry) return;
@@ -50,15 +52,23 @@ async function enhance() {
         failed.add(element);
         detach(element);
       }
-    } finally {
-      entry.drawing = false;
     }
   }
 
-  function draw(now) {
+  async function draw(now) {
     frame = null;
-    for (const [element, entry] of controls) {
-      if (entry.visible && !entry.drawing && entry.control.needs_frame()) paint(element, entry, now);
+    drawing = true;
+    repaint = false;
+    try {
+      // Read back each frame before reusing the shared painter's render targets.
+      for (const [element, entry] of [...controls]) {
+        if (controls.get(element) === entry && entry.visible && entry.control.needs_frame()) {
+          await paint(element, entry, now);
+        }
+      }
+    } finally {
+      drawing = false;
+      if (repaint) requestDraw();
     }
   }
 
@@ -80,7 +90,12 @@ async function enhance() {
   }
 
   function syncAppearance(entry) {
-    entry.control.set_appearance(document.documentElement.dataset.theme === "dark", motion.matches, transparency.matches);
+    const material = entry.kind === "material";
+    entry.control.set_appearance(
+      material || document.documentElement.dataset.theme === "dark",
+      motion.matches,
+      material ? entry.element.dataset.materialMode === "flat" : transparency.matches,
+    );
   }
 
   function syncSelection(element) {
@@ -105,7 +120,7 @@ async function enhance() {
     element.prepend(canvas);
     try {
       const control = renderer.mount(kinds[kind], segments.length);
-      const entry = { canvas, context, control, kind, segments, visible: true, drawing: false };
+      const entry = { element, canvas, context, control, kind, segments, visible: true };
       controls.set(element, entry);
       syncAppearance(entry);
       syncSelection(element);
@@ -143,7 +158,15 @@ async function enhance() {
   const updates = new MutationObserver((changes) => {
     for (const change of changes) {
       if (change.type === "attributes") {
-        syncSelection(change.target.closest(selector));
+        if (change.attributeName === "data-material-mode") {
+          const entry = controls.get(change.target);
+          if (entry) {
+            syncAppearance(entry);
+            requestDraw();
+          }
+        } else {
+          syncSelection(change.target.closest(selector));
+        }
         continue;
       }
       for (const added of change.addedNodes) visit(added, (element) => visibility.observe(element));
@@ -155,7 +178,8 @@ async function enhance() {
     }
   });
   updates.observe(document.body, {
-    subtree: true, childList: true, attributes: true, attributeFilter: ["aria-selected", "aria-pressed"],
+    subtree: true, childList: true, attributes: true,
+    attributeFilter: ["aria-selected", "aria-pressed", "data-material-mode"],
   });
   visit(document.body, (element) => visibility.observe(element));
 

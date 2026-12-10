@@ -2,9 +2,22 @@
 title: Matériaux
 summary: Quand et comment utiliser Abstract Waves et le verre, avec les réglages qui comptent.
 order: 40
-group: guidelines
+group: design-principles
 ---
 Un **matériau** est placé derrière une vue et transforme ce qui est dessiné derrière elle. La liste des matériaux de Veka est fermée : le verre (Liquid Glass) et **Abstract Waves**, ce dernier étant le matériau signature de Veka.
+
+<div class="material-example">
+  <figure>
+    <img src="../../assets/img/abstract-waves/material-study.webp" width="1160" height="672" alt="Une capsule translucide déforme les lignes diagonales sur un fond bleu-vert.">
+    <figcaption><strong>Abstract Waves</strong>Les lignes du fond se déforment à l’intérieur de la capsule.</figcaption>
+  </figure>
+  <figure>
+    <img src="../../assets/img/abstract-waves/material-study-flat.webp" width="1160" height="672" alt="Sur le même fond, la capsule a une teinte uniforme.">
+    <figcaption><strong>Transparence réduite</strong>La capsule garde son contour et sa place avec une teinte unie.</figcaption>
+  </figure>
+</div>
+
+Comparez ces deux états dans la [démonstration Design](@/design/_index.md). Quand une surface contient du texte, vérifiez sa lisibilité avec les deux rendus et sur les fonds réellement utilisés.
 
 ## Quand en utiliser un
 

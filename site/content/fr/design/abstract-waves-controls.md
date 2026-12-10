@@ -2,13 +2,9 @@
 title: Composants Abstract Waves
 summary: Retrouvez les boutons, menus, champs et panneaux Abstract Waves dans leurs états courants.
 order: 72
-group: guidelines
+group: design-components
 ---
-Ces aperçus sont rendus par Veka. Utilisez le bouton de thème du site pour comparer les états en clair et en sombre.
-
 ## Actions et réglages
-
-Un `Button` principal peut porter le spectre du thème. Les contrôles de réglage restent plats au repos. Pendant la manipulation, le curseur du `Slider`, la moitié active du `Stepper` ou le segment du `Picker` prend du relief. Le `Toggle` peut aussi indiquer un état mixte pour une sélection dont les valeurs diffèrent. Activez cet état avec `.toggle_mixed(true)` en Rust ou `veka_toggle_mixed` en C.
 
 <div class="waves-gallery">
   <figure class="waves-specimen">
@@ -32,6 +28,10 @@ Un `Button` principal peut porter le spectre du thème. Les contrôles de régla
     <figcaption><strong>Sélecteur segmenté</strong>Une option visible parmi quelques choix.</figcaption>
   </figure>
 </div>
+
+Ces aperçus sont rendus par Veka. Utilisez le bouton de thème du site pour comparer les états en clair et en sombre.
+
+Un `Button` principal peut porter le spectre du thème. Les contrôles de réglage restent plats au repos. Pendant la manipulation, le curseur du `Slider`, la moitié active du `Stepper` ou le segment du `Picker` prend du relief. Le `Toggle` peut aussi indiquer un état mixte pour une sélection dont les valeurs diffèrent. Activez cet état avec `.toggle_mixed(true)` en Rust ou `veka_toggle_mixed` en C.
 
 ## Menus et aide contextuelle
 
