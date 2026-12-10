@@ -17,8 +17,11 @@ Le plus récent en premier.
   **Simple** sign-in form, **Medium** settings window, **Complex** inspector with menus, a popover and a
   sheet), in either look or both. On the right, its tuning: the public look (every control or this kind
   only) and Veka's internals, with **Copy** / **Paste** as JSON, **Reset** and **Reset all**.
+- A sheet takes its content's ideal width, within the window's margins: a flexible control inside (a menu
+  picker) no longer stretches it into a band across the window. In the **Complex** use case, **Details**
+  and **Export…** sit at the top of the inspector, so the popover opens over it.
 - Tests: the tuning's JSON, a tuning changing the controls and the default changing nothing, every control
-  large and every use case in every look.
+  large and every use case in every look, the Complex popover and sheet.
 
 ## 0.26.0: Cursor per part of a view
 - `.cursor_at(|p| …)`: the cursor at each point of a view, in its own coordinates (0, 0 at its top left, as

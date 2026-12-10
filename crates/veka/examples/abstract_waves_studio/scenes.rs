@@ -96,13 +96,6 @@ fn complex(v: Values, ink: Color) -> Element {
                 ]),
             ]),
         ],
-        TextField("Name", v.name),
-        TextEditor(v.notes).frame_height(60),
-        Picker("", v.segment, ["Day", "Week", "Month"].map(|s| (s.to_string(), s))),
-        HStack![spacing: 8; Text("Opacity").foreground(ink), Slider(v.level, 0.0..=100.0)],
-        Toggle("Visible", v.on),
-        Stepper(format!("Copies: {}", v.count.get()), v.count, 0..=10),
-        ColorPicker("Fill", v.color).into_element(),
         HStack![spacing: 8;
             Button("Details", move || v.popover.toggle()).popover(
                 v.popover,
@@ -130,6 +123,13 @@ fn complex(v: Values, ink: Color) -> Element {
                     .padding(28),
                 ),
         ],
+        TextField("Name", v.name),
+        TextEditor(v.notes).frame_height(60),
+        Picker("", v.segment, ["Day", "Week", "Month"].map(|s| (s.to_string(), s))),
+        HStack![spacing: 8; Text("Opacity").foreground(ink), Slider(v.level, 0.0..=100.0)],
+        Toggle("Visible", v.on),
+        Stepper(format!("Copies: {}", v.count.get()), v.count, 0..=10),
+        ColorPicker("Fill", v.color).into_element(),
     ]
     .frame_width(280);
     card(HStack![spacing: 14; list, inspector], ink)

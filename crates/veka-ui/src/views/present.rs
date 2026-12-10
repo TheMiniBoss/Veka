@@ -304,7 +304,14 @@ impl Primitive for PresentationLayer {
                     Some((rect.width() - 2.0 * SHEET_MARGIN).max(0.0)),
                     Some((rect.height() - 2.0 * SHEET_MARGIN).max(0.0)),
                 );
-                let s = cx.measure(c, max);
+                // A sheet takes its content's ideal width (a flexible control inside does not stretch it
+                // into a band across the window), within the window's margins.
+                let ideal = cx.measure(c, Proposal::new(None, None)).width;
+                let width = match max.width {
+                    Some(m) if ideal.is_finite() && ideal > 0.0 => ideal.min(m),
+                    other => other.unwrap_or(ideal),
+                };
+                let s = cx.measure(c, Proposal::new(Some(width), max.height));
                 let s = Size::new(
                     s.width.min(max.width.unwrap_or(s.width)),
                     s.height.min(max.height.unwrap_or(s.height)),

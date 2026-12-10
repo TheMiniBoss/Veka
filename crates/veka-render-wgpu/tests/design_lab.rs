@@ -300,3 +300,59 @@ fn a_tuning_changes_the_controls_and_the_default_does_not() {
     ));
     assert_ne!(clear, veka);
 }
+
+#[test]
+fn the_complex_use_case_keeps_its_popover_and_sheet_in_the_stage() {
+    let (w, h) = (1440.0, 800.0);
+    let start = std::cell::RefCell::new(Some(Lab {
+        view: "In context".into(),
+        scene: "Complex".into(),
+        ..Lab::default()
+    }));
+    let mut s = Surface::new(veka::ui::component(move || {
+        lab::lab_with(start.borrow_mut().take().unwrap_or_default())
+    }));
+    s.resize(Size::new(w, h), 1.0);
+    s.frame();
+    let clock = std::cell::Cell::new(0u64);
+    let settle = |s: &mut Surface| {
+        for _ in 0..60 {
+            clock.set(clock.get() + 16_000_000);
+            s.frame_at(veka::foundation::Instant::from_nanos(clock.get()));
+        }
+    };
+    let dump = |s: &mut Surface, name: &str| {
+        if let (Ok(gpu), Ok(dir)) = (veka_render_wgpu::Gpu::headless(), std::env::var("VEKA_DUMP_DIR")) {
+            let frame = veka_render_wgpu::FrameInfo {
+                width: w as u32,
+                height: h as u32,
+                scale: 1.0,
+            };
+            let img = veka_render_wgpu::render_to_rgba(&gpu, &s.frame().clone(), frame);
+            std::fs::write(format!("{dir}/{name}.rgba"), &img).unwrap();
+        }
+    };
+    let check_top = text_rect(&s, "WHAT TO CHECK").y();
+    let details = text_rect(&s, "Details").center();
+    click(&mut s, details);
+    settle(&mut s);
+    dump(&mut s, "complex-popover");
+    let body = text_rect(&s, "A popover in a dense screen.");
+    assert!(
+        body.max_y() < check_top,
+        "{body:?} goes under the checklist at {check_top}"
+    );
+    click(&mut s, details);
+    settle(&mut s);
+
+    let export = text_rect(&s, "Export…").center();
+    click(&mut s, export);
+    settle(&mut s);
+    dump(&mut s, "complex-sheet");
+    let title = text_rect(&s, "Export");
+    let cancel = text_rect(&s, "Cancel");
+    assert!(cancel.width() > 0.0);
+    assert!(s.texts().iter().any(|t| t == "Medium"), "{:?}", s.texts());
+    // A card around its content, not a band across the window.
+    assert!(title.x() > 400.0, "{title:?}");
+}
