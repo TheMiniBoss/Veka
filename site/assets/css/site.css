@@ -111,7 +111,7 @@ h3 { font-size: 1.15rem; font-weight: 650; letter-spacing: -0.015em; }
   display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
   gap: clamp(32px, 6vw, 88px); align-items: center; padding-block: clamp(46px, 8vw, 112px);
 }
-.hero h1 { font-size: clamp(2.35rem, 5vw, 4.25rem); max-width: 13ch; letter-spacing: -0.05em; }
+.hero h1 { font-size: clamp(2.35rem, 5vw, 4.25rem); max-width: 17ch; letter-spacing: -0.05em; text-wrap: balance; }
 .hero .lead { max-width: 41ch; }
 .hero-example.code { min-width: 0; margin: 0; }
 .hero-example figcaption a { color: var(--accent); font-family: var(--font); text-decoration: underline; text-underline-offset: 3px; }
@@ -406,7 +406,6 @@ body:has(.search[open]) { overflow: hidden; }
 }
 @media (max-width: 860px) {
   .hero-inner { grid-template-columns: 1fr; padding-block: 42px; }
-  .hero h1 { max-width: 17ch; }
   .burger { display: grid; }
   .mainnav { display: none; position: absolute; top: calc(var(--nav-h) + 8px); left: 16px; right: 16px; flex-direction: column; padding: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
   .mainnav.open { display: flex; }
