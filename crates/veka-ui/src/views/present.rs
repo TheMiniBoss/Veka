@@ -195,14 +195,25 @@ impl Primitive for PresentPrim {
             }
         } else {
             let m = super::morph::MorphFrame::new(anchor, radius, morph.progress, fade);
-            super::waves_controls::menu_ghost(cx, &m, layer);
+            super::waves_controls::popover_ghost(cx, &m, layer);
         }
     }
 
     fn tick(&self, cx: &mut EventCx<'_>) -> crate::primitive::TickResult {
         let now = cx.now();
+        let (response, damping) = {
+            let t = super::waves_controls::tune(
+                cx.env(),
+                if self.kind == Presentation::Sheet {
+                    crate::ControlKind::Sheet
+                } else {
+                    crate::ControlKind::Popover
+                },
+            );
+            (t.response, t.damping)
+        };
         let st = cx.state::<PresentState>();
-        let active = st.morph.moving() && st.morph.step(now);
+        let active = st.morph.moving() && st.morph.step_with(now, response, damping);
         crate::primitive::TickResult {
             repaint: true,
             active,
@@ -293,7 +304,14 @@ impl Primitive for PresentationLayer {
                     Some((rect.width() - 2.0 * SHEET_MARGIN).max(0.0)),
                     Some((rect.height() - 2.0 * SHEET_MARGIN).max(0.0)),
                 );
-                let s = cx.measure(c, max);
+                // A sheet takes its content's ideal width (a flexible control inside does not stretch it
+                // into a band across the window), within the window's margins.
+                let ideal = cx.measure(c, Proposal::new(None, None)).width;
+                let width = match max.width {
+                    Some(m) if ideal.is_finite() && ideal > 0.0 => ideal.min(m),
+                    other => other.unwrap_or(ideal),
+                };
+                let s = cx.measure(c, Proposal::new(Some(width), max.height));
                 let s = Size::new(
                     s.width.min(max.width.unwrap_or(s.width)),
                     s.height.min(max.height.unwrap_or(s.height)),
@@ -328,7 +346,7 @@ impl Primitive for PresentationLayer {
         let env = cx.env().clone();
         let panel = cx.state::<LayerState>().panel;
         if self.kind == Presentation::Popover && env.waves_controls() {
-            super::waves_controls::menu(cx, panel, None);
+            super::waves_controls::popover(cx, panel);
             return;
         }
         if self.kind == Presentation::Sheet && env.waves_controls() {

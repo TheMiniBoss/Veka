@@ -1,14 +1,16 @@
-//! The views of the Design Lab: the list of controls, the stage, the options and the checklist.
+//! The controls of the studio (once the Design Lab): the list of controls, the stage (normal, large, in a
+//! use case), the options, the tuning inspector and the checklist; and the whole studio's window.
 
 use veka::prelude::*;
-use veka::ui::ControlStyle;
 use veka::ui::views::{ButtonStyle, PickerStyle};
+use veka::ui::{ControlKind, ControlStyle, ControlTuning};
 
-/// One control of the lab: its name, what it is, and what to check on it.
+/// One control of the lab: its name, what it is, what to check on it, and the kind its tuning targets.
 pub struct Specimen {
     pub name: &'static str,
     pub about: &'static str,
     pub checks: &'static [&'static str],
+    pub kind: ControlKind,
 }
 
 /// Every control, in the order of the list.
@@ -22,6 +24,7 @@ pub const SPECIMENS: &[Specimen] = &[
             "Release: it settles back without bouncing too much.",
             "Disabled: lighter, no press.",
         ],
+        kind: ControlKind::Button,
     },
     Specimen {
         name: "Prominent button",
@@ -31,11 +34,13 @@ pub const SPECIMENS: &[Specimen] = &[
             "The colors follow the tint (Veka's logo gradient by default).",
             "Press: same swell and pulse as the button.",
         ],
+        kind: ControlKind::ProminentButton,
     },
     Specimen {
         name: "Plain button",
         about: "The label alone, in the accent color, in both looks.",
         checks: &["No matter at all.", "The label takes the tint."],
+        kind: ControlKind::Button,
     },
     Specimen {
         name: "Toggle",
@@ -45,6 +50,7 @@ pub const SPECIMENS: &[Specimen] = &[
             "Hold the knob: it turns into matter and stretches.",
             "Release: it slides, switches and turns back flat.",
         ],
+        kind: ControlKind::Toggle,
     },
     Specimen {
         name: "Slider",
@@ -54,6 +60,7 @@ pub const SPECIMENS: &[Specimen] = &[
             "Drag: the knob is a lens that magnifies the track under it.",
             "Release: it shrinks back to a white knob.",
         ],
+        kind: ControlKind::Slider,
     },
     Specimen {
         name: "Stepper",
@@ -62,6 +69,7 @@ pub const SPECIMENS: &[Specimen] = &[
             "Press minus, then plus: only the pressed half turns into matter.",
             "The value stops at the ends of its range (0 to 10).",
         ],
+        kind: ControlKind::Stepper,
     },
     Specimen {
         name: "Segmented picker",
@@ -71,6 +79,7 @@ pub const SPECIMENS: &[Specimen] = &[
             "Choose another segment: the selection becomes matter while it moves, then flat again.",
             "Press a segment: it turns into matter while held.",
         ],
+        kind: ControlKind::SegmentedPicker,
     },
     Specimen {
         name: "Menu picker",
@@ -81,6 +90,7 @@ pub const SPECIMENS: &[Specimen] = &[
             "Choose: the menu shrinks back into the button, the choice is applied.",
             "Escape or a click beside it closes it the same way.",
         ],
+        kind: ControlKind::MenuButton,
     },
     Specimen {
         name: "Menu",
@@ -90,6 +100,7 @@ pub const SPECIMENS: &[Specimen] = &[
             "A row runs its action and the menu shrinks back into the button.",
             "The divider and the submenu show inside the matter.",
         ],
+        kind: ControlKind::Menu,
     },
     Specimen {
         name: "Context menu",
@@ -99,6 +110,7 @@ pub const SPECIMENS: &[Specimen] = &[
             "Right click elsewhere on the card: it opens again from the new point.",
             "A row runs its action and the menu closes.",
         ],
+        kind: ControlKind::Menu,
     },
     Specimen {
         name: "Popover",
@@ -108,6 +120,7 @@ pub const SPECIMENS: &[Specimen] = &[
             "Its content stays readable on every background.",
             "Click beside it or press Escape: it shrinks back into the button.",
         ],
+        kind: ControlKind::Popover,
     },
     Specimen {
         name: "Tooltip",
@@ -116,6 +129,7 @@ pub const SPECIMENS: &[Specimen] = &[
             "Hover and wait: the tooltip appears near the pointer.",
             "Its text is readable; it fades out when the pointer leaves.",
         ],
+        kind: ControlKind::Tooltip,
     },
     Specimen {
         name: "Text field",
@@ -126,6 +140,7 @@ pub const SPECIMENS: &[Specimen] = &[
             "Type: the text stays sharp and readable over the matter.",
             "Click outside or press Tab: it goes back flat.",
         ],
+        kind: ControlKind::TextField,
     },
     Specimen {
         name: "Secure field",
@@ -134,6 +149,7 @@ pub const SPECIMENS: &[Specimen] = &[
             "Same focus as the text field: matter pane and spectrum ring.",
             "The characters are hidden as you type.",
         ],
+        kind: ControlKind::TextField,
     },
     Specimen {
         name: "Text editor",
@@ -142,6 +158,7 @@ pub const SPECIMENS: &[Specimen] = &[
             "Focus: matter pane and spectrum ring around the whole editor.",
             "Return adds a line; long text scrolls inside.",
         ],
+        kind: ControlKind::TextField,
     },
     Specimen {
         name: "Tab view",
@@ -150,6 +167,7 @@ pub const SPECIMENS: &[Specimen] = &[
             "The selected tab is shown like a segmented picker's selection.",
             "Choose another tab: the selection slides as matter, the page changes.",
         ],
+        kind: ControlKind::SegmentedPicker,
     },
     Specimen {
         name: "Color picker",
@@ -159,6 +177,7 @@ pub const SPECIMENS: &[Specimen] = &[
             "Click: the editor grows out of the swatch.",
             "Change the color: the swatch follows; close and it shrinks back.",
         ],
+        kind: ControlKind::Popover,
     },
     Specimen {
         name: "Scroll bar",
@@ -168,6 +187,7 @@ pub const SPECIMENS: &[Specimen] = &[
             "Hold the thumb and drag: it turns into tinted matter and swells.",
             "Release: it goes back thin.",
         ],
+        kind: ControlKind::ScrollBar,
     },
     Specimen {
         name: "Sheet",
@@ -176,11 +196,16 @@ pub const SPECIMENS: &[Specimen] = &[
             "Click the button: the sheet grows out of it with a spring.",
             "Done or Escape: it shrinks back into the button.",
         ],
+        kind: ControlKind::Sheet,
     },
 ];
 
 /// The looks a control can be seen in.
 pub const LOOKS: [&str; 3] = ["Abstract Waves", "Classic", "Both"];
+/// How the control is shown: alone, large (a magnified copy beside it), or in a use case.
+pub const VIEWS: [&str; 3] = ["Normal", "Large", "In context"];
+/// How large the magnified copy is.
+pub const ZOOMS: [&str; 2] = ["×2", "×3"];
 /// The backgrounds of the stage.
 pub const BACKGROUNDS: [&str; 3] = ["Dark", "Light", "Color"];
 /// The tints: none (Veka's gradient), or an app tint.
@@ -199,6 +224,11 @@ pub struct Lab {
     pub background: String,
     pub tint: String,
     pub disabled: bool,
+    pub view: String,
+    pub zoom: String,
+    pub scene: String,
+    /// The material's settings instead of a control.
+    pub material: bool,
 }
 
 impl Default for Lab {
@@ -209,27 +239,31 @@ impl Default for Lab {
             background: BACKGROUNDS[0].into(),
             tint: TINTS[0].0.into(),
             disabled: false,
+            view: VIEWS[0].into(),
+            zoom: ZOOMS[0].into(),
+            scene: crate::scenes::SCENES[0].into(),
+            material: false,
         }
     }
 }
 
 /// The values the controls change, shared by both looks.
 #[derive(Clone, Copy)]
-struct Values {
-    on: State<bool>,
-    level: State<f64>,
-    count: State<i64>,
-    segment: State<String>,
-    size: State<String>,
-    presses: State<i64>,
-    last: State<String>,
-    popover: State<bool>,
-    name: State<String>,
-    secret: State<String>,
-    notes: State<String>,
-    tab: State<i64>,
-    color: State<Color>,
-    sheet: State<bool>,
+pub struct Values {
+    pub on: State<bool>,
+    pub level: State<f64>,
+    pub count: State<i64>,
+    pub segment: State<String>,
+    pub size: State<String>,
+    pub presses: State<i64>,
+    pub last: State<String>,
+    pub popover: State<bool>,
+    pub name: State<String>,
+    pub secret: State<String>,
+    pub notes: State<String>,
+    pub tab: State<i64>,
+    pub color: State<Color>,
+    pub sheet: State<bool>,
 }
 
 fn leading(e: Element) -> Element {
@@ -383,6 +417,7 @@ fn picker(
 /// The list of controls on the left.
 fn sidebar(lab: State<Lab>) -> Element {
     let current = lab.get().index;
+    let material = lab.get().material;
     // The options first, always in view; the list of controls scrolls under them.
     let options = VStack![alignment: Alignment::Leading, spacing: 4;
         picker("LOOK", lab, LOOKS.to_vec(), |l| &mut l.look),
@@ -393,9 +428,25 @@ fn sidebar(lab: State<Lab>) -> Element {
             Bind::new(move || lab.get().disabled, move |v| lab.update(|l| l.disabled = v)),
         ),
     ];
-    let mut rows: Vec<Element> = Vec::new();
+    let row_bg = |selected: bool| {
+        if selected {
+            Color::Gray.opacity(0.25)
+        } else {
+            Color::Clear
+        }
+    };
+    let mut rows: Vec<Element> = vec![
+        leading(Text("Material").font_weight(if material {
+            Weight::SemiBold
+        } else {
+            Weight::Regular
+        }))
+        .padding_hv(10.0, 5.0)
+        .background_shape(row_bg(material), Shape::RoundedRectangle(CornerRadii::all(8.0)))
+        .on_tap(move || lab.update(|l| l.material = true)),
+    ];
     for (i, s) in SPECIMENS.iter().enumerate() {
-        let selected = i == current;
+        let selected = i == current && !material;
         let row = leading(
             Text(format!("{}. {}", i + 1, s.name))
                 .font(Font::Body)
@@ -414,7 +465,12 @@ fn sidebar(lab: State<Lab>) -> Element {
             },
             Shape::RoundedRectangle(CornerRadii::all(8.0)),
         )
-        .on_tap(move || lab.update(|l| l.index = i));
+        .on_tap(move || {
+            lab.update(|l| {
+                l.index = i;
+                l.material = false;
+            })
+        });
         rows.push(row);
     }
     VStack![alignment: Alignment::Leading, spacing: 8;
@@ -431,19 +487,37 @@ fn sidebar(lab: State<Lab>) -> Element {
 fn options(lab: State<Lab>) -> Element {
     let l = lab.get();
     let n = SPECIMENS.len();
-    HStack![spacing: 14;
-        Button("Previous", move || lab.update(|l| l.index = (l.index + n - 1) % n)),
+    let choose = |options: Vec<&'static str>, field: fn(&mut Lab) -> &mut String| {
+        let bind = Bind::new(
+            move || {
+                let mut l = lab.get();
+                field(&mut l).clone()
+            },
+            move |v: String| lab.update(|l| *field(l) = v),
+        );
+        Picker("", bind, options.into_iter().map(|o| (o.to_string(), o)))
+    };
+    let mut bar = vec![
+        Button("Previous", move || {
+            lab.update(|l| l.index = (l.index + n - 1) % n)
+        }),
         Button("Next", move || lab.update(|l| l.index = (l.index + 1) % n)),
         Text(format!("{} / {}", l.index + 1, n)).foreground(Color::Gray),
         Spacer(),
-        Text(format!("{}  /  {}  /  {}", l.look, l.background, l.tint)).font(Font::Footnote).foreground(Color::Gray),
-    ]
-    .padding(14)
-    .control_style(ControlStyle::Classic)
+        choose(VIEWS.to_vec(), |l| &mut l.view),
+    ];
+    match l.view.as_str() {
+        "Large" => bar.push(choose(ZOOMS.to_vec(), |l| &mut l.zoom)),
+        "In context" => bar.push(choose(crate::scenes::SCENES.to_vec(), |l| &mut l.scene)),
+        _ => {}
+    }
+    stack(Axis::Horizontal, Some(14.0), bar)
+        .padding(14)
+        .control_style(ControlStyle::Classic)
 }
 
 /// The stage: the control on the chosen background, in one look or both.
-fn stage(lab: State<Lab>, v: Values) -> Element {
+fn stage(lab: State<Lab>, v: Values, tuning: State<ControlTuning>) -> Element {
     let l = lab.get();
     let dark = l.background != "Light";
     let ink = if dark {
@@ -471,16 +545,42 @@ fn stage(lab: State<Lab>, v: Values) -> Element {
         _ => Rectangle().fill(Color::hex(0x18191e)),
     };
     let tint = TINTS.iter().find(|t| t.0 == l.tint).map(|t| t.1).unwrap_or(0);
-    let look = |style: ControlStyle, title: &'static str| {
-        let mut e = specimen(l.index, v).disabled(l.disabled).control_style(style);
+    let tuned = tuning.get();
+    let disabled = l.disabled;
+    let dress = move |e: Element, style: ControlStyle| {
+        let mut e = e
+            .disabled(disabled)
+            .control_style(style)
+            .control_tuning(tuned.clone());
         if tint != 0 {
             e = e.tint(Color::hex(tint));
         }
+        e
+    };
+    let zoom = if l.zoom == "×3" { 3.0 } else { 2.0 };
+    let look = |style: ControlStyle, title: &'static str| {
+        let body = match l.view.as_str() {
+            "In context" => crate::scenes::scene(&l.scene, v, ink),
+            "Large" => {
+                // Use the control at its size; the magnified copy shows the same values (it takes no
+                // clicks: the drawing is scaled, not the layout).
+                let big = specimen(l.index, v);
+                VStack![spacing: 18;
+                    specimen(l.index, v),
+                    Text(format!("{}  (use the control above)", l.zoom))
+                        .font(Font::Caption)
+                        .foreground(ink.opacity(0.5)),
+                    big.scale_effect(zoom).allows_hit_testing(false).frame_height(80.0 * zoom),
+                ]
+            }
+            _ => specimen(l.index, v),
+        };
+        let width = if l.view == "Normal" { 300.0 } else { 440.0 };
         VStack![spacing: 18;
             Text(title).font(Font::Caption).foreground(ink.opacity(0.6)),
-            e,
+            dress(body, style),
         ]
-        .frame_width(300)
+        .frame_width(width)
     };
     let looks: Element = match l.look.as_str() {
         "Classic" => look(ControlStyle::Classic, "CLASSIC"),
@@ -524,13 +624,16 @@ fn checklist(lab: State<Lab>) -> Element {
     stack(Axis::Vertical, Some(5.0), rows).padding(14)
 }
 
-pub fn lab() -> impl View {
-    lab_with(Lab::default())
-}
-
-/// The lab, opened on `start`.
+/// The studio, opened on `start`: the list on the left, the stage (or the material's preview) in the
+/// middle, the inspector (the control's tuning, or the material's settings) on the right.
 pub fn lab_with(start: Lab) -> impl View {
     let lab = State::new(start);
+    let tuning = State::new(ControlTuning::default());
+    let status = State::new(String::from("Veka's values. Copy gives the tuning as JSON."));
+    let settings = State::new(crate::settings::Settings::default());
+    let material_status = State::new(String::from("Veka defaults. V6.0 loads the Flow 6.0 prototype."));
+    let open = State::new(true);
+    let dragging = State::new(false);
     let values = Values {
         on: State::new(true),
         level: State::new(40.0),
@@ -547,15 +650,32 @@ pub fn lab_with(start: Lab) -> impl View {
         color: State::new(Color::hex(0x12b4ff)),
         sheet: State::new(false),
     };
-    HStack![spacing: 0;
-        sidebar(lab).frame_width(220),
-        Divider(),
-        VStack![spacing: 0;
-            options(lab),
+    component(move || {
+        let l = lab.get();
+        if l.material {
+            return HStack![spacing: 0;
+                sidebar(lab).frame_width(220),
+                Divider(),
+                VStack![Spacer(), crate::studio::preview(settings, open, dragging), Spacer()].padding(20),
+                Divider(),
+                crate::studio::inspector(settings, material_status).frame_width(400),
+            ];
+        }
+        let kind = SPECIMENS[l.index].kind;
+        HStack![spacing: 0;
+            sidebar(lab).frame_width(220),
             Divider(),
-            stage(lab, values),
+            VStack![spacing: 0;
+                options(lab),
+                Divider(),
+                stage(lab, values, tuning),
+                Divider(),
+                checklist(lab).frame_height(150),
+            ],
             Divider(),
-            checklist(lab).frame_height(150),
-        ],
-    ]
+            crate::tuning::inspector(kind, tuning, status)
+                .control_style(ControlStyle::Classic)
+                .frame_width(320),
+        ]
+    })
 }

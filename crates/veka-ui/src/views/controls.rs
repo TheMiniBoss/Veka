@@ -1500,13 +1500,17 @@ impl Primitive for PickerPrim {
 
     fn tick(&self, cx: &mut EventCx<'_>) -> TickResult {
         let now = cx.now();
+        let (response, damping) = {
+            let t = super::waves_controls::tune(cx.env(), crate::ControlKind::Menu);
+            (t.response, t.damping)
+        };
         let target = (self.index.get)().unwrap_or(0) as f32;
         let st = cx.state::<PickerState>();
         let dt = (now - st.last.unwrap_or(now - 1.0 / 60.0)).clamp(0.0, 0.1) as f32;
         st.last = Some(now);
         let sliding = st.animating && !st.dragging && approach(&mut st.shown, target, dt);
         st.animating = sliding;
-        let morphing = st.morph.moving() && st.morph.step(now);
+        let morphing = st.morph.moving() && st.morph.step_with(now, response, damping);
         TickResult {
             repaint: true,
             active: sliding || morphing,

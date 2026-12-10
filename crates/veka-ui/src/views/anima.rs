@@ -463,6 +463,12 @@ impl Element {
         self.wrap(super::EnvModifier::ControlStyle(style))
     }
 
+    /// How the controls of this subtree are adapted in Abstract Waves: their clarity, relief, roundness
+    /// and bounce, for all of them or one kind (see [`crate::ControlTuning`]).
+    pub fn control_tuning(self, tuning: crate::ControlTuning) -> Element {
+        self.wrap(super::EnvModifier::ControlTuning(std::rc::Rc::new(tuning)))
+    }
+
     /// The style of the buttons of this subtree, like SwiftUI's `.buttonStyle`: automatic (calm),
     /// prominent (the screen's main action, colored) or plain (no background).
     pub fn button_style(self, style: super::ButtonStyle) -> Element {

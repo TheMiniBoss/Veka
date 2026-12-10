@@ -1,8 +1,21 @@
-//! The Design Lab (`crates/veka/examples/design_lab`): every control, in both looks, on every background.
+//! The controls of the Abstract Waves Studio (`crates/veka/examples/abstract_waves_studio`, once the Design
+//! Lab): every control, in both looks, on every background; normal, large and in use cases; their tuning.
 
-#[path = "../../veka/examples/design_lab/lab.rs"]
+#[path = "../../veka/examples/abstract_waves_studio/lab.rs"]
 #[allow(dead_code)]
 mod lab;
+#[path = "../../veka/examples/abstract_waves_studio/scenes.rs"]
+#[allow(dead_code)]
+mod scenes;
+#[path = "../../veka/examples/abstract_waves_studio/settings.rs"]
+#[allow(dead_code)]
+mod settings;
+#[path = "../../veka/examples/abstract_waves_studio/studio.rs"]
+#[allow(dead_code)]
+mod studio;
+#[path = "../../veka/examples/abstract_waves_studio/tuning.rs"]
+#[allow(dead_code)]
+mod tuning;
 
 use lab::{BACKGROUNDS, LOOKS, Lab, SPECIMENS};
 use veka::prelude::*;
@@ -191,4 +204,155 @@ fn the_menu_the_popover_and_the_sheet_open_from_their_button() {
         let img = veka_render_wgpu::render_to_rgba(&gpu, &s.frame().clone(), frame);
         std::fs::write(format!("{dir}/lab-sheet-open.rgba"), &img).unwrap();
     }
+}
+
+#[test]
+fn every_control_shows_large_and_in_every_use_case() {
+    for (index, specimen) in SPECIMENS.iter().enumerate() {
+        let mut s = open(Lab {
+            index,
+            view: "Large".into(),
+            ..Lab::default()
+        });
+        s.frame();
+        assert!(
+            s.texts().iter().any(|t| t.ends_with("(use the control above)")),
+            "{}",
+            specimen.name
+        );
+    }
+    for scene in scenes::SCENES {
+        for look in LOOKS {
+            let mut s = open(Lab {
+                view: "In context".into(),
+                scene: scene.into(),
+                look: look.into(),
+                ..Lab::default()
+            });
+            s.frame();
+            let texts = s.texts();
+            let title = match scene {
+                "Simple" => "Sign in",
+                "Medium" => "Settings",
+                _ => "Inspector",
+            };
+            assert!(texts.iter().any(|t| t == title), "{scene} {look}: {texts:?}");
+        }
+    }
+}
+
+#[test]
+fn the_tuning_inspector_and_its_json() {
+    use veka::ui::{ControlInternals, ControlKind, ControlLook, ControlTuning};
+    let mut s = open(Lab::default());
+    s.frame();
+    let texts = s.texts();
+    for t in [
+        "Buttons",
+        "Clarity",
+        "Relief",
+        "Roundness",
+        "Bounce",
+        "Matter relief",
+        "Reset all",
+    ] {
+        assert!(texts.iter().any(|x| x == t), "{t}: {texts:?}");
+    }
+    let t = ControlTuning::new()
+        .all(ControlLook::default().relief(1.5))
+        .set(
+            ControlKind::Toggle,
+            ControlLook::default().clarity(-0.5).roundness(0.25),
+        )
+        .set_internals(
+            ControlKind::Menu,
+            ControlInternals {
+                blur: 2.0,
+                ..Default::default()
+            },
+        );
+    let json = tuning::to_json(&t);
+    assert_eq!(tuning::from_json(&json).unwrap(), t, "{json}");
+    assert_eq!(tuning::from_json("{}").unwrap(), ControlTuning::default());
+    assert!(tuning::from_json("[1]").is_err());
+}
+
+#[test]
+fn a_tuning_changes_the_controls_and_the_default_does_not() {
+    use veka::ui::{ControlLook, ControlTuning};
+    let draw = |t: Option<ControlTuning>| {
+        let mut s = Surface::new(Button("Continue", || {}).padding(20));
+        s.resize(Size::new(300.0, 120.0), 1.0);
+        if let Some(t) = t {
+            s.set_control_tuning(t);
+        }
+        s.frame().to_string()
+    };
+    let veka = draw(None);
+    assert_eq!(draw(Some(ControlTuning::default())), veka);
+    let square = draw(Some(
+        ControlTuning::new().all(ControlLook::default().roundness(0.0)),
+    ));
+    assert!(veka.contains("fill Capsule"), "{veka}");
+    assert!(!square.contains("fill Capsule"), "{square}");
+    let clear = draw(Some(
+        ControlTuning::new().all(ControlLook::default().clarity(1.0)),
+    ));
+    assert_ne!(clear, veka);
+}
+
+#[test]
+fn the_complex_use_case_keeps_its_popover_and_sheet_in_the_stage() {
+    let (w, h) = (1440.0, 800.0);
+    let start = std::cell::RefCell::new(Some(Lab {
+        view: "In context".into(),
+        scene: "Complex".into(),
+        ..Lab::default()
+    }));
+    let mut s = Surface::new(veka::ui::component(move || {
+        lab::lab_with(start.borrow_mut().take().unwrap_or_default())
+    }));
+    s.resize(Size::new(w, h), 1.0);
+    s.frame();
+    let clock = std::cell::Cell::new(0u64);
+    let settle = |s: &mut Surface| {
+        for _ in 0..60 {
+            clock.set(clock.get() + 16_000_000);
+            s.frame_at(veka::foundation::Instant::from_nanos(clock.get()));
+        }
+    };
+    let dump = |s: &mut Surface, name: &str| {
+        if let (Ok(gpu), Ok(dir)) = (veka_render_wgpu::Gpu::headless(), std::env::var("VEKA_DUMP_DIR")) {
+            let frame = veka_render_wgpu::FrameInfo {
+                width: w as u32,
+                height: h as u32,
+                scale: 1.0,
+            };
+            let img = veka_render_wgpu::render_to_rgba(&gpu, &s.frame().clone(), frame);
+            std::fs::write(format!("{dir}/{name}.rgba"), &img).unwrap();
+        }
+    };
+    let check_top = text_rect(&s, "WHAT TO CHECK").y();
+    let details = text_rect(&s, "Details").center();
+    click(&mut s, details);
+    settle(&mut s);
+    dump(&mut s, "complex-popover");
+    let body = text_rect(&s, "A popover in a dense screen.");
+    assert!(
+        body.max_y() < check_top,
+        "{body:?} goes under the checklist at {check_top}"
+    );
+    click(&mut s, details);
+    settle(&mut s);
+
+    let export = text_rect(&s, "Export…").center();
+    click(&mut s, export);
+    settle(&mut s);
+    dump(&mut s, "complex-sheet");
+    let title = text_rect(&s, "Export");
+    let cancel = text_rect(&s, "Cancel");
+    assert!(cancel.width() > 0.0);
+    assert!(s.texts().iter().any(|t| t == "Medium"), "{:?}", s.texts());
+    // A card around its content, not a band across the window.
+    assert!(title.x() > 400.0, "{title:?}");
 }

@@ -99,12 +99,12 @@ Au repos, `TextField`, `SecureField` et `TextEditor` gardent une surface calme. 
 
 ## Essayer les composants
 
-Pour manipuler chaque contrôle dans une fenêtre sur Windows ou macOS, lancez le **Design Lab** depuis la racine du dépôt.
+Pour manipuler chaque contrôle dans une fenêtre sur Windows ou macOS, lancez l'**Abstract Waves Studio** depuis la racine du dépôt : il réunit le Design Lab et les réglages de la matière.
 
 ```sh
-cargo run --example design_lab
+cargo run --example abstract_waves_studio
 ```
 
-L’apparence Abstract Waves est activée par défaut. Pour comparer une partie de l’interface avec les contrôles classiques, appliquez `.controlStyle(.classic)` en `.vk` ou passez `ControlStyle::Classic` à `.control_style()` en Rust. Vous pouvez aussi changer d’apparence dans le Design Lab.
+L’apparence Abstract Waves est activée par défaut. Pour comparer une partie de l’interface avec les contrôles classiques, appliquez `.controlStyle(.classic)` en `.vk` ou passez `ControlStyle::Classic` à `.control_style()` en Rust. Vous pouvez aussi changer d’apparence dans le studio, voir chaque contrôle en grand ou dans un écran d’exemple, et l’adapter avec `ControlTuning` (clarté, relief, arrondi, rebond).
 
 Pour choisir un fond qui garde les contrôles lisibles, reportez-vous aux [guidelines sur les matériaux](@/design/materials.md). Pour organiser la saisie et ses états, poursuivez avec [Formulaires et retours](@/design/forms-and-feedback.md).

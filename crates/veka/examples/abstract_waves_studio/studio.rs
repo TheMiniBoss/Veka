@@ -38,7 +38,7 @@ fn ribbon(color: Color) -> Element {
 
 /// The preview, laid out like the prototype: header with the bell, sidebar with its active item, the
 /// active project with its ribbon, the recent rows, and the "Controls" panel fused with its orb.
-fn preview(settings: State<Settings>, open: State<bool>, dragging: State<bool>) -> Element {
+pub fn preview(settings: State<Settings>, open: State<bool>, dragging: State<bool>) -> Element {
     let s = &settings.get();
     let is_open = open.get();
     let light = s.theme == "light";
@@ -263,7 +263,7 @@ fn choice(
     ]
 }
 
-fn inspector(settings: State<Settings>, status: State<String>) -> Element {
+pub fn inspector(settings: State<Settings>, status: State<String>) -> Element {
     let s = settings.get();
     let mut rows: Vec<Element> = vec![
         HStack![spacing: 8;
@@ -368,14 +368,10 @@ fn inspector(settings: State<Settings>, status: State<String>) -> Element {
     ScrollView![stack(Axis::Vertical, Some(6.0), rows).padding(16)]
 }
 
+/// The studio, opened on the material.
 pub fn studio() -> impl View {
-    let settings = State::new(Settings::default());
-    let status = State::new(String::from("Veka defaults. V6.0 loads the Flow 6.0 prototype."));
-    let open = State::new(true);
-    let dragging = State::new(false);
-    HStack![spacing: 0;
-        VStack![Spacer(), preview(settings, open, dragging), Spacer()].padding(20),
-        Divider(),
-        inspector(settings, status).frame_width(420),
-    ]
+    crate::lab::lab_with(crate::lab::Lab {
+        material: true,
+        ..Default::default()
+    })
 }

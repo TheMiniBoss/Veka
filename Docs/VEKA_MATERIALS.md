@@ -95,7 +95,8 @@ every value, with the spectrum, the activation, motion, multilayer refraction, q
 theme. It opens on Veka's defaults (group smoothness 9.725, spring stiffness 364.973 and damping
 28.393 for the geometry). **Copy** and **Paste** exchange the settings with the Flow studio's format
 (`material`, `spectrum`, `render`, `preview`); `amplitude` is in percent there. **Reset** brings back
-Veka's defaults and **V6.0** loads the prototype's values and palette.
+Veka's defaults and **V6.0** loads the prototype's values and palette. The studio also holds the
+controls (see [Design Lab](#design-lab)): **Material** in its list opens these settings.
 
 ### Groups, morphing and layers
 
@@ -142,14 +143,39 @@ The matter of controls is calm (`speed` 0: no permanent loop, `intensity` 0.4 to
 Veka's, or the app's tint when it set one (`.tint`). Only buttons are matter at rest, so a form stays within
 the guidelines' few surfaces at once. The focus ring is a ring of the spectrum.
 
-#### Design Lab
+#### Tuning the controls (`ControlTuning`)
 
-`cargo run --example design_lab` tests the controls one by one (buttons, toggle, slider,
+As with Liquid Glass, an app adapts a few global settings of the controls, and the material's optics stay
+inside Veka. `ControlLook` has four: **clarity** (-1 tinted, 0 Veka's, 1 clear: the base under the matter),
+**relief** (0 flat, 1 Veka's, 2 deep), **roundness** (0 square, 1 Veka's capsules) and **bounce** (0 none,
+1 Veka's, 2 lively: presses and morphs). They apply to every control, or to one `ControlKind` (buttons,
+toggles, sliders, menus, sheets…):
+
+```rust
+App::new().control_tuning(
+    ControlTuning::new()
+        .all(ControlLook::default().clarity(0.4))
+        .set(ControlKind::Button, ControlLook::default().roundness(0.5)),
+);
+form.control_tuning(ControlTuning::new().all(ControlLook::default().relief(0.6))); // a part of it
+```
+
+The default tuning is Veka's look, unchanged. The technical settings (relief, highlights, lens, blur,
+swell, base, spring of each kind) are tuned in the studio only, then become Veka's defaults.
+
+#### Design Lab (in the Abstract Waves Studio)
+
+`cargo run --example abstract_waves_studio` tests the controls one by one (buttons, toggle, slider,
 stepper, pickers, menu, context menu, popover, tooltip, text fields, text editor, tabs, color picker,
 scroll bar, sheet): pick one in the list (or **Previous** /
 **Next**), see it in Abstract Waves, in the classic look or both side by side, on a dark, light or colored
 background, with Veka's spectrum or an app tint, enabled or disabled. Under the stage, **What to check**
-lists what to verify on that control (rest, press, release, disabled).
+lists what to verify on that control (rest, press, release, disabled). **Normal** shows it alone, **Large**
+adds a magnified copy (×2 or ×3, with the same values; use the control at its size), **In context** puts
+it in a use case: **Simple** (a sign-in form), **Medium** (a settings window with tabs and menus) or
+**Complex** (a dense inspector beside a list, with menus, a popover and a sheet). On the right, its
+tuning: the public look, for every control or this kind only, and Veka's internals; **Copy** / **Paste**
+exchange the tuning as JSON (`{"all": {…}, "controls": {"button": {"look": {…}, "internals": {…}}}}`).
 ### Morph
 
 A control and what it presents share one surface of matter (Apple's morph, with Abstract Waves): a
