@@ -2,7 +2,7 @@
 title: Navigation et panneaux
 summary: Choisissez entre un lien, un contrôle segmenté et un panneau, puis préservez les repères pendant le parcours.
 order: 73
-group: guidelines
+group: design-patterns
 ---
 Une personne doit pouvoir prévoir où une action va la mener. Placez les destinations principales dans une navigation stable et indiquez la page ouverte. Gardez les actions propres à cette page près du contenu qu'elles modifient.
 

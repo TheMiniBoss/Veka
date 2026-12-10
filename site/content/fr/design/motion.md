@@ -2,7 +2,7 @@
 title: Mouvement
 summary: Les ressorts, les durées et les transitions d'Anima, et quand animer.
 order: 50
-group: guidelines
+group: design-principles
 ---
 Le mouvement de Veka vient d'**Anima**. Il sert à expliquer un changement : une chose qui apparaît, qui bouge, qui change d'état.
 

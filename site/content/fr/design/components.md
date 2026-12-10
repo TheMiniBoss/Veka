@@ -2,7 +2,7 @@
 title: Composants
 summary: Le bon contrôle pour chaque tâche : boutons, champs, sélections, listes, menus et fenêtres.
 order: 70
-group: guidelines
+group: design-components
 ---
 Veka fournit les contrôles habituels, avec les mêmes noms que SwiftUI. Cette page aide à choisir le bon.
 

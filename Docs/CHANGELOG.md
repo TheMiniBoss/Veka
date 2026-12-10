@@ -2,6 +2,10 @@
 
 Le plus récent en premier.
 
+## Website: Design landing and material examples
+- Gave Design a live Abstract Waves demonstration and grouped the Human Guidelines into principles, components, and patterns.
+- Added a chapter filter and a side-by-side comparison of refractive and reduced-transparency materials, and moved the catalogue previews ahead of their explanations.
+
 ## Website: Abstract Waves in navigation and search
 - Applied Veka's live Abstract Waves controls to the search sheet and field, platform and search filters, code tabs and site actions.
 - Reworked the site layout around its content, replaced the animated home-page background with an interactive .vk counter, and documented navigation and panels in the Human Guidelines.

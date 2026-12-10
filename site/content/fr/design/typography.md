@@ -2,7 +2,7 @@
 title: Typographie
 summary: Les onze styles de texte de Veka, leurs tailles et quand les utiliser.
 order: 30
-group: guidelines
+group: design-principles
 ---
 Veka propose onze **styles de texte sémantiques**. On choisit un style pour ce qu'il signifie (un titre, une légende) et non pour sa taille : si les tailles évoluent, l'application suit.
 

@@ -9,7 +9,7 @@ use js_sys::Promise;
 use veka_foundation::Instant;
 use veka_render_wgpu::{FrameInfo, Gpu, Painter};
 use veka_ui::prelude::*;
-use veka_ui::views::{Presentation, PresentationLayer};
+use veka_ui::views::{AbstractWaves, Presentation, PresentationLayer};
 use veka_ui::{ControlStyle, InputEvent, PointerButton};
 use veka_ui::{LayoutCx, Primitive, Proposal};
 use wasm_bindgen::Clamped;
@@ -30,6 +30,7 @@ pub enum ControlKind {
     Field,
     Sheet,
     Popover,
+    Material,
 }
 
 #[wasm_bindgen]
@@ -251,8 +252,59 @@ impl WebControl {
                 vec![empty()],
             )
             .wrap(ControlFrame),
+            ControlKind::Material => material_sample(size),
         }
     }
+}
+
+/// Draw the backdrop in the same Veka surface as the material so it can actually refract it.
+fn material_sample(size: Size) -> Element {
+    let (w, h) = (size.width, size.height);
+    let unit = w.min(h);
+    let backdrop = LinearGradient::new([Color::hex(0x10192e), Color::hex(0x173758)]);
+    let spectrum = LinearGradient::new([Color::hex(0x3979fc), Color::hex(0x36d6c6), Color::hex(0xa6f1c5)]);
+    let material = AbstractWaves::default()
+        .shape(Shape::Capsule)
+        .spectrum(spectrum)
+        .speed(0.0)
+        .intensity(1.05)
+        .wave_size(unit * 0.32)
+        .refraction(3.0);
+    ZStack![
+        Rectangle().fill(backdrop).frame(w, h),
+        Circle()
+            .fill(Color::hex(0x194485))
+            .frame(unit * 1.32, unit * 1.32)
+            .offset(-w * 0.35, h * 0.35),
+        Circle()
+            .stroke(Color::hex(0x819bc1).with_alpha(0.5), 1.0)
+            .frame(unit * 1.32, unit * 1.32)
+            .offset(-w * 0.35, h * 0.35),
+        Circle()
+            .fill(Color::hex(0x247b83))
+            .frame(unit * 1.08, unit * 1.08)
+            .offset(w * 0.37, -h * 0.35),
+        Circle()
+            .stroke(Color::hex(0x8fe6d7).with_alpha(0.5), 1.0)
+            .frame(unit * 0.84, unit * 0.84)
+            .offset(w * 0.37, -h * 0.35),
+        Rectangle()
+            .fill(Color::hex(0xbde3f7).with_alpha(0.38))
+            .frame(w * 1.2, 1.0)
+            .rotation_effect(-19.0)
+            .offset(0.0, -h * 0.14),
+        Rectangle()
+            .fill(Color::hex(0xbde3f7).with_alpha(0.32))
+            .frame(w * 1.2, 1.0)
+            .rotation_effect(-19.0)
+            .offset(0.0, h * 0.14),
+        Capsule()
+            .fill(Color::Clear)
+            .frame(w * 0.67, h * 0.36)
+            .material(material)
+            .rotation_effect(-19.0),
+    ]
+    .frame(w, h)
 }
 
 #[derive(Default)]

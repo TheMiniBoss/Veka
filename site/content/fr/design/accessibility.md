@@ -2,7 +2,7 @@
 title: Accessibilité
 summary: Ce que Veka fait déjà pour vous, ce qu'il reste à vérifier, et ce qui n'est pas encore pris en charge.
 order: 80
-group: guidelines
+group: design-principles
 ---
 Une interface accessible est plus facile pour tout le monde. Voici l'état des lieux, avec franchise.
 

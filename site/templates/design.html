@@ -1,0 +1,45 @@
+<section class="wrap design-intro">
+  <div class="design-intro-copy">
+    <h1>{{t:design.title}}</h1>
+    <p class="lead">{{summary}}</p>
+    <a class="btn primary" data-veka-control="prominent" href="#guidelines">{{t:design.browse}}</a>
+  </div>
+  <figure class="design-demo" data-design-demo>
+    <div class="design-visual" data-veka-control="material" data-material-mode="waves">
+      <img class="design-sample-waves" src="{{root}}assets/img/abstract-waves/material-study.webp" width="1160" height="672" alt="">
+      <img class="design-sample-flat" src="{{root}}assets/img/abstract-waves/material-study-flat.webp" width="1160" height="672" alt="">
+    </div>
+    <figcaption class="design-demo-controls">
+      <a href="{{design_materials}}">{{t:design.demo.title}}</a>
+      <fieldset data-design-modes hidden>
+        <legend class="visually-hidden">{{t:design.demo.mode}}</legend>
+        <div class="segments" data-veka-control="segmented">
+          <label><input type="radio" name="material" value="waves" checked><span>{{t:design.demo.waves}}</span></label>
+          <label><input type="radio" name="material" value="flat"><span>{{t:design.demo.flat}}</span></label>
+        </div>
+      </fieldset>
+      <span class="visually-hidden" role="status" data-design-mode-description
+        data-waves="{{t:design.demo.waves.description}}" data-flat="{{t:design.demo.flat.description}}">
+        {{t:design.demo.waves.description}}
+      </span>
+    </figcaption>
+  </figure>
+</section>
+
+<section class="wrap design-guidelines" id="guidelines" aria-labelledby="guidelines-title" data-design-directory>
+  <h2 id="guidelines-title">{{t:design.directory}}</h2>
+  <nav class="design-routes" aria-label="{{t:design.directory}}" data-design-routes>
+    <a href="#design-principles"><strong>{{t:group.design-principles}}</strong><span>{{t:design.principles.description}}</span></a>
+    <a href="#design-components"><strong>{{t:group.design-components}}</strong><span>{{t:design.components.description}}</span></a>
+    <a href="#design-patterns"><strong>{{t:group.design-patterns}}</strong><span>{{t:design.patterns.description}}</span></a>
+  </nav>
+  <div class="design-filter" data-design-filter hidden>
+    <label for="design-filter">{{t:design.filter}}</label>
+    <div data-veka-control="field">
+      <input id="design-filter" type="search" autocomplete="off" placeholder="{{t:design.filter.example}}">
+    </div>
+  </div>
+  <p class="design-filter-empty" role="status" data-design-empty hidden>{{t:design.filter.empty}}</p>
+  {{design_directory}}
+</section>
+<script type="module" src="{{root}}assets/js/design.js"></script>
