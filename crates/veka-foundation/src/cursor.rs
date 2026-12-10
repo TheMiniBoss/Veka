@@ -20,4 +20,12 @@ pub enum Cursor {
     ClosedHand,
     /// The action is not possible here.
     NotAllowed,
+    /// Moves in every direction (a free move or scale handle): four arrows.
+    ResizeAll,
+    /// A diagonal from the top left to the bottom right (a corner handle).
+    ResizeNwse,
+    /// A diagonal from the top right to the bottom left (a corner handle).
+    ResizeNesw,
+    /// A precise point (a picker, a crosshair).
+    Crosshair,
 }

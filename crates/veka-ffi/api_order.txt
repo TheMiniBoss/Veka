@@ -376,3 +376,4 @@ veka_table_on_column_resize
 veka_plugin_call_text
 veka_drag_gesture_buttons
 veka_toggle_mixed
+veka_cursor_at

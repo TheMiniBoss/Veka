@@ -9,6 +9,7 @@ mod chart;
 mod code;
 mod color_picker;
 mod controls;
+mod cursor;
 pub(crate) mod drag;
 mod effects;
 mod gestures;
@@ -50,6 +51,7 @@ pub use controls::{
     PickerPrim, PickerState, PickerStyle, Slider, SliderPrim, SliderState, Stepper, StepperPrim,
     StepperState, Toggle, TogglePrim, ToggleState, picker_element,
 };
+pub use cursor::CursorAtPrim;
 pub use drag::{
     DragItem, DraggablePrim, DropAccepts, DropAcceptsPrim, DropDestinationPrim, DropEvent, DropHint,
     DropHintFn, DropHintPrim, DropMoveFn, DropMovePrim, FILE_KIND, HELP_DELAY, HelpContent, HelpPrim,

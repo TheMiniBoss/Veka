@@ -62,6 +62,9 @@
 
 #define VEKA_TAKEN_TEXT 4
 
+// What a `VekaCursorAtFn` returns for "no cursor of mine here": the one the views around ask for.
+#define VEKA_CURSOR_DEFAULT UINT32_MAX
+
 // Maj.
 #define VEKA_MODIFIER_SHIFT 1
 
@@ -397,6 +400,13 @@ typedef enum VekaCursor {
   VEKA_CURSOR_OPEN_HAND,
   VEKA_CURSOR_CLOSED_HAND,
   VEKA_CURSOR_NOT_ALLOWED,
+  // Four arrows: moves in every direction.
+  VEKA_CURSOR_RESIZE_ALL,
+  // The diagonal from the top left to the bottom right.
+  VEKA_CURSOR_RESIZE_NWSE,
+  // The diagonal from the top right to the bottom left.
+  VEKA_CURSOR_RESIZE_NESW,
+  VEKA_CURSOR_CROSSHAIR,
 } VekaCursor;
 
 // The pixel format of a host texture.
@@ -923,6 +933,10 @@ typedef struct VekaHostEvent {
   bool repeat;
   uint32_t character;
 } VekaHostEvent;
+
+// Picks the cursor at (`x`, `y`), in the element's own coordinates (0, 0 at its top left): a
+// `VekaCursor` value, or `VEKA_CURSOR_DEFAULT`.
+typedef uint32_t (*VekaCursorAtFn)(float x, float y, void *user);
 
 // The function of `veka_host_passthrough`: the zone's rectangle in points, in the Veka area.
 typedef void (*VekaZoneFn)(float x, float y, float width, float height, void *user);
@@ -2188,6 +2202,14 @@ uint32_t veka_host_wants(struct VekaHost *host);
 
 // The cursor the views under the pointer ask for.
 enum VekaCursor veka_host_cursor(struct VekaHost *host);
+
+// The cursor while the pointer is over `element`: `callback` gets the pointer in the element's own
+// coordinates (as in a canvas) and returns a `VekaCursor` value, or `VEKA_CURSOR_DEFAULT` for the cursor
+// the views around ask for (a gizmo: a hand over the rotation ring, left-right arrows over the X
+// handle…). It is called each time the pointer moves; `user` must live as long as the element.
+struct VekaElement *veka_cursor_at(struct VekaElement *element,
+                                   VekaCursorAtFn callback,
+                                   void *user);
 
 // 1 if something changed or animates (draw), 0 at rest (Veka does no work), -1 on error.
 int32_t veka_host_needs_frame(struct VekaHost *host);

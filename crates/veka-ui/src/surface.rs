@@ -699,7 +699,14 @@ impl Surface {
         let Some(p) = self.pointer else {
             return veka_foundation::Cursor::Arrow;
         };
-        let mut at = self.hit_test(p);
+        let hit = self.hit_test(p);
+        // `.cursor_at` takes no pointer: it is found under the view hit (a gesture around a canvas), or
+        // under the root when no view takes the pointer there.
+        let below = hit.or_else(|| self.open_overlays().is_empty().then_some(self.root));
+        if let Some(c) = below.and_then(|b| self.cursor_below(b, p)) {
+            return c;
+        }
+        let mut at = hit;
         while let Some(id) = at {
             let node = &self.tree.nodes[id];
             if let Some(c) = node.prim.cursor_at(node.state.as_ref(), node.rect, p) {
@@ -708,6 +715,24 @@ impl Surface {
             at = node.parent;
         }
         veka_foundation::Cursor::Arrow
+    }
+
+    /// The cursor a `.cursor_at` inside `id` (or `id` itself) asks for at `p`, the deepest one first.
+    fn cursor_below(&self, id: NodeId, p: Point) -> Option<veka_foundation::Cursor> {
+        let node = &self.tree.nodes[id];
+        if !node.rect.contains(p) {
+            return None;
+        }
+        if node.prim.hit_children() {
+            for c in self.tree.live_children(id).into_iter().rev() {
+                if let Some(cursor) = self.cursor_below(c, p) {
+                    return Some(cursor);
+                }
+            }
+        }
+        let any = node.prim.as_ref() as &dyn std::any::Any;
+        any.downcast_ref::<crate::views::CursorAtPrim>()
+            .and_then(|c| crate::primitive::Primitive::cursor_at(c, node.state.as_ref(), node.rect, p))
     }
 
     /// Les rappels `.on_appear` des vues nouvelles et `.on_change` des valeurs qui ont changé.

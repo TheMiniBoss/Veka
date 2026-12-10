@@ -219,12 +219,16 @@ public:
         case VEKA_CURSOR_RESIZE_HORIZONTAL: return T::SizeHorizontal;
         case VEKA_CURSOR_RESIZE_VERTICAL: return T::SizeVertical;
         case VEKA_CURSOR_NOT_ALLOWED: return T::NotAllowed;
+        case VEKA_CURSOR_RESIZE_ALL: return T::SizeAll;
+        case VEKA_CURSOR_RESIZE_NWSE: return T::SizeTopLeftBottomRight;
+        case VEKA_CURSOR_RESIZE_NESW: return T::SizeBottomLeftTopRight;
+        case VEKA_CURSOR_CROSSHAIR: return T::Cross;
         default: return T::Arrow;
         }
     }
 
 private:
-    std::array<std::optional<sf::Cursor>, 8> cursors_{};
+    std::array<std::optional<sf::Cursor>, 12> cursors_{};
     int current_ = -1;
 };
 
