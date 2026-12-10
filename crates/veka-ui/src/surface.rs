@@ -347,6 +347,17 @@ impl Surface {
         }
     }
 
+    /// How the controls of the window are adapted (see [`crate::ControlTuning`]).
+    pub fn set_control_tuning(&mut self, tuning: crate::ControlTuning) {
+        if *self.env.control_tuning != tuning {
+            self.env = Rc::new(Environment {
+                control_tuning: Rc::new(tuning),
+                ..(*self.env).clone()
+            });
+            self.needs_layout = true;
+        }
+    }
+
     pub fn window_info(&self) -> WindowInfo {
         self.env.window
     }

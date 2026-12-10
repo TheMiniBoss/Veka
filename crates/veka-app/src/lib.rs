@@ -88,6 +88,7 @@ pub struct App {
     hot_reload: bool,
     backdrop_quality: BackdropQuality,
     control_style: veka_ui::ControlStyle,
+    control_tuning: veka_ui::ControlTuning,
 }
 
 /// Re-evaluates the `.vk` views from any thread: background work (network, computation) changed what
@@ -133,6 +134,7 @@ impl Default for App {
             hot_reload: cfg!(debug_assertions),
             backdrop_quality: BackdropQuality::High,
             control_style: veka_ui::ControlStyle::AbstractWaves,
+            control_tuning: veka_ui::ControlTuning::default(),
         }
     }
 }
@@ -532,6 +534,13 @@ impl App {
         self
     }
 
+    /// How the controls of every window are adapted in Abstract Waves: their clarity, relief, roundness
+    /// and bounce, for all of them or one kind (see [`veka_ui::ControlTuning`]).
+    pub fn control_tuning(mut self, tuning: veka_ui::ControlTuning) -> Self {
+        self.control_tuning = tuning;
+        self
+    }
+
     /// Ouvre les fenêtres avec la plateforme de l'OS et tourne jusqu'à la fermeture de la dernière.
     pub fn run(self) -> Result<(), AppError> {
         #[cfg(any(windows, target_os = "macos"))]
@@ -560,6 +569,7 @@ impl App {
             exit_after_first_frame,
             backdrop_quality: self.backdrop_quality,
             control_style: self.control_style,
+            control_tuning: self.control_tuning,
             programs: self.programs,
             launch_files: self.launch_files,
             refresher: self.refresher,
@@ -761,6 +771,7 @@ struct Host {
     exit_after_first_frame: bool,
     backdrop_quality: BackdropQuality,
     control_style: veka_ui::ControlStyle,
+    control_tuning: veka_ui::ControlTuning,
     programs: Vec<Program>,
     launch_files: veka_system::LaunchFiles,
     refresher: Refresher,
@@ -887,6 +898,7 @@ impl Host {
         surface.set_reduce_transparency(appearance.reduce_transparency);
         surface.set_backdrop_quality(self.backdrop_quality);
         surface.set_control_style(self.control_style);
+        surface.set_control_tuning(self.control_tuning.clone());
         let (width, height) = window.pixel_size();
         let frame = FrameInfo {
             width,

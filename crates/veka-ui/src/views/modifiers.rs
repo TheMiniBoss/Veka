@@ -44,6 +44,8 @@ pub enum EnvModifier {
     ControlStyle(crate::env::ControlStyle),
     /// `.button_style(…)`: the style of the buttons of the subtree.
     ButtonStyle(crate::views::ButtonStyle),
+    /// `.control_tuning(…)`: how the controls of the subtree are adapted.
+    ControlTuning(std::rc::Rc<crate::ControlTuning>),
 }
 
 impl EnvModifier {
@@ -67,6 +69,7 @@ impl EnvModifier {
             EnvModifier::DynamicTypeSize(_) => "dynamicTypeSize",
             EnvModifier::ControlStyle(_) => "controlStyle",
             EnvModifier::ButtonStyle(_) => "buttonStyle",
+            EnvModifier::ControlTuning(_) => "controlTuning",
         }
     }
 }
@@ -93,6 +96,7 @@ impl Primitive for EnvModifier {
             EnvModifier::BackdropQuality(q) => env.backdrop_quality = *q,
             EnvModifier::ControlStyle(c) => env.control_style = *c,
             EnvModifier::ButtonStyle(b) => env.button_style = *b,
+            EnvModifier::ControlTuning(t) => env.control_tuning = t.clone(),
         }
         true
     }

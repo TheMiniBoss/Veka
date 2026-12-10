@@ -18,7 +18,7 @@ use crate::tree::NodeId;
 
 /// The spring of a morph: Anima's `.snappy` (response 0.4 s, a slight bounce), as Apple's menus.
 const RESPONSE: f32 = 0.4;
-const DAMPING: f32 = 0.82;
+pub(crate) const DAMPING: f32 = 0.82;
 
 /// The progress of a morph, from 0 (the control) to 1 (the presented layer), driven by a spring.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -52,11 +52,19 @@ impl Morph {
     }
 
     /// One step of the spring at `now` (seconds). Returns whether it still moves.
+    #[cfg(test)]
     pub fn step(&mut self, now: f64) -> bool {
+        self.step_with(now, 1.0, DAMPING)
+    }
+
+    /// One step with the spring of a control's tuning (see [`crate::ControlTuning`]): a response
+    /// `response` times Veka's and a damping ratio `damping`.
+    pub(crate) fn step_with(&mut self, now: f64, response: f32, damping: f32) -> bool {
+        let response = RESPONSE * response.max(0.05);
         let dt = (now - self.last.unwrap_or(now - 1.0 / 60.0)).clamp(0.0, 0.05) as f32;
         self.last = Some(now);
-        let k = (2.0 * std::f32::consts::PI / RESPONSE).powi(2);
-        let c = 4.0 * std::f32::consts::PI * DAMPING / RESPONSE;
+        let k = (2.0 * std::f32::consts::PI / response).powi(2);
+        let c = 4.0 * std::f32::consts::PI * damping / response;
         // Semi-implicit Euler, in small steps for stability.
         let n = (dt / (1.0 / 240.0)).ceil().max(1.0) as usize;
         let h = dt / n as f32;

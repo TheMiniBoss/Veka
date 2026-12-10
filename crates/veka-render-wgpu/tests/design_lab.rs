@@ -1,8 +1,21 @@
-//! The Design Lab (`crates/veka/examples/design_lab`): every control, in both looks, on every background.
+//! The controls of the Abstract Waves Studio (`crates/veka/examples/abstract_waves_studio`, once the Design
+//! Lab): every control, in both looks, on every background; normal, large and in use cases; their tuning.
 
-#[path = "../../veka/examples/design_lab/lab.rs"]
+#[path = "../../veka/examples/abstract_waves_studio/lab.rs"]
 #[allow(dead_code)]
 mod lab;
+#[path = "../../veka/examples/abstract_waves_studio/scenes.rs"]
+#[allow(dead_code)]
+mod scenes;
+#[path = "../../veka/examples/abstract_waves_studio/settings.rs"]
+#[allow(dead_code)]
+mod settings;
+#[path = "../../veka/examples/abstract_waves_studio/studio.rs"]
+#[allow(dead_code)]
+mod studio;
+#[path = "../../veka/examples/abstract_waves_studio/tuning.rs"]
+#[allow(dead_code)]
+mod tuning;
 
 use lab::{BACKGROUNDS, LOOKS, Lab, SPECIMENS};
 use veka::prelude::*;
@@ -191,4 +204,99 @@ fn the_menu_the_popover_and_the_sheet_open_from_their_button() {
         let img = veka_render_wgpu::render_to_rgba(&gpu, &s.frame().clone(), frame);
         std::fs::write(format!("{dir}/lab-sheet-open.rgba"), &img).unwrap();
     }
+}
+
+#[test]
+fn every_control_shows_large_and_in_every_use_case() {
+    for (index, specimen) in SPECIMENS.iter().enumerate() {
+        let mut s = open(Lab {
+            index,
+            view: "Large".into(),
+            ..Lab::default()
+        });
+        s.frame();
+        assert!(
+            s.texts().iter().any(|t| t.ends_with("(use the control above)")),
+            "{}",
+            specimen.name
+        );
+    }
+    for scene in scenes::SCENES {
+        for look in LOOKS {
+            let mut s = open(Lab {
+                view: "In context".into(),
+                scene: scene.into(),
+                look: look.into(),
+                ..Lab::default()
+            });
+            s.frame();
+            let texts = s.texts();
+            let title = match scene {
+                "Simple" => "Sign in",
+                "Medium" => "Settings",
+                _ => "Inspector",
+            };
+            assert!(texts.iter().any(|t| t == title), "{scene} {look}: {texts:?}");
+        }
+    }
+}
+
+#[test]
+fn the_tuning_inspector_and_its_json() {
+    use veka::ui::{ControlInternals, ControlKind, ControlLook, ControlTuning};
+    let mut s = open(Lab::default());
+    s.frame();
+    let texts = s.texts();
+    for t in [
+        "Buttons",
+        "Clarity",
+        "Relief",
+        "Roundness",
+        "Bounce",
+        "Matter relief",
+        "Reset all",
+    ] {
+        assert!(texts.iter().any(|x| x == t), "{t}: {texts:?}");
+    }
+    let t = ControlTuning::new()
+        .all(ControlLook::default().relief(1.5))
+        .set(
+            ControlKind::Toggle,
+            ControlLook::default().clarity(-0.5).roundness(0.25),
+        )
+        .set_internals(
+            ControlKind::Menu,
+            ControlInternals {
+                blur: 2.0,
+                ..Default::default()
+            },
+        );
+    let json = tuning::to_json(&t);
+    assert_eq!(tuning::from_json(&json).unwrap(), t, "{json}");
+    assert_eq!(tuning::from_json("{}").unwrap(), ControlTuning::default());
+    assert!(tuning::from_json("[1]").is_err());
+}
+
+#[test]
+fn a_tuning_changes_the_controls_and_the_default_does_not() {
+    use veka::ui::{ControlLook, ControlTuning};
+    let draw = |t: Option<ControlTuning>| {
+        let mut s = Surface::new(Button("Continue", || {}).padding(20));
+        s.resize(Size::new(300.0, 120.0), 1.0);
+        if let Some(t) = t {
+            s.set_control_tuning(t);
+        }
+        s.frame().to_string()
+    };
+    let veka = draw(None);
+    assert_eq!(draw(Some(ControlTuning::default())), veka);
+    let square = draw(Some(
+        ControlTuning::new().all(ControlLook::default().roundness(0.0)),
+    ));
+    assert!(veka.contains("fill Capsule"), "{veka}");
+    assert!(!square.contains("fill Capsule"), "{square}");
+    let clear = draw(Some(
+        ControlTuning::new().all(ControlLook::default().clarity(1.0)),
+    ));
+    assert_ne!(clear, veka);
 }

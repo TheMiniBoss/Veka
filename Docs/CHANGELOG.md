@@ -2,6 +2,24 @@
 
 Le plus récent en premier.
 
+## 0.27.0: One Abstract Waves Studio for the material and the controls, and `ControlTuning`
+- **`ControlTuning`** (public API), as Apple does with Liquid Glass: a few global settings of the controls
+  drawn in Abstract Waves, for all of them or one `ControlKind`: `ControlLook { clarity, relief, roundness,
+  bounce }` (`.control_tuning(…)` on a view, `App::control_tuning(…)`). The default is Veka's look,
+  unchanged. The technical settings (relief, highlights, lens, blur, swell, base, spring of each kind) stay
+  inside Veka (`ControlInternals`, hidden): the studio tunes them.
+- Every Abstract Waves control reads its tuning: buttons, toggles, sliders, steppers, segmented pickers and
+  tabs, menu buttons, menus and submenus, popovers, tooltips, text fields, scroll bars and sheets (the
+  morph's spring included).
+- **The Design Lab joins the Abstract Waves Studio** (`cargo run --example abstract_waves_studio`; the
+  `design_lab` example is gone): **Material** in the list opens the material's settings as before; each
+  control opens in **Normal**, **Large** (a magnified copy ×2 or ×3) or **In context** (a use case:
+  **Simple** sign-in form, **Medium** settings window, **Complex** inspector with menus, a popover and a
+  sheet), in either look or both. On the right, its tuning: the public look (every control or this kind
+  only) and Veka's internals, with **Copy** / **Paste** as JSON, **Reset** and **Reset all**.
+- Tests: the tuning's JSON, a tuning changing the controls and the default changing nothing, every control
+  large and every use case in every look.
+
 ## 0.26.0: Cursor per part of a view
 - `.cursor_at(|p| …)`: the cursor at each point of a view, in its own coordinates (0, 0 at its top left, as
   in a `Canvas`), or `None` for the one the views around ask for. A gizmo shows a hand over its rotation

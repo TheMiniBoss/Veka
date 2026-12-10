@@ -374,8 +374,12 @@ impl Primitive for SubmenuPrim {
 
     fn tick(&self, cx: &mut EventCx<'_>) -> crate::primitive::TickResult {
         let now = cx.now();
+        let (response, damping) = {
+            let t = super::waves_controls::tune(cx.env(), crate::ControlKind::Menu);
+            (t.response, t.damping)
+        };
         let st = cx.state::<SubmenuState>();
-        let active = st.morph.moving() && st.morph.step(now);
+        let active = st.morph.moving() && st.morph.step_with(now, response, damping);
         crate::primitive::TickResult {
             repaint: true,
             active,
@@ -608,8 +612,12 @@ impl Primitive for ContextMenuPrim {
 
     fn tick(&self, cx: &mut EventCx<'_>) -> crate::primitive::TickResult {
         let now = cx.now();
+        let (response, damping) = {
+            let t = super::waves_controls::tune(cx.env(), crate::ControlKind::Menu);
+            (t.response, t.damping)
+        };
         let st = cx.state::<ContextMenuState>();
-        let active = st.morph.moving() && st.morph.step(now);
+        let active = st.morph.moving() && st.morph.step_with(now, response, damping);
         crate::primitive::TickResult {
             repaint: true,
             active,

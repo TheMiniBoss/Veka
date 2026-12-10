@@ -195,14 +195,25 @@ impl Primitive for PresentPrim {
             }
         } else {
             let m = super::morph::MorphFrame::new(anchor, radius, morph.progress, fade);
-            super::waves_controls::menu_ghost(cx, &m, layer);
+            super::waves_controls::popover_ghost(cx, &m, layer);
         }
     }
 
     fn tick(&self, cx: &mut EventCx<'_>) -> crate::primitive::TickResult {
         let now = cx.now();
+        let (response, damping) = {
+            let t = super::waves_controls::tune(
+                cx.env(),
+                if self.kind == Presentation::Sheet {
+                    crate::ControlKind::Sheet
+                } else {
+                    crate::ControlKind::Popover
+                },
+            );
+            (t.response, t.damping)
+        };
         let st = cx.state::<PresentState>();
-        let active = st.morph.moving() && st.morph.step(now);
+        let active = st.morph.moving() && st.morph.step_with(now, response, damping);
         crate::primitive::TickResult {
             repaint: true,
             active,
@@ -328,7 +339,7 @@ impl Primitive for PresentationLayer {
         let env = cx.env().clone();
         let panel = cx.state::<LayerState>().panel;
         if self.kind == Presentation::Popover && env.waves_controls() {
-            super::waves_controls::menu(cx, panel, None);
+            super::waves_controls::popover(cx, panel);
             return;
         }
         if self.kind == Presentation::Sheet && env.waves_controls() {
