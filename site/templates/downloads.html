@@ -16,7 +16,7 @@
     <div class="download-toolbar">
       <fieldset class="download-platforms" data-platforms hidden>
         <legend>{{t:dl.platform}}</legend>
-        <div>
+        <div class="segments" data-veka-control="segmented">
           <label><input type="radio" name="platform" value="all" checked><span>{{t:dl.platform.all}}</span></label>
           <label><input type="radio" name="platform" value="windows"><span>Windows</span></label>
           <label><input type="radio" name="platform" value="macos"><span>macOS</span></label>
@@ -26,7 +26,7 @@
     </div>
     <div class="download-feedback">
       <p class="muted" data-release-status role="status" tabindex="-1"></p>
-      <button class="btn" data-release-retry type="button" hidden>{{t:dl.retry}}</button>
+      <button class="btn" data-veka-control="button" data-release-retry type="button" hidden>{{t:dl.retry}}</button>
     </div>
     <div class="releases" data-release-results></div>
   </div>

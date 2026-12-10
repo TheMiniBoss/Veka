@@ -29,7 +29,7 @@ const SECTIONS: &[&str] = &["platforms", "technologies", "design", "downloads", 
 /// The language used when the browser's language is unknown, and the one listed first.
 const DEFAULT_LANG: &str = "fr";
 /// The `.vk` sample shown in the hero of the home page.
-const HERO_SAMPLE: &str = "view Counter {\n    @State var taps = 0\n\n    VStack(spacing: 16) {\n        Text(\"Hello Veka\").font(.title)\n        Button(\"Taps: \\(taps)\") {\n            taps += 1\n        }\n    }\n    .padding(24)\n    .material(.abstractWaves())\n}";
+const HERO_SAMPLE: &str = "view Counter {\n    @State var count = 0\n\n    HStack(spacing: 16) {\n        Text(\"\\(count)\").font(.title)\n        Button(\"+1\") { count += 1 }\n    }\n    .padding(24)\n}";
 
 pub fn esc(text: &str) -> String {
     text.replace('&', "&amp;")
@@ -299,7 +299,7 @@ fn card(from: &str, page: &Page) -> String {
         None => String::new(),
     };
     format!(
-        "<a class=\"card glass\" href=\"{}\"><h3>{}</h3><p>{}</p>{}</a>",
+        "<a class=\"card panel\" href=\"{}\"><h3>{}</h3><p>{}</p>{}</a>",
         esc(&rel_url(from, &page.out)),
         esc(page.title()),
         esc(page.summary()),
@@ -613,7 +613,7 @@ fn docs_hub(lang: &Language, page: &Page) -> String {
     let mut html = String::from("<div class=\"hub\">");
     for (index, pages) in doc_groups(lang) {
         html.push_str(&format!(
-            "<section class=\"hub-group glass\"><h2><a href=\"{}\">{}</a></h2><p>{}</p><ul>",
+            "<section class=\"hub-group panel\"><h2><a href=\"{}\">{}</a></h2><p>{}</p><ul>",
             esc(&rel_url(&page.out, &index.out)),
             esc(index.title()),
             esc(index.summary())
@@ -785,6 +785,7 @@ fn render_page(site: &Site, lang: &Language, page: &Page, web_controls: bool) ->
         ("href_technologies", "technologies/index"),
         ("href_platforms", "platforms/index"),
         ("href_start", "docs/start/index"),
+        ("href_first_window", "docs/start/first-window"),
     ] {
         let href = lang
             .page(reference)

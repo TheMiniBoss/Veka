@@ -182,6 +182,11 @@
 
   dialog.addEventListener("keydown", (event) => {
     if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.key === "Escape") {
+      event.preventDefault();
+      dialog.close();
+      return;
+    }
     const links = [...results.querySelectorAll("a")];
     const at = links.indexOf(event.target);
     if (event.target !== input && at === -1) return;

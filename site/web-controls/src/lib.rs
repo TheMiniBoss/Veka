@@ -2,14 +2,16 @@
 
 #![cfg(target_arch = "wasm32")]
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use js_sys::Promise;
 use veka_foundation::Instant;
 use veka_render_wgpu::{FrameInfo, Gpu, Painter};
 use veka_ui::prelude::*;
+use veka_ui::views::{Presentation, PresentationLayer};
 use veka_ui::{ControlStyle, InputEvent, PointerButton};
+use veka_ui::{LayoutCx, Primitive, Proposal};
 use wasm_bindgen::Clamped;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::{JsFuture, future_to_promise};
@@ -24,6 +26,10 @@ pub enum ControlKind {
     Button,
     Prominent,
     Toggle,
+    Segmented,
+    Field,
+    Sheet,
+    Popover,
 }
 
 #[wasm_bindgen]
@@ -38,29 +44,35 @@ pub enum PointerPhase {
 #[wasm_bindgen]
 pub struct ControlsRenderer {
     gpu: Gpu,
+    painter: Rc<RefCell<Painter>>,
 }
 
 #[wasm_bindgen]
 impl ControlsRenderer {
     pub async fn start() -> Result<ControlsRenderer, JsValue> {
         let gpu = Gpu::new(Gpu::default_instance(), None).await.map_err(js_error)?;
-        Ok(Self { gpu })
+        let painter = Rc::new(RefCell::new(Painter::new(&gpu.device, FORMAT)));
+        Ok(Self { gpu, painter })
     }
 
-    pub fn mount(&self, kind: ControlKind) -> WebControl {
+    pub fn mount(&self, kind: ControlKind, segments: u32) -> WebControl {
         let dark = Rc::new(Cell::new(false));
-        let mut surface = Surface::new(view(kind, Size::ZERO, &dark));
+        let selected = Rc::new(Cell::new(0));
+        let mut surface = Surface::new(Rectangle().fill(Color::Clear));
         let mut env = surface.environment().clone();
         env.background = Color::Clear.into();
         surface.set_environment(env);
         surface.set_control_style(ControlStyle::AbstractWaves);
         WebControl {
-            painter: Painter::new(&self.gpu.device, FORMAT),
+            painter: self.painter.clone(),
             gpu: self.gpu.clone(),
             target: None,
             surface,
             kind,
             dark,
+            segments,
+            selected,
+            focus: Rc::new(FieldFocus::default()),
             stroke: false,
             last_size: Size::ZERO,
         }
@@ -70,11 +82,14 @@ impl ControlsRenderer {
 #[wasm_bindgen]
 pub struct WebControl {
     gpu: Gpu,
-    painter: Painter,
+    painter: Rc<RefCell<Painter>>,
     target: Option<RenderTarget>,
     surface: Surface,
     kind: ControlKind,
     dark: Rc<Cell<bool>>,
+    segments: u32,
+    selected: Rc<Cell<u32>>,
+    focus: Rc<FieldFocus>,
     stroke: bool,
     last_size: Size,
 }
@@ -85,7 +100,7 @@ impl WebControl {
         let size = Size::new(width, height);
         if self.last_size != size {
             self.last_size = size;
-            self.surface.set_root(view(self.kind, size, &self.dark));
+            self.surface.set_root(self.view(size));
         }
         self.surface.resize(size, scale);
         let frame = FrameInfo {
@@ -102,7 +117,7 @@ impl WebControl {
         self.surface.refresh();
     }
 
-    pub fn set_appearance(&mut self, dark: bool, reduce_motion: bool) {
+    pub fn set_appearance(&mut self, dark: bool, reduce_motion: bool, reduce_transparency: bool) {
         let scheme = if dark {
             ColorScheme::Dark
         } else {
@@ -111,10 +126,27 @@ impl WebControl {
         self.dark.set(dark);
         self.surface.set_system_appearance(scheme, None);
         self.surface.set_reduce_motion(reduce_motion);
+        self.surface.set_reduce_transparency(reduce_transparency);
         self.surface.refresh();
     }
 
-    pub fn pointer(&mut self, phase: PointerPhase, x: f32, y: f32, milliseconds: f64) {
+    pub fn set_selected(&mut self, index: u32) {
+        if self.selected.replace(index) != index {
+            self.surface.refresh();
+        }
+    }
+
+    pub fn set_focused(&mut self, focused: bool) {
+        self.focus.requested.set(focused);
+        if let Some(state) = self.focus.state.get()
+            && state.is_alive()
+            && state.get() != focused
+        {
+            state.set(focused);
+        }
+    }
+
+    pub fn pointer(&mut self, phase: PointerPhase, x: f32, y: f32, milliseconds: f64) -> i32 {
         self.surface.set_now(instant(milliseconds));
         let position = Point::new(x, y);
         let button = PointerButton::Primary;
@@ -136,9 +168,16 @@ impl WebControl {
                 }
             }
             PointerPhase::Leave => InputEvent::PointerLeft,
-            PointerPhase::Up | PointerPhase::Cancel => return,
+            PointerPhase::Up | PointerPhase::Cancel => return -1,
         };
+        let previous = self.selected.get();
         self.surface.handle(event);
+        if matches!(phase, PointerPhase::Cancel) {
+            self.set_selected(previous);
+            return -1;
+        }
+        let selected = self.selected.get();
+        if selected == previous { -1 } else { selected as i32 }
     }
 
     pub fn needs_frame(&self) -> bool {
@@ -148,7 +187,7 @@ impl WebControl {
     /// Resolves to the next frame as ImageData. The host allows one pending frame per control.
     pub fn draw(&mut self, milliseconds: f64) -> Option<Promise> {
         let target = self.target.as_ref().filter(|_| self.surface.needs_frame())?;
-        self.painter.draw(
+        self.painter.borrow_mut().draw(
             &self.gpu.device,
             &self.gpu.queue,
             self.surface.frame_at(instant(milliseconds)),
@@ -156,6 +195,90 @@ impl WebControl {
             &target.view,
         );
         Some(target.read(&self.gpu))
+    }
+}
+
+impl WebControl {
+    fn view(&self, size: Size) -> Element {
+        let width = (size.width - 2.0 * INSET).max(0.0);
+        let height = (size.height - 2.0 * INSET).max(0.0);
+        let empty = || Rectangle().fill(Color::Clear);
+        match self.kind {
+            ControlKind::Toggle => {
+                let dark = self.dark.clone();
+                Toggle("", Bind::new(move || dark.get(), |_| {}))
+            }
+            ControlKind::Button | ControlKind::Prominent => {
+                let label = empty().frame((width - 32.0).max(0.0), (height - 16.0).max(0.0));
+                let style = match self.kind {
+                    ControlKind::Prominent => ButtonStyle::Prominent,
+                    _ => ButtonStyle::Automatic,
+                };
+                ButtonWith(label, || {}).button_style(style)
+            }
+            ControlKind::Segmented => {
+                let read = self.selected.clone();
+                let write = self.selected.clone();
+                let selection = Bind::new(move || read.get(), move |index| write.set(index));
+                // The native TabView also uses this Picker to draw its Abstract Waves tab strip.
+                Picker("", selection, (0..self.segments).map(|index| (index, ""))).wrap(ControlFrame)
+            }
+            ControlKind::Field => {
+                let focus = self.focus.clone();
+                component(move || {
+                    let state = State::new(focus.requested.get());
+                    let text = State::new(String::new());
+                    focus.state.set(Some(state));
+                    TextField("", text)
+                        .read_only(true)
+                        .wrap(ControlFrame)
+                        .focused(state)
+                })
+            }
+            ControlKind::Sheet => {
+                // The browser clips at the panel edge. Leave room for Veka's presentation margins.
+                const MARGIN: f32 = 48.0;
+                let panel = empty().frame(
+                    (size.width - 2.0 * MARGIN).max(1.0),
+                    (size.height - 2.0 * MARGIN).max(1.0),
+                );
+                empty().sheet(Bind::new(|| true, |_| {}), panel)
+            }
+            ControlKind::Popover => Element::new(
+                PresentationLayer {
+                    kind: Presentation::Popover,
+                },
+                vec![empty()],
+            )
+            .wrap(ControlFrame),
+        }
+    }
+}
+
+#[derive(Default)]
+struct FieldFocus {
+    requested: Cell<bool>,
+    state: Cell<Option<State<bool>>>,
+}
+
+/// Place the native control in the same bounds as its HTML hit target.
+struct ControlFrame;
+
+impl Primitive for ControlFrame {
+    fn name(&self) -> &'static str {
+        "WebControlFrame"
+    }
+
+    fn size_that_fits(&self, _cx: &mut LayoutCx<'_>, proposal: Proposal) -> Size {
+        Size::new(proposal.width.unwrap_or(0.0), proposal.height.unwrap_or(0.0))
+    }
+
+    fn place(&self, cx: &mut LayoutCx<'_>, rect: Rect) {
+        let inner = rect.inset(Insets::all(INSET));
+        if let Some(&child) = cx.children().first() {
+            cx.measure(child, Proposal::exact(inner.size));
+            cx.place(child, inner);
+        }
     }
 }
 
@@ -257,27 +380,6 @@ fn extent(frame: FrameInfo) -> wgpu::Extent3d {
         width: frame.width,
         height: frame.height,
         depth_or_array_layers: 1,
-    }
-}
-
-fn view(kind: ControlKind, size: Size, dark: &Rc<Cell<bool>>) -> Element {
-    match kind {
-        ControlKind::Toggle => {
-            let state = dark.clone();
-            Toggle("", Bind::new(move || state.get(), |_| {}))
-        }
-        ControlKind::Button | ControlKind::Prominent => {
-            // Reserve room for the real button's padding and for its pressed shape to swell.
-            let label = Rectangle().fill(Color::Clear).frame(
-                (size.width - 2.0 * INSET - 32.0).max(0.0),
-                (size.height - 2.0 * INSET - 16.0).max(0.0),
-            );
-            let style = match kind {
-                ControlKind::Prominent => ButtonStyle::Prominent,
-                _ => ButtonStyle::Automatic,
-            };
-            ButtonWith(label, || {}).button_style(style)
-        }
     }
 }
 

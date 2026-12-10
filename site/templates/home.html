@@ -1,5 +1,4 @@
-<section class="hero" data-hero>
-  <canvas class="hero-canvas" aria-hidden="true"></canvas>
+<section class="hero">
   <div class="wrap hero-inner">
     <div class="hero-copy">
       <p class="eyebrow">{{m:hero_eyebrow}}</p>
@@ -10,15 +9,14 @@
         <a class="btn" data-veka-control="button" href="{{href_start}}">{{t:home.cta.start}}</a>
       </div>
     </div>
-    <div class="hero-stage" aria-hidden="true">
-      <div class="stage-window" data-waves>
-        <div class="stage-bar"><i></i><i></i><i></i><span>counter.vk</span></div>
-        <pre><code>{{hero_code}}</code></pre>
+    <figure class="code hero-example">
+      <figcaption><span>counter.vk</span><a href="{{href_first_window}}">{{t:home.example.link}}</a></figcaption>
+      <pre><code>{{hero_code}}</code></pre>
+      <div class="counter-preview" data-counter hidden>
+        <div><label for="counter-value">{{t:home.example.count}}</label><output id="counter-value">0</output></div>
+        <button type="button" class="btn" data-veka-control="button" aria-label="{{t:home.example.increment}}">+1</button>
       </div>
-      <div class="chip chip-a" data-waves>Windows</div>
-      <div class="chip chip-b" data-waves>macOS</div>
-      <div class="chip chip-c" data-waves>Rust · C · .vk</div>
-    </div>
+    </figure>
   </div>
 </section>
 
@@ -43,13 +41,13 @@
 </section>
 
 <section class="section wrap">
-  <div class="band glass">
+  <div class="band">
     <div>
       <h2>{{t:home.band.title}}</h2>
       <p>{{t:home.band.text}}</p>
     </div>
     <div class="actions">
-      <a class="btn primary" data-veka-control="prominent" href="{{href_docs}}">{{t:home.band.docs}}</a>
+      <a class="btn" data-veka-control="button" href="{{href_docs}}">{{t:home.band.docs}}</a>
       <a class="btn" data-veka-control="button" href="{{href_design}}">{{t:home.band.design}}</a>
     </div>
   </div>

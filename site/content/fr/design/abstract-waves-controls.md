@@ -99,6 +99,8 @@ Au repos, `TextField`, `SecureField` et `TextEditor` gardent une surface calme. 
 
 ## Essayer les composants
 
+Sur ce site, essayez le compteur de l’[accueil](@/_index.md), le filtre de la [page Téléchargements](@/downloads/_index.md) ou la recherche avec la touche `/`. Avec WebGPU, Veka dessine les contrôles de ces parcours. Le navigateur gère les libellés, la saisie et le clavier.
+
 Pour manipuler chaque contrôle dans une fenêtre sur Windows ou macOS, lancez l'**Abstract Waves Studio** depuis la racine du dépôt : il réunit le Design Lab et les réglages de la matière.
 
 ```sh
