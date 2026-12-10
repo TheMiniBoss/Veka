@@ -397,6 +397,7 @@ typedef struct VekaApi {
     const char *(*plugin_call_text)(const char *name, const struct VekaValue *args, size_t count);
     struct VekaElement *(*drag_gesture_buttons)(struct VekaElement *element, float minimum_distance, uint32_t buttons, VekaDragFn changed, VekaDragFn ended, enum VekaGesturePriority priority, void *user);
     struct VekaElement *(*toggle_mixed)(struct VekaElement *element, bool mixed);
+    struct VekaElement *(*cursor_at)(struct VekaElement *element, VekaCursorAtFn callback, void *user);
 } VekaApi;
 
 /* Whether `api` (a const VekaApi *) has the function `f`: false with an older Veka. */

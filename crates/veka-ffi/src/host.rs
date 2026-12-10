@@ -170,6 +170,13 @@ pub enum VekaCursor {
     OpenHand,
     ClosedHand,
     NotAllowed,
+    /// Four arrows: moves in every direction.
+    ResizeAll,
+    /// The diagonal from the top left to the bottom right.
+    ResizeNwse,
+    /// The diagonal from the top right to the bottom left.
+    ResizeNesw,
+    Crosshair,
 }
 
 fn key_of(code: u32) -> Option<Key> {
@@ -370,6 +377,55 @@ pub unsafe extern "C" fn veka_host_cursor(host: *mut VekaHost) -> VekaCursor {
     guard(VekaCursor::Arrow, || Ok(cursor_of(host_ref(host)?.cursor())))
 }
 
+/// What a `VekaCursorAtFn` returns for "no cursor of mine here": the one the views around ask for.
+pub const VEKA_CURSOR_DEFAULT: u32 = u32::MAX;
+
+/// Picks the cursor at (`x`, `y`), in the element's own coordinates (0, 0 at its top left): a
+/// `VekaCursor` value, or `VEKA_CURSOR_DEFAULT`.
+pub type VekaCursorAtFn = Option<unsafe extern "C" fn(x: f32, y: f32, user: *mut c_void) -> u32>;
+
+/// The cursor while the pointer is over `element`: `callback` gets the pointer in the element's own
+/// coordinates (as in a canvas) and returns a `VekaCursor` value, or `VEKA_CURSOR_DEFAULT` for the cursor
+/// the views around ask for (a gizmo: a hand over the rotation ring, left-right arrows over the X
+/// handle…). It is called each time the pointer moves; `user` must live as long as the element.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_cursor_at(
+    element: *mut VekaElement,
+    callback: VekaCursorAtFn,
+    user: *mut c_void,
+) -> *mut VekaElement {
+    guard(std::ptr::null_mut(), || {
+        // SAFETY: API contract.
+        let e = unsafe { take(element) }?;
+        let callback = callback.ok_or("veka_cursor_at: function NULL")?;
+        let user = user as usize;
+        Ok(boxed(e.cursor_at(move |p| {
+            // SAFETY: function and `user` given by the C code.
+            let c = unsafe { callback(p.x, p.y, user as *mut c_void) };
+            cursor_from(c)
+        })))
+    })
+}
+
+/// The cursor of a `VekaCursor` value (`None`: `VEKA_CURSOR_DEFAULT` or an unknown value).
+pub(crate) fn cursor_from(c: u32) -> Option<Cursor> {
+    Some(match c {
+        x if x == VekaCursor::Arrow as u32 => Cursor::Arrow,
+        x if x == VekaCursor::Text as u32 => Cursor::Text,
+        x if x == VekaCursor::PointingHand as u32 => Cursor::PointingHand,
+        x if x == VekaCursor::ResizeHorizontal as u32 => Cursor::ResizeHorizontal,
+        x if x == VekaCursor::ResizeVertical as u32 => Cursor::ResizeVertical,
+        x if x == VekaCursor::OpenHand as u32 => Cursor::OpenHand,
+        x if x == VekaCursor::ClosedHand as u32 => Cursor::ClosedHand,
+        x if x == VekaCursor::NotAllowed as u32 => Cursor::NotAllowed,
+        x if x == VekaCursor::ResizeAll as u32 => Cursor::ResizeAll,
+        x if x == VekaCursor::ResizeNwse as u32 => Cursor::ResizeNwse,
+        x if x == VekaCursor::ResizeNesw as u32 => Cursor::ResizeNesw,
+        x if x == VekaCursor::Crosshair as u32 => Cursor::Crosshair,
+        _ => return None,
+    })
+}
+
 pub(crate) fn cursor_of(c: Cursor) -> VekaCursor {
     match c {
         Cursor::Arrow => VekaCursor::Arrow,
@@ -380,6 +436,10 @@ pub(crate) fn cursor_of(c: Cursor) -> VekaCursor {
         Cursor::OpenHand => VekaCursor::OpenHand,
         Cursor::ClosedHand => VekaCursor::ClosedHand,
         Cursor::NotAllowed => VekaCursor::NotAllowed,
+        Cursor::ResizeAll => VekaCursor::ResizeAll,
+        Cursor::ResizeNwse => VekaCursor::ResizeNwse,
+        Cursor::ResizeNesw => VekaCursor::ResizeNesw,
+        Cursor::Crosshair => VekaCursor::Crosshair,
     }
 }
 

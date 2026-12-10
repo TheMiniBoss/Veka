@@ -676,7 +676,19 @@ pub enum VekaCursor {
     OpenHand,
     ClosedHand,
     NotAllowed,
+    #[doc = " Four arrows: moves in every direction."]
+    ResizeAll,
+    #[doc = " The diagonal from the top left to the bottom right."]
+    ResizeNwse,
+    #[doc = " The diagonal from the top right to the bottom left."]
+    ResizeNesw,
+    Crosshair,
 }
+#[doc = " What a `VekaCursorAtFn` returns for \"no cursor of mine here\": the one the views around ask for."]
+pub const VEKA_CURSOR_DEFAULT: u32 = u32::MAX;
+#[doc = " Picks the cursor at (`x`, `y`), in the element's own coordinates (0, 0 at its top left): a"]
+#[doc = " `VekaCursor` value, or `VEKA_CURSOR_DEFAULT`."]
+pub type VekaCursorAtFn = Option<unsafe extern "C" fn(x: f32, y: f32, user: *mut c_void) -> u32>;
 #[doc = " The function of `veka_host_passthrough`: the zone's rectangle in points, in the Veka area."]
 pub type VekaZoneFn =
     Option<unsafe extern "C" fn(x: f32, y: f32, width: f32, height: f32, user: *mut c_void)>;
@@ -2756,4 +2768,13 @@ pub struct VekaApi {
     #[doc = " The toggle `element` (from `veka_toggle`) is neither on nor off (`mixed`): the knob in the middle with a"]
     #[doc = " dash. A click still sets the opposite of the bound value; clear the mixed state when there is one value again."]
     pub toggle_mixed: unsafe extern "C" fn(element: *mut VekaElement, mixed: bool) -> *mut VekaElement,
+    #[doc = " The cursor while the pointer is over `element`: `callback` gets the pointer in the element's own"]
+    #[doc = " coordinates (as in a canvas) and returns a `VekaCursor` value, or `VEKA_CURSOR_DEFAULT` for the cursor"]
+    #[doc = " the views around ask for (a gizmo: a hand over the rotation ring, left-right arrows over the X"]
+    #[doc = " handle…). It is called each time the pointer moves; `user` must live as long as the element."]
+    pub cursor_at: unsafe extern "C" fn(
+        element: *mut VekaElement,
+        callback: VekaCursorAtFn,
+        user: *mut c_void,
+    ) -> *mut VekaElement,
 }

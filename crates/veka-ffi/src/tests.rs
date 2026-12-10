@@ -1636,6 +1636,62 @@ mod host_mode {
     }
 }
 
+mod curseur_par_zone_en_c {
+    use super::*;
+
+    /// Left half: four arrows; right half: the default cursor.
+    unsafe extern "C" fn pick(x: f32, _y: f32, _user: *mut c_void) -> u32 {
+        if x < 50.0 {
+            VekaCursor::ResizeAll as u32
+        } else {
+            VEKA_CURSOR_DEFAULT
+        }
+    }
+
+    unsafe extern "C" fn body(_cx: *mut VekaContext, _user: *mut c_void) -> *mut VekaElement {
+        unsafe {
+            veka_cursor_at(
+                veka_frame(veka_rectangle(), 100.0, 100.0),
+                Some(pick),
+                std::ptr::null_mut(),
+            )
+        }
+    }
+
+    #[test]
+    fn le_rappel_choisit_le_curseur() {
+        let mut s = Surface::new(component(app::window_view(
+            None,
+            Some(body),
+            std::ptr::null_mut(),
+        )));
+        s.resize(Size::new(300.0, 200.0), 1.0);
+        s.frame();
+        let r = s.rects_of("cursorAt")[0];
+        let mut at = |x: f32| {
+            s.handle(InputEvent::PointerMoved {
+                position: veka_ui::Point::new(r.x() + x, r.center().y),
+            });
+            s.frame();
+            cursor_of(s.cursor())
+        };
+        assert_eq!(at(10.0), VekaCursor::ResizeAll);
+        assert_eq!(at(90.0), VekaCursor::Arrow);
+        // NULL function: an error, no element.
+        assert!(unsafe { veka_cursor_at(veka_rectangle(), None, std::ptr::null_mut()) }.is_null());
+    }
+
+    #[test]
+    fn chaque_forme_fait_l_aller_retour() {
+        for c in 0..12u32 {
+            let cursor = host::cursor_from(c).unwrap();
+            assert_eq!(cursor_of(cursor) as u32, c);
+        }
+        assert!(host::cursor_from(VEKA_CURSOR_DEFAULT).is_none());
+        assert!(host::cursor_from(12).is_none());
+    }
+}
+
 mod canvas_en_c {
     use std::ffi::c_void;
 

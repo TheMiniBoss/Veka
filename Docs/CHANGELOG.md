@@ -2,6 +2,18 @@
 
 Le plus récent en premier.
 
+## 0.26.0: Cursor per part of a view
+- `.cursor_at(|p| …)`: the cursor at each point of a view, in its own coordinates (0, 0 at its top left, as
+  in a `Canvas`), or `None` for the one the views around ask for. A gizmo shows a hand over its rotation
+  ring and arrows over its axes. It works under a gesture and over a view that takes no pointer.
+  `.cursor(c)` shows one cursor over the whole view.
+- New cursor shapes: `ResizeAll` (four arrows, free move or scale), `ResizeNwse` and `ResizeNesw`
+  (diagonals) and `Crosshair`.
+- C: `veka_cursor_at(element, callback, user)`, with a callback that returns a `VekaCursor` value or
+  `VEKA_CURSOR_DEFAULT`. The new values `VEKA_CURSOR_RESIZE_ALL`, `VEKA_CURSOR_RESIZE_NWSE`,
+  `VEKA_CURSOR_RESIZE_NESW` and `VEKA_CURSOR_CROSSHAIR` come after the others. The SFML plugin maps them to
+  the system cursors.
+
 ## 0.25.0: Controls dragged with the mouse, and a morph that reads as one widget
 - `Toggle`: the knob can be dragged, as a slider's; released, it goes to the nearer side (the switch turns
   on or off only then). A click still toggles it.
