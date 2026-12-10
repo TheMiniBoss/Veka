@@ -5,14 +5,13 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use js_sys::Promise;
+use js_sys::{Promise, Uint8ClampedArray};
 use veka_foundation::Instant;
 use veka_render_wgpu::{FrameInfo, Gpu, Painter};
 use veka_ui::prelude::*;
 use veka_ui::views::{AbstractWaves, Presentation, PresentationLayer};
 use veka_ui::{ControlStyle, InputEvent, PointerButton};
 use veka_ui::{LayoutCx, Primitive, Proposal};
-use wasm_bindgen::Clamped;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::{JsFuture, future_to_promise};
 use web_sys::ImageData;
@@ -422,7 +421,9 @@ impl RenderTarget {
             }
             drop(data);
             buffer.unmap();
-            ImageData::new_with_u8_clamped_array_and_sh(Clamped(&pixels), width, height).map(Into::into)
+            // ImageData retains its array. Copy the pixels into JS-owned storage before the Rust Vec drops.
+            let pixels = Uint8ClampedArray::new_from_slice(&pixels);
+            ImageData::new_with_js_u8_clamped_array_and_sh(&pixels, width, height).map(Into::into)
         })
     }
 }

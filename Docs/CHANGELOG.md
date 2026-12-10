@@ -2,6 +2,10 @@
 
 Le plus récent en premier.
 
+## Website: Stable Abstract Waves frames and palette
+- Fixed corruption in WebGPU controls by copying rendered pixels into browser-owned storage before presenting the frame.
+- Applied the Abstract Waves blue-to-turquoise gradient to primary website actions and used a readable blue accent for text and focus.
+
 ## Website: Design landing and material examples
 - Gave Design a live Abstract Waves demonstration and grouped the Human Guidelines into principles, components, and patterns.
 - Added a chapter filter and a side-by-side comparison of refractive and reduced-transparency materials, and moved the catalogue previews ahead of their explanations.
