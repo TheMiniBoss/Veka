@@ -2,13 +2,30 @@
 
 Le plus récent en premier.
 
-## 0.35.1: The editor fits a narrow window
+## 0.35.3: The editor fits a narrow window
 - Veka Editor: its window can no longer be made narrower than its three panes (760 × 480 at least), so
   nothing is cut on either side any more (the Sources column, the Library tab).
 - Its top bar is an `OverflowStack`: when the window narrows, Check for Updates, then Dark Preview, Open…
   and New Project… go into a « … » menu at its end instead of being cut or wrapped. Save always stays.
 - `OverflowStack` and `.toolbar`: a button, toggle or divider with a `.frame` still folds into the menu
   (it used to stay in the row).
+
+## 0.35.2: Editor selection and preview fixes
+- Editor: the selection, the cursor and the clicks now stay on the colored code, however long the file.
+  The editor's own layout rounded its lines to whole pixels while the colored text did not, so the
+  selection drifted a little further up on every line. Both now use the same coordinates and fonts.
+- Editor: the preview stays inside its tab. `VkPreview` never takes more than the place it is given, and
+  what it draws (or the clicks it takes) is cut to it, instead of going over the code and the rest of the
+  editor. Menus opened from the preview still go over.
+- `Element::clipped()`: keeps a view inside the place it is offered and cuts what it draws to it.
+
+## 0.35.1: Round color well with hover and press feedback
+- The well of a `ColorPicker` (and the panel's large swatch) is round again in Abstract Waves: the GPU
+  renderer clips only to rectangles, so the checkerboard and the color are now drawn as the rounded shape
+  cut to each part, instead of relying on a rounded clip.
+- The well and the preset colors answer the pointer: a ring while it is over them, dimmed while pressed.
+  Only the well opens the panel (as macOS's color well), not the whole row.
+
 ## 0.35.0: Small layout modifiers, as in SwiftUI
 - `.overlay(alignment:) { … }` and `.background(alignment:) { … }`: a view in front of or behind another,
   at its size and aligned in it. `.background(.blue)` still paints a color. Rust: `overlay`,
