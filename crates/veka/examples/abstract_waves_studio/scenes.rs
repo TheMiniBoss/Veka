@@ -162,7 +162,7 @@ fn layout(v: Values, ink: Color) -> Element {
                 Color::hex(0x5856D6),
                 Shape::RoundedRectangle(CornerRadii::all(12.0))
             )
-            .offset(20.0, 12.0)
+            .offset(44.0, 34.0)
             .z_index(1.0),
         Text("Behind")
             .foreground(ink)
