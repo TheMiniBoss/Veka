@@ -152,5 +152,8 @@ fn clipped_stays_in_the_place_offered() {
     assert_eq!(c, Rect::new(100.0, 0.0, 200.0, 200.0));
     assert_eq!(s.rects_of("Rectangle")[0].max_x(), 100.0);
     // … and what it draws is cut there.
-    assert!(cmds.iter().any(|d| matches!(d, veka_graphics::DrawCommand::PushClip { rect, .. } if *rect == c)));
+    assert!(
+        cmds.iter()
+            .any(|d| matches!(d, veka_graphics::DrawCommand::PushClip { rect, .. } if *rect == c))
+    );
 }
