@@ -394,3 +394,5 @@ veka_content_transition_symbol
 veka_host_set_window_command_callback
 veka_host_set_window_maximized
 veka_host_window_region_at
+veka_font_weight_value
+veka_image_scale

@@ -415,6 +415,8 @@ typedef struct VekaApi {
     int32_t (*host_set_window_command_callback)(struct VekaHost *host, VekaWindowCommandFn callback, void *user);
     int32_t (*host_set_window_maximized)(struct VekaHost *host, bool maximized);
     enum VekaWindowRegion (*host_window_region_at)(struct VekaHost *host, float x, float y);
+    struct VekaElement *(*font_weight_value)(struct VekaElement *element, float weight);
+    struct VekaElement *(*image_scale)(struct VekaElement *element, enum VekaImageScale scale);
 } VekaApi;
 
 /* Whether `api` (a const VekaApi *) has the function `f`: false with an older Veka. */

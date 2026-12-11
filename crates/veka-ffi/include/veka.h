@@ -326,6 +326,13 @@ typedef enum VekaWeight {
   VEKA_WEIGHT_BLACK,
 } VekaWeight;
 
+// The size of symbols next to their text.
+typedef enum VekaImageScale {
+  VEKA_IMAGE_SCALE_SMALL,
+  VEKA_IMAGE_SCALE_MEDIUM,
+  VEKA_IMAGE_SCALE_LARGE,
+} VekaImageScale;
+
 // Un bouton de fenêtre.
 typedef enum VekaWindowControl {
   VEKA_WINDOW_CONTROL_CLOSE,
@@ -2101,6 +2108,13 @@ struct VekaElement *veka_font(struct VekaElement *element, enum VekaFont font);
 
 // Graisse du texte du contenu.
 struct VekaElement *veka_font_weight(struct VekaElement *element, enum VekaWeight weight);
+
+// Any weight of the content, from 1 to 1000 (400 regular, 700 bold): symbols follow it continuously.
+struct VekaElement *veka_font_weight_value(struct VekaElement *element,
+                                           float weight);
+
+// The size of the symbols of `element` (consumed) next to their text.
+struct VekaElement *veka_image_scale(struct VekaElement *element, enum VekaImageScale scale);
 
 // Appelle `callback` quand on touche (clique) le contenu.
 struct VekaElement *veka_on_tap(struct VekaElement *element, VekaActionFn callback, void *user);

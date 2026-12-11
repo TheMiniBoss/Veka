@@ -152,7 +152,7 @@ impl Look {
                 }
                 if let Some(e) = &self.effect {
                     out.push_str(&format!(
-                        "\n    .symbol_effect_value(SymbolEffect::from_name(\"{e}\").unwrap(), count)"
+                        "\n    .symbol_effect_value(\n        SymbolEffect::from_name(\"{e}\").unwrap(),\n        count,\n    )"
                     ));
                 }
             }
@@ -165,6 +165,15 @@ impl Look {
                     out.push_str(&format!(
                         "\ne = veka_symbol_rendering_mode(e, VEKA_SYMBOL_RENDERING_MODE_{});",
                         self.mode_name().to_uppercase()
+                    ));
+                }
+                if weight != 400 {
+                    out.push_str(&format!("\ne = veka_font_weight_value(e, {weight}.0f);"));
+                }
+                if self.scale != ImageScale::Medium {
+                    out.push_str(&format!(
+                        "\ne = veka_image_scale(e, VEKA_IMAGE_SCALE_{});",
+                        self.scale_name().to_uppercase()
                     ));
                 }
                 if let Some(e) = &self.effect {
@@ -193,7 +202,7 @@ fn swiftui_weight(weight: i32) -> Option<&'static str> {
     (!n.is_empty()).then_some(*n)
 }
 
-/// The symbols of a category (`""`: all) that a search finds, the exact name first.
+/// The symbols of a category (`""`: all) that a search finds.
 pub fn found(query: &str, category: &str) -> Vec<&'static SymbolInfo> {
     veka::symbols::search(query)
         .into_iter()
@@ -201,10 +210,24 @@ pub fn found(query: &str, category: &str) -> Vec<&'static SymbolInfo> {
         .collect()
 }
 
+/// The names the grid shows: a name typed whole (`bell.circle.fill`, a symbol with its variants) first,
+/// then the symbols found.
+pub fn grid_names(query: &str, category: &str) -> Vec<String> {
+    let q = query.trim();
+    let exact = (!q.is_empty() && veka::symbols::exists(q)).then(|| q.to_string());
+    let found = found(q, category).into_iter().map(|s| s.name.clone());
+    match exact {
+        Some(e) => std::iter::once(e.clone())
+            .chain(found.filter(|n| *n != e))
+            .collect(),
+        None => found.collect(),
+    }
+}
+
 const CELL: f32 = 112.0;
 
-fn cell(info: &'static SymbolInfo, selected: State<String>, is_selected: bool) -> Element {
-    let name = info.name.clone();
+fn cell(name: &str, selected: State<String>, is_selected: bool) -> Element {
+    let name = name.to_string();
     let shown = name.clone();
     let tile = VStack![spacing: 8;
         SystemImage(name.clone()).font(Font::Title),
@@ -279,17 +302,16 @@ pub fn view() -> impl View {
 
     let q = query.get();
     let cat = category.get();
-    let list = found(&q, &cat);
-    let total = list.len();
+    let names = grid_names(&q, &cat);
+    let total = names.len();
     let sel = selected.get();
-    let names: Vec<&'static SymbolInfo> = list.into_iter().take(1500).collect();
-    let shown = names.len();
+    // Every one: the grid builds only the rows on screen.
     let grid = ScrollView![LazyVGrid(
         vec![GridItem::adaptive(CELL)],
-        ForEach(names, move |info: &&'static SymbolInfo| cell(
-            info,
+        ForEach(names, move |name: &String| cell(
+            name,
             selected,
-            info.name == selected.get()
+            *name == selected.get()
         )),
     )]
     // Built again when the selection, the search or the category change (the rows are kept otherwise).
@@ -317,7 +339,7 @@ pub fn view() -> impl View {
     let center = VStack![spacing: 10;
         HStack![spacing: 10;
             TextField("Search (trash, wifi, bell.circle.fill…)", query).frame_width(340),
-            Text(if shown < total { format!("{shown} of {total}") } else { format!("{total} symbols") })
+            Text(format!("{total} symbols"))
                 .foreground(Token::Foreground.secondary()),
             Spacer(),
         ],
@@ -353,13 +375,20 @@ pub fn view() -> impl View {
     let inspector = ScrollView![VStack![spacing: 12;
         preview,
         Text(full.clone()).font(Font::Headline),
+        // The name and the code first: they stay in sight in a small window.
         HStack![spacing: 8;
             Button("Copy Name", move || {
                 veka::ui::set_clipboard_text(&full);
                 copied.set("Name copied".into());
             }),
-            Text(copied.get()).font(Font::Caption).foreground(Token::Foreground.secondary()),
+            Button("Copy Code", move || {
+                veka::ui::set_clipboard_text(&code_for_copy);
+                copied.set("Code copied".into());
+            }),
         ],
+        Text(copied.get()).font(Font::Caption).foreground(Token::Foreground.secondary()),
+        Picker("", lang, Lang::ALL.map(|l| (l, l.name()))),
+        HStack![Text(code).font(Font::Footnote), Spacer()],
         Divider(),
         Picker("Rendering", mode, SymbolRenderingMode::ALL.map(|m| (m, m.name()))).picker_style(PickerStyle::Menu),
         HStack![spacing: 8;
@@ -401,13 +430,6 @@ pub fn view() -> impl View {
             Text(format!("Speed {:.1}×", speed.get())).frame_width(90),
             Slider(speed, 0.25..=3.0),
         ],
-        Divider(),
-        Picker("", lang, Lang::ALL.map(|l| (l, l.name()))),
-        HStack![Text(code).font(Font::Footnote), Spacer()],
-        Button("Copy Code", move || {
-            veka::ui::set_clipboard_text(&code_for_copy);
-            copied.set("Code copied".into());
-        }),
     ]
     .frame_width(300)
     .padding(14)]
@@ -453,9 +475,11 @@ mod tests {
         );
         assert!(l.code(Lang::SwiftUI).contains(".fontWeight(.bold)"));
         assert!(l.code(Lang::Rust).contains(".font_weight(Weight(700.0))"));
+        let c = l.code(Lang::C);
+        assert!(c.contains("VEKA_SYMBOL_RENDERING_MODE_HIERARCHICAL"), "{c}");
         assert!(
-            l.code(Lang::C)
-                .contains("VEKA_SYMBOL_RENDERING_MODE_HIERARCHICAL")
+            c.contains("veka_font_weight_value(e, 700.0f)") && c.contains("VEKA_IMAGE_SCALE_LARGE"),
+            "{c}"
         );
         let plain = Look {
             variant: String::new(),
@@ -490,6 +514,12 @@ mod tests {
         assert!(!some.is_empty() && some.len() < all.len());
         assert!(some.iter().all(|s| s.category == cat));
         assert_eq!(found("bell", "")[0].name, "bell");
+        let names = grid_names("bell.circle.fill", "");
+        assert_eq!(names[0], "bell.circle.fill");
+        assert!(names.len() > 1);
+        let bells = grid_names("bell", "");
+        assert_eq!(bells[0], "bell");
+        assert_eq!(bells.iter().filter(|n| *n == "bell").count(), 1);
     }
 
     #[test]

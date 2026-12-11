@@ -476,6 +476,14 @@ pub enum VekaWeight {
     Heavy,
     Black,
 }
+#[doc = " The size of symbols next to their text."]
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VekaImageScale {
+    Small,
+    Medium,
+    Large,
+}
 #[doc = " Un bouton de fenêtre."]
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -2897,4 +2905,9 @@ pub struct VekaApi {
     #[doc = " What the point (`x`, `y`) of the Veka area is for the host's window, as of the last drawing. On a"]
     #[doc = " press over `Drag`, the host starts moving its window (and toggles maximize on a double click)."]
     pub host_window_region_at: unsafe extern "C" fn(host: *mut VekaHost, x: f32, y: f32) -> VekaWindowRegion,
+    #[doc = " Any weight of the content, from 1 to 1000 (400 regular, 700 bold): symbols follow it continuously."]
+    pub font_weight_value: unsafe extern "C" fn(element: *mut VekaElement, weight: f32) -> *mut VekaElement,
+    #[doc = " The size of the symbols of `element` (consumed) next to their text."]
+    pub image_scale:
+        unsafe extern "C" fn(element: *mut VekaElement, scale: VekaImageScale) -> *mut VekaElement,
 }

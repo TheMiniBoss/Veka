@@ -9,6 +9,7 @@ Le plus récent en premier.
   rendering mode, three colors, gradient, variant (`.fill`, `.circle.fill`, `.slash`…) and variable value,
   and a bench for the effects (play once, or while active, at any speed). It copies the name, or the code
   that draws the symbol as shown, in `.vk`, Rust, C or SwiftUI.
+- C: `veka_font_weight_value` (any weight, 1 to 1000) and `veka_image_scale`.
 - Veka Editor opens it with its new **Symbols** button (`openSymbols()`); the Windows installer adds it to the
   Start menu, and the macOS app carries it next to the editor. `cargo run -p veka-editor --bin VekaSymbols`
   opens it from the sources.
