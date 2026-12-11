@@ -21,8 +21,8 @@ use lab::{BACKGROUNDS, LOOKS, Lab, SPECIMENS};
 use veka::prelude::*;
 use veka::ui::{InputEvent, PointerButton};
 
-const W: f32 = 1100.0;
-const H: f32 = 720.0;
+const W: f32 = 1440.0;
+const H: f32 = 880.0;
 
 fn materials(list: &veka::graphics::DrawList) -> usize {
     list.commands
@@ -254,9 +254,57 @@ fn the_tuning_inspector_and_its_json() {
         "Roundness",
         "Bounce",
         "Matter relief",
+        "Wave height",
+        "Refraction",
+        "Dispersion",
         "Reset all",
+        "SAME TUNING",
+        "Plain button",
+        "LINKED",
+        "Prominent buttons",
+        "Blur of what is seen through the matter.",
     ] {
         assert!(texts.iter().any(|x| x == t), "{t}: {texts:?}");
+    }
+    // What a button does not use is hidden.
+    for t in ["Spring duration", "Corner radius"] {
+        assert!(!texts.iter().any(|x| x == t), "{t}: {texts:?}");
+    }
+    // A linked kind opens its control.
+    let prominent = text_rect(&s, "Prominent buttons").center();
+    click(&mut s, prominent);
+    assert!(
+        s.texts().iter().any(|x| x == "Prominent button"),
+        "{:?}",
+        s.texts()
+    );
+
+    // A menu: its spring and corners, no swell; linked to the menu button.
+    let index = SPECIMENS.iter().position(|s| s.name == "Menu").unwrap();
+    let mut s = open(Lab {
+        index,
+        ..Lab::default()
+    });
+    s.frame();
+    let texts = s.texts();
+    for t in [
+        "Spring duration",
+        "Spring damping",
+        "Corner radius",
+        "Menu buttons",
+        "Context menu",
+    ] {
+        assert!(texts.iter().any(|x| x == t), "{t}: {texts:?}");
+    }
+    assert!(!texts.iter().any(|x| x == "Swell on press"), "{texts:?}");
+    if let (Ok(gpu), Ok(dir)) = (veka_render_wgpu::Gpu::headless(), std::env::var("VEKA_DUMP_DIR")) {
+        let frame = veka_render_wgpu::FrameInfo {
+            width: W as u32,
+            height: H as u32,
+            scale: 1.0,
+        };
+        let img = veka_render_wgpu::render_to_rgba(&gpu, &s.frame().clone(), frame);
+        std::fs::write(format!("{dir}/inspector-menu.rgba"), &img).unwrap();
     }
     let t = ControlTuning::new()
         .all(ControlLook::default().relief(1.5))
@@ -295,10 +343,11 @@ fn a_tuning_changes_the_controls_and_the_default_does_not() {
     ));
     assert!(veka.contains("fill Capsule"), "{veka}");
     assert!(!square.contains("fill Capsule"), "{square}");
-    let clear = draw(Some(
-        ControlTuning::new().all(ControlLook::default().clarity(1.0)),
+    // Veka's button is already clear: a tinted one differs.
+    let tinted = draw(Some(
+        ControlTuning::new().all(ControlLook::default().clarity(-1.0)),
     ));
-    assert_ne!(clear, veka);
+    assert_ne!(tinted, veka);
 }
 
 #[test]
