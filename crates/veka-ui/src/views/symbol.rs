@@ -32,7 +32,10 @@ use veka_symbols::{Glyph, LayerStyle};
 
 use crate::element::Element;
 use crate::env::Environment;
-use crate::primitive::{LayoutCx, PaintCx, Primitive, Proposal};
+use crate::primitive::{EventCx, LayoutCx, PaintCx, Primitive, Proposal, TickResult};
+use crate::views::symbol_effect::{
+    EffectSpec, EffectTrigger, Effects, LayerMotion, ReplaceEffect, SymbolEffect, SymbolEffectOptions,
+};
 
 /// How the layers of a symbol are colored, as `SymbolRenderingMode` of SwiftUI.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -177,6 +180,7 @@ pub struct SymbolPrim {
 #[derive(Default)]
 pub struct SymbolState {
     drawn: RefCell<Option<(Key, Arc<Vec<DrawCommand>>)>>,
+    effects: Effects,
 }
 
 #[derive(Clone, PartialEq)]
@@ -225,6 +229,29 @@ impl Primitive for SymbolPrim {
         Size::new(side, side)
     }
 
+    fn place(&self, cx: &mut LayoutCx<'_>, _rect: Rect) {
+        let moves = cx.state_and_text::<SymbolState, _>(|st, _, env| {
+            st.effects.layout(
+                &env.symbol_effects,
+                self.glyph(env),
+                env.symbol_content_transition,
+            )
+        });
+        if moves {
+            cx.request_tick();
+        }
+    }
+
+    fn tick(&self, cx: &mut EventCx<'_>) -> TickResult {
+        let now = cx.now();
+        let active = cx.state::<SymbolState>().effects.tick(now);
+        TickResult {
+            repaint: true,
+            active,
+            ..Default::default()
+        }
+    }
+
     fn paint(&self, cx: &mut PaintCx<'_>, rect: Rect) {
         let env = cx.env();
         let Some(glyph) = self.glyph(env) else { return };
@@ -232,6 +259,7 @@ impl Primitive for SymbolPrim {
         if side <= 0.0 {
             return;
         }
+        let still = env.reduces_motion();
         let key = Key {
             glyph: Arc::as_ptr(&glyph),
             side,
@@ -243,6 +271,32 @@ impl Primitive for SymbolPrim {
             paints: paints(env),
         };
         let state = cx.state::<SymbolState>();
+        let frame = state.effects.frame(&glyph, still);
+        let origin = Point::new(
+            rect.x() + (rect.width() - side) * 0.5,
+            rect.y() + (rect.height() - side) * 0.5,
+        );
+        if frame.motions.is_some() || frame.old.is_some() {
+            // Moving: drawn again at each frame, not kept.
+            let mut commands = Vec::new();
+            if let Some((old, motions)) = &frame.old {
+                let old_key = Key {
+                    glyph: Arc::as_ptr(old),
+                    ..key.clone()
+                };
+                commands.extend(draw(old, &old_key, Some(motions)));
+            }
+            commands.extend(draw(&glyph, &key, frame.motions.as_deref()));
+            let list = cx.list();
+            list.push(DrawCommand::PushTransform(Transform2D::translation(
+                origin.x, origin.y,
+            )));
+            for c in commands {
+                list.push(c);
+            }
+            list.push(DrawCommand::PopTransform);
+            return;
+        }
         let cached = state
             .drawn
             .borrow()
@@ -252,15 +306,11 @@ impl Primitive for SymbolPrim {
         let commands = match cached {
             Some(c) => c,
             None => {
-                let c = Arc::new(draw(&glyph, &key));
+                let c = Arc::new(draw(&glyph, &key, None));
                 *state.drawn.borrow_mut() = Some((key, c.clone()));
                 c
             }
         };
-        let origin = Point::new(
-            rect.x() + (rect.width() - side) * 0.5,
-            rect.y() + (rect.height() - side) * 0.5,
-        );
         let list = cx.list();
         list.push(DrawCommand::PushTransform(Transform2D::translation(
             origin.x, origin.y,
@@ -303,7 +353,7 @@ fn gradient(paint: Paint) -> Paint {
 const INACTIVE: f32 = 0.25;
 
 /// The commands of a symbol in a square of `key.side` points from (0, 0).
-fn draw(glyph: &Glyph, key: &Key) -> Vec<DrawCommand> {
+fn draw(glyph: &Glyph, key: &Key, motions: Option<&[LayerMotion]>) -> Vec<DrawCommand> {
     let k = key.side / veka_symbols::GRID;
     let scaled = glyph.map(|p| Point::new(p.x * k, p.y * k));
     let stroke_units = veka_symbols::stroke_width(key.weight);
@@ -312,14 +362,50 @@ fn draw(glyph: &Glyph, key: &Key) -> Vec<DrawCommand> {
     let one_color = key.mode == SymbolRenderingMode::Monochrome;
     let variable = glyph.variable_layers().max(1) as f32;
     let mut out = Vec::new();
-    let cuts = scaled.has_cuts();
+    // A fade of the whole symbol is one group: layers that overlap (a bell and its rim) do not show
+    // darker seams where they meet, as they would faded one by one.
+    let common = motions
+        .map(|m| m.iter().map(|l| l.opacity).fold(0.0f32, f32::max).min(1.0))
+        .unwrap_or(1.0);
+    if common <= 0.0 {
+        return out;
+    }
+    let cuts = scaled.has_cuts() || common < 1.0;
     if cuts {
         out.push(DrawCommand::PushGroup {
             blend: BlendMode::Normal,
-            opacity: 1.0,
+            opacity: common,
         });
     }
-    for layer in &scaled.layers {
+    for (index, layer) in scaled.layers.iter().enumerate() {
+        let mut m = motions.and_then(|m| m.get(index)).copied().unwrap_or_default();
+        if m.opacity <= 0.0 {
+            continue;
+        }
+        m.opacity /= common;
+        // The layer's motion, from the 24 × 24 grid to points.
+        let moved = m.transform != Transform2D::IDENTITY;
+        if moved {
+            out.push(DrawCommand::PushTransform(
+                Transform2D::scale(1.0 / k, 1.0 / k)
+                    .then(&m.transform)
+                    .then(&Transform2D::scale(k, k)),
+            ));
+        }
+        let trimmed;
+        let layer_path =
+            if m.trim != (0.0, 1.0) && matches!(layer.style, LayerStyle::Stroke | LayerStyle::Gap { .. }) {
+                if m.trim.1 <= m.trim.0 {
+                    if moved {
+                        out.push(DrawCommand::PopTransform);
+                    }
+                    continue;
+                }
+                trimmed = Arc::new(veka_symbols::trim_subpaths(&layer.path, m.trim.0, m.trim.1));
+                &trimmed
+            } else {
+                &layer.path
+            };
         let (paint, mut alpha) = match key.mode {
             SymbolRenderingMode::Monochrome => (key.paints[0].clone(), 1.0),
             SymbolRenderingMode::Hierarchical => {
@@ -338,11 +424,17 @@ fn draw(glyph: &Glyph, key: &Key) -> Vec<DrawCommand> {
             SymbolColorRenderingMode::Flat => paint,
             SymbolColorRenderingMode::Gradient => gradient(paint),
         };
+        alpha *= m.opacity;
         // The part of the layer that the variable value lights up.
         let lit = match (key.value, layer.variable) {
             (Some(v), Some(i)) => (v * variable - i as f32).clamp(0.0, 1.0),
             _ => 1.0,
         };
+        // Variable color: lit by the effect, dimmed (or hidden) otherwise.
+        if let Some(on) = m.lit {
+            let off = if m.hide_inactive { 0.0 } else { INACTIVE };
+            alpha *= off + (1.0 - off) * on;
+        }
         let erase = layer.knockout && one_color || matches!(layer.style, LayerStyle::Gap { .. });
         let shapes = |path: &Arc<Path>, out: &mut Vec<DrawCommand>, paint: &Paint| match layer.style {
             LayerStyle::Stroke => out.push(DrawCommand::StrokePath {
@@ -379,10 +471,13 @@ fn draw(glyph: &Glyph, key: &Key) -> Vec<DrawCommand> {
         if erase {
             out.push(DrawCommand::PushGroup {
                 blend: BlendMode::DestinationOut,
-                opacity: 1.0,
+                opacity: m.opacity.min(1.0),
             });
-            shapes(&layer.path, &mut out, &Paint::Solid(Color::Black));
+            shapes(layer_path, &mut out, &Paint::Solid(Color::Black));
             out.push(DrawCommand::PopGroup);
+            if moved {
+                out.push(DrawCommand::PopTransform);
+            }
             continue;
         }
         let layer_group = |alpha: f32, path: &Arc<Path>, out: &mut Vec<DrawCommand>| {
@@ -407,19 +502,22 @@ fn draw(glyph: &Glyph, key: &Key) -> Vec<DrawCommand> {
                 if lit < 1.0 {
                     alpha *= if lit > 0.0 { 1.0 } else { INACTIVE };
                 }
-                layer_group(alpha, &layer.path, &mut out);
+                layer_group(alpha, layer_path, &mut out);
             }
             SymbolVariableValueMode::Draw => {
                 if lit >= 1.0 {
-                    layer_group(alpha, &layer.path, &mut out);
+                    layer_group(alpha, layer_path, &mut out);
                 } else {
-                    layer_group(alpha * INACTIVE, &layer.path, &mut out);
+                    layer_group(alpha * INACTIVE, layer_path, &mut out);
                     if lit > 0.0 {
-                        let part = Arc::new(veka_symbols::trim_path(&layer.path, 0.0, lit));
+                        let part = Arc::new(veka_symbols::trim_path(layer_path, 0.0, lit));
                         layer_group(alpha, &part, &mut out);
                     }
                 }
             }
+        }
+        if moved {
+            out.push(DrawCommand::PopTransform);
         }
     }
     if cuts {
@@ -464,6 +562,54 @@ impl Element {
         self.wrap(SymbolEnv::ImageScale(scale))
     }
 
+    /// An effect that plays on the symbols of the subtree for as long as they show, as
+    /// `.symbolEffect(_:)` of SwiftUI (a state effect, such as `disappear`, stays applied).
+    pub fn symbol_effect(self, effect: SymbolEffect) -> Element {
+        self.symbol_effect_spec(EffectSpec {
+            effect,
+            options: SymbolEffectOptions::default(),
+            trigger: EffectTrigger::Active(true),
+        })
+    }
+
+    /// An effect while `active` is true, as `.symbolEffect(_:isActive:)`.
+    pub fn symbol_effect_active(self, effect: SymbolEffect, active: bool) -> Element {
+        self.symbol_effect_spec(EffectSpec {
+            effect,
+            options: SymbolEffectOptions::default(),
+            trigger: EffectTrigger::Active(active),
+        })
+    }
+
+    /// An effect that plays each time `value` changes, as `.symbolEffect(_:value:)`.
+    pub fn symbol_effect_value(self, effect: SymbolEffect, value: impl std::hash::Hash) -> Element {
+        self.symbol_effect_spec(EffectSpec {
+            effect,
+            options: SymbolEffectOptions::default(),
+            trigger: EffectTrigger::Value(crate::views::value_key(&value)),
+        })
+    }
+
+    /// An effect with options (speed, repeat), always active, as `.symbolEffect(_:options:)`.
+    pub fn symbol_effect_with(self, effect: SymbolEffect, options: SymbolEffectOptions) -> Element {
+        self.symbol_effect_spec(EffectSpec {
+            effect,
+            options,
+            trigger: EffectTrigger::Active(true),
+        })
+    }
+
+    /// An effect, its options and what makes it play.
+    pub fn symbol_effect_spec(self, spec: EffectSpec) -> Element {
+        self.wrap(SymbolEnv::Effect(spec))
+    }
+
+    /// How a symbol of the subtree whose name changes replaces the old one, as
+    /// `.contentTransition(.symbolEffect(.replace))`.
+    pub fn content_transition_symbol(self, effect: ReplaceEffect) -> Element {
+        self.wrap(SymbolEnv::ContentTransition(Some(effect)))
+    }
+
     /// The foreground style, as `.foregroundStyle(_:)` of SwiftUI.
     pub fn foreground_style(self, primary: impl Into<Paint>) -> Element {
         self.foreground(primary).wrap(SymbolEnv::Palette([None, None]))
@@ -498,6 +644,8 @@ pub enum SymbolEnv {
     VariableValueMode(SymbolVariableValueMode),
     ImageScale(ImageScale),
     Palette([Option<Paint>; 2]),
+    Effect(EffectSpec),
+    ContentTransition(Option<ReplaceEffect>),
 }
 
 impl Primitive for SymbolEnv {
@@ -509,6 +657,8 @@ impl Primitive for SymbolEnv {
             SymbolEnv::VariableValueMode(_) => "symbolVariableValueMode",
             SymbolEnv::ImageScale(_) => "imageScale",
             SymbolEnv::Palette(_) => "foregroundStyle",
+            SymbolEnv::Effect(_) => "symbolEffect",
+            SymbolEnv::ContentTransition(_) => "contentTransition",
         }
     }
 
@@ -521,6 +671,8 @@ impl Primitive for SymbolEnv {
             SymbolEnv::VariableValueMode(m) => env.symbol_variable_value_mode = *m,
             SymbolEnv::ImageScale(s) => env.image_scale = *s,
             SymbolEnv::Palette(p) => env.foreground_palette = p.clone(),
+            SymbolEnv::Effect(e) => env.symbol_effects.push(*e),
+            SymbolEnv::ContentTransition(t) => env.symbol_content_transition = *t,
         }
         true
     }

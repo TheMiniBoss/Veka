@@ -250,6 +250,19 @@ fn type_name(ty: ValueType) -> String {
         ValueType::Material => "material (.abstractWaves(…))".into(),
         ValueType::Binding => "état ($nom)".into(),
         ValueType::Any => "valeur".into(),
+        ValueType::Weight => format!(
+            "{} | 1…1000",
+            type_name(ValueType::Enum(veka_ui::schema::WEIGHTS))
+        ),
+    }
+}
+
+/// The names a parameter takes (a weight takes numbers too).
+fn enum_values(ty: ValueType) -> Option<&'static [&'static str]> {
+    match ty {
+        ValueType::Enum(v) => Some(v),
+        ValueType::Weight => Some(veka_ui::schema::WEIGHTS),
+        _ => None,
     }
 }
 
@@ -384,7 +397,7 @@ pub fn complete(
             && let Some(name) = &f.callee
             && let Some(entry) = schema.get(name)
             && let Some(ps) = current_param(entry, f)
-            && let ValueType::Enum(values) = ps.ty
+            && let Some(values) = enum_values(ps.ty)
         {
             list.items = values
                 .iter()
@@ -421,7 +434,7 @@ pub fn complete(
                     }
                     if after_label || arg_start {
                         if let Some(ps) = current_param(entry, f)
-                            && let ValueType::Enum(values) = ps.ty
+                            && let Some(values) = enum_values(ps.ty)
                         {
                             list.items.extend(values.iter().map(|v| {
                                 item(

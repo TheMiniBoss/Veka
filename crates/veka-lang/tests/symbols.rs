@@ -72,3 +72,19 @@ fn a_wrong_parameter_is_reported() {
         s.texts()
     );
 }
+
+#[test]
+fn symbol_effects_as_in_swiftui() {
+    let (mut s, _) = render(
+        "view Vue {\n    VStack {\n        Image(systemName: \"wifi\")\n            .symbolEffect(.variableColor.iterative.reversing, repeating: true)\n        Image(systemName: \"bell\")\n            .symbolEffect(.bounce.down.byLayer, value: 3, speed: 2)\n        Image(systemName: \"gearshape\")\n            .symbolEffect(.rotate, isActive: true, repeatCount: 2, delay: 0.5)\n        Image(systemName: \"star\")\n            .contentTransition(.symbolEffect(.replace.magic))\n    }\n}\n",
+    );
+    s.frame_at(veka_foundation::Instant::from_nanos(1_000_000_000));
+    s.frame_at(veka_foundation::Instant::from_nanos(1_300_000_000));
+    assert!(s.is_animating());
+    let (_, c) = render(
+        "view Vue {\n    Image(systemName: \"star\")\n        .symbolEffect(.disappear, isActive: true)\n}\n",
+    );
+    assert!(!c.iter().any(|c| matches!(c, DrawCommand::StrokePath { .. })));
+    let p = Program::new("view Vue {\n    Image(systemName: \"star\")\n        .symbolEffect(.spin)\n}\n");
+    assert!(!p.errors().is_empty());
+}

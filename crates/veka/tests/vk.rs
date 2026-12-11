@@ -1490,6 +1490,43 @@ fn symboles_en_vk() {
     // 7 + 4 + 5 symbols, and the label's.
     assert_eq!(s.rects_of("SystemImage").len(), 17);
     assert!(s.texts().iter().any(|t| t == "Favorites"), "{:?}", s.texts());
+    assert!(s.texts().iter().any(|t| t == "Weight 400"), "{:?}", s.texts());
+}
+
+#[test]
+fn a_weight_can_be_a_number_in_vk() {
+    let stroke = |weight: &str| {
+        let src =
+            format!("view Vue {{\n    Image(systemName: \"gearshape\")\n        .fontWeight({weight})\n}}\n");
+        let p = program(&src);
+        let mut s = Surface::new(p.view("Vue"));
+        s.resize(Size::new(200.0, 200.0), 1.0);
+        s.frame()
+            .commands
+            .iter()
+            .find_map(|c| match c {
+                veka::graphics::DrawCommand::StrokePath { style, .. } => Some(style.width),
+                _ => None,
+            })
+            .unwrap()
+    };
+    let (light, mid, bold) = (stroke("300"), stroke("550"), stroke(".bold"));
+    assert!(light < mid && mid < bold + 0.2, "{light} {mid} {bold}");
+    assert_eq!(stroke("400"), stroke(".regular"));
+    let p = Program::new("view Vue {\n    Text(\"a\")\n        .fontWeight(.wide)\n}\n");
+    assert!(!p.errors().is_empty());
+}
+
+#[test]
+fn effets_symboles_en_vk() {
+    let p = program(include_str!("../examples/vk/effets_symboles.vk"));
+    let mut s = Surface::new(p.view("EffetsSymboles"));
+    s.resize(Size::new(560.0, 460.0), 1.0);
+    s.frame_at(veka::foundation::Instant::from_nanos(1_000_000_000));
+    assert!(Program::take_runtime_error().is_none());
+    // The star is shown while not active.
+    assert_eq!(s.rects_of("SystemImage").len(), 13);
+    assert!(!s.is_animating(), "nothing plays at first");
 }
 
 #[test]

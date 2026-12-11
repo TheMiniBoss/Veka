@@ -53,6 +53,10 @@ fn param_type(ty: ValueType) -> (&'static str, Vec<String>) {
         ValueType::Material => ("material", vec!["abstractWaves".to_string()]),
         ValueType::Binding => ("binding", vec![]),
         ValueType::Any => ("any", vec![]),
+        ValueType::Weight => (
+            "weight",
+            veka_ui::schema::WEIGHTS.iter().map(|s| s.to_string()).collect(),
+        ),
     }
 }
 

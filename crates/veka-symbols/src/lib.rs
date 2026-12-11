@@ -52,6 +52,9 @@ impl Variants {
     pub const RECTANGLE: Variants = Variants(8);
     /// Crossed out.
     pub const SLASH: Variants = Variants(16);
+    /// Not a variant: the slash is drawn over the symbol, never Tabler's own `-off` drawing (a name that
+    /// is Tabler's `-off` icon itself, without its plain one, keeps it).
+    const DRAWN_SLASH: Variants = Variants(128);
 
     const KEYWORDS: [(&'static str, Variants); 5] = [
         ("fill", Variants::FILL),
@@ -177,6 +180,11 @@ pub struct Layer {
     /// In one color (monochrome), it is cut out of the layers below instead of painted: the check of
     /// `checkmark.circle.fill`.
     pub knockout: bool,
+    /// The point it turns around, on the grid, when an effect rotates or wiggles it by layer (a fan's
+    /// blades); `None`: it moves with the symbol.
+    pub pivot: Option<Point>,
+    /// Layers with the same group move together in effects by layer (`None`: each on its own).
+    pub group: Option<u8>,
 }
 
 /// A symbol ready to draw: its layers, back to front.
@@ -285,6 +293,61 @@ pub fn trim_path(path: &Path, from: f32, to: f32) -> Path {
     out
 }
 
+/// Each subpath of `path` from `from` to `to` of its own length (0 to 1): every stroke draws itself at
+/// the same time, as SF Symbols' Draw animations do, rather than one after the other.
+pub fn trim_subpaths(path: &Path, from: f32, to: f32) -> Path {
+    let (from, to) = (from.clamp(0.0, 1.0), to.clamp(0.0, 1.0));
+    let mut out = Path::new();
+    if to <= from {
+        return out;
+    }
+    if from <= 0.0 && to >= 1.0 {
+        return path.clone();
+    }
+    let seg_len = |a: Point, b: Point| ((b.x - a.x).powi(2) + (b.y - a.y).powi(2)).sqrt();
+    for (mut pts, closed) in path.flatten(0.02) {
+        if pts.is_empty() {
+            continue;
+        }
+        if closed {
+            pts.push(pts[0]);
+        }
+        let total: f32 = pts.windows(2).map(|w| seg_len(w[0], w[1])).sum();
+        if total <= 0.0 {
+            // A dot: all or nothing.
+            if to >= 1.0 {
+                out.move_to(pts[0]);
+                out.line_to(pts[0]);
+            }
+            continue;
+        }
+        let (a, b) = (from * total, to * total);
+        let mut at = 0.0;
+        let mut drawing = false;
+        for w in pts.windows(2) {
+            let l = seg_len(w[0], w[1]);
+            let (s, e) = (at, at + l);
+            at = e;
+            if l <= 0.0 {
+                continue;
+            }
+            if e < a || s > b {
+                if drawing {
+                    break;
+                }
+                continue;
+            }
+            let lerp = |t: f32| Point::new(w[0].x + (w[1].x - w[0].x) * t, w[0].y + (w[1].y - w[0].y) * t);
+            if !drawing {
+                out.move_to(lerp(((a - s) / l).clamp(0.0, 1.0)));
+                drawing = true;
+            }
+            out.line_to(lerp(((b - s) / l).clamp(0.0, 1.0)));
+        }
+    }
+    out
+}
+
 /// The stroke width, in grid units, at a font weight (100 ultralight to 900 black; 400 regular gives 2,
 /// Tabler's own width).
 pub fn stroke_width(weight: f32) -> f32 {
@@ -335,6 +398,8 @@ struct Entry {
 #[derive(Default)]
 struct Annotation {
     roles: Option<Vec<Role>>,
+    pivots: Vec<(usize, Point)>,
+    groups: Option<Vec<Option<u8>>>,
     variable: Vec<usize>,
     colors: Vec<(usize, Color)>,
 }
@@ -397,6 +462,17 @@ fn parse_annotation(words: std::str::SplitWhitespace<'_>) -> Annotation {
                         .collect(),
                 )
             }
+            "pivot" => {
+                a.pivots = value
+                    .split(',')
+                    .filter_map(|item| {
+                        let (i, at) = item.split_once('@')?;
+                        let (x, y) = at.split_once(':')?;
+                        Some((i.parse().ok()?, Point::new(x.parse().ok()?, y.parse().ok()?)))
+                    })
+                    .collect()
+            }
+            "groups" => a.groups = Some(value.chars().map(|c| c.to_digit(10).map(|d| d as u8)).collect()),
             "var" => a.variable = value.split(',').filter_map(|n| n.parse().ok()).collect(),
             "colors" => {
                 a.colors = value
@@ -599,25 +675,51 @@ pub fn exists(name: &str) -> bool {
 /// The symbol `name` with `variants` added to those of its name, ready to draw; `None` for an unknown
 /// name.
 pub fn glyph(name: &str, variants: Variants) -> Option<Arc<Glyph>> {
+    // `bell.slash` is also the dotted name of Tabler's `bell-off`: the slash is drawn over the symbol
+    // itself instead, as in SF Symbols, so that every crossed-out symbol looks the same and keeps the
+    // layers of the plain one (Magic Replace draws only the slash).
+    let (mut head, mut v) = (name, variants);
+    while let Some((h, last)) = head.rsplit_once('.') {
+        match Variants::from_keyword(last) {
+            Some(k) if exists(h) => {
+                v |= k;
+                head = h;
+            }
+            _ => break,
+        }
+    }
+    if v.contains(Variants::SLASH) {
+        cached(head, v | Variants::DRAWN_SLASH)
+    } else {
+        cached(name, variants)
+    }
+}
+
+fn cached(name: &str, variants: Variants) -> Option<Arc<Glyph>> {
     let key = (name.to_owned(), variants);
     if let Some(g) = cache().lock().unwrap_or_else(|e| e.into_inner()).get(&key) {
         return g.clone();
     }
     let g = resolve(name, variants).map(|(source, v)| Arc::new(build(source, v)));
+    // Built at the same time on another thread: the first one kept stays the one for everybody.
     cache()
         .lock()
         .unwrap_or_else(|e| e.into_inner())
-        .insert(key, g.clone());
-    g
+        .entry(key)
+        .or_insert(g)
+        .clone()
 }
 
 fn build(source: Source, mut v: Variants) -> Glyph {
+    let drawn_slash = v.contains(Variants::DRAWN_SLASH);
+    v = v - Variants::DRAWN_SLASH;
     let mut glyph = match source {
         Source::Custom(g) => (*g).clone(),
         Source::Builtin(mut i) => {
             let ix = index();
             let named = |n: String| ix.by_tabler.get(n.as_str()).copied();
             if v.contains(Variants::SLASH)
+                && !drawn_slash
                 && let Some(j) = named(format!("{}-off", ix.entries[i].tabler))
             {
                 i = j;
@@ -647,9 +749,6 @@ fn build(source: Source, mut v: Variants) -> Glyph {
             load(i, filled)
         }
     };
-    if v.contains(Variants::SLASH) {
-        glyph = slashed(glyph);
-    }
     for (flag, kind) in [
         (Variants::CIRCLE, Enclosure::Circle),
         (Variants::SQUARE, Enclosure::Square),
@@ -659,6 +758,10 @@ fn build(source: Source, mut v: Variants) -> Glyph {
             glyph = enclosed(glyph, kind, v.contains(Variants::FILL));
             break;
         }
+    }
+    // Over the enclosure too: inside it, the gap would be as wide as the shrunk symbol.
+    if v.contains(Variants::SLASH) {
+        glyph = slashed(glyph);
     }
     glyph
 }
@@ -685,6 +788,8 @@ fn load(i: usize, filled: bool) -> Glyph {
                 variable: None,
                 color: None,
                 knockout: false,
+                pivot: None,
+                group: None,
             }
         })
         .collect();
@@ -710,6 +815,16 @@ fn load(i: usize, filled: bool) -> Glyph {
             for &(k, c) in &a.colors {
                 if let Some(l) = layers.get_mut(k) {
                     l.color = Some(c);
+                }
+            }
+            for &(k, at) in &a.pivots {
+                if let Some(l) = layers.get_mut(k) {
+                    l.pivot = Some(at);
+                }
+            }
+            if let Some(groups) = &a.groups {
+                for (l, g) in layers.iter_mut().zip(groups) {
+                    l.group = *g;
                 }
             }
         }
@@ -798,6 +913,8 @@ fn enclosed(glyph: Glyph, kind: Enclosure, filled: bool) -> Glyph {
         variable: None,
         color: None,
         knockout: false,
+        pivot: None,
+        group: None,
     }];
     layers.extend(inner.layers.into_iter().map(|l| Layer {
         knockout: filled,
@@ -814,7 +931,8 @@ fn enclosed(glyph: Glyph, kind: Enclosure, filled: bool) -> Glyph {
 /// The symbol crossed out from its top left to its bottom right, with a gap along the slash.
 fn slashed(mut glyph: Glyph) -> Glyph {
     let line = Arc::new(Path::line(Point::new(3.0, 3.0), Point::new(21.0, 21.0)));
-    let gap = Arc::new(Path::line(Point::new(4.4, 1.6), Point::new(22.4, 19.6)));
+    // The gap is along the line itself: the same space on both of its sides.
+    let gap = line.clone();
     glyph.layers.push(Layer {
         path: gap,
         style: LayerStyle::Gap { extra: 1.5 },
@@ -822,6 +940,8 @@ fn slashed(mut glyph: Glyph) -> Glyph {
         variable: None,
         color: None,
         knockout: false,
+        pivot: None,
+        group: None,
     });
     glyph.layers.push(Layer {
         path: line,
@@ -830,6 +950,8 @@ fn slashed(mut glyph: Glyph) -> Glyph {
         variable: None,
         color: None,
         knockout: false,
+        pivot: None,
+        group: None,
     });
     glyph
 }
@@ -878,7 +1000,15 @@ mod tests {
             if let Some(r) = &a.roles {
                 assert_eq!(r.len(), n, "annotations.txt: `{name}` has {n} layers");
             }
-            for k in a.variable.iter().chain(a.colors.iter().map(|(k, _)| k)) {
+            if let Some(g) = &a.groups {
+                assert_eq!(g.len(), n, "annotations.txt: `{name}` has {n} layers");
+            }
+            for k in a
+                .variable
+                .iter()
+                .chain(a.colors.iter().map(|(k, _)| k))
+                .chain(a.pivots.iter().map(|(k, _)| k))
+            {
                 assert!(*k < n, "annotations.txt: `{name}` has no layer {k}");
             }
         }
@@ -889,11 +1019,11 @@ mod tests {
         assert!(exists("star") && exists("star.fill") && exists("gearshape"));
         assert!(exists("brand.github") && exists("brand-github"));
         assert!(!exists("no.such.symbol"));
-        // `bell.fill`: Tabler's `bell`, filled; `bell.slash`: Tabler's `bell-off`.
+        // `bell.fill`: Tabler's `bell`, filled; `bell.slash`: the bell, with a slash drawn over it.
         let g = glyph("bell.fill", Variants::NONE).unwrap();
         assert!(g.layers.iter().all(|l| l.style == LayerStyle::Fill), "{g:?}");
         let g = glyph("bell.slash", Variants::NONE).unwrap();
-        assert!(!g.has_cuts(), "{g:?}");
+        assert!(g.has_cuts(), "{g:?}");
         // Its clapper, much smaller than the bell, is secondary.
         assert!(g.layers.iter().any(|l| l.role == Role::Secondary));
         assert!(g.layers.iter().any(|l| l.role == Role::Primary));
@@ -907,6 +1037,24 @@ mod tests {
         let g = glyph("airplane", Variants::RECTANGLE | Variants::FILL).unwrap();
         assert_eq!(g.layers[0].style, LayerStyle::FillAndStroke);
         assert!(g.layers[1..].iter().all(|l| l.knockout));
+    }
+
+    #[test]
+    fn a_drawn_slash_keeps_the_symbol_s_layers() {
+        let bell = glyph("bell", Variants::NONE).unwrap();
+        let slashed = glyph("bell.slash", Variants::NONE).unwrap();
+        assert!(slashed.has_cuts());
+        assert_eq!(slashed.layers.len(), bell.layers.len() + 2);
+        assert!(
+            bell.layers
+                .iter()
+                .zip(&slashed.layers)
+                .all(|(a, b)| a.path == b.path)
+        );
+        assert!(Arc::ptr_eq(
+            &glyph("bell", Variants::SLASH).unwrap(),
+            &glyph("bell.slash", Variants::NONE).unwrap()
+        ));
     }
 
     #[test]
@@ -963,6 +1111,8 @@ mod tests {
                     variable: None,
                     color: None,
                     knockout: false,
+                    pivot: None,
+                    group: None,
                 }],
             },
         );

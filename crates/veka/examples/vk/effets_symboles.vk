@@ -1,0 +1,60 @@
+// The effects of symbols, as in SwiftUI: `cargo run --example vk -- effets_symboles`
+// `.symbolEffect(_, value:)` plays once each time the value changes, `.symbolEffect(_, isActive:)` plays
+// (or applies) while true, and `.contentTransition(.symbolEffect(.replace))` animates a new name.
+
+view EffetsSymboles {
+    @State var plays = 0
+    @State var active = false
+    @State var slashed = false
+
+    VStack(spacing: 22) {
+        Text("Symbol effects")
+            .font(.title)
+        HStack(spacing: 14) {
+            Button("Play") {
+                plays += 1
+            }
+            Toggle("Active", isOn: $active)
+            Button("Swap") {
+                slashed.toggle()
+            }
+        }
+        HStack(spacing: 28) {
+            Image(systemName: "bell")
+                .symbolEffect(.bounce, value: plays)
+            Image(systemName: "bell")
+                .symbolEffect(.wiggle.clockwise, value: plays)
+            Image(systemName: "heart.fill")
+                .symbolEffect(.pulse, value: plays)
+            Image(systemName: "propeller")
+                .symbolEffect(.rotate.byLayer, value: plays)
+            Image(systemName: "signature")
+                .symbolEffect(.drawOn, value: plays)
+        }
+        HStack(spacing: 28) {
+            Image(systemName: "wifi")
+                .symbolEffect(.variableColor.iterative.reversing, isActive: active)
+            Image(systemName: "speaker.wave.3")
+                .symbolEffect(.variableColor.cumulative, isActive: active, speed: 2)
+            Image(systemName: "heart")
+                .symbolEffect(.breathe.pulse, isActive: active)
+            Image(systemName: "magnifyingglass")
+                .symbolEffect(.scale.up, isActive: active)
+            Image(systemName: "star.fill")
+                .symbolEffect(.disappear, isActive: active)
+        }
+        HStack(spacing: 28) {
+            Image(systemName: slashed ? "bell.slash" : "bell")
+                .contentTransition(.symbolEffect(.replace))
+            Image(systemName: slashed ? "bell.slash" : "bell")
+                .contentTransition(.symbolEffect(.replace.magic))
+            Image(systemName: slashed ? "speaker.slash" : "speaker.wave.3")
+                .contentTransition(.symbolEffect(.replace.upUp))
+        }
+        .foregroundStyle(.orange)
+    }
+    .font(.largeTitle)
+    .symbolRenderingMode(.hierarchical)
+    .foregroundStyle(.blue)
+    .padding(24)
+}
