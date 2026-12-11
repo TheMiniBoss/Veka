@@ -33,9 +33,10 @@ fn main() {
         "editeur_courbes" => ("EditeurCourbes", Size::new(900.0, 600.0)),
         "inspecteur" => ("Inspecteur", Size::new(560.0, 640.0)),
         "symboles" => ("Symboles", Size::new(700.0, 660.0)),
+        "effets_symboles" => ("EffetsSymboles", Size::new(560.0, 460.0)),
         _ => {
             eprintln!(
-                "Veka : exemple inconnu `{nom}` (compteur, colora, anima, feux, verre, fusion, clavier, formulaire, liste, milliers, contacts, controles, atelier, fenetres, panneaux, menus, overflow, feuilles, images, abstract_waves, canvas, editeur_courbes, inspecteur, symboles)"
+                "Veka : exemple inconnu `{nom}` (compteur, colora, anima, feux, verre, fusion, clavier, formulaire, liste, milliers, contacts, controles, atelier, fenetres, panneaux, menus, overflow, feuilles, images, abstract_waves, canvas, editeur_courbes, inspecteur, symboles, effets_symboles)"
             );
             std::process::exit(2);
         }

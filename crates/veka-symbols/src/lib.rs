@@ -177,6 +177,11 @@ pub struct Layer {
     /// In one color (monochrome), it is cut out of the layers below instead of painted: the check of
     /// `checkmark.circle.fill`.
     pub knockout: bool,
+    /// The point it turns around, on the grid, when an effect rotates or wiggles it by layer (a fan's
+    /// blades); `None`: it moves with the symbol.
+    pub pivot: Option<Point>,
+    /// Layers with the same group move together in effects by layer (`None`: each on its own).
+    pub group: Option<u8>,
 }
 
 /// A symbol ready to draw: its layers, back to front.
@@ -335,6 +340,8 @@ struct Entry {
 #[derive(Default)]
 struct Annotation {
     roles: Option<Vec<Role>>,
+    pivots: Vec<(usize, Point)>,
+    groups: Option<Vec<Option<u8>>>,
     variable: Vec<usize>,
     colors: Vec<(usize, Color)>,
 }
@@ -397,6 +404,17 @@ fn parse_annotation(words: std::str::SplitWhitespace<'_>) -> Annotation {
                         .collect(),
                 )
             }
+            "pivot" => {
+                a.pivots = value
+                    .split(',')
+                    .filter_map(|item| {
+                        let (i, at) = item.split_once('@')?;
+                        let (x, y) = at.split_once(':')?;
+                        Some((i.parse().ok()?, Point::new(x.parse().ok()?, y.parse().ok()?)))
+                    })
+                    .collect()
+            }
+            "groups" => a.groups = Some(value.chars().map(|c| c.to_digit(10).map(|d| d as u8)).collect()),
             "var" => a.variable = value.split(',').filter_map(|n| n.parse().ok()).collect(),
             "colors" => {
                 a.colors = value
@@ -685,6 +703,8 @@ fn load(i: usize, filled: bool) -> Glyph {
                 variable: None,
                 color: None,
                 knockout: false,
+                pivot: None,
+                group: None,
             }
         })
         .collect();
@@ -710,6 +730,16 @@ fn load(i: usize, filled: bool) -> Glyph {
             for &(k, c) in &a.colors {
                 if let Some(l) = layers.get_mut(k) {
                     l.color = Some(c);
+                }
+            }
+            for &(k, at) in &a.pivots {
+                if let Some(l) = layers.get_mut(k) {
+                    l.pivot = Some(at);
+                }
+            }
+            if let Some(groups) = &a.groups {
+                for (l, g) in layers.iter_mut().zip(groups) {
+                    l.group = *g;
                 }
             }
         }
@@ -798,6 +828,8 @@ fn enclosed(glyph: Glyph, kind: Enclosure, filled: bool) -> Glyph {
         variable: None,
         color: None,
         knockout: false,
+        pivot: None,
+        group: None,
     }];
     layers.extend(inner.layers.into_iter().map(|l| Layer {
         knockout: filled,
@@ -822,6 +854,8 @@ fn slashed(mut glyph: Glyph) -> Glyph {
         variable: None,
         color: None,
         knockout: false,
+        pivot: None,
+        group: None,
     });
     glyph.layers.push(Layer {
         path: line,
@@ -830,6 +864,8 @@ fn slashed(mut glyph: Glyph) -> Glyph {
         variable: None,
         color: None,
         knockout: false,
+        pivot: None,
+        group: None,
     });
     glyph
 }
@@ -878,7 +914,15 @@ mod tests {
             if let Some(r) = &a.roles {
                 assert_eq!(r.len(), n, "annotations.txt: `{name}` has {n} layers");
             }
-            for k in a.variable.iter().chain(a.colors.iter().map(|(k, _)| k)) {
+            if let Some(g) = &a.groups {
+                assert_eq!(g.len(), n, "annotations.txt: `{name}` has {n} layers");
+            }
+            for k in a
+                .variable
+                .iter()
+                .chain(a.colors.iter().map(|(k, _)| k))
+                .chain(a.pivots.iter().map(|(k, _)| k))
+            {
                 assert!(*k < n, "annotations.txt: `{name}` has no layer {k}");
             }
         }
@@ -963,6 +1007,8 @@ mod tests {
                     variable: None,
                     color: None,
                     knockout: false,
+                    pivot: None,
+                    group: None,
                 }],
             },
         );

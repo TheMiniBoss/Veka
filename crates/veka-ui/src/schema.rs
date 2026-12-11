@@ -664,6 +664,18 @@ const DYNAMIC_TYPE_SIZES: &[&str] = &[
     "accessibility4",
     "accessibility5",
 ];
+/// The replace transitions of symbols, and `identity` (none).
+const CONTENT_TRANSITIONS: &[&str] = &[
+    "replace",
+    "replace.downUp",
+    "replace.upUp",
+    "replace.offUp",
+    "replace.byLayer",
+    "replace.wholeSymbol",
+    "replace.magic",
+    "identity",
+];
+
 const SYMBOL_VARIANTS: &[&str] = &[
     "none",
     "fill",
@@ -2034,6 +2046,88 @@ fn builtin_entries() -> Vec<Entry> {
                         .and_then(views::SymbolVariableValueMode::from_name)
                         .unwrap_or_default(),
                 )
+            },
+        },
+        Entry {
+            name: "symbolEffect",
+            kind: Modifier,
+            children: One,
+            doc: "an effect on the symbols: always, while `isActive` is true, or once each time `value` changes (`.symbolEffect(.bounce, value: count)`, `.symbolEffect(.variableColor.iterative, isActive: loading)`)",
+            params: const {
+                &[
+                    p(
+                        "effect",
+                        ValueType::Enum(views::SymbolEffect::NAMES),
+                        true,
+                        "the effect (`.bounce.down`, `.pulse`, `.variableColor.iterative.reversing`, `.wiggle.clockwise`, `.rotate.byLayer`, `.breathe`, `.drawOn`…)",
+                    ),
+                    p(
+                        "value",
+                        ValueType::Any,
+                        false,
+                        "plays once each time this value changes",
+                    ),
+                    p(
+                        "isActive",
+                        ValueType::Bool,
+                        false,
+                        "plays, or applies, while true",
+                    ),
+                    p("speed", ValueType::Number, false, "how fast (1)"),
+                    p("repeatCount", ValueType::Number, false, "how many times it plays"),
+                    p("repeating", ValueType::Bool, false, "plays again and again"),
+                    p("delay", ValueType::Number, false, "seconds between two plays"),
+                ]
+            },
+            build: |p, c| {
+                let effect = p
+                    .enumeration("effect")
+                    .and_then(views::SymbolEffect::from_name)
+                    .unwrap_or_else(views::SymbolEffect::bounce);
+                let mut options = views::SymbolEffectOptions::default();
+                if let Some(speed) = p.number("speed") {
+                    options = options.speed(speed);
+                }
+                let delay = p.number("delay");
+                let count = p.number("repeatCount").map(|n| n.max(1.0) as u32);
+                if p.bool("repeating") == Some(false) {
+                    options = options.non_repeating();
+                } else if delay.is_some() || count.is_some() || p.bool("repeating") == Some(true) {
+                    options = match (count, delay) {
+                        (count, Some(d)) => options.periodic(count, d),
+                        (Some(n), Option::None) => options.repeat(n),
+                        (Option::None, Option::None) => options.repeating(),
+                    };
+                }
+                let trigger = match (p.get("value"), p.bool("isActive")) {
+                    (Some(v), _) => views::EffectTrigger::Value(v.key()),
+                    (Option::None, active) => views::EffectTrigger::Active(active.unwrap_or(true)),
+                };
+                one(c).symbol_effect_spec(views::EffectSpec {
+                    effect,
+                    options,
+                    trigger,
+                })
+            },
+        },
+        Entry {
+            name: "contentTransition",
+            kind: Modifier,
+            children: One,
+            doc: "how a symbol whose name changes replaces the old one (`.contentTransition(.symbolEffect(.replace))`, `.replace.magic`: the layers both share stay)",
+            params: const {
+                &[p(
+                    "transition",
+                    ValueType::Enum(CONTENT_TRANSITIONS),
+                    true,
+                    "transition",
+                )]
+            },
+            build: |p, c| {
+                let t = p
+                    .enumeration("transition")
+                    .and_then(views::ReplaceEffect::from_name);
+                one(c).wrap(views::SymbolEnv::ContentTransition(t))
             },
         },
         Entry {

@@ -823,13 +823,21 @@ pub fn to_schema(v: &Val, ty: ValueType) -> Result<Value, String> {
         },
         ValueType::Enum(names) => {
             // `.circle.fill`: a name with dots (the variants of symbols).
-            let dotted = match v {
-                Val::Sym(s) if s.args.is_none() && s.chain.iter().all(|(_, a)| a.is_none()) => Some(
+            let dotted_name = |s: &Sym| {
+                (s.args.is_none() && s.chain.iter().all(|(_, a)| a.is_none())).then(|| {
                     std::iter::once(s.name.as_str())
                         .chain(s.chain.iter().map(|(n, _)| n.as_str()))
                         .collect::<Vec<_>>()
-                        .join("."),
-                ),
+                        .join(".")
+                })
+            };
+            let dotted = match v {
+                // `.symbolEffect(.replace.magic)` (`.contentTransition(…)`): the effect's name.
+                Val::Sym(s) if s.name == "symbolEffect" && s.chain.is_empty() => match s.args.as_deref() {
+                    Some([(None, Val::Sym(inner))]) => dotted_name(inner),
+                    _ => None,
+                },
+                Val::Sym(s) => dotted_name(s),
                 _ => None,
             };
             let n = match &dotted {

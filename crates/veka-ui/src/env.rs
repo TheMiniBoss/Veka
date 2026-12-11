@@ -294,6 +294,10 @@ pub struct Environment {
     pub image_scale: crate::views::ImageScale,
     /// The second and third styles of `.foreground_style(a, b, c)` (palette symbols).
     pub foreground_palette: [Option<Paint>; 2],
+    /// `.symbol_effect(…)`: the effects on the symbols of the subtree, outermost first.
+    pub symbol_effects: Vec<crate::views::EffectSpec>,
+    /// `.content_transition_symbol(…)`: how a symbol whose name changes replaces the old one.
+    pub symbol_content_transition: Option<crate::views::ReplaceEffect>,
 }
 
 /// Qualité des effets qui lisent l'arrière-plan (flou, verre).
@@ -409,6 +413,8 @@ impl Default for Environment {
             symbol_variable_value_mode: Default::default(),
             image_scale: Default::default(),
             foreground_palette: [None, None],
+            symbol_effects: Vec::new(),
+            symbol_content_transition: None,
         }
     }
 }

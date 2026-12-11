@@ -31,6 +31,7 @@ mod scroll;
 mod shape;
 mod split;
 mod symbol;
+mod symbol_effect;
 mod table;
 mod text;
 mod text_field;
@@ -110,8 +111,12 @@ pub use split::{
     HSplitView, SPLIT_HANDLE, SplitState, SplitViewPrim, VSplitView, split_view, split_view_fractions,
 };
 pub use symbol::{
-    ImageScale, Label, SymbolColorRenderingMode, SymbolPrim, SymbolRenderingMode, SymbolVariableValueMode,
-    SymbolVariants, SystemImage,
+    ImageScale, Label, SymbolColorRenderingMode, SymbolEnv, SymbolPrim, SymbolRenderingMode,
+    SymbolVariableValueMode, SymbolVariants, SystemImage,
+};
+pub use symbol_effect::{
+    EffectRepeat, EffectScope, EffectSpec, EffectTrigger, LayerMotion, ReplaceEffect, SymbolEffect,
+    SymbolEffectKind, SymbolEffectOptions, WiggleDirection,
 };
 pub use table::{
     ColumnSize, OnColumnResize, Table, TableColumn, TableColumnSize, TableGridLines, TableSort, TableView,

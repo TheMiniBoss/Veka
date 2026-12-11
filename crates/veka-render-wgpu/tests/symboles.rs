@@ -98,3 +98,80 @@ fn symbols_are_drawn() {
     assert!(px(c.x, c.y).iter().all(|v| *v < 80), "{:?}", px(c.x, c.y));
     assert!(px(star.x() + 1.0, star.y() + 1.0).iter().all(|v| *v > 240));
 }
+
+const EFFECTS: [(&str, &str); 12] = [
+    ("bell", "bounce"),
+    ("heart.fill", "pulse"),
+    ("wifi", "variableColor.iterative"),
+    ("magnifyingglass", "scale.up"),
+    ("star.fill", "disappear"),
+    ("bell", "wiggle"),
+    ("propeller", "rotate.byLayer"),
+    ("gearshape", "rotate"),
+    ("heart", "breathe"),
+    ("signature", "drawOn"),
+    ("pencil", "drawOff"),
+    ("square.and.pencil", "drawOn.individually"),
+];
+
+fn effects(value: u32) -> Element {
+    let items: Vec<Element> = EFFECTS
+        .iter()
+        .map(|(name, effect)| {
+            SystemImage(*name).symbol_effect_value(SymbolEffect::from_name(effect).unwrap(), value)
+        })
+        .collect();
+    stack(Axis::Vertical, Some(12.0), items)
+        .symbol_rendering_mode(SymbolRenderingMode::Hierarchical)
+        .foreground(Color::Blue)
+        .font(Font::Title)
+        .padding(12)
+        .background(Color::White)
+}
+
+/// A film of the effects: one strip per instant. `VEKA_DUMP_DIR` writes `effects-<i>.rgba` (80 × 600).
+#[test]
+fn symbol_effects_move_on_the_gpu() {
+    let Ok(gpu) = Gpu::headless() else {
+        eprintln!("no GPU, test skipped");
+        return;
+    };
+    let (w, h) = (80u32, 600u32);
+    let at = |s: &mut Surface, t: f64| {
+        s.frame_at(veka::foundation::Instant::from_nanos((t * 1e9) as u64))
+            .clone()
+    };
+    let mut s = Surface::new(effects(0));
+    s.resize(Size::new(w as f32, h as f32), 1.0);
+    let render = |list: &veka::graphics::DrawList| {
+        render_to_rgba(
+            &gpu,
+            list,
+            FrameInfo {
+                width: w,
+                height: h,
+                scale: 1.0,
+            },
+        )
+    };
+    let rest = render(&at(&mut s, 10.0));
+    s.set_root(effects(1));
+    at(&mut s, 10.0);
+    let mut moved = 0;
+    for (i, t) in [0.0, 0.1, 0.2, 0.3, 0.45, 0.6, 0.8, 1.2, 2.0]
+        .into_iter()
+        .enumerate()
+    {
+        let img = render(&at(&mut s, 10.0 + t));
+        if let Ok(dir) = std::env::var("VEKA_DUMP_DIR") {
+            std::fs::write(format!("{dir}/effects-{i}.rgba"), &img).unwrap();
+        }
+        if img != rest {
+            moved += 1;
+        }
+        if t >= 2.0 {
+            assert!(img == rest, "still again at the end");
+        }
+    }
+    assert!(moved >= 5, "{moved}");
+}

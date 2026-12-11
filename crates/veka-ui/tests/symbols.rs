@@ -168,3 +168,172 @@ fn symbols_in_a_lazy_grid_follow_their_environment() {
     assert_eq!(after[0].0, Paint::Solid(Color::Blue), "{after:?}");
     assert!(after[0].1 > before[0].1);
 }
+
+// --- Effects ---------------------------------------------------------------------------------------
+
+fn at(s: &mut Surface, seconds: f64) -> Vec<DrawCommand> {
+    s.frame_at(veka_foundation::Instant::from_nanos((seconds * 1e9) as u64))
+        .commands
+        .clone()
+}
+
+fn surface(view: Element) -> Surface {
+    let mut s = Surface::new(view);
+    s.resize(Size::new(300.0, 200.0), 1.0);
+    at(&mut s, 10.0);
+    s
+}
+
+/// The transforms pushed besides the one that places the symbol.
+fn moves(c: &[DrawCommand]) -> usize {
+    c.iter()
+        .filter(|c| matches!(c, DrawCommand::PushTransform(_)))
+        .count()
+        .saturating_sub(1)
+}
+
+fn bell(value: i32) -> Element {
+    SystemImage("bell").symbol_effect_value(SymbolEffect::bounce(), value)
+}
+
+#[test]
+fn a_value_effect_plays_once_when_the_value_changes() {
+    let mut s = surface(bell(0));
+    assert_eq!(moves(&at(&mut s, 10.1)), 0, "nothing plays at first");
+    assert!(!s.is_animating());
+    s.set_root(bell(1));
+    at(&mut s, 10.2);
+    assert!(s.is_animating());
+    assert!(moves(&at(&mut s, 10.4)) > 0, "it bounces");
+    // Once: still again after the play.
+    at(&mut s, 11.5);
+    assert_eq!(moves(&at(&mut s, 11.6)), 0);
+    assert!(!s.is_animating());
+    // The same value again: nothing.
+    s.set_root(bell(1));
+    at(&mut s, 12.0);
+    assert!(!s.is_animating());
+}
+
+#[test]
+fn an_active_effect_repeats_until_it_stops() {
+    let pulse = |on: bool| {
+        SystemImage("wifi")
+            .symbol_effect_active(SymbolEffect::variable_color().iterative(), on)
+            .symbol_rendering_mode(SymbolRenderingMode::Hierarchical)
+    };
+    let mut s = surface(pulse(true));
+    at(&mut s, 10.3);
+    let c = at(&mut s, 15.3);
+    assert!(s.is_animating(), "still playing after 5 s");
+    assert!(
+        groups(&c).iter().any(|(_, o)| *o < 1.0),
+        "layers dimmed: {:?}",
+        groups(&c)
+    );
+    s.set_root(pulse(false));
+    at(&mut s, 15.4);
+    // Ends with its play.
+    at(&mut s, 17.0);
+    at(&mut s, 17.1);
+    assert!(!s.is_animating());
+}
+
+#[test]
+fn a_state_effect_stays_applied() {
+    let hidden = |on: bool| SystemImage("star").symbol_effect_active(SymbolEffect::disappear(), on);
+    let mut s = surface(hidden(true));
+    assert!(
+        strokes(&at(&mut s, 10.1)).is_empty(),
+        "hidden from the start, not animated"
+    );
+    assert!(!s.is_animating());
+    s.set_root(hidden(false));
+    at(&mut s, 10.2);
+    assert!(s.is_animating(), "it appears");
+    at(&mut s, 11.0);
+    let c = at(&mut s, 11.1);
+    assert_eq!(strokes(&c).len(), 1);
+    assert_eq!(moves(&c), 0);
+    assert!(!s.is_animating());
+}
+
+#[test]
+fn replace_shows_both_symbols_then_the_new_one() {
+    let view = |name: &str| SystemImage(name).content_transition_symbol(ReplaceEffect::DownUp);
+    let mut s = surface(view("bell"));
+    let before = strokes(&at(&mut s, 10.1)).len();
+    s.set_root(view("star"));
+    at(&mut s, 10.2);
+    let mid = at(&mut s, 10.4);
+    assert!(strokes(&mid).len() > 1, "both, mid-way");
+    at(&mut s, 11.0);
+    let after = at(&mut s, 11.1);
+    assert_eq!(strokes(&after).len(), 1);
+    assert!(before >= 1);
+    assert!(!s.is_animating());
+    // Without the modifier, the new name shows at once.
+    let mut s = surface(SystemImage("bell"));
+    s.set_root(SystemImage("star"));
+    at(&mut s, 10.1);
+    assert!(!s.is_animating());
+}
+
+#[test]
+fn reduce_motion_keeps_fades_but_nothing_moves() {
+    let mut s = surface(bell(0));
+    s.set_reduce_motion(true);
+    s.set_root(bell(1));
+    at(&mut s, 10.2);
+    assert_eq!(moves(&at(&mut s, 10.4)), 0);
+}
+
+#[test]
+fn rotate_by_layer_turns_only_the_blades() {
+    let mut s = surface(SystemImage("propeller").symbol_effect(SymbolEffect::rotate().by_layer()));
+    at(&mut s, 10.2);
+    let c = at(&mut s, 10.5);
+    let layers = veka_symbols::glyph("propeller", SymbolVariants::NONE).unwrap();
+    let pivots = layers.layers.iter().filter(|l| l.pivot.is_some()).count();
+    assert!(pivots > 0 && pivots < layers.layers.len());
+    assert_eq!(moves(&c), pivots);
+}
+
+#[test]
+fn effects_by_name() {
+    let e = SymbolEffect::from_name("bounce.down.byLayer").unwrap();
+    assert_eq!(e, SymbolEffect::bounce().down().by_layer());
+    assert_eq!(
+        SymbolEffect::from_name("variableColor.cumulative.reversing"),
+        Some(SymbolEffect::variable_color().cumulative().reversing())
+    );
+    assert_eq!(
+        SymbolEffect::from_name("wiggle.wholeSymbol"),
+        Some(SymbolEffect::wiggle().whole_symbol())
+    );
+    assert_eq!(SymbolEffect::from_name("spin"), None);
+    for name in SymbolEffect::NAMES {
+        assert!(SymbolEffect::from_name(name).is_some(), "{name}");
+    }
+    assert_eq!(
+        ReplaceEffect::from_name("replace.magic"),
+        Some(ReplaceEffect::Magic)
+    );
+}
+
+#[test]
+fn a_state_toggled_later_is_animated() {
+    let hidden = |on: bool| SystemImage("star").symbol_effect_active(SymbolEffect::scale().up(), on);
+    let mut s = surface(hidden(false));
+    at(&mut s, 20.0);
+    s.set_root(hidden(true));
+    at(&mut s, 30.0);
+    // The first frame after a long rest does not jump to the end.
+    assert!(s.is_animating());
+    at(&mut s, 30.1);
+    assert!(s.is_animating());
+    at(&mut s, 31.0);
+    let c = at(&mut s, 31.1);
+    assert_eq!(moves(&c), 1, "bigger");
+    assert!(!s.is_animating());
+}

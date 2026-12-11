@@ -1493,6 +1493,18 @@ fn symboles_en_vk() {
 }
 
 #[test]
+fn effets_symboles_en_vk() {
+    let p = program(include_str!("../examples/vk/effets_symboles.vk"));
+    let mut s = Surface::new(p.view("EffetsSymboles"));
+    s.resize(Size::new(560.0, 460.0), 1.0);
+    s.frame_at(veka::foundation::Instant::from_nanos(1_000_000_000));
+    assert!(Program::take_runtime_error().is_none());
+    // The star is shown while not active.
+    assert_eq!(s.rects_of("SystemImage").len(), 13);
+    assert!(!s.is_animating(), "nothing plays at first");
+}
+
+#[test]
 fn the_overflow_example_folds_its_toolbar() {
     let src = include_str!("../examples/vk/overflow.vk");
     let mut s = Surface::new(program(src).view("Overflow"));
