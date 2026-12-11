@@ -12,11 +12,13 @@
 //! ```
 
 use veka_colora::Token;
-use veka_foundation::Color;
+use veka_foundation::{Color, Point, Rect, Size};
+use veka_graphics::{DrawCommand, Path, Shape};
 
-use crate::element::{Element, View, component};
+use crate::element::{Action, Element, View, component};
 use crate::env::Font;
 use crate::layout::Axis;
+use crate::primitive::{EventCx, EventResult, LayoutCx, PaintCx, PointerEvent, Primitive, Proposal};
 use crate::state::State;
 use std::rc::Rc;
 
@@ -304,19 +306,69 @@ pub fn parse_hex(text: &str) -> Option<Color> {
     }
 }
 
-/// A checkerboard under `color`, to see its transparency. `split`: the left half shows the color opaque,
-/// the right half with its alpha over the checkerboard (as the color wells of macOS).
+/// One side of a clipping rectangle: is a point inside, and where a segment crosses it.
+type Side = (fn(Point, Rect) -> bool, fn(Point, Point, Rect) -> Point);
+
+/// The part of the convex polygon `poly` inside `r` (Sutherland–Hodgman, one edge of `r` at a time).
+fn clip_to_rect(poly: &[Point], r: Rect) -> Vec<Point> {
+    let edges: [Side; 4] = [
+        (|p, r| p.x >= r.x(), |a, b, r| lerp_x(a, b, r.x())),
+        (|p, r| p.x <= r.max_x(), |a, b, r| lerp_x(a, b, r.max_x())),
+        (|p, r| p.y >= r.y(), |a, b, r| lerp_y(a, b, r.y())),
+        (|p, r| p.y <= r.max_y(), |a, b, r| lerp_y(a, b, r.max_y())),
+    ];
+    let mut out = poly.to_vec();
+    for (inside, cut) in edges {
+        let input = std::mem::take(&mut out);
+        for (i, &cur) in input.iter().enumerate() {
+            let prev = input[(i + input.len() - 1) % input.len()];
+            match (inside(prev, r), inside(cur, r)) {
+                (true, true) => out.push(cur),
+                (true, false) => out.push(cut(prev, cur, r)),
+                (false, true) => {
+                    out.push(cut(prev, cur, r));
+                    out.push(cur);
+                }
+                (false, false) => {}
+            }
+        }
+        if out.is_empty() {
+            break;
+        }
+    }
+    out
+}
+
+fn lerp_x(a: Point, b: Point, x: f32) -> Point {
+    let t = if b.x == a.x { 0.0 } else { (x - a.x) / (b.x - a.x) };
+    Point::new(x, a.y + (b.y - a.y) * t)
+}
+
+fn lerp_y(a: Point, b: Point, y: f32) -> Point {
+    let t = if b.y == a.y { 0.0 } else { (y - a.y) / (b.y - a.y) };
+    Point::new(a.x + (b.x - a.x) * t, y)
+}
+
+/// A checkerboard under `color`, to see its transparency, in a rectangle with corners of `radius` (a
+/// circle when it is half the side). `split`: the left half shows the color opaque, the right half with
+/// its alpha over the checkerboard (as the color wells of macOS). Each part is the rounded shape cut to
+/// its rectangle, so the corners stay round whatever the renderer clips.
 fn checkered(color: Color, width: f32, height: f32, radius: f32, split: bool) -> Element {
     let board = Canvas(move |ctx, size| {
         let cell = 5.0;
-        ctx.clip_shape(
-            veka_graphics::Shape::RoundedRectangle(veka_graphics::CornerRadii::all(radius)),
-            veka_foundation::Rect::new(0.0, 0.0, size.width, size.height),
-        );
-        ctx.fill(
-            veka_graphics::Path::rect(veka_foundation::Rect::new(0.0, 0.0, size.width, size.height)),
-            Color::rgb(1.0, 1.0, 1.0),
-        );
+        let all = Rect::new(0.0, 0.0, size.width, size.height);
+        let outline: Vec<Point> = Path::rounded_rect(all, radius)
+            .flatten(0.1)
+            .into_iter()
+            .flat_map(|(points, _)| points)
+            .collect();
+        let mut part = |r: Rect, c: Color| {
+            let poly = clip_to_rect(&outline, r);
+            if poly.len() >= 3 {
+                ctx.fill(Path::polygon(&poly), c);
+            }
+        };
+        part(all, Color::rgb(1.0, 1.0, 1.0));
         let (cols, rows) = (
             (size.width / cell).ceil() as i32,
             (size.height / cell).ceil() as i32,
@@ -324,13 +376,8 @@ fn checkered(color: Color, width: f32, height: f32, radius: f32, split: bool) ->
         for y in 0..rows {
             for x in 0..cols {
                 if (x + y) % 2 == 1 {
-                    ctx.fill(
-                        veka_graphics::Path::rect(veka_foundation::Rect::new(
-                            x as f32 * cell,
-                            y as f32 * cell,
-                            cell,
-                            cell,
-                        )),
+                    part(
+                        Rect::new(x as f32 * cell, y as f32 * cell, cell, cell),
                         Color::rgb(0.8, 0.8, 0.8),
                     );
                 }
@@ -338,20 +385,9 @@ fn checkered(color: Color, width: f32, height: f32, radius: f32, split: bool) ->
         }
         let half = if split { size.width / 2.0 } else { 0.0 };
         if split {
-            ctx.fill(
-                veka_graphics::Path::rect(veka_foundation::Rect::new(0.0, 0.0, half, size.height)),
-                color.with_alpha(1.0),
-            );
+            part(Rect::new(0.0, 0.0, half, size.height), color.with_alpha(1.0));
         }
-        ctx.fill(
-            veka_graphics::Path::rect(veka_foundation::Rect::new(
-                half,
-                0.0,
-                size.width - half,
-                size.height,
-            )),
-            color,
-        );
+        part(Rect::new(half, 0.0, size.width - half, size.height), color);
     });
     stack(
         Axis::Depth,
@@ -359,6 +395,122 @@ fn checkered(color: Color, width: f32, height: f32, radius: f32, split: bool) ->
         vec![board, RoundedRectangle(radius).stroke(Token::Separator, 1)],
     )
     .frame(width, height)
+}
+
+/// A color well, or a preset color: clickable, with a ring while the pointer is over it and dimmed while
+/// pressed (its shape: corners of `radius`).
+#[derive(Clone, Debug)]
+struct WellPrim {
+    action: Action,
+    radius: f32,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+struct WellState {
+    hovered: bool,
+    pressed: bool,
+    tracking: bool,
+}
+
+fn well(content: Element, radius: f32, action: impl FnMut() + 'static) -> Element {
+    Element::new(
+        WellPrim {
+            action: Action::new(action),
+            radius,
+        },
+        vec![content],
+    )
+}
+
+impl Primitive for WellPrim {
+    fn name(&self) -> &'static str {
+        "ColorWell"
+    }
+
+    fn primary_action(&self) -> Option<Action> {
+        Some(self.action.clone())
+    }
+
+    fn create_state(&self) -> Box<dyn std::any::Any> {
+        Box::<WellState>::default()
+    }
+
+    fn size_that_fits(&self, cx: &mut LayoutCx<'_>, p: Proposal) -> Size {
+        cx.children().first().map_or(Size::ZERO, |&c| cx.measure(c, p))
+    }
+
+    fn place(&self, cx: &mut LayoutCx<'_>, rect: Rect) {
+        if let Some(&c) = cx.children().first() {
+            cx.measure(c, Proposal::exact(rect.size));
+            cx.place(c, rect);
+        }
+    }
+
+    fn paint(&self, cx: &mut PaintCx<'_>, rect: Rect) {
+        let st = *cx.state::<WellState>();
+        let disabled = cx.env().disabled;
+        if st.pressed && !disabled {
+            cx.list().push(DrawCommand::PushLayer { opacity: 0.6 });
+            cx.paint_children();
+            cx.list().push(DrawCommand::PopLayer);
+        } else {
+            cx.paint_children();
+        }
+        if (st.hovered || st.pressed) && !disabled {
+            let env = cx.env().clone();
+            let ring = env.resolve(&veka_colora::Paint::from(Token::Foreground));
+            let r = rect.inset(veka_foundation::Insets::all(-2.5));
+            let shape = Shape::RoundedRectangle(veka_graphics::CornerRadii::all(self.radius + 2.5));
+            cx.list()
+                .stroke(shape, r, ring.map_colors(|c| c.with_alpha(c.a * 0.6)), 1.5);
+        }
+    }
+
+    fn hit_shape(&self) -> Option<Shape> {
+        Some(Shape::RoundedRectangle(veka_graphics::CornerRadii::all(
+            self.radius,
+        )))
+    }
+
+    // The well takes the pointer for its swatch (a canvas).
+    fn hit_children(&self) -> bool {
+        false
+    }
+
+    fn pointer(&self, cx: &mut EventCx<'_>, event: PointerEvent) -> EventResult {
+        let before = *cx.state::<WellState>();
+        let st = cx.state::<WellState>();
+        let mut action = None;
+        match event {
+            PointerEvent::Move { inside, .. } => {
+                st.hovered = inside;
+                st.pressed = st.tracking && inside;
+            }
+            PointerEvent::Down { .. } => {
+                st.tracking = true;
+                st.pressed = true;
+                st.hovered = true;
+            }
+            PointerEvent::Up { inside, .. } => {
+                if st.tracking && inside {
+                    action = Some(self.action.clone());
+                }
+                st.tracking = false;
+                st.pressed = false;
+                st.hovered = inside;
+            }
+            PointerEvent::Leave => {
+                st.hovered = false;
+                st.pressed = false;
+            }
+        }
+        EventResult {
+            handled: true,
+            repaint: before != *st,
+            action,
+            ..Default::default()
+        }
+    }
 }
 
 impl View for ColorPickerView {
@@ -375,16 +527,17 @@ impl View for ColorPickerView {
             let hsb = State::new(false);
             let color = (selection.get)();
             // Abstract Waves: round swatches, as its capsules.
+            let toggle = move || open.set(!open.get());
             let swatch = super::waves_controls::by_control_style(
-                checkered(color, 22.0, 22.0, 11.0, opacity),
-                checkered(color, 30.0, 18.0, 5.0, opacity),
+                well(checkered(color, 22.0, 22.0, 11.0, opacity), 11.0, toggle),
+                well(checkered(color, 30.0, 18.0, 5.0, opacity), 5.0, toggle),
             );
             let header = if inline {
                 let mut items = vec![Text(title.clone()), Spacer()];
                 for ch in channels(range, hsb.get(), opacity) {
                     items.push(inline_channel(&selection, ch));
                 }
-                items.push(swatch.on_tap(move || open.set(!open.get())));
+                items.push(swatch);
                 stack(Axis::Horizontal, Some(8.0), items)
             } else {
                 stack(
@@ -392,7 +545,6 @@ impl View for ColorPickerView {
                     Some(8.0),
                     vec![Text(title.clone()), Spacer(), swatch],
                 )
-                .on_tap(move || open.set(!open.get()))
             };
             let mut rows = Vec::new();
             for line in PRESETS.chunks(6) {
@@ -401,11 +553,15 @@ impl View for ColorPickerView {
                     .map(|&p| {
                         let set = selection.set.clone();
                         let keep = (selection.get)().a;
+                        let set2 = set.clone();
                         super::waves_controls::by_control_style(
-                            RoundedRectangle(12).fill(p).frame(24, 24),
-                            RoundedRectangle(5).fill(p).frame(24, 24),
+                            well(RoundedRectangle(12).fill(p).frame(24, 24), 12.0, move || {
+                                set(p.with_alpha(keep))
+                            }),
+                            well(RoundedRectangle(5).fill(p).frame(24, 24), 5.0, move || {
+                                set2(p.with_alpha(keep))
+                            }),
                         )
-                        .on_tap(move || set(p.with_alpha(keep)))
                     })
                     .collect();
                 rows.push(stack(Axis::Horizontal, Some(6.0), cells));
