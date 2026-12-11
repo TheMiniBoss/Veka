@@ -530,7 +530,13 @@ pub fn grid_column_widths(items: &[GridItem], width: f32, spacing: f32) -> Vec<f
     for item in items {
         match *item {
             GridItem::Adaptive { min, max } => {
-                let n = (((share + spacing) / (min.max(1.0) + spacing)).floor() as usize).max(1);
+                // Without a width to fill (measured for its ideal size), one column: not as many as an
+                // infinite width holds.
+                let n = if share.is_finite() {
+                    (((share + spacing) / (min.max(1.0) + spacing)).floor() as usize).max(1)
+                } else {
+                    1
+                };
                 for _ in 0..n {
                     cols.push(GridItem::Flexible { min, max });
                 }

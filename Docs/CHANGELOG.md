@@ -2,6 +2,19 @@
 
 Le plus récent en premier.
 
+## 0.34.0: Veka Symbols, the library of symbols
+- **Veka Symbols** (`VekaSymbols`), an app written with Veka, as Apple's SF Symbols app: the categories on
+  the left, a search by name or keyword and the grid of the 5 561 symbols in the middle, and the inspector on
+  the right. It shows the selected symbol with any weight (a slider from ultralight to black), scale,
+  rendering mode, three colors, gradient, variant (`.fill`, `.circle.fill`, `.slash`…) and variable value,
+  and a bench for the effects (play once, or while active, at any speed). It copies the name, or the code
+  that draws the symbol as shown, in `.vk`, Rust, C or SwiftUI.
+- Veka Editor opens it with its new **Symbols** button (`openSymbols()`); the Windows installer adds it to the
+  Start menu, and the macOS app carries it next to the editor. `cargo run -p veka-editor --bin VekaSymbols`
+  opens it from the sources.
+- Fix: an adaptive `LazyVGrid` measured without a width (in a flexible frame of a stack) asked for as many
+  columns as infinity holds, and ran out of memory; it now has one column then.
+
 ## 0.33.0: A Veka title bar drives the host's window
 - Host mode: the window buttons of the views (`veka_window_controls`, `veka_title_bar`) reach the host.
   `veka_host_set_window_command_callback(host, callback, user)` gets `VekaWindowCommand` values

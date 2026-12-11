@@ -3082,6 +3082,7 @@ const BUILTINS: &[&str] = &[
     "restartEditor",
     "exportPlan",
     "exportApp",
+    "openSymbols",
 ];
 
 /// Les fonctions qui touchent au système : l'hôte les fournit (`System`).
@@ -3115,6 +3116,7 @@ pub(crate) const SYSTEM_FNS: &[&str] = &[
     "restartEditor",
     "exportPlan",
     "exportApp",
+    "openSymbols",
 ];
 
 /// Chemins : purs (du texte), donc dans le cœur. Le séparateur reste `/` ; `\\` est lu comme `/`.
