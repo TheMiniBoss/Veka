@@ -701,11 +701,13 @@ fn cached(name: &str, variants: Variants) -> Option<Arc<Glyph>> {
         return g.clone();
     }
     let g = resolve(name, variants).map(|(source, v)| Arc::new(build(source, v)));
+    // Built at the same time on another thread: the first one kept stays the one for everybody.
     cache()
         .lock()
         .unwrap_or_else(|e| e.into_inner())
-        .insert(key, g.clone());
-    g
+        .entry(key)
+        .or_insert(g)
+        .clone()
 }
 
 fn build(source: Source, mut v: Variants) -> Glyph {
