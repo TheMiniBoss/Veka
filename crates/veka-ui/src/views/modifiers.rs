@@ -81,10 +81,8 @@ impl Primitive for EnvModifier {
 
     fn update_env(&self, env: &mut Environment) -> bool {
         match self {
-            EnvModifier::Font(f) => {
-                env.font = *f;
-                env.font_weight = None;
-            }
+            // As in SwiftUI, a weight set around (`.font_weight`) stays on a font set inside.
+            EnvModifier::Font(f) => env.font = *f,
             EnvModifier::DynamicTypeSize(d) => env.dynamic_type_size = *d,
             EnvModifier::FontWeight(w) => env.font_weight = Some(*w),
             EnvModifier::Foreground(p) => env.foreground = p.clone(),

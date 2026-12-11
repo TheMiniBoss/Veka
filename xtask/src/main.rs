@@ -7,6 +7,7 @@
 //! - `header --check` : échoue si un en-tête n'est pas à jour (CI).
 //! - `bundle [--universal]` (macOS) : `target/package/VekaEditor.app`, l'éditeur en app.
 //! - `site [--out DIR] [--web-controls] [--serve [PORT]]` : builds the website (`site/`) into `target/site`.
+//! - `symbols <dir>` : rebuilds the built-in symbols from the `@tabler/icons` npm package.
 //! - `package [--universal]` : l'installateur de la plateforme (`VekaSetup-….exe` ou `Veka-….dmg`).
 
 use std::path::PathBuf;
@@ -17,6 +18,7 @@ mod bump;
 mod bundle;
 mod package;
 mod site;
+mod symbols;
 
 /// Les crates du cœur : elles ne doivent jamais voir l'OS.
 const CORE: &[&str] = &[
@@ -27,6 +29,7 @@ const CORE: &[&str] = &[
     "veka-text",
     "veka-ui",
     "veka-lang",
+    "veka-symbols",
 ];
 
 /// Dépendances interdites dans le cœur (fenêtres, OS, GPU).
@@ -56,6 +59,7 @@ fn main() -> ExitCode {
         Some("bundle") => bundle::bundle(&std::env::args().skip(2).collect::<Vec<_>>()),
         Some("package") => package::package(&std::env::args().skip(2).collect::<Vec<_>>()),
         Some("site") => site::site(&std::env::args().skip(2).collect::<Vec<_>>()),
+        Some("symbols") => symbols::symbols(&std::env::args().skip(2).collect::<Vec<_>>()),
         Some("bump") => bump::bump(&std::env::args().skip(2).collect::<Vec<_>>()),
         Some("version") => {
             println!("{}", bundle::version());
@@ -64,7 +68,7 @@ fn main() -> ExitCode {
         _ => {
             eprintln!(
                 "usage : cargo xtask check-core | header [--check] | bundle | package [--universal] \
-                 | bump minor|patch|major | version | site [--web-controls] [--serve]"
+                 | bump minor|patch|major | version | site [--web-controls] [--serve] | symbols <dir>"
             );
             ExitCode::FAILURE
         }

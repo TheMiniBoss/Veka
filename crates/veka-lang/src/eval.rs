@@ -1890,6 +1890,45 @@ impl Cx {
         let a = args
             .first()
             .ok_or_else(|| err(span, "`Image(…)` : un chemin ou une image attendu"))?;
+        // `Image(systemName: "star.fill", variableValue: 0.5)`: a symbol.
+        if a.label.as_deref() == Some("systemName") {
+            let mut params = veka_ui::schema::Params::new();
+            for arg in args {
+                let name = match arg.label.as_deref() {
+                    Some("systemName") => "name",
+                    Some("variableValue") => "variableValue",
+                    other => {
+                        return Err(err(
+                            span,
+                            format!(
+                                "`Image(systemName:)` : paramètre `{}` inconnu (possibles : systemName, variableValue)",
+                                other.unwrap_or("sans nom")
+                            ),
+                        ));
+                    }
+                };
+                let value = match self.eval(&arg.value)? {
+                    Val::Str(s) => veka_ui::schema::Value::String(s),
+                    Val::Int(i) => veka_ui::schema::Value::Float(i as f64),
+                    Val::Float(f) => veka_ui::schema::Value::Float(f),
+                    v => {
+                        return Err(err(
+                            arg.value.span,
+                            format!(
+                                "`Image(systemName:)` : `{name}` ne peut pas être {}",
+                                v.type_name()
+                            ),
+                        ));
+                    }
+                };
+                params = params.with_static(name, value);
+            }
+            let shared = self.shared.clone();
+            return shared
+                .schema
+                .build("SystemImage", params, Vec::new())
+                .map_err(|e| err(span, e.to_string()));
+        }
         let image = match self.eval(&a.value)? {
             Val::Image(i) => i,
             Val::Str(path) => {

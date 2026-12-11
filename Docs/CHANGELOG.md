@@ -2,6 +2,41 @@
 
 Le plus récent en premier.
 
+## 0.30.0: Symbols, as SF Symbols
+- **`veka-symbols`**, a new core crate: 5 561 vector symbols in layers, from
+  [Tabler Icons](https://tabler.io/icons) (MIT, `crates/veka-symbols/data/TABLER_LICENSE`), drawn as paths
+  on a 24 × 24 grid. They answer to the **names of SF Symbols** for 559 common ones (`star.fill`,
+  `gearshape`, `magnifyingglass`, `speaker.wave.3`, `data/sf_names.txt`) and to their Tabler name with dots
+  everywhere else (`brand.github`; `bell-off` is `bell.slash`). `catalog()`, `categories()` and `search()`
+  (names, then keywords) list them; `register()` adds an app's own.
+- **`SystemImage("star.fill")`** in Rust, **`Image(systemName: "star.fill", variableValue: 0.5)`** in
+  `.vk`, `veka_image_system()` in C, and **`Label(title, systemImage)`**. A symbol follows the font
+  (`.font`, `.image_scale(.small / .medium / .large)`, `.resizable()`), its **weight continuously** from
+  ultralight to black (`.font_weight`, the width of its strokes) and the foreground style.
+- **Variants** (`.symbol_variant`, or in the name): `.fill`, `.circle`, `.square`, `.rectangle`, `.slash`
+  and their combinations (`.circle.fill`). Tabler's own drawing is used when it has one (`circle-check`,
+  `bell-off`, the filled style); otherwise Veka draws the enclosure (filled: the symbol cut out of it) or
+  the slash with its gap.
+- **Rendering modes** (`.symbol_rendering_mode`): monochrome, hierarchical (secondary layers at 50 %,
+  tertiary at 25 %), palette (`.foreground_style2 / 3`, `.foregroundStyle(a, b, c)` in `.vk`) and
+  multicolor (the symbol's own colors: a red `heart`, green battery bars), plus the gradient of SF Symbols 7
+  (`.symbol_color_rendering_mode(.gradient)`).
+- **Variable value**: layers light up one after the other (`wifi`, `speaker.wave.3`, `cellularbars`,
+  `battery.100`…), or draw themselves up to the value (`.symbol_variable_value_mode(.draw)`, SF Symbols 7's
+  Variable Draw). The layers, roles, variable layers and colors of the built-in symbols are in
+  `data/annotations.txt`.
+- `.vk`: enumerations with dots (`.symbolVariant(.circle.fill)`). C: `veka_label`, `veka_variable_value`,
+  `veka_symbol_rendering_mode`, `veka_symbol_variant`, `veka_foreground_style`.
+- Layers without annotation get their roles from their shapes: an enclosing circle or square, or a part
+  much smaller than the biggest (a clapper, waves), is secondary.
+- `.font(…)` no longer drops a weight set around it (`.font_weight(…)`), as in SwiftUI: the weight of a
+  window or a grid reaches text and symbols that set their own font.
+- `cargo xtask symbols <dir>` rebuilds the built-in symbols from the `@tabler/icons` npm package.
+- Examples: `cargo run --example symboles` (search the 5 500 symbols, rendering mode, weight, variable
+  value) and `cargo run --example vk -- symboles`.
+- Tests: every built-in path reads, every SF name and annotation points to a symbol, names and variants,
+  sizes, weights, rendering modes, cut-outs and variable values, in Rust, `.vk` and C, and drawn on the GPU.
+
 ## 0.29.0: Fold what does not fit into a « … » menu, and `ViewThatFits`
 - **`OverflowStack`** (Rust, `.vk` and C `veka_overflow_stack`): a row that moves the items that no longer
   fit into a « … » menu at its end, live as the window is resized, like the toolbar of a macOS window. A

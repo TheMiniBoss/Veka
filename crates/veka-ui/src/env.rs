@@ -282,6 +282,18 @@ pub struct Environment {
     pub drop_hint: Option<crate::views::DropHintFn>,
     /// `.on_drop_move`: the drop destinations inside tell each move of a drag they take.
     pub drop_move: Option<crate::views::DropMoveFn>,
+    /// `.symbol_variant(…)`: the variants added to the symbols of the subtree.
+    pub symbol_variants: crate::views::SymbolVariants,
+    /// `.symbol_rendering_mode(…)`: how the layers of symbols are colored.
+    pub symbol_rendering_mode: crate::views::SymbolRenderingMode,
+    /// `.symbol_color_rendering_mode(…)`: flat colors or a gradient.
+    pub symbol_color_rendering_mode: crate::views::SymbolColorRenderingMode,
+    /// `.symbol_variable_value_mode(…)`: how a variable value shows.
+    pub symbol_variable_value_mode: crate::views::SymbolVariableValueMode,
+    /// `.image_scale(…)`: the size of symbols next to their text.
+    pub image_scale: crate::views::ImageScale,
+    /// The second and third styles of `.foreground_style(a, b, c)` (palette symbols).
+    pub foreground_palette: [Option<Paint>; 2],
 }
 
 /// Qualité des effets qui lisent l'arrière-plan (flou, verre).
@@ -391,6 +403,12 @@ impl Default for Environment {
             drop_accepts: None,
             drop_hint: None,
             drop_move: None,
+            symbol_variants: Default::default(),
+            symbol_rendering_mode: Default::default(),
+            symbol_color_rendering_mode: Default::default(),
+            symbol_variable_value_mode: Default::default(),
+            image_scale: Default::default(),
+            foreground_palette: [None, None],
         }
     }
 }

@@ -1481,6 +1481,18 @@ fn inspecteur_meme_dessin_que_rust() {
 }
 
 #[test]
+fn symboles_en_vk() {
+    let p = program(include_str!("../examples/vk/symboles.vk"));
+    let mut s = Surface::new(p.view("Symboles"));
+    s.resize(Size::new(640.0, 600.0), 1.0);
+    s.frame();
+    assert!(Program::take_runtime_error().is_none());
+    // 7 + 4 + 5 symbols, and the label's.
+    assert_eq!(s.rects_of("SystemImage").len(), 17);
+    assert!(s.texts().iter().any(|t| t == "Favorites"), "{:?}", s.texts());
+}
+
+#[test]
 fn the_overflow_example_folds_its_toolbar() {
     let src = include_str!("../examples/vk/overflow.vk");
     let mut s = Surface::new(program(src).view("Overflow"));

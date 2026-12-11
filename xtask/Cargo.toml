@@ -11,6 +11,8 @@ syn = { version = "2", features = ["full", "visit-mut", "printing", "parsing", "
 quote = "1"
 proc-macro2 = "1"
 # `cargo xtask site`: Markdown to HTML for the website.
+# `cargo xtask symbols`: the JSON of the Tabler Icons package.
+serde_json = "1"
 pulldown-cmark = { version = "0.13", default-features = false, features = ["html"] }
 
 [lints]

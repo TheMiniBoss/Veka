@@ -401,6 +401,12 @@ typedef struct VekaApi {
     struct VekaElement *(*overflow_stack)(float spacing, struct VekaElement *const *items, size_t count);
     struct VekaElement *(*overflow_priority)(struct VekaElement *element, float priority);
     struct VekaElement *(*view_that_fits)(uint32_t axes, struct VekaElement *const *variants, size_t count);
+    struct VekaElement *(*image_system)(const char *name);
+    struct VekaElement *(*label)(const char *title, const char *system_image);
+    struct VekaElement *(*variable_value)(struct VekaElement *element, float value);
+    struct VekaElement *(*symbol_rendering_mode)(struct VekaElement *element, enum VekaSymbolRenderingMode mode);
+    struct VekaElement *(*symbol_variant)(struct VekaElement *element, const char *variant);
+    struct VekaElement *(*foreground_style)(struct VekaElement *element, struct VekaColor primary, struct VekaColor secondary, struct VekaColor tertiary);
 } VekaApi;
 
 /* Whether `api` (a const VekaApi *) has the function `f`: false with an older Veka. */

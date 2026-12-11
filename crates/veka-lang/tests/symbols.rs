@@ -1,0 +1,74 @@
+//! Symbols in `.vk`: `Image(systemName:)`, `Label`, and their modifiers.
+
+use veka_graphics::{BlendMode, DrawCommand};
+use veka_lang::Program;
+use veka_ui::prelude::*;
+
+fn render(src: &str) -> (Surface, Vec<DrawCommand>) {
+    let p = Program::new(src);
+    assert!(p.errors().is_empty(), "{:?}", p.errors());
+    let mut s = Surface::new(p.view("Vue"));
+    s.resize(Size::new(300.0, 300.0), 1.0);
+    let c = s.frame().commands.clone();
+    (s, c)
+}
+
+#[test]
+fn image_system_name_as_in_swiftui() {
+    let (s, c) = render(
+        "view Vue {\n    VStack {\n        Image(systemName: \"star.fill\")\n            .font(.largeTitle)\n            .imageScale(.large)\n        Label(\"Favorites\", systemImage: \"heart\")\n    }\n}\n",
+    );
+    let r = s.rects_of("SystemImage");
+    assert_eq!(r.len(), 2);
+    assert!((r[0].width() - 34.0 * 1.6).abs() < 0.01, "{r:?}");
+    assert!(s.texts().iter().any(|t| t == "Favorites"));
+    assert!(c.iter().any(|c| matches!(c, DrawCommand::FillPath { .. })));
+}
+
+#[test]
+fn rendering_modes_variants_and_variable_value() {
+    let (_, c) = render(
+        "view Vue {\n    Image(systemName: \"wifi\", variableValue: 0.3)\n        .symbolRenderingMode(.hierarchical)\n        .foregroundStyle(.blue)\n}\n",
+    );
+    let groups = c
+        .iter()
+        .filter(|c| matches!(c, DrawCommand::PushGroup { .. }))
+        .count();
+    assert_eq!(groups, 2);
+    let (_, c) = render(
+        "view Vue {\n    Image(systemName: \"airplane\")\n        .symbolVariant(.circle.fill)\n        .symbolRenderingMode(.monochrome)\n}\n",
+    );
+    assert!(c.iter().any(|c| matches!(
+        c,
+        DrawCommand::PushGroup {
+            blend: BlendMode::DestinationOut,
+            ..
+        }
+    )));
+    let (_, c) = render(
+        "view Vue {\n    Image(systemName: \"checkmark.circle\")\n        .symbolRenderingMode(.palette)\n        .foregroundStyle(.red, .blue)\n        .symbolColorRenderingMode(.gradient)\n        .symbolVariableValueMode(.draw)\n}\n",
+    );
+    assert!(
+        c.iter().any(|c| matches!(
+            c,
+            DrawCommand::StrokePath {
+                paint: Paint::Linear(_),
+                ..
+            }
+        )),
+        "{c:?}"
+    );
+}
+
+#[test]
+fn a_wrong_parameter_is_reported() {
+    let p = Program::new("view Vue {\n    Image(systemName: \"star\", size: 3)\n}\n");
+    let mut s = Surface::new(p.view("Vue"));
+    s.resize(Size::new(100.0, 100.0), 1.0);
+    s.frame();
+    assert!(
+        !p.errors().is_empty() || s.texts().iter().any(|t| t.contains("size")),
+        "{:?}",
+        s.texts()
+    );
+}

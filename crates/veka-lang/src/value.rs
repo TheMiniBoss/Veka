@@ -822,7 +822,20 @@ pub fn to_schema(v: &Val, ty: ValueType) -> Result<Value, String> {
             _ => return Err(wrong()),
         },
         ValueType::Enum(names) => {
-            let n = v.enum_name().ok_or_else(wrong)?;
+            // `.circle.fill`: a name with dots (the variants of symbols).
+            let dotted = match v {
+                Val::Sym(s) if s.args.is_none() && s.chain.iter().all(|(_, a)| a.is_none()) => Some(
+                    std::iter::once(s.name.as_str())
+                        .chain(s.chain.iter().map(|(n, _)| n.as_str()))
+                        .collect::<Vec<_>>()
+                        .join("."),
+                ),
+                _ => None,
+            };
+            let n = match &dotted {
+                Some(d) => d.as_str(),
+                None => v.enum_name().ok_or_else(wrong)?,
+            };
             if !names.contains(&n) {
                 return Err(format!(
                     "`.{n}` inconnu ; possibles : {}",
