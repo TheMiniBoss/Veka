@@ -15,7 +15,8 @@
 //!
 //! The technical settings of the material (its relief, highlights, lens, blur, the swell of a press, the
 //! spring of a morph) stay inside Veka: they are tuned in the Abstract Waves Studio, then become Veka's
-//! defaults. With the defaults, the controls look exactly as without a tuning.
+//! defaults, per kind of control. A tuning's settings are relative to that look: with the defaults, the
+//! controls look exactly as without a tuning.
 
 use std::rc::Rc;
 
@@ -160,6 +161,20 @@ pub struct ControlInternals {
     /// The morph's spring: its response (duration) and damping.
     pub response: f32,
     pub damping: f32,
+    /// The height of the matter's waves.
+    pub amplitude: f32,
+    /// The size of its waves.
+    pub wave_size: f32,
+    /// How fast its field flows.
+    pub speed: f32,
+    /// How much its relief displaces what is behind.
+    pub refraction: f32,
+    /// How much its relief separates the colors.
+    pub dispersion: f32,
+    /// The opacity of the matter itself.
+    pub opacity: f32,
+    /// The corner radius of a surface (menu, popover, sheet, tooltip, text field).
+    pub radius: f32,
 }
 
 impl Default for ControlInternals {
@@ -173,7 +188,139 @@ impl Default for ControlInternals {
             base: 1.0,
             response: 1.0,
             damping: 1.0,
+            amplitude: 1.0,
+            wave_size: 1.0,
+            speed: 1.0,
+            refraction: 1.0,
+            dispersion: 1.0,
+            opacity: 1.0,
+            radius: 1.0,
         }
+    }
+}
+
+impl ControlInternals {
+    /// Each factor of `self` times the same factor of `o`.
+    fn times(self, o: ControlInternals) -> ControlInternals {
+        ControlInternals {
+            intensity: self.intensity * o.intensity,
+            highlight: self.highlight * o.highlight,
+            magnification: self.magnification * o.magnification,
+            blur: self.blur * o.blur,
+            grow: self.grow * o.grow,
+            base: self.base * o.base,
+            response: self.response * o.response,
+            damping: self.damping * o.damping,
+            amplitude: self.amplitude * o.amplitude,
+            wave_size: self.wave_size * o.wave_size,
+            speed: self.speed * o.speed,
+            refraction: self.refraction * o.refraction,
+            dispersion: self.dispersion * o.dispersion,
+            opacity: self.opacity * o.opacity,
+            radius: self.radius * o.radius,
+        }
+    }
+}
+
+/// Veka's own look of `kind`, tuned in the Abstract Waves Studio: what a neutral tuning (clarity 0,
+/// every factor 1) draws. Its clarity is added to the tuning's; its relief and internals multiply them.
+fn veka(kind: ControlKind) -> (f32, f32, ControlInternals) {
+    let one = ControlInternals::default();
+    match kind {
+        ControlKind::Button => (
+            1.0,
+            1.0,
+            ControlInternals {
+                base: 1.037,
+                blur: 1.004,
+                grow: 1.015,
+                highlight: 3.0,
+                intensity: 1.048,
+                magnification: 1.004,
+                ..one
+            },
+        ),
+        ControlKind::ProminentButton => (
+            0.0,
+            1.0,
+            ControlInternals {
+                highlight: 1.511,
+                ..one
+            },
+        ),
+        ControlKind::Toggle => (
+            0.0,
+            0.743,
+            ControlInternals {
+                base: 1.004,
+                blur: 1.004,
+                grow: 1.004,
+                highlight: 0.0,
+                intensity: 1.004,
+                magnification: 1.004,
+                ..one
+            },
+        ),
+        ControlKind::Slider => (
+            0.0,
+            1.0,
+            ControlInternals {
+                base: 1.004,
+                blur: 1.004,
+                grow: 0.75,
+                highlight: 0.0,
+                intensity: 0.75,
+                magnification: 0.0,
+                ..one
+            },
+        ),
+        ControlKind::Menu => (
+            0.801,
+            1.0,
+            ControlInternals {
+                blur: 0.496,
+                damping: 0.904,
+                highlight: 1.5,
+                intensity: 1.004,
+                magnification: 0.993,
+                response: 0.518,
+                ..one
+            },
+        ),
+        ControlKind::Popover => (
+            0.801,
+            1.0,
+            ControlInternals {
+                blur: 0.309,
+                highlight: 1.5,
+                response: 0.75,
+                ..one
+            },
+        ),
+        ControlKind::Sheet => (
+            1.0,
+            1.0,
+            ControlInternals {
+                blur: 0.254,
+                highlight: 1.5,
+                response: 0.75,
+                ..one
+            },
+        ),
+        ControlKind::TextField => (
+            0.5,
+            1.0,
+            ControlInternals {
+                blur: 1.004,
+                highlight: 1.5,
+                ..one
+            },
+        ),
+        ControlKind::Tooltip => (0.794, 1.0, ControlInternals { blur: 3.0, ..one }),
+        ControlKind::Stepper
+        | ControlKind::SegmentedPicker
+        | ControlKind::MenuButton
+        | ControlKind::ScrollBar => (0.0, 1.0, one),
     }
 }
 
@@ -270,19 +417,30 @@ pub(crate) struct Tune {
     /// The morph's spring.
     pub response: f32,
     pub damping: f32,
+    /// Factors of the waves' height, size and speed, of the refraction, the dispersion and the matter's
+    /// opacity.
+    pub amplitude: f32,
+    pub wave_size: f32,
+    pub speed: f32,
+    pub refraction: f32,
+    pub dispersion: f32,
+    pub opacity: f32,
+    /// Factor of a surface's corner radius (the roundness included).
+    pub radius: f32,
 }
 
 impl Tune {
     pub fn of(tuning: &ControlTuning, kind: ControlKind) -> Tune {
         let look = tuning.look(kind);
-        let i = tuning.internals(kind);
+        let (veka_clarity, veka_relief, veka_internals) = veka(kind);
+        let i = veka_internals.times(tuning.internals(kind));
         // Clarity 1: no base (the matter alone); -1: twice as dense.
-        let clarity = 1.0 - look.clarity.clamp(-1.0, 1.0);
+        let clarity = 1.0 - (veka_clarity + look.clarity).clamp(-1.0, 1.0);
         // Bounce scales how far the spring is from critical damping (Veka's damping 0.82).
         let veka = crate::views::morph::DAMPING;
         let damping = 1.0 - (1.0 - (veka * i.damping).min(1.0)) * look.bounce;
         Tune {
-            intensity: i.intensity * look.relief,
+            intensity: i.intensity * veka_relief * look.relief,
             highlight: i.highlight,
             magnification: i.magnification,
             blur: i.blur,
@@ -296,6 +454,13 @@ impl Tune {
             roundness: look.roundness.clamp(0.0, 1.0),
             response: i.response,
             damping: damping.clamp(0.2, 1.0),
+            amplitude: i.amplitude,
+            wave_size: i.wave_size,
+            speed: i.speed,
+            refraction: i.refraction,
+            dispersion: i.dispersion,
+            opacity: i.opacity,
+            radius: look.roundness.clamp(0.0, 1.0) * i.radius,
         }
     }
 }
@@ -306,11 +471,18 @@ mod tests {
 
     #[test]
     fn the_default_is_vekas_look() {
-        let t = Tune::of(&ControlTuning::default(), ControlKind::Button);
+        let t = Tune::of(&ControlTuning::default(), ControlKind::Stepper);
         assert_eq!(t.intensity, 1.0);
         assert_eq!(t.base, 1.0);
         assert_eq!(t.roundness, 1.0);
         assert!((t.damping - 0.82).abs() < 1e-6);
+        // Veka's own look of a kind, from the studio: a clear button with strong highlights.
+        let b = Tune::of(&ControlTuning::default(), ControlKind::Button);
+        assert_eq!(b.base, 0.0);
+        assert_eq!(b.highlight, 3.0);
+        // A tuning moves from there.
+        let tinted = ControlTuning::new().all(ControlLook::default().clarity(-0.5));
+        assert!((Tune::of(&tinted, ControlKind::Button).base - 0.5 * 1.037).abs() < 1e-5);
     }
 
     #[test]
@@ -318,9 +490,9 @@ mod tests {
         let tuning = ControlTuning::new()
             .all(ControlLook::default().relief(0.5))
             .set(ControlKind::Toggle, ControlLook::default().clarity(1.0));
-        assert_eq!(Tune::of(&tuning, ControlKind::Button).intensity, 0.5);
+        assert_eq!(Tune::of(&tuning, ControlKind::Stepper).intensity, 0.5);
         let toggle = Tune::of(&tuning, ControlKind::Toggle);
-        assert_eq!(toggle.intensity, 1.0);
+        assert!((toggle.intensity - 1.004 * 0.743).abs() < 1e-5);
         assert_eq!(toggle.base, 0.0);
         assert!(tuning.has_own_look(ControlKind::Toggle));
         assert!(
@@ -335,8 +507,9 @@ mod tests {
     fn bounce_moves_the_damping() {
         let none = ControlTuning::new().all(ControlLook::default().bounce(0.0));
         assert_eq!(Tune::of(&none, ControlKind::Menu).damping, 1.0);
+        let veka = Tune::of(&ControlTuning::new(), ControlKind::Menu).damping;
         let more = ControlTuning::new().all(ControlLook::default().bounce(2.0));
-        assert!(Tune::of(&more, ControlKind::Menu).damping < 0.82);
+        assert!(Tune::of(&more, ControlKind::Menu).damping < veka);
     }
 
     #[test]

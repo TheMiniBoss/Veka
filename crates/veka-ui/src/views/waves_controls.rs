@@ -42,6 +42,12 @@ fn tuned(mut w: AbstractWaves, t: &Tune) -> AbstractWaves {
     w.highlight *= t.highlight;
     w.magnification *= t.magnification;
     w.blur *= t.blur;
+    w.amplitude *= t.amplitude;
+    w.wave_size *= t.wave_size;
+    w.speed *= t.speed;
+    w.refraction *= t.refraction;
+    w.dispersion *= t.dispersion;
+    w.opacity = (w.opacity * t.opacity).min(1.0);
     w
 }
 
@@ -419,7 +425,7 @@ fn surface(cx: &mut PaintCx<'_>, kind: ControlKind, rect: Rect, to_radius: f32, 
     let env = cx.env().clone();
     let time = cx.list().waves.time;
     let morph = super::morph::frame_for(cx.node, time);
-    let to_radius = to_radius * tune(&env, kind).roundness;
+    let to_radius = to_radius * tune(&env, kind).radius;
     let (r, radius, content) = match &morph {
         Some(m) => {
             let (r, radius) = super::morph::morph_rect(m, rect, to_radius);
@@ -488,7 +494,7 @@ fn ghost(cx: &mut PaintCx<'_>, kind: ControlKind, m: &super::morph::MorphFrame, 
         return;
     }
     let env = cx.env().clone();
-    let to_radius = to_radius * tune(&env, kind).roundness;
+    let to_radius = to_radius * tune(&env, kind).radius;
     let (r, radius) = super::morph::morph_rect(m, menu, to_radius);
     let alpha = if m.fade_only {
         m.progress.clamp(0.0, 1.0)
@@ -515,7 +521,7 @@ fn ghost(cx: &mut PaintCx<'_>, kind: ControlKind, m: &super::morph::MorphFrame, 
 pub(crate) fn tooltip(list: &mut veka_graphics::DrawList, env: &Environment, rect: Rect) {
     use veka_graphics::CornerRadii;
     let tu = tune(env, ControlKind::Tooltip);
-    let radius = (rect.height() * 0.5).min(10.0) * tu.roundness;
+    let radius = ((rect.height() * 0.5).min(10.0) * tu.radius).min(rect.height() * 0.5);
     let shape = Shape::RoundedRectangle(CornerRadii::all(radius));
     list.fill(shape, grown(rect, 3.0), Color::Black.with_alpha(0.06));
     let veil = env.color(&Paint::from(Token::WindowBackground));
@@ -590,7 +596,7 @@ pub(crate) fn by_control_style(
 
 /// The radius of a text field's corners in Abstract Waves: round, as a capsule for a one-line field.
 pub(crate) fn field_radius(env: &Environment, rect: Rect) -> f32 {
-    (rect.height() * 0.5).min(10.0) * tune(env, ControlKind::TextField).roundness
+    ((rect.height() * 0.5).min(10.0) * tune(env, ControlKind::TextField).radius).min(rect.height() * 0.5)
 }
 
 /// A text field's frame in Abstract Waves. At rest a flat, soft well (no hard border: a hairline only,
