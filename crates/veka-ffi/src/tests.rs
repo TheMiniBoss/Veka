@@ -1728,14 +1728,15 @@ mod commandes_de_fenetre_hote {
             }
             let mut recues = COMMANDES.with(|v| v.borrow().clone());
             recues.sort_by_key(|c| *c as u32);
-            assert_eq!(
-                recues,
-                [
-                    VekaWindowCommand::Minimize,
-                    VekaWindowCommand::ToggleMaximize,
-                    VekaWindowCommand::Close
-                ]
-            );
+            // The green button of macOS goes full screen; elsewhere the middle button maximizes.
+            let zoom = if cfg!(target_os = "macos") {
+                VekaWindowCommand::ToggleFullscreen
+            } else {
+                VekaWindowCommand::ToggleMaximize
+            };
+            let mut attendues = vec![VekaWindowCommand::Minimize, zoom, VekaWindowCommand::Close];
+            attendues.sort_by_key(|c| *c as u32);
+            assert_eq!(recues, attendues);
             // The host's state reaches the views.
             assert_eq!(veka_host_set_window_maximized(host, true), 0);
             draw(&mut t);
