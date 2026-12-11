@@ -197,7 +197,12 @@ struct Key {
 
 impl SymbolPrim {
     fn glyph(&self, env: &Environment) -> Option<Arc<Glyph>> {
-        veka_symbols::glyph(&self.name, env.symbol_variants)
+        if env.symbol_content_transition == Some(ReplaceEffect::Magic) {
+            // `bell` → `bell.slash`: the slash drawn over the same bell, so that the bell stays.
+            veka_symbols::glyph_with_drawn_slash(&self.name, env.symbol_variants)
+        } else {
+            veka_symbols::glyph(&self.name, env.symbol_variants)
+        }
     }
 
     fn natural_side(env: &Environment) -> f32 {
@@ -362,18 +367,27 @@ fn draw(glyph: &Glyph, key: &Key, motions: Option<&[LayerMotion]>) -> Vec<DrawCo
     let one_color = key.mode == SymbolRenderingMode::Monochrome;
     let variable = glyph.variable_layers().max(1) as f32;
     let mut out = Vec::new();
-    let cuts = scaled.has_cuts();
+    // A fade of the whole symbol is one group: layers that overlap (a bell and its rim) do not show
+    // darker seams where they meet, as they would faded one by one.
+    let common = motions
+        .map(|m| m.iter().map(|l| l.opacity).fold(0.0f32, f32::max).min(1.0))
+        .unwrap_or(1.0);
+    if common <= 0.0 {
+        return out;
+    }
+    let cuts = scaled.has_cuts() || common < 1.0;
     if cuts {
         out.push(DrawCommand::PushGroup {
             blend: BlendMode::Normal,
-            opacity: 1.0,
+            opacity: common,
         });
     }
     for (index, layer) in scaled.layers.iter().enumerate() {
-        let m = motions.and_then(|m| m.get(index)).copied().unwrap_or_default();
+        let mut m = motions.and_then(|m| m.get(index)).copied().unwrap_or_default();
         if m.opacity <= 0.0 {
             continue;
         }
+        m.opacity /= common;
         // The layer's motion, from the 24 × 24 grid to points.
         let moved = m.transform != Transform2D::IDENTITY;
         if moved {
@@ -392,7 +406,7 @@ fn draw(glyph: &Glyph, key: &Key, motions: Option<&[LayerMotion]>) -> Vec<DrawCo
                     }
                     continue;
                 }
-                trimmed = Arc::new(veka_symbols::trim_path(&layer.path, m.trim.0, m.trim.1));
+                trimmed = Arc::new(veka_symbols::trim_subpaths(&layer.path, m.trim.0, m.trim.1));
                 &trimmed
             } else {
                 &layer.path

@@ -337,3 +337,32 @@ fn a_state_toggled_later_is_animated() {
     assert_eq!(moves(&c), 1, "bigger");
     assert!(!s.is_animating());
 }
+
+#[test]
+fn magic_replace_keeps_the_bell_and_draws_the_slash() {
+    let view = |name: &str| SystemImage(name).content_transition_symbol(ReplaceEffect::Magic);
+    let mut s = surface(view("bell"));
+    let bell = strokes(&at(&mut s, 10.1)).len();
+    s.set_root(view("bell.slash"));
+    at(&mut s, 10.2);
+    let mid = at(&mut s, 10.4);
+    // The bell's own strokes, whole, and the slash on its way.
+    assert!(strokes(&mid).len() > bell, "{} {bell}", strokes(&mid).len());
+    assert_eq!(
+        groups(&mid).iter().filter(|(_, o)| *o < 1.0).count(),
+        0,
+        "nothing fades"
+    );
+}
+
+#[test]
+fn a_fading_symbol_is_one_group() {
+    let view = |name: &str| SystemImage(name).content_transition_symbol(ReplaceEffect::DownUp);
+    let mut s = surface(view("bell"));
+    s.set_root(view("star"));
+    at(&mut s, 10.2);
+    let mid = at(&mut s, 10.4);
+    // One translucent group per symbol, not one per layer: no darker seams where layers meet.
+    let faded = groups(&mid).iter().filter(|(_, o)| *o < 1.0).count();
+    assert!(faded <= 2, "{:?}", groups(&mid));
+}

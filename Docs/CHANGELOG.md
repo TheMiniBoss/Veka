@@ -19,7 +19,9 @@ Le plus récent en premier.
   `pivot=` and `groups=` in `data/annotations.txt`, `Layer::pivot` / `Layer::group` for an app's symbols.
 - **Replace**: `.content_transition_symbol(ReplaceEffect::DownUp / UpUp / OffUp / Magic)` animates a symbol
   whose name changes; **Magic Replace** keeps the layers both symbols share and draws the new strokes
-  (`bell` → `bell.slash`).
+  (`bell` → `bell.slash`: under Magic Replace the slash is drawn over the same bell,
+  `veka_symbols::glyph_with_drawn_slash`). A symbol that fades fades as one piece, without darker seams where
+  its layers meet; draw on and off draw every stroke at once (`veka_symbols::trim_subpaths`).
 - With "reduce motion", effects keep their fades and draws but nothing moves.
 - `.vk`: `.symbolEffect(.bounce.down, value: count)`, `.symbolEffect(.pulse, isActive: on, speed: 2,
   repeatCount: 3, delay: 0.5)`, `.contentTransition(.symbolEffect(.replace.magic))`. C:

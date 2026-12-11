@@ -52,6 +52,8 @@ impl Variants {
     pub const RECTANGLE: Variants = Variants(8);
     /// Crossed out.
     pub const SLASH: Variants = Variants(16);
+    /// Not a variant: the slash is drawn over the symbol, never Tabler's own `-off` drawing.
+    const DRAWN_SLASH: Variants = Variants(128);
 
     const KEYWORDS: [(&'static str, Variants); 5] = [
         ("fill", Variants::FILL),
@@ -285,6 +287,61 @@ pub fn trim_path(path: &Path, from: f32, to: f32) -> Path {
                 drawing = true;
             }
             out.line_to(lerp(t1));
+        }
+    }
+    out
+}
+
+/// Each subpath of `path` from `from` to `to` of its own length (0 to 1): every stroke draws itself at
+/// the same time, as SF Symbols' Draw animations do, rather than one after the other.
+pub fn trim_subpaths(path: &Path, from: f32, to: f32) -> Path {
+    let (from, to) = (from.clamp(0.0, 1.0), to.clamp(0.0, 1.0));
+    let mut out = Path::new();
+    if to <= from {
+        return out;
+    }
+    if from <= 0.0 && to >= 1.0 {
+        return path.clone();
+    }
+    let seg_len = |a: Point, b: Point| ((b.x - a.x).powi(2) + (b.y - a.y).powi(2)).sqrt();
+    for (mut pts, closed) in path.flatten(0.02) {
+        if pts.is_empty() {
+            continue;
+        }
+        if closed {
+            pts.push(pts[0]);
+        }
+        let total: f32 = pts.windows(2).map(|w| seg_len(w[0], w[1])).sum();
+        if total <= 0.0 {
+            // A dot: all or nothing.
+            if to >= 1.0 {
+                out.move_to(pts[0]);
+                out.line_to(pts[0]);
+            }
+            continue;
+        }
+        let (a, b) = (from * total, to * total);
+        let mut at = 0.0;
+        let mut drawing = false;
+        for w in pts.windows(2) {
+            let l = seg_len(w[0], w[1]);
+            let (s, e) = (at, at + l);
+            at = e;
+            if l <= 0.0 {
+                continue;
+            }
+            if e < a || s > b {
+                if drawing {
+                    break;
+                }
+                continue;
+            }
+            let lerp = |t: f32| Point::new(w[0].x + (w[1].x - w[0].x) * t, w[0].y + (w[1].y - w[0].y) * t);
+            if !drawing {
+                out.move_to(lerp(((a - s) / l).clamp(0.0, 1.0)));
+                drawing = true;
+            }
+            out.line_to(lerp(((b - s) / l).clamp(0.0, 1.0)));
         }
     }
     out
@@ -629,13 +686,37 @@ pub fn glyph(name: &str, variants: Variants) -> Option<Arc<Glyph>> {
     g
 }
 
+/// As [`glyph`], with a slash always drawn over the symbol itself (its layers, a gap and the line), never
+/// Tabler's own drawing: `bell` and `bell.slash` then share the bell's layers, for Magic Replace.
+pub fn glyph_with_drawn_slash(name: &str, variants: Variants) -> Option<Arc<Glyph>> {
+    // `bell.slash` is also the dotted name of Tabler's `bell-off`: its variant words are taken off first.
+    let (mut head, mut v) = (name, variants);
+    while let Some((h, last)) = head.rsplit_once('.') {
+        match Variants::from_keyword(last) {
+            Some(k) if exists(h) => {
+                v |= k;
+                head = h;
+            }
+            _ => break,
+        }
+    }
+    if v.contains(Variants::SLASH) {
+        glyph(head, v | Variants::DRAWN_SLASH)
+    } else {
+        glyph(name, variants)
+    }
+}
+
 fn build(source: Source, mut v: Variants) -> Glyph {
+    let drawn_slash = v.contains(Variants::DRAWN_SLASH);
+    v = v - Variants::DRAWN_SLASH;
     let mut glyph = match source {
         Source::Custom(g) => (*g).clone(),
         Source::Builtin(mut i) => {
             let ix = index();
             let named = |n: String| ix.by_tabler.get(n.as_str()).copied();
             if v.contains(Variants::SLASH)
+                && !drawn_slash
                 && let Some(j) = named(format!("{}-off", ix.entries[i].tabler))
             {
                 i = j;
@@ -951,6 +1032,24 @@ mod tests {
         let g = glyph("airplane", Variants::RECTANGLE | Variants::FILL).unwrap();
         assert_eq!(g.layers[0].style, LayerStyle::FillAndStroke);
         assert!(g.layers[1..].iter().all(|l| l.knockout));
+    }
+
+    #[test]
+    fn a_drawn_slash_keeps_the_symbol_s_layers() {
+        let bell = glyph("bell", Variants::NONE).unwrap();
+        let slashed = glyph_with_drawn_slash("bell.slash", Variants::NONE).unwrap();
+        assert!(slashed.has_cuts());
+        assert_eq!(slashed.layers.len(), bell.layers.len() + 2);
+        assert!(
+            bell.layers
+                .iter()
+                .zip(&slashed.layers)
+                .all(|(a, b)| a.path == b.path)
+        );
+        assert!(Arc::ptr_eq(
+            &glyph_with_drawn_slash("bell", Variants::NONE).unwrap(),
+            &glyph_with_drawn_slash("bell", Variants::NONE).unwrap()
+        ));
     }
 
     #[test]

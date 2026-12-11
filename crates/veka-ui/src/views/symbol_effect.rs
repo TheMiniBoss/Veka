@@ -836,11 +836,8 @@ pub fn motion(effect: &SymbolEffect, glyph: &Glyph, time: f32, amount: f32, stil
                     };
                     match layer.style {
                         LayerStyle::Stroke | LayerStyle::Gap { .. } => {
-                            m.trim = if effect.kind == SymbolEffectKind::DrawOn {
-                                (0.0, smooth(shown))
-                            } else {
-                                (1.0 - smooth(shown), 1.0)
-                            };
+                            // Off: the strokes go back the way they came.
+                            m.trim = (0.0, smooth(shown));
                         }
                         _ => m.opacity = smooth(shown),
                     }
