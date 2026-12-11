@@ -335,6 +335,8 @@ pub enum VekaBlendMode {
     DestinationOut,
     PlusDarker,
     PlusLighter,
+    /// Ce qui est déjà dessiné ne reste que là où le groupe est opaque (un masque).
+    DestinationIn,
 }
 
 /// Mélange `element` avec ce qui est dessiné derrière lui, d'un bloc (le sous-arbre est d'abord

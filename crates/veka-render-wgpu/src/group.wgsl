@@ -128,10 +128,12 @@ fn unpremul(p: vec4f) -> vec3f {
 fn group_fs(i: GroupOut) -> @location(0) vec4f {
     let p = vec2i(i.pos.xy);
     let src = textureLoad(layer, p, 0) * i.params.y;
+    let m = i32(i.params.x + 0.5);
+    // Destination in (`.mask`) : le fond ne reste que sous le masque, il s'efface ailleurs.
+    if (m == 21) { return textureLoad(backdrop, p, 0) * clamp(src.a, 0.0, 1.0); }
     // Là où le groupe n'a rien dessiné, le fond reste tel quel (pas de réécriture).
     if (src.a <= 0.0) { discard; }
     let dst = textureLoad(backdrop, p, 0);
-    let m = i32(i.params.x + 0.5);
     let a_s = clamp(src.a, 0.0, 1.0);
     let ab = clamp(dst.a, 0.0, 1.0);
     // Composition alpha : en linéaire, comme le reste du rendu.

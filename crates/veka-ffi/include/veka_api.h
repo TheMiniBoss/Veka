@@ -415,6 +415,14 @@ typedef struct VekaApi {
     int32_t (*host_set_window_command_callback)(struct VekaHost *host, VekaWindowCommandFn callback, void *user);
     int32_t (*host_set_window_maximized)(struct VekaHost *host, bool maximized);
     enum VekaWindowRegion (*host_window_region_at)(struct VekaHost *host, float x, float y);
+    struct VekaElement *(*overlay)(struct VekaElement *element, struct VekaElement *view, enum VekaAlignment2d alignment_);
+    struct VekaElement *(*background_view)(struct VekaElement *element, struct VekaElement *view, enum VekaAlignment2d alignment_);
+    struct VekaElement *(*mask)(struct VekaElement *element, struct VekaElement *mask, enum VekaAlignment2d alignment_);
+    struct VekaElement *(*fixed_size)(struct VekaElement *element, bool horizontal, bool vertical);
+    struct VekaElement *(*layout_priority)(struct VekaElement *element, float priority);
+    struct VekaElement *(*position)(struct VekaElement *element, float x, float y);
+    struct VekaElement *(*z_index)(struct VekaElement *element, float index);
+    struct VekaElement *(*frame_alignment)(struct VekaElement *element, enum VekaAlignment2d alignment_);
 } VekaApi;
 
 /* Whether `api` (a const VekaApi *) has the function `f`: false with an older Veka. */
