@@ -25,11 +25,12 @@ pub fn vue() -> impl View {
     // A name with variants (`bell.circle.fill`) is shown as it is, before the symbols it finds.
     let exact = (q.contains('.') && veka::symbols::exists(q.trim())).then(|| q.trim().to_string());
     // The first 600: a grid of every symbol is long to scroll anyway.
+    let total = total + usize::from(exact.is_some());
     let names: Vec<String> = exact
         .into_iter()
         .chain(found.into_iter().take(600).map(|s| s.name.clone()))
         .collect();
-    let shown = format!("{} of {total}", names.len().min(600));
+    let shown = format!("{} of {total}", names.len());
     VStack![spacing: 12;
         HStack![spacing: 12;
             TextField("Search 5 500 symbols (trash, wifi, bell.circle.fill…)", query).frame_width(360),
