@@ -2,6 +2,14 @@
 
 Le plus récent en premier.
 
+## 0.33.1: The editor fits a narrow window
+- Veka Editor: its window can no longer be made narrower than its three panes (760 × 480 at least), so
+  nothing is cut on either side any more (the Sources column, the Library tab).
+- Its top bar is an `OverflowStack`: when the window narrows, Check for Updates, then Dark Preview, Open…
+  and New Project… go into a « … » menu at its end instead of being cut or wrapped. Save always stays.
+- `OverflowStack` and `.toolbar`: a button, toggle or divider with a `.frame` still folds into the menu
+  (it used to stay in the row).
+
 ## 0.33.0: A Veka title bar drives the host's window
 - Host mode: the window buttons of the views (`veka_window_controls`, `veka_title_bar`) reach the host.
   `veka_host_set_window_command_callback(host, callback, user)` gets `VekaWindowCommand` values
