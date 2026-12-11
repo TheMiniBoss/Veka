@@ -294,6 +294,9 @@ const CELL: f32 = 112.0;
 /// The width of the inspector's content.
 const WIDTH: f32 = 300.0;
 
+/// The height of the code box: about six lines, the rest scrolls.
+const CODE_HEIGHT: f32 = 110.0;
+
 fn color_row(title: &str, color: State<Color>) -> Element {
     HStack![Text(title), Spacer(), ColorPicker("", color)].into_element()
 }
@@ -484,9 +487,9 @@ pub fn view() -> impl View {
         ],
         Text(copied.get()).font(Font::Caption).foreground(Token::Foreground.secondary()),
         Picker("", lang, Lang::ALL.map(|l| (l, l.name()))),
-        // Scrolls sideways rather than overflowing the inspector.
-        ScrollView![.horizontal; Text(code).font(Font::Footnote).padding(10)]
-            .frame_width(WIDTH)
+        // Scrolls rather than overflowing the inspector or pushing the settings out of sight.
+        ScrollView![ScrollAxes::BOTH; Text(code).font(Font::Footnote).padding(10)]
+            .frame(WIDTH, CODE_HEIGHT)
             .background_shape(
                 Token::TextFieldBackground,
                 Shape::RoundedRectangle(CornerRadii::all(8.0)),
