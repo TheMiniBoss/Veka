@@ -2,6 +2,15 @@
 
 Le plus récent en premier.
 
+## 0.33.1: Editor selection and preview fixes
+- Editor: the selection, the cursor and the clicks now stay on the colored code, however long the file.
+  The editor's own layout rounded its lines to whole pixels while the colored text did not, so the
+  selection drifted a little further up on every line. Both now use the same coordinates and fonts.
+- Editor: the preview stays inside its tab. `VkPreview` never takes more than the place it is given, and
+  what it draws (or the clicks it takes) is cut to it, instead of going over the code and the rest of the
+  editor. Menus opened from the preview still go over.
+- `Element::clipped()`: keeps a view inside the place it is offered and cuts what it draws to it.
+
 ## 0.33.0: A Veka title bar drives the host's window
 - Host mode: the window buttons of the views (`veka_window_controls`, `veka_title_bar`) reach the host.
   `veka_host_set_window_command_callback(host, callback, user)` gets `VekaWindowCommand` values

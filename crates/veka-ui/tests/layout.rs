@@ -137,3 +137,20 @@ fn deux_boutons_dans_une_pile() {
     let t = s.rects_of("Text");
     assert_eq!(t[1].height(), seul.height(), "{t:?}");
 }
+
+#[test]
+fn clipped_stays_in_the_place_offered() {
+    // A view wider and taller than its place (a preview of a large window) next to another one.
+    let mut s = Surface::new(HStack![spacing: 0;
+        Rectangle().frame(100, 100),
+        Circle().frame(500, 500).clipped()
+    ]);
+    s.resize(Size::new(300.0, 200.0), 1.0);
+    let cmds = s.frame().commands.clone();
+    let c = s.rects_of("clipped")[0];
+    // It does not go over its neighbour nor out of the window, …
+    assert_eq!(c, Rect::new(100.0, 0.0, 200.0, 200.0));
+    assert_eq!(s.rects_of("Rectangle")[0].max_x(), 100.0);
+    // … and what it draws is cut there.
+    assert!(cmds.iter().any(|d| matches!(d, veka_graphics::DrawCommand::PushClip { rect, .. } if *rect == c)));
+}

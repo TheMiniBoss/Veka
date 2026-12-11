@@ -4,13 +4,13 @@
 use std::sync::Arc;
 
 use veka_colora::{ColorAdjust, Paint, Theme};
-use veka_foundation::{ColorScheme, Insets, Rect};
+use veka_foundation::{ColorScheme, Insets, Rect, Size};
 use veka_graphics::Shape;
 
 use crate::element::{Action, Element};
 use crate::env::{Environment, Font, ThemeRef};
 use crate::layout::{Alignment, Flex, FlexFrame, Frame, Padding};
-use crate::primitive::{EventCx, EventResult, PaintCx, PointerEvent, Primitive};
+use crate::primitive::{EventCx, EventResult, LayoutCx, PaintCx, PointerEvent, Primitive, Proposal};
 use crate::views::ShapePrim;
 use veka_text::Weight;
 
@@ -199,6 +199,44 @@ impl Primitive for Background {
     }
 }
 
+/// Keeps the content inside the place it is offered (`.clipped()`): it never takes more than that place,
+/// and what it draws, or the pointer, is cut to its rectangle. Menus and other overlays it opens still go
+/// over the rest of the window.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Clipped;
+
+impl Primitive for Clipped {
+    fn name(&self) -> &'static str {
+        "clipped"
+    }
+
+    fn size_that_fits(&self, cx: &mut LayoutCx<'_>, p: Proposal) -> Size {
+        let mut size = Size::ZERO;
+        for child in cx.children() {
+            let s = cx.measure(child, p);
+            size = Size::new(size.width.max(s.width), size.height.max(s.height));
+        }
+        let cap = |v: f32, offered: Option<f32>| match offered {
+            Some(o) if o.is_finite() => v.min(o.max(0.0)),
+            _ => v,
+        };
+        Size::new(cap(size.width, p.width), cap(size.height, p.height))
+    }
+
+    fn paint(&self, cx: &mut PaintCx<'_>, rect: Rect) {
+        cx.list().push(veka_graphics::DrawCommand::PushClip {
+            shape: Shape::Rectangle,
+            rect,
+        });
+        cx.paint_children();
+        cx.list().push(veka_graphics::DrawCommand::PopClip);
+    }
+
+    fn clips_hits(&self) -> bool {
+        true
+    }
+}
+
 /// Action au clic sur n'importe quelle vue (`.on_tap`).
 #[derive(Clone, Debug)]
 pub struct TapGesture {
@@ -379,6 +417,12 @@ impl Element {
             paint: paint.into(),
             shape,
         })
+    }
+
+    /// The content takes at most the place offered, and nothing of it is drawn, or takes the pointer,
+    /// outside its frame.
+    pub fn clipped(self) -> Element {
+        self.wrap(Clipped)
     }
 
     /// Thème Colora du sous-arbre.

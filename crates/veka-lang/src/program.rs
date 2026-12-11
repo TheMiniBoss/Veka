@@ -704,7 +704,9 @@ pub(crate) fn preview(
         vec![bandeau, views::Spacer()]
     };
     let dessus = views::stack(veka_ui::Axis::Vertical, Some(0.0), dessus);
-    Ok(views::stack(veka_ui::Axis::Depth, None, vec![shown, dessus]))
+    // The preview stays in the place it is given: a previewed view larger than it (or drawn outside its
+    // own frame) is cut there, instead of going over the editor around it. Menus it opens still go over.
+    Ok(views::stack(veka_ui::Axis::Depth, None, vec![shown, dessus]).clipped())
 }
 
 pub(crate) fn error_element(msg: &str) -> Element {
