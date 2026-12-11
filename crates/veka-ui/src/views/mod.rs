@@ -27,6 +27,7 @@ mod outline;
 mod overflow;
 mod present;
 mod recorder;
+mod rich_text;
 mod scroll;
 mod shape;
 mod split;
@@ -105,6 +106,10 @@ pub use present::{
     DismissPresentation, InteractiveDismissDisabled, LayerState, PresentPrim, Presentation, PresentationLayer,
 };
 pub use recorder::{Shortcut, ShortcutRecorder};
+pub use rich_text::{
+    AttributedString, LineLimit, LinePattern, OpenUrlHandler, TextAlignment, TextAttributes, TextContent,
+    TextEnv, TextLine, TextModifier, Truncation,
+};
 pub use scroll::{
     ScrollAxes, ScrollBounce, ScrollEnv, ScrollGeometry, ScrollIndicators, ScrollState, ScrollViewPrim,
     ScrollViewProxy, ScrollViewReader, scroll_view,
@@ -138,14 +143,10 @@ use veka_graphics::{CornerRadii, Shape};
 use crate::element::{Action, Element, View};
 use crate::layout::{Alignment, Axis, DEFAULT_SPACER_MIN, DEFAULT_SPACING, Spacer as SpacerPrim, Stack};
 
-/// Du texte.
-pub fn Text(content: impl Into<String>) -> Element {
-    Element::new(
-        TextPrim {
-            content: content.into(),
-        },
-        Vec::new(),
-    )
+/// Du texte : une chaîne, un [`AttributedString`] (`AttributedString::markdown("**gras**")`) ou une vue
+/// dans le texte (`Text(Image::system("star"))`). `Text("a") + Text("b").bold()` joins texts.
+pub fn Text(content: impl Into<TextContent>) -> Element {
+    content.into().into_element()
 }
 
 /// Un rectangle qui remplit la place proposée.
@@ -190,7 +191,7 @@ pub fn Spacer() -> Element {
 
 /// Un bouton : un libellé et une action lancée au clic.
 pub fn Button(title: impl Into<String>, action: impl FnMut() + 'static) -> Element {
-    ButtonWith(Text(title), action)
+    ButtonWith(Text(Into::<String>::into(title)), action)
 }
 
 /// Un bouton dont le libellé est une vue quelconque.

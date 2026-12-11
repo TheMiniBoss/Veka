@@ -162,7 +162,10 @@ pub fn Label(title: impl Into<String>, system_image: impl Into<String>) -> Eleme
         crate::Axis::Horizontal,
         crate::Alignment::Center,
         Some(6.0),
-        vec![SystemImage(system_image), crate::views::Text(title)],
+        vec![
+            SystemImage(system_image),
+            crate::views::Text(Into::<String>::into(title)),
+        ],
     )
 }
 
