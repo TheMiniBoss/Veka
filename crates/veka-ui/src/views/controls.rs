@@ -988,7 +988,7 @@ pub fn picker_element(label: String, labels: Vec<String>, index: Bind<Option<usi
         .into_iter()
         .enumerate()
         .map(|(i, l)| {
-            let check = crate::views::Text("✓").opacity(if current == Some(i) { 1.0 } else { 0.0 });
+            let check = crate::views::menu::checkmark(current == Some(i));
             Element::new(
                 MenuItemPrim {
                     index: i,
@@ -1014,6 +1014,7 @@ pub fn picker_element(label: String, labels: Vec<String>, index: Bind<Option<usi
         PickerPrim {
             index,
             style: PickerStyle::Segmented,
+            indicator: true,
         },
         children,
     )
@@ -1032,6 +1033,8 @@ impl Element {
 pub struct PickerPrim {
     pub index: Bind<Option<usize>>,
     pub style: PickerStyle,
+    /// A menu button shows its chevron (`false`: the « … » button of an `OverflowStack`).
+    pub indicator: bool,
 }
 
 impl std::fmt::Debug for PickerPrim {
@@ -1095,7 +1098,10 @@ impl PickerPrim {
             PickerStyle::Segmented => {
                 Size::new((w + 2.0 * SEGMENT_PADDING) * choices.len() as f32, SEGMENT_HEIGHT)
             }
-            PickerStyle::Menu => Size::new(w + 2.0 * MENU_BUTTON_PADDING + CHEVRON, SEGMENT_HEIGHT),
+            PickerStyle::Menu => {
+                let chevron = if self.indicator { CHEVRON } else { 0.0 };
+                Size::new(w + 2.0 * MENU_BUTTON_PADDING + chevron, SEGMENT_HEIGHT)
+            }
         }
     }
 }
@@ -1173,12 +1179,16 @@ impl Primitive for PickerPrim {
                         hide(cx, c, bar.origin);
                     }
                 }
-                let s = cx.measure(chevron, Proposal::new(None, None));
-                let x = bar.max_x() - MENU_BUTTON_PADDING - s.width;
-                cx.place(
-                    chevron,
-                    Rect::new(x, bar.y() + (bar.height() - s.height) * 0.5, s.width, s.height),
-                );
+                if self.indicator {
+                    let s = cx.measure(chevron, Proposal::new(None, None));
+                    let x = bar.max_x() - MENU_BUTTON_PADDING - s.width;
+                    cx.place(
+                        chevron,
+                        Rect::new(x, bar.y() + (bar.height() - s.height) * 0.5, s.width, s.height),
+                    );
+                } else {
+                    hide(cx, chevron, bar.origin);
+                }
                 if open {
                     // Sous le bouton, ou au-dessus s'il n'y a pas la place ; jamais hors de la fenêtre.
                     let win = cx.window_rect();
@@ -1303,7 +1313,9 @@ impl Primitive for PickerPrim {
                 }
                 for (i, &c) in ch.iter().enumerate() {
                     let choice = (1..ch.len().saturating_sub(2)).contains(&i);
-                    if i + 2 == ch.len() {
+                    if i + 2 == ch.len() && !self.indicator {
+                        continue;
+                    } else if i + 2 == ch.len() {
                         // A drawn chevron: the font may have no glyph for it.
                         let at = cx.tree.nodes[c].rect.center();
                         let fg = env.color(&env.foreground);
@@ -1339,7 +1351,8 @@ impl Primitive for PickerPrim {
             let ch = cx.children();
             for (i, &c) in ch.iter().enumerate() {
                 let choice = (1..ch.len().saturating_sub(2)).contains(&i);
-                if !choice || cur == Some(i - 1) {
+                let chevron = i + 2 == ch.len();
+                if (!choice || cur == Some(i - 1)) && (self.indicator || !chevron) {
                     cx.paint_child(c);
                 }
             }

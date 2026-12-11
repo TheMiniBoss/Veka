@@ -1,4 +1,5 @@
-//! Les menus et les onglets : `veka_menu`, `veka_context_menu`, `veka_toolbar` et `veka_tab_view`.
+//! Les menus et les onglets : `veka_menu`, `veka_context_menu`, `veka_toolbar` et `veka_tab_view` ; when
+//! room runs out: `veka_overflow_stack`, `veka_overflow_priority` and `veka_view_that_fits`.
 
 use std::ffi::{c_char, c_void};
 
@@ -42,7 +43,8 @@ pub unsafe extern "C" fn veka_context_menu(
 }
 
 /// Ajoute une barre d'outils au-dessus de `element` (consommé). Les `count` éléments sont rangés de gauche
-/// à droite ; un `veka_spacer` pousse les suivants à droite. Consommés eux aussi.
+/// à droite ; un `veka_spacer` pousse les suivants à droite. Consommés eux aussi. Those that do not fit go
+/// into a « … » menu at the end of the bar (see `veka_overflow_stack`).
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_toolbar(
     element: *mut VekaElement,
@@ -54,6 +56,66 @@ pub unsafe extern "C" fn veka_toolbar(
         let items = unsafe { take_all(items, count) }?;
         let element = unsafe { take(element) }?;
         Ok(boxed(element.toolbar(items)))
+    })
+}
+
+/// An `veka_overflow_priority` that keeps the item in the row, whatever the room.
+pub const VEKA_OVERFLOW_NEVER: f32 = 1.0e30;
+
+/// A row that moves the items that do not fit into a « … » menu at its end. A `veka_button` becomes a line
+/// of the menu, a `veka_toggle` a checked line, a `veka_picker` or a `veka_menu` a submenu, a `veka_divider`
+/// a separator; the other views stay in the row. The `count` items are consumed.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_overflow_stack(
+    spacing: f32,
+    items: *const *mut VekaElement,
+    count: usize,
+) -> *mut VekaElement {
+    guard(std::ptr::null_mut(), || {
+        // SAFETY: contract of the API.
+        let items = unsafe { take_all(items, count) }?;
+        Ok(boxed(views::OverflowStack(Some(spacing), items)))
+    })
+}
+
+/// How long `element` (consumed) stays in the row of a `veka_overflow_stack` or a `veka_toolbar`: the lowest
+/// priority goes into the « … » menu first (0 by default). `VEKA_OVERFLOW_NEVER` keeps it in the row.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_overflow_priority(
+    element: *mut VekaElement,
+    priority: f32,
+) -> *mut VekaElement {
+    guard(std::ptr::null_mut(), || {
+        // SAFETY: contract of the API.
+        let element = unsafe { take(element) }?;
+        let priority = if priority >= VEKA_OVERFLOW_NEVER {
+            views::OverflowPriority::Never
+        } else {
+            views::OverflowPriority::Value(priority)
+        };
+        Ok(boxed(element.overflow_priority(priority)))
+    })
+}
+
+/// The first of the `count` variants (consumed) that fits the room at its ideal size on `axes`
+/// (`VEKA_SCROLL_HORIZONTAL`, `VEKA_SCROLL_VERTICAL` or both), otherwise the last one. The largest first.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_view_that_fits(
+    axes: u32,
+    variants: *const *mut VekaElement,
+    count: usize,
+) -> *mut VekaElement {
+    guard(std::ptr::null_mut(), || {
+        // SAFETY: contract of the API.
+        let variants = unsafe { take_all(variants, count) }?;
+        let mut a = views::ScrollAxes {
+            horizontal: axes & crate::scroll::VEKA_SCROLL_HORIZONTAL != 0,
+            vertical: axes & crate::scroll::VEKA_SCROLL_VERTICAL != 0,
+        };
+        if !a.horizontal && !a.vertical {
+            a = views::ScrollAxes::BOTH;
+        }
+        Ok(boxed(views::ViewThatFits(a, variants)))
     })
 }
 

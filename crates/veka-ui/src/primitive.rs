@@ -347,6 +347,11 @@ impl LayoutCx<'_> {
         }
     }
 
+    /// The state of a child (an `OverflowStack` tells its « … » button what it holds).
+    pub(crate) fn child_state<S: 'static>(&mut self, child: NodeId) -> Option<&mut S> {
+        self.tree.nodes.get_mut(child)?.state.downcast_mut::<S>()
+    }
+
     /// Supprime un enfant tout de suite, sans transition.
     pub(crate) fn remove_child(&mut self, child: NodeId) {
         self.tree.remove(child);

@@ -24,6 +24,7 @@ pub(crate) mod menu;
 mod modifiers;
 pub(crate) mod morph;
 mod outline;
+mod overflow;
 mod present;
 mod recorder;
 mod scroll;
@@ -81,14 +82,19 @@ pub use material::{
     AbstractWaves, Chroma, Material, MaterialGroup, MaterialPrim, WavesPalette, spectrum_from_accent,
 };
 pub use menu::{
-    ContextAcceptsPrim, ContextMenuPrim, ContextMenuState, ContextMenuTarget, ContextOpened, ContextRequest,
-    Menu, MenuButtonPrim, RightClickPrim, SubmenuPrim, TabItemPrim, TabView, open_context_menu, tab_parts,
-    tab_view_element,
+    CheckmarkPrim, ContextAcceptsPrim, ContextMenuPrim, ContextMenuState, ContextMenuTarget, ContextOpened,
+    ContextRequest, Menu, MenuButtonPrim, RightClickPrim, SubmenuPrim, TabItemPrim, TabView,
+    open_context_menu, tab_parts, tab_view_element,
 };
 pub use modifiers::{
     Background, DISABLED_OPACITY, DisabledPrim, EnvModifier, Length, PreferredColorScheme, TapGesture,
 };
 pub use outline::{DisclosureGroup, DisclosureGroupView, OutlineGroup, OutlineGroupView};
+pub use overflow::{
+    OVERFLOW_TITLE, OverflowMenuPrim, OverflowMenuState, OverflowPriority, OverflowPriorityPrim,
+    OverflowStack, OverflowStackPrim, OverflowStackState, ViewThatFits, ViewThatFitsPrim, ViewThatFitsState,
+    overflow_stack,
+};
 pub use present::{
     DismissPresentation, InteractiveDismissDisabled, LayerState, PresentPrim, Presentation, PresentationLayer,
 };

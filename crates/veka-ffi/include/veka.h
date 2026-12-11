@@ -77,6 +77,9 @@
 // ⌘ sur le Mac, Ctrl ailleurs : un seul raccourci pour les deux.
 #define VEKA_MODIFIER_COMMAND 16
 
+// An `veka_overflow_priority` that keeps the item in the row, whatever the room.
+#define VEKA_OVERFLOW_NEVER 1.0e30
+
 // Défile verticalement.
 #define VEKA_SCROLL_VERTICAL 1
 
@@ -2540,10 +2543,29 @@ struct VekaElement *veka_context_menu(struct VekaElement *element,
                                       size_t count);
 
 // Ajoute une barre d'outils au-dessus de `element` (consommé). Les `count` éléments sont rangés de gauche
-// à droite ; un `veka_spacer` pousse les suivants à droite. Consommés eux aussi.
+// à droite ; un `veka_spacer` pousse les suivants à droite. Consommés eux aussi. Those that do not fit go
+// into a « … » menu at the end of the bar (see `veka_overflow_stack`).
 struct VekaElement *veka_toolbar(struct VekaElement *element,
                                  struct VekaElement *const *items,
                                  size_t count);
+
+// A row that moves the items that do not fit into a « … » menu at its end. A `veka_button` becomes a line
+// of the menu, a `veka_toggle` a checked line, a `veka_picker` or a `veka_menu` a submenu, a `veka_divider`
+// a separator; the other views stay in the row. The `count` items are consumed.
+struct VekaElement *veka_overflow_stack(float spacing,
+                                        struct VekaElement *const *items,
+                                        size_t count);
+
+// How long `element` (consumed) stays in the row of a `veka_overflow_stack` or a `veka_toolbar`: the lowest
+// priority goes into the « … » menu first (0 by default). `VEKA_OVERFLOW_NEVER` keeps it in the row.
+struct VekaElement *veka_overflow_priority(struct VekaElement *element,
+                                           float priority);
+
+// The first of the `count` variants (consumed) that fits the room at its ideal size on `axes`
+// (`VEKA_SCROLL_HORIZONTAL`, `VEKA_SCROLL_VERTICAL` or both), otherwise the last one. The largest first.
+struct VekaElement *veka_view_that_fits(uint32_t axes,
+                                        struct VekaElement *const *variants,
+                                        size_t count);
 
 // Des onglets : `titles[i]` est le titre de l'onglet dont la vue est `contents[i]` (consommées). `selection`
 // est un état entier : le numéro de l'onglet choisi.
