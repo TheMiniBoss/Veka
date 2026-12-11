@@ -2,6 +2,15 @@
 
 Le plus récent en premier.
 
+## 0.35.2: Editor selection and preview fixes
+- Editor: the selection, the cursor and the clicks now stay on the colored code, however long the file.
+  The editor's own layout rounded its lines to whole pixels while the colored text did not, so the
+  selection drifted a little further up on every line. Both now use the same coordinates and fonts.
+- Editor: the preview stays inside its tab. `VkPreview` never takes more than the place it is given, and
+  what it draws (or the clicks it takes) is cut to it, instead of going over the code and the rest of the
+  editor. Menus opened from the preview still go over.
+- `Element::clipped()`: keeps a view inside the place it is offered and cuts what it draws to it.
+
 ## 0.35.1: Round color well with hover and press feedback
 - The well of a `ColorPicker` (and the panel's large swatch) is round again in Abstract Waves: the GPU
   renderer clips only to rectangles, so the checkerboard and the color are now drawn as the rounded shape
