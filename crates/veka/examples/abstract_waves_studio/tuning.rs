@@ -22,42 +22,165 @@ pub const LOOK_KNOBS: [LookKnob; 4] = [
         label: "Clarity",
         min: -1.0,
         max: 1.0,
-        help: "-1 tinted, 0 Veka, 1 clear",
+        help: "How much of the background shows through: -1 a dense tinted base, 0 Veka's, 1 the matter alone.",
     },
     LookKnob {
         key: "relief",
         label: "Relief",
         min: 0.0,
         max: 2.0,
-        help: "0 flat, 1 Veka, 2 deep",
+        help: "Depth of the matter's waves and bevels: 0 flat, 1 Veka's, 2 deep.",
     },
     LookKnob {
         key: "roundness",
         label: "Roundness",
         min: 0.0,
         max: 1.0,
-        help: "0 square, 1 Veka",
+        help: "Corners: 0 square, 1 Veka's (capsules, round panels).",
     },
     LookKnob {
         key: "bounce",
         label: "Bounce",
         min: 0.0,
         max: 2.0,
-        help: "0 none, 1 Veka, 2 lively",
+        help: "Spring of presses and morphs: 0 none, 1 Veka's, 2 lively.",
     },
 ];
 
-/// The internals, as factors of Veka's values (1 is Veka's).
-pub const INTERNAL_KNOBS: [(&str, &str); 8] = [
-    ("intensity", "Matter relief"),
-    ("highlight", "Highlights and rim"),
-    ("magnification", "Lens"),
-    ("blur", "Blur behind"),
-    ("grow", "Swell on press"),
-    ("base", "Base / veil opacity"),
-    ("response", "Spring duration"),
-    ("damping", "Spring damping"),
+/// One internal setting, a factor of Veka's value (1 is Veka's).
+pub struct InternalKnob {
+    pub key: &'static str,
+    pub label: &'static str,
+    pub help: &'static str,
+}
+
+pub const INTERNAL_KNOBS: [InternalKnob; 15] = [
+    InternalKnob {
+        key: "intensity",
+        label: "Matter relief",
+        help: "Strength of the relief that bends light through the matter.",
+    },
+    InternalKnob {
+        key: "amplitude",
+        label: "Wave height",
+        help: "Height of the waves in the matter.",
+    },
+    InternalKnob {
+        key: "wave_size",
+        label: "Wave size",
+        help: "Size of the waves: smaller is finer ripples.",
+    },
+    InternalKnob {
+        key: "speed",
+        label: "Wave speed",
+        help: "How fast the matter's field flows (0 frozen).",
+    },
+    InternalKnob {
+        key: "refraction",
+        label: "Refraction",
+        help: "How much the relief displaces what is seen behind.",
+    },
+    InternalKnob {
+        key: "dispersion",
+        label: "Dispersion",
+        help: "How much the relief splits the colors at its edges.",
+    },
+    InternalKnob {
+        key: "highlight",
+        label: "Highlights and rim",
+        help: "Specular glints and the bright rim around the edge.",
+    },
+    InternalKnob {
+        key: "magnification",
+        label: "Lens",
+        help: "Magnification of what is under a knob or the matter.",
+    },
+    InternalKnob {
+        key: "blur",
+        label: "Blur behind",
+        help: "Blur of what is seen through the matter.",
+    },
+    InternalKnob {
+        key: "opacity",
+        label: "Matter opacity",
+        help: "Opacity of the matter itself (its colors and light).",
+    },
+    InternalKnob {
+        key: "base",
+        label: "Base / veil opacity",
+        help: "Opacity of the flat base or veil under the matter (Clarity moves it too).",
+    },
+    InternalKnob {
+        key: "grow",
+        label: "Swell on press",
+        help: "How much a pressed or dragged part swells or stretches.",
+    },
+    InternalKnob {
+        key: "radius",
+        label: "Corner radius",
+        help: "Corner radius of the panel (Roundness scales it too).",
+    },
+    InternalKnob {
+        key: "response",
+        label: "Spring duration",
+        help: "Duration of the morph's spring: lower is faster.",
+    },
+    InternalKnob {
+        key: "damping",
+        label: "Spring damping",
+        help: "How quickly the morph settles: lower overshoots more.",
+    },
 ];
+
+/// The settings that `kind` uses: its look's and Veka's internals. The others change nothing on it, and
+/// the inspector hides them.
+pub fn uses(kind: ControlKind, key: &str) -> bool {
+    use ControlKind as K;
+    // Every kind but the scroll bar is drawn in matter.
+    let matter = kind != K::ScrollBar;
+    let swells = matches!(
+        kind,
+        K::Button
+            | K::ProminentButton
+            | K::Toggle
+            | K::Slider
+            | K::Stepper
+            | K::SegmentedPicker
+            | K::ScrollBar
+    );
+    let panel = matches!(kind, K::Menu | K::Popover | K::Sheet | K::Tooltip | K::TextField);
+    let springs = matches!(kind, K::Menu | K::Popover | K::Sheet);
+    match key {
+        "clarity" | "roundness" | "base" => true,
+        "relief" | "intensity" | "amplitude" | "wave_size" | "speed" | "refraction" | "dispersion"
+        | "highlight" | "magnification" | "blur" | "opacity" => matter,
+        "bounce" => swells || springs,
+        "grow" => swells,
+        "radius" => panel,
+        "response" | "damping" => springs,
+        _ => true,
+    }
+}
+
+/// Kinds of controls whose look shows up in `kind`'s, or the reverse, with how.
+pub fn related(kind: ControlKind) -> Vec<(ControlKind, &'static str)> {
+    use ControlKind as K;
+    match kind {
+        K::MenuButton => vec![
+            (K::Menu, "its menu grows out of it"),
+            (K::Popover, "popovers start from its look"),
+            (K::Sheet, "sheets start from its look"),
+        ],
+        K::Menu => vec![(K::MenuButton, "grows out of the menu button")],
+        K::Popover | K::Sheet => vec![
+            (K::MenuButton, "starts from the menu button's look"),
+            (K::Button, "opens from a button"),
+        ],
+        K::Button => vec![(K::ProminentButton, "same shape, filled")],
+        K::ProminentButton => vec![(K::Button, "same shape, not filled")],
+        _ => Vec::new(),
+    }
+}
 
 pub fn look_get(l: &ControlLook, key: &str) -> f64 {
     (match key {
@@ -87,6 +210,13 @@ pub fn internal_get(i: &ControlInternals, key: &str) -> f64 {
         "grow" => i.grow,
         "base" => i.base,
         "response" => i.response,
+        "amplitude" => i.amplitude,
+        "wave_size" => i.wave_size,
+        "speed" => i.speed,
+        "refraction" => i.refraction,
+        "dispersion" => i.dispersion,
+        "opacity" => i.opacity,
+        "radius" => i.radius,
         _ => i.damping,
     }) as f64
 }
@@ -101,6 +231,13 @@ pub fn internal_set(mut i: ControlInternals, key: &str, v: f64) -> ControlIntern
         "grow" => i.grow = v,
         "base" => i.base = v,
         "response" => i.response = v,
+        "amplitude" => i.amplitude = v,
+        "wave_size" => i.wave_size = v,
+        "speed" => i.speed = v,
+        "refraction" => i.refraction = v,
+        "dispersion" => i.dispersion = v,
+        "opacity" => i.opacity = v,
+        "radius" => i.radius = v,
         _ => i.damping = v,
     }
     i
@@ -137,8 +274,11 @@ pub fn to_json(t: &ControlTuning) -> String {
         let i = t.internals(kind);
         if i != ControlInternals::default() {
             let mut m = Map::new();
-            for (k, _) in INTERNAL_KNOBS {
-                m.insert(k.into(), json!((internal_get(&i, k) * 1000.0).round() / 1000.0));
+            for k in &INTERNAL_KNOBS {
+                m.insert(
+                    k.key.into(),
+                    json!((internal_get(&i, k.key) * 1000.0).round() / 1000.0),
+                );
             }
             c.insert("internals".into(), Value::Object(m));
         }
@@ -170,9 +310,9 @@ pub fn from_json(text: &str) -> Result<ControlTuning, String> {
             }
             if let Some(i) = c.get("internals") {
                 let mut x = ControlInternals::default();
-                for (k, _) in INTERNAL_KNOBS {
-                    if let Some(n) = i.get(k).and_then(Value::as_f64) {
-                        x = internal_set(x, k, n);
+                for k in &INTERNAL_KNOBS {
+                    if let Some(n) = i.get(k.key).and_then(Value::as_f64) {
+                        x = internal_set(x, k.key, n);
                     }
                 }
                 t = t.set_internals(kind, x);
@@ -230,11 +370,47 @@ fn row(
 
 /// The inspector of a kind of control: its look (its own, or every control's), Veka's internals, and
 /// copy / paste / reset.
-pub fn inspector(kind: ControlKind, tuning: State<ControlTuning>, status: State<String>) -> Element {
+pub fn inspector(
+    kind: ControlKind,
+    tuning: State<ControlTuning>,
+    status: State<String>,
+    open: std::rc::Rc<dyn Fn(usize)>,
+) -> Element {
     let t = tuning.get();
     let own = t.has_own_look(kind);
+    // The controls drawn with this tuning, and the kinds linked to it: a click opens them.
+    let link = |name: &'static str, index: usize| {
+        let open = open.clone();
+        Text(name)
+            .font(Font::Footnote)
+            .foreground(Color::hex(0x0a84ff))
+            .on_tap(move || open(index))
+    };
+    let first = |k: ControlKind| crate::lab::SPECIMENS.iter().position(|s| s.kind == k);
+    let shared: Vec<Element> = crate::lab::SPECIMENS
+        .iter()
+        .enumerate()
+        .filter(|(_, s)| s.kind == kind)
+        .map(|(i, s)| link(s.name, i))
+        .collect();
     let mut rows: Vec<Element> = vec![
         leading(Text(kind_label(kind)).font(Font::Headline)),
+        caption("SAME TUNING"),
+        leading(stack(Axis::Horizontal, Some(10.0), shared)),
+    ];
+    let related = related(kind);
+    if !related.is_empty() {
+        rows.push(caption("LINKED"));
+        for (k, how) in related {
+            if let Some(i) = first(k) {
+                rows.push(leading(HStack![spacing: 6;
+                    link(kind_label(k), i),
+                    Text(how).font(Font::Caption).foreground(Color::Gray),
+                ]));
+            }
+        }
+    }
+    rows.extend([
         HStack![spacing: 8;
             Button("Copy", move || {
                 veka::ui::set_clipboard_text(&to_json(&tuning.get()));
@@ -289,9 +465,9 @@ pub fn inspector(kind: ControlKind, tuning: State<ControlTuning>, status: State<
             .font(Font::Caption)
             .foreground(Color::Gray),
         ),
-    ];
+    ]);
     let look = t.look(kind);
-    for k in &LOOK_KNOBS {
+    for k in LOOK_KNOBS.iter().filter(|k| uses(kind, k.key)) {
         let key = k.key;
         let bind = Bind::new(
             move || look_get(&tuning.get().look(kind), key),
@@ -311,10 +487,8 @@ pub fn inspector(kind: ControlKind, tuning: State<ControlTuning>, status: State<
     }
     rows.push(caption("INTERNALS (VEKA ONLY, × VEKA'S VALUE)"));
     let internals = t.internals(kind);
-    for (key, label) in INTERNAL_KNOBS {
-        if (key == "response" || key == "damping") && !kind.morphs() {
-            continue;
-        }
+    for k in INTERNAL_KNOBS.iter().filter(|k| uses(kind, k.key)) {
+        let key = k.key;
         let bind = Bind::new(
             move || internal_get(&tuning.get().internals(kind), key),
             move |v: f64| {
@@ -325,8 +499,8 @@ pub fn inspector(kind: ControlKind, tuning: State<ControlTuning>, status: State<
             },
         );
         rows.push(row(
-            label,
-            "1 is Veka's",
+            k.label,
+            k.help,
             internal_get(&internals, key),
             bind,
             0.0..=3.0,

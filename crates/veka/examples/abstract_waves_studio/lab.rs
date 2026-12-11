@@ -673,7 +673,12 @@ pub fn lab_with(start: Lab) -> impl View {
                 checklist(lab).frame_height(150),
             ],
             Divider(),
-            crate::tuning::inspector(kind, tuning, status)
+            crate::tuning::inspector(
+                kind,
+                tuning,
+                status,
+                std::rc::Rc::new(move |i| lab.update(|l| l.index = i)),
+            )
                 .control_style(ControlStyle::Classic)
                 .frame_width(320),
         ]

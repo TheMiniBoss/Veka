@@ -160,8 +160,11 @@ App::new().control_tuning(
 form.control_tuning(ControlTuning::new().all(ControlLook::default().relief(0.6))); // a part of it
 ```
 
-The default tuning is Veka's look, unchanged. The technical settings (relief, highlights, lens, blur,
-swell, base, spring of each kind) are tuned in the studio only, then become Veka's defaults.
+The default tuning is Veka's look, unchanged. The technical settings (relief, waves, refraction, dispersion,
+highlights, lens, blur, opacity, swell, base, corner radius, spring of each kind) are tuned in the studio
+only, then become Veka's defaults: each kind has its own (clear buttons with strong highlights, clear
+menus and popovers with a light blur, a flatter toggle…), and a tuning's settings are relative to them
+(clarity 0 and every factor 1 are Veka's look of that kind).
 
 #### Design Lab (in the Abstract Waves Studio)
 
@@ -174,8 +177,10 @@ lists what to verify on that control (rest, press, release, disabled). **Normal*
 adds a magnified copy (×2 or ×3, with the same values; use the control at its size), **In context** puts
 it in a use case: **Simple** (a sign-in form), **Medium** (a settings window with tabs and menus) or
 **Complex** (a dense inspector beside a list, with menus, a popover and a sheet). On the right, its
-tuning: the public look, for every control or this kind only, and Veka's internals; **Copy** / **Paste**
-exchange the tuning as JSON (`{"all": {…}, "controls": {"button": {"look": {…}, "internals": {…}}}}`).
+tuning: which controls share it (**Same tuning**) and which kinds are linked to it (**Linked**: a menu
+grows out of its menu button, popovers and sheets start from its look…), a click opening them; the
+public look, for every control or this kind only, and Veka's internals, each with a line on what it
+changes, and only those the kind uses; **Copy** / **Paste** exchange the tuning as JSON (`{"all": {…}, "controls": {"button": {"look": {…}, "internals": {…}}}}`).
 ### Morph
 
 A control and what it presents share one surface of matter (Apple's morph, with Abstract Waves): a
