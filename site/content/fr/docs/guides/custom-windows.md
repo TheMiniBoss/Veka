@@ -68,7 +68,56 @@ En `.vk`, lancez le fichier avec `veka`, puis ouvrez les réglages depuis le bou
 ## Choisissez ce que le système dessine
 
 - **Barre masquée** (`Chrome::Hidden`, `.hidden`, `VEKA_CHROME_HIDDEN`). Le système masque le titre. macOS garde ses boutons de fenêtre et Windows garde sa bordure. Prévoyez la place nécessaire aux boutons sur macOS.
-- **Barre personnalisée** (`Chrome::custom()`, `.custom`, `VEKA_CHROME_CUSTOM`). Veka dessine la barre et les boutons. Pour dessiner votre propre barre, ajoutez des `WindowButton` et désignez une zone de déplacement avec `.window_drag_area()` en Rust, `.windowDragArea()` en `.vk` ou `veka_window_drag_area` en C.
+- **Barre personnalisée** (`Chrome::custom()`, `.custom`, `VEKA_CHROME_CUSTOM`). Veka dessine la barre et les boutons. Pour dessiner votre propre barre, ajoutez `WindowControls` (ou des `WindowButton` un par un) et désignez une zone de déplacement avec `.window_drag_area()` en Rust, `.windowDragArea()` en `.vk` ou `veka_window_drag_area` en C.
+
+## Placez les boutons de fenêtre où vous voulez
+
+`WindowControls` regroupe les boutons de la fenêtre, au style du système : les trois feux de macOS (fermer, réduire, plein écran) ou les boutons de Windows (réduire, agrandir, fermer). Posez-les en haut d'une barre latérale, comme dans le Finder, ou dans votre propre barre.
+
+```rust tab
+use veka::prelude::*;
+
+fn atelier() -> impl View {
+    HStack![spacing: 0;
+        VStack![alignment: Alignment::Leading, spacing: 12;
+            WindowControls(),
+            Text("Projets"),
+            Spacer(),
+        ]
+        .padding(14)
+        .frame_width(200)
+        .window_drag_area(),
+        Text("Contenu").padding(24),
+        Spacer(),
+    ]
+}
+```
+
+```vk tab
+window Atelier(title: "Atelier", width: 640, height: 400, chrome: .custom) {
+    HStack(spacing: 0) {
+        VStack(alignment: .leading, spacing: 12) {
+            WindowControls()
+            Text("Projets")
+            Spacer()
+        }
+        .padding(14)
+        .frame(width: 200)
+        .windowDragArea()
+        Text("Contenu").padding(24)
+        Spacer()
+    }
+}
+```
+
+```c tab
+VekaElement *boutons = veka_window_controls();
+```
+
+- Sur macOS, le pointeur sur un feu affiche les symboles des trois. Le feu vert passe en plein écran, et avec ⌥ il affiche « + » et agrandit la fenêtre.
+- Les feux deviennent gris quand la fenêtre passe à l'arrière-plan. Le feu vert reste gris si la fenêtre ne se redimensionne pas.
+- En Abstract Waves, les feux prennent un peu de lumière sous le pointeur, et le feu appuyé devient de la matière de sa couleur.
+- Pour n'afficher qu'une partie des boutons : `WindowControlsOf(style, [WindowControl::Close])` en Rust, `WindowControls(minimize: false, zoom: .none)` en `.vk`.
 
 Le **chrome** désigne la décoration de la fenêtre, y compris son titre et ses boutons. Les exemples natifs du dépôt se lancent avec `cargo run --example fenetre_perso` ou `cargo run --example vk -- fenetres` sur Windows et macOS.
 

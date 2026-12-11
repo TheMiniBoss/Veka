@@ -2,7 +2,7 @@
 
 Le plus récent en premier.
 
-## 0.31.0: Symbol effects and animations, as SF Symbols
+## 0.32.0: Symbol effects and animations, as SF Symbols
 - **Every effect of SF Symbols 7** on `SystemImage`: bounce (up, down), pulse, variable color (iterative,
   cumulative, reversing, hide or dim the inactive layers), scale (up, down), appear, disappear, wiggle (left,
   right, up, down, forward, backward, clockwise, counterclockwise, any angle), rotate (clockwise,
@@ -28,6 +28,28 @@ Le plus récent en premier.
 - Examples: `cargo run --example effets_symboles` and `cargo run --example vk -- effets_symboles`.
 - `.vk`: **`.fontWeight` takes a number** too (`.fontWeight(550)`, any value from 1 to 1000), so a `Slider` sets
   the weight of symbols and text continuously; the `symboles.vk` example now has a weight slider.
+## 0.31.0: Window buttons together, as on macOS
+- **`WindowControls()`** in Rust and `.vk`, `veka_window_controls()` in C: the buttons of a window as one
+  component, to put anywhere in a custom title bar (at the top of a sidebar, as in the Finder). In the
+  style of the system: the macOS traffic lights (close, minimize, zoom) on the left, or the Windows buttons
+  (minimize, maximize, close). `WindowControlsWith(style)`, and `WindowControlsOf(style, controls)` /
+  `WindowControls(close:, minimize:, zoom: .fullscreen / .maximize / .none)` for some of them.
+- **As on macOS**: the pointer over one light shows the glyphs of all three; the green light goes full
+  screen, and with **⌥** held its glyph becomes « + » and it maximizes (it follows ⌥ while the pointer
+  stays, through the new `Primitive::modifiers_changed`). In full screen its arrows point inward. The
+  lights turn gray when the window is in the background and light up again under the pointer; the zoom
+  button is disabled for a window that cannot be resized (`WindowInfo::resizable`, from the platforms);
+  `.disabled(true)` grays them all.
+- **Abstract Waves**: the lights are drops of matter of their color, at rest too, with a hairline rim;
+  they catch a little more light under the pointer, and the held one deepens and swells with a spring. The
+  Windows buttons get a soft capsule under the pointer (red for close) that turns into matter while
+  pressed; while one is held, the others do not light up. Tuned as the new
+  `windowButton` kind, with its specimen in the Abstract Waves Studio. The classic look keeps the flat
+  lights and Windows buttons.
+- `TitleBar` uses `WindowControls`. The gaps between the lights still move the window; each button stays a
+  region for the system (Snap Layouts of Windows 11 over maximize).
+- The `fenetres` example opens an « Atelier » window with the buttons in its sidebar (its content fills the
+  width, so the sidebar stays on the left once maximized); the custom windows guide shows it.
 
 ## 0.30.0: Symbols, as SF Symbols
 - **`veka-symbols`**, a new core crate: 5 561 vector symbols in layers, from

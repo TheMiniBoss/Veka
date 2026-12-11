@@ -3019,6 +3019,50 @@ fn builtin_entries() -> Vec<Entry> {
             build: |p, _| window::WindowButtonWith(control(p), title_style(p)),
         },
         Entry {
+            name: "WindowControls",
+            kind: Primitive,
+            children: None,
+            doc: "the buttons of the window together: traffic lights on macOS, Windows buttons on Windows",
+            params: const {
+                &[
+                    p(
+                        "style",
+                        ValueType::Enum(TITLE_STYLES),
+                        false,
+                        "style (the system's by default)",
+                    ),
+                    p("close", ValueType::Bool, false, "close button (true by default)"),
+                    p(
+                        "minimize",
+                        ValueType::Bool,
+                        false,
+                        "minimize button (true by default)",
+                    ),
+                    p(
+                        "zoom",
+                        ValueType::Enum(ZOOMS),
+                        false,
+                        "zoom button: full screen (⌥ maximizes), maximize, or none",
+                    ),
+                ]
+            },
+            build: |p, _| {
+                let mut controls = Vec::new();
+                if p.bool("close").unwrap_or(true) {
+                    controls.push(WindowControl::Close);
+                }
+                if p.bool("minimize").unwrap_or(true) {
+                    controls.push(WindowControl::Minimize);
+                }
+                match p.enumeration("zoom").unwrap_or("fullscreen") {
+                    "maximize" => controls.push(WindowControl::Maximize),
+                    "none" => {}
+                    _ => controls.push(WindowControl::Fullscreen),
+                }
+                window::WindowControlsOf(title_style(p), controls)
+            },
+        },
+        Entry {
             name: "TitleBar",
             kind: Primitive,
             children: None,
@@ -3188,6 +3232,7 @@ fn adjust(name: &'static str, doc: &'static str) -> Entry {
 }
 
 const CONTROLS: &[&str] = &["close", "minimize", "maximize", "fullscreen"];
+const ZOOMS: &[&str] = &["fullscreen", "maximize", "none"];
 const TITLE_STYLES: &[&str] = &["windows", "mac"];
 
 fn control(p: &Params) -> WindowControl {

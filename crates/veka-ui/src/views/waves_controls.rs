@@ -708,3 +708,94 @@ pub(crate) fn sheet_ghost(cx: &mut PaintCx<'_>, m: &super::morph::MorphFrame, wi
     );
     ghost(cx, ControlKind::Sheet, m, panel, SHEET_RADIUS);
 }
+
+/// The gray of a window's buttons when the window is in the background, or of a disabled button.
+pub(crate) fn window_light_off(env: &Environment) -> Color {
+    match env.color_scheme {
+        veka_foundation::ColorScheme::Light => Color::hex(0xD9D9DB),
+        veka_foundation::ColorScheme::Dark => Color::hex(0x55555A),
+    }
+}
+
+/// How much a held traffic light swells on each side, in points (before the tuning's `grow`).
+pub(crate) const WINDOW_LIGHT_GROW: f32 = 2.5;
+
+/// A window's traffic light in Abstract Waves (`WindowControls` in the macOS style): a drop of matter of
+/// its color, at rest too, with a hairline rim. When the pointer is over the group the lights catch a
+/// little more light (`hover` 0 to 1); the held light deepens and swells with a spring (`press` 0 to 1,
+/// eased). `lit`: in its color (otherwise gray, neutral matter). A disabled light stays flat.
+pub(crate) fn window_light(
+    cx: &mut PaintCx<'_>,
+    rect: Rect,
+    color: Color,
+    lit: bool,
+    hover: f32,
+    press: f32,
+    enabled: bool,
+) {
+    let env = cx.env().clone();
+    let tu = tune(&env, ControlKind::WindowButton);
+    let r = grown(rect, WINDOW_LIGHT_GROW * press * tu.grow);
+    let shape = capsule(&tu, r);
+    // The rim: a light stays visible on a window of the same color.
+    let rim = match env.color_scheme {
+        veka_foundation::ColorScheme::Light => Color::Black.with_alpha(0.14),
+        veka_foundation::ColorScheme::Dark => Color::Black.with_alpha(0.35),
+    };
+    cx.list()
+        .fill(shape, r.inset(Insets::all(-0.5)), env.adjusted(rim));
+    let color = env.adjusted(color.mix(Color::Black, 0.12 * press));
+    cx.list().fill(shape, r, color);
+    if !enabled {
+        return;
+    }
+    // Small: a calm relief, a thin highlight, no lens (a bright rim would wash the color out).
+    let mut w = control_matter(&env)
+        .chroma(if lit { Chroma::Always } else { Chroma::Monochrome })
+        .spectrum(color)
+        .intensity(0.4 + 0.1 * hover + 0.3 * press)
+        .magnification(0.0);
+    w.highlight *= 0.35 + 0.15 * hover;
+    let w = AbstractWaves {
+        opacity: ((0.7 + 0.1 * hover + 0.2 * press) * tu.opacity).min(1.0),
+        ..tuned(w, &tu)
+    };
+    paint_matter(cx, shape, r, &w);
+    // The color again, through the matter: the light keeps its hue.
+    cx.list().fill(shape, r, color.with_alpha(0.45));
+}
+
+/// A window's button in the Windows style, in Abstract Waves (`WindowControls`). At rest nothing but the
+/// glyph; under the pointer a soft capsule (red for close); pressed, the capsule turns into matter and
+/// swells. `hover`: the pointer is over this button; `press` 0 to 1, eased.
+pub(crate) fn window_caption(cx: &mut PaintCx<'_>, rect: Rect, close: bool, hover: bool, press: f32) {
+    let env = cx.env().clone();
+    let tu = tune(&env, ControlKind::WindowButton);
+    let cell = grown(rect.inset(Insets::new(4.0, 4.0, 4.0, 4.0)), 2.0 * press * tu.grow);
+    let shape = capsule(&tu, cell);
+    let red = env.adjusted(Color::hex(0xE81123));
+    if hover || press > 0.0 {
+        let base = if close {
+            based(red, &tu)
+        } else {
+            let fg = env.color(&env.foreground);
+            fg.with_alpha(fg.a * 0.08)
+        };
+        cx.list().fill(shape, cell, base);
+    }
+    if press > 0.0 {
+        let w = if close {
+            control_matter(&env)
+                .chroma(Chroma::Always)
+                .spectrum(red)
+                .intensity(0.6)
+        } else {
+            control_matter(&env).chroma(Chroma::Monochrome).intensity(0.6)
+        };
+        let w = AbstractWaves {
+            opacity: press.min(1.0),
+            ..tuned(w, &tu)
+        };
+        paint_matter(cx, shape, cell, &w);
+    }
+}

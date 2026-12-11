@@ -2086,6 +2086,10 @@ struct VekaElement *veka_window_control(struct VekaElement *element,
 // Un bouton de fenêtre dessiné par Veka, au style du système.
 struct VekaElement *veka_window_button(enum VekaWindowControl control);
 
+// The buttons of the window together, in the style of the system: the traffic lights of macOS (close,
+// minimize, zoom: full screen, maximize with ⌥) or the buttons of Windows. For a custom title bar.
+struct VekaElement *veka_window_controls(void);
+
 // Une barre de titre prête à l'emploi (titre et boutons placés comme sur le système).
 struct VekaElement *veka_title_bar(const char *title);
 

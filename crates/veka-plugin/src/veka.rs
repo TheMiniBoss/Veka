@@ -2825,6 +2825,9 @@ pub struct VekaApi {
         secondary: VekaColor,
         tertiary: VekaColor,
     ) -> *mut VekaElement,
+    #[doc = " The buttons of the window together, in the style of the system: the traffic lights of macOS (close,"]
+    #[doc = " minimize, zoom: full screen, maximize with ⌥) or the buttons of Windows. For a custom title bar."]
+    pub window_controls: unsafe extern "C" fn() -> *mut VekaElement,
     #[doc = " An effect on the symbols of `element` (consumed), by its name as in SwiftUI (`\"bounce\"`,"]
     #[doc = " `\"variableColor.iterative.reversing\"`, `\"wiggle.clockwise\"`, `\"rotate.byLayer\"`, `\"drawOn\"`…), while"]
     #[doc = " `is_active` is true (a state effect such as `\"disappear\"` stays applied)."]

@@ -349,7 +349,10 @@ impl PlatformContext for Ctx {
             custom,
             resizable: desc.resizable,
             resize_margin: desc.resize_margin,
-            info: Cell::new(WindowInfo::default()),
+            info: Cell::new(WindowInfo {
+                resizable: desc.resizable,
+                ..WindowInfo::default()
+            }),
             nc_tracking: Cell::new(false),
             style,
             ex_style,

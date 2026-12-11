@@ -1011,8 +1011,8 @@ impl Surface {
                 modifiers,
                 pressed: false,
                 ..
-            } => self.modifiers = modifiers,
-            InputEvent::Modifiers(m) => self.modifiers = m,
+            } => self.set_modifiers(modifiers, &mut actions),
+            InputEvent::Modifiers(m) => self.set_modifiers(m, &mut actions),
             InputEvent::Key {
                 key,
                 modifiers,
@@ -1230,6 +1230,32 @@ impl Surface {
         walk(&self.tree, self.root, p)
     }
 
+    /// The modifier keys held changed: the view under the pointer is told (⌥ over a zoom button).
+    fn set_modifiers(&mut self, m: veka_foundation::Modifiers, actions: &mut Vec<crate::Action>) {
+        if m == self.modifiers {
+            return;
+        }
+        self.modifiers = m;
+        let Some(id) = self.hovered.filter(|h| self.tree.nodes.contains_key(*h)) else {
+            return;
+        };
+        let focused = self.tree.focused == Some(id);
+        let node = &mut self.tree.nodes[id];
+        let prim = node.prim.clone();
+        let env = node.env.clone();
+        let r = prim.modifiers_changed(&mut EventCx {
+            state: node.state.as_mut(),
+            rect: node.rect,
+            text: &mut self.text,
+            focused,
+            env: &env,
+            now: self.now,
+            modifiers: m,
+            button: self.button,
+        });
+        self.apply(id, r, actions);
+    }
+
     fn send(&mut self, id: NodeId, event: PointerEvent, actions: &mut Vec<crate::Action>) -> bool {
         let focused = self.tree.focused == Some(id);
         let node = &mut self.tree.nodes[id];
@@ -1364,6 +1390,19 @@ impl Surface {
     }
 
     fn update_regions(&mut self) {
+        fn controls(tree: &Tree, id: NodeId, out: &mut Vec<WindowRegion>) {
+            for child in tree.live_children_iter(id) {
+                let node = &tree.nodes[child];
+                if let Some(RegionKind::Control(c)) = node.prim.window_region() {
+                    out.push(WindowRegion {
+                        rect: node.rect,
+                        kind: RegionKind::Control(c),
+                    });
+                } else {
+                    controls(tree, child, out);
+                }
+            }
+        }
         fn collect(tree: &Tree, id: NodeId, in_drag: bool, out: &mut Vec<WindowRegion>) {
             let node = &tree.nodes[id];
             let rect = node.rect;
@@ -1388,6 +1427,15 @@ impl Surface {
                 _ => {}
             }
             if in_drag && node.prim.hit_shape().is_some() {
+                if !node.prim.hit_children() {
+                    // A group of window buttons (`WindowControls`): its buttons for the system, and the
+                    // gaps between them still move the window.
+                    let n = out.len();
+                    controls(tree, id, out);
+                    if out.len() > n {
+                        return;
+                    }
+                }
                 // Une vue interactive dans une zone de déplacement garde le pointeur.
                 out.push(WindowRegion {
                     rect,

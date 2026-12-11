@@ -421,6 +421,15 @@ pub extern "C" fn veka_window_button(control: VekaWindowControl) -> *mut VekaEle
     })
 }
 
+/// The buttons of the window together, in the style of the system: the traffic lights of macOS (close,
+/// minimize, zoom: full screen, maximize with ⌥) or the buttons of Windows. For a custom title bar.
+#[unsafe(no_mangle)]
+pub extern "C" fn veka_window_controls() -> *mut VekaElement {
+    guard(std::ptr::null_mut(), || {
+        build_boxed("WindowControls", Params::new(), vec![])
+    })
+}
+
 /// Une barre de titre prête à l'emploi (titre et boutons placés comme sur le système).
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_title_bar(title: *const c_char) -> *mut VekaElement {

@@ -407,6 +407,7 @@ typedef struct VekaApi {
     struct VekaElement *(*symbol_rendering_mode)(struct VekaElement *element, enum VekaSymbolRenderingMode mode);
     struct VekaElement *(*symbol_variant)(struct VekaElement *element, const char *variant);
     struct VekaElement *(*foreground_style)(struct VekaElement *element, struct VekaColor primary, struct VekaColor secondary, struct VekaColor tertiary);
+    struct VekaElement *(*window_controls)(void);
     struct VekaElement *(*symbol_effect)(struct VekaElement *element, const char *effect, bool is_active);
     struct VekaElement *(*symbol_effect_value)(struct VekaElement *element, const char *effect, uint64_t value);
     struct VekaElement *(*symbol_effect_with)(struct VekaElement *element, const char *effect, bool is_active, float speed, int32_t repeat_count, float delay);

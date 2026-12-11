@@ -386,6 +386,7 @@ veka_variable_value
 veka_symbol_rendering_mode
 veka_symbol_variant
 veka_foreground_style
+veka_window_controls
 veka_symbol_effect
 veka_symbol_effect_value
 veka_symbol_effect_with
