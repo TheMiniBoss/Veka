@@ -2,7 +2,7 @@
 
 Le plus récent en premier.
 
-## 0.28.0: Fold what does not fit into a « … » menu, and `ViewThatFits`
+## 0.29.0: Fold what does not fit into a « … » menu, and `ViewThatFits`
 - **`OverflowStack`** (Rust, `.vk` and C `veka_overflow_stack`): a row that moves the items that no longer
   fit into a « … » menu at its end, live as the window is resized, like the toolbar of a macOS window. A
   `Button` becomes a line of the menu (with its shortcut), a `Toggle` a checked line, a `Picker` or a
@@ -20,6 +20,19 @@ Le plus récent en premier.
 - New `.vk` example: `cargo run --example vk -- overflow`.
 - Fix: the check of a menu line (a `Toggle`, the choice of a `Picker`) was invisible, because Veka's
   fonts have no `✓`. It is now drawn.
+
+## 0.28.0: Veka's tuned control look, and a studio inspector that explains itself
+- **Veka's look of the Abstract Waves controls is the one tuned in the studio**: clear buttons with strong
+  highlights, a flatter toggle, a slider knob without a lens, clear menus, popovers, sheets and tooltips
+  with a lighter blur, a livelier menu spring… A `ControlTuning` is relative to that look: clarity 0 and
+  every internal factor 1 are Veka's look of each kind, and `ControlTuning::default()` still changes
+  nothing.
+- New internals (studio only): wave height, size and speed, refraction, dispersion, matter opacity and the
+  corner radius of panels (menus, popovers, sheets, tooltips, text fields).
+- Studio inspector: a line under each setting says what it changes; only the settings a kind uses are
+  shown (no spring on a toggle, no swell on a menu); **Same tuning** lists the controls drawn with it and
+  **Linked** the kinds tied to it (a menu grows out of its menu button, popovers and sheets start from its
+  look, buttons and prominent buttons), a click opening them.
 
 ## Website: Stable Abstract Waves frames and palette
 - Fixed corruption in WebGPU controls by copying rendered pixels into browser-owned storage before presenting the frame.
