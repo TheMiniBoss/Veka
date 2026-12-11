@@ -232,9 +232,9 @@ fn text(v: Values, ink: Color) -> Element {
             ]
             .frame_width(280),
             HStack![spacing: 16;
-                Text("Centered lines\nwith extra spacing")
+                Text("Centered\nlines of other lengths\nwith 12 pt between")
                     .multiline_text_alignment(TextAlignment::Center)
-                    .line_spacing(6.0),
+                    .line_spacing(12.0),
                 Text("This long line shrinks to fit its box")
                     .line_limit(1)
                     .minimum_scale_factor(0.5)
