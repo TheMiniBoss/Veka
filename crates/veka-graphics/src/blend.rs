@@ -34,11 +34,14 @@ pub enum BlendMode {
     DestinationOut = 18,
     PlusDarker = 19,
     PlusLighter = 20,
+    /// Ce qui est déjà dessiné ne reste que là où le groupe est opaque (`.mask`). Le groupe couvre tout
+    /// ce que son parent a dessiné : ailleurs, le fond s'efface.
+    DestinationIn = 21,
 }
 
 impl BlendMode {
     /// Tous les modes, dans l'ordre de leur numéro.
-    pub const ALL: [BlendMode; 21] = [
+    pub const ALL: [BlendMode; 22] = [
         BlendMode::Normal,
         BlendMode::Multiply,
         BlendMode::Screen,
@@ -60,10 +63,11 @@ impl BlendMode {
         BlendMode::DestinationOut,
         BlendMode::PlusDarker,
         BlendMode::PlusLighter,
+        BlendMode::DestinationIn,
     ];
 
     /// Les noms, comme en SwiftUI (`.multiply`, `.colorDodge`…), dans l'ordre de [`ALL`](Self::ALL).
-    pub const NAMES: [&'static str; 21] = [
+    pub const NAMES: [&'static str; 22] = [
         "normal",
         "multiply",
         "screen",
@@ -85,6 +89,7 @@ impl BlendMode {
         "destinationOut",
         "plusDarker",
         "plusLighter",
+        "destinationIn",
     ];
 
     pub fn name(self) -> &'static str {
@@ -109,6 +114,7 @@ impl BlendMode {
                 | BlendMode::SourceAtop
                 | BlendMode::DestinationOver
                 | BlendMode::DestinationOut
+                | BlendMode::DestinationIn
         )
     }
 }
@@ -256,6 +262,7 @@ pub fn composite(mode: BlendMode, backdrop: [f32; 4], source: [f32; 4]) -> [f32;
         }
         BlendMode::DestinationOver => std::array::from_fn(|i| backdrop[i] + source[i] * (1.0 - ab)),
         BlendMode::DestinationOut => backdrop.map(|v| v * (1.0 - a_s)),
+        BlendMode::DestinationIn => backdrop.map(|v| v * a_s),
         _ => {
             // Mélange des couleurs : en sRGB, non prémultipliées.
             let cb = unpremul(backdrop, ab).map(srgb_encode);
@@ -364,7 +371,11 @@ mod tests {
     #[test]
     fn transparent_source_leaves_the_backdrop() {
         let b = opaque(0.3, 0.6, 0.9);
-        for m in BlendMode::ALL {
+        // Except a mask (destination in), which keeps the backdrop only under the source.
+        for m in BlendMode::ALL
+            .into_iter()
+            .filter(|&m| m != BlendMode::DestinationIn)
+        {
             let o = composite(m, b, [0.0; 4]);
             for i in 0..4 {
                 assert!((o[i] - b[i]).abs() < 1e-3, "{m:?} : {o:?}");
@@ -379,7 +390,7 @@ mod tests {
         for m in BlendMode::ALL {
             let o = composite(m, [0.0; 4], s);
             let want = match m {
-                BlendMode::SourceAtop | BlendMode::DestinationOut => [0.0; 4],
+                BlendMode::SourceAtop | BlendMode::DestinationOut | BlendMode::DestinationIn => [0.0; 4],
                 _ => s,
             };
             for i in 0..4 {
@@ -393,6 +404,8 @@ mod tests {
         let b = opaque(0.0, 0.0, 1.0);
         let s = [0.5, 0.0, 0.0, 0.5]; // rouge à 50 %, prémultiplié
         assert_eq!(composite(BlendMode::DestinationOut, b, s)[3], 0.5);
+        assert_eq!(composite(BlendMode::DestinationIn, b, s)[3], 0.5);
+        assert_eq!(composite(BlendMode::DestinationIn, b, [0.0; 4]), [0.0; 4]);
         assert_eq!(composite(BlendMode::DestinationOver, b, s), b);
         let a = composite(BlendMode::SourceAtop, b, s);
         assert_eq!(a[3], 1.0);

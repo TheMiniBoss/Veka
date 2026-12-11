@@ -2,10 +2,10 @@
 
 use crate::lab::Values;
 use veka::prelude::*;
-use veka::ui::views::{ButtonStyle, PickerStyle};
+use veka::ui::views::{Alignment2D, ButtonStyle, PickerStyle};
 
 /// The levels of the use cases.
-pub const SCENES: [&str; 3] = ["Simple", "Medium", "Complex"];
+pub const SCENES: [&str; 4] = ["Simple", "Medium", "Complex", "Layout"];
 
 fn leading(e: Element) -> Element {
     HStack![spacing: 0; e, Spacer()]
@@ -135,11 +135,74 @@ fn complex(v: Values, ink: Color) -> Element {
     card(HStack![spacing: 14; list, inspector], ink)
 }
 
+/// The layout modifiers around the controls: a badge in an overlay, a view as background, a mask, a
+/// title kept on one line, a priority, a position and the drawing order.
+fn layout(v: Values, ink: Color) -> Element {
+    let badge = Text(format!("{}", v.count.get()))
+        .font(Font::Caption)
+        .foreground(Color::White)
+        .padding_hv(6.0, 2.0)
+        .background_shape(Color::hex(0xff3b30), Shape::Capsule)
+        .offset(8.0, -8.0);
+    let avatar = Rectangle()
+        .fill(
+            LinearGradient::new([Color::hex(0x6366F1), Color::hex(0x00C2E0)])
+                .from(UnitPoint::TOP_LEADING)
+                .to(UnitPoint::BOTTOM_TRAILING),
+        )
+        .frame(56, 56)
+        .mask(Circle());
+    // Two cards, the first one declared above the second (z 1): the opaque front card hides the
+    // middle of the one behind, whose label stays visible in its corner.
+    let cards = ZStack![
+        Text("In front (z 1)")
+            .foreground(Color::White)
+            .frame(120, 70)
+            .background_shape(
+                Color::hex(0x5856D6),
+                Shape::RoundedRectangle(CornerRadii::all(12.0))
+            )
+            .offset(44.0, 34.0)
+            .z_index(1.0),
+        Text("Behind")
+            .foreground(ink)
+            .padding(8)
+            .frame(120, 70)
+            .frame_alignment(Alignment2D::TOP_LEADING)
+            .background_shape(ink.opacity(0.18), Shape::RoundedRectangle(CornerRadii::all(12.0))),
+    ];
+    card(
+        VStack![alignment: Alignment::Leading, spacing: 14;
+            Text("Layout").font(Font::Title).foreground(ink),
+            HStack![spacing: 18;
+                Button("Inbox", move || v.count.update(|n| *n += 1)).overlay_aligned(Alignment2D::TOP_TRAILING, badge),
+                avatar,
+                Text("A title that keeps its line").fixed_size().foreground(ink),
+            ],
+            HStack![spacing: 8;
+                Text("Shrinks first when the window is narrow").foreground(ink),
+                Text("Keeps its space").foreground(ink).layout_priority(1.0),
+            ]
+            .frame_width(320),
+            HStack![spacing: 24;
+                cards,
+                Circle().fill(ink.opacity(0.4)).frame(14, 14).position(14.0, 20.0).frame(80, 40)
+                    .background_view(RoundedRectangle(8).stroke(ink.opacity(0.3), 1)),
+            ],
+            Toggle("Notifications", v.on)
+                .frame_width(260)
+                .background_view_aligned(Alignment2D::LEADING, Capsule().fill(ink.opacity(0.05)).frame_width(120)),
+        ],
+        ink,
+    )
+}
+
 /// The use case of `level` (one of [`SCENES`]).
 pub fn scene(level: &str, v: Values, ink: Color) -> Element {
     match level {
         "Medium" => medium(v, ink),
         "Complex" => complex(v, ink),
+        "Layout" => layout(v, ink),
         _ => simple(v, ink),
     }
 }

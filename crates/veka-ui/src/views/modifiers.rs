@@ -9,7 +9,7 @@ use veka_graphics::Shape;
 
 use crate::element::{Action, Element};
 use crate::env::{Environment, Font, ThemeRef};
-use crate::layout::{Alignment, Flex, FlexFrame, Frame, Padding};
+use crate::layout::{Flex, FlexFrame, Frame, Padding};
 use crate::primitive::{EventCx, EventResult, PaintCx, PointerEvent, Primitive};
 use crate::views::ShapePrim;
 use veka_text::Weight;
@@ -284,7 +284,7 @@ impl Element {
         self.wrap(Frame {
             width: Some(width.points()),
             height: Some(height.points()),
-            alignment: Alignment::Center,
+            alignment: crate::views::Alignment2D::CENTER,
         })
     }
 
@@ -295,7 +295,7 @@ impl Element {
         self.wrap(FlexFrame {
             width,
             height,
-            alignment: Alignment::Center,
+            alignment: crate::views::Alignment2D::CENTER,
         })
     }
 
@@ -303,7 +303,7 @@ impl Element {
         self.wrap(Frame {
             width: Some(width.points()),
             height: None,
-            alignment: Alignment::Center,
+            alignment: crate::views::Alignment2D::CENTER,
         })
     }
 
@@ -311,7 +311,7 @@ impl Element {
         self.wrap(Frame {
             width: None,
             height: Some(height.points()),
-            alignment: Alignment::Center,
+            alignment: crate::views::Alignment2D::CENTER,
         })
     }
 
