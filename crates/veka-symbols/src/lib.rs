@@ -52,7 +52,8 @@ impl Variants {
     pub const RECTANGLE: Variants = Variants(8);
     /// Crossed out.
     pub const SLASH: Variants = Variants(16);
-    /// Not a variant: the slash is drawn over the symbol, never Tabler's own `-off` drawing.
+    /// Not a variant: the slash is drawn over the symbol, never Tabler's own `-off` drawing (a name that
+    /// is Tabler's `-off` icon itself, without its plain one, keeps it).
     const DRAWN_SLASH: Variants = Variants(128);
 
     const KEYWORDS: [(&'static str, Variants); 5] = [
@@ -674,22 +675,9 @@ pub fn exists(name: &str) -> bool {
 /// The symbol `name` with `variants` added to those of its name, ready to draw; `None` for an unknown
 /// name.
 pub fn glyph(name: &str, variants: Variants) -> Option<Arc<Glyph>> {
-    let key = (name.to_owned(), variants);
-    if let Some(g) = cache().lock().unwrap_or_else(|e| e.into_inner()).get(&key) {
-        return g.clone();
-    }
-    let g = resolve(name, variants).map(|(source, v)| Arc::new(build(source, v)));
-    cache()
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .insert(key, g.clone());
-    g
-}
-
-/// As [`glyph`], with a slash always drawn over the symbol itself (its layers, a gap and the line), never
-/// Tabler's own drawing: `bell` and `bell.slash` then share the bell's layers, for Magic Replace.
-pub fn glyph_with_drawn_slash(name: &str, variants: Variants) -> Option<Arc<Glyph>> {
-    // `bell.slash` is also the dotted name of Tabler's `bell-off`: its variant words are taken off first.
+    // `bell.slash` is also the dotted name of Tabler's `bell-off`: the slash is drawn over the symbol
+    // itself instead, as in SF Symbols, so that every crossed-out symbol looks the same and keeps the
+    // layers of the plain one (Magic Replace draws only the slash).
     let (mut head, mut v) = (name, variants);
     while let Some((h, last)) = head.rsplit_once('.') {
         match Variants::from_keyword(last) {
@@ -701,10 +689,23 @@ pub fn glyph_with_drawn_slash(name: &str, variants: Variants) -> Option<Arc<Glyp
         }
     }
     if v.contains(Variants::SLASH) {
-        glyph(head, v | Variants::DRAWN_SLASH)
+        cached(head, v | Variants::DRAWN_SLASH)
     } else {
-        glyph(name, variants)
+        cached(name, variants)
     }
+}
+
+fn cached(name: &str, variants: Variants) -> Option<Arc<Glyph>> {
+    let key = (name.to_owned(), variants);
+    if let Some(g) = cache().lock().unwrap_or_else(|e| e.into_inner()).get(&key) {
+        return g.clone();
+    }
+    let g = resolve(name, variants).map(|(source, v)| Arc::new(build(source, v)));
+    cache()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .insert(key, g.clone());
+    g
 }
 
 fn build(source: Source, mut v: Variants) -> Glyph {
@@ -746,9 +747,6 @@ fn build(source: Source, mut v: Variants) -> Glyph {
             load(i, filled)
         }
     };
-    if v.contains(Variants::SLASH) {
-        glyph = slashed(glyph);
-    }
     for (flag, kind) in [
         (Variants::CIRCLE, Enclosure::Circle),
         (Variants::SQUARE, Enclosure::Square),
@@ -758,6 +756,10 @@ fn build(source: Source, mut v: Variants) -> Glyph {
             glyph = enclosed(glyph, kind, v.contains(Variants::FILL));
             break;
         }
+    }
+    // Over the enclosure too: inside it, the gap would be as wide as the shrunk symbol.
+    if v.contains(Variants::SLASH) {
+        glyph = slashed(glyph);
     }
     glyph
 }
@@ -1014,11 +1016,11 @@ mod tests {
         assert!(exists("star") && exists("star.fill") && exists("gearshape"));
         assert!(exists("brand.github") && exists("brand-github"));
         assert!(!exists("no.such.symbol"));
-        // `bell.fill`: Tabler's `bell`, filled; `bell.slash`: Tabler's `bell-off`.
+        // `bell.fill`: Tabler's `bell`, filled; `bell.slash`: the bell, with a slash drawn over it.
         let g = glyph("bell.fill", Variants::NONE).unwrap();
         assert!(g.layers.iter().all(|l| l.style == LayerStyle::Fill), "{g:?}");
         let g = glyph("bell.slash", Variants::NONE).unwrap();
-        assert!(!g.has_cuts(), "{g:?}");
+        assert!(g.has_cuts(), "{g:?}");
         // Its clapper, much smaller than the bell, is secondary.
         assert!(g.layers.iter().any(|l| l.role == Role::Secondary));
         assert!(g.layers.iter().any(|l| l.role == Role::Primary));
@@ -1037,7 +1039,7 @@ mod tests {
     #[test]
     fn a_drawn_slash_keeps_the_symbol_s_layers() {
         let bell = glyph("bell", Variants::NONE).unwrap();
-        let slashed = glyph_with_drawn_slash("bell.slash", Variants::NONE).unwrap();
+        let slashed = glyph("bell.slash", Variants::NONE).unwrap();
         assert!(slashed.has_cuts());
         assert_eq!(slashed.layers.len(), bell.layers.len() + 2);
         assert!(
@@ -1047,8 +1049,8 @@ mod tests {
                 .all(|(a, b)| a.path == b.path)
         );
         assert!(Arc::ptr_eq(
-            &glyph_with_drawn_slash("bell", Variants::NONE).unwrap(),
-            &glyph_with_drawn_slash("bell", Variants::NONE).unwrap()
+            &glyph("bell", Variants::SLASH).unwrap(),
+            &glyph("bell.slash", Variants::NONE).unwrap()
         ));
     }
 

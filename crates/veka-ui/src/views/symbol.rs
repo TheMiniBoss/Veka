@@ -197,12 +197,7 @@ struct Key {
 
 impl SymbolPrim {
     fn glyph(&self, env: &Environment) -> Option<Arc<Glyph>> {
-        if env.symbol_content_transition == Some(ReplaceEffect::Magic) {
-            // `bell` → `bell.slash`: the slash drawn over the same bell, so that the bell stays.
-            veka_symbols::glyph_with_drawn_slash(&self.name, env.symbol_variants)
-        } else {
-            veka_symbols::glyph(&self.name, env.symbol_variants)
-        }
+        veka_symbols::glyph(&self.name, env.symbol_variants)
     }
 
     fn natural_side(env: &Environment) -> f32 {
