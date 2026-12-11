@@ -445,6 +445,8 @@ pub enum VekaBlendMode {
     DestinationOut,
     PlusDarker,
     PlusLighter,
+    #[doc = " Ce qui est déjà dessiné ne reste que là où le groupe est opaque (un masque)."]
+    DestinationIn,
 }
 #[doc = " Style de texte."]
 #[repr(C)]
@@ -864,6 +866,20 @@ pub enum VekaCodeSyntax {
     None,
     #[doc = " Le `.vk` de Veka."]
     Vk,
+}
+#[doc = " An alignment on both axes, as SwiftUI's `Alignment`."]
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VekaAlignment2d {
+    TopLeading,
+    Top,
+    TopTrailing,
+    Leading,
+    Center,
+    Trailing,
+    BottomLeading,
+    Bottom,
+    BottomTrailing,
 }
 #[doc = " Construit la ligne `index` d'un `veka_for_each`. Renvoie un élément (consommé par Veka)."]
 pub type VekaRowFn =
@@ -2914,6 +2930,39 @@ pub struct VekaApi {
     #[doc = " What the point (`x`, `y`) of the Veka area is for the host's window, as of the last drawing. On a"]
     #[doc = " press over `Drag`, the host starts moving its window (and toggles maximize on a double click)."]
     pub host_window_region_at: unsafe extern "C" fn(host: *mut VekaHost, x: f32, y: f32) -> VekaWindowRegion,
+    #[doc = " `view` in front of `element`, at its size and aligned in it (a badge: `VEKA_ALIGNMENT2D_TOP_TRAILING`)."]
+    #[doc = " Both are consumed."]
+    pub overlay: unsafe extern "C" fn(
+        element: *mut VekaElement,
+        view: *mut VekaElement,
+        alignment_: VekaAlignment2d,
+    ) -> *mut VekaElement,
+    #[doc = " `view` behind `element`, at its size and aligned in it (`veka_background` fills a color). Both are"]
+    #[doc = " consumed."]
+    pub background_view: unsafe extern "C" fn(
+        element: *mut VekaElement,
+        view: *mut VekaElement,
+        alignment_: VekaAlignment2d,
+    ) -> *mut VekaElement,
+    #[doc = " `element` shows only where `mask` is opaque; `mask` is proposed the size of `element`. Both are"]
+    #[doc = " consumed."]
+    pub mask: unsafe extern "C" fn(
+        element: *mut VekaElement,
+        mask: *mut VekaElement,
+        alignment_: VekaAlignment2d,
+    ) -> *mut VekaElement,
+    #[doc = " `element` takes its ideal size on the chosen axes, whatever is proposed (a text that does not wrap)."]
+    pub fixed_size:
+        unsafe extern "C" fn(element: *mut VekaElement, horizontal: bool, vertical: bool) -> *mut VekaElement,
+    #[doc = " In a stack, the views of higher priority get their space first (0 by default)."]
+    pub layout_priority: unsafe extern "C" fn(element: *mut VekaElement, priority: f32) -> *mut VekaElement,
+    #[doc = " Puts the center of `element` at (`x`, `y`) of the space proposed, which it all takes."]
+    pub position: unsafe extern "C" fn(element: *mut VekaElement, x: f32, y: f32) -> *mut VekaElement,
+    #[doc = " Among its siblings, a view of higher index is drawn above and takes the pointer first (0 by default)."]
+    pub z_index: unsafe extern "C" fn(element: *mut VekaElement, index: f32) -> *mut VekaElement,
+    #[doc = " How the content is aligned in the last `veka_frame` of `element` (centered by default)."]
+    pub frame_alignment:
+        unsafe extern "C" fn(element: *mut VekaElement, alignment_: VekaAlignment2d) -> *mut VekaElement,
     #[doc = " Any weight of the content, from 1 to 1000 (400 regular, 700 bold): symbols follow it continuously."]
     pub font_weight_value: unsafe extern "C" fn(element: *mut VekaElement, weight: f32) -> *mut VekaElement,
     #[doc = " The size of the symbols of `element` (consumed) next to their text."]

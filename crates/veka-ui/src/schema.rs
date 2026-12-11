@@ -642,6 +642,18 @@ const fn p(name: &'static str, ty: ValueType, required: bool, doc: &'static str)
 }
 
 const ALIGNMENTS: &[&str] = &["leading", "center", "trailing"];
+/// The alignments on both axes, as SwiftUI's `Alignment` (`.topLeading`…).
+const ALIGNMENTS_2D: &[&str] = &[
+    "topLeading",
+    "top",
+    "topTrailing",
+    "leading",
+    "center",
+    "trailing",
+    "bottomLeading",
+    "bottom",
+    "bottomTrailing",
+];
 const FONTS: &[&str] = &[
     "largeTitle",
     "title",
@@ -736,6 +748,22 @@ fn axes_param(p: &Params, name: &str, default: views::ScrollAxes) -> views::Scro
         },
         _ => default,
     }
+}
+
+/// The `alignment` parameter on both axes (`.center` by default).
+fn alignment_2d(params: &Params) -> views::Alignment2D {
+    params
+        .enumeration("alignment")
+        .and_then(views::Alignment2D::named)
+        .unwrap_or(views::Alignment2D::CENTER)
+}
+
+/// The views of a trailing block, in layers (`.overlay { A; B }`).
+fn layers(mut items: Vec<Element>) -> Element {
+    if items.len() == 1 {
+        return items.remove(0);
+    }
+    stack(Axis::Depth, &Params::new(), items)
 }
 
 fn alignment(params: &Params) -> Alignment {
@@ -1909,9 +1937,9 @@ fn builtin_entries() -> Vec<Entry> {
                     ),
                     p(
                         "alignment",
-                        ValueType::Enum(ALIGNMENTS),
+                        ValueType::Enum(ALIGNMENTS_2D),
                         false,
-                        "alignement du contenu",
+                        "alignement du contenu (`.topLeading`, `.bottom`…)",
                     ),
                 ]
             },
@@ -1921,7 +1949,7 @@ fn builtin_entries() -> Vec<Entry> {
                     e = e.wrap(crate::layout::Frame {
                         width: p.number("width"),
                         height: p.number("height"),
-                        alignment: alignment(p),
+                        alignment: alignment_2d(p),
                     });
                 }
                 let flex = |min, ideal, max| crate::layout::Flex {
@@ -1937,7 +1965,7 @@ fn builtin_entries() -> Vec<Entry> {
                     e = e.wrap(crate::layout::FlexFrame {
                         width,
                         height,
-                        alignment: alignment(p),
+                        alignment: alignment_2d(p),
                     });
                 }
                 e
@@ -2236,20 +2264,31 @@ fn builtin_entries() -> Vec<Entry> {
         Entry {
             name: "background",
             kind: Modifier,
-            children: One,
-            doc: "fond",
+            children: Many,
+            doc: "fond : une couleur (`.background(.blue)`) ou une vue à la taille de la vue (`.background(alignment: .top) { … }`)",
             params: const {
                 &[
-                    p("paint", ValueType::Paint, true, "couleur, jeton ou dégradé"),
+                    p("paint", ValueType::Paint, false, "couleur, jeton ou dégradé"),
                     p(
                         "shape",
                         ValueType::Enum(BACKGROUND_SHAPES),
                         false,
                         "forme du fond (rectangle par défaut)",
                     ),
+                    p(
+                        "alignment",
+                        ValueType::Enum(ALIGNMENTS_2D),
+                        false,
+                        "alignement de la vue du fond (`.center` par défaut)",
+                    ),
                 ]
             },
             build: |p, c| {
+                let (view, items) = split_first(c);
+                if !items.is_empty() {
+                    return view.background_view_aligned(alignment_2d(p), layers(items));
+                }
+                let c = vec![view];
                 let paint = p.paint("paint").unwrap_or_default();
                 let shape = match p.enumeration("shape") {
                     Some("capsule") => Shape::Capsule,
@@ -2334,6 +2373,100 @@ fn builtin_entries() -> Vec<Entry> {
                 ]
             },
             build: |p, c| one(c).offset(p.number("x").unwrap_or(0.0), p.number("y").unwrap_or(0.0)),
+        },
+        Entry {
+            name: "overlay",
+            kind: Modifier,
+            children: Many,
+            doc: "une vue devant la vue, à sa taille (`.overlay(alignment: .topTrailing) { Badge() }`)",
+            params: const {
+                &[p(
+                    "alignment",
+                    ValueType::Enum(ALIGNMENTS_2D),
+                    false,
+                    "alignement (`.center` par défaut)",
+                )]
+            },
+            build: |p, c| {
+                let (view, items) = split_first(c);
+                if items.is_empty() {
+                    return view;
+                }
+                view.overlay_aligned(alignment_2d(p), layers(items))
+            },
+        },
+        Entry {
+            name: "mask",
+            kind: Modifier,
+            children: Many,
+            doc: "la vue ne se voit que là où le masque est opaque (`.mask { Circle() }`)",
+            params: const {
+                &[p(
+                    "alignment",
+                    ValueType::Enum(ALIGNMENTS_2D),
+                    false,
+                    "alignement du masque (`.center` par défaut)",
+                )]
+            },
+            build: |p, c| {
+                let (view, items) = split_first(c);
+                if items.is_empty() {
+                    return view;
+                }
+                view.mask_aligned(alignment_2d(p), layers(items))
+            },
+        },
+        Entry {
+            name: "fixedSize",
+            kind: Modifier,
+            children: One,
+            doc: "la vue prend sa taille idéale, quelle que soit la place proposée (un texte qui ne passe pas à la ligne)",
+            params: const {
+                &[
+                    p(
+                        "horizontal",
+                        ValueType::Bool,
+                        false,
+                        "en largeur (oui par défaut)",
+                    ),
+                    p("vertical", ValueType::Bool, false, "en hauteur (oui par défaut)"),
+                ]
+            },
+            build: |p, c| {
+                one(c).fixed_size_axes(
+                    p.bool("horizontal").unwrap_or(true),
+                    p.bool("vertical").unwrap_or(true),
+                )
+            },
+        },
+        Entry {
+            name: "layoutPriority",
+            kind: Modifier,
+            children: One,
+            doc: "dans une pile, les vues de priorité plus haute reçoivent leur place d'abord (0 par défaut)",
+            params: const { &[p("value", ValueType::Number, true, "priorité")] },
+            build: |p, c| one(c).layout_priority(p.number("value").unwrap_or(0.0)),
+        },
+        Entry {
+            name: "position",
+            kind: Modifier,
+            children: One,
+            doc: "place le centre de la vue en (x, y) de la place proposée, qu'elle prend toute",
+            params: const {
+                &[
+                    p("x", ValueType::Number, false, "depuis la gauche"),
+                    p("y", ValueType::Number, false, "depuis le haut"),
+                ]
+            },
+            build: |p, c| one(c).position(p.number("x").unwrap_or(0.0), p.number("y").unwrap_or(0.0)),
+        },
+        Entry {
+            name: "zIndex",
+            kind: Modifier,
+            children: One,
+            doc: "parmi ses voisines, une vue d'indice plus haut est dessinée au-dessus et reçoit le pointeur d'abord",
+            params: const { &[p("value", ValueType::Number, true, "indice (0 par défaut)")] },
+            build: |p, c| one(c).z_index(p.number("value").unwrap_or(0.0)),
         },
         Entry {
             name: "scaleEffect",

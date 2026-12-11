@@ -1,6 +1,6 @@
 //! Conteneurs de layout : `Stack` (H / V / Depth), `Spacer`, et les modifiers `padding` et `frame`.
 
-use veka_foundation::{Insets, Point, Rect, Size};
+use veka_foundation::{Insets, Rect, Size};
 
 use crate::primitive::{LayoutCx, Primitive, Proposal};
 use crate::tree::NodeId;
@@ -15,7 +15,7 @@ pub enum Axis {
 }
 
 /// Alignement sur un axe.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Alignment {
     Leading,
     #[default]
@@ -106,6 +106,55 @@ impl Stack {
     }
 
     pub(crate) fn distribute(
+        &self,
+        cx: &mut LayoutCx<'_>,
+        children: &[NodeId],
+        p: Proposal,
+    ) -> Vec<(NodeId, Size)> {
+        let priorities: Vec<f32> = children.iter().map(|&c| cx.tree.layout_priority_of(c)).collect();
+        let Some(main) = proposal_main(self.axis, p).filter(|_| priorities.windows(2).any(|w| w[0] != w[1]))
+        else {
+            return self.distribute_equal(cx, children, p);
+        };
+        // `.layout_priority`, as in SwiftUI: the views of the highest priority share the space first,
+        // keeping for the others only their minimum; then the next priority shares what is left.
+        let axis = self.axis;
+        let cross = proposal_cross(axis, p);
+        let mut levels = priorities.clone();
+        levels.sort_by(|a, b| b.total_cmp(a));
+        levels.dedup();
+        let minimum: Vec<f32> = children
+            .iter()
+            .map(|&c| main_of(axis, self.measure(cx, c, make_proposal(axis, Some(0.0), cross))))
+            .collect();
+        let mut remaining = (main - self.spacing * children.len().saturating_sub(1) as f32).max(0.0);
+        let mut sizes: Vec<Option<Size>> = vec![None; children.len()];
+        for level in levels {
+            let group: Vec<usize> = (0..children.len()).filter(|&i| priorities[i] == level).collect();
+            let lower: f32 = (0..children.len())
+                .filter(|&i| priorities[i] < level)
+                .map(|i| minimum[i])
+                .sum();
+            let ids: Vec<NodeId> = group.iter().map(|&i| children[i]).collect();
+            let own = (remaining - lower).max(0.0) + self.spacing * ids.len().saturating_sub(1) as f32;
+            for (k, (_, s)) in self
+                .distribute_equal(cx, &ids, make_proposal(axis, Some(own), cross))
+                .into_iter()
+                .enumerate()
+            {
+                remaining = (remaining - main_of(axis, s)).max(0.0);
+                sizes[group[k]] = Some(s);
+            }
+        }
+        children
+            .iter()
+            .zip(sizes)
+            .map(|(&c, s)| (c, s.unwrap_or(Size::ZERO)))
+            .collect()
+    }
+
+    /// Shares the space among `children` of the same priority.
+    fn distribute_equal(
         &self,
         cx: &mut LayoutCx<'_>,
         children: &[NodeId],
@@ -417,7 +466,7 @@ impl Flex {
 pub struct FlexFrame {
     pub width: Flex,
     pub height: Flex,
-    pub alignment: Alignment,
+    pub alignment: crate::views::Alignment2D,
 }
 
 impl Primitive for FlexFrame {
@@ -441,19 +490,17 @@ impl Primitive for FlexFrame {
     fn place(&self, cx: &mut LayoutCx<'_>, rect: Rect) {
         for c in cx.children() {
             let s = cx.measure(c, Proposal::exact(rect.size));
-            let x = self.alignment.offset(rect.x(), rect.width(), s.width);
-            let y = self.alignment.offset(rect.y(), rect.height(), s.height);
-            cx.place(c, Rect::from_origin_size(Point::new(x, y), s));
+            cx.place(c, self.alignment.place(rect, s));
         }
     }
 }
 
-/// Taille imposée (sur un axe ou les deux) ; le contenu est centré dedans.
+/// Taille imposée (sur un axe ou les deux) ; le contenu est aligné dedans (centré par défaut).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Frame {
     pub width: Option<f32>,
     pub height: Option<f32>,
-    pub alignment: Alignment,
+    pub alignment: crate::views::Alignment2D,
 }
 
 impl Primitive for Frame {
@@ -474,9 +521,7 @@ impl Primitive for Frame {
     fn place(&self, cx: &mut LayoutCx<'_>, rect: Rect) {
         for c in cx.children() {
             let s = cx.measure(c, Proposal::exact(rect.size));
-            let x = self.alignment.offset(rect.x(), rect.width(), s.width);
-            let y = self.alignment.offset(rect.y(), rect.height(), s.height);
-            cx.place(c, Rect::from_origin_size(Point::new(x, y), s));
+            cx.place(c, self.alignment.place(rect, s));
         }
     }
 }

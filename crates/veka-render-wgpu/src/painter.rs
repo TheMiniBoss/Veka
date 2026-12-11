@@ -1192,7 +1192,16 @@ impl Painter {
                     target = g.parent;
                     current = None;
                     dirty.clear();
-                    let Some(b) = g.bounds else {
+                    // A mask covers all its parent drew: outside the mask, the parent is erased.
+                    let bounds = if g.blend == BlendMode::DestinationIn {
+                        match groups.iter().rev().find_map(|p| p.as_ref()) {
+                            Some(p) => p.bounds,
+                            None => Some([0.0, 0.0, fw, fh]),
+                        }
+                    } else {
+                        g.bounds
+                    };
+                    let Some(b) = bounds else {
                         continue;
                     };
                     let region = [

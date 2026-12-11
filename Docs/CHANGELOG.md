@@ -2,7 +2,7 @@
 
 Le plus récent en premier.
 
-## 0.34.0: Veka Symbols, the library of symbols
+## 0.36.0: Veka Symbols, the library of symbols
 - **Veka Symbols** (`VekaSymbols`), an app written with Veka, as Apple's SF Symbols app: the categories on
   the left, a search by name or keyword and the grid of the 5 561 symbols in the middle, and the inspector on
   the right. It shows the selected symbol with any weight (a slider from thin to black that snaps to the
@@ -20,6 +20,24 @@ Le plus récent en premier.
   opens it from the sources.
 - Fix: an adaptive `LazyVGrid` measured without a width (in a flexible frame of a stack) asked for as many
   columns as infinity holds, and ran out of memory; it now has one column then.
+
+## 0.35.0: Small layout modifiers, as in SwiftUI
+- `.overlay(alignment:) { … }` and `.background(alignment:) { … }`: a view in front of or behind another,
+  at its size and aligned in it. `.background(.blue)` still paints a color. Rust: `overlay`,
+  `overlay_aligned`, `background_view`, `background_view_aligned`.
+- `.mask { … }`: the view shows only where the mask is opaque. It uses a new blend mode, `destinationIn`, in
+  `veka-graphics` and the wgpu renderer.
+- `.fixedSize()` and `.fixedSize(horizontal:vertical:)`: the view takes its ideal size (a text that does not
+  wrap).
+- `.layoutPriority(x)`: in a stack, the views of higher priority get their space first.
+- `.position(x:y:)` and `.zIndex(x)`: a view of higher index is drawn above its siblings and takes the
+  pointer first.
+- `.frame(…, alignment:)` aligns on both axes (`.topLeading`, `.bottom`…), with the new `Alignment2D`.
+  `.frame(alignment: .leading)` is now vertically centered, as in SwiftUI. Rust: `.frame_alignment(…)`.
+- C: `veka_overlay`, `veka_background_view`, `veka_mask`, `veka_fixed_size`, `veka_layout_priority`,
+  `veka_position`, `veka_z_index`, `veka_frame_alignment` and `VekaAlignment2d`. `VEKA_BLEND_MODE_DESTINATION_IN`
+  comes after the other blend modes.
+- Abstract Waves studio: a "Layout" scene. Site: the guide "Ajuster la mise en page".
 
 ## 0.33.0: A Veka title bar drives the host's window
 - Host mode: the window buttons of the views (`veka_window_controls`, `veka_title_bar`) reach the host.

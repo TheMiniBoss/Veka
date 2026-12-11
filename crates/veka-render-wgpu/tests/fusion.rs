@@ -82,7 +82,11 @@ fn chaque_mode_suit_la_formule() {
         let want = expected(mode, back, front, 0.75);
         let got = px(&img, 32, 16);
         assert!(close(got, want, 2), "{mode:?} : {got:?} au lieu de {want:?}");
-        // Hors du groupe, le fond ne bouge pas.
+        // Hors du groupe, le fond ne bouge pas (un masque, lui, l'efface).
+        if mode == BlendMode::DestinationIn {
+            assert_eq!(px(&img, 4, 16)[3], 0, "{mode:?}");
+            continue;
+        }
         assert!(
             close(px(&img, 4, 16), expected(BlendMode::Normal, back, back, 0.0), 1),
             "{mode:?}"
@@ -388,4 +392,44 @@ fn blend_mode_melange_aussi_les_formes_entre_elles() {
     assert!(rouge[0] > 240 && rouge[2] < 10, "{rouge:?}");
     let bleu = at(w / 2 + 35, h / 2);
     assert!(bleu[2] > 240 && bleu[0] < 10, "{bleu:?}");
+}
+
+/// `.mask` : la vue ne se voit que sous le masque (un cercle dans un carré rouge), le fond reste autour.
+#[test]
+fn un_masque_ne_garde_que_sa_forme() {
+    use veka::prelude::*;
+    let Some(gpu) = gpu() else { return };
+    let (w, h) = (120u32, 120u32);
+    let vue = || {
+        ZStack![
+            Rectangle().fill(Color::rgb(0.0, 0.0, 1.0)),
+            Rectangle()
+                .fill(Color::rgb(1.0, 0.0, 0.0))
+                .frame(100, 100)
+                .mask(Circle().frame(60, 60)),
+        ]
+        .frame(120, 120)
+    };
+    let mut surface = Surface::new(component(vue));
+    surface.resize(Size::new(w as f32, h as f32), 1.0);
+    let list = surface.frame().clone();
+    let (img, _) = render_to_rgba_with_stats(
+        &gpu,
+        &list,
+        FrameInfo {
+            width: w,
+            height: h,
+            scale: 1.0,
+        },
+    );
+    let at = |x: u32, y: u32| {
+        let i = ((y * w + x) * 4) as usize;
+        [img[i], img[i + 1], img[i + 2], img[i + 3]]
+    };
+    // Au centre : le rouge, sous le cercle.
+    assert!(close(at(60, 60), [255, 0, 0, 255], 2), "{:?}", at(60, 60));
+    // Dans le carré mais hors du cercle : le bleu du fond (le rouge est masqué).
+    assert!(close(at(15, 15), [0, 0, 255, 255], 2), "{:?}", at(15, 15));
+    // Hors du carré : le fond.
+    assert!(close(at(2, 60), [0, 0, 255, 255], 2), "{:?}", at(2, 60));
 }
