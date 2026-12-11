@@ -374,3 +374,37 @@ fn feux_classiques_et_abstract_waves() {
     let mut b = surface(classique);
     assert_ne!(a.frame().to_string(), b.frame().to_string());
 }
+
+#[test]
+fn appui_qui_glisse_sur_un_autre_bouton() {
+    fn vue() -> Element {
+        VStack![spacing: 0;
+            HStack![spacing: 0; Spacer(), WindowControlsWith(TitleBarStyle::Windows)].window_drag_area(),
+            Spacer(),
+        ]
+    }
+    let mut s = surface(vue);
+    let repos = images(&mut s);
+    let r: Vec<Rect> = s.regions()[1..].iter().map(|r| r.rect).collect();
+    survol(&mut s, r[0].center());
+    s.handle(InputEvent::PointerDown {
+        position: r[0].center(),
+        button: PointerButton::Primary,
+    });
+    images(&mut s);
+    // Held, the pointer slides to « maximize », then out of the buttons, and is released there.
+    survol(&mut s, r[1].center());
+    let sur_agrandir = images(&mut s);
+    assert_eq!(
+        sur_agrandir.matches("Capsule").count(),
+        0,
+        "no capsule while the press belongs to another button:\n{sur_agrandir}"
+    );
+    survol(&mut s, Point::new(10.0, 200.0));
+    s.handle(InputEvent::PointerUp {
+        position: Point::new(10.0, 200.0),
+        button: PointerButton::Primary,
+    });
+    assert_eq!(images(&mut s), repos, "everything back at rest");
+    assert!(s.take_window_actions().is_empty());
+}

@@ -14,9 +14,10 @@ Le plus récent en premier.
   lights turn gray when the window is in the background and light up again under the pointer; the zoom
   button is disabled for a window that cannot be resized (`WindowInfo::resizable`, from the platforms);
   `.disabled(true)` grays them all.
-- **Abstract Waves**: the lights are flat drops with a hairline rim, catch a faint gloss under the pointer,
-  and the pressed one turns into matter of its color and swells with a spring. The Windows buttons get a
-  soft capsule under the pointer (red for close) that turns into matter while pressed. Tuned as the new
+- **Abstract Waves**: the lights are drops of matter of their color, at rest too, with a hairline rim;
+  they catch a little more light under the pointer, and the held one deepens and swells with a spring. The
+  Windows buttons get a soft capsule under the pointer (red for close) that turns into matter while
+  pressed; while one is held, the others do not light up. Tuned as the new
   `windowButton` kind, with its specimen in the Abstract Waves Studio. The classic look keeps the flat
   lights and Windows buttons.
 - `TitleBar` uses `WindowControls`. The gaps between the lights still move the window; each button stays a

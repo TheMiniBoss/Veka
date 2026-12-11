@@ -717,21 +717,25 @@ pub(crate) fn window_light_off(env: &Environment) -> Color {
     }
 }
 
-/// A window's traffic light in Abstract Waves (`WindowControls` in the macOS style). At rest, a flat drop
-/// of its color with a hairline rim. When the pointer is over the group the lights catch a little light (a
-/// faint gloss of matter, `hover` 0 to 1, the color stays); the pressed light turns into matter of its color,
-/// a little deeper, and swells (`press` 0 to 1, eased). A disabled light stays flat.
+/// How much a held traffic light swells on each side, in points (before the tuning's `grow`).
+pub(crate) const WINDOW_LIGHT_GROW: f32 = 2.5;
+
+/// A window's traffic light in Abstract Waves (`WindowControls` in the macOS style): a drop of matter of
+/// its color, at rest too, with a hairline rim. When the pointer is over the group the lights catch a
+/// little more light (`hover` 0 to 1); the held light deepens and swells with a spring (`press` 0 to 1,
+/// eased). `lit`: in its color (otherwise gray, neutral matter). A disabled light stays flat.
 pub(crate) fn window_light(
     cx: &mut PaintCx<'_>,
     rect: Rect,
     color: Color,
+    lit: bool,
     hover: f32,
     press: f32,
     enabled: bool,
 ) {
     let env = cx.env().clone();
     let tu = tune(&env, ControlKind::WindowButton);
-    let r = grown(rect, 1.5 * press * tu.grow);
+    let r = grown(rect, WINDOW_LIGHT_GROW * press * tu.grow);
     let shape = capsule(&tu, r);
     // The rim: a light stays visible on a window of the same color.
     let rim = match env.color_scheme {
@@ -742,23 +746,23 @@ pub(crate) fn window_light(
         .fill(shape, r.inset(Insets::all(-0.5)), env.adjusted(rim));
     let color = env.adjusted(color.mix(Color::Black, 0.12 * press));
     cx.list().fill(shape, r, color);
-    let matter = (0.15 * hover + 0.85 * press).min(1.0);
-    if enabled && matter > 0.0 {
-        // Small: a calm relief, a thin highlight, no lens (a bright rim would wash the color out).
-        let mut w = control_matter(&env)
-            .chroma(Chroma::Always)
-            .spectrum(color)
-            .intensity(0.35 + 0.3 * press)
-            .magnification(0.0);
-        w.highlight *= 0.35;
-        let w = AbstractWaves {
-            opacity: matter * tu.opacity.min(1.0),
-            ..tuned(w, &tu)
-        };
-        paint_matter(cx, shape, r, &w);
-        // The color again, through the matter: the light keeps its hue.
-        cx.list().fill(shape, r, color.with_alpha(0.45));
+    if !enabled {
+        return;
     }
+    // Small: a calm relief, a thin highlight, no lens (a bright rim would wash the color out).
+    let mut w = control_matter(&env)
+        .chroma(if lit { Chroma::Always } else { Chroma::Monochrome })
+        .spectrum(color)
+        .intensity(0.4 + 0.1 * hover + 0.3 * press)
+        .magnification(0.0);
+    w.highlight *= 0.35 + 0.15 * hover;
+    let w = AbstractWaves {
+        opacity: ((0.7 + 0.1 * hover + 0.2 * press) * tu.opacity).min(1.0),
+        ..tuned(w, &tu)
+    };
+    paint_matter(cx, shape, r, &w);
+    // The color again, through the matter: the light keeps its hue.
+    cx.list().fill(shape, r, color.with_alpha(0.45));
 }
 
 /// A window's button in the Windows style, in Abstract Waves (`WindowControls`). At rest nothing but the

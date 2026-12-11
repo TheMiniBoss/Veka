@@ -37,7 +37,7 @@ mod text_field;
 mod waves_controls;
 pub(crate) use waves_controls::tooltip as waves_tooltip;
 pub(crate) use waves_controls::{
-    window_caption as waves_window_caption, window_light as waves_window_light,
+    WINDOW_LIGHT_GROW, window_caption as waves_window_caption, window_light as waves_window_light,
     window_light_off as waves_window_light_off,
 };
 

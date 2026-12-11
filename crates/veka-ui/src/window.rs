@@ -814,12 +814,15 @@ fn paint_group_light(
             cx,
             r,
             color,
+            lit,
             if lit { st.hover } else { 0.0 },
             st.press[i],
             enabled,
         );
         if enabled && st.hover > 0.0 {
-            paint_mac_glyph(cx, grown_by(r, 1.5 * st.press[i]), glyph, env, st.hover);
+            let grow = crate::views::WINDOW_LIGHT_GROW
+                * crate::control_tuning::Tune::of(&env.control_tuning, crate::ControlKind::WindowButton).grow;
+            paint_mac_glyph(cx, grown_by(r, grow * st.press[i]), glyph, env, st.hover);
         }
     } else {
         let base = if lit {
@@ -856,7 +859,8 @@ fn paint_group_caption(
     env: &Environment,
 ) {
     let close = control == WindowControl::Close;
-    let hovered = enabled && st.hovered == Some(i);
+    // As on Windows: while a button is held, the others do not light up under the pointer.
+    let hovered = enabled && st.hovered == Some(i) && st.tracking.is_none_or(|t| t == i);
     let fg = env.color(&env.foreground);
     let fg = if enabled { fg } else { fg.with_alpha(fg.a * 0.35) };
     if env.waves_controls() {
