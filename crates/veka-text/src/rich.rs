@@ -12,6 +12,8 @@ use veka_foundation::{Color, Rect, Size};
 use veka_graphics::{FontRef, Glyph};
 
 use crate::{TextLayout, TextRun, TextStyle, TextSystem, Weight};
+#[cfg(test)]
+use veka_graphics::DrawList;
 
 /// The look of an underline or a strikethrough.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -665,6 +667,25 @@ mod tests {
             None,
         );
         assert!(l.runs[0].skew > 0.0, "skew {}", l.runs[0].skew);
+    }
+
+    #[test]
+    fn slanted_glyphs_are_drawn_in_a_transform() {
+        let mut s = TextSystem::empty();
+        let fams = s.register_font(crate::default_fonts::ALL[4]);
+        s.set_default_family(fams[0].clone());
+        let st = TextStyle {
+            italic: true,
+            ..Default::default()
+        };
+        let mut list = DrawList::new();
+        s.layout("Veka", &st, None).draw(&mut list, veka_foundation::Point::new(0.0, 0.0));
+        let pushes = list
+            .commands
+            .iter()
+            .filter(|c| matches!(c, veka_graphics::DrawCommand::PushTransform(t) if t.c < 0.0))
+            .count();
+        assert_eq!(pushes, 1);
     }
 
     #[test]
