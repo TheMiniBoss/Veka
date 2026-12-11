@@ -2,6 +2,18 @@
 
 Le plus récent en premier.
 
+## 0.33.0: A Veka title bar drives the host's window
+- Host mode: the window buttons of the views (`veka_window_controls`, `veka_title_bar`) reach the host.
+  `veka_host_set_window_command_callback(host, callback, user)` gets `VekaWindowCommand` values
+  (`Minimize`, `ToggleMaximize`, `Close`, `ToggleFullscreen`, `Activate`) after each event and drawing,
+  and the host runs them on its own window. Close goes through the app's usual close flow.
+- `veka_host_set_window_maximized(host, maximized)`: the zoom button's icon and label follow the host's
+  window.
+- `veka_host_window_region_at(host, x, y)`: `Drag` over a title bar or a `veka_window_drag_area` (a press
+  moves the window, a double click maximizes it), `Control` over a window button, `Client` over a view that
+  keeps the pointer, `None` elsewhere.
+- Rust: `Host::take_window_actions`, `Host::set_window_maximized` and `Host::region_at`.
+
 ## 0.31.0: Window buttons together, as on macOS
 - **`WindowControls()`** in Rust and `.vk`, `veka_window_controls()` in C: the buttons of a window as one
   component, to put anywhere in a custom title bar (at the top of a sidebar, as in the Finder). In the

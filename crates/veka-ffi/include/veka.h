@@ -401,6 +401,32 @@ typedef enum VekaHostEventKind {
   VEKA_HOST_EVENT_KIND_MAGNIFY,
 } VekaHostEventKind;
 
+// A command on the host's main window, asked by the views (the buttons of `veka_window_controls` or
+// `veka_title_bar`). The host runs it on its own window.
+typedef enum VekaWindowCommand {
+  VEKA_WINDOW_COMMAND_MINIMIZE,
+  // Maximizes, or restores when the window is maximized.
+  VEKA_WINDOW_COMMAND_TOGGLE_MAXIMIZE,
+  // The close button: run the app's usual close flow (it may ask to save, or refuse).
+  VEKA_WINDOW_COMMAND_CLOSE,
+  VEKA_WINDOW_COMMAND_TOGGLE_FULLSCREEN,
+  // Brings the window to the front.
+  VEKA_WINDOW_COMMAND_ACTIVATE,
+} VekaWindowCommand;
+
+// What a point of the Veka area is for the host's window (`veka_host_window_region_at`).
+typedef enum VekaWindowRegion {
+  // Nothing for the window there.
+  VEKA_WINDOW_REGION_NONE,
+  // A title bar (`veka_title_bar`, `veka_window_drag_area`…): a press there moves the window, a double
+  // click maximizes it.
+  VEKA_WINDOW_REGION_DRAG,
+  // A window button.
+  VEKA_WINDOW_REGION_CONTROL,
+  // A view inside a drag area that keeps the pointer (a field, a button).
+  VEKA_WINDOW_REGION_CLIENT,
+} VekaWindowRegion;
+
 // The cursor Veka wants.
 typedef enum VekaCursor {
   VEKA_CURSOR_ARROW,
@@ -944,6 +970,9 @@ typedef struct VekaHostEvent {
   bool repeat;
   uint32_t character;
 } VekaHostEvent;
+
+// Runs a window command on the host's main window. It may call the host functions.
+typedef void (*VekaWindowCommandFn)(enum VekaWindowCommand command, void *user);
 
 // Picks the cursor at (`x`, `y`), in the element's own coordinates (0, 0 at its top left): a
 // `VekaCursor` value, or `VEKA_CURSOR_DEFAULT`.
@@ -2241,6 +2270,22 @@ uint32_t veka_host_event(struct VekaHost *host, const struct VekaHostEvent *even
 // What Veka wants right now (`VEKA_TAKEN_*` bits), like ImGui's `WantCaptureMouse`,
 // `WantCaptureKeyboard` and `WantTextInput`.
 uint32_t veka_host_wants(struct VekaHost *host);
+
+// Says how the host runs the window commands of the views on its main window (minimize, maximize,
+// close…), for a host that lets Veka draw its title bar. Without it, those buttons do nothing. The
+// callback is called after `veka_host_event` and after drawing; `user` is given back to it.
+int32_t veka_host_set_window_command_callback(struct VekaHost *host,
+                                              VekaWindowCommandFn callback,
+                                              void *user);
+
+// Tells the views whether the host's main window is maximized, so the zoom button shows the right icon
+// and label. Call it when the window changes (and once at the start).
+int32_t veka_host_set_window_maximized(struct VekaHost *host,
+                                       bool maximized);
+
+// What the point (`x`, `y`) of the Veka area is for the host's window, as of the last drawing. On a
+// press over `Drag`, the host starts moving its window (and toggles maximize on a double click).
+enum VekaWindowRegion veka_host_window_region_at(struct VekaHost *host, float x, float y);
 
 // The cursor the views under the pointer ask for.
 enum VekaCursor veka_host_cursor(struct VekaHost *host);

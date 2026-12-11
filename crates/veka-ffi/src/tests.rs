@@ -1636,6 +1636,114 @@ mod host_mode {
     }
 }
 
+mod commandes_de_fenetre_hote {
+    use super::*;
+
+    thread_local! {
+        static COMMANDES: std::cell::RefCell<Vec<VekaWindowCommand>> = const { std::cell::RefCell::new(Vec::new()) };
+    }
+
+    unsafe extern "C" fn commande(c: VekaWindowCommand, _user: *mut c_void) {
+        COMMANDES.with(|v| v.borrow_mut().push(c));
+    }
+
+    unsafe extern "C" fn body(_cx: *mut VekaContext, _user: *mut c_void) -> *mut VekaElement {
+        unsafe {
+            let enfants = [veka_title_bar(c"Éditeur".as_ptr()), veka_spacer()];
+            veka_vstack(0.0, enfants.as_ptr(), enfants.len())
+        }
+    }
+
+    fn event(kind: VekaHostEventKind, x: f32, y: f32) -> VekaHostEvent {
+        VekaHostEvent {
+            kind,
+            x,
+            y,
+            button: 0,
+            dx: 0.0,
+            dy: 0.0,
+            phase: 0,
+            key: 0,
+            modifiers: 0,
+            repeat: false,
+            character: 0,
+        }
+    }
+
+    #[test]
+    fn la_barre_de_titre_pilote_la_fenetre_de_l_hote() {
+        unsafe {
+            let host = veka_host_new(std::ptr::null_mut(), None, Some(body), std::ptr::null_mut());
+            if host.is_null() {
+                // No GPU on this machine.
+                return;
+            }
+            assert_eq!(veka_host_resize(host, 600.0, 300.0, 1.0), 0);
+            assert_eq!(
+                veka_host_set_window_command_callback(host, Some(commande), std::ptr::null_mut()),
+                0
+            );
+            assert_eq!(veka_host_set_window_maximized(host, false), 0);
+            let (mut w, mut h) = (0u32, 0u32);
+            veka_host_pixel_size(host, &mut w, &mut h);
+            let mut pixels = vec![0u8; (w * h * 4) as usize];
+            let mut t = 0.0;
+            let mut draw = |t: &mut f64| {
+                *t += 1.0;
+                veka_host_render_rgba(host, *t, pixels.as_mut_ptr(), pixels.len(), &mut w, &mut h);
+            };
+            draw(&mut t);
+            // Below the bar: nothing for the window.
+            assert_eq!(
+                veka_host_window_region_at(host, 300.0, 200.0),
+                VekaWindowRegion::None
+            );
+            // The bar moves the window; its buttons are window buttons.
+            let mut drag = false;
+            let mut controles: Vec<f32> = Vec::new();
+            let mut x = 0.5;
+            while x < 600.0 {
+                match veka_host_window_region_at(host, x, 12.0) {
+                    VekaWindowRegion::Drag => drag = true,
+                    VekaWindowRegion::Control => controles.push(x),
+                    _ => {}
+                }
+                x += 1.0;
+            }
+            assert!(drag);
+            // The three buttons (side by side or apart): the first, middle and last third of their span,
+            // each a button.
+            let (debut, fin) = (controles[0], *controles.last().unwrap());
+            let pas = (fin - debut) / 3.0;
+            for i in 0..3 {
+                let cx = debut + pas * (i as f32 + 0.5);
+                assert_eq!(
+                    veka_host_window_region_at(host, cx, 12.0),
+                    VekaWindowRegion::Control
+                );
+                veka_host_event(host, &event(VekaHostEventKind::PointerMoved, cx, 12.0));
+                veka_host_event(host, &event(VekaHostEventKind::PointerDown, cx, 12.0));
+                veka_host_event(host, &event(VekaHostEventKind::PointerUp, cx, 12.0));
+                draw(&mut t);
+            }
+            let mut recues = COMMANDES.with(|v| v.borrow().clone());
+            recues.sort_by_key(|c| *c as u32);
+            assert_eq!(
+                recues,
+                [
+                    VekaWindowCommand::Minimize,
+                    VekaWindowCommand::ToggleMaximize,
+                    VekaWindowCommand::Close
+                ]
+            );
+            // The host's state reaches the views.
+            assert_eq!(veka_host_set_window_maximized(host, true), 0);
+            draw(&mut t);
+            veka_host_free(host);
+        }
+    }
+}
+
 mod curseur_par_zone_en_c {
     use super::*;
 

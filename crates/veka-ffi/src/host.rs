@@ -18,7 +18,7 @@
 use std::ffi::{c_char, c_void};
 
 use veka_app::host::{Gpu, Host};
-use veka_foundation::{Cursor, Key, Modifiers, Point, ScrollPhase, Vector};
+use veka_foundation::{Cursor, Key, Modifiers, Point, RegionKind, ScrollPhase, Vector, WindowAction};
 use veka_ui::{Element, InputEvent, PointerButton, Size, View};
 
 use crate::keyboard::{
@@ -41,6 +41,8 @@ pub struct VekaHost {
     pub(crate) window_targets: Vec<(String, TargetKey, veka_app::host::Texture)>,
     /// What tells the host to open, move and close its floating windows.
     pub(crate) window_callback: Option<(crate::host_windows::VekaWindowFn, usize)>,
+    /// What runs the window commands of the views on the host's own window.
+    pub(crate) command_callback: Option<(VekaWindowCommandFn, usize)>,
 }
 
 pub(crate) type TargetKey = (u64, u32, u32, VekaTextureFormat);
@@ -253,6 +255,7 @@ fn new_host(gpu: *mut VekaGpu, view: impl Fn() -> Element + 'static) -> Result<*
         target: None,
         window_targets: Vec::new(),
         window_callback: None,
+        command_callback: None,
     })))
 }
 
@@ -307,7 +310,7 @@ pub unsafe extern "C" fn veka_host_resize(host: *mut VekaHost, width: f32, heigh
 /// Gives Veka an event. Returns what it took, as `VEKA_TAKEN_*` bits: do not act on it yourself.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_host_event(host: *mut VekaHost, event: *const VekaHostEvent) -> u32 {
-    guard(0, || {
+    let taken = guard(0, || {
         // SAFETY: contract of the API.
         let e = unsafe { event.as_ref() }.ok_or("NULL event")?;
         let h = host_ref(host)?;
@@ -316,7 +319,9 @@ pub unsafe extern "C" fn veka_host_event(host: *mut VekaHost, event: *const Veka
             return Ok(0);
         }
         Ok(input_event(e).map_or(0, |i| h.event(i).bits()))
-    })
+    });
+    dispatch_commands(host);
+    taken
 }
 
 /// A host event as an event of Veka (`None`: nothing for Veka, or a change of focus).
@@ -369,6 +374,104 @@ pub(crate) fn input_event(e: &VekaHostEvent) -> Option<InputEvent> {
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_host_wants(host: *mut VekaHost) -> u32 {
     guard(0, || Ok(host_ref(host)?.wants().bits()))
+}
+
+/// A command on the host's main window, asked by the views (the buttons of `veka_window_controls` or
+/// `veka_title_bar`). The host runs it on its own window.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VekaWindowCommand {
+    Minimize,
+    /// Maximizes, or restores when the window is maximized.
+    ToggleMaximize,
+    /// The close button: run the app's usual close flow (it may ask to save, or refuse).
+    Close,
+    ToggleFullscreen,
+    /// Brings the window to the front.
+    Activate,
+}
+
+/// Runs a window command on the host's main window. It may call the host functions.
+pub type VekaWindowCommandFn = Option<unsafe extern "C" fn(command: VekaWindowCommand, user: *mut c_void)>;
+
+/// Says how the host runs the window commands of the views on its main window (minimize, maximize,
+/// close…), for a host that lets Veka draw its title bar. Without it, those buttons do nothing. The
+/// callback is called after `veka_host_event` and after drawing; `user` is given back to it.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_host_set_window_command_callback(
+    host: *mut VekaHost,
+    callback: VekaWindowCommandFn,
+    user: *mut c_void,
+) -> i32 {
+    guard(-1, || {
+        // SAFETY: contract of the API.
+        let vh = unsafe { host.as_mut() }.ok_or("NULL host")?;
+        vh.command_callback = Some((callback, user as usize));
+        Ok(0)
+    })
+}
+
+/// Gives the host the window commands asked for, without any borrow of it held (the callback calls back).
+pub(crate) fn dispatch_commands(host: *mut VekaHost) {
+    // SAFETY: a host of the C (contract of the API), only borrowed here.
+    let Some(vh) = (unsafe { host.as_mut() }) else {
+        return;
+    };
+    // Taken even without a callback, so that they do not pile up.
+    let actions = vh.host.take_window_actions();
+    let Some((Some(callback), user)) = vh.command_callback else {
+        return;
+    };
+    for a in actions {
+        let command = match a {
+            WindowAction::Minimize => VekaWindowCommand::Minimize,
+            WindowAction::ToggleMaximize => VekaWindowCommand::ToggleMaximize,
+            WindowAction::Close => VekaWindowCommand::Close,
+            WindowAction::ToggleFullscreen => VekaWindowCommand::ToggleFullscreen,
+            WindowAction::Activate => VekaWindowCommand::Activate,
+        };
+        // SAFETY: function and `user` given by the C code.
+        unsafe { callback(command, user as *mut c_void) };
+    }
+}
+
+/// Tells the views whether the host's main window is maximized, so the zoom button shows the right icon
+/// and label. Call it when the window changes (and once at the start).
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_host_set_window_maximized(host: *mut VekaHost, maximized: bool) -> i32 {
+    guard(-1, || {
+        host_ref(host)?.set_window_maximized(maximized);
+        Ok(0)
+    })
+}
+
+/// What a point of the Veka area is for the host's window (`veka_host_window_region_at`).
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VekaWindowRegion {
+    /// Nothing for the window there.
+    None,
+    /// A title bar (`veka_title_bar`, `veka_window_drag_area`…): a press there moves the window, a double
+    /// click maximizes it.
+    Drag,
+    /// A window button.
+    Control,
+    /// A view inside a drag area that keeps the pointer (a field, a button).
+    Client,
+}
+
+/// What the point (`x`, `y`) of the Veka area is for the host's window, as of the last drawing. On a
+/// press over `Drag`, the host starts moving its window (and toggles maximize on a double click).
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_host_window_region_at(host: *mut VekaHost, x: f32, y: f32) -> VekaWindowRegion {
+    guard(VekaWindowRegion::None, || {
+        Ok(match host_ref(host)?.region_at(Point::new(x, y)) {
+            None => VekaWindowRegion::None,
+            Some(RegionKind::Drag) => VekaWindowRegion::Drag,
+            Some(RegionKind::Control(_)) => VekaWindowRegion::Control,
+            Some(RegionKind::Client) => VekaWindowRegion::Client,
+        })
+    })
 }
 
 /// The cursor the views under the pointer ask for.
@@ -494,6 +597,7 @@ pub unsafe extern "C" fn veka_host_render_rgba(
             return Ok(0);
         };
         crate::host_windows::dispatch(host);
+        dispatch_commands(host);
         // SAFETY: contract of the API: `pixels` holds `capacity` >= `need` bytes.
         unsafe {
             std::ptr::copy_nonoverlapping(frame.pixels.as_ptr(), pixels, frame.pixels.len());
@@ -776,6 +880,7 @@ pub unsafe extern "C" fn veka_host_render(
         let texture = texture.clone();
         let drew = vh.host.render(now, &texture, t.keep);
         crate::host_windows::dispatch(host);
+        dispatch_commands(host);
         Ok(i32::from(drew))
     })
 }

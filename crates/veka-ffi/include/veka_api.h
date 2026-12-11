@@ -408,6 +408,9 @@ typedef struct VekaApi {
     struct VekaElement *(*symbol_variant)(struct VekaElement *element, const char *variant);
     struct VekaElement *(*foreground_style)(struct VekaElement *element, struct VekaColor primary, struct VekaColor secondary, struct VekaColor tertiary);
     struct VekaElement *(*window_controls)(void);
+    int32_t (*host_set_window_command_callback)(struct VekaHost *host, VekaWindowCommandFn callback, void *user);
+    int32_t (*host_set_window_maximized)(struct VekaHost *host, bool maximized);
+    enum VekaWindowRegion (*host_window_region_at)(struct VekaHost *host, float x, float y);
 } VekaApi;
 
 /* Whether `api` (a const VekaApi *) has the function `f`: false with an older Veka. */

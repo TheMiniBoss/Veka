@@ -377,6 +377,33 @@ impl Host {
         t
     }
 
+    /// The window commands the views asked for since the last call (the buttons of `WindowControls` or
+    /// `TitleBar`), for the host to run on its own window: minimize, maximize, close…
+    pub fn take_window_actions(&mut self) -> Vec<veka_foundation::WindowAction> {
+        self.surface.take_window_actions()
+    }
+
+    /// Tells the views whether the host's window is maximized (the icon and label of the zoom button).
+    pub fn set_window_maximized(&mut self, maximized: bool) {
+        let info = self.surface.window_info();
+        if info.maximized != maximized {
+            self.surface
+                .set_window_info(veka_foundation::WindowInfo { maximized, ..info });
+        }
+    }
+
+    /// What the window region at `p` is for (the last region drawn over `p`): `Drag` moves the window and
+    /// a double click there maximizes it, `Control` is a window button, `Client` a view that keeps the
+    /// pointer. `None`: no region there.
+    pub fn region_at(&self, p: Point) -> Option<veka_foundation::RegionKind> {
+        self.surface
+            .regions()
+            .iter()
+            .rev()
+            .find(|r| r.rect.contains(p))
+            .map(|r| r.kind)
+    }
+
     /// The cursor the views under the pointer ask for (apply it when [`wants`](Self::wants) has the pointer).
     pub fn cursor(&self) -> Cursor {
         self.surface.cursor()
