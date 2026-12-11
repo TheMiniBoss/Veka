@@ -2368,6 +2368,16 @@ impl Cx {
                         ),
                     )
                 })?,
+                // As in SwiftUI, only a string written as it is reads as Markdown: a value (a variable,
+                // an interpolation) goes to `verbatim`.
+                None if entry.name == "Text" && !given.contains(&"content") && !is_plain_string(&a.value) => {
+                    given.push("content");
+                    entry
+                        .params
+                        .iter()
+                        .find(|p| p.name == "verbatim")
+                        .expect("Text has verbatim")
+                }
                 None => loop {
                     match positional.next() {
                         Some(p) if given.contains(&p.name) => continue,
@@ -3911,4 +3921,9 @@ mod path_tests {
         assert_eq!(run("fileExtension", &["a/.cache"]), "");
         assert!(builtin("fileName", &[]).is_err());
     }
+}
+
+/// A string literal without interpolation.
+fn is_plain_string(e: &Expr) -> bool {
+    matches!(&e.kind, ExprKind::Str(parts) if parts.iter().all(|p| matches!(p, StrPart::Text(_))))
 }

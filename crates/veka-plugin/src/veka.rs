@@ -1145,6 +1145,35 @@ pub struct VekaScrollGeometry {
 pub type VekaScrollGeometryFn = Option<
     unsafe extern "C" fn(cx: *mut VekaContext, geometry: *const VekaScrollGeometry, user: *mut c_void),
 >;
+#[doc = " The look of an underline or a strikethrough."]
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VekaLinePattern {
+    Solid,
+    Dot,
+    Dash,
+    DashDot,
+    DashDotDot,
+}
+#[doc = " Where a text too long for its lines loses its characters for \"…\"."]
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VekaTruncation {
+    Head,
+    Middle,
+    Tail,
+}
+#[doc = " How the lines of a text are aligned with each other."]
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VekaTextAlignment {
+    Leading,
+    Center,
+    Trailing,
+}
+#[doc = " Called with the URL (UTF-8, valid during the call) of a link clicked in a text."]
+pub type VekaOpenUrlFn =
+    Option<unsafe extern "C" fn(cx: *mut VekaContext, url: *const c_char, user: *mut c_void)>;
 #[doc = " Une couleur sRGB, composantes de 0 à 1."]
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -2897,4 +2926,52 @@ pub struct VekaApi {
     #[doc = " What the point (`x`, `y`) of the Veka area is for the host's window, as of the last drawing. On a"]
     #[doc = " press over `Drag`, the host starts moving its window (and toggles maximize on a double click)."]
     pub host_window_region_at: unsafe extern "C" fn(host: *mut VekaHost, x: f32, y: f32) -> VekaWindowRegion,
+    #[doc = " A text read as Markdown: `**bold**`, `*italic*`, `~~struck~~`, `` `code` ``, `[link](url)`."]
+    pub text_markdown: unsafe extern "C" fn(markdown: *const c_char) -> *mut VekaElement,
+    #[doc = " A view inside a text (a symbol), to join to other texts with `veka_text_concat`. `view` is consumed."]
+    pub text_view: unsafe extern "C" fn(view: *mut VekaElement) -> *mut VekaElement,
+    #[doc = " `a + b`: one text whose pieces keep their attributes (texts and text modifiers); other views are put"]
+    #[doc = " side by side. Both are consumed."]
+    pub text_concat: unsafe extern "C" fn(a: *mut VekaElement, b: *mut VekaElement) -> *mut VekaElement,
+    #[doc = " Bold text."]
+    pub bold: unsafe extern "C" fn(element: *mut VekaElement) -> *mut VekaElement,
+    #[doc = " Italic text (the family's italic, or slanted glyphs when it has none)."]
+    pub italic: unsafe extern "C" fn(element: *mut VekaElement) -> *mut VekaElement,
+    #[doc = " Text in the monospaced family."]
+    pub monospaced: unsafe extern "C" fn(element: *mut VekaElement) -> *mut VekaElement,
+    #[doc = " Underlined text; `color` may be `NULL` (the text's color)."]
+    pub underline: unsafe extern "C" fn(
+        element: *mut VekaElement,
+        pattern: VekaLinePattern,
+        color: *const VekaColor,
+    ) -> *mut VekaElement,
+    #[doc = " Struck-through text; `color` may be `NULL` (the text's color)."]
+    pub strikethrough: unsafe extern "C" fn(
+        element: *mut VekaElement,
+        pattern: VekaLinePattern,
+        color: *const VekaColor,
+    ) -> *mut VekaElement,
+    #[doc = " Extra space after each character, in points (also `kerning`)."]
+    pub tracking: unsafe extern "C" fn(element: *mut VekaElement, points: f32) -> *mut VekaElement,
+    #[doc = " Raises the text (lowers it when negative), in points."]
+    pub baseline_offset: unsafe extern "C" fn(element: *mut VekaElement, points: f32) -> *mut VekaElement,
+    #[doc = " At most `max_lines` lines (0: no limit), taking at least the height of `min_lines` lines."]
+    pub line_limit:
+        unsafe extern "C" fn(element: *mut VekaElement, max_lines: u32, min_lines: u32) -> *mut VekaElement,
+    #[doc = " Where a text too long for its lines loses its characters."]
+    pub truncation_mode:
+        unsafe extern "C" fn(element: *mut VekaElement, mode: VekaTruncation) -> *mut VekaElement,
+    #[doc = " How the lines of a text are aligned with each other."]
+    pub multiline_text_alignment:
+        unsafe extern "C" fn(element: *mut VekaElement, alignment: VekaTextAlignment) -> *mut VekaElement,
+    #[doc = " Extra space between the lines of a text, in points."]
+    pub line_spacing: unsafe extern "C" fn(element: *mut VekaElement, points: f32) -> *mut VekaElement,
+    #[doc = " The text may shrink down to `scale` (0 to 1) to fit before it is shortened."]
+    pub minimum_scale_factor: unsafe extern "C" fn(element: *mut VekaElement, scale: f32) -> *mut VekaElement,
+    #[doc = " What a click on a link of the texts of `element` does."]
+    pub on_open_url: unsafe extern "C" fn(
+        element: *mut VekaElement,
+        open: VekaOpenUrlFn,
+        user: *mut c_void,
+    ) -> *mut VekaElement,
 }

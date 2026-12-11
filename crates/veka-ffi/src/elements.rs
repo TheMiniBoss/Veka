@@ -83,7 +83,7 @@ pub unsafe extern "C" fn veka_text(content: *const c_char) -> *mut VekaElement {
         let content = unsafe { string(content, "veka_text") }?;
         build_boxed(
             "Text",
-            Params::new().with("content", Value::String(Rc::from(content))),
+            Params::new().with("verbatim", Value::String(Rc::from(content))),
             vec![],
         )
     })
