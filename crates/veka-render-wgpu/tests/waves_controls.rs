@@ -447,3 +447,73 @@ fn the_menu_button_is_the_surface_that_grows() {
         render(&gpu, &mut s, &format!("morph-frame-{f}"));
     }
 }
+
+/// A color picker's well: round in Abstract Waves (its corners are the background, not the color),
+/// with a ring while the pointer is over it.
+#[test]
+fn the_color_well_is_round_and_answers_the_pointer() {
+    let Some(gpu) = gpu() else { return };
+    let mut s = Surface::new(component(|| {
+        let color = State::new(Color::hex(0xff3276));
+        ColorPicker("Fill", color)
+            .into_element()
+            .padding(20)
+            .frame_width(220)
+            .background(Color::Black)
+            .preferred_color_scheme(Some(ColorScheme::Dark))
+    }));
+    s.resize(Size::new(W as f32, H as f32), 1.0);
+    s.frame();
+    let well = s.rects_of("ColorWell")[0];
+    let frame = FrameInfo {
+        width: W,
+        height: H,
+        scale: 1.0,
+    };
+    let pixel = |img: &[u8], x: f32, y: f32| {
+        let i = ((y as u32 * W + x as u32) * 4) as usize;
+        [img[i], img[i + 1], img[i + 2]]
+    };
+    let rest = render_to_rgba(&gpu, &s.frame().clone(), frame);
+    let center = pixel(&rest, well.center().x, well.center().y);
+    assert!(center[0] > 200 && center[1] < 120, "center {center:?}");
+    let corner = pixel(&rest, well.x() + 1.0, well.y() + 1.0);
+    assert!(corner.iter().all(|&c| c < 60), "corner {corner:?}");
+    if let Ok(dir) = std::env::var("VEKA_DUMP_DIR") {
+        std::fs::write(format!("{dir}/color-well.rgba"), &rest).unwrap();
+    }
+
+    // Over it: a ring around the well.
+    let strokes = |l: &DrawList| {
+        l.commands
+            .iter()
+            .filter(|c| matches!(c, DrawCommand::StrokeShape { .. }))
+            .count()
+    };
+    let before = strokes(&s.frame().clone());
+    s.handle(InputEvent::PointerMoved {
+        position: well.center(),
+    });
+    let over = s.frame().clone();
+    assert_eq!(strokes(&over), before + 1, "{over}");
+    if let Ok(dir) = std::env::var("VEKA_DUMP_DIR") {
+        std::fs::write(
+            format!("{dir}/color-well-hover.rgba"),
+            render_to_rgba(&gpu, &over, frame),
+        )
+        .unwrap();
+    }
+    // Pressed: dimmed.
+    s.handle(InputEvent::PointerDown {
+        position: well.center(),
+        button: PointerButton::Primary,
+    });
+    let pressed = s.frame().clone();
+    assert!(
+        pressed
+            .commands
+            .iter()
+            .any(|c| matches!(c, DrawCommand::PushLayer { opacity } if *opacity < 1.0)),
+        "{pressed}"
+    );
+}
