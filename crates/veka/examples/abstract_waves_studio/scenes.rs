@@ -152,17 +152,24 @@ fn layout(v: Values, ink: Color) -> Element {
         )
         .frame(56, 56)
         .mask(Circle());
+    // Two cards, the first one declared above the second (z 1): the opaque front card hides the
+    // middle of the one behind, whose label stays visible in its corner.
     let cards = ZStack![
+        Text("In front (z 1)")
+            .foreground(Color::White)
+            .frame(120, 70)
+            .background_shape(
+                Color::hex(0x5856D6),
+                Shape::RoundedRectangle(CornerRadii::all(12.0))
+            )
+            .offset(20.0, 12.0)
+            .z_index(1.0),
         Text("Behind")
             .foreground(ink)
+            .padding(8)
             .frame(120, 70)
-            .background_shape(ink.opacity(0.10), Shape::RoundedRectangle(CornerRadii::all(12.0)))
-            .offset(-20.0, -10.0),
-        Text("In front (z 1)")
-            .foreground(ink)
-            .frame(120, 70)
-            .background_shape(ink.opacity(0.22), Shape::RoundedRectangle(CornerRadii::all(12.0)))
-            .z_index(1.0),
+            .frame_alignment(Alignment2D::TOP_LEADING)
+            .background_shape(ink.opacity(0.18), Shape::RoundedRectangle(CornerRadii::all(12.0))),
     ];
     card(
         VStack![alignment: Alignment::Leading, spacing: 14;
@@ -179,7 +186,7 @@ fn layout(v: Values, ink: Color) -> Element {
             .frame_width(320),
             HStack![spacing: 24;
                 cards,
-                Circle().fill(ink.opacity(0.4)).frame(14, 14).position(40.0, 20.0).frame(80, 40)
+                Circle().fill(ink.opacity(0.4)).frame(14, 14).position(14.0, 20.0).frame(80, 40)
                     .background_view(RoundedRectangle(8).stroke(ink.opacity(0.3), 1)),
             ],
             Toggle("Notifications", v.on)
