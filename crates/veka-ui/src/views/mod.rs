@@ -24,6 +24,7 @@ pub(crate) mod menu;
 mod modifiers;
 pub(crate) mod morph;
 mod outline;
+mod overflow;
 mod present;
 mod recorder;
 mod scroll;
@@ -89,6 +90,11 @@ pub use modifiers::{
     Background, DISABLED_OPACITY, DisabledPrim, EnvModifier, Length, PreferredColorScheme, TapGesture,
 };
 pub use outline::{DisclosureGroup, DisclosureGroupView, OutlineGroup, OutlineGroupView};
+pub use overflow::{
+    OVERFLOW_TITLE, OverflowMenuPrim, OverflowMenuState, OverflowPriority, OverflowPriorityPrim,
+    OverflowStack, OverflowStackPrim, OverflowStackState, ViewThatFits, ViewThatFitsPrim, ViewThatFitsState,
+    overflow_stack,
+};
 pub use present::{
     DismissPresentation, InteractiveDismissDisabled, LayerState, PresentPrim, Presentation, PresentationLayer,
 };

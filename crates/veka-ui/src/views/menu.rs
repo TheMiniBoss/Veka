@@ -117,6 +117,10 @@ fn menu_rows(items: Vec<Element>) -> (Element, Actions) {
                 disabled |= d.disabled;
             } else if let Some(h) = item.primitive::<crate::views::HelpPrim>() {
                 help.get_or_insert_with(|| h.clone());
+            } else if item.primitive::<crate::views::OverflowPriorityPrim>().is_some()
+                || item.primitive::<crate::views::EnvModifier>().is_some()
+            {
+                // Read by an `OverflowStack`, or the look of a control in a row: not of a line.
             } else {
                 break;
             }
@@ -448,7 +452,11 @@ impl Primitive for MenuButtonPrim {
 /// sous-menu de ses choix, une `Section` un groupe avec son titre.
 #[allow(non_snake_case)]
 pub fn Menu(title: impl Into<String>, items: Vec<Element>) -> Element {
-    let title = title.into();
+    menu_button(title.into(), items, true)
+}
+
+/// A `Menu`, with or without the chevron after its title.
+pub(crate) fn menu_button(title: String, items: Vec<Element>, indicator: bool) -> Element {
     let kept = MenuButtonPrim {
         title: title.clone(),
         items: items.clone(),
@@ -466,6 +474,7 @@ pub fn Menu(title: impl Into<String>, items: Vec<Element>) -> Element {
         PickerPrim {
             index,
             style: PickerStyle::Menu,
+            indicator,
         },
         vec![
             crate::views::Text(""),
@@ -763,10 +772,12 @@ impl Element {
     }
 
     /// Une barre d'outils au-dessus de la vue, comme `.toolbar` de SwiftUI : les `items` sont rangés de
-    /// gauche à droite, un `Spacer()` pousse les suivants à droite.
+    /// gauche à droite, un `Spacer()` pousse les suivants à droite. Ceux qui ne tiennent pas passent dans
+    /// un menu « … » au bout de la barre (voir [`OverflowStack`](crate::views::OverflowStack)).
     pub fn toolbar(self, items: Vec<Element>) -> Element {
         let all = Flex::new().max(f32::INFINITY);
-        let bar = stack(Axis::Horizontal, Some(8.0), items)
+        // The items that do not fit go into a « … » menu at the end of the bar.
+        let bar = crate::views::OverflowStack(Some(8.0), items)
             .padding_hv(12, 6)
             .frame_flex(all, Flex::new());
         stack(

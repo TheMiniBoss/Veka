@@ -1479,3 +1479,23 @@ fn inspecteur_meme_dessin_que_rust() {
     }
     same(&vk, &rs);
 }
+
+#[test]
+fn the_overflow_example_folds_its_toolbar() {
+    let src = include_str!("../examples/vk/overflow.vk");
+    let mut s = Surface::new(program(src).view("Overflow"));
+    s.resize(Size::new(900.0, 420.0), 1.0);
+    s.frame();
+    let more = |s: &Surface| {
+        s.rects_of("OverflowMenu")
+            .iter()
+            .filter(|r| r.width() > 0.0)
+            .count()
+    };
+    let wide = more(&s);
+    s.resize(Size::new(360.0, 420.0), 1.0);
+    s.frame();
+    assert!(more(&s) > wide, "narrow, more « … » menus: {wide} → {}", more(&s));
+    let t = s.texts();
+    assert!(t.contains(&"No action".to_string()), "{t:?}");
+}

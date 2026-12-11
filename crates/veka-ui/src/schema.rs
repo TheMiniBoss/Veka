@@ -676,6 +676,31 @@ const WEIGHTS: &[&str] = &[
     "black",
 ];
 
+/// Axes given as `.horizontal`, `.vertical` or `[.horizontal, .vertical]`; `default` when absent.
+fn axes_param(p: &Params, name: &str, default: views::ScrollAxes) -> views::ScrollAxes {
+    let joined: Option<Rc<str>> = match p.get(name) {
+        Some(Value::Array(a)) => Some(Rc::from(
+            a.iter()
+                .filter_map(|v| match v {
+                    Value::String(s) | Value::Enum(s) => Some(s.to_string()),
+                    _ => Option::None,
+                })
+                .collect::<Vec<_>>()
+                .join(" "),
+        )),
+        Some(Value::String(s) | Value::Enum(s)) => Some(s.clone()),
+        _ => Option::None,
+    };
+    match joined.as_ref() {
+        Some(s) if s.contains("all") || s.contains("both") => views::ScrollAxes::BOTH,
+        Some(s) => views::ScrollAxes {
+            horizontal: s.contains("horizontal"),
+            vertical: s.contains("vertical") || !s.contains("horizontal"),
+        },
+        _ => default,
+    }
+}
+
 fn alignment(params: &Params) -> Alignment {
     match params.enumeration("alignment") {
         Some("leading") => Alignment::Leading,
@@ -908,6 +933,29 @@ fn builtin_entries() -> Vec<Entry> {
             children: Many,
             doc: "pile horizontale paresseuse",
             build: |p, c| lazy(Axis::Horizontal, p, c),
+        },
+        Entry {
+            name: "ViewThatFits",
+            kind: Primitive,
+            params: const {
+                &[p(
+                    "in",
+                    ValueType::Any,
+                    false,
+                    "les axes où la vue doit tenir : `.horizontal`, `.vertical` ou les deux (par défaut)",
+                )]
+            },
+            children: Many,
+            doc: "montre la première de ses vues qui tient dans la place à sa taille idéale, sinon la dernière ; la plus grande en premier (`ViewThatFits(in: .horizontal) { HStack { … } Menu(\"Actions\") { … } }`)",
+            build: |p, c| views::ViewThatFits(axes_param(p, "in", views::ScrollAxes::BOTH), c),
+        },
+        Entry {
+            name: "OverflowStack",
+            kind: Primitive,
+            params: STACK_PARAMS,
+            children: Many,
+            doc: "pile horizontale qui range dans un menu « … » à son bout les éléments qui ne tiennent pas : un `Button` devient une ligne, un `Toggle` une ligne cochée, un `Picker` ou un `Menu` un sous-menu ; les autres vues restent dans la rangée",
+            build: |p, c| views::overflow_stack(p.number("spacing"), alignment(p), c),
         },
         Entry {
             name: "LazyVGrid",
@@ -1250,7 +1298,7 @@ fn builtin_entries() -> Vec<Entry> {
             name: "toolbar",
             kind: Modifier,
             children: Many,
-            doc: "une barre d'outils au-dessus de la vue ; un `Spacer()` pousse les éléments suivants à droite (`.toolbar { Button(\"Ouvrir\") { … } Spacer() … }`)",
+            doc: "une barre d'outils au-dessus de la vue ; un `Spacer()` pousse les éléments suivants à droite, et ceux qui ne tiennent pas passent dans un menu « … » (`.toolbar { Button(\"Ouvrir\") { … } Spacer() … }`)",
             params: NO_PARAMS,
             build: |_, c| {
                 let (view, items) = split_first(c);
@@ -1706,26 +1754,7 @@ fn builtin_entries() -> Vec<Entry> {
                 ]
             },
             build: |p, c| {
-                let joined: Option<Rc<str>> = match p.get("axes") {
-                    Some(Value::Array(a)) => Some(Rc::from(
-                        a.iter()
-                            .filter_map(|v| match v {
-                                Value::String(s) | Value::Enum(s) => Some(s.to_string()),
-                                _ => Option::None,
-                            })
-                            .collect::<Vec<_>>()
-                            .join(" "),
-                    )),
-                    Some(Value::String(s) | Value::Enum(s)) => Some(s.clone()),
-                    _ => Option::None,
-                };
-                let axes = match joined.as_ref() {
-                    Some(s) => views::ScrollAxes {
-                        horizontal: s.contains("horizontal"),
-                        vertical: s.contains("vertical") || !s.contains("horizontal"),
-                    },
-                    _ => views::ScrollAxes::VERTICAL,
-                };
+                let axes = axes_param(p, "axes", views::ScrollAxes::VERTICAL);
                 // Plusieurs enfants : une pile dans le sens du défilement, comme SwiftUI.
                 let content = if c.len() == 1 {
                     one(c)
@@ -2494,6 +2523,22 @@ fn builtin_entries() -> Vec<Entry> {
             doc: "une ligne sur deux des listes du sous-arbre est teintée",
             params: const { &[p("on", ValueType::Bool, false, "vrai par défaut")] },
             build: |p, c| one(c).alternating_row_backgrounds(p.bool("on").unwrap_or(true)),
+        },
+        Entry {
+            name: "overflowPriority",
+            kind: Modifier,
+            children: One,
+            doc: "dans un `OverflowStack` ou un `.toolbar` : la priorité la plus basse part la première dans le menu « … » (0 par défaut) ; `.never` la garde toujours dans la rangée",
+            params: const { &[p("priority", ValueType::Any, true, "un nombre, ou `.never`")] },
+            build: |p, c| {
+                let priority = match p.get("priority") {
+                    Some(Value::String(s) | Value::Enum(s)) if s.trim_start_matches('.') == "never" => {
+                        views::OverflowPriority::Never
+                    }
+                    _ => views::OverflowPriority::Value(p.number("priority").unwrap_or(0.0)),
+                };
+                one(c).overflow_priority(priority)
+            },
         },
         Entry {
             name: "disabled",

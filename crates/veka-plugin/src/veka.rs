@@ -971,6 +971,8 @@ pub struct VekaAbstractWaves {
     #[doc = " The finer constants."]
     pub tuning: VekaWavesTuning,
 }
+#[doc = " An `veka_overflow_priority` that keeps the item in the row, whatever the room."]
+pub const VEKA_OVERFLOW_NEVER: f32 = 1.0e30;
 #[doc = " Fonction appelée quand le curseur d'un `TextEditor` bouge : `line` et `column` (à partir de 1), `offset`"]
 #[doc = " (octets), et le rectangle du curseur dans la fenêtre."]
 pub type VekaCursorFn = Option<
@@ -2340,7 +2342,8 @@ pub struct VekaApi {
         count: usize,
     ) -> *mut VekaElement,
     #[doc = " Ajoute une barre d'outils au-dessus de `element` (consommé). Les `count` éléments sont rangés de gauche"]
-    #[doc = " à droite ; un `veka_spacer` pousse les suivants à droite. Consommés eux aussi."]
+    #[doc = " à droite ; un `veka_spacer` pousse les suivants à droite. Consommés eux aussi. Those that do not fit go"]
+    #[doc = " into a « … » menu at the end of the bar (see `veka_overflow_stack`)."]
     pub toolbar: unsafe extern "C" fn(
         element: *mut VekaElement,
         items: *const *mut VekaElement,
@@ -2777,4 +2780,16 @@ pub struct VekaApi {
         callback: VekaCursorAtFn,
         user: *mut c_void,
     ) -> *mut VekaElement,
+    #[doc = " A row that moves the items that do not fit into a « … » menu at its end. A `veka_button` becomes a line"]
+    #[doc = " of the menu, a `veka_toggle` a checked line, a `veka_picker` or a `veka_menu` a submenu, a `veka_divider`"]
+    #[doc = " a separator; the other views stay in the row. The `count` items are consumed."]
+    pub overflow_stack:
+        unsafe extern "C" fn(spacing: f32, items: *const *mut VekaElement, count: usize) -> *mut VekaElement,
+    #[doc = " How long `element` (consumed) stays in the row of a `veka_overflow_stack` or a `veka_toolbar`: the lowest"]
+    #[doc = " priority goes into the « … » menu first (0 by default). `VEKA_OVERFLOW_NEVER` keeps it in the row."]
+    pub overflow_priority: unsafe extern "C" fn(element: *mut VekaElement, priority: f32) -> *mut VekaElement,
+    #[doc = " The first of the `count` variants (consumed) that fits the room at its ideal size on `axes`"]
+    #[doc = " (`VEKA_SCROLL_HORIZONTAL`, `VEKA_SCROLL_VERTICAL` or both), otherwise the last one. The largest first."]
+    pub view_that_fits:
+        unsafe extern "C" fn(axes: u32, variants: *const *mut VekaElement, count: usize) -> *mut VekaElement,
 }
