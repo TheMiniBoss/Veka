@@ -70,7 +70,7 @@ fn menu_s_ouvre_et_lance_l_action_choisie() {
     let items = s.rects_of("MenuItem");
     assert_eq!(items.len(), 2);
     assert!(
-        !s.texts().contains(&"✓".to_string()),
+        s.rects_of("Checkmark").is_empty() && s.rects_of("CheckmarkOff").is_empty(),
         "pas de coche dans un menu d'actions"
     );
     click(&mut s, items[1].center());

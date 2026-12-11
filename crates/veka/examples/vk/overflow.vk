@@ -1,0 +1,64 @@
+// When room runs out: `cargo run --example vk -- overflow`. Make the window narrower: the buttons of the
+// toolbar that no longer fit go into the « … » menu at its end, the lowest priority first. `ViewThatFits`
+// shows the first of its variants that fits.
+
+view Overflow {
+    @State var last = "No action"
+    @State var grid = true
+    @State var zoom = 1
+    @State var classic = false
+
+    VStack(alignment: .leading, spacing: 16) {
+        Text("Resize the window")
+            .font(.title2)
+        OverflowStack(spacing: 6) {
+            Button("Bold") { last = "Bold" }
+            Button("Italic") { last = "Italic" }
+            Button("Underline") { last = "Underline" }
+            Button("Strikethrough") { last = "Strikethrough" }
+                .overflowPriority(-1)
+            Divider()
+            Button("Align left") { last = "Align left" }
+            Button("Center") { last = "Center" }
+            Button("Align right") { last = "Align right" }
+        }
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) {
+                Button("Previous page") { last = "Previous page" }
+                Button("Next page") { last = "Next page" }
+            }
+            Menu("Pages") {
+                Button("Previous page") { last = "Previous page" }
+                Button("Next page") { last = "Next page" }
+            }
+        }
+        Toggle("Classic look", isOn: $classic)
+        Spacer()
+        Text(last)
+            .font(.footnote)
+    }
+    .padding(16)
+    .toolbar {
+        Button("New") { last = "New" }
+            .overflowPriority(.never)
+        Button("Open…") { last = "Open" }
+        Button("Save") { last = "Save" }
+        Divider()
+        Button("Undo") { last = "Undo" }
+        Button("Redo") { last = "Redo" }
+        Toggle("Grid", isOn: $grid)
+        Picker("Zoom", selection: $zoom) {
+            Text("50 %").tag(0)
+            Text("100 %").tag(1)
+            Text("200 %").tag(2)
+        }
+        .pickerStyle(.menu)
+        Spacer()
+        Menu("Share") {
+            Button("Copy link") { last = "Copy link" }
+            Button("Export PDF") { last = "Export PDF" }
+        }
+        Button("Help") { last = "Help" }
+    }
+    .controlStyle(classic ? .classic : .abstractWaves)
+}

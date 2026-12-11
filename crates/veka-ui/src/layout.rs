@@ -95,7 +95,7 @@ impl Stack {
     /// Répartit la place sur l'axe principal, comme SwiftUI : les enfants les moins flexibles
     /// d'abord, chacun recevant une part égale de ce qui reste.
     /// Mesure un enfant ; un `Divider` fait 1 point sur l'axe de la pile et toute la place sur l'autre.
-    fn measure(&self, cx: &mut LayoutCx<'_>, c: NodeId, p: Proposal) -> Size {
+    pub(crate) fn measure(&self, cx: &mut LayoutCx<'_>, c: NodeId, p: Proposal) -> Size {
         if cx.child_name(c) == "Divider" {
             let cross = proposal_cross(self.axis, p)
                 .filter(|v| v.is_finite())
@@ -105,7 +105,12 @@ impl Stack {
         cx.measure(c, p)
     }
 
-    fn distribute(&self, cx: &mut LayoutCx<'_>, children: &[NodeId], p: Proposal) -> Vec<(NodeId, Size)> {
+    pub(crate) fn distribute(
+        &self,
+        cx: &mut LayoutCx<'_>,
+        children: &[NodeId],
+        p: Proposal,
+    ) -> Vec<(NodeId, Size)> {
         let axis = self.axis;
         let cross = proposal_cross(axis, p);
         let n = children.len();
@@ -216,18 +221,7 @@ impl Primitive for Stack {
             }
             return s;
         }
-        let sizes = self.distribute(cx, &children, p);
-        let main: f32 = sizes.iter().map(|(_, s)| main_of(self.axis, *s)).sum::<f32>()
-            + self.spacing * sizes.len().saturating_sub(1) as f32;
-        let cross = sizes
-            .iter()
-            .map(|(_, s)| cross_of(self.axis, *s))
-            .fold(0.0, f32::max);
-        if self.axis == Axis::Horizontal {
-            Size::new(main, cross)
-        } else {
-            Size::new(cross, main)
-        }
+        self.size_of(cx, &children, p)
     }
 
     fn place(&self, cx: &mut LayoutCx<'_>, rect: Rect) {
@@ -241,7 +235,26 @@ impl Primitive for Stack {
             }
             return;
         }
-        let sizes = self.distribute(cx, &children, Proposal::exact(rect.size));
+        self.place_children(cx, &children, rect);
+    }
+}
+
+impl Stack {
+    /// The size of `children` (some of the node's children) one after the other on the stack's axis.
+    pub(crate) fn size_of(&self, cx: &mut LayoutCx<'_>, children: &[NodeId], p: Proposal) -> Size {
+        let sizes = self.distribute(cx, children, p);
+        let main: f32 = sizes.iter().map(|(_, s)| main_of(self.axis, *s)).sum::<f32>()
+            + self.spacing * sizes.len().saturating_sub(1) as f32;
+        let cross = sizes
+            .iter()
+            .map(|(_, s)| cross_of(self.axis, *s))
+            .fold(0.0, f32::max);
+        make_size(self.axis, main, cross)
+    }
+
+    /// Places `children` (some of the node's children) one after the other in `rect`.
+    pub(crate) fn place_children(&self, cx: &mut LayoutCx<'_>, children: &[NodeId], rect: Rect) {
+        let sizes = self.distribute(cx, children, Proposal::exact(rect.size));
         let mut pos = if self.axis == Axis::Horizontal {
             rect.x()
         } else {

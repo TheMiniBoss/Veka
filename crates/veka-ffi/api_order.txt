@@ -377,6 +377,9 @@ veka_plugin_call_text
 veka_drag_gesture_buttons
 veka_toggle_mixed
 veka_cursor_at
+veka_overflow_stack
+veka_overflow_priority
+veka_view_that_fits
 veka_image_system
 veka_label
 veka_variable_value

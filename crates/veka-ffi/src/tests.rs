@@ -3734,3 +3734,50 @@ mod glisser_boutons_en_c {
         }
     }
 }
+
+mod overflow_en_c {
+    use super::*;
+    use crate::menus::{
+        VEKA_OVERFLOW_NEVER, veka_overflow_priority, veka_overflow_stack, veka_view_that_fits,
+    };
+    use crate::scroll::VEKA_SCROLL_HORIZONTAL;
+
+    unsafe extern "C" fn rien(_cx: *mut VekaContext, _user: *mut c_void) {}
+
+    unsafe extern "C" fn body(_cx: *mut VekaContext, _user: *mut c_void) -> *mut VekaElement {
+        unsafe {
+            let names = [c"Cut", c"Copy", c"Paste", c"Delete", c"Rename"];
+            let mut items: Vec<*mut VekaElement> = names
+                .iter()
+                .map(|n| veka_button(n.as_ptr(), Some(rien), std::ptr::null_mut()))
+                .collect();
+            items[0] = veka_overflow_priority(items[0], VEKA_OVERFLOW_NEVER);
+            let row = veka_overflow_stack(6.0, items.as_ptr(), items.len());
+            let variants = [
+                veka_text(c"A long label for the wide variant".as_ptr()),
+                veka_text(c"Short".as_ptr()),
+            ];
+            let fits = veka_view_that_fits(VEKA_SCROLL_HORIZONTAL, variants.as_ptr(), variants.len());
+            let all = [row, fits];
+            veka_vstack(8.0, all.as_ptr(), all.len())
+        }
+    }
+
+    #[test]
+    fn overflow_en_c() {
+        let mut s = Surface::new(component(app::window_view(
+            None,
+            Some(body),
+            std::ptr::null_mut(),
+        )));
+        s.resize(Size::new(150.0, 200.0), 1.0);
+        s.frame();
+        let b = s.rects_of("Button");
+        assert!(b[0].width() > 0.0, "Cut never folds: {b:?}");
+        assert_eq!(b[4].width(), 0.0, "Rename folds: {b:?}");
+        assert!(s.rects_of("Picker").iter().any(|r| r.width() > 0.0), "« … »");
+        let texts = s.texts();
+        let i = texts.iter().position(|t| t == "Short").unwrap();
+        assert!(s.rects_of("Text")[i].width() > 0.0, "the short variant");
+    }
+}

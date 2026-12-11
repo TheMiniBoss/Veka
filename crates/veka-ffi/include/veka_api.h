@@ -398,6 +398,9 @@ typedef struct VekaApi {
     struct VekaElement *(*drag_gesture_buttons)(struct VekaElement *element, float minimum_distance, uint32_t buttons, VekaDragFn changed, VekaDragFn ended, enum VekaGesturePriority priority, void *user);
     struct VekaElement *(*toggle_mixed)(struct VekaElement *element, bool mixed);
     struct VekaElement *(*cursor_at)(struct VekaElement *element, VekaCursorAtFn callback, void *user);
+    struct VekaElement *(*overflow_stack)(float spacing, struct VekaElement *const *items, size_t count);
+    struct VekaElement *(*overflow_priority)(struct VekaElement *element, float priority);
+    struct VekaElement *(*view_that_fits)(uint32_t axes, struct VekaElement *const *variants, size_t count);
     struct VekaElement *(*image_system)(const char *name);
     struct VekaElement *(*label)(const char *title, const char *system_image);
     struct VekaElement *(*variable_value)(struct VekaElement *element, float value);

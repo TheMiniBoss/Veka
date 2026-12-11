@@ -36,6 +36,26 @@ Le plus récent en premier.
   value) and `cargo run --example vk -- symboles`.
 - Tests: every built-in path reads, every SF name and annotation points to a symbol, names and variants,
   sizes, weights, rendering modes, cut-outs and variable values, in Rust, `.vk` and C, and drawn on the GPU.
+
+## 0.29.0: Fold what does not fit into a « … » menu, and `ViewThatFits`
+- **`OverflowStack`** (Rust, `.vk` and C `veka_overflow_stack`): a row that moves the items that no longer
+  fit into a « … » menu at its end, live as the window is resized, like the toolbar of a macOS window. A
+  `Button` becomes a line of the menu (with its shortcut), a `Toggle` a checked line, a `Picker` or a
+  `Menu` a submenu, a `Divider` a separator (a divider left alone in the row goes too). The other views (a
+  text, a field, a slider) stay in the row.
+- **`.overflow_priority(n)`** (`.overflowPriority(n)`, C `veka_overflow_priority`): the lowest priority
+  goes first (0 by default); `OverflowPriority::Never` (`.never`, `VEKA_OVERFLOW_NEVER`) keeps an item in
+  the row. At the same priority, the items before a `Spacer` go before those after it, from the end.
+- **`.toolbar` folds its items** into that menu when the window is too narrow.
+- The « … » button has the look of the controls: in Abstract Waves it grows into its menu with the usual
+  morph (submenus included), in Classic it is the classic menu button. It has no chevron.
+- **`ViewThatFits`** (Rust, `.vk` `ViewThatFits(in: .horizontal) { … }`, C `veka_view_that_fits`), as in
+  SwiftUI: shows the first of its variants whose ideal size fits the room on the axes given, otherwise the
+  last one. Every variant keeps its state.
+- New `.vk` example: `cargo run --example vk -- overflow`.
+- Fix: the check of a menu line (a `Toggle`, the choice of a `Picker`) was invisible, because Veka's
+  fonts have no `✓`. It is now drawn.
+
 ## 0.28.0: Veka's tuned control look, and a studio inspector that explains itself
 - **Veka's look of the Abstract Waves controls is the one tuned in the studio**: clear buttons with strong
   highlights, a flatter toggle, a slider knob without a lens, clear menus, popovers, sheets and tooltips

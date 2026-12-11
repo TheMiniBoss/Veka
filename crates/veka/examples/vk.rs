@@ -26,6 +26,7 @@ fn main() {
         "feuilles" => ("Feuilles", Size::new(640.0, 420.0)),
         "images" => ("Images", Size::new(760.0, 360.0)),
         "menus" => ("Menus", Size::new(560.0, 360.0)),
+        "overflow" => ("Overflow", Size::new(900.0, 420.0)),
         "fichiers" => ("Fichiers", Size::new(640.0, 560.0)),
         "abstract_waves" => ("AbstractWaves", Size::new(760.0, 565.0)),
         "canvas" => ("Courbe", Size::new(520.0, 520.0)),
@@ -34,7 +35,7 @@ fn main() {
         "symboles" => ("Symboles", Size::new(700.0, 660.0)),
         _ => {
             eprintln!(
-                "Veka : exemple inconnu `{nom}` (compteur, colora, anima, feux, verre, fusion, clavier, formulaire, liste, milliers, contacts, controles, atelier, fenetres, panneaux, menus, feuilles, images, abstract_waves, canvas, editeur_courbes, inspecteur, symboles)"
+                "Veka : exemple inconnu `{nom}` (compteur, colora, anima, feux, verre, fusion, clavier, formulaire, liste, milliers, contacts, controles, atelier, fenetres, panneaux, menus, overflow, feuilles, images, abstract_waves, canvas, editeur_courbes, inspecteur, symboles)"
             );
             std::process::exit(2);
         }
