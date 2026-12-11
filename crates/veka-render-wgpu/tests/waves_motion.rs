@@ -1,0 +1,232 @@
+//! The motion of Abstract Waves controls, modeled on Liquid Glass: a slider's knob stretches with its
+//! speed and wobbles when it stops; a picker's selection lifts into a lens, travels stretched and lands.
+//!
+//! `VEKA_DUMP_DIR=dir` writes every frame (`dir/<name>-NNN.rgba`, 840 × 360, scale 2) to make a film.
+//!
+//! Without a GPU the films are not rendered; the shapes are still checked.
+
+use veka::foundation::Instant;
+use veka::prelude::*;
+use veka::ui::{InputEvent, PointerButton};
+use veka_graphics::{BackdropEffect, DrawCommand, DrawList};
+use veka_render_wgpu::{FrameInfo, Gpu, render_to_rgba};
+
+const W: f32 = 420.0;
+const H: f32 = 180.0;
+const SCALE: f32 = 2.0;
+const FRAME: u64 = 16_666_667;
+
+fn scene() -> impl View {
+    let value = State::new(0.12f64);
+    let tab = State::new(0i64);
+    ZStack![
+        HStack![spacing: 0;
+            Rectangle().fill(Color::hex(0xff3276)).frame_width(70),
+            Rectangle().fill(Color::hex(0x12b4ff)).frame_width(70),
+            Rectangle().fill(Color::hex(0x00f0d0)).frame_width(70),
+            Rectangle().fill(Color::hex(0xffc400)).frame_width(70),
+            Spacer(),
+        ],
+        VStack![spacing: 36;
+            Slider(value, 0.0..=1.0).frame_width(340),
+            Picker("", tab, [(0, "Photos"), (1, "Albums"), (2, "Search")]).frame_width(300),
+        ]
+        .padding(24),
+    ]
+}
+
+struct Film {
+    s: Surface,
+    gpu: Option<Gpu>,
+    name: &'static str,
+    frame: u64,
+    dump: Option<String>,
+}
+
+impl Film {
+    fn new(name: &'static str, scheme: ColorScheme) -> Film {
+        let mut s = Surface::new(component(scene));
+        s.set_system_appearance(scheme, None);
+        s.set_control_style(ControlStyle::AbstractWaves);
+        s.resize(Size::new(W, H), SCALE);
+        s.frame_at(Instant::from_nanos(0));
+        let dump = std::env::var("VEKA_DUMP_DIR").ok();
+        let gpu = dump.as_ref().and_then(|_| Gpu::headless().ok());
+        Film {
+            s,
+            gpu,
+            name,
+            frame: 0,
+            dump,
+        }
+    }
+
+    /// One frame: `event` first, if any.
+    fn step(&mut self, event: Option<InputEvent>) -> Vec<veka::foundation::Rect> {
+        if let Some(e) = event {
+            self.s.handle(e);
+        }
+        self.frame += 1;
+        let list = self.s.frame_at(Instant::from_nanos(self.frame * FRAME)).clone();
+        if let (Some(gpu), Some(dir)) = (&self.gpu, &self.dump) {
+            let img = render_to_rgba(
+                gpu,
+                &list,
+                FrameInfo {
+                    width: (W * SCALE) as u32,
+                    height: (H * SCALE) as u32,
+                    scale: SCALE,
+                },
+            );
+            std::fs::write(format!("{dir}/{}-{:03}.rgba", self.name, self.frame), &img).expect("write");
+        }
+        matter_rects(&list)
+    }
+
+    fn idle(&mut self, frames: usize) -> Vec<veka::foundation::Rect> {
+        let mut last = vec![];
+        for _ in 0..frames {
+            last = self.step(None);
+        }
+        last
+    }
+
+    fn moved(&mut self, p: Point) -> Vec<veka::foundation::Rect> {
+        self.step(Some(InputEvent::PointerMoved { position: p }))
+    }
+
+    fn down(&mut self, p: Point) -> Vec<veka::foundation::Rect> {
+        self.s.handle(InputEvent::PointerMoved { position: p });
+        self.step(Some(InputEvent::PointerDown {
+            position: p,
+            button: PointerButton::Primary,
+        }))
+    }
+
+    fn up(&mut self, p: Point) -> Vec<veka::foundation::Rect> {
+        self.step(Some(InputEvent::PointerUp {
+            position: p,
+            button: PointerButton::Primary,
+        }))
+    }
+}
+
+/// The rectangles of the Abstract Waves surfaces of a frame.
+fn matter_rects(list: &DrawList) -> Vec<veka::foundation::Rect> {
+    list.commands
+        .iter()
+        .filter_map(|c| match c {
+            DrawCommand::Backdrop {
+                effect: BackdropEffect::Material(_),
+                rect,
+                ..
+            } => Some(*rect),
+            _ => None,
+        })
+        .collect()
+}
+
+/// The widest matter near the height `y` (the knob or the selection).
+fn lens_near(rects: &[veka::foundation::Rect], y: f32) -> Option<veka::foundation::Rect> {
+    rects
+        .iter()
+        .copied()
+        .filter(|r| (r.center().y - y).abs() < 14.0)
+        .max_by(|a, b| a.width().total_cmp(&b.width()))
+}
+
+#[test]
+fn a_dragged_knob_stretches_with_its_speed_then_squashes_and_settles() {
+    let mut f = Film::new("slider", ColorScheme::Light);
+    let slider = f.s.rects_of("Slider")[0];
+    let y = slider.center().y;
+    let x0 = slider.x() + 10.0 + (slider.width() - 20.0) * 0.12;
+    f.idle(6);
+    f.down(Point::new(x0, y));
+    // Held still: a round lens.
+    let held = lens_near(&f.idle(24), y).expect("a lens");
+    let ratio = held.width() / held.height();
+    // Fast to the right (about 900 pt/s).
+    let mut fast = held;
+    for i in 1..=14 {
+        let r = f.moved(Point::new(x0 + i as f32 * 13.0, y));
+        if let Some(r) = lens_near(&r, y)
+            && r.width() / r.height() > fast.width() / fast.height()
+        {
+            fast = r;
+        }
+    }
+    assert!(
+        fast.width() / fast.height() > ratio * 1.25,
+        "stretched along the track: {fast:?} vs {held:?}"
+    );
+    // Stopped: it overshoots into a squash (narrower than at rest), then wobbles back.
+    let x1 = x0 + 14.0 * 13.0;
+    let mut squash = f32::MAX;
+    for _ in 0..40 {
+        if let Some(r) = lens_near(&f.moved(Point::new(x1, y)), y) {
+            squash = squash.min(r.width() / r.height());
+        }
+    }
+    assert!(
+        squash < ratio * 0.97,
+        "squashed after the stop: {squash} vs {ratio}"
+    );
+    // Slowly back to the left, then fast, then let go.
+    for i in 1..=20 {
+        f.moved(Point::new(x1 - i as f32 * 3.0, y));
+    }
+    for i in 1..=10 {
+        f.moved(Point::new(x1 - 60.0 - i as f32 * 11.0, y));
+    }
+    f.idle(10);
+    f.up(Point::new(x1 - 170.0, y));
+    let rest = f.idle(60);
+    assert!(lens_near(&rest, y).is_none(), "released, a flat knob again");
+}
+
+#[test]
+fn a_chosen_segment_draws_the_selection_as_a_lens_that_travels_and_lands() {
+    let mut f = Film::new("tabs", ColorScheme::Light);
+    let picker = f.s.rects_of("Picker")[0];
+    let y = picker.center().y;
+    let seg = picker.width() / 3.0;
+    let at = |i: f32| Point::new(picker.x() + seg * (i + 0.5), y);
+    f.idle(8);
+    f.down(at(2.0));
+    f.idle(4);
+    f.up(at(2.0));
+    let mut widest = 0.0f32;
+    let mut tallest = 0.0f32;
+    let mut frames = 0;
+    loop {
+        let r = f.step(None);
+        frames += 1;
+        match lens_near(&r, y) {
+            Some(l) => {
+                widest = widest.max(l.width());
+                tallest = tallest.max(l.height());
+            }
+            None if frames > 5 => break,
+            None => {}
+        }
+        assert!(frames < 200, "it lands and sinks back");
+    }
+    assert!(widest > seg * 1.15, "stretched on the way: {widest} vs {seg}");
+    assert!(
+        tallest > picker.height() + 4.0,
+        "the lens overflows the bar: {tallest}"
+    );
+    f.idle(20);
+    // Dragged back by hand, fast then slow.
+    f.down(at(2.0));
+    f.idle(10);
+    for i in 1..=12 {
+        f.moved(Point::new(at(2.0).x - i as f32 * 14.0, y));
+    }
+    for i in 1..=14 {
+        f.moved(Point::new(at(2.0).x - 168.0 + i as f32 * 2.0, y));
+    }
+    f.up(Point::new(at(2.0).x - 140.0, y));
+    f.idle(70);
+}

@@ -2,6 +2,15 @@
 
 Le plus récent en premier.
 
+## 0.36.0: Liquid motion for the slider and the segmented picker (experiment)
+- Abstract Waves: a slider's knob and a segmented picker's selection now move as a drop of matter, modeled
+  frame by frame on Liquid Glass. Dragged, the knob sticks to the pointer and stretches along the track as
+  much as it goes fast (keeping its area); when it stops it overshoots into a squash, then wobbles to rest.
+  The selection lifts into a lens bigger than the bar, travels on a spring stretched by its speed, lands
+  with a slight overshoot, then sinks back flat. A press on the track sends the knob there on its spring.
+- New internal `jelly` module (position, stretch and lift springs), shared by both controls.
+- Test `waves_motion` (renders films with `VEKA_DUMP_DIR`).
+
 ## 0.35.1: Round color well with hover and press feedback
 - The well of a `ColorPicker` (and the panel's large swatch) is round again in Abstract Waves: the GPU
   renderer clips only to rectangles, so the checkerboard and the color are now drawn as the rounded shape

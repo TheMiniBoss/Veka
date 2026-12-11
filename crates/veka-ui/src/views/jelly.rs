@@ -1,0 +1,257 @@
+//! A drop of matter that moves (Abstract Waves): the motion of a slider's knob or a picker's selection,
+//! modeled on Liquid Glass.
+//!
+//! Three springs, read frame by frame from Apple's videos:
+//!
+//! - **Position**: dragged, the drop sticks to the pointer; let go (or sent to a new place), it travels
+//!   on a spring with a slight overshoot.
+//! - **Stretch**: the drop stretches along its motion and thins across it, as much as it goes fast
+//!   (saturating), keeping its area. The stretch itself is a soft spring: when the drop stops, it does not
+//!   go back to round at once but overshoots into a squash (taller than wide), then wobbles to rest.
+//! - **Lift**: touched, the drop swells into a lens with a little bounce; released and at rest, it sinks
+//!   back flat.
+//!
+//! Everything is in points and seconds; the result is a scale on each axis around the drop's center.
+
+/// A spring toward a target: `x` its place, `v` its speed.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+struct Spring {
+    x: f32,
+    v: f32,
+}
+
+impl Spring {
+    /// One step of `dt` seconds toward `target`, with a `response` (seconds, the period of the undamped
+    /// spring) and a damping ratio. Semi-implicit Euler in small steps, stable at any frame rate.
+    fn step(&mut self, target: f32, response: f32, damping: f32, dt: f32) {
+        let w = 2.0 * std::f32::consts::PI / response.max(0.01);
+        let (k, c) = (w * w, 2.0 * damping * w);
+        let n = (dt / (1.0 / 480.0)).ceil().max(1.0) as usize;
+        let h = dt / n as f32;
+        for _ in 0..n {
+            self.v += (-k * (self.x - target) - c * self.v) * h;
+            self.x += self.v * h;
+        }
+    }
+
+    fn settled(&self, target: f32, eps: f32) -> bool {
+        (self.x - target).abs() < eps && self.v.abs() < eps * 10.0
+    }
+}
+
+/// The tuning of a [`Jelly`].
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct JellyStyle {
+    /// The travel's spring (when not dragged).
+    pub response: f32,
+    pub damping: f32,
+    /// The most a drop stretches (`ln` of the scale along its motion: 0.25 ≈ 28 % longer, 22 % thinner).
+    pub max_stretch: f32,
+    /// The speed (points per second) that gives about 76 % of the most stretch.
+    pub speed_ref: f32,
+    /// The stretch's spring: soft and little damped, so the drop wobbles when it stops.
+    pub stretch_response: f32,
+    pub stretch_damping: f32,
+    /// The lift's spring: a slight bounce as the lens swells.
+    pub lift_response: f32,
+    pub lift_damping: f32,
+}
+
+impl JellyStyle {
+    /// A slider's knob: it follows the pointer, stretches a little and wobbles when it stops.
+    pub const KNOB: JellyStyle = JellyStyle {
+        response: 0.32,
+        damping: 0.78,
+        max_stretch: 0.2,
+        speed_ref: 520.0,
+        stretch_response: 0.2,
+        stretch_damping: 0.28,
+        lift_response: 0.3,
+        lift_damping: 0.55,
+    };
+
+    /// A picker's (or a tab bar's) selection: it jumps from segment to segment, so it stretches more and
+    /// overshoots on arrival.
+    pub const SELECTION: JellyStyle = JellyStyle {
+        response: 0.42,
+        damping: 0.72,
+        max_stretch: 0.26,
+        speed_ref: 700.0,
+        stretch_response: 0.22,
+        stretch_damping: 0.3,
+        lift_response: 0.32,
+        lift_damping: 0.58,
+    };
+}
+
+/// A drop of matter in motion along one axis (see the module).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(crate) struct Jelly {
+    pos: Spring,
+    stretch: Spring,
+    lift: Spring,
+    /// The speed felt by the stretch, smoothed (a pointer's moves come in steps).
+    speed: f32,
+    placed: bool,
+}
+
+impl Jelly {
+    /// Where the drop is (points).
+    pub fn pos(&self) -> f32 {
+        self.pos.x
+    }
+
+    /// Puts the drop at `x`, still (the first frame, or « Reduce motion »).
+    pub fn place(&mut self, x: f32) {
+        self.pos = Spring { x, v: 0.0 };
+        self.stretch = Spring::default();
+        self.speed = 0.0;
+        self.placed = true;
+    }
+
+    pub fn placed(&self) -> bool {
+        self.placed
+    }
+
+    /// How lifted the drop is: 0 flat, 1 a lens (a little more during the bounce).
+    pub fn lift(&self) -> f32 {
+        self.lift.x
+    }
+
+    /// Lifts it at once (« Reduce motion »).
+    pub fn set_lift(&mut self, lift: f32) {
+        self.lift = Spring { x: lift, v: 0.0 };
+    }
+
+    /// The scale along the motion and across it (their product is 1: the drop keeps its area).
+    pub fn scale(&self) -> (f32, f32) {
+        let s = self.stretch.x.clamp(-0.4, 0.5);
+        (s.exp(), (-s).exp())
+    }
+
+    /// One step of `dt` seconds. `target`: where the drop goes (points); `dragged`: it sticks to `target`
+    /// (the pointer) instead of traveling there; `lift`: 1 while touched or moving, 0 at rest.
+    /// Returns whether it still moves.
+    pub fn step(&mut self, style: &JellyStyle, target: f32, dragged: bool, lift: f32, dt: f32) -> bool {
+        if !self.placed {
+            self.place(target);
+        }
+        let dt = dt.clamp(0.0, 0.05);
+        if dt <= 0.0 {
+            return self.moving(target, lift);
+        }
+        let before = self.pos.x;
+        if dragged {
+            self.pos.x = target;
+            self.pos.v = 0.0;
+        } else {
+            self.pos.step(target, style.response, style.damping, dt);
+        }
+        let v = (self.pos.x - before) / dt;
+        // A pointer's moves come in steps: smooth over about 20 ms.
+        let k = 1.0 - (-dt / 0.02).exp();
+        self.speed += (v - self.speed) * k;
+        let want = style.max_stretch * (self.speed.abs() / style.speed_ref.max(1.0)).tanh();
+        self.stretch
+            .step(want, style.stretch_response, style.stretch_damping, dt);
+        self.lift.step(lift, style.lift_response, style.lift_damping, dt);
+        let moving = self.moving(target, lift);
+        if !moving {
+            self.pos = Spring { x: target, v: 0.0 };
+            self.stretch = Spring::default();
+            self.lift = Spring { x: lift, v: 0.0 };
+            self.speed = 0.0;
+        }
+        moving
+    }
+
+    /// Whether it is still moving toward `target` with `lift`.
+    pub fn moving(&self, target: f32, lift: f32) -> bool {
+        !(self.pos.settled(target, 0.05)
+            && self.stretch.settled(0.0, 0.002)
+            && self.lift.settled(lift, 0.002)
+            && self.speed.abs() < 1.0)
+    }
+
+    /// Whether it travels (not yet at `target`, or still fast).
+    pub fn traveling(&self, target: f32) -> bool {
+        (self.pos.x - target).abs() > 0.5 || self.speed.abs() > 20.0
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const DT: f32 = 1.0 / 60.0;
+
+    #[test]
+    fn a_dragged_drop_stretches_with_its_speed_and_keeps_its_area() {
+        let s = JellyStyle::KNOB;
+        let mut j = Jelly::default();
+        j.step(&s, 0.0, true, 1.0, DT);
+        let mut slow = Jelly::default();
+        slow.step(&s, 0.0, true, 1.0, DT);
+        for i in 1..=20 {
+            j.step(&s, i as f32 * 12.0, true, 1.0, DT); // 720 pt/s
+            slow.step(&s, i as f32 * 2.0, true, 1.0, DT); // 120 pt/s
+        }
+        let (sx, sy) = j.scale();
+        assert!(sx > 1.12 && sy < 0.9, "{sx} {sy}");
+        assert!((sx * sy - 1.0).abs() < 1e-4);
+        assert!(slow.scale().0 < sx && slow.scale().0 > 1.0);
+        assert!(sx < (s.max_stretch + 0.05).exp());
+        assert_eq!(j.pos(), 240.0, "dragged, it sticks to the pointer");
+    }
+
+    #[test]
+    fn a_drop_that_stops_squashes_then_wobbles_to_rest() {
+        let s = JellyStyle::KNOB;
+        let mut j = Jelly::default();
+        for i in 0..=20 {
+            j.step(&s, i as f32 * 12.0, true, 1.0, DT);
+        }
+        let mut least = f32::MAX;
+        let mut frames = 0;
+        while j.step(&s, 240.0, true, 1.0, DT) {
+            least = least.min(j.scale().0);
+            frames += 1;
+            assert!(frames < 300, "it comes to rest");
+        }
+        assert!(least < 0.97, "a squash after the stop: {least}");
+        assert_eq!(j.scale(), (1.0, 1.0));
+        assert!(frames > 10, "not at once: {frames}");
+    }
+
+    #[test]
+    fn a_drop_sent_away_travels_overshoots_and_lands() {
+        let s = JellyStyle::SELECTION;
+        let mut j = Jelly::default();
+        j.place(0.0);
+        let mut most = 0.0f32;
+        let mut stretched = 1.0f32;
+        let mut frames = 0;
+        while j.step(&s, 100.0, false, 1.0, DT) {
+            most = most.max(j.pos());
+            stretched = stretched.max(j.scale().0);
+            frames += 1;
+            assert!(frames < 300);
+        }
+        assert!(most > 100.5, "a slight overshoot: {most}");
+        assert!(stretched > 1.1, "stretched on the way: {stretched}");
+        assert_eq!(j.pos(), 100.0);
+    }
+
+    #[test]
+    fn the_lift_bounces_a_little() {
+        let s = JellyStyle::KNOB;
+        let mut j = Jelly::default();
+        j.place(0.0);
+        let mut most = 0.0f32;
+        while j.step(&s, 0.0, true, 1.0, DT) {
+            most = most.max(j.lift());
+        }
+        assert!(most > 1.02 && most < 1.25, "{most}");
+        assert_eq!(j.lift(), 1.0);
+    }
+}

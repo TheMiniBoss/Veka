@@ -201,8 +201,9 @@ pub(crate) fn toggle(cx: &mut PaintCx<'_>, track: Rect, t: f32, stretch: f32) {
 }
 
 /// A slider in Abstract Waves: `track` the full track, `x` the knob's center, `grow` 0 to 1 while it is
-/// dragged: the knob turns into a magnifying lens of matter and swells.
-pub(crate) fn slider(cx: &mut PaintCx<'_>, track: Rect, x: f32, grow: f32) {
+/// dragged: the knob turns into a magnifying lens of matter and swells; `scale` its stretch along the
+/// track and across it, from its speed (see [`super::jelly`]).
+pub(crate) fn slider(cx: &mut PaintCx<'_>, track: Rect, x: f32, grow: f32, scale: (f32, f32)) {
     let env = cx.env().clone();
     let tu = tune(&env, ControlKind::Slider);
     let cy = track.center().y;
@@ -215,13 +216,16 @@ pub(crate) fn slider(cx: &mut PaintCx<'_>, track: Rect, x: f32, grow: f32) {
             .fill(capsule(&tu, filled), filled, spectrum_fill(&env, 1.0));
     }
     let g = grow * tu.grow;
-    let (kw, kh) = (24.0 + 14.0 * g, 18.0 + 8.0 * g);
+    let (kw, kh) = (
+        (24.0 + 16.0 * g) * (1.0 + (scale.0 - 1.0) * tu.grow),
+        (18.0 + 12.0 * g) * (1.0 + (scale.1 - 1.0) * tu.grow),
+    );
     let k = Rect::new(x - kw * 0.5, cy - kh * 0.5, kw, kh);
     knob(
         cx,
         k,
         Color::White,
-        grow,
+        grow.clamp(0.0, 1.0),
         &knob_matter(&env).magnification(1.0),
         &tu,
     );
@@ -257,9 +261,11 @@ pub(crate) fn stepper(cx: &mut PaintCx<'_>, b: Rect, held: i8, hovered: i8) {
     }
 }
 
-/// A segmented picker in Abstract Waves: a flat capsule; the selection, white at rest, turns into a lens
-/// of matter while it slides to the chosen segment, stretched toward it like a drop pulled along the bar.
-/// `shown`: where the selection is drawn (in segments), `target`: the chosen segment.
+/// A segmented picker in Abstract Waves: a flat capsule; the selection, white at rest, swells into a lens
+/// of matter bigger than the bar while it is touched or travels to the chosen segment, stretched by its
+/// speed and wobbling as it lands (see [`super::jelly`]), then sinks back flat.
+/// `shown`: where the selection is drawn (in segments), `target`: the chosen segment, `lift`: how much it
+/// is a lens (0 to 1, a little more during its bounce), `scale`: its stretch along the bar and across it.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn segmented(
     cx: &mut PaintCx<'_>,
@@ -270,6 +276,8 @@ pub(crate) fn segmented(
     hovered: Option<usize>,
     pressed: Option<usize>,
     dragged: bool,
+    lift: f32,
+    scale: (f32, f32),
 ) {
     let env = cx.env().clone();
     let tu = tune(&env, ControlKind::SegmentedPicker);
@@ -291,30 +299,18 @@ pub(crate) fn segmented(
     let Some(s) = shown else {
         return;
     };
-    let to = target.map_or(s, |t| t as f32);
-    let gap = (to - s).clamp(-1.0, 1.0);
-    let extra = if dragged {
-        0.0
-    } else {
-        0.35 * w * gap.abs() * tu.grow
-    };
-    let mut x = bar.x() + w * s;
-    if gap < 0.0 {
-        x -= extra;
-    }
-    let cell = Rect::new(x, bar.y(), w + extra, bar.height()).inset(Insets::all(2.0));
-    // Dragged, the selection is matter all along, as a held knob.
-    let matter = if dragged { 1.0 } else { (gap.abs() * 4.0).min(1.0) };
+    let matter = if dragged { 1.0 } else { lift.clamp(0.0, 1.0) };
+    let g = lift.max(if dragged { 1.0 } else { 0.0 }) * tu.grow;
+    // Lifted, the lens overflows the bar (more in height, as Liquid Glass's tab bar), then the stretch
+    // of its speed, around its center.
+    let cell = Rect::new(bar.x() + w * s, bar.y(), w, bar.height()).inset(Insets::all(2.0));
+    let c = cell.center();
+    let lw = (cell.width() + 6.0 * g) * (1.0 + (scale.0 - 1.0) * tu.grow);
+    let lh = (cell.height() + 10.0 * g) * (1.0 + (scale.1 - 1.0) * tu.grow);
+    let lens = Rect::new(c.x - lw * 0.5, c.y - lh * 0.5, lw, lh);
     // Under a label: the window's background, as the classic look (white text stays readable in dark mode).
     let rest = env.color(&Paint::from(Token::Background));
-    knob(
-        cx,
-        grown(cell, 1.5 * matter * tu.grow),
-        rest,
-        matter,
-        &knob_matter(&env).magnification(0.4),
-        &tu,
-    );
+    knob(cx, lens, rest, matter, &knob_matter(&env).magnification(0.6), &tu);
 }
 
 /// The button of a picker in menu style, in Abstract Waves: a capsule of matter, like a button.

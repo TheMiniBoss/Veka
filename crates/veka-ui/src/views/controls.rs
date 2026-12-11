@@ -429,9 +429,12 @@ pub struct SliderState {
     hovered: bool,
     /// `.exact_entry`: where the press started, until the pointer moves.
     press: Option<Point>,
-    /// Abstract Waves: how much the knob has swollen while dragged (0 to 1), and the last tick.
-    grow: f32,
+    /// Abstract Waves: the knob as a drop of matter (where it is, its stretch, its swell), the last tick,
+    /// whether it is animated, and whether it is still catching up with the pointer after a press.
+    jelly: super::jelly::Jelly,
     last: Option<f64>,
+    ticking: bool,
+    catching: bool,
 }
 
 impl Primitive for SliderPrim {
@@ -474,9 +477,15 @@ impl Primitive for SliderPrim {
             bg
         };
         if env.waves_controls() {
-            let grow = cx.state::<SliderState>().grow;
-            let x = track.x() + track.width() * f;
-            super::waves_controls::slider(cx, track, x, grow);
+            let at = track.x() + track.width() * f;
+            let st = cx.state::<SliderState>();
+            // At rest (or moved by its value), the drop sits on the value.
+            let (x, grow, scale) = if st.ticking {
+                (st.jelly.pos(), st.jelly.lift(), st.jelly.scale())
+            } else {
+                (at, 0.0, (1.0, 1.0))
+            };
+            super::waves_controls::slider(cx, track, x, grow, scale);
             return;
         }
         let state = super::button::control_state(env.disabled, dragging, hovered, false);
@@ -528,11 +537,27 @@ impl Primitive for SliderPrim {
 
     fn tick(&self, cx: &mut EventCx<'_>) -> TickResult {
         let now = cx.now();
+        let rect = cx.rect();
+        let at = rect.x() + KNOB * 0.5 + (rect.width() - KNOB).max(0.0) * self.fraction();
+        let reduce = cx.env().reduces_motion();
         let st = cx.state::<SliderState>();
         let dt = (now - st.last.unwrap_or(now - 1.0 / 60.0)).clamp(0.0, 0.1) as f32;
         st.last = Some(now);
-        let target = if st.dragging { 1.0 } else { 0.0 };
-        let active = approach(&mut st.grow, target, dt);
+        let lift = if st.dragging { 1.0 } else { 0.0 };
+        let active = if reduce {
+            st.jelly.place(at);
+            st.jelly.set_lift(lift);
+            false
+        } else {
+            // After a press, the knob travels to the pointer on its spring, then sticks to it.
+            if st.catching && (st.jelly.pos() - at).abs() < 2.0 {
+                st.catching = false;
+            }
+            let stick = st.dragging && !st.catching;
+            let style = super::jelly::JellyStyle::KNOB;
+            st.jelly.step(&style, at, stick, lift, dt) || st.dragging
+        };
+        st.ticking = active;
         TickResult {
             repaint: true,
             active,
@@ -543,6 +568,7 @@ impl Primitive for SliderPrim {
     fn pointer(&self, cx: &mut EventCx<'_>, event: PointerEvent) -> EventResult {
         let rect = cx.rect();
         let animate = cx.env().waves_controls() && !cx.env().reduces_motion();
+        let rest_x = rect.x() + KNOB * 0.5 + (rect.width() - KNOB).max(0.0) * self.fraction();
         let st = cx.state::<SliderState>();
         let was_dragging = st.dragging;
         let mut r = EventResult {
@@ -590,11 +616,18 @@ impl Primitive for SliderPrim {
             PointerEvent::Leave => st.hovered = false,
         }
         if st.dragging != was_dragging {
+            if st.dragging {
+                st.catching = true;
+                if !st.ticking {
+                    // The drop leaves from where the knob is drawn.
+                    st.jelly.place(rest_x);
+                    st.jelly.set_lift(0.0);
+                }
+            }
             if animate {
                 st.last = None;
+                st.ticking = true;
                 r.animate = true;
-            } else {
-                st.grow = if st.dragging { 1.0 } else { 0.0 };
             }
         }
         r
@@ -1061,6 +1094,9 @@ pub struct PickerState {
     grab: Option<(f32, f32)>,
     /// The selection follows the pointer (`shown`); released, it goes to the nearest segment.
     dragging: bool,
+    /// Abstract Waves: the selection as a drop of matter (where it is from the bar's start, in points, its
+    /// stretch and its swell).
+    jelly: super::jelly::Jelly,
     /// Abstract Waves: the button growing into its menu and back, and where the menu was last.
     morph: super::morph::Morph,
     menu_rect: Rect,
@@ -1330,7 +1366,15 @@ impl Primitive for PickerPrim {
                 // The menu, a layer, paints itself over everything.
                 return;
             }
-            super::waves_controls::segmented(cx, bar, w, shown, cur, hovered, pressed, dragging);
+            let (lift, scale) = {
+                let st = cx.state::<PickerState>();
+                if st.animating || st.dragging {
+                    (st.jelly.lift(), st.jelly.scale())
+                } else {
+                    (0.0, (1.0, 1.0))
+                }
+            };
+            super::waves_controls::segmented(cx, bar, w, shown, cur, hovered, pressed, dragging, lift, scale);
             let ch = cx.children();
             for &c in &ch[..ch.len().saturating_sub(2)] {
                 cx.paint_child(c);
@@ -1436,6 +1480,17 @@ impl Primitive for PickerPrim {
                     }
                     _ => None,
                 };
+                if waves && !reduce && st.grab.is_some() {
+                    // Abstract Waves: the selection being touched swells into a lens.
+                    if !st.animating {
+                        st.shown = cur.unwrap_or(0) as f32;
+                        st.jelly.place(st.shown * st.segment);
+                        st.jelly.set_lift(0.0);
+                    }
+                    st.animating = true;
+                    st.last = None;
+                    r.animate = true;
+                }
             }
             PointerEvent::Up { .. } if st.dragging => {
                 // Released after a drag: the selection slides to the nearest segment.
@@ -1468,6 +1523,8 @@ impl Primitive for PickerPrim {
                     if cur != Some(i) {
                         if !st.animating {
                             st.shown = cur.unwrap_or(i) as f32;
+                            st.jelly.place(st.shown * st.segment);
+                            st.jelly.set_lift(0.0);
                         }
                         st.animating = !reduce && cur.is_some();
                         st.last = None;
@@ -1518,10 +1575,30 @@ impl Primitive for PickerPrim {
             (t.response, t.damping)
         };
         let target = (self.index.get)().unwrap_or(0) as f32;
+        let waves = cx.env().waves_controls();
+        let reduce = cx.env().reduces_motion();
         let st = cx.state::<PickerState>();
         let dt = (now - st.last.unwrap_or(now - 1.0 / 60.0)).clamp(0.0, 0.1) as f32;
         st.last = Some(now);
-        let sliding = st.animating && !st.dragging && approach(&mut st.shown, target, dt);
+        let sliding = if waves && !reduce {
+            // Abstract Waves: the selection is a drop that lifts into a lens, travels on a spring,
+            // stretched by its speed, wobbles as it lands, then sinks back flat.
+            let w = st.segment.max(1.0);
+            let style = super::jelly::JellyStyle::SELECTION;
+            let held = st.dragging || st.grab.is_some();
+            let to = if st.dragging { st.shown * w } else { target * w };
+            if !st.jelly.placed() {
+                st.jelly.place(st.shown * w);
+            }
+            let lift = if held || st.jelly.traveling(to) { 1.0 } else { 0.0 };
+            let moving = st.jelly.step(&style, to, st.dragging, lift, dt);
+            if !st.dragging {
+                st.shown = st.jelly.pos() / w;
+            }
+            st.animating && (moving || held)
+        } else {
+            st.animating && !st.dragging && approach(&mut st.shown, target, dt)
+        };
         st.animating = sliding;
         let morphing = st.morph.moving() && st.morph.step_with(now, response, damping);
         TickResult {

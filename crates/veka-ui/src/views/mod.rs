@@ -16,6 +16,7 @@ mod gestures;
 mod host;
 mod image;
 mod indent;
+pub(crate) mod jelly;
 mod keyboard;
 mod layout_modifiers;
 mod lazy;
