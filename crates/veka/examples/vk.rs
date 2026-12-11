@@ -31,7 +31,7 @@ fn main() {
         "canvas" => ("Courbe", Size::new(520.0, 520.0)),
         "editeur_courbes" => ("EditeurCourbes", Size::new(900.0, 600.0)),
         "inspecteur" => ("Inspecteur", Size::new(560.0, 640.0)),
-        "symboles" => ("Symboles", Size::new(640.0, 600.0)),
+        "symboles" => ("Symboles", Size::new(700.0, 660.0)),
         _ => {
             eprintln!(
                 "Veka : exemple inconnu `{nom}` (compteur, colora, anima, feux, verre, fusion, clavier, formulaire, liste, milliers, contacts, controles, atelier, fenetres, panneaux, menus, feuilles, images, abstract_waves, canvas, editeur_courbes, inspecteur, symboles)"

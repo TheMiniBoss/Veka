@@ -27,6 +27,10 @@ Le plus récent en premier.
   `data/annotations.txt`.
 - `.vk`: enumerations with dots (`.symbolVariant(.circle.fill)`). C: `veka_label`, `veka_variable_value`,
   `veka_symbol_rendering_mode`, `veka_symbol_variant`, `veka_foreground_style`.
+- Layers without annotation get their roles from their shapes: an enclosing circle or square, or a part
+  much smaller than the biggest (a clapper, waves), is secondary.
+- `.font(…)` no longer drops a weight set around it (`.font_weight(…)`), as in SwiftUI: the weight of a
+  window or a grid reaches text and symbols that set their own font.
 - `cargo xtask symbols <dir>` rebuilds the built-in symbols from the `@tabler/icons` npm package.
 - Examples: `cargo run --example symboles` (search the 5 500 symbols, rendering mode, weight, variable
   value) and `cargo run --example vk -- symboles`.

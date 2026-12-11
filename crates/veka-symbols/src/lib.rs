@@ -503,21 +503,37 @@ pub fn categories() -> Vec<&'static str> {
 }
 
 /// The symbols that match `query` (in their names or keywords, case ignored), the best first: names
-/// that start with it, then names that contain it, then keywords.
+/// that start with it, then names that contain it, then keywords. A name with variants
+/// (`bell.circle.fill`) that matches nothing finds its symbol (`bell`).
 pub fn search(query: &str) -> Vec<&'static SymbolInfo> {
     let q = query.trim().to_lowercase();
     if q.is_empty() {
         return catalog().iter().collect();
     }
+    let hits = search_words(&q);
+    if !hits.is_empty() {
+        return hits;
+    }
+    let mut base = q.as_str();
+    while let Some((head, last)) = base.rsplit_once('.') {
+        if Variants::from_keyword(last).is_none() || head.is_empty() {
+            break;
+        }
+        base = head;
+    }
+    if base != q { search_words(base) } else { hits }
+}
+
+fn search_words(q: &str) -> Vec<&'static SymbolInfo> {
     let mut hits: Vec<(u8, &'static SymbolInfo)> = catalog()
         .iter()
         .filter_map(|s| {
             let names = std::iter::once(&s.name).chain(&s.aliases);
-            let rank = if names.clone().any(|n| n.starts_with(&q)) {
+            let rank = if names.clone().any(|n| n.starts_with(q)) {
                 0
-            } else if names.clone().any(|n| n.contains(&q)) {
+            } else if names.clone().any(|n| n.contains(q)) {
                 1
-            } else if s.tags.iter().any(|t| t.to_lowercase().contains(&q)) {
+            } else if s.tags.iter().any(|t| t.to_lowercase().contains(q)) {
                 2
             } else {
                 return None;
@@ -718,8 +734,9 @@ fn is_closed(path: &Path) -> bool {
     (last.x - first.x).abs() < 0.1 && (last.y - first.y).abs() < 0.1
 }
 
-/// A closed layer around all the others (a circle or square of at least two thirds of the grid) is
-/// secondary.
+/// The default roles of a symbol's layers: a closed layer around all the others (a circle or square of
+/// at least two thirds of the grid) is secondary; else the layers much smaller than the biggest (less
+/// than half its area: the waves of a speaker, the clapper of a bell) are secondary.
 fn default_roles(layers: &mut [Layer]) {
     if layers.len() < 2 {
         return;
@@ -737,6 +754,14 @@ fn default_roles(layers: &mut [Layer]) {
         if big && around_all {
             layers[i].role = Role::Secondary;
             return;
+        }
+    }
+    // A line counts as one unit wide (its stroke).
+    let area = |b: &Rect| (b.width() + 1.0) * (b.height() + 1.0);
+    let biggest = bounds.iter().map(area).fold(0.0, f32::max);
+    for (l, b) in layers.iter_mut().zip(&bounds) {
+        if area(b) < biggest * 0.5 {
+            l.role = Role::Secondary;
         }
     }
 }
@@ -868,10 +893,10 @@ mod tests {
         let g = glyph("bell.fill", Variants::NONE).unwrap();
         assert!(g.layers.iter().all(|l| l.style == LayerStyle::Fill), "{g:?}");
         let g = glyph("bell.slash", Variants::NONE).unwrap();
-        assert!(
-            !g.has_cuts() && g.layers.iter().all(|l| l.role == Role::Primary),
-            "{g:?}"
-        );
+        assert!(!g.has_cuts(), "{g:?}");
+        // Its clapper, much smaller than the bell, is secondary.
+        assert!(g.layers.iter().any(|l| l.role == Role::Secondary));
+        assert!(g.layers.iter().any(|l| l.role == Role::Primary));
         // `checkmark.circle` is Tabler's own `circle-check`: no drawn enclosure.
         let g = glyph("checkmark.circle", Variants::NONE).unwrap();
         assert_eq!(g.layers.len(), 2);
@@ -909,6 +934,9 @@ mod tests {
         assert_eq!(hits[0].name, "trash");
         assert!(search("poubelle").is_empty() || !search("delete").is_empty());
         assert!(!search("delete").is_empty());
+        // A name with variants finds its symbol.
+        assert_eq!(search("bell.circle.fill")[0].name, "bell");
+        assert_eq!(search("airplane.square.fill")[0].name, "airplane");
     }
 
     #[test]

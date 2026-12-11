@@ -26,41 +26,47 @@ view Symboles {
             Text("Black").tag("black")
         }
         Toggle("Gradient", isOn: $gradient)
-        HStack(spacing: 22) {
-            Image(systemName: "star.fill")
-            Image(systemName: "heart.fill")
-            Image(systemName: "checkmark.circle")
-            Image(systemName: "cloud.rain")
-            Image(systemName: "trash")
-            Image(systemName: "folder.badge.plus")
-            Image(systemName: "brand.github")
+        HStack(spacing: 12) {
+            Text("Variable value")
+            Slider(value: $level, in: 0.0...1.0)
+                .frame(width: 260)
         }
-        .font(.largeTitle)
-        HStack(spacing: 22) {
-            Image(systemName: "wifi", variableValue: level)
-            Image(systemName: "speaker.wave.3", variableValue: level)
-            Image(systemName: "cellularbars", variableValue: level)
-            Image(systemName: "wifi", variableValue: level)
-                .symbolVariableValueMode(.draw)
+        // The symbols' look, set around them only: the rest of the window keeps its own.
+        VStack(spacing: 18) {
+            HStack(spacing: 22) {
+                Image(systemName: "star.fill")
+                Image(systemName: "heart.fill")
+                Image(systemName: "checkmark.circle")
+                Image(systemName: "cloud.rain")
+                Image(systemName: "trash")
+                Image(systemName: "folder.badge.plus")
+                Image(systemName: "brand.github")
+            }
+            .font(.largeTitle)
+            HStack(spacing: 22) {
+                Image(systemName: "wifi", variableValue: level)
+                Image(systemName: "speaker.wave.3", variableValue: level)
+                Image(systemName: "cellularbars", variableValue: level)
+                Image(systemName: "wifi", variableValue: level)
+                    .symbolVariableValueMode(.draw)
+            }
+            .font(.largeTitle)
+            HStack(spacing: 22) {
+                Image(systemName: "bell")
+                Image(systemName: "bell.fill")
+                Image(systemName: "bell.slash")
+                Image(systemName: "bell")
+                    .symbolVariant(.circle.fill)
+                Image(systemName: "airplane")
+                    .symbolVariant(.square.fill)
+                Label("Favorites", systemImage: "star")
+            }
+            .font(.title2)
         }
-        .font(.largeTitle)
-        Slider(value: $level, in: 0.0...1.0)
-            .frame(width: 260)
-        HStack(spacing: 22) {
-            Image(systemName: "bell")
-            Image(systemName: "bell.fill")
-            Image(systemName: "bell.slash")
-            Image(systemName: "bell")
-                .symbolVariant(.circle.fill)
-            Image(systemName: "airplane")
-                .symbolVariant(.square.fill)
-            Label("Favorites", systemImage: "star")
-        }
-        .font(.title2)
+        .symbolRenderingMode(mode)
+        .symbolColorRenderingMode(gradient ? "gradient" : "flat")
+        .fontWeight(weight)
+        .foregroundStyle(.blue, .orange, .purple)
     }
-    .symbolRenderingMode(mode)
-    .symbolColorRenderingMode(gradient ? "gradient" : "flat")
-    .fontWeight(weight)
-    .foregroundStyle(.blue, .orange, .purple)
     .padding(24)
 }

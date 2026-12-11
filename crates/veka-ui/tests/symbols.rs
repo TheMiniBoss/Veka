@@ -133,3 +133,38 @@ fn a_label_shows_its_symbol_and_its_title() {
     assert_eq!(s.rects_of("SystemImage").len(), 1);
     assert_eq!(s.rects_of("Text").len(), 1);
 }
+
+#[test]
+fn symbols_in_a_lazy_grid_follow_their_environment() {
+    let grid = |mode: SymbolRenderingMode, weight: f32| {
+        ScrollView![LazyVGrid(
+            vec![GridItem::adaptive(40.0)],
+            ForEach(vec!["checkmark.circle".to_string()], |n| SystemImage(n.clone())),
+        )]
+        .font(Font::Title)
+        .font_weight(Weight(weight))
+        .symbol_rendering_mode(mode)
+        .foreground_style2(Color::Red, Color::Blue)
+    };
+    let mut s = Surface::new(grid(SymbolRenderingMode::Monochrome, 400.0));
+    s.resize(Size::new(300.0, 200.0), 1.0);
+    let look = |s: &mut Surface| -> Vec<(Paint, f32)> {
+        s.frame()
+            .commands
+            .iter()
+            .filter_map(|c| match c {
+                DrawCommand::StrokePath { paint, style, .. } => Some((paint.clone(), style.width)),
+                _ => None,
+            })
+            .collect()
+    };
+    let before = look(&mut s);
+    assert!(
+        before.iter().all(|(p, _)| *p == Paint::Solid(Color::Red)),
+        "{before:?}"
+    );
+    s.set_root(grid(SymbolRenderingMode::Palette, 800.0));
+    let after = look(&mut s);
+    assert_eq!(after[0].0, Paint::Solid(Color::Blue), "{after:?}");
+    assert!(after[0].1 > before[0].1);
+}

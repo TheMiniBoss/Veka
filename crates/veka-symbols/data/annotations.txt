@@ -6,8 +6,8 @@
 #             brown gray white black)
 wifi roles=pppp var=1,2,3
 wifi-2 var=1,2
-antenna-bars-5 var=0,1,2,3
-antenna-bars-4 var=0,1,2
+antenna-bars-5 roles=pppp var=0,1,2,3
+antenna-bars-4 roles=pppp var=0,1,2
 volume roles=ssp var=0,1
 volume-2 roles=sp var=0
 battery-4 roles=spppp var=1,2,3,4 colors=1:green,2:green,3:green,4:green
