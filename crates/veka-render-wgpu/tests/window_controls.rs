@@ -38,7 +38,7 @@ fn picture(style: ControlStyle, scheme: ColorScheme, events: &[InputEvent]) -> S
     s.resize(Size::new(W, H), SCALE);
     s.frame_at(at(1.0));
     for e in events {
-        s.handle(e.clone());
+        s.handle(*e);
     }
     for i in 0..120 {
         s.frame_at(at(1.0 + i as f64 / 60.0));
