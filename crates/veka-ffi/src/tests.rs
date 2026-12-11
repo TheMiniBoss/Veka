@@ -1745,6 +1745,77 @@ mod commandes_de_fenetre_hote {
     }
 }
 
+mod modifiers_de_layout_en_c {
+    use super::*;
+
+    unsafe extern "C" fn body(_cx: *mut VekaContext, _user: *mut c_void) -> *mut VekaElement {
+        unsafe {
+            let carte = veka_overlay(
+                veka_frame(veka_rectangle(), 100.0, 50.0),
+                veka_frame(veka_circle(), 10.0, 10.0),
+                VekaAlignment2d::TopTrailing,
+            );
+            let fond = veka_background_view(
+                veka_frame(veka_rectangle(), 40.0, 40.0),
+                veka_capsule(),
+                VekaAlignment2d::Center,
+            );
+            let masque = veka_mask(
+                veka_frame(veka_rectangle(), 40.0, 40.0),
+                veka_ellipse(),
+                VekaAlignment2d::Center,
+            );
+            let coin = veka_frame_alignment(
+                veka_frame(veka_frame(veka_rounded_rect(2.0), 10.0, 10.0), 100.0, 100.0),
+                VekaAlignment2d::BottomTrailing,
+            );
+            let place = veka_z_index(
+                veka_layout_priority(
+                    veka_fixed_size(veka_position(veka_rectangle(), 5.0, 5.0), false, true),
+                    1.0,
+                ),
+                2.0,
+            );
+            let enfants = [carte, fond, masque, coin, place];
+            veka_vstack(0.0, enfants.as_ptr(), enfants.len())
+        }
+    }
+
+    #[test]
+    fn les_modifiers_de_layout_en_c() {
+        let mut s = Surface::new(component(app::window_view(
+            None,
+            Some(body),
+            std::ptr::null_mut(),
+        )));
+        s.resize(Size::new(300.0, 600.0), 1.0);
+        s.frame();
+        let o = s.rects_of("overlay")[0];
+        let c = s.rects_of("Circle")[0];
+        assert!(
+            (c.max_x() - o.max_x()).abs() < 0.5 && (c.y() - o.y()).abs() < 0.5,
+            "{c:?} / {o:?}"
+        );
+        assert_eq!(s.rects_of("background").len(), 1);
+        assert_eq!(s.rects_of("mask").len(), 1);
+        let r = s.rects_of("RoundedRectangle")[0];
+        let f = s.rects_of("frame");
+        let outer = f
+            .iter()
+            .find(|f| (f.width() - 100.0).abs() < 0.5 && (f.height() - 100.0).abs() < 0.5)
+            .unwrap();
+        assert!((r.max_x() - outer.max_x()).abs() < 0.5 && (r.max_y() - outer.max_y()).abs() < 0.5);
+        for name in ["zIndex", "layoutPriority", "fixedSize", "position"] {
+            assert_eq!(s.rects_of(name).len(), 1, "{name}");
+        }
+        // A NULL view: an error, no element.
+        assert!(
+            unsafe { veka_overlay(veka_rectangle(), std::ptr::null_mut(), VekaAlignment2d::Center) }
+                .is_null()
+        );
+    }
+}
+
 mod curseur_par_zone_en_c {
     use super::*;
 

@@ -17,6 +17,7 @@ mod host;
 mod image;
 mod indent;
 mod keyboard;
+mod layout_modifiers;
 mod lazy;
 mod list;
 mod material;
@@ -76,6 +77,9 @@ pub use image::{ContentMode, Image, ImageFilter, ImagePrim};
 pub(crate) use keyboard::handled as key_handled;
 pub use keyboard::{
     FocusBinding, Focusable, KeyPress, KeyPressPrim, KeyPressResult, KeyboardShortcut, paint_focus_ring,
+};
+pub use layout_modifiers::{
+    Alignment2D, Decoration, DecorationKind, FixedSize, LayoutPriority, Position, ZIndex,
 };
 pub use lazy::{
     ForEach, GridItem, IntoRows, LazyGrid, LazyRows, LazyStack, LazyState, LazyVGrid, LazyVGridView,

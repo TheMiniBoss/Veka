@@ -74,6 +74,16 @@ pub trait Primitive: Any {
         None
     }
 
+    /// `.layout_priority`: in a stack, views of higher priority get their space first (`None`: 0).
+    fn layout_priority(&self) -> Option<f32> {
+        None
+    }
+
+    /// `.z_index`: among its siblings, a view of higher index is drawn above (`None`: 0).
+    fn z_index(&self) -> Option<f32> {
+        None
+    }
+
     /// The cursor to show when the pointer is at `p` over this primitive (`None`: the arrow, or what
     /// the views below ask for).
     fn cursor_at(&self, _state: &dyn Any, _rect: Rect, _p: Point) -> Option<veka_foundation::Cursor> {
@@ -451,7 +461,15 @@ impl PaintCx<'_> {
     /// Dessine les enfants. Ceux qui entrent ou sortent (transition en cours) passent au-dessus de
     /// leurs frères : une ligne qui glisse ne disparaît pas sous ses voisines.
     pub fn paint_children(&mut self) {
-        let children = &self.tree.nodes[self.node].children;
+        let tree = self.tree;
+        let own = &tree.nodes[self.node].children;
+        let sorted;
+        let children: &[NodeId] = if own.iter().any(|&c| tree.z_index_of(c) != 0.0) {
+            sorted = tree.in_z_order(own.clone());
+            &sorted
+        } else {
+            own
+        };
         let moving = |c: &NodeId| self.tree.anims.get(c).is_some_and(|a| a.in_transition());
         for child in children.iter().filter(|c| !moving(c)) {
             crate::tree::paint(self.tree, self.list, *child);

@@ -644,7 +644,7 @@ impl LazyGrid {
                     row.push(cell.wrap(crate::layout::Frame {
                         width: Some(w[c]),
                         height: None,
-                        alignment,
+                        alignment: alignment.into(),
                     }));
                 }
                 let mut e = crate::views::stack(Axis::Horizontal, Some(column_spacing), row);

@@ -263,6 +263,8 @@ typedef enum VekaBlendMode {
   VEKA_BLEND_MODE_DESTINATION_OUT,
   VEKA_BLEND_MODE_PLUS_DARKER,
   VEKA_BLEND_MODE_PLUS_LIGHTER,
+  // Ce qui est déjà dessiné ne reste que là où le groupe est opaque (un masque).
+  VEKA_BLEND_MODE_DESTINATION_IN,
 } VekaBlendMode;
 
 // Type d'une [`VekaValue`].
@@ -341,29 +343,6 @@ typedef enum VekaSymbolRenderingMode {
   VEKA_SYMBOL_RENDERING_MODE_PALETTE,
   VEKA_SYMBOL_RENDERING_MODE_MULTICOLOR,
 } VekaSymbolRenderingMode;
-
-// The look of an underline or a strikethrough.
-typedef enum VekaLinePattern {
-  VEKA_LINE_PATTERN_SOLID,
-  VEKA_LINE_PATTERN_DOT,
-  VEKA_LINE_PATTERN_DASH,
-  VEKA_LINE_PATTERN_DASH_DOT,
-  VEKA_LINE_PATTERN_DASH_DOT_DOT,
-} VekaLinePattern;
-
-// Where a text too long for its lines loses its characters for "…".
-typedef enum VekaTruncation {
-  VEKA_TRUNCATION_HEAD,
-  VEKA_TRUNCATION_MIDDLE,
-  VEKA_TRUNCATION_TAIL,
-} VekaTruncation;
-
-// How the lines of a text are aligned with each other.
-typedef enum VekaTextAlignment {
-  VEKA_TEXT_ALIGNMENT_LEADING,
-  VEKA_TEXT_ALIGNMENT_CENTER,
-  VEKA_TEXT_ALIGNMENT_TRAILING,
-} VekaTextAlignment;
 
 // The size of text a person chose (SwiftUI's `DynamicTypeSize`).
 typedef enum VekaDynamicTypeSize {
@@ -500,6 +479,19 @@ typedef enum VekaCodeSyntax {
   VEKA_CODE_SYNTAX_VK,
 } VekaCodeSyntax;
 
+// An alignment on both axes, as SwiftUI's `Alignment`.
+typedef enum VekaAlignment2d {
+  VEKA_ALIGNMENT2D_TOP_LEADING,
+  VEKA_ALIGNMENT2D_TOP,
+  VEKA_ALIGNMENT2D_TOP_TRAILING,
+  VEKA_ALIGNMENT2D_LEADING,
+  VEKA_ALIGNMENT2D_CENTER,
+  VEKA_ALIGNMENT2D_TRAILING,
+  VEKA_ALIGNMENT2D_BOTTOM_LEADING,
+  VEKA_ALIGNMENT2D_BOTTOM,
+  VEKA_ALIGNMENT2D_BOTTOM_TRAILING,
+} VekaAlignment2d;
+
 // L'alignement des enfants d'une pile sur l'axe croisé (pour une pile horizontale : `Leading` est le
 // haut et `Trailing` le bas).
 typedef enum VekaAlignment {
@@ -577,6 +569,29 @@ typedef enum VekaScrollBounce {
   // Jamais : le défilement s'arrête net aux bords.
   VEKA_SCROLL_BOUNCE_NEVER,
 } VekaScrollBounce;
+
+// The look of an underline or a strikethrough.
+typedef enum VekaLinePattern {
+  VEKA_LINE_PATTERN_SOLID,
+  VEKA_LINE_PATTERN_DOT,
+  VEKA_LINE_PATTERN_DASH,
+  VEKA_LINE_PATTERN_DASH_DOT,
+  VEKA_LINE_PATTERN_DASH_DOT_DOT,
+} VekaLinePattern;
+
+// Where a text too long for its lines loses its characters for "…".
+typedef enum VekaTruncation {
+  VEKA_TRUNCATION_HEAD,
+  VEKA_TRUNCATION_MIDDLE,
+  VEKA_TRUNCATION_TAIL,
+} VekaTruncation;
+
+// How the lines of a text are aligned with each other.
+typedef enum VekaTextAlignment {
+  VEKA_TEXT_ALIGNMENT_LEADING,
+  VEKA_TEXT_ALIGNMENT_CENTER,
+  VEKA_TEXT_ALIGNMENT_TRAILING,
+} VekaTextAlignment;
 
 // La nature d'une `VekaData`.
 typedef enum VekaDataKind {
@@ -902,9 +917,6 @@ typedef struct VekaParam {
   const char *name;
   struct VekaValue value;
 } VekaParam;
-
-// Called with the URL (UTF-8, valid during the call) of a link clicked in a text.
-typedef void (*VekaOpenUrlFn)(struct VekaContext *cx, const char *url, void *user);
 
 // A drag, given to `veka_drag_gesture`'s callbacks.
 typedef struct VekaDragValue {
@@ -1244,6 +1256,9 @@ typedef struct VekaScrollGeometry {
 typedef void (*VekaScrollGeometryFn)(struct VekaContext *cx,
                                      const struct VekaScrollGeometry *geometry,
                                      void *user);
+
+// Called with the URL (UTF-8, valid during the call) of a link clicked in a text.
+typedef void (*VekaOpenUrlFn)(struct VekaContext *cx, const char *url, void *user);
 
 // Frees the `user` of an owned action.
 typedef void (*VekaFreeFn)(void *user);
@@ -2201,63 +2216,6 @@ struct VekaElement *veka_foreground_style(struct VekaElement *element,
                                           struct VekaColor secondary,
                                           struct VekaColor tertiary);
 
-// A text read as Markdown: `**bold**`, `*italic*`, `~~struck~~`, `` `code` ``, `[link](url)`.
-struct VekaElement *veka_text_markdown(const char *markdown);
-
-// A view inside a text (a symbol), to join to other texts with `veka_text_concat`. `view` is consumed.
-struct VekaElement *veka_text_view(struct VekaElement *view);
-
-// `a + b`: one text whose pieces keep their attributes (texts and text modifiers); other views are put
-// side by side. Both are consumed.
-struct VekaElement *veka_text_concat(struct VekaElement *a,
-                                     struct VekaElement *b);
-
-// Bold text.
-struct VekaElement *veka_bold(struct VekaElement *element);
-
-// Italic text (the family's italic, or slanted glyphs when it has none).
-struct VekaElement *veka_italic(struct VekaElement *element);
-
-// Text in the monospaced family.
-struct VekaElement *veka_monospaced(struct VekaElement *element);
-
-// Underlined text; `color` may be `NULL` (the text's color).
-struct VekaElement *veka_underline(struct VekaElement *element,
-                                   enum VekaLinePattern pattern,
-                                   const struct VekaColor *color);
-
-// Struck-through text; `color` may be `NULL` (the text's color).
-struct VekaElement *veka_strikethrough(struct VekaElement *element,
-                                       enum VekaLinePattern pattern,
-                                       const struct VekaColor *color);
-
-// Extra space after each character, in points (also `kerning`).
-struct VekaElement *veka_tracking(struct VekaElement *element, float points);
-
-// Raises the text (lowers it when negative), in points.
-struct VekaElement *veka_baseline_offset(struct VekaElement *element, float points);
-
-// At most `max_lines` lines (0: no limit), taking at least the height of `min_lines` lines.
-struct VekaElement *veka_line_limit(struct VekaElement *element,
-                                    uint32_t max_lines,
-                                    uint32_t min_lines);
-
-// Where a text too long for its lines loses its characters.
-struct VekaElement *veka_truncation_mode(struct VekaElement *element, enum VekaTruncation mode);
-
-// How the lines of a text are aligned with each other.
-struct VekaElement *veka_multiline_text_alignment(struct VekaElement *element,
-                                                  enum VekaTextAlignment alignment);
-
-// Extra space between the lines of a text, in points.
-struct VekaElement *veka_line_spacing(struct VekaElement *element, float points);
-
-// The text may shrink down to `scale` (0 to 1) to fit before it is shortened.
-struct VekaElement *veka_minimum_scale_factor(struct VekaElement *element, float scale);
-
-// What a click on a link of the texts of `element` does.
-struct VekaElement *veka_on_open_url(struct VekaElement *element, VekaOpenUrlFn open, void *user);
-
 // Registers the font file at `path` (TTF, OTF or a collection). Returns its first family, for
 // `veka_font_custom`, or `""` when the file can't be read or isn't a font. Valid until the next call.
 const char *veka_font_register_file(const char *path);
@@ -2637,6 +2595,43 @@ struct VekaElement *veka_on_key_press(struct VekaElement *element,
 struct VekaElement *veka_keyboard_shortcut(struct VekaElement *element,
                                            const char *key,
                                            uint32_t modifiers);
+
+// `view` in front of `element`, at its size and aligned in it (a badge: `VEKA_ALIGNMENT2D_TOP_TRAILING`).
+// Both are consumed.
+struct VekaElement *veka_overlay(struct VekaElement *element,
+                                 struct VekaElement *view,
+                                 enum VekaAlignment2d alignment_);
+
+// `view` behind `element`, at its size and aligned in it (`veka_background` fills a color). Both are
+// consumed.
+struct VekaElement *veka_background_view(struct VekaElement *element,
+                                         struct VekaElement *view,
+                                         enum VekaAlignment2d alignment_);
+
+// `element` shows only where `mask` is opaque; `mask` is proposed the size of `element`. Both are
+// consumed.
+struct VekaElement *veka_mask(struct VekaElement *element,
+                              struct VekaElement *mask,
+                              enum VekaAlignment2d alignment_);
+
+// `element` takes its ideal size on the chosen axes, whatever is proposed (a text that does not wrap).
+struct VekaElement *veka_fixed_size(struct VekaElement *element,
+                                    bool horizontal,
+                                    bool vertical);
+
+// In a stack, the views of higher priority get their space first (0 by default).
+struct VekaElement *veka_layout_priority(struct VekaElement *element, float priority);
+
+// Puts the center of `element` at (`x`, `y`) of the space proposed, which it all takes.
+struct VekaElement *veka_position(struct VekaElement *element, float x, float y);
+
+// Among its siblings, a view of higher index is drawn above and takes the pointer first (0 by default).
+struct VekaElement *veka_z_index(struct VekaElement *element,
+                                 float index);
+
+// How the content is aligned in the last `veka_frame` of `element` (centered by default).
+struct VekaElement *veka_frame_alignment(struct VekaElement *element,
+                                         enum VekaAlignment2d alignment_);
 
 // `count` lignes construites à la demande par `row(cx, i, user)`, à mettre dans `veka_lazy_vstack` ou
 // `veka_lazy_hstack` : seules les lignes proches de la zone visible sont construites, au moment où elles
@@ -3022,6 +3017,63 @@ struct VekaElement *veka_default_scroll_anchor(struct VekaElement *element,
 struct VekaElement *veka_on_scroll_geometry(struct VekaElement *element,
                                             VekaScrollGeometryFn callback,
                                             void *user);
+
+// A text read as Markdown: `**bold**`, `*italic*`, `~~struck~~`, `` `code` ``, `[link](url)`.
+struct VekaElement *veka_text_markdown(const char *markdown);
+
+// A view inside a text (a symbol), to join to other texts with `veka_text_concat`. `view` is consumed.
+struct VekaElement *veka_text_view(struct VekaElement *view);
+
+// `a + b`: one text whose pieces keep their attributes (texts and text modifiers); other views are put
+// side by side. Both are consumed.
+struct VekaElement *veka_text_concat(struct VekaElement *a,
+                                     struct VekaElement *b);
+
+// Bold text.
+struct VekaElement *veka_bold(struct VekaElement *element);
+
+// Italic text (the family's italic, or slanted glyphs when it has none).
+struct VekaElement *veka_italic(struct VekaElement *element);
+
+// Text in the monospaced family.
+struct VekaElement *veka_monospaced(struct VekaElement *element);
+
+// Underlined text; `color` may be `NULL` (the text's color).
+struct VekaElement *veka_underline(struct VekaElement *element,
+                                   enum VekaLinePattern pattern,
+                                   const struct VekaColor *color);
+
+// Struck-through text; `color` may be `NULL` (the text's color).
+struct VekaElement *veka_strikethrough(struct VekaElement *element,
+                                       enum VekaLinePattern pattern,
+                                       const struct VekaColor *color);
+
+// Extra space after each character, in points (also `kerning`).
+struct VekaElement *veka_tracking(struct VekaElement *element, float points);
+
+// Raises the text (lowers it when negative), in points.
+struct VekaElement *veka_baseline_offset(struct VekaElement *element, float points);
+
+// At most `max_lines` lines (0: no limit), taking at least the height of `min_lines` lines.
+struct VekaElement *veka_line_limit(struct VekaElement *element,
+                                    uint32_t max_lines,
+                                    uint32_t min_lines);
+
+// Where a text too long for its lines loses its characters.
+struct VekaElement *veka_truncation_mode(struct VekaElement *element, enum VekaTruncation mode);
+
+// How the lines of a text are aligned with each other.
+struct VekaElement *veka_multiline_text_alignment(struct VekaElement *element,
+                                                  enum VekaTextAlignment alignment);
+
+// Extra space between the lines of a text, in points.
+struct VekaElement *veka_line_spacing(struct VekaElement *element, float points);
+
+// The text may shrink down to `scale` (0 to 1) to fit before it is shortened.
+struct VekaElement *veka_minimum_scale_factor(struct VekaElement *element, float scale);
+
+// What a click on a link of the texts of `element` does.
+struct VekaElement *veka_on_open_url(struct VekaElement *element, VekaOpenUrlFn open, void *user);
 
 // Couleur opaque.
 struct VekaColor veka_rgb(float r, float g, float b);
