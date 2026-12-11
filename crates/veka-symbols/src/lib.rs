@@ -929,7 +929,8 @@ fn enclosed(glyph: Glyph, kind: Enclosure, filled: bool) -> Glyph {
 /// The symbol crossed out from its top left to its bottom right, with a gap along the slash.
 fn slashed(mut glyph: Glyph) -> Glyph {
     let line = Arc::new(Path::line(Point::new(3.0, 3.0), Point::new(21.0, 21.0)));
-    let gap = Arc::new(Path::line(Point::new(4.4, 1.6), Point::new(22.4, 19.6)));
+    // The gap is along the line itself: the same space on both of its sides.
+    let gap = line.clone();
     glyph.layers.push(Layer {
         path: gap,
         style: LayerStyle::Gap { extra: 1.5 },
