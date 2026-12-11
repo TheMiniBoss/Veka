@@ -5,11 +5,16 @@ Le plus récent en premier.
 ## 0.34.0: Veka Symbols, the library of symbols
 - **Veka Symbols** (`VekaSymbols`), an app written with Veka, as Apple's SF Symbols app: the categories on
   the left, a search by name or keyword and the grid of the 5 561 symbols in the middle, and the inspector on
-  the right. It shows the selected symbol with any weight (a slider from ultralight to black), scale,
-  rendering mode, three colors, gradient, variant (`.fill`, `.circle.fill`, `.slash`…) and variable value,
-  and a bench for the effects (play once, or while active, at any speed). It copies the name, or the code
-  that draws the symbol as shown, in `.vk`, Rust, C or SwiftUI.
-- C: `veka_font_weight_value` (any weight, 1 to 1000) and `veka_image_scale`.
+  the right. It shows the selected symbol with any weight (a slider from thin to black that snaps to the
+  named weights, shown as `Regular · 400`), scale, rendering mode, the primary, secondary and tertiary
+  colors, gradient, variant (`.fill`, `.circle.fill`, `.slash`…) and variable value (Color or Draw), and a
+  bench for the effects (play once, or while active, at any speed). A **Variable** category lists the
+  symbols with variable layers. It copies the name, or the code that draws the symbol as shown, in `.vk`,
+  Rust or C.
+- Variable Draw (`.symbolVariableValueMode(.draw)`) on a symbol without variable layers draws its whole
+  outline up to the value, as SF Symbols fills a shape's outline.
+- C: `veka_font_weight_value` (any weight, 1 to 1000), `veka_image_scale` and
+  `veka_symbol_variable_value_mode`.
 - Veka Editor opens it with its new **Symbols** button (`openSymbols()`); the Windows installer adds it to the
   Start menu, and the macOS app carries it next to the editor. `cargo run -p veka-editor --bin VekaSymbols`
   opens it from the sources.

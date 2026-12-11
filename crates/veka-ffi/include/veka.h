@@ -333,6 +333,14 @@ typedef enum VekaImageScale {
   VEKA_IMAGE_SCALE_LARGE,
 } VekaImageScale;
 
+// How a variable value shows on symbols.
+typedef enum VekaSymbolVariableValueMode {
+  // Layers light up one after the other.
+  VEKA_SYMBOL_VARIABLE_VALUE_MODE_COLOR,
+  // The variable layers (or, without them, the whole outline) draw themselves up to the value.
+  VEKA_SYMBOL_VARIABLE_VALUE_MODE_DRAW,
+} VekaSymbolVariableValueMode;
+
 // Un bouton de fenêtre.
 typedef enum VekaWindowControl {
   VEKA_WINDOW_CONTROL_CLOSE,
@@ -2115,6 +2123,10 @@ struct VekaElement *veka_font_weight_value(struct VekaElement *element,
 
 // The size of the symbols of `element` (consumed) next to their text.
 struct VekaElement *veka_image_scale(struct VekaElement *element, enum VekaImageScale scale);
+
+// How a variable value shows on the symbols of `element` (consumed).
+struct VekaElement *veka_symbol_variable_value_mode(struct VekaElement *element,
+                                                    enum VekaSymbolVariableValueMode mode);
 
 // Appelle `callback` quand on touche (clique) le contenu.
 struct VekaElement *veka_on_tap(struct VekaElement *element, VekaActionFn callback, void *user);

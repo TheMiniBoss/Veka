@@ -82,3 +82,25 @@ fn any_weight_and_scale_from_c() {
     // `.body` (17) at the large scale.
     assert!((s.rects_of("SystemImage")[0].width() - 17.0 * 1.6).abs() < 0.01);
 }
+
+#[test]
+fn variable_draw_from_c() {
+    let e = unsafe {
+        let star = veka_variable_value(veka_image_system(c"star".as_ptr()), 0.5);
+        element_from_c(veka_symbol_variable_value_mode(
+            star,
+            VekaSymbolVariableValueMode::Draw,
+        ))
+    }
+    .expect("an element");
+    let mut s = Surface::new(e);
+    s.resize(Size::new(200.0, 200.0), 1.0);
+    let strokes = s
+        .frame()
+        .commands
+        .iter()
+        .filter(|c| matches!(c, veka_graphics::DrawCommand::StrokePath { .. }))
+        .count();
+    // The dimmed outline under its drawn half.
+    assert_eq!(strokes, 2);
+}

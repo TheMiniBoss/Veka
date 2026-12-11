@@ -381,6 +381,31 @@ pub unsafe extern "C" fn veka_image_scale(
     unsafe { modify(element, "imageScale", params) }
 }
 
+/// How a variable value shows on symbols.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VekaSymbolVariableValueMode {
+    /// Layers light up one after the other.
+    Color,
+    /// The variable layers (or, without them, the whole outline) draw themselves up to the value.
+    Draw,
+}
+
+/// How a variable value shows on the symbols of `element` (consumed).
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_symbol_variable_value_mode(
+    element: *mut VekaElement,
+    mode: VekaSymbolVariableValueMode,
+) -> *mut VekaElement {
+    let name = match mode {
+        VekaSymbolVariableValueMode::Color => "color",
+        VekaSymbolVariableValueMode::Draw => "draw",
+    };
+    let params = Params::new().with("mode", Value::Enum(Rc::from(name)));
+    // SAFETY: the API's contract.
+    unsafe { modify(element, "symbolVariableValueMode", params) }
+}
+
 /// Appelle `callback` quand on touche (clique) le contenu.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_on_tap(

@@ -484,6 +484,15 @@ pub enum VekaImageScale {
     Medium,
     Large,
 }
+#[doc = " How a variable value shows on symbols."]
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VekaSymbolVariableValueMode {
+    #[doc = " Layers light up one after the other."]
+    Color,
+    #[doc = " The variable layers (or, without them, the whole outline) draw themselves up to the value."]
+    Draw,
+}
 #[doc = " Un bouton de fenêtre."]
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -2910,4 +2919,9 @@ pub struct VekaApi {
     #[doc = " The size of the symbols of `element` (consumed) next to their text."]
     pub image_scale:
         unsafe extern "C" fn(element: *mut VekaElement, scale: VekaImageScale) -> *mut VekaElement,
+    #[doc = " How a variable value shows on the symbols of `element` (consumed)."]
+    pub symbol_variable_value_mode: unsafe extern "C" fn(
+        element: *mut VekaElement,
+        mode: VekaSymbolVariableValueMode,
+    ) -> *mut VekaElement,
 }

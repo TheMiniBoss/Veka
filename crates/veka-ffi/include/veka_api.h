@@ -417,6 +417,7 @@ typedef struct VekaApi {
     enum VekaWindowRegion (*host_window_region_at)(struct VekaHost *host, float x, float y);
     struct VekaElement *(*font_weight_value)(struct VekaElement *element, float weight);
     struct VekaElement *(*image_scale)(struct VekaElement *element, enum VekaImageScale scale);
+    struct VekaElement *(*symbol_variable_value_mode)(struct VekaElement *element, enum VekaSymbolVariableValueMode mode);
 } VekaApi;
 
 /* Whether `api` (a const VekaApi *) has the function `f`: false with an older Veka. */
