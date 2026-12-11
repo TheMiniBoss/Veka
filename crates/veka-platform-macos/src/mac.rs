@@ -976,6 +976,7 @@ fn window_info(window: &NSWindow) -> WindowInfo {
         maximized: window.isZoomed(),
         fullscreen: window.styleMask().contains(NSWindowStyleMask::FullScreen),
         active: window.isKeyWindow(),
+        resizable: window.styleMask().contains(NSWindowStyleMask::Resizable),
     }
 }
 

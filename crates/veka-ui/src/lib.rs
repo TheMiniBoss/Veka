@@ -79,7 +79,8 @@ pub mod prelude {
     pub use crate::views::*;
     pub use crate::window::{
         TitleBar, TitleBarStyle, TitleBarWith, WindowActionExt, WindowButton, WindowButtonWith,
-        dismiss_window, dismiss_window_id, open_window, perform_window_action,
+        WindowControls, WindowControlsOf, WindowControlsWith, dismiss_window, dismiss_window_id, open_window,
+        perform_window_action,
     };
     pub use crate::{
         Alignment, AngularGradient, Axis, BackdropQuality, BlendMode, Color, ColorScheme, ColorSpace,

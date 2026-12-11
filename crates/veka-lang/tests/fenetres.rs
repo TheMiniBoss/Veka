@@ -208,7 +208,7 @@ view Accueil {
 #[test]
 fn l_exemple_fenetres_se_charge() {
     let p = ok(include_str!("../../veka/examples/vk/fenetres.vk"));
-    assert_eq!(p.window_names(), vec!["Reglages", "Bulle"]);
+    assert_eq!(p.window_names(), vec!["Reglages", "Bulle", "Atelier"]);
     for w in p.window_names() {
         let args = p.window_args(&w).expect("déclarée");
         assert!(args.is_ok(), "{w} : {args:?}");
@@ -216,5 +216,5 @@ fn l_exemple_fenetres_se_charge() {
         assert!(!s.texts().is_empty(), "{w}");
     }
     let s = surface(p.view("Fenetres"));
-    assert_eq!(s.rects_of("Button").len(), 3);
+    assert_eq!(s.rects_of("Button").len(), 4);
 }

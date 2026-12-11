@@ -42,11 +42,13 @@ pub enum ControlKind {
     TextField,
     ScrollBar,
     Sheet,
+    /// The buttons of a window drawn by Veka (`WindowControls`, `TitleBar`).
+    WindowButton,
 }
 
 impl ControlKind {
     /// Every kind, in the order of the studio.
-    pub const ALL: [ControlKind; 13] = [
+    pub const ALL: [ControlKind; 14] = [
         ControlKind::Button,
         ControlKind::ProminentButton,
         ControlKind::Toggle,
@@ -60,6 +62,7 @@ impl ControlKind {
         ControlKind::TextField,
         ControlKind::ScrollBar,
         ControlKind::Sheet,
+        ControlKind::WindowButton,
     ];
 
     /// The name of the kind in `.vk` and JSON (`button`, `prominentButton`…).
@@ -78,6 +81,7 @@ impl ControlKind {
             ControlKind::TextField => "textField",
             ControlKind::ScrollBar => "scrollBar",
             ControlKind::Sheet => "sheet",
+            ControlKind::WindowButton => "windowButton",
         }
     }
 
@@ -320,7 +324,8 @@ fn veka(kind: ControlKind) -> (f32, f32, ControlInternals) {
         ControlKind::Stepper
         | ControlKind::SegmentedPicker
         | ControlKind::MenuButton
-        | ControlKind::ScrollBar => (0.0, 1.0, one),
+        | ControlKind::ScrollBar
+        | ControlKind::WindowButton => (0.0, 1.0, one),
     }
 }
 

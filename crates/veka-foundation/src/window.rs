@@ -81,6 +81,8 @@ pub struct WindowInfo {
     pub fullscreen: bool,
     /// La fenêtre est au premier plan (elle reçoit le clavier).
     pub active: bool,
+    /// The window can be resized (and so maximized): the zoom button is disabled otherwise.
+    pub resizable: bool,
 }
 
 impl Default for WindowInfo {
@@ -89,6 +91,7 @@ impl Default for WindowInfo {
             maximized: false,
             fullscreen: false,
             active: true,
+            resizable: true,
         }
     }
 }

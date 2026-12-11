@@ -2825,4 +2825,7 @@ pub struct VekaApi {
         secondary: VekaColor,
         tertiary: VekaColor,
     ) -> *mut VekaElement,
+    #[doc = " The buttons of the window together, in the style of the system: the traffic lights of macOS (close,"]
+    #[doc = " minimize, zoom: full screen, maximize with ⌥) or the buttons of Windows. For a custom title bar."]
+    pub window_controls: unsafe extern "C" fn() -> *mut VekaElement,
 }

@@ -10,6 +10,10 @@ window Bulle(title: "Bulle", width: 380, height: 220, chrome: .transparent) {
     Bulle()
 }
 
+window Atelier(title: "Atelier", width: 640, height: 400, chrome: .custom) {
+    Atelier()
+}
+
 view Fenetres {
     VStack(alignment: .leading, spacing: 12) {
         Text("Fenêtres")
@@ -21,9 +25,13 @@ view Fenetres {
         Button("Bulle (fenêtre transparente)") {
             openWindow(id: "Bulle")
         }
-        Button("Fermer les deux") {
+        Button("Atelier (boutons dans la barre latérale)") {
+            openWindow(id: "Atelier")
+        }
+        Button("Fermer les trois") {
             dismissWindow(id: "Reglages")
             dismissWindow(id: "Bulle")
+            dismissWindow(id: "Atelier")
         }
     }
     .padding(24)
@@ -68,4 +76,28 @@ view Bulle {
         .padding(20)
     }
     .padding(16)
+}
+
+view Atelier {
+    HStack(spacing: 0) {
+        VStack(alignment: .leading, spacing: 12) {
+            WindowControls()
+            Text("Projets")
+                .font(.headline)
+            Text("Veka")
+            Text("Colora")
+            Spacer()
+        }
+        .padding(14)
+        .frame(width: 200)
+        .background(.Fill)
+        .windowDragArea()
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Atelier")
+                .font(.title2)
+            Text("Les boutons de la fenêtre sont en haut de la barre latérale. Avec ⌥, le feu vert agrandit.")
+            Spacer()
+        }
+        .padding(24)
+    }
 }
