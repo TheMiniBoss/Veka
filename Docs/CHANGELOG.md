@@ -2,7 +2,7 @@
 
 Le plus récent en premier.
 
-## 0.33.1: Editor selection and preview fixes
+## 0.35.1: Editor selection and preview fixes
 - Editor: the selection, the cursor and the clicks now stay on the colored code, however long the file.
   The editor's own layout rounded its lines to whole pixels while the colored text did not, so the
   selection drifted a little further up on every line. Both now use the same coordinates and fonts.
@@ -10,6 +10,24 @@ Le plus récent en premier.
   what it draws (or the clicks it takes) is cut to it, instead of going over the code and the rest of the
   editor. Menus opened from the preview still go over.
 - `Element::clipped()`: keeps a view inside the place it is offered and cuts what it draws to it.
+
+## 0.35.0: Small layout modifiers, as in SwiftUI
+- `.overlay(alignment:) { … }` and `.background(alignment:) { … }`: a view in front of or behind another,
+  at its size and aligned in it. `.background(.blue)` still paints a color. Rust: `overlay`,
+  `overlay_aligned`, `background_view`, `background_view_aligned`.
+- `.mask { … }`: the view shows only where the mask is opaque. It uses a new blend mode, `destinationIn`, in
+  `veka-graphics` and the wgpu renderer.
+- `.fixedSize()` and `.fixedSize(horizontal:vertical:)`: the view takes its ideal size (a text that does not
+  wrap).
+- `.layoutPriority(x)`: in a stack, the views of higher priority get their space first.
+- `.position(x:y:)` and `.zIndex(x)`: a view of higher index is drawn above its siblings and takes the
+  pointer first.
+- `.frame(…, alignment:)` aligns on both axes (`.topLeading`, `.bottom`…), with the new `Alignment2D`.
+  `.frame(alignment: .leading)` is now vertically centered, as in SwiftUI. Rust: `.frame_alignment(…)`.
+- C: `veka_overlay`, `veka_background_view`, `veka_mask`, `veka_fixed_size`, `veka_layout_priority`,
+  `veka_position`, `veka_z_index`, `veka_frame_alignment` and `VekaAlignment2d`. `VEKA_BLEND_MODE_DESTINATION_IN`
+  comes after the other blend modes.
+- Abstract Waves studio: a "Layout" scene. Site: the guide "Ajuster la mise en page".
 
 ## 0.33.0: A Veka title bar drives the host's window
 - Host mode: the window buttons of the views (`veka_window_controls`, `veka_title_bar`) reach the host.

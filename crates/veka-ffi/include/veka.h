@@ -263,6 +263,8 @@ typedef enum VekaBlendMode {
   VEKA_BLEND_MODE_DESTINATION_OUT,
   VEKA_BLEND_MODE_PLUS_DARKER,
   VEKA_BLEND_MODE_PLUS_LIGHTER,
+  // Ce qui est déjà dessiné ne reste que là où le groupe est opaque (un masque).
+  VEKA_BLEND_MODE_DESTINATION_IN,
 } VekaBlendMode;
 
 // Type d'une [`VekaValue`].
@@ -476,6 +478,19 @@ typedef enum VekaCodeSyntax {
   // Le `.vk` de Veka.
   VEKA_CODE_SYNTAX_VK,
 } VekaCodeSyntax;
+
+// An alignment on both axes, as SwiftUI's `Alignment`.
+typedef enum VekaAlignment2d {
+  VEKA_ALIGNMENT2D_TOP_LEADING,
+  VEKA_ALIGNMENT2D_TOP,
+  VEKA_ALIGNMENT2D_TOP_TRAILING,
+  VEKA_ALIGNMENT2D_LEADING,
+  VEKA_ALIGNMENT2D_CENTER,
+  VEKA_ALIGNMENT2D_TRAILING,
+  VEKA_ALIGNMENT2D_BOTTOM_LEADING,
+  VEKA_ALIGNMENT2D_BOTTOM,
+  VEKA_ALIGNMENT2D_BOTTOM_TRAILING,
+} VekaAlignment2d;
 
 // L'alignement des enfants d'une pile sur l'axe croisé (pour une pile horizontale : `Leading` est le
 // haut et `Trailing` le bas).
@@ -2554,6 +2569,43 @@ struct VekaElement *veka_on_key_press(struct VekaElement *element,
 struct VekaElement *veka_keyboard_shortcut(struct VekaElement *element,
                                            const char *key,
                                            uint32_t modifiers);
+
+// `view` in front of `element`, at its size and aligned in it (a badge: `VEKA_ALIGNMENT2D_TOP_TRAILING`).
+// Both are consumed.
+struct VekaElement *veka_overlay(struct VekaElement *element,
+                                 struct VekaElement *view,
+                                 enum VekaAlignment2d alignment_);
+
+// `view` behind `element`, at its size and aligned in it (`veka_background` fills a color). Both are
+// consumed.
+struct VekaElement *veka_background_view(struct VekaElement *element,
+                                         struct VekaElement *view,
+                                         enum VekaAlignment2d alignment_);
+
+// `element` shows only where `mask` is opaque; `mask` is proposed the size of `element`. Both are
+// consumed.
+struct VekaElement *veka_mask(struct VekaElement *element,
+                              struct VekaElement *mask,
+                              enum VekaAlignment2d alignment_);
+
+// `element` takes its ideal size on the chosen axes, whatever is proposed (a text that does not wrap).
+struct VekaElement *veka_fixed_size(struct VekaElement *element,
+                                    bool horizontal,
+                                    bool vertical);
+
+// In a stack, the views of higher priority get their space first (0 by default).
+struct VekaElement *veka_layout_priority(struct VekaElement *element, float priority);
+
+// Puts the center of `element` at (`x`, `y`) of the space proposed, which it all takes.
+struct VekaElement *veka_position(struct VekaElement *element, float x, float y);
+
+// Among its siblings, a view of higher index is drawn above and takes the pointer first (0 by default).
+struct VekaElement *veka_z_index(struct VekaElement *element,
+                                 float index);
+
+// How the content is aligned in the last `veka_frame` of `element` (centered by default).
+struct VekaElement *veka_frame_alignment(struct VekaElement *element,
+                                         enum VekaAlignment2d alignment_);
 
 // `count` lignes construites à la demande par `row(cx, i, user)`, à mettre dans `veka_lazy_vstack` ou
 // `veka_lazy_hstack` : seules les lignes proches de la zone visible sont construites, au moment où elles

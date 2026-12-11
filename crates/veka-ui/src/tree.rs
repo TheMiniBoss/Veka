@@ -197,6 +197,49 @@ impl Tree {
             .filter(|&c| !self.nodes[c].leaving)
     }
 
+    /// A value a modifier gives to a view as its parent sees it (`.layout_priority`, `.z_index`): read on
+    /// the node, or on the modifiers inside it (one child each, a name in lower case, as `padding`).
+    fn modifier_value(
+        &self,
+        mut id: NodeId,
+        f: impl Fn(&dyn crate::primitive::Primitive) -> Option<f32>,
+    ) -> f32 {
+        loop {
+            let node = &self.nodes[id];
+            if let Some(v) = f(node.prim.as_ref()) {
+                return v;
+            }
+            let modifier = node.prim.name().starts_with(|c: char| c.is_ascii_lowercase());
+            match (modifier, node.children.as_slice()) {
+                (true, [only]) => id = *only,
+                _ => return 0.0,
+            }
+        }
+    }
+
+    /// The `.layout_priority` of a child (0 by default).
+    pub fn layout_priority_of(&self, id: NodeId) -> f32 {
+        self.modifier_value(id, |p| p.layout_priority())
+    }
+
+    /// The `.z_index` of a child (0 by default).
+    pub fn z_index_of(&self, id: NodeId) -> f32 {
+        self.modifier_value(id, |p| p.z_index())
+    }
+
+    /// `children` in drawing order: by `.z_index`, in their order for the same index.
+    pub fn in_z_order(&self, mut children: Vec<NodeId>) -> Vec<NodeId> {
+        if children.iter().any(|&c| self.z_index_of(c) != 0.0) {
+            children.sort_by(|&a, &b| self.z_index_of(a).total_cmp(&self.z_index_of(b)));
+        }
+        children
+    }
+
+    /// The live children in drawing order (the last one is above): for hit testing, walk it backwards.
+    pub fn live_children_z(&self, id: NodeId) -> Vec<NodeId> {
+        self.in_z_order(self.live_children(id))
+    }
+
     /// Ré-évalue une vue composée et met à jour son contenu.
     pub fn rebuild(&mut self, id: NodeId) {
         let Some(comp) = self.nodes.get_mut(id).and_then(|n| n.component.as_mut()) else {
