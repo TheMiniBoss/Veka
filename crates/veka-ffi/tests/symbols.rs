@@ -34,3 +34,37 @@ fn symbols_from_c() {
     assert_eq!(s.rects_of("SystemImage").len(), 4);
     assert!(s.texts().iter().any(|t| t == "Favorites"));
 }
+
+#[test]
+fn symbol_effects_from_c() {
+    let e = unsafe {
+        let wifi = veka_symbol_effect(
+            veka_image_system(c"wifi".as_ptr()),
+            c"variableColor.iterative".as_ptr(),
+            true,
+        );
+        let bell = veka_symbol_effect_value(veka_image_system(c"bell".as_ptr()), c"bounce.down".as_ptr(), 3);
+        let gear = veka_symbol_effect_with(
+            veka_image_system(c"gearshape".as_ptr()),
+            c"rotate".as_ptr(),
+            true,
+            2.0,
+            -1,
+            0.0,
+        );
+        let star =
+            veka_content_transition_symbol(veka_image_system(c"star".as_ptr()), c"replace.magic".as_ptr());
+        let items = [wifi, bell, gear, star];
+        element_from_c(veka_vstack(0.0, items.as_ptr(), items.len()))
+    }
+    .expect("an element");
+    let mut s = Surface::new(e);
+    s.resize(Size::new(200.0, 300.0), 1.0);
+    s.frame_at(veka_foundation::Instant::from_nanos(1_000_000_000));
+    s.frame_at(veka_foundation::Instant::from_nanos(1_200_000_000));
+    assert_eq!(s.rects_of("SystemImage").len(), 4);
+    assert!(s.is_animating());
+    // An unknown effect is refused.
+    let bad = unsafe { veka_symbol_effect(veka_image_system(c"wifi".as_ptr()), c"spin".as_ptr(), true) };
+    assert!(bad.is_null());
+}

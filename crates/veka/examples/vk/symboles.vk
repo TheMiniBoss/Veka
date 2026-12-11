@@ -5,7 +5,7 @@
 
 view Symboles {
     @State var mode = "hierarchical"
-    @State var weight = "regular"
+    @State var weight = 400.0
     @State var level = 0.6
     @State var gradient = false
 
@@ -18,12 +18,12 @@ view Symboles {
             Text("Palette").tag("palette")
             Text("Multicolor").tag("multicolor")
         }
-        Picker("Weight", selection: $weight) {
-            Text("Ultralight").tag("ultraLight")
-            Text("Light").tag("light")
-            Text("Regular").tag("regular")
-            Text("Bold").tag("bold")
-            Text("Black").tag("black")
+        // Any weight from ultralight (100) to black (900): the strokes follow the slider continuously.
+        HStack(spacing: 12) {
+            Text("Weight \(Int(weight))")
+                .frame(width: 100)
+            Slider(value: $weight, in: 100.0...900.0)
+                .frame(width: 260)
         }
         Toggle("Gradient", isOn: $gradient)
         HStack(spacing: 12) {

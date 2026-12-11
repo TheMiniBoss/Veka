@@ -2,6 +2,8 @@
 #   roles=…   one letter per layer: p primary, s secondary, t tertiary (default: an enclosing circle or
 #             square is secondary, the rest primary)
 #   var=…     the layers that light up with a variable value, in order (`wifi` with 0.5: the first half)
+#   pivot=…   `layer@x:y`: the point a layer turns around in effects by layer (rotate, wiggle)
+#   groups=…  one digit per layer (`-` for none): layers with the same digit move together by layer
 #   colors=…  multicolor: `layer:color` (red orange yellow green mint teal cyan blue indigo purple pink
 #             brown gray white black)
 wifi roles=pppp var=1,2,3
@@ -55,3 +57,5 @@ temperature roles=ps colors=1:red
 gift colors=0:red,1:red,2:red,3:red
 player-record colors=0:red
 lock roles=ppp
+propeller pivot=1@12:13,2@12:13,3@12:13 groups=-111
+windmill pivot=0@12:12,1@12:12,2@12:12,3@12:12 groups=1111

@@ -2,6 +2,36 @@
 
 Le plus récent en premier.
 
+## 0.32.0: Symbol effects and animations, as SF Symbols
+- **Every effect of SF Symbols 7** on `SystemImage`: bounce (up, down), pulse, variable color (iterative,
+  cumulative, reversing, hide or dim the inactive layers), scale (up, down), appear, disappear, wiggle (left,
+  right, up, down, forward, backward, clockwise, counterclockwise, any angle), rotate (clockwise,
+  counterclockwise), breathe (plain, pulse), and the new **draw on / draw off**: the strokes draw or erase
+  themselves. Built as in SwiftUI: `SymbolEffect::bounce().down().by_layer()`, or by name
+  (`SymbolEffect::from_name("variableColor.iterative.reversing")`).
+- **How they play**: `.symbol_effect(e)` (always), `.symbol_effect_active(e, on)` (while true; a state
+  effect such as disappear stays applied), `.symbol_effect_value(e, value)` (once each time the value
+  changes), and `SymbolEffectOptions` for the speed and the repeats (`.repeat(3)`, `.repeating()`,
+  `.non_repeating()`, `.periodic(count, delay)`). Layers move **by layer** (one a little after the other),
+  as a **whole symbol**, or **individually** (draw: one layer after the end of the other).
+- **Per-layer customization**: a layer can have a **pivot** (rotate and wiggle by layer turn it around that
+  point, as the blades of `propeller` and `windmill`) and a **group** (layers of a group move together);
+  `pivot=` and `groups=` in `data/annotations.txt`, `Layer::pivot` / `Layer::group` for an app's symbols.
+- **Replace**: `.content_transition_symbol(ReplaceEffect::DownUp / UpUp / OffUp / Magic)` animates a symbol
+  whose name changes; **Magic Replace** keeps the layers both symbols share and draws the new strokes
+  (`bell` → `bell.slash`).
+- **`.slash` is now drawn over the symbol itself** (its layers, a gap and the line), as in SF Symbols, instead
+  of Tabler's own `-off` drawing, and over the enclosure (`bell.slash.circle`): every crossed-out symbol looks
+  the same, and Magic Replace draws only the slash. A symbol that fades fades as one piece, without darker seams where
+  its layers meet; draw on and off draw every stroke at once (`veka_symbols::trim_subpaths`).
+- With "reduce motion", effects keep their fades and draws but nothing moves.
+- `.vk`: `.symbolEffect(.bounce.down, value: count)`, `.symbolEffect(.pulse, isActive: on, speed: 2,
+  repeatCount: 3, delay: 0.5)`, `.contentTransition(.symbolEffect(.replace.magic))`. C:
+  `veka_symbol_effect`, `veka_symbol_effect_value`, `veka_symbol_effect_with`,
+  `veka_content_transition_symbol`.
+- Examples: `cargo run --example effets_symboles` and `cargo run --example vk -- effets_symboles`.
+- `.vk`: **`.fontWeight` takes a number** too (`.fontWeight(550)`, any value from 1 to 1000), so a `Slider` sets
+  the weight of symbols and text continuously; the `symboles.vk` example now has a weight slider.
 ## 0.31.0: Window buttons together, as on macOS
 - **`WindowControls()`** in Rust and `.vk`, `veka_window_controls()` in C: the buttons of a window as one
   component, to put anywhere in a custom title bar (at the top of a sidebar, as in the Finder). In the

@@ -823,13 +823,21 @@ pub fn to_schema(v: &Val, ty: ValueType) -> Result<Value, String> {
         },
         ValueType::Enum(names) => {
             // `.circle.fill`: a name with dots (the variants of symbols).
-            let dotted = match v {
-                Val::Sym(s) if s.args.is_none() && s.chain.iter().all(|(_, a)| a.is_none()) => Some(
+            let dotted_name = |s: &Sym| {
+                (s.args.is_none() && s.chain.iter().all(|(_, a)| a.is_none())).then(|| {
                     std::iter::once(s.name.as_str())
                         .chain(s.chain.iter().map(|(n, _)| n.as_str()))
                         .collect::<Vec<_>>()
-                        .join("."),
-                ),
+                        .join(".")
+                })
+            };
+            let dotted = match v {
+                // `.symbolEffect(.replace.magic)` (`.contentTransition(…)`): the effect's name.
+                Val::Sym(s) if s.name == "symbolEffect" && s.chain.is_empty() => match s.args.as_deref() {
+                    Some([(None, Val::Sym(inner))]) => dotted_name(inner),
+                    _ => None,
+                },
+                Val::Sym(s) => dotted_name(s),
                 _ => None,
             };
             let n = match &dotted {
@@ -851,6 +859,11 @@ pub fn to_schema(v: &Val, ty: ValueType) -> Result<Value, String> {
         ValueType::Animation => Value::Animation(to_animation(v)?),
         ValueType::Transition => Value::Transition(to_transition(v)?),
         ValueType::Material => Value::Material(Rc::new(to_material(v)?)),
+        ValueType::Weight => match v {
+            Val::Int(i) => Value::Int(*i),
+            Val::Float(f) => Value::Float(*f),
+            _ => to_schema(v, ValueType::Enum(veka_ui::schema::WEIGHTS))?,
+        },
         ValueType::Action => return Err("une action s'écrit entre `{ }`".into()),
         ValueType::Binding => match v {
             Val::Binding(b) => Value::Binding(b.clone()),
@@ -887,6 +900,7 @@ fn type_label(ty: ValueType) -> &'static str {
         ValueType::Animation => "une animation",
         ValueType::Transition => "une transition",
         ValueType::Material => "a material (`.abstractWaves(...)`)",
+        ValueType::Weight => "a weight (`.bold` or a number from 1 to 1000)",
         ValueType::Binding => "un état (`$nom`)",
         ValueType::Any => "une valeur",
     }

@@ -536,6 +536,90 @@ pub unsafe extern "C" fn veka_symbol_variant(
     })
 }
 
+/// An effect on the symbols of `element` (consumed), by its name as in SwiftUI (`"bounce"`,
+/// `"variableColor.iterative.reversing"`, `"wiggle.clockwise"`, `"rotate.byLayer"`, `"drawOn"`…), while
+/// `is_active` is true (a state effect such as `"disappear"` stays applied).
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_symbol_effect(
+    element: *mut VekaElement,
+    effect: *const c_char,
+    is_active: bool,
+) -> *mut VekaElement {
+    // SAFETY: the API's contract.
+    unsafe { veka_symbol_effect_with(element, effect, is_active, 1.0, 0, 0.0) }
+}
+
+/// An effect that plays once each time `value` changes (a counter, a hash of what changed).
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_symbol_effect_value(
+    element: *mut VekaElement,
+    effect: *const c_char,
+    value: u64,
+) -> *mut VekaElement {
+    guard(std::ptr::null_mut(), || {
+        // SAFETY: the API's contract.
+        let effect = unsafe { string(effect, "veka_symbol_effect_value") }?;
+        let child = unsafe { take(element) }?;
+        build_boxed(
+            "symbolEffect",
+            Params::new()
+                .with("effect", Value::Enum(Rc::from(effect)))
+                .with("value", Value::Int(value as i64)),
+            vec![child],
+        )
+    })
+}
+
+/// An effect while `is_active`, with its options: `speed` (1), `repeat_count` (0: the effect's own, -1:
+/// again and again, n: n times) and `delay`, seconds between two plays.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_symbol_effect_with(
+    element: *mut VekaElement,
+    effect: *const c_char,
+    is_active: bool,
+    speed: f32,
+    repeat_count: i32,
+    delay: f32,
+) -> *mut VekaElement {
+    guard(std::ptr::null_mut(), || {
+        // SAFETY: the API's contract.
+        let effect = unsafe { string(effect, "veka_symbol_effect_with") }?;
+        let child = unsafe { take(element) }?;
+        let mut params = Params::new()
+            .with("effect", Value::Enum(Rc::from(effect)))
+            .with("isActive", Value::Bool(is_active))
+            .with("speed", Value::Float(speed as f64));
+        match repeat_count {
+            n if n < 0 => params = params.with("repeating", Value::Bool(true)),
+            0 => {}
+            n => params = params.with("repeatCount", Value::Int(n as i64)),
+        }
+        if delay > 0.0 {
+            params = params.with("delay", Value::Float(delay as f64));
+        }
+        build_boxed("symbolEffect", params, vec![child])
+    })
+}
+
+/// How a symbol of `element` (consumed) whose name changes replaces the old one: `"replace"`,
+/// `"replace.upUp"`, `"replace.offUp"`, `"replace.magic"`, or `"identity"` (at once).
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_content_transition_symbol(
+    element: *mut VekaElement,
+    transition: *const c_char,
+) -> *mut VekaElement {
+    guard(std::ptr::null_mut(), || {
+        // SAFETY: the API's contract.
+        let transition = unsafe { string(transition, "veka_content_transition_symbol") }?;
+        let child = unsafe { take(element) }?;
+        build_boxed(
+            "contentTransition",
+            Params::new().with("transition", Value::Enum(Rc::from(transition))),
+            vec![child],
+        )
+    })
+}
+
 /// The three styles of palette symbols: primary (also the foreground of the rest), secondary and
 /// tertiary. `element` is consumed.
 #[unsafe(no_mangle)]

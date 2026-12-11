@@ -2113,6 +2113,32 @@ struct VekaElement *veka_symbol_rendering_mode(struct VekaElement *element,
 // `"slash"`, `"none"`.
 struct VekaElement *veka_symbol_variant(struct VekaElement *element, const char *variant);
 
+// An effect on the symbols of `element` (consumed), by its name as in SwiftUI (`"bounce"`,
+// `"variableColor.iterative.reversing"`, `"wiggle.clockwise"`, `"rotate.byLayer"`, `"drawOn"`…), while
+// `is_active` is true (a state effect such as `"disappear"` stays applied).
+struct VekaElement *veka_symbol_effect(struct VekaElement *element,
+                                       const char *effect,
+                                       bool is_active);
+
+// An effect that plays once each time `value` changes (a counter, a hash of what changed).
+struct VekaElement *veka_symbol_effect_value(struct VekaElement *element,
+                                             const char *effect,
+                                             uint64_t value);
+
+// An effect while `is_active`, with its options: `speed` (1), `repeat_count` (0: the effect's own, -1:
+// again and again, n: n times) and `delay`, seconds between two plays.
+struct VekaElement *veka_symbol_effect_with(struct VekaElement *element,
+                                            const char *effect,
+                                            bool is_active,
+                                            float speed,
+                                            int32_t repeat_count,
+                                            float delay);
+
+// How a symbol of `element` (consumed) whose name changes replaces the old one: `"replace"`,
+// `"replace.upUp"`, `"replace.offUp"`, `"replace.magic"`, or `"identity"` (at once).
+struct VekaElement *veka_content_transition_symbol(struct VekaElement *element,
+                                                   const char *transition);
+
 // The three styles of palette symbols: primary (also the foreground of the rest), secondary and
 // tertiary. `element` is consumed.
 struct VekaElement *veka_foreground_style(struct VekaElement *element,
