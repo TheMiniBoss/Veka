@@ -412,6 +412,9 @@ typedef struct VekaApi {
     struct VekaElement *(*symbol_effect_value)(struct VekaElement *element, const char *effect, uint64_t value);
     struct VekaElement *(*symbol_effect_with)(struct VekaElement *element, const char *effect, bool is_active, float speed, int32_t repeat_count, float delay);
     struct VekaElement *(*content_transition_symbol)(struct VekaElement *element, const char *transition);
+    int32_t (*host_set_window_command_callback)(struct VekaHost *host, VekaWindowCommandFn callback, void *user);
+    int32_t (*host_set_window_maximized)(struct VekaHost *host, bool maximized);
+    enum VekaWindowRegion (*host_window_region_at)(struct VekaHost *host, float x, float y);
 } VekaApi;
 
 /* Whether `api` (a const VekaApi *) has the function `f`: false with an older Veka. */

@@ -693,6 +693,36 @@ pub enum VekaCursor {
     ResizeNesw,
     Crosshair,
 }
+#[doc = " A command on the host's main window, asked by the views (the buttons of `veka_window_controls` or"]
+#[doc = " `veka_title_bar`). The host runs it on its own window."]
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VekaWindowCommand {
+    Minimize,
+    #[doc = " Maximizes, or restores when the window is maximized."]
+    ToggleMaximize,
+    #[doc = " The close button: run the app's usual close flow (it may ask to save, or refuse)."]
+    Close,
+    ToggleFullscreen,
+    #[doc = " Brings the window to the front."]
+    Activate,
+}
+#[doc = " Runs a window command on the host's main window. It may call the host functions."]
+pub type VekaWindowCommandFn = Option<unsafe extern "C" fn(command: VekaWindowCommand, user: *mut c_void)>;
+#[doc = " What a point of the Veka area is for the host's window (`veka_host_window_region_at`)."]
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VekaWindowRegion {
+    #[doc = " Nothing for the window there."]
+    None,
+    #[doc = " A title bar (`veka_title_bar`, `veka_window_drag_area`…): a press there moves the window, a double"]
+    #[doc = " click maximizes it."]
+    Drag,
+    #[doc = " A window button."]
+    Control,
+    #[doc = " A view inside a drag area that keeps the pointer (a field, a button)."]
+    Client,
+}
 #[doc = " What a `VekaCursorAtFn` returns for \"no cursor of mine here\": the one the views around ask for."]
 pub const VEKA_CURSOR_DEFAULT: u32 = u32::MAX;
 #[doc = " Picks the cursor at (`x`, `y`), in the element's own coordinates (0, 0 at its top left): a"]
@@ -2856,4 +2886,15 @@ pub struct VekaApi {
     #[doc = " `\"replace.upUp\"`, `\"replace.offUp\"`, `\"replace.magic\"`, or `\"identity\"` (at once)."]
     pub content_transition_symbol:
         unsafe extern "C" fn(element: *mut VekaElement, transition: *const c_char) -> *mut VekaElement,
+    #[doc = " Says how the host runs the window commands of the views on its main window (minimize, maximize,"]
+    #[doc = " close…), for a host that lets Veka draw its title bar. Without it, those buttons do nothing. The"]
+    #[doc = " callback is called after `veka_host_event` and after drawing; `user` is given back to it."]
+    pub host_set_window_command_callback:
+        unsafe extern "C" fn(host: *mut VekaHost, callback: VekaWindowCommandFn, user: *mut c_void) -> i32,
+    #[doc = " Tells the views whether the host's main window is maximized, so the zoom button shows the right icon"]
+    #[doc = " and label. Call it when the window changes (and once at the start)."]
+    pub host_set_window_maximized: unsafe extern "C" fn(host: *mut VekaHost, maximized: bool) -> i32,
+    #[doc = " What the point (`x`, `y`) of the Veka area is for the host's window, as of the last drawing. On a"]
+    #[doc = " press over `Drag`, the host starts moving its window (and toggles maximize on a double click)."]
+    pub host_window_region_at: unsafe extern "C" fn(host: *mut VekaHost, x: f32, y: f32) -> VekaWindowRegion,
 }

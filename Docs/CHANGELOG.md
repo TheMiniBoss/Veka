@@ -2,6 +2,18 @@
 
 Le plus récent en premier.
 
+## 0.33.0: A Veka title bar drives the host's window
+- Host mode: the window buttons of the views (`veka_window_controls`, `veka_title_bar`) reach the host.
+  `veka_host_set_window_command_callback(host, callback, user)` gets `VekaWindowCommand` values
+  (`Minimize`, `ToggleMaximize`, `Close`, `ToggleFullscreen`, `Activate`) after each event and drawing,
+  and the host runs them on its own window. Close goes through the app's usual close flow.
+- `veka_host_set_window_maximized(host, maximized)`: the zoom button's icon and label follow the host's
+  window.
+- `veka_host_window_region_at(host, x, y)`: `Drag` over a title bar or a `veka_window_drag_area` (a press
+  moves the window, a double click maximizes it), `Control` over a window button, `Client` over a view that
+  keeps the pointer, `None` elsewhere.
+- Rust: `Host::take_window_actions`, `Host::set_window_maximized` and `Host::region_at`.
+
 ## 0.32.0: Symbol effects and animations, as SF Symbols
 - **Every effect of SF Symbols 7** on `SystemImage`: bounce (up, down), pulse, variable color (iterative,
   cumulative, reversing, hide or dim the inactive layers), scale (up, down), appear, disappear, wiggle (left,
