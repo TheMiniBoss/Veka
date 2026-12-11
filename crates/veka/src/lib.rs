@@ -33,6 +33,7 @@ pub use veka_app::{App, Chrome, SystemBackdrop, Window};
 pub use veka_foundation as foundation;
 pub use veka_graphics as graphics;
 pub use veka_lang as lang;
+pub use veka_symbols as symbols;
 pub use veka_text as text;
 pub use veka_ui as ui;
 

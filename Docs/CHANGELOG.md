@@ -2,6 +2,37 @@
 
 Le plus récent en premier.
 
+## 0.28.0: Symbols, as SF Symbols
+- **`veka-symbols`**, a new core crate: 5 561 vector symbols in layers, from
+  [Tabler Icons](https://tabler.io/icons) (MIT, `crates/veka-symbols/data/TABLER_LICENSE`), drawn as paths
+  on a 24 × 24 grid. They answer to the **names of SF Symbols** for 559 common ones (`star.fill`,
+  `gearshape`, `magnifyingglass`, `speaker.wave.3`, `data/sf_names.txt`) and to their Tabler name with dots
+  everywhere else (`brand.github`; `bell-off` is `bell.slash`). `catalog()`, `categories()` and `search()`
+  (names, then keywords) list them; `register()` adds an app's own.
+- **`SystemImage("star.fill")`** in Rust, **`Image(systemName: "star.fill", variableValue: 0.5)`** in
+  `.vk`, `veka_image_system()` in C, and **`Label(title, systemImage)`**. A symbol follows the font
+  (`.font`, `.image_scale(.small / .medium / .large)`, `.resizable()`), its **weight continuously** from
+  ultralight to black (`.font_weight`, the width of its strokes) and the foreground style.
+- **Variants** (`.symbol_variant`, or in the name): `.fill`, `.circle`, `.square`, `.rectangle`, `.slash`
+  and their combinations (`.circle.fill`). Tabler's own drawing is used when it has one (`circle-check`,
+  `bell-off`, the filled style); otherwise Veka draws the enclosure (filled: the symbol cut out of it) or
+  the slash with its gap.
+- **Rendering modes** (`.symbol_rendering_mode`): monochrome, hierarchical (secondary layers at 50 %,
+  tertiary at 25 %), palette (`.foreground_style2 / 3`, `.foregroundStyle(a, b, c)` in `.vk`) and
+  multicolor (the symbol's own colors: a red `heart`, green battery bars), plus the gradient of SF Symbols 7
+  (`.symbol_color_rendering_mode(.gradient)`).
+- **Variable value**: layers light up one after the other (`wifi`, `speaker.wave.3`, `cellularbars`,
+  `battery.100`…), or draw themselves up to the value (`.symbol_variable_value_mode(.draw)`, SF Symbols 7's
+  Variable Draw). The layers, roles, variable layers and colors of the built-in symbols are in
+  `data/annotations.txt`.
+- `.vk`: enumerations with dots (`.symbolVariant(.circle.fill)`). C: `veka_label`, `veka_variable_value`,
+  `veka_symbol_rendering_mode`, `veka_symbol_variant`, `veka_foreground_style`.
+- `cargo xtask symbols <dir>` rebuilds the built-in symbols from the `@tabler/icons` npm package.
+- Examples: `cargo run --example symboles` (search the 5 500 symbols, rendering mode, weight, variable
+  value) and `cargo run --example vk -- symboles`.
+- Tests: every built-in path reads, every SF name and annotation points to a symbol, names and variants,
+  sizes, weights, rendering modes, cut-outs and variable values, in Rust, `.vk` and C, and drawn on the GPU.
+
 ## Website: Stable Abstract Waves frames and palette
 - Fixed corruption in WebGPU controls by copying rendered pixels into browser-owned storage before presenting the frame.
 - Applied the Abstract Waves blue-to-turquoise gradient to primary website actions and used a readable blue accent for text and focus.

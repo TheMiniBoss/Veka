@@ -29,6 +29,7 @@ mod recorder;
 mod scroll;
 mod shape;
 mod split;
+mod symbol;
 mod table;
 mod text;
 mod text_field;
@@ -101,6 +102,10 @@ pub(crate) use scroll::{has_scroll_requests, reveal_offset, take_scroll_requests
 pub use shape::ShapePrim;
 pub use split::{
     HSplitView, SPLIT_HANDLE, SplitState, SplitViewPrim, VSplitView, split_view, split_view_fractions,
+};
+pub use symbol::{
+    ImageScale, Label, SymbolColorRenderingMode, SymbolPrim, SymbolRenderingMode, SymbolVariableValueMode,
+    SymbolVariants, SystemImage,
 };
 pub use table::{
     ColumnSize, OnColumnResize, Table, TableColumn, TableColumnSize, TableGridLines, TableSort, TableView,

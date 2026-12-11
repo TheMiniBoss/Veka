@@ -664,6 +664,25 @@ const DYNAMIC_TYPE_SIZES: &[&str] = &[
     "accessibility4",
     "accessibility5",
 ];
+const SYMBOL_VARIANTS: &[&str] = &[
+    "none",
+    "fill",
+    "circle",
+    "square",
+    "rectangle",
+    "slash",
+    "circle.fill",
+    "square.fill",
+    "rectangle.fill",
+    "slash.fill",
+    "slash.circle",
+    "slash.square",
+    "slash.circle.fill",
+    "slash.square.fill",
+];
+
+const SYMBOL_RENDERING_MODES: &[&str] = &["monochrome", "hierarchical", "palette", "multicolor"];
+
 const WEIGHTS: &[&str] = &[
     "thin",
     "ultraLight",
@@ -1548,6 +1567,49 @@ fn builtin_entries() -> Vec<Entry> {
             build: |p, _| views::Text(p.string("content").unwrap_or_default()),
         },
         Entry {
+            name: "SystemImage",
+            kind: Primitive,
+            children: None,
+            doc: "a symbol by its name, as `Image(systemName:)` (`star.fill`, `wifi`…)",
+            params: const {
+                &[
+                    p("name", ValueType::String, true, "the symbol's name"),
+                    p(
+                        "variableValue",
+                        ValueType::Number,
+                        false,
+                        "how much of its variable layers show, 0 to 1",
+                    ),
+                ]
+            },
+            build: |p, _| {
+                let image = views::SystemImage(p.string("name").unwrap_or_default());
+                if let Some(v) = p.number("variableValue") {
+                    image.variable_value(v)
+                } else {
+                    image
+                }
+            },
+        },
+        Entry {
+            name: "Label",
+            kind: Primitive,
+            children: None,
+            doc: "a symbol and a title, as `Label(_:systemImage:)`",
+            params: const {
+                &[
+                    p("title", ValueType::String, true, "the title"),
+                    p("systemImage", ValueType::String, true, "the symbol's name"),
+                ]
+            },
+            build: |p, _| {
+                views::Label(
+                    p.string("title").unwrap_or_default(),
+                    p.string("systemImage").unwrap_or_default(),
+                )
+            },
+        },
+        Entry {
             name: "Rectangle",
             kind: Primitive,
             params: NO_PARAMS,
@@ -1867,6 +1929,104 @@ fn builtin_entries() -> Vec<Entry> {
             doc: "couleur du texte et des formes",
             params: const { &[p("paint", ValueType::Paint, true, "couleur, jeton ou dégradé")] },
             build: |p, c| one(c).foreground(p.paint("paint").unwrap_or_default()),
+        },
+        Entry {
+            name: "foregroundStyle",
+            kind: Modifier,
+            children: One,
+            doc: "the foreground style; two or three for the layers of palette symbols",
+            params: const {
+                &[
+                    p("primary", ValueType::Paint, true, "color, token or gradient"),
+                    p("secondary", ValueType::Paint, false, "secondary layers (palette)"),
+                    p("tertiary", ValueType::Paint, false, "tertiary layers (palette)"),
+                ]
+            },
+            build: |p, c| {
+                let primary = p.paint("primary").unwrap_or_default();
+                match (p.paint("secondary"), p.paint("tertiary")) {
+                    (Some(s), Some(t)) => one(c).foreground_style3(primary, s, t),
+                    (Some(s), Option::None) => one(c).foreground_style2(primary, s),
+                    _ => one(c).foreground_style(primary),
+                }
+            },
+        },
+        Entry {
+            name: "symbolVariant",
+            kind: Modifier,
+            children: One,
+            doc: "variants added to the symbols (`.fill`, `.circle.fill`, `.slash`…)",
+            params: const { &[p("variant", ValueType::Enum(SYMBOL_VARIANTS), true, "variants")] },
+            build: |p, c| {
+                one(c).symbol_variant(
+                    p.enumeration("variant")
+                        .and_then(views::SymbolVariants::from_name)
+                        .unwrap_or_default(),
+                )
+            },
+        },
+        Entry {
+            name: "symbolRenderingMode",
+            kind: Modifier,
+            children: One,
+            doc: "how the layers of symbols are colored",
+            params: const { &[p("mode", ValueType::Enum(SYMBOL_RENDERING_MODES), true, "mode")] },
+            build: |p, c| {
+                one(c).symbol_rendering_mode(
+                    p.enumeration("mode")
+                        .and_then(views::SymbolRenderingMode::from_name)
+                        .unwrap_or_default(),
+                )
+            },
+        },
+        Entry {
+            name: "symbolColorRenderingMode",
+            kind: Modifier,
+            children: One,
+            doc: "flat colors or gradients for symbols",
+            params: const { &[p("mode", ValueType::Enum(&["flat", "gradient"]), true, "mode")] },
+            build: |p, c| {
+                one(c).symbol_color_rendering_mode(
+                    p.enumeration("mode")
+                        .and_then(views::SymbolColorRenderingMode::from_name)
+                        .unwrap_or_default(),
+                )
+            },
+        },
+        Entry {
+            name: "symbolVariableValueMode",
+            kind: Modifier,
+            children: One,
+            doc: "how a variable value shows: layers that light up or draw themselves",
+            params: const { &[p("mode", ValueType::Enum(&["color", "draw"]), true, "mode")] },
+            build: |p, c| {
+                one(c).symbol_variable_value_mode(
+                    p.enumeration("mode")
+                        .and_then(views::SymbolVariableValueMode::from_name)
+                        .unwrap_or_default(),
+                )
+            },
+        },
+        Entry {
+            name: "imageScale",
+            kind: Modifier,
+            children: One,
+            doc: "the size of symbols next to their text",
+            params: const {
+                &[p(
+                    "scale",
+                    ValueType::Enum(&["small", "medium", "large"]),
+                    true,
+                    "scale",
+                )]
+            },
+            build: |p, c| {
+                one(c).image_scale(
+                    p.enumeration("scale")
+                        .and_then(views::ImageScale::from_name)
+                        .unwrap_or_default(),
+                )
+            },
         },
         Entry {
             name: "tint",

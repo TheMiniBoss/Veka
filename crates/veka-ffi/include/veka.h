@@ -331,6 +331,14 @@ typedef enum VekaWindowControl {
   VEKA_WINDOW_CONTROL_FULLSCREEN,
 } VekaWindowControl;
 
+// How the layers of symbols are colored.
+typedef enum VekaSymbolRenderingMode {
+  VEKA_SYMBOL_RENDERING_MODE_MONOCHROME,
+  VEKA_SYMBOL_RENDERING_MODE_HIERARCHICAL,
+  VEKA_SYMBOL_RENDERING_MODE_PALETTE,
+  VEKA_SYMBOL_RENDERING_MODE_MULTICOLOR,
+} VekaSymbolRenderingMode;
+
 // The size of text a person chose (SwiftUI's `DynamicTypeSize`).
 typedef enum VekaDynamicTypeSize {
   VEKA_DYNAMIC_TYPE_SIZE_X_SMALL,
@@ -2077,6 +2085,33 @@ struct VekaElement *veka_window_button(enum VekaWindowControl control);
 
 // Une barre de titre prête à l'emploi (titre et boutons placés comme sur le système).
 struct VekaElement *veka_title_bar(const char *title);
+
+// A symbol by its name (UTF-8, copied), as `Image(systemName:)`: `"star.fill"`, `"wifi"`,
+// `"brand.github"`. An unknown name draws nothing.
+struct VekaElement *veka_image_system(const char *name);
+
+// A symbol and a title side by side (UTF-8, copied), as `Label(_:systemImage:)`.
+struct VekaElement *veka_label(const char *title, const char *system_image);
+
+// How much of a symbol's variable layers show, from 0 to 1 (`element` from `veka_image_system`,
+// consumed). Another element is given back as it is.
+struct VekaElement *veka_variable_value(struct VekaElement *element, float value);
+
+// How the layers of the symbols of `element` (consumed) are colored. For `Palette`, give the colors
+// with `veka_foreground_style`.
+struct VekaElement *veka_symbol_rendering_mode(struct VekaElement *element,
+                                               enum VekaSymbolRenderingMode mode);
+
+// Variants added to the symbols of `element` (consumed), by name: `"fill"`, `"circle.fill"`,
+// `"slash"`, `"none"`.
+struct VekaElement *veka_symbol_variant(struct VekaElement *element, const char *variant);
+
+// The three styles of palette symbols: primary (also the foreground of the rest), secondary and
+// tertiary. `element` is consumed.
+struct VekaElement *veka_foreground_style(struct VekaElement *element,
+                                          struct VekaColor primary,
+                                          struct VekaColor secondary,
+                                          struct VekaColor tertiary);
 
 // Registers the font file at `path` (TTF, OTF or a collection). Returns its first family, for
 // `veka_font_custom`, or `""` when the file can't be read or isn't a font. Valid until the next call.

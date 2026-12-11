@@ -377,3 +377,9 @@ veka_plugin_call_text
 veka_drag_gesture_buttons
 veka_toggle_mixed
 veka_cursor_at
+veka_image_system
+veka_label
+veka_variable_value
+veka_symbol_rendering_mode
+veka_symbol_variant
+veka_foreground_style

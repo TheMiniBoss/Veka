@@ -151,6 +151,12 @@ impl Element {
     /// de garder ses proportions).
     pub fn resizable(self) -> Element {
         self.map_primitive(|p: ImagePrim| ImagePrim { resizable: true, ..p })
+            .or_else(|e| {
+                e.map_primitive(|p: crate::views::SymbolPrim| crate::views::SymbolPrim {
+                    resizable: true,
+                    ..p
+                })
+            })
             .unwrap_or_else(|e| e)
     }
 

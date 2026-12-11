@@ -1,0 +1,57 @@
+# Layers of the built-in symbols, by Tabler name. Each Tabler path is a layer, in the order of the file.
+#   roles=…   one letter per layer: p primary, s secondary, t tertiary (default: an enclosing circle or
+#             square is secondary, the rest primary)
+#   var=…     the layers that light up with a variable value, in order (`wifi` with 0.5: the first half)
+#   colors=…  multicolor: `layer:color` (red orange yellow green mint teal cyan blue indigo purple pink
+#             brown gray white black)
+wifi roles=pppp var=1,2,3
+wifi-2 var=1,2
+antenna-bars-5 var=0,1,2,3
+antenna-bars-4 var=0,1,2
+volume roles=ssp var=0,1
+volume-2 roles=sp var=0
+battery-4 roles=spppp var=1,2,3,4 colors=1:green,2:green,3:green,4:green
+battery-3 colors=1:green,2:green,3:green
+battery-2 colors=1:yellow,2:yellow
+battery-1 colors=1:red
+battery-charging colors=2:green
+bell-ringing roles=ppss var=2,3
+broadcast var=1,2
+antenna roles=psssss
+heart colors=0:red
+flame colors=0:orange
+leaf roles=sp colors=0:green,1:green
+sun roles=ps colors=0:yellow,1:yellow
+sun-low colors=0:yellow,1:yellow
+moon colors=0:yellow
+moon-stars roles=pss colors=0:yellow,1:yellow
+cloud-rain roles=ps colors=1:cyan
+cloud-snow roles=ps colors=1:cyan
+cloud-storm roles=ps colors=1:yellow
+sun-wind colors=0:yellow
+droplet colors=0:cyan
+snowflake colors=0:cyan
+bulb roles=sps colors=0:yellow
+trash roles=psspp
+folder-plus roles=ppp colors=1:green,2:green
+folder-minus colors=1:red
+alert-triangle roles=pps colors=1:yellow
+alert-circle roles=spp
+info-circle roles=spp
+help-circle roles=spp
+shield-check roles=sp colors=1:green
+shield-x colors=1:red,2:red
+circle-check colors=0:green,1:green
+circle-x colors=0:red,1:red
+circle-plus colors=0:green,1:green
+circle-minus colors=0:red,1:red
+user-plus colors=1:green,2:green
+user-minus colors=2:red
+user-check colors=2:green
+user-x colors=2:red,3:red
+mail-exclamation colors=2:red,3:red
+bell-exclamation colors=2:red,3:red
+temperature roles=ps colors=1:red
+gift colors=0:red,1:red,2:red,3:red
+player-record colors=0:red
+lock roles=ppp

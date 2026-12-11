@@ -6,7 +6,7 @@ use std::rc::Rc;
 use veka_ui::schema::{Params, Value};
 
 use crate::value::{VekaActionFn, VekaColor, VekaParam, action, params};
-use crate::{VekaElement, build_boxed, guard, string, take, take_all};
+use crate::{VekaElement, boxed, build_boxed, guard, string, take, take_all};
 
 fn num(v: f32) -> Value {
     Value::Float(v as f64)
@@ -433,4 +433,113 @@ pub unsafe extern "C" fn veka_title_bar(title: *const c_char) -> *mut VekaElemen
             vec![],
         )
     })
+}
+
+// --- Symbols ---------------------------------------------------------------------------------
+
+/// A symbol by its name (UTF-8, copied), as `Image(systemName:)`: `"star.fill"`, `"wifi"`,
+/// `"brand.github"`. An unknown name draws nothing.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_image_system(name: *const c_char) -> *mut VekaElement {
+    guard(std::ptr::null_mut(), || {
+        // SAFETY: the API's contract.
+        let name = unsafe { string(name, "veka_image_system") }?;
+        build_boxed(
+            "SystemImage",
+            Params::new().with("name", Value::String(Rc::from(name))),
+            vec![],
+        )
+    })
+}
+
+/// A symbol and a title side by side (UTF-8, copied), as `Label(_:systemImage:)`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_label(title: *const c_char, system_image: *const c_char) -> *mut VekaElement {
+    guard(std::ptr::null_mut(), || {
+        // SAFETY: the API's contract.
+        let title = unsafe { string(title, "veka_label") }?;
+        let image = unsafe { string(system_image, "veka_label") }?;
+        build_boxed(
+            "Label",
+            Params::new()
+                .with("title", Value::String(Rc::from(title)))
+                .with("systemImage", Value::String(Rc::from(image))),
+            vec![],
+        )
+    })
+}
+
+/// How much of a symbol's variable layers show, from 0 to 1 (`element` from `veka_image_system`,
+/// consumed). Another element is given back as it is.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_variable_value(element: *mut VekaElement, value: f32) -> *mut VekaElement {
+    guard(std::ptr::null_mut(), || {
+        // SAFETY: the API's contract.
+        let e = unsafe { take(element) }?;
+        Ok(boxed(e.variable_value(value)))
+    })
+}
+
+/// How the layers of symbols are colored.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VekaSymbolRenderingMode {
+    Monochrome,
+    Hierarchical,
+    Palette,
+    Multicolor,
+}
+
+/// How the layers of the symbols of `element` (consumed) are colored. For `Palette`, give the colors
+/// with `veka_foreground_style`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_symbol_rendering_mode(
+    element: *mut VekaElement,
+    mode: VekaSymbolRenderingMode,
+) -> *mut VekaElement {
+    let name = match mode {
+        VekaSymbolRenderingMode::Monochrome => "monochrome",
+        VekaSymbolRenderingMode::Hierarchical => "hierarchical",
+        VekaSymbolRenderingMode::Palette => "palette",
+        VekaSymbolRenderingMode::Multicolor => "multicolor",
+    };
+    let params = Params::new().with("mode", Value::Enum(Rc::from(name)));
+    // SAFETY: the API's contract.
+    unsafe { modify(element, "symbolRenderingMode", params) }
+}
+
+/// Variants added to the symbols of `element` (consumed), by name: `"fill"`, `"circle.fill"`,
+/// `"slash"`, `"none"`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_symbol_variant(
+    element: *mut VekaElement,
+    variant: *const c_char,
+) -> *mut VekaElement {
+    guard(std::ptr::null_mut(), || {
+        // SAFETY: the API's contract.
+        let variant = unsafe { string(variant, "veka_symbol_variant") }?;
+        let child = unsafe { take(element) }?;
+        build_boxed(
+            "symbolVariant",
+            Params::new().with("variant", Value::Enum(Rc::from(variant))),
+            vec![child],
+        )
+    })
+}
+
+/// The three styles of palette symbols: primary (also the foreground of the rest), secondary and
+/// tertiary. `element` is consumed.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_foreground_style(
+    element: *mut VekaElement,
+    primary: VekaColor,
+    secondary: VekaColor,
+    tertiary: VekaColor,
+) -> *mut VekaElement {
+    let params = Params::new()
+        .with("primary", color(primary))
+        .with("secondary", color(secondary))
+        .with("tertiary", color(tertiary));
+    // SAFETY: the API's contract.
+    unsafe { modify(element, "foregroundStyle", params) }
 }

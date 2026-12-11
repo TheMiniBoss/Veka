@@ -398,6 +398,12 @@ typedef struct VekaApi {
     struct VekaElement *(*drag_gesture_buttons)(struct VekaElement *element, float minimum_distance, uint32_t buttons, VekaDragFn changed, VekaDragFn ended, enum VekaGesturePriority priority, void *user);
     struct VekaElement *(*toggle_mixed)(struct VekaElement *element, bool mixed);
     struct VekaElement *(*cursor_at)(struct VekaElement *element, VekaCursorAtFn callback, void *user);
+    struct VekaElement *(*image_system)(const char *name);
+    struct VekaElement *(*label)(const char *title, const char *system_image);
+    struct VekaElement *(*variable_value)(struct VekaElement *element, float value);
+    struct VekaElement *(*symbol_rendering_mode)(struct VekaElement *element, enum VekaSymbolRenderingMode mode);
+    struct VekaElement *(*symbol_variant)(struct VekaElement *element, const char *variant);
+    struct VekaElement *(*foreground_style)(struct VekaElement *element, struct VekaColor primary, struct VekaColor secondary, struct VekaColor tertiary);
 } VekaApi;
 
 /* Whether `api` (a const VekaApi *) has the function `f`: false with an older Veka. */

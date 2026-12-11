@@ -1,0 +1,527 @@
+//! Symbols, as SF Symbols in SwiftUI: `SystemImage("star.fill")` is `Image(systemName: "star.fill")`.
+//!
+//! ```
+//! # use veka_ui::prelude::*;
+//! # fn vue(level: f32) -> Element {
+//! VStack![
+//!     Label("Favorites", "star.fill"),
+//!     SystemImage("wifi")
+//!         .variable_value(level)
+//!         .symbol_rendering_mode(SymbolRenderingMode::Hierarchical)
+//!         .foreground(Color::Blue)
+//!         .image_scale(ImageScale::Large),
+//!     SystemImage("bell").symbol_variant(SymbolVariants::SLASH | SymbolVariants::FILL),
+//! ]
+//! # }
+//! ```
+//!
+//! A symbol follows the text around it: its size comes from `.font(…)` (and `.image_scale(…)`), the
+//! width of its strokes from the weight (`.font_weight(…)`, any value from ultralight to black), its color
+//! from `.foreground(…)` / `.foreground_style(…)`. `.resizable()` makes it fill its frame instead.
+//! The names are those of SF Symbols for the common symbols, and those of Tabler Icons with dots for the
+//! rest (see `veka_symbols`).
+
+use std::cell::RefCell;
+use std::sync::Arc;
+
+use veka_colora::{LinearGradient, Paint, UnitPoint};
+use veka_foundation::{Color, Point, Rect, Size, Transform2D};
+use veka_graphics::{BlendMode, DrawCommand, FillRule, LineCap, LineJoin, Path, StrokeStyle};
+pub use veka_symbols::Variants as SymbolVariants;
+use veka_symbols::{Glyph, LayerStyle};
+
+use crate::element::Element;
+use crate::env::Environment;
+use crate::primitive::{LayoutCx, PaintCx, Primitive, Proposal};
+
+/// How the layers of a symbol are colored, as `SymbolRenderingMode` of SwiftUI.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum SymbolRenderingMode {
+    /// Every layer in the foreground style.
+    #[default]
+    Monochrome,
+    /// The foreground style, lighter for secondary and tertiary layers.
+    Hierarchical,
+    /// One style per role: `.foreground_style3(primary, secondary, tertiary)`.
+    Palette,
+    /// The symbol's own colors (the red of `heart`), the foreground style elsewhere.
+    Multicolor,
+}
+
+impl SymbolRenderingMode {
+    pub const ALL: [SymbolRenderingMode; 4] = [
+        SymbolRenderingMode::Monochrome,
+        SymbolRenderingMode::Hierarchical,
+        SymbolRenderingMode::Palette,
+        SymbolRenderingMode::Multicolor,
+    ];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            SymbolRenderingMode::Monochrome => "monochrome",
+            SymbolRenderingMode::Hierarchical => "hierarchical",
+            SymbolRenderingMode::Palette => "palette",
+            SymbolRenderingMode::Multicolor => "multicolor",
+        }
+    }
+
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|m| m.name() == name)
+    }
+}
+
+/// Flat colors, or each color as a gradient (SF Symbols 7), as `SymbolColorRenderingMode` of SwiftUI.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum SymbolColorRenderingMode {
+    #[default]
+    Flat,
+    /// Each color lighter at the top.
+    Gradient,
+}
+
+impl SymbolColorRenderingMode {
+    pub fn from_name(name: &str) -> Option<Self> {
+        match name {
+            "flat" => Some(Self::Flat),
+            "gradient" => Some(Self::Gradient),
+            _ => None,
+        }
+    }
+}
+
+/// How a variable value shows, as `SymbolVariableValueMode` of SwiftUI.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum SymbolVariableValueMode {
+    /// Layers light up one after the other (`wifi` at 0.5: the first bars).
+    #[default]
+    Color,
+    /// The variable layers draw themselves up to the value (SF Symbols 7's Variable Draw).
+    Draw,
+}
+
+impl SymbolVariableValueMode {
+    pub fn from_name(name: &str) -> Option<Self> {
+        match name {
+            "color" => Some(Self::Color),
+            "draw" => Some(Self::Draw),
+            _ => None,
+        }
+    }
+}
+
+/// The size of a symbol next to text of the same font, as `Image.Scale` of SwiftUI.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum ImageScale {
+    Small,
+    #[default]
+    Medium,
+    Large,
+}
+
+impl ImageScale {
+    /// The side of the symbol's square, for each point of the font size.
+    pub fn factor(self) -> f32 {
+        match self {
+            ImageScale::Small => 0.96,
+            ImageScale::Medium => 1.2,
+            ImageScale::Large => 1.6,
+        }
+    }
+
+    pub fn from_name(name: &str) -> Option<Self> {
+        match name {
+            "small" => Some(Self::Small),
+            "medium" => Some(Self::Medium),
+            "large" => Some(Self::Large),
+            _ => None,
+        }
+    }
+}
+
+/// A symbol by its name, as `Image(systemName:)` of SwiftUI. An unknown name shows nothing (a square
+/// of the same size, empty).
+#[allow(non_snake_case)]
+pub fn SystemImage(name: impl Into<String>) -> Element {
+    Element::new(
+        SymbolPrim {
+            name: name.into(),
+            variable_value: None,
+            resizable: false,
+        },
+        Vec::new(),
+    )
+}
+
+/// A symbol and a title side by side, as `Label(_:systemImage:)` of SwiftUI.
+#[allow(non_snake_case)]
+pub fn Label(title: impl Into<String>, system_image: impl Into<String>) -> Element {
+    crate::views::stack_aligned(
+        crate::Axis::Horizontal,
+        crate::Alignment::Center,
+        Some(6.0),
+        vec![SystemImage(system_image), crate::views::Text(title)],
+    )
+}
+
+/// The primitive of [`SystemImage`].
+#[derive(Clone, Debug, PartialEq)]
+pub struct SymbolPrim {
+    pub name: String,
+    /// From 0 to 1: how much of the symbol's variable layers show (`None`: all of it).
+    pub variable_value: Option<f32>,
+    /// `.resizable()`: it fills its frame (a square in it) instead of following the font.
+    pub resizable: bool,
+}
+
+/// What a symbol drew last time, in its own coordinates: drawn again as long as nothing changed.
+#[derive(Default)]
+pub struct SymbolState {
+    drawn: RefCell<Option<(Key, Arc<Vec<DrawCommand>>)>>,
+}
+
+#[derive(Clone, PartialEq)]
+struct Key {
+    glyph: *const Glyph,
+    side: f32,
+    weight: f32,
+    value: Option<f32>,
+    mode: SymbolRenderingMode,
+    color_mode: SymbolColorRenderingMode,
+    value_mode: SymbolVariableValueMode,
+    paints: [Paint; 3],
+}
+
+impl SymbolPrim {
+    fn glyph(&self, env: &Environment) -> Option<Arc<Glyph>> {
+        veka_symbols::glyph(&self.name, env.symbol_variants)
+    }
+
+    fn natural_side(env: &Environment) -> f32 {
+        env.font.scaled_size(env.dynamic_type_size) * env.image_scale.factor()
+    }
+}
+
+impl Primitive for SymbolPrim {
+    fn name(&self) -> &'static str {
+        "SystemImage"
+    }
+
+    fn create_state(&self) -> Box<dyn std::any::Any> {
+        Box::<SymbolState>::default()
+    }
+
+    fn size_that_fits(&self, cx: &mut LayoutCx<'_>, p: Proposal) -> Size {
+        let natural = Self::natural_side(cx.env());
+        if !self.resizable {
+            return Size::new(natural, natural);
+        }
+        let w = p.width.filter(|v| v.is_finite());
+        let h = p.height.filter(|v| v.is_finite());
+        let side = match (w, h) {
+            (Some(w), Some(h)) => w.min(h),
+            (Some(s), None) | (None, Some(s)) => s,
+            (None, None) => natural,
+        };
+        Size::new(side, side)
+    }
+
+    fn paint(&self, cx: &mut PaintCx<'_>, rect: Rect) {
+        let env = cx.env();
+        let Some(glyph) = self.glyph(env) else { return };
+        let side = rect.width().min(rect.height());
+        if side <= 0.0 {
+            return;
+        }
+        let key = Key {
+            glyph: Arc::as_ptr(&glyph),
+            side,
+            weight: env.font_weight.unwrap_or(env.font.weight()).0,
+            value: self.variable_value,
+            mode: env.symbol_rendering_mode,
+            color_mode: env.symbol_color_rendering_mode,
+            value_mode: env.symbol_variable_value_mode,
+            paints: paints(env),
+        };
+        let state = cx.state::<SymbolState>();
+        let cached = state
+            .drawn
+            .borrow()
+            .as_ref()
+            .filter(|(k, _)| *k == key)
+            .map(|(_, c)| c.clone());
+        let commands = match cached {
+            Some(c) => c,
+            None => {
+                let c = Arc::new(draw(&glyph, &key));
+                *state.drawn.borrow_mut() = Some((key, c.clone()));
+                c
+            }
+        };
+        let origin = Point::new(
+            rect.x() + (rect.width() - side) * 0.5,
+            rect.y() + (rect.height() - side) * 0.5,
+        );
+        let list = cx.list();
+        list.push(DrawCommand::PushTransform(Transform2D::translation(
+            origin.x, origin.y,
+        )));
+        for c in commands.iter() {
+            list.push(c.clone());
+        }
+        list.push(DrawCommand::PopTransform);
+    }
+}
+
+/// The styles of the three roles, resolved: the foreground, then the palette's others.
+fn paints(env: &Environment) -> [Paint; 3] {
+    let primary = env.resolve(&env.foreground);
+    let secondary = env.foreground_palette[0]
+        .as_ref()
+        .map(|p| env.resolve(p))
+        .unwrap_or_else(|| primary.clone());
+    let tertiary = env.foreground_palette[1]
+        .as_ref()
+        .map(|p| env.resolve(p))
+        .unwrap_or_else(|| secondary.clone());
+    [primary, secondary, tertiary]
+}
+
+/// A color as a gradient, lighter at the top (`.symbol_color_rendering_mode(.gradient)`).
+fn gradient(paint: Paint) -> Paint {
+    match paint {
+        Paint::Solid(c) => LinearGradient {
+            start: UnitPoint::TOP,
+            end: UnitPoint::BOTTOM,
+            ..LinearGradient::new([c.mix(Color::White, 0.45).with_alpha(c.a), c])
+        }
+        .into(),
+        other => other,
+    }
+}
+
+/// The opacity of a layer that a variable value leaves off.
+const INACTIVE: f32 = 0.25;
+
+/// The commands of a symbol in a square of `key.side` points from (0, 0).
+fn draw(glyph: &Glyph, key: &Key) -> Vec<DrawCommand> {
+    let k = key.side / veka_symbols::GRID;
+    let scaled = glyph.map(|p| Point::new(p.x * k, p.y * k));
+    let stroke_units = veka_symbols::stroke_width(key.weight);
+    let stroke = stroke_units * k;
+    let stroke_style = |w: f32| StrokeStyle::new(w).cap(LineCap::Round).join(LineJoin::Round);
+    let one_color = key.mode == SymbolRenderingMode::Monochrome;
+    let variable = glyph.variable_layers().max(1) as f32;
+    let mut out = Vec::new();
+    let cuts = scaled.has_cuts();
+    if cuts {
+        out.push(DrawCommand::PushGroup {
+            blend: BlendMode::Normal,
+            opacity: 1.0,
+        });
+    }
+    for layer in &scaled.layers {
+        let (paint, mut alpha) = match key.mode {
+            SymbolRenderingMode::Monochrome => (key.paints[0].clone(), 1.0),
+            SymbolRenderingMode::Hierarchical => {
+                (key.paints[0].clone(), [1.0, 0.5, 0.25][layer.role.index()])
+            }
+            SymbolRenderingMode::Palette => (key.paints[layer.role.index()].clone(), 1.0),
+            SymbolRenderingMode::Multicolor => (
+                layer
+                    .color
+                    .map(Paint::Solid)
+                    .unwrap_or_else(|| key.paints[0].clone()),
+                1.0,
+            ),
+        };
+        let paint = match key.color_mode {
+            SymbolColorRenderingMode::Flat => paint,
+            SymbolColorRenderingMode::Gradient => gradient(paint),
+        };
+        // The part of the layer that the variable value lights up.
+        let lit = match (key.value, layer.variable) {
+            (Some(v), Some(i)) => (v * variable - i as f32).clamp(0.0, 1.0),
+            _ => 1.0,
+        };
+        let erase = layer.knockout && one_color || matches!(layer.style, LayerStyle::Gap { .. });
+        let shapes = |path: &Arc<Path>, out: &mut Vec<DrawCommand>, paint: &Paint| match layer.style {
+            LayerStyle::Stroke => out.push(DrawCommand::StrokePath {
+                path: path.clone(),
+                paint: paint.clone(),
+                style: stroke_style(stroke),
+            }),
+            LayerStyle::Gap { extra } => out.push(DrawCommand::StrokePath {
+                path: path.clone(),
+                paint: Paint::Solid(Color::Black),
+                style: stroke_style(stroke + extra * k * 2.0),
+            }),
+            LayerStyle::Fill | LayerStyle::FillAndStroke => {
+                out.push(DrawCommand::FillPath {
+                    path: path.clone(),
+                    paint: paint.clone(),
+                    rule: FillRule::default(),
+                });
+                // Heavier than regular: the fill grows by its outline.
+                let outline = if layer.style == LayerStyle::FillAndStroke {
+                    stroke
+                } else {
+                    (stroke_units - 2.0).max(0.0) * k
+                };
+                if outline > 0.0 {
+                    out.push(DrawCommand::StrokePath {
+                        path: path.clone(),
+                        paint: paint.clone(),
+                        style: stroke_style(outline),
+                    });
+                }
+            }
+        };
+        if erase {
+            out.push(DrawCommand::PushGroup {
+                blend: BlendMode::DestinationOut,
+                opacity: 1.0,
+            });
+            shapes(&layer.path, &mut out, &Paint::Solid(Color::Black));
+            out.push(DrawCommand::PopGroup);
+            continue;
+        }
+        let layer_group = |alpha: f32, path: &Arc<Path>, out: &mut Vec<DrawCommand>| {
+            if alpha <= 0.0 || path.is_empty() {
+                return;
+            }
+            // Translucent: in a group, so that where the stroke crosses itself it is not darker.
+            let group = alpha < 1.0;
+            if group {
+                out.push(DrawCommand::PushGroup {
+                    blend: BlendMode::Normal,
+                    opacity: alpha,
+                });
+            }
+            shapes(path, out, &paint);
+            if group {
+                out.push(DrawCommand::PopGroup);
+            }
+        };
+        match key.value_mode {
+            SymbolVariableValueMode::Color => {
+                if lit < 1.0 {
+                    alpha *= if lit > 0.0 { 1.0 } else { INACTIVE };
+                }
+                layer_group(alpha, &layer.path, &mut out);
+            }
+            SymbolVariableValueMode::Draw => {
+                if lit >= 1.0 {
+                    layer_group(alpha, &layer.path, &mut out);
+                } else {
+                    layer_group(alpha * INACTIVE, &layer.path, &mut out);
+                    if lit > 0.0 {
+                        let part = Arc::new(veka_symbols::trim_path(&layer.path, 0.0, lit));
+                        layer_group(alpha, &part, &mut out);
+                    }
+                }
+            }
+        }
+    }
+    if cuts {
+        out.push(DrawCommand::PopGroup);
+    }
+    out
+}
+
+impl Element {
+    /// How much of a symbol's variable layers show, from 0 to 1, as `Image(systemName:variableValue:)`.
+    pub fn variable_value(self, value: f32) -> Element {
+        self.map_primitive(move |p: SymbolPrim| SymbolPrim {
+            variable_value: Some(value.clamp(0.0, 1.0)),
+            ..p
+        })
+        .unwrap_or_else(|e| e)
+    }
+
+    /// Variants added to the symbols of the subtree, as `.symbolVariant(…)` of SwiftUI
+    /// (`SymbolVariants::NONE` removes those of the parents).
+    pub fn symbol_variant(self, variants: SymbolVariants) -> Element {
+        self.wrap(SymbolEnv::Variants(variants))
+    }
+
+    /// How the layers of the symbols of the subtree are colored, as `.symbolRenderingMode(…)`.
+    pub fn symbol_rendering_mode(self, mode: SymbolRenderingMode) -> Element {
+        self.wrap(SymbolEnv::RenderingMode(mode))
+    }
+
+    /// Flat colors or gradients for the symbols of the subtree, as `.symbolColorRenderingMode(…)`.
+    pub fn symbol_color_rendering_mode(self, mode: SymbolColorRenderingMode) -> Element {
+        self.wrap(SymbolEnv::ColorRenderingMode(mode))
+    }
+
+    /// How a variable value shows, as `.symbolVariableValueMode(…)`.
+    pub fn symbol_variable_value_mode(self, mode: SymbolVariableValueMode) -> Element {
+        self.wrap(SymbolEnv::VariableValueMode(mode))
+    }
+
+    /// The size of the symbols of the subtree next to their text, as `.imageScale(…)`.
+    pub fn image_scale(self, scale: ImageScale) -> Element {
+        self.wrap(SymbolEnv::ImageScale(scale))
+    }
+
+    /// The foreground style, as `.foregroundStyle(_:)` of SwiftUI.
+    pub fn foreground_style(self, primary: impl Into<Paint>) -> Element {
+        self.foreground(primary).wrap(SymbolEnv::Palette([None, None]))
+    }
+
+    /// Two styles: the primary and secondary layers of palette symbols, as `.foregroundStyle(_:_:)`.
+    pub fn foreground_style2(self, primary: impl Into<Paint>, secondary: impl Into<Paint>) -> Element {
+        self.foreground(primary)
+            .wrap(SymbolEnv::Palette([Some(secondary.into()), None]))
+    }
+
+    /// Three styles, one per layer role, as `.foregroundStyle(_:_:_:)`.
+    pub fn foreground_style3(
+        self,
+        primary: impl Into<Paint>,
+        secondary: impl Into<Paint>,
+        tertiary: impl Into<Paint>,
+    ) -> Element {
+        self.foreground(primary).wrap(SymbolEnv::Palette([
+            Some(secondary.into()),
+            Some(tertiary.into()),
+        ]))
+    }
+}
+
+/// The modifiers of symbols, in the environment.
+#[derive(Clone, Debug, PartialEq)]
+pub enum SymbolEnv {
+    Variants(SymbolVariants),
+    RenderingMode(SymbolRenderingMode),
+    ColorRenderingMode(SymbolColorRenderingMode),
+    VariableValueMode(SymbolVariableValueMode),
+    ImageScale(ImageScale),
+    Palette([Option<Paint>; 2]),
+}
+
+impl Primitive for SymbolEnv {
+    fn name(&self) -> &'static str {
+        match self {
+            SymbolEnv::Variants(_) => "symbolVariant",
+            SymbolEnv::RenderingMode(_) => "symbolRenderingMode",
+            SymbolEnv::ColorRenderingMode(_) => "symbolColorRenderingMode",
+            SymbolEnv::VariableValueMode(_) => "symbolVariableValueMode",
+            SymbolEnv::ImageScale(_) => "imageScale",
+            SymbolEnv::Palette(_) => "foregroundStyle",
+        }
+    }
+
+    fn update_env(&self, env: &mut Environment) -> bool {
+        match self {
+            SymbolEnv::Variants(v) if v.is_empty() => env.symbol_variants = SymbolVariants::NONE,
+            SymbolEnv::Variants(v) => env.symbol_variants |= *v,
+            SymbolEnv::RenderingMode(m) => env.symbol_rendering_mode = *m,
+            SymbolEnv::ColorRenderingMode(m) => env.symbol_color_rendering_mode = *m,
+            SymbolEnv::VariableValueMode(m) => env.symbol_variable_value_mode = *m,
+            SymbolEnv::ImageScale(s) => env.image_scale = *s,
+            SymbolEnv::Palette(p) => env.foreground_palette = p.clone(),
+        }
+        true
+    }
+}

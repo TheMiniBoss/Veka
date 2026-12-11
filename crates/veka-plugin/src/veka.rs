@@ -485,6 +485,15 @@ pub enum VekaWindowControl {
     Maximize,
     Fullscreen,
 }
+#[doc = " How the layers of symbols are colored."]
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VekaSymbolRenderingMode {
+    Monochrome,
+    Hierarchical,
+    Palette,
+    Multicolor,
+}
 #[doc = " The size of text a person chose (SwiftUI's `DynamicTypeSize`)."]
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -2776,5 +2785,29 @@ pub struct VekaApi {
         element: *mut VekaElement,
         callback: VekaCursorAtFn,
         user: *mut c_void,
+    ) -> *mut VekaElement,
+    #[doc = " A symbol by its name (UTF-8, copied), as `Image(systemName:)`: `\"star.fill\"`, `\"wifi\"`,"]
+    #[doc = " `\"brand.github\"`. An unknown name draws nothing."]
+    pub image_system: unsafe extern "C" fn(name: *const c_char) -> *mut VekaElement,
+    #[doc = " A symbol and a title side by side (UTF-8, copied), as `Label(_:systemImage:)`."]
+    pub label: unsafe extern "C" fn(title: *const c_char, system_image: *const c_char) -> *mut VekaElement,
+    #[doc = " How much of a symbol's variable layers show, from 0 to 1 (`element` from `veka_image_system`,"]
+    #[doc = " consumed). Another element is given back as it is."]
+    pub variable_value: unsafe extern "C" fn(element: *mut VekaElement, value: f32) -> *mut VekaElement,
+    #[doc = " How the layers of the symbols of `element` (consumed) are colored. For `Palette`, give the colors"]
+    #[doc = " with `veka_foreground_style`."]
+    pub symbol_rendering_mode:
+        unsafe extern "C" fn(element: *mut VekaElement, mode: VekaSymbolRenderingMode) -> *mut VekaElement,
+    #[doc = " Variants added to the symbols of `element` (consumed), by name: `\"fill\"`, `\"circle.fill\"`,"]
+    #[doc = " `\"slash\"`, `\"none\"`."]
+    pub symbol_variant:
+        unsafe extern "C" fn(element: *mut VekaElement, variant: *const c_char) -> *mut VekaElement,
+    #[doc = " The three styles of palette symbols: primary (also the foreground of the rest), secondary and"]
+    #[doc = " tertiary. `element` is consumed."]
+    pub foreground_style: unsafe extern "C" fn(
+        element: *mut VekaElement,
+        primary: VekaColor,
+        secondary: VekaColor,
+        tertiary: VekaColor,
     ) -> *mut VekaElement,
 }
