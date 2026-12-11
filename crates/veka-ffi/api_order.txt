@@ -394,3 +394,11 @@ veka_content_transition_symbol
 veka_host_set_window_command_callback
 veka_host_set_window_maximized
 veka_host_window_region_at
+veka_overlay
+veka_background_view
+veka_mask
+veka_fixed_size
+veka_layout_priority
+veka_position
+veka_z_index
+veka_frame_alignment

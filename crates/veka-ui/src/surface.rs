@@ -660,7 +660,7 @@ impl Surface {
                 return Hit::Taken;
             }
             if node.prim.hit_children() {
-                for c in tree.live_children(id).into_iter().rev() {
+                for c in tree.live_children_z(id).into_iter().rev() {
                     match walk(tree, c, p) {
                         Hit::None => {}
                         other => return other,
@@ -735,7 +735,7 @@ impl Surface {
             return None;
         }
         if node.prim.hit_children() {
-            for c in self.tree.live_children(id).into_iter().rev() {
+            for c in self.tree.live_children_z(id).into_iter().rev() {
                 if let Some(cursor) = self.cursor_below(c, p) {
                     return Some(cursor);
                 }
@@ -1184,7 +1184,7 @@ impl Surface {
             if !node.rect.contains(p) {
                 return None;
             }
-            for c in tree.live_children(id).into_iter().rev() {
+            for c in tree.live_children_z(id).into_iter().rev() {
                 if let Some(h) = walk(tree, c, p) {
                     return Some(h);
                 }
@@ -1205,7 +1205,7 @@ impl Surface {
                 return Some(id);
             }
             if node.prim.hit_children() {
-                for c in tree.live_children(id).into_iter().rev() {
+                for c in tree.live_children_z(id).into_iter().rev() {
                     if let Some(h) = walk(tree, c, p) {
                         return Some(h);
                     }

@@ -464,7 +464,7 @@ fn cell(content: Element) -> Element {
     content.wrap(FlexFrame {
         width: Flex::new().min(0.0).max(f32::INFINITY),
         height: Flex::new(),
-        alignment: Alignment::Leading,
+        alignment: Alignment::Leading.into(),
     })
 }
 

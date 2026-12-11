@@ -56,7 +56,7 @@ impl Surface {
                 return false;
             }
             out.push(id);
-            for c in tree.live_children(id).into_iter().rev() {
+            for c in tree.live_children_z(id).into_iter().rev() {
                 let mark = out.len();
                 if walk(tree, c, p, out) {
                     return true;
