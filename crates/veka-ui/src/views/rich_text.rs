@@ -118,7 +118,12 @@ impl TextAttributes {
                 .or_else(|| self.font.map(|f| env.font_weight.unwrap_or(f.weight()))),
             italic: self.italic,
             monospaced: self.monospaced,
-            color: self.color.as_ref().map(|p| env.color(p)),
+            // As in SwiftUI, a link takes the accent color unless it has its own.
+            color: match (&self.color, &self.link) {
+                (Some(p), _) => Some(env.color(p)),
+                (Option::None, Some(_)) => Some(env.color(&env.accent)),
+                _ => Option::None,
+            },
             tracking: self.tracking,
             baseline_offset: self.baseline_offset,
             underline: self.underline,

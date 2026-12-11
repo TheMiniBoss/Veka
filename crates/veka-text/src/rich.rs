@@ -551,7 +551,7 @@ impl TextSystem {
 fn valid(text: &str, range: &Range<usize>) -> Option<Range<usize>> {
     let end = range.end.min(text.len());
     (range.start < end && text.is_char_boundary(range.start) && text.is_char_boundary(end))
-        .then(|| range.start..end)
+        .then_some(range.start..end)
 }
 
 /// The underline and the strikethrough, on the whole text (`range` = `None`) or a range.
@@ -679,7 +679,8 @@ mod tests {
             ..Default::default()
         };
         let mut list = DrawList::new();
-        s.layout("Veka", &st, None).draw(&mut list, veka_foundation::Point::new(0.0, 0.0));
+        s.layout("Veka", &st, None)
+            .draw(&mut list, veka_foundation::Point::new(0.0, 0.0));
         let pushes = list
             .commands
             .iter()

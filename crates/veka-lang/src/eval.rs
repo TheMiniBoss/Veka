@@ -3898,6 +3898,11 @@ fn compare_vals(a: &Val, b: &Val) -> std::cmp::Ordering {
     }
 }
 
+/// A string literal without interpolation.
+fn is_plain_string(e: &Expr) -> bool {
+    matches!(&e.kind, ExprKind::Str(parts) if parts.iter().all(|p| matches!(p, StrPart::Text(_))))
+}
+
 #[cfg(test)]
 mod path_tests {
     use super::*;
@@ -3921,9 +3926,4 @@ mod path_tests {
         assert_eq!(run("fileExtension", &["a/.cache"]), "");
         assert!(builtin("fileName", &[]).is_err());
     }
-}
-
-/// A string literal without interpolation.
-fn is_plain_string(e: &Expr) -> bool {
-    matches!(&e.kind, ExprKind::Str(parts) if parts.iter().all(|p| matches!(p, StrPart::Text(_))))
 }

@@ -69,3 +69,25 @@ fn les_modifiers_de_texte_en_vk() {
     assert!(h[5] > 2.0 * line + 5.0, "{h:?}");
     assert!(h[6] < line, "shrunk to one line: {h:?}");
 }
+
+/// The `.vk` example of the site's guide, read from the page itself.
+#[test]
+fn l_exemple_du_guide() {
+    let page = include_str!("../../../site/content/fr/docs/guides/rich-text.md");
+    let start = page.find("```vk tab\n").expect("a .vk example") + "```vk tab\n".len();
+    let src = &page[start..start + page[start..].find("```").unwrap()];
+    let p = Program::new(src);
+    assert!(p.errors().is_empty(), "{:?}", p.errors());
+    let mut s = Surface::new(p.view("Article"));
+    s.resize(Size::new(400.0, 400.0), 1.0);
+    s.frame();
+    assert_eq!(
+        s.texts()[..2],
+        [
+            "Veka dessine du gras, de l'italique et du barré.".to_string(),
+            "Lisez le guide sur le site.".to_string()
+        ]
+    );
+    let h: Vec<f32> = s.rects_of("Text").iter().map(|r| r.height()).collect();
+    assert!((h[2] - h[1]).abs() < 1.0, "the long title keeps one line: {h:?}");
+}

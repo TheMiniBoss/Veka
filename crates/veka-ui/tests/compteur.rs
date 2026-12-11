@@ -274,7 +274,7 @@ fn erreurs_du_schema() {
         Err(SchemaError::Unknown(_))
     ));
     assert!(matches!(
-        s.build("Text", Params::new(), vec![]),
+        s.build("SystemImage", Params::new(), vec![]),
         Err(SchemaError::MissingParam { .. })
     ));
     assert!(matches!(
