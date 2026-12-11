@@ -80,3 +80,35 @@ fn wide_enough_nothing_folds() {
     assert!(s.rects_of("Button").iter().all(|r| r.width() > 0.0));
     assert!(s.rects_of("Picker").iter().all(|r| r.width() == 0.0) || s.rects_of("Picker").is_empty());
 }
+
+#[test]
+fn a_folded_toggle_in_vk_shows_and_changes_its_state() {
+    let p = ok(r#"
+view T {
+    @State var grid = true
+
+    VStack {
+        OverflowStack {
+            Text("A long title that takes the room")
+            Toggle("Grid", isOn: $grid)
+        }
+        Text(grid ? "on" : "off")
+    }
+}
+"#);
+    let mut s = surface(p.view("T"), 240.0, 300.0);
+    assert!(s.texts().contains(&"on".to_string()));
+    let more = s
+        .rects_of("Picker")
+        .into_iter()
+        .find(|r| r.width() > 0.0)
+        .expect("« … »");
+    click(&mut s, more.center());
+    assert_eq!(s.rects_of("Checkmark").len(), 1, "checked");
+    let line = s.rects_of("MenuItem")[0];
+    click(&mut s, line.center());
+    assert!(s.texts().contains(&"off".to_string()), "{:?}", s.texts());
+    click(&mut s, more.center());
+    assert!(s.rects_of("Checkmark").is_empty(), "unchecked");
+    assert_eq!(s.rects_of("CheckmarkOff").len(), 1);
+}

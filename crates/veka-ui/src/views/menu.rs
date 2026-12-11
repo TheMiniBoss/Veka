@@ -56,15 +56,52 @@ fn flatten(items: Vec<Element>) -> Vec<Element> {
     out
 }
 
+/// The check of a menu line, drawn (the fonts of Veka have no `✓`). Named `Checkmark` when it shows,
+/// `CheckmarkOff` when it only keeps the room.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct CheckmarkPrim {
+    pub on: bool,
+}
+
+impl Primitive for CheckmarkPrim {
+    fn name(&self) -> &'static str {
+        if self.on { "Checkmark" } else { "CheckmarkOff" }
+    }
+
+    fn size_that_fits(&self, _cx: &mut LayoutCx<'_>, _p: Proposal) -> Size {
+        Size::new(10.0, 14.0)
+    }
+
+    fn paint(&self, cx: &mut PaintCx<'_>, rect: Rect) {
+        if !self.on {
+            return;
+        }
+        let env = cx.env().clone();
+        let color = env.color(&env.foreground);
+        let c = rect.center();
+        let mut path = veka_graphics::Path::new();
+        path.move_to(Point::new(c.x - 4.0, c.y + 0.5))
+            .line_to(Point::new(c.x - 1.2, c.y + 3.3))
+            .line_to(Point::new(c.x + 4.0, c.y - 3.5));
+        let style = veka_graphics::StrokeStyle {
+            cap: veka_graphics::LineCap::Round,
+            join: veka_graphics::LineJoin::Round,
+            ..veka_graphics::StrokeStyle::new(1.7)
+        };
+        cx.list().stroke_path(std::sync::Arc::new(path), color, style);
+    }
+}
+
+/// A drawn check, shown when `on`; it keeps its room either way.
+pub(crate) fn checkmark(on: bool) -> Element {
+    Element::new(CheckmarkPrim { on }, Vec::new())
+}
+
 /// A line of a menu: its label on the leading side and, if any, a shortcut on the trailing side.
 fn line(label: Element, shortcut: Option<String>, check: Option<bool>) -> Element {
     let mut parts = Vec::with_capacity(4);
     if let Some(on) = check {
-        parts.push(
-            crate::views::Text("✓")
-                .opacity(if on { 1.0 } else { 0.0 })
-                .frame_width(12),
-        );
+        parts.push(checkmark(on).frame_width(12));
     }
     parts.push(label);
     if let Some(s) = shortcut {

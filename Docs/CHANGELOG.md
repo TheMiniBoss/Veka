@@ -18,6 +18,8 @@ Le plus récent en premier.
   SwiftUI: shows the first of its variants whose ideal size fits the room on the axes given, otherwise the
   last one. Every variant keeps its state.
 - New `.vk` example: `cargo run --example vk -- overflow`.
+- Fix: the check of a menu line (a `Toggle`, the choice of a `Picker`) was invisible, because Veka's
+  fonts have no `✓`. It is now drawn.
 
 ## Website: Stable Abstract Waves frames and palette
 - Fixed corruption in WebGPU controls by copying rendered pixels into browser-owned storage before presenting the frame.

@@ -988,7 +988,7 @@ pub fn picker_element(label: String, labels: Vec<String>, index: Bind<Option<usi
         .into_iter()
         .enumerate()
         .map(|(i, l)| {
-            let check = crate::views::Text("✓").opacity(if current == Some(i) { 1.0 } else { 0.0 });
+            let check = crate::views::menu::checkmark(current == Some(i));
             Element::new(
                 MenuItemPrim {
                     index: i,

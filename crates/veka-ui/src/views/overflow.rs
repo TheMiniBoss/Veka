@@ -290,7 +290,8 @@ impl OverflowStackPrim {
     }
 }
 
-/// A divider with no item left on one of its sides (a spacer does not count) goes too.
+/// A divider with no item left on one of its sides goes too. A spacer ends a side: a divider right before
+/// or after one separates nothing.
 fn hide_lone_dividers(items: &[ItemInfo], shown: &mut [bool]) {
     let n = items.len();
     let item_at = |shown: &[bool], i: usize| shown[i] && !items[i].divider && !items[i].spacer;
@@ -298,12 +299,13 @@ fn hide_lone_dividers(items: &[ItemInfo], shown: &mut [bool]) {
         if !items[i].divider || !shown[i] {
             continue;
         }
+        let bound = |shown: &[bool], j: usize| items[j].spacer || (shown[j] && items[j].divider);
         let before = (0..i)
             .rev()
-            .take_while(|&j| !(shown[j] && items[j].divider))
+            .take_while(|&j| !bound(shown, j))
             .any(|j| item_at(shown, j));
         let after = (i + 1..n)
-            .take_while(|&j| !(shown[j] && items[j].divider))
+            .take_while(|&j| !bound(shown, j))
             .any(|j| item_at(shown, j));
         if !before || !after {
             shown[i] = false;

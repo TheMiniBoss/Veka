@@ -189,3 +189,29 @@ fn view_that_fits_shows_the_first_variant_that_fits() {
     let t = s.rects_of("Text");
     assert!(t[1].width() > 0.0, "{t:?}");
 }
+
+#[test]
+fn a_divider_before_a_spacer_goes_when_its_group_is_folded() {
+    // As the toolbar of the example: New | Open, Save | Undo, Redo … Spacer, Help.
+    let log = Log::default();
+    let mut items = buttons(&log, &["New"]);
+    items[0] = items[0].clone().overflow_priority(OverflowPriority::Never);
+    items.push(Divider());
+    items.extend(buttons(&log, &["Open", "Save"]));
+    items.push(Divider());
+    items.extend(buttons(&log, &["Undo", "Redo", "Duplicate"]));
+    items.push(Spacer());
+    items.extend(buttons(&log, &["Help"]));
+    for width in [120.0, 180.0, 240.0, 300.0, 360.0, 420.0] {
+        let s = surface(Text("content").toolbar(items.clone()), width, 200.0);
+        let b: Vec<bool> = s.rects_of("Button").iter().map(|r| r.width() > 0.0).collect();
+        let d: Vec<bool> = s.rects_of("Divider").iter().map(|r| r.width() > 0.0).collect();
+        // d[0] separates New from Open/Save, d[1] Open/Save from Undo…; d[2] is under the toolbar.
+        assert_eq!(d[0], b[0] && (b[1] || b[2]), "{width}: {b:?} {d:?}");
+        assert_eq!(
+            d[1],
+            (b[1] || b[2]) && (b[3] || b[4] || b[5]),
+            "{width}: {b:?} {d:?}"
+        );
+    }
+}
