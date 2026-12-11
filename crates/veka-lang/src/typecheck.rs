@@ -344,7 +344,8 @@ impl Cx<'_> {
                 | ValueType::String
                 | ValueType::Color
                 | ValueType::Binding
-                | ValueType::Enum(_) => true,
+                | ValueType::Enum(_)
+                | ValueType::Weight => true,
                 ValueType::Paint => matches!(v, Val::Bool(_) | Val::Int(_) | Val::Float(_) | Val::Str(_)),
                 _ => false,
             };

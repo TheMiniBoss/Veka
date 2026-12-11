@@ -26,6 +26,8 @@ Le plus récent en premier.
   `veka_symbol_effect`, `veka_symbol_effect_value`, `veka_symbol_effect_with`,
   `veka_content_transition_symbol`.
 - Examples: `cargo run --example effets_symboles` and `cargo run --example vk -- effets_symboles`.
+- `.vk`: **`.fontWeight` takes a number** too (`.fontWeight(550)`, any value from 1 to 1000), so a `Slider` sets
+  the weight of symbols and text continuously; the `symboles.vk` example now has a weight slider.
 
 ## 0.30.0: Symbols, as SF Symbols
 - **`veka-symbols`**, a new core crate: 5 561 vector symbols in layers, from

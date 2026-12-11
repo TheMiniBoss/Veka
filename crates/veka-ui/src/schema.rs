@@ -99,6 +99,9 @@ pub enum ValueType {
     Binding,
     /// Une valeur simple quelconque (booléen, nombre, texte, couleur), comparée par empreinte.
     Any,
+    /// A weight: a name (`.bold`, one of [`WEIGHTS`]) or any number from 1 to 1000 (`550`), so that a
+    /// slider can set it.
+    Weight,
 }
 
 /// Un paramètre déclaré.
@@ -425,6 +428,8 @@ fn type_matches(ty: ValueType, v: &Value) -> bool {
             | Value::Array(_),
         ) => true,
         (ValueType::Enum(names), Value::Enum(s) | Value::String(s)) => names.contains(&&**s),
+        (ValueType::Weight, Value::Int(_) | Value::Float(_)) => true,
+        (ValueType::Weight, Value::Enum(s) | Value::String(s)) => WEIGHTS.contains(&&**s),
         _ => false,
     }
 }
@@ -695,7 +700,8 @@ const SYMBOL_VARIANTS: &[&str] = &[
 
 const SYMBOL_RENDERING_MODES: &[&str] = &["monochrome", "hierarchical", "palette", "multicolor"];
 
-const WEIGHTS: &[&str] = &[
+/// The names of weights (`.fontWeight(.bold)`).
+pub const WEIGHTS: &[&str] = &[
     "thin",
     "ultraLight",
     "light",
@@ -2211,8 +2217,21 @@ fn builtin_entries() -> Vec<Entry> {
             kind: Modifier,
             children: One,
             doc: "graisse",
-            params: const { &[p("weight", ValueType::Enum(WEIGHTS), true, "graisse")] },
-            build: |p, c| one(c).font_weight(weight(p.enumeration("weight").unwrap_or("regular"))),
+            params: const {
+                &[p(
+                    "weight",
+                    ValueType::Weight,
+                    true,
+                    "graisse : un nom (`.bold`) ou un nombre de 1 à 1000 (`550`, pour un Slider)",
+                )]
+            },
+            build: |p, c| {
+                let w = match p.number("weight") {
+                    Some(n) => Weight(n.clamp(1.0, 1000.0)),
+                    Option::None => weight(p.enumeration("weight").unwrap_or("regular")),
+                };
+                one(c).font_weight(w)
+            },
         },
         Entry {
             name: "background",

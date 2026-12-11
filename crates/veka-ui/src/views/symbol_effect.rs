@@ -822,10 +822,10 @@ pub fn motion(effect: &SymbolEffect, glyph: &Glyph, time: f32, amount: f32, stil
                 }
                 SymbolEffectKind::Breathe { pulse } => {
                     let b = (PI * p).sin().powi(2);
-                    let s = 1.0 + 0.08 * b;
+                    let s = 1.0 + 0.15 * b;
                     m.transform = around(CENTER, Transform2D::scale(s, s));
                     if pulse && layer.role != Role::Primary {
-                        m.opacity = 1.0 - 0.5 * b;
+                        m.opacity = 1.0 - 0.65 * b;
                     }
                 }
                 SymbolEffectKind::DrawOn | SymbolEffectKind::DrawOff => {
