@@ -2,6 +2,13 @@
 
 Le plus récent en premier.
 
+## 0.35.1: Round color well with hover and press feedback
+- The well of a `ColorPicker` (and the panel's large swatch) is round again in Abstract Waves: the GPU
+  renderer clips only to rectangles, so the checkerboard and the color are now drawn as the rounded shape
+  cut to each part, instead of relying on a rounded clip.
+- The well and the preset colors answer the pointer: a ring while it is over them, dimmed while pressed.
+  Only the well opens the panel (as macOS's color well), not the whole row.
+
 ## 0.35.0: Small layout modifiers, as in SwiftUI
 - `.overlay(alignment:) { … }` and `.background(alignment:) { … }`: a view in front of or behind another,
   at its size and aligned in it. `.background(.blue)` still paints a color. Rust: `overlay`,
