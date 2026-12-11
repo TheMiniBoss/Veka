@@ -103,6 +103,7 @@ fn etat_de_la_fenetre() {
         maximized: true,
         active: false,
         fullscreen: false,
+        resizable: true,
     });
     let inactive = s.frame().to_string();
     assert_ne!(agrandie, inactive, "le titre est atténué");
@@ -112,6 +113,7 @@ fn etat_de_la_fenetre() {
         maximized: true,
         active: false,
         fullscreen: false,
+        resizable: true,
     });
     assert!(!s.needs_frame());
 }
@@ -233,4 +235,176 @@ fn barre_maison_deplace_par_le_vide() {
     let p = Point::new(300.0, barre.y() + barre.height() / 2.0);
     let kind = regions.iter().rev().find(|r| r.rect.contains(p)).map(|r| r.kind);
     assert_eq!(kind, Some(RegionKind::Drag));
+}
+
+fn feux() -> Element {
+    VStack![spacing: 0;
+        HStack![spacing: 0; WindowControlsWith(TitleBarStyle::Mac), Spacer()].padding(20),
+        Spacer(),
+    ]
+    .window_drag_area()
+}
+
+thread_local! {
+    static HEURE: Cell<f64> = const { Cell::new(1.0) };
+}
+
+/// Two seconds of frames: the animations of Abstract Waves end.
+fn images(s: &mut Surface) -> String {
+    for _ in 0..120 {
+        let t = HEURE.with(|h| {
+            h.set(h.get() + 1.0 / 60.0);
+            h.get()
+        });
+        s.frame_at(veka_foundation::Instant::from_nanos((t * 1e9) as u64));
+    }
+    s.frame().to_string()
+}
+
+fn survol(s: &mut Surface, p: Point) {
+    s.handle(InputEvent::PointerMoved { position: p });
+}
+
+#[test]
+fn feux_regions_et_ordre() {
+    let s = surface(feux);
+    let kinds: Vec<RegionKind> = s.regions().iter().map(|r| r.kind).collect();
+    assert_eq!(
+        kinds,
+        vec![
+            RegionKind::Drag,
+            RegionKind::Control(WindowControl::Close),
+            RegionKind::Control(WindowControl::Minimize),
+            RegionKind::Control(WindowControl::Fullscreen),
+        ],
+        "les écarts entre les feux déplacent la fenêtre"
+    );
+    let r = s.regions();
+    assert_eq!(r[1].rect, Rect::new(20.0, 20.0, 12.0, 12.0));
+    assert_eq!(r[2].rect.origin.x, 40.0);
+    assert_eq!(r[3].rect.origin.x, 60.0);
+}
+
+#[test]
+fn feux_survol_de_groupe() {
+    let mut s = surface(feux);
+    let repos = images(&mut s);
+    // Sur le feu rouge : les symboles des trois feux apparaissent.
+    survol(&mut s, Point::new(26.0, 26.0));
+    let rouge = images(&mut s);
+    assert_ne!(repos, rouge);
+    // Sur le feu vert : même dessin, le groupe entier réagit.
+    survol(&mut s, Point::new(66.0, 26.0));
+    let vert = images(&mut s);
+    assert_eq!(rouge, vert, "les trois symboles restent affichés");
+}
+
+#[test]
+fn feu_vert_option_agrandit() {
+    let mut s = surface(feux);
+    let vert = Point::new(66.0, 26.0);
+    survol(&mut s, vert);
+    clic(&mut s, vert);
+    assert_eq!(s.take_window_actions(), vec![WindowAction::ToggleFullscreen]);
+    let plein = images(&mut s);
+    s.handle(InputEvent::Modifiers(Modifiers::ALT));
+    assert_ne!(plein, images(&mut s), "⌥ change le symbole du feu vert");
+    clic(&mut s, vert);
+    assert_eq!(s.take_window_actions(), vec![WindowAction::ToggleMaximize]);
+}
+
+#[test]
+fn feu_vert_desactive_sans_redimension() {
+    let mut s = surface(feux);
+    s.set_window_info(WindowInfo {
+        resizable: false,
+        ..WindowInfo::default()
+    });
+    s.frame();
+    clic(&mut s, Point::new(66.0, 26.0));
+    assert!(s.take_window_actions().is_empty());
+    clic(&mut s, Point::new(46.0, 26.0));
+    assert_eq!(s.take_window_actions(), vec![WindowAction::Minimize]);
+}
+
+#[test]
+fn groupe_windows_et_sous_ensemble() {
+    fn vue() -> Element {
+        VStack![spacing: 0;
+            HStack![spacing: 0;
+                Spacer(),
+                WindowControlsOf(TitleBarStyle::Windows, [WindowControl::Close, WindowControl::Fullscreen]),
+            ]
+            .window_drag_area(),
+            Spacer(),
+        ]
+    }
+    let mut s = surface(vue);
+    let kinds: Vec<RegionKind> = s.regions().iter().map(|r| r.kind).collect();
+    assert_eq!(
+        kinds,
+        vec![
+            RegionKind::Drag,
+            RegionKind::Control(WindowControl::Maximize),
+            RegionKind::Control(WindowControl::Close),
+        ]
+    );
+    let fermer = s.regions()[2].rect;
+    assert_eq!(fermer, Rect::new(480.0 - 46.0, 0.0, 46.0, 32.0));
+    clic(&mut s, fermer.center());
+    assert_eq!(s.take_window_actions(), vec![WindowAction::Close]);
+}
+
+#[test]
+fn groupe_desactive() {
+    fn vue() -> Element {
+        feux().disabled(true)
+    }
+    let mut s = surface(vue);
+    clic(&mut s, Point::new(26.0, 26.0));
+    assert!(s.take_window_actions().is_empty());
+}
+
+#[test]
+fn feux_classiques_et_abstract_waves() {
+    fn classique() -> Element {
+        feux().control_style(ControlStyle::Classic)
+    }
+    let mut a = surface(feux);
+    let mut b = surface(classique);
+    assert_ne!(a.frame().to_string(), b.frame().to_string());
+}
+
+#[test]
+fn appui_qui_glisse_sur_un_autre_bouton() {
+    fn vue() -> Element {
+        VStack![spacing: 0;
+            HStack![spacing: 0; Spacer(), WindowControlsWith(TitleBarStyle::Windows)].window_drag_area(),
+            Spacer(),
+        ]
+    }
+    let mut s = surface(vue);
+    let repos = images(&mut s);
+    let r: Vec<Rect> = s.regions()[1..].iter().map(|r| r.rect).collect();
+    survol(&mut s, r[0].center());
+    s.handle(InputEvent::PointerDown {
+        position: r[0].center(),
+        button: PointerButton::Primary,
+    });
+    images(&mut s);
+    // Held, the pointer slides to « maximize », then out of the buttons, and is released there.
+    survol(&mut s, r[1].center());
+    let sur_agrandir = images(&mut s);
+    assert_eq!(
+        sur_agrandir.matches("Capsule").count(),
+        0,
+        "no capsule while the press belongs to another button:\n{sur_agrandir}"
+    );
+    survol(&mut s, Point::new(10.0, 200.0));
+    s.handle(InputEvent::PointerUp {
+        position: Point::new(10.0, 200.0),
+        button: PointerButton::Primary,
+    });
+    assert_eq!(images(&mut s), repos, "everything back at rest");
+    assert!(s.take_window_actions().is_empty());
 }

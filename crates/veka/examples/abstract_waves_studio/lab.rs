@@ -3,6 +3,7 @@
 
 use veka::prelude::*;
 use veka::ui::views::{ButtonStyle, PickerStyle};
+use veka::ui::window::{TitleBarStyle, WindowControlsPreview};
 use veka::ui::{ControlKind, ControlStyle, ControlTuning};
 
 /// One control of the lab: its name, what it is, what to check on it, and the kind its tuning targets.
@@ -198,6 +199,19 @@ pub const SPECIMENS: &[Specimen] = &[
         ],
         kind: ControlKind::Sheet,
     },
+    Specimen {
+        name: "Window buttons",
+        about: "The traffic lights of macOS and the buttons of Windows, for a custom title bar.",
+        checks: &[
+            "At rest: flat lights with a hairline rim, no glyph.",
+            "Pointer over one light: the three lights catch a little light and show their glyphs.",
+            "Hold ⌥ over the green light: its glyph becomes « + » (maximize).",
+            "Press: the light turns into matter of its color and swells; release settles it back.",
+            "Windows buttons: a soft capsule under the pointer, red for close, matter while pressed.",
+            "Disabled: gray lights, no glyph, no press.",
+        ],
+        kind: ControlKind::WindowButton,
+    },
 ];
 
 /// The looks a control can be seen in.
@@ -353,6 +367,13 @@ fn specimen(index: usize, v: Values) -> Element {
                 .collect(),
         )]
         .frame(260, 180),
+        19 => {
+            let act = move |a: WindowAction| v.last.set(format!("{a:?}"));
+            VStack![spacing: 18;
+                WindowControlsPreview(TitleBarStyle::Mac, act),
+                WindowControlsPreview(TitleBarStyle::Windows, act),
+            ]
+        }
         _ => Button("Open settings", move || v.sheet.set(true)).sheet(
             v.sheet,
             VStack![spacing: 16;
@@ -391,6 +412,7 @@ fn readout(index: usize, v: Values) -> String {
             )
         }
         17 => String::from("40 rows"),
+        19 => format!("Last action: {}", v.last.get()),
         _ => format!("Sheet shown: {}", v.sheet.get()),
     }
 }

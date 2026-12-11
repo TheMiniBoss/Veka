@@ -178,6 +178,12 @@ pub trait Primitive: Any {
         false
     }
 
+    /// The modifier keys held changed while the pointer is over this view (read them with
+    /// [`EventCx::modifiers`]): ⌥ turns the zoom button into « maximize ».
+    fn modifiers_changed(&self, _cx: &mut EventCx<'_>) -> EventResult {
+        EventResult::default()
+    }
+
     /// Une touche appuyée (ou répétée). Appelé sur la vue qui a le focus puis sur ses parents, jusqu'à ce
     /// qu'un primitive renvoie `handled`. Sans focus, sur toutes les vues, des plus profondes aux plus hautes.
     fn key(&self, _cx: &mut EventCx<'_>, _event: &KeyEvent) -> EventResult {

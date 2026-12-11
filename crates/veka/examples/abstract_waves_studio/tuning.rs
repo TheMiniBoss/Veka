@@ -338,6 +338,7 @@ pub fn kind_label(kind: ControlKind) -> &'static str {
         ControlKind::TextField => "Text fields",
         ControlKind::ScrollBar => "Scroll bars",
         ControlKind::Sheet => "Sheets",
+        ControlKind::WindowButton => "Window buttons",
     }
 }
 
