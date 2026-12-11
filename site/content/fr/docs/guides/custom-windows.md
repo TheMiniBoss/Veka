@@ -88,6 +88,7 @@ fn atelier() -> impl View {
         .frame_width(200)
         .window_drag_area(),
         Text("Contenu").padding(24),
+        Spacer(),
     ]
 }
 ```
@@ -104,6 +105,7 @@ window Atelier(title: "Atelier", width: 640, height: 400, chrome: .custom) {
         .frame(width: 200)
         .windowDragArea()
         Text("Contenu").padding(24)
+        Spacer()
     }
 }
 ```

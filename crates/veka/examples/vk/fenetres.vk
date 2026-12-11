@@ -95,9 +95,11 @@ view Atelier {
         VStack(alignment: .leading, spacing: 12) {
             Text("Atelier")
                 .font(.title2)
-            Text("Les boutons de la fenêtre sont en haut de la barre latérale. Avec ⌥, le feu vert agrandit.")
+            Text("Les boutons de la fenêtre sont en haut de la barre latérale. Avec la touche Option, le feu vert agrandit.")
             Spacer()
         }
         .padding(24)
+        // The content takes the rest of the width: the sidebar stays on the left once maximized.
+        Spacer()
     }
 }

@@ -21,8 +21,8 @@ Le plus récent en premier.
   lights and Windows buttons.
 - `TitleBar` uses `WindowControls`. The gaps between the lights still move the window; each button stays a
   region for the system (Snap Layouts of Windows 11 over maximize).
-- The `fenetres` example opens an « Atelier » window with the buttons in its sidebar; the custom windows
-  guide shows it.
+- The `fenetres` example opens an « Atelier » window with the buttons in its sidebar (its content fills the
+  width, so the sidebar stays on the left once maximized); the custom windows guide shows it.
 
 ## 0.30.0: Symbols, as SF Symbols
 - **`veka-symbols`**, a new core crate: 5 561 vector symbols in layers, from
