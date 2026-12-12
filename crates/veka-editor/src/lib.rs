@@ -30,6 +30,11 @@ pub const TITLE: &str = "Veka Editor";
 /// La taille de la fenêtre au lancement.
 pub const SIZE: (f32, f32) = (1280.0, 780.0);
 
+/// The smallest window: the three panes at their minimum width (sources 160, code 260, preview 270)
+/// and the top bar, whose buttons that no longer fit go into its « … » menu. Narrower, the panes
+/// would be cut on both sides.
+pub const MIN_SIZE: (f32, f32) = (760.0, 480.0);
+
 /// Les fichiers à ouvrir parmi les arguments : on ignore les options (`-psn_…` que macOS ajoutait,
 /// `--…`), le reste est un chemin.
 pub fn launch_args(args: impl IntoIterator<Item = OsString>) -> Vec<PathBuf> {
@@ -54,7 +59,9 @@ pub fn run(files: Vec<PathBuf>) -> Result<(), veka::app::AppError> {
         library,
     }));
     updater.check();
-    let window = Window::new(TITLE).size(Size::new(SIZE.0, SIZE.1));
+    let window = Window::new(TITLE)
+        .size(Size::new(SIZE.0, SIZE.1))
+        .min_size(Size::new(MIN_SIZE.0, MIN_SIZE.1));
     app.window_vk_source(window, EDITOR_VK, EDITOR_VIEW);
     app.run()
 }

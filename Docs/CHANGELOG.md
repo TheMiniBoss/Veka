@@ -2,6 +2,14 @@
 
 Le plus récent en premier.
 
+## 0.35.3: The editor fits a narrow window
+- Veka Editor: its window can no longer be made narrower than its three panes (760 × 480 at least), so
+  nothing is cut on either side any more (the Sources column, the Library tab).
+- Its top bar is an `OverflowStack`: when the window narrows, Check for Updates, then Dark Preview, Open…
+  and New Project… go into a « … » menu at its end instead of being cut or wrapped. Save always stays.
+- `OverflowStack` and `.toolbar`: a button, toggle or divider with a `.frame` still folds into the menu
+  (it used to stay in the row).
+
 ## 0.35.2: Editor selection and preview fixes
 - Editor: the selection, the cursor and the clicks now stay on the colored code, however long the file.
   The editor's own layout rounded its lines to whole pixels while the colored text did not, so the
