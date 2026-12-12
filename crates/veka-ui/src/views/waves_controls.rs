@@ -19,12 +19,31 @@ use veka_graphics::Shape;
 use crate::control_tuning::{ControlKind, Tune};
 use crate::env::Environment;
 use crate::primitive::PaintCx;
-use crate::views::material::{AbstractWaves, Chroma, paint_matter};
+use crate::views::material::{AbstractWaves, Chroma};
+
+/// The relief of the controls' matter (`control_matter`): full relief is the material's, 1.
+const CONTROL_RELIEF: f32 = 0.55;
+
+/// Paints the matter of a control, with the experimental global settings of the controls' look
+/// (`ControlLook::speed`, `ControlLook::like_material`).
+fn paint_matter(cx: &mut PaintCx<'_>, shape: Shape, rect: Rect, w: &AbstractWaves) {
+    let look = cx.env().control_tuning.global();
+    let mut w = w.clone();
+    w.speed = look.speed;
+    if look.like_material {
+        // The material's relief, and waves at the scale of the control: a small control shows whole
+        // waves, not a nearly flat piece of a big one.
+        w.intensity = (w.intensity / CONTROL_RELIEF).min(1.4);
+        let side = rect.width().min(rect.height());
+        w.wave_size = w.wave_size.min((side * 1.6).max(18.0));
+    }
+    crate::views::material::paint_matter(cx, shape, rect, &w);
+}
 
 /// The matter of controls: the material's look, still at rest, with the spectrum of the app's tint when
 /// it set one (`.tint`), Veka's otherwise.
 pub(crate) fn control_matter(env: &Environment) -> AbstractWaves {
-    let mut w = AbstractWaves::default().speed(0.0).intensity(0.55);
+    let mut w = AbstractWaves::default().speed(0.0).intensity(CONTROL_RELIEF);
     if env.accent != Paint::from(Token::ButtonAccent) {
         w = w.spectrum(env.accent.clone());
     }
@@ -92,6 +111,12 @@ fn spectrum_fill(env: &Environment, alpha: f32) -> Paint {
 /// `matter` goes from 0 to 1 (a cross-fade), with a soft shadow under it.
 fn knob(cx: &mut PaintCx<'_>, rect: Rect, rest_color: Color, matter: f32, waves: &AbstractWaves, t: &Tune) {
     let shape = capsule(t, rect);
+    // Like the material: the knob is matter at rest too.
+    let matter = if cx.env().control_tuning.global().like_material {
+        1.0
+    } else {
+        matter
+    };
     let rest = 1.0 - matter.clamp(0.0, 1.0);
     // A soft shadow, then a thin ring: a white knob stays visible on a light window.
     cx.list().fill(

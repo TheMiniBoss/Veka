@@ -2,6 +2,14 @@
 
 Le plus récent en premier.
 
+## Experiment: controls like the material, and their speed
+- `ControlLook::speed(v)` (experimental, global): the waves flow in the controls' matter, 0 still (Veka's),
+  1 the material's own speed, up to 4.
+- `ControlLook::like_material(true)` (experimental, global): knobs and selections are matter at rest, with
+  the material's relief and waves at the scale of the control.
+- The Abstract Waves Studio has both in an **Experimental** section of the controls' inspector, saved in its
+  JSON (`all.speed`, `all.likeMaterial`).
+
 ## 0.38.0: Grids, baselines, alignment guides, GeometryReader and custom layouts
 - `Grid` and `GridRow`, as in SwiftUI: columns take the width of their widest cell and rows the height of
   their tallest. A view put directly in the grid (a `Divider`) spans every column without sizing them.

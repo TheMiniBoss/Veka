@@ -110,6 +110,12 @@ pub struct ControlLook {
     pub roundness: f32,
     /// How much the animations (presses, morphs) bounce: 1 is Veka's, 0 none, up to 2.
     pub bounce: f32,
+    /// Experimental: how fast the waves flow in the controls' matter. 0 is Veka's (still: no permanent
+    /// loop), 1 the material's own speed, up to 4. Global: read from the look of every control.
+    pub speed: f32,
+    /// Experimental: the controls look like the full material: knobs and selections are matter at rest,
+    /// with the material's relief and waves scaled to the size of the control. Global, as `speed`.
+    pub like_material: bool,
 }
 
 impl Default for ControlLook {
@@ -119,6 +125,8 @@ impl Default for ControlLook {
             relief: 1.0,
             roundness: 1.0,
             bounce: 1.0,
+            speed: 0.0,
+            like_material: false,
         }
     }
 }
@@ -141,6 +149,18 @@ impl ControlLook {
 
     pub fn bounce(mut self, v: f32) -> Self {
         self.bounce = v.clamp(0.0, 2.0);
+        self
+    }
+
+    /// Experimental: the waves flow in the controls (0 still, Veka's; 1 the material's speed).
+    pub fn speed(mut self, v: f32) -> Self {
+        self.speed = v.clamp(0.0, 4.0);
+        self
+    }
+
+    /// Experimental: the controls look like the full material (matter at rest, full relief).
+    pub fn like_material(mut self, on: bool) -> Self {
+        self.like_material = on;
         self
     }
 }

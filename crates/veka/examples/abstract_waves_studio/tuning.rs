@@ -286,7 +286,16 @@ pub fn to_json(t: &ControlTuning) -> String {
             controls.insert(kind.name().into(), Value::Object(c));
         }
     }
-    let v = json!({ "all": look_json(&t.global()), "controls": controls });
+    let mut all = look_json(&t.global());
+    // Experimental, global: only when set.
+    let g = t.global();
+    if g.speed > 0.0 {
+        all["speed"] = json!((g.speed as f64 * 1000.0).round() / 1000.0);
+    }
+    if g.like_material {
+        all["likeMaterial"] = json!(true);
+    }
+    let v = json!({ "all": all, "controls": controls });
     serde_json::to_string_pretty(&v).unwrap_or_default()
 }
 
@@ -298,7 +307,14 @@ pub fn from_json(text: &str) -> Result<ControlTuning, String> {
     }
     let mut t = ControlTuning::new();
     if let Some(all) = v.get("all") {
-        t = t.all(look_from(all, ControlLook::default()));
+        let mut l = look_from(all, ControlLook::default());
+        if let Some(x) = all.get("speed").and_then(Value::as_f64) {
+            l = l.speed(x as f32);
+        }
+        if let Some(b) = all.get("likeMaterial").and_then(Value::as_bool) {
+            l = l.like_material(b);
+        }
+        t = t.all(l);
     }
     if let Some(Value::Object(controls)) = v.get("controls") {
         for (name, c) in controls {
@@ -486,6 +502,31 @@ pub fn inspector(
         );
         rows.push(row(k.label, k.help, look_get(&look, key), bind, k.min..=k.max));
     }
+    // Experimental settings: global, they change every control.
+    rows.push(caption("EXPERIMENTAL (EVERY CONTROL)"));
+    let g = t.global();
+    rows.push(row(
+        "Speed",
+        "Waves flowing in the controls: 0 still (Veka's), 1 the material's speed, up to 4.",
+        g.speed as f64,
+        Bind::new(
+            move || tuning.get().global().speed as f64,
+            move |v: f64| tuning.update(|t| *t = t.clone().all(t.global().speed(v as f32))),
+        ),
+        0.0..=4.0,
+    ));
+    rows.push(Toggle(
+        "Like the material",
+        Bind::new(
+            move || tuning.get().global().like_material,
+            move |on: bool| tuning.update(|t| *t = t.clone().all(t.global().like_material(on))),
+        ),
+    ));
+    rows.push(leading(
+        Text("Knobs and selections are matter at rest, with the material's relief and waves at the scale of the control.")
+            .font(Font::Caption)
+            .foreground(Color::Gray),
+    ));
     rows.push(caption("INTERNALS (VEKA ONLY, × VEKA'S VALUE)"));
     let internals = t.internals(kind);
     for k in INTERNAL_KNOBS.iter().filter(|k| uses(kind, k.key)) {

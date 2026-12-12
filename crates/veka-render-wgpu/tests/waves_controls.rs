@@ -517,3 +517,38 @@ fn the_color_well_is_round_and_answers_the_pointer() {
         "{pressed}"
     );
 }
+
+/// The gallery with an experimental look of the controls (`ControlLook::speed`, `like_material`).
+fn tuned_surface(look: veka::ui::ControlLook) -> Surface {
+    let mut s = Surface::new(component(move || {
+        gallery()
+            .into_element()
+            .control_tuning(veka::ui::ControlTuning::new().all(look))
+    }));
+    s.set_system_appearance(ColorScheme::Dark, None);
+    s.resize(Size::new(W as f32, H as f32), 1.0);
+    s.frame();
+    s
+}
+
+#[test]
+fn experimental_speed_and_like_the_material() {
+    use veka::ui::ControlLook;
+    // Veka's look: still, so no frames at rest.
+    let still = tuned_surface(ControlLook::default());
+    assert!(!still.is_animating());
+    let rest = materials(still.draw_list());
+    // A speed: the waves flow in the controls, so the surface keeps asking for frames.
+    let flowing = tuned_surface(ControlLook::default().speed(1.0));
+    assert!(flowing.is_animating());
+    // Like the material: the knobs of the toggles and the slider, and the picker's selection, are
+    // matter at rest too.
+    let mut like = tuned_surface(ControlLook::default().like_material(true));
+    let more = materials(like.draw_list());
+    assert!(more >= rest + 4, "{rest} → {more}");
+    if let Some(gpu) = gpu() {
+        let mut still = still;
+        render(&gpu, &mut still, "experiment-veka");
+        render(&gpu, &mut like, "experiment-like-material");
+    }
+}
