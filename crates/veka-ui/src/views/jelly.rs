@@ -226,9 +226,9 @@ fn rubber(d: f32, reach: f32) -> f32 {
 }
 
 /// The most a pressed drop moves from its place (points).
-const PRESS_TRAVEL: f32 = 2.0;
+const PRESS_TRAVEL: f32 = 1.0;
 /// How much a pressed drop stretches toward the pointer (per point of pull, relative to its size).
-const PRESS_STRETCH: f32 = 0.7;
+const PRESS_STRETCH: f32 = 0.45;
 
 impl PressDrop {
     /// How pressed (0 to 1, a little more or less during the bounce).
@@ -389,16 +389,16 @@ mod tests {
             d.step(true, (120.0, 0.0), (80.0, 30.0), DT);
         }
         let (ox, oy) = d.offset();
-        assert!(ox > 1.0 && ox <= PRESS_TRAVEL && oy == 0.0, "{ox}");
+        assert!(ox > 0.5 && ox <= PRESS_TRAVEL && oy == 0.0, "{ox}");
         let (cx, cy, w, h) = d.span(0.0, 0.0, 80.0, 30.0);
         assert!(
-            w > 84.0 && w < 92.0 && h < 30.0 && (w * h - 2400.0).abs() < 1.0,
+            w > 82.0 && w < 88.0 && h < 30.0 && (w * h - 2400.0).abs() < 1.0,
             "{w} {h}"
         );
         // Its left side about holds, the right one reaches out toward the pointer.
         assert!(d.pivot().0 < -0.9);
         assert!(
-            (cx - w * 0.5 + 40.0).abs() < 6.0 && cx + w * 0.5 > 44.0 && cy == 0.0,
+            (cx - w * 0.5 + 40.0).abs() < 4.0 && cx + w * 0.5 > 42.0 && cy == 0.0,
             "{cx} {w}"
         );
         let _ = (ox, oy);

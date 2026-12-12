@@ -11,7 +11,7 @@ Le plus récent en premier.
 - The stretch and the wobble turn around a pivot that slides toward the side of the motion: the drop
   trails behind and, once it stops, wobbles mostly on its trailing side; still, the pivot comes back to
   the center. The wobble is slower.
-- Buttons: pressed, the capsule swells with a little bounce; held, it stays almost in place (2 points at
+- Buttons: pressed, the capsule swells with a little bounce; held, it stays almost in place (1 point at
   most) and stretches subtly toward the pointer, its far side about holding and the near side reaching
   out, its label following; the pivot flips sides without a jump when the pointer crosses the button's
   middle. Released, it wobbles back through its place.

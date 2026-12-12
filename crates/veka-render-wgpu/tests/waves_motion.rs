@@ -274,8 +274,8 @@ fn a_held_button_swells_and_reaches_toward_the_pointer_in_place() {
     }
     pulled = lens_near(&f.idle(20), c.y).unwrap_or(pulled);
     // It stays almost in place: its left side holds, its right side reaches toward the pointer.
-    assert!((pulled.x() - held.x()).abs() < 8.0, "{pulled:?} vs {held:?}");
-    assert!(pulled.max_x() - held.max_x() > 6.0, "{pulled:?} vs {held:?}");
+    assert!((pulled.x() - held.x()).abs() < 5.0, "{pulled:?} vs {held:?}");
+    assert!(pulled.max_x() - held.max_x() > 3.0, "{pulled:?} vs {held:?}");
     assert!(
         pulled.width() / pulled.height() > held.width() / held.height(),
         "and stretched"
