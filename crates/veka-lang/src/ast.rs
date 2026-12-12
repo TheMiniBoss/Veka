@@ -42,6 +42,7 @@ pub enum Item {
     Timeline(TimelineDecl),
     Import(ImportDecl),
     Window(WindowDecl),
+    Class(ClassDecl),
 }
 
 impl Module {
@@ -96,12 +97,41 @@ impl Module {
         self.windows().find(|w| w.name == name)
     }
 
+    pub fn classes(&self) -> impl Iterator<Item = &ClassDecl> {
+        self.items.iter().filter_map(|i| match i {
+            Item::Class(c) => Some(c),
+            _ => None,
+        })
+    }
+
+    pub fn class(&self, name: &str) -> Option<&ClassDecl> {
+        self.classes().find(|c| c.name == name)
+    }
+
     pub fn imports(&self) -> impl Iterator<Item = &ImportDecl> {
         self.items.iter().filter_map(|i| match i {
             Item::Import(d) => Some(d),
             _ => None,
         })
     }
+}
+
+/// `@Observable class Document { var title = "Notes" ; var pages = 1 }`: a model shared by several views
+/// (`.environment(doc)`, `@Environment(Document.self) var doc`). The views that read a field are evaluated
+/// again when it changes.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ClassDecl {
+    pub name: String,
+    pub fields: Vec<StateDecl>,
+    pub span: Span,
+}
+
+/// `@Environment(Document.self) var doc`: the model put above the view by `.environment(doc)`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct EnvironmentDecl {
+    pub name: String,
+    pub ty: String,
+    pub span: Span,
 }
 
 /// `import "boutons.vk"`, ou `import "boutons.vk" as B` : ses noms s'écrivent alors `B.Nom`.
@@ -168,6 +198,8 @@ pub struct ViewDecl {
     /// `@Event nom(Type)`.
     pub events: Vec<EventDecl>,
     pub states: Vec<StateDecl>,
+    /// `@Environment(Document.self) var doc`.
+    pub environments: Vec<EnvironmentDecl>,
     /// `@Timeline var p = Pulsation(autoplay: true)`.
     pub timelines: Vec<StateDecl>,
     /// `@Clock var t`.
