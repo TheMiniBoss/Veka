@@ -109,6 +109,7 @@ fn compile(
                         Item::Timeline(t) => module.timeline(&t.name).is_some(),
                         Item::Theme(t) => module.themes().any(|x| x.name == t.name),
                         Item::Window(w) => module.window(&w.name).is_some(),
+                        Item::Class(c) => module.class(&c.name).is_some(),
                         Item::Import(_) => true,
                     };
                     if !clash {
@@ -129,6 +130,7 @@ fn compile(
                 slots: Vec::new(),
                 events: Vec::new(),
                 states: Vec::new(),
+                environments: Vec::new(),
                 timelines: Vec::new(),
                 clocks: Vec::new(),
                 body: w.body.clone(),
@@ -381,6 +383,21 @@ impl Program {
                 },
             };
             params.insert(p.name.clone(), v);
+        }
+        // `@Environment(Document.self) var doc`: the object put above by `.environment(doc)`.
+        for e in &decl.environments {
+            let key = format!("{}{}", crate::eval::ENV_PREFIX, e.ty);
+            match veka_ui::Environment::named(&key).and_then(|v| v.downcast_ref::<Val>().cloned()) {
+                Some(v) => {
+                    params.insert(e.name.clone(), v);
+                }
+                None => {
+                    return error_element(&format!(
+                        "`{name}` : aucun `{}` n'est donné au-dessus de cette vue (`.environment({})`)",
+                        e.ty, e.name
+                    ));
+                }
+            }
         }
         base.params = Rc::new(params);
         // Les valeurs initiales, dans l'ordre : chacune voit les précédentes.
@@ -704,7 +721,9 @@ pub(crate) fn preview(
         vec![bandeau, views::Spacer()]
     };
     let dessus = views::stack(veka_ui::Axis::Vertical, Some(0.0), dessus);
-    Ok(views::stack(veka_ui::Axis::Depth, None, vec![shown, dessus]))
+    // The preview stays in the place it is given: a previewed view larger than it (or drawn outside its
+    // own frame) is cut there, instead of going over the editor around it. Menus it opens still go over.
+    Ok(views::stack(veka_ui::Axis::Depth, None, vec![shown, dessus]).clipped())
 }
 
 pub(crate) fn error_element(msg: &str) -> Element {

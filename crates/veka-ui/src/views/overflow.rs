@@ -165,7 +165,8 @@ struct ItemInfo {
     trailing: bool,
 }
 
-/// The element under the wrappers a menu line reads (a shortcut, `.disabled`, `.help`, a style…).
+/// The element under the wrappers a menu line reads (a shortcut, `.disabled`, `.help`, a style…) and
+/// under a `.frame`: a framed button, toggle or divider still folds.
 fn core(e: &Element) -> (Element, OverflowPriority) {
     let mut item = e.clone();
     let mut priority = None;
@@ -176,6 +177,8 @@ fn core(e: &Element) -> (Element, OverflowPriority) {
             && item.primitive::<crate::views::DisabledPrim>().is_none()
             && item.primitive::<crate::views::HelpPrim>().is_none()
             && item.primitive::<crate::views::EnvModifier>().is_none()
+            && item.primitive::<crate::layout::Frame>().is_none()
+            && item.primitive::<crate::layout::FlexFrame>().is_none()
         {
             break;
         }

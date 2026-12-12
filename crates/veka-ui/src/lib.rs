@@ -34,6 +34,7 @@ mod layout;
 pub mod macros;
 mod primitive;
 pub mod schema;
+mod shared;
 mod state;
 mod surface;
 mod timeline;
@@ -55,6 +56,7 @@ pub use primitive::{
     EventCx, EventResult, KeyEvent, LayoutCx, PaintCx, PointerEvent, Primitive, Proposal, ScrollEvent,
     ScrollResult, TextInput, TickResult,
 };
+pub use shared::{ObservationRegistrar, Shared};
 pub use state::{State, with_animation};
 pub use surface::{ExternalDrag, InputEvent, PointerButton, Surface};
 pub use timeline::TimelineState;
@@ -76,6 +78,7 @@ pub use veka_text::{TextStyle, Weight};
 
 /// Tout ce qu'il faut pour écrire des vues : `use veka_ui::prelude::*;`.
 pub mod prelude {
+    pub use crate::primitive::Proposal;
     pub use crate::views::*;
     pub use crate::window::{
         TitleBar, TitleBarStyle, TitleBarWith, WindowActionExt, WindowButton, WindowButtonWith,
@@ -86,9 +89,9 @@ pub mod prelude {
         Alignment, AngularGradient, Axis, BackdropQuality, BlendMode, Color, ColorScheme, ColorSpace,
         ControlKind, ControlLook, ControlStyle, ControlTuning, CornerRadii, Element, EllipticalGradient,
         Environment, FillRule, Flex, Font, Gradient, Hierarchy, ImageData, Ink, Insets, Key, LineCap,
-        LineJoin, LinearGradient, MeshGradient, Paint, Path, Point, RadialGradient, Rect, Shape, Size, State,
-        Stop, StrokeStyle, Surface, Theme, Token, UnitPoint, View, Weight, WindowAction, WindowControl,
-        WindowInfo, component,
+        LineJoin, LinearGradient, MeshGradient, Paint, Path, Point, RadialGradient, Rect, Shape, Shared,
+        Size, State, Stop, StrokeStyle, Surface, Theme, Token, UnitPoint, View, Weight, WindowAction,
+        WindowControl, WindowInfo, component,
     };
     pub use crate::{Animation, Curve, Edge, Keyframe, Timeline, TimelineState, Transition, with_animation};
     pub use crate::{

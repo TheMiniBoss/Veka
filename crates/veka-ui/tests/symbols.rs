@@ -128,6 +128,26 @@ fn a_variable_value_dims_the_layers_it_leaves_off() {
 }
 
 #[test]
+fn variable_draw_draws_the_outline_of_a_symbol_without_variable_layers() {
+    let (_, plain) = frame(SystemImage("star").variable_value(0.5));
+    assert_eq!(strokes(&plain).len(), 1);
+    let (_, drawn) = frame(
+        SystemImage("star")
+            .variable_value(0.5)
+            .symbol_variable_value_mode(SymbolVariableValueMode::Draw),
+    );
+    // The dimmed outline under its drawn half.
+    assert_eq!(strokes(&drawn).len(), 2);
+    assert_eq!(groups(&drawn).len(), 1);
+    let (_, full) = frame(
+        SystemImage("star")
+            .variable_value(1.0)
+            .symbol_variable_value_mode(SymbolVariableValueMode::Draw),
+    );
+    assert_eq!(strokes(&full).len(), 1);
+}
+
+#[test]
 fn a_label_shows_its_symbol_and_its_title() {
     let (s, _) = frame(Label("Favorites", "star.fill"));
     assert_eq!(s.rects_of("SystemImage").len(), 1);

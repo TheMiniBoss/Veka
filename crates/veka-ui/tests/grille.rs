@@ -86,3 +86,10 @@ fn la_grille_suit_la_largeur() {
     s.frame();
     assert_eq!(first_row(&s), 2);
 }
+
+#[test]
+fn an_adaptive_grid_measured_without_a_width_has_one_column() {
+    // Measured for its ideal size (a flexible frame in a stack): not as many columns as infinity holds.
+    let w = grid_column_widths(&[GridItem::adaptive(80.0)], f32::INFINITY, 10.0);
+    assert_eq!(w.len(), 1);
+}

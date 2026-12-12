@@ -1,10 +1,9 @@
 //! Un texte qu'on édite (étape 9) : curseur, sélection, composition IME, avec le `PlainEditor` de Parley.
 //! Le champ de texte de l'interface (`TextField`) n'en voit que [`EditBuffer`] et [`EditOp`].
 
-use std::borrow::Cow;
 use std::ops::Range;
 
-use parley::{FontFamily, FontFamilyName, FontWeight, PlainEditor, StyleProperty};
+use parley::{FontWeight, PlainEditor, StyleProperty};
 use veka_foundation::{Color, Point, Rect, Size};
 
 use crate::{TextLayout, TextStyle, TextSystem, convert};
@@ -136,6 +135,9 @@ impl EditBuffer {
         let mut editor = PlainEditor::new(style.size);
         // Une seule ligne : pas de retour à la ligne automatique.
         editor.set_width(None);
+        // Same coordinates as `TextSystem::layout_colored`, which draws the colored code over this layout:
+        // rounded line heights would drift a little further from the drawn text on every line.
+        editor.set_quantize(false);
         Self {
             editor,
             style,
@@ -197,11 +199,11 @@ impl EditBuffer {
             return;
         }
         self.restyle = false;
-        let family = ts.family_of(&self.style).to_string();
+        // The same families as the drawn layouts (the fallbacks too), so the lines have the same metrics.
+        let family = ts.family_of(&self.style);
+        let families = ts.families(&family).into_owned();
         let styles = self.editor.edit_styles();
-        styles.insert(StyleProperty::FontFamily(FontFamily::Single(
-            FontFamilyName::Named(Cow::Owned(family)),
-        )));
+        styles.insert(StyleProperty::FontFamily(families));
         styles.insert(StyleProperty::FontSize(self.style.size));
         styles.insert(StyleProperty::FontWeight(FontWeight::new(self.style.weight.0)));
         styles.insert(StyleProperty::Brush(self.style.color));
@@ -477,6 +479,58 @@ mod tests {
         let v = b.view(&mut ts);
         assert!(v.layout.line_count >= 3, "{} lignes", v.layout.line_count);
         assert!(v.layout.size.width <= 121.0, "{}", v.layout.size.width);
+    }
+
+    #[test]
+    fn colored_text_stays_under_its_selection() {
+        // A code editor: the text drawn is the colored layout, the selection comes from the editor's own
+        // layout. Both must put every line at the same place, however many lines there are.
+        let mut ts = TextSystem::new();
+        let style = TextStyle {
+            size: 13.0,
+            ..TextStyle::default()
+        };
+        let mut b = EditBuffer::new(style, false);
+        b.set_width(Some(600.0));
+        let text: String = (0..80).map(|i| format!("    clics += {i} // line\n")).collect();
+        b.apply(&mut ts, EditOp::Insert(&text));
+        b.set_colors(Some(vec![(0..text.len(), Color::Black)]));
+        let last = text.trim_end().rfind('\n').expect("lines") + 1;
+        let start = last + 4;
+        b.apply(
+            &mut ts,
+            EditOp::Select {
+                start,
+                end: text.trim_end().len(),
+            },
+        );
+        let v = b.view(&mut ts);
+        let sel = v.selection.first().copied().expect("selection");
+        // The last glyph drawn is on the last line, in its selected part.
+        let g = v
+            .layout
+            .runs
+            .iter()
+            .flat_map(|r| r.glyphs.iter())
+            .max_by(|a, b| a.y.total_cmp(&b.y).then(a.x.total_cmp(&b.x)))
+            .copied()
+            .expect("glyphs");
+        assert!(
+            g.y > sel.y() && g.y <= sel.max_y(),
+            "baseline {} outside the selection {}..{}",
+            g.y,
+            sel.y(),
+            sel.max_y()
+        );
+        // The selection starts on a glyph of that line (the first selected character).
+        let starts = v
+            .layout
+            .runs
+            .iter()
+            .flat_map(|r| r.glyphs.iter())
+            .filter(|q| (q.y - g.y).abs() < 0.5)
+            .any(|q| (q.x - sel.x()).abs() < 0.5);
+        assert!(starts, "no glyph where the selection starts ({})", sel.x());
     }
 
     #[test]

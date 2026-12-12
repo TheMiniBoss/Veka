@@ -156,8 +156,10 @@ fn menu_rows(items: Vec<Element>) -> (Element, Actions) {
                 help.get_or_insert_with(|| h.clone());
             } else if item.primitive::<crate::views::OverflowPriorityPrim>().is_some()
                 || item.primitive::<crate::views::EnvModifier>().is_some()
+                || item.primitive::<crate::layout::Frame>().is_some()
+                || item.primitive::<crate::layout::FlexFrame>().is_some()
             {
-                // Read by an `OverflowStack`, or the look of a control in a row: not of a line.
+                // Read by an `OverflowStack`, or the look or size of a control in a row: not of a line.
             } else {
                 break;
             }

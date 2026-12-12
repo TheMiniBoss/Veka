@@ -24,7 +24,7 @@ fn previewed_files_import_from_their_project() {
     );
     write(
         &p.root().join("Addons/tmb/fireworks/Main.vk"),
-        "view Fireworks {\n    Text(\"*fireworks*\")\n}\n",
+        "view Fireworks {\n    Text(\"fireworks\")\n}\n",
     );
     write(
         &p.resolve("Sources/Card.vk"),
@@ -53,7 +53,7 @@ fn previewed_files_import_from_their_project() {
     s.frame();
     let texts = s.texts();
     assert!(
-        texts.contains(&"*fireworks*".to_string()) && texts.contains(&"card".to_string()),
+        texts.contains(&"fireworks".to_string()) && texts.contains(&"card".to_string()),
         "{texts:?}"
     );
 }

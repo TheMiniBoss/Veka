@@ -53,8 +53,9 @@ view App {
     let exportBlocked = exportInfo.errors.count > 0 || exportInfo.plugins.contains { p in p.problem != "" && !excluded.contains(p.id) }
 
     VStack(spacing: 0) {
-        // The top bar.
-        HStack(spacing: 10) {
+        // The top bar: when the window is too narrow, the items that no longer fit go into a « … » menu
+        // at its end (Check for Updates first, then Dark Preview, Open… and New Project…).
+        OverflowStack(spacing: 10) {
             Text(name == "" ? "Veka" : name)
                 .font(.headline)
             Divider()
@@ -92,9 +93,18 @@ view App {
                 }
             }
             .keyboardShortcut("s", modifiers: .command)
+            .overflowPriority(.never)
+            // The library of symbols, in its own window.
+            Button("Symbols") {
+                let error = openSymbols()
+                if error != "" {
+                    message = error
+                }
+            }
             Spacer()
             Toggle("Dark Preview", isOn: $darkPreview)
                 .frame(width: 160)
+                .overflowPriority(-1)
             Divider()
                 .frame(height: 20)
             Text(update.state == "checking" ? "\(appVersion()) · checking…" : update.state == "upToDate" ? "\(appVersion()) · up to date" : appVersion())
@@ -103,6 +113,7 @@ view App {
             Button("Check for Updates") {
                 let checking = checkForUpdates()
             }
+            .overflowPriority(-2)
         }
         .padding(10)
         Divider()
@@ -426,7 +437,7 @@ view App {
                 .tag("library")
             }
             .padding(10)
-            .frame(minWidth: 240, idealWidth: 420, maxWidth: .infinity, maxHeight: .infinity)
+            .frame(minWidth: 270, idealWidth: 420, maxWidth: .infinity, maxHeight: .infinity)
         }
         Divider()
         HStack {

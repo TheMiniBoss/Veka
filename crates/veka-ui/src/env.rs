@@ -236,6 +236,8 @@ pub struct Environment {
     pub on_submit: Option<crate::Action>,
     /// `.on_cancel`: the action of the text fields on Escape (their draft is dropped first).
     pub on_cancel: Option<crate::Action>,
+    /// The text settings (`italic`, `underline`, `line_limit`, `on_open_url`…).
+    pub text: crate::views::TextEnv,
     /// `.on_cursor_change` : appelé quand le curseur d'un `TextEditor` bouge.
     pub on_cursor: Option<crate::views::CursorHandler>,
     /// `.text_field_style(.plain)` : champs de texte sans cadre.
@@ -382,6 +384,7 @@ impl Default for Environment {
             material_depth: 0,
             on_submit: None,
             on_cancel: None,
+            text: Default::default(),
             on_cursor: None,
             text_field_plain: false,
             text_read_only: false,
@@ -518,6 +521,12 @@ impl Environment {
             size: self.font.scaled_size(self.dynamic_type_size),
             weight: self.font_weight.unwrap_or(self.font.weight()),
             color: self.color(&self.foreground),
+            italic: self.text.italic,
+            monospaced: self.text.monospaced,
+            tracking: self.text.tracking,
+            baseline_offset: self.text.baseline_offset,
+            underline: self.text.underline,
+            strikethrough: self.text.strikethrough,
         }
     }
 }

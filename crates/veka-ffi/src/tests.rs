@@ -3961,3 +3961,313 @@ mod overflow_en_c {
         assert!(s.rects_of("Text")[i].width() > 0.0, "the short variant");
     }
 }
+
+unsafe extern "C" fn lien_ouvert(_cx: *mut VekaContext, url: *const std::ffi::c_char, user: *mut c_void) {
+    let out = unsafe { &mut *(user as *mut String) };
+    *out = unsafe { CStr::from_ptr(url) }.to_string_lossy().into_owned();
+}
+
+#[test]
+fn texte_riche_en_c() {
+    let mut ouvert = String::new();
+    let user = &mut ouvert as *mut String as *mut c_void;
+    let e = unsafe {
+        let gras = veka_bold(veka_text(c"Veka".as_ptr()));
+        let symbole = veka_text_view(veka_frame(veka_circle(), 10.0, 10.0));
+        let joint = veka_text_concat(veka_text_concat(veka_text(c"Bonjour ".as_ptr()), gras), symbole);
+        let rouge = veka_rgb(1.0, 0.0, 0.0);
+        let lien = veka_on_open_url(
+            veka_text_markdown(c"Voir [le site](https://veka.dev)".as_ptr()),
+            Some(lien_ouvert),
+            user,
+        );
+        let long =
+            veka_text(c"Un texte bien trop long pour tenir sur une seule ligne de cette largeur".as_ptr());
+        let long = veka_minimum_scale_factor(
+            veka_line_spacing(
+                veka_multiline_text_alignment(
+                    veka_truncation_mode(veka_line_limit(long, 2, 0), VekaTruncation::Middle),
+                    VekaTextAlignment::Center,
+                ),
+                2.0,
+            ),
+            1.0,
+        );
+        let deco = veka_baseline_offset(
+            veka_tracking(
+                veka_strikethrough(
+                    veka_underline(
+                        veka_monospaced(veka_italic(veka_text(c"2 * 3".as_ptr()))),
+                        VekaLinePattern::Dash,
+                        &rouge,
+                    ),
+                    VekaLinePattern::Solid,
+                    std::ptr::null(),
+                ),
+                1.0,
+            ),
+            2.0,
+        );
+        let lignes = [joint, lien, long, deco];
+        take(veka_vstack(8.0, lignes.as_ptr(), lignes.len())).unwrap()
+    };
+    let mut s = Surface::new(e);
+    s.resize(Size::new(200.0, 400.0), 1.0);
+    s.frame();
+    assert_eq!(
+        s.texts()[..2],
+        ["Bonjour Veka\u{FFFC}".to_string(), "Voir le site".to_string()]
+    );
+    assert_eq!(s.texts()[3], "2 * 3", "veka_text stays as it is");
+    let r = s.rects_of("Text")[1];
+    let p = veka_ui::Point::new(r.max_x() - 5.0, r.center().y);
+    s.handle(InputEvent::PointerDown {
+        position: p,
+        button: PointerButton::Primary,
+    });
+    s.handle(InputEvent::PointerUp {
+        position: p,
+        button: PointerButton::Primary,
+    });
+    s.frame();
+    assert_eq!(ouvert, "https://veka.dev");
+    let lines = s.rects_of("Text")[2].height() / s.rects_of("Text")[3].height();
+    assert!(lines < 2.5, "two lines at most: {lines}");
+}
+
+unsafe extern "C" fn guide_moitie(d: VekaViewDimensions, _user: *mut c_void) -> f32 {
+    -d.width
+}
+
+unsafe extern "C" fn lire_geometrie(proxy: *const VekaGeometryProxy, _user: *mut c_void) -> *mut VekaElement {
+    let size = unsafe { veka_geometry_size(proxy) };
+    let zone = unsafe { veka_geometry_frame(proxy, c"zone".as_ptr()) };
+    let local = unsafe { veka_geometry_frame(proxy, c"".as_ptr()) };
+    let texte = std::ffi::CString::new(format!("{} {} {}", size.width, zone.y, local.x)).unwrap();
+    unsafe { veka_text(texte.as_ptr()) }
+}
+
+/// Puts the subviews one after the other on a diagonal, each `step` (the layout value "step") lower.
+unsafe extern "C" fn diagonale_taille(
+    _proposal: VekaProposal,
+    subviews: *mut VekaSubviews,
+    _user: *mut c_void,
+) -> VekaSize {
+    let mut size = VekaSize::default();
+    for i in 0..unsafe { veka_subviews_count(subviews) } {
+        let s = unsafe {
+            veka_subview_size_that_fits(
+                subviews,
+                i,
+                VekaProposal {
+                    width: -1.0,
+                    height: -1.0,
+                },
+            )
+        };
+        size.width += s.width;
+        size.height += s.height + unsafe { veka_subview_value(subviews, i, c"step".as_ptr(), 0.0) };
+    }
+    size
+}
+
+unsafe extern "C" fn diagonale_place(
+    bounds: VekaRect,
+    _proposal: VekaProposal,
+    subviews: *mut VekaSubviews,
+    _user: *mut c_void,
+) {
+    let (mut x, mut y) = (bounds.x, bounds.y);
+    for i in 0..unsafe { veka_subviews_count(subviews) } {
+        let p = VekaProposal {
+            width: -1.0,
+            height: -1.0,
+        };
+        let d = unsafe { veka_subview_dimensions(subviews, i, p) };
+        y += unsafe { veka_subview_value(subviews, i, c"step".as_ptr(), 0.0) };
+        unsafe { veka_subview_place(subviews, i, x, y, VekaAlignment2d::TopLeading, p) };
+        x += d.width;
+        y += d.height;
+    }
+}
+
+#[test]
+fn grille_et_geometrie_en_c() {
+    let e = unsafe {
+        let carre = |w: f32, h: f32| veka_frame(veka_rectangle(), w, h);
+        let l1 = [carre(50.0, 10.0), carre(20.0, 10.0)];
+        let l2 = [
+            veka_grid_column_alignment(carre(30.0, 10.0), VekaAlignment::Trailing),
+            carre(20.0, 30.0),
+        ];
+        let l3 = [veka_grid_cell_unsized_axes(
+            veka_grid_cell_anchor(
+                veka_grid_cell_columns(carre(10.0, 10.0), 2),
+                VekaAlignment2d::Center,
+            ),
+            true,
+            false,
+        )];
+        let lignes = [
+            veka_grid_row(l1.as_ptr(), l1.len()),
+            veka_grid_row_aligned(VekaVerticalAlignment::Bottom, l2.as_ptr(), l2.len()),
+            veka_grid_row(l3.as_ptr(), l3.len()),
+        ];
+        let grille = veka_grid(VekaAlignment2d::Leading, 10.0, 4.0, lignes.as_ptr(), lignes.len());
+
+        let textes = [
+            veka_font(veka_text(c"Petit".as_ptr()), VekaFont::Caption),
+            veka_font(veka_text(c"Grand".as_ptr()), VekaFont::LargeTitle),
+        ];
+        let base = veka_hstack_vertical(
+            -1.0,
+            VekaVerticalAlignment::FirstTextBaseline,
+            textes.as_ptr(),
+            textes.len(),
+        );
+        let guide = veka_horizontal_alignment_guide(
+            carre(20.0, 10.0),
+            VekaAlignment::Leading,
+            Some(guide_moitie),
+            std::ptr::null_mut(),
+        );
+        let lecteur = veka_frame(
+            veka_geometry_reader(Some(lire_geometrie), std::ptr::null_mut()),
+            -1.0,
+            40.0,
+        );
+        let diag = [
+            carre(10.0, 10.0),
+            veka_layout_value(carre(10.0, 10.0), c"step".as_ptr(), 5.0),
+        ];
+        let diagonale = veka_custom_layout(
+            Some(diagonale_taille),
+            Some(diagonale_place),
+            std::ptr::null_mut(),
+            diag.as_ptr(),
+            diag.len(),
+        );
+        let pile = [veka_rectangle(), veka_rectangle()];
+        let any = veka_frame(
+            veka_any_layout(
+                VekaLayoutKind::HStack,
+                VekaAlignment::Center,
+                0.0,
+                pile.as_ptr(),
+                pile.len(),
+            ),
+            100.0,
+            10.0,
+        );
+        let tout = [grille, base, guide, lecteur, diagonale, any];
+        let v = veka_vstack_aligned(0.0, VekaAlignment::Leading, tout.as_ptr(), tout.len());
+        take(veka_coordinate_space(veka_padding(v, 20.0), c"zone".as_ptr())).unwrap()
+    };
+    let mut s = Surface::new(e);
+    s.resize(Size::new(400.0, 600.0), 1.0);
+    s.frame();
+    let r = s.rects_of("Rectangle");
+    // The grid.
+    assert_eq!(r[0].max_x(), r[2].max_x());
+    assert_eq!(r[1].x() - r[0].x(), 60.0);
+    assert_eq!(r[2].max_y(), r[3].max_y());
+    assert_eq!(r[4].center().x, (r[0].x() + r[1].max_x()) / 2.0);
+    // The guide: the leading line of the stack falls 20 points before the rectangle.
+    assert_eq!(r[5].x(), r[0].x() + 20.0);
+    // The geometry reader.
+    let t = s.texts();
+    let lu = t
+        .iter()
+        .find(|t| t.contains(' ') && !t.contains("Petit"))
+        .unwrap();
+    let parts: Vec<f32> = lu.split(' ').map(|p| p.parse().unwrap()).collect();
+    assert!(parts[0] > 300.0, "{lu}");
+    assert!(parts[1] > 20.0, "{lu}");
+    assert_eq!(parts[2], 0.0);
+    // The custom layout: the second square starts 5 lower than the end of the first.
+    assert_eq!(r[7].x(), r[6].max_x());
+    assert_eq!(r[7].y(), r[6].max_y() + 5.0);
+    // AnyLayout: side by side.
+    assert_eq!(r[8].y(), r[9].y());
+    assert_eq!(r[9].x(), r[8].max_x());
+}
+
+struct Jeu {
+    model: *mut VekaShared,
+    score: i32,
+    vies: i32,
+    lectures_score: i32,
+    total: f64,
+}
+
+unsafe extern "C" fn vue_score(_cx: *mut VekaContext, user: *mut c_void) -> *mut VekaElement {
+    let j = unsafe { &mut *(user as *mut Jeu) };
+    j.lectures_score += 1;
+    unsafe { veka_shared_read_key(j.model, 0) };
+    let t = std::ffi::CString::new(format!("score {}", j.score)).unwrap();
+    unsafe { veka_text(t.as_ptr()) }
+}
+
+unsafe extern "C" fn vue_vies(_cx: *mut VekaContext, user: *mut c_void) -> *mut VekaElement {
+    let j = unsafe { &mut *(user as *mut Jeu) };
+    unsafe { veka_shared_read_key(j.model, 1) };
+    let echelle = unsafe { veka_environment_get_number(c"echelle".as_ptr(), 1.0) };
+    let ptr = unsafe { veka_environment_get_pointer(c"jeu".as_ptr()) };
+    assert_eq!(ptr, user);
+    let t = std::ffi::CString::new(format!("vies {} x{echelle}", j.vies)).unwrap();
+    unsafe { veka_text(t.as_ptr()) }
+}
+
+unsafe extern "C" fn total_vu(_cx: *mut VekaContext, value: f64, user: *mut c_void) {
+    let j = unsafe { &mut *(user as *mut Jeu) };
+    j.total = value;
+}
+
+#[test]
+fn donnees_partagees_en_c() {
+    let mut jeu = Box::new(Jeu {
+        model: veka_shared_new(),
+        score: 0,
+        vies: 3,
+        lectures_score: 0,
+        total: 0.0,
+    });
+    let user = &mut *jeu as *mut Jeu as *mut c_void;
+    let e = unsafe {
+        let vues = [
+            veka_preference(veka_view(None, Some(vue_score), user), c"poids".as_ptr(), 2.0),
+            veka_preference(veka_view(None, Some(vue_vies), user), c"poids".as_ptr(), 5.0),
+        ];
+        let pile = veka_vstack(0.0, vues.as_ptr(), vues.len());
+        let pile = veka_environment_number(pile, c"echelle".as_ptr(), 2.0);
+        let pile = veka_environment_pointer(pile, c"jeu".as_ptr(), user);
+        take(veka_on_preference_change(
+            pile,
+            c"poids".as_ptr(),
+            VekaPreferenceReduce::Sum,
+            0.0,
+            Some(total_vu),
+            user,
+        ))
+        .unwrap()
+    };
+    let mut s = Surface::new(e);
+    s.resize(Size::new(200.0, 200.0), 1.0);
+    s.frame();
+    assert_eq!(s.texts(), vec!["score 0", "vies 3 x2"]);
+    assert_eq!(jeu.total, 7.0);
+    assert_eq!(jeu.lectures_score, 1);
+    // Only the lives change: the score view is not evaluated again.
+    jeu.vies = 2;
+    unsafe { veka_shared_changed_key(jeu.model, 1) };
+    s.frame();
+    assert_eq!(s.texts(), vec!["score 0", "vies 2 x2"]);
+    assert_eq!(jeu.lectures_score, 1);
+    jeu.score = 10;
+    unsafe { veka_shared_changed(jeu.model) };
+    s.frame();
+    assert_eq!(s.texts(), vec!["score 10", "vies 2 x2"]);
+    assert_eq!(jeu.lectures_score, 2);
+    drop(s);
+    unsafe { veka_shared_free(jeu.model) };
+}

@@ -113,8 +113,14 @@ fn is_const(module: &Module, e: &Expr) -> bool {
                     ExprKind::Member { recv, .. } => k(recv),
                     ExprKind::Ident(n) => match module.func(n) {
                         Some(f) => func_is_pure(module, f, 0),
-                        // Le système (fichiers, dialogues, `launchFiles()`) change hors du fichier.
-                        None => module.timeline(n).is_none() && n != "model" && !is_system(n),
+                        // Le système (fichiers, dialogues, `launchFiles()`) change hors du fichier. Une
+                        // classe donne un nouvel objet à chaque appel.
+                        None => {
+                            module.timeline(n).is_none()
+                                && module.class(n).is_none()
+                                && n != "model"
+                                && !is_system(n)
+                        }
                     },
                     _ => false,
                 }
@@ -127,6 +133,35 @@ fn is_plugin_view_name(recv: &Expr, name: &str) -> bool {
     matches!(&recv.kind, ExprKind::Ident(p)
         if name.starts_with(|c: char| c.is_ascii_uppercase()) && crate::is_plugin_prefix(p))
 }
+
+/// The prefix of the environment and preference keys of `.vk` (apart from those of the host).
+pub(crate) const ENV_PREFIX: &str = "vk:";
+
+/// The preference of a subtree: the last value given in it (`Void` when none is).
+fn last_value() -> veka_ui::views::Reducer {
+    veka_ui::views::Reducer {
+        reduce: Rc::new(|values| {
+            let last = values
+                .iter()
+                .rev()
+                .find_map(|v| v.downcast_ref::<Val>().filter(|v| **v != Val::Unit).cloned());
+            Rc::new(last.unwrap_or_default())
+        }),
+        same: Rc::new(|a, b| match (a.downcast_ref::<Val>(), b.downcast_ref::<Val>()) {
+            (Some(a), Some(b)) => a == b,
+            _ => false,
+        }),
+    }
+}
+
+/// The modifiers of shared data: models in the environment and preferences.
+pub(crate) const DATA_MODIFIERS: &[&str] = &[
+    "environment",
+    "preference",
+    "onPreferenceChange",
+    "overlayPreferenceValue",
+    "backgroundPreferenceValue",
+];
 
 /// Une fonction système ou `source(…)` : leur résultat dépend du disque ou de l'hôte, jamais constant.
 fn is_system(n: &str) -> bool {
@@ -179,7 +214,7 @@ fn func_is_pure(module: &Module, f: &FuncDecl, depth: u32) -> bool {
                 let callee_ok = match &callee.kind {
                     ExprKind::Ident(n) => match module.func(n) {
                         Some(g) => func_is_pure(module, g, depth + 1),
-                        None => n != "model" && !is_system(n),
+                        None => n != "model" && !is_system(n) && module.class(n).is_none(),
                     },
                     _ => expr(module, callee, depth),
                 };
@@ -738,6 +773,9 @@ impl Cx {
                                 format!("`{n}` est une timeline : `@Timeline var x = {n}(…)`"),
                             ));
                         }
+                        if let Some(class) = shared.module.class(n) {
+                            return self.instantiate(class, args.into_vec(), span);
+                        }
                         if crate::gestures::GESTURES.contains(&n.as_str()) {
                             return crate::gestures::gesture_value(n, &args).map_err(|m| err(span, m));
                         }
@@ -1200,6 +1238,16 @@ impl Cx {
                         .ok_or_else(|| err(span, "`Canvas { ctx, size in … }` : la fermeture manque"))?;
                     Ok(self.canvas(c))
                 }
+                ExprKind::Ident(n)
+                    if n == "GeometryReader"
+                        && handlers.is_empty()
+                        && self.shared.module.view(n).is_none() =>
+                {
+                    let c = trailing
+                        .as_ref()
+                        .ok_or_else(|| err(span, "`GeometryReader { proxy in … }` : la fermeture manque"))?;
+                    Ok(self.geometry_reader(c))
+                }
                 ExprKind::Ident(n) => {
                     self.entry_or_view(n, args, trailing.as_ref(), handlers, span, &e.cache)
                 }
@@ -1465,6 +1513,9 @@ impl Cx {
                 }
             }));
         }
+        if DATA_MODIFIERS.contains(&name) {
+            return self.data_modifier(child, name, args, trailing, span);
+        }
         if let Some(e) = self.gesture_modifier(&child, name, args, trailing, span)? {
             return Ok(e);
         }
@@ -1551,6 +1602,7 @@ impl Cx {
                         suggest(
                             name,
                             mods.chain(["id", "tag", "onDelete", "onCursorChange", "onChange"])
+                                .chain(DATA_MODIFIERS.iter().copied())
                                 .chain(crate::gestures::MODIFIERS.iter().copied())
                                 .chain(crate::gestures::DRAG_MODIFIERS.iter().copied())
                         )
@@ -2368,6 +2420,16 @@ impl Cx {
                         ),
                     )
                 })?,
+                // As in SwiftUI, only a string written as it is reads as Markdown: a value (a variable,
+                // an interpolation) goes to `verbatim`.
+                None if entry.name == "Text" && !given.contains(&"content") && !is_plain_string(&a.value) => {
+                    given.push("content");
+                    entry
+                        .params
+                        .iter()
+                        .find(|p| p.name == "verbatim")
+                        .expect("Text has verbatim")
+                }
                 None => loop {
                     match positional.next() {
                         Some(p) if given.contains(&p.name) => continue,
@@ -2433,6 +2495,204 @@ impl Cx {
     }
 
     /// `Canvas { ctx, size in … }` : la fermeture dessine à chaque mise en page.
+    /// `GeometryReader { proxy in … }`: the content is evaluated during the layout, with `proxy.size`,
+    /// `proxy.frame` (in the window) and `proxy.named.<space>` (in a `.coordinateSpace("space")`).
+    fn geometry_reader(&self, c: &Closure) -> Element {
+        let cx = self.clone();
+        let c = Rc::new(c.clone());
+        veka_ui::views::GeometryReader(move |p| {
+            let mut cx = cx.clone();
+            if let Some(name) = c.params.first() {
+                let frame = |r: veka_ui::Rect| {
+                    Val::record([
+                        ("x", Val::Float(r.x() as f64)),
+                        ("y", Val::Float(r.y() as f64)),
+                        ("width", Val::Float(r.width() as f64)),
+                        ("height", Val::Float(r.height() as f64)),
+                        ("minX", Val::Float(r.x() as f64)),
+                        ("minY", Val::Float(r.y() as f64)),
+                        ("midX", Val::Float(r.center().x as f64)),
+                        ("midY", Val::Float(r.center().y as f64)),
+                        ("maxX", Val::Float(r.max_x() as f64)),
+                        ("maxY", Val::Float(r.max_y() as f64)),
+                    ])
+                };
+                let named = Val::record(
+                    p.space_names()
+                        .into_iter()
+                        .map(|n| {
+                            let r = p.frame(veka_ui::views::CoordinateSpace::named(n.clone()));
+                            (n, frame(r))
+                        })
+                        .collect::<Vec<_>>(),
+                );
+                let size = p.size();
+                let proxy = Val::record([
+                    (
+                        "size",
+                        Val::record([
+                            ("width", Val::Float(size.width as f64)),
+                            ("height", Val::Float(size.height as f64)),
+                        ]),
+                    ),
+                    ("frame", frame(p.frame(veka_ui::views::CoordinateSpace::Global))),
+                    ("named", named),
+                ]);
+                cx.locals.push((name.clone(), proxy));
+            }
+            match cx.lazy_body(&c.body) {
+                Ok(mut out) if out.len() == 1 => out.pop().expect("une vue"),
+                Ok(out) => veka_ui::views::stack(veka_ui::Axis::Depth, None, out),
+                Err(d) => {
+                    let text = d.to_string();
+                    crate::program::report(d);
+                    veka_ui::views::Text(text)
+                }
+            }
+        })
+    }
+
+    /// `Document(title: "Plan")`: a new object, its fields at their value or the one given.
+    fn instantiate(&self, class: &ClassDecl, args: Vec<(Option<String>, Val)>, span: Span) -> R<Val> {
+        let mut fields: Vec<(Rc<str>, Val)> = Vec::with_capacity(class.fields.len());
+        for f in &class.fields {
+            let v = self.eval(&f.init)?;
+            fields.push((Rc::from(f.name.as_str()), check_type(&f.ty, v, f.init.span)?));
+        }
+        for (label, v) in args {
+            let Some(label) = label else {
+                return Err(err(
+                    span,
+                    format!(
+                        "`{}(champ: valeur)` : chaque valeur a le nom de son champ",
+                        class.name
+                    ),
+                ));
+            };
+            let Some(slot) = fields.iter_mut().find(|(k, _)| **k == *label) else {
+                return Err(err(
+                    span,
+                    format!(
+                        "`{}` n'a pas de champ `{label}`{}",
+                        class.name,
+                        suggest(&label, class.fields.iter().map(|f| f.name.as_str()))
+                    ),
+                ));
+            };
+            slot.1 = match (&slot.1, v) {
+                (Val::Float(_), Val::Int(i)) => Val::Float(i as f64),
+                (_, v) => v,
+            };
+        }
+        Ok(Val::Object(crate::value::Obj::new(&class.name, fields)))
+    }
+
+    /// `.environment(doc)`, `.preference("titre", valeur)`, `.onPreferenceChange("titre") { v in … }`,
+    /// `.overlayPreferenceValue("titre") { v in … }`.
+    fn data_modifier(
+        &mut self,
+        child: Element,
+        name: &str,
+        args: &[Arg],
+        trailing: Option<&Closure>,
+        span: Span,
+    ) -> R<Element> {
+        use veka_ui::views::EnvKey;
+        if name == "environment" {
+            return match args {
+                [a] if a.label.is_none() => match self.eval(&a.value)? {
+                    Val::Object(o) => {
+                        let key = format!("{ENV_PREFIX}{}", o.class());
+                        Ok(child.environment_named(&key, Rc::new(Val::Object(o))))
+                    }
+                    v => Err(err(
+                        a.value.span,
+                        format!(
+                            "`.environment(objet)` : un objet `@Observable` attendu, trouvé {}",
+                            v.type_name()
+                        ),
+                    )),
+                },
+                _ => Err(err(
+                    span,
+                    "`.environment(objet)` : un objet `@Observable` attendu",
+                )),
+            };
+        }
+        let key = match args.first() {
+            Some(a) if a.label.is_none() => match self.eval(&a.value)? {
+                Val::Str(s) => EnvKey::Named(Rc::from(format!("{ENV_PREFIX}{s}"))),
+                v => {
+                    return Err(err(
+                        a.value.span,
+                        format!(
+                            "`.{name}(\"nom\", …)` : le nom de la préférence attendu, trouvé {}",
+                            v.type_name()
+                        ),
+                    ));
+                }
+            },
+            _ => {
+                return Err(err(
+                    span,
+                    format!("`.{name}(\"nom\", …)` : le nom de la préférence manque"),
+                ));
+            }
+        };
+        if name == "preference" {
+            let value = match args.get(1) {
+                Some(a) => self.eval(&a.value)?,
+                None => return Err(err(span, "`.preference(\"nom\", valeur)` : la valeur manque")),
+            };
+            return Ok(child.preference_keyed(key, Rc::new(value)));
+        }
+        let c = trailing.ok_or_else(|| {
+            err(
+                span,
+                format!("`.{name}(\"nom\") {{ v in … }}` : la fermeture manque"),
+            )
+        })?;
+        if name == "onPreferenceChange" {
+            let h = self.handler(c);
+            return Ok(child.on_preference_change_keyed(key, last_value(), move |v| {
+                if let Some(v) = v.downcast_ref::<Val>() {
+                    h(v.clone());
+                }
+            }));
+        }
+        let cx = self.clone();
+        let c = Rc::new(c.clone());
+        let content = move |v: &dyn std::any::Any| {
+            let mut cx = cx.clone();
+            if let Some(p) = c.params.first() {
+                cx.locals
+                    .push((p.clone(), v.downcast_ref::<Val>().cloned().unwrap_or_default()));
+            }
+            match cx.lazy_body(&c.body) {
+                Ok(mut out) if out.len() == 1 => out.pop().expect("une vue"),
+                Ok(out) => veka_ui::views::stack(veka_ui::Axis::Depth, None, out),
+                Err(d) => {
+                    let text = d.to_string();
+                    crate::program::report(d);
+                    veka_ui::views::Text(text)
+                }
+            }
+        };
+        let reader = Element::new(
+            veka_ui::views::PreferenceReader {
+                key,
+                reducer: last_value(),
+                content: Rc::new(content),
+            },
+            vec![],
+        );
+        Ok(if name == "overlayPreferenceValue" {
+            child.overlay(reader)
+        } else {
+            child.background_view(reader)
+        })
+    }
+
     fn canvas(&self, c: &Closure) -> Element {
         let cx = self.clone();
         let c = Rc::new(c.clone());
@@ -2606,8 +2866,40 @@ impl Cx {
                     value,
                     span,
                 } => {
-                    let ExprKind::Ident(name) = &target.kind else {
-                        return Err(err(*span, "on ne peut changer qu'un état (`nom = …`)"));
+                    let name = match &target.kind {
+                        ExprKind::Ident(name) => name,
+                        // `doc.title = …`: a field of an `@Observable class`.
+                        ExprKind::Member { recv, name } => {
+                            let obj = match self.eval(recv)? {
+                                Val::Object(o) => o,
+                                v => {
+                                    return Err(err(
+                                        *span,
+                                        format!(
+                                            "on ne peut changer que le champ d'un objet `@Observable`, pas d'un {}",
+                                            v.type_name()
+                                        ),
+                                    ));
+                                }
+                            };
+                            let v = self.eval(value)?;
+                            let v = match op {
+                                AssignOp::Set => v,
+                                op => {
+                                    let old = obj.get(name).unwrap_or_default();
+                                    let b = match op {
+                                        AssignOp::Add => BinaryOp::Add,
+                                        AssignOp::Sub => BinaryOp::Sub,
+                                        AssignOp::Mul => BinaryOp::Mul,
+                                        _ => BinaryOp::Div,
+                                    };
+                                    binary(b, &old, &v).map_err(|m| err(*span, m))?
+                                }
+                            };
+                            obj.set(name, v).map_err(|m| err(*span, m))?;
+                            continue;
+                        }
+                        _ => return Err(err(*span, "on ne peut changer qu'un état (`nom = …`)")),
                     };
                     let v = self.eval(value)?;
                     let v = match op {
@@ -2886,6 +3178,13 @@ fn timeline_method(tl: TimelineState, name: &str, args: &[(Option<String>, Val)]
 /// `recv.name` ou `recv.name(args)`.
 fn member(r: &Val, name: &str, args: Option<Vec<(Option<String>, Val)>>) -> Result<Val, String> {
     match r {
+        Val::Object(o) if args.is_none() => o.get(name).ok_or_else(|| {
+            format!(
+                "`{}` n'a pas de champ `{name}`{}",
+                o.class(),
+                suggest(name, o.field_names().iter().map(|k| &**k))
+            )
+        }),
         Val::Record(_) if args.is_none() => r.get(name).ok_or_else(|| {
             let Val::Record(f) = r else { unreachable!() };
             format!(
@@ -3082,6 +3381,7 @@ const BUILTINS: &[&str] = &[
     "restartEditor",
     "exportPlan",
     "exportApp",
+    "openSymbols",
 ];
 
 /// Les fonctions qui touchent au système : l'hôte les fournit (`System`).
@@ -3115,6 +3415,7 @@ pub(crate) const SYSTEM_FNS: &[&str] = &[
     "restartEditor",
     "exportPlan",
     "exportApp",
+    "openSymbols",
 ];
 
 /// Chemins : purs (du texte), donc dans le cœur. Le séparateur reste `/` ; `\\` est lu comme `/`.
@@ -3657,6 +3958,7 @@ pub(crate) fn check_type(ty: &Option<TypeName>, v: Val, span: Span) -> Result<Va
         match (ty, v) {
             (TypeName::Array(t), Val::Array(items)) => items.iter().all(|i| ok(t, i)),
             (TypeName::Array(_), _) => false,
+            (TypeName::Named(n), Val::Object(o)) => o.class() == n,
             (TypeName::Named(n), v) => match n.as_str() {
                 "Int" => matches!(v, Val::Int(_)),
                 "Float" | "Double" => matches!(v, Val::Float(_) | Val::Int(_)),
@@ -3744,6 +4046,7 @@ fn check_view_expr(e: &Expr, module: &Module, schema: &Schema, out: &mut Vec<Dia
     let known = |name: &str| {
         name == "Slot"
             || name == "Canvas"
+            || name == "GeometryReader"
             || name == "VkPreview"
             || name == "OutlineGroup"
             || name == "Table"
@@ -3775,6 +4078,7 @@ fn check_view_expr(e: &Expr, module: &Module, schema: &Schema, out: &mut Vec<Dia
                 if n == "ForEach"
                     || n == "withAnimation"
                     || n == "ScrollViewReader"
+                    || n == "GeometryReader"
                     || n == "OutlineGroup" =>
             {
                 if let Some(c) = trailing {
@@ -3837,6 +4141,7 @@ fn check_view_expr(e: &Expr, module: &Module, schema: &Schema, out: &mut Vec<Dia
                     name.as_str(),
                     "id" | "tag" | "on" | "onTimelineEvent" | "onDelete" | "onCursorChange" | "onChange"
                 ) || crate::gestures::MODIFIERS.contains(&name.as_str())
+                    || DATA_MODIFIERS.contains(&name.as_str())
                     || crate::gestures::DRAG_MODIFIERS.contains(&name.as_str())
                 {
                     return;
@@ -3886,6 +4191,11 @@ fn compare_vals(a: &Val, b: &Val) -> std::cmp::Ordering {
         (Some(x), Some(y)) if !matches!(a, Val::Bool(_)) => x.total_cmp(&y),
         _ => a.to_string().cmp(&b.to_string()),
     }
+}
+
+/// A string literal without interpolation.
+fn is_plain_string(e: &Expr) -> bool {
+    matches!(&e.kind, ExprKind::Str(parts) if parts.iter().all(|p| matches!(p, StrPart::Text(_))))
 }
 
 #[cfg(test)]

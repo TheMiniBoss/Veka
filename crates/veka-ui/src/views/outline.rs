@@ -53,7 +53,7 @@ fn chevron(open: bool) -> Element {
 #[allow(non_snake_case)]
 pub fn DisclosureGroup(title: impl Into<String>, content: Vec<Element>) -> DisclosureGroupView {
     DisclosureGroupView {
-        label: Text(title),
+        label: Text(Into::<String>::into(title)),
         content,
         expanded: None,
         open: false,

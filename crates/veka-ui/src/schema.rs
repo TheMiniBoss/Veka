@@ -641,7 +641,17 @@ const fn p(name: &'static str, ty: ValueType, required: bool, doc: &'static str)
     }
 }
 
-const ALIGNMENTS: &[&str] = &["leading", "center", "trailing"];
+const ALIGNMENTS: &[&str] = &[
+    "leading",
+    "center",
+    "trailing",
+    "top",
+    "bottom",
+    "firstTextBaseline",
+    "lastTextBaseline",
+];
+/// The axes of `.gridCellUnsizedAxes`.
+const UNSIZED_AXES: &[&str] = &["horizontal", "vertical", "both"];
 /// The alignments on both axes, as SwiftUI's `Alignment` (`.topLeading`…).
 const ALIGNMENTS_2D: &[&str] = &[
     "topLeading",
@@ -713,6 +723,43 @@ const SYMBOL_VARIANTS: &[&str] = &[
 const SYMBOL_RENDERING_MODES: &[&str] = &["monochrome", "hierarchical", "palette", "multicolor"];
 
 /// The names of weights (`.fontWeight(.bold)`).
+/// The patterns of an underline or a strikethrough.
+pub const LINE_PATTERNS: &[&str] = &["solid", "dot", "dash", "dashDot", "dashDotDot"];
+/// The truncation modes (`.truncationMode`).
+pub const TRUNCATIONS: &[&str] = &["head", "middle", "tail"];
+/// The alignments of the lines of a text (`.multilineTextAlignment`).
+pub const TEXT_ALIGNMENTS: &[&str] = &["leading", "center", "trailing"];
+
+const LINE_PARAMS: &[ParamSpec] = &[
+    p("isActive", ValueType::Bool, false, "`false` draws no line"),
+    p(
+        "pattern",
+        ValueType::Enum(LINE_PATTERNS),
+        false,
+        "`.solid` (default), `.dot`, `.dash`, `.dashDot`, `.dashDotDot`",
+    ),
+    p(
+        "color",
+        ValueType::Paint,
+        false,
+        "the color of the line (the text's by default)",
+    ),
+];
+
+/// The pattern and the color of `.underline` or `.strikethrough`.
+fn text_line(p: &Params) -> (views::LinePattern, Option<Color>) {
+    let pattern = p
+        .enumeration("pattern")
+        .and_then(views::LinePattern::named)
+        .unwrap_or_default();
+    let color = match p.paint("color") {
+        Some(Paint::Solid(c)) => Some(c),
+        Some(other) => Some(crate::env::Environment::default().color(&other)),
+        Option::None => Option::None,
+    };
+    (pattern, color)
+}
+
 pub const WEIGHTS: &[&str] = &[
     "thin",
     "ultraLight",
@@ -767,9 +814,16 @@ fn layers(mut items: Vec<Element>) -> Element {
 }
 
 fn alignment(params: &Params) -> Alignment {
-    match params.enumeration("alignment") {
-        Some("leading") => Alignment::Leading,
-        Some("trailing") => Alignment::Trailing,
+    alignment_named(params.enumeration("alignment").unwrap_or("center"))
+}
+
+/// An alignment on one axis by its `.vk` name (`top` is `leading`, `bottom` is `trailing`).
+fn alignment_named(name: &str) -> Alignment {
+    match name {
+        "leading" | "top" => Alignment::Leading,
+        "trailing" | "bottom" => Alignment::Trailing,
+        "firstTextBaseline" => Alignment::FirstTextBaseline,
+        "lastTextBaseline" => Alignment::LastTextBaseline,
         _ => Alignment::Center,
     }
 }
@@ -998,6 +1052,60 @@ fn builtin_entries() -> Vec<Entry> {
             children: Many,
             doc: "pile horizontale paresseuse",
             build: |p, c| lazy(Axis::Horizontal, p, c),
+        },
+        Entry {
+            name: "Grid",
+            kind: Primitive,
+            params: const {
+                &[
+                    p(
+                        "alignment",
+                        ValueType::Enum(ALIGNMENTS_2D),
+                        false,
+                        "where the cells go in their slot (`.center` by default)",
+                    ),
+                    p(
+                        "horizontalSpacing",
+                        ValueType::Number,
+                        false,
+                        "space between the columns (8 by default)",
+                    ),
+                    p(
+                        "verticalSpacing",
+                        ValueType::Number,
+                        false,
+                        "space between the rows (8 by default)",
+                    ),
+                ]
+            },
+            children: Many,
+            doc: "a grid: each child is a `GridRow`, or a view across all the columns; the columns take the width of their widest cell",
+            build: |p, c| {
+                views::GridWith(
+                    alignment_2d(p),
+                    p.number("horizontalSpacing").unwrap_or(DEFAULT_SPACING),
+                    p.number("verticalSpacing").unwrap_or(DEFAULT_SPACING),
+                    c,
+                )
+            },
+        },
+        Entry {
+            name: "GridRow",
+            kind: Primitive,
+            params: const {
+                &[p(
+                    "alignment",
+                    ValueType::Enum(ALIGNMENTS),
+                    false,
+                    "the vertical alignment of its cells (`.top`, `.center`, `.bottom`)",
+                )]
+            },
+            children: Many,
+            doc: "a row of a `Grid`: one child per cell",
+            build: |p, c| match p.enumeration("alignment") {
+                Some(a) => views::GridRowWith(alignment_named(a), c),
+                Option::None => views::GridRow(c),
+            },
         },
         Entry {
             name: "ViewThatFits",
@@ -1656,9 +1764,22 @@ fn builtin_entries() -> Vec<Entry> {
             name: "Text",
             kind: Primitive,
             children: None,
-            doc: "du texte",
-            params: const { &[p("content", ValueType::String, true, "le texte")] },
-            build: |p, _| views::Text(p.string("content").unwrap_or_default()),
+            doc: "du texte ; une chaîne écrite telle quelle est lue en Markdown (`**gras**`, `*penché*`, `~~barré~~`, `` `code` ``, `[lien](url)`), comme dans SwiftUI",
+            params: const {
+                &[
+                    p("content", ValueType::String, false, "le texte, en Markdown"),
+                    p(
+                        "verbatim",
+                        ValueType::String,
+                        false,
+                        "le texte tel quel (une valeur calculée y va d'elle-même)",
+                    ),
+                ]
+            },
+            build: |p, _| match (p.string("content"), p.string("verbatim")) {
+                (Some(md), _) => views::Text(views::AttributedString::markdown(md)),
+                (Option::None, v) => views::Text(v.unwrap_or_default()),
+            },
         },
         Entry {
             name: "SystemImage",
@@ -2238,6 +2359,292 @@ fn builtin_entries() -> Vec<Entry> {
                         .and_then(DynamicTypeSize::from_name)
                         .unwrap_or_default(),
                 )
+            },
+        },
+        Entry {
+            name: "bold",
+            kind: Modifier,
+            children: One,
+            doc: "bold text (`.fontWeight(.bold)`)",
+            params: &[],
+            build: |_, c| one(c).bold(),
+        },
+        Entry {
+            name: "italic",
+            kind: Modifier,
+            children: One,
+            doc: "italic text (the family's italic, or slanted glyphs)",
+            params: &[],
+            build: |_, c| one(c).italic(),
+        },
+        Entry {
+            name: "monospaced",
+            kind: Modifier,
+            children: One,
+            doc: "text in the monospaced family",
+            params: &[],
+            build: |_, c| one(c).monospaced(),
+        },
+        Entry {
+            name: "underline",
+            kind: Modifier,
+            children: One,
+            doc: "underlined text",
+            params: const { LINE_PARAMS },
+            build: |p, c| {
+                let (pattern, color) = text_line(p);
+                if p.bool("isActive") == Some(false) {
+                    one(c)
+                } else {
+                    one(c).underline_styled(pattern, color)
+                }
+            },
+        },
+        Entry {
+            name: "strikethrough",
+            kind: Modifier,
+            children: One,
+            doc: "struck-through text",
+            params: const { LINE_PARAMS },
+            build: |p, c| {
+                let (pattern, color) = text_line(p);
+                if p.bool("isActive") == Some(false) {
+                    one(c)
+                } else {
+                    one(c).strikethrough_styled(pattern, color)
+                }
+            },
+        },
+        Entry {
+            name: "tracking",
+            kind: Modifier,
+            children: One,
+            doc: "extra space after each character, in points",
+            params: const { &[p("points", ValueType::Number, true, "the space")] },
+            build: |p, c| one(c).tracking(p.number("points").unwrap_or(0.0)),
+        },
+        Entry {
+            name: "kerning",
+            kind: Modifier,
+            children: One,
+            doc: "like `tracking`",
+            params: const { &[p("points", ValueType::Number, true, "the space")] },
+            build: |p, c| one(c).kerning(p.number("points").unwrap_or(0.0)),
+        },
+        Entry {
+            name: "baselineOffset",
+            kind: Modifier,
+            children: One,
+            doc: "raises the text (lowers it when negative), in points",
+            params: const { &[p("points", ValueType::Number, true, "the offset")] },
+            build: |p, c| one(c).baseline_offset(p.number("points").unwrap_or(0.0)),
+        },
+        Entry {
+            name: "lineLimit",
+            kind: Modifier,
+            children: One,
+            doc: "at most `n` lines (`3`) or a range (`2...4`); a longer text ends with \"…\"",
+            params: const {
+                &[
+                    p("limit", ValueType::Any, true, "a number of lines, or a range"),
+                    p(
+                        "reservesSpace",
+                        ValueType::Bool,
+                        false,
+                        "takes the height of all the lines even when the text is shorter",
+                    ),
+                ]
+            },
+            build: |p, c| {
+                let (max, min) = match p.get("limit") {
+                    Some(Value::Array(a)) => match &a[..] {
+                        [Value::Int(lo), Value::Int(hi)] => {
+                            (Some((*hi).max(0) as usize), (*lo).max(0) as usize)
+                        }
+                        _ => (Option::None, 0),
+                    },
+                    _ => match p.number("limit") {
+                        Some(n) => (Some(n.max(0.0) as usize), 0),
+                        Option::None => (Option::None, 0),
+                    },
+                };
+                let min = if p.bool("reservesSpace") == Some(true) {
+                    max.unwrap_or(min)
+                } else {
+                    min
+                };
+                let e = one(c);
+                match max {
+                    Some(m) => e.line_limit(min..=m),
+                    Option::None => e.line_limit(Option::<usize>::None),
+                }
+            },
+        },
+        Entry {
+            name: "truncationMode",
+            kind: Modifier,
+            children: One,
+            doc: "where a text too long for its lines loses its characters",
+            params: const {
+                &[p(
+                    "mode",
+                    ValueType::Enum(TRUNCATIONS),
+                    true,
+                    "`.head`, `.middle` or `.tail`",
+                )]
+            },
+            build: |p, c| {
+                let mode = p
+                    .enumeration("mode")
+                    .and_then(views::Truncation::named)
+                    .unwrap_or_default();
+                one(c).truncation_mode(mode)
+            },
+        },
+        Entry {
+            name: "multilineTextAlignment",
+            kind: Modifier,
+            children: One,
+            doc: "how the lines of a text are aligned with each other",
+            params: const {
+                &[p(
+                    "alignment",
+                    ValueType::Enum(TEXT_ALIGNMENTS),
+                    true,
+                    "`.leading`, `.center` or `.trailing`",
+                )]
+            },
+            build: |p, c| {
+                let a = p
+                    .enumeration("alignment")
+                    .and_then(views::TextAlignment::named)
+                    .unwrap_or_default();
+                one(c).multiline_text_alignment(a)
+            },
+        },
+        Entry {
+            name: "lineSpacing",
+            kind: Modifier,
+            children: One,
+            doc: "extra space between the lines of a text, in points",
+            params: const { &[p("points", ValueType::Number, true, "the space")] },
+            build: |p, c| one(c).line_spacing(p.number("points").unwrap_or(0.0)),
+        },
+        Entry {
+            name: "minimumScaleFactor",
+            kind: Modifier,
+            children: One,
+            doc: "the text may shrink down to this scale (0 to 1) before it is shortened",
+            params: const { &[p("factor", ValueType::Number, true, "the smallest scale")] },
+            build: |p, c| one(c).minimum_scale_factor(p.number("factor").unwrap_or(1.0)),
+        },
+        Entry {
+            name: "gridCellColumns",
+            kind: Modifier,
+            children: One,
+            doc: "in a `Grid`, the cell spans this many columns",
+            params: const { &[p("count", ValueType::Number, true, "the number of columns")] },
+            build: |p, c| one(c).grid_cell_columns(p.number("count").unwrap_or(1.0).max(1.0) as usize),
+        },
+        Entry {
+            name: "gridColumnAlignment",
+            kind: Modifier,
+            children: One,
+            doc: "in a `Grid`, aligns every cell of this cell's column",
+            params: const {
+                &[p(
+                    "alignment",
+                    ValueType::Enum(ALIGNMENTS),
+                    true,
+                    "`.leading`, `.center` or `.trailing`",
+                )]
+            },
+            build: |p, c| one(c).grid_column_alignment(alignment(p)),
+        },
+        Entry {
+            name: "gridCellAnchor",
+            kind: Modifier,
+            children: One,
+            doc: "in a `Grid`, where the view goes in its cell",
+            params: const {
+                &[p(
+                    "anchor",
+                    ValueType::Enum(ALIGNMENTS_2D),
+                    true,
+                    "`.topLeading`, `.bottom`…",
+                )]
+            },
+            build: |p, c| {
+                let a = p
+                    .enumeration("anchor")
+                    .and_then(views::Alignment2D::named)
+                    .unwrap_or(views::Alignment2D::CENTER);
+                one(c).grid_cell_anchor(a)
+            },
+        },
+        Entry {
+            name: "gridCellUnsizedAxes",
+            kind: Modifier,
+            children: One,
+            doc: "in a `Grid`, the view takes no part in the size of its column or row on these axes",
+            params: const {
+                &[p(
+                    "axes",
+                    ValueType::Enum(UNSIZED_AXES),
+                    true,
+                    "`.horizontal`, `.vertical` or `.both`",
+                )]
+            },
+            build: |p, c| {
+                let axes = match p.enumeration("axes") {
+                    Some("vertical") => views::UnsizedAxes::VERTICAL,
+                    Some("both") => views::UnsizedAxes::BOTH,
+                    _ => views::UnsizedAxes::HORIZONTAL,
+                };
+                one(c).grid_cell_unsized_axes(axes)
+            },
+        },
+        Entry {
+            name: "coordinateSpace",
+            kind: Modifier,
+            children: One,
+            doc: "names this view's coordinate space, for the `GeometryReader`s inside it (`proxy.named.<name>`)",
+            params: const { &[p("name", ValueType::String, true, "the name of the space")] },
+            build: |p, c| one(c).coordinate_space(p.string("name").unwrap_or_default()),
+        },
+        Entry {
+            name: "alignmentGuide",
+            kind: Modifier,
+            children: One,
+            doc: "moves the point by which the view is aligned in a stack: `.leading`, `.center` or `.trailing` in a `VStack`, `.top`, `.center`, `.bottom` or a baseline in a `HStack`",
+            params: const {
+                &[
+                    p(
+                        "alignment",
+                        ValueType::Enum(ALIGNMENTS),
+                        true,
+                        "the alignment it changes",
+                    ),
+                    p(
+                        "value",
+                        ValueType::Number,
+                        true,
+                        "where it falls, in points from the view's leading edge or top",
+                    ),
+                ]
+            },
+            build: |p, c| {
+                let name = p.enumeration("alignment").unwrap_or("center");
+                let a = alignment_named(name);
+                let v = p.number("value").unwrap_or(0.0);
+                let e = one(c);
+                match name {
+                    "leading" | "trailing" => e.horizontal_alignment_guide(a, move |_| v),
+                    "center" => e
+                        .horizontal_alignment_guide(a, move |_| v)
+                        .vertical_alignment_guide(a, move |_| v),
+                    _ => e.vertical_alignment_guide(a, move |_| v),
+                }
             },
         },
         Entry {

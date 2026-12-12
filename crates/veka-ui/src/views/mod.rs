@@ -2,6 +2,7 @@
 
 #![allow(non_snake_case)]
 
+pub(crate) mod alignment_guide;
 mod anima;
 mod button;
 mod canvas;
@@ -10,9 +11,13 @@ mod code;
 mod color_picker;
 mod controls;
 mod cursor;
+mod custom_layout;
+pub(crate) mod data_flow;
 pub(crate) mod drag;
 mod effects;
+mod geometry_reader;
 mod gestures;
+mod grid;
 mod host;
 mod image;
 mod indent;
@@ -29,6 +34,7 @@ mod outline;
 mod overflow;
 mod present;
 mod recorder;
+mod rich_text;
 mod scroll;
 mod shape;
 mod split;
@@ -44,6 +50,7 @@ pub(crate) use waves_controls::{
     window_light_off as waves_window_light_off,
 };
 
+pub use alignment_guide::{AlignmentGuide, GuideFn, ViewDimensions};
 pub use anima::{
     AnimationEndPrim, AnimationPrim, MatchedGeometryPrim, OffsetPrim, OnAppearPrim, OnChangePrim,
     OnCloseRequestPrim, OpacityPrim, RotationPrim, ScaleEffectPrim, TransitionPrim, value_key,
@@ -61,16 +68,27 @@ pub use controls::{
     StepperState, Toggle, TogglePrim, ToggleState, picker_element,
 };
 pub use cursor::CursorAtPrim;
+pub use custom_layout::{AnyLayout, Layout, LayoutPrim, LayoutSubviews, LayoutValue, LayoutValueKey};
+pub use data_flow::{
+    EnvKey, EnvValue, EnvironmentKey, OnPreferenceChange, PreferenceKey, PreferenceKeyId, PreferenceReader,
+    PreferenceValue, Reducer,
+};
 pub use drag::{
     DragItem, DraggablePrim, DropAccepts, DropAcceptsPrim, DropDestinationPrim, DropEvent, DropHint,
     DropHintFn, DropHintPrim, DropMoveFn, DropMovePrim, FILE_KIND, HELP_DELAY, HelpContent, HelpPrim,
     Payload, TEXT_KIND, cancel_drag, help_rect,
 };
 pub use effects::{BackdropBlur, CompositingGroup, Glass, GlassGroup, GlassPrim, LiquidDistortion};
+pub use geometry_reader::{
+    CoordinateSpace, CoordinateSpaceName, GeometryProxy, GeometryReader, GeometryReaderPrim,
+};
 pub use gestures::{
     ContentShapePrim, DragGesture, DragValue, GeometryChangePrim, Gesture, GesturePrim, GesturePriority,
     GestureState, HoverPhase, HoverPrim, MagnifyGesture, MagnifyValue, NoHitTestingPrim, ScrollWheelPrim,
     ScrollWheelValue, SpatialTapGesture, SpatialTapValue,
+};
+pub use grid::{
+    Grid, GridCell, GridCellModifier, GridPrim, GridRow, GridRowPrim, GridRowWith, GridWith, UnsizedAxes,
 };
 pub use host::{FloatingWindow, FloatingWindowBuilder, FloatingWindowPrim, HostPassthroughPrim, ZoneHandler};
 pub use image::{ContentMode, Image, ImageFilter, ImagePrim};
@@ -110,6 +128,10 @@ pub use present::{
     DismissPresentation, InteractiveDismissDisabled, LayerState, PresentPrim, Presentation, PresentationLayer,
 };
 pub use recorder::{Shortcut, ShortcutRecorder};
+pub use rich_text::{
+    AttributedString, LineLimit, LinePattern, OpenUrlHandler, TextAlignment, TextAttributes, TextContent,
+    TextEnv, TextLine, TextModifier, Truncation,
+};
 pub use scroll::{
     ScrollAxes, ScrollBounce, ScrollEnv, ScrollGeometry, ScrollIndicators, ScrollState, ScrollViewPrim,
     ScrollViewProxy, ScrollViewReader, scroll_view,
@@ -143,14 +165,10 @@ use veka_graphics::{CornerRadii, Shape};
 use crate::element::{Action, Element, View};
 use crate::layout::{Alignment, Axis, DEFAULT_SPACER_MIN, DEFAULT_SPACING, Spacer as SpacerPrim, Stack};
 
-/// Du texte.
-pub fn Text(content: impl Into<String>) -> Element {
-    Element::new(
-        TextPrim {
-            content: content.into(),
-        },
-        Vec::new(),
-    )
+/// Du texte : une chaîne, un [`AttributedString`] (`AttributedString::markdown("**gras**")`) ou une vue
+/// dans le texte (`Text(Image::system("star"))`). `Text("a") + Text("b").bold()` joins texts.
+pub fn Text(content: impl Into<TextContent>) -> Element {
+    content.into().into_element()
 }
 
 /// Un rectangle qui remplit la place proposée.
@@ -195,7 +213,7 @@ pub fn Spacer() -> Element {
 
 /// Un bouton : un libellé et une action lancée au clic.
 pub fn Button(title: impl Into<String>, action: impl FnMut() + 'static) -> Element {
-    ButtonWith(Text(title), action)
+    ButtonWith(Text(Into::<String>::into(title)), action)
 }
 
 /// Un bouton dont le libellé est une vue quelconque.

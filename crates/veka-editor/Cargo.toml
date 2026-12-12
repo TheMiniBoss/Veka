@@ -17,6 +17,11 @@ path = "src/main.rs"
 name = "VekaPlayer"
 path = "src/bin_player.rs"
 
+# The library of symbols, as Apple's SF Symbols app (Veka Editor opens it with "Symbols").
+[[bin]]
+name = "VekaSymbols"
+path = "src/bin_symbols.rs"
+
 [dependencies]
 veka.workspace = true
 # The C interface of Veka, contained statically: its `VekaApi` table lets plugins build views.

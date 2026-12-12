@@ -10,6 +10,7 @@
 
 pub mod library;
 pub mod player;
+pub mod symbols;
 pub mod update;
 
 /// Lets plugins build views (`VekaApi`): called first by `VekaEditor`, `VekaPlayer` and `veka`.
@@ -29,6 +30,11 @@ pub const TITLE: &str = "Veka Editor";
 
 /// La taille de la fenêtre au lancement.
 pub const SIZE: (f32, f32) = (1280.0, 780.0);
+
+/// The smallest window: the three panes at their minimum width (sources 160, code 260, preview 270)
+/// and the top bar, whose buttons that no longer fit go into its « … » menu. Narrower, the panes
+/// would be cut on both sides.
+pub const MIN_SIZE: (f32, f32) = (760.0, 480.0);
 
 /// Les fichiers à ouvrir parmi les arguments : on ignore les options (`-psn_…` que macOS ajoutait,
 /// `--…`), le reste est un chemin.
@@ -54,7 +60,9 @@ pub fn run(files: Vec<PathBuf>) -> Result<(), veka::app::AppError> {
         library,
     }));
     updater.check();
-    let window = Window::new(TITLE).size(Size::new(SIZE.0, SIZE.1));
+    let window = Window::new(TITLE)
+        .size(Size::new(SIZE.0, SIZE.1))
+        .min_size(Size::new(MIN_SIZE.0, MIN_SIZE.1));
     app.window_vk_source(window, EDITOR_VK, EDITOR_VIEW);
     app.run()
 }
@@ -67,8 +75,45 @@ struct EditorSystem {
 
 impl veka::lang::System for EditorSystem {
     fn call(&self, name: &str, args: &[veka::lang::Val]) -> Option<Result<veka::lang::Val, String>> {
+        if name == "openSymbols" {
+            // `openSymbols()`: opens Veka Symbols; "" or why it could not.
+            return Some(Ok(veka::lang::Val::Str(
+                open_symbols().err().unwrap_or_default().into(),
+            )));
+        }
         self.updater
             .call(name, args)
             .or_else(|| self.library.call(name, args))
     }
+}
+
+/// `VekaSymbols`, next to the editor: in the same folder (Windows, `target/…`) or in the macOS app's
+/// `Contents/MacOS`.
+pub fn symbols_path() -> Option<PathBuf> {
+    let name = if cfg!(windows) {
+        "VekaSymbols.exe"
+    } else {
+        "VekaSymbols"
+    };
+    let exe = std::env::current_exe().ok()?;
+    let dir = exe.parent()?;
+    [
+        Some(dir.join(name)),
+        dir.parent().map(|d| d.join(name)),
+        dir.parent()
+            .and_then(std::path::Path::parent)
+            .map(|d| d.join("MacOS").join(name)),
+    ]
+    .into_iter()
+    .flatten()
+    .find(|p| p.is_file())
+}
+
+/// Starts Veka Symbols in its own process.
+pub fn open_symbols() -> Result<(), String> {
+    let path = symbols_path().ok_or("Veka Symbols is not installed next to the editor")?;
+    std::process::Command::new(&path)
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| format!("{}: {e}", path.display()))
 }

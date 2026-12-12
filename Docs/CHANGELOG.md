@@ -2,7 +2,7 @@
 
 Le plus récent en premier.
 
-## 0.36.0: Liquid motion for the Abstract Waves controls
+## 0.40.0: Liquid motion for the Abstract Waves controls
 - Abstract Waves: a slider's knob and a segmented picker's selection now move as a drop of matter, modeled
   frame by frame on Liquid Glass. Dragged, the knob sticks to the pointer and stretches along the track as
   much as it goes fast (keeping its area); when it stops it overshoots into a squash, then wobbles to rest.
@@ -26,6 +26,113 @@ Le plus récent en premier.
   down into the menu; closing, the menu first goes back up, then narrows into its button.
 - New internal `jelly` module (position, stretch and lift springs), shared by both controls.
 - Test `waves_motion` (renders films with `VEKA_DUMP_DIR`).
+
+## 0.39.0: Shared models, custom environment values and preferences
+- `Shared<T>`: a value shared by several views and created anywhere (in `main`, by a game), as SwiftUI's
+  `@Observable` model. Veka notes the views that read it while they are evaluated and evaluates only them
+  again when it changes (`get`, `with`, `update`, `set`). `ObservationRegistrar` does the same for data kept
+  elsewhere, field by field.
+- Custom environment values: the `EnvironmentKey` trait, `.environment::<K>(value)` and
+  `Environment::get::<K>()` in a view. `.environment_object(shared)` and `Environment::object::<T>()` pass a
+  model down the tree.
+- Preferences: the `PreferenceKey` trait (default value and `reduce`), `.preference::<K>(value)`,
+  `.on_preference_change::<K>(…)`, `.overlay_preference_value::<K>(…)` and `.background_preference_value`.
+- `.vk`: `@Observable class Name { var field = value }` with tracking per field, `Name(field: value)`,
+  `object.field = …` in actions, `.environment(object)` and `@Environment(Name.self) var object`.
+  Preferences by name: `.preference("name", value)`, `.onPreferenceChange("name") { v in … }`,
+  `.overlayPreferenceValue` and `.backgroundPreferenceValue`.
+- C: `veka_view` (a view evaluated on its own, as `component`), `veka_shared_new`, `veka_shared_free`,
+  `veka_shared_read`, `veka_shared_read_key`, `veka_shared_changed`, `veka_shared_changed_key`,
+  `veka_environment_pointer`, `veka_environment_get_pointer`, `veka_environment_number`,
+  `veka_environment_get_number`, `veka_preference` and `veka_on_preference_change`.
+- Studio: a "Data" scene. Site: the guide "Partager des données entre vues".
+
+## 0.38.0: Grids, baselines, alignment guides, GeometryReader and custom layouts
+- `Grid` and `GridRow`, as in SwiftUI: columns take the width of their widest cell and rows the height of
+  their tallest. A view put directly in the grid (a `Divider`) spans every column without sizing them.
+  Cell modifiers: `.grid_cell_columns`, `.grid_column_alignment`, `.grid_cell_anchor` and
+  `.grid_cell_unsized_axes`.
+- `Alignment::FirstTextBaseline` and `LastTextBaseline`: a `HStack` puts the texts of its children on one
+  baseline, whatever their font, inside composite views too.
+- Alignment guides: `.horizontal_alignment_guide` and `.vertical_alignment_guide` move the point by which a
+  view is aligned in a stack, from its `ViewDimensions` (size and baselines).
+- `GeometryReader` builds its content during the layout from a `GeometryProxy` (`size()`,
+  `frame(Local | Global | Named)`), with `.coordinate_space(name)`.
+- The `Layout` trait (`size_that_fits`, `place_subviews`, a cache kept with the view), `LayoutSubviews`
+  and `.layout_value::<K>(…)`. `AnyLayout` switches between stacks and custom layouts while the subviews
+  keep their state and animate to their new place.
+- `.vk`: `Grid`, `GridRow(alignment:)`, the cell modifiers, `.firstTextBaseline` and `.lastTextBaseline`,
+  `.alignmentGuide(_, value:)`, `GeometryReader { proxy in … }` (`proxy.size`, `proxy.frame`,
+  `proxy.named.<space>`) and `.coordinateSpace(name)`.
+- C: `veka_grid`, `veka_grid_row`, `veka_grid_row_aligned`, `veka_grid_cell_columns`,
+  `veka_grid_column_alignment`, `veka_grid_cell_anchor`, `veka_grid_cell_unsized_axes`,
+  `veka_hstack_vertical`, `veka_horizontal_alignment_guide`, `veka_vertical_alignment_guide`,
+  `veka_geometry_reader`, `veka_geometry_size`, `veka_geometry_frame`, `veka_coordinate_space`,
+  `veka_custom_layout` with the `veka_subview_*` functions, `veka_layout_value` and `veka_any_layout`.
+- Studio: a "Grid" scene. Site: the guide "Grilles, géométrie et layouts".
+
+## 0.37.0: Rich text, line limits and real italics
+- `Text("a") + Text("b").bold()` joins texts into one, each piece keeping its font, weight, color, italic or
+  lines, as in SwiftUI. A view other than a text is put side by side instead.
+- `AttributedString` (attributes per range, `TextAttributes`) and `AttributedString::markdown(…)`:
+  `**bold**`, `*italic*`, `~~struck~~`, `` `code` `` and `[link](url)`. `Text(…)` takes a string, an
+  `AttributedString` or a view (`Text(SystemImage("star.fill"))`, a symbol inside the text).
+- `.vk`: a string written as it is in `Text("…")` reads as Markdown; a variable, an interpolation or
+  `Text(verbatim:)` stays as it is.
+- Text modifiers: `.bold()`, `.italic()`, `.monospaced()`, `.underline(pattern:color:)`,
+  `.strikethrough(pattern:color:)` (solid, dot, dash, dashDot, dashDotDot), `.tracking`, `.kerning`,
+  `.baselineOffset`. They apply to every text of the subtree.
+- Paragraph modifiers: `.lineLimit(n)`, `.lineLimit(a...b)`, `.lineLimit(n, reservesSpace:)`,
+  `.truncationMode(.head | .middle | .tail)` with "…", `.minimumScaleFactor(x)` (the text shrinks before it
+  is cut), `.multilineTextAlignment` and `.lineSpacing`.
+- Links take the accent color, show the pointing hand and call `.on_open_url` (Rust and C).
+- The 12 italics of LT Flode Neue are embedded next to the upright weights: `.italic()` uses the real
+  italic. A font of the app without an italic gets slanted glyphs.
+- `veka-text`: `TextStyle` gains italic, monospaced, tracking, baseline offset, underline and
+  strikethrough; `TextSystem::layout_rich` (attributes per range, inline boxes), `layout_fit` (line limit,
+  truncation, minimum scale) and `set_monospace_family`; `TextLayout` gives decorations, links and
+  inline boxes.
+- C: `veka_text_markdown`, `veka_text_view`, `veka_text_concat`, `veka_bold`, `veka_italic`,
+  `veka_monospaced`, `veka_underline`, `veka_strikethrough`, `veka_tracking`, `veka_baseline_offset`,
+  `veka_line_limit`, `veka_truncation_mode`, `veka_multiline_text_alignment`, `veka_line_spacing`,
+  `veka_minimum_scale_factor` and `veka_on_open_url`. `veka_text` still shows its text as it is.
+- Studio: a "Text" scene. Site: the guide "Mettre en forme du texte".
+
+## 0.36.0: Veka Symbols, the library of symbols
+- **Veka Symbols** (`VekaSymbols`), an app written with Veka, as Apple's SF Symbols app: the categories on
+  the left, a search by name or keyword and the grid of the 5 561 symbols in the middle, and the inspector on
+  the right. It shows the selected symbol with any weight (a slider from thin to black that snaps to the
+  named weights, shown as `Regular · 400`), scale, rendering mode, the primary, secondary and tertiary
+  colors, gradient, variant (`.fill`, `.circle.fill`, `.slash`…) and variable value (Color or Draw), and a
+  bench for the effects (play once, or while active, at any speed). A **Variable** category lists the
+  symbols with variable layers. It copies the name, or the code that draws the symbol as shown, in `.vk`,
+  Rust or C.
+- Variable Draw (`.symbolVariableValueMode(.draw)`) on a symbol without variable layers draws its whole
+  outline up to the value, as SF Symbols fills a shape's outline.
+- C: `veka_font_weight_value` (any weight, 1 to 1000), `veka_image_scale` and
+  `veka_symbol_variable_value_mode`.
+- Veka Editor opens it with its new **Symbols** button (`openSymbols()`); the Windows installer adds it to the
+  Start menu, and the macOS app carries it next to the editor. `cargo run -p veka-editor --bin VekaSymbols`
+  opens it from the sources.
+- Fix: an adaptive `LazyVGrid` measured without a width (in a flexible frame of a stack) asked for as many
+  columns as infinity holds, and ran out of memory; it now has one column then.
+
+## 0.35.3: The editor fits a narrow window
+- Veka Editor: its window can no longer be made narrower than its three panes (760 × 480 at least), so
+  nothing is cut on either side any more (the Sources column, the Library tab).
+- Its top bar is an `OverflowStack`: when the window narrows, Check for Updates, then Dark Preview, Open…
+  and New Project… go into a « … » menu at its end instead of being cut or wrapped. Save always stays.
+- `OverflowStack` and `.toolbar`: a button, toggle or divider with a `.frame` still folds into the menu
+  (it used to stay in the row).
+
+## 0.35.2: Editor selection and preview fixes
+- Editor: the selection, the cursor and the clicks now stay on the colored code, however long the file.
+  The editor's own layout rounded its lines to whole pixels while the colored text did not, so the
+  selection drifted a little further up on every line. Both now use the same coordinates and fonts.
+- Editor: the preview stays inside its tab. `VkPreview` never takes more than the place it is given, and
+  what it draws (or the clicks it takes) is cut to it, instead of going over the code and the rest of the
+  editor. Menus opened from the preview still go over.
+- `Element::clipped()`: keeps a view inside the place it is offered and cuts what it draws to it.
 
 ## 0.35.1: Round color well with hover and press feedback
 - The well of a `ColorPicker` (and the panel's large swatch) is round again in Abstract Waves: the GPU

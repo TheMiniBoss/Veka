@@ -5,7 +5,7 @@ use veka::prelude::*;
 use veka::ui::views::{Alignment2D, ButtonStyle, PickerStyle};
 
 /// The levels of the use cases.
-pub const SCENES: [&str; 4] = ["Simple", "Medium", "Complex", "Layout"];
+pub const SCENES: [&str; 7] = ["Simple", "Medium", "Complex", "Layout", "Text", "Grid", "Data"];
 
 fn leading(e: Element) -> Element {
     HStack![spacing: 0; e, Spacer()]
@@ -197,12 +197,272 @@ fn layout(v: Values, ink: Color) -> Element {
     )
 }
 
+/// Rich text: joined texts, Markdown with a link, symbols in a text, lines, truncation and fitting.
+fn text(v: Values, ink: Color) -> Element {
+    let long = "A sentence far too long to hold on the single line it is given";
+    let last = v.last;
+    let opened = v.last.get();
+    card(
+        VStack![alignment: Alignment::Leading, spacing: 12;
+            Text("Text").font(Font::Title),
+            Text("Veka draws ")
+                + Text("bold").bold()
+                + Text(", ")
+                + Text("italic").italic()
+                + Text(", ")
+                + Text("struck").strikethrough()
+                + Text(" and ")
+                + Text("colored").foreground(Color::hex(0x5856D6))
+                + Text(" words."),
+            Text(AttributedString::markdown(
+                "Markdown: **bold**, *italic*, `code` and [a link](https://veka.dev).",
+            ))
+            .on_open_url(move |url| last.set(format!("Opened {url}"))),
+            Text("Rated ") + Text(SystemImage("star.fill")) + Text(SystemImage("star.fill")) + Text(" by readers"),
+            HStack![spacing: 16;
+                Text("Dashed").underline_styled(LinePattern::Dash, Some(Color::hex(0xff3b30))),
+                Text("Dotted").underline_styled(LinePattern::Dot, None),
+                Text("TRACKING").font(Font::Caption).tracking(4.0),
+                Text("raised").baseline_offset(6.0).font(Font::Caption),
+            ],
+            VStack![alignment: Alignment::Leading, spacing: 4;
+                Text(long).line_limit(1).truncation_mode(Truncation::Head),
+                Text(long).line_limit(1).truncation_mode(Truncation::Middle),
+                Text(long).line_limit(1),
+            ]
+            .frame_width(280),
+            HStack![spacing: 16;
+                Text("Centered\nlines of other lengths\nwith 12 pt between")
+                    .multiline_text_alignment(TextAlignment::Center)
+                    .line_spacing(12.0),
+                Text("This long line shrinks to fit its box")
+                    .line_limit(1)
+                    .minimum_scale_factor(0.5)
+                    .frame_width(200),
+            ],
+            Text(if opened.starts_with("Opened") { opened } else { "Click the link above".to_string() })
+                .font(Font::Caption)
+                .italic(),
+        ]
+        .foreground(ink),
+        ink,
+    )
+}
+
+/// Tags side by side that go to the next line when the width runs out (a custom `Layout`).
+struct Flow;
+
+impl Flow {
+    fn rows(s: &mut LayoutSubviews, width: f32) -> Vec<Point> {
+        let (mut x, mut y, mut line) = (0.0f32, 0.0f32, 0.0f32);
+        let mut out = Vec::new();
+        for i in 0..s.len() {
+            let v = s.size_that_fits(i, Proposal::new(None, None));
+            if x > 0.0 && x + v.width > width {
+                (x, y, line) = (0.0, y + line + 6.0, 0.0);
+            }
+            out.push(Point::new(x, y));
+            x += v.width + 6.0;
+            line = line.max(v.height);
+        }
+        out
+    }
+}
+
+impl Layout for Flow {
+    type Cache = ();
+
+    fn size_that_fits(&self, p: Proposal, s: &mut LayoutSubviews, _: &mut ()) -> Size {
+        let mut size = Size::ZERO;
+        for (i, at) in Self::rows(s, p.width.unwrap_or(f32::INFINITY))
+            .into_iter()
+            .enumerate()
+        {
+            let v = s.size_that_fits(i, Proposal::new(None, None));
+            size = Size::new(size.width.max(at.x + v.width), size.height.max(at.y + v.height));
+        }
+        size
+    }
+
+    fn place_subviews(&self, b: Rect, _: Proposal, s: &mut LayoutSubviews, _: &mut ()) {
+        for (i, at) in Self::rows(s, b.width()).into_iter().enumerate() {
+            let p = Point::new(b.x() + at.x, b.y() + at.y);
+            s.place(i, p, Alignment2D::TOP_LEADING, Proposal::new(None, None));
+        }
+    }
+}
+
+/// Grids, text baselines, alignment guides, a geometry reader and layouts chosen at run time.
+fn grid(v: Values, ink: Color) -> Element {
+    let row = |label: &str, value: Element| {
+        GridRow(vec![
+            Text(label.to_string())
+                .foreground(ink.opacity(0.6))
+                .grid_column_alignment(Alignment::Trailing),
+            value,
+        ])
+    };
+    let tag = |t: &str| {
+        Text(t.to_string())
+            .font(Font::Caption)
+            .padding_hv(8, 3)
+            .background_shape(ink.opacity(0.08), Shape::Capsule)
+    };
+    let side = v.on.get();
+    let layout = if side {
+        AnyLayout::hstack(Alignment::Center, Some(8.0))
+    } else {
+        AnyLayout::vstack(Alignment::Leading, Some(4.0))
+    };
+    card(
+        VStack![alignment: Alignment::Leading, spacing: 14;
+            Text("Grid").font(Font::Title),
+            GridWith(Alignment2D::LEADING, 12.0, 8.0, vec![
+                row("Name", TextField("Name", v.name).frame_width(200)),
+                row("Volume", Slider(v.level, 0.0..=1.0).frame_width(200)),
+                Divider().grid_cell_unsized_axes(UnsizedAxes::HORIZONTAL),
+                row("Side by side", Toggle("", v.on)),
+            ]),
+            HStack![alignment: Alignment::FirstTextBaseline, spacing: 8;
+                Text("Small").font(Font::Caption),
+                Text("Large").font(Font::LargeTitle),
+                Text("on one baseline").font(Font::Body),
+            ],
+            VStack![alignment: Alignment::Leading, spacing: 4;
+                Text("Leading edge of the stack"),
+                Text("Hangs a quarter of its width left").horizontal_alignment_guide(Alignment::Leading, |d| d.width * 0.25),
+            ],
+            GeometryReader(move |proxy| {
+                let w = proxy.size().width;
+                HStack![spacing: 8;
+                    Capsule().fill(ink.opacity(0.3)).frame(w * 0.5, 8),
+                    Text(format!("{w:.0} pt wide")).font(Font::Caption),
+                ]
+            })
+            .frame_width(360)
+            .frame_height(20),
+            layout.view(vec![tag("Rust"), tag("SwiftUI"), tag("Layouts")]),
+            Flow.view(["Grid", "GridRow", "Baselines", "Guides", "GeometryReader", "AnyLayout", "Layout"]
+                .into_iter()
+                .map(tag)
+                .collect())
+                ,
+        ]
+        .foreground(ink),
+        ink,
+    )
+}
+
+/// The model shared by the views of the "Data" scene.
+#[derive(Clone)]
+struct Doc {
+    title: String,
+    pages: u32,
+}
+
+/// Rows are tighter in a compact subtree (a custom environment value).
+struct Compact;
+
+impl EnvironmentKey for Compact {
+    type Value = bool;
+    fn default_value() -> bool {
+        false
+    }
+}
+
+/// The number of items of a subtree, given by each item (a preference).
+struct ItemCount;
+
+impl PreferenceKey for ItemCount {
+    type Value = u32;
+    fn default_value() -> u32 {
+        0
+    }
+    fn reduce(value: &mut u32, next: u32) {
+        *value += next;
+    }
+}
+
+/// A row that reads the model (or nothing, `read` `None`) and says how many times it was evaluated.
+fn reader(label: &'static str, read: Option<fn(&Doc) -> String>, ink: Color) -> Element {
+    component(move || {
+        let runs = State::new_with(|| std::rc::Rc::new(std::cell::Cell::new(0u32)));
+        let runs = runs.get();
+        runs.set(runs.get() + 1);
+        let value = match (read, Environment::object::<Doc>()) {
+            (Some(read), Some(d)) => d.with(read),
+            (Some(_), None) => "?".to_string(),
+            (None, _) => "does not read the model".to_string(),
+        };
+        let pad = if Environment::get::<Compact>() { 2 } else { 8 };
+        HStack![spacing: 8;
+            Text(label).foreground(ink.opacity(0.6)),
+            Text(value),
+            Spacer(),
+            Text(format!("evaluated {}×", runs.get())).font(Font::Caption).foreground(ink.opacity(0.5)),
+        ]
+        .padding_hv(10, pad)
+        .background_shape(ink.opacity(0.06), Shape::RoundedRectangle(CornerRadii::all(8.0)))
+    })
+}
+
+/// Shared data: a model read by two views (only the one that reads a change is evaluated again), a
+/// custom environment value and a preference given by the items of a list.
+fn data(v: Values, ink: Color) -> Element {
+    let compact = v.on.get();
+    card(
+        component(move || {
+            let doc = State::new_with(|| {
+                Shared::new(Doc {
+                    title: "Notes".into(),
+                    pages: 1,
+                })
+            })
+            .get();
+            let (d1, d2) = (doc.clone(), doc.clone());
+            let item = |name: &str| {
+                Text(name.to_string())
+                    .font(Font::Caption)
+                    .padding_hv(8, 3)
+                    .background_shape(ink.opacity(0.08), Shape::Capsule)
+                    .preference::<ItemCount>(1)
+            };
+            VStack![alignment: Alignment::Leading, spacing: 12;
+                Text("Data").font(Font::Title),
+                VStack![alignment: Alignment::Leading, spacing: 6;
+                    reader("Title", Some(|d| d.title.clone()), ink),
+                    reader("Pages", Some(|d| d.pages.to_string()), ink),
+                    reader("Other", None, ink),
+                ]
+                .environment_object(doc)
+                .environment::<Compact>(compact)
+                .frame_width(320),
+                HStack![spacing: 10;
+                    Button("Add a page", move || d1.update(|d| d.pages += 1)),
+                    Button("Rename", move || d2.update(|d| d.title = if d.title == "Notes" { "Plan".into() } else { "Notes".into() })),
+                ],
+                Toggle("Compact rows", v.on).frame_width(320),
+                HStack![spacing: 6; item("Rust"), item("C"), item(".vk"), Spacer()]
+                    .frame_width(320)
+                    .overlay_preference_value::<ItemCount>(|n| {
+                        HStack![Spacer(), Text(format!("{n} items, counted by a preference")).font(Font::Caption)]
+                    }),
+            ]
+            .foreground(ink)
+        }),
+        ink,
+    )
+}
+
 /// The use case of `level` (one of [`SCENES`]).
 pub fn scene(level: &str, v: Values, ink: Color) -> Element {
     match level {
         "Medium" => medium(v, ink),
         "Complex" => complex(v, ink),
         "Layout" => layout(v, ink),
+        "Text" => text(v, ink),
+        "Grid" => grid(v, ink),
+        "Data" => data(v, ink),
         _ => simple(v, ink),
     }
 }
