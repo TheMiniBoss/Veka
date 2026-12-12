@@ -157,12 +157,36 @@ impl Primitive for PresentPrim {
     }
 
     fn paint(&self, cx: &mut PaintCx<'_>, _rect: Rect) {
-        cx.paint_children();
         if !cx.env().waves_controls() {
+            cx.paint_children();
             return;
         }
         let st = cx.state::<PresentState>();
         let (morph, anchor, layer, presented) = (st.morph, st.anchor, st.layer, st.presented);
+        // Abstract Waves: the view *becomes* what it presents (a button turns into its sheet, as Liquid
+        // Glass): while the surface grows out of it, the view fades away at once, and comes back only as
+        // the surface shrinks into it.
+        let gone = if morph.visible() && !cx.env().reduces_motion() {
+            (morph.progress / 0.18).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        let ch = cx.children();
+        if let Some(&content) = ch.first() {
+            if gone >= 1.0 {
+                // Nothing to draw.
+            } else if gone > 0.0 {
+                cx.list()
+                    .push(veka_graphics::DrawCommand::PushLayer { opacity: 1.0 - gone });
+                cx.paint_child(content);
+                cx.list().push(veka_graphics::DrawCommand::PopLayer);
+            } else {
+                cx.paint_child(content);
+            }
+        }
+        for &c in ch.iter().skip(1) {
+            cx.paint_child(c);
+        }
         if !morph.visible() {
             return;
         }

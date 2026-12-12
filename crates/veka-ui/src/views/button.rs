@@ -113,16 +113,18 @@ impl Primitive for ButtonPrim {
                 _ => None,
             };
             let style = env.button_style;
-            // Pulled toward the pointer and stretched toward it (see `jelly::PressDrop`); the label moves
-            // with its matter.
+            // Almost in place, stretched toward the pointer around its far side (see `jelly::PressDrop`);
+            // the label follows its matter.
             let (ox, oy) = st.drop.offset();
             let (sx, sy) = st.drop.scale(rect.width(), rect.height());
+            let (px, py) = st.drop.pivot();
             let c = rect.center();
-            let (w, h) = (rect.width() * sx, rect.height() * sy);
-            let r = Rect::new(c.x + ox - w * 0.5, c.y + oy - h * 0.5, w, h);
+            let (x, w) = super::jelly::deform(c.x + ox, rect.width(), sx, px);
+            let (y, h) = super::jelly::deform(c.y + oy, rect.height(), sy, py);
+            let r = Rect::new(x - w * 0.5, y - h * 0.5, w, h);
             let press = st.drop.press();
             super::waves_controls::button(cx, r, style, press, st.hovered, themed);
-            super::waves_controls::touch_light(cx, r, st.drop.touch(), press);
+            let (ox, oy) = (x - c.x, y - c.y);
             let moved = ox.abs() > 0.01 || oy.abs() > 0.01 || (sx - 1.0).abs() > 1e-3;
             if moved {
                 let t = veka_foundation::Transform2D {

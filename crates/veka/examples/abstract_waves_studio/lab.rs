@@ -194,7 +194,7 @@ pub const SPECIMENS: &[Specimen] = &[
         name: "Sheet",
         about: "A sheet that grows out of the button that opens it.",
         checks: &[
-            "Click the button: the sheet grows out of it with a spring.",
+            "Click the button: it turns into the sheet (it fades away as the sheet grows out of it), and back on Done.",
             "Done or Escape: it shrinks back into the button.",
         ],
         kind: ControlKind::Sheet,

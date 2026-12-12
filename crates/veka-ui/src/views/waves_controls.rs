@@ -181,25 +181,6 @@ pub(crate) fn button(
     paint_matter(cx, shape, r, &tuned(w, &t));
 }
 
-/// The light where a pressed drop of matter is touched (Liquid Glass): a soft white glow around `touch`
-/// (from the center of `rect`), as strong as `press`.
-pub(crate) fn touch_light(cx: &mut PaintCx<'_>, rect: Rect, touch: (f32, f32), press: f32) {
-    let p = press.clamp(0.0, 1.0);
-    if p <= 0.01 || cx.env().reduce_transparency {
-        return;
-    }
-    let (w, h) = (rect.width().max(1.0), rect.height().max(1.0));
-    let u = (0.5 + touch.0 / w).clamp(0.0, 1.0);
-    let v = (0.5 + touch.1 / h).clamp(0.0, 1.0);
-    let glow = veka_colora::RadialGradient::new(
-        [Color::White.with_alpha(0.55 * p), Color::White.with_alpha(0.0)],
-        0.75 * w.max(h),
-    )
-    .center(veka_colora::UnitPoint { x: u, y: v });
-    let paint = cx.env().resolve(&Paint::from(glow));
-    cx.list().fill(Shape::Capsule, rect, paint);
-}
-
 /// A toggle in Abstract Waves: `t` the knob's place (0 off, 1 on, animated), `stretch` 0 to 1 while it
 /// is pressed: the knob turns into matter and stretches.
 pub(crate) fn toggle(cx: &mut PaintCx<'_>, track: Rect, t: f32, stretch: f32) {

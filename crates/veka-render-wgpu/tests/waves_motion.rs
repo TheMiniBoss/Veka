@@ -273,8 +273,9 @@ fn a_held_button_swells_follows_the_pointer_and_springs_back() {
         .unwrap_or(pulled);
     }
     pulled = lens_near(&f.idle(20), c.y).unwrap_or(pulled);
-    let shift = pulled.center().x - held.center().x;
-    assert!(shift > 6.0 && shift < 40.0, "pulled toward the pointer: {shift}");
+    // It stays almost in place: its left side holds, its right side reaches toward the pointer.
+    assert!((pulled.x() - held.x()).abs() < 5.0, "{pulled:?} vs {held:?}");
+    assert!(pulled.max_x() - held.max_x() > 6.0, "{pulled:?} vs {held:?}");
     assert!(
         pulled.width() / pulled.height() > held.width() / held.height(),
         "and stretched"
@@ -334,23 +335,86 @@ fn a_menu_widens_first_then_pours_down() {
     f.idle(6);
     f.down(at);
     f.up(at);
-    let mut wide_first = false;
+    let mut frames = vec![];
     for _ in 0..50 {
         let r = f.step(None);
         if let Some(m) = r
             .iter()
+            .copied()
             .max_by(|a, b| (a.width() * a.height()).total_cmp(&(b.width() * b.height())))
         {
-            // A frame where it is already wider than tall while still short: it widened first.
-            if m.height() < 60.0 && m.width() > 2.0 * m.height() && m.width() > 100.0 {
-                wide_first = true;
-            }
+            frames.push(m);
         }
     }
-    assert!(wide_first);
+    // Early, the width is closer to the menu's than the height is: it widened first.
+    let (from, to) = (b, *frames.last().expect("a menu"));
+    let early = frames[1];
+    let fx = (early.width() - from.width()) / (to.width() - from.width());
+    let fy = (early.height() - from.height()) / (to.height() - from.height());
+    assert!(fx > fy + 0.2, "{fx} {fy}");
     // Closed by a click outside: it goes back into its button.
     let out = Point::new(400.0, 160.0);
     f.down(out);
     f.up(out);
     f.idle(60);
+}
+
+fn sheet() -> impl View {
+    let open = State::new(false);
+    ZStack![
+        HStack![spacing: 0;
+            Rectangle().fill(Color::hex(0xff3276)).frame_width(70),
+            Rectangle().fill(Color::hex(0x12b4ff)).frame_width(70),
+            Rectangle().fill(Color::hex(0x00f0d0)).frame_width(70),
+            Rectangle().fill(Color::hex(0xffc400)).frame_width(70),
+            Spacer(),
+        ],
+        VStack![
+            Spacer(),
+            HStack![
+                Button("Settings", move || open.set(true)).sheet(
+                    open,
+                    HStack![spacing: 16;
+                        Text("A sheet that grew out of its button."),
+                        Button("Done", move || open.set(false)),
+                    ]
+                    .padding(16),
+                ),
+                Spacer(),
+            ],
+        ]
+        .padding(20),
+    ]
+}
+
+#[test]
+fn a_button_turns_into_its_sheet_and_back() {
+    let mut f = Film::of("sheet", ColorScheme::Light, Surface::new(component(sheet)));
+    let b = f.s.rects_of("Button")[0];
+    f.idle(6);
+    f.down(b.center());
+    f.idle(4);
+    f.up(b.center());
+    // Early in the morph, the surface still has about the button's height, and the button is gone.
+    let early = f.idle(3);
+    assert!(!early.is_empty(), "a surface grows out of the button");
+    let open = f.idle(70);
+    let panel = open
+        .iter()
+        .copied()
+        .max_by(|a, b| (a.width() * a.height()).total_cmp(&(b.width() * b.height())))
+        .expect("the sheet");
+    assert!(panel.width() > b.width() * 2.0, "{panel:?}");
+    let done =
+        f.s.rects_of("Button")
+            .into_iter()
+            .filter(|r| r.width() > 0.0 && r != &b)
+            .last()
+            .expect("Done");
+    f.down(done.center());
+    f.idle(4);
+    f.up(done.center());
+    f.idle(80);
+    let rest = lens_near(&f.idle(1), b.center().y).expect("the button again");
+    assert!((rest.center().x - b.center().x).abs() < 1.0);
 }

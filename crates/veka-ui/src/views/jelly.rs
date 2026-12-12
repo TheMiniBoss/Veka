@@ -208,23 +208,25 @@ impl Jelly {
 }
 
 /// A drop of matter that is pressed (a button), modeled on Liquid Glass: pressed, it swells with a little
-/// bounce and lights up where it is touched; held, it lets itself be pulled toward the pointer (a rubber
-/// band: the farther, the less it follows) and stretches toward it, keeping its area; released, it springs
-/// back with a bounce.
+/// bounce; held, it stays almost in place (a few points at most) but stretches toward the pointer, its far
+/// side holding (the pivot, as for a moving drop) and the near side reaching out, keeping its area;
+/// released, it springs back and wobbles a little through its place.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(crate) struct PressDrop {
     press: Spring,
+    /// The pull toward the pointer (points, a rubber band), which drives the stretch.
     ox: Spring,
     oy: Spring,
-    /// Where it is touched, from its center (points), for the light.
-    touch: (f32, f32),
 }
 
-/// How far a held drop follows the pointer: `d` points away, it moves about a third of it at first,
-/// then less and less (at most about 0.35 · `reach`).
+/// How far a held drop is pulled by a pointer `d` points away: about a third of it at first, then less and
+/// less (at most about 0.35 · `reach`).
 fn rubber(d: f32, reach: f32) -> f32 {
     d * 0.35 / (1.0 + d.abs() / reach.max(1.0))
 }
+
+/// The most a pressed drop moves from its place (points).
+const PRESS_TRAVEL: f32 = 3.0;
 
 impl PressDrop {
     /// How pressed (0 to 1, a little more or less during the bounce).
@@ -232,31 +234,31 @@ impl PressDrop {
         self.press.x
     }
 
-    /// How far it is pulled from its place (points).
+    /// How far it moves from its place: a few points toward the pointer.
     pub fn offset(&self) -> (f32, f32) {
-        (self.ox.x, self.oy.x)
+        let f = |o: f32| PRESS_TRAVEL * (o / 12.0).tanh();
+        (f(self.ox.x), f(self.oy.x))
     }
 
-    /// Where it is touched, from its center.
-    pub fn touch(&self) -> (f32, f32) {
-        self.touch
-    }
-
-    /// Its scale on each axis for a size `w` × `h`: stretched toward where it is pulled, keeping its area.
+    /// Its scale on each axis for a size `w` × `h`: stretched toward the pointer, keeping its area.
     pub fn scale(&self, w: f32, h: f32) -> (f32, f32) {
-        let sx = 1.0 + 0.9 * self.ox.x.abs() / w.max(1.0);
-        let sy = 1.0 + 0.9 * self.oy.x.abs() / h.max(1.0);
+        let sx = 1.0 + 1.6 * self.ox.x.abs() / w.max(1.0);
+        let sy = 1.0 + 1.6 * self.oy.x.abs() / h.max(1.0);
         let k = (sx * sy).sqrt();
         (sx / k, sy / k)
     }
 
+    /// The pivot of the stretch on each axis (-1 the start side, 1 the end side): the side away from the
+    /// pointer, so the side near it reaches out.
+    pub fn pivot(&self) -> (f32, f32) {
+        let f = |o: f32| -(o / 4.0).tanh();
+        (f(self.ox.x), f(self.oy.x))
+    }
+
     /// One step of `dt` seconds. `held`: pressed (even if the pointer left); `pull`: the pointer from the
-    /// drop's center while held; `size`: its size, for how far it may follow. Returns whether it moves.
+    /// drop's center while held; `size`: its size, for how far it may stretch. Returns whether it moves.
     pub fn step(&mut self, held: bool, pull: (f32, f32), size: (f32, f32), dt: f32) -> bool {
         let dt = dt.clamp(0.0, 0.05);
-        if held {
-            self.touch = pull;
-        }
         let (tx, ty) = if held {
             (rubber(pull.0, size.0), rubber(pull.1, size.1))
         } else {
@@ -364,28 +366,32 @@ mod tests {
     }
 
     #[test]
-    fn a_held_button_follows_the_pointer_less_and_less_then_springs_back() {
+    fn a_held_button_stays_almost_in_place_and_reaches_toward_the_pointer() {
         let mut d = PressDrop::default();
-        for _ in 0..60 {
-            d.step(true, (30.0, 0.0), (80.0, 30.0), DT);
-        }
-        let near = d.offset().0;
-        for _ in 0..60 {
+        for _ in 0..90 {
             d.step(true, (120.0, 0.0), (80.0, 30.0), DT);
         }
-        let far = d.offset().0;
-        assert!(near > 5.0 && far > near && far < 120.0 * 0.25, "{near} {far}");
+        let (ox, oy) = d.offset();
+        assert!(ox > 1.0 && ox <= PRESS_TRAVEL && oy == 0.0, "{ox}");
         let (sx, sy) = d.scale(80.0, 30.0);
-        assert!(sx > 1.05 && sy < 1.0 && (sx * sy - 1.0).abs() < 1e-4);
+        assert!(sx > 1.1 && sy < 1.0 && (sx * sy - 1.0).abs() < 1e-4, "{sx} {sy}");
+        // Its left side holds, the right one reaches out toward the pointer.
+        let (px, _) = d.pivot();
+        assert!(px < -0.9, "{px}");
+        let (c, len) = deform(ox, 80.0, sx, px);
+        assert!(
+            (c - len * 0.5 - (-40.0)).abs() < 4.0 && c + len * 0.5 > 46.0,
+            "{c} {len}"
+        );
         assert!(d.press() > 0.98);
-        let mut least = f32::MAX;
+        let mut flipped = false;
         let mut n = 0;
         while d.step(false, (0.0, 0.0), (80.0, 30.0), DT) {
-            least = least.min(d.offset().0);
+            flipped |= d.pivot().0 > 0.2;
             n += 1;
             assert!(n < 400);
         }
-        assert!(least < -0.5, "it springs back past its place: {least}");
+        assert!(flipped, "released, it wobbles through its place");
         assert_eq!(d.offset(), (0.0, 0.0));
     }
 
