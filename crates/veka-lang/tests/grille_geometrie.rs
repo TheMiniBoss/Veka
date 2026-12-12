@@ -107,7 +107,9 @@ fn geometry_reader_en_vk() {
 /// The `.vk` example of the site's guide, read from the page itself.
 #[test]
 fn l_exemple_du_guide() {
-    let page = include_str!("../../../site/content/fr/docs/guides/grid-and-geometry.md");
+    let page =
+        include_str!("../../../site/content/fr/docs/guides/grid-and-geometry.md").replace("\r\n", "\n");
+    let page = page.as_str();
     let start = page.find("```vk tab\n").expect("a .vk example") + "```vk tab\n".len();
     let src = &page[start..start + page[start..].find("```").unwrap()];
     let p = Program::new(src);
