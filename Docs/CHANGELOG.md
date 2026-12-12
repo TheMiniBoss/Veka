@@ -8,6 +8,8 @@ Le plus récent en premier.
   `base` setting (Rust `.base(…)`, `.vk` `base:`), 1 by default, 0 for none. The controls are unchanged;
   `AbstractWavesMaterial::v6()` keeps the prototype's look.
 - Abstract Waves Studio: `base`, `relief` and `highlight` knobs; the field is still by default.
+- In a `material_group`, the group draws the spectrum under its matter (the members drew it on top, hiding
+  the waves).
 
 ## 0.39.0: Shared models, custom environment values and preferences
 - `Shared<T>`: a value shared by several views and created anywhere (in `main`, by a game), as SwiftUI's

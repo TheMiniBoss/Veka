@@ -529,8 +529,11 @@ impl Primitive for MaterialPrim {
         let env: &Environment = cx.env();
         let shape = self.material.shape();
         let alpha = opacity(&self.material);
-        // The spectrum under the matter (the look of the prominent button).
+        // The spectrum under the matter (the look of the prominent button). In a group, the group draws
+        // it under its matter.
+        let grouped = env.in_glass_group && env.material_depth <= 1;
         if alpha > 0.0
+            && !grouped
             && !no_transparency(env)
             && let Some(base) = self.material.base(env)
         {
@@ -650,19 +653,33 @@ impl Primitive for MaterialGroup {
             rect: bounds,
             effect: BackdropEffect::Material(Box::new(effect)),
         };
-        let list = cx.list();
+        // The spectrum under the matter of each member, then the matter on top.
+        let mut layer: Vec<DrawCommand> = match self.material.base(&env) {
+            Some(base) if alpha > 0.0 => {
+                let base = base.opacity(alpha);
+                shapes
+                    .iter()
+                    .take(n)
+                    .map(|s| DrawCommand::FillShape {
+                        shape: s.shape,
+                        rect: s.rect,
+                        paint: base.clone(),
+                    })
+                    .collect()
+            }
+            _ => Vec::new(),
+        };
         if alpha < 1.0 {
-            list.commands.splice(
-                start..start,
-                [
-                    DrawCommand::PushLayer { opacity: alpha },
-                    command,
-                    DrawCommand::PopLayer,
-                ],
-            );
+            layer.extend([
+                DrawCommand::PushLayer { opacity: alpha },
+                command,
+                DrawCommand::PopLayer,
+            ]);
         } else {
-            list.commands.insert(start, command);
+            layer.push(command);
         }
+        let list = cx.list();
+        list.commands.splice(start..start, layer);
         list.waves.animated |= animates;
     }
 
