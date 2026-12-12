@@ -478,6 +478,23 @@ pub enum VekaWeight {
     Heavy,
     Black,
 }
+#[doc = " The size of symbols next to their text."]
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VekaImageScale {
+    Small,
+    Medium,
+    Large,
+}
+#[doc = " How a variable value shows on symbols."]
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VekaSymbolVariableValueMode {
+    #[doc = " Layers light up one after the other."]
+    Color,
+    #[doc = " The variable layers (or, without them, the whole outline) draw themselves up to the value."]
+    Draw,
+}
 #[doc = " Un bouton de fenêtre."]
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -2975,6 +2992,16 @@ pub struct VekaApi {
     #[doc = " How the content is aligned in the last `veka_frame` of `element` (centered by default)."]
     pub frame_alignment:
         unsafe extern "C" fn(element: *mut VekaElement, alignment_: VekaAlignment2d) -> *mut VekaElement,
+    #[doc = " Any weight of the content, from 1 to 1000 (400 regular, 700 bold): symbols follow it continuously."]
+    pub font_weight_value: unsafe extern "C" fn(element: *mut VekaElement, weight: f32) -> *mut VekaElement,
+    #[doc = " The size of the symbols of `element` (consumed) next to their text."]
+    pub image_scale:
+        unsafe extern "C" fn(element: *mut VekaElement, scale: VekaImageScale) -> *mut VekaElement,
+    #[doc = " How a variable value shows on the symbols of `element` (consumed)."]
+    pub symbol_variable_value_mode: unsafe extern "C" fn(
+        element: *mut VekaElement,
+        mode: VekaSymbolVariableValueMode,
+    ) -> *mut VekaElement,
     #[doc = " A text read as Markdown: `**bold**`, `*italic*`, `~~struck~~`, `` `code` ``, `[link](url)`."]
     pub text_markdown: unsafe extern "C" fn(markdown: *const c_char) -> *mut VekaElement,
     #[doc = " A view inside a text (a symbol), to join to other texts with `veka_text_concat`. `view` is consumed."]

@@ -402,6 +402,9 @@ veka_layout_priority
 veka_position
 veka_z_index
 veka_frame_alignment
+veka_font_weight_value
+veka_image_scale
+veka_symbol_variable_value_mode
 veka_text_markdown
 veka_text_view
 veka_text_concat

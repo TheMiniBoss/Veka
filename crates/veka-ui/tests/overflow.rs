@@ -133,6 +133,20 @@ fn a_folded_toggle_is_a_checked_line() {
 }
 
 #[test]
+fn a_framed_control_still_folds() {
+    let on = Rc::new(Cell::new(false));
+    let (get, set) = (on.clone(), on.clone());
+    let mut items = vec![Text("A long title that takes room")];
+    items.push(Toggle("Grid", Bind::new(move || get.get(), move |v| set.set(v))).frame_width(120.0));
+    let mut s = surface(OverflowStack(None, items), 230.0, 300.0);
+    let more = more_button(&s).expect("folded");
+    click(&mut s, more.center());
+    let line = s.rects_of("MenuItem")[0];
+    click(&mut s, line.center());
+    assert!(on.get());
+}
+
+#[test]
 fn dividers_do_not_stay_alone() {
     let log = Log::default();
     let mut items = buttons(&log, &NAMES[..2]);

@@ -66,6 +66,7 @@ Source: "{#Stage}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs crea
 
 [Icons]
 Name: "{autoprograms}\Veka Editor"; Filename: "{app}\VekaEditor.exe"
+Name: "{autoprograms}\Veka Symbols"; Filename: "{app}\VekaSymbols.exe"
 Name: "{autodesktop}\Veka Editor"; Filename: "{app}\VekaEditor.exe"; Tasks: desktopicon
 
 [Run]

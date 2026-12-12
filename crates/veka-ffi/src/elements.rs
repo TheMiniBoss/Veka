@@ -348,6 +348,64 @@ pub unsafe extern "C" fn veka_font_weight(element: *mut VekaElement, weight: Vek
     unsafe { modify(element, "fontWeight", params) }
 }
 
+/// Any weight of the content, from 1 to 1000 (400 regular, 700 bold): symbols follow it continuously.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_font_weight_value(element: *mut VekaElement, weight: f32) -> *mut VekaElement {
+    let params = Params::new().with("weight", Value::Float(weight as f64));
+    // SAFETY: the API's contract.
+    unsafe { modify(element, "fontWeight", params) }
+}
+
+/// The size of symbols next to their text.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VekaImageScale {
+    Small,
+    Medium,
+    Large,
+}
+
+/// The size of the symbols of `element` (consumed) next to their text.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_image_scale(
+    element: *mut VekaElement,
+    scale: VekaImageScale,
+) -> *mut VekaElement {
+    let name = match scale {
+        VekaImageScale::Small => "small",
+        VekaImageScale::Medium => "medium",
+        VekaImageScale::Large => "large",
+    };
+    let params = Params::new().with("scale", Value::Enum(Rc::from(name)));
+    // SAFETY: the API's contract.
+    unsafe { modify(element, "imageScale", params) }
+}
+
+/// How a variable value shows on symbols.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VekaSymbolVariableValueMode {
+    /// Layers light up one after the other.
+    Color,
+    /// The variable layers (or, without them, the whole outline) draw themselves up to the value.
+    Draw,
+}
+
+/// How a variable value shows on the symbols of `element` (consumed).
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_symbol_variable_value_mode(
+    element: *mut VekaElement,
+    mode: VekaSymbolVariableValueMode,
+) -> *mut VekaElement {
+    let name = match mode {
+        VekaSymbolVariableValueMode::Color => "color",
+        VekaSymbolVariableValueMode::Draw => "draw",
+    };
+    let params = Params::new().with("mode", Value::Enum(Rc::from(name)));
+    // SAFETY: the API's contract.
+    unsafe { modify(element, "symbolVariableValueMode", params) }
+}
+
 /// Appelle `callback` quand on touche (clique) le contenu.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_on_tap(

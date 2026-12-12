@@ -423,6 +423,9 @@ typedef struct VekaApi {
     struct VekaElement *(*position)(struct VekaElement *element, float x, float y);
     struct VekaElement *(*z_index)(struct VekaElement *element, float index);
     struct VekaElement *(*frame_alignment)(struct VekaElement *element, enum VekaAlignment2d alignment_);
+    struct VekaElement *(*font_weight_value)(struct VekaElement *element, float weight);
+    struct VekaElement *(*image_scale)(struct VekaElement *element, enum VekaImageScale scale);
+    struct VekaElement *(*symbol_variable_value_mode)(struct VekaElement *element, enum VekaSymbolVariableValueMode mode);
     struct VekaElement *(*text_markdown)(const char *markdown);
     struct VekaElement *(*text_view)(struct VekaElement *view);
     struct VekaElement *(*text_concat)(struct VekaElement *a, struct VekaElement *b);
