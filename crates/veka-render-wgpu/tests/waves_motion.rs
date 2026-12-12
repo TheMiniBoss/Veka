@@ -252,7 +252,7 @@ fn buttons() -> impl View {
 }
 
 #[test]
-fn a_held_button_swells_follows_the_pointer_and_springs_back() {
+fn a_held_button_swells_and_reaches_toward_the_pointer_in_place() {
     let mut f = Film::of("button", ColorScheme::Light, Surface::new(component(buttons)));
     let b = f.s.rects_of("Button")[0];
     let c = b.center();
@@ -274,7 +274,7 @@ fn a_held_button_swells_follows_the_pointer_and_springs_back() {
     }
     pulled = lens_near(&f.idle(20), c.y).unwrap_or(pulled);
     // It stays almost in place: its left side holds, its right side reaches toward the pointer.
-    assert!((pulled.x() - held.x()).abs() < 5.0, "{pulled:?} vs {held:?}");
+    assert!((pulled.x() - held.x()).abs() < 8.0, "{pulled:?} vs {held:?}");
     assert!(pulled.max_x() - held.max_x() > 6.0, "{pulled:?} vs {held:?}");
     assert!(
         pulled.width() / pulled.height() > held.width() / held.height(),
@@ -416,4 +416,60 @@ fn a_button_turns_into_its_sheet_and_back() {
     f.idle(80);
     let rest = lens_near(&f.idle(1), b.center().y).expect("the button again");
     assert!((rest.center().x - b.center().x).abs() < 1.0);
+}
+
+fn popover() -> impl View {
+    let open = State::new(false);
+    ZStack![
+        HStack![spacing: 0;
+            Rectangle().fill(Color::hex(0xff3276)).frame_width(70),
+            Rectangle().fill(Color::hex(0x12b4ff)).frame_width(70),
+            Rectangle().fill(Color::hex(0x00f0d0)).frame_width(70),
+            Rectangle().fill(Color::hex(0xffc400)).frame_width(70),
+            Spacer(),
+        ],
+        VStack![
+            HStack![
+                Button("Show details", move || open.set(true)).popover(
+                    open,
+                    VStack![spacing: 8;
+                        Text("Details"),
+                        Text("A popover made of matter."),
+                        Button("Close", move || open.set(false)),
+                    ],
+                ),
+                Spacer(),
+            ],
+            Spacer(),
+        ]
+        .padding(24),
+    ]
+}
+
+#[test]
+fn a_button_turns_into_its_popover_in_its_place() {
+    let mut f = Film::of("popover", ColorScheme::Dark, Surface::new(component(popover)));
+    let b = f.s.rects_of("Button")[0];
+    f.idle(6);
+    f.down(b.center());
+    f.idle(4);
+    f.up(b.center());
+    let open = f.idle(60);
+    let panel = open
+        .iter()
+        .copied()
+        .max_by(|a, b| (a.width() * a.height()).total_cmp(&(b.width() * b.height())))
+        .expect("the popover");
+    // It takes the button's place: it starts at the button's top, over it.
+    assert!((panel.y() - b.y()).abs() < 3.0, "{panel:?} vs {b:?}");
+    assert!(panel.contains(b.center()), "{panel:?} vs {b:?}");
+    let close =
+        f.s.rects_of("Button")
+            .into_iter()
+            .rfind(|r| r.width() > 0.0 && r != &b)
+            .expect("Close");
+    f.down(close.center());
+    f.idle(4);
+    f.up(close.center());
+    f.idle(70);
 }

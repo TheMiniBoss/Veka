@@ -115,12 +115,9 @@ impl Primitive for ButtonPrim {
             let style = env.button_style;
             // Almost in place, stretched toward the pointer around its far side (see `jelly::PressDrop`);
             // the label follows its matter.
-            let (ox, oy) = st.drop.offset();
-            let (sx, sy) = st.drop.scale(rect.width(), rect.height());
-            let (px, py) = st.drop.pivot();
             let c = rect.center();
-            let (x, w) = super::jelly::deform(c.x + ox, rect.width(), sx, px);
-            let (y, h) = super::jelly::deform(c.y + oy, rect.height(), sy, py);
+            let (x, y, w, h) = st.drop.span(c.x, c.y, rect.width(), rect.height());
+            let (sx, sy) = (w / rect.width().max(1.0), h / rect.height().max(1.0));
             let r = Rect::new(x - w * 0.5, y - h * 0.5, w, h);
             let press = st.drop.press();
             super::waves_controls::button(cx, r, style, press, st.hovered, themed);

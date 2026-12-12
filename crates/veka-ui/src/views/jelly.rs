@@ -226,7 +226,9 @@ fn rubber(d: f32, reach: f32) -> f32 {
 }
 
 /// The most a pressed drop moves from its place (points).
-const PRESS_TRAVEL: f32 = 3.0;
+const PRESS_TRAVEL: f32 = 2.0;
+/// How much a pressed drop stretches toward the pointer (per point of pull, relative to its size).
+const PRESS_STRETCH: f32 = 0.7;
 
 impl PressDrop {
     /// How pressed (0 to 1, a little more or less during the bounce).
@@ -240,12 +242,13 @@ impl PressDrop {
         (f(self.ox.x), f(self.oy.x))
     }
 
-    /// Its scale on each axis for a size `w` × `h`: stretched toward the pointer, keeping its area.
-    pub fn scale(&self, w: f32, h: f32) -> (f32, f32) {
-        let sx = 1.0 + 1.6 * self.ox.x.abs() / w.max(1.0);
-        let sy = 1.0 + 1.6 * self.oy.x.abs() / h.max(1.0);
-        let k = (sx * sy).sqrt();
-        (sx / k, sy / k)
+    /// Its stretch on each axis for a size `w` × `h` (1 or more), before keeping its area: see
+    /// [`PressDrop::span`].
+    pub fn stretch(&self, w: f32, h: f32) -> (f32, f32) {
+        (
+            1.0 + PRESS_STRETCH * self.ox.x.abs() / w.max(1.0),
+            1.0 + PRESS_STRETCH * self.oy.x.abs() / h.max(1.0),
+        )
     }
 
     /// The pivot of the stretch on each axis (-1 the start side, 1 the end side): the side away from the
@@ -253,6 +256,20 @@ impl PressDrop {
     pub fn pivot(&self) -> (f32, f32) {
         let f = |o: f32| -(o / 4.0).tanh();
         (f(self.ox.x), f(self.oy.x))
+    }
+
+    /// The drop's rectangle, from its rectangle at rest (`x`, `y` its center, `w` × `h`): a few points
+    /// toward the pointer, stretched toward it around the pivot, then evened around its center so that it
+    /// keeps its area. The pivot only moves the stretch, which is nothing when the pull is: crossing the
+    /// middle of the drop, the pivot flips sides without a jump.
+    pub fn span(&self, x: f32, y: f32, w: f32, h: f32) -> (f32, f32, f32, f32) {
+        let (ox, oy) = self.offset();
+        let (sx, sy) = self.stretch(w, h);
+        let (px, py) = self.pivot();
+        let (cx, lw) = deform(x + ox, w, sx, px);
+        let (cy, lh) = deform(y + oy, h, sy, py);
+        let k = (sx * sy).sqrt();
+        (cx, cy, lw / k, lh / k)
     }
 
     /// One step of `dt` seconds. `held`: pressed (even if the pointer left); `pull`: the pointer from the
@@ -373,16 +390,18 @@ mod tests {
         }
         let (ox, oy) = d.offset();
         assert!(ox > 1.0 && ox <= PRESS_TRAVEL && oy == 0.0, "{ox}");
-        let (sx, sy) = d.scale(80.0, 30.0);
-        assert!(sx > 1.1 && sy < 1.0 && (sx * sy - 1.0).abs() < 1e-4, "{sx} {sy}");
-        // Its left side holds, the right one reaches out toward the pointer.
-        let (px, _) = d.pivot();
-        assert!(px < -0.9, "{px}");
-        let (c, len) = deform(ox, 80.0, sx, px);
+        let (cx, cy, w, h) = d.span(0.0, 0.0, 80.0, 30.0);
         assert!(
-            (c - len * 0.5 - (-40.0)).abs() < 4.0 && c + len * 0.5 > 46.0,
-            "{c} {len}"
+            w > 84.0 && w < 92.0 && h < 30.0 && (w * h - 2400.0).abs() < 1.0,
+            "{w} {h}"
         );
+        // Its left side about holds, the right one reaches out toward the pointer.
+        assert!(d.pivot().0 < -0.9);
+        assert!(
+            (cx - w * 0.5 + 40.0).abs() < 6.0 && cx + w * 0.5 > 44.0 && cy == 0.0,
+            "{cx} {w}"
+        );
+        let _ = (ox, oy);
         assert!(d.press() > 0.98);
         let mut flipped = false;
         let mut n = 0;
@@ -393,6 +412,24 @@ mod tests {
         }
         assert!(flipped, "released, it wobbles through its place");
         assert_eq!(d.offset(), (0.0, 0.0));
+    }
+
+    #[test]
+    fn a_held_button_does_not_jump_when_the_pointer_crosses_its_middle() {
+        // Far below, the pointer goes from the left half to the right half: the rectangle moves smoothly.
+        let mut d = PressDrop::default();
+        for _ in 0..60 {
+            d.step(true, (-30.0, 150.0), (80.0, 30.0), DT);
+        }
+        let mut last = d.span(0.0, 0.0, 80.0, 30.0);
+        for i in 0..=60 {
+            d.step(true, (-30.0 + i as f32, 150.0), (80.0, 30.0), DT);
+            let now = d.span(0.0, 0.0, 80.0, 30.0);
+            let left = |r: (f32, f32, f32, f32)| r.0 - r.2 * 0.5;
+            let right = |r: (f32, f32, f32, f32)| r.0 + r.2 * 0.5;
+            assert!((left(now) - left(last)).abs() < 0.5 && (right(now) - right(last)).abs() < 0.5);
+            last = now;
+        }
     }
 
     #[test]
