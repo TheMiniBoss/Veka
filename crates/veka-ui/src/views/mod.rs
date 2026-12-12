@@ -14,6 +14,7 @@ mod cursor;
 pub(crate) mod drag;
 mod effects;
 mod gestures;
+mod geometry_reader;
 mod grid;
 mod host;
 mod image;
@@ -74,6 +75,9 @@ pub use gestures::{
     ContentShapePrim, DragGesture, DragValue, GeometryChangePrim, Gesture, GesturePrim, GesturePriority,
     GestureState, HoverPhase, HoverPrim, MagnifyGesture, MagnifyValue, NoHitTestingPrim, ScrollWheelPrim,
     ScrollWheelValue, SpatialTapGesture, SpatialTapValue,
+};
+pub use geometry_reader::{
+    CoordinateSpace, CoordinateSpaceName, GeometryProxy, GeometryReader, GeometryReaderPrim,
 };
 pub use grid::{
     Grid, GridCell, GridCellModifier, GridPrim, GridRow, GridRowPrim, GridRowWith, GridWith, UnsizedAxes,
