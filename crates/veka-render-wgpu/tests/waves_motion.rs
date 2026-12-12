@@ -507,3 +507,66 @@ fn a_held_button_does_not_jump_when_the_pointer_crosses_its_middle() {
         f.up(c);
     }
 }
+
+fn others() -> impl View {
+    let on = State::new(false);
+    let count = State::new(2i64);
+    let color = State::new("Blue".to_string());
+    ZStack![
+        HStack![spacing: 0;
+            Rectangle().fill(Color::hex(0xff3276)).frame_width(70),
+            Rectangle().fill(Color::hex(0x12b4ff)).frame_width(70),
+            Rectangle().fill(Color::hex(0x00f0d0)).frame_width(70),
+            Rectangle().fill(Color::hex(0xffc400)).frame_width(70),
+            Spacer(),
+        ],
+        VStack![spacing: 16;
+            Toggle("Snap to grid", on).frame_width(220),
+            Stepper(format!("Count: {}", count.get()), count, 0..=9).frame_width(220),
+            Picker("Color", color, ["Blue", "Green"].map(|c| (c.to_string(), c)))
+                .picker_style(PickerStyle::Menu)
+                .frame_width(220),
+            Spacer(),
+        ]
+        .padding(20),
+    ]
+}
+
+#[test]
+fn the_toggle_the_stepper_and_the_menu_button_move_as_matter() {
+    let mut f = Film::of("others", ColorScheme::Light, Surface::new(component(others)));
+    let t = f.s.rects_of("Toggle")[0];
+    let knob = Point::new(t.max_x() - 30.0, t.center().y);
+    f.idle(6);
+    // A click: the knob travels to on, stretched on the way.
+    f.down(knob);
+    f.idle(3);
+    f.up(knob);
+    let mut widest = 0.0f32;
+    for _ in 0..40 {
+        if let Some(r) = lens_near(&f.step(None), t.center().y) {
+            widest = widest.max(r.width() / r.height());
+        }
+    }
+    // Held, the stepper's + reaches toward the pointer, then wobbles back.
+    let s = f.s.rects_of("Stepper")[0];
+    let plus = Point::new(s.max_x() - 12.0, s.center().y);
+    f.down(plus);
+    for i in 1..=10 {
+        f.moved(Point::new(plus.x + 0.4 * i as f32, plus.y + 0.3 * i as f32));
+    }
+    f.idle(20);
+    f.up(plus);
+    f.idle(40);
+    // The menu button, held and pulled down, then released (its menu opens).
+    let p = f.s.rects_of("Picker")[0];
+    let b = Point::new(p.max_x() - 30.0, p.center().y);
+    f.down(b);
+    for i in 1..=12 {
+        f.moved(Point::new(b.x + 3.0 * i as f32, b.y + 2.0 * i as f32));
+    }
+    f.idle(20);
+    f.up(b);
+    f.idle(50);
+    assert!(widest > 0.0);
+}

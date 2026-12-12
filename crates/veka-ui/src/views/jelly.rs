@@ -269,6 +269,53 @@ impl PressDrop {
         (cx, cy, lw / k, lh / k)
     }
 
+    /// `r` deformed (see [`PressDrop::span`]).
+    pub fn rect(&self, r: veka_foundation::Rect) -> veka_foundation::Rect {
+        let c = r.center();
+        let (x, y, w, h) = self.span(c.x, c.y, r.width(), r.height());
+        veka_foundation::Rect::new(x - w * 0.5, y - h * 0.5, w, h)
+    }
+
+    /// The transform that takes what is drawn in `r` (a label) to the deformed rectangle, if it is not
+    /// the identity.
+    pub fn transform(&self, r: veka_foundation::Rect) -> Option<veka_foundation::Transform2D> {
+        let d = self.rect(r);
+        let (sx, sy) = (d.width() / r.width().max(1.0), d.height() / r.height().max(1.0));
+        let (c, e) = (r.center(), d.center());
+        if (sx - 1.0).abs() < 1e-4
+            && (sy - 1.0).abs() < 1e-4
+            && (e.x - c.x).abs() < 0.01
+            && (e.y - c.y).abs() < 0.01
+        {
+            return None;
+        }
+        Some(veka_foundation::Transform2D {
+            a: sx,
+            b: 0.0,
+            c: 0.0,
+            d: sy,
+            tx: e.x - sx * c.x,
+            ty: e.y - sy * c.y,
+        })
+    }
+
+    /// Steps it for a drop at `r` held with the pointer at `pointer` (see [`PressDrop::step`]).
+    pub fn step_at(
+        &mut self,
+        held: bool,
+        pointer: veka_foundation::Point,
+        r: veka_foundation::Rect,
+        dt: f32,
+    ) -> bool {
+        let c = r.center();
+        self.step(
+            held,
+            (pointer.x - c.x, pointer.y - c.y),
+            (r.width(), r.height()),
+            dt,
+        )
+    }
+
     /// One step of `dt` seconds. `held`: pressed (even if the pointer left); `pull`: the pointer from the
     /// drop's center while held; `size`: its size, for how far it may stretch. Returns whether it moves.
     pub fn step(&mut self, held: bool, pull: (f32, f32), size: (f32, f32), dt: f32) -> bool {

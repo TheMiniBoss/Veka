@@ -115,27 +115,15 @@ impl Primitive for ButtonPrim {
             let style = env.button_style;
             // Almost in place, stretched toward the pointer around its far side (see `jelly::PressDrop`);
             // the label follows its matter.
-            let c = rect.center();
-            let (x, y, w, h) = st.drop.span(c.x, c.y, rect.width(), rect.height());
-            let (sx, sy) = (w / rect.width().max(1.0), h / rect.height().max(1.0));
-            let r = Rect::new(x - w * 0.5, y - h * 0.5, w, h);
+            let r = st.drop.rect(rect);
             let press = st.drop.press();
             super::waves_controls::button(cx, r, style, press, st.hovered, themed);
-            let (ox, oy) = (x - c.x, y - c.y);
-            let moved = ox.abs() > 0.01 || oy.abs() > 0.01 || (sx - 1.0).abs() > 1e-3;
-            if moved {
-                let t = veka_foundation::Transform2D {
-                    a: sx,
-                    b: 0.0,
-                    c: 0.0,
-                    d: sy,
-                    tx: c.x + ox - sx * c.x,
-                    ty: c.y + oy - sy * c.y,
-                };
+            let t = st.drop.transform(rect);
+            if let Some(t) = t {
                 cx.list().push(veka_graphics::DrawCommand::PushTransform(t));
             }
             cx.paint_children();
-            if moved {
+            if t.is_some() {
                 cx.list().push(veka_graphics::DrawCommand::PopTransform);
             }
             return;
@@ -172,11 +160,8 @@ impl Primitive for ButtonPrim {
         let st = cx.state::<ButtonState>();
         let dt = (now - st.last.unwrap_or(now - 1.0 / 60.0)).clamp(0.0, 0.1) as f32;
         st.last = Some(now);
-        let c = rect.center();
-        let pull = (st.pointer.x - c.x, st.pointer.y - c.y);
-        let size = (rect.width(), rect.height());
-        // Held (even with the pointer outside), it follows the pointer; released, it springs back.
-        let active = st.drop.step(st.tracking, pull, size, dt) || st.tracking;
+        // Held (even with the pointer outside), it reaches toward the pointer; released, it springs back.
+        let active = st.drop.step_at(st.tracking, st.pointer, rect, dt) || st.tracking;
         crate::primitive::TickResult {
             repaint: true,
             active,

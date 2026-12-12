@@ -167,7 +167,12 @@ pub struct ToggleState {
     press: Option<(f32, f32)>,
     /// The knob follows the pointer (`shown`); released, it goes to the nearer side.
     dragging: bool,
+    /// Abstract Waves: the knob as a drop of matter along its travel (points), stretched by its speed.
+    jelly: super::jelly::Jelly,
 }
+
+/// How far a toggle's knob travels from off to on (points).
+const TOGGLE_TRAVEL: f32 = SWITCH.width - SWITCH.height;
 
 impl Primitive for TogglePrim {
     fn name(&self) -> &'static str {
@@ -226,7 +231,13 @@ impl Primitive for TogglePrim {
         };
         if env.waves_controls() {
             let stretch = st.stretch;
-            super::waves_controls::toggle(cx, track, t, stretch);
+            let moving = st.animating || st.dragging;
+            let (scale, pivot) = if moving {
+                (st.jelly.scale().0, st.jelly.pivot())
+            } else {
+                (1.0, 0.0)
+            };
+            super::waves_controls::toggle(cx, track, t, stretch, scale, pivot);
             dash(cx);
             cx.paint_children();
             return;
@@ -346,11 +357,28 @@ impl Primitive for TogglePrim {
     fn tick(&self, cx: &mut EventCx<'_>) -> TickResult {
         let now = cx.now();
         let target = if (self.is_on.get)() { 1.0 } else { 0.0 };
+        let waves = cx.env().waves_controls();
+        let reduce = cx.env().reduces_motion();
         let st = cx.state::<ToggleState>();
         let dt = (now - st.last.unwrap_or(now - 1.0 / 60.0)).clamp(0.0, 0.1) as f32;
         st.last = Some(now);
         // While dragged, the knob is where the pointer is.
-        let moving = st.animating && !st.dragging && approach(&mut st.shown, target, dt);
+        let moving = if waves && !reduce {
+            // Abstract Waves: the knob is a drop that travels on a spring, stretched by its speed around
+            // a pivot that leads its motion (see `jelly`).
+            let style = super::jelly::JellyStyle::KNOB;
+            if !st.jelly.placed() || !(st.animating || st.dragging) {
+                st.jelly.place(st.shown * TOGGLE_TRAVEL);
+            }
+            let to = if st.dragging { st.shown } else { target } * TOGGLE_TRAVEL;
+            let m = st.jelly.step(&style, to, st.dragging, 0.0, dt);
+            if !st.dragging {
+                st.shown = st.jelly.pos() / TOGGLE_TRAVEL;
+            }
+            st.animating && m
+        } else {
+            st.animating && !st.dragging && approach(&mut st.shown, target, dt)
+        };
         st.animating = moving || (st.animating && st.dragging);
         let stretch = if st.pressed { 1.0 } else { 0.0 };
         let stretching = approach(&mut st.stretch, stretch, dt);
@@ -766,6 +794,12 @@ pub struct StepperState {
     held: i8,
     next: f64,
     hovered: i8,
+    /// Abstract Waves: the held half reaching toward the pointer, which half it was, the pointer, and the
+    /// last tick.
+    drop: super::jelly::PressDrop,
+    side: i8,
+    pointer: Point,
+    last: Option<f64>,
 }
 
 impl StepperPrim {
@@ -855,7 +889,11 @@ impl Primitive for StepperPrim {
         let (held, hovered) = (st.held, st.hovered);
         let b = Self::buttons(rect);
         if env.waves_controls() {
-            super::waves_controls::stepper(cx, b, held, hovered);
+            let (drop, side) = {
+                let st = cx.state::<StepperState>();
+                (st.drop, st.side)
+            };
+            super::waves_controls::stepper(cx, b, held, hovered, &drop, side);
             self.paint_signs(cx, &env, b);
             cx.paint_children();
             return;
@@ -932,11 +970,15 @@ impl Primitive for StepperPrim {
                     return r;
                 }
                 st.held = side;
+                st.side = side;
+                st.pointer = position;
+                st.last = None;
                 st.next = now + REPEAT_DELAY;
                 r.action = self.step_action(side);
                 r.animate = true;
             }
             PointerEvent::Move { position, .. } => {
+                st.pointer = position;
                 st.hovered = Self::side(rect, position);
                 if st.held != 0 && Self::side(rect, position) != st.held {
                     st.held = 0;
@@ -953,9 +995,30 @@ impl Primitive for StepperPrim {
 
     fn tick(&self, cx: &mut EventCx<'_>) -> TickResult {
         let now = cx.now();
+        let rect = cx.rect();
+        let waves = cx.env().waves_controls() && !cx.env().reduces_motion();
         let st = cx.state::<StepperState>();
+        let dt = (now - st.last.unwrap_or(now - 1.0 / 60.0)).clamp(0.0, 0.1) as f32;
+        st.last = Some(now);
+        // Abstract Waves: the held half reaches toward the pointer, and wobbles back once let go.
+        let b = Self::buttons(rect);
+        let half = Rect::new(
+            if st.side < 0 {
+                b.x()
+            } else {
+                b.x() + b.width() * 0.5
+            },
+            b.y(),
+            b.width() * 0.5,
+            b.height(),
+        );
+        let pressing = waves && st.drop.step_at(st.held != 0, st.pointer, half, dt);
         if st.held == 0 {
-            return TickResult::default();
+            return TickResult {
+                repaint: pressing,
+                active: pressing,
+                ..Default::default()
+            };
         }
         let mut action = None;
         if now >= st.next {
@@ -963,7 +1026,7 @@ impl Primitive for StepperPrim {
             action = self.step_action(st.held);
         }
         TickResult {
-            repaint: action.is_some(),
+            repaint: action.is_some() || pressing,
             active: true,
             action,
             ..Default::default()
@@ -1102,6 +1165,9 @@ pub struct PickerState {
     /// Abstract Waves: the selection as a drop of matter (where it is from the bar's start, in points, its
     /// stretch and its swell).
     jelly: super::jelly::Jelly,
+    /// Abstract Waves, menu style: the button pressed, reaching toward the pointer, and the pointer.
+    drop: super::jelly::PressDrop,
+    pointer: Point,
     /// Abstract Waves: the button growing into its menu and back, and where the menu was last.
     morph: super::morph::Morph,
     menu_rect: Rect,
@@ -1334,13 +1400,21 @@ impl Primitive for PickerPrim {
                 } else {
                     1.0 - (p / 0.35).clamp(0.0, 1.0)
                 };
+                // Pressed, the button reaches toward the pointer (see `jelly::PressDrop`), with its text.
+                let drop = cx.state::<PickerState>().drop;
+                let pushed = drop.transform(bar);
                 if !morphing {
                     if shown < 1.0 {
                         cx.list().push(veka_graphics::DrawCommand::PushLayer {
                             opacity: shown.max(0.0),
                         });
                     }
-                    super::waves_controls::menu_button(cx, bar, open || pressed.is_some(), hovered.is_some());
+                    super::waves_controls::menu_button(
+                        cx,
+                        drop.rect(bar),
+                        open || pressed.is_some(),
+                        hovered.is_some(),
+                    );
                     if shown < 1.0 {
                         cx.list().push(veka_graphics::DrawCommand::PopLayer);
                     }
@@ -1351,6 +1425,9 @@ impl Primitive for PickerPrim {
                 if shown < 1.0 {
                     cx.list()
                         .push(veka_graphics::DrawCommand::PushLayer { opacity: shown });
+                }
+                if let Some(t) = pushed {
+                    cx.list().push(veka_graphics::DrawCommand::PushTransform(t));
                 }
                 for (i, &c) in ch.iter().enumerate() {
                     let choice = (1..ch.len().saturating_sub(2)).contains(&i);
@@ -1364,6 +1441,9 @@ impl Primitive for PickerPrim {
                     } else if choice && cur == Some(i - 1) {
                         cx.paint_child(c);
                     }
+                }
+                if pushed.is_some() {
+                    cx.list().push(veka_graphics::DrawCommand::PopTransform);
                 }
                 if shown < 1.0 {
                     cx.list().push(veka_graphics::DrawCommand::PopLayer);
@@ -1462,6 +1542,7 @@ impl Primitive for PickerPrim {
         let st = cx.state::<PickerState>();
         match event {
             PointerEvent::Move { position, .. } => {
+                st.pointer = position;
                 st.hovered = at(st, position);
                 if let Some((x0, grab)) = st.grab
                     && !disabled
@@ -1479,6 +1560,12 @@ impl Primitive for PickerPrim {
             }
             PointerEvent::Down { position } => {
                 st.pressed = at(st, position);
+                st.pointer = position;
+                if menu && waves && !reduce && st.pressed.is_some() {
+                    // Abstract Waves: the button reaches toward the pointer while it is held.
+                    st.last = None;
+                    r.animate = true;
+                }
                 st.dragging = false;
                 st.grab = match (menu, st.pressed, cur) {
                     (false, Some(i), Some(c)) if i == c && st.count > 1 => {
@@ -1608,9 +1695,13 @@ impl Primitive for PickerPrim {
         };
         st.animating = sliding;
         let morphing = st.morph.moving() && st.morph.step_with(now, response, damping);
+        let held = self.style == PickerStyle::Menu && st.pressed.is_some() && waves && !reduce;
+        let bar = st.bar;
+        let pointer = st.pointer;
+        let pressing = st.drop.step_at(held, pointer, bar, dt) || held;
         TickResult {
             repaint: true,
-            active: sliding || morphing,
+            active: sliding || morphing || pressing,
             ..Default::default()
         }
     }

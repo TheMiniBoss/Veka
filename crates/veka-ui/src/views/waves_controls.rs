@@ -183,7 +183,9 @@ pub(crate) fn button(
 
 /// A toggle in Abstract Waves: `t` the knob's place (0 off, 1 on, animated), `stretch` 0 to 1 while it
 /// is pressed: the knob turns into matter and stretches.
-pub(crate) fn toggle(cx: &mut PaintCx<'_>, track: Rect, t: f32, stretch: f32) {
+/// `scale` and `pivot`: its stretch along the track from its speed, and where it turns around (see
+/// [`super::jelly`]).
+pub(crate) fn toggle(cx: &mut PaintCx<'_>, track: Rect, t: f32, stretch: f32, scale: f32, pivot: f32) {
     let env = cx.env().clone();
     let tu = tune(&env, ControlKind::Toggle);
     let shape = capsule(&tu, track);
@@ -195,8 +197,12 @@ pub(crate) fn toggle(cx: &mut PaintCx<'_>, track: Rect, t: f32, stretch: f32) {
     let d = track.height() - 4.0;
     let w = d * (1.0 + 0.45 * stretch * tu.grow);
     let x = track.x() + 2.0 + (track.width() - 4.0 - w) * t;
-    // Held, it swells a little out of the track, as a drop.
+    // Held, it swells a little out of the track, as a drop; moving, it stretches with its speed.
     let k = grown(Rect::new(x, track.y() + 2.0, w, d), 2.0 * stretch * tu.grow);
+    let s = 1.0 + (scale - 1.0) * tu.grow;
+    let (c, kw) = super::jelly::deform(k.center().x, k.width(), s, pivot);
+    let kh = k.height() / s.sqrt();
+    let k = Rect::new(c - kw * 0.5, k.center().y - kh * 0.5, kw, kh);
     knob(cx, k, Color::White, stretch, &knob_matter(&env), &tu);
 }
 
@@ -232,19 +238,30 @@ pub(crate) fn slider(cx: &mut PaintCx<'_>, track: Rect, x: f32, grow: f32, scale
 }
 
 /// A stepper's buttons in Abstract Waves: a flat capsule, the held half turned into colored matter.
-pub(crate) fn stepper(cx: &mut PaintCx<'_>, b: Rect, held: i8, hovered: i8) {
+/// `drop`: the half last held (`side`), reaching toward the pointer (see [`super::jelly::PressDrop`]).
+pub(crate) fn stepper(
+    cx: &mut PaintCx<'_>,
+    b: Rect,
+    held: i8,
+    hovered: i8,
+    drop: &super::jelly::PressDrop,
+    side: i8,
+) {
     let env = cx.env().clone();
     let tu = tune(&env, ControlKind::Stepper);
     let fill = based(track_fill(&env), &tu);
     cx.list().fill(capsule(&tu, b), b, fill);
     let half = b.width() * 0.5;
     for dir in [-1i8, 1] {
-        if held != dir && hovered != dir {
+        // Let go, the half still wobbles back as matter.
+        let settling = side == dir && drop.press() > 0.02;
+        if held != dir && hovered != dir && !settling {
             continue;
         }
         let x = if dir < 0 { b.x() } else { b.x() + half };
         let seg = Rect::new(x, b.y(), half, b.height());
-        if held == dir {
+        let seg = if side == dir { drop.rect(seg) } else { seg };
+        if held == dir || settling {
             let w = control_matter(&env).chroma(Chroma::Always).intensity(0.55);
             let r = grown(seg, 1.5 * tu.grow);
             // The spectrum under the matter: the held half reads on a light window too.
