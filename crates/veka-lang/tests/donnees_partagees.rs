@@ -128,3 +128,19 @@ fn les_preferences_en_vk() {
     assert!(t.contains(&"Réglages".to_string()), "{t:?}");
     assert!(t.contains(&"[Réglages]".to_string()), "{t:?}");
 }
+
+/// The `.vk` example of the site's guide, read from the page itself.
+#[test]
+fn l_exemple_du_guide() {
+    let page = include_str!("../../../site/content/fr/docs/guides/shared-data.md").replace("\r\n", "\n");
+    let start = page.find("```vk tab\n").expect("a .vk example") + "```vk tab\n".len();
+    let src = &page[start..start + page[start..].find("```").unwrap()];
+    let p = Program::new(src);
+    assert!(p.errors().is_empty(), "{:?}", p.errors());
+    let mut s = Surface::new(p.view("Editeur"));
+    s.resize(Size::new(300.0, 300.0), 1.0);
+    s.frame();
+    assert_eq!(s.texts()[..2], ["Notes".to_string(), "1 pages".to_string()]);
+    click(&mut s, 0);
+    assert_eq!(s.texts()[1], "2 pages");
+}

@@ -2,6 +2,26 @@
 
 Le plus récent en premier.
 
+## 0.39.0: Shared models, custom environment values and preferences
+- `Shared<T>`: a value shared by several views and created anywhere (in `main`, by a game), as SwiftUI's
+  `@Observable` model. Veka notes the views that read it while they are evaluated and evaluates only them
+  again when it changes (`get`, `with`, `update`, `set`). `ObservationRegistrar` does the same for data kept
+  elsewhere, field by field.
+- Custom environment values: the `EnvironmentKey` trait, `.environment::<K>(value)` and
+  `Environment::get::<K>()` in a view. `.environment_object(shared)` and `Environment::object::<T>()` pass a
+  model down the tree.
+- Preferences: the `PreferenceKey` trait (default value and `reduce`), `.preference::<K>(value)`,
+  `.on_preference_change::<K>(…)`, `.overlay_preference_value::<K>(…)` and `.background_preference_value`.
+- `.vk`: `@Observable class Name { var field = value }` with tracking per field, `Name(field: value)`,
+  `object.field = …` in actions, `.environment(object)` and `@Environment(Name.self) var object`.
+  Preferences by name: `.preference("name", value)`, `.onPreferenceChange("name") { v in … }`,
+  `.overlayPreferenceValue` and `.backgroundPreferenceValue`.
+- C: `veka_view` (a view evaluated on its own, as `component`), `veka_shared_new`, `veka_shared_free`,
+  `veka_shared_read`, `veka_shared_read_key`, `veka_shared_changed`, `veka_shared_changed_key`,
+  `veka_environment_pointer`, `veka_environment_get_pointer`, `veka_environment_number`,
+  `veka_environment_get_number`, `veka_preference` and `veka_on_preference_change`.
+- Studio: a "Data" scene. Site: the guide "Partager des données entre vues".
+
 ## 0.38.0: Grids, baselines, alignment guides, GeometryReader and custom layouts
 - `Grid` and `GridRow`, as in SwiftUI: columns take the width of their widest cell and rows the height of
   their tallest. A view put directly in the grid (a `Divider`) spans every column without sizing them.

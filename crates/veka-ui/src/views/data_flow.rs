@@ -243,11 +243,20 @@ pub(crate) fn collect(tree: &Tree, id: NodeId, key: &PreferenceKeyId, out: &mut 
     }
 }
 
+/// Combines the values of a subtree into one.
+pub type ReduceFn = Rc<dyn Fn(Vec<Rc<dyn Any>>) -> Rc<dyn Any>>;
+/// Tells whether two values are the same.
+pub type SameFn = Rc<dyn Fn(&dyn Any, &dyn Any) -> bool>;
+/// What `.on_preference_change` does with a value.
+pub type PreferenceAction = Rc<dyn Fn(&dyn Any)>;
+/// The view `.overlay_preference_value` builds from a value.
+pub type PreferenceContent = Rc<dyn Fn(&dyn Any) -> Element>;
+
 /// Combines the values of a subtree into one, and tells two values apart.
 #[derive(Clone)]
 pub struct Reducer {
-    pub reduce: Rc<dyn Fn(Vec<Rc<dyn Any>>) -> Rc<dyn Any>>,
-    pub same: Rc<dyn Fn(&dyn Any, &dyn Any) -> bool>,
+    pub reduce: ReduceFn,
+    pub same: SameFn,
 }
 
 impl Reducer {
@@ -272,7 +281,7 @@ impl Reducer {
 pub struct OnPreferenceChange {
     pub key: PreferenceKeyId,
     pub reducer: Reducer,
-    pub action: Rc<dyn Fn(&dyn Any)>,
+    pub action: PreferenceAction,
 }
 
 impl std::fmt::Debug for OnPreferenceChange {
@@ -340,7 +349,7 @@ pub(crate) fn preference_changes(tree: &mut Tree, root: NodeId) -> Vec<Box<dyn F
 pub struct PreferenceReader {
     pub key: PreferenceKeyId,
     pub reducer: Reducer,
-    pub content: Rc<dyn Fn(&dyn Any) -> Element>,
+    pub content: PreferenceContent,
 }
 
 impl std::fmt::Debug for PreferenceReader {

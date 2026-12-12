@@ -197,7 +197,7 @@ pub type VekaPreferenceFn = Option<unsafe extern "C" fn(cx: *mut VekaContext, va
 fn reducer(reduce: VekaPreferenceReduce, fallback: f64) -> Reducer {
     Reducer {
         reduce: Rc::new(move |values: Vec<Rc<dyn Any>>| {
-            let nums = values.iter().filter_map(|v| v.downcast_ref::<f64>().copied());
+            let mut nums = values.iter().filter_map(|v| v.downcast_ref::<f64>().copied());
             let v = match reduce {
                 VekaPreferenceReduce::Sum => {
                     let all: Vec<f64> = nums.collect();
@@ -214,7 +214,7 @@ fn reducer(reduce: VekaPreferenceReduce, fallback: f64) -> Reducer {
                     .fold(None, |m: Option<f64>, x| Some(m.map_or(x, |m| m.min(x))))
                     .unwrap_or(fallback),
                 VekaPreferenceReduce::First => nums.clone().next().unwrap_or(fallback),
-                VekaPreferenceReduce::Last => nums.last().unwrap_or(fallback),
+                VekaPreferenceReduce::Last => nums.next_back().unwrap_or(fallback),
             };
             Rc::new(v) as Rc<dyn Any>
         }),
