@@ -390,6 +390,38 @@ pub(crate) fn measure(tree: &mut Tree, text: &mut TextSystem, id: NodeId, propos
     size
 }
 
+/// The first (or last) text baseline of `id` laid out at `size`, from its top: the first (or last) `Text`
+/// inside it, in the order of the tree. The node is placed at the origin to find it (its real place comes
+/// after).
+pub(crate) fn text_baseline(
+    tree: &mut Tree,
+    text: &mut TextSystem,
+    id: NodeId,
+    size: Size,
+    last: bool,
+) -> Option<f32> {
+    let saved = tree.nodes[id].layout_rect;
+    place(tree, text, id, Rect::new(0.0, 0.0, size.width, size.height));
+    fn walk(tree: &Tree, id: NodeId, last: bool) -> Option<f32> {
+        let node = &tree.nodes[id];
+        let own = || {
+            let st = node.state.downcast_ref::<crate::views::TextState>()?;
+            st.baselines()
+                .map(|(f, l)| node.layout_rect.y() + if last { l } else { f })
+        };
+        let kids = tree.live_children(id);
+        let found = if last {
+            kids.iter().rev().find_map(|&c| walk(tree, c, last))
+        } else {
+            kids.iter().find_map(|&c| walk(tree, c, last))
+        };
+        if last { found.or_else(own) } else { own().or(found) }
+    }
+    let b = walk(tree, id, last);
+    tree.nodes[id].layout_rect = saved;
+    b
+}
+
 pub(crate) fn place(tree: &mut Tree, text: &mut TextSystem, id: NodeId, rect: Rect) {
     // Le rectangle affiché est mis à jour par Anima, juste après le layout.
     tree.nodes[id].layout_rect = rect;

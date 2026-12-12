@@ -2,6 +2,7 @@
 
 #![allow(non_snake_case)]
 
+pub(crate) mod alignment_guide;
 mod anima;
 mod button;
 mod canvas;
@@ -10,9 +11,12 @@ mod code;
 mod color_picker;
 mod controls;
 mod cursor;
+mod custom_layout;
 pub(crate) mod drag;
 mod effects;
+mod geometry_reader;
 mod gestures;
+mod grid;
 mod host;
 mod image;
 mod indent;
@@ -44,6 +48,7 @@ pub(crate) use waves_controls::{
     window_light_off as waves_window_light_off,
 };
 
+pub use alignment_guide::{AlignmentGuide, GuideFn, ViewDimensions};
 pub use anima::{
     AnimationEndPrim, AnimationPrim, MatchedGeometryPrim, OffsetPrim, OnAppearPrim, OnChangePrim,
     OnCloseRequestPrim, OpacityPrim, RotationPrim, ScaleEffectPrim, TransitionPrim, value_key,
@@ -61,16 +66,23 @@ pub use controls::{
     StepperState, Toggle, TogglePrim, ToggleState, picker_element,
 };
 pub use cursor::CursorAtPrim;
+pub use custom_layout::{AnyLayout, Layout, LayoutPrim, LayoutSubviews, LayoutValue, LayoutValueKey};
 pub use drag::{
     DragItem, DraggablePrim, DropAccepts, DropAcceptsPrim, DropDestinationPrim, DropEvent, DropHint,
     DropHintFn, DropHintPrim, DropMoveFn, DropMovePrim, FILE_KIND, HELP_DELAY, HelpContent, HelpPrim,
     Payload, TEXT_KIND, cancel_drag, help_rect,
 };
 pub use effects::{BackdropBlur, CompositingGroup, Glass, GlassGroup, GlassPrim, LiquidDistortion};
+pub use geometry_reader::{
+    CoordinateSpace, CoordinateSpaceName, GeometryProxy, GeometryReader, GeometryReaderPrim,
+};
 pub use gestures::{
     ContentShapePrim, DragGesture, DragValue, GeometryChangePrim, Gesture, GesturePrim, GesturePriority,
     GestureState, HoverPhase, HoverPrim, MagnifyGesture, MagnifyValue, NoHitTestingPrim, ScrollWheelPrim,
     ScrollWheelValue, SpatialTapGesture, SpatialTapValue,
+};
+pub use grid::{
+    Grid, GridCell, GridCellModifier, GridPrim, GridRow, GridRowPrim, GridRowWith, GridWith, UnsizedAxes,
 };
 pub use host::{FloatingWindow, FloatingWindowBuilder, FloatingWindowPrim, HostPassthroughPrim, ZoneHandler};
 pub use image::{ContentMode, Image, ImageFilter, ImagePrim};

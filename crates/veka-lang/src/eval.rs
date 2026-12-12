@@ -1200,6 +1200,16 @@ impl Cx {
                         .ok_or_else(|| err(span, "`Canvas { ctx, size in … }` : la fermeture manque"))?;
                     Ok(self.canvas(c))
                 }
+                ExprKind::Ident(n)
+                    if n == "GeometryReader"
+                        && handlers.is_empty()
+                        && self.shared.module.view(n).is_none() =>
+                {
+                    let c = trailing
+                        .as_ref()
+                        .ok_or_else(|| err(span, "`GeometryReader { proxy in … }` : la fermeture manque"))?;
+                    Ok(self.geometry_reader(c))
+                }
                 ExprKind::Ident(n) => {
                     self.entry_or_view(n, args, trailing.as_ref(), handlers, span, &e.cache)
                 }
@@ -2443,6 +2453,63 @@ impl Cx {
     }
 
     /// `Canvas { ctx, size in … }` : la fermeture dessine à chaque mise en page.
+    /// `GeometryReader { proxy in … }`: the content is evaluated during the layout, with `proxy.size`,
+    /// `proxy.frame` (in the window) and `proxy.named.<space>` (in a `.coordinateSpace("space")`).
+    fn geometry_reader(&self, c: &Closure) -> Element {
+        let cx = self.clone();
+        let c = Rc::new(c.clone());
+        veka_ui::views::GeometryReader(move |p| {
+            let mut cx = cx.clone();
+            if let Some(name) = c.params.first() {
+                let frame = |r: veka_ui::Rect| {
+                    Val::record([
+                        ("x", Val::Float(r.x() as f64)),
+                        ("y", Val::Float(r.y() as f64)),
+                        ("width", Val::Float(r.width() as f64)),
+                        ("height", Val::Float(r.height() as f64)),
+                        ("minX", Val::Float(r.x() as f64)),
+                        ("minY", Val::Float(r.y() as f64)),
+                        ("midX", Val::Float(r.center().x as f64)),
+                        ("midY", Val::Float(r.center().y as f64)),
+                        ("maxX", Val::Float(r.max_x() as f64)),
+                        ("maxY", Val::Float(r.max_y() as f64)),
+                    ])
+                };
+                let named = Val::record(
+                    p.space_names()
+                        .into_iter()
+                        .map(|n| {
+                            let r = p.frame(veka_ui::views::CoordinateSpace::named(n.clone()));
+                            (n, frame(r))
+                        })
+                        .collect::<Vec<_>>(),
+                );
+                let size = p.size();
+                let proxy = Val::record([
+                    (
+                        "size",
+                        Val::record([
+                            ("width", Val::Float(size.width as f64)),
+                            ("height", Val::Float(size.height as f64)),
+                        ]),
+                    ),
+                    ("frame", frame(p.frame(veka_ui::views::CoordinateSpace::Global))),
+                    ("named", named),
+                ]);
+                cx.locals.push((name.clone(), proxy));
+            }
+            match cx.lazy_body(&c.body) {
+                Ok(mut out) if out.len() == 1 => out.pop().expect("une vue"),
+                Ok(out) => veka_ui::views::stack(veka_ui::Axis::Depth, None, out),
+                Err(d) => {
+                    let text = d.to_string();
+                    crate::program::report(d);
+                    veka_ui::views::Text(text)
+                }
+            }
+        })
+    }
+
     fn canvas(&self, c: &Closure) -> Element {
         let cx = self.clone();
         let c = Rc::new(c.clone());
@@ -3756,6 +3823,7 @@ fn check_view_expr(e: &Expr, module: &Module, schema: &Schema, out: &mut Vec<Dia
     let known = |name: &str| {
         name == "Slot"
             || name == "Canvas"
+            || name == "GeometryReader"
             || name == "VkPreview"
             || name == "OutlineGroup"
             || name == "Table"
@@ -3787,6 +3855,7 @@ fn check_view_expr(e: &Expr, module: &Module, schema: &Schema, out: &mut Vec<Dia
                 if n == "ForEach"
                     || n == "withAnimation"
                     || n == "ScrollViewReader"
+                    || n == "GeometryReader"
                     || n == "OutlineGroup" =>
             {
                 if let Some(c) = trailing {

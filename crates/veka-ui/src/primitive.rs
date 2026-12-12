@@ -79,6 +79,25 @@ pub trait Primitive: Any {
         None
     }
 
+    /// The `.alignment_guide` this primitive gives for `alignment` along `axis`.
+    fn alignment_guide(
+        &self,
+        _axis: crate::layout::Axis,
+        _alignment: crate::layout::Alignment,
+    ) -> Option<crate::views::GuideFn> {
+        None
+    }
+
+    /// The value this primitive gives for a `LayoutValueKey` (`.layout_value`), by the key's type.
+    fn layout_value(&self, _key: std::any::TypeId) -> Option<std::rc::Rc<dyn Any>> {
+        None
+    }
+
+    /// What a cell modifier of a `Grid` says (`.grid_cell_columns`…).
+    fn grid_cell(&self) -> Option<crate::views::GridCell> {
+        None
+    }
+
     /// `.z_index`: among its siblings, a view of higher index is drawn above (`None`: 0).
     fn z_index(&self) -> Option<f32> {
         None

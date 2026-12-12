@@ -2,6 +2,30 @@
 
 Le plus récent en premier.
 
+## 0.38.0: Grids, baselines, alignment guides, GeometryReader and custom layouts
+- `Grid` and `GridRow`, as in SwiftUI: columns take the width of their widest cell and rows the height of
+  their tallest. A view put directly in the grid (a `Divider`) spans every column without sizing them.
+  Cell modifiers: `.grid_cell_columns`, `.grid_column_alignment`, `.grid_cell_anchor` and
+  `.grid_cell_unsized_axes`.
+- `Alignment::FirstTextBaseline` and `LastTextBaseline`: a `HStack` puts the texts of its children on one
+  baseline, whatever their font, inside composite views too.
+- Alignment guides: `.horizontal_alignment_guide` and `.vertical_alignment_guide` move the point by which a
+  view is aligned in a stack, from its `ViewDimensions` (size and baselines).
+- `GeometryReader` builds its content during the layout from a `GeometryProxy` (`size()`,
+  `frame(Local | Global | Named)`), with `.coordinate_space(name)`.
+- The `Layout` trait (`size_that_fits`, `place_subviews`, a cache kept with the view), `LayoutSubviews`
+  and `.layout_value::<K>(…)`. `AnyLayout` switches between stacks and custom layouts while the subviews
+  keep their state and animate to their new place.
+- `.vk`: `Grid`, `GridRow(alignment:)`, the cell modifiers, `.firstTextBaseline` and `.lastTextBaseline`,
+  `.alignmentGuide(_, value:)`, `GeometryReader { proxy in … }` (`proxy.size`, `proxy.frame`,
+  `proxy.named.<space>`) and `.coordinateSpace(name)`.
+- C: `veka_grid`, `veka_grid_row`, `veka_grid_row_aligned`, `veka_grid_cell_columns`,
+  `veka_grid_column_alignment`, `veka_grid_cell_anchor`, `veka_grid_cell_unsized_axes`,
+  `veka_hstack_vertical`, `veka_horizontal_alignment_guide`, `veka_vertical_alignment_guide`,
+  `veka_geometry_reader`, `veka_geometry_size`, `veka_geometry_frame`, `veka_coordinate_space`,
+  `veka_custom_layout` with the `veka_subview_*` functions, `veka_layout_value` and `veka_any_layout`.
+- Studio: a "Grid" scene. Site: the guide "Grilles, géométrie et layouts".
+
 ## 0.37.0: Rich text, line limits and real italics
 - `Text("a") + Text("b").bold()` joins texts into one, each piece keeping its font, weight, color, italic or
   lines, as in SwiftUI. A view other than a text is put side by side instead.
