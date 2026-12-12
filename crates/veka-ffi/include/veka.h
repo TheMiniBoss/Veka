@@ -603,6 +603,17 @@ typedef enum VekaScrollBounce {
   VEKA_SCROLL_BOUNCE_NEVER,
 } VekaScrollBounce;
 
+// How the numbers of a subtree are combined into one.
+typedef enum VekaPreferenceReduce {
+  VEKA_PREFERENCE_REDUCE_SUM,
+  VEKA_PREFERENCE_REDUCE_MAX,
+  VEKA_PREFERENCE_REDUCE_MIN,
+  // The first one in the order of the tree.
+  VEKA_PREFERENCE_REDUCE_FIRST,
+  // The last one in the order of the tree.
+  VEKA_PREFERENCE_REDUCE_LAST,
+} VekaPreferenceReduce;
+
 // The look of an underline or a strikethrough.
 typedef enum VekaLinePattern {
   VEKA_LINE_PATTERN_SOLID,
@@ -673,6 +684,10 @@ typedef struct VekaPaint VekaPaint;
 
 // A path: lines, curves and shapes, drawn by `veka_canvas_fill` and `veka_canvas_stroke`. Opaque.
 typedef struct VekaPath VekaPath;
+
+// The readers of a model kept by the C (a struct of the game, of the app): the views that read it are
+// evaluated again when the C says it changed, and only them.
+typedef struct VekaShared VekaShared;
 
 // Un état. Opaque : c'est une poignée, pas un pointeur à libérer.
 typedef struct VekaState VekaState;
@@ -1290,6 +1305,9 @@ typedef void (*VekaFractionsFn)(struct VekaContext *cx,
                                 const float *fractions,
                                 size_t count,
                                 void *user);
+
+// The number of a preference, once it is known and each time it changes.
+typedef void (*VekaPreferenceFn)(struct VekaContext *cx, double value, void *user);
 
 // A column of `veka_table`. Widths of 0 take the defaults (120 points, from 40 to 1000); the same `min`,
 // `width` and `max` give a fixed width.
@@ -3173,6 +3191,66 @@ void veka_scroll_to(int64_t id,
 
 // Comme `veka_scroll_to`, avec un identifiant texte (`.id("haut")` en `.vk`).
 void veka_scroll_to_named(const char *id, struct VekaUnitPoint anchor);
+
+// A new model handle. The C keeps its data; free it with `veka_shared_free` once no view uses it.
+struct VekaShared *veka_shared_new(void);
+
+void veka_shared_free(struct VekaShared *shared);
+
+// The view being evaluated reads the whole model: call it in a body (it does nothing elsewhere).
+void veka_shared_read(const struct VekaShared *shared);
+
+// The view being evaluated reads the field `field` of the model (a number the C chooses): it is
+// evaluated again only when that field (or the whole model) changes.
+void veka_shared_read_key(const struct VekaShared *shared, uint32_t field);
+
+// The model changed: every view that read it is evaluated again before the next frame.
+void veka_shared_changed(const struct VekaShared *shared);
+
+// The field `field` of the model changed: the views that read it (or the whole model) are evaluated
+// again before the next frame.
+void veka_shared_changed_key(const struct VekaShared *shared, uint32_t field);
+
+// A view evaluated on its own: `setup` (its states) then `body`, called again when one of its states or
+// a model it read (`veka_shared_read`) changes, without evaluating the view around it. Two views at the
+// same place with the same `body` are the same view (they keep their states). `user` must stay valid
+// while the view exists.
+struct VekaElement *veka_view(VekaSetupFn setup,
+                              VekaBodyFn body,
+                              void *user);
+
+// Puts `value` under `name` in the environment of `element` and of the views inside it, read with
+// `veka_environment_get_pointer`. Veka does not own it: it must stay valid while the view exists.
+struct VekaElement *veka_environment_pointer(struct VekaElement *element,
+                                             const char *name,
+                                             void *value);
+
+// The pointer put under `name` above the view being evaluated, or NULL.
+void *veka_environment_get_pointer(const char *name);
+
+// Puts the number `value` under `name` in the environment of `element` and of the views inside it.
+struct VekaElement *veka_environment_number(struct VekaElement *element,
+                                            const char *name,
+                                            double value);
+
+// The number put under `name` above the view being evaluated, or `fallback`.
+double veka_environment_get_number(const char *name, double fallback);
+
+// `element` gives the number `value` for the preference `name` to its ancestors (instead of the values
+// of the views inside it).
+struct VekaElement *veka_preference(struct VekaElement *element,
+                                    const char *name,
+                                    double value);
+
+// Calls `changed` with the number of the preference `name` in `element` (the values of the views inside
+// it combined with `reduce`, `fallback` when none gives one), once it is known and each time it
+// changes, after the frame is laid out. `user` must stay valid while the view exists.
+struct VekaElement *veka_on_preference_change(struct VekaElement *element,
+                                              const char *name,
+                                              enum VekaPreferenceReduce reduce,
+                                              double fallback,
+                                              VekaPreferenceFn changed,
+                                              void *user);
 
 // Crée un état entier (la première fois) ou retrouve le même (les fois suivantes).
 struct VekaState *veka_state_new_int(struct VekaContext *_cx, int64_t initial);

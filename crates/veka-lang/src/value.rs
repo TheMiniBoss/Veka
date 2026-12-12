@@ -49,6 +49,92 @@ pub enum Val {
     Path(Arc<veka_ui::Path>),
     /// A gesture for `.gesture(…)` (`DragGesture().onChanged { … }`).
     Gesture(Rc<veka_ui::views::Gesture>),
+    /// An instance of an `@Observable class`, shared by the views it is given to.
+    Object(Obj),
+}
+
+/// An instance of an `@Observable class`: its fields, and the views that read each of them (they are
+/// evaluated again when it changes).
+#[derive(Clone)]
+pub struct Obj(Rc<ObjInner>);
+
+struct ObjInner {
+    class: Rc<str>,
+    fields: std::cell::RefCell<Vec<(Rc<str>, Val)>>,
+    registrar: veka_ui::ObservationRegistrar,
+}
+
+impl Obj {
+    pub fn new(class: &str, fields: Vec<(Rc<str>, Val)>) -> Obj {
+        Obj(Rc::new(ObjInner {
+            class: Rc::from(class),
+            fields: std::cell::RefCell::new(fields),
+            registrar: veka_ui::ObservationRegistrar::new(),
+        }))
+    }
+
+    /// The name of its class.
+    pub fn class(&self) -> &str {
+        &self.0.class
+    }
+
+    /// The value of a field; the view being evaluated is noted as its reader.
+    pub fn get(&self, name: &str) -> Option<Val> {
+        let fields = self.0.fields.borrow();
+        let i = fields.iter().position(|(k, _)| &**k == name)?;
+        self.0.registrar.access(Some(i as u32));
+        Some(fields[i].1.clone())
+    }
+
+    /// Changes a field (of the same type); the views that read it are evaluated again.
+    pub fn set(&self, name: &str, v: Val) -> Result<(), String> {
+        let i = {
+            let mut fields = self.0.fields.borrow_mut();
+            let Some(i) = fields.iter().position(|(k, _)| &**k == name) else {
+                return Err(format!("`{}` n'a pas de champ `{name}`", self.0.class));
+            };
+            let old = &fields[i].1;
+            // Un `Float` reste un `Float` quand on lui donne un entier.
+            let v = match (old, v) {
+                (Val::Float(_), Val::Int(n)) => Val::Float(n as f64),
+                (_, v) => v,
+            };
+            if std::mem::discriminant(old) != std::mem::discriminant(&v) {
+                return Err(format!(
+                    "`{}.{name}` est un {}, on ne peut pas lui donner un {}",
+                    self.0.class,
+                    old.type_name(),
+                    v.type_name()
+                ));
+            }
+            if *old == v {
+                return Ok(());
+            }
+            fields[i].1 = v;
+            i
+        };
+        self.0.registrar.changed(Some(i as u32));
+        Ok(())
+    }
+
+    /// The names of its fields.
+    pub fn field_names(&self) -> Vec<Rc<str>> {
+        self.0.fields.borrow().iter().map(|(k, _)| k.clone()).collect()
+    }
+
+    pub fn ptr_eq(&self, other: &Obj) -> bool {
+        Rc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+impl fmt::Debug for Obj {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let mut d = f.debug_struct(&self.0.class);
+        for (k, v) in self.0.fields.borrow().iter() {
+            d.field(k, v);
+        }
+        d.finish()
+    }
 }
 
 impl Val {
@@ -166,6 +252,7 @@ impl PartialEq for Val {
             (Binding(a), Binding(b)) => Rc::ptr_eq(&a.get, &b.get),
             (Path(a), Path(b)) => a == b,
             (Gesture(a), Gesture(b)) => Rc::ptr_eq(a, b),
+            (Object(a), Object(b)) => a.ptr_eq(b),
             _ => false,
         }
     }
@@ -200,6 +287,7 @@ impl fmt::Display for Val {
             Val::Range(a, b) => write!(f, "{a}..<{b}"),
             Val::Paint(_) => f.write_str("<peinture>"),
             Val::Image(i) => write!(f, "<image {}×{}>", i.width, i.height),
+            Val::Object(o) => write!(f, "<{}>", o.class()),
             Val::Path(p) => write!(f, "<path {}>", p.elements.len()),
             Val::Gesture(g) => write!(f, "<{g:?}>"),
             Val::Theme(t) => write!(f, "<thème {}>", t.name),
@@ -240,6 +328,7 @@ impl Val {
             Val::Image(_) => "Image",
             Val::Path(_) => "Path",
             Val::Gesture(_) => "Gesture",
+            Val::Object(_) => "Object",
         }
     }
 

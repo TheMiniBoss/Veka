@@ -28,6 +28,19 @@ pub fn print(module: &Module) -> String {
                 p.block(&w.body, 0);
                 p.out.push('\n');
             }
+            Item::Class(c) => {
+                let _ = writeln!(p.out, "@Observable class {} {{", c.name);
+                for f in &c.fields {
+                    let _ = write!(p.out, "    var {}", f.name);
+                    if let Some(t) = &f.ty {
+                        let _ = write!(p.out, ": {}", type_text(t));
+                    }
+                    p.out.push_str(" = ");
+                    p.expr(&f.init, 0, 1);
+                    p.out.push('\n');
+                }
+                p.out.push_str("}\n");
+            }
             Item::Import(d) => {
                 let _ = write!(p.out, "import \"{}\"", escape(&d.path));
                 if let Some(a) = &d.alias {
@@ -79,6 +92,9 @@ impl Printer {
             }
             self.out.push('\n');
         }
+        for e in &v.environments {
+            let _ = writeln!(self.out, "    @Environment({}.self) var {}", e.ty, e.name);
+        }
         for (attr, list) in [("State", &v.states), ("Timeline", &v.timelines)] {
             for s in list {
                 let _ = write!(self.out, "    @{attr} var {}", s.name);
@@ -97,6 +113,7 @@ impl Printer {
             + v.slots.len()
             + v.events.len()
             + v.states.len()
+            + v.environments.len()
             + v.timelines.len()
             + v.clocks.len();
         if decls > 0 && !v.body.is_empty() {

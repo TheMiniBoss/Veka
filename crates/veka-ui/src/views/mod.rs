@@ -12,6 +12,7 @@ mod color_picker;
 mod controls;
 mod cursor;
 mod custom_layout;
+pub(crate) mod data_flow;
 pub(crate) mod drag;
 mod effects;
 mod geometry_reader;
@@ -67,6 +68,10 @@ pub use controls::{
 };
 pub use cursor::CursorAtPrim;
 pub use custom_layout::{AnyLayout, Layout, LayoutPrim, LayoutSubviews, LayoutValue, LayoutValueKey};
+pub use data_flow::{
+    EnvKey, EnvValue, EnvironmentKey, OnPreferenceChange, PreferenceKey, PreferenceKeyId, PreferenceReader,
+    PreferenceValue, Reducer,
+};
 pub use drag::{
     DragItem, DraggablePrim, DropAccepts, DropAcceptsPrim, DropDestinationPrim, DropEvent, DropHint,
     DropHintFn, DropHintPrim, DropMoveFn, DropMovePrim, FILE_KIND, HELP_DELAY, HelpContent, HelpPrim,

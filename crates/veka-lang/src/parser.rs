@@ -191,8 +191,17 @@ impl Parser {
                 self.import().map(Item::Import)
             } else if self.is_ident("window") {
                 self.window().map(Item::Window)
+            } else if matches!(self.peek(), Tok::Attr(a) if a == "Observable") {
+                self.class().map(Item::Class)
+            } else if self.is_ident("class") {
+                Err(Diagnostic::error(
+                    self.span(),
+                    "une classe partagée s'écrit `@Observable class Nom { var champ = valeur }`",
+                ))
             } else {
-                Err(self.unexpected("`view`, `window`, `theme`, `func`, `timeline` ou `import`"))
+                Err(self.unexpected(
+                    "`view`, `window`, `theme`, `func`, `timeline`, `@Observable class` ou `import`",
+                ))
             };
             match r {
                 Ok(item) => items.push(item),
@@ -373,12 +382,58 @@ impl Parser {
         Ok(TrackDecl { name, keys })
     }
 
+    fn class(&mut self) -> R<ClassDecl> {
+        let span = self.span();
+        self.bump();
+        self.skip_newlines();
+        if !self.is_ident("class") {
+            return Err(self.unexpected("`class` après `@Observable`"));
+        }
+        self.bump();
+        let name = self.ident("le nom de la classe")?;
+        self.expect("{")?;
+        let mut fields = Vec::new();
+        loop {
+            self.skip_newlines();
+            if self.eat("}") {
+                break;
+            }
+            if self.at_eof() {
+                return Err(Diagnostic::error(
+                    span,
+                    format!("`class {name}` : `}}` de fin manquante"),
+                ));
+            }
+            let at = self.span();
+            if !self.is_ident("var") {
+                return Err(self.unexpected("`var champ = valeur`"));
+            }
+            self.bump();
+            let field = self.ident("le nom du champ")?;
+            let ty = if self.eat(":") {
+                Some(self.type_name()?)
+            } else {
+                None
+            };
+            self.expect("=")?;
+            let init = self.expr(false)?;
+            fields.push(StateDecl {
+                name: field,
+                ty,
+                init,
+                span: at,
+            });
+        }
+        Ok(ClassDecl { name, fields, span })
+    }
+
     fn view(&mut self) -> R<ViewDecl> {
         let span = self.span();
         self.bump();
         let name = self.ident("le nom de la vue")?;
         self.expect("{")?;
         let mut states = Vec::new();
+        let mut environments = Vec::new();
         let mut params = Vec::new();
         let mut slots = Vec::new();
         let mut events = Vec::new();
@@ -399,6 +454,7 @@ impl Parser {
             let r = match self.peek().clone() {
                 Tok::Attr(a) if a == "State" => self.state().map(|s| states.push(s)),
                 Tok::Attr(a) if a == "Timeline" => self.state().map(|s| timelines.push(s)),
+                Tok::Attr(a) if a == "Environment" => self.environment().map(|e| environments.push(e)),
                 Tok::Attr(a) if a == "Param" => self.param().map(|p| params.push(p)),
                 Tok::Attr(a) if a == "Slot" => {
                     self.bump();
@@ -430,7 +486,9 @@ impl Parser {
                 }
                 Tok::Attr(a) => Err(Diagnostic::error(
                     self.span(),
-                    format!("`@{a}` inconnu (`@State`, `@Param`, `@Slot`, `@Event`, `@Timeline`, `@Clock`)"),
+                    format!(
+                        "`@{a}` inconnu (`@State`, `@Param`, `@Slot`, `@Event`, `@Timeline`, `@Clock`, `@Environment`)"
+                    ),
                 )),
                 _ => self.stmt().map(|s| body.push(s)),
             };
@@ -445,11 +503,32 @@ impl Parser {
             slots,
             events,
             states,
+            environments,
             timelines,
             clocks,
             body,
             span,
         })
+    }
+
+    /// `@Environment(Document.self) var doc`.
+    fn environment(&mut self) -> R<EnvironmentDecl> {
+        let span = self.span();
+        self.bump();
+        self.expect("(")?;
+        let ty = self.ident("le nom d'une classe")?;
+        self.expect(".")?;
+        if !self.is_ident("self") {
+            return Err(self.unexpected("`.self` (`@Environment(Document.self)`)"));
+        }
+        self.bump();
+        self.expect(")")?;
+        if !self.is_ident("var") {
+            return Err(self.unexpected("`var`"));
+        }
+        self.bump();
+        let name = self.ident("le nom du modèle")?;
+        Ok(EnvironmentDecl { name, ty, span })
     }
 
     fn state(&mut self) -> R<StateDecl> {
@@ -1088,7 +1167,7 @@ impl Parser {
 }
 
 /// Les mots qui commencent une déclaration (pour reprendre après une erreur).
-const TOP: &[&str] = &["view", "window", "theme", "func", "timeline", "import"];
+const TOP: &[&str] = &["view", "window", "theme", "func", "timeline", "import", "class"];
 
 pub(crate) fn is_curve(name: &str) -> bool {
     matches!(

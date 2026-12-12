@@ -4191,3 +4191,83 @@ fn grille_et_geometrie_en_c() {
     assert_eq!(r[8].y(), r[9].y());
     assert_eq!(r[9].x(), r[8].max_x());
 }
+
+struct Jeu {
+    model: *mut VekaShared,
+    score: i32,
+    vies: i32,
+    lectures_score: i32,
+    total: f64,
+}
+
+unsafe extern "C" fn vue_score(_cx: *mut VekaContext, user: *mut c_void) -> *mut VekaElement {
+    let j = unsafe { &mut *(user as *mut Jeu) };
+    j.lectures_score += 1;
+    unsafe { veka_shared_read_key(j.model, 0) };
+    let t = std::ffi::CString::new(format!("score {}", j.score)).unwrap();
+    unsafe { veka_text(t.as_ptr()) }
+}
+
+unsafe extern "C" fn vue_vies(_cx: *mut VekaContext, user: *mut c_void) -> *mut VekaElement {
+    let j = unsafe { &mut *(user as *mut Jeu) };
+    unsafe { veka_shared_read_key(j.model, 1) };
+    let echelle = unsafe { veka_environment_get_number(c"echelle".as_ptr(), 1.0) };
+    let ptr = unsafe { veka_environment_get_pointer(c"jeu".as_ptr()) };
+    assert_eq!(ptr, user);
+    let t = std::ffi::CString::new(format!("vies {} x{echelle}", j.vies)).unwrap();
+    unsafe { veka_text(t.as_ptr()) }
+}
+
+unsafe extern "C" fn total_vu(_cx: *mut VekaContext, value: f64, user: *mut c_void) {
+    let j = unsafe { &mut *(user as *mut Jeu) };
+    j.total = value;
+}
+
+#[test]
+fn donnees_partagees_en_c() {
+    let mut jeu = Box::new(Jeu {
+        model: veka_shared_new(),
+        score: 0,
+        vies: 3,
+        lectures_score: 0,
+        total: 0.0,
+    });
+    let user = &mut *jeu as *mut Jeu as *mut c_void;
+    let e = unsafe {
+        let vues = [
+            veka_preference(veka_view(None, Some(vue_score), user), c"poids".as_ptr(), 2.0),
+            veka_preference(veka_view(None, Some(vue_vies), user), c"poids".as_ptr(), 5.0),
+        ];
+        let pile = veka_vstack(0.0, vues.as_ptr(), vues.len());
+        let pile = veka_environment_number(pile, c"echelle".as_ptr(), 2.0);
+        let pile = veka_environment_pointer(pile, c"jeu".as_ptr(), user);
+        take(veka_on_preference_change(
+            pile,
+            c"poids".as_ptr(),
+            VekaPreferenceReduce::Sum,
+            0.0,
+            Some(total_vu),
+            user,
+        ))
+        .unwrap()
+    };
+    let mut s = Surface::new(e);
+    s.resize(Size::new(200.0, 200.0), 1.0);
+    s.frame();
+    assert_eq!(s.texts(), vec!["score 0", "vies 3 x2"]);
+    assert_eq!(jeu.total, 7.0);
+    assert_eq!(jeu.lectures_score, 1);
+    // Only the lives change: the score view is not evaluated again.
+    jeu.vies = 2;
+    unsafe { veka_shared_changed_key(jeu.model, 1) };
+    s.frame();
+    assert_eq!(s.texts(), vec!["score 0", "vies 2 x2"]);
+    assert_eq!(jeu.lectures_score, 1);
+    jeu.score = 10;
+    unsafe { veka_shared_changed(jeu.model) };
+    s.frame();
+    assert_eq!(s.texts(), vec!["score 10", "vies 2 x2"]);
+    assert_eq!(jeu.lectures_score, 2);
+    drop(s);
+    unsafe { veka_shared_free(jeu.model) };
+}

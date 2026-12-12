@@ -44,6 +44,7 @@ pub(crate) fn prefix(module: &mut Module, alias: &str) {
             Item::View(v) => &mut v.name,
             Item::Func(f) => &mut f.name,
             Item::Timeline(t) => &mut t.name,
+            Item::Class(c) => &mut c.name,
             // Les thèmes et les fenêtres restent communs : `openWindow(id: "Reglages")`.
             Item::Theme(_) | Item::Import(_) | Item::Window(_) => continue,
         };
@@ -137,6 +138,11 @@ fn each_expr(module: &mut Module, f: &mut dyn FnMut(&mut Expr)) {
                     expr(&mut a.value, f);
                 }
                 stmts(&mut w.body, f);
+            }
+            Item::Class(c) => {
+                for s in &mut c.fields {
+                    expr(&mut s.init, f);
+                }
             }
             Item::Import(_) => {}
         }

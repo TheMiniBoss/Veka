@@ -1191,6 +1191,25 @@ pub enum VekaScrollBounce {
     #[doc = " Jamais : le défilement s'arrête net aux bords."]
     Never,
 }
+#[doc = " The readers of a model kept by the C (a struct of the game, of the app): the views that read it are"]
+#[doc = " evaluated again when the C says it changed, and only them."]
+pub struct VekaShared {
+    _private: [u8; 0],
+}
+#[doc = " How the numbers of a subtree are combined into one."]
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VekaPreferenceReduce {
+    Sum,
+    Max,
+    Min,
+    #[doc = " The first one in the order of the tree."]
+    First,
+    #[doc = " The last one in the order of the tree."]
+    Last,
+}
+#[doc = " The number of a preference, once it is known and each time it changes."]
+pub type VekaPreferenceFn = Option<unsafe extern "C" fn(cx: *mut VekaContext, value: f64, user: *mut c_void)>;
 #[doc = " Un état. Opaque : c'est une poignée, pas un pointeur à libérer."]
 pub struct VekaState {
     _private: [u8; 0],
@@ -3255,4 +3274,52 @@ pub struct VekaApi {
     #[doc = " A value the view gives to the custom layout around it, read with `veka_subview_value(key)`."]
     pub layout_value:
         unsafe extern "C" fn(element: *mut VekaElement, key: *const c_char, value: f32) -> *mut VekaElement,
+    #[doc = " A new model handle. The C keeps its data; free it with `veka_shared_free` once no view uses it."]
+    pub shared_new: unsafe extern "C" fn() -> *mut VekaShared,
+    pub shared_free: unsafe extern "C" fn(shared: *mut VekaShared),
+    #[doc = " A view evaluated on its own: `setup` (its states) then `body`, called again when one of its states or"]
+    #[doc = " a model it read (`veka_shared_read`) changes, without evaluating the view around it. Two views at the"]
+    #[doc = " same place with the same `body` are the same view (they keep their states). `user` must stay valid"]
+    #[doc = " while the view exists."]
+    pub view:
+        unsafe extern "C" fn(setup: VekaSetupFn, body: VekaBodyFn, user: *mut c_void) -> *mut VekaElement,
+    #[doc = " The view being evaluated reads the whole model: call it in a body (it does nothing elsewhere)."]
+    pub shared_read: unsafe extern "C" fn(shared: *const VekaShared),
+    #[doc = " The view being evaluated reads the field `field` of the model (a number the C chooses): it is"]
+    #[doc = " evaluated again only when that field (or the whole model) changes."]
+    pub shared_read_key: unsafe extern "C" fn(shared: *const VekaShared, field: u32),
+    #[doc = " The model changed: every view that read it is evaluated again before the next frame."]
+    pub shared_changed: unsafe extern "C" fn(shared: *const VekaShared),
+    #[doc = " The field `field` of the model changed: the views that read it (or the whole model) are evaluated"]
+    #[doc = " again before the next frame."]
+    pub shared_changed_key: unsafe extern "C" fn(shared: *const VekaShared, field: u32),
+    #[doc = " Puts `value` under `name` in the environment of `element` and of the views inside it, read with"]
+    #[doc = " `veka_environment_get_pointer`. Veka does not own it: it must stay valid while the view exists."]
+    pub environment_pointer: unsafe extern "C" fn(
+        element: *mut VekaElement,
+        name: *const c_char,
+        value: *mut c_void,
+    ) -> *mut VekaElement,
+    #[doc = " The pointer put under `name` above the view being evaluated, or NULL."]
+    pub environment_get_pointer: unsafe extern "C" fn(name: *const c_char) -> *mut c_void,
+    #[doc = " Puts the number `value` under `name` in the environment of `element` and of the views inside it."]
+    pub environment_number:
+        unsafe extern "C" fn(element: *mut VekaElement, name: *const c_char, value: f64) -> *mut VekaElement,
+    #[doc = " The number put under `name` above the view being evaluated, or `fallback`."]
+    pub environment_get_number: unsafe extern "C" fn(name: *const c_char, fallback: f64) -> f64,
+    #[doc = " `element` gives the number `value` for the preference `name` to its ancestors (instead of the values"]
+    #[doc = " of the views inside it)."]
+    pub preference:
+        unsafe extern "C" fn(element: *mut VekaElement, name: *const c_char, value: f64) -> *mut VekaElement,
+    #[doc = " Calls `changed` with the number of the preference `name` in `element` (the values of the views inside"]
+    #[doc = " it combined with `reduce`, `fallback` when none gives one), once it is known and each time it"]
+    #[doc = " changes, after the frame is laid out. `user` must stay valid while the view exists."]
+    pub on_preference_change: unsafe extern "C" fn(
+        element: *mut VekaElement,
+        name: *const c_char,
+        reduce: VekaPreferenceReduce,
+        fallback: f64,
+        changed: VekaPreferenceFn,
+        user: *mut c_void,
+    ) -> *mut VekaElement,
 }

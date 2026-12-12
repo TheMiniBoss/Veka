@@ -5,7 +5,7 @@ use veka::prelude::*;
 use veka::ui::views::{Alignment2D, ButtonStyle, PickerStyle};
 
 /// The levels of the use cases.
-pub const SCENES: [&str; 6] = ["Simple", "Medium", "Complex", "Layout", "Text", "Grid"];
+pub const SCENES: [&str; 7] = ["Simple", "Medium", "Complex", "Layout", "Text", "Grid", "Data"];
 
 fn leading(e: Element) -> Element {
     HStack![spacing: 0; e, Spacer()]
@@ -353,6 +353,107 @@ fn grid(v: Values, ink: Color) -> Element {
     )
 }
 
+/// The model shared by the views of the "Data" scene.
+#[derive(Clone)]
+struct Doc {
+    title: String,
+    pages: u32,
+}
+
+/// Rows are tighter in a compact subtree (a custom environment value).
+struct Compact;
+
+impl EnvironmentKey for Compact {
+    type Value = bool;
+    fn default_value() -> bool {
+        false
+    }
+}
+
+/// The number of items of a subtree, given by each item (a preference).
+struct ItemCount;
+
+impl PreferenceKey for ItemCount {
+    type Value = u32;
+    fn default_value() -> u32 {
+        0
+    }
+    fn reduce(value: &mut u32, next: u32) {
+        *value += next;
+    }
+}
+
+/// A row that reads the model (or nothing, `read` `None`) and says how many times it was evaluated.
+fn reader(label: &'static str, read: Option<fn(&Doc) -> String>, ink: Color) -> Element {
+    component(move || {
+        let runs = State::new_with(|| std::rc::Rc::new(std::cell::Cell::new(0u32)));
+        let runs = runs.get();
+        runs.set(runs.get() + 1);
+        let value = match (read, Environment::object::<Doc>()) {
+            (Some(read), Some(d)) => d.with(read),
+            (Some(_), None) => "?".to_string(),
+            (None, _) => "does not read the model".to_string(),
+        };
+        let pad = if Environment::get::<Compact>() { 2 } else { 8 };
+        HStack![spacing: 8;
+            Text(label).foreground(ink.opacity(0.6)),
+            Text(value),
+            Spacer(),
+            Text(format!("evaluated {}×", runs.get())).font(Font::Caption).foreground(ink.opacity(0.5)),
+        ]
+        .padding_hv(10, pad)
+        .background_shape(ink.opacity(0.06), Shape::RoundedRectangle(CornerRadii::all(8.0)))
+    })
+}
+
+/// Shared data: a model read by two views (only the one that reads a change is evaluated again), a
+/// custom environment value and a preference given by the items of a list.
+fn data(v: Values, ink: Color) -> Element {
+    let compact = v.on.get();
+    card(
+        component(move || {
+            let doc = State::new_with(|| {
+                Shared::new(Doc {
+                    title: "Notes".into(),
+                    pages: 1,
+                })
+            })
+            .get();
+            let (d1, d2) = (doc.clone(), doc.clone());
+            let item = |name: &str| {
+                Text(name.to_string())
+                    .font(Font::Caption)
+                    .padding_hv(8, 3)
+                    .background_shape(ink.opacity(0.08), Shape::Capsule)
+                    .preference::<ItemCount>(1)
+            };
+            VStack![alignment: Alignment::Leading, spacing: 12;
+                Text("Data").font(Font::Title),
+                VStack![alignment: Alignment::Leading, spacing: 6;
+                    reader("Title", Some(|d| d.title.clone()), ink),
+                    reader("Pages", Some(|d| d.pages.to_string()), ink),
+                    reader("Other", None, ink),
+                ]
+                .environment_object(doc)
+                .environment::<Compact>(compact)
+                .frame_width(320),
+                HStack![spacing: 10;
+                    Button("Add a page", move || d1.update(|d| d.pages += 1)),
+                    Button("Rename", move || d2.update(|d| d.title = if d.title == "Notes" { "Plan".into() } else { "Notes".into() })),
+                ],
+                Toggle("Compact rows", v.on).frame_width(320),
+                HStack![spacing: 6; item("Rust"), item("C"), item(".vk"), Spacer()]
+                    .frame_width(320)
+                    .overlay_preference_value::<ItemCount>(|n| {
+                        HStack![Spacer(), Text(format!("{n} items, counted by a preference")).font(Font::Caption)]
+                    }),
+            ]
+            .foreground(ink)
+        }),
+        ink,
+    )
+}
+
 /// The use case of `level` (one of [`SCENES`]).
 pub fn scene(level: &str, v: Values, ink: Color) -> Element {
     match level {
@@ -361,6 +462,7 @@ pub fn scene(level: &str, v: Values, ink: Color) -> Element {
         "Layout" => layout(v, ink),
         "Text" => text(v, ink),
         "Grid" => grid(v, ink),
+        "Data" => data(v, ink),
         _ => simple(v, ink),
     }
 }

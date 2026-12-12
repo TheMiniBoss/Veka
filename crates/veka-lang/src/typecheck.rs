@@ -86,6 +86,7 @@ impl Known {
                     self.names.extend(v.slots.iter().cloned());
                     self.names.extend(v.events.iter().map(|e| e.name.clone()));
                     self.names.extend(v.states.iter().map(|s| s.name.clone()));
+                    self.names.extend(v.environments.iter().map(|e| e.name.clone()));
                     self.names.extend(v.timelines.iter().map(|s| s.name.clone()));
                     self.names.extend(v.clocks.iter().cloned());
                     self.stmts(&v.body);
@@ -107,6 +108,9 @@ impl Known {
                 Item::Window(w) => {
                     self.names.insert(w.name.clone());
                     self.stmts(&w.body);
+                }
+                Item::Class(c) => {
+                    self.names.insert(c.name.clone());
                 }
                 Item::Import(i) => {
                     if let Some(a) = &i.alias {

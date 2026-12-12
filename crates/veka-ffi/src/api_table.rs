@@ -5,7 +5,7 @@
 #[repr(C)]
 pub struct VekaApiTable {
     pub size: usize,
-    pub functions: [*const (); 445usize],
+    pub functions: [*const (); 458usize],
 }
 unsafe impl Sync for VekaApiTable {}
 #[doc = r" The table given to plugins."]
@@ -457,5 +457,18 @@ pub static VEKA_API: VekaApiTable = VekaApiTable {
         crate::grid::veka_subview_priority as *const (),
         crate::grid::veka_subview_value as *const (),
         crate::grid::veka_layout_value as *const (),
+        crate::shared::veka_shared_new as *const (),
+        crate::shared::veka_shared_free as *const (),
+        crate::shared::veka_view as *const (),
+        crate::shared::veka_shared_read as *const (),
+        crate::shared::veka_shared_read_key as *const (),
+        crate::shared::veka_shared_changed as *const (),
+        crate::shared::veka_shared_changed_key as *const (),
+        crate::shared::veka_environment_pointer as *const (),
+        crate::shared::veka_environment_get_pointer as *const (),
+        crate::shared::veka_environment_number as *const (),
+        crate::shared::veka_environment_get_number as *const (),
+        crate::shared::veka_preference as *const (),
+        crate::shared::veka_on_preference_change as *const (),
     ],
 };

@@ -444,3 +444,16 @@ veka_subview_place
 veka_subview_priority
 veka_subview_value
 veka_layout_value
+veka_shared_new
+veka_shared_free
+veka_view
+veka_shared_read
+veka_shared_read_key
+veka_shared_changed
+veka_shared_changed_key
+veka_environment_pointer
+veka_environment_get_pointer
+veka_environment_number
+veka_environment_get_number
+veka_preference
+veka_on_preference_change

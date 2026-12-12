@@ -178,7 +178,12 @@ pub(crate) fn has_dirty(surface: u32) -> bool {
     DIRTY.with(|d| d.borrow().iter().any(|o| o.surface == surface))
 }
 
-fn mark_dirty(owner: Owner) {
+/// The view being evaluated, if one is.
+pub(crate) fn current_owner() -> Option<Owner> {
+    FRAME.with(|f| f.borrow().as_ref().map(|f| f.owner))
+}
+
+pub(crate) fn mark_dirty(owner: Owner) {
     if let Some(spec) = TRANSACTION.with(|t| t.get()) {
         PENDING.with(|p| p.borrow_mut().insert(owner.surface, spec));
     }

@@ -127,7 +127,7 @@ impl Primitive for GeometryReaderPrim {
         }
         let proxy = GeometryProxy::new(rect, spaces);
         // Built now, at its size: right from the first frame.
-        let element = (self.content)(&proxy);
+        let element = super::data_flow::with_values_above(cx.tree, cx.node, || (self.content)(&proxy));
         let child = match cx.children().first() {
             Some(&c) => cx.update_child(c, element),
             None => cx.insert_child(element),
