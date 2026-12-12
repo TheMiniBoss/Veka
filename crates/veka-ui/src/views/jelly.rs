@@ -208,7 +208,7 @@ impl Jelly {
 }
 
 /// A drop of matter that is pressed (a button), modeled on Liquid Glass: pressed, it swells with a little
-/// bounce; held, it stays almost in place (a few points at most) but stretches toward the pointer, its far
+/// bounce; held, it stays in place but stretches toward the pointer, its far
 /// side holding (the pivot, as for a moving drop) and the near side reaching out, keeping its area;
 /// released, it springs back and wobbles a little through its place.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -225,8 +225,6 @@ fn rubber(d: f32, reach: f32) -> f32 {
     d * 0.35 / (1.0 + d.abs() / reach.max(1.0))
 }
 
-/// The most a pressed drop moves from its place (points).
-const PRESS_TRAVEL: f32 = 1.0;
 /// How much a pressed drop stretches toward the pointer (per point of pull, relative to its size).
 const PRESS_STRETCH: f32 = 0.45;
 
@@ -234,12 +232,6 @@ impl PressDrop {
     /// How pressed (0 to 1, a little more or less during the bounce).
     pub fn press(&self) -> f32 {
         self.press.x
-    }
-
-    /// How far it moves from its place: a few points toward the pointer.
-    pub fn offset(&self) -> (f32, f32) {
-        let f = |o: f32| PRESS_TRAVEL * (o / 12.0).tanh();
-        (f(self.ox.x), f(self.oy.x))
     }
 
     /// Its stretch on each axis for a size `w` × `h` (1 or more), before keeping its area: see
@@ -258,16 +250,15 @@ impl PressDrop {
         (f(self.ox.x), f(self.oy.x))
     }
 
-    /// The drop's rectangle, from its rectangle at rest (`x`, `y` its center, `w` × `h`): a few points
-    /// toward the pointer, stretched toward it around the pivot, then evened around its center so that it
+    /// The drop's rectangle, from its rectangle at rest (`x`, `y` its center, `w` × `h`): stretched toward
+    /// the pointer around the pivot, then evened around its center so that it
     /// keeps its area. The pivot only moves the stretch, which is nothing when the pull is: crossing the
     /// middle of the drop, the pivot flips sides without a jump.
     pub fn span(&self, x: f32, y: f32, w: f32, h: f32) -> (f32, f32, f32, f32) {
-        let (ox, oy) = self.offset();
         let (sx, sy) = self.stretch(w, h);
         let (px, py) = self.pivot();
-        let (cx, lw) = deform(x + ox, w, sx, px);
-        let (cy, lh) = deform(y + oy, h, sy, py);
+        let (cx, lw) = deform(x, w, sx, px);
+        let (cy, lh) = deform(y, h, sy, py);
         let k = (sx * sy).sqrt();
         (cx, cy, lw / k, lh / k)
     }
@@ -388,8 +379,6 @@ mod tests {
         for _ in 0..90 {
             d.step(true, (120.0, 0.0), (80.0, 30.0), DT);
         }
-        let (ox, oy) = d.offset();
-        assert!(ox > 0.5 && ox <= PRESS_TRAVEL && oy == 0.0, "{ox}");
         let (cx, cy, w, h) = d.span(0.0, 0.0, 80.0, 30.0);
         assert!(
             w > 82.0 && w < 88.0 && h < 30.0 && (w * h - 2400.0).abs() < 1.0,
@@ -401,7 +390,6 @@ mod tests {
             (cx - w * 0.5 + 40.0).abs() < 4.0 && cx + w * 0.5 > 42.0 && cy == 0.0,
             "{cx} {w}"
         );
-        let _ = (ox, oy);
         assert!(d.press() > 0.98);
         let mut flipped = false;
         let mut n = 0;
@@ -411,7 +399,7 @@ mod tests {
             assert!(n < 400);
         }
         assert!(flipped, "released, it wobbles through its place");
-        assert_eq!(d.offset(), (0.0, 0.0));
+        assert_eq!(d.stretch(80.0, 30.0), (1.0, 1.0));
     }
 
     #[test]
