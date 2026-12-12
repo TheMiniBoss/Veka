@@ -582,6 +582,7 @@ pub fn to_material(v: &Val) -> Result<veka_ui::views::Material, String> {
                 "magnification",
                 "blur",
                 "opacity",
+                "base",
                 "shape",
                 "cornerRadius",
                 "spectrum",
@@ -638,6 +639,7 @@ pub fn to_material(v: &Val) -> Result<veka_ui::views::Material, String> {
             set("highlight", &mut w.highlight);
             set("magnification", &mut w.magnification);
             set("blur", &mut w.blur);
+            set("base", &mut w.base);
             set("opacity", &mut w.opacity);
             let t = &mut w.tuning;
             for (label, f) in [

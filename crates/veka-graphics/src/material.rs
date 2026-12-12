@@ -78,7 +78,7 @@ pub struct AbstractWavesMaterial {
     pub amplitude: f32,
     /// Size of the waves, in points (81).
     pub wave_size: f32,
-    /// Speed of the field: 1 normal, 0 frozen.
+    /// Speed of the field: 1 normal, 0 frozen (Veka's default: still, as its controls).
     pub speed: f32,
     /// Relief of this surface (the prototype gives each surface its own, from 0.44 to 1.22).
     pub intensity: f32,
@@ -225,6 +225,8 @@ impl AbstractWavesMaterial {
         Self {
             amplitude: 0.65,
             speed: 1.0,
+            intensity: 1.0,
+            highlight: 1.0,
             refraction: 26.0,
             dispersion: 1.9,
             spectrum: Self::ORIGINAL,
@@ -272,11 +274,12 @@ impl Default for AbstractWavesMaterial {
         Self {
             amplitude: 2.0,
             wave_size: 81.0,
-            speed: 1.571,
-            intensity: 1.0,
+            // The look of the prominent button: still, a calmer relief, brighter highlights.
+            speed: 0.0,
+            intensity: 0.6,
             refraction: 26.703,
             dispersion: 8.0,
-            highlight: 1.0,
+            highlight: 1.5,
             spectrum: Self::VEKA,
             chroma: 1.0,
             focus: None,

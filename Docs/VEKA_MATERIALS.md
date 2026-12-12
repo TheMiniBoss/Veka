@@ -48,14 +48,15 @@ prototype; the V6.0 column gives the prototype's values (Rust `AbstractWavesMate
 | --- | --- | --- | --- |
 | `amplitude` | 2 | 0.65 | Height of the waves. |
 | `waveSize` | 81 | 81 | Size of the waves, in points. |
-| `speed` | 1.571 | 1 | Speed of the field; 0 freezes it. |
-| `intensity` | 1 | 1 | Relief of this surface (small controls use 0.4 to 0.8). |
+| `speed` | 0 | 1 | Speed of the field; 0 freezes it (still by default, as the controls). |
+| `intensity` | 0.6 | 1 | Relief of this surface (small controls use 0.4 to 0.8). |
 | `refraction` | 26.703 | 26 | Displacement of the background by the relief. |
 | `dispersion` | 8 | 1.9 | Separation of colors by the relief. |
-| `highlight` | 1 | 1 | Specular highlights and rim, 0 to 1. |
+| `highlight` | 1.5 | 1 | Specular highlights and rim. |
 | `magnification` | 0 | 0 | Magnifying lens, 0 to 1 (a slider thumb). |
 | `blur` | 0 | 0 | Slight blur of what is seen through, in points. |
 | `opacity` | 1 | 1 | Opacity of the matter (animatable: a selection that fades in). |
+| `base` | 1 | 0 | The spectrum under the matter, as under a prominent button (0 none). |
 | `shape`, `cornerRadius` | rounded, 16 | rounded, 16 | `.capsule`, `.circle`, `.ellipse`, `.rectangle` or rounded corners. |
 | `spectrum` | the Veka palette | the original palette | A color (two neighbours are drawn from it) or a gradient (its start, middle and end). |
 | `palette` | `.veka` | `.original` | A preset: `.veka`, `.accent`, `.original`, `.amethyst`, `.ocean`, `.aurora`, `.sunset`, `.silver`. |

@@ -33,7 +33,7 @@ const fn knob(group: &'static str, key: &'static str, min: f64, max: f64, defaul
 pub const KNOBS: &[Knob] = &[
     knob("Waves", "amplitude", 0.0, 200.0, 200.0, 65.0),
     knob("Waves", "frequency", 0.25, 3.0, 0.953, 1.0),
-    knob("Waves", "waveSpeed", 0.0, 4.0, 1.571, 1.0),
+    knob("Waves", "waveSpeed", 0.0, 4.0, 0.0, 1.0),
     knob("Waves", "bend", 0.0, 3.0, 1.08, 1.0),
     knob("Waves", "foldHeight", 0.0, 6.0, 2.423, 1.45),
     knob("Waves", "fiberHeight", 0.0, 1.0, 0.173, 0.12),
@@ -52,6 +52,9 @@ pub const KNOBS: &[Knob] = &[
     knob("Light", "shadow", 0.0, 1.0, 0.0, 0.13),
     knob("Paint", "tint", 0.0, 5.0, 1.442, 1.0),
     knob("Paint", "veil", 0.0, 0.6, 0.094, 0.10),
+    knob("Paint", "base", 0.0, 1.0, 1.0, 0.0),
+    knob("Paint", "relief", 0.0, 2.0, 0.6, 1.0),
+    knob("Paint", "highlight", 0.0, 3.0, 1.5, 1.0),
     knob("Interaction", "pressure", 0.0, 4.0, 0.714, 1.0),
     knob("Interaction", "pulse", 0.0, 4.0, 1.571, 1.0),
     knob("Interaction", "pulseSpeed", 20.0, 500.0, 190.11, 175.0),
@@ -248,7 +251,9 @@ impl Settings {
             } else {
                 0.0
             })
-            .intensity(intensity)
+            .intensity(intensity * self.get("relief") as f32)
+            .highlight(self.get("highlight") as f32)
+            .base(self.get("base") as f32)
             .refraction(self.get("refraction") as f32)
             .dispersion(self.get("dispersion") as f32)
             .spectrum(LinearGradient::new(colors))

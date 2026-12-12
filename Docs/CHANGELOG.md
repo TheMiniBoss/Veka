@@ -2,6 +2,13 @@
 
 Le plus récent en premier.
 
+## Experiment: the material looks like the prominent button
+- Abstract Waves' defaults take the look of the prominent button: still (`speed` 0), a calmer relief
+  (`intensity` 0.6), brighter highlights (`highlight` 1.5), and the spectrum under the matter: the new
+  `base` setting (Rust `.base(…)`, `.vk` `base:`), 1 by default, 0 for none. The controls are unchanged;
+  `AbstractWavesMaterial::v6()` keeps the prototype's look.
+- Abstract Waves Studio: `base`, `relief` and `highlight` knobs; the field is still by default.
+
 ## 0.39.0: Shared models, custom environment values and preferences
 - `Shared<T>`: a value shared by several views and created anywhere (in `main`, by a game), as SwiftUI's
   `@Observable` model. Veka notes the views that read it while they are evaluated and evaluates only them

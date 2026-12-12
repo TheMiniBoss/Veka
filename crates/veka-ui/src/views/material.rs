@@ -62,6 +62,24 @@ impl Material {
         }
     }
 
+    /// The paint under the matter, if any: the deeper half of the spectrum, a little darker, as under a
+    /// prominent button. Only for a surface that is always colored.
+    fn base(&self, env: &Environment) -> Option<Paint> {
+        match self {
+            Material::AbstractWaves(w) => {
+                if w.base <= 0.0 || w.chroma != Chroma::Always {
+                    return None;
+                }
+                let [a, b, _] = w.resolve_spectrum(env);
+                let deep = |c: Color| {
+                    let c = c.mix(Color::Black, 0.12);
+                    c.with_alpha(c.a * w.base.min(1.0))
+                };
+                Some(env.resolve(&Paint::from(veka_colora::LinearGradient::new([deep(a), deep(b)]))))
+            }
+        }
+    }
+
     /// The field moves: the host must draw new frames.
     fn animates(&self, env: &Environment) -> bool {
         match self {
@@ -251,6 +269,9 @@ pub struct AbstractWaves {
     pub blur: f32,
     /// Opacity of the matter, from 0 to 1.
     pub opacity: f32,
+    /// The spectrum under the matter, as under a prominent button (the deeper half of the spectrum,
+    /// a little darker), from 0 (none: only what is behind) to 1 (Veka's default).
+    pub base: f32,
     /// Shape (otherwise a rounded rectangle of 16 points).
     pub shape: Option<Shape>,
     /// The spectrum: a gradient (sampled at its start, middle and end), or one color around which the
@@ -280,6 +301,7 @@ impl Default for AbstractWaves {
             magnification: m.magnification,
             blur: m.blur,
             opacity: 1.0,
+            base: 1.0,
             shape: None,
             spectrum: None,
             palette: None,
@@ -311,7 +333,8 @@ impl AbstractWaves {
         highlight,
         magnification,
         blur,
-        opacity
+        opacity,
+        base
     );
 
     pub fn shape(self, shape: Shape) -> Self {
@@ -506,6 +529,15 @@ impl Primitive for MaterialPrim {
         let env: &Environment = cx.env();
         let shape = self.material.shape();
         let alpha = opacity(&self.material);
+        // The spectrum under the matter (the look of the prominent button).
+        if alpha > 0.0
+            && !no_transparency(env)
+            && let Some(base) = self.material.base(env)
+        {
+            let base = base.opacity(alpha);
+            cx.list().fill(shape, rect, base);
+        }
+        let env: &Environment = cx.env();
         if env.in_glass_group && env.material_depth <= 1 {
             // The group takes the shape.
             cx.list().backdrop(shape, rect, BackdropEffect::GlassMember);

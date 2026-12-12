@@ -43,7 +43,7 @@ const TUNED: &str = r##"{
     "foldHeight": 2.423, "frequency": 0.953, "fusion": 9.725, "lens": 4, "pressure": 0.714,
     "pulse": 1.571, "pulseDecay": 10, "pulseSpeed": 190.11, "pulseWidth": 39.929, "reflection": 2,
     "reflectionOffset": 17.802, "refraction": 26.703, "rim": 0.799, "shadow": 0, "shininess": 58.865,
-    "specular": 0.387, "stiffness": 364.973, "tint": 1.442, "veil": 0.094, "waveSpeed": 1.571
+    "specular": 0.387, "stiffness": 364.973, "tint": 1.442, "veil": 0.094, "waveSpeed": 0
   },
   "preview": { "theme": "dark" },
   "render": { "motion": true, "multilayerRefraction": true, "quality": "high" },

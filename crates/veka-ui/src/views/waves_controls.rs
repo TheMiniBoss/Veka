@@ -24,7 +24,12 @@ use crate::views::material::{AbstractWaves, Chroma, paint_matter};
 /// The matter of controls: the material's look, still at rest, with the spectrum of the app's tint when
 /// it set one (`.tint`), Veka's otherwise.
 pub(crate) fn control_matter(env: &Environment) -> AbstractWaves {
-    let mut w = AbstractWaves::default().speed(0.0).intensity(0.55);
+    // The controls draw their own base and keep their own highlights.
+    let mut w = AbstractWaves::default()
+        .speed(0.0)
+        .intensity(0.55)
+        .highlight(1.0)
+        .base(0.0);
     if env.accent != Paint::from(Token::ButtonAccent) {
         w = w.spectrum(env.accent.clone());
     }
