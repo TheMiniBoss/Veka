@@ -12,7 +12,7 @@ Le plus récent en premier.
   trails behind and, once it stops, wobbles mostly on its trailing side; still, the pivot comes back to
   the center. The wobble is slower.
 - Buttons: pressed, the capsule swells with a little bounce; held, it does not move and
-  only stretches subtly toward the pointer, its far side about holding and the near side reaching
+  only stretches slightly toward the pointer, its far side about holding and the near side reaching
   out, its label following; the pivot flips sides without a jump when the pointer crosses the button's
   middle. Released, it wobbles back through its place.
 - A button turns into the sheet or the popover it presents: the button fades away as the surface grows

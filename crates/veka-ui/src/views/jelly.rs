@@ -226,7 +226,12 @@ fn rubber(d: f32, reach: f32) -> f32 {
 }
 
 /// How much a pressed drop stretches toward the pointer (per point of pull, relative to its size).
-const PRESS_STRETCH: f32 = 0.45;
+const PRESS_STRETCH: f32 = 0.3;
+
+/// A smooth `|o|`: no corner at 0, so the stretch eases in and out as the pointer crosses the middle.
+fn smooth_abs(o: f32) -> f32 {
+    (o * o + 36.0).sqrt() - 6.0
+}
 
 impl PressDrop {
     /// How pressed (0 to 1, a little more or less during the bounce).
@@ -238,15 +243,16 @@ impl PressDrop {
     /// [`PressDrop::span`].
     pub fn stretch(&self, w: f32, h: f32) -> (f32, f32) {
         (
-            1.0 + PRESS_STRETCH * self.ox.x.abs() / w.max(1.0),
-            1.0 + PRESS_STRETCH * self.oy.x.abs() / h.max(1.0),
+            1.0 + PRESS_STRETCH * smooth_abs(self.ox.x) / w.max(1.0),
+            1.0 + PRESS_STRETCH * smooth_abs(self.oy.x) / h.max(1.0),
         )
     }
 
     /// The pivot of the stretch on each axis (-1 the start side, 1 the end side): the side away from the
     /// pointer, so the side near it reaches out.
     pub fn pivot(&self) -> (f32, f32) {
-        let f = |o: f32| -(o / 4.0).tanh();
+        // Soft around the middle: there the stretch is centered, and it shifts to the far side gradually.
+        let f = |o: f32| -(o / 10.0).tanh();
         (f(self.ox.x), f(self.oy.x))
     }
 
@@ -381,13 +387,13 @@ mod tests {
         }
         let (cx, cy, w, h) = d.span(0.0, 0.0, 80.0, 30.0);
         assert!(
-            w > 82.0 && w < 88.0 && h < 30.0 && (w * h - 2400.0).abs() < 1.0,
+            w > 81.0 && w < 84.0 && h < 30.0 && (w * h - 2400.0).abs() < 1.0,
             "{w} {h}"
         );
         // Its left side about holds, the right one reaches out toward the pointer.
-        assert!(d.pivot().0 < -0.9);
+        assert!(d.pivot().0 < -0.8);
         assert!(
-            (cx - w * 0.5 + 40.0).abs() < 4.0 && cx + w * 0.5 > 42.0 && cy == 0.0,
+            (cx - w * 0.5 + 40.0).abs() < 4.0 && cx + w * 0.5 > 41.0 && cy == 0.0,
             "{cx} {w}"
         );
         assert!(d.press() > 0.98);

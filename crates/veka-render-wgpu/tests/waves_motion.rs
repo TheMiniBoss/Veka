@@ -275,7 +275,7 @@ fn a_held_button_swells_and_reaches_toward_the_pointer_in_place() {
     pulled = lens_near(&f.idle(20), c.y).unwrap_or(pulled);
     // It stays almost in place: its left side holds, its right side reaches toward the pointer.
     assert!((pulled.x() - held.x()).abs() < 5.0, "{pulled:?} vs {held:?}");
-    assert!(pulled.max_x() - held.max_x() > 3.0, "{pulled:?} vs {held:?}");
+    assert!(pulled.max_x() - held.max_x() > 1.5, "{pulled:?} vs {held:?}");
     assert!(
         pulled.width() / pulled.height() > held.width() / held.height(),
         "and stretched"
@@ -472,4 +472,38 @@ fn a_button_turns_into_its_popover_in_its_place() {
     f.idle(4);
     f.up(close.center());
     f.idle(70);
+}
+
+#[test]
+fn a_held_button_does_not_jump_when_the_pointer_crosses_its_middle() {
+    for (dx, dy) in [(0.0f32, 1.0f32), (1.0, 0.0), (0.0, -1.0), (-1.0, 0.0)] {
+        let mut f = Film::of("cross", ColorScheme::Light, Surface::new(component(buttons)));
+        let b = f.s.rects_of("Button")[0];
+        let c = b.center();
+        f.idle(4);
+        f.down(c);
+        // Far away on one side, then across the middle line to the other side.
+        let far = 120.0;
+        let (ax, ay) = (dy.abs(), dx.abs()); // the axis we sweep along
+        let start = Point::new(c.x + dx * far - ax * 60.0, c.y + dy * far - ay * 60.0);
+        f.moved(start);
+        let mut last = lens_near(&f.idle(40), c.y).expect("button");
+        for i in 1..=120 {
+            let p = Point::new(start.x + ax * i as f32, start.y + ay * i as f32);
+            let r = lens_near(&f.moved(p), c.y).expect("button");
+            for (a, b, what) in [
+                (r.x(), last.x(), "left"),
+                (r.max_x(), last.max_x(), "right"),
+                (r.y(), last.y(), "top"),
+                (r.max_y(), last.max_y(), "bottom"),
+            ] {
+                assert!(
+                    (a - b).abs() < 0.6,
+                    "{what} jumps at step {i} ({dx},{dy}): {last:?} -> {r:?}"
+                );
+            }
+            last = r;
+        }
+        f.up(c);
+    }
 }
