@@ -408,8 +408,7 @@ fn a_button_turns_into_its_sheet_and_back() {
     let done =
         f.s.rects_of("Button")
             .into_iter()
-            .filter(|r| r.width() > 0.0 && r != &b)
-            .last()
+            .rfind(|r| r.width() > 0.0 && r != &b)
             .expect("Done");
     f.down(done.center());
     f.idle(4);
