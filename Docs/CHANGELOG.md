@@ -8,6 +8,9 @@ Le plus récent en premier.
   much as it goes fast (keeping its area); when it stops it overshoots into a squash, then wobbles to rest.
   The selection lifts into a lens bigger than the bar, travels on a spring stretched by its speed, lands
   with a slight overshoot, then sinks back flat. A press on the track sends the knob there on its spring.
+- The stretch and the wobble turn around a pivot that slides toward the side of the motion: the drop
+  trails behind and, once it stops, wobbles mostly on its trailing side; still, the pivot comes back to
+  the center. The wobble is slower.
 - New internal `jelly` module (position, stretch and lift springs), shared by both controls.
 - Test `waves_motion` (renders films with `VEKA_DUMP_DIR`).
 

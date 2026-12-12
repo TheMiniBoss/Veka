@@ -10,6 +10,9 @@
 //!   go back to round at once but overshoots into a squash (taller than wide), then wobbles to rest.
 //! - **Lift**: touched, the drop swells into a lens with a little bounce; released and at rest, it sinks
 //!   back flat.
+//! - **Pivot**: the point the stretch and the wobble turn around. At rest it is the center; moving, it
+//!   slides toward the leading side, so the drop trails behind and, once it stops, wobbles mostly on its
+//!   trailing side. Reversing moves it to the other side; still, it comes back to the center.
 //!
 //! Everything is in points and seconds; the result is a scale on each axis around the drop's center.
 
@@ -55,6 +58,8 @@ pub(crate) struct JellyStyle {
     /// The lift's spring: a slight bounce as the lens swells.
     pub lift_response: f32,
     pub lift_damping: f32,
+    /// The pivot's spring: slow to come back to the center, so the wobble after a stop keeps its side.
+    pub pivot_response: f32,
 }
 
 impl JellyStyle {
@@ -64,10 +69,11 @@ impl JellyStyle {
         damping: 0.78,
         max_stretch: 0.2,
         speed_ref: 520.0,
-        stretch_response: 0.2,
-        stretch_damping: 0.28,
-        lift_response: 0.3,
+        stretch_response: 0.36,
+        stretch_damping: 0.3,
+        lift_response: 0.42,
         lift_damping: 0.55,
+        pivot_response: 0.7,
     };
 
     /// A picker's (or a tab bar's) selection: it jumps from segment to segment, so it stretches more and
@@ -77,10 +83,11 @@ impl JellyStyle {
         damping: 0.72,
         max_stretch: 0.26,
         speed_ref: 700.0,
-        stretch_response: 0.22,
-        stretch_damping: 0.3,
-        lift_response: 0.32,
+        stretch_response: 0.4,
+        stretch_damping: 0.32,
+        lift_response: 0.42,
         lift_damping: 0.58,
+        pivot_response: 0.75,
     };
 }
 
@@ -90,6 +97,8 @@ pub(crate) struct Jelly {
     pos: Spring,
     stretch: Spring,
     lift: Spring,
+    /// -1 (the left or top side) to 1, 0 the center.
+    pivot: Spring,
     /// The speed felt by the stretch, smoothed (a pointer's moves come in steps).
     speed: f32,
     placed: bool,
@@ -105,6 +114,7 @@ impl Jelly {
     pub fn place(&mut self, x: f32) {
         self.pos = Spring { x, v: 0.0 };
         self.stretch = Spring::default();
+        self.pivot = Spring::default();
         self.speed = 0.0;
         self.placed = true;
     }
@@ -127,6 +137,18 @@ impl Jelly {
     pub fn scale(&self) -> (f32, f32) {
         let s = self.stretch.x.clamp(-0.4, 0.5);
         (s.exp(), (-s).exp())
+    }
+
+    /// Where the stretch turns around: -1 the start side, 1 the end side, 0 the center.
+    pub fn pivot(&self) -> f32 {
+        self.pivot.x.clamp(-1.0, 1.0)
+    }
+
+    /// The drop's span along its motion once deformed: `center` and `length` at rest, returns the new
+    /// center and length. The point at the pivot stays where it is.
+    pub fn deform(&self, center: f32, length: f32, scale: f32) -> (f32, f32) {
+        let half = 0.5 * length;
+        (center + self.pivot() * half * (1.0 - scale), length * scale)
     }
 
     /// One step of `dt` seconds. `target`: where the drop goes (points); `dragged`: it sticks to `target`
@@ -155,11 +177,16 @@ impl Jelly {
         self.stretch
             .step(want, style.stretch_response, style.stretch_damping, dt);
         self.lift.step(lift, style.lift_response, style.lift_damping, dt);
+        // The pivot leads on the side the drop goes to; still, it slowly comes back to the center.
+        let lead = (self.speed / style.speed_ref.max(1.0) * 2.0).tanh();
+        let to = if self.speed.abs() > 20.0 { lead } else { 0.0 };
+        self.pivot.step(to, style.pivot_response, 1.0, dt);
         let moving = self.moving(target, lift);
         if !moving {
             self.pos = Spring { x: target, v: 0.0 };
             self.stretch = Spring::default();
             self.lift = Spring { x: lift, v: 0.0 };
+            self.pivot = Spring::default();
             self.speed = 0.0;
         }
         moving
@@ -170,6 +197,7 @@ impl Jelly {
         !(self.pos.settled(target, 0.05)
             && self.stretch.settled(0.0, 0.002)
             && self.lift.settled(lift, 0.002)
+            && self.pivot.settled(0.0, 0.01)
             && self.speed.abs() < 1.0)
     }
 
@@ -240,6 +268,29 @@ mod tests {
         assert!(most > 100.5, "a slight overshoot: {most}");
         assert!(stretched > 1.1, "stretched on the way: {stretched}");
         assert_eq!(j.pos(), 100.0);
+    }
+
+    #[test]
+    fn the_pivot_follows_the_direction_and_comes_back_to_the_center() {
+        let s = JellyStyle::KNOB;
+        let mut j = Jelly::default();
+        for i in 0..=20 {
+            j.step(&s, i as f32 * 12.0, true, 1.0, DT);
+        }
+        assert!(
+            j.pivot() > 0.5,
+            "moving right, the pivot leads on the right: {}",
+            j.pivot()
+        );
+        // Stretched, the drop trails behind: its center is left of the pointer.
+        let (c, len) = j.deform(240.0, 40.0, j.scale().0);
+        assert!(len > 40.0 && c < 240.0 && c + len * 0.5 > 255.0, "{c} {len}");
+        for i in 1..=20 {
+            j.step(&s, 240.0 - i as f32 * 12.0, true, 1.0, DT);
+        }
+        assert!(j.pivot() < -0.3, "back to the left: {}", j.pivot());
+        while j.step(&s, 0.0, true, 1.0, DT) {}
+        assert_eq!(j.pivot(), 0.0);
     }
 
     #[test]

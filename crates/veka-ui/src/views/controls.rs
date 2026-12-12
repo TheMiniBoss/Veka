@@ -480,12 +480,17 @@ impl Primitive for SliderPrim {
             let at = track.x() + track.width() * f;
             let st = cx.state::<SliderState>();
             // At rest (or moved by its value), the drop sits on the value.
-            let (x, grow, scale) = if st.ticking {
-                (st.jelly.pos(), st.jelly.lift(), st.jelly.scale())
+            let (x, grow, scale, pivot) = if st.ticking {
+                (
+                    st.jelly.pos(),
+                    st.jelly.lift(),
+                    st.jelly.scale(),
+                    st.jelly.pivot(),
+                )
             } else {
-                (at, 0.0, (1.0, 1.0))
+                (at, 0.0, (1.0, 1.0), 0.0)
             };
-            super::waves_controls::slider(cx, track, x, grow, scale);
+            super::waves_controls::slider(cx, track, x, grow, scale, pivot);
             return;
         }
         let state = super::button::control_state(env.disabled, dragging, hovered, false);
@@ -1366,15 +1371,17 @@ impl Primitive for PickerPrim {
                 // The menu, a layer, paints itself over everything.
                 return;
             }
-            let (lift, scale) = {
+            let (lift, scale, pivot) = {
                 let st = cx.state::<PickerState>();
                 if st.animating || st.dragging {
-                    (st.jelly.lift(), st.jelly.scale())
+                    (st.jelly.lift(), st.jelly.scale(), st.jelly.pivot())
                 } else {
-                    (0.0, (1.0, 1.0))
+                    (0.0, (1.0, 1.0), 0.0)
                 }
             };
-            super::waves_controls::segmented(cx, bar, w, shown, cur, hovered, pressed, dragging, lift, scale);
+            super::waves_controls::segmented(
+                cx, bar, w, shown, cur, hovered, pressed, dragging, lift, scale, pivot,
+            );
             let ch = cx.children();
             for &c in &ch[..ch.len().saturating_sub(2)] {
                 cx.paint_child(c);

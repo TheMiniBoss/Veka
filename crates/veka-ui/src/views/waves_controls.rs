@@ -203,7 +203,7 @@ pub(crate) fn toggle(cx: &mut PaintCx<'_>, track: Rect, t: f32, stretch: f32) {
 /// A slider in Abstract Waves: `track` the full track, `x` the knob's center, `grow` 0 to 1 while it is
 /// dragged: the knob turns into a magnifying lens of matter and swells; `scale` its stretch along the
 /// track and across it, from its speed (see [`super::jelly`]).
-pub(crate) fn slider(cx: &mut PaintCx<'_>, track: Rect, x: f32, grow: f32, scale: (f32, f32)) {
+pub(crate) fn slider(cx: &mut PaintCx<'_>, track: Rect, x: f32, grow: f32, scale: (f32, f32), pivot: f32) {
     let env = cx.env().clone();
     let tu = tune(&env, ControlKind::Slider);
     let cy = track.center().y;
@@ -216,11 +216,11 @@ pub(crate) fn slider(cx: &mut PaintCx<'_>, track: Rect, x: f32, grow: f32, scale
             .fill(capsule(&tu, filled), filled, spectrum_fill(&env, 1.0));
     }
     let g = grow * tu.grow;
-    let (kw, kh) = (
-        (24.0 + 16.0 * g) * (1.0 + (scale.0 - 1.0) * tu.grow),
-        (18.0 + 12.0 * g) * (1.0 + (scale.1 - 1.0) * tu.grow),
-    );
-    let k = Rect::new(x - kw * 0.5, cy - kh * 0.5, kw, kh);
+    let (sx, sy) = (1.0 + (scale.0 - 1.0) * tu.grow, 1.0 + (scale.1 - 1.0) * tu.grow);
+    let (w0, kh) = (24.0 + 16.0 * g, (18.0 + 12.0 * g) * sy);
+    // The stretch turns around the pivot: the knob trails behind its motion and wobbles on that side.
+    let (cx_, kw) = (x + pivot * 0.5 * w0 * (1.0 - sx), w0 * sx);
+    let k = Rect::new(cx_ - kw * 0.5, cy - kh * 0.5, kw, kh);
     knob(
         cx,
         k,
@@ -278,6 +278,7 @@ pub(crate) fn segmented(
     dragged: bool,
     lift: f32,
     scale: (f32, f32),
+    pivot: f32,
 ) {
     let env = cx.env().clone();
     let tu = tune(&env, ControlKind::SegmentedPicker);
@@ -305,9 +306,13 @@ pub(crate) fn segmented(
     // of its speed, around its center.
     let cell = Rect::new(bar.x() + w * s, bar.y(), w, bar.height()).inset(Insets::all(2.0));
     let c = cell.center();
-    let lw = (cell.width() + 6.0 * g) * (1.0 + (scale.0 - 1.0) * tu.grow);
+    let sx = 1.0 + (scale.0 - 1.0) * tu.grow;
+    let w0 = cell.width() + 6.0 * g;
+    let lw = w0 * sx;
     let lh = (cell.height() + 10.0 * g) * (1.0 + (scale.1 - 1.0) * tu.grow);
-    let lens = Rect::new(c.x - lw * 0.5, c.y - lh * 0.5, lw, lh);
+    // The stretch turns around the pivot (see `jelly`): the lens trails behind and wobbles on that side.
+    let lx = c.x + pivot * 0.5 * w0 * (1.0 - sx);
+    let lens = Rect::new(lx - lw * 0.5, c.y - lh * 0.5, lw, lh);
     // Under a label: the window's background, as the classic look (white text stays readable in dark mode).
     let rest = env.color(&Paint::from(Token::Background));
     knob(cx, lens, rest, matter, &knob_matter(&env).magnification(0.6), &tu);
