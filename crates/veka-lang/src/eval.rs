@@ -2563,7 +2563,10 @@ impl Cx {
             let Some(label) = label else {
                 return Err(err(
                     span,
-                    format!("`{}(champ: valeur)` : chaque valeur a le nom de son champ", class.name),
+                    format!(
+                        "`{}(champ: valeur)` : chaque valeur a le nom de son champ",
+                        class.name
+                    ),
                 ));
             };
             let Some(slot) = fields.iter_mut().find(|(k, _)| **k == *label) else {
@@ -2604,10 +2607,16 @@ impl Cx {
                     }
                     v => Err(err(
                         a.value.span,
-                        format!("`.environment(objet)` : un objet `@Observable` attendu, trouvé {}", v.type_name()),
+                        format!(
+                            "`.environment(objet)` : un objet `@Observable` attendu, trouvé {}",
+                            v.type_name()
+                        ),
                     )),
                 },
-                _ => Err(err(span, "`.environment(objet)` : un objet `@Observable` attendu")),
+                _ => Err(err(
+                    span,
+                    "`.environment(objet)` : un objet `@Observable` attendu",
+                )),
             };
         }
         let key = match args.first() {
@@ -2616,11 +2625,19 @@ impl Cx {
                 v => {
                     return Err(err(
                         a.value.span,
-                        format!("`.{name}(\"nom\", …)` : le nom de la préférence attendu, trouvé {}", v.type_name()),
+                        format!(
+                            "`.{name}(\"nom\", …)` : le nom de la préférence attendu, trouvé {}",
+                            v.type_name()
+                        ),
                     ));
                 }
             },
-            _ => return Err(err(span, format!("`.{name}(\"nom\", …)` : le nom de la préférence manque"))),
+            _ => {
+                return Err(err(
+                    span,
+                    format!("`.{name}(\"nom\", …)` : le nom de la préférence manque"),
+                ));
+            }
         };
         if name == "preference" {
             let value = match args.get(1) {
@@ -2629,7 +2646,12 @@ impl Cx {
             };
             return Ok(child.preference_keyed(key, Rc::new(value)));
         }
-        let c = trailing.ok_or_else(|| err(span, format!("`.{name}(\"nom\") {{ v in … }}` : la fermeture manque")))?;
+        let c = trailing.ok_or_else(|| {
+            err(
+                span,
+                format!("`.{name}(\"nom\") {{ v in … }}` : la fermeture manque"),
+            )
+        })?;
         if name == "onPreferenceChange" {
             let h = self.handler(c);
             return Ok(child.on_preference_change_keyed(key, last_value(), move |v| {
@@ -2643,7 +2665,8 @@ impl Cx {
         let content = move |v: &dyn std::any::Any| {
             let mut cx = cx.clone();
             if let Some(p) = c.params.first() {
-                cx.locals.push((p.clone(), v.downcast_ref::<Val>().cloned().unwrap_or_default()));
+                cx.locals
+                    .push((p.clone(), v.downcast_ref::<Val>().cloned().unwrap_or_default()));
             }
             match cx.lazy_body(&c.body) {
                 Ok(mut out) if out.len() == 1 => out.pop().expect("une vue"),

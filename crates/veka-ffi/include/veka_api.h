@@ -465,6 +465,19 @@ typedef struct VekaApi {
     float (*subview_priority)(struct VekaSubviews *subviews, size_t index);
     float (*subview_value)(struct VekaSubviews *subviews, size_t index, const char *key, float fallback);
     struct VekaElement *(*layout_value)(struct VekaElement *element, const char *key, float value);
+    struct VekaShared *(*shared_new)(void);
+    void (*shared_free)(struct VekaShared *shared);
+    struct VekaElement *(*view)(VekaSetupFn setup, VekaBodyFn body, void *user);
+    void (*shared_read)(const struct VekaShared *shared);
+    void (*shared_read_key)(const struct VekaShared *shared, uint32_t field);
+    void (*shared_changed)(const struct VekaShared *shared);
+    void (*shared_changed_key)(const struct VekaShared *shared, uint32_t field);
+    struct VekaElement *(*environment_pointer)(struct VekaElement *element, const char *name, void *value);
+    void *(*environment_get_pointer)(const char *name);
+    struct VekaElement *(*environment_number)(struct VekaElement *element, const char *name, double value);
+    double (*environment_get_number)(const char *name, double fallback);
+    struct VekaElement *(*preference)(struct VekaElement *element, const char *name, double value);
+    struct VekaElement *(*on_preference_change)(struct VekaElement *element, const char *name, enum VekaPreferenceReduce reduce, double fallback, VekaPreferenceFn changed, void *user);
 } VekaApi;
 
 /* Whether `api` (a const VekaApi *) has the function `f`: false with an older Veka. */

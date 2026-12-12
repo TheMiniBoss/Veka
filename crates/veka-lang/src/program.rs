@@ -394,8 +394,7 @@ impl Program {
                 None => {
                     return error_element(&format!(
                         "`{name}` : aucun `{}` n'est donné au-dessus de cette vue (`.environment({})`)",
-                        e.ty,
-                        e.name
+                        e.ty, e.name
                     ));
                 }
             }

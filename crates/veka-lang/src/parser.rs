@@ -486,7 +486,9 @@ impl Parser {
                 }
                 Tok::Attr(a) => Err(Diagnostic::error(
                     self.span(),
-                    format!("`@{a}` inconnu (`@State`, `@Param`, `@Slot`, `@Event`, `@Timeline`, `@Clock`, `@Environment`)"),
+                    format!(
+                        "`@{a}` inconnu (`@State`, `@Param`, `@Slot`, `@Event`, `@Timeline`, `@Clock`, `@Environment`)"
+                    ),
                 )),
                 _ => self.stmt().map(|s| body.push(s)),
             };
