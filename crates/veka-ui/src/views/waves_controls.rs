@@ -181,6 +181,25 @@ pub(crate) fn button(
     paint_matter(cx, shape, r, &tuned(w, &t));
 }
 
+/// The light where a pressed drop of matter is touched (Liquid Glass): a soft white glow around `touch`
+/// (from the center of `rect`), as strong as `press`.
+pub(crate) fn touch_light(cx: &mut PaintCx<'_>, rect: Rect, touch: (f32, f32), press: f32) {
+    let p = press.clamp(0.0, 1.0);
+    if p <= 0.01 || cx.env().reduce_transparency {
+        return;
+    }
+    let (w, h) = (rect.width().max(1.0), rect.height().max(1.0));
+    let u = (0.5 + touch.0 / w).clamp(0.0, 1.0);
+    let v = (0.5 + touch.1 / h).clamp(0.0, 1.0);
+    let glow = veka_colora::RadialGradient::new(
+        [Color::White.with_alpha(0.55 * p), Color::White.with_alpha(0.0)],
+        0.75 * w.max(h),
+    )
+    .center(veka_colora::UnitPoint { x: u, y: v });
+    let paint = cx.env().resolve(&Paint::from(glow));
+    cx.list().fill(Shape::Capsule, rect, paint);
+}
+
 /// A toggle in Abstract Waves: `t` the knob's place (0 off, 1 on, animated), `stretch` 0 to 1 while it
 /// is pressed: the knob turns into matter and stretches.
 pub(crate) fn toggle(cx: &mut PaintCx<'_>, track: Rect, t: f32, stretch: f32) {
@@ -219,7 +238,7 @@ pub(crate) fn slider(cx: &mut PaintCx<'_>, track: Rect, x: f32, grow: f32, scale
     let (sx, sy) = (1.0 + (scale.0 - 1.0) * tu.grow, 1.0 + (scale.1 - 1.0) * tu.grow);
     let (w0, kh) = (24.0 + 16.0 * g, (18.0 + 12.0 * g) * sy);
     // The stretch turns around the pivot: the knob trails behind its motion and wobbles on that side.
-    let (cx_, kw) = (x + pivot * 0.5 * w0 * (1.0 - sx), w0 * sx);
+    let (cx_, kw) = super::jelly::deform(x, w0, sx, pivot);
     let k = Rect::new(cx_ - kw * 0.5, cy - kh * 0.5, kw, kh);
     knob(
         cx,
@@ -308,10 +327,9 @@ pub(crate) fn segmented(
     let c = cell.center();
     let sx = 1.0 + (scale.0 - 1.0) * tu.grow;
     let w0 = cell.width() + 6.0 * g;
-    let lw = w0 * sx;
     let lh = (cell.height() + 10.0 * g) * (1.0 + (scale.1 - 1.0) * tu.grow);
     // The stretch turns around the pivot (see `jelly`): the lens trails behind and wobbles on that side.
-    let lx = c.x + pivot * 0.5 * w0 * (1.0 - sx);
+    let (lx, lw) = super::jelly::deform(c.x, w0, sx, pivot);
     let lens = Rect::new(lx - lw * 0.5, c.y - lh * 0.5, lw, lh);
     // Under a label: the window's background, as the classic look (white text stays readable in dark mode).
     let rest = env.color(&Paint::from(Token::Background));

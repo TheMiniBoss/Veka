@@ -16,6 +16,13 @@
 //!
 //! Everything is in points and seconds; the result is a scale on each axis around the drop's center.
 
+/// A drop's span along its motion once deformed: `center` and `length` at rest, stretched by `scale`
+/// around `pivot` (-1 the start side, 1 the end side, see [`Jelly::pivot`]). Returns the new center and
+/// length: the point at the pivot stays where it is.
+pub(crate) fn deform(center: f32, length: f32, scale: f32, pivot: f32) -> (f32, f32) {
+    (center + pivot * 0.5 * length * (1.0 - scale), length * scale)
+}
+
 /// A spring toward a target: `x` its place, `v` its speed.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 struct Spring {
@@ -144,13 +151,6 @@ impl Jelly {
         self.pivot.x.clamp(-1.0, 1.0)
     }
 
-    /// The drop's span along its motion once deformed: `center` and `length` at rest, returns the new
-    /// center and length. The point at the pivot stays where it is.
-    pub fn deform(&self, center: f32, length: f32, scale: f32) -> (f32, f32) {
-        let half = 0.5 * length;
-        (center + self.pivot() * half * (1.0 - scale), length * scale)
-    }
-
     /// One step of `dt` seconds. `target`: where the drop goes (points); `dragged`: it sticks to `target`
     /// (the pointer) instead of traveling there; `lift`: 1 while touched or moving, 0 at rest.
     /// Returns whether it still moves.
@@ -204,6 +204,76 @@ impl Jelly {
     /// Whether it travels (not yet at `target`, or still fast).
     pub fn traveling(&self, target: f32) -> bool {
         (self.pos.x - target).abs() > 0.5 || self.speed.abs() > 20.0
+    }
+}
+
+/// A drop of matter that is pressed (a button), modeled on Liquid Glass: pressed, it swells with a little
+/// bounce and lights up where it is touched; held, it lets itself be pulled toward the pointer (a rubber
+/// band: the farther, the less it follows) and stretches toward it, keeping its area; released, it springs
+/// back with a bounce.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(crate) struct PressDrop {
+    press: Spring,
+    ox: Spring,
+    oy: Spring,
+    /// Where it is touched, from its center (points), for the light.
+    touch: (f32, f32),
+}
+
+/// How far a held drop follows the pointer: `d` points away, it moves about a third of it at first,
+/// then less and less (at most about 0.35 · `reach`).
+fn rubber(d: f32, reach: f32) -> f32 {
+    d * 0.35 / (1.0 + d.abs() / reach.max(1.0))
+}
+
+impl PressDrop {
+    /// How pressed (0 to 1, a little more or less during the bounce).
+    pub fn press(&self) -> f32 {
+        self.press.x
+    }
+
+    /// How far it is pulled from its place (points).
+    pub fn offset(&self) -> (f32, f32) {
+        (self.ox.x, self.oy.x)
+    }
+
+    /// Where it is touched, from its center.
+    pub fn touch(&self) -> (f32, f32) {
+        self.touch
+    }
+
+    /// Its scale on each axis for a size `w` × `h`: stretched toward where it is pulled, keeping its area.
+    pub fn scale(&self, w: f32, h: f32) -> (f32, f32) {
+        let sx = 1.0 + 0.9 * self.ox.x.abs() / w.max(1.0);
+        let sy = 1.0 + 0.9 * self.oy.x.abs() / h.max(1.0);
+        let k = (sx * sy).sqrt();
+        (sx / k, sy / k)
+    }
+
+    /// One step of `dt` seconds. `held`: pressed (even if the pointer left); `pull`: the pointer from the
+    /// drop's center while held; `size`: its size, for how far it may follow. Returns whether it moves.
+    pub fn step(&mut self, held: bool, pull: (f32, f32), size: (f32, f32), dt: f32) -> bool {
+        let dt = dt.clamp(0.0, 0.05);
+        if held {
+            self.touch = pull;
+        }
+        let (tx, ty) = if held {
+            (rubber(pull.0, size.0), rubber(pull.1, size.1))
+        } else {
+            (0.0, 0.0)
+        };
+        let p = if held { 1.0 } else { 0.0 };
+        // In quickly with a little bounce, out softer with a visible one.
+        let (r, z) = if held { (0.28, 0.6) } else { (0.45, 0.42) };
+        self.press.step(p, r, z, dt);
+        self.ox.step(tx, 0.4, 0.5, dt);
+        self.oy.step(ty, 0.4, 0.5, dt);
+        let moving =
+            !(self.press.settled(p, 0.002) && self.ox.settled(tx, 0.05) && self.oy.settled(ty, 0.05));
+        if !moving && !held {
+            *self = PressDrop::default();
+        }
+        moving
     }
 }
 
@@ -283,7 +353,7 @@ mod tests {
             j.pivot()
         );
         // Stretched, the drop trails behind: its center is left of the pointer.
-        let (c, len) = j.deform(240.0, 40.0, j.scale().0);
+        let (c, len) = deform(240.0, 40.0, j.scale().0, j.pivot());
         assert!(len > 40.0 && c < 240.0 && c + len * 0.5 > 255.0, "{c} {len}");
         for i in 1..=20 {
             j.step(&s, 240.0 - i as f32 * 12.0, true, 1.0, DT);
@@ -291,6 +361,32 @@ mod tests {
         assert!(j.pivot() < -0.3, "back to the left: {}", j.pivot());
         while j.step(&s, 0.0, true, 1.0, DT) {}
         assert_eq!(j.pivot(), 0.0);
+    }
+
+    #[test]
+    fn a_held_button_follows_the_pointer_less_and_less_then_springs_back() {
+        let mut d = PressDrop::default();
+        for _ in 0..60 {
+            d.step(true, (30.0, 0.0), (80.0, 30.0), DT);
+        }
+        let near = d.offset().0;
+        for _ in 0..60 {
+            d.step(true, (120.0, 0.0), (80.0, 30.0), DT);
+        }
+        let far = d.offset().0;
+        assert!(near > 5.0 && far > near && far < 120.0 * 0.25, "{near} {far}");
+        let (sx, sy) = d.scale(80.0, 30.0);
+        assert!(sx > 1.05 && sy < 1.0 && (sx * sy - 1.0).abs() < 1e-4);
+        assert!(d.press() > 0.98);
+        let mut least = f32::MAX;
+        let mut n = 0;
+        while d.step(false, (0.0, 0.0), (80.0, 30.0), DT) {
+            least = least.min(d.offset().0);
+            n += 1;
+            assert!(n < 400);
+        }
+        assert!(least < -0.5, "it springs back past its place: {least}");
+        assert_eq!(d.offset(), (0.0, 0.0));
     }
 
     #[test]

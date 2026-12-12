@@ -2,7 +2,7 @@
 
 Le plus récent en premier.
 
-## 0.36.0: Liquid motion for the slider and the segmented picker (experiment)
+## 0.36.0: Liquid motion for buttons, sliders, segmented pickers and menus (experiment)
 - Abstract Waves: a slider's knob and a segmented picker's selection now move as a drop of matter, modeled
   frame by frame on Liquid Glass. Dragged, the knob sticks to the pointer and stretches along the track as
   much as it goes fast (keeping its area); when it stops it overshoots into a squash, then wobbles to rest.
@@ -11,6 +11,11 @@ Le plus récent en premier.
 - The stretch and the wobble turn around a pivot that slides toward the side of the motion: the drop
   trails behind and, once it stops, wobbles mostly on its trailing side; still, the pivot comes back to
   the center. The wobble is slower.
+- Buttons: pressed, the capsule swells with a little bounce and lights up where it is touched; held, it
+  lets itself be pulled toward the pointer (less and less, as a rubber band) and stretches toward it, its
+  label moving with it; released, it springs back past its place and settles.
+- Morph of menus and popovers: the two axes no longer grow together. The capsule first widens, then pours
+  down into the menu; closing, the menu first goes back up, then narrows into its button.
 - New internal `jelly` module (position, stretch and lift springs), shared by both controls.
 - Test `waves_motion` (renders films with `VEKA_DUMP_DIR`).
 

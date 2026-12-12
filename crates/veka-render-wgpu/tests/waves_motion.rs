@@ -45,7 +45,10 @@ struct Film {
 
 impl Film {
     fn new(name: &'static str, scheme: ColorScheme) -> Film {
-        let mut s = Surface::new(component(scene));
+        Film::of(name, scheme, Surface::new(component(scene)))
+    }
+
+    fn of(name: &'static str, scheme: ColorScheme, mut s: Surface) -> Film {
         s.set_system_appearance(scheme, None);
         s.set_control_style(ControlStyle::AbstractWaves);
         s.resize(Size::new(W, H), SCALE);
@@ -229,4 +232,125 @@ fn a_chosen_segment_draws_the_selection_as_a_lens_that_travels_and_lands() {
     }
     f.up(Point::new(at(2.0).x - 140.0, y));
     f.idle(70);
+}
+
+fn buttons() -> impl View {
+    ZStack![
+        HStack![spacing: 0;
+            Rectangle().fill(Color::hex(0xff3276)).frame_width(70),
+            Rectangle().fill(Color::hex(0x12b4ff)).frame_width(70),
+            Rectangle().fill(Color::hex(0x00f0d0)).frame_width(70),
+            Rectangle().fill(Color::hex(0xffc400)).frame_width(70),
+            Spacer(),
+        ],
+        HStack![spacing: 28;
+            Button("Share", || {}),
+            Button("Save", || {}).button_style(ButtonStyle::Prominent),
+        ]
+        .padding(24),
+    ]
+}
+
+#[test]
+fn a_held_button_swells_follows_the_pointer_and_springs_back() {
+    let mut f = Film::of("button", ColorScheme::Light, Surface::new(component(buttons)));
+    let b = f.s.rects_of("Button")[0];
+    let c = b.center();
+    let rest = lens_near(&f.idle(6), c.y).expect("a button");
+    f.down(c);
+    let held = lens_near(&f.idle(20), c.y).expect("a button");
+    assert!(
+        held.width() > rest.width() + 4.0,
+        "it swells: {held:?} vs {rest:?}"
+    );
+    // Dragged to the right and down, beyond the button: it follows less and less, stretched.
+    let mut pulled = held;
+    for i in 1..=24 {
+        pulled = lens_near(
+            &f.moved(Point::new(c.x + i as f32 * 5.0, c.y + i as f32 * 1.0)),
+            c.y,
+        )
+        .unwrap_or(pulled);
+    }
+    pulled = lens_near(&f.idle(20), c.y).unwrap_or(pulled);
+    let shift = pulled.center().x - held.center().x;
+    assert!(shift > 6.0 && shift < 40.0, "pulled toward the pointer: {shift}");
+    assert!(
+        pulled.width() / pulled.height() > held.width() / held.height(),
+        "and stretched"
+    );
+    // Back over it, then released: it springs back past its place.
+    for i in 1..=10 {
+        f.moved(Point::new(
+            c.x + 120.0 - i as f32 * 12.0,
+            c.y + 24.0 - i as f32 * 2.4,
+        ));
+    }
+    f.idle(8);
+    f.up(c);
+    let back = lens_near(&f.idle(80), c.y).expect("a button");
+    assert!((back.center().x - rest.center().x).abs() < 0.5);
+    // The prominent one, pressed and pulled to the left.
+    let s = f.s.rects_of("Button")[1].center();
+    f.down(s);
+    f.idle(12);
+    for i in 1..=16 {
+        f.moved(Point::new(s.x - i as f32 * 6.0, s.y - i as f32 * 1.5));
+    }
+    f.idle(16);
+    f.up(Point::new(s.x - 96.0, s.y - 24.0));
+    f.idle(70);
+}
+
+fn menu() -> impl View {
+    let color = State::new("Blue".to_string());
+    ZStack![
+        HStack![spacing: 0;
+            Rectangle().fill(Color::hex(0xff3276)).frame_width(70),
+            Rectangle().fill(Color::hex(0x12b4ff)).frame_width(70),
+            Rectangle().fill(Color::hex(0x00f0d0)).frame_width(70),
+            Rectangle().fill(Color::hex(0xffc400)).frame_width(70),
+            Spacer(),
+        ],
+        VStack![
+            Picker(
+                "Color",
+                color,
+                ["Blue", "Green", "Pink", "Gold"].map(|c| (c.to_string(), c))
+            )
+            .picker_style(PickerStyle::Menu)
+            .frame_width(220),
+            Spacer(),
+        ]
+        .padding(16),
+    ]
+}
+
+#[test]
+fn a_menu_widens_first_then_pours_down() {
+    let mut f = Film::of("menu", ColorScheme::Light, Surface::new(component(menu)));
+    let b = f.s.rects_of("Picker")[0];
+    let at = Point::new(b.max_x() - 30.0, b.center().y);
+    f.idle(6);
+    f.down(at);
+    f.up(at);
+    let mut wide_first = false;
+    for _ in 0..50 {
+        let r = f.step(None);
+        if let Some(m) = r
+            .iter()
+            .max_by(|a, b| (a.width() * a.height()).total_cmp(&(b.width() * b.height())))
+        {
+            // A frame where it is already wider than tall while still short: it widened first.
+            if m.height() < 60.0 && m.width() > 2.0 * m.height() && m.width() > 100.0 {
+                wide_first = true;
+            }
+        }
+    }
+    assert!(wide_first);
+    // Closed by a click outside: it goes back into its button.
+    let out = Point::new(400.0, 160.0);
+    f.down(out);
+    f.up(out);
+    f.idle(60);
 }
