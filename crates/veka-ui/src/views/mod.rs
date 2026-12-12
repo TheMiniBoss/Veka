@@ -13,6 +13,7 @@ mod cursor;
 pub(crate) mod drag;
 mod effects;
 mod gestures;
+mod grid;
 mod host;
 mod image;
 mod indent;
@@ -135,6 +136,7 @@ pub use table::{
     ColumnSize, OnColumnResize, Table, TableColumn, TableColumnSize, TableGridLines, TableSort, TableView,
     table_column_widths,
 };
+pub use grid::{Grid, GridCell, GridCellModifier, GridPrim, GridRow, GridRowPrim, GridRowWith, GridWith, UnsizedAxes};
 pub use text::{TextPrim, TextState};
 pub use text_field::{
     CursorHandler, CursorInfo, EditingHandler, EditorFrame, FieldEnv, FieldValue, NumberFormat, NumberStyle,

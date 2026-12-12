@@ -79,6 +79,11 @@ pub trait Primitive: Any {
         None
     }
 
+    /// What a cell modifier of a `Grid` says (`.grid_cell_columns`…).
+    fn grid_cell(&self) -> Option<crate::views::GridCell> {
+        None
+    }
+
     /// `.z_index`: among its siblings, a view of higher index is drawn above (`None`: 0).
     fn z_index(&self) -> Option<f32> {
         None
