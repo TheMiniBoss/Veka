@@ -236,6 +236,7 @@ fn every_control_shows_large_and_in_every_use_case() {
                 "Medium" => "Settings",
                 "Layout" => "Layout",
                 "Text" => "Text",
+                "Grid" => "Grid",
                 _ => "Inspector",
             };
             assert!(texts.iter().any(|t| t == title), "{scene} {look}: {texts:?}");

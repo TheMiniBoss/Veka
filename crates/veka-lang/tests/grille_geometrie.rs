@@ -103,3 +103,20 @@ fn geometry_reader_en_vk() {
     assert_eq!(t[0], "360.0");
     assert_eq!(t[1], "20.0");
 }
+
+/// The `.vk` example of the site's guide, read from the page itself.
+#[test]
+fn l_exemple_du_guide() {
+    let page = include_str!("../../../site/content/fr/docs/guides/grid-and-geometry.md");
+    let start = page.find("```vk tab\n").expect("a .vk example") + "```vk tab\n".len();
+    let src = &page[start..start + page[start..].find("```").unwrap()];
+    let p = Program::new(src);
+    assert!(p.errors().is_empty(), "{:?}", p.errors());
+    let mut s = Surface::new(p.view("Reglages"));
+    s.resize(Size::new(400.0, 400.0), 1.0);
+    s.frame();
+    assert_eq!(s.texts()[..2], ["Nom".to_string(), "Veka".to_string()]);
+    let t = s.rects_of("Text");
+    assert_eq!(t[0].max_x(), t[2].max_x(), "the labels are trailing aligned");
+    assert_eq!(s.rects_of("Capsule")[0].width(), 368.0 / 2.0);
+}

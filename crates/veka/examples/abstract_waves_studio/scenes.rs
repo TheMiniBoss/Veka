@@ -5,7 +5,7 @@ use veka::prelude::*;
 use veka::ui::views::{Alignment2D, ButtonStyle, PickerStyle};
 
 /// The levels of the use cases.
-pub const SCENES: [&str; 5] = ["Simple", "Medium", "Complex", "Layout", "Text"];
+pub const SCENES: [&str; 6] = ["Simple", "Medium", "Complex", "Layout", "Text", "Grid"];
 
 fn leading(e: Element) -> Element {
     HStack![spacing: 0; e, Spacer()]
@@ -249,6 +249,110 @@ fn text(v: Values, ink: Color) -> Element {
     )
 }
 
+/// Tags side by side that go to the next line when the width runs out (a custom `Layout`).
+struct Flow;
+
+impl Flow {
+    fn rows(s: &mut LayoutSubviews, width: f32) -> Vec<Point> {
+        let (mut x, mut y, mut line) = (0.0f32, 0.0f32, 0.0f32);
+        let mut out = Vec::new();
+        for i in 0..s.len() {
+            let v = s.size_that_fits(i, Proposal::new(None, None));
+            if x > 0.0 && x + v.width > width {
+                (x, y, line) = (0.0, y + line + 6.0, 0.0);
+            }
+            out.push(Point::new(x, y));
+            x += v.width + 6.0;
+            line = line.max(v.height);
+        }
+        out
+    }
+}
+
+impl Layout for Flow {
+    type Cache = ();
+
+    fn size_that_fits(&self, p: Proposal, s: &mut LayoutSubviews, _: &mut ()) -> Size {
+        let mut size = Size::ZERO;
+        for (i, at) in Self::rows(s, p.width.unwrap_or(f32::INFINITY))
+            .into_iter()
+            .enumerate()
+        {
+            let v = s.size_that_fits(i, Proposal::new(None, None));
+            size = Size::new(size.width.max(at.x + v.width), size.height.max(at.y + v.height));
+        }
+        size
+    }
+
+    fn place_subviews(&self, b: Rect, _: Proposal, s: &mut LayoutSubviews, _: &mut ()) {
+        for (i, at) in Self::rows(s, b.width()).into_iter().enumerate() {
+            let p = Point::new(b.x() + at.x, b.y() + at.y);
+            s.place(i, p, Alignment2D::TOP_LEADING, Proposal::new(None, None));
+        }
+    }
+}
+
+/// Grids, text baselines, alignment guides, a geometry reader and layouts chosen at run time.
+fn grid(v: Values, ink: Color) -> Element {
+    let row = |label: &str, value: Element| {
+        GridRow(vec![
+            Text(label.to_string())
+                .foreground(ink.opacity(0.6))
+                .grid_column_alignment(Alignment::Trailing),
+            value,
+        ])
+    };
+    let tag = |t: &str| {
+        Text(t.to_string())
+            .font(Font::Caption)
+            .padding_hv(8, 3)
+            .background_shape(ink.opacity(0.08), Shape::Capsule)
+    };
+    let side = v.on.get();
+    let layout = if side {
+        AnyLayout::hstack(Alignment::Center, Some(8.0))
+    } else {
+        AnyLayout::vstack(Alignment::Leading, Some(4.0))
+    };
+    card(
+        VStack![alignment: Alignment::Leading, spacing: 14;
+            Text("Grid").font(Font::Title),
+            GridWith(Alignment2D::LEADING, 12.0, 8.0, vec![
+                row("Name", TextField("Name", v.name).frame_width(200)),
+                row("Volume", Slider(v.level, 0.0..=1.0).frame_width(200)),
+                Divider().grid_cell_unsized_axes(UnsizedAxes::HORIZONTAL),
+                row("Side by side", Toggle("", v.on)),
+            ]),
+            HStack![alignment: Alignment::FirstTextBaseline, spacing: 8;
+                Text("Small").font(Font::Caption),
+                Text("Large").font(Font::LargeTitle),
+                Text("on one baseline").font(Font::Body),
+            ],
+            VStack![alignment: Alignment::Leading, spacing: 4;
+                Text("Leading edge of the stack"),
+                Text("Hangs a quarter of its width left").horizontal_alignment_guide(Alignment::Leading, |d| d.width * 0.25),
+            ],
+            GeometryReader(move |proxy| {
+                let w = proxy.size().width;
+                HStack![spacing: 8;
+                    Capsule().fill(ink.opacity(0.3)).frame(w * 0.5, 8),
+                    Text(format!("{w:.0} pt wide")).font(Font::Caption),
+                ]
+            })
+            .frame_width(360)
+            .frame_height(20),
+            layout.view(vec![tag("Rust"), tag("SwiftUI"), tag("Layouts")]),
+            Flow.view(["Grid", "GridRow", "Baselines", "Guides", "GeometryReader", "AnyLayout", "Layout"]
+                .into_iter()
+                .map(tag)
+                .collect())
+                ,
+        ]
+        .foreground(ink),
+        ink,
+    )
+}
+
 /// The use case of `level` (one of [`SCENES`]).
 pub fn scene(level: &str, v: Values, ink: Color) -> Element {
     match level {
@@ -256,6 +360,7 @@ pub fn scene(level: &str, v: Values, ink: Color) -> Element {
         "Complex" => complex(v, ink),
         "Layout" => layout(v, ink),
         "Text" => text(v, ink),
+        "Grid" => grid(v, ink),
         _ => simple(v, ink),
     }
 }
