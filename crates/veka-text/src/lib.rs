@@ -242,7 +242,7 @@ impl TextSystem {
     }
 
     /// The font family of a text: its own, then the fallbacks.
-    fn families<'a>(&'a self, family: &'a str) -> FontFamily<'a> {
+    pub(crate) fn families<'a>(&'a self, family: &'a str) -> FontFamily<'a> {
         if self.fallbacks.is_empty() {
             return FontFamily::named(family);
         }
