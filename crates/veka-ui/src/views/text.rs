@@ -81,6 +81,11 @@ pub struct TextState {
 }
 
 impl TextState {
+    /// The first and last baselines of the text as placed, from its top.
+    pub(crate) fn baselines(&self) -> Option<(f32, f32)> {
+        self.placed.as_ref().map(|l| (l.first_baseline, l.last_baseline))
+    }
+
     /// Forgets the layouts (new fonts).
     pub(crate) fn clear(&mut self) {
         self.cache.clear();

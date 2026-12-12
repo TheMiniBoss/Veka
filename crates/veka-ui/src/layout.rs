@@ -21,16 +21,25 @@ pub enum Alignment {
     #[default]
     Center,
     Trailing,
+    /// In a `HStack`, the first lines of text share their baseline (elsewhere: `Leading`).
+    FirstTextBaseline,
+    /// In a `HStack`, the last lines of text share their baseline (elsewhere: `Trailing`).
+    LastTextBaseline,
 }
 
 impl Alignment {
     /// Position d'un objet de longueur `inner` dans `outer`, à partir de `start`.
     pub fn offset(self, start: f32, outer: f32, inner: f32) -> f32 {
         match self {
-            Alignment::Leading => start,
+            Alignment::Leading | Alignment::FirstTextBaseline => start,
             Alignment::Center => start + (outer - inner) * 0.5,
-            Alignment::Trailing => start + outer - inner,
+            Alignment::Trailing | Alignment::LastTextBaseline => start + outer - inner,
         }
+    }
+
+    /// `FirstTextBaseline` or `LastTextBaseline`.
+    pub fn is_baseline(self) -> bool {
+        matches!(self, Alignment::FirstTextBaseline | Alignment::LastTextBaseline)
     }
 }
 
@@ -289,15 +298,37 @@ impl Primitive for Stack {
 }
 
 impl Stack {
+    /// The baseline of each child at its size, from its top (its bottom when it has no text).
+    fn baselines(&self, cx: &mut LayoutCx<'_>, sizes: &[(NodeId, Size)]) -> Vec<f32> {
+        let last = self.alignment == Alignment::LastTextBaseline;
+        sizes
+            .iter()
+            .map(|&(c, s)| crate::tree::text_baseline(cx.tree, cx.text, c, s, last).unwrap_or(s.height))
+            .collect()
+    }
+
+    /// The room needed above and below the shared baseline.
+    fn baseline_extent(&self, cx: &mut LayoutCx<'_>, sizes: &[(NodeId, Size)]) -> (f32, f32) {
+        let b = self.baselines(cx, sizes);
+        sizes.iter().zip(b).fold((0.0f32, 0.0f32), |(a, d), (&(_, s), b)| {
+            (a.max(b), d.max(s.height - b))
+        })
+    }
+
     /// The size of `children` (some of the node's children) one after the other on the stack's axis.
     pub(crate) fn size_of(&self, cx: &mut LayoutCx<'_>, children: &[NodeId], p: Proposal) -> Size {
         let sizes = self.distribute(cx, children, p);
         let main: f32 = sizes.iter().map(|(_, s)| main_of(self.axis, *s)).sum::<f32>()
             + self.spacing * sizes.len().saturating_sub(1) as f32;
-        let cross = sizes
-            .iter()
-            .map(|(_, s)| cross_of(self.axis, *s))
-            .fold(0.0, f32::max);
+        let cross = if self.axis == Axis::Horizontal && self.alignment.is_baseline() {
+            let (above, below) = self.baseline_extent(cx, &sizes);
+            above + below
+        } else {
+            sizes
+                .iter()
+                .map(|(_, s)| cross_of(self.axis, *s))
+                .fold(0.0, f32::max)
+        };
         make_size(self.axis, main, cross)
     }
 
@@ -309,14 +340,19 @@ impl Stack {
         } else {
             rect.y()
         };
-        for (c, s) in sizes {
+        // Baselines: the line shared by the texts, its block centered in the height.
+        let baselines = (self.axis == Axis::Horizontal && self.alignment.is_baseline()).then(|| {
+            let (above, below) = self.baseline_extent(cx, &sizes);
+            let top = rect.y() + (rect.height() - above - below) * 0.5;
+            (top + above, self.baselines(cx, &sizes))
+        });
+        for (k, (c, s)) in sizes.into_iter().enumerate() {
             let r = if self.axis == Axis::Horizontal {
-                Rect::new(
-                    pos,
-                    self.alignment.offset(rect.y(), rect.height(), s.height),
-                    s.width,
-                    s.height,
-                )
+                let y = match &baselines {
+                    Some((line, b)) => line - b[k],
+                    None => self.alignment.offset(rect.y(), rect.height(), s.height),
+                };
+                Rect::new(pos, y, s.width, s.height)
             } else {
                 Rect::new(
                     self.alignment.offset(rect.x(), rect.width(), s.width),
