@@ -43,7 +43,11 @@ fn une_grille_en_vk() {
     // The first column is trailing aligned (set by one of its cells), the second leading.
     assert_eq!(r[0].max_x(), r[2].max_x());
     assert_eq!(r[1].x(), r[3].x());
-    assert_eq!(r[1].x() - r[0].x(), 60.0, "first column is 50 wide plus 10 spacing");
+    assert_eq!(
+        r[1].x() - r[0].x(),
+        60.0,
+        "first column is 50 wide plus 10 spacing"
+    );
     // The bottom aligned row: both cells end on the same line.
     assert_eq!(r[2].max_y(), r[3].max_y());
     // The spanning cell is centered across both columns.
@@ -72,7 +76,10 @@ fn lignes_de_base_et_guides_en_vk() {
     let r = s.rects_of("Rectangle");
     assert_eq!(r.len(), 1);
     let texts = s.rects_of("Text");
-    assert!(r[0].x() - texts[0].x() > 10.0, "the guide moves the rectangle right");
+    assert!(
+        r[0].x() - texts[0].x() > 10.0,
+        "the guide moves the rectangle right"
+    );
 }
 
 #[test]

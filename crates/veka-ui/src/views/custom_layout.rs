@@ -99,6 +99,24 @@ impl LayoutSubviews<'_, '_> {
         self.cx.tree.layout_priority_of(self.ids[i])
     }
 
+    /// Every value it gives for the key of type id `key`, the outermost first (for bindings that name
+    /// their keys at run time, as the C API).
+    pub fn values_of(&self, i: usize, key: TypeId) -> Vec<Rc<dyn Any>> {
+        let mut out = Vec::new();
+        let mut id = self.ids[i];
+        loop {
+            let node = &self.cx.tree.nodes[id];
+            if let Some(v) = node.prim.layout_value(key) {
+                out.push(v);
+            }
+            let modifier = node.prim.name().starts_with(|c: char| c.is_ascii_lowercase());
+            match (modifier, node.children.as_slice()) {
+                (true, [only]) => id = *only,
+                _ => return out,
+            }
+        }
+    }
+
     /// The value it gives for `K` (`.layout_value::<K>(…)`), or `K`'s default.
     pub fn value<K: LayoutValueKey>(&self, i: usize) -> K::Value {
         let mut id = self.ids[i];

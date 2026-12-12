@@ -4034,3 +4034,160 @@ fn texte_riche_en_c() {
     let lines = s.rects_of("Text")[2].height() / s.rects_of("Text")[3].height();
     assert!(lines < 2.5, "two lines at most: {lines}");
 }
+
+unsafe extern "C" fn guide_moitie(d: VekaViewDimensions, _user: *mut c_void) -> f32 {
+    -d.width
+}
+
+unsafe extern "C" fn lire_geometrie(proxy: *const VekaGeometryProxy, _user: *mut c_void) -> *mut VekaElement {
+    let size = unsafe { veka_geometry_size(proxy) };
+    let zone = unsafe { veka_geometry_frame(proxy, c"zone".as_ptr()) };
+    let local = unsafe { veka_geometry_frame(proxy, c"".as_ptr()) };
+    let texte = std::ffi::CString::new(format!("{} {} {}", size.width, zone.y, local.x)).unwrap();
+    unsafe { veka_text(texte.as_ptr()) }
+}
+
+/// Puts the subviews one after the other on a diagonal, each `step` (the layout value "step") lower.
+unsafe extern "C" fn diagonale_taille(
+    _proposal: VekaProposal,
+    subviews: *mut VekaSubviews,
+    _user: *mut c_void,
+) -> VekaSize {
+    let mut size = VekaSize::default();
+    for i in 0..unsafe { veka_subviews_count(subviews) } {
+        let s = unsafe {
+            veka_subview_size_that_fits(
+                subviews,
+                i,
+                VekaProposal {
+                    width: -1.0,
+                    height: -1.0,
+                },
+            )
+        };
+        size.width += s.width;
+        size.height += s.height + unsafe { veka_subview_value(subviews, i, c"step".as_ptr(), 0.0) };
+    }
+    size
+}
+
+unsafe extern "C" fn diagonale_place(
+    bounds: VekaRect,
+    _proposal: VekaProposal,
+    subviews: *mut VekaSubviews,
+    _user: *mut c_void,
+) {
+    let (mut x, mut y) = (bounds.x, bounds.y);
+    for i in 0..unsafe { veka_subviews_count(subviews) } {
+        let p = VekaProposal {
+            width: -1.0,
+            height: -1.0,
+        };
+        let d = unsafe { veka_subview_dimensions(subviews, i, p) };
+        y += unsafe { veka_subview_value(subviews, i, c"step".as_ptr(), 0.0) };
+        unsafe { veka_subview_place(subviews, i, x, y, VekaAlignment2d::TopLeading, p) };
+        x += d.width;
+        y += d.height;
+    }
+}
+
+#[test]
+fn grille_et_geometrie_en_c() {
+    let e = unsafe {
+        let carre = |w: f32, h: f32| veka_frame(veka_rectangle(), w, h);
+        let l1 = [carre(50.0, 10.0), carre(20.0, 10.0)];
+        let l2 = [
+            veka_grid_column_alignment(carre(30.0, 10.0), VekaAlignment::Trailing),
+            carre(20.0, 30.0),
+        ];
+        let l3 = [veka_grid_cell_unsized_axes(
+            veka_grid_cell_anchor(
+                veka_grid_cell_columns(carre(10.0, 10.0), 2),
+                VekaAlignment2d::Center,
+            ),
+            true,
+            false,
+        )];
+        let lignes = [
+            veka_grid_row(l1.as_ptr(), l1.len()),
+            veka_grid_row_aligned(VekaVerticalAlignment::Bottom, l2.as_ptr(), l2.len()),
+            veka_grid_row(l3.as_ptr(), l3.len()),
+        ];
+        let grille = veka_grid(VekaAlignment2d::Leading, 10.0, 4.0, lignes.as_ptr(), lignes.len());
+
+        let textes = [
+            veka_font(veka_text(c"Petit".as_ptr()), VekaFont::Caption),
+            veka_font(veka_text(c"Grand".as_ptr()), VekaFont::LargeTitle),
+        ];
+        let base = veka_hstack_vertical(
+            -1.0,
+            VekaVerticalAlignment::FirstTextBaseline,
+            textes.as_ptr(),
+            textes.len(),
+        );
+        let guide = veka_horizontal_alignment_guide(
+            carre(20.0, 10.0),
+            VekaAlignment::Leading,
+            Some(guide_moitie),
+            std::ptr::null_mut(),
+        );
+        let lecteur = veka_frame(
+            veka_geometry_reader(Some(lire_geometrie), std::ptr::null_mut()),
+            -1.0,
+            40.0,
+        );
+        let diag = [
+            carre(10.0, 10.0),
+            veka_layout_value(carre(10.0, 10.0), c"step".as_ptr(), 5.0),
+        ];
+        let diagonale = veka_custom_layout(
+            Some(diagonale_taille),
+            Some(diagonale_place),
+            std::ptr::null_mut(),
+            diag.as_ptr(),
+            diag.len(),
+        );
+        let pile = [veka_rectangle(), veka_rectangle()];
+        let any = veka_frame(
+            veka_any_layout(
+                VekaLayoutKind::HStack,
+                VekaAlignment::Center,
+                0.0,
+                pile.as_ptr(),
+                pile.len(),
+            ),
+            100.0,
+            10.0,
+        );
+        let tout = [grille, base, guide, lecteur, diagonale, any];
+        let v = veka_vstack_aligned(0.0, VekaAlignment::Leading, tout.as_ptr(), tout.len());
+        take(veka_coordinate_space(veka_padding(v, 20.0), c"zone".as_ptr())).unwrap()
+    };
+    let mut s = Surface::new(e);
+    s.resize(Size::new(400.0, 600.0), 1.0);
+    s.frame();
+    let r = s.rects_of("Rectangle");
+    // The grid.
+    assert_eq!(r[0].max_x(), r[2].max_x());
+    assert_eq!(r[1].x() - r[0].x(), 60.0);
+    assert_eq!(r[2].max_y(), r[3].max_y());
+    assert_eq!(r[4].center().x, (r[0].x() + r[1].max_x()) / 2.0);
+    // The guide: the leading line of the stack falls 20 points before the rectangle.
+    assert_eq!(r[5].x(), r[0].x() + 20.0);
+    // The geometry reader.
+    let t = s.texts();
+    let lu = t
+        .iter()
+        .find(|t| t.contains(' ') && !t.contains("Petit"))
+        .unwrap();
+    let parts: Vec<f32> = lu.split(' ').map(|p| p.parse().unwrap()).collect();
+    assert!(parts[0] > 300.0, "{lu}");
+    assert!(parts[1] > 20.0, "{lu}");
+    assert_eq!(parts[2], 0.0);
+    // The custom layout: the second square starts 5 lower than the end of the first.
+    assert_eq!(r[7].x(), r[6].max_x());
+    assert_eq!(r[7].y(), r[6].max_y() + 5.0);
+    // AnyLayout: side by side.
+    assert_eq!(r[8].y(), r[9].y());
+    assert_eq!(r[9].x(), r[8].max_x());
+}

@@ -1201,7 +1201,9 @@ impl Cx {
                     Ok(self.canvas(c))
                 }
                 ExprKind::Ident(n)
-                    if n == "GeometryReader" && handlers.is_empty() && self.shared.module.view(n).is_none() =>
+                    if n == "GeometryReader"
+                        && handlers.is_empty()
+                        && self.shared.module.view(n).is_none() =>
                 {
                     let c = trailing
                         .as_ref()
