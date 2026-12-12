@@ -184,14 +184,16 @@ impl GridPrim {
 
     fn span_width(&self, columns: &[f32], from: usize, span: usize) -> f32 {
         let end = (from + span).min(columns.len());
-        columns[from.min(end)..end].iter().sum::<f32>() + self.horizontal_spacing * span.saturating_sub(1) as f32
+        columns[from.min(end)..end].iter().sum::<f32>()
+            + self.horizontal_spacing * span.saturating_sub(1) as f32
     }
 
     fn plan(&self, cx: &mut LayoutCx<'_>, p: Proposal) -> Plan {
         let (grid, count) = self.rows(cx);
         let mut columns = vec![0.0f32; count];
         let mut flexible = vec![false; count];
-        let ideal = |cx: &mut LayoutCx<'_>, id| tree::measure(cx.tree, cx.text, id, Proposal::new(None, None));
+        let ideal =
+            |cx: &mut LayoutCx<'_>, id| tree::measure(cx.tree, cx.text, id, Proposal::new(None, None));
         // The widest cell of each column (single cells first, then those that span several).
         for pass in [false, true] {
             for row in grid.iter().filter(|r| !r.whole) {
@@ -202,7 +204,12 @@ impl GridPrim {
                     let w = ideal(cx, cell.id).width;
                     if cell.span == 1 {
                         columns[cell.column] = columns[cell.column].max(w);
-                        let wide = tree::measure(cx.tree, cx.text, cell.id, Proposal::new(Some(f32::INFINITY), None));
+                        let wide = tree::measure(
+                            cx.tree,
+                            cx.text,
+                            cell.id,
+                            Proposal::new(Some(f32::INFINITY), None),
+                        );
                         flexible[cell.column] |= wide.width > w + 0.5;
                     } else {
                         let have = self.span_width(&columns, cell.column, cell.span);
@@ -251,7 +258,8 @@ impl GridPrim {
     fn size(&self, plan: &Plan) -> Size {
         let n = plan.columns.len();
         let w = self.span_width(&plan.columns, 0, n);
-        let h = plan.rows.iter().sum::<f32>() + self.vertical_spacing * plan.rows.len().saturating_sub(1) as f32;
+        let h =
+            plan.rows.iter().sum::<f32>() + self.vertical_spacing * plan.rows.len().saturating_sub(1) as f32;
         Size::new(w, h)
     }
 }
@@ -358,7 +366,12 @@ pub fn Grid(rows: Vec<Element>) -> Element {
 
 /// A [`Grid`] with its cells' alignment and its spacings between columns and between rows.
 #[allow(non_snake_case)]
-pub fn GridWith(alignment: Alignment2D, horizontal_spacing: f32, vertical_spacing: f32, rows: Vec<Element>) -> Element {
+pub fn GridWith(
+    alignment: Alignment2D,
+    horizontal_spacing: f32,
+    vertical_spacing: f32,
+    rows: Vec<Element>,
+) -> Element {
     Element::new(
         GridPrim {
             alignment,

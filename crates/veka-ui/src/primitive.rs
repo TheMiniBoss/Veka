@@ -79,6 +79,15 @@ pub trait Primitive: Any {
         None
     }
 
+    /// The `.alignment_guide` this primitive gives for `alignment` along `axis`.
+    fn alignment_guide(
+        &self,
+        _axis: crate::layout::Axis,
+        _alignment: crate::layout::Alignment,
+    ) -> Option<crate::views::GuideFn> {
+        None
+    }
+
     /// What a cell modifier of a `Grid` says (`.grid_cell_columns`…).
     fn grid_cell(&self) -> Option<crate::views::GridCell> {
         None

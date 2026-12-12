@@ -27,7 +27,10 @@ fn les_colonnes_prennent_la_plus_grande_cellule() {
     let r = rects(&s);
     let grid = s.rects_of("Grid")[0];
     // Columns of 80 and 50, rows of 10 and 30, spaced by 8.
-    assert_eq!((grid.width(), grid.height()), (80.0 + 8.0 + 50.0, 10.0 + 8.0 + 30.0));
+    assert_eq!(
+        (grid.width(), grid.height()),
+        (80.0 + 8.0 + 50.0, 10.0 + 8.0 + 30.0)
+    );
     // Centered in their cell by default.
     assert_eq!(r[0].x() - grid.x(), 25.0);
     assert_eq!(r[1].x() - grid.x(), 88.0);
@@ -71,8 +74,16 @@ fn alignement_de_colonne_et_ancre_de_cellule() {
     let grid = s.rects_of("Grid")[0];
     let r = rects(&s);
     assert_eq!(r[2].max_x(), grid.x() + 80.0, "column aligned trailing");
-    assert_eq!((r[3].x(), r[3].y()), (grid.x() + 88.0, r[2].y()), "anchored top leading");
-    assert_eq!(r[4].max_x(), grid.x() + 80.0, "the column alignment holds for the next rows");
+    assert_eq!(
+        (r[3].x(), r[3].y()),
+        (grid.x() + 88.0, r[2].y()),
+        "anchored top leading"
+    );
+    assert_eq!(
+        r[4].max_x(),
+        grid.x() + 80.0,
+        "the column alignment holds for the next rows"
+    );
     assert_eq!(r[4].max_y(), r[5].max_y(), "a row aligned at the bottom");
 }
 
@@ -94,7 +105,11 @@ fn une_cellule_flexible_prend_le_reste() {
 
 #[test]
 fn hors_d_une_grille_une_ligne_est_une_pile() {
-    let s = surface(VStack![GridRow(vec![block(30.0, 10.0), block(30.0, 10.0)]), Spacer()], 200.0, 100.0);
+    let s = surface(
+        VStack![GridRow(vec![block(30.0, 10.0), block(30.0, 10.0)]), Spacer()],
+        200.0,
+        100.0,
+    );
     let r = rects(&s);
     assert_eq!(r[1].x() - r[0].x(), 38.0);
 }
