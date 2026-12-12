@@ -2,6 +2,33 @@
 
 Le plus récent en premier.
 
+## 0.37.0: Rich text, line limits and real italics
+- `Text("a") + Text("b").bold()` joins texts into one, each piece keeping its font, weight, color, italic or
+  lines, as in SwiftUI. A view other than a text is put side by side instead.
+- `AttributedString` (attributes per range, `TextAttributes`) and `AttributedString::markdown(…)`:
+  `**bold**`, `*italic*`, `~~struck~~`, `` `code` `` and `[link](url)`. `Text(…)` takes a string, an
+  `AttributedString` or a view (`Text(SystemImage("star.fill"))`, a symbol inside the text).
+- `.vk`: a string written as it is in `Text("…")` reads as Markdown; a variable, an interpolation or
+  `Text(verbatim:)` stays as it is.
+- Text modifiers: `.bold()`, `.italic()`, `.monospaced()`, `.underline(pattern:color:)`,
+  `.strikethrough(pattern:color:)` (solid, dot, dash, dashDot, dashDotDot), `.tracking`, `.kerning`,
+  `.baselineOffset`. They apply to every text of the subtree.
+- Paragraph modifiers: `.lineLimit(n)`, `.lineLimit(a...b)`, `.lineLimit(n, reservesSpace:)`,
+  `.truncationMode(.head | .middle | .tail)` with "…", `.minimumScaleFactor(x)` (the text shrinks before it
+  is cut), `.multilineTextAlignment` and `.lineSpacing`.
+- Links take the accent color, show the pointing hand and call `.on_open_url` (Rust and C).
+- The 12 italics of LT Flode Neue are embedded next to the upright weights: `.italic()` uses the real
+  italic. A font of the app without an italic gets slanted glyphs.
+- `veka-text`: `TextStyle` gains italic, monospaced, tracking, baseline offset, underline and
+  strikethrough; `TextSystem::layout_rich` (attributes per range, inline boxes), `layout_fit` (line limit,
+  truncation, minimum scale) and `set_monospace_family`; `TextLayout` gives decorations, links and
+  inline boxes.
+- C: `veka_text_markdown`, `veka_text_view`, `veka_text_concat`, `veka_bold`, `veka_italic`,
+  `veka_monospaced`, `veka_underline`, `veka_strikethrough`, `veka_tracking`, `veka_baseline_offset`,
+  `veka_line_limit`, `veka_truncation_mode`, `veka_multiline_text_alignment`, `veka_line_spacing`,
+  `veka_minimum_scale_factor` and `veka_on_open_url`. `veka_text` still shows its text as it is.
+- Studio: a "Text" scene. Site: the guide "Mettre en forme du texte".
+
 ## 0.36.0: Veka Symbols, the library of symbols
 - **Veka Symbols** (`VekaSymbols`), an app written with Veka, as Apple's SF Symbols app: the categories on
   the left, a search by name or keyword and the grid of the 5 561 symbols in the middle, and the inspector on

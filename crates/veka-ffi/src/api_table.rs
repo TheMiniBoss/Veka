@@ -5,7 +5,7 @@
 #[repr(C)]
 pub struct VekaApiTable {
     pub size: usize,
-    pub functions: [*const (); 406usize],
+    pub functions: [*const (); 422usize],
 }
 unsafe impl Sync for VekaApiTable {}
 #[doc = r" The table given to plugins."]
@@ -418,5 +418,21 @@ pub static VEKA_API: VekaApiTable = VekaApiTable {
         crate::elements::veka_font_weight_value as *const (),
         crate::elements::veka_image_scale as *const (),
         crate::elements::veka_symbol_variable_value_mode as *const (),
+        crate::text::veka_text_markdown as *const (),
+        crate::text::veka_text_view as *const (),
+        crate::text::veka_text_concat as *const (),
+        crate::text::veka_bold as *const (),
+        crate::text::veka_italic as *const (),
+        crate::text::veka_monospaced as *const (),
+        crate::text::veka_underline as *const (),
+        crate::text::veka_strikethrough as *const (),
+        crate::text::veka_tracking as *const (),
+        crate::text::veka_baseline_offset as *const (),
+        crate::text::veka_line_limit as *const (),
+        crate::text::veka_truncation_mode as *const (),
+        crate::text::veka_multiline_text_alignment as *const (),
+        crate::text::veka_line_spacing as *const (),
+        crate::text::veka_minimum_scale_factor as *const (),
+        crate::text::veka_on_open_url as *const (),
     ],
 };

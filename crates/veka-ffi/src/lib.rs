@@ -44,6 +44,7 @@ mod plugins;
 mod scroll;
 mod state;
 mod structure;
+mod text;
 mod value;
 mod vk;
 
@@ -69,6 +70,7 @@ pub use panneaux::*;
 pub use plugins::*;
 pub use scroll::*;
 pub use state::*;
+pub use text::*;
 pub use value::*;
 pub use vk::*;
 

@@ -5,7 +5,7 @@ use veka::prelude::*;
 use veka::ui::views::{Alignment2D, ButtonStyle, PickerStyle};
 
 /// The levels of the use cases.
-pub const SCENES: [&str; 4] = ["Simple", "Medium", "Complex", "Layout"];
+pub const SCENES: [&str; 5] = ["Simple", "Medium", "Complex", "Layout", "Text"];
 
 fn leading(e: Element) -> Element {
     HStack![spacing: 0; e, Spacer()]
@@ -197,12 +197,65 @@ fn layout(v: Values, ink: Color) -> Element {
     )
 }
 
+/// Rich text: joined texts, Markdown with a link, symbols in a text, lines, truncation and fitting.
+fn text(v: Values, ink: Color) -> Element {
+    let long = "A sentence far too long to hold on the single line it is given";
+    let last = v.last;
+    let opened = v.last.get();
+    card(
+        VStack![alignment: Alignment::Leading, spacing: 12;
+            Text("Text").font(Font::Title),
+            Text("Veka draws ")
+                + Text("bold").bold()
+                + Text(", ")
+                + Text("italic").italic()
+                + Text(", ")
+                + Text("struck").strikethrough()
+                + Text(" and ")
+                + Text("colored").foreground(Color::hex(0x5856D6))
+                + Text(" words."),
+            Text(AttributedString::markdown(
+                "Markdown: **bold**, *italic*, `code` and [a link](https://veka.dev).",
+            ))
+            .on_open_url(move |url| last.set(format!("Opened {url}"))),
+            Text("Rated ") + Text(SystemImage("star.fill")) + Text(SystemImage("star.fill")) + Text(" by readers"),
+            HStack![spacing: 16;
+                Text("Dashed").underline_styled(LinePattern::Dash, Some(Color::hex(0xff3b30))),
+                Text("Dotted").underline_styled(LinePattern::Dot, None),
+                Text("TRACKING").font(Font::Caption).tracking(4.0),
+                Text("raised").baseline_offset(6.0).font(Font::Caption),
+            ],
+            VStack![alignment: Alignment::Leading, spacing: 4;
+                Text(long).line_limit(1).truncation_mode(Truncation::Head),
+                Text(long).line_limit(1).truncation_mode(Truncation::Middle),
+                Text(long).line_limit(1),
+            ]
+            .frame_width(280),
+            HStack![spacing: 16;
+                Text("Centered\nlines of other lengths\nwith 12 pt between")
+                    .multiline_text_alignment(TextAlignment::Center)
+                    .line_spacing(12.0),
+                Text("This long line shrinks to fit its box")
+                    .line_limit(1)
+                    .minimum_scale_factor(0.5)
+                    .frame_width(200),
+            ],
+            Text(if opened.starts_with("Opened") { opened } else { "Click the link above".to_string() })
+                .font(Font::Caption)
+                .italic(),
+        ]
+        .foreground(ink),
+        ink,
+    )
+}
+
 /// The use case of `level` (one of [`SCENES`]).
 pub fn scene(level: &str, v: Values, ink: Color) -> Element {
     match level {
         "Medium" => medium(v, ink),
         "Complex" => complex(v, ink),
         "Layout" => layout(v, ink),
+        "Text" => text(v, ink),
         _ => simple(v, ink),
     }
 }

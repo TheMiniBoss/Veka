@@ -426,6 +426,22 @@ typedef struct VekaApi {
     struct VekaElement *(*font_weight_value)(struct VekaElement *element, float weight);
     struct VekaElement *(*image_scale)(struct VekaElement *element, enum VekaImageScale scale);
     struct VekaElement *(*symbol_variable_value_mode)(struct VekaElement *element, enum VekaSymbolVariableValueMode mode);
+    struct VekaElement *(*text_markdown)(const char *markdown);
+    struct VekaElement *(*text_view)(struct VekaElement *view);
+    struct VekaElement *(*text_concat)(struct VekaElement *a, struct VekaElement *b);
+    struct VekaElement *(*bold)(struct VekaElement *element);
+    struct VekaElement *(*italic)(struct VekaElement *element);
+    struct VekaElement *(*monospaced)(struct VekaElement *element);
+    struct VekaElement *(*underline)(struct VekaElement *element, enum VekaLinePattern pattern, const struct VekaColor *color);
+    struct VekaElement *(*strikethrough)(struct VekaElement *element, enum VekaLinePattern pattern, const struct VekaColor *color);
+    struct VekaElement *(*tracking)(struct VekaElement *element, float points);
+    struct VekaElement *(*baseline_offset)(struct VekaElement *element, float points);
+    struct VekaElement *(*line_limit)(struct VekaElement *element, uint32_t max_lines, uint32_t min_lines);
+    struct VekaElement *(*truncation_mode)(struct VekaElement *element, enum VekaTruncation mode);
+    struct VekaElement *(*multiline_text_alignment)(struct VekaElement *element, enum VekaTextAlignment alignment);
+    struct VekaElement *(*line_spacing)(struct VekaElement *element, float points);
+    struct VekaElement *(*minimum_scale_factor)(struct VekaElement *element, float scale);
+    struct VekaElement *(*on_open_url)(struct VekaElement *element, VekaOpenUrlFn open, void *user);
 } VekaApi;
 
 /* Whether `api` (a const VekaApi *) has the function `f`: false with an older Veka. */

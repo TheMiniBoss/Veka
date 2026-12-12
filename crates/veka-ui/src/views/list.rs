@@ -132,7 +132,7 @@ pub fn Section(title: impl Into<String>, rows: Vec<ForEach>) -> Section {
 impl Section {
     /// Un texte sous la section.
     pub fn footer(mut self, text: impl Into<String>) -> Section {
-        self.footer = Some(crate::views::Text(text));
+        self.footer = Some(crate::views::Text(Into::<String>::into(text)));
         self
     }
 }

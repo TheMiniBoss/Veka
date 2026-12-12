@@ -3961,3 +3961,76 @@ mod overflow_en_c {
         assert!(s.rects_of("Text")[i].width() > 0.0, "the short variant");
     }
 }
+
+unsafe extern "C" fn lien_ouvert(_cx: *mut VekaContext, url: *const std::ffi::c_char, user: *mut c_void) {
+    let out = unsafe { &mut *(user as *mut String) };
+    *out = unsafe { CStr::from_ptr(url) }.to_string_lossy().into_owned();
+}
+
+#[test]
+fn texte_riche_en_c() {
+    let mut ouvert = String::new();
+    let user = &mut ouvert as *mut String as *mut c_void;
+    let e = unsafe {
+        let gras = veka_bold(veka_text(c"Veka".as_ptr()));
+        let symbole = veka_text_view(veka_frame(veka_circle(), 10.0, 10.0));
+        let joint = veka_text_concat(veka_text_concat(veka_text(c"Bonjour ".as_ptr()), gras), symbole);
+        let rouge = veka_rgb(1.0, 0.0, 0.0);
+        let lien = veka_on_open_url(
+            veka_text_markdown(c"Voir [le site](https://veka.dev)".as_ptr()),
+            Some(lien_ouvert),
+            user,
+        );
+        let long =
+            veka_text(c"Un texte bien trop long pour tenir sur une seule ligne de cette largeur".as_ptr());
+        let long = veka_minimum_scale_factor(
+            veka_line_spacing(
+                veka_multiline_text_alignment(
+                    veka_truncation_mode(veka_line_limit(long, 2, 0), VekaTruncation::Middle),
+                    VekaTextAlignment::Center,
+                ),
+                2.0,
+            ),
+            1.0,
+        );
+        let deco = veka_baseline_offset(
+            veka_tracking(
+                veka_strikethrough(
+                    veka_underline(
+                        veka_monospaced(veka_italic(veka_text(c"2 * 3".as_ptr()))),
+                        VekaLinePattern::Dash,
+                        &rouge,
+                    ),
+                    VekaLinePattern::Solid,
+                    std::ptr::null(),
+                ),
+                1.0,
+            ),
+            2.0,
+        );
+        let lignes = [joint, lien, long, deco];
+        take(veka_vstack(8.0, lignes.as_ptr(), lignes.len())).unwrap()
+    };
+    let mut s = Surface::new(e);
+    s.resize(Size::new(200.0, 400.0), 1.0);
+    s.frame();
+    assert_eq!(
+        s.texts()[..2],
+        ["Bonjour Veka\u{FFFC}".to_string(), "Voir le site".to_string()]
+    );
+    assert_eq!(s.texts()[3], "2 * 3", "veka_text stays as it is");
+    let r = s.rects_of("Text")[1];
+    let p = veka_ui::Point::new(r.max_x() - 5.0, r.center().y);
+    s.handle(InputEvent::PointerDown {
+        position: p,
+        button: PointerButton::Primary,
+    });
+    s.handle(InputEvent::PointerUp {
+        position: p,
+        button: PointerButton::Primary,
+    });
+    s.frame();
+    assert_eq!(ouvert, "https://veka.dev");
+    let lines = s.rects_of("Text")[2].height() / s.rects_of("Text")[3].height();
+    assert!(lines < 2.5, "two lines at most: {lines}");
+}

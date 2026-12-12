@@ -12,13 +12,13 @@
 use std::sync::Arc;
 
 mod edit;
+mod rich;
 pub use edit::{EditBuffer, EditOp, EditView};
+pub use rich::{LinePattern, OBJECT, Paragraph, SpanStyle, TextAlignment, TextFit, TextLine, Truncation};
 
 use parley::fontique::{Blob, Collection, CollectionOptions, SourceCache};
-use parley::{
-    FontContext, FontFamily, FontFamilyName, FontWeight, LayoutContext, PositionedLayoutItem, StyleProperty,
-};
-use veka_foundation::{Color, Point, Size};
+use parley::{FontContext, FontFamily, FontFamilyName, FontWeight, LayoutContext, StyleProperty};
+use veka_foundation::{Color, Point, Rect, Size};
 use veka_graphics::{DrawList, FontRef, Glyph};
 
 /// Nom de la famille embarquée par défaut.
@@ -56,6 +56,16 @@ pub struct TextStyle {
     pub size: f32,
     pub weight: Weight,
     pub color: Color,
+    /// The italic of the family, or slanted glyphs when it has none.
+    pub italic: bool,
+    /// The family set by [`TextSystem::set_monospace_family`] (the default family while there is none).
+    pub monospaced: bool,
+    /// Extra space after each character, in points (`tracking`, `kerning`).
+    pub tracking: f32,
+    /// Raises the glyphs (lowers them when negative), in points.
+    pub baseline_offset: f32,
+    pub underline: Option<TextLine>,
+    pub strikethrough: Option<TextLine>,
 }
 
 impl Default for TextStyle {
@@ -65,6 +75,12 @@ impl Default for TextStyle {
             size: 17.0,
             weight: Weight::Regular,
             color: Color::Black,
+            italic: false,
+            monospaced: false,
+            tracking: 0.0,
+            baseline_offset: 0.0,
+            underline: None,
+            strikethrough: None,
         }
     }
 }
@@ -76,6 +92,10 @@ pub struct TextRun {
     pub size: f32,
     pub color: Color,
     pub glyphs: Vec<Glyph>,
+    /// Slant of glyphs drawn italic with a family that has no italic, in degrees (0: none).
+    pub skew: f32,
+    /// The baseline of the run, from the top of the text (the slant turns around it).
+    pub baseline: f32,
 }
 
 /// Un texte mis en page.
@@ -85,8 +105,18 @@ pub struct TextLayout {
     pub size: Size,
     /// Ligne de base de la première ligne, depuis le haut.
     pub first_baseline: f32,
+    /// The baseline of the last line, from the top.
+    pub last_baseline: f32,
     pub line_count: usize,
     pub runs: Vec<TextRun>,
+    /// Underlines and strikethroughs: the rectangles to fill, from the top-left of the text.
+    pub decorations: Vec<(Rect, Color)>,
+    /// The links: their rectangles (one per piece of line) and their number in the text's links.
+    pub links: Vec<(Rect, u32)>,
+    /// The inline views (`Text` + a symbol): their rectangles, in the order of the text.
+    pub inline_boxes: Vec<Rect>,
+    /// The text was shortened with "…" to fit (`line_limit`).
+    pub truncated: bool,
 }
 
 impl TextLayout {
@@ -94,8 +124,38 @@ impl TextLayout {
     pub fn draw(&self, list: &mut DrawList, origin: Point) {
         for run in &self.runs {
             let font = list.font(run.font.clone());
-            list.glyphs(font, run.size, origin, run.glyphs.iter().copied(), run.color);
+            if run.skew != 0.0 {
+                // Slanted around the baseline: x' = x + k (baseline - y).
+                let k = run.skew.to_radians().tan();
+                let by = origin.y + run.baseline;
+                list.push(veka_graphics::DrawCommand::PushTransform(
+                    veka_foundation::Transform2D {
+                        a: 1.0,
+                        b: 0.0,
+                        c: -k,
+                        d: 1.0,
+                        tx: k * by,
+                        ty: 0.0,
+                    },
+                ));
+                list.glyphs(font, run.size, origin, run.glyphs.iter().copied(), run.color);
+                list.push(veka_graphics::DrawCommand::PopTransform);
+            } else {
+                list.glyphs(font, run.size, origin, run.glyphs.iter().copied(), run.color);
+            }
         }
+        for (r, c) in &self.decorations {
+            list.fill(
+                veka_graphics::Shape::Rectangle,
+                Rect::new(origin.x + r.x(), origin.y + r.y(), r.width(), r.height()),
+                *c,
+            );
+        }
+    }
+
+    /// The link under `p` (from the top-left of the text), by its number.
+    pub fn link_at(&self, p: Point) -> Option<u32> {
+        self.links.iter().find(|(r, _)| r.contains(p)).map(|(_, l)| *l)
     }
 }
 
@@ -103,6 +163,8 @@ impl TextLayout {
 pub struct TextSystem {
     fonts: FontContext,
     layout: LayoutContext<Color>,
+    rich: LayoutContext<rich::Ink>,
+    monospace_family: Option<Arc<str>>,
     default_family: Arc<str>,
     /// Families tried after the style's own, for the characters it lacks (a symbol font merged in).
     fallbacks: Vec<Arc<str>>,
@@ -145,6 +207,8 @@ impl TextSystem {
                 source_cache: SourceCache::default(),
             },
             layout: LayoutContext::new(),
+            rich: LayoutContext::new(),
+            monospace_family: None,
             default_family: DEFAULT_FAMILY.into(),
             fallbacks: Vec::new(),
         }
@@ -189,19 +253,12 @@ impl TextSystem {
 
     /// Met en page `text`. Avec `max_width`, le texte revient à la ligne pour tenir dans la largeur.
     pub fn layout(&mut self, text: &str, style: &TextStyle, max_width: Option<f32>) -> TextLayout {
-        let family = style
-            .family
-            .clone()
-            .unwrap_or_else(|| self.default_family.clone());
-        let families = self.families(&family).into_owned();
-        let mut builder = self.layout.ranged_builder(&mut self.fonts, text, 1.0, false);
-        builder.push_default(StyleProperty::FontFamily(families));
-        builder.push_default(StyleProperty::FontSize(style.size));
-        builder.push_default(StyleProperty::FontWeight(FontWeight::new(style.weight.0)));
-        builder.push_default(StyleProperty::Brush(style.color));
-        let mut layout: parley::Layout<Color> = builder.build(text);
-        layout.break_all_lines(max_width);
-        convert(&layout)
+        self.layout_rich(text, style, &[], &Paragraph::default(), max_width)
+    }
+
+    /// The family of monospaced text (`monospaced`, code); without one, the default family.
+    pub fn set_monospace_family(&mut self, family: impl Into<Arc<str>>) {
+        self.monospace_family = Some(family.into());
     }
 
     /// Comme [`layout`](Self::layout), avec des couleurs par plage d'octets (la coloration du code) ; les
@@ -251,39 +308,7 @@ impl TextSystem {
 
 /// Les glyphes d'une mise en page de Parley.
 pub(crate) fn convert(layout: &parley::Layout<Color>) -> TextLayout {
-    let mut out = TextLayout {
-        size: Size::new(layout.width(), layout.height()),
-        first_baseline: layout.first_baseline().unwrap_or(0.0),
-        line_count: layout.len(),
-        runs: Vec::new(),
-    };
-    for line in layout.lines() {
-        for item in line.items() {
-            let PositionedLayoutItem::GlyphRun(run) = item else {
-                continue;
-            };
-            let font = run.run().font();
-            let (data, key) = font.data.clone().into_raw_parts();
-            out.runs.push(TextRun {
-                font: FontRef {
-                    key,
-                    data,
-                    index: font.index,
-                },
-                size: run.run().font_size(),
-                color: run.style().brush,
-                glyphs: run
-                    .positioned_glyphs()
-                    .map(|g| Glyph {
-                        id: g.id,
-                        x: g.x,
-                        y: g.y,
-                    })
-                    .collect(),
-            });
-        }
-    }
-    out
+    rich::convert(layout, 0.0)
 }
 
 #[cfg(feature = "default-fonts")]
@@ -299,7 +324,7 @@ mod default_fonts {
         };
     }
 
-    /// Les graisses droites de LT Flode Neue (licence SIL Open Font License).
+    /// Les graisses de LT Flode Neue, droites puis italiques (licence SIL Open Font License).
     pub const ALL: &[&[u8]] = &[
         font!("Hairline"),
         font!("Thin"),
@@ -313,6 +338,18 @@ mod default_fonts {
         font!("ExtraBold"),
         font!("Black"),
         font!("ExtraBlack"),
+        font!("HairlineItalic"),
+        font!("ThinItalic"),
+        font!("ExtraLightItalic"),
+        font!("LightItalic"),
+        font!("Italic"),
+        font!("NewsItalic"),
+        font!("MediumItalic"),
+        font!("SemiBoldItalic"),
+        font!("BoldItalic"),
+        font!("ExtraBoldItalic"),
+        font!("BlackItalic"),
+        font!("ExtraBlackItalic"),
     ];
 }
 

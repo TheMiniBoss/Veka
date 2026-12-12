@@ -235,9 +235,19 @@ fn every_control_shows_large_and_in_every_use_case() {
                 "Simple" => "Sign in",
                 "Medium" => "Settings",
                 "Layout" => "Layout",
+                "Text" => "Text",
                 _ => "Inspector",
             };
             assert!(texts.iter().any(|t| t == title), "{scene} {look}: {texts:?}");
+            if let (Ok(gpu), Ok(dir)) = (veka_render_wgpu::Gpu::headless(), std::env::var("VEKA_DUMP_DIR")) {
+                let frame = veka_render_wgpu::FrameInfo {
+                    width: W as u32,
+                    height: H as u32,
+                    scale: 1.0,
+                };
+                let img = veka_render_wgpu::render_to_rgba(&gpu, &s.frame().clone(), frame);
+                std::fs::write(format!("{dir}/lab-scene-{scene}-{look}.rgba"), &img).unwrap();
+            }
         }
     }
 }

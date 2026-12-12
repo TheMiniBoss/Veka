@@ -703,7 +703,7 @@ pub fn Stepper(label: impl Into<String>, value: impl Into<Bind<i64>>, range: Ran
             hi: *range.end() as f64,
             step: 1.0,
         },
-        vec![crate::views::Text(label)],
+        vec![crate::views::Text(Into::<String>::into(label))],
     )
 }
 

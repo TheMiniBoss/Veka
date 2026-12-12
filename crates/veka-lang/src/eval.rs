@@ -2368,6 +2368,16 @@ impl Cx {
                         ),
                     )
                 })?,
+                // As in SwiftUI, only a string written as it is reads as Markdown: a value (a variable,
+                // an interpolation) goes to `verbatim`.
+                None if entry.name == "Text" && !given.contains(&"content") && !is_plain_string(&a.value) => {
+                    given.push("content");
+                    entry
+                        .params
+                        .iter()
+                        .find(|p| p.name == "verbatim")
+                        .expect("Text has verbatim")
+                }
                 None => loop {
                     match positional.next() {
                         Some(p) if given.contains(&p.name) => continue,
@@ -3888,6 +3898,11 @@ fn compare_vals(a: &Val, b: &Val) -> std::cmp::Ordering {
         (Some(x), Some(y)) if !matches!(a, Val::Bool(_)) => x.total_cmp(&y),
         _ => a.to_string().cmp(&b.to_string()),
     }
+}
+
+/// A string literal without interpolation.
+fn is_plain_string(e: &Expr) -> bool {
+    matches!(&e.kind, ExprKind::Str(parts) if parts.iter().all(|p| matches!(p, StrPart::Text(_))))
 }
 
 #[cfg(test)]
