@@ -393,6 +393,45 @@ typedef enum VekaHitShape {
   VEKA_HIT_SHAPE_ELLIPSE,
 } VekaHitShape;
 
+// A vertical alignment: the cross axis of a `HStack` or of a grid row, with the text baselines.
+typedef enum VekaVerticalAlignment {
+  VEKA_VERTICAL_ALIGNMENT_TOP,
+  VEKA_VERTICAL_ALIGNMENT_CENTER,
+  VEKA_VERTICAL_ALIGNMENT_BOTTOM,
+  // The first line of text of each view is on the same line.
+  VEKA_VERTICAL_ALIGNMENT_FIRST_TEXT_BASELINE,
+  // The last line of text of each view is on the same line.
+  VEKA_VERTICAL_ALIGNMENT_LAST_TEXT_BASELINE,
+} VekaVerticalAlignment;
+
+// An alignment on both axes, as SwiftUI's `Alignment`.
+typedef enum VekaAlignment2d {
+  VEKA_ALIGNMENT2D_TOP_LEADING,
+  VEKA_ALIGNMENT2D_TOP,
+  VEKA_ALIGNMENT2D_TOP_TRAILING,
+  VEKA_ALIGNMENT2D_LEADING,
+  VEKA_ALIGNMENT2D_CENTER,
+  VEKA_ALIGNMENT2D_TRAILING,
+  VEKA_ALIGNMENT2D_BOTTOM_LEADING,
+  VEKA_ALIGNMENT2D_BOTTOM,
+  VEKA_ALIGNMENT2D_BOTTOM_TRAILING,
+} VekaAlignment2d;
+
+// L'alignement des enfants d'une pile sur l'axe croisé (pour une pile horizontale : `Leading` est le
+// haut et `Trailing` le bas).
+typedef enum VekaAlignment {
+  VEKA_ALIGNMENT_LEADING,
+  VEKA_ALIGNMENT_CENTER,
+  VEKA_ALIGNMENT_TRAILING,
+} VekaAlignment;
+
+// The kind of a layout chosen at run time.
+typedef enum VekaLayoutKind {
+  VEKA_LAYOUT_KIND_H_STACK,
+  VEKA_LAYOUT_KIND_V_STACK,
+  VEKA_LAYOUT_KIND_Z_STACK,
+} VekaLayoutKind;
+
 // The kinds of host events.
 typedef enum VekaHostEventKind {
   VEKA_HOST_EVENT_KIND_POINTER_MOVED,
@@ -493,27 +532,6 @@ typedef enum VekaCodeSyntax {
   // Le `.vk` de Veka.
   VEKA_CODE_SYNTAX_VK,
 } VekaCodeSyntax;
-
-// An alignment on both axes, as SwiftUI's `Alignment`.
-typedef enum VekaAlignment2d {
-  VEKA_ALIGNMENT2D_TOP_LEADING,
-  VEKA_ALIGNMENT2D_TOP,
-  VEKA_ALIGNMENT2D_TOP_TRAILING,
-  VEKA_ALIGNMENT2D_LEADING,
-  VEKA_ALIGNMENT2D_CENTER,
-  VEKA_ALIGNMENT2D_TRAILING,
-  VEKA_ALIGNMENT2D_BOTTOM_LEADING,
-  VEKA_ALIGNMENT2D_BOTTOM,
-  VEKA_ALIGNMENT2D_BOTTOM_TRAILING,
-} VekaAlignment2d;
-
-// L'alignement des enfants d'une pile sur l'axe croisé (pour une pile horizontale : `Leading` est le
-// haut et `Trailing` le bas).
-typedef enum VekaAlignment {
-  VEKA_ALIGNMENT_LEADING,
-  VEKA_ALIGNMENT_CENTER,
-  VEKA_ALIGNMENT_TRAILING,
-} VekaAlignment;
 
 // L'apparence des listes.
 typedef enum VekaListStyle {
@@ -1003,6 +1021,63 @@ typedef void (*VekaGeometryFn)(struct VekaContext *cx,
                                float width,
                                float height,
                                void *user);
+
+// The size of a view and its text baselines (from its top; its height when it has no text).
+typedef struct VekaViewDimensions {
+  float width;
+  float height;
+  float first_text_baseline;
+  float last_text_baseline;
+} VekaViewDimensions;
+
+// Where an alignment falls in a view, from its dimensions (from its leading edge or its top).
+typedef float (*VekaGuideFn)(struct VekaViewDimensions dimensions, void *user);
+
+// What a geometry reader tells its content (valid during the call of its function).
+typedef struct VekaGeometryProxy {
+  uint8_t _private[0];
+} VekaGeometryProxy;
+
+// Builds the content of a geometry reader from what it is given.
+typedef struct VekaElement *(*VekaGeometryReaderFn)(const struct VekaGeometryProxy *proxy,
+                                                    void *user);
+
+// A size.
+typedef struct VekaSize {
+  float width;
+  float height;
+} VekaSize;
+
+// A rectangle: its top leading corner and its size.
+typedef struct VekaRect {
+  float x;
+  float y;
+  float width;
+  float height;
+} VekaRect;
+
+// The space proposed to a view. A negative value proposes nothing on that axis (the view takes its
+// ideal size); `INFINITY` asks for its largest size.
+typedef struct VekaProposal {
+  float width;
+  float height;
+} VekaProposal;
+
+// The subviews of a custom layout (valid during the call of its functions).
+typedef struct VekaSubviews {
+  uint8_t _private[0];
+} VekaSubviews;
+
+// The size of a custom layout for `proposal`.
+typedef struct VekaSize (*VekaLayoutSizeFn)(struct VekaProposal proposal,
+                                            struct VekaSubviews *subviews,
+                                            void *user);
+
+// Places every subview of a custom layout in `bounds` (its frame in the window).
+typedef void (*VekaLayoutPlaceFn)(struct VekaRect bounds,
+                                  struct VekaProposal proposal,
+                                  struct VekaSubviews *subviews,
+                                  void *user);
 
 // An event of the host. Fill `kind` and the fields it names; the others are ignored.
 typedef struct VekaHostEvent {
@@ -2333,6 +2408,131 @@ struct VekaElement *veka_content_shape(struct VekaElement *element, enum VekaHit
 
 // `false`: `element` and what it holds let the pointer through to the views behind.
 struct VekaElement *veka_allows_hit_testing(struct VekaElement *element, bool allows);
+
+// A horizontal stack whose children are aligned vertically: top, center, bottom or on their first or
+// last text baseline. A negative `spacing` takes the default one. The `count` elements are consumed.
+struct VekaElement *veka_hstack_vertical(float spacing,
+                                         enum VekaVerticalAlignment alignment,
+                                         struct VekaElement *const *items,
+                                         size_t count);
+
+// A grid: each element is a row (`veka_grid_row`) or a view across all the columns (a divider). The
+// columns take the width of their widest cell. A negative spacing takes the default one. The `count`
+// elements are consumed.
+struct VekaElement *veka_grid(enum VekaAlignment2d alignment,
+                              float horizontal_spacing,
+                              float vertical_spacing,
+                              struct VekaElement *const *rows,
+                              size_t count);
+
+// A row of a grid: one element per cell, aligned as the grid says. The `count` elements are consumed.
+struct VekaElement *veka_grid_row(struct VekaElement *const *cells,
+                                  size_t count);
+
+// A row of a grid whose cells are aligned vertically as `alignment` says. The `count` elements are
+// consumed.
+struct VekaElement *veka_grid_row_aligned(enum VekaVerticalAlignment alignment,
+                                          struct VekaElement *const *cells,
+                                          size_t count);
+
+// The cell spans `columns` columns.
+struct VekaElement *veka_grid_cell_columns(struct VekaElement *element, uint32_t columns);
+
+// The horizontal alignment of the whole column of the cell.
+struct VekaElement *veka_grid_column_alignment(struct VekaElement *element,
+                                               enum VekaAlignment alignment);
+
+// Where the view goes in its cell, instead of the grid's or the row's alignment.
+struct VekaElement *veka_grid_cell_anchor(struct VekaElement *element, enum VekaAlignment2d anchor);
+
+// The view does not size its column (`horizontal`) or its row (`vertical`): it takes what the others
+// give (a divider).
+struct VekaElement *veka_grid_cell_unsized_axes(struct VekaElement *element,
+                                                bool horizontal,
+                                                bool vertical);
+
+// Moves the x point by which the view is aligned in a vertical stack for `alignment`: `f` gives it
+// from the view's dimensions, from its leading edge. `user` must stay valid while the view exists.
+struct VekaElement *veka_horizontal_alignment_guide(struct VekaElement *element,
+                                                    enum VekaAlignment alignment,
+                                                    VekaGuideFn f,
+                                                    void *user);
+
+// Moves the y point by which the view is aligned in a horizontal stack for `alignment` (a baseline
+// too): `f` gives it from the view's dimensions, from its top. `user` must stay valid while the view
+// exists.
+struct VekaElement *veka_vertical_alignment_guide(struct VekaElement *element,
+                                                  enum VekaVerticalAlignment alignment,
+                                                  VekaGuideFn f,
+                                                  void *user);
+
+// A view that takes the space it is offered and builds its content from it with `build`, during the
+// layout, each time its size or place changes. The content is put at its top leading corner. `user`
+// must stay valid while the view exists.
+struct VekaElement *veka_geometry_reader(VekaGeometryReaderFn build, void *user);
+
+// The size the reader is given.
+struct VekaSize veka_geometry_size(const struct VekaGeometryProxy *proxy);
+
+// The reader's frame in the window (`space` NULL), in its own space (`space` ""), or in the nearest
+// view around it marked with `veka_coordinate_space(space)`.
+struct VekaRect veka_geometry_frame(const struct VekaGeometryProxy *proxy, const char *space);
+
+// Names the space of `element` for the geometry readers inside it (`veka_geometry_frame`).
+struct VekaElement *veka_coordinate_space(struct VekaElement *element, const char *name);
+
+// A container that measures and places its subviews with `size` and `place`, as SwiftUI's `Layout`.
+// What they keep between calls (a cache) goes behind `user`, which must stay valid while the view
+// exists. The `count` elements are consumed.
+struct VekaElement *veka_custom_layout(VekaLayoutSizeFn size,
+                                       VekaLayoutPlaceFn place,
+                                       void *user,
+                                       struct VekaElement *const *items,
+                                       size_t count);
+
+// A stack whose kind is chosen at run time, as SwiftUI's `AnyLayout`: going from one kind to another
+// (in `veka_with_animation`) keeps the subviews and their state and moves them to their new place.
+// `alignment` is on the cross axis (both for a `ZStack`); a negative `spacing` takes the default one.
+// The `count` elements are consumed.
+struct VekaElement *veka_any_layout(enum VekaLayoutKind kind,
+                                    enum VekaAlignment alignment,
+                                    float spacing,
+                                    struct VekaElement *const *items,
+                                    size_t count);
+
+// The number of subviews.
+size_t veka_subviews_count(struct VekaSubviews *subviews);
+
+// Measures subview `index` for `proposal`.
+struct VekaSize veka_subview_size_that_fits(struct VekaSubviews *subviews,
+                                            size_t index,
+                                            struct VekaProposal proposal);
+
+// The size and text baselines of subview `index` for `proposal`.
+struct VekaViewDimensions veka_subview_dimensions(struct VekaSubviews *subviews,
+                                                  size_t index,
+                                                  struct VekaProposal proposal);
+
+// Places subview `index`: its `anchor` point goes to (`x`, `y`) in the window, at its size for
+// `proposal`.
+void veka_subview_place(struct VekaSubviews *subviews,
+                        size_t index,
+                        float x,
+                        float y,
+                        enum VekaAlignment2d anchor,
+                        struct VekaProposal proposal);
+
+// The layout priority of subview `index` (0 by default).
+float veka_subview_priority(struct VekaSubviews *subviews, size_t index);
+
+// The value subview `index` gives for `key` (`veka_layout_value`), or `fallback`.
+float veka_subview_value(struct VekaSubviews *subviews,
+                         size_t index,
+                         const char *key,
+                         float fallback);
+
+// A value the view gives to the custom layout around it, read with `veka_subview_value(key)`.
+struct VekaElement *veka_layout_value(struct VekaElement *element, const char *key, float value);
 
 // Opens the system's default GPU (a software one if there is none). Free it with `veka_gpu_free`, or
 // give it to `veka_host_new`, which takes it.

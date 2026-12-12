@@ -5,7 +5,7 @@
 #[repr(C)]
 pub struct VekaApiTable {
     pub size: usize,
-    pub functions: [*const (); 422usize],
+    pub functions: [*const (); 445usize],
 }
 unsafe impl Sync for VekaApiTable {}
 #[doc = r" The table given to plugins."]
@@ -434,5 +434,28 @@ pub static VEKA_API: VekaApiTable = VekaApiTable {
         crate::text::veka_line_spacing as *const (),
         crate::text::veka_minimum_scale_factor as *const (),
         crate::text::veka_on_open_url as *const (),
+        crate::grid::veka_hstack_vertical as *const (),
+        crate::grid::veka_grid as *const (),
+        crate::grid::veka_grid_row as *const (),
+        crate::grid::veka_grid_row_aligned as *const (),
+        crate::grid::veka_grid_cell_columns as *const (),
+        crate::grid::veka_grid_column_alignment as *const (),
+        crate::grid::veka_grid_cell_anchor as *const (),
+        crate::grid::veka_grid_cell_unsized_axes as *const (),
+        crate::grid::veka_horizontal_alignment_guide as *const (),
+        crate::grid::veka_vertical_alignment_guide as *const (),
+        crate::grid::veka_geometry_reader as *const (),
+        crate::grid::veka_geometry_size as *const (),
+        crate::grid::veka_geometry_frame as *const (),
+        crate::grid::veka_coordinate_space as *const (),
+        crate::grid::veka_custom_layout as *const (),
+        crate::grid::veka_any_layout as *const (),
+        crate::grid::veka_subviews_count as *const (),
+        crate::grid::veka_subview_size_that_fits as *const (),
+        crate::grid::veka_subview_dimensions as *const (),
+        crate::grid::veka_subview_place as *const (),
+        crate::grid::veka_subview_priority as *const (),
+        crate::grid::veka_subview_value as *const (),
+        crate::grid::veka_layout_value as *const (),
     ],
 };

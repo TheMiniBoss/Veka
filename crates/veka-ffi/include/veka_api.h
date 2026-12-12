@@ -442,6 +442,29 @@ typedef struct VekaApi {
     struct VekaElement *(*line_spacing)(struct VekaElement *element, float points);
     struct VekaElement *(*minimum_scale_factor)(struct VekaElement *element, float scale);
     struct VekaElement *(*on_open_url)(struct VekaElement *element, VekaOpenUrlFn open, void *user);
+    struct VekaElement *(*hstack_vertical)(float spacing, enum VekaVerticalAlignment alignment, struct VekaElement *const *items, size_t count);
+    struct VekaElement *(*grid)(enum VekaAlignment2d alignment, float horizontal_spacing, float vertical_spacing, struct VekaElement *const *rows, size_t count);
+    struct VekaElement *(*grid_row)(struct VekaElement *const *cells, size_t count);
+    struct VekaElement *(*grid_row_aligned)(enum VekaVerticalAlignment alignment, struct VekaElement *const *cells, size_t count);
+    struct VekaElement *(*grid_cell_columns)(struct VekaElement *element, uint32_t columns);
+    struct VekaElement *(*grid_column_alignment)(struct VekaElement *element, enum VekaAlignment alignment);
+    struct VekaElement *(*grid_cell_anchor)(struct VekaElement *element, enum VekaAlignment2d anchor);
+    struct VekaElement *(*grid_cell_unsized_axes)(struct VekaElement *element, bool horizontal, bool vertical);
+    struct VekaElement *(*horizontal_alignment_guide)(struct VekaElement *element, enum VekaAlignment alignment, VekaGuideFn f, void *user);
+    struct VekaElement *(*vertical_alignment_guide)(struct VekaElement *element, enum VekaVerticalAlignment alignment, VekaGuideFn f, void *user);
+    struct VekaElement *(*geometry_reader)(VekaGeometryReaderFn build, void *user);
+    struct VekaSize (*geometry_size)(const struct VekaGeometryProxy *proxy);
+    struct VekaRect (*geometry_frame)(const struct VekaGeometryProxy *proxy, const char *space);
+    struct VekaElement *(*coordinate_space)(struct VekaElement *element, const char *name);
+    struct VekaElement *(*custom_layout)(VekaLayoutSizeFn size, VekaLayoutPlaceFn place, void *user, struct VekaElement *const *items, size_t count);
+    struct VekaElement *(*any_layout)(enum VekaLayoutKind kind, enum VekaAlignment alignment, float spacing, struct VekaElement *const *items, size_t count);
+    size_t (*subviews_count)(struct VekaSubviews *subviews);
+    struct VekaSize (*subview_size_that_fits)(struct VekaSubviews *subviews, size_t index, struct VekaProposal proposal);
+    struct VekaViewDimensions (*subview_dimensions)(struct VekaSubviews *subviews, size_t index, struct VekaProposal proposal);
+    void (*subview_place)(struct VekaSubviews *subviews, size_t index, float x, float y, enum VekaAlignment2d anchor, struct VekaProposal proposal);
+    float (*subview_priority)(struct VekaSubviews *subviews, size_t index);
+    float (*subview_value)(struct VekaSubviews *subviews, size_t index, const char *key, float fallback);
+    struct VekaElement *(*layout_value)(struct VekaElement *element, const char *key, float value);
 } VekaApi;
 
 /* Whether `api` (a const VekaApi *) has the function `f`: false with an older Veka. */

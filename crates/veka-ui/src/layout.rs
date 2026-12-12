@@ -21,16 +21,25 @@ pub enum Alignment {
     #[default]
     Center,
     Trailing,
+    /// In a `HStack`, the first lines of text share their baseline (elsewhere: `Leading`).
+    FirstTextBaseline,
+    /// In a `HStack`, the last lines of text share their baseline (elsewhere: `Trailing`).
+    LastTextBaseline,
 }
 
 impl Alignment {
     /// Position d'un objet de longueur `inner` dans `outer`, à partir de `start`.
     pub fn offset(self, start: f32, outer: f32, inner: f32) -> f32 {
         match self {
-            Alignment::Leading => start,
+            Alignment::Leading | Alignment::FirstTextBaseline => start,
             Alignment::Center => start + (outer - inner) * 0.5,
-            Alignment::Trailing => start + outer - inner,
+            Alignment::Trailing | Alignment::LastTextBaseline => start + outer - inner,
         }
+    }
+
+    /// `FirstTextBaseline` or `LastTextBaseline`.
+    pub fn is_baseline(self) -> bool {
+        matches!(self, Alignment::FirstTextBaseline | Alignment::LastTextBaseline)
     }
 }
 
@@ -289,15 +298,75 @@ impl Primitive for Stack {
 }
 
 impl Stack {
+    /// The guide of each child on the cross axis (from its top or leading edge), when the children are
+    /// not simply aligned by their edges or centers: text baselines or `.alignment_guide`.
+    fn guides(&self, cx: &mut LayoutCx<'_>, sizes: &[(NodeId, Size)]) -> Option<Vec<f32>> {
+        let axis = if self.axis == Axis::Horizontal {
+            Axis::Vertical
+        } else {
+            Axis::Horizontal
+        };
+        let custom: Vec<_> = sizes
+            .iter()
+            .map(|&(c, _)| crate::views::alignment_guide::guide_of(cx.tree, c, axis, self.alignment))
+            .collect();
+        let baseline = axis == Axis::Vertical && self.alignment.is_baseline();
+        if !baseline && custom.iter().all(Option::is_none) {
+            return None;
+        }
+        Some(
+            sizes
+                .iter()
+                .zip(custom)
+                .map(|(&(c, s), g)| {
+                    let wants_text = axis == Axis::Vertical && (baseline || g.is_some());
+                    let (first, last) = if wants_text {
+                        (
+                            crate::tree::text_baseline(cx.tree, cx.text, c, s, false).unwrap_or(s.height),
+                            crate::tree::text_baseline(cx.tree, cx.text, c, s, true).unwrap_or(s.height),
+                        )
+                    } else {
+                        (s.height, s.height)
+                    };
+                    let d = crate::views::ViewDimensions {
+                        width: s.width,
+                        height: s.height,
+                        first_text_baseline: first,
+                        last_text_baseline: last,
+                    };
+                    match g {
+                        Some(f) => f(d),
+                        None => d.default_guide(axis, self.alignment),
+                    }
+                })
+                .collect(),
+        )
+    }
+
+    /// The room needed before and after the shared guide, on the cross axis.
+    fn guide_extent(&self, sizes: &[(NodeId, Size)], guides: &[f32]) -> (f32, f32) {
+        sizes
+            .iter()
+            .zip(guides)
+            .fold((0.0f32, 0.0f32), |(a, d), (&(_, s), &g)| {
+                (a.max(g), d.max(cross_of(self.axis, s) - g))
+            })
+    }
+
     /// The size of `children` (some of the node's children) one after the other on the stack's axis.
     pub(crate) fn size_of(&self, cx: &mut LayoutCx<'_>, children: &[NodeId], p: Proposal) -> Size {
         let sizes = self.distribute(cx, children, p);
         let main: f32 = sizes.iter().map(|(_, s)| main_of(self.axis, *s)).sum::<f32>()
             + self.spacing * sizes.len().saturating_sub(1) as f32;
-        let cross = sizes
-            .iter()
-            .map(|(_, s)| cross_of(self.axis, *s))
-            .fold(0.0, f32::max);
+        let cross = if let Some(g) = self.guides(cx, &sizes) {
+            let (before, after) = self.guide_extent(&sizes, &g);
+            before + after
+        } else {
+            sizes
+                .iter()
+                .map(|(_, s)| cross_of(self.axis, *s))
+                .fold(0.0, f32::max)
+        };
         make_size(self.axis, main, cross)
     }
 
@@ -309,21 +378,25 @@ impl Stack {
         } else {
             rect.y()
         };
-        for (c, s) in sizes {
-            let r = if self.axis == Axis::Horizontal {
-                Rect::new(
-                    pos,
-                    self.alignment.offset(rect.y(), rect.height(), s.height),
-                    s.width,
-                    s.height,
-                )
+        // Guides (baselines, `.alignment_guide`): the line they share, its block centered across.
+        let guides = self.guides(cx, &sizes).map(|g| {
+            let (before, after) = self.guide_extent(&sizes, &g);
+            let (start, len) = if self.axis == Axis::Horizontal {
+                (rect.y(), rect.height())
             } else {
-                Rect::new(
-                    self.alignment.offset(rect.x(), rect.width(), s.width),
-                    pos,
-                    s.width,
-                    s.height,
-                )
+                (rect.x(), rect.width())
+            };
+            (start + (len - before - after) * 0.5 + before, g)
+        });
+        for (k, (c, s)) in sizes.into_iter().enumerate() {
+            let at = |start: f32, len: f32, inner: f32| match &guides {
+                Some((line, g)) => line - g[k],
+                None => self.alignment.offset(start, len, inner),
+            };
+            let r = if self.axis == Axis::Horizontal {
+                Rect::new(pos, at(rect.y(), rect.height(), s.height), s.width, s.height)
+            } else {
+                Rect::new(at(rect.x(), rect.width(), s.width), pos, s.width, s.height)
             };
             cx.place(c, r);
             pos += main_of(self.axis, s) + self.spacing;

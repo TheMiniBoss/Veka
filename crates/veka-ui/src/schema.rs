@@ -641,7 +641,17 @@ const fn p(name: &'static str, ty: ValueType, required: bool, doc: &'static str)
     }
 }
 
-const ALIGNMENTS: &[&str] = &["leading", "center", "trailing"];
+const ALIGNMENTS: &[&str] = &[
+    "leading",
+    "center",
+    "trailing",
+    "top",
+    "bottom",
+    "firstTextBaseline",
+    "lastTextBaseline",
+];
+/// The axes of `.gridCellUnsizedAxes`.
+const UNSIZED_AXES: &[&str] = &["horizontal", "vertical", "both"];
 /// The alignments on both axes, as SwiftUI's `Alignment` (`.topLeading`…).
 const ALIGNMENTS_2D: &[&str] = &[
     "topLeading",
@@ -804,9 +814,16 @@ fn layers(mut items: Vec<Element>) -> Element {
 }
 
 fn alignment(params: &Params) -> Alignment {
-    match params.enumeration("alignment") {
-        Some("leading") => Alignment::Leading,
-        Some("trailing") => Alignment::Trailing,
+    alignment_named(params.enumeration("alignment").unwrap_or("center"))
+}
+
+/// An alignment on one axis by its `.vk` name (`top` is `leading`, `bottom` is `trailing`).
+fn alignment_named(name: &str) -> Alignment {
+    match name {
+        "leading" | "top" => Alignment::Leading,
+        "trailing" | "bottom" => Alignment::Trailing,
+        "firstTextBaseline" => Alignment::FirstTextBaseline,
+        "lastTextBaseline" => Alignment::LastTextBaseline,
         _ => Alignment::Center,
     }
 }
@@ -1035,6 +1052,60 @@ fn builtin_entries() -> Vec<Entry> {
             children: Many,
             doc: "pile horizontale paresseuse",
             build: |p, c| lazy(Axis::Horizontal, p, c),
+        },
+        Entry {
+            name: "Grid",
+            kind: Primitive,
+            params: const {
+                &[
+                    p(
+                        "alignment",
+                        ValueType::Enum(ALIGNMENTS_2D),
+                        false,
+                        "where the cells go in their slot (`.center` by default)",
+                    ),
+                    p(
+                        "horizontalSpacing",
+                        ValueType::Number,
+                        false,
+                        "space between the columns (8 by default)",
+                    ),
+                    p(
+                        "verticalSpacing",
+                        ValueType::Number,
+                        false,
+                        "space between the rows (8 by default)",
+                    ),
+                ]
+            },
+            children: Many,
+            doc: "a grid: each child is a `GridRow`, or a view across all the columns; the columns take the width of their widest cell",
+            build: |p, c| {
+                views::GridWith(
+                    alignment_2d(p),
+                    p.number("horizontalSpacing").unwrap_or(DEFAULT_SPACING),
+                    p.number("verticalSpacing").unwrap_or(DEFAULT_SPACING),
+                    c,
+                )
+            },
+        },
+        Entry {
+            name: "GridRow",
+            kind: Primitive,
+            params: const {
+                &[p(
+                    "alignment",
+                    ValueType::Enum(ALIGNMENTS),
+                    false,
+                    "the vertical alignment of its cells (`.top`, `.center`, `.bottom`)",
+                )]
+            },
+            children: Many,
+            doc: "a row of a `Grid`: one child per cell",
+            build: |p, c| match p.enumeration("alignment") {
+                Some(a) => views::GridRowWith(alignment_named(a), c),
+                Option::None => views::GridRow(c),
+            },
         },
         Entry {
             name: "ViewThatFits",
@@ -2466,6 +2537,115 @@ fn builtin_entries() -> Vec<Entry> {
             doc: "the text may shrink down to this scale (0 to 1) before it is shortened",
             params: const { &[p("factor", ValueType::Number, true, "the smallest scale")] },
             build: |p, c| one(c).minimum_scale_factor(p.number("factor").unwrap_or(1.0)),
+        },
+        Entry {
+            name: "gridCellColumns",
+            kind: Modifier,
+            children: One,
+            doc: "in a `Grid`, the cell spans this many columns",
+            params: const { &[p("count", ValueType::Number, true, "the number of columns")] },
+            build: |p, c| one(c).grid_cell_columns(p.number("count").unwrap_or(1.0).max(1.0) as usize),
+        },
+        Entry {
+            name: "gridColumnAlignment",
+            kind: Modifier,
+            children: One,
+            doc: "in a `Grid`, aligns every cell of this cell's column",
+            params: const {
+                &[p(
+                    "alignment",
+                    ValueType::Enum(ALIGNMENTS),
+                    true,
+                    "`.leading`, `.center` or `.trailing`",
+                )]
+            },
+            build: |p, c| one(c).grid_column_alignment(alignment(p)),
+        },
+        Entry {
+            name: "gridCellAnchor",
+            kind: Modifier,
+            children: One,
+            doc: "in a `Grid`, where the view goes in its cell",
+            params: const {
+                &[p(
+                    "anchor",
+                    ValueType::Enum(ALIGNMENTS_2D),
+                    true,
+                    "`.topLeading`, `.bottom`…",
+                )]
+            },
+            build: |p, c| {
+                let a = p
+                    .enumeration("anchor")
+                    .and_then(views::Alignment2D::named)
+                    .unwrap_or(views::Alignment2D::CENTER);
+                one(c).grid_cell_anchor(a)
+            },
+        },
+        Entry {
+            name: "gridCellUnsizedAxes",
+            kind: Modifier,
+            children: One,
+            doc: "in a `Grid`, the view takes no part in the size of its column or row on these axes",
+            params: const {
+                &[p(
+                    "axes",
+                    ValueType::Enum(UNSIZED_AXES),
+                    true,
+                    "`.horizontal`, `.vertical` or `.both`",
+                )]
+            },
+            build: |p, c| {
+                let axes = match p.enumeration("axes") {
+                    Some("vertical") => views::UnsizedAxes::VERTICAL,
+                    Some("both") => views::UnsizedAxes::BOTH,
+                    _ => views::UnsizedAxes::HORIZONTAL,
+                };
+                one(c).grid_cell_unsized_axes(axes)
+            },
+        },
+        Entry {
+            name: "coordinateSpace",
+            kind: Modifier,
+            children: One,
+            doc: "names this view's coordinate space, for the `GeometryReader`s inside it (`proxy.named.<name>`)",
+            params: const { &[p("name", ValueType::String, true, "the name of the space")] },
+            build: |p, c| one(c).coordinate_space(p.string("name").unwrap_or_default()),
+        },
+        Entry {
+            name: "alignmentGuide",
+            kind: Modifier,
+            children: One,
+            doc: "moves the point by which the view is aligned in a stack: `.leading`, `.center` or `.trailing` in a `VStack`, `.top`, `.center`, `.bottom` or a baseline in a `HStack`",
+            params: const {
+                &[
+                    p(
+                        "alignment",
+                        ValueType::Enum(ALIGNMENTS),
+                        true,
+                        "the alignment it changes",
+                    ),
+                    p(
+                        "value",
+                        ValueType::Number,
+                        true,
+                        "where it falls, in points from the view's leading edge or top",
+                    ),
+                ]
+            },
+            build: |p, c| {
+                let name = p.enumeration("alignment").unwrap_or("center");
+                let a = alignment_named(name);
+                let v = p.number("value").unwrap_or(0.0);
+                let e = one(c);
+                match name {
+                    "leading" | "trailing" => e.horizontal_alignment_guide(a, move |_| v),
+                    "center" => e
+                        .horizontal_alignment_guide(a, move |_| v)
+                        .vertical_alignment_guide(a, move |_| v),
+                    _ => e.vertical_alignment_guide(a, move |_| v),
+                }
+            },
         },
         Entry {
             name: "fontWeight",

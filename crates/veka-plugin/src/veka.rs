@@ -614,6 +614,87 @@ pub const VEKA_BUTTON_PRIMARY: u32 = 1;
 pub const VEKA_BUTTON_SECONDARY: u32 = 2;
 #[doc = " The middle mouse button."]
 pub const VEKA_BUTTON_MIDDLE: u32 = 4;
+#[doc = " A vertical alignment: the cross axis of a `HStack` or of a grid row, with the text baselines."]
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VekaVerticalAlignment {
+    Top,
+    Center,
+    Bottom,
+    #[doc = " The first line of text of each view is on the same line."]
+    FirstTextBaseline,
+    #[doc = " The last line of text of each view is on the same line."]
+    LastTextBaseline,
+}
+#[doc = " A size."]
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct VekaSize {
+    pub width: f32,
+    pub height: f32,
+}
+#[doc = " A rectangle: its top leading corner and its size."]
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct VekaRect {
+    pub x: f32,
+    pub y: f32,
+    pub width: f32,
+    pub height: f32,
+}
+#[doc = " The space proposed to a view. A negative value proposes nothing on that axis (the view takes its"]
+#[doc = " ideal size); `INFINITY` asks for its largest size."]
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct VekaProposal {
+    pub width: f32,
+    pub height: f32,
+}
+#[doc = " The size of a view and its text baselines (from its top; its height when it has no text)."]
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct VekaViewDimensions {
+    pub width: f32,
+    pub height: f32,
+    pub first_text_baseline: f32,
+    pub last_text_baseline: f32,
+}
+#[doc = " Where an alignment falls in a view, from its dimensions (from its leading edge or its top)."]
+pub type VekaGuideFn = Option<unsafe extern "C" fn(dimensions: VekaViewDimensions, user: *mut c_void) -> f32>;
+#[doc = " What a geometry reader tells its content (valid during the call of its function)."]
+#[repr(C)]
+pub struct VekaGeometryProxy {
+    _private: [u8; 0],
+}
+#[doc = " Builds the content of a geometry reader from what it is given."]
+pub type VekaGeometryReaderFn =
+    Option<unsafe extern "C" fn(proxy: *const VekaGeometryProxy, user: *mut c_void) -> *mut VekaElement>;
+#[doc = " The subviews of a custom layout (valid during the call of its functions)."]
+#[repr(C)]
+pub struct VekaSubviews {
+    _private: [u8; 0],
+}
+#[doc = " The size of a custom layout for `proposal`."]
+pub type VekaLayoutSizeFn = Option<
+    unsafe extern "C" fn(proposal: VekaProposal, subviews: *mut VekaSubviews, user: *mut c_void) -> VekaSize,
+>;
+#[doc = " Places every subview of a custom layout in `bounds` (its frame in the window)."]
+pub type VekaLayoutPlaceFn = Option<
+    unsafe extern "C" fn(
+        bounds: VekaRect,
+        proposal: VekaProposal,
+        subviews: *mut VekaSubviews,
+        user: *mut c_void,
+    ),
+>;
+#[doc = " The kind of a layout chosen at run time."]
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VekaLayoutKind {
+    HStack,
+    VStack,
+    ZStack,
+}
 #[doc = " The GPU Veka draws with. Opaque; `veka_gpu_new_default` makes one, the other constructors wrap the"]
 #[doc = " host's own GPU."]
 pub struct VekaGpu {
@@ -3050,4 +3131,128 @@ pub struct VekaApi {
         open: VekaOpenUrlFn,
         user: *mut c_void,
     ) -> *mut VekaElement,
+    #[doc = " A horizontal stack whose children are aligned vertically: top, center, bottom or on their first or"]
+    #[doc = " last text baseline. A negative `spacing` takes the default one. The `count` elements are consumed."]
+    pub hstack_vertical: unsafe extern "C" fn(
+        spacing: f32,
+        alignment: VekaVerticalAlignment,
+        items: *const *mut VekaElement,
+        count: usize,
+    ) -> *mut VekaElement,
+    #[doc = " A grid: each element is a row (`veka_grid_row`) or a view across all the columns (a divider). The"]
+    #[doc = " columns take the width of their widest cell. A negative spacing takes the default one. The `count`"]
+    #[doc = " elements are consumed."]
+    pub grid: unsafe extern "C" fn(
+        alignment: VekaAlignment2d,
+        horizontal_spacing: f32,
+        vertical_spacing: f32,
+        rows: *const *mut VekaElement,
+        count: usize,
+    ) -> *mut VekaElement,
+    #[doc = " A row of a grid: one element per cell, aligned as the grid says. The `count` elements are consumed."]
+    pub grid_row: unsafe extern "C" fn(cells: *const *mut VekaElement, count: usize) -> *mut VekaElement,
+    #[doc = " A row of a grid whose cells are aligned vertically as `alignment` says. The `count` elements are"]
+    #[doc = " consumed."]
+    pub grid_row_aligned: unsafe extern "C" fn(
+        alignment: VekaVerticalAlignment,
+        cells: *const *mut VekaElement,
+        count: usize,
+    ) -> *mut VekaElement,
+    #[doc = " The cell spans `columns` columns."]
+    pub grid_cell_columns: unsafe extern "C" fn(element: *mut VekaElement, columns: u32) -> *mut VekaElement,
+    #[doc = " The horizontal alignment of the whole column of the cell."]
+    pub grid_column_alignment:
+        unsafe extern "C" fn(element: *mut VekaElement, alignment: VekaAlignment) -> *mut VekaElement,
+    #[doc = " Where the view goes in its cell, instead of the grid's or the row's alignment."]
+    pub grid_cell_anchor:
+        unsafe extern "C" fn(element: *mut VekaElement, anchor: VekaAlignment2d) -> *mut VekaElement,
+    #[doc = " The view does not size its column (`horizontal`) or its row (`vertical`): it takes what the others"]
+    #[doc = " give (a divider)."]
+    pub grid_cell_unsized_axes:
+        unsafe extern "C" fn(element: *mut VekaElement, horizontal: bool, vertical: bool) -> *mut VekaElement,
+    #[doc = " Moves the x point by which the view is aligned in a vertical stack for `alignment`: `f` gives it"]
+    #[doc = " from the view's dimensions, from its leading edge. `user` must stay valid while the view exists."]
+    pub horizontal_alignment_guide: unsafe extern "C" fn(
+        element: *mut VekaElement,
+        alignment: VekaAlignment,
+        f: VekaGuideFn,
+        user: *mut c_void,
+    ) -> *mut VekaElement,
+    #[doc = " Moves the y point by which the view is aligned in a horizontal stack for `alignment` (a baseline"]
+    #[doc = " too): `f` gives it from the view's dimensions, from its top. `user` must stay valid while the view"]
+    #[doc = " exists."]
+    pub vertical_alignment_guide: unsafe extern "C" fn(
+        element: *mut VekaElement,
+        alignment: VekaVerticalAlignment,
+        f: VekaGuideFn,
+        user: *mut c_void,
+    ) -> *mut VekaElement,
+    #[doc = " A view that takes the space it is offered and builds its content from it with `build`, during the"]
+    #[doc = " layout, each time its size or place changes. The content is put at its top leading corner. `user`"]
+    #[doc = " must stay valid while the view exists."]
+    pub geometry_reader:
+        unsafe extern "C" fn(build: VekaGeometryReaderFn, user: *mut c_void) -> *mut VekaElement,
+    #[doc = " The size the reader is given."]
+    pub geometry_size: unsafe extern "C" fn(proxy: *const VekaGeometryProxy) -> VekaSize,
+    #[doc = " The reader's frame in the window (`space` NULL), in its own space (`space` \"\"), or in the nearest"]
+    #[doc = " view around it marked with `veka_coordinate_space(space)`."]
+    pub geometry_frame:
+        unsafe extern "C" fn(proxy: *const VekaGeometryProxy, space: *const c_char) -> VekaRect,
+    #[doc = " Names the space of `element` for the geometry readers inside it (`veka_geometry_frame`)."]
+    pub coordinate_space:
+        unsafe extern "C" fn(element: *mut VekaElement, name: *const c_char) -> *mut VekaElement,
+    #[doc = " A container that measures and places its subviews with `size` and `place`, as SwiftUI's `Layout`."]
+    #[doc = " What they keep between calls (a cache) goes behind `user`, which must stay valid while the view"]
+    #[doc = " exists. The `count` elements are consumed."]
+    pub custom_layout: unsafe extern "C" fn(
+        size: VekaLayoutSizeFn,
+        place: VekaLayoutPlaceFn,
+        user: *mut c_void,
+        items: *const *mut VekaElement,
+        count: usize,
+    ) -> *mut VekaElement,
+    #[doc = " A stack whose kind is chosen at run time, as SwiftUI's `AnyLayout`: going from one kind to another"]
+    #[doc = " (in `veka_with_animation`) keeps the subviews and their state and moves them to their new place."]
+    #[doc = " `alignment` is on the cross axis (both for a `ZStack`); a negative `spacing` takes the default one."]
+    #[doc = " The `count` elements are consumed."]
+    pub any_layout: unsafe extern "C" fn(
+        kind: VekaLayoutKind,
+        alignment: VekaAlignment,
+        spacing: f32,
+        items: *const *mut VekaElement,
+        count: usize,
+    ) -> *mut VekaElement,
+    #[doc = " The number of subviews."]
+    pub subviews_count: unsafe extern "C" fn(subviews: *mut VekaSubviews) -> usize,
+    #[doc = " Measures subview `index` for `proposal`."]
+    pub subview_size_that_fits:
+        unsafe extern "C" fn(subviews: *mut VekaSubviews, index: usize, proposal: VekaProposal) -> VekaSize,
+    #[doc = " The size and text baselines of subview `index` for `proposal`."]
+    pub subview_dimensions: unsafe extern "C" fn(
+        subviews: *mut VekaSubviews,
+        index: usize,
+        proposal: VekaProposal,
+    ) -> VekaViewDimensions,
+    #[doc = " Places subview `index`: its `anchor` point goes to (`x`, `y`) in the window, at its size for"]
+    #[doc = " `proposal`."]
+    pub subview_place: unsafe extern "C" fn(
+        subviews: *mut VekaSubviews,
+        index: usize,
+        x: f32,
+        y: f32,
+        anchor: VekaAlignment2d,
+        proposal: VekaProposal,
+    ),
+    #[doc = " The layout priority of subview `index` (0 by default)."]
+    pub subview_priority: unsafe extern "C" fn(subviews: *mut VekaSubviews, index: usize) -> f32,
+    #[doc = " The value subview `index` gives for `key` (`veka_layout_value`), or `fallback`."]
+    pub subview_value: unsafe extern "C" fn(
+        subviews: *mut VekaSubviews,
+        index: usize,
+        key: *const c_char,
+        fallback: f32,
+    ) -> f32,
+    #[doc = " A value the view gives to the custom layout around it, read with `veka_subview_value(key)`."]
+    pub layout_value:
+        unsafe extern "C" fn(element: *mut VekaElement, key: *const c_char, value: f32) -> *mut VekaElement,
 }

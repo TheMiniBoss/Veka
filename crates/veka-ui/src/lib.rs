@@ -76,6 +76,7 @@ pub use veka_text::{TextStyle, Weight};
 
 /// Tout ce qu'il faut pour écrire des vues : `use veka_ui::prelude::*;`.
 pub mod prelude {
+    pub use crate::primitive::Proposal;
     pub use crate::views::*;
     pub use crate::window::{
         TitleBar, TitleBarStyle, TitleBarWith, WindowActionExt, WindowButton, WindowButtonWith,
