@@ -108,7 +108,8 @@ impl Primitive for GeometryReaderPrim {
         let mut n = cx.tree.nodes[cx.node].parent;
         while let Some(id) = n {
             let node = &cx.tree.nodes[id];
-            if let Some(s) = (node.prim.as_ref() as &dyn std::any::Any).downcast_ref::<CoordinateSpaceName>() {
+            if let Some(s) = (node.prim.as_ref() as &dyn std::any::Any).downcast_ref::<CoordinateSpaceName>()
+            {
                 spaces.push((s.0.clone(), node.layout_rect));
             }
             n = node.parent;

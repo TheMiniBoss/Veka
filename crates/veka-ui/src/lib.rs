@@ -94,5 +94,6 @@ pub mod prelude {
     pub use crate::{
         HSplitView, HStack, LazyHStack, LazyVStack, List, ScrollView, Section, VSplitView, VStack, ZStack,
     };
+    pub use crate::primitive::Proposal;
     pub use veka_foundation::{Key as KeyEquivalent, Modifiers, ScrollPhase, Vector};
 }
