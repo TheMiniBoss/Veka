@@ -94,6 +94,13 @@ view App {
             }
             .keyboardShortcut("s", modifiers: .command)
             .overflowPriority(.never)
+            // The library of symbols, in its own window.
+            Button("Symbols") {
+                let error = openSymbols()
+                if error != "" {
+                    message = error
+                }
+            }
             Spacer()
             Toggle("Dark Preview", isOn: $darkPreview)
                 .frame(width: 160)

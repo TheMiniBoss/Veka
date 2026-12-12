@@ -361,6 +361,8 @@ fn draw(glyph: &Glyph, key: &Key, motions: Option<&[LayerMotion]>) -> Vec<DrawCo
     let stroke_style = |w: f32| StrokeStyle::new(w).cap(LineCap::Round).join(LineJoin::Round);
     let one_color = key.mode == SymbolRenderingMode::Monochrome;
     let variable = glyph.variable_layers().max(1) as f32;
+    // Variable Draw on a symbol without variable layers: its whole outline draws itself up to the value.
+    let whole_draw = glyph.variable_layers() == 0 && key.value_mode == SymbolVariableValueMode::Draw;
     let mut out = Vec::new();
     // A fade of the whole symbol is one group: layers that overlap (a bell and its rim) do not show
     // darker seams where they meet, as they would faded one by one.
@@ -428,6 +430,7 @@ fn draw(glyph: &Glyph, key: &Key, motions: Option<&[LayerMotion]>) -> Vec<DrawCo
         // The part of the layer that the variable value lights up.
         let lit = match (key.value, layer.variable) {
             (Some(v), Some(i)) => (v * variable - i as f32).clamp(0.0, 1.0),
+            (Some(v), None) if whole_draw => v,
             _ => 1.0,
         };
         // Variable color: lit by the effect, dimmed (or hidden) otherwise.
@@ -509,7 +512,10 @@ fn draw(glyph: &Glyph, key: &Key, motions: Option<&[LayerMotion]>) -> Vec<DrawCo
                     layer_group(alpha, layer_path, &mut out);
                 } else {
                     layer_group(alpha * INACTIVE, layer_path, &mut out);
-                    if lit > 0.0 {
+                    if whole_draw && layer.style != LayerStyle::Stroke {
+                        // A fill has no line to follow: it comes in.
+                        layer_group(alpha * lit, layer_path, &mut out);
+                    } else if lit > 0.0 {
                         let part = Arc::new(veka_symbols::trim_path(layer_path, 0.0, lit));
                         layer_group(alpha, &part, &mut out);
                     }

@@ -10,6 +10,7 @@
 
 pub mod library;
 pub mod player;
+pub mod symbols;
 pub mod update;
 
 /// Lets plugins build views (`VekaApi`): called first by `VekaEditor`, `VekaPlayer` and `veka`.
@@ -74,8 +75,45 @@ struct EditorSystem {
 
 impl veka::lang::System for EditorSystem {
     fn call(&self, name: &str, args: &[veka::lang::Val]) -> Option<Result<veka::lang::Val, String>> {
+        if name == "openSymbols" {
+            // `openSymbols()`: opens Veka Symbols; "" or why it could not.
+            return Some(Ok(veka::lang::Val::Str(
+                open_symbols().err().unwrap_or_default().into(),
+            )));
+        }
         self.updater
             .call(name, args)
             .or_else(|| self.library.call(name, args))
     }
+}
+
+/// `VekaSymbols`, next to the editor: in the same folder (Windows, `target/…`) or in the macOS app's
+/// `Contents/MacOS`.
+pub fn symbols_path() -> Option<PathBuf> {
+    let name = if cfg!(windows) {
+        "VekaSymbols.exe"
+    } else {
+        "VekaSymbols"
+    };
+    let exe = std::env::current_exe().ok()?;
+    let dir = exe.parent()?;
+    [
+        Some(dir.join(name)),
+        dir.parent().map(|d| d.join(name)),
+        dir.parent()
+            .and_then(std::path::Path::parent)
+            .map(|d| d.join("MacOS").join(name)),
+    ]
+    .into_iter()
+    .flatten()
+    .find(|p| p.is_file())
+}
+
+/// Starts Veka Symbols in its own process.
+pub fn open_symbols() -> Result<(), String> {
+    let path = symbols_path().ok_or("Veka Symbols is not installed next to the editor")?;
+    std::process::Command::new(&path)
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| format!("{}: {e}", path.display()))
 }

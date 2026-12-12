@@ -2,6 +2,25 @@
 
 Le plus récent en premier.
 
+## 0.36.0: Veka Symbols, the library of symbols
+- **Veka Symbols** (`VekaSymbols`), an app written with Veka, as Apple's SF Symbols app: the categories on
+  the left, a search by name or keyword and the grid of the 5 561 symbols in the middle, and the inspector on
+  the right. It shows the selected symbol with any weight (a slider from thin to black that snaps to the
+  named weights, shown as `Regular · 400`), scale, rendering mode, the primary, secondary and tertiary
+  colors, gradient, variant (`.fill`, `.circle.fill`, `.slash`…) and variable value (Color or Draw), and a
+  bench for the effects (play once, or while active, at any speed). A **Variable** category lists the
+  symbols with variable layers. It copies the name, or the code that draws the symbol as shown, in `.vk`,
+  Rust or C.
+- Variable Draw (`.symbolVariableValueMode(.draw)`) on a symbol without variable layers draws its whole
+  outline up to the value, as SF Symbols fills a shape's outline.
+- C: `veka_font_weight_value` (any weight, 1 to 1000), `veka_image_scale` and
+  `veka_symbol_variable_value_mode`.
+- Veka Editor opens it with its new **Symbols** button (`openSymbols()`); the Windows installer adds it to the
+  Start menu, and the macOS app carries it next to the editor. `cargo run -p veka-editor --bin VekaSymbols`
+  opens it from the sources.
+- Fix: an adaptive `LazyVGrid` measured without a width (in a flexible frame of a stack) asked for as many
+  columns as infinity holds, and ran out of memory; it now has one column then.
+
 ## 0.35.3: The editor fits a narrow window
 - Veka Editor: its window can no longer be made narrower than its three panes (760 × 480 at least), so
   nothing is cut on either side any more (the Sources column, the Library tab).
