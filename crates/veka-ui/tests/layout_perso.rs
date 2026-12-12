@@ -67,7 +67,12 @@ fn surface(view: Element, w: f32) -> Surface {
 
 #[test]
 fn les_etiquettes_passent_a_la_ligne() {
-    let view = || VStack![Flow { spacing: 10.0 }.view(vec![tag(60.0), tag(60.0), tag(60.0), tag(60.0)]), Spacer()];
+    let view = || {
+        VStack![
+            Flow { spacing: 10.0 }.view(vec![tag(60.0), tag(60.0), tag(60.0), tag(60.0)]),
+            Spacer()
+        ]
+    };
     let wide = surface(view(), 400.0);
     let r = wide.rects_of("Rectangle");
     assert!(r.iter().all(|x| x.y() == r[0].y()), "one line when it fits");
@@ -119,7 +124,10 @@ impl Layout for Weighted {
 #[test]
 fn une_cle_de_layout_par_vue() {
     let view = Weighted
-        .view(vec![Rectangle(), Rectangle().layout_value::<Weight>(3.0).padding(0)])
+        .view(vec![
+            Rectangle(),
+            Rectangle().layout_value::<Weight>(3.0).padding(0),
+        ])
         .frame(400, 20);
     let s = surface(view, 400.0);
     let r = s.rects_of("Rectangle");

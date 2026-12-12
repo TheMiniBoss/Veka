@@ -45,6 +45,17 @@ impl GeometryProxy {
         }
     }
 
+    /// The names of the coordinate spaces around the reader, the nearest first.
+    pub fn space_names(&self) -> Vec<String> {
+        let mut out: Vec<String> = Vec::new();
+        for (n, _) in &self.spaces {
+            if !out.contains(n) {
+                out.push(n.clone());
+            }
+        }
+        out
+    }
+
     /// The size the reader is given.
     pub fn size(&self) -> Size {
         self.size
