@@ -576,6 +576,9 @@ impl Surface {
             a.call();
         }
         if tree_changed {
+            for call in crate::views::data_flow::preference_changes(&mut self.tree, self.root) {
+                call();
+            }
             self.notify_zones();
         }
         &self.list

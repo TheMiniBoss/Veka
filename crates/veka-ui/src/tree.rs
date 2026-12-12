@@ -254,8 +254,10 @@ impl Tree {
             },
             hooks,
         );
-        // Aucun emprunt de l'arbre pendant le code de l'utilisateur.
-        let element = render();
+        // Aucun emprunt de l'arbre pendant le code de l'utilisateur (les valeurs d'environnement sont
+        // copiées avant).
+        let values = crate::views::data_flow::values_above(self, id);
+        let element = crate::views::data_flow::with_values(values, || render());
         let hooks = state::end_frame();
         if let Some(comp) = self.nodes[id].component.as_mut() {
             comp.hooks = hooks;
