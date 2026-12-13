@@ -1707,14 +1707,14 @@ impl Cx {
         Ok(
             child.navigation_destination_any(std::any::TypeId::of::<veka_ui::schema::Value>(), move |v| {
                 let v = Val::from_binding(v.downcast_ref::<veka_ui::schema::Value>()?);
-                let fits = match (ty.as_deref(), &v) {
-                    (None, _) => true,
-                    (Some("String"), Val::Str(_))
-                    | (Some("Int"), Val::Int(_))
-                    | (Some("Double"), Val::Float(_) | Val::Int(_))
-                    | (Some("Bool"), Val::Bool(_)) => true,
-                    _ => false,
-                };
+                let fits = matches!(
+                    (ty.as_deref(), &v),
+                    (None, _)
+                        | (Some("String"), Val::Str(_))
+                        | (Some("Int"), Val::Int(_))
+                        | (Some("Double"), Val::Float(_) | Val::Int(_))
+                        | (Some("Bool"), Val::Bool(_))
+                );
                 if !fits {
                     return None;
                 }
