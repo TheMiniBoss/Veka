@@ -2,6 +2,31 @@
 
 Le plus récent en premier.
 
+## 0.40.0: Liquid motion for the Abstract Waves controls
+- Abstract Waves: a slider's knob and a segmented picker's selection now move as a drop of matter, modeled
+  frame by frame on Liquid Glass. Dragged, the knob sticks to the pointer and stretches along the track as
+  much as it goes fast (keeping its area); when it stops it overshoots into a squash, then wobbles to rest.
+  The selection lifts into a lens bigger than the bar, travels on a spring stretched by its speed, lands
+  with a slight overshoot, then sinks back flat. A press on the track sends the knob there on its spring.
+- The stretch and the wobble turn around a pivot that slides toward the side of the motion: the drop
+  trails behind and, once it stops, wobbles mostly on its trailing side; still, the pivot comes back to
+  the center. The wobble is slower.
+- Buttons: pressed, the capsule swells with a little bounce; held, it does not move and
+  only stretches slightly toward the pointer, its far side about holding and the near side reaching
+  out, its label following; the pivot flips sides without a jump when the pointer crosses the button's
+  middle. Released, it wobbles back through its place.
+- A button turns into the sheet or the popover it presents: the button fades away as the surface grows
+  out of it, and comes back only as the surface shrinks into it. A popover takes the button's place (from
+  its top, over it) instead of opening below it.
+- The same motion everywhere: a toggle's knob travels as a drop (stretched by its speed around a pivot
+  that leads it), a held scroll thumb stretches along its axis and wobbles when it stops, and the button
+  of a menu (`Menu`, `Picker` in menu style) and the held half of a stepper stretch toward the pointer
+  like a button.
+- Morph of menus and popovers: the two axes no longer grow together. The capsule first widens, then pours
+  down into the menu; closing, the menu first goes back up, then narrows into its button.
+- New internal `jelly` module (position, stretch and lift springs), shared by both controls.
+- Test `waves_motion` (renders films with `VEKA_DUMP_DIR`).
+
 ## 0.39.0: Shared models, custom environment values and preferences
 - `Shared<T>`: a value shared by several views and created anywhere (in `main`, by a game), as SwiftUI's
   `@Observable` model. Veka notes the views that read it while they are evaluated and evaluates only them

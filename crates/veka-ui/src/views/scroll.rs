@@ -339,6 +339,9 @@ pub struct ScrollState {
     reported_geometry: Option<ScrollGeometry>,
     /// Laid out once: the default anchor is applied.
     laid_out: bool,
+    /// Abstract Waves: each axis's thumb as a drop of matter while it is held (its start, in points),
+    /// stretched by its speed.
+    jelly: [super::jelly::Jelly; 2],
 }
 
 /// What a scroll view shows of its content, as SwiftUI's `ScrollGeometry`.
@@ -722,16 +725,33 @@ impl Primitive for ScrollViewPrim {
                         ink.with_alpha(0.45)
                     }
                 });
-                thumbs.push((t, color, grabbed));
+                thumbs.push((i, t, color, grabbed));
             }
         }
         if env.waves_controls() {
-            for (t, color, grabbed) in thumbs {
+            let jellies = st.jelly;
+            for (i, t, color, grabbed) in thumbs {
+                // Held, stretched along its axis by its speed (see `jelly`).
+                let j = jellies[i];
+                let t = if grabbed {
+                    let (s, p) = (j.scale().0, j.pivot());
+                    if i == 1 {
+                        let (c, l) = super::jelly::deform(t.center().y, t.height(), s, p);
+                        let w = t.width() / s.sqrt();
+                        Rect::new(t.center().x - w * 0.5, c - l * 0.5, w, l)
+                    } else {
+                        let (c, l) = super::jelly::deform(t.center().x, t.width(), s, p);
+                        let h = t.height() / s.sqrt();
+                        Rect::new(c - l * 0.5, t.center().y - h * 0.5, l, h)
+                    }
+                } else {
+                    t
+                };
                 super::waves_controls::scroll_thumb(cx, t, color, grabbed, alpha);
             }
             return;
         }
-        for (t, color, _) in thumbs {
+        for (_, t, color, _) in thumbs {
             cx.list().fill(
                 Shape::RoundedRectangle(CornerRadii::all(t.width().min(t.height()) / 2.0)),
                 t,
@@ -1041,12 +1061,35 @@ impl Primitive for ScrollViewPrim {
             && st.hover.is_none()
             && now - st.activity < INDICATOR_HOLD + INDICATOR_FADE + 0.05
             && st.axes.iter().any(|a| a.max > 0.0);
+        // Abstract Waves: a held thumb stretches with its speed and wobbles when it stops.
+        let mut wobbling = false;
+        if env.waves_controls() && !env.reduces_motion() {
+            let rect = cx.rect();
+            let st = cx.state::<ScrollState>();
+            for i in 0..2 {
+                let held = st.grab.is_some_and(|g| g.0 == i);
+                let Some(t) = Self::thumb(st, rect, i, true) else {
+                    continue;
+                };
+                let at = if i == 1 { t.y() } else { t.x() };
+                let j = &mut st.jelly[i];
+                if held || j.moving(at, 0.0) && j.placed() {
+                    if !j.placed() {
+                        j.place(at);
+                    }
+                    wobbling |= j.step(&super::jelly::JellyStyle::KNOB, at, true, 0.0, dt) || held;
+                } else {
+                    j.place(at);
+                }
+            }
+        }
+        let st = cx.state::<ScrollState>();
         let action = self.report(st);
         TickResult {
             // La position affichée vient du layout : le premier pas après un geste replace aussi.
             moved: moved || action.is_some(),
-            repaint: fading || moved,
-            active: moving || fading,
+            repaint: fading || moved || wobbling,
+            active: moving || fading || wobbling,
             action,
         }
     }
