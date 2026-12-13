@@ -29,8 +29,8 @@ mod custom;
 mod svg;
 
 pub use custom::{
-    CustomSymbol, EXTENSION, GlyphError, import_svg, name_from_file, parse_vkglyph, path_to_svg,
-    register_dir, register_file,
+    CustomSymbol, EXTENSION, GlyphError, GlyphFile, LayerSettings, SymbolSettings, import_svg,
+    name_from_file, parse_glyph_file, parse_vkglyph, path_to_svg, register_dir, register_file,
 };
 pub use svg::parse_path;
 
@@ -647,7 +647,7 @@ pub fn register(name: &str, glyph: Glyph) {
         .write()
         .unwrap_or_else(|e| e.into_inner())
         .insert(name.to_owned(), Arc::new(glyph));
-    cache().lock().unwrap_or_else(|e| e.into_inner()).clear();
+    forget(|n| n == name);
 }
 
 fn custom_infos() -> &'static RwLock<HashMap<String, CustomSymbol>> {
@@ -672,6 +672,69 @@ pub fn register_symbol(symbol: CustomSymbol) -> Result<(), String> {
     Ok(())
 }
 
+/// The settings of built-in symbols, by their drawing (entry, filled).
+fn settings_map() -> &'static RwLock<HashMap<(usize, bool), SymbolSettings>> {
+    static SETTINGS: OnceLock<RwLock<HashMap<(usize, bool), SymbolSettings>>> = OnceLock::new();
+    SETTINGS.get_or_init(Default::default)
+}
+
+/// The drawing of a built-in symbol a name means: `bell` the outlined one, `bell.fill` the filled one.
+fn builtin_drawing(name: &str) -> Option<(usize, bool)> {
+    let ix = index();
+    if let Some(&i) = ix.by_name.get(name) {
+        return Some((i, false));
+    }
+    let head = name.strip_suffix(".fill")?;
+    let &i = ix.by_name.get(head)?;
+    (!ix.entries[i].filled.is_empty()).then_some((i, true))
+}
+
+/// A built-in symbol as Veka draws it, without the settings an app gave it (`bell`, `bell.fill`).
+pub fn builtin_glyph(name: &str) -> Option<Glyph> {
+    builtin_drawing(name).map(|(i, filled)| load(i, filled))
+}
+
+/// Sets the animation settings of a built-in symbol's layers (pivot, group, role, color, variable place,
+/// knockout), replacing those set before. They follow it in its variants. An unknown name, or a layer
+/// it does not have, is refused.
+pub fn register_settings(settings: SymbolSettings) -> Result<(), String> {
+    let (i, filled) = builtin_drawing(&settings.name)
+        .ok_or_else(|| format!("`{}` is not a built-in symbol", settings.name))?;
+    let layers = load(i, filled).layers.len();
+    if let Some((n, _)) = settings.layers.iter().find(|(n, _)| *n >= layers) {
+        return Err(format!("`{}` has no layer {n} (it has {layers})", settings.name));
+    }
+    settings_map()
+        .write()
+        .unwrap_or_else(|e| e.into_inner())
+        .insert((i, filled), settings);
+    forget(|n| index().by_name.get(n) == Some(&i));
+    Ok(())
+}
+
+/// Removes the settings of a built-in symbol: it moves as Veka draws it again.
+pub fn unregister_settings(name: &str) {
+    if let Some(key) = builtin_drawing(name)
+        && settings_map()
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(&key)
+            .is_some()
+    {
+        forget(|n| index().by_name.get(n) == Some(&key.0));
+    }
+}
+
+/// The settings of a built-in symbol, if an app gave it some.
+pub fn settings_of(name: &str) -> Option<SymbolSettings> {
+    let key = builtin_drawing(name)?;
+    settings_map()
+        .read()
+        .unwrap_or_else(|e| e.into_inner())
+        .get(&key)
+        .cloned()
+}
+
 /// Removes a custom symbol (added by [`register_symbol`], a file or a folder).
 pub fn unregister_symbol(name: &str) {
     if custom_infos()
@@ -681,7 +744,7 @@ pub fn unregister_symbol(name: &str) {
         .is_some()
     {
         customs().write().unwrap_or_else(|e| e.into_inner()).remove(name);
-        cache().lock().unwrap_or_else(|e| e.into_inner()).clear();
+        forget(|n| n == name);
     }
 }
 
@@ -695,6 +758,24 @@ pub fn custom_symbols() -> Vec<CustomSymbol> {
         .collect();
     v.sort_by(|a, b| a.name.cmp(&b.name));
     v
+}
+
+/// Drops the built symbols whose name, or its head without variant words (`bell` of `bell.circle.fill`),
+/// `changed` says changed; the others stay as they were built.
+fn forget(changed: impl Fn(&str) -> bool) {
+    let mut cache = cache().lock().unwrap_or_else(|e| e.into_inner());
+    cache.retain(|(name, _), _| {
+        let mut head = name.as_str();
+        loop {
+            if changed(head) {
+                return false;
+            }
+            match head.rsplit_once('.') {
+                Some((h, last)) if Variants::from_keyword(last).is_some() => head = h,
+                _ => return true,
+            }
+        }
+    });
 }
 
 #[derive(Clone)]
@@ -799,7 +880,19 @@ fn build(source: Source, mut v: Variants) -> Glyph {
             if filled && !enclosed {
                 v = v - Variants::FILL;
             }
-            load(i, filled)
+            let mut g = load(i, filled);
+            if let Some(s) = settings_map()
+                .read()
+                .unwrap_or_else(|e| e.into_inner())
+                .get(&(i, filled))
+            {
+                for (n, l) in &s.layers {
+                    if let Some(layer) = g.layers.get_mut(*n) {
+                        l.apply(layer);
+                    }
+                }
+            }
+            g
         }
     };
     for (flag, kind) in [

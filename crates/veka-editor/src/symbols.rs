@@ -484,6 +484,8 @@ pub fn view() -> impl View {
     let speed = State::new(1.0f64);
     let lang = State::new(Lang::Vk);
     let copied = State::new(String::new());
+    let edit = State::new(None::<crate::symbol_editor::Edit>);
+    let layer_name = State::new(String::new());
 
     let q = query.get();
     let cat = category.get();
@@ -553,6 +555,14 @@ pub fn view() -> impl View {
     .padding(12)
     .frame_flex(Flex::new().max(f32::INFINITY), Flex::new().max(f32::INFINITY));
 
+    // Editing a symbol: the editor takes the place of the grid.
+    let editing = edit.get().is_some();
+    let center = if editing {
+        crate::symbol_editor::editor(edit, layer_name, style, copied, user_symbols_dir())
+    } else {
+        center
+    };
+
     // The inspector.
     let effect_spec = SymbolEffect::from_name(&effect.get()).unwrap_or_else(SymbolEffect::bounce);
     let trigger = if active.get() {
@@ -584,6 +594,23 @@ pub fn view() -> impl View {
     let code = look.code(lang.get());
     let code_for_copy = code.clone();
     let full = look.full_name();
+    let can_edit =
+        !editing && look.variant.is_empty() && (look.custom || veka::symbols::builtin_glyph(&sel).is_some());
+    let edit_name = sel.clone();
+    let edit_button = Button(
+        if look.custom {
+            "Edit Layers"
+        } else {
+            "Edit Animation Settings"
+        },
+        move || {
+            if let Some(e) = crate::symbol_editor::Edit::open(&edit_name) {
+                layer_name.set(e.symbol.layer_names.first().cloned().unwrap_or_default());
+                edit.set(Some(e));
+            }
+        },
+    )
+    .disabled(!can_edit);
     let custom = if look.custom {
         let name = sel.clone();
         HStack![spacing: 8;
@@ -607,6 +634,7 @@ pub fn view() -> impl View {
         preview,
         Text(full.clone()).font(Font::Headline),
         custom,
+        edit_button,
         // The name and the code first: they stay in sight in a small window.
         HStack![spacing: 8;
             Button("Copy Name", move || {

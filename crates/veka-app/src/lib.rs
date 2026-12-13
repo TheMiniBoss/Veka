@@ -687,6 +687,20 @@ pub fn open_file_dialog(extensions: &[String], title: &str) -> Option<String> {
     }
 }
 
+/// The system's Save dialog, proposing `default_name`, for files with one of `extensions`. Returns the
+/// chosen path, or `None` if it was cancelled or the system has no such dialog (Linux).
+pub fn save_file_dialog(default_name: &str, extensions: &[String], title: &str) -> Option<String> {
+    #[cfg(windows)]
+    return veka_platform_windows::save_file_dialog(default_name, extensions, title);
+    #[cfg(target_os = "macos")]
+    return veka_platform_macos::save_file_dialog(default_name, extensions, title);
+    #[cfg(not(any(windows, target_os = "macos")))]
+    {
+        let _ = (default_name, extensions, title);
+        None
+    }
+}
+
 /// Les dialogues Ouvrir, Enregistrer et Choisir un dossier du système.
 #[cfg(any(windows, target_os = "macos"))]
 struct SystemDialogs;
@@ -698,10 +712,7 @@ impl veka_system::Dialogs for SystemDialogs {
     }
 
     fn save_file(&self, default_name: &str, extensions: &[String], title: &str) -> Option<String> {
-        #[cfg(windows)]
-        return veka_platform_windows::save_file_dialog(default_name, extensions, title);
-        #[cfg(target_os = "macos")]
-        return veka_platform_macos::save_file_dialog(default_name, extensions, title);
+        save_file_dialog(default_name, extensions, title)
     }
 
     fn choose_folder(&self, title: &str) -> Option<String> {
