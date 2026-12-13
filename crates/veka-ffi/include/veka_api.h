@@ -503,6 +503,16 @@ typedef struct VekaApi {
     struct VekaElement *(*button_role)(struct VekaElement *element, enum VekaButtonRole role);
     struct VekaElement *(*alert)(struct VekaElement *element, const char *title, struct VekaState *is_presented, struct VekaElement *const *buttons, size_t count, const char *message);
     struct VekaElement *(*confirmation_dialog)(struct VekaElement *element, const char *title, bool title_visible, struct VekaState *is_presented, struct VekaElement *const *buttons, size_t count, const char *message);
+    struct VekaElement *(*toolbar_item)(struct VekaElement *element, enum VekaToolbarItemPlacement placement);
+    struct VekaElement *(*navigation_title)(struct VekaElement *element, const char *title);
+    struct VekaElement *(*navigation_stack)(struct VekaElement *root, struct VekaState *path);
+    struct VekaElement *(*navigation_link)(const char *title, const char *value);
+    struct VekaElement *(*navigation_destination)(struct VekaElement *element, VekaPageFn page, void *user);
+    struct VekaElement *(*navigation_split_view)(struct VekaElement *sidebar, struct VekaElement *content, struct VekaElement *detail, struct VekaState *visibility);
+    struct VekaElement *(*navigation_split_view_column_width)(struct VekaElement *element, float min, float ideal, float max);
+    struct VekaElement *(*searchable)(struct VekaElement *element, struct VekaState *text, enum VekaSearchFieldPlacement placement, const char *prompt);
+    struct VekaElement *(*search_suggestions)(struct VekaElement *element, struct VekaElement *const *items, size_t count);
+    struct VekaElement *(*search_completion)(struct VekaElement *element, const char *text);
 } VekaApi;
 
 /* Whether `api` (a const VekaApi *) has the function `f`: false with an older Veka. */

@@ -634,6 +634,28 @@ typedef enum VekaContextTarget {
   VEKA_CONTEXT_TARGET_BACKGROUND = 1,
 } VekaContextTarget;
 
+// Where an item of the toolbar goes.
+typedef enum VekaToolbarItemPlacement {
+  // In the middle, after the others; those that do not fit go into the « … » menu.
+  VEKA_TOOLBAR_ITEM_PLACEMENT_AUTOMATIC,
+  // At the start, before the title.
+  VEKA_TOOLBAR_ITEM_PLACEMENT_NAVIGATION,
+  // In the center.
+  VEKA_TOOLBAR_ITEM_PLACEMENT_PRINCIPAL,
+  // At the end: the main action.
+  VEKA_TOOLBAR_ITEM_PLACEMENT_PRIMARY_ACTION,
+} VekaToolbarItemPlacement;
+
+// Where `veka_searchable` puts its field.
+typedef enum VekaSearchFieldPlacement {
+  // In the toolbar.
+  VEKA_SEARCH_FIELD_PLACEMENT_AUTOMATIC,
+  // In the toolbar, at its end.
+  VEKA_SEARCH_FIELD_PLACEMENT_TOOLBAR,
+  // At the top of the view (a sidebar).
+  VEKA_SEARCH_FIELD_PLACEMENT_SIDEBAR,
+} VekaSearchFieldPlacement;
+
 // Les barres de défilement.
 typedef enum VekaScrollIndicators {
   // Pendant le défilement et au survol.
@@ -1364,6 +1386,10 @@ typedef void (*VekaRightClickFn)(struct VekaContext *cx, float x, float y, void 
 
 // Says whether a right click at (`x`, `y`) in the view opens the context menu.
 typedef bool (*VekaContextAcceptsFn)(float x, float y, void *user);
+
+// Builds the page of a value of a stack (`value` is valid during the call). The element returned is
+// consumed by Veka; NULL: not a value of this destination.
+typedef struct VekaElement *(*VekaPageFn)(struct VekaContext *cx, const char *value, void *user);
 
 // Told the new shares of a split view's panels (`count`, valid during the call) when the person releases
 // a handle.
@@ -3268,6 +3294,60 @@ void veka_context_menu_open(float x,
 
 // Opens the context menu of the view under the pointer (a menu key, Shift+F10).
 void veka_context_menu_open_at_pointer(void);
+
+// Puts `element` (consumed) at its place in the `veka_toolbar` (or the bar of the stack) around.
+struct VekaElement *veka_toolbar_item(struct VekaElement *element,
+                                      enum VekaToolbarItemPlacement placement);
+
+// The title of `element` (consumed) in the toolbar around it; in a stack, the title of the page on top.
+struct VekaElement *veka_navigation_title(struct VekaElement *element,
+                                          const char *title);
+
+// A stack of pages over `root` (consumed): a `veka_navigation_link` shows the page of its value, built by
+// a `veka_navigation_destination` inside the stack; the back button of the toolbar, ⌘[ or Alt+← goes
+// back. `path`: a text state that keeps the values of the pages, one per line (NULL: the stack keeps it).
+struct VekaElement *veka_navigation_stack(struct VekaElement *root,
+                                          struct VekaState *path);
+
+// A row that shows the page of `value` in the stack around.
+struct VekaElement *veka_navigation_link(const char *title, const char *value);
+
+// The pages of the values of the stack around: `page(cx, value, user)` builds the page of `value` (NULL:
+// another destination builds it). `element` is consumed.
+struct VekaElement *veka_navigation_destination(struct VekaElement *element,
+                                                VekaPageFn page,
+                                                void *user);
+
+// Columns side by side: `sidebar`, an optional `content` (NULL: two columns) and `detail`, all consumed;
+// a button of the toolbar hides the sidebar. `visibility`: a text state (`"all"`, `"doubleColumn"`,
+// `"detailOnly"`) that keeps which columns are shown, or NULL.
+struct VekaElement *veka_navigation_split_view(struct VekaElement *sidebar,
+                                               struct VekaElement *content,
+                                               struct VekaElement *detail,
+                                               struct VekaState *visibility);
+
+// The width of a column of a `veka_navigation_split_view` (put on the column, consumed).
+struct VekaElement *veka_navigation_split_view_column_width(struct VekaElement *element,
+                                                            float min,
+                                                            float ideal,
+                                                            float max);
+
+// A search field for the text state `text`, in the toolbar around `element` (consumed), or at its top
+// (`VEKA_SEARCH_FIELD_PLACEMENT_SIDEBAR`). `prompt` is shown while it is empty (NULL: « Search »). ⌘F
+// goes to it.
+struct VekaElement *veka_searchable(struct VekaElement *element,
+                                    struct VekaState *text,
+                                    enum VekaSearchFieldPlacement placement,
+                                    const char *prompt);
+
+// Suggestions (the `count` elements, consumed) under the search field of the `veka_searchable` around
+// `element` (consumed) while one types.
+struct VekaElement *veka_search_suggestions(struct VekaElement *element,
+                                            struct VekaElement *const *items,
+                                            size_t count);
+
+// The text a search suggestion (`element`, consumed) puts in the field when it is chosen.
+struct VekaElement *veka_search_completion(struct VekaElement *element, const char *text);
 
 // Des panneaux côte à côte, séparés par des poignées que l'on glisse. Les `count` éléments sont
 // consommés. `.frame(minWidth:…)` (par `veka_modifier`) règle chaque panneau.

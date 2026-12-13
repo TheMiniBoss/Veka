@@ -4505,3 +4505,113 @@ fn alertes_en_c() {
     assert!(d.is_null());
     drop(s);
 }
+
+struct Classeur {
+    chemin: *mut VekaState,
+    recherche: *mut VekaState,
+}
+
+unsafe extern "C" fn classeur_setup(cx: *mut VekaContext, user: *mut c_void) {
+    let c = unsafe { &mut *(user as *mut Classeur) };
+    c.chemin = unsafe { veka_state_new_string(cx, c"".as_ptr()) };
+    c.recherche = unsafe { veka_state_new_string(cx, c"".as_ptr()) };
+}
+
+unsafe extern "C" fn page_fichier(
+    _cx: *mut VekaContext,
+    value: *const c_char,
+    _user: *mut c_void,
+) -> *mut VekaElement {
+    let name = unsafe { std::ffi::CStr::from_ptr(value) }
+        .to_str()
+        .unwrap()
+        .to_owned();
+    let text = CString::new(format!("The file {name}")).unwrap();
+    let title = CString::new(name).unwrap();
+    unsafe { veka_navigation_title(veka_text(text.as_ptr()), title.as_ptr()) }
+}
+
+unsafe extern "C" fn classeur_body(_cx: *mut VekaContext, user: *mut c_void) -> *mut VekaElement {
+    let c = unsafe { &mut *(user as *mut Classeur) };
+    unsafe {
+        let liens = [
+            veka_navigation_link(c"Waves".as_ptr(), c"Waves".as_ptr()),
+            veka_navigation_link(c"Notes".as_ptr(), c"Notes".as_ptr()),
+        ];
+        let racine = veka_navigation_destination(
+            veka_navigation_title(veka_vstack(8.0, liens.as_ptr(), 2), c"Files".as_ptr()),
+            Some(page_fichier),
+            std::ptr::null_mut(),
+        );
+        let pile = veka_navigation_stack(racine, c.chemin);
+        let barre =
+            veka_navigation_split_view_column_width(veka_text(c"Inbox".as_ptr()), 120.0, 160.0, 240.0);
+        let vue = veka_navigation_split_view(barre, std::ptr::null_mut(), pile, std::ptr::null_mut());
+        let items = [veka_toolbar_item(
+            veka_button(c"New".as_ptr(), None, std::ptr::null_mut()),
+            VekaToolbarItemPlacement::PrimaryAction,
+        )];
+        let vue = veka_toolbar(vue, items.as_ptr(), 1);
+        veka_searchable(
+            vue,
+            c.recherche,
+            VekaSearchFieldPlacement::Toolbar,
+            c"Search".as_ptr(),
+        )
+    }
+}
+
+#[test]
+fn navigation_en_c() {
+    let mut c = Box::new(Classeur {
+        chemin: std::ptr::null_mut(),
+        recherche: std::ptr::null_mut(),
+    });
+    let user = &mut *c as *mut Classeur as *mut c_void;
+    let e = unsafe { take(veka_view(Some(classeur_setup), Some(classeur_body), user)).unwrap() };
+    let mut s = Surface::new(e);
+    s.resize(Size::new(700.0, 400.0), 1.0);
+    let mut t = 1_000_000_000u64;
+    let mut settle = |s: &mut Surface| {
+        for _ in 0..60 {
+            t += 16_666_667;
+            s.frame_at(veka_foundation::Instant::from_nanos(t));
+        }
+    };
+    settle(&mut s);
+    let texts = s.texts();
+    for w in ["Files", "New", "Inbox", "Waves", "Notes"] {
+        assert!(texts.contains(&w.to_owned()), "{w} in {texts:?}");
+    }
+    // The path from C: one value per line.
+    unsafe { veka_state_set_string(std::ptr::null_mut(), c.chemin, c"Notes".as_ptr()) };
+    settle(&mut s);
+    assert!(
+        s.texts().contains(&"The file Notes".to_owned()),
+        "{:?}",
+        s.texts()
+    );
+    // A link pushes its value on the path.
+    unsafe { veka_state_set_string(std::ptr::null_mut(), c.chemin, c"".as_ptr()) };
+    settle(&mut s);
+    let texts = s.texts();
+    let i = texts.iter().position(|t| t == "Waves").unwrap();
+    let at = s.rects_of("Text")[i].center();
+    for ev in [
+        InputEvent::PointerDown {
+            position: at,
+            button: PointerButton::Primary,
+        },
+        InputEvent::PointerUp {
+            position: at,
+            button: PointerButton::Primary,
+        },
+    ] {
+        s.handle(ev);
+    }
+    settle(&mut s);
+    let path = unsafe { std::ffi::CStr::from_ptr(veka_state_get_string(std::ptr::null_mut(), c.chemin)) };
+    assert_eq!(path.to_str().unwrap(), "Waves");
+    assert!(s.texts().contains(&"The file Waves".to_owned()));
+    drop(s);
+}
