@@ -26,6 +26,8 @@
 
 mod anim;
 mod clipboard;
+mod date;
+mod open_url;
 mod control_tuning;
 mod element;
 mod env;
@@ -43,6 +45,10 @@ pub mod views;
 mod waves_field;
 pub mod window;
 
+pub use date::{
+    Date, DateTime, LocalNowFn, MONTH_NAMES, Time, Weekday, days_in_month, is_leap_year, set_local_now,
+};
+pub use open_url::{OpenUrlFn, open_url, set_open_url, take_opened_urls};
 pub use clipboard::{
     Clipboard, ClipboardContent, clipboard_data, clipboard_has, clipboard_text, set_clipboard,
     set_clipboard_text, write_clipboard,
@@ -86,7 +92,8 @@ pub mod prelude {
         perform_window_action,
     };
     pub use crate::{
-        Alignment, AngularGradient, Axis, BackdropQuality, BlendMode, Color, ColorScheme, ColorSpace,
+        Alignment, AngularGradient, Axis, BackdropQuality, BlendMode, Color, ColorScheme, ColorSpace, Date,
+        DateTime, Time, Weekday,
         ControlKind, ControlLook, ControlStyle, ControlTuning, CornerRadii, Element, EllipticalGradient,
         Environment, FillRule, Flex, Font, Gradient, Hierarchy, ImageData, Ink, Insets, Key, LineCap,
         LineJoin, LinearGradient, MeshGradient, Paint, Path, Point, RadialGradient, Rect, Shape, Shared,

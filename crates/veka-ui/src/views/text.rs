@@ -215,12 +215,18 @@ impl Primitive for TextPrim {
             PointerEvent::Down { position } => st.pressed_link = link_at(st, position),
             PointerEvent::Up { position, .. } => {
                 let pressed = st.pressed_link.take();
-                if let (Some(n), Some(open)) = (pressed, open)
+                if let Some(n) = pressed
                     && link_at(st, position) == Some(n)
                     && let Some(url) = self.link_url(n)
                 {
+                    // `.on_open_url` decides, otherwise the system opens it.
                     let url = url.to_owned();
-                    action = Some(crate::element::Action::new(move || (open.0)(&url)));
+                    action = Some(crate::element::Action::new(move || match &open {
+                        Some(open) => (open.0)(&url),
+                        None => {
+                            crate::open_url(&url);
+                        }
+                    }));
                 }
             }
             PointerEvent::Leave => st.pressed_link = None,

@@ -9,12 +9,15 @@ mod canvas;
 mod chart;
 mod code;
 mod color_picker;
+mod control_styles;
 mod controls;
 mod cursor;
 mod custom_layout;
 pub(crate) mod data_flow;
+mod date_picker;
 pub(crate) mod drag;
 mod effects;
+mod form;
 mod geometry_reader;
 mod gestures;
 mod grid;
@@ -24,6 +27,7 @@ mod indent;
 mod keyboard;
 mod layout_modifiers;
 mod lazy;
+mod link;
 mod list;
 mod material;
 pub(crate) mod menu;
@@ -32,6 +36,7 @@ pub(crate) mod morph;
 mod outline;
 mod overflow;
 mod present;
+mod progress;
 mod recorder;
 mod rich_text;
 mod scroll;
@@ -61,6 +66,9 @@ pub use code::{CodeKind, CodeSyntax, code_color, highlight, highlight_colors};
 pub use color_picker::{
     ChannelRange, ColorPicker, ColorPickerView, from_hsb, hex, hex_with_alpha, parse_hex, to_hsb,
 };
+pub use control_styles::{
+    ControlStyles, DatePickerStyle, DatePickerStyleKey, FormStyle, GaugeStyle, LabelStyle, ProgressViewStyle, StyleModifier,
+};
 pub use controls::{
     Bind, DIVIDER_THICKNESS, Divider, DividerPrim, MenuItemPrim, MenuMessage, MenuPrim, MenuState, Picker,
     PickerPrim, PickerState, PickerStyle, Slider, SliderPrim, SliderState, Stepper, StepperPrim,
@@ -89,6 +97,15 @@ pub use gestures::{
 pub use grid::{
     Grid, GridCell, GridCellModifier, GridPrim, GridRow, GridRowPrim, GridRowWith, GridWith, UnsizedAxes,
 };
+pub use date_picker::{
+    CalendarPrim, CalendarState, DateComponent, DateFieldPrim, DateFieldState, DatePicker, DatePickerComponents,
+    DatePickerPrim, DatePickerValue, DatePickerView, FirstWeekday, format_date,
+};
+pub use form::{
+    Form, FormPrim, FormSection, FormSectionPrim, FormState, LabeledContent, LabeledContentPrim, LabeledContentWith,
+};
+pub use link::{Link, LinkPrim, LinkState, LinkWith};
+pub use progress::{Gauge, GaugePrim, GaugeWith, ProgressPrim, ProgressView, ProgressViewValue, ProgressViewWith};
 pub use host::{FloatingWindow, FloatingWindowBuilder, FloatingWindowPrim, HostPassthroughPrim, ZoneHandler};
 pub use image::{ContentMode, Image, ImageFilter, ImagePrim};
 pub(crate) use keyboard::handled as key_handled;
@@ -141,7 +158,7 @@ pub use split::{
     HSplitView, SPLIT_HANDLE, SplitState, SplitViewPrim, VSplitView, split_view, split_view_fractions,
 };
 pub use symbol::{
-    ImageScale, Label, SymbolColorRenderingMode, SymbolEnv, SymbolPrim, SymbolRenderingMode,
+    ImageScale, Label, LabelPrim, LabelWith, SymbolColorRenderingMode, SymbolEnv, SymbolPrim, SymbolRenderingMode,
     SymbolVariableValueMode, SymbolVariants, SystemImage,
 };
 pub use symbol_effect::{
