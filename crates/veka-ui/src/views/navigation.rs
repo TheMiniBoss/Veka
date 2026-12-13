@@ -165,7 +165,11 @@ impl Primitive for ToolbarPrim {
             cx.place(view, rect);
             return;
         }
-        let h = cx.measure(bar, Proposal::new(Some(rect.width()), None)).height;
+        let measured = cx.measure(bar, Proposal::new(Some(rect.width()), None)).height;
+        // The height the bar had once built (the first time, the view had not built what goes in it).
+        let h = cx
+            .state_and_text::<ToolbarState, _>(|st, _, _| st.bar_height)
+            .unwrap_or(measured);
         // The view in the rest, centered (as a frame that fills the room).
         let room = Rect::new(rect.x(), rect.y() + h, rect.width(), (rect.height() - h).max(0.0));
         let s = cx.measure(view, Proposal::exact(room.size));
@@ -181,7 +185,29 @@ impl Primitive for ToolbarPrim {
         );
         // The bar last: it reads what the view built (the pages of a stack, their titles).
         cx.place(bar, Rect::new(rect.x(), rect.y(), rect.width(), h));
+        let content = cx.children_of(bar).first().copied();
+        let built = content.map_or(0.0, |c| {
+            cx.measure(c, Proposal::new(Some(rect.width()), None)).height
+        });
+        let changed = cx.state_and_text::<ToolbarState, _>(|st, _, _| {
+            let changed = (built - h).abs() > 0.5;
+            st.bar_height = Some(built);
+            changed
+        });
+        if changed {
+            cx.request_relayout();
+        }
     }
+
+    fn create_state(&self) -> Box<dyn Any> {
+        Box::<ToolbarState>::default()
+    }
+}
+
+/// The state of a view with a toolbar: the height of its bar once built.
+#[derive(Default)]
+pub struct ToolbarState {
+    bar_height: Option<f32>,
 }
 
 /// What the views inside a toolbar give to it.
@@ -1134,7 +1160,7 @@ impl SearchFieldPlacement {
 /// The primitive of `.searchable`: its text, the text shown while it is empty, and its place.
 #[derive(Clone)]
 pub struct SearchablePrim {
-    pub text: State<String>,
+    pub text: Bind<String>,
     pub prompt: String,
     pub placement: SearchFieldPlacement,
 }
@@ -1182,12 +1208,12 @@ impl Element {
     /// around (one is made if there is none), or at the top of the view with `Sidebar`. ⌘F goes to it.
     pub fn searchable(
         self,
-        text: State<String>,
+        text: impl Into<Bind<String>>,
         placement: SearchFieldPlacement,
         prompt: impl Into<String>,
     ) -> Element {
         let marked = self.wrap(SearchablePrim {
-            text,
+            text: text.into(),
             prompt: prompt.into(),
             placement,
         });
@@ -1221,20 +1247,38 @@ fn search_field(s: SearchablePrim, suggestions: Option<Rc<Vec<Element>>>) -> Ele
     component(move || {
         let focused = State::new(false);
         let open = State::new(false);
-        let current = text.get();
+        let current = (text.get)();
         let field = stack(
             Axis::Horizontal,
             Some(6.0),
             vec![
                 SystemImage("magnifyingglass").foreground(Token::Foreground.secondary()),
-                crate::views::TextField(prompt.clone(), text)
-                    .focused(focused)
-                    .on_change(current.clone(), move || {
-                        if focused.get() {
-                            open.set(true);
-                        }
-                    })
-                    .on_submit(move || open.set(false)),
+                Element::new(
+                    crate::views::TextFieldPrim {
+                        placeholder: prompt.clone(),
+                        get: text.get.clone(),
+                        set: {
+                            let (get, set) = (text.get.clone(), text.set.clone());
+                            Rc::new(move |t: String| {
+                                if get() != t {
+                                    set(t)
+                                }
+                            })
+                        },
+                        secure: false,
+                        multiline: false,
+                        deferred: false,
+                        number_drag: None,
+                    },
+                    vec![],
+                )
+                .focused(focused)
+                .on_change(current.clone(), move || {
+                    if focused.get() {
+                        open.set(true);
+                    }
+                })
+                .on_submit(move || open.set(false)),
                 // ⌘F goes to the field, from anywhere in the window.
                 shortcut(Key::Character('f'), Modifiers::COMMAND, move || focused.set(true)),
             ],
@@ -1252,10 +1296,11 @@ fn search_field(s: SearchablePrim, suggestions: Option<Rc<Vec<Element>>>) -> Ele
                     .map(|e| match e.primitive::<SearchCompletionPrim>() {
                         Some(c) => {
                             let done = c.0.clone();
+                            let set = text.set.clone();
                             e.clone()
                                 .frame_flex(Flex::new().max(f32::INFINITY), Flex::new())
                                 .on_tap(move || {
-                                    text.set(done.clone());
+                                    set(done.clone());
                                     open.set(false);
                                 })
                         }
