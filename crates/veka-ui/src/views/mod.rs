@@ -35,6 +35,7 @@ mod material;
 pub(crate) mod menu;
 mod modifiers;
 pub(crate) mod morph;
+mod navigation;
 mod outline;
 mod overflow;
 mod present;
@@ -137,6 +138,15 @@ pub use menu::{
 };
 pub use modifiers::{
     Background, DISABLED_OPACITY, DisabledPrim, EnvModifier, Length, PreferredColorScheme, TapGesture,
+};
+pub use navigation::{
+    BarKind, BarPrim, ColumnWidthPrim, DestinationPrim, NavigationLink, NavigationLinkPrim,
+    NavigationLinkWith, NavigationPath, NavigationSplitView, NavigationSplitViewView,
+    NavigationSplitViewVisibility, NavigationStack, NavigationStackPath, NavigationStackWith,
+    NavigationTitlePrim, Navigator, NavigatorKey, PathAccess, SearchCompletionPrim, SearchFieldPlacement,
+    SearchSuggestionsPrim, SearchablePrim, SidebarPrim, StackPrim, StackState, SuggestionsPanelPrim,
+    ToolbarItem, ToolbarItemGroup, ToolbarItemPlacement, ToolbarItemPrim, ToolbarPrim, navigation_link,
+    navigation_stack,
 };
 pub use outline::{DisclosureGroup, DisclosureGroupView, OutlineGroup, OutlineGroupView};
 pub use overflow::{

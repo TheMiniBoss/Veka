@@ -1233,6 +1233,35 @@ pub type VekaRightClickFn =
     Option<unsafe extern "C" fn(cx: *mut VekaContext, x: f32, y: f32, user: *mut c_void)>;
 #[doc = " Says whether a right click at (`x`, `y`) in the view opens the context menu."]
 pub type VekaContextAcceptsFn = Option<unsafe extern "C" fn(x: f32, y: f32, user: *mut c_void) -> bool>;
+#[doc = " Where an item of the toolbar goes."]
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VekaToolbarItemPlacement {
+    #[doc = " In the middle, after the others; those that do not fit go into the « … » menu."]
+    Automatic,
+    #[doc = " At the start, before the title."]
+    Navigation,
+    #[doc = " In the center."]
+    Principal,
+    #[doc = " At the end: the main action."]
+    PrimaryAction,
+}
+#[doc = " Where `veka_searchable` puts its field."]
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VekaSearchFieldPlacement {
+    #[doc = " In the toolbar."]
+    Automatic,
+    #[doc = " In the toolbar, at its end."]
+    Toolbar,
+    #[doc = " At the top of the view (a sidebar)."]
+    Sidebar,
+}
+#[doc = " Builds the page of a value of a stack (`value` is valid during the call). The element returned is"]
+#[doc = " consumed by Veka; NULL: not a value of this destination."]
+pub type VekaPageFn = Option<
+    unsafe extern "C" fn(cx: *mut VekaContext, value: *const c_char, user: *mut c_void) -> *mut VekaElement,
+>;
 #[doc = " Told the new shares of a split view's panels (`count`, valid during the call) when the person releases"]
 #[doc = " a handle."]
 pub type VekaFractionsFn = Option<
@@ -3490,4 +3519,57 @@ pub struct VekaApi {
         count: usize,
         message: *const c_char,
     ) -> *mut VekaElement,
+    #[doc = " Puts `element` (consumed) at its place in the `veka_toolbar` (or the bar of the stack) around."]
+    pub toolbar_item: unsafe extern "C" fn(
+        element: *mut VekaElement,
+        placement: VekaToolbarItemPlacement,
+    ) -> *mut VekaElement,
+    #[doc = " The title of `element` (consumed) in the toolbar around it; in a stack, the title of the page on top."]
+    pub navigation_title:
+        unsafe extern "C" fn(element: *mut VekaElement, title: *const c_char) -> *mut VekaElement,
+    #[doc = " A stack of pages over `root` (consumed): a `veka_navigation_link` shows the page of its value, built by"]
+    #[doc = " a `veka_navigation_destination` inside the stack; the back button of the toolbar, ⌘[ or Alt+← goes"]
+    #[doc = " back. `path`: a text state that keeps the values of the pages, one per line (NULL: the stack keeps it)."]
+    pub navigation_stack:
+        unsafe extern "C" fn(root: *mut VekaElement, path: *mut VekaState) -> *mut VekaElement,
+    #[doc = " A row that shows the page of `value` in the stack around."]
+    pub navigation_link: unsafe extern "C" fn(title: *const c_char, value: *const c_char) -> *mut VekaElement,
+    #[doc = " The pages of the values of the stack around: `page(cx, value, user)` builds the page of `value` (NULL:"]
+    #[doc = " another destination builds it). `element` is consumed."]
+    pub navigation_destination: unsafe extern "C" fn(
+        element: *mut VekaElement,
+        page: VekaPageFn,
+        user: *mut c_void,
+    ) -> *mut VekaElement,
+    #[doc = " Columns side by side: `sidebar`, an optional `content` (NULL: two columns) and `detail`, all consumed;"]
+    #[doc = " a button of the toolbar hides the sidebar. `visibility`: a text state (`\"all\"`, `\"doubleColumn\"`,"]
+    #[doc = " `\"detailOnly\"`) that keeps which columns are shown, or NULL."]
+    pub navigation_split_view: unsafe extern "C" fn(
+        sidebar: *mut VekaElement,
+        content: *mut VekaElement,
+        detail: *mut VekaElement,
+        visibility: *mut VekaState,
+    ) -> *mut VekaElement,
+    #[doc = " The width of a column of a `veka_navigation_split_view` (put on the column, consumed)."]
+    pub navigation_split_view_column_width:
+        unsafe extern "C" fn(element: *mut VekaElement, min: f32, ideal: f32, max: f32) -> *mut VekaElement,
+    #[doc = " A search field for the text state `text`, in the toolbar around `element` (consumed), or at its top"]
+    #[doc = " (`VEKA_SEARCH_FIELD_PLACEMENT_SIDEBAR`). `prompt` is shown while it is empty (NULL: « Search »). ⌘F"]
+    #[doc = " goes to it."]
+    pub searchable: unsafe extern "C" fn(
+        element: *mut VekaElement,
+        text: *mut VekaState,
+        placement: VekaSearchFieldPlacement,
+        prompt: *const c_char,
+    ) -> *mut VekaElement,
+    #[doc = " Suggestions (the `count` elements, consumed) under the search field of the `veka_searchable` around"]
+    #[doc = " `element` (consumed) while one types."]
+    pub search_suggestions: unsafe extern "C" fn(
+        element: *mut VekaElement,
+        items: *const *mut VekaElement,
+        count: usize,
+    ) -> *mut VekaElement,
+    #[doc = " The text a search suggestion (`element`, consumed) puts in the field when it is chosen."]
+    pub search_completion:
+        unsafe extern "C" fn(element: *mut VekaElement, text: *const c_char) -> *mut VekaElement,
 }

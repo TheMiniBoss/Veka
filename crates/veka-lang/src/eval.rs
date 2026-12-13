@@ -1516,6 +1516,9 @@ impl Cx {
         if DATA_MODIFIERS.contains(&name) {
             return self.data_modifier(child, name, args, trailing, span);
         }
+        if name == "navigationDestination" {
+            return self.navigation_destination(child, args, trailing, span);
+        }
         if let Some(e) = self.gesture_modifier(&child, name, args, trailing, span)? {
             return Ok(e);
         }
@@ -1601,10 +1604,17 @@ impl Cx {
                         "modifier `.{name}` inconnu{}",
                         suggest(
                             name,
-                            mods.chain(["id", "tag", "onDelete", "onCursorChange", "onChange"])
-                                .chain(DATA_MODIFIERS.iter().copied())
-                                .chain(crate::gestures::MODIFIERS.iter().copied())
-                                .chain(crate::gestures::DRAG_MODIFIERS.iter().copied())
+                            mods.chain([
+                                "id",
+                                "tag",
+                                "onDelete",
+                                "onCursorChange",
+                                "onChange",
+                                "navigationDestination",
+                            ])
+                            .chain(DATA_MODIFIERS.iter().copied())
+                            .chain(crate::gestures::MODIFIERS.iter().copied())
+                            .chain(crate::gestures::DRAG_MODIFIERS.iter().copied())
                         )
                     ),
                 ))
@@ -1656,6 +1666,73 @@ impl Cx {
             "onScrollWheel" => child.on_scroll_wheel(move |w| h(g::wheel(w))),
             _ => child.on_geometry_change(move |r| h(g::rect(r))),
         }))
+    }
+
+    /// `.navigationDestination(for: String.self) { value in … }`: the page of a value pushed in the
+    /// `NavigationStack` around (`for:` keeps the values of a type: `String`, `Int`, `Double`, `Bool`).
+    fn navigation_destination(
+        &mut self,
+        child: Element,
+        args: &[Arg],
+        trailing: Option<&Closure>,
+        span: Span,
+    ) -> R<Element> {
+        let c = trailing.ok_or_else(|| {
+            err(
+                span,
+                "`.navigationDestination(for: String.self) { value in … }` : la fermeture manque",
+            )
+        })?;
+        let ty = match args.iter().find(|a| a.label.as_deref() == Some("for")) {
+            Some(a) => match &a.value.kind {
+                ExprKind::Member { recv, name } if name == "self" => match &recv.kind {
+                    ExprKind::Ident(t) if ["String", "Int", "Double", "Bool"].contains(&t.as_str()) => {
+                        Some(t.clone())
+                    }
+                    _ => None,
+                },
+                _ => None,
+            }
+            .ok_or_else(|| {
+                err(
+                    a.value.span,
+                    "`for:` : `String.self`, `Int.self`, `Double.self` ou `Bool.self`",
+                )
+            })
+            .map(Some)?,
+            None => None,
+        };
+        let cx = self.clone();
+        let body = Rc::new(c.clone());
+        Ok(
+            child.navigation_destination_any(std::any::TypeId::of::<veka_ui::schema::Value>(), move |v| {
+                let v = Val::from_binding(v.downcast_ref::<veka_ui::schema::Value>()?);
+                let fits = matches!(
+                    (ty.as_deref(), &v),
+                    (None, _)
+                        | (Some("String"), Val::Str(_))
+                        | (Some("Int"), Val::Int(_))
+                        | (Some("Double"), Val::Float(_) | Val::Int(_))
+                        | (Some("Bool"), Val::Bool(_))
+                );
+                if !fits {
+                    return None;
+                }
+                let mut cx = cx.clone();
+                if let Some(p) = body.params.first() {
+                    cx.locals.push((p.clone(), v));
+                }
+                Some(match cx.lazy_body(&body.body) {
+                    Ok(mut out) if out.len() == 1 => out.pop().expect("a page"),
+                    Ok(out) => veka_ui::views::stack(veka_ui::Axis::Vertical, Some(0.0), out),
+                    Err(d) => {
+                        let text = d.to_string();
+                        crate::program::report(d);
+                        veka_ui::views::Text(text)
+                    }
+                })
+            }),
+        )
     }
 
     /// A closure `{ a, b in … }` that takes several values.
@@ -4140,7 +4217,13 @@ fn check_view_expr(e: &Expr, module: &Module, schema: &Schema, out: &mut Vec<Dia
                 check_view_expr(recv, module, schema, out);
                 if matches!(
                     name.as_str(),
-                    "id" | "tag" | "on" | "onTimelineEvent" | "onDelete" | "onCursorChange" | "onChange"
+                    "id" | "tag"
+                        | "on"
+                        | "onTimelineEvent"
+                        | "onDelete"
+                        | "onCursorChange"
+                        | "onChange"
+                        | "navigationDestination"
                 ) || crate::gestures::MODIFIERS.contains(&name.as_str())
                     || DATA_MODIFIERS.contains(&name.as_str())
                     || crate::gestures::DRAG_MODIFIERS.contains(&name.as_str())

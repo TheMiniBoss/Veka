@@ -809,22 +809,6 @@ impl Element {
         e.key = key;
         e
     }
-
-    /// Une barre d'outils au-dessus de la vue, comme `.toolbar` de SwiftUI : les `items` sont rangés de
-    /// gauche à droite, un `Spacer()` pousse les suivants à droite. Ceux qui ne tiennent pas passent dans
-    /// un menu « … » au bout de la barre (voir [`OverflowStack`](crate::views::OverflowStack)).
-    pub fn toolbar(self, items: Vec<Element>) -> Element {
-        let all = Flex::new().max(f32::INFINITY);
-        // The items that do not fit go into a « … » menu at the end of the bar.
-        let bar = crate::views::OverflowStack(Some(8.0), items)
-            .padding_hv(12, 6)
-            .frame_flex(all, Flex::new());
-        stack(
-            Axis::Vertical,
-            Some(0.0),
-            vec![bar, Divider(), self.frame_flex(all, all)],
-        )
-    }
 }
 
 // --- TabView -----------------------------------------------------------------------------------------

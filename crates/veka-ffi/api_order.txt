@@ -482,3 +482,13 @@ veka_symbols_register_dir
 veka_button_role
 veka_alert
 veka_confirmation_dialog
+veka_toolbar_item
+veka_navigation_title
+veka_navigation_stack
+veka_navigation_link
+veka_navigation_destination
+veka_navigation_split_view
+veka_navigation_split_view_column_width
+veka_searchable
+veka_search_suggestions
+veka_search_completion

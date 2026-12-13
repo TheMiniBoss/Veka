@@ -1030,6 +1030,45 @@ fn split_first(children: Vec<Element>) -> (Element, Vec<Element>) {
 }
 
 /// L'état booléen `isPresented` d'un `.sheet` ou d'un `.popover`.
+/// The `placement:` of a `ToolbarItem`.
+fn toolbar_placement(p: &Params) -> views::ToolbarItemPlacement {
+    p.enumeration("placement")
+        .and_then(views::ToolbarItemPlacement::from_name)
+        .unwrap_or_default()
+}
+
+/// The path of a `NavigationStack(path: $path)`: a list state whose values are the pages.
+fn path_access(b: Binding) -> views::PathAccess {
+    let list = |v: Value| match v {
+        Value::Array(a) => a.to_vec(),
+        _ => Vec::new(),
+    };
+    let (g1, g2, g3) = (b.get.clone(), b.get.clone(), b.get.clone());
+    let (s1, s2) = (b.set.clone(), b.set.clone());
+    views::PathAccess {
+        get: Rc::new(move || {
+            list(g1())
+                .into_iter()
+                .map(|v| Rc::new(v) as Rc<dyn std::any::Any>)
+                .collect()
+        }),
+        push: Rc::new(move |v| {
+            if let Some(v) = v.downcast_ref::<Value>() {
+                let mut a = list(g2());
+                a.push(v.clone());
+                s1(Value::Array(Rc::from(a)));
+            }
+        }),
+        truncate: Rc::new(move |n| {
+            let mut a = list(g3());
+            if n < a.len() {
+                a.truncate(n);
+                s2(Value::Array(Rc::from(a)));
+            }
+        }),
+    }
+}
+
 fn bool_bind(p: &Params) -> views::Bind<bool> {
     let b = p.binding("isPresented").expect("vérifié par le schéma");
     let (get, set) = (b.get.clone(), b.set.clone());
@@ -1752,12 +1791,205 @@ fn builtin_entries() -> Vec<Entry> {
             name: "toolbar",
             kind: Modifier,
             children: Many,
-            doc: "une barre d'outils au-dessus de la vue ; un `Spacer()` pousse les éléments suivants à droite, et ceux qui ne tiennent pas passent dans un menu « … » (`.toolbar { Button(\"Ouvrir\") { … } Spacer() … }`)",
+            doc: "une barre d'outils au-dessus de la vue ; un `Spacer()` pousse les éléments suivants à droite, et ceux qui ne tiennent pas passent dans un menu « … » (`.toolbar { Button(\"Ouvrir\") { … } Spacer() … }`) ; a `ToolbarItem(placement:)` goes to its place, and inside a view that already has a toolbar the items go into that bar",
             params: NO_PARAMS,
             build: |_, c| {
                 let (view, items) = split_first(c);
                 view.toolbar(items)
             },
+        },
+        Entry {
+            name: "ToolbarItem",
+            kind: Primitive,
+            params: const {
+                &[p(
+                    "placement",
+                    ValueType::Enum(&views::ToolbarItemPlacement::NAMES),
+                    false,
+                    "`.navigation` at the start, `.principal` in the center, `.primaryAction` at the end",
+                )]
+            },
+            children: Many,
+            doc: "an item of `.toolbar` at its place (`ToolbarItem(placement: .primaryAction) { Button(\"New\") { … } }`)",
+            build: |p, c| views::ToolbarItem(toolbar_placement(p), group(c)),
+        },
+        Entry {
+            name: "ToolbarItemGroup",
+            kind: Primitive,
+            params: const {
+                &[p(
+                    "placement",
+                    ValueType::Enum(&views::ToolbarItemPlacement::NAMES),
+                    false,
+                    "where the items go",
+                )]
+            },
+            children: Many,
+            doc: "several items of `.toolbar` side by side at the same place",
+            build: |p, c| views::ToolbarItemGroup(toolbar_placement(p), c),
+        },
+        Entry {
+            name: "navigationTitle",
+            kind: Modifier,
+            children: One,
+            doc: "the title of the view in the toolbar around it (in a `NavigationStack`, the page on top)",
+            params: const { &[p("title", ValueType::String, true, "the title")] },
+            build: |p, c| one(c).navigation_title(p.string("title").unwrap_or_default()),
+        },
+        Entry {
+            name: "NavigationStack",
+            kind: Primitive,
+            params: const {
+                &[p(
+                    "path",
+                    ValueType::Binding,
+                    false,
+                    "a list state (`$path`) that keeps the values of the pages",
+                )]
+            },
+            children: Many,
+            doc: "a stack of pages: a `NavigationLink(\"Title\", value: v)` shows the page of `v` given by `.navigationDestination(for: String.self) { v in … }`; the back button of the toolbar, ⌘[ or Alt+← goes back",
+            build: |p, c| match p.binding("path") {
+                Some(b) => views::navigation_stack(path_access(b.clone()), group(c)),
+                Option::None => views::NavigationStack(group(c)),
+            },
+        },
+        Entry {
+            name: "NavigationLink",
+            kind: Primitive,
+            params: const {
+                &[
+                    p("title", ValueType::String, false, "the text of the row"),
+                    p("value", ValueType::Any, true, "the value of the page it shows"),
+                ]
+            },
+            children: Many,
+            doc: "a row that shows the page of `value` in the `NavigationStack` around; its views (if any) are its label",
+            build: |p, c| {
+                let label = if c.is_empty() {
+                    views::Text(p.string("title").unwrap_or_default())
+                } else {
+                    group(c)
+                };
+                let value = p.get("value").cloned().unwrap_or(Value::Bool(false));
+                views::navigation_link(label, Rc::new(value))
+            },
+        },
+        Entry {
+            name: "NavigationSplitView",
+            kind: Primitive,
+            params: const {
+                &[p(
+                    "columnVisibility",
+                    ValueType::Binding,
+                    false,
+                    "a text state: `\"all\"`, `\"doubleColumn\"`, `\"detailOnly\"`",
+                )]
+            },
+            children: Many,
+            doc: "columns side by side: its views are the sidebar and the detail, or the sidebar, the content and the detail; a button of the toolbar hides the sidebar",
+            build: |p, mut c| {
+                if c.len() < 2 {
+                    return views::Text("NavigationSplitView: a sidebar and a detail");
+                }
+                let detail = c.pop().expect("two views");
+                let content = (c.len() > 1).then(|| c.pop().expect("three views"));
+                let mut v = views::NavigationSplitView(group(c), detail);
+                if let Some(content) = content {
+                    v = v.content(content);
+                }
+                if let Some(b) = p.binding("columnVisibility") {
+                    let (get, set) = (b.get.clone(), b.set.clone());
+                    v = v.column_visibility(views::Bind::new(
+                        move || match get() {
+                            Value::String(s) | Value::Enum(s) => {
+                                views::NavigationSplitViewVisibility::from_name(&s).unwrap_or_default()
+                            }
+                            _ => views::NavigationSplitViewVisibility::Automatic,
+                        },
+                        move |v: views::NavigationSplitViewVisibility| {
+                            let name = views::NavigationSplitViewVisibility::NAMES[v as usize];
+                            set(Value::String(Rc::from(name)))
+                        },
+                    ));
+                }
+                crate::View::into_element(v)
+            },
+        },
+        Entry {
+            name: "navigationSplitViewColumnWidth",
+            kind: Modifier,
+            children: One,
+            doc: "the width of a column of a `NavigationSplitView`",
+            params: const {
+                &[
+                    p("min", ValueType::Number, true, "the smallest width"),
+                    p("ideal", ValueType::Number, true, "the width at first"),
+                    p("max", ValueType::Number, true, "the largest width"),
+                ]
+            },
+            build: |p, c| {
+                let n = |k| p.number(k).unwrap_or(0.0);
+                one(c).navigation_split_view_column_width(n("min"), n("ideal"), n("max"))
+            },
+        },
+        Entry {
+            name: "searchable",
+            kind: Modifier,
+            children: One,
+            doc: "a search field for a text state, in the toolbar (or `placement: .sidebar` at the top of the view); ⌘F goes to it",
+            params: const {
+                &[
+                    p("text", ValueType::Binding, true, "the text state (`$query`)"),
+                    p(
+                        "placement",
+                        ValueType::Enum(&views::SearchFieldPlacement::NAMES),
+                        false,
+                        "where the field goes",
+                    ),
+                    p(
+                        "prompt",
+                        ValueType::String,
+                        false,
+                        "the text shown while it is empty",
+                    ),
+                ]
+            },
+            build: |p, c| {
+                let b = p.binding("text").expect("vérifié par le schéma").clone();
+                let (get, set) = (b.get.clone(), b.set.clone());
+                let text = views::Bind::new(
+                    move || match get() {
+                        Value::String(s) => s.to_string(),
+                        _ => String::new(),
+                    },
+                    move |t: String| set(Value::String(Rc::from(t))),
+                );
+                let placement = p
+                    .enumeration("placement")
+                    .and_then(views::SearchFieldPlacement::from_name)
+                    .unwrap_or_default();
+                one(c).searchable(text, placement, p.string("prompt").unwrap_or("Search"))
+            },
+        },
+        Entry {
+            name: "searchSuggestions",
+            kind: Modifier,
+            children: Many,
+            doc: "suggestions under the search field of the `.searchable` around while one types (`.searchSuggestions { Text(\"Waves\").searchCompletion(\"Waves\") }`)",
+            params: NO_PARAMS,
+            build: |_, c| {
+                let (view, items) = split_first(c);
+                view.search_suggestions(items)
+            },
+        },
+        Entry {
+            name: "searchCompletion",
+            kind: Modifier,
+            children: One,
+            doc: "the text a search suggestion puts in the field",
+            params: const { &[p("text", ValueType::String, true, "the text")] },
+            build: |p, c| one(c).search_completion(p.string("text").unwrap_or_default()),
         },
         Entry {
             name: "sheet",
