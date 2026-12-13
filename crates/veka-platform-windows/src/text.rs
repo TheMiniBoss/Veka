@@ -248,3 +248,25 @@ fn byte_offset(text: &[u16], units: usize) -> usize {
         .map(|c| c.map_or(3, char::len_utf8))
         .sum()
 }
+
+/// Opens a web address (or any URL) with its app: the default browser for `https`. False when nothing
+/// opened it.
+pub fn open_url(url: &str) -> bool {
+    use windows::Win32::UI::Shell::ShellExecuteW;
+    use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+    use windows::core::PCWSTR;
+    let wide: Vec<u16> = url.encode_utf16().chain(std::iter::once(0)).collect();
+    // SAFETY: `wide` ends with 0 and lives until the call returns.
+    let r = unsafe {
+        ShellExecuteW(
+            None,
+            w!("open"),
+            PCWSTR(wide.as_ptr()),
+            PCWSTR::null(),
+            PCWSTR::null(),
+            SW_SHOWNORMAL,
+        )
+    };
+    // Above 32: it worked (the documented convention of `ShellExecute`).
+    r.0 as isize > 32
+}

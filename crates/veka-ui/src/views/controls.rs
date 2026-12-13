@@ -53,7 +53,7 @@ impl<T: Clone + PartialEq + 'static> From<State<T>> for Bind<T> {
 }
 
 /// Espace entre le libellé d'un contrôle et le contrôle.
-const LABEL_GAP: f32 = 12.0;
+pub(super) const LABEL_GAP: f32 = 12.0;
 /// Vitesse des petites animations des contrôles (fraction du chemin par seconde, environ).
 const SPEED: f32 = 14.0;
 
@@ -76,8 +76,13 @@ fn darken(c: Color, amount: f32) -> Color {
 
 /// Mesure le libellé (premier enfant) et place le contrôle de taille `control` à droite. Comme SwiftUI, le
 /// contrôle prend toute la largeur proposée quand il a un libellé.
-fn labeled_size(cx: &mut LayoutCx<'_>, p: Proposal, control: Size) -> Size {
+pub(super) fn labeled_size(cx: &mut LayoutCx<'_>, p: Proposal, control: Size) -> Size {
     let label = cx.children().first().copied();
+    if cx.env().form_label_column {
+        // The label is in the form's column, outside this rectangle.
+        let ls = label.map_or(Size::ZERO, |c| cx.measure(c, Proposal::IDEAL));
+        return Size::new(control.width, ls.height.max(control.height));
+    }
     let ls = label.map_or(Size::ZERO, |c| {
         cx.measure(
             c,
@@ -98,7 +103,25 @@ fn labeled_size(cx: &mut LayoutCx<'_>, p: Proposal, control: Size) -> Size {
 }
 
 /// Place le libellé à gauche ; rend le rectangle du contrôle, à droite.
-fn labeled_place(cx: &mut LayoutCx<'_>, rect: Rect, control: Size) -> Rect {
+pub(super) fn labeled_place(cx: &mut LayoutCx<'_>, rect: Rect, control: Size) -> Rect {
+    if cx.env().form_label_column {
+        // The control on the left; the label right-aligned just before it, in the form's column.
+        let c = Rect::new(
+            rect.x(),
+            rect.y() + (rect.height() - control.height) * 0.5,
+            control.width,
+            control.height,
+        );
+        if let Some(&label) = cx.children().first() {
+            let s = cx.measure(label, Proposal::IDEAL);
+            let at = Point::new(
+                rect.x() - LABEL_GAP - s.width,
+                rect.y() + (rect.height() - s.height) * 0.5,
+            );
+            cx.place(label, Rect::new(at.x, at.y, s.width, s.height));
+        }
+        return c;
+    }
     let c = Rect::new(
         rect.max_x() - control.width,
         rect.y() + (rect.height() - control.height) * 0.5,
@@ -177,6 +200,10 @@ const TOGGLE_TRAVEL: f32 = SWITCH.width - SWITCH.height;
 impl Primitive for TogglePrim {
     fn name(&self) -> &'static str {
         "Toggle"
+    }
+
+    fn form_label(&self) -> bool {
+        true
     }
 
     fn create_state(&self) -> Box<dyn Any> {
@@ -867,6 +894,10 @@ impl Primitive for StepperPrim {
         "Stepper"
     }
 
+    fn form_label(&self) -> bool {
+        true
+    }
+
     fn create_state(&self) -> Box<dyn Any> {
         Box::<StepperState>::default()
     }
@@ -1221,6 +1252,10 @@ pub(crate) fn hide(cx: &mut LayoutCx<'_>, c: crate::tree::NodeId, at: Point) {
 impl Primitive for PickerPrim {
     fn name(&self) -> &'static str {
         "Picker"
+    }
+
+    fn form_label(&self) -> bool {
+        true
     }
 
     fn create_state(&self) -> Box<dyn Any> {

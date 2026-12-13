@@ -530,6 +530,67 @@ pub enum VekaDynamicTypeSize {
     Accessibility4,
     Accessibility5,
 }
+#[doc = " A date and a time of day in local time (no time zone). `month` and `day` start at 1."]
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct VekaDateTime {
+    pub year: i32,
+    pub month: u8,
+    pub day: u8,
+    pub hour: u8,
+    pub minute: u8,
+    pub second: u8,
+}
+#[doc = " Gives the local time with `now` (a game's own clock), or with the system again when `now` is NULL."]
+pub type VekaLocalNowFn = Option<unsafe extern "C" fn(user: *mut c_void) -> VekaDateTime>;
+#[doc = " Opens `url` (UTF-8, valid during the call); returns whether it did."]
+pub type VekaOpenUrlHostFn = Option<unsafe extern "C" fn(url: *const c_char, user: *mut c_void) -> bool>;
+#[doc = " What a `veka_date_picker` shows."]
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VekaDatePickerComponents {
+    Date,
+    HourAndMinute,
+    DateAndTime,
+}
+#[doc = " The style of the progress views of a subtree."]
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VekaProgressViewStyle {
+    Automatic,
+    Linear,
+    Circular,
+}
+#[doc = " The style of the gauges of a subtree."]
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VekaGaugeStyle {
+    LinearCapacity,
+    AccessoryCircular,
+}
+#[doc = " What the labels of a subtree show."]
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VekaLabelStyle {
+    Automatic,
+    TitleAndIcon,
+    TitleOnly,
+    IconOnly,
+}
+#[doc = " How the forms of a subtree lay out their rows."]
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VekaFormStyle {
+    Columns,
+    Grouped,
+}
+#[doc = " How the date pickers of a subtree look."]
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VekaDatePickerStyle {
+    Field,
+    Graphical,
+}
 #[doc = " How a gesture shares the pointer with the others under it."]
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -3322,6 +3383,65 @@ pub struct VekaApi {
         changed: VekaPreferenceFn,
         user: *mut c_void,
     ) -> *mut VekaElement,
+    #[doc = " Now, in local time (the host's time when it set one with `veka_set_local_now`)."]
+    pub date_time_now: unsafe extern "C" fn() -> VekaDateTime,
+    pub set_local_now: unsafe extern "C" fn(now: VekaLocalNowFn, user: *mut c_void),
+    #[doc = " Creates a date state (the first time) or finds the same one (the next times)."]
+    pub state_new_date_time:
+        unsafe extern "C" fn(cx: *mut VekaContext, initial: VekaDateTime) -> *mut VekaState,
+    pub state_get_date_time: unsafe extern "C" fn(cx: *mut VekaContext, s: *mut VekaState) -> VekaDateTime,
+    pub state_set_date_time:
+        unsafe extern "C" fn(cx: *mut VekaContext, s: *mut VekaState, value: VekaDateTime),
+    #[doc = " The function that opens the addresses of `veka_link` and of the links of texts, for a host (Unreal,"]
+    #[doc = " Unity) that opens them itself. NULL: the system's browser again."]
+    pub set_open_url: unsafe extern "C" fn(open: VekaOpenUrlHostFn, user: *mut c_void),
+    #[doc = " A progress view: `title` may be NULL; `value` < 0 means the progress is unknown (a spinning wheel),"]
+    #[doc = " otherwise a bar of `value` out of `total`."]
+    pub progress_view: unsafe extern "C" fn(title: *const c_char, value: f64, total: f64) -> *mut VekaElement,
+    #[doc = " A gauge of `value` from `min` to `max`, with its texts (each may be NULL)."]
+    pub gauge: unsafe extern "C" fn(
+        value: f64,
+        min: f64,
+        max: f64,
+        label: *const c_char,
+        current_value_label: *const c_char,
+        minimum_value_label: *const c_char,
+        maximum_value_label: *const c_char,
+    ) -> *mut VekaElement,
+    #[doc = " A link: `title` in the accent color, a click opens `url` (with `veka_on_open_url` around it, or the"]
+    #[doc = " function of `veka_set_open_url`, or the system's browser)."]
+    pub link: unsafe extern "C" fn(title: *const c_char, url: *const c_char) -> *mut VekaElement,
+    #[doc = " A label whose title and icon are any elements (both consumed)."]
+    pub label_with: unsafe extern "C" fn(title: *mut VekaElement, icon: *mut VekaElement) -> *mut VekaElement,
+    #[doc = " A form: `count` rows (consumed), some of them sections (`veka_form_section`)."]
+    pub form: unsafe extern "C" fn(rows: *const *mut VekaElement, count: usize) -> *mut VekaElement,
+    #[doc = " A section of a form with its header (NULL: none) and `count` rows (consumed)."]
+    pub form_section: unsafe extern "C" fn(
+        header: *const c_char,
+        rows: *const *mut VekaElement,
+        count: usize,
+    ) -> *mut VekaElement,
+    #[doc = " A value with its label (`content` consumed); in a form, the label goes in the column of labels."]
+    pub labeled_content:
+        unsafe extern "C" fn(title: *const c_char, content: *mut VekaElement) -> *mut VekaElement,
+    #[doc = " A date picker (`title` may be NULL) bound to a date state (`veka_state_new_date_time`). `min` and `max`"]
+    #[doc = " may be NULL (no bound)."]
+    pub date_picker: unsafe extern "C" fn(
+        title: *const c_char,
+        selection: *mut VekaState,
+        components: VekaDatePickerComponents,
+        min: *const VekaDateTime,
+        max: *const VekaDateTime,
+    ) -> *mut VekaElement,
+    pub progress_view_style:
+        unsafe extern "C" fn(element: *mut VekaElement, style: VekaProgressViewStyle) -> *mut VekaElement,
+    pub gauge_style:
+        unsafe extern "C" fn(element: *mut VekaElement, style: VekaGaugeStyle) -> *mut VekaElement,
+    pub label_style:
+        unsafe extern "C" fn(element: *mut VekaElement, style: VekaLabelStyle) -> *mut VekaElement,
+    pub form_style: unsafe extern "C" fn(element: *mut VekaElement, style: VekaFormStyle) -> *mut VekaElement,
+    pub date_picker_style:
+        unsafe extern "C" fn(element: *mut VekaElement, style: VekaDatePickerStyle) -> *mut VekaElement,
     #[doc = " A custom symbol by its name (UTF-8, copied), as `Image(symbol:)` in `.vk`: one of a `.vkglyph` file"]
     #[doc = " added with `veka_symbols_register_file` or `veka_symbols_register_dir`. An unknown name draws nothing."]
     pub image_symbol: unsafe extern "C" fn(name: *const c_char) -> *mut VekaElement,

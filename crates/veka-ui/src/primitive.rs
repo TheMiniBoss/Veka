@@ -98,6 +98,17 @@ pub trait Primitive: Any {
         None
     }
 
+    /// A labeled control whose first child is its label: in a `Form`, the label goes in the label column.
+    fn form_label(&self) -> bool {
+        false
+    }
+
+    /// A `Form` or a section of one: its children are rows of the form (they keep
+    /// [`Environment::form_label_column`], which other containers of several views clear).
+    fn form_container(&self) -> bool {
+        false
+    }
+
     /// `.z_index`: among its siblings, a view of higher index is drawn above (`None`: 0).
     fn z_index(&self) -> Option<f32> {
         None
@@ -340,6 +351,33 @@ impl LayoutCx<'_> {
 
     pub fn child_name(&self, child: NodeId) -> &'static str {
         self.tree.nodes[child].prim.name()
+    }
+
+    /// The primitive of a child (a `Form` finds its sections).
+    pub(crate) fn child_prim(&self, child: NodeId) -> Rc<dyn Primitive> {
+        self.tree.nodes[child].prim.clone()
+    }
+
+    /// The children of `node` (a child of this one: a `Form` lays out the rows of its sections).
+    pub(crate) fn children_of(&self, node: NodeId) -> smallvec::SmallVec<[NodeId; 4]> {
+        self.tree.live_children_iter(node).collect()
+    }
+
+    /// The label of the labeled control that `row` is, through its modifiers (one child each).
+    pub(crate) fn form_label_of(&self, row: NodeId) -> Option<NodeId> {
+        let mut id = row;
+        for _ in 0..16 {
+            if self.tree.nodes[id].prim.form_label() {
+                return self.tree.live_children_iter(id).next();
+            }
+            let mut kids = self.tree.live_children_iter(id);
+            let first = kids.next()?;
+            if kids.next().is_some() {
+                return None;
+            }
+            id = first;
+        }
+        None
     }
 
     /// Asks for [`Primitive::tick`] from the next frame on, as an event's `animate` does: a change seen at

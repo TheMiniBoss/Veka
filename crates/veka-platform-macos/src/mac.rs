@@ -528,6 +528,15 @@ pub fn set_clipboard_text(text: &str) {
     board.setString_forType(&NSString::from_str(text), kind);
 }
 
+/// Opens a web address (or any URL) with its app: the default browser for `https`. False when the
+/// address is not valid or nothing opened it.
+pub fn open_url(url: &str) -> bool {
+    match NSURL::URLWithString(&NSString::from_str(url)) {
+        Some(u) => NSWorkspace::sharedWorkspace().openURL(&u),
+        None => false,
+    }
+}
+
 fn other_button(event: &NSEvent) -> MouseButton {
     match event.buttonNumber() {
         2 => MouseButton::Middle,

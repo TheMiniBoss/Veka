@@ -547,6 +547,7 @@ impl App {
     pub fn run(self) -> Result<(), AppError> {
         #[cfg(any(windows, target_os = "macos"))]
         veka_ui::set_clipboard(Rc::new(SystemClipboard));
+        install_open_url();
         #[cfg(windows)]
         return self.run_on(veka_platform_windows::WindowsPlatform::new());
         #[cfg(target_os = "macos")]
@@ -627,6 +628,14 @@ impl veka_ui::Clipboard for SystemClipboard {
         #[cfg(target_os = "macos")]
         veka_platform_macos::set_clipboard_text(text);
     }
+}
+
+/// `Link` and the links of a `Text` open their address in the system's browser.
+pub fn install_open_url() {
+    #[cfg(windows)]
+    veka_ui::set_open_url(Some(Rc::new(veka_platform_windows::open_url)));
+    #[cfg(target_os = "macos")]
+    veka_ui::set_open_url(Some(Rc::new(veka_platform_macos::open_url)));
 }
 
 /// The host app's functions, then the file functions.

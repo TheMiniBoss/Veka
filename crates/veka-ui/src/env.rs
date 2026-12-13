@@ -300,6 +300,11 @@ pub struct Environment {
     pub symbol_effects: Vec<crate::views::EffectSpec>,
     /// `.content_transition_symbol(…)`: how a symbol whose name changes replaces the old one.
     pub symbol_content_transition: Option<crate::views::ReplaceEffect>,
+    /// The styles of the progress views, gauges, labels, forms and date pickers of the subtree.
+    pub styles: crate::views::ControlStyles,
+    /// In a `Form` of the `Columns` style: a labeled control (`Toggle`, `Picker`…) puts its label in the
+    /// form's label column, to the left of its own rectangle. Only the form's rows see it.
+    pub form_label_column: bool,
 }
 
 /// Qualité des effets qui lisent l'arrière-plan (flou, verre).
@@ -418,6 +423,8 @@ impl Default for Environment {
             foreground_palette: [None, None],
             symbol_effects: Vec::new(),
             symbol_content_transition: None,
+            styles: crate::views::ControlStyles::default(),
+            form_label_column: false,
         }
     }
 }

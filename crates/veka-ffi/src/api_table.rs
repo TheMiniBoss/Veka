@@ -5,7 +5,7 @@
 #[repr(C)]
 pub struct VekaApiTable {
     pub size: usize,
-    pub functions: [*const (); 461usize],
+    pub functions: [*const (); 480usize],
 }
 unsafe impl Sync for VekaApiTable {}
 #[doc = r" The table given to plugins."]
@@ -470,6 +470,25 @@ pub static VEKA_API: VekaApiTable = VekaApiTable {
         crate::shared::veka_environment_get_number as *const (),
         crate::shared::veka_preference as *const (),
         crate::shared::veka_on_preference_change as *const (),
+        crate::forms::veka_date_time_now as *const (),
+        crate::forms::veka_set_local_now as *const (),
+        crate::forms::veka_state_new_date_time as *const (),
+        crate::forms::veka_state_get_date_time as *const (),
+        crate::forms::veka_state_set_date_time as *const (),
+        crate::forms::veka_set_open_url as *const (),
+        crate::forms::veka_progress_view as *const (),
+        crate::forms::veka_gauge as *const (),
+        crate::forms::veka_link as *const (),
+        crate::forms::veka_label_with as *const (),
+        crate::forms::veka_form as *const (),
+        crate::forms::veka_form_section as *const (),
+        crate::forms::veka_labeled_content as *const (),
+        crate::forms::veka_date_picker as *const (),
+        crate::forms::veka_progress_view_style as *const (),
+        crate::forms::veka_gauge_style as *const (),
+        crate::forms::veka_label_style as *const (),
+        crate::forms::veka_form_style as *const (),
+        crate::forms::veka_date_picker_style as *const (),
         crate::elements::veka_image_symbol as *const (),
         crate::elements::veka_symbols_register_file as *const (),
         crate::elements::veka_symbols_register_dir as *const (),
