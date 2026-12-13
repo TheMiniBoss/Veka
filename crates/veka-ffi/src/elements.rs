@@ -524,6 +524,47 @@ pub unsafe extern "C" fn veka_image_system(name: *const c_char) -> *mut VekaElem
     })
 }
 
+/// A custom symbol by its name (UTF-8, copied), as `Image(symbol:)` in `.vk`: one of a `.vkglyph` file
+/// added with `veka_symbols_register_file` or `veka_symbols_register_dir`. An unknown name draws nothing.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_image_symbol(name: *const c_char) -> *mut VekaElement {
+    guard(std::ptr::null_mut(), || {
+        // SAFETY: the API's contract.
+        let name = unsafe { string(name, "veka_image_symbol") }?;
+        build_boxed(
+            "SystemImage",
+            Params::new().with("name", Value::String(Rc::from(name))),
+            vec![],
+        )
+    })
+}
+
+/// Adds the custom symbols of a `.vkglyph` file (path in UTF-8). Returns how many, or -1 if the file
+/// cannot be read or is wrong (`veka_last_error` says why).
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_symbols_register_file(path: *const c_char) -> i32 {
+    guard(-1, || {
+        // SAFETY: the API's contract.
+        let path = unsafe { string(path, "veka_symbols_register_file") }?;
+        veka_symbols::register_file(std::path::Path::new(&path)).map(|n| n.len() as i32)
+    })
+}
+
+/// Adds the custom symbols of every `.vkglyph` file of a folder (path in UTF-8). Returns how many; if a
+/// file could not be read, the others are still added and `veka_last_error` names it.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_symbols_register_dir(path: *const c_char) -> i32 {
+    guard(-1, || {
+        // SAFETY: the API's contract.
+        let path = unsafe { string(path, "veka_symbols_register_dir") }?;
+        let (names, errors) = veka_symbols::register_dir(std::path::Path::new(&path));
+        if !errors.is_empty() {
+            crate::set_error(errors.join("\n"));
+        }
+        Ok(names.len() as i32)
+    })
+}
+
 /// A symbol and a title side by side (UTF-8, copied), as `Label(_:systemImage:)`.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_label(title: *const c_char, system_image: *const c_char) -> *mut VekaElement {

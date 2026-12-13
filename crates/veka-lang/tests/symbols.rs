@@ -88,3 +88,16 @@ fn symbol_effects_as_in_swiftui() {
     let p = Program::new("view Vue {\n    Image(systemName: \"star\")\n        .symbolEffect(.spin)\n}\n");
     assert!(!p.errors().is_empty());
 }
+
+#[test]
+fn image_symbol_draws_a_custom_symbol() {
+    let logo = veka_symbols::parse_vkglyph(
+        "glyph \"lang.test.logo\" {\n  layer { style .fill\n path \"M4 4 H20 V20 H4 Z\" }\n}",
+    )
+    .unwrap()
+    .remove(0);
+    veka_symbols::register_symbol(logo).unwrap();
+    let (s, c) = render("view Vue {\n    Image(symbol: \"lang.test.logo\")\n        .font(.largeTitle)\n}\n");
+    assert_eq!(s.rects_of("SystemImage").len(), 1);
+    assert!(c.iter().any(|c| matches!(c, DrawCommand::FillPath { .. })));
+}

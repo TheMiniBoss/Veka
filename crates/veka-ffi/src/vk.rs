@@ -106,8 +106,10 @@ pub unsafe extern "C" fn veka_vk_load_file(path: *const c_char) -> *mut VekaVk {
         // SAFETY : contrat de l'API.
         let path = PathBuf::from(unsafe { string(path, "chemin") }?);
         let source = std::fs::read_to_string(&path).map_err(|e| format!("{} : {e}", path.display()))?;
-        // `import "@author/name"`: an add-on of the file's project.
+        // `import "@author/name"`: an add-on of the file's project; `Image(symbol:)`: its custom symbols.
         let imports = veka_project::loader_for_file(&path);
+        // A wrong `.vkglyph` only loses its own symbols.
+        let _ = veka_project::load_symbols_for_file(&path);
         let program = Program::with_loader(&source, Schema::builtin(), move |p| imports.load(p));
         match errors_text(&program) {
             Some(e) => Err(e),

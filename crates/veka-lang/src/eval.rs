@@ -1942,18 +1942,19 @@ impl Cx {
         let a = args
             .first()
             .ok_or_else(|| err(span, "`Image(…)` : un chemin ou une image attendu"))?;
-        // `Image(systemName: "star.fill", variableValue: 0.5)`: a symbol.
-        if a.label.as_deref() == Some("systemName") {
+        // `Image(systemName: "star.fill", variableValue: 0.5)`: a symbol; `Image(symbol: "my.logo")`: a
+        // custom one (a `.vkglyph` of the project).
+        if matches!(a.label.as_deref(), Some("systemName" | "symbol")) {
             let mut params = veka_ui::schema::Params::new();
             for arg in args {
                 let name = match arg.label.as_deref() {
-                    Some("systemName") => "name",
+                    Some("systemName" | "symbol") => "name",
                     Some("variableValue") => "variableValue",
                     other => {
                         return Err(err(
                             span,
                             format!(
-                                "`Image(systemName:)` : paramètre `{}` inconnu (possibles : systemName, variableValue)",
+                                "`Image(systemName:)` : paramètre `{}` inconnu (possibles : systemName, symbol, variableValue)",
                                 other.unwrap_or("sans nom")
                             ),
                         ));

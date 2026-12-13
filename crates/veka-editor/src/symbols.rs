@@ -80,6 +80,8 @@ pub struct Look {
     pub value: Option<f32>,
     pub value_mode: SymbolVariableValueMode,
     pub effect: Option<String>,
+    /// A custom symbol: `Image(symbol:)` instead of `Image(systemName:)`.
+    pub custom: bool,
 }
 
 impl Look {
@@ -116,9 +118,10 @@ impl Look {
         let mut out = String::new();
         match lang {
             Lang::Vk => {
+                let label = if self.custom { "symbol" } else { "systemName" };
                 match self.value {
-                    Some(v) => out.push_str(&format!("Image(systemName: \"{name}\", variableValue: {v:.2})")),
-                    None => out.push_str(&format!("Image(systemName: \"{name}\")")),
+                    Some(v) => out.push_str(&format!("Image({label}: \"{name}\", variableValue: {v:.2})")),
+                    None => out.push_str(&format!("Image({label}: \"{name}\")")),
                 }
                 if self.draws() {
                     out.push_str("\n    .symbolVariableValueMode(.draw)");
@@ -137,7 +140,8 @@ impl Look {
                 }
             }
             Lang::Rust => {
-                out.push_str(&format!("SystemImage(\"{name}\")"));
+                let f = if self.custom { "SymbolImage" } else { "SystemImage" };
+                out.push_str(&format!("{f}(\"{name}\")"));
                 if let Some(v) = self.value {
                     out.push_str(&format!("\n    .variable_value({v:.2})"));
                 }
@@ -166,7 +170,12 @@ impl Look {
                 }
             }
             Lang::C => {
-                out.push_str(&format!("VekaElement *e = veka_image_system(\"{name}\");"));
+                let f = if self.custom {
+                    "veka_image_symbol"
+                } else {
+                    "veka_image_system"
+                };
+                out.push_str(&format!("VekaElement *e = {f}(\"{name}\");"));
                 if let Some(v) = self.value {
                     out.push_str(&format!("\ne = veka_variable_value(e, {v:.2}f);"));
                 }
@@ -275,12 +284,51 @@ pub fn found(query: &str, category: &str) -> Vec<&'static SymbolInfo> {
         .collect()
 }
 
+/// The pseudo category of the custom symbols.
+pub const CUSTOM: &str = "custom";
+
+/// The custom symbols that a search finds (by name or keyword).
+pub fn custom_names(query: &str) -> Vec<String> {
+    let q = query.trim().to_lowercase();
+    veka::symbols::custom_symbols()
+        .into_iter()
+        .filter(|s| {
+            q.is_empty() || s.name.contains(&q) || s.keywords.iter().any(|k| k.to_lowercase().contains(&q))
+        })
+        .map(|s| s.name)
+        .collect()
+}
+
+/// Whether `name` is a custom symbol (with its variants).
+pub fn is_custom(name: &str) -> bool {
+    let customs = veka::symbols::custom_symbols();
+    let mut n = name;
+    loop {
+        if customs.iter().any(|s| s.name == n) {
+            return true;
+        }
+        match n.rsplit_once('.') {
+            Some((head, _)) => n = head,
+            None => return false,
+        }
+    }
+}
+
 /// The names the grid shows: a name typed whole (`bell.circle.fill`, a symbol with its variants) first,
-/// then the symbols found.
+/// then the custom symbols found, then the built-in ones.
 pub fn grid_names(query: &str, category: &str) -> Vec<String> {
     let q = query.trim();
     let exact = (!q.is_empty() && veka::symbols::exists(q)).then(|| q.to_string());
-    let found = found(q, category).into_iter().map(|s| s.name.clone());
+    let customs = match category {
+        "" | CUSTOM => custom_names(q),
+        _ => Vec::new(),
+    };
+    let builtins: Vec<String> = if category == CUSTOM {
+        Vec::new()
+    } else {
+        found(q, category).into_iter().map(|s| s.name.clone()).collect()
+    };
+    let found = customs.into_iter().chain(builtins);
     match exact {
         Some(e) => std::iter::once(e.clone())
             .chain(found.filter(|n| *n != e))
@@ -336,6 +384,7 @@ fn sidebar(category: State<String>) -> Element {
     let mut rows = vec![
         ("".to_string(), "All".to_string()),
         (VARIABLE.to_string(), "Variable".to_string()),
+        (CUSTOM.to_string(), "My Symbols".to_string()),
     ];
     rows.extend(
         veka::symbols::categories()
@@ -368,8 +417,53 @@ fn title_case(s: &str) -> String {
     }
 }
 
+/// Where the symbols imported in the app are kept: `Symbols` in the user's Veka library.
+pub fn user_symbols_dir() -> Option<std::path::PathBuf> {
+    veka_project::library::user_dir().map(|d| d.join("Symbols"))
+}
+
+/// Adds the symbols kept in the user's library, once.
+fn load_user_symbols() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        if let Some(dir) = user_symbols_dir() {
+            let _ = veka::symbols::register_dir(&dir);
+        }
+    });
+}
+
+/// Imports the SVG `file` as a custom symbol, kept as a `.vkglyph` in `dir`, and adds it. Its name comes
+/// from the file's (`My Logo.svg`: `my.logo`), with a number when it is taken. Returns the name.
+pub fn import_svg_file(file: &std::path::Path, dir: &std::path::Path) -> Result<String, String> {
+    let svg = std::fs::read_to_string(file).map_err(|e| format!("{}: {e}", file.display()))?;
+    let base = veka::symbols::name_from_file(&file.to_string_lossy());
+    let taken = |n: &str| veka::symbols::exists(n) || dir.join(format!("{n}.vkglyph")).exists();
+    let name = std::iter::once(base.clone())
+        .chain((2..).map(|i| format!("{base}.{i}")))
+        .find(|n| !taken(n))
+        .unwrap_or(base);
+    let mut symbol = veka::symbols::import_svg(&name, &svg)?;
+    symbol.category = CUSTOM.into();
+    std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let path = dir.join(format!("{name}.vkglyph"));
+    std::fs::write(&path, symbol.to_vkglyph()).map_err(|e| format!("{}: {e}", path.display()))?;
+    veka::symbols::register_symbol(symbol)?;
+    Ok(name)
+}
+
+/// Removes the custom symbol `name` and its file in `dir`.
+pub fn remove_custom(name: &str, dir: &std::path::Path) -> Result<(), String> {
+    let path = dir.join(format!("{name}.vkglyph"));
+    if path.exists() {
+        std::fs::remove_file(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+    }
+    veka::symbols::unregister_symbol(name);
+    Ok(())
+}
+
 /// The app's view.
 pub fn view() -> impl View {
+    load_user_symbols();
     let query = State::new(String::new());
     let category = State::new(String::new());
     let selected = State::new("star".to_string());
@@ -416,6 +510,7 @@ pub fn view() -> impl View {
         value: variable.get().then(|| level.get() as f32),
         value_mode: value_mode.get(),
         effect: Some(effect.get()),
+        custom: is_custom(&sel),
     };
     let style = |e: Element| -> Element {
         let e = e
@@ -434,6 +529,24 @@ pub fn view() -> impl View {
             Text(format!("{total} symbols"))
                 .foreground(Token::Foreground.secondary()),
             Spacer(),
+            Button("Import SVG…", move || {
+                let Some(file) = veka::app::open_file_dialog(&["svg".to_string()], "Import an SVG as a symbol") else {
+                    return;
+                };
+                let Some(dir) = user_symbols_dir() else {
+                    copied.set("No folder for the user's symbols".into());
+                    return;
+                };
+                match import_svg_file(std::path::Path::new(&file), &dir) {
+                    Ok(name) => {
+                        category.set(CUSTOM.into());
+                        query.set(String::new());
+                        selected.set(name.clone());
+                        copied.set(format!("Imported as {name}"));
+                    }
+                    Err(e) => copied.set(e),
+                }
+            }),
         ],
         style(grid.frame_flex(Flex::new().max(f32::INFINITY), Flex::new().max(f32::INFINITY))),
     ]
@@ -471,9 +584,29 @@ pub fn view() -> impl View {
     let code = look.code(lang.get());
     let code_for_copy = code.clone();
     let full = look.full_name();
+    let custom = if look.custom {
+        let name = sel.clone();
+        HStack![spacing: 8;
+            Text("Custom symbol").font(Font::Caption).foreground(Token::Foreground.secondary()),
+            Button("Remove", move || {
+                let Some(dir) = user_symbols_dir() else { return };
+                match remove_custom(&name, &dir) {
+                    Ok(()) => {
+                        selected.set("star".into());
+                        copied.set(format!("{name} removed"));
+                    }
+                    Err(e) => copied.set(e),
+                }
+            }),
+        ]
+        .into_element()
+    } else {
+        stack(Axis::Vertical, Some(0.0), Vec::new())
+    };
     let inspector = ScrollView![VStack![spacing: 12;
         preview,
         Text(full.clone()).font(Font::Headline),
+        custom,
         // The name and the code first: they stay in sight in a small window.
         HStack![spacing: 8;
             Button("Copy Name", move || {
@@ -574,6 +707,7 @@ mod tests {
             value: None,
             value_mode: SymbolVariableValueMode::Draw,
             effect: Some("bounce.down".into()),
+            custom: false,
         }
     }
 
@@ -620,6 +754,41 @@ mod tests {
         );
         let p = veka::lang::Program::new(&src);
         assert!(p.errors().is_empty(), "{src}\n{:?}", p.errors());
+    }
+
+    #[test]
+    fn an_svg_imports_as_a_custom_symbol() {
+        let dir = std::env::temp_dir().join(format!("veka-symbols-app-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("App Test Rocket.svg");
+        std::fs::write(
+            &file,
+            r#"<svg viewBox="0 0 24 24" fill="none" stroke="black"><path d="M4 20 L20 4"/><circle cx="12" cy="12" r="9"/></svg>"#,
+        )
+        .unwrap();
+        let name = import_svg_file(&file, &dir).unwrap();
+        assert_eq!(name, "app.test.rocket");
+        assert!(dir.join("app.test.rocket.vkglyph").exists());
+        // A second import of the same file takes another name.
+        assert_eq!(import_svg_file(&file, &dir).unwrap(), "app.test.rocket.2");
+        assert!(grid_names("", CUSTOM).contains(&name));
+        assert_eq!(grid_names("app.test", "")[0], name);
+        assert!(is_custom(&name) && is_custom(&format!("{name}.circle")) && !is_custom("star"));
+        let l = Look {
+            name: name.clone(),
+            variant: String::new(),
+            custom: true,
+            effect: None,
+            ..look()
+        };
+        assert!(l.code(Lang::Vk).starts_with("Image(symbol: \"app.test.rocket\")"));
+        assert!(l.code(Lang::Rust).starts_with("SymbolImage("));
+        assert!(l.code(Lang::C).contains("veka_image_symbol("));
+        remove_custom(&name, &dir).unwrap();
+        remove_custom("app.test.rocket.2", &dir).unwrap();
+        assert!(!veka::symbols::exists(&name));
+        assert!(!dir.join("app.test.rocket.vkglyph").exists());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

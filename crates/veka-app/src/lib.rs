@@ -410,11 +410,13 @@ impl App {
         // `import "x.vk"`: relative to the file's folder; `import "@author/name"`: an add-on of its project.
         let imports = veka_project::loader_for_file(&path);
         // The plugins of its project, before the file is read (`prefix.name(…)` needs their prefixes).
-        let plugin_errors = path
+        let mut plugin_errors = path
             .parent()
             .and_then(veka_project::Project::find_for)
             .map(|p| plugins::load_for_project(&p).errors)
             .unwrap_or_default();
+        // Its custom symbols (`Ressources/Symbols/*.vkglyph`), for `Image(symbol:)`.
+        plugin_errors.extend(veka_project::load_symbols_for_file(&path));
         let files = imports.clone();
         let loader = move |p: &str| imports.load(p);
         let (program, mut errors) = match std::fs::read_to_string(&path) {
@@ -671,6 +673,20 @@ fn system() -> veka_system::FsSystem {
     veka_system::FsSystem::new()
 }
 
+/// The system's Open dialog, for files with one of `extensions` (without dot; none: any file). Returns
+/// the chosen path, or `None` if it was cancelled or the system has no such dialog (Linux).
+pub fn open_file_dialog(extensions: &[String], title: &str) -> Option<String> {
+    #[cfg(windows)]
+    return veka_platform_windows::open_file_dialog(extensions, title);
+    #[cfg(target_os = "macos")]
+    return veka_platform_macos::open_file_dialog(extensions, title);
+    #[cfg(not(any(windows, target_os = "macos")))]
+    {
+        let _ = (extensions, title);
+        None
+    }
+}
+
 /// Les dialogues Ouvrir, Enregistrer et Choisir un dossier du système.
 #[cfg(any(windows, target_os = "macos"))]
 struct SystemDialogs;
@@ -678,10 +694,7 @@ struct SystemDialogs;
 #[cfg(any(windows, target_os = "macos"))]
 impl veka_system::Dialogs for SystemDialogs {
     fn open_file(&self, extensions: &[String], title: &str) -> Option<String> {
-        #[cfg(windows)]
-        return veka_platform_windows::open_file_dialog(extensions, title);
-        #[cfg(target_os = "macos")]
-        return veka_platform_macos::open_file_dialog(extensions, title);
+        open_file_dialog(extensions, title)
     }
 
     fn save_file(&self, default_name: &str, extensions: &[String], title: &str) -> Option<String> {

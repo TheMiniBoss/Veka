@@ -3454,6 +3454,15 @@ pub struct VekaApi {
     pub form_style: unsafe extern "C" fn(element: *mut VekaElement, style: VekaFormStyle) -> *mut VekaElement,
     pub date_picker_style:
         unsafe extern "C" fn(element: *mut VekaElement, style: VekaDatePickerStyle) -> *mut VekaElement,
+    #[doc = " A custom symbol by its name (UTF-8, copied), as `Image(symbol:)` in `.vk`: one of a `.vkglyph` file"]
+    #[doc = " added with `veka_symbols_register_file` or `veka_symbols_register_dir`. An unknown name draws nothing."]
+    pub image_symbol: unsafe extern "C" fn(name: *const c_char) -> *mut VekaElement,
+    #[doc = " Adds the custom symbols of a `.vkglyph` file (path in UTF-8). Returns how many, or -1 if the file"]
+    #[doc = " cannot be read or is wrong (`veka_last_error` says why)."]
+    pub symbols_register_file: unsafe extern "C" fn(path: *const c_char) -> i32,
+    #[doc = " Adds the custom symbols of every `.vkglyph` file of a folder (path in UTF-8). Returns how many; if a"]
+    #[doc = " file could not be read, the others are still added and `veka_last_error` names it."]
+    pub symbols_register_dir: unsafe extern "C" fn(path: *const c_char) -> i32,
     #[doc = " Gives a role to `element` (consumed), usually a `veka_button` for `veka_alert`: a destructive button"]
     #[doc = " is drawn in red."]
     pub button_role:

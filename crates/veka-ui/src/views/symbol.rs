@@ -155,6 +155,14 @@ pub fn SystemImage(name: impl Into<String>) -> Element {
     )
 }
 
+/// A custom symbol by its name, as `Image(symbol:)` in `.vk`: one added from a `.vkglyph` file
+/// (`veka::symbols::register_file`, or the `Ressources/Symbols` folder of a project) or an imported SVG.
+/// It takes every modifier of [`SystemImage`].
+#[allow(non_snake_case)]
+pub fn SymbolImage(name: impl Into<String>) -> Element {
+    SystemImage(name)
+}
+
 /// A symbol and a title side by side, as `Label(_:systemImage:)` of SwiftUI. `.label_style` shows both,
 /// the title only or the icon only (a toolbar shows the icon only).
 #[allow(non_snake_case)]

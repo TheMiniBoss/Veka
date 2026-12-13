@@ -15,7 +15,8 @@
 //! `data/TABLER_LICENSE`). They answer to the names of SF Symbols for the common ones (`star.fill`,
 //! `gearshape`, `magnifyingglass`, `data/sf_names.txt`), and to their Tabler name with dots everywhere
 //! else (`brand-github` is `brand.github`, `bell-off` is `bell.slash`). Apps add their own with
-//! [`register`].
+//! [`register`], or as custom symbols: `.vkglyph` files ([`register_file`], [`register_dir`]) or an
+//! imported SVG ([`import_svg`]).
 
 use std::collections::HashMap;
 use std::ops::{BitOr, BitOrAssign, Sub};
@@ -24,8 +25,13 @@ use std::sync::{Arc, Mutex, OnceLock, RwLock};
 use veka_foundation::{Color, Point, Rect};
 use veka_graphics::{Path, PathEl};
 
+mod custom;
 mod svg;
 
+pub use custom::{
+    CustomSymbol, EXTENSION, GlyphError, import_svg, name_from_file, parse_vkglyph, path_to_svg,
+    register_dir, register_file,
+};
 pub use svg::parse_path;
 
 /// The side of the grid symbols are drawn on.
@@ -642,6 +648,53 @@ pub fn register(name: &str, glyph: Glyph) {
         .unwrap_or_else(|e| e.into_inner())
         .insert(name.to_owned(), Arc::new(glyph));
     cache().lock().unwrap_or_else(|e| e.into_inner()).clear();
+}
+
+fn custom_infos() -> &'static RwLock<HashMap<String, CustomSymbol>> {
+    static INFOS: OnceLock<RwLock<HashMap<String, CustomSymbol>>> = OnceLock::new();
+    INFOS.get_or_init(Default::default)
+}
+
+/// Adds a custom symbol under its name, or replaces the custom symbol of that name. A name of a built-in
+/// symbol is refused: custom symbols never hide them.
+pub fn register_symbol(symbol: CustomSymbol) -> Result<(), String> {
+    if index().by_name.contains_key(symbol.name.as_str()) {
+        return Err(format!("`{}` is the name of a built-in symbol", symbol.name));
+    }
+    if symbol.glyph.layers.is_empty() {
+        return Err(format!("`{}` has no layer", symbol.name));
+    }
+    register(&symbol.name, symbol.glyph.clone());
+    custom_infos()
+        .write()
+        .unwrap_or_else(|e| e.into_inner())
+        .insert(symbol.name.clone(), symbol);
+    Ok(())
+}
+
+/// Removes a custom symbol (added by [`register_symbol`], a file or a folder).
+pub fn unregister_symbol(name: &str) {
+    if custom_infos()
+        .write()
+        .unwrap_or_else(|e| e.into_inner())
+        .remove(name)
+        .is_some()
+    {
+        customs().write().unwrap_or_else(|e| e.into_inner()).remove(name);
+        cache().lock().unwrap_or_else(|e| e.into_inner()).clear();
+    }
+}
+
+/// The custom symbols added so far, by name.
+pub fn custom_symbols() -> Vec<CustomSymbol> {
+    let mut v: Vec<CustomSymbol> = custom_infos()
+        .read()
+        .unwrap_or_else(|e| e.into_inner())
+        .values()
+        .cloned()
+        .collect();
+    v.sort_by(|a, b| a.name.cmp(&b.name));
+    v
 }
 
 #[derive(Clone)]
