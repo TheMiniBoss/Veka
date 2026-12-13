@@ -2,6 +2,26 @@
 
 Le plus récent en premier.
 
+## 0.44.0: The layer and animation editor of Veka Symbols
+- **Veka Symbols edits symbols.** **Edit Layers** (a custom symbol) or **Edit Animation Settings** (a
+  built-in one) opens the editor in place of the grid: the layers on the left, the symbol large in the
+  middle with the selected layer outlined, and its settings under it. The preview and the effects bench of
+  the inspector play the symbol as it is being edited, and every view shows the change at once.
+  - Layers of a custom symbol: move up or down, rename, merge with the next one, split into its shapes, and
+    choose their style (stroke, fill, fill and stroke).
+  - For every symbol: each layer's role, its own color in the multicolor mode, its place in the variable
+    value, its pivot (a click on the symbol places it), the group it moves with, and the knockout.
+  - **Save** keeps a custom symbol in its `.vkglyph`, and the settings of a built-in symbol in
+    `bell.settings.vkglyph`, in `Symbols/` of the user's Veka library. **Revert** goes back to the saved
+    symbol, **Export SVG…** writes it as an SVG (a group for each layer), **Done** closes the editor.
+- **`.vkglyph` settings of built-in symbols**: `settings "bell" { layer 1 { pivot 12, 4  group 1 } }`
+  changes the role, color, variable place, pivot, group or knockout of a built-in symbol's layers (by their
+  place, 0 first) while it keeps its drawing; `bell.fill` sets the filled drawing. Its variants follow.
+  They load as custom symbols do (a file, a folder, a project's `Ressources/Symbols`).
+- Rust: `veka::symbols::register_settings`, `unregister_settings`, `settings_of`, `builtin_glyph`,
+  `parse_glyph_file`, `SymbolSettings`, `LayerSettings`, and `CustomSymbol::to_svg`;
+  `veka::app::save_file_dialog`.
+
 ## 0.43.0: Alerts and confirmation dialogs
 - `.alert(title, presented, actions, message)` shows an alert over the window while a boolean state is
   true, and `.confirmation_dialog(title, title_visible, presented, actions, message)` asks to confirm an

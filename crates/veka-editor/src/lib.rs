@@ -10,6 +10,7 @@
 
 pub mod library;
 pub mod player;
+pub mod symbol_editor;
 pub mod symbols;
 pub mod update;
 
