@@ -530,7 +530,10 @@ fn options(lab: State<Lab>) -> Element {
     ];
     match l.view.as_str() {
         "Large" => bar.push(choose(ZOOMS.to_vec(), |l| &mut l.zoom)),
-        "In context" => bar.push(choose(crate::scenes::SCENES.to_vec(), |l| &mut l.scene)),
+        // Eight scenes do not fit side by side next to the inspector: a menu.
+        "In context" => {
+            bar.push(choose(crate::scenes::SCENES.to_vec(), |l| &mut l.scene).picker_style(PickerStyle::Menu))
+        }
         _ => {}
     }
     stack(Axis::Horizontal, Some(14.0), bar)
