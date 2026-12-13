@@ -19,8 +19,10 @@ pub struct ButtonState {
     pub pressed: bool,
     /// Appui en cours (même si le pointeur est sorti).
     pub tracking: bool,
-    /// Abstract Waves: how far the button is pressed in (0 to 1), eased, and the last tick.
-    press: f32,
+    /// Abstract Waves: the button as a drop of matter (pressed, pulled toward the pointer), the pointer,
+    /// and the last tick.
+    drop: super::jelly::PressDrop,
+    pointer: veka_foundation::Point,
     last: Option<f64>,
 }
 
@@ -111,8 +113,19 @@ impl Primitive for ButtonPrim {
                 _ => None,
             };
             let style = env.button_style;
-            super::waves_controls::button(cx, rect, style, st.press, st.hovered, themed);
+            // Almost in place, stretched toward the pointer around its far side (see `jelly::PressDrop`);
+            // the label follows its matter.
+            let r = st.drop.rect(rect);
+            let press = st.drop.press();
+            super::waves_controls::button(cx, r, style, press, st.hovered, themed);
+            let t = st.drop.transform(rect);
+            if let Some(t) = t {
+                cx.list().push(veka_graphics::DrawCommand::PushTransform(t));
+            }
             cx.paint_children();
+            if t.is_some() {
+                cx.list().push(veka_graphics::DrawCommand::PopTransform);
+            }
             return;
         }
         // A theme may give the accent's token a color per state (`ButtonAccent.Hovered`…).
@@ -143,17 +156,12 @@ impl Primitive for ButtonPrim {
 
     fn tick(&self, cx: &mut EventCx<'_>) -> crate::primitive::TickResult {
         let now = cx.now();
+        let rect = cx.rect();
         let st = cx.state::<ButtonState>();
         let dt = (now - st.last.unwrap_or(now - 1.0 / 60.0)).clamp(0.0, 0.1) as f32;
         st.last = Some(now);
-        let target = if st.pressed { 1.0 } else { 0.0 };
-        // A quick spring in, a softer one out.
-        let speed = if target > st.press { 22.0 } else { 10.0 };
-        st.press += (target - st.press) * (1.0 - (-speed * dt).exp());
-        let active = (target - st.press).abs() > 0.002;
-        if !active {
-            st.press = target;
-        }
+        // Held (even with the pointer outside), it reaches toward the pointer; released, it springs back.
+        let active = st.drop.step_at(st.tracking, st.pointer, rect, dt) || st.tracking;
         crate::primitive::TickResult {
             repaint: true,
             active,
@@ -167,11 +175,13 @@ impl Primitive for ButtonPrim {
         let st = cx.state::<ButtonState>();
         let mut action = None;
         match event {
-            PointerEvent::Move { inside, .. } => {
+            PointerEvent::Move { inside, position } => {
                 st.hovered = inside;
                 st.pressed = st.tracking && inside;
+                st.pointer = position;
             }
-            PointerEvent::Down { .. } => {
+            PointerEvent::Down { position } => {
+                st.pointer = position;
                 st.tracking = true;
                 st.pressed = true;
                 st.hovered = true;
@@ -190,11 +200,9 @@ impl Primitive for ButtonPrim {
             }
         }
         let after = *st;
-        let pressed_changed = before.pressed != after.pressed;
+        let pressed_changed = before.tracking != after.tracking || before.pressed != after.pressed;
         if pressed_changed && waves {
             st.last = None;
-        } else if !waves {
-            st.press = if st.pressed { 1.0 } else { 0.0 };
         }
         EventResult {
             handled: true,
