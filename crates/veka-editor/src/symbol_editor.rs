@@ -267,6 +267,29 @@ fn role_name(r: Role) -> &'static str {
     }
 }
 
+/// Changes the symbol being edited with `f`, then shows its message, and the selected layer's name in
+/// the name field. Each state is read and written on its own: never one inside the change of another.
+fn modify(
+    edit: State<Option<Edit>>,
+    layer_name: State<String>,
+    status: State<String>,
+    f: impl FnOnce(&mut Edit) -> Option<String>,
+) {
+    let Some(mut e) = edit.get() else { return };
+    let message = f(&mut e);
+    let name = e.symbol.layer_names.get(e.layer).cloned().unwrap_or_default();
+    edit.set(Some(e));
+    if layer_name.get() != name {
+        layer_name.set(name);
+    }
+    if let Some(m) = message {
+        status.set(m);
+    }
+}
+
+/// The width of the list of layers.
+const LIST: f32 = 200.0;
+
 /// The side of the editor's canvas.
 pub const CANVAS: f32 = 320.0;
 
@@ -284,14 +307,10 @@ pub fn editor(
         return stack(Axis::Vertical, Some(0.0), Vec::new());
     };
     let change = move |f: Box<dyn FnOnce(&mut Edit)>| {
-        edit.update(|o| {
-            if let Some(e) = o {
-                f(e);
-                if let Err(m) = e.apply() {
-                    status.set(m);
-                }
-            }
-        });
+        modify(edit, layer_name, status, move |e| {
+            f(e);
+            e.apply().err()
+        })
     };
     // The layers.
     let rows: Vec<Element> = e
@@ -324,27 +343,29 @@ pub fn editor(
                 row
             };
             row.on_tap(move || {
-                edit.update(|o| {
-                    if let Some(e) = o {
-                        e.layer = i;
-                    }
-                });
-                layer_name.set(name.clone());
+                modify(edit, layer_name, status, move |e| {
+                    e.layer = i;
+                    None
+                })
             })
         })
         .collect();
     let custom = e.custom;
     let list = VStack![spacing: 8;
-        Text("Layers").font(Font::Headline),
-        ScrollView![stack(Axis::Vertical, Some(2.0), rows)].frame_flex(Flex::new(), Flex::new().max(f32::INFINITY)),
+        HStack![Text("Layers").font(Font::Headline), Spacer()],
+        stack(Axis::Vertical, Some(2.0), rows),
         HStack![spacing: 6;
             Button("Up", move || change(Box::new(|e| e.move_layer(-1)))).disabled(!custom),
             Button("Down", move || change(Box::new(|e| e.move_layer(1)))).disabled(!custom),
+            Spacer(),
+        ],
+        HStack![spacing: 6;
             Button("Merge", move || change(Box::new(|e| e.merge_next()))).disabled(!custom),
             Button("Split", move || change(Box::new(|e| e.split()))).disabled(!custom),
+            Spacer(),
         ],
     ]
-    .frame_width(220);
+    .frame_width(LIST);
 
     // The symbol, large, with the selected layer outlined and its pivot.
     let selected_path = e.selected().map(|l| l.path.clone());
@@ -474,13 +495,12 @@ pub fn editor(
                     TextField("Layer name", layer_name)
                         .on_change(layer_name.get(), move || {
                             let n = layer_name.get();
-                            edit.update(|o| {
-                                if let Some(e) = o
-                                    && e.symbol.layer_names.get(e.layer) != Some(&n)
-                                {
-                                    e.rename(&n);
-                                }
-                            });
+                            if let Some(mut e) = edit.get()
+                                && e.symbol.layer_names.get(e.layer) != Some(&n)
+                            {
+                                e.rename(&n);
+                                edit.set(Some(e));
+                            }
                         }),
                 ]
                 .into_element()
@@ -539,31 +559,18 @@ pub fn editor(
     };
     let export_name = e.name().to_string();
     let bar = HStack![spacing: 8;
-        Text(title).font(Font::Headline),
-        Text(if changed { "Edited" } else { "" }).font(Font::Caption).foreground(Token::Foreground.secondary()),
-        Spacer(),
-        Button("Revert", move || {
-            edit.update(|o| {
-                if let Some(e) = o
-                    && let Err(m) = e.revert()
-                {
-                    status.set(m);
-                }
-            });
-        })
+        Button("Revert", move || modify(edit, layer_name, status, |e| e.revert().err()))
         .disabled(!changed),
         Button("Save", move || {
             let Some(dir) = save_dir.clone() else {
                 status.set("No folder for the user's symbols".into());
                 return;
             };
-            edit.update(|o| {
-                if let Some(e) = o {
-                    match e.save(&dir) {
-                        Ok(()) => status.set(format!("Saved {}", e.file_name())),
-                        Err(m) => status.set(m),
-                    }
-                }
+            modify(edit, layer_name, status, move |e| {
+                Some(match e.save(&dir) {
+                    Ok(()) => format!("Saved {}", e.file_name()),
+                    Err(m) => m,
+                })
             });
         })
         .disabled(!changed),
@@ -590,19 +597,27 @@ pub fn editor(
         }),
     ];
 
-    VStack![spacing: 12;
-        bar,
-        HStack![spacing: 16;
-            list,
-            VStack![spacing: 12;
-                canvas,
-                ScrollView![settings.frame_width(CANVAS)].frame_flex(Flex::new(), Flex::new().max(f32::INFINITY)),
-            ],
+    // Its own size, scrolled in a small window rather than drawn over the panes beside it.
+    let content = VStack![spacing: 12;
+        HStack![spacing: 8;
+            Text(title).font(Font::Headline),
+            Text(if changed { "Edited" } else { "" }).font(Font::Caption).foreground(Token::Foreground.secondary()),
             Spacer(),
         ],
+        HStack![bar, Spacer()],
+        // Both from the top (Leading is the top in a horizontal stack).
+        stack_aligned(
+            Axis::Horizontal,
+            Alignment::Leading,
+            Some(16.0),
+            vec![list, VStack![spacing: 12; canvas, settings.frame_width(CANVAS)].into_element()],
+        ),
     ]
     .padding(12)
-    .frame_flex(Flex::new().max(f32::INFINITY), Flex::new().max(f32::INFINITY))
+    .frame_width(LIST + 16.0 + CANVAS + 24.0);
+    ScrollView![ScrollAxes::BOTH; content]
+        .clipped()
+        .frame_flex(Flex::new().max(f32::INFINITY), Flex::new().max(f32::INFINITY))
 }
 
 #[cfg(test)]
@@ -704,20 +719,23 @@ mod tests {
 
     /// The editor of `name`, alone in a window.
     pub fn editing(name: &'static str) -> impl Fn() -> Element + Clone + 'static {
+        editing_in(name, None)
+    }
+
+    /// The same, saving in `dir`.
+    pub fn editing_in(
+        name: &'static str,
+        dir: Option<std::path::PathBuf>,
+    ) -> impl Fn() -> Element + Clone + 'static {
         move || {
             let edit = State::new(Edit::open(name));
             let layer_name = State::new("a".to_string());
             let status = State::new(String::new());
-            editor(
-                edit,
-                layer_name,
-                |e| {
-                    e.symbol_rendering_mode(SymbolRenderingMode::Hierarchical)
-                        .foreground(Color::Blue)
-                },
-                status,
-                None,
-            )
+            let style = |e: Element| {
+                e.symbol_rendering_mode(SymbolRenderingMode::Hierarchical)
+                    .foreground(Color::Blue)
+            };
+            editor(edit, layer_name, style, status, dir.clone())
         }
     }
 
@@ -736,6 +754,60 @@ mod tests {
         let r = s.rects_of("SystemImage");
         assert!(r.iter().any(|r| (r.width() - CANVAS).abs() < 0.5), "{r:?}");
         veka::symbols::unregister_symbol("editor.test.view");
+    }
+
+    fn click(s: &mut Surface, p: Point) {
+        use veka::ui::{InputEvent, PointerButton};
+        s.handle(InputEvent::PointerMoved { position: p });
+        s.handle(InputEvent::PointerDown {
+            position: p,
+            button: PointerButton::Primary,
+        });
+        s.handle(InputEvent::PointerUp {
+            position: p,
+            button: PointerButton::Primary,
+        });
+        s.frame();
+    }
+
+    fn text_at(s: &Surface, t: &str) -> Point {
+        let texts = s.texts();
+        let i = texts
+            .iter()
+            .position(|x| x == t)
+            .unwrap_or_else(|| panic!("{t} not in {texts:?}"));
+        s.rects_of("Text")[i].center()
+    }
+
+    #[test]
+    fn save_split_and_revert_from_the_buttons() {
+        let dir = std::env::temp_dir().join(format!("veka-editor-buttons-{}", std::process::id()));
+        custom("editor.test.buttons");
+        let mut s = Surface::new(component(editing_in("editor.test.buttons", Some(dir.clone()))));
+        s.resize(Size::new(700.0, 900.0), 1.0);
+        s.frame();
+        // A click on the symbol places the pivot; Save writes the file (it used to panic).
+        let canvas = s
+            .rects_of("SystemImage")
+            .into_iter()
+            .find(|r| (r.width() - CANVAS).abs() < 0.5)
+            .unwrap();
+        click(&mut s, canvas.center());
+        assert!(s.texts().iter().any(|t| t == "Edited"));
+        let p = text_at(&s, "Save");
+        click(&mut s, p);
+        let text = std::fs::read_to_string(dir.join("editor.test.buttons.vkglyph")).unwrap();
+        assert!(text.contains("pivot 12, 12"), "{text}");
+        assert!(!s.texts().iter().any(|t| t == "Edited"));
+        // Split, then Revert.
+        let p = text_at(&s, "Split");
+        click(&mut s, p);
+        assert!(s.texts().iter().any(|t| t == "1. a 1"), "{:?}", s.texts());
+        let p = text_at(&s, "Revert");
+        click(&mut s, p);
+        assert!(s.texts().iter().any(|t| t == "1. a"), "{:?}", s.texts());
+        let _ = std::fs::remove_dir_all(&dir);
+        veka::symbols::unregister_symbol("editor.test.buttons");
     }
 
     #[test]

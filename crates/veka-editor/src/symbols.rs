@@ -630,11 +630,8 @@ pub fn view() -> impl View {
     } else {
         stack(Axis::Vertical, Some(0.0), Vec::new())
     };
-    let inspector = ScrollView![VStack![spacing: 12;
-        preview,
-        Text(full.clone()).font(Font::Headline),
-        custom,
-        edit_button,
+    let full_name = full.clone();
+    let code_block = VStack![spacing: 12;
         // The name and the code first: they stay in sight in a small window.
         HStack![spacing: 8;
             Button("Copy Name", move || {
@@ -655,6 +652,8 @@ pub fn view() -> impl View {
                 Token::TextFieldBackground,
                 Shape::RoundedRectangle(CornerRadii::all(8.0)),
             ),
+    ];
+    let look_block = VStack![spacing: 12;
         Divider(),
         Picker("Rendering", mode, SymbolRenderingMode::ALL.map(|m| (m, m.name()))).picker_style(PickerStyle::Menu),
         HStack![Text("Weight"), Spacer(), Text(weight_label(weight.get())).foreground(Token::Foreground.secondary())],
@@ -689,6 +688,8 @@ pub fn view() -> impl View {
         color_row("Primary", primary),
         color_row("Secondary", secondary),
         color_row("Tertiary", tertiary),
+    ];
+    let effects_block = VStack![spacing: 12;
         Divider(),
         Text("Effects").font(Font::Headline),
         // Alone on its line: the longest names take the whole width.
@@ -701,9 +702,32 @@ pub fn view() -> impl View {
             Text(format!("Speed {:.1}×", speed.get())).frame_width(90),
             Slider(speed, 0.25..=3.0),
         ],
+    ];
+    // While a symbol is edited, its effects come right under its preview: both stay in sight.
+    let blocks: Vec<Element> = if editing {
+        vec![
+            effects_block.into_element(),
+            look_block.into_element(),
+            code_block.into_element(),
+        ]
+    } else {
+        vec![
+            code_block.into_element(),
+            look_block.into_element(),
+            effects_block.into_element(),
+        ]
+    };
+    let inspector = ScrollView![
+        VStack![spacing: 12;
+            preview,
+            Text(full_name).font(Font::Headline),
+            custom,
+            edit_button,
+            stack(Axis::Vertical, Some(12.0), blocks),
+        ]
+        .frame_width(WIDTH)
+        .padding(14)
     ]
-    .frame_width(WIDTH)
-    .padding(14)]
     .frame_width(WIDTH + 30.0);
 
     HStack![spacing: 0;
