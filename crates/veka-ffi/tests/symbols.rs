@@ -104,3 +104,34 @@ fn variable_draw_from_c() {
     // The dimmed outline under its drawn half.
     assert_eq!(strokes, 2);
 }
+
+#[test]
+fn custom_symbols_from_c() {
+    let dir = std::env::temp_dir().join(format!("veka-ffi-glyphs-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("logo.vkglyph");
+    std::fs::write(
+        &file,
+        "glyph \"ffi.test.logo\" {\n  layer { path \"M4 4 L20 20\" }\n}\n",
+    )
+    .unwrap();
+    let path = std::ffi::CString::new(file.to_string_lossy().as_bytes()).unwrap();
+    let wrong = std::ffi::CString::new(dir.join("none.vkglyph").to_string_lossy().as_bytes()).unwrap();
+    let dir_c = std::ffi::CString::new(dir.to_string_lossy().as_bytes()).unwrap();
+    unsafe {
+        assert_eq!(veka_symbols_register_file(path.as_ptr()), 1);
+        assert_eq!(veka_symbols_register_file(wrong.as_ptr()), -1);
+        assert_eq!(veka_symbols_register_dir(dir_c.as_ptr()), 1);
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+    let e = unsafe { element_from_c(veka_image_symbol(c"ffi.test.logo".as_ptr())) }.expect("an element");
+    let mut s = Surface::new(e);
+    s.resize(Size::new(200.0, 200.0), 1.0);
+    let strokes = s
+        .frame()
+        .commands
+        .iter()
+        .filter(|c| matches!(c, veka_graphics::DrawCommand::StrokePath { .. }))
+        .count();
+    assert_eq!(strokes, 1);
+}

@@ -478,6 +478,9 @@ typedef struct VekaApi {
     double (*environment_get_number)(const char *name, double fallback);
     struct VekaElement *(*preference)(struct VekaElement *element, const char *name, double value);
     struct VekaElement *(*on_preference_change)(struct VekaElement *element, const char *name, enum VekaPreferenceReduce reduce, double fallback, VekaPreferenceFn changed, void *user);
+    struct VekaElement *(*image_symbol)(const char *name);
+    int32_t (*symbols_register_file)(const char *path);
+    int32_t (*symbols_register_dir)(const char *path);
 } VekaApi;
 
 /* Whether `api` (a const VekaApi *) has the function `f`: false with an older Veka. */

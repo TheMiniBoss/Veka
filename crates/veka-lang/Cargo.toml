@@ -16,6 +16,7 @@ smallvec.workspace = true
 
 [dev-dependencies]
 veka-graphics.workspace = true
+veka-symbols.workspace = true
 
 [lints]
 workspace = true

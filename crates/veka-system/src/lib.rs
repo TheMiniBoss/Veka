@@ -86,7 +86,12 @@ fn project_fn(name: &str, args: &[Val]) -> Option<Result<Val, String>> {
     use veka_project::{Layout, Project};
     let p = |i| path(name, args, i);
     let r = match name {
-        "openProject" => p(0).and_then(|p| Project::open(&p).map_err(|e| e.to_string())),
+        // Its custom symbols too: the editor previews them.
+        "openProject" => p(0).and_then(|p| {
+            let project = Project::open(&p).map_err(|e| e.to_string())?;
+            let _ = project.load_symbols();
+            Ok(project)
+        }),
         "createProject" => p(0).and_then(|dir| match args.get(1) {
             Some(Val::Str(nom)) => Project::create(&dir, nom, Layout::native()).map_err(|e| e.to_string()),
             _ => Err("`createProject(dossier, nom)` : un nom (texte) attendu en argument 2".into()),

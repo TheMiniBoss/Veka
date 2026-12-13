@@ -457,3 +457,6 @@ veka_environment_number
 veka_environment_get_number
 veka_preference
 veka_on_preference_change
+veka_image_symbol
+veka_symbols_register_file
+veka_symbols_register_dir
