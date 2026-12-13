@@ -22,7 +22,7 @@
 use std::any::{Any, TypeId};
 use std::rc::Rc;
 
-use veka_colora::{Paint, Token};
+use veka_colora::Token;
 use veka_foundation::{Key, Modifiers, Rect, Size};
 use veka_graphics::Shape;
 
@@ -631,7 +631,7 @@ impl EnvironmentKey for NavigatorKey {
 }
 
 /// A stack of pages, as SwiftUI's `NavigationStack`, with its own path: `NavigationLink`s push pages,
-/// the back button of the toolbar (⌘[ or Alt+←) goes back.
+/// the back button of the toolbar (⌘[, ⌘← or Alt+←) goes back.
 #[allow(non_snake_case)]
 pub fn NavigationStack(root: impl View) -> Element {
     let root = root.into_element();
@@ -680,14 +680,16 @@ pub fn navigation_stack(access: PathAccess, root: Element) -> Element {
     })
 }
 
-/// The back button of a stack: ⌘[ or Alt+← too.
+/// The back button of a stack: ⌘[, ⌘← or Alt+← too.
 fn back_button(nav: Navigator) -> Element {
     let (a, b) = (nav.clone(), nav);
-    let b2 = b.clone();
+    let (b2, b3) = (b.clone(), b.clone());
     crate::views::ButtonWith(SystemImage("chevron.left"), move || a.pop())
         .button_style(ButtonStyle::Plain)
         .keyboard_shortcut(Key::Character('['), Modifiers::COMMAND)
         .overlay(shortcut(Key::ArrowLeft, Modifiers::ALT, move || b2.pop()))
+        // ⌘← as well: on an AZERTY keyboard, `[` needs Option and Shift, so ⌘[ is out of reach.
+        .overlay(shortcut(Key::ArrowLeft, Modifiers::COMMAND, move || b3.pop()))
 }
 
 /// Builds the page of a value (`None`: not of the type).
@@ -937,29 +939,38 @@ impl Primitive for StackPrim {
         let st = cx.state::<StackState>();
         let (depth, slide) = (st.depth, st.slide);
         let ch = cx.children();
-        let Some((from, _, _)) = slide else {
+        let Some((from, _, push)) = slide else {
             if let Some(&top) = ch.get(depth) {
                 cx.paint_child(top);
             }
             return;
         };
-        // While a page slides, the stack is cut to its frame, and the page on top hides the one under it.
-        cx.list().push(veka_graphics::DrawCommand::PushClip {
-            shape: Shape::Rectangle,
-            rect,
-        });
-        for (i, &c) in ch.iter().enumerate() {
-            if i != depth && i != from {
-                continue;
-            }
-            if i == depth {
-                let r = cx.tree.nodes[c].layout_rect;
-                let bg = cx.env().resolve(&Paint::from(Token::Background));
-                cx.list().fill(Shape::Rectangle, r, bg);
-            }
+        // While a page slides, each page is cut to its own part of the frame: the page on the right
+        // (the one pushed, or the one leaving) starts at its left edge, the other ends there. Nothing
+        // is filled, so the pages keep the background they are drawn on.
+        let (left, right) = if push { (from, depth) } else { (depth, from) };
+        let (Some(&l), Some(&r)) = (ch.get(left), ch.get(right)) else {
+            return;
+        };
+        let edge = cx.tree.nodes[r]
+            .layout_rect
+            .x()
+            .clamp(rect.x(), rect.x() + rect.width());
+        let parts = [
+            (l, Rect::new(rect.x(), rect.y(), edge - rect.x(), rect.height())),
+            (
+                r,
+                Rect::new(edge, rect.y(), rect.x() + rect.width() - edge, rect.height()),
+            ),
+        ];
+        for (c, clip) in parts {
+            cx.list().push(veka_graphics::DrawCommand::PushClip {
+                shape: Shape::Rectangle,
+                rect: clip,
+            });
             cx.paint_child(c);
+            cx.list().push(veka_graphics::DrawCommand::PopClip);
         }
-        cx.list().push(veka_graphics::DrawCommand::PopClip);
     }
 }
 

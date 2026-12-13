@@ -49,6 +49,73 @@ pub struct CustomSymbol {
     pub glyph: Glyph,
 }
 
+/// What a `.vkglyph` file changes in a layer of a built-in symbol: each `Some` replaces the symbol's own.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct LayerSettings {
+    pub role: Option<Role>,
+    /// `Some(None)`: no color of its own.
+    pub color: Option<Option<Color>>,
+    pub variable: Option<Option<u8>>,
+    pub pivot: Option<Option<Point>>,
+    pub group: Option<Option<u8>>,
+    pub knockout: Option<bool>,
+}
+
+impl LayerSettings {
+    /// The layer with these settings.
+    pub fn apply(&self, l: &mut Layer) {
+        if let Some(v) = self.role {
+            l.role = v;
+        }
+        if let Some(v) = self.color {
+            l.color = v;
+        }
+        if let Some(v) = self.variable {
+            l.variable = v;
+        }
+        if let Some(v) = self.pivot {
+            l.pivot = v;
+        }
+        if let Some(v) = self.group {
+            l.group = v;
+        }
+        if let Some(v) = self.knockout {
+            l.knockout = v;
+        }
+    }
+
+    /// The settings that make `from` into `to` (only what differs).
+    pub fn between(from: &Layer, to: &Layer) -> LayerSettings {
+        LayerSettings {
+            role: (from.role != to.role).then_some(to.role),
+            color: (from.color != to.color).then_some(to.color),
+            variable: (from.variable != to.variable).then_some(to.variable),
+            pivot: (from.pivot != to.pivot).then_some(to.pivot),
+            group: (from.group != to.group).then_some(to.group),
+            knockout: (from.knockout != to.knockout).then_some(to.knockout),
+        }
+    }
+
+    pub fn is_empty(&self) -> bool {
+        *self == LayerSettings::default()
+    }
+}
+
+/// The animation settings of a built-in symbol: its layers by their place (0 first). `bell.fill` sets
+/// the filled drawing, `bell` the outlined one.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct SymbolSettings {
+    pub name: String,
+    pub layers: Vec<(usize, LayerSettings)>,
+}
+
+/// What a `.vkglyph` file holds: custom symbols, and settings of built-in ones.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct GlyphFile {
+    pub symbols: Vec<CustomSymbol>,
+    pub settings: Vec<SymbolSettings>,
+}
+
 /// What is wrong in a `.vkglyph` file, and where (line from 1).
 #[derive(Clone, Debug, PartialEq)]
 pub struct GlyphError {
@@ -264,19 +331,30 @@ fn hex_color(hex: &str) -> Option<Color> {
     }
 }
 
-/// Reads the glyphs of a `.vkglyph` file.
+/// Reads the glyphs of a `.vkglyph` file (its settings of built-in symbols are left out: see
+/// [`parse_glyph_file`]).
 pub fn parse_vkglyph(src: &str) -> Result<Vec<CustomSymbol>, GlyphError> {
+    parse_glyph_file(src).map(|f| f.symbols)
+}
+
+/// Reads a `.vkglyph` file: its glyphs, and its `settings "bell" { layer 1 { pivot 12, 4 } }` of built-in
+/// symbols.
+pub fn parse_glyph_file(src: &str) -> Result<GlyphFile, GlyphError> {
     let mut r = Reader {
         toks: tokens(src)?,
         i: 0,
     };
-    let mut out = Vec::new();
+    let mut out = GlyphFile::default();
     while r.peek().is_some() {
         match r.next() {
             Some(Tok::Word(w)) if w == "glyph" => {}
+            Some(Tok::Word(w)) if w == "settings" => {
+                out.settings.push(settings(&mut r)?);
+                continue;
+            }
             _ => {
                 r.i -= 1;
-                return r.err("`glyph \"name\" { … }` expected");
+                return r.err("`glyph \"name\" { … }` or `settings \"name\" { … }` expected");
             }
         }
         let name = r.string("the glyph's name")?;
@@ -323,13 +401,69 @@ pub fn parse_vkglyph(src: &str) -> Result<Vec<CustomSymbol>, GlyphError> {
         if symbol.glyph.layers.is_empty() {
             return r.err(format!("`{}` has no layer", symbol.name));
         }
-        out.push(symbol);
+        out.symbols.push(symbol);
+    }
+    Ok(out)
+}
+
+fn settings(r: &mut Reader) -> Result<SymbolSettings, GlyphError> {
+    let name = r.string("the symbol's name")?;
+    r.expect(Tok::Open, "`{`")?;
+    let mut out = SymbolSettings {
+        name,
+        layers: Vec::new(),
+    };
+    loop {
+        match r.next() {
+            Some(Tok::Close) => break,
+            Some(Tok::Word(w)) if w == "layer" => {
+                let n = r.number("layer: its place (0 first)")?;
+                if n < 0.0 || n.fract() != 0.0 {
+                    return r.err("layer: its place, a whole number from 0");
+                }
+                let (l, set) = layer_fields(r, true)?;
+                let has = |k: &str| set.contains(&k);
+                out.layers.push((
+                    n as usize,
+                    LayerSettings {
+                        role: has("role").then_some(l.role),
+                        color: has("color").then_some(l.color),
+                        variable: has("variable").then_some(l.variable),
+                        pivot: has("pivot").then_some(l.pivot),
+                        group: has("group").then_some(l.group),
+                        knockout: has("knockout").then_some(l.knockout),
+                    },
+                ));
+            }
+            None => return r.err("`}` expected at the end of the settings"),
+            _ => {
+                r.i -= 1;
+                return r.err("`layer N { … }` expected");
+            }
+        }
     }
     Ok(out)
 }
 
 fn layer(r: &mut Reader) -> Result<Layer, GlyphError> {
+    let (l, set) = layer_fields(r, false)?;
+    if !set.contains(&"path") {
+        return r.err("the layer has no path");
+    }
+    Ok(l)
+}
+
+/// The settings of a layer, and the names of those written. `settings`: the layer of a built-in symbol,
+/// which keeps its own path and style.
+/// The next token, `name` counted among the settings written.
+fn next_counted(r: &mut Reader, set: &mut Vec<&'static str>, name: &'static str) -> Option<Tok> {
+    set.push(name);
+    r.next()
+}
+
+fn layer_fields(r: &mut Reader, settings: bool) -> Result<(Layer, Vec<&'static str>), GlyphError> {
     r.expect(Tok::Open, "`{`")?;
+    let mut set: Vec<&'static str> = Vec::new();
     let mut l = Layer {
         path: Arc::new(Path::new()),
         style: LayerStyle::Stroke,
@@ -340,12 +474,15 @@ fn layer(r: &mut Reader) -> Result<Layer, GlyphError> {
         pivot: None,
         group: None,
     };
-    let mut has_path = false;
     loop {
         match r.next() {
             Some(Tok::Close) => break,
+            Some(Tok::Word(w)) if settings && (w == "path" || w == "style") => {
+                return r.err(format!("`{w}`: a built-in symbol keeps its own"));
+            }
             Some(Tok::Word(w)) => match w.as_str() {
                 "style" => {
+                    set.push("style");
                     l.style = match r
                         .dot("style", &["stroke", "fill", "fillAndStroke", "gap"])?
                         .as_str()
@@ -357,13 +494,14 @@ fn layer(r: &mut Reader) -> Result<Layer, GlyphError> {
                     }
                 }
                 "role" => {
+                    set.push("role");
                     l.role = match r.dot("role", &["primary", "secondary", "tertiary"])?.as_str() {
                         "secondary" => Role::Secondary,
                         "tertiary" => Role::Tertiary,
                         _ => Role::Primary,
                     }
                 }
-                "color" => match r.next() {
+                "color" => match next_counted(r, &mut set, "color") {
                     Some(Tok::Hex(h)) => match hex_color(&h) {
                         Some(c) => l.color = Some(c),
                         None => {
@@ -384,6 +522,7 @@ fn layer(r: &mut Reader) -> Result<Layer, GlyphError> {
                     }
                 },
                 "variable" => {
+                    set.push("variable");
                     let n = r.number("variable")?;
                     if !(0.0..=255.0).contains(&n) || n.fract() != 0.0 {
                         return r.err("variable: a whole number from 0 expected");
@@ -391,6 +530,7 @@ fn layer(r: &mut Reader) -> Result<Layer, GlyphError> {
                     l.variable = Some(n as u8);
                 }
                 "group" => {
+                    set.push("group");
                     let n = r.number("group")?;
                     if !(0.0..=255.0).contains(&n) || n.fract() != 0.0 {
                         return r.err("group: a whole number from 0 expected");
@@ -398,17 +538,21 @@ fn layer(r: &mut Reader) -> Result<Layer, GlyphError> {
                     l.group = Some(n as u8);
                 }
                 "pivot" => {
+                    set.push("pivot");
                     let x = r.number("pivot")?;
                     r.comma();
                     let y = r.number("pivot")?;
                     l.pivot = Some(Point::new(x, y));
                 }
-                "knockout" => l.knockout = true,
+                "knockout" => {
+                    set.push("knockout");
+                    l.knockout = true;
+                }
                 "path" => {
                     let d = r.string("path")?;
                     let p = crate::parse_path(&d).or_else(|e| r.err(format!("path: {e}")))?;
                     l.path = Arc::new(p);
-                    has_path = true;
+                    set.push("path");
                 }
                 other => return r.err(format!("`{other}` is not a setting of a layer")),
             },
@@ -419,10 +563,7 @@ fn layer(r: &mut Reader) -> Result<Layer, GlyphError> {
             }
         }
     }
-    if !has_path {
-        return r.err("the layer has no path");
-    }
-    Ok(l)
+    Ok((l, set))
 }
 
 /// A number as short as it reads: `12`, `3.5`, `-0.25`.
@@ -518,13 +659,96 @@ impl CustomSymbol {
     }
 }
 
-/// Reads a `.vkglyph` file and adds its symbols, under their names. A name already taken by a built-in
-/// symbol is refused. Returns the names added.
+impl SymbolSettings {
+    /// The settings as a `.vkglyph` file. `knockout false` and `color .none`-like resets are written as
+    /// `role`/values only when set; a reset to nothing is left out.
+    pub fn to_vkglyph(&self) -> String {
+        let mut s = format!("settings {} {{\n", quoted(&self.name));
+        for (i, l) in &self.layers {
+            if l.is_empty() {
+                continue;
+            }
+            let _ = writeln!(s, "    layer {i} {{");
+            if let Some(role) = l.role {
+                let role = match role {
+                    Role::Primary => "primary",
+                    Role::Secondary => "secondary",
+                    Role::Tertiary => "tertiary",
+                };
+                let _ = writeln!(s, "        role .{role}");
+            }
+            if let Some(Some(c)) = l.color {
+                let _ = writeln!(s, "        color {}", color_hex(c));
+            }
+            if let Some(Some(v)) = l.variable {
+                let _ = writeln!(s, "        variable {v}");
+            }
+            if let Some(Some(p)) = l.pivot {
+                let _ = writeln!(s, "        pivot {}, {}", num(p.x), num(p.y));
+            }
+            if let Some(Some(g)) = l.group {
+                let _ = writeln!(s, "        group {g}");
+            }
+            if l.knockout == Some(true) {
+                s.push_str("        knockout\n");
+            }
+            s.push_str("    }\n");
+        }
+        s.push_str("}\n");
+        s
+    }
+}
+
+impl CustomSymbol {
+    /// The symbol as an SVG on the grid of 24, each layer a group named as it (strokes 2 units wide, the
+    /// regular weight).
+    pub fn to_svg(&self) -> String {
+        let mut s = String::from(
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\">\n",
+        );
+        for (i, l) in self.glyph.layers.iter().enumerate() {
+            let name = self
+                .layer_names
+                .get(i)
+                .cloned()
+                .unwrap_or_else(|| format!("Layer {}", i + 1));
+            let color = l.color.map_or("black".to_string(), color_hex);
+            let paint = match l.style {
+                LayerStyle::Stroke | LayerStyle::Gap { .. } => format!(
+                    "fill=\"none\" stroke=\"{color}\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\""
+                ),
+                LayerStyle::Fill => format!("fill=\"{color}\""),
+                LayerStyle::FillAndStroke => format!(
+                    "fill=\"{color}\" stroke=\"{color}\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\""
+                ),
+            };
+            let id = name
+                .replace('&', "&amp;")
+                .replace('"', "&quot;")
+                .replace('<', "&lt;");
+            let _ = writeln!(
+                s,
+                "  <g id=\"{id}\" {paint}><path d=\"{}\"/></g>",
+                path_to_svg(&l.path)
+            );
+        }
+        s.push_str("</svg>\n");
+        s
+    }
+}
+
+/// Reads a `.vkglyph` file and adds its symbols, under their names, and its settings of built-in
+/// symbols. A custom symbol named as a built-in one is refused. Returns the names added or set.
 pub fn register_file(path: &FsPath) -> Result<Vec<String>, String> {
     let src = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    let symbols = parse_vkglyph(&src).map_err(|e| format!("{}: {e}", path.display()))?;
+    let file = parse_glyph_file(&src).map_err(|e| format!("{}: {e}", path.display()))?;
     let mut names = Vec::new();
-    for s in symbols {
+    for s in file.settings {
+        let name = s.name.clone();
+        crate::register_settings(s).map_err(|e| format!("{}: {e}", path.display()))?;
+        names.push(name);
+    }
+    for s in file.symbols {
         let name = s.name.clone();
         crate::register_symbol(s).map_err(|e| format!("{}: {e}", path.display()))?;
         names.push(name);
@@ -1143,6 +1367,69 @@ glyph "test.logo" {
         assert!(crate::custom_symbols().iter().any(|s| s.name == "test.file.logo"));
         crate::unregister_symbol("test.file.logo");
         assert!(!crate::exists("test.file.logo"));
+    }
+
+    #[test]
+    fn settings_change_a_built_in_symbol() {
+        let src = "settings \"propeller\" {\n    layer 1 {\n        role .tertiary\n        pivot 12, 4\n        group 2\n    }\n}\n";
+        let file = parse_glyph_file(src).unwrap();
+        assert!(file.symbols.is_empty());
+        let s = &file.settings[0];
+        assert_eq!(s.name, "propeller");
+        let (n, l) = &s.layers[0];
+        assert_eq!(*n, 1);
+        assert_eq!(l.role, Some(Role::Tertiary));
+        assert_eq!(l.pivot, Some(Some(Point::new(12.0, 4.0))));
+        assert_eq!(l.color, None);
+        assert_eq!(parse_glyph_file(&s.to_vkglyph()).unwrap().settings[0], *s);
+        // Paths stay the symbol's own.
+        let e = parse_glyph_file("settings \"propeller\" {\n layer 0 {\n  path \"M0 0\"\n }\n}").unwrap_err();
+        assert_eq!(e.line, 3);
+        let plain = crate::builtin_glyph("propeller").unwrap();
+        crate::register_settings(s.clone()).unwrap();
+        let set = crate::glyph("propeller", crate::Variants::NONE).unwrap();
+        assert_eq!(set.layers[1].role, Role::Tertiary);
+        assert_eq!(set.layers[1].pivot, Some(Point::new(12.0, 4.0)));
+        assert_eq!(set.layers[0], plain.layers[0]);
+        assert!(crate::settings_of("propeller").is_some());
+        // Its variants follow.
+        let circled = crate::glyph("propeller.circle", crate::Variants::NONE).unwrap();
+        assert!(circled.layers.iter().any(|l| l.role == Role::Tertiary));
+        crate::unregister_settings("propeller");
+        assert_eq!(
+            crate::glyph("propeller", crate::Variants::NONE).unwrap().layers[1],
+            plain.layers[1]
+        );
+        let mut wrong = s.clone();
+        wrong.layers[0].0 = 99;
+        assert!(crate::register_settings(wrong).is_err());
+        assert!(
+            crate::register_settings(SymbolSettings {
+                name: "no.such.symbol".into(),
+                layers: vec![]
+            })
+            .is_err()
+        );
+        assert_eq!(
+            LayerSettings::between(&plain.layers[1], &set.layers[1]).role,
+            Some(Role::Tertiary)
+        );
+    }
+
+    #[test]
+    fn a_symbol_exports_to_svg_and_back() {
+        let logo = parse_vkglyph(LOGO).unwrap().remove(0);
+        let svg = logo.to_svg();
+        let back = import_svg("test.back", &svg).unwrap();
+        assert_eq!(back.layer_names, logo.layer_names);
+        assert_eq!(back.glyph.layers[0].style, LayerStyle::Stroke);
+        assert_eq!(back.glyph.layers[1].style, LayerStyle::Fill);
+        assert_eq!(back.glyph.layers[1].color, Some(Color::hex(0xFFCC00)));
+        let (a, b) = (
+            logo.glyph.layers[1].path.bounds(),
+            back.glyph.layers[1].path.bounds(),
+        );
+        assert!((a.x() - b.x()).abs() < 0.01 && (a.width() - b.width()).abs() < 0.01);
     }
 
     #[test]

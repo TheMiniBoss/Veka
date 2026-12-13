@@ -484,6 +484,8 @@ pub fn view() -> impl View {
     let speed = State::new(1.0f64);
     let lang = State::new(Lang::Vk);
     let copied = State::new(String::new());
+    let edit = State::new(None::<crate::symbol_editor::Edit>);
+    let layer_name = State::new(String::new());
 
     let q = query.get();
     let cat = category.get();
@@ -553,6 +555,14 @@ pub fn view() -> impl View {
     .padding(12)
     .frame_flex(Flex::new().max(f32::INFINITY), Flex::new().max(f32::INFINITY));
 
+    // Editing a symbol: the editor takes the place of the grid.
+    let editing = edit.get().is_some();
+    let center = if editing {
+        crate::symbol_editor::editor(edit, layer_name, style, copied, user_symbols_dir())
+    } else {
+        center
+    };
+
     // The inspector.
     let effect_spec = SymbolEffect::from_name(&effect.get()).unwrap_or_else(SymbolEffect::bounce);
     let trigger = if active.get() {
@@ -584,6 +594,23 @@ pub fn view() -> impl View {
     let code = look.code(lang.get());
     let code_for_copy = code.clone();
     let full = look.full_name();
+    let can_edit =
+        !editing && look.variant.is_empty() && (look.custom || veka::symbols::builtin_glyph(&sel).is_some());
+    let edit_name = sel.clone();
+    let edit_button = Button(
+        if look.custom {
+            "Edit Layers"
+        } else {
+            "Edit Animation Settings"
+        },
+        move || {
+            if let Some(e) = crate::symbol_editor::Edit::open(&edit_name) {
+                layer_name.set(e.symbol.layer_names.first().cloned().unwrap_or_default());
+                edit.set(Some(e));
+            }
+        },
+    )
+    .disabled(!can_edit);
     let custom = if look.custom {
         let name = sel.clone();
         HStack![spacing: 8;
@@ -603,10 +630,8 @@ pub fn view() -> impl View {
     } else {
         stack(Axis::Vertical, Some(0.0), Vec::new())
     };
-    let inspector = ScrollView![VStack![spacing: 12;
-        preview,
-        Text(full.clone()).font(Font::Headline),
-        custom,
+    let full_name = full.clone();
+    let code_block = VStack![spacing: 12;
         // The name and the code first: they stay in sight in a small window.
         HStack![spacing: 8;
             Button("Copy Name", move || {
@@ -627,6 +652,8 @@ pub fn view() -> impl View {
                 Token::TextFieldBackground,
                 Shape::RoundedRectangle(CornerRadii::all(8.0)),
             ),
+    ];
+    let look_block = VStack![spacing: 12;
         Divider(),
         Picker("Rendering", mode, SymbolRenderingMode::ALL.map(|m| (m, m.name()))).picker_style(PickerStyle::Menu),
         HStack![Text("Weight"), Spacer(), Text(weight_label(weight.get())).foreground(Token::Foreground.secondary())],
@@ -661,6 +688,8 @@ pub fn view() -> impl View {
         color_row("Primary", primary),
         color_row("Secondary", secondary),
         color_row("Tertiary", tertiary),
+    ];
+    let effects_block = VStack![spacing: 12;
         Divider(),
         Text("Effects").font(Font::Headline),
         // Alone on its line: the longest names take the whole width.
@@ -673,9 +702,32 @@ pub fn view() -> impl View {
             Text(format!("Speed {:.1}×", speed.get())).frame_width(90),
             Slider(speed, 0.25..=3.0),
         ],
+    ];
+    // While a symbol is edited, its effects come right under its preview: both stay in sight.
+    let blocks: Vec<Element> = if editing {
+        vec![
+            effects_block.into_element(),
+            look_block.into_element(),
+            code_block.into_element(),
+        ]
+    } else {
+        vec![
+            code_block.into_element(),
+            look_block.into_element(),
+            effects_block.into_element(),
+        ]
+    };
+    let inspector = ScrollView![
+        VStack![spacing: 12;
+            preview,
+            Text(full_name).font(Font::Headline),
+            custom,
+            edit_button,
+            stack(Axis::Vertical, Some(12.0), blocks),
+        ]
+        .frame_width(WIDTH)
+        .padding(14)
     ]
-    .frame_width(WIDTH)
-    .padding(14)]
     .frame_width(WIDTH + 30.0);
 
     HStack![spacing: 0;

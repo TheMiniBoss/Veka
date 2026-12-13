@@ -133,12 +133,16 @@ fn une_pile_de_pages_avec_ses_liens_et_le_retour() {
     // A destination of another type, declared on the first page.
     click(&mut s, "Versions");
     assert!(shown(&s, "3 versions").is_some(), "{:?}", s.texts());
-    // ⌘[ goes back, then Alt+←.
+    // ⌘[ goes back, then Alt+←, then ⌘← (⌘[ is out of reach on an AZERTY keyboard).
     key(&mut s, KeyEquivalent::Character('['), Modifiers::COMMAND);
     assert!(shown(&s, "The file Notes").is_some());
     key(&mut s, KeyEquivalent::ArrowLeft, Modifiers::ALT);
     assert!(shown(&s, "Waves").is_some());
     assert!(shown(&s, "Files").is_some());
+    click(&mut s, "Notes");
+    assert!(shown(&s, "The file Notes").is_some());
+    key(&mut s, KeyEquivalent::ArrowLeft, Modifiers::COMMAND);
+    assert!(shown(&s, "Waves").is_some(), "{:?}", s.texts());
 }
 
 #[test]

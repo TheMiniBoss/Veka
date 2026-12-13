@@ -125,7 +125,7 @@ VekaElement *vue_classeur(void) {
 ## NavigationStack
 
 - `NavigationLink("Titre", valeur)` est une ligne qui montre la page de `valeur`. La page est construite par le `.navigation_destination(|v: T| …)` du type de la valeur, posé n'importe où dans la pile. En `.vk`, c'est `.navigationDestination(for: String.self) { v in … }`, pour les types `String`, `Int`, `Double` et `Bool`.
-- Le bouton retour apparaît dans la barre dès qu'une page est empilée. ⌘[ et Alt+← reviennent aussi en arrière. La page arrive en glissant depuis la droite, sauf quand le système demande de réduire les animations.
+- Le bouton retour apparaît dans la barre dès qu'une page est empilée. ⌘[, ⌘← et Alt+← reviennent aussi en arrière (⌘← sert sur un clavier AZERTY, où « [ » demande Option et Maj). La page arrive en glissant depuis la droite, sauf quand le système demande de réduire les animations.
 - `NavigationStack(racine)` garde son chemin lui-même. `NavigationStackPath(état, racine)` le relie à un `State<Vec<T>>` de l'app, qui peut alors ouvrir une page en le changeant. `NavigationStackWith(état, racine)` prend un `NavigationPath`, qui mélange des valeurs de plusieurs types. En `.vk`, c'est `NavigationStack(path: $chemin)` avec un tableau. En C, c'est un état texte, avec une valeur par ligne.
 - Dans un `component`, `Environment::get::<NavigatorKey>()` donne le `Navigator` de la pile : `push(valeur)`, `pop()` et `pop_to_root()`.
 
