@@ -138,9 +138,7 @@ impl crate::primitive::Primitive for ButtonRoleMark {
             return false;
         }
         env.accent = Token::Red.into();
-        if env.button_style == ButtonStyle::Plain {
-            env.foreground = Token::Red.into();
-        }
+        env.destructive = true;
         true
     }
 }
