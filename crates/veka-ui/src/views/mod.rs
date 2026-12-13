@@ -2,6 +2,7 @@
 
 #![allow(non_snake_case)]
 
+mod alert;
 pub(crate) mod alignment_guide;
 mod anima;
 mod button;
@@ -55,6 +56,7 @@ pub(crate) use waves_controls::{
     window_light_off as waves_window_light_off,
 };
 
+pub use alert::{AlertAction, ButtonRole, ButtonRoleMark};
 pub use alignment_guide::{AlignmentGuide, GuideFn, ViewDimensions};
 pub use anima::{
     AnimationEndPrim, AnimationPrim, MatchedGeometryPrim, OffsetPrim, OnAppearPrim, OnChangePrim,

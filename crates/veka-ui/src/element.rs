@@ -151,7 +151,7 @@ impl Element {
     }
 
     /// Les enfants d'un élément primitif (rien pour une vue composée).
-    pub(crate) fn children(&self) -> &[Element] {
+    pub fn children(&self) -> &[Element] {
         match &self.kind {
             ElementKind::Primitive { children, .. } => children,
             ElementKind::Component { .. } => &[],

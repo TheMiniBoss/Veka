@@ -1651,6 +1651,59 @@ fn builtin_entries() -> Vec<Entry> {
             build: |p, c| one(c).tab_item(p.string("title").unwrap_or_default()),
         },
         Entry {
+            name: "alert",
+            kind: Modifier,
+            children: Many,
+            doc: "an alert over the window while `isPresented` is true: `.alert(\"Delete?\", isPresented: $asking, message: \"…\") { Button(\"Delete\", role: .destructive) { … } Button(\"Cancel\", role: .cancel) {} }`; a button closes it, Enter runs the default one, Escape the cancel one",
+            params: const {
+                &[
+                    p("title", ValueType::String, true, "the title"),
+                    p("isPresented", ValueType::Binding, true, "état booléen (`$asking`)"),
+                    p("message", ValueType::String, false, "the text under the title"),
+                ]
+            },
+            build: |p, c| {
+                let (view, items) = split_first(c);
+                let actions = items.iter().filter_map(views::AlertAction::from_element).collect();
+                view.alert(
+                    p.string("title").unwrap_or_default(),
+                    bool_bind(p),
+                    actions,
+                    p.string("message"),
+                )
+            },
+        },
+        Entry {
+            name: "confirmationDialog",
+            kind: Modifier,
+            children: Many,
+            doc: "asks to confirm an action while `isPresented` is true: the buttons one under the other, the cancel one last (`titleVisibility: .hidden` hides the title)",
+            params: const {
+                &[
+                    p("title", ValueType::String, true, "the title"),
+                    p("isPresented", ValueType::Binding, true, "état booléen (`$asking`)"),
+                    p(
+                        "titleVisibility",
+                        ValueType::Enum(&["automatic", "visible", "hidden"]),
+                        false,
+                        "`.hidden`: no title",
+                    ),
+                    p("message", ValueType::String, false, "the text under the title"),
+                ]
+            },
+            build: |p, c| {
+                let (view, items) = split_first(c);
+                let actions = items.iter().filter_map(views::AlertAction::from_element).collect();
+                view.confirmation_dialog(
+                    p.string("title").unwrap_or_default(),
+                    p.enumeration("titleVisibility") != Some("hidden"),
+                    bool_bind(p),
+                    actions,
+                    p.string("message"),
+                )
+            },
+        },
+        Entry {
             name: "contextMenu",
             kind: Modifier,
             children: Many,
@@ -2086,6 +2139,12 @@ fn builtin_entries() -> Vec<Entry> {
             params: const {
                 &[
                     p("title", ValueType::String, false, "libellé"),
+                    p(
+                        "role",
+                        ValueType::Enum(&views::ButtonRole::NAMES),
+                        false,
+                        "`.cancel` or `.destructive` (red), read by `.alert` and `.confirmationDialog`",
+                    ),
                     p("action", ValueType::Action, true, "action au clic"),
                 ]
             },
@@ -2095,7 +2154,11 @@ fn builtin_entries() -> Vec<Entry> {
                     Some(t) => views::Text(t),
                     Option::None => c.into_iter().next().unwrap_or_else(|| views::Text("")),
                 };
-                Element::new(views::ButtonPrim { action }, vec![label])
+                let b = Element::new(views::ButtonPrim { action }, vec![label]);
+                match p.enumeration("role").and_then(views::ButtonRole::from_name) {
+                    Some(r) if r != views::ButtonRole::None => b.role(r),
+                    _ => b,
+                }
             },
         },
         Entry {

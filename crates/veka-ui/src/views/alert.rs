@@ -1,0 +1,298 @@
+//! `.alert` and `.confirmation_dialog`, as in SwiftUI: a title, a message and buttons with a role, drawn
+//! by Veka in a sheet (the same look as the rest, in an app or in a host such as Unreal or Unity).
+//!
+//! A click on a button closes the alert, then runs its action. Enter runs the default button (the first
+//! one without a role), Escape the `Cancel` one (or just closes the alert).
+//!
+//! ```
+//! # use veka_ui::prelude::*;
+//! # fn vue() -> impl View {
+//! component(|| {
+//!     let asking = State::new(false);
+//!     Button("Delete", move || asking.set(true)).alert(
+//!         "Delete the file?",
+//!         asking,
+//!         vec![
+//!             AlertAction::destructive("Delete", || println!("deleted")),
+//!             AlertAction::cancel("Cancel"),
+//!         ],
+//!         Some("You cannot undo this."),
+//!     )
+//! })
+//! # }
+//! ```
+
+use std::rc::Rc;
+
+use veka_colora::Token;
+use veka_foundation::{Key, Modifiers};
+
+use crate::element::{Element, component};
+use crate::layout::{Alignment, Axis};
+use crate::views::{Bind, ButtonStyle, Text, TextAlignment, stack, stack_aligned};
+
+/// The role of a button of an alert, as `ButtonRole` of SwiftUI.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum ButtonRole {
+    /// An ordinary action: the first one is the default button (Enter).
+    #[default]
+    None,
+    /// Gives up: Escape runs it; it goes last in a confirmation dialog.
+    Cancel,
+    /// Deletes or loses something: drawn in red, never the default.
+    Destructive,
+}
+
+impl ButtonRole {
+    pub const NAMES: [&'static str; 3] = ["none", "cancel", "destructive"];
+
+    pub fn from_name(name: &str) -> Option<ButtonRole> {
+        Some(match name {
+            "none" => ButtonRole::None,
+            "cancel" => ButtonRole::Cancel,
+            "destructive" => ButtonRole::Destructive,
+            _ => return None,
+        })
+    }
+}
+
+/// A button of an alert or a confirmation dialog.
+#[derive(Clone)]
+pub struct AlertAction {
+    pub title: String,
+    pub role: ButtonRole,
+    pub action: Option<Rc<dyn Fn()>>,
+}
+
+impl std::fmt::Debug for AlertAction {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "AlertAction({:?}, {:?})", self.title, self.role)
+    }
+}
+
+impl AlertAction {
+    /// An ordinary button.
+    pub fn new(title: impl Into<String>, action: impl Fn() + 'static) -> Self {
+        Self::with_role(title, ButtonRole::None, Some(Rc::new(action)))
+    }
+
+    /// A button that deletes or loses something (red).
+    pub fn destructive(title: impl Into<String>, action: impl Fn() + 'static) -> Self {
+        Self::with_role(title, ButtonRole::Destructive, Some(Rc::new(action)))
+    }
+
+    /// The button that gives up: it only closes the alert.
+    pub fn cancel(title: impl Into<String>) -> Self {
+        Self::with_role(title, ButtonRole::Cancel, None)
+    }
+
+    pub fn with_role(title: impl Into<String>, role: ButtonRole, action: Option<Rc<dyn Fn()>>) -> Self {
+        AlertAction {
+            title: title.into(),
+            role,
+            action,
+        }
+    }
+}
+
+impl AlertAction {
+    /// The button `e` as a button of an alert: a `Button` (with `.role` around it, or not) whose label is
+    /// a text. `None` for another view.
+    pub fn from_element(e: &Element) -> Option<AlertAction> {
+        let (role, button) = match e.primitive::<ButtonRoleMark>() {
+            Some(m) => (m.0, e.children().first()?),
+            None => (ButtonRole::None, e),
+        };
+        let action = button.primitive::<crate::views::ButtonPrim>()?.action.clone();
+        let title = text_of(button.children().first()?)?;
+        Some(AlertAction::with_role(
+            title,
+            role,
+            Some(Rc::new(move || action.call())),
+        ))
+    }
+}
+
+/// The text of a view that is a `Text` (through its modifiers).
+fn text_of(e: &Element) -> Option<String> {
+    if let Some(t) = e.primitive::<crate::views::TextPrim>() {
+        return Some(t.content.clone());
+    }
+    match e.children() {
+        [one] => text_of(one),
+        _ => None,
+    }
+}
+
+/// The primitive of `.role`: says what a button does in an alert; a destructive one is red anywhere.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ButtonRoleMark(pub ButtonRole);
+
+impl crate::primitive::Primitive for ButtonRoleMark {
+    fn name(&self) -> &'static str {
+        "role"
+    }
+
+    fn update_env(&self, env: &mut crate::env::Environment) -> bool {
+        if self.0 != ButtonRole::Destructive {
+            return false;
+        }
+        env.accent = Token::Red.into();
+        if env.button_style == ButtonStyle::Plain {
+            env.foreground = Token::Red.into();
+        }
+        true
+    }
+}
+
+impl Element {
+    /// The role of a button (`Button("Delete", f).role(ButtonRole::Destructive)`), as `Button(role:)` of
+    /// SwiftUI: an alert built from views reads it, and a destructive button is red.
+    pub fn role(self, role: ButtonRole) -> Element {
+        self.wrap(ButtonRoleMark(role))
+    }
+}
+
+/// How the buttons of a presented dialog are laid out.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Kind {
+    /// Side by side when there are two, one under the other otherwise.
+    Alert,
+    /// One under the other, the `Cancel` one last.
+    Confirmation,
+}
+
+/// The width of the panel of an alert.
+const WIDTH: f32 = 280.0;
+
+/// The panel of a presented alert: its title, its message and its buttons. Without `presented`, it has no
+/// keyboard shortcuts (a closed alert stays in the tree, hidden).
+fn panel(
+    kind: Kind,
+    title: Option<String>,
+    message: Option<String>,
+    mut actions: Vec<AlertAction>,
+    presented: Bind<bool>,
+) -> Element {
+    if actions.is_empty() {
+        actions.push(AlertAction::new("OK", || {}));
+    }
+    if kind == Kind::Confirmation {
+        // The `Cancel` button goes last.
+        actions.sort_by_key(|a| a.role == ButtonRole::Cancel);
+    }
+    let open = (presented.get)();
+    let default = actions
+        .iter()
+        .position(|a| a.role == ButtonRole::None)
+        .or_else(|| {
+            (actions.len() == 1 && actions[0].role == ButtonRole::Cancel).then_some(0)
+        });
+    let cancel = actions.iter().position(|a| a.role == ButtonRole::Cancel);
+    let buttons: Vec<Element> = actions
+        .iter()
+        .enumerate()
+        .map(|(i, a)| {
+            let run = a.action.clone();
+            let set = presented.set.clone();
+            let mut b = crate::views::Button(a.title.clone(), move || {
+                set(false);
+                if let Some(f) = &run {
+                    f();
+                }
+            })
+            .frame_flex(crate::layout::Flex::new().max(f32::INFINITY), crate::layout::Flex::new());
+            b = match a.role {
+                ButtonRole::Destructive => b.tint(Token::Red).button_style(ButtonStyle::Prominent),
+                _ if Some(i) == default => b.button_style(ButtonStyle::Prominent),
+                _ => b,
+            };
+            if open && Some(i) == default {
+                b = b.keyboard_shortcut(Key::Enter, Modifiers::NONE);
+            }
+            if open && Some(i) == cancel && Some(i) != default {
+                b = b.keyboard_shortcut(Key::Escape, Modifiers::NONE);
+            }
+            b
+        })
+        .collect();
+    let row = if kind == Kind::Alert && buttons.len() == 2 {
+        stack(Axis::Horizontal, Some(8.0), buttons)
+    } else {
+        stack(Axis::Vertical, Some(8.0), buttons)
+    };
+    let mut items = Vec::new();
+    if let Some(t) = title.filter(|t| !t.is_empty()) {
+        items.push(
+            Text(t)
+                .bold()
+                .multiline_text_alignment(TextAlignment::Center),
+        );
+    }
+    if let Some(m) = message.filter(|m| !m.is_empty()) {
+        items.push(
+            Text(m)
+                .font(crate::env::Font::Callout)
+                .multiline_text_alignment(TextAlignment::Center),
+        );
+    }
+    items.push(row.padding_insets(veka_foundation::Insets::new(8.0, 0.0, 0.0, 0.0)));
+    stack_aligned(Axis::Vertical, Alignment::Center, Some(8.0), items)
+        .padding(20)
+        .frame_width(WIDTH)
+}
+
+impl Element {
+    fn dialog(
+        self,
+        kind: Kind,
+        title: Option<String>,
+        presented: Bind<bool>,
+        actions: Vec<AlertAction>,
+        message: Option<String>,
+    ) -> Element {
+        let p = presented.clone();
+        // A component, so that the shortcuts follow `presented`.
+        let content = component(move || panel(kind, title.clone(), message.clone(), actions.clone(), p.clone()));
+        self.sheet(presented, content)
+    }
+
+    /// An alert over the window while `presented` is true, as `.alert` of SwiftUI: its title, its buttons
+    /// (an « OK » when there are none) and a message under the title.
+    pub fn alert(
+        self,
+        title: impl Into<String>,
+        presented: impl Into<Bind<bool>>,
+        actions: Vec<AlertAction>,
+        message: Option<&str>,
+    ) -> Element {
+        self.dialog(
+            Kind::Alert,
+            Some(title.into()),
+            presented.into(),
+            actions,
+            message.map(str::to_owned),
+        )
+    }
+
+    /// A dialog that asks to confirm an action, as `.confirmationDialog` of SwiftUI: the buttons one under
+    /// the other, the `Cancel` one last. `title_visible: false` hides the title
+    /// (`titleVisibility: .hidden`).
+    pub fn confirmation_dialog(
+        self,
+        title: impl Into<String>,
+        title_visible: bool,
+        presented: impl Into<Bind<bool>>,
+        actions: Vec<AlertAction>,
+        message: Option<&str>,
+    ) -> Element {
+        let title = title.into();
+        self.dialog(
+            Kind::Confirmation,
+            title_visible.then_some(title),
+            presented.into(),
+            actions,
+            message.map(str::to_owned),
+        )
+    }
+}
