@@ -23,6 +23,10 @@ Le plus récent en premier.
   symbol. Imported symbols are kept as `.vkglyph` files in `Symbols/` of the user's Veka library, and the code
   to copy uses `Image(symbol:)`, `SymbolImage` or `veka_image_symbol` for them.
 
+## 0.41.1: The studio fits its default window again
+- Abstract Waves Studio: the eight scenes of "In context" are chosen in a menu. Side by side, they made the
+  top bar wider than the window and pushed the inspector out of it.
+
 ## 0.41.0: Forms, date pickers, progress views, gauges and links
 - `Form` with `.form_style`: `Columns` (the default, as the classic settings of macOS) puts the titles of
   `Toggle`, `Picker`, `Stepper`, `DatePicker` and `LabeledContent` in a column of labels aligned right, the
