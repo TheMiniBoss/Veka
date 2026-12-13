@@ -260,6 +260,14 @@ impl BarPrim {
         let parent = cx.tree.nodes[me].parent?;
         let toolbar = prim::<ToolbarPrim>(cx.tree, parent)?.clone();
         let view = cx.tree.live_children_iter(parent).nth(1)?;
+        if !toolbar.draws(cx.env()) {
+            // Its items are in the bar above.
+            for c in cx.children() {
+                cx.remove_child(c);
+            }
+            cx.set_children(Vec::new());
+            return None;
+        }
         let mut g = Gathered::default();
         if toolbar.kind != BarKind::Search {
             g.items.extend(toolbar.items.iter().cloned());
@@ -363,6 +371,14 @@ fn bar_element(kind: BarKind, g: Gathered) -> Element {
             crate::views::Divider(),
         ],
     )
+}
+
+/// A key that runs `action` from anywhere in the window, with nothing on screen.
+fn shortcut(key: Key, modifiers: Modifiers, action: impl FnMut() + 'static) -> Element {
+    Spacer0()
+        .on_tap(action)
+        .keyboard_shortcut(key, modifiers)
+        .allows_hit_testing(false)
 }
 
 /// An empty view of no size.
@@ -645,11 +661,7 @@ fn back_button(nav: Navigator) -> Element {
     crate::views::ButtonWith(SystemImage("chevron.left"), move || a.pop())
         .button_style(ButtonStyle::Plain)
         .keyboard_shortcut(Key::Character('['), Modifiers::COMMAND)
-        .overlay(
-            crate::views::ButtonWith(Spacer0(), move || b2.pop())
-                .keyboard_shortcut(Key::ArrowLeft, Modifiers::ALT)
-                .allows_hit_testing(false),
-        )
+        .overlay(shortcut(Key::ArrowLeft, Modifiers::ALT, move || b2.pop()))
 }
 
 /// Builds the page of a value (`None`: not of the type).
@@ -1224,9 +1236,7 @@ fn search_field(s: SearchablePrim, suggestions: Option<Rc<Vec<Element>>>) -> Ele
                     })
                     .on_submit(move || open.set(false)),
                 // ⌘F goes to the field, from anywhere in the window.
-                crate::views::ButtonWith(Spacer0(), move || focused.set(true))
-                    .keyboard_shortcut(Key::Character('f'), Modifiers::COMMAND)
-                    .allows_hit_testing(false),
+                shortcut(Key::Character('f'), Modifiers::COMMAND, move || focused.set(true)),
             ],
         );
         let field = if sidebar {
@@ -1260,11 +1270,7 @@ fn search_field(s: SearchablePrim, suggestions: Option<Rc<Vec<Element>>>) -> Ele
                         Shape::RoundedRectangle(veka_graphics::CornerRadii::all(10.0)),
                     )
                     .wrap(SuggestionsPanelPrim)
-                    .overlay(
-                        crate::views::ButtonWith(Spacer0(), move || open.set(false))
-                            .keyboard_shortcut(Key::Escape, Modifiers::NONE)
-                            .allows_hit_testing(false),
-                    );
+                    .overlay(shortcut(Key::Escape, Modifiers::NONE, move || open.set(false)));
                 // Under the field.
                 field.overlay_aligned(crate::views::Alignment2D::TOP_LEADING, panel.offset(-10.0, 34.0))
             }

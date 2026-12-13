@@ -5,8 +5,17 @@ use veka::prelude::*;
 use veka::ui::views::{Alignment2D, ButtonStyle, PickerStyle};
 
 /// The levels of the use cases.
-pub const SCENES: [&str; 9] = [
-    "Simple", "Medium", "Complex", "Layout", "Text", "Grid", "Data", "Controls", "Alerts",
+pub const SCENES: [&str; 10] = [
+    "Simple",
+    "Medium",
+    "Complex",
+    "Layout",
+    "Text",
+    "Grid",
+    "Data",
+    "Controls",
+    "Alerts",
+    "Navigation",
 ];
 
 fn leading(e: Element) -> Element {
@@ -560,6 +569,65 @@ fn alerts(ink: Color) -> Element {
     )
 }
 
+/// The navigation of lot 7: a sidebar of folders, a stack of pages in the detail with its links, its title
+/// and its back button, a search field in the toolbar.
+fn navigation(ink: Color) -> Element {
+    const FOLDERS: [(&str, &[&str]); 3] = [
+        ("Projects", &["Veka.vk", "Waves.png", "Plan.md"]),
+        ("Notes", &["Ideas.md", "Lot 7.md"]),
+        ("Archive", &["2025.zip"]),
+    ];
+    card(
+        VStack![alignment: Alignment::Leading, spacing: 12;
+            Text("Navigation").font(Font::Title).foreground(ink),
+            component(move || {
+                let folder = State::new(Some(Key::from("Projects")));
+                let query = State::new(String::new());
+                let rows = ForEach::from_fn(FOLDERS.len(), |i| {
+                    Label(FOLDERS[i].0, "folder").into_element().id(FOLDERS[i].0)
+                });
+                let sidebar = List![selection: folder; rows];
+                let chosen = match folder.get() {
+                    Some(Key::Str(s)) => s.to_string(),
+                    _ => "Projects".to_string(),
+                };
+                let files: Vec<Element> = FOLDERS
+                    .iter()
+                    .find(|(name, _)| *name == chosen)
+                    .map_or(&[][..], |(_, f)| *f)
+                    .iter()
+                    .filter(|f| query.get().is_empty() || f.to_lowercase().contains(&query.get().to_lowercase()))
+                    .map(|f| NavigationLinkWith(Label(*f, "doc"), f.to_string()))
+                    .collect();
+                let page = VStack![alignment: Alignment::Leading, spacing: 10;
+                    stack(Axis::Vertical, Some(10.0), files),
+                    Spacer(),
+                ]
+                .padding(14)
+                .navigation_title(chosen.clone())
+                .navigation_destination(|file: String| {
+                    VStack![spacing: 8;
+                        SystemImage("doc").font(Font::LargeTitle),
+                        Text(file.clone()).font(Font::Headline),
+                        Text("Opened from the sidebar").font(Font::Callout),
+                    ]
+                    .navigation_title(file)
+                });
+                NavigationSplitView(sidebar, NavigationStack(page).id(chosen))
+                    .into_element()
+                    .searchable(query, SearchFieldPlacement::Toolbar, "Search files")
+                    .toolbar(vec![ToolbarItem(
+                        ToolbarItemPlacement::PrimaryAction,
+                        Button("New", || {}),
+                    )])
+                    .frame(640, 360)
+            })
+            .foreground(ink),
+        ],
+        ink,
+    )
+}
+
 /// The use case of `level` (one of [`SCENES`]).
 pub fn scene(level: &str, v: Values, ink: Color) -> Element {
     match level {
@@ -571,6 +639,7 @@ pub fn scene(level: &str, v: Values, ink: Color) -> Element {
         "Data" => data(v, ink),
         "Controls" => controls(v, ink),
         "Alerts" => alerts(ink),
+        "Navigation" => navigation(ink),
         _ => simple(v, ink),
     }
 }
