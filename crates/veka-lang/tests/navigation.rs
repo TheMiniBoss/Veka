@@ -202,7 +202,11 @@ fn l_exemple_du_guide() {
     settle(&mut s);
     s.handle(InputEvent::Char('o'));
     settle(&mut s);
-    assert!(shown(&s, "Plan.md").is_none() && shown(&s, "Notes.md").is_some(), "{:?}", s.texts());
+    assert!(
+        shown(&s, "Plan.md").is_none() && shown(&s, "Notes.md").is_some(),
+        "{:?}",
+        s.texts()
+    );
     click(&mut s, "Notes.md");
     assert!(shown(&s, "Le fichier Notes.md").is_some(), "{:?}", s.texts());
 }
