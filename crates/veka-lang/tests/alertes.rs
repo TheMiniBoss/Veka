@@ -98,3 +98,32 @@ fn un_dialogue_de_confirmation_en_vk() {
     press(&mut s, KeyEquivalent::Enter);
     assert!(s.texts().contains(&"png".to_owned()), "{:?}", s.texts());
 }
+
+/// The `.vk` example of the site's guide, read from the page itself.
+#[test]
+fn l_exemple_du_guide() {
+    let page = include_str!("../../../site/content/fr/docs/guides/alerts.md").replace("\r\n", "\n");
+    let start = page.find("```vk tab\n").expect("a .vk example") + "```vk tab\n".len();
+    let src = &page[start..start + page[start..].find("```").unwrap()];
+    let p = Program::new(src);
+    assert!(p.errors().is_empty(), "{:?}", p.errors());
+    let mut s = Surface::new(p.view("Corbeille"));
+    s.resize(Size::new(600.0, 500.0), 1.0);
+    s.frame();
+    click_text(&mut s, "Vider la corbeille…");
+    let t = s.texts();
+    for w in [
+        "Vider la corbeille ?",
+        "Cette action est définitive.",
+        "Vider",
+        "Annuler",
+    ] {
+        assert!(t.contains(&w.to_owned()), "{w} in {t:?}");
+    }
+    click_text(&mut s, "Vider");
+    let t = s.texts();
+    assert!(t.contains(&"0 fichiers".to_owned()), "{t:?}");
+    assert!(t.contains(&"Corbeille vidée".to_owned()), "{t:?}");
+    press(&mut s, KeyEquivalent::Enter);
+    assert!(s.rects_of("Sheet").iter().all(|r| r.width() == 0.0));
+}
