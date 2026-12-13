@@ -185,9 +185,7 @@ fn panel(
     let default = actions
         .iter()
         .position(|a| a.role == ButtonRole::None)
-        .or_else(|| {
-            (actions.len() == 1 && actions[0].role == ButtonRole::Cancel).then_some(0)
-        });
+        .or_else(|| (actions.len() == 1 && actions[0].role == ButtonRole::Cancel).then_some(0));
     let cancel = actions.iter().position(|a| a.role == ButtonRole::Cancel);
     let buttons: Vec<Element> = actions
         .iter()
@@ -201,7 +199,10 @@ fn panel(
                     f();
                 }
             })
-            .frame_flex(crate::layout::Flex::new().max(f32::INFINITY), crate::layout::Flex::new());
+            .frame_flex(
+                crate::layout::Flex::new().max(f32::INFINITY),
+                crate::layout::Flex::new(),
+            );
             b = match a.role {
                 ButtonRole::Destructive => b.tint(Token::Red).button_style(ButtonStyle::Prominent),
                 _ if Some(i) == default => b.button_style(ButtonStyle::Prominent),
@@ -223,11 +224,7 @@ fn panel(
     };
     let mut items = Vec::new();
     if let Some(t) = title.filter(|t| !t.is_empty()) {
-        items.push(
-            Text(t)
-                .bold()
-                .multiline_text_alignment(TextAlignment::Center),
-        );
+        items.push(Text(t).bold().multiline_text_alignment(TextAlignment::Center));
     }
     if let Some(m) = message.filter(|m| !m.is_empty()) {
         items.push(
@@ -253,7 +250,8 @@ impl Element {
     ) -> Element {
         let p = presented.clone();
         // A component, so that the shortcuts follow `presented`.
-        let content = component(move || panel(kind, title.clone(), message.clone(), actions.clone(), p.clone()));
+        let content =
+            component(move || panel(kind, title.clone(), message.clone(), actions.clone(), p.clone()));
         self.sheet(presented, content)
     }
 

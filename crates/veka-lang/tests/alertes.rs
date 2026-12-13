@@ -21,7 +21,10 @@ fn settle(s: &mut Surface) {
 
 fn click_text(s: &mut Surface, t: &str) {
     let texts = s.texts();
-    let i = texts.iter().position(|x| x == t).unwrap_or_else(|| panic!("{t} in {texts:?}"));
+    let i = texts
+        .iter()
+        .position(|x| x == t)
+        .unwrap_or_else(|| panic!("{t} in {texts:?}"));
     let p = s.rects_of("Text")[i].center();
     s.handle(InputEvent::PointerDown {
         position: p,

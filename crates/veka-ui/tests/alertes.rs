@@ -45,7 +45,10 @@ fn press(s: &mut Surface, key: KeyEquivalent) {
 
 fn button(s: &Surface, title: &str) -> Point {
     let texts = s.texts();
-    let i = texts.iter().position(|t| t == title).unwrap_or_else(|| panic!("{title} in {texts:?}"));
+    let i = texts
+        .iter()
+        .position(|t| t == title)
+        .unwrap_or_else(|| panic!("{title} in {texts:?}"));
     s.rects_of("Text")[i].center()
 }
 

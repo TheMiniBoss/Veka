@@ -86,6 +86,16 @@
 // Défile horizontalement.
 #define VEKA_SCROLL_HORIZONTAL 2
 
+// What a button does in an alert or a dialog.
+typedef enum VekaButtonRole {
+  // An ordinary button (the first one is the default, Enter runs it).
+  VEKA_BUTTON_ROLE_NONE,
+  // Closes without doing anything; Escape runs it, and a confirmation dialog shows it last.
+  VEKA_BUTTON_ROLE_CANCEL,
+  // Deletes or loses something: drawn in red.
+  VEKA_BUTTON_ROLE_DESTRUCTIVE,
+} VekaButtonRole;
+
 // La forme d'une animation.
 typedef enum VekaCurve {
   VEKA_CURVE_LINEAR,
@@ -1465,6 +1475,32 @@ void veka_clear_error(void);
 // La version de Veka (« 0.1.0 »).
 const char *veka_version(void);
 
+// Gives a role to `element` (consumed), usually a `veka_button` for `veka_alert`: a destructive button
+// is drawn in red.
+struct VekaElement *veka_button_role(struct VekaElement *element,
+                                     enum VekaButtonRole role);
+
+// An alert over the window while `is_presented` (a boolean state) is true: `title`, an optional
+// `message` (NULL for none) and the `count` `buttons` (consumed; an « OK » when there are none).
+// A click on a button closes the alert, then runs the button; Enter runs the default button and Escape
+// the `Cancel` one. `element` is consumed.
+struct VekaElement *veka_alert(struct VekaElement *element,
+                               const char *title,
+                               struct VekaState *is_presented,
+                               struct VekaElement *const *buttons,
+                               size_t count,
+                               const char *message);
+
+// A dialog that asks to confirm an action, as `veka_alert` but with the buttons one under the other
+// and the `Cancel` one last. `title_visible` false hides the title.
+struct VekaElement *veka_confirmation_dialog(struct VekaElement *element,
+                                             const char *title,
+                                             bool title_visible,
+                                             struct VekaState *is_presented,
+                                             struct VekaElement *const *buttons,
+                                             size_t count,
+                                             const char *message);
+
 struct VekaAnimation veka_animation_linear(float duration);
 
 struct VekaAnimation veka_animation_ease_in(float duration);
@@ -2268,8 +2304,11 @@ struct VekaElement *veka_ellipse(void);
 // Espace flexible dans une pile.
 struct VekaElement *veka_spacer(void);
 
-// Bouton : `action` est appelée à chaque clic avec `user`.
-struct VekaElement *veka_button(const char *title, VekaActionFn callback, void *user);
+// Bouton : `action` est appelée à chaque clic avec `user`. NULL : le bouton ne fait rien (le bouton
+// « Annuler » d'une `veka_alert`, par exemple).
+struct VekaElement *veka_button(const char *title,
+                                VekaActionFn callback,
+                                void *user);
 
 // Pile verticale. Les `count` éléments sont consommés.
 struct VekaElement *veka_vstack(float spacing, struct VekaElement *const *items, size_t count);

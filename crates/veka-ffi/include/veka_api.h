@@ -497,6 +497,9 @@ typedef struct VekaApi {
     struct VekaElement *(*label_style)(struct VekaElement *element, enum VekaLabelStyle style);
     struct VekaElement *(*form_style)(struct VekaElement *element, enum VekaFormStyle style);
     struct VekaElement *(*date_picker_style)(struct VekaElement *element, enum VekaDatePickerStyle style);
+    struct VekaElement *(*button_role)(struct VekaElement *element, enum VekaButtonRole role);
+    struct VekaElement *(*alert)(struct VekaElement *element, const char *title, struct VekaState *is_presented, struct VekaElement *const *buttons, size_t count, const char *message);
+    struct VekaElement *(*confirmation_dialog)(struct VekaElement *element, const char *title, bool title_visible, struct VekaState *is_presented, struct VekaElement *const *buttons, size_t count, const char *message);
 } VekaApi;
 
 /* Whether `api` (a const VekaApi *) has the function `f`: false with an older Veka. */

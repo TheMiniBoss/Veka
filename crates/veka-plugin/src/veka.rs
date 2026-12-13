@@ -2,6 +2,17 @@
 #![doc = r" sources of `veka-ffi` by `cargo xtask header`. Do not edit by hand."]
 #![allow(missing_docs, non_camel_case_types, clippy::all, rustdoc::all)]
 use std::ffi::{c_char, c_void};
+#[doc = " What a button does in an alert or a dialog."]
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VekaButtonRole {
+    #[doc = " An ordinary button (the first one is the default, Enter runs it)."]
+    None,
+    #[doc = " Closes without doing anything; Escape runs it, and a confirmation dialog shows it last."]
+    Cancel,
+    #[doc = " Deletes or loses something: drawn in red."]
+    Destructive,
+}
 #[doc = " La forme d'une animation."]
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -2199,7 +2210,8 @@ pub struct VekaApi {
     pub ellipse: unsafe extern "C" fn() -> *mut VekaElement,
     #[doc = " Espace flexible dans une pile."]
     pub spacer: unsafe extern "C" fn() -> *mut VekaElement,
-    #[doc = " Bouton : `action` est appelée à chaque clic avec `user`."]
+    #[doc = " Bouton : `action` est appelée à chaque clic avec `user`. NULL : le bouton ne fait rien (le bouton"]
+    #[doc = " « Annuler » d'une `veka_alert`, par exemple)."]
     pub button: unsafe extern "C" fn(
         title: *const c_char,
         callback: VekaActionFn,
@@ -3442,4 +3454,31 @@ pub struct VekaApi {
     pub form_style: unsafe extern "C" fn(element: *mut VekaElement, style: VekaFormStyle) -> *mut VekaElement,
     pub date_picker_style:
         unsafe extern "C" fn(element: *mut VekaElement, style: VekaDatePickerStyle) -> *mut VekaElement,
+    #[doc = " Gives a role to `element` (consumed), usually a `veka_button` for `veka_alert`: a destructive button"]
+    #[doc = " is drawn in red."]
+    pub button_role:
+        unsafe extern "C" fn(element: *mut VekaElement, role: VekaButtonRole) -> *mut VekaElement,
+    #[doc = " An alert over the window while `is_presented` (a boolean state) is true: `title`, an optional"]
+    #[doc = " `message` (NULL for none) and the `count` `buttons` (consumed; an « OK » when there are none)."]
+    #[doc = " A click on a button closes the alert, then runs the button; Enter runs the default button and Escape"]
+    #[doc = " the `Cancel` one. `element` is consumed."]
+    pub alert: unsafe extern "C" fn(
+        element: *mut VekaElement,
+        title: *const c_char,
+        is_presented: *mut VekaState,
+        buttons: *const *mut VekaElement,
+        count: usize,
+        message: *const c_char,
+    ) -> *mut VekaElement,
+    #[doc = " A dialog that asks to confirm an action, as `veka_alert` but with the buttons one under the other"]
+    #[doc = " and the `Cancel` one last. `title_visible` false hides the title."]
+    pub confirmation_dialog: unsafe extern "C" fn(
+        element: *mut VekaElement,
+        title: *const c_char,
+        title_visible: bool,
+        is_presented: *mut VekaState,
+        buttons: *const *mut VekaElement,
+        count: usize,
+        message: *const c_char,
+    ) -> *mut VekaElement,
 }

@@ -1658,13 +1658,21 @@ fn builtin_entries() -> Vec<Entry> {
             params: const {
                 &[
                     p("title", ValueType::String, true, "the title"),
-                    p("isPresented", ValueType::Binding, true, "état booléen (`$asking`)"),
+                    p(
+                        "isPresented",
+                        ValueType::Binding,
+                        true,
+                        "état booléen (`$asking`)",
+                    ),
                     p("message", ValueType::String, false, "the text under the title"),
                 ]
             },
             build: |p, c| {
                 let (view, items) = split_first(c);
-                let actions = items.iter().filter_map(views::AlertAction::from_element).collect();
+                let actions = items
+                    .iter()
+                    .filter_map(views::AlertAction::from_element)
+                    .collect();
                 view.alert(
                     p.string("title").unwrap_or_default(),
                     bool_bind(p),
@@ -1681,7 +1689,12 @@ fn builtin_entries() -> Vec<Entry> {
             params: const {
                 &[
                     p("title", ValueType::String, true, "the title"),
-                    p("isPresented", ValueType::Binding, true, "état booléen (`$asking`)"),
+                    p(
+                        "isPresented",
+                        ValueType::Binding,
+                        true,
+                        "état booléen (`$asking`)",
+                    ),
                     p(
                         "titleVisibility",
                         ValueType::Enum(&["automatic", "visible", "hidden"]),
@@ -1693,7 +1706,10 @@ fn builtin_entries() -> Vec<Entry> {
             },
             build: |p, c| {
                 let (view, items) = split_first(c);
-                let actions = items.iter().filter_map(views::AlertAction::from_element).collect();
+                let actions = items
+                    .iter()
+                    .filter_map(views::AlertAction::from_element)
+                    .collect();
                 view.confirmation_dialog(
                     p.string("title").unwrap_or_default(),
                     p.enumeration("titleVisibility") != Some("hidden"),

@@ -476,3 +476,6 @@ veka_gauge_style
 veka_label_style
 veka_form_style
 veka_date_picker_style
+veka_button_role
+veka_alert
+veka_confirmation_dialog
