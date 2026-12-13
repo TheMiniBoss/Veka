@@ -18,6 +18,7 @@ veka-project.workspace = true
 veka-foundation.workspace = true
 veka-colora.workspace = true
 veka-ui.workspace = true
+veka-symbols.workspace = true
 veka-lang.workspace = true
 veka-platform.workspace = true
 veka-app.workspace = true

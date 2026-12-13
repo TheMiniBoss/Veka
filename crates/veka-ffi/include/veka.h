@@ -2342,6 +2342,18 @@ struct VekaElement *veka_title_bar(const char *title);
 // `"brand.github"`. An unknown name draws nothing.
 struct VekaElement *veka_image_system(const char *name);
 
+// A custom symbol by its name (UTF-8, copied), as `Image(symbol:)` in `.vk`: one of a `.vkglyph` file
+// added with `veka_symbols_register_file` or `veka_symbols_register_dir`. An unknown name draws nothing.
+struct VekaElement *veka_image_symbol(const char *name);
+
+// Adds the custom symbols of a `.vkglyph` file (path in UTF-8). Returns how many, or -1 if the file
+// cannot be read or is wrong (`veka_last_error` says why).
+int32_t veka_symbols_register_file(const char *path);
+
+// Adds the custom symbols of every `.vkglyph` file of a folder (path in UTF-8). Returns how many; if a
+// file could not be read, the others are still added and `veka_last_error` names it.
+int32_t veka_symbols_register_dir(const char *path);
+
 // A symbol and a title side by side (UTF-8, copied), as `Label(_:systemImage:)`.
 struct VekaElement *veka_label(const char *title, const char *system_image);
 

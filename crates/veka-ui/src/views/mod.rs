@@ -163,7 +163,7 @@ pub use split::{
     HSplitView, SPLIT_HANDLE, SplitState, SplitViewPrim, VSplitView, split_view, split_view_fractions,
 };
 pub use symbol::{
-    ImageScale, Label, LabelPrim, LabelWith, SymbolColorRenderingMode, SymbolEnv, SymbolPrim,
+    ImageScale, Label, LabelPrim, LabelWith, SymbolColorRenderingMode, SymbolEnv, SymbolImage, SymbolPrim,
     SymbolRenderingMode, SymbolVariableValueMode, SymbolVariants, SystemImage,
 };
 pub use symbol_effect::{

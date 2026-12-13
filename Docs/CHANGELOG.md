@@ -2,6 +2,27 @@
 
 Le plus récent en premier.
 
+## 0.42.0: Custom symbols, the `.vkglyph` format and SVG import
+- **`.vkglyph`**, the file of custom symbols: a small text file in the spirit of `.vk`, with the glyph's
+  name, keywords and category, and its layers, each with a style (`.stroke`, `.fill`, `.fillAndStroke`), a
+  role, a color for the multicolor mode, a place in the variable value, a pivot, a group, a knockout and its
+  SVG path on the grid of 24. Custom symbols take every modifier and effect of the built-in ones, and their
+  variants (`.circle`, `.slash`…). A name of a built-in symbol is refused.
+- **`.vk`**: `Image(symbol: "my.logo")`. A project's `Ressources/Symbols/*.vkglyph` files are loaded on their
+  own (when it runs, in an exported app, and in the editor's preview).
+- **Rust**: `SymbolImage("my.logo")`; `veka::symbols::register_file`, `register_dir`, `register_symbol`,
+  `unregister_symbol`, `custom_symbols`, `parse_vkglyph`, `CustomSymbol::to_vkglyph` and `import_svg`.
+  `veka::app::open_file_dialog` opens the system's Open dialog from Rust.
+- **C**: `veka_image_symbol`, `veka_symbols_register_file` and `veka_symbols_register_dir`.
+- **SVG import**: each group of the drawing becomes a layer (groups around everything are opened), and each
+  shape outside groups another. Shapes without fill become strokes, the others fills; a fill of its own
+  color becomes the layer's multicolor color. Paths, circles, ellipses, rectangles, lines, polylines and
+  polygons are read, with their transforms; `<defs>` and the like are left out. The drawing is brought to the
+  grid of 24, centered, and its layers get roles as the built-in symbols do.
+- **Veka Symbols**: an **Import SVG…** button, the **My Symbols** category, and **Remove** for a custom
+  symbol. Imported symbols are kept as `.vkglyph` files in `Symbols/` of the user's Veka library, and the code
+  to copy uses `Image(symbol:)`, `SymbolImage` or `veka_image_symbol` for them.
+
 ## 0.41.1: The studio fits its default window again
 - Abstract Waves Studio: the eight scenes of "In context" are chosen in a menu. Side by side, they made the
   top bar wider than the window and pushed the inspector out of it.

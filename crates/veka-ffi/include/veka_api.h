@@ -497,6 +497,9 @@ typedef struct VekaApi {
     struct VekaElement *(*label_style)(struct VekaElement *element, enum VekaLabelStyle style);
     struct VekaElement *(*form_style)(struct VekaElement *element, enum VekaFormStyle style);
     struct VekaElement *(*date_picker_style)(struct VekaElement *element, enum VekaDatePickerStyle style);
+    struct VekaElement *(*image_symbol)(const char *name);
+    int32_t (*symbols_register_file)(const char *path);
+    int32_t (*symbols_register_dir)(const char *path);
 } VekaApi;
 
 /* Whether `api` (a const VekaApi *) has the function `f`: false with an older Veka. */

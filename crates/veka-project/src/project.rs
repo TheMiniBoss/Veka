@@ -10,6 +10,8 @@ use crate::plugin::{InstalledPlugin, PluginLibrary};
 
 pub const SOURCES_DIR: &str = "Sources";
 pub const RESOURCES_DIR: &str = "Ressources";
+/// The folder of the project's custom symbols (`.vkglyph`), in `Ressources/`.
+pub const SYMBOLS_DIR: &str = "Symbols";
 /// Les sous-dossiers de `Ressources/` créés avec un projet.
 pub const RESOURCE_DIRS: [&str; 5] = ["Images", "Audio", "Video", "Icones", "Polices"];
 /// Le nom du manifeste dans un paquet macOS.
@@ -179,6 +181,17 @@ impl Project {
         relative.split('/').fold(self.root.clone(), |p, s| p.join(s))
     }
 
+    /// The folder of its custom symbols: `Ressources/Symbols`.
+    pub fn symbols_dir(&self) -> PathBuf {
+        self.root.join(RESOURCES_DIR).join(SYMBOLS_DIR)
+    }
+
+    /// Adds its custom symbols (the `.vkglyph` files of `Ressources/Symbols`), for `Image(symbol:)`.
+    /// Returns the errors of the files that could not be read.
+    pub fn load_symbols(&self) -> Vec<String> {
+        veka_symbols::register_dir(&self.symbols_dir()).1
+    }
+
     /// Tous les `.vk` de `Sources/`, triés, en chemins relatifs à la racine.
     pub fn sources(&self) -> Vec<String> {
         let mut out = Vec::new();
@@ -324,6 +337,15 @@ pub fn loader_for_file(file: &Path) -> AddonLoader {
     }
 }
 
+/// Adds the custom symbols of the project of the `.vk` file `file`, if it is in one. Returns the errors
+/// of the files that could not be read.
+pub fn load_symbols_for_file(file: &Path) -> Vec<String> {
+    file.parent()
+        .and_then(Project::find_for)
+        .map(|p| p.load_symbols())
+        .unwrap_or_default()
+}
+
 /// Trouve le manifeste à partir d'un fichier, d'un dossier ou d'un paquet.
 fn find_manifest(path: &Path) -> Option<PathBuf> {
     if path.is_file() {
@@ -388,6 +410,24 @@ mod tests {
         let _ = fs::remove_dir_all(&d);
         fs::create_dir_all(&d).unwrap();
         d
+    }
+
+    #[test]
+    fn a_project_loads_its_custom_symbols() {
+        let parent = tmp("symbols");
+        let p = Project::create(&parent, "Glyphs", Layout::Folder).unwrap();
+        fs::create_dir_all(p.symbols_dir()).unwrap();
+        fs::write(
+            p.symbols_dir().join("logo.vkglyph"),
+            "glyph \"project.test.logo\" {\n  layer { path \"M4 4 L20 20\" }\n}\n",
+        )
+        .unwrap();
+        fs::write(p.symbols_dir().join("wrong.vkglyph"), "glyph {").unwrap();
+        let entry = p.resolve(&p.manifest.entree);
+        let errors = load_symbols_for_file(&entry);
+        let _ = fs::remove_dir_all(&parent);
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        assert!(veka_symbols::exists("project.test.logo"));
     }
 
     #[test]
