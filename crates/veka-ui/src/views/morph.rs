@@ -147,15 +147,28 @@ pub fn morph_rect(m: &MorphFrame, to: Rect, to_radius: f32) -> (Rect, f32) {
         return (to, to_radius);
     }
     let p = m.progress.max(0.0);
-    let lerp = |a: f32, b: f32| a + (b - a) * p;
+    // As a drop of Liquid Glass, the two axes do not grow together: the one that grows less leads (the
+    // capsule first widens), the one that grows more follows (then it pours down into the menu). Closing,
+    // the long axis goes back first. Beyond 1 (the bounce) both overshoot alike.
+    let grow_x = to.width() / m.from.width().max(1.0);
+    let grow_y = to.height() / m.from.height().max(1.0);
+    let lead = |p: f32| if p < 1.0 { 1.0 - (1.0 - p).powf(1.7) } else { p };
+    let lag = |p: f32| if p < 1.0 { p.powf(1.5) } else { p };
+    let (px, py) = if grow_y >= grow_x {
+        (lead(p), lag(p))
+    } else {
+        (lag(p), lead(p))
+    };
+    let lx = |a: f32, b: f32| a + (b - a) * px;
+    let ly = |a: f32, b: f32| a + (b - a) * py;
     // The bounce only grows the far edges a little (beyond 1), never past the control's side.
     let r = Rect::new(
-        lerp(m.from.x(), to.x()),
-        lerp(m.from.y(), to.y()),
-        lerp(m.from.width(), to.width()).max(0.0),
-        lerp(m.from.height(), to.height()).max(0.0),
+        lx(m.from.x(), to.x()),
+        ly(m.from.y(), to.y()),
+        lx(m.from.width(), to.width()).max(0.0),
+        ly(m.from.height(), to.height()).max(0.0),
     );
-    let radius = lerp(m.from_radius, to_radius)
+    let radius = (m.from_radius + (to_radius - m.from_radius) * p)
         .min(r.height() * 0.5)
         .min(r.width() * 0.5)
         .max(0.0);
@@ -221,5 +234,11 @@ mod tests {
         };
         assert_eq!(morph_rect(&fade, to, 12.0).0, to);
         assert_eq!(content_opacity(&fade), 0.5);
+        // Halfway, the capsule has mostly widened, the menu has not yet poured down as much.
+        let half = MorphFrame { progress: 0.5, ..m };
+        let r = morph_rect(&half, to, 12.0).0;
+        let fx = (r.width() - 80.0) / 80.0;
+        let fy = (r.height() - 24.0) / 176.0;
+        assert!(fx > 0.6 && fy < 0.4, "{fx} {fy}");
     }
 }
