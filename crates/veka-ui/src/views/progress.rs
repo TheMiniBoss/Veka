@@ -18,7 +18,11 @@ use super::control_styles::{GaugeStyle, ProgressViewStyle};
 /// The color of `token`, or of `fallback` when the theme leaves it clear.
 fn token_color(env: &Environment, token: Token, fallback: Token) -> Color {
     let c = env.color(&Paint::from(token));
-    if c.a == 0.0 { env.color(&Paint::from(fallback)) } else { c }
+    if c.a == 0.0 {
+        env.color(&Paint::from(fallback))
+    } else {
+        c
+    }
 }
 
 fn accent(env: &Environment, token: Token) -> Color {
@@ -119,7 +123,9 @@ impl Primitive for ProgressPrim {
     fn size_that_fits(&self, cx: &mut LayoutCx<'_>, p: Proposal) -> Size {
         let circular = self.circular(cx.env());
         let label = if self.labeled {
-            cx.children().first().map(|&c| cx.measure(c, Proposal::new(p.width, None)))
+            cx.children()
+                .first()
+                .map(|&c| cx.measure(c, Proposal::new(p.width, None)))
         } else {
             None
         };
@@ -155,7 +161,11 @@ impl Primitive for ProgressPrim {
             rect.x()
         };
         // Under a ring, above a bar.
-        let y = if circular { rect.max_y() - s.height } else { rect.y() };
+        let y = if circular {
+            rect.max_y() - s.height
+        } else {
+            rect.y()
+        };
         cx.place(label, Rect::new(x, y, s.width.min(rect.width()), s.height));
     }
 
@@ -270,10 +280,15 @@ pub fn GaugeWith(
         minimum_value_label.is_some(),
         maximum_value_label.is_some(),
     ];
-    let children = [label, current_value_label, minimum_value_label, maximum_value_label]
-        .into_iter()
-        .flatten()
-        .collect();
+    let children = [
+        label,
+        current_value_label,
+        minimum_value_label,
+        maximum_value_label,
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
     Element::new(
         GaugePrim {
             value,
@@ -339,7 +354,9 @@ impl Primitive for GaugePrim {
                 let bottom = lo.height.max(hi.height);
                 let w = match p.width {
                     Some(w) if w.is_finite() => w,
-                    _ => BAR_WIDTH.max(l.width + v.width + 8.0).max(lo.width + hi.width + 8.0),
+                    _ => BAR_WIDTH
+                        .max(l.width + v.width + 8.0)
+                        .max(lo.width + hi.width + 8.0),
                 };
                 let gap = |h: f32| if h > 0.0 { 4.0 } else { 0.0 };
                 Size::new(w, top + gap(top) + BAR + gap(bottom) + bottom)

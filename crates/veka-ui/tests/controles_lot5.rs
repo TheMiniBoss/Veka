@@ -98,7 +98,9 @@ fn un_lien_ouvre_son_adresse() {
     // `.on_open_url` around it decides instead.
     let seen = Rc::new(RefCell::new(Vec::new()));
     let o = seen.clone();
-    let mut s = surface(Link("Docs", "https://veka.dev/docs").on_open_url(move |u| o.borrow_mut().push(u.to_owned())));
+    let mut s = surface(
+        Link("Docs", "https://veka.dev/docs").on_open_url(move |u| o.borrow_mut().push(u.to_owned())),
+    );
     let r = s.rects_of("Link")[0];
     click(&mut s, center(r));
     assert_eq!(*seen.borrow(), vec!["https://veka.dev/docs".to_owned()]);
@@ -111,7 +113,13 @@ fn les_styles_de_label() {
     let title = surface(Label("Wi-Fi", "wifi").label_style(LabelStyle::TitleOnly));
     let icon = surface(Label("Wi-Fi", "wifi").label_style(LabelStyle::IconOnly));
     let w = |s: &Surface| s.rects_of("Label")[0].width();
-    assert!(w(&both) > w(&title) && w(&title) > w(&icon), "{} {} {}", w(&both), w(&title), w(&icon));
+    assert!(
+        w(&both) > w(&title) && w(&title) > w(&icon),
+        "{} {} {}",
+        w(&both),
+        w(&title),
+        w(&icon)
+    );
     // The icon only: as wide as the symbol.
     assert!((w(&icon) - icon.rects_of("SystemImage")[0].width()).abs() < 0.5);
 }
@@ -152,7 +160,10 @@ fn un_form_groupe_met_le_controle_a_droite() {
             let on = State::new(true);
             Form(vec![FormSection(
                 "General",
-                vec![Toggle("Notifications", on), LabeledContent("Version", Text("0.40"))],
+                vec![
+                    Toggle("Notifications", on),
+                    LabeledContent("Version", Text("0.40")),
+                ],
             )])
         })
         .form_style(FormStyle::Grouped)

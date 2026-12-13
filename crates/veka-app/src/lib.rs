@@ -629,7 +629,7 @@ impl veka_ui::Clipboard for SystemClipboard {
 }
 
 /// `Link` and the links of a `Text` open their address in the system's browser.
-pub(crate) fn install_open_url() {
+pub fn install_open_url() {
     #[cfg(windows)]
     veka_ui::set_open_url(Some(Rc::new(veka_platform_windows::open_url)));
     #[cfg(target_os = "macos")]

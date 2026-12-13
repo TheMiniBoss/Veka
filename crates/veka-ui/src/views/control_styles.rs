@@ -58,6 +58,75 @@ pub enum DatePickerStyle {
     Graphical,
 }
 
+impl ProgressViewStyle {
+    /// The names of `.vk` and C.
+    pub const NAMES: [&'static str; 3] = ["automatic", "linear", "circular"];
+
+    pub fn from_name(name: &str) -> Option<ProgressViewStyle> {
+        Some(match name {
+            "automatic" => ProgressViewStyle::Automatic,
+            "linear" => ProgressViewStyle::Linear,
+            "circular" => ProgressViewStyle::Circular,
+            _ => return None,
+        })
+    }
+}
+
+impl GaugeStyle {
+    /// The names of `.vk` and C.
+    pub const NAMES: [&'static str; 2] = ["linearCapacity", "accessoryCircular"];
+
+    pub fn from_name(name: &str) -> Option<GaugeStyle> {
+        Some(match name {
+            "linearCapacity" => GaugeStyle::LinearCapacity,
+            "accessoryCircular" => GaugeStyle::AccessoryCircular,
+            _ => return None,
+        })
+    }
+}
+
+impl LabelStyle {
+    /// The names of `.vk` and C.
+    pub const NAMES: [&'static str; 4] = ["automatic", "titleAndIcon", "titleOnly", "iconOnly"];
+
+    pub fn from_name(name: &str) -> Option<LabelStyle> {
+        Some(match name {
+            "automatic" => LabelStyle::Automatic,
+            "titleAndIcon" => LabelStyle::TitleAndIcon,
+            "titleOnly" => LabelStyle::TitleOnly,
+            "iconOnly" => LabelStyle::IconOnly,
+            _ => return None,
+        })
+    }
+}
+
+impl FormStyle {
+    /// The names of `.vk` and C.
+    pub const NAMES: [&'static str; 2] = ["columns", "grouped"];
+
+    pub fn from_name(name: &str) -> Option<FormStyle> {
+        Some(match name {
+            "columns" => FormStyle::Columns,
+            "grouped" => FormStyle::Grouped,
+            _ => return None,
+        })
+    }
+}
+
+impl DatePickerStyle {
+    /// The names of `.vk` and C.
+    pub const NAMES: [&'static str; 3] = ["field", "graphical", "compact"];
+
+    pub fn from_name(name: &str) -> Option<DatePickerStyle> {
+        Some(match name {
+            "field" => DatePickerStyle::Field,
+            "graphical" => DatePickerStyle::Graphical,
+            "compact" => DatePickerStyle::Field,
+            _ => return None,
+        })
+    }
+}
+
 /// The styles of a subtree (in [`Environment::styles`]).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct ControlStyles {

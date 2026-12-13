@@ -114,7 +114,10 @@ pub(super) fn labeled_place(cx: &mut LayoutCx<'_>, rect: Rect, control: Size) ->
         );
         if let Some(&label) = cx.children().first() {
             let s = cx.measure(label, Proposal::IDEAL);
-            let at = Point::new(rect.x() - LABEL_GAP - s.width, rect.y() + (rect.height() - s.height) * 0.5);
+            let at = Point::new(
+                rect.x() - LABEL_GAP - s.width,
+                rect.y() + (rect.height() - s.height) * 0.5,
+            );
             cx.place(label, Rect::new(at.x, at.y, s.width, s.height));
         }
         return c;

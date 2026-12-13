@@ -20,7 +20,9 @@ use veka_graphics::{CornerRadii, Path, Shape};
 use crate::date::{Date, DateTime, Time, Weekday};
 use crate::element::{Action, Element, View, component};
 use crate::env::Environment;
-use crate::primitive::{EventCx, EventResult, KeyEvent, LayoutCx, PaintCx, PointerEvent, Primitive, Proposal};
+use crate::primitive::{
+    EventCx, EventResult, KeyEvent, LayoutCx, PaintCx, PointerEvent, Primitive, Proposal,
+};
 use crate::state::State;
 
 use super::control_styles::DatePickerStyle;
@@ -110,7 +112,10 @@ impl DatePickerValue for Time {
 /// A date picker: `DatePicker("Start", start)` with a `State<DateTime>`, `State<Date>` or `State<Time>`.
 /// `.displayed_components(…)` and `.range(…)` (`in:` of SwiftUI) complete it.
 #[allow(non_snake_case)]
-pub fn DatePicker<T: DatePickerValue>(label: impl Into<String>, selection: impl Into<Bind<T>>) -> DatePickerView {
+pub fn DatePicker<T: DatePickerValue>(
+    label: impl Into<String>,
+    selection: impl Into<Bind<T>>,
+) -> DatePickerView {
     let b: Bind<T> = selection.into();
     let (get, set) = (b.get, b.set);
     DatePickerView {
@@ -334,7 +339,11 @@ impl DateComponent {
                 v.time,
             ),
             DateComponent::Day => DateTime::new(
-                Date::clamped(d.year, d.month, wrap(d.day as i64, 1, d.days_in_month() as i64) as u8),
+                Date::clamped(
+                    d.year,
+                    d.month,
+                    wrap(d.day as i64, 1, d.days_in_month() as i64) as u8,
+                ),
                 v.time,
             ),
             DateComponent::Hour => DateTime::new(
@@ -551,8 +560,13 @@ impl Primitive for DateFieldPrim {
         let field = Shape::RoundedRectangle(CornerRadii::all(5.0));
         cx.list()
             .fill(field, rect, env.color(&Paint::from(Token::TextFieldBackground)));
-        let border = if st.focused { Token::TextFieldAccent } else { Token::Separator };
-        cx.list().stroke(field, rect, env.color(&Paint::from(border)), 1.0);
+        let border = if st.focused {
+            Token::TextFieldAccent
+        } else {
+            Token::Separator
+        };
+        cx.list()
+            .stroke(field, rect, env.color(&Paint::from(border)), 1.0);
         if st.focused
             && let Some(r) = st.selected.and_then(|i| st.rects.get(i))
         {
@@ -567,7 +581,10 @@ impl Primitive for DateFieldPrim {
         // The arrows: two small triangles, one above the other.
         let ink = env.color(&env.foreground).with_alpha(0.6);
         for (r, up) in [(st.up, true), (st.down, false)] {
-            let c = Point::new(r.x() + r.width() * 0.5 - 2.0, r.y() + r.height() * 0.5 + if up { 1.0 } else { -1.0 });
+            let c = Point::new(
+                r.x() + r.width() * 0.5 - 2.0,
+                r.y() + r.height() * 0.5 + if up { 1.0 } else { -1.0 },
+            );
             let (dy, w) = (if up { -2.5 } else { 2.5 }, 3.5);
             let mut p = Path::new();
             p.move_to(Point::new(c.x - w, c.y - dy * 0.5));
@@ -621,7 +638,11 @@ impl Primitive for DateFieldPrim {
             st.selected = i;
             action = self.step(i, delta);
         } else if let Some(i) = self.segments().min_by(|&a, &b| {
-            let d = |i: usize| st.rects.get(i).map_or(f32::MAX, |r| (r.center().x - position.x).abs());
+            let d = |i: usize| {
+                st.rects
+                    .get(i)
+                    .map_or(f32::MAX, |r| (r.center().x - position.x).abs())
+            };
             d(a).total_cmp(&d(b))
         }) {
             st.selected = Some(i);
@@ -786,7 +807,11 @@ impl Primitive for CalendarPrim {
         let kids = cx.children();
         let put = |cx: &mut LayoutCx<'_>, c: crate::tree::NodeId, cell: Rect, center: bool| {
             let s = cx.measure(c, Proposal::IDEAL);
-            let x = if center { cell.x() + (cell.width() - s.width) * 0.5 } else { cell.x() + 4.0 };
+            let x = if center {
+                cell.x() + (cell.width() - s.width) * 0.5
+            } else {
+                cell.x() + 4.0
+            };
             let r = Rect::new(x, cell.y() + (cell.height() - s.height) * 0.5, s.width, s.height);
             cx.place(c, r);
         };
@@ -800,7 +825,12 @@ impl Primitive for CalendarPrim {
         put(cx, kids[1], prev, true);
         put(cx, kids[2], next, true);
         for i in 0..7 {
-            let cell = Rect::new(rect.x() + i as f32 * CELL.width, rect.y() + TITLE, CELL.width, WEEKDAYS);
+            let cell = Rect::new(
+                rect.x() + i as f32 * CELL.width,
+                rect.y() + TITLE,
+                CELL.width,
+                WEEKDAYS,
+            );
             put(cx, kids[3 + i], cell, true);
         }
         let offset = self.offset();
@@ -856,7 +886,8 @@ impl Primitive for CalendarPrim {
             };
             if day_out {
                 // A day out of the range: drawn faded.
-                cx.list().push(veka_graphics::DrawCommand::PushLayer { opacity: 0.35 });
+                cx.list()
+                    .push(veka_graphics::DrawCommand::PushLayer { opacity: 0.35 });
                 cx.paint_child(c);
                 cx.list().push(veka_graphics::DrawCommand::PopLayer);
             } else {

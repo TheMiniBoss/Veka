@@ -222,7 +222,10 @@ impl Primitive for LabelPrim {
         if let Some(&c) = kids.first() {
             if icon {
                 let s = cx.measure(c, free);
-                cx.place(c, Rect::new(x, rect.y() + (rect.height() - s.height) * 0.5, s.width, s.height));
+                cx.place(
+                    c,
+                    Rect::new(x, rect.y() + (rect.height() - s.height) * 0.5, s.width, s.height),
+                );
                 x += s.width + if title { LABEL_SPACING } else { 0.0 };
             } else {
                 cx.place(c, Rect::new(rect.x(), rect.y(), 0.0, 0.0));
@@ -234,7 +237,12 @@ impl Primitive for LabelPrim {
                 let s = cx.measure(c, Proposal::new(Some(w), Some(rect.height())));
                 cx.place(
                     c,
-                    Rect::new(x, rect.y() + (rect.height() - s.height) * 0.5, s.width.min(w), s.height),
+                    Rect::new(
+                        x,
+                        rect.y() + (rect.height() - s.height) * 0.5,
+                        s.width.min(w),
+                        s.height,
+                    ),
                 );
             } else {
                 cx.place(c, Rect::new(rect.x(), rect.y(), 0.0, 0.0));

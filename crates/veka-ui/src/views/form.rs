@@ -40,11 +40,13 @@ const RADIUS: f32 = 10.0;
 ///
 /// ```
 /// use veka_ui::prelude::*;
-/// let notifications = State::new(true);
-/// Form(vec![
-///     Toggle("Notifications", notifications.bind()),
-///     LabeledContent("Version", Text("0.40")),
-/// ]);
+/// component(|| {
+///     let notifications = State::new(true);
+///     Form(vec![
+///         Toggle("Notifications", notifications),
+///         LabeledContent("Version", Text("0.40")),
+///     ])
+/// });
 /// ```
 #[allow(non_snake_case)]
 pub fn Form(rows: Vec<Element>) -> Element {
@@ -62,6 +64,36 @@ pub fn FormSection(header: impl Into<String>, rows: Vec<Element>) -> Element {
     }
     children.extend(rows);
     Element::new(FormSectionPrim { has_header }, children)
+}
+
+/// A section of a form whose header is any view (`None`: no header).
+#[allow(non_snake_case)]
+pub fn FormSectionWith(header: Option<Element>, rows: Vec<Element>) -> Element {
+    let has_header = header.is_some();
+    let mut children = Vec::with_capacity(rows.len() + 1);
+    children.extend(header.map(|h| h.bold()));
+    children.extend(rows);
+    Element::new(FormSectionPrim { has_header }, children)
+}
+
+/// The rows of a form from the children of `Form { … }` in `.vk` or C: a `Section` of a list becomes a
+/// section of the form, and a `ForEach` gives all its rows.
+pub fn form_rows_from_children(children: Vec<Element>) -> Vec<Element> {
+    let all = |f: super::ForEach| (0..f.count).map(|i| (f.build)(i)).collect::<Vec<_>>();
+    let mut out = Vec::new();
+    for e in children {
+        if let Some(s) = e.primitive::<super::SectionRows>() {
+            let s = s.0.clone();
+            let mut rows: Vec<Element> = s.rows.into_iter().flat_map(all).collect();
+            rows.extend(s.footer.map(|f| f.foreground(Token::Placeholder)));
+            out.push(FormSectionWith(s.header, rows));
+        } else if e.primitive::<super::LazyRows>().is_some() {
+            out.extend(form_rows_from_children(all(super::ForEach::from_child(e))));
+        } else {
+            out.push(e);
+        }
+    }
+    out
 }
 
 /// A value with its label, as `LabeledContent` of SwiftUI: `LabeledContent("Version", Text("1.2"))`.

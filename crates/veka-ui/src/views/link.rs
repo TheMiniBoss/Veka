@@ -65,9 +65,7 @@ impl Primitive for LinkPrim {
     }
 
     fn size_that_fits(&self, cx: &mut LayoutCx<'_>, p: Proposal) -> Size {
-        cx.children()
-            .first()
-            .map_or(Size::ZERO, |&c| cx.measure(c, p))
+        cx.children().first().map_or(Size::ZERO, |&c| cx.measure(c, p))
     }
 
     fn paint(&self, cx: &mut PaintCx<'_>, rect: Rect) {

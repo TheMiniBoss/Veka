@@ -47,7 +47,15 @@ impl Weekday {
 
     /// Its name in English (`"Monday"`).
     pub fn name(self) -> &'static str {
-        ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"][self as usize]
+        [
+            "Monday",
+            "Tuesday",
+            "Wednesday",
+            "Thursday",
+            "Friday",
+            "Saturday",
+            "Sunday",
+        ][self as usize]
     }
 
     /// The short name, two letters (`"Mo"`), as above the columns of a calendar.
