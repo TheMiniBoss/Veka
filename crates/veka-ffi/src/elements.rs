@@ -147,15 +147,13 @@ pub unsafe extern "C" fn veka_button(
     guard(std::ptr::null_mut(), || {
         // SAFETY : contrat de l'API.
         let title = unsafe { string(title, "veka_button") }?;
-        let params = Params::new()
-            .with("title", Value::String(Rc::from(title)))
-            .with(
-                "action",
-                Value::Action(match callback {
-                    Some(_) => action(callback, user)?,
-                    None => veka_ui::Action::new(|| {}),
-                }),
-            );
+        let params = Params::new().with("title", Value::String(Rc::from(title))).with(
+            "action",
+            Value::Action(match callback {
+                Some(_) => action(callback, user)?,
+                None => veka_ui::Action::new(|| {}),
+            }),
+        );
         build_boxed("Button", params, vec![])
     })
 }
