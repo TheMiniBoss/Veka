@@ -227,6 +227,8 @@ pub struct Environment {
     pub button_style: crate::views::ButtonStyle,
     /// `.role(ButtonRole::Destructive)`: the buttons of the subtree are red.
     pub destructive: bool,
+    /// How many views with a toolbar are above (the outermost one draws the bar).
+    pub toolbar_depth: u8,
     /// `.control_tuning`: how the controls of the subtree are adapted (Abstract Waves).
     pub control_tuning: crate::control_tuning::SharedTuning,
     /// Dans un `glass_group` : les verres donnent leur forme au groupe.
@@ -387,6 +389,7 @@ impl Default for Environment {
             control_style: ControlStyle::AbstractWaves,
             button_style: crate::views::ButtonStyle::Automatic,
             destructive: false,
+            toolbar_depth: 0,
             control_tuning: Default::default(),
             in_glass_group: false,
             material_depth: 0,

@@ -309,6 +309,12 @@ impl Primitive for PresentationLayer {
         true
     }
 
+    // A sheet or a popover has a toolbar of its own, not the window's.
+    fn update_env(&self, env: &mut crate::env::Environment) -> bool {
+        env.toolbar_depth = 0;
+        true
+    }
+
     // Closed, it has no size: what overflows it (a fixed-width panel) takes no clicks.
     fn clips_hits(&self) -> bool {
         true
