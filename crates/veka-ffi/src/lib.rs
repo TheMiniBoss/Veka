@@ -19,6 +19,7 @@
 
 #![allow(clippy::missing_safety_doc)]
 
+mod alerts;
 mod anima;
 mod api_table;
 mod app;
@@ -51,6 +52,7 @@ mod text;
 mod value;
 mod vk;
 
+pub use alerts::*;
 pub use anima::*;
 pub use app::*;
 pub use canvas::*;

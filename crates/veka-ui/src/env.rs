@@ -225,6 +225,8 @@ pub struct Environment {
     pub control_style: ControlStyle,
     /// `.button_style`: the style of the buttons of the subtree.
     pub button_style: crate::views::ButtonStyle,
+    /// `.role(ButtonRole::Destructive)`: the buttons of the subtree are red.
+    pub destructive: bool,
     /// `.control_tuning`: how the controls of the subtree are adapted (Abstract Waves).
     pub control_tuning: crate::control_tuning::SharedTuning,
     /// Dans un `glass_group` : les verres donnent leur forme au groupe.
@@ -384,6 +386,7 @@ impl Default for Environment {
             backdrop_quality: BackdropQuality::High,
             control_style: ControlStyle::AbstractWaves,
             button_style: crate::views::ButtonStyle::Automatic,
+            destructive: false,
             control_tuning: Default::default(),
             in_glass_group: false,
             material_depth: 0,

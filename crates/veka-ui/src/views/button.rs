@@ -69,6 +69,8 @@ impl Primitive for ButtonPrim {
     fn update_env(&self, env: &mut Environment) -> bool {
         env.foreground = match (env.button_style, env.waves_controls()) {
             (ButtonStyle::Plain, _) => env.accent.clone(),
+            // A destructive button of neutral matter: its title in red.
+            (ButtonStyle::Automatic, true) if env.destructive => veka_colora::Token::Red.into(),
             (ButtonStyle::Automatic, true) => veka_colora::Token::Foreground.into(),
             _ => veka_colora::Token::ButtonText.into(),
         };

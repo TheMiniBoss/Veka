@@ -4393,3 +4393,115 @@ fn controles_du_lot_5_en_c() {
     unsafe { veka_set_open_url(None, std::ptr::null_mut()) };
     drop(s);
 }
+
+struct Corbeille {
+    ouverte: *mut VekaState,
+    videe: u32,
+}
+
+unsafe extern "C" fn corbeille_setup(cx: *mut VekaContext, user: *mut c_void) {
+    let c = unsafe { &mut *(user as *mut Corbeille) };
+    c.ouverte = veka_state_new_bool(cx, true);
+}
+
+unsafe extern "C" fn vider(_cx: *mut VekaContext, user: *mut c_void) {
+    unsafe { &mut *(user as *mut Corbeille) }.videe += 1;
+}
+
+unsafe extern "C" fn corbeille_body(_cx: *mut VekaContext, user: *mut c_void) -> *mut VekaElement {
+    let c = unsafe { &mut *(user as *mut Corbeille) };
+    unsafe {
+        let boutons = [
+            veka_button_role(
+                veka_button(c"Empty".as_ptr(), Some(vider), user),
+                VekaButtonRole::Destructive,
+            ),
+            veka_button_role(
+                veka_button(c"Cancel".as_ptr(), None, std::ptr::null_mut()),
+                VekaButtonRole::Cancel,
+            ),
+        ];
+        veka_alert(
+            veka_text(c"Trash".as_ptr()),
+            c"Empty the trash?".as_ptr(),
+            c.ouverte,
+            boutons.as_ptr(),
+            boutons.len(),
+            c"You can't undo this.".as_ptr(),
+        )
+    }
+}
+
+#[test]
+fn alertes_en_c() {
+    let mut c = Box::new(Corbeille {
+        ouverte: std::ptr::null_mut(),
+        videe: 0,
+    });
+    let user = &mut *c as *mut Corbeille as *mut c_void;
+    let e = unsafe { take(veka_view(Some(corbeille_setup), Some(corbeille_body), user)).unwrap() };
+    let mut s = Surface::new(e);
+    s.resize(Size::new(500.0, 400.0), 1.0);
+    s.frame();
+    let texts = s.texts();
+    for t in ["Empty the trash?", "You can't undo this.", "Empty", "Cancel"] {
+        assert!(texts.contains(&t.to_owned()), "{t} in {texts:?}");
+    }
+    // Escape runs Cancel: the alert closes, nothing is emptied.
+    s.handle(InputEvent::Key {
+        key: veka_foundation::Key::Escape,
+        modifiers: veka_foundation::Modifiers::NONE,
+        pressed: true,
+        repeat: false,
+    });
+    s.frame();
+    assert!(!veka_state_get_bool(std::ptr::null_mut(), c.ouverte));
+    assert_eq!(c.videe, 0);
+    // Open again; a destructive button is never the default one, so Enter does nothing, and a click
+    // on it empties the trash.
+    veka_state_set_bool(std::ptr::null_mut(), c.ouverte, true);
+    for _ in 0..40 {
+        s.frame();
+    }
+    s.handle(InputEvent::Key {
+        key: veka_foundation::Key::Enter,
+        modifiers: veka_foundation::Modifiers::NONE,
+        pressed: true,
+        repeat: false,
+    });
+    s.frame();
+    assert_eq!(c.videe, 0);
+    let texts = s.texts();
+    let i = texts.iter().position(|t| t == "Empty").unwrap();
+    let at = s.rects_of("Text")[i].center();
+    for ev in [
+        InputEvent::PointerDown {
+            position: at,
+            button: PointerButton::Primary,
+        },
+        InputEvent::PointerUp {
+            position: at,
+            button: PointerButton::Primary,
+        },
+    ] {
+        s.handle(ev);
+    }
+    s.frame();
+    assert_eq!(c.videe, 1);
+    assert!(!veka_state_get_bool(std::ptr::null_mut(), c.ouverte));
+    // A dialog without a visible title, whose actions are not all buttons: an error, nothing leaks.
+    let bad = unsafe { [veka_text(c"no".as_ptr())] };
+    let d = unsafe {
+        veka_confirmation_dialog(
+            veka_text(c"x".as_ptr()),
+            c"t".as_ptr(),
+            false,
+            c.ouverte,
+            bad.as_ptr(),
+            1,
+            std::ptr::null(),
+        )
+    };
+    assert!(d.is_null());
+    drop(s);
+}

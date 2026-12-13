@@ -5,8 +5,8 @@ use veka::prelude::*;
 use veka::ui::views::{Alignment2D, ButtonStyle, PickerStyle};
 
 /// The levels of the use cases.
-pub const SCENES: [&str; 8] = [
-    "Simple", "Medium", "Complex", "Layout", "Text", "Grid", "Data", "Controls",
+pub const SCENES: [&str; 9] = [
+    "Simple", "Medium", "Complex", "Layout", "Text", "Grid", "Data", "Controls", "Alerts",
 ];
 
 fn leading(e: Element) -> Element {
@@ -506,6 +506,60 @@ fn controls(v: Values, ink: Color) -> Element {
     )
 }
 
+/// The alerts of lot 6: a list of files, a destructive button that asks to confirm, an alert that
+/// tells what happened.
+fn alerts(ink: Color) -> Element {
+    card(
+        component(move || {
+            let files = State::new(vec![
+                "Notes.vk".to_owned(),
+                "Waves.png".to_owned(),
+                "Plan.md".to_owned(),
+            ]);
+            let asking = State::new(false);
+            let told = State::new(false);
+            let last = State::new(String::from("Nothing deleted yet"));
+            let mut rows: Vec<Element> = files
+                .get()
+                .into_iter()
+                .map(|f| Label(f, "doc").into_element())
+                .collect();
+            if rows.is_empty() {
+                rows.push(Text("No files").foreground(ink.opacity(0.6)));
+            }
+            let delete = AlertAction::destructive("Delete all", move || {
+                let n = files.get().len();
+                files.set(Vec::new());
+                last.set(format!("{n} files deleted"));
+                told.set(true);
+            });
+            VStack![alignment: Alignment::Leading, spacing: 12;
+                Text("Alerts").font(Font::Title),
+                stack_aligned(Axis::Vertical, Alignment::Leading, Some(6.0), rows),
+                Text(last.get()).font(Font::Callout),
+                HStack![spacing: 10;
+                    Button("Delete all…", move || asking.set(true)).role(ButtonRole::Destructive),
+                    Button("Restore", move || {
+                        files.set(vec!["Notes.vk".to_owned(), "Waves.png".to_owned(), "Plan.md".to_owned()]);
+                        last.set("Files restored".into());
+                    }),
+                    Button("About", move || told.set(true)),
+                ],
+            ]
+            .foreground(ink)
+            .confirmation_dialog(
+                "Delete all files?",
+                true,
+                asking,
+                vec![delete, AlertAction::cancel("Cancel")],
+                Some("You can't undo this."),
+            )
+            .alert("Veka", told, vec![], Some(&last.get()))
+        }),
+        ink,
+    )
+}
+
 /// The use case of `level` (one of [`SCENES`]).
 pub fn scene(level: &str, v: Values, ink: Color) -> Element {
     match level {
@@ -516,6 +570,7 @@ pub fn scene(level: &str, v: Values, ink: Color) -> Element {
         "Grid" => grid(v, ink),
         "Data" => data(v, ink),
         "Controls" => controls(v, ink),
+        "Alerts" => alerts(ink),
         _ => simple(v, ink),
     }
 }

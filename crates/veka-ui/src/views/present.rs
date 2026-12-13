@@ -173,7 +173,19 @@ impl Primitive for PresentPrim {
         // Abstract Waves: the view *becomes* what it presents (a button turns into its sheet, as Liquid
         // Glass): while the surface grows out of it, the view fades away at once, and comes back only as
         // the surface shrinks into it.
-        let gone = if morph.visible() && !cx.env().reduces_motion() {
+        // A sheet over a large view does not grow out of it (it grows in the middle of the window): the
+        // view stays, as behind an alert.
+        let from_view = match (self.kind, cx.children().get(1)) {
+            (Presentation::Sheet, Some(&l)) => {
+                let panel = cx.tree.nodes[l]
+                    .state
+                    .downcast_ref::<LayerState>()
+                    .map_or(layer, |s| s.last_panel);
+                super::waves_controls::sheet_origin(anchor, panel).0 == anchor
+            }
+            _ => true,
+        };
+        let gone = if from_view && morph.visible() && !cx.env().reduces_motion() {
             (morph.progress / 0.18).clamp(0.0, 1.0)
         } else {
             0.0

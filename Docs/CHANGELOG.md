@@ -2,6 +2,24 @@
 
 Le plus récent en premier.
 
+## 0.43.0: Alerts and confirmation dialogs
+- `.alert(title, presented, actions, message)` shows an alert over the window while a boolean state is
+  true, and `.confirmation_dialog(title, title_visible, presented, actions, message)` asks to confirm an
+  action, its buttons one under the other with the `Cancel` one last. Veka draws both, in the look of the
+  controls, on macOS and Windows. A click on a button closes the dialog, then runs it; an alert without
+  buttons shows « OK ».
+- Button roles: `AlertAction::new`, `::destructive` and `::cancel`, and `.role(ButtonRole::…)` on any
+  `Button`. Enter runs the default button (the first one without a role, never a destructive one), Escape
+  the `Cancel` one. A destructive button is drawn in red, in an alert or anywhere else.
+- `.vk`: `Button("Delete", role: .destructive)`, `.alert(…, isPresented:, message:) { buttons }` and
+  `.confirmationDialog(…, isPresented:, titleVisibility:, message:) { buttons }`.
+- C API: `veka_alert`, `veka_confirmation_dialog` and `veka_button_role` (`VekaButtonRole`).
+  `veka_button` now takes a NULL function: the button does nothing (a `Cancel` button, for example).
+- A sheet (or an alert) put on a large view no longer hides that view while it is open: only a view the
+  sheet grows out of, such as a button, fades into it.
+- Abstract Waves Studio: an "Alerts" scene in "In context".
+- Site: the guide « Alertes et confirmations ».
+
 ## 0.42.0: Custom symbols, the `.vkglyph` format and SVG import
 - **`.vkglyph`**, the file of custom symbols: a small text file in the spirit of `.vk`, with the glyph's
   name, keywords and category, and its layers, each with a style (`.stroke`, `.fill`, `.fillAndStroke`), a
