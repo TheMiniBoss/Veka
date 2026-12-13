@@ -179,3 +179,30 @@ fn des_colonnes_et_une_recherche_en_vk() {
     assert!(shown(&s, "columns: detailOnly").is_some(), "{:?}", s.texts());
     assert!(shown(&s, "Inbox").is_none());
 }
+
+/// The `.vk` example of the site's guide, read from the page itself.
+#[test]
+fn l_exemple_du_guide() {
+    let page = include_str!("../../../site/content/fr/docs/guides/navigation.md").replace("\r\n", "\n");
+    let start = page.find("```vk tab\n").expect("a .vk example") + "```vk tab\n".len();
+    let src = &page[start..start + page[start..].find("```").unwrap()];
+    let mut s = surface(src, "Classeur");
+    for w in ["Projets", "Archives", "Vagues.vk", "Plan.md", "Nouveau"] {
+        assert!(shown(&s, w).is_some(), "{w} in {:?}", s.texts());
+    }
+    // ⌘F and a letter filter the files.
+    for pressed in [true, false] {
+        s.handle(InputEvent::Key {
+            key: KeyEquivalent::Character('f'),
+            modifiers: Modifiers::COMMAND,
+            pressed,
+            repeat: false,
+        });
+    }
+    settle(&mut s);
+    s.handle(InputEvent::Char('o'));
+    settle(&mut s);
+    assert!(shown(&s, "Plan.md").is_none() && shown(&s, "Notes.md").is_some(), "{:?}", s.texts());
+    click(&mut s, "Notes.md");
+    assert!(shown(&s, "Le fichier Notes.md").is_some(), "{:?}", s.texts());
+}

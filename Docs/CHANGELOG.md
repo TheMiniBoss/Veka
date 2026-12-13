@@ -2,6 +2,33 @@
 
 Le plus récent en premier.
 
+## 0.44.0: Navigation: stacks, split views, toolbar placements and search
+- `NavigationStack` with `NavigationLink(title, value)` and `.navigation_destination(|v: T| page)`: the
+  page of a value slides in from the right (still when motion is reduced), and the back button of the
+  toolbar, ⌘[ or Alt+← goes back. The path is kept by the stack, or by the app: `NavigationStackPath`
+  (a `State<Vec<T>>`) or `NavigationStackWith` (a `NavigationPath` of several types). `Navigator`, read
+  from the environment, pushes and pops from code.
+- `.navigation_title`, shown in the toolbar (in a stack, the title of the page on top).
+- Toolbar placements: `ToolbarItem(placement, view)` and `ToolbarItemGroup` put items at the start
+  (`Navigation`), in the center (`Principal`) or at the end (`PrimaryAction`). The outermost view with a
+  toolbar draws the only bar: the items, titles and search fields of the views inside it go up into it.
+  A sheet or a popover keeps a bar of its own.
+- `NavigationSplitView(sidebar, detail)` with `.content(view)`, `.column_visibility(state)` and a toolbar
+  button that hides the sidebar; `.navigation_split_view_column_width(min, ideal, max)`.
+- `.searchable(text, placement, prompt)`: a search field in the toolbar (or at the top of a sidebar), ⌘F
+  goes to it; `.search_suggestions(views)` under it while one types, `.search_completion(text)` puts a
+  suggestion's text in the field.
+- `.vk`: `NavigationStack(path: $path)`, `NavigationLink("Title", value: v)`,
+  `.navigationDestination(for: String.self) { v in … }`, `.navigationTitle`, `ToolbarItem(placement:)`,
+  `ToolbarItemGroup`, `NavigationSplitView(columnVisibility:)`, `.navigationSplitViewColumnWidth`,
+  `.searchable(text:placement:prompt:)`, `.searchSuggestions` and `.searchCompletion`.
+- C API: `veka_navigation_stack` (a path of texts, one per line), `veka_navigation_link`,
+  `veka_navigation_destination`, `veka_navigation_title`, `veka_toolbar_item`, `veka_navigation_split_view`,
+  `veka_navigation_split_view_column_width`, `veka_searchable`, `veka_search_suggestions` and
+  `veka_search_completion`.
+- Abstract Waves Studio: a "Navigation" scene in "In context".
+- Site: the guide « Navigation ».
+
 ## 0.43.0: Alerts and confirmation dialogs
 - `.alert(title, presented, actions, message)` shows an alert over the window while a boolean state is
   true, and `.confirmation_dialog(title, title_visible, presented, actions, message)` asks to confirm an
