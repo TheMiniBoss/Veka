@@ -155,18 +155,111 @@ pub fn SystemImage(name: impl Into<String>) -> Element {
     )
 }
 
-/// A symbol and a title side by side, as `Label(_:systemImage:)` of SwiftUI.
+/// A symbol and a title side by side, as `Label(_:systemImage:)` of SwiftUI. `.label_style` shows both,
+/// the title only or the icon only (a toolbar shows the icon only).
 #[allow(non_snake_case)]
 pub fn Label(title: impl Into<String>, system_image: impl Into<String>) -> Element {
-    crate::views::stack_aligned(
-        crate::Axis::Horizontal,
-        crate::Alignment::Center,
-        Some(6.0),
-        vec![
-            SystemImage(system_image),
-            crate::views::Text(Into::<String>::into(title)),
-        ],
+    LabelWith(
+        crate::views::Text(Into::<String>::into(title)),
+        SystemImage(system_image),
     )
+}
+
+/// A label whose title and icon are any views: `LabelWith(Text("Veka").bold(), Image(logo))`.
+#[allow(non_snake_case)]
+pub fn LabelWith(title: Element, icon: Element) -> Element {
+    Element::new(LabelPrim, vec![icon, title])
+}
+
+/// The primitive of [`Label`]: its children are the icon, then the title.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct LabelPrim;
+
+/// The space between the icon and the title.
+const LABEL_SPACING: f32 = 6.0;
+
+impl LabelPrim {
+    /// Which of the icon and the title show.
+    fn shown(style: crate::views::LabelStyle) -> (bool, bool) {
+        use crate::views::LabelStyle as S;
+        match style {
+            S::Automatic | S::TitleAndIcon => (true, true),
+            S::TitleOnly => (false, true),
+            S::IconOnly => (true, false),
+        }
+    }
+}
+
+impl Primitive for LabelPrim {
+    fn name(&self) -> &'static str {
+        "Label"
+    }
+
+    fn size_that_fits(&self, cx: &mut LayoutCx<'_>, p: Proposal) -> Size {
+        let (icon, title) = Self::shown(cx.env().styles.label);
+        let kids = cx.children();
+        let free = Proposal::new(None, p.height);
+        let i = match (icon, kids.first()) {
+            (true, Some(&c)) => cx.measure(c, free),
+            _ => Size::ZERO,
+        };
+        let gap = if icon && title { LABEL_SPACING } else { 0.0 };
+        let t = match (title, kids.get(1)) {
+            (true, Some(&c)) => cx.measure(
+                c,
+                Proposal::new(p.width.map(|w| (w - i.width - gap).max(0.0)), p.height),
+            ),
+            _ => Size::ZERO,
+        };
+        Size::new(i.width + gap + t.width, i.height.max(t.height))
+    }
+
+    fn place(&self, cx: &mut LayoutCx<'_>, rect: Rect) {
+        let (icon, title) = Self::shown(cx.env().styles.label);
+        let kids = cx.children();
+        let mut x = rect.x();
+        let free = Proposal::new(None, Some(rect.height()));
+        if let Some(&c) = kids.first() {
+            if icon {
+                let s = cx.measure(c, free);
+                cx.place(
+                    c,
+                    Rect::new(x, rect.y() + (rect.height() - s.height) * 0.5, s.width, s.height),
+                );
+                x += s.width + if title { LABEL_SPACING } else { 0.0 };
+            } else {
+                cx.place(c, Rect::new(rect.x(), rect.y(), 0.0, 0.0));
+            }
+        }
+        if let Some(&c) = kids.get(1) {
+            if title {
+                let w = (rect.max_x() - x).max(0.0);
+                let s = cx.measure(c, Proposal::new(Some(w), Some(rect.height())));
+                cx.place(
+                    c,
+                    Rect::new(
+                        x,
+                        rect.y() + (rect.height() - s.height) * 0.5,
+                        s.width.min(w),
+                        s.height,
+                    ),
+                );
+            } else {
+                cx.place(c, Rect::new(rect.x(), rect.y(), 0.0, 0.0));
+            }
+        }
+    }
+
+    fn paint(&self, cx: &mut PaintCx<'_>, _rect: Rect) {
+        let (icon, title) = Self::shown(cx.env().styles.label);
+        let kids = cx.children();
+        if let (true, Some(&c)) = (icon, kids.first()) {
+            cx.paint_child(c);
+        }
+        if let (true, Some(&c)) = (title, kids.get(1)) {
+            cx.paint_child(c);
+        }
+    }
 }
 
 /// The primitive of [`SystemImage`].

@@ -375,6 +375,46 @@ typedef enum VekaDynamicTypeSize {
   VEKA_DYNAMIC_TYPE_SIZE_ACCESSIBILITY5,
 } VekaDynamicTypeSize;
 
+// What a `veka_date_picker` shows.
+typedef enum VekaDatePickerComponents {
+  VEKA_DATE_PICKER_COMPONENTS_DATE,
+  VEKA_DATE_PICKER_COMPONENTS_HOUR_AND_MINUTE,
+  VEKA_DATE_PICKER_COMPONENTS_DATE_AND_TIME,
+} VekaDatePickerComponents;
+
+// The style of the progress views of a subtree.
+typedef enum VekaProgressViewStyle {
+  VEKA_PROGRESS_VIEW_STYLE_AUTOMATIC,
+  VEKA_PROGRESS_VIEW_STYLE_LINEAR,
+  VEKA_PROGRESS_VIEW_STYLE_CIRCULAR,
+} VekaProgressViewStyle;
+
+// The style of the gauges of a subtree.
+typedef enum VekaGaugeStyle {
+  VEKA_GAUGE_STYLE_LINEAR_CAPACITY,
+  VEKA_GAUGE_STYLE_ACCESSORY_CIRCULAR,
+} VekaGaugeStyle;
+
+// What the labels of a subtree show.
+typedef enum VekaLabelStyle {
+  VEKA_LABEL_STYLE_AUTOMATIC,
+  VEKA_LABEL_STYLE_TITLE_AND_ICON,
+  VEKA_LABEL_STYLE_TITLE_ONLY,
+  VEKA_LABEL_STYLE_ICON_ONLY,
+} VekaLabelStyle;
+
+// How the forms of a subtree lay out their rows.
+typedef enum VekaFormStyle {
+  VEKA_FORM_STYLE_COLUMNS,
+  VEKA_FORM_STYLE_GROUPED,
+} VekaFormStyle;
+
+// How the date pickers of a subtree look.
+typedef enum VekaDatePickerStyle {
+  VEKA_DATE_PICKER_STYLE_FIELD,
+  VEKA_DATE_PICKER_STYLE_GRAPHICAL,
+} VekaDatePickerStyle;
+
 // How a gesture shares the pointer with the others under it.
 typedef enum VekaGesturePriority {
   // The innermost gesture that recognizes first wins (`.gesture`).
@@ -965,6 +1005,22 @@ typedef struct VekaParam {
   const char *name;
   struct VekaValue value;
 } VekaParam;
+
+// A date and a time of day in local time (no time zone). `month` and `day` start at 1.
+typedef struct VekaDateTime {
+  int32_t year;
+  uint8_t month;
+  uint8_t day;
+  uint8_t hour;
+  uint8_t minute;
+  uint8_t second;
+} VekaDateTime;
+
+// Gives the local time with `now` (a game's own clock), or with the system again when `now` is NULL.
+typedef struct VekaDateTime (*VekaLocalNowFn)(void *user);
+
+// Opens `url` (UTF-8, valid during the call); returns whether it did.
+typedef bool (*VekaOpenUrlHostFn)(const char *url, void *user);
 
 // A drag, given to `veka_drag_gesture`'s callbacks.
 typedef struct VekaDragValue {
@@ -2354,6 +2410,79 @@ struct VekaElement *veka_font_custom(struct VekaElement *element,
 // The size of text of the content: its text styles and custom fonts follow it.
 struct VekaElement *veka_dynamic_type_size(struct VekaElement *element,
                                            enum VekaDynamicTypeSize size);
+
+// Now, in local time (the host's time when it set one with `veka_set_local_now`).
+struct VekaDateTime veka_date_time_now(void);
+
+void veka_set_local_now(VekaLocalNowFn now, void *user);
+
+// Creates a date state (the first time) or finds the same one (the next times).
+struct VekaState *veka_state_new_date_time(struct VekaContext *_cx, struct VekaDateTime initial);
+
+struct VekaDateTime veka_state_get_date_time(struct VekaContext *_cx, struct VekaState *s);
+
+void veka_state_set_date_time(struct VekaContext *_cx,
+                              struct VekaState *s,
+                              struct VekaDateTime value);
+
+// The function that opens the addresses of `veka_link` and of the links of texts, for a host (Unreal,
+// Unity) that opens them itself. NULL: the system's browser again.
+void veka_set_open_url(VekaOpenUrlHostFn open,
+                       void *user);
+
+// A progress view: `title` may be NULL; `value` < 0 means the progress is unknown (a spinning wheel),
+// otherwise a bar of `value` out of `total`.
+struct VekaElement *veka_progress_view(const char *title,
+                                       double value,
+                                       double total);
+
+// A gauge of `value` from `min` to `max`, with its texts (each may be NULL).
+struct VekaElement *veka_gauge(double value,
+                               double min,
+                               double max,
+                               const char *label,
+                               const char *current_value_label,
+                               const char *minimum_value_label,
+                               const char *maximum_value_label);
+
+// A link: `title` in the accent color, a click opens `url` (with `veka_on_open_url` around it, or the
+// function of `veka_set_open_url`, or the system's browser).
+struct VekaElement *veka_link(const char *title,
+                              const char *url);
+
+// A label whose title and icon are any elements (both consumed).
+struct VekaElement *veka_label_with(struct VekaElement *title, struct VekaElement *icon);
+
+// A form: `count` rows (consumed), some of them sections (`veka_form_section`).
+struct VekaElement *veka_form(struct VekaElement *const *rows, size_t count);
+
+// A section of a form with its header (NULL: none) and `count` rows (consumed).
+struct VekaElement *veka_form_section(const char *header,
+                                      struct VekaElement *const *rows,
+                                      size_t count);
+
+// A value with its label (`content` consumed); in a form, the label goes in the column of labels.
+struct VekaElement *veka_labeled_content(const char *title, struct VekaElement *content);
+
+// A date picker (`title` may be NULL) bound to a date state (`veka_state_new_date_time`). `min` and `max`
+// may be NULL (no bound).
+struct VekaElement *veka_date_picker(const char *title,
+                                     struct VekaState *selection,
+                                     enum VekaDatePickerComponents components,
+                                     const struct VekaDateTime *min,
+                                     const struct VekaDateTime *max);
+
+struct VekaElement *veka_progress_view_style(struct VekaElement *element,
+                                             enum VekaProgressViewStyle style);
+
+struct VekaElement *veka_gauge_style(struct VekaElement *element, enum VekaGaugeStyle style);
+
+struct VekaElement *veka_label_style(struct VekaElement *element, enum VekaLabelStyle style);
+
+struct VekaElement *veka_form_style(struct VekaElement *element, enum VekaFormStyle style);
+
+struct VekaElement *veka_date_picker_style(struct VekaElement *element,
+                                           enum VekaDatePickerStyle style);
 
 // A drag on `element`: `changed` while it moves (once past `minimum_distance` points; 0 from the press),
 // `ended` at the release. Either may be NULL.

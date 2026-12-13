@@ -365,7 +365,13 @@ impl Tree {
             parent.clone()
         };
         node.cache.clear();
-        let env = node.env.clone();
+        let mut env = node.env.clone();
+        // The rows of a `Form` see its label column; what is inside a row of several views does not.
+        if env.form_label_column && node.children.len() > 1 && !node.shown().form_container() {
+            let mut e = (*env).clone();
+            e.form_label_column = false;
+            env = Rc::new(e);
+        }
         // Par indice : sans copier la liste des enfants.
         let mut i = 0;
         while let Some(&child) = self.nodes[id].children.get(i) {

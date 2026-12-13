@@ -27,11 +27,13 @@
 mod anim;
 mod clipboard;
 mod control_tuning;
+mod date;
 mod element;
 mod env;
 mod fonts;
 mod layout;
 pub mod macros;
+mod open_url;
 mod primitive;
 pub mod schema;
 mod shared;
@@ -48,10 +50,14 @@ pub use clipboard::{
     set_clipboard_text, write_clipboard,
 };
 pub use control_tuning::{ControlInternals, ControlKind, ControlLook, ControlTuning};
+pub use date::{
+    Date, DateTime, LocalNowFn, MONTH_NAMES, Time, Weekday, days_in_month, is_leap_year, set_local_now,
+};
 pub use element::{Action, Element, Key, View, component, component_tagged, component_with_data};
 pub use env::{BackdropQuality, ControlStyle, DynamicTypeSize, Environment, Font, ThemeRef};
 pub use fonts::{merge_font, register_font, register_font_file};
 pub use layout::{Alignment, Axis, Flex};
+pub use open_url::{OpenUrlFn, open_url, set_open_url, take_opened_urls};
 pub use primitive::{
     EventCx, EventResult, KeyEvent, LayoutCx, PaintCx, PointerEvent, Primitive, Proposal, ScrollEvent,
     ScrollResult, TextInput, TickResult,
@@ -87,11 +93,11 @@ pub mod prelude {
     };
     pub use crate::{
         Alignment, AngularGradient, Axis, BackdropQuality, BlendMode, Color, ColorScheme, ColorSpace,
-        ControlKind, ControlLook, ControlStyle, ControlTuning, CornerRadii, Element, EllipticalGradient,
-        Environment, FillRule, Flex, Font, Gradient, Hierarchy, ImageData, Ink, Insets, Key, LineCap,
-        LineJoin, LinearGradient, MeshGradient, Paint, Path, Point, RadialGradient, Rect, Shape, Shared,
-        Size, State, Stop, StrokeStyle, Surface, Theme, Token, UnitPoint, View, Weight, WindowAction,
-        WindowControl, WindowInfo, component,
+        ControlKind, ControlLook, ControlStyle, ControlTuning, CornerRadii, Date, DateTime, Element,
+        EllipticalGradient, Environment, FillRule, Flex, Font, Gradient, Hierarchy, ImageData, Ink, Insets,
+        Key, LineCap, LineJoin, LinearGradient, MeshGradient, Paint, Path, Point, RadialGradient, Rect,
+        Shape, Shared, Size, State, Stop, StrokeStyle, Surface, Theme, Time, Token, UnitPoint, View, Weekday,
+        Weight, WindowAction, WindowControl, WindowInfo, component,
     };
     pub use crate::{Animation, Curve, Edge, Keyframe, Timeline, TimelineState, Transition, with_animation};
     pub use crate::{

@@ -238,6 +238,7 @@ fn every_control_shows_large_and_in_every_use_case() {
                 "Text" => "Text",
                 "Grid" => "Grid",
                 "Data" => "Data",
+                "Controls" => "Controls",
                 _ => "Inspector",
             };
             assert!(texts.iter().any(|t| t == title), "{scene} {look}: {texts:?}");

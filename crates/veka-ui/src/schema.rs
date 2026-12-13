@@ -894,6 +894,43 @@ fn range_param(p: &Params, name: &str) -> Option<(f64, f64)> {
     }
 }
 
+/// A simple value as text (`LabeledContent(value:)`).
+fn value_text(v: &Value) -> String {
+    match v {
+        Value::String(s) | Value::Enum(s) => s.to_string(),
+        Value::Int(i) => i.to_string(),
+        Value::Float(f) => f.to_string(),
+        Value::Bool(b) => b.to_string(),
+        other => format!("{other:?}"),
+    }
+}
+
+/// The date of a `DatePicker` from the text of its state: `2026-12-12`, `14:30` or `2026-12-12 14:30`.
+fn parse_date_value(text: &str) -> Option<crate::DateTime> {
+    let t = text.trim();
+    crate::DateTime::parse(t)
+        .or_else(|| crate::Time::parse(t).map(|time| crate::DateTime::new(crate::Date::default(), time)))
+}
+
+/// What a `DatePicker` shows from the text of its state: a time, a date, or both.
+fn date_components_of(text: &str) -> views::DatePickerComponents {
+    let t = text.trim();
+    match (t.contains('-'), t.contains(':')) {
+        (true, true) => views::DatePickerComponents::ALL,
+        (false, true) => views::DatePickerComponents::HOUR_AND_MINUTE,
+        _ => views::DatePickerComponents::DATE,
+    }
+}
+
+/// The text a `DatePicker` writes in its state.
+fn format_date_value(d: crate::DateTime, c: views::DatePickerComponents) -> String {
+    match (c.date, c.hour_and_minute) {
+        (true, true) => format!("{} {}", d.date, d.time),
+        (false, true) => d.time.to_string(),
+        _ => d.date.to_string(),
+    }
+}
+
 /// Un état nombre du schéma, vu comme un `f64`.
 fn number_bind(b: Binding) -> views::Bind<f64> {
     let (get, set) = (b.get.clone(), b.set.clone());
@@ -1253,6 +1290,181 @@ fn builtin_entries() -> Vec<Entry> {
                     move |v| set(Value::Bool(v)),
                 );
                 views::Toggle(p.string("title").unwrap_or_default(), bind)
+            },
+        },
+        Entry {
+            name: "ProgressView",
+            kind: Primitive,
+            children: None,
+            doc: "progress of a task: a spinning wheel when unknown, a bar for `value` out of `total` (`ProgressView(\"Copying\", value: 3, total: 10)`)",
+            params: const {
+                &[
+                    p("title", ValueType::String, false, "label above the bar"),
+                    p("value", ValueType::Number, false, "how far it is (none: unknown)"),
+                    p(
+                        "total",
+                        ValueType::Number,
+                        false,
+                        "the value of the end (1 by default)",
+                    ),
+                ]
+            },
+            build: |p, _| {
+                let value = p.get("value").and_then(value_number);
+                let total = p.get("total").and_then(value_number).unwrap_or(1.0);
+                match p.string("title").filter(|t| !t.is_empty()) {
+                    Some(t) => views::ProgressViewWith(views::Text(t.to_owned()), value, total),
+                    Option::None => match value {
+                        Some(v) => views::ProgressViewValue(v, total),
+                        Option::None => views::ProgressView(),
+                    },
+                }
+            },
+        },
+        Entry {
+            name: "Gauge",
+            kind: Primitive,
+            children: None,
+            doc: "a value in a range, with its labels (`Gauge(value: 0.4, in: 0...1, label: \"CPU\", currentValueLabel: \"40%\")`)",
+            params: const {
+                &[
+                    p("value", ValueType::Number, true, "the value"),
+                    p("in", ValueType::Any, false, "the range (`0...1` by default)"),
+                    p("label", ValueType::String, false, "what it measures"),
+                    p("currentValueLabel", ValueType::String, false, "the value as text"),
+                    p(
+                        "minimumValueLabel",
+                        ValueType::String,
+                        false,
+                        "the text of the minimum",
+                    ),
+                    p(
+                        "maximumValueLabel",
+                        ValueType::String,
+                        false,
+                        "the text of the maximum",
+                    ),
+                ]
+            },
+            build: |p, _| {
+                let (lo, hi) = range_param(p, "in").unwrap_or((0.0, 1.0));
+                let t = |n: &str| p.string(n).map(|s| views::Text(s.to_owned()));
+                views::GaugeWith(
+                    p.get("value").and_then(value_number).unwrap_or(0.0),
+                    lo..=hi,
+                    t("label"),
+                    t("currentValueLabel"),
+                    t("minimumValueLabel"),
+                    t("maximumValueLabel"),
+                )
+            },
+        },
+        Entry {
+            name: "Link",
+            kind: Primitive,
+            children: None,
+            doc: "a title in the accent color that opens a web address (`Link(\"Veka\", destination: \"https://veka.dev\")`); `.onOpenURL` around it decides instead",
+            params: const {
+                &[
+                    p("title", ValueType::String, true, "the text of the link"),
+                    p("destination", ValueType::String, true, "the address"),
+                ]
+            },
+            build: |p, _| {
+                views::Link(
+                    p.string("title").unwrap_or_default(),
+                    p.string("destination").unwrap_or_default(),
+                )
+            },
+        },
+        Entry {
+            name: "Form",
+            kind: Primitive,
+            children: Many,
+            doc: "rows of settings: `Form { Toggle(\"Wi-Fi\", isOn: $wifi) Section(\"More\") { … } }`; the titles of the controls go in a column of labels (`.formStyle(.columns)`) or the rows in rounded groups (`.formStyle(.grouped)`)",
+            params: &[],
+            build: |_, c| views::Form(views::form_rows_from_children(c)),
+        },
+        Entry {
+            name: "LabeledContent",
+            kind: Primitive,
+            children: Many,
+            doc: "a value with its label: `LabeledContent(\"Version\", value: \"1.2\")` or `LabeledContent(\"Size\") { Text(…) }`; in a `Form`, the label goes in the column of labels",
+            params: const {
+                &[
+                    p("title", ValueType::String, true, "the label"),
+                    p("value", ValueType::Any, false, "the value, shown as text"),
+                ]
+            },
+            build: |p, c| {
+                let content = match p.get("value") {
+                    Some(v) => views::Text(value_text(v)),
+                    Option::None => match c.len() {
+                        0 => views::Text(String::new()),
+                        1 => c.into_iter().next().expect("one child"),
+                        _ => views::stack(crate::layout::Axis::Horizontal, Option::None, c),
+                    },
+                };
+                views::LabeledContent(p.string("title").unwrap_or_default(), content)
+            },
+        },
+        Entry {
+            name: "DatePicker",
+            kind: Primitive,
+            children: None,
+            doc: "a date, a time or both, bound to a text state (`\"2026-12-12\"`, `\"14:30\"` or `\"2026-12-12 14:30\"`): `DatePicker(\"Start\", selection: $start, displayedComponents: .date)`",
+            params: const {
+                &[
+                    p("title", ValueType::String, false, "label"),
+                    p(
+                        "selection",
+                        ValueType::Binding,
+                        true,
+                        "the state, a text in ISO 8601 (`$start`)",
+                    ),
+                    p(
+                        "displayedComponents",
+                        ValueType::Enum(&["date", "hourAndMinute", "all"]),
+                        false,
+                        "`.date`, `.hourAndMinute` or `.all` (by default, from the text of the state)",
+                    ),
+                    p("from", ValueType::String, false, "the first date allowed"),
+                    p("through", ValueType::String, false, "the last date allowed"),
+                ]
+            },
+            build: |p, _| {
+                let b = p.binding("selection").expect("vérifié par le schéma");
+                let current = match (b.get)() {
+                    Value::String(s) => s.to_string(),
+                    _ => String::new(),
+                };
+                let components = p
+                    .enumeration("displayedComponents")
+                    .and_then(views::DatePickerComponents::from_name)
+                    .unwrap_or_else(|| date_components_of(&current));
+                let (get, set) = (b.get.clone(), b.set.clone());
+                let bind = views::Bind::new(
+                    move || match get() {
+                        Value::String(s) => parse_date_value(&s).unwrap_or_else(crate::DateTime::now),
+                        _ => crate::DateTime::now(),
+                    },
+                    move |d: crate::DateTime| set(Value::String(format_date_value(d, components).into())),
+                );
+                let mut v = views::DatePicker(p.string("title").unwrap_or_default(), bind)
+                    .displayed_components(components);
+                if let Some(d) = p.string("from").and_then(parse_date_value) {
+                    v = v.from(d);
+                }
+                if let Some(t) = p.string("through")
+                    && let Some(mut d) = parse_date_value(t)
+                {
+                    // A day alone: up to its last minute.
+                    if !t.contains(':') {
+                        d.time = crate::Time::new(23, 59, 59).expect("a time");
+                    }
+                    v = v.through(d);
+                }
+                crate::View::into_element(v)
             },
         },
         Entry {
@@ -3145,6 +3357,111 @@ fn builtin_entries() -> Vec<Entry> {
                     .and_then(crate::views::ButtonStyle::from_name)
                     .unwrap_or_default();
                 one(c).button_style(s)
+            },
+        },
+        Entry {
+            name: "progressViewStyle",
+            kind: Modifier,
+            children: One,
+            doc: "how the progress views of the subtree look: automatic, linear (a bar) or circular (a ring)",
+            params: const {
+                &[p(
+                    "style",
+                    ValueType::Enum(&crate::views::ProgressViewStyle::NAMES),
+                    true,
+                    "`.automatic`, `.linear` or `.circular`",
+                )]
+            },
+            build: |p, c| {
+                let s = p
+                    .enumeration("style")
+                    .and_then(crate::views::ProgressViewStyle::from_name)
+                    .unwrap_or_default();
+                one(c).progress_view_style(s)
+            },
+        },
+        Entry {
+            name: "gaugeStyle",
+            kind: Modifier,
+            children: One,
+            doc: "how the gauges of the subtree look: linearCapacity (a bar) or accessoryCircular (an open ring)",
+            params: const {
+                &[p(
+                    "style",
+                    ValueType::Enum(&crate::views::GaugeStyle::NAMES),
+                    true,
+                    "`.linearCapacity` or `.accessoryCircular`",
+                )]
+            },
+            build: |p, c| {
+                let s = p
+                    .enumeration("style")
+                    .and_then(crate::views::GaugeStyle::from_name)
+                    .unwrap_or_default();
+                one(c).gauge_style(s)
+            },
+        },
+        Entry {
+            name: "labelStyle",
+            kind: Modifier,
+            children: One,
+            doc: "what the labels of the subtree show: their title and icon, the title only or the icon only",
+            params: const {
+                &[p(
+                    "style",
+                    ValueType::Enum(&crate::views::LabelStyle::NAMES),
+                    true,
+                    "`.automatic`, `.titleAndIcon`, `.titleOnly` or `.iconOnly`",
+                )]
+            },
+            build: |p, c| {
+                let s = p
+                    .enumeration("style")
+                    .and_then(crate::views::LabelStyle::from_name)
+                    .unwrap_or_default();
+                one(c).label_style(s)
+            },
+        },
+        Entry {
+            name: "formStyle",
+            kind: Modifier,
+            children: One,
+            doc: "how the forms of the subtree lay out their rows: columns (labels in a column) or grouped (rounded groups)",
+            params: const {
+                &[p(
+                    "style",
+                    ValueType::Enum(&crate::views::FormStyle::NAMES),
+                    true,
+                    "`.columns` or `.grouped`",
+                )]
+            },
+            build: |p, c| {
+                let s = p
+                    .enumeration("style")
+                    .and_then(crate::views::FormStyle::from_name)
+                    .unwrap_or_default();
+                one(c).form_style(s)
+            },
+        },
+        Entry {
+            name: "datePickerStyle",
+            kind: Modifier,
+            children: One,
+            doc: "how the date pickers of the subtree look: field (a segment per component) or graphical (a calendar in a popover)",
+            params: const {
+                &[p(
+                    "style",
+                    ValueType::Enum(&crate::views::DatePickerStyle::NAMES),
+                    true,
+                    "`.field` or `.graphical`",
+                )]
+            },
+            build: |p, c| {
+                let s = p
+                    .enumeration("style")
+                    .and_then(crate::views::DatePickerStyle::from_name)
+                    .unwrap_or_default();
+                one(c).date_picker_style(s)
             },
         },
         Entry {

@@ -5,7 +5,9 @@ use veka::prelude::*;
 use veka::ui::views::{Alignment2D, ButtonStyle, PickerStyle};
 
 /// The levels of the use cases.
-pub const SCENES: [&str; 7] = ["Simple", "Medium", "Complex", "Layout", "Text", "Grid", "Data"];
+pub const SCENES: [&str; 8] = [
+    "Simple", "Medium", "Complex", "Layout", "Text", "Grid", "Data", "Controls",
+];
 
 fn leading(e: Element) -> Element {
     HStack![spacing: 0; e, Spacer()]
@@ -454,6 +456,56 @@ fn data(v: Values, ink: Color) -> Element {
     )
 }
 
+/// The controls of lot 5: a form with its label column (or in groups), a date picker, a progress bar, a
+/// gauge, a link and labels.
+fn controls(v: Values, ink: Color) -> Element {
+    let grouped = v.on.get();
+    let level = (v.level.get() / 100.0).clamp(0.0, 1.0);
+    card(
+        component(move || {
+            let day = State::new(DateTime::parse("2026-12-12 09:30").expect("a date"));
+            let copies = State::new(2i64);
+            let form = Form(vec![
+                Toggle("Grouped form", v.on),
+                FormSection(
+                    "Print",
+                    vec![
+                        Stepper("Copies", copies, 1..=9),
+                        DatePicker("Start", day).into_element(),
+                        DatePicker("Day", day)
+                            .displayed_components(DatePickerComponents::DATE)
+                            .into_element()
+                            .date_picker_style(DatePickerStyle::Graphical),
+                    ],
+                ),
+                LabeledContent("Version", Text(env!("CARGO_PKG_VERSION"))),
+            ])
+            .form_style(if grouped {
+                FormStyle::Grouped
+            } else {
+                FormStyle::Columns
+            });
+            VStack![alignment: Alignment::Leading, spacing: 12;
+                Text("Controls").font(Font::Title),
+                form.frame_width(360),
+                ProgressViewWith(Text("Copying"), Some(level), 1.0).frame_width(360),
+                HStack![spacing: 16;
+                    ProgressView(),
+                    Gauge(level, 0.0..=1.0)
+                        .gauge_style(GaugeStyle::AccessoryCircular),
+                    VStack![alignment: Alignment::Leading, spacing: 6;
+                        Label("Wi-Fi", "wifi"),
+                        Label("Wi-Fi", "wifi").label_style(LabelStyle::IconOnly),
+                        Link("Veka on GitHub", "https://github.com/TheMiniBoss/Veka"),
+                    ],
+                ],
+            ]
+            .foreground(ink)
+        }),
+        ink,
+    )
+}
+
 /// The use case of `level` (one of [`SCENES`]).
 pub fn scene(level: &str, v: Values, ink: Color) -> Element {
     match level {
@@ -463,6 +515,7 @@ pub fn scene(level: &str, v: Values, ink: Color) -> Element {
         "Text" => text(v, ink),
         "Grid" => grid(v, ink),
         "Data" => data(v, ink),
+        "Controls" => controls(v, ink),
         _ => simple(v, ink),
     }
 }

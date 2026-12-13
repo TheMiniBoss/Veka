@@ -9,12 +9,15 @@ mod canvas;
 mod chart;
 mod code;
 mod color_picker;
+mod control_styles;
 mod controls;
 mod cursor;
 mod custom_layout;
 pub(crate) mod data_flow;
+mod date_picker;
 pub(crate) mod drag;
 mod effects;
+mod form;
 mod geometry_reader;
 mod gestures;
 mod grid;
@@ -25,6 +28,7 @@ pub(crate) mod jelly;
 mod keyboard;
 mod layout_modifiers;
 mod lazy;
+mod link;
 mod list;
 mod material;
 pub(crate) mod menu;
@@ -33,6 +37,7 @@ pub(crate) mod morph;
 mod outline;
 mod overflow;
 mod present;
+mod progress;
 mod recorder;
 mod rich_text;
 mod scroll;
@@ -62,6 +67,10 @@ pub use code::{CodeKind, CodeSyntax, code_color, highlight, highlight_colors};
 pub use color_picker::{
     ChannelRange, ColorPicker, ColorPickerView, from_hsb, hex, hex_with_alpha, parse_hex, to_hsb,
 };
+pub use control_styles::{
+    ControlStyles, DatePickerStyle, DatePickerStyleKey, FormStyle, GaugeStyle, LabelStyle, ProgressViewStyle,
+    StyleModifier,
+};
 pub use controls::{
     Bind, DIVIDER_THICKNESS, Divider, DividerPrim, MenuItemPrim, MenuMessage, MenuPrim, MenuState, Picker,
     PickerPrim, PickerState, PickerStyle, Slider, SliderPrim, SliderState, Stepper, StepperPrim,
@@ -73,12 +82,20 @@ pub use data_flow::{
     EnvKey, EnvValue, EnvironmentKey, OnPreferenceChange, PreferenceKey, PreferenceKeyId, PreferenceReader,
     PreferenceValue, Reducer,
 };
+pub use date_picker::{
+    CalendarPrim, CalendarState, DateComponent, DateFieldPrim, DateFieldState, DatePicker,
+    DatePickerComponents, DatePickerPrim, DatePickerValue, DatePickerView, FirstWeekday, format_date,
+};
 pub use drag::{
     DragItem, DraggablePrim, DropAccepts, DropAcceptsPrim, DropDestinationPrim, DropEvent, DropHint,
     DropHintFn, DropHintPrim, DropMoveFn, DropMovePrim, FILE_KIND, HELP_DELAY, HelpContent, HelpPrim,
     Payload, TEXT_KIND, cancel_drag, help_rect,
 };
 pub use effects::{BackdropBlur, CompositingGroup, Glass, GlassGroup, GlassPrim, LiquidDistortion};
+pub use form::{
+    Form, FormPrim, FormSection, FormSectionPrim, FormSectionWith, FormState, LabeledContent,
+    LabeledContentPrim, LabeledContentWith, form_rows_from_children,
+};
 pub use geometry_reader::{
     CoordinateSpace, CoordinateSpaceName, GeometryProxy, GeometryReader, GeometryReaderPrim,
 };
@@ -103,6 +120,7 @@ pub use lazy::{
     ForEach, GridItem, IntoRows, LazyGrid, LazyRows, LazyStack, LazyState, LazyVGrid, LazyVGridView,
     grid_column_widths, lazy_stack,
 };
+pub use link::{Link, LinkPrim, LinkState, LinkWith};
 pub use list::{
     IntoListPart, ListEnv, ListPart, ListPrim, ListRowPrim, ListSelection, ListState, ListStyle, OnDelete,
     OnMove, Section, SectionRows, list, list_parts_from_children,
@@ -127,6 +145,9 @@ pub use overflow::{
 pub use present::{
     DismissPresentation, InteractiveDismissDisabled, LayerState, PresentPrim, Presentation, PresentationLayer,
 };
+pub use progress::{
+    Gauge, GaugePrim, GaugeWith, ProgressPrim, ProgressView, ProgressViewValue, ProgressViewWith,
+};
 pub use recorder::{Shortcut, ShortcutRecorder};
 pub use rich_text::{
     AttributedString, LineLimit, LinePattern, OpenUrlHandler, TextAlignment, TextAttributes, TextContent,
@@ -142,8 +163,8 @@ pub use split::{
     HSplitView, SPLIT_HANDLE, SplitState, SplitViewPrim, VSplitView, split_view, split_view_fractions,
 };
 pub use symbol::{
-    ImageScale, Label, SymbolColorRenderingMode, SymbolEnv, SymbolPrim, SymbolRenderingMode,
-    SymbolVariableValueMode, SymbolVariants, SystemImage,
+    ImageScale, Label, LabelPrim, LabelWith, SymbolColorRenderingMode, SymbolEnv, SymbolPrim,
+    SymbolRenderingMode, SymbolVariableValueMode, SymbolVariants, SystemImage,
 };
 pub use symbol_effect::{
     EffectRepeat, EffectScope, EffectSpec, EffectTrigger, LayerMotion, ReplaceEffect, SymbolEffect,

@@ -176,6 +176,8 @@ impl Host {
         // Ctrl+C / Ctrl+V in a Veka field use the system clipboard here too, not an internal one.
         #[cfg(any(windows, target_os = "macos"))]
         veka_ui::set_clipboard(std::rc::Rc::new(crate::SystemClipboard));
+        // A host that opens links itself plugs in its own function after this (`veka_set_open_url`).
+        crate::install_open_url();
         let mut surface = Surface::new(root);
         let mut env = surface.environment().clone();
         env.background = veka_ui::Color::Clear.into();

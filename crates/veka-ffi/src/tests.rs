@@ -4271,3 +4271,125 @@ fn donnees_partagees_en_c() {
     drop(s);
     unsafe { veka_shared_free(jeu.model) };
 }
+
+struct Reglages {
+    jour: *mut VekaState,
+    ouvertes: Vec<String>,
+}
+
+unsafe extern "C" fn reglages_setup(cx: *mut VekaContext, user: *mut c_void) {
+    let r = unsafe { &mut *(user as *mut Reglages) };
+    let debut = VekaDateTime {
+        year: 2026,
+        month: 1,
+        day: 31,
+        hour: 9,
+        minute: 0,
+        second: 0,
+    };
+    r.jour = veka_state_new_date_time(cx, debut);
+}
+
+unsafe extern "C" fn reglages_body(_cx: *mut VekaContext, user: *mut c_void) -> *mut VekaElement {
+    let r = unsafe { &mut *(user as *mut Reglages) };
+    unsafe {
+        let section = [
+            veka_date_picker(
+                c"Day".as_ptr(),
+                r.jour,
+                VekaDatePickerComponents::Date,
+                std::ptr::null(),
+                std::ptr::null(),
+            ),
+            veka_labeled_content(c"Version".as_ptr(), veka_text(c"0.40".as_ptr())),
+        ];
+        let rows = [
+            veka_progress_view(c"Copying".as_ptr(), 3.0, 10.0),
+            veka_gauge(
+                0.4,
+                0.0,
+                1.0,
+                c"CPU".as_ptr(),
+                std::ptr::null(),
+                std::ptr::null(),
+                std::ptr::null(),
+            ),
+            veka_link(c"Veka".as_ptr(), c"https://veka.dev".as_ptr()),
+            veka_label_style(
+                veka_label(c"Wi-Fi".as_ptr(), c"wifi".as_ptr()),
+                VekaLabelStyle::IconOnly,
+            ),
+            veka_form_section(c"General".as_ptr(), section.as_ptr(), section.len()),
+        ];
+        veka_form_style(veka_form(rows.as_ptr(), rows.len()), VekaFormStyle::Grouped)
+    }
+}
+
+unsafe extern "C" fn ouvrir_adresse(url: *const std::ffi::c_char, user: *mut c_void) -> bool {
+    let r = unsafe { &mut *(user as *mut Reglages) };
+    r.ouvertes
+        .push(unsafe { CStr::from_ptr(url) }.to_string_lossy().into_owned());
+    true
+}
+
+unsafe extern "C" fn jour_fixe(_user: *mut c_void) -> VekaDateTime {
+    VekaDateTime {
+        year: 2030,
+        month: 5,
+        day: 1,
+        hour: 8,
+        minute: 0,
+        second: 0,
+    }
+}
+
+#[test]
+fn controles_du_lot_5_en_c() {
+    let mut r = Box::new(Reglages {
+        jour: std::ptr::null_mut(),
+        ouvertes: Vec::new(),
+    });
+    let user = &mut *r as *mut Reglages as *mut c_void;
+    unsafe { veka_set_open_url(Some(ouvrir_adresse), user) };
+    let e = unsafe { take(veka_view(Some(reglages_setup), Some(reglages_body), user)).unwrap() };
+    let mut s = Surface::new(e);
+    s.resize(Size::new(400.0, 500.0), 1.0);
+    s.frame();
+    let texts = s.texts();
+    for t in [
+        "Copying", "CPU", "Veka", "General", "Day", "Version", "0.40", "2026", "31",
+    ] {
+        assert!(texts.contains(&t.to_owned()), "{t} in {texts:?}");
+    }
+    assert_eq!(s.rects_of("Form").len(), 1);
+    // The link opens its address with the host's function.
+    let l = s.rects_of("Link")[0];
+    let at = veka_ui::Point::new(l.x() + 4.0, l.y() + l.height() * 0.5);
+    for ev in [
+        InputEvent::PointerDown {
+            position: at,
+            button: PointerButton::Primary,
+        },
+        InputEvent::PointerUp {
+            position: at,
+            button: PointerButton::Primary,
+        },
+    ] {
+        s.handle(ev);
+    }
+    s.frame();
+    assert_eq!(r.ouvertes, vec!["https://veka.dev".to_owned()]);
+    // The date state from C, changed from C.
+    let mut d = veka_state_get_date_time(std::ptr::null_mut(), r.jour);
+    assert_eq!((d.year, d.month, d.day), (2026, 1, 31));
+    d.month = 2;
+    veka_state_set_date_time(std::ptr::null_mut(), r.jour, d);
+    s.frame();
+    assert!(s.texts().contains(&"28".to_owned()), "{:?}", s.texts());
+    // The host's clock.
+    unsafe { veka_set_local_now(Some(jour_fixe), std::ptr::null_mut()) };
+    assert_eq!(veka_date_time_now().year, 2030);
+    unsafe { veka_set_local_now(None, std::ptr::null_mut()) };
+    unsafe { veka_set_open_url(None, std::ptr::null_mut()) };
+    drop(s);
+}

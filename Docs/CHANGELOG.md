@@ -2,6 +2,35 @@
 
 Le plus récent en premier.
 
+## 0.41.0: Forms, date pickers, progress views, gauges and links
+- `Form` with `.form_style`: `Columns` (the default, as the classic settings of macOS) puts the titles of
+  `Toggle`, `Picker`, `Stepper`, `DatePicker` and `LabeledContent` in a column of labels aligned right, the
+  controls after it; `Grouped` puts the rows in rounded groups, as System Settings. `FormSection` groups rows
+  under a header. `LabeledContent(label, content)` shows a value with its label.
+- `DatePicker` bound to a `State<DateTime>`, `State<Date>` or `State<Time>`, with `.displayed_components`,
+  `.range`, `.from` and `.through`. The `Field` style has a segment per component (arrows, digits, ← → and
+  Tab); the `Graphical` style opens a calendar in a popover. The first day of the week is the environment
+  value `FirstWeekday` (Monday by default).
+- Dates: `Date`, `Time` and `DateTime` in local time, with the calendar computed by Veka (leap years, day of
+  the week, adding days and months). `DateTime::now()` reads the system's local time, or the host's with
+  `set_local_now`. Features `chrono` and `jiff` add `From` conversions; `timezones` adds `DateTime::now_in`.
+- `ProgressView` (a spinning wheel, still when motion is reduced), `ProgressViewValue` and `ProgressViewWith`
+  (a bar), with `.progress_view_style` (`Linear`, `Circular`). `Gauge` and `GaugeWith` with their labels and
+  `.gauge_style` (`LinearCapacity`, `AccessoryCircular`). Both follow `.tint`.
+- `Link(title, url)` opens the address in the system's browser (`NSWorkspace` on macOS, `ShellExecuteW` on
+  Windows), or with `.on_open_url` around it. The links of a `Text` now open in the browser too when nothing
+  handles them.
+- `Label` follows `.label_style` (`TitleAndIcon`, `TitleOnly`, `IconOnly`); `LabelWith(title, icon)` takes
+  any views.
+- `.vk`: `Form`, `Section(header:)` in a form, `LabeledContent`, `DatePicker` bound to a text state
+  (`"2026-12-12"`, `"14:30"`), `ProgressView`, `Gauge`, `Link`, and the modifiers `.formStyle`,
+  `.datePickerStyle`, `.progressViewStyle`, `.gaugeStyle` and `.labelStyle`.
+- C: `VekaDateTime`, `veka_state_new_date_time`, `veka_state_get_date_time`, `veka_state_set_date_time`,
+  `veka_date_time_now`, `veka_set_local_now`, `veka_set_open_url`, `veka_progress_view`, `veka_gauge`,
+  `veka_link`, `veka_label_with`, `veka_form`, `veka_form_section`, `veka_labeled_content`,
+  `veka_date_picker` and the style functions.
+- Studio: a "Controls" scene. Site: the guide "Formulaires, dates et progression".
+
 ## 0.40.0: Liquid motion for the Abstract Waves controls
 - Abstract Waves: a slider's knob and a segmented picker's selection now move as a drop of matter, modeled
   frame by frame on Liquid Glass. Dragged, the knob sticks to the pointer and stretches along the track as
