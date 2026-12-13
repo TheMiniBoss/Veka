@@ -15,6 +15,8 @@ Le plus récent en premier.
   `.confirmationDialog(…, isPresented:, titleVisibility:, message:) { buttons }`.
 - C API: `veka_alert`, `veka_confirmation_dialog` and `veka_button_role` (`VekaButtonRole`).
   `veka_button` now takes a NULL function: the button does nothing (a `Cancel` button, for example).
+- A sheet (or an alert) put on a large view no longer hides that view while it is open: only a view the
+  sheet grows out of, such as a button, fades into it.
 - Abstract Waves Studio: an "Alerts" scene in "In context".
 - Site: the guide « Alertes et confirmations ».
 

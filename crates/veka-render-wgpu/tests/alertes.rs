@@ -1,4 +1,4 @@
-//! An alert on screen: drawn over its view, its destructive button in red.
+//! An alert on screen: drawn over its view, which stays visible, its destructive button in red.
 //!
 //! Without a GPU (not even a software one like lavapipe or WARP), the test stops without failing.
 
@@ -29,7 +29,15 @@ fn une_alerte_et_son_bouton_rouge() {
     };
     let scale = 2.0;
     let view = component(|| {
-        Text("Files").frame(400, 300).background(Color::White).alert(
+        // A black square at the top of the view, away from the alert.
+        VStack![alignment: Alignment::Leading;
+            Rectangle().fill(Color::Black).frame(40, 40),
+            Spacer(),
+        ]
+        .padding(10)
+        .frame(400, 300)
+        .background(Color::White)
+        .alert(
             "Empty the trash?",
             State::new(true),
             vec![
@@ -73,4 +81,7 @@ fn une_alerte_et_son_bouton_rouge() {
     assert!(!reddish(at(beside(cancel))), "{:?}", at(beside(cancel)));
     // The two buttons side by side, as an alert with two buttons.
     assert!((empty.center().y - cancel.center().y).abs() < 1.0);
+    // The view stays behind the alert (dimmed): an alert does not grow out of a large view.
+    let corner = at(Point::new(200.0, 30.0));
+    assert!(corner[0] < 60, "{corner:?}");
 }
