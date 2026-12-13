@@ -148,3 +148,34 @@ fn un_calendrier_en_vk() {
         s.texts()
     );
 }
+
+/// The `.vk` example of the site's guide, read from the page itself.
+#[test]
+fn l_exemple_du_guide() {
+    let page =
+        include_str!("../../../site/content/fr/docs/guides/controls-and-forms.md").replace("\r\n", "\n");
+    let start = page.find("```vk tab\n").expect("a .vk example") + "```vk tab\n".len();
+    let src = &page[start..start + page[start..].find("```").unwrap()];
+    let p = Program::new(src);
+    assert!(p.errors().is_empty(), "{:?}", p.errors());
+    let mut s = Surface::new(p.view("Reglages"));
+    s.resize(Size::new(500.0, 500.0), 1.0);
+    s.frame();
+    let t = s.texts();
+    for w in [
+        "Recto verso",
+        "Impression",
+        "Copies",
+        "Début",
+        "Version",
+        "0.40",
+        "Envoi",
+        "Aide en ligne",
+        "09",
+    ] {
+        assert!(t.contains(&w.to_owned()), "{w} in {t:?}");
+    }
+    // The labels of the form end at the same x.
+    let (a, b) = (text_rect(&s, "Recto verso"), text_rect(&s, "Début"));
+    assert!((a.max_x() - b.max_x()).abs() < 0.5);
+}

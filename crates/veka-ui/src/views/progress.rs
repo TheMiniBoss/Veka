@@ -25,7 +25,11 @@ fn token_color(env: &Environment, token: Token, fallback: Token) -> Color {
     }
 }
 
+/// The fill: the color of `.tint` when a view sets one, otherwise the control's token.
 fn accent(env: &Environment, token: Token) -> Color {
+    if env.accent != Paint::from(Token::ButtonAccent) {
+        return env.color(&env.accent);
+    }
     token_color(env, token, Token::Accent)
 }
 
@@ -170,6 +174,7 @@ impl Primitive for ProgressPrim {
     }
 
     fn paint(&self, cx: &mut PaintCx<'_>, rect: Rect) {
+        cx.paint_children();
         let env = cx.env().clone();
         let circular = self.circular(&env);
         let phase = cx.state::<ProgressState>().phase;
@@ -407,6 +412,7 @@ impl Primitive for GaugePrim {
     }
 
     fn paint(&self, cx: &mut PaintCx<'_>, rect: Rect) {
+        cx.paint_children();
         let env = cx.env().clone();
         let fill = accent(&env, Token::GaugeAccent);
         let back = track(&env, Token::GaugeBackground);
