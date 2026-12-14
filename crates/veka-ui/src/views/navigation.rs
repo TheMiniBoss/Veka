@@ -400,7 +400,7 @@ fn bar_element(kind: BarKind, g: Gathered) -> Element {
 }
 
 /// A key that runs `action` from anywhere in the window, with nothing on screen.
-fn shortcut(key: Key, modifiers: Modifiers, action: impl FnMut() + 'static) -> Element {
+pub(crate) fn shortcut(key: Key, modifiers: Modifiers, action: impl FnMut() + 'static) -> Element {
     Spacer0()
         .on_tap(action)
         .keyboard_shortcut(key, modifiers)

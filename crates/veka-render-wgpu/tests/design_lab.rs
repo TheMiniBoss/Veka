@@ -241,6 +241,7 @@ fn every_control_shows_large_and_in_every_use_case() {
                 "Controls" => "Controls",
                 "Alerts" => "Alerts",
                 "Navigation" => "Navigation",
+                "Menus" => "App menus",
                 _ => "Inspector",
             };
             assert!(texts.iter().any(|t| t == title), "{scene} {look}: {texts:?}");

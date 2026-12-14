@@ -1036,6 +1036,8 @@ pub fn TitleBarWith(title: impl Into<String>, style: TitleBarStyle) -> Element {
             Axis::Horizontal,
             Some(0.0),
             vec![
+                // The menus of `.commands`, drawn in the title bar (the bar of macOS is the system's).
+                crate::views::MenuBarWith(false).padding_hv(4.0, 0.0),
                 Text(title).padding_hv(12.0, 0.0),
                 Element::new(Spacer { min_length: 0.0 }, vec![]),
                 WindowControlsWith(style),

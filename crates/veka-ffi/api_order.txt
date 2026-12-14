@@ -492,3 +492,10 @@ veka_navigation_split_view_column_width
 veka_searchable
 veka_search_suggestions
 veka_search_completion
+veka_commands
+veka_command_menu
+veka_command_group
+veka_menu_bar
+veka_set_app_name
+veka_host_menu_bar
+veka_host_perform_menu_item

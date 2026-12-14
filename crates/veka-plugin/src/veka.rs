@@ -259,6 +259,39 @@ pub struct VekaStop {
     pub hierarchy: VekaHierarchy,
     pub location: f32,
 }
+#[doc = " Where a `veka_command_group` goes, from its placement."]
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VekaCommandGroupPosition {
+    #[doc = " Instead of the standard lines."]
+    Replacing,
+    Before,
+    After,
+}
+#[doc = " A group of the standard menus."]
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VekaCommandGroupPlacement {
+    AppInfo,
+    AppSettings,
+    SystemServices,
+    AppVisibility,
+    AppTermination,
+    NewItem,
+    SaveItem,
+    ImportExport,
+    Printing,
+    Undo,
+    Pasteboard,
+    TextEditing,
+    TextFormatting,
+    Toolbar,
+    Sidebar,
+    WindowSize,
+    WindowArrangement,
+    WindowList,
+    Help,
+}
 #[doc = " Le style d'un `veka_picker`."]
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -3572,4 +3605,42 @@ pub struct VekaApi {
     #[doc = " The text a search suggestion (`element`, consumed) puts in the field when it is chosen."]
     pub search_completion:
         unsafe extern "C" fn(element: *mut VekaElement, text: *const c_char) -> *mut VekaElement,
+    #[doc = " The menus of the app on `element` (consumed), its root view: the `count` items (consumed) are"]
+    #[doc = " `veka_command_menu` and `veka_command_group`. The menu bar of macOS shows them, `veka_title_bar` draws"]
+    #[doc = " them on Windows, `veka_menu_bar` anywhere."]
+    pub commands: unsafe extern "C" fn(
+        element: *mut VekaElement,
+        items: *const *mut VekaElement,
+        count: usize,
+    ) -> *mut VekaElement,
+    #[doc = " A menu of the app, after the View menu. Its `count` lines (consumed) are made as those of `veka_menu`:"]
+    #[doc = " `veka_button` (with `veka_keyboard_shortcut`), `veka_toggle`, `veka_menu`, `veka_picker`, `veka_divider`."]
+    pub command_menu: unsafe extern "C" fn(
+        title: *const c_char,
+        items: *const *mut VekaElement,
+        count: usize,
+    ) -> *mut VekaElement,
+    #[doc = " Lines (`count`, consumed) put in a standard menu: instead of the group `placement`, before or after it."]
+    pub command_group: unsafe extern "C" fn(
+        position: VekaCommandGroupPosition,
+        placement_: VekaCommandGroupPlacement,
+        items: *const *mut VekaElement,
+        count: usize,
+    ) -> *mut VekaElement,
+    #[doc = " The menus of the `veka_commands` around, drawn by Veka as a bar of titles: a click opens a menu, Alt +"]
+    #[doc = " its first letter or F10 too."]
+    pub menu_bar: unsafe extern "C" fn() -> *mut VekaElement,
+    #[doc = " The name of the app in its menus (« About Notes », « Quit Notes »). By default, the name of the program."]
+    pub set_app_name: unsafe extern "C" fn(name: *const c_char),
+    #[doc = " The menu bar of the host's view, as JSON, for a host that shows it itself (the menu bar of its own"]
+    #[doc = " window, or of macOS): `{\"menus\":[{\"title\":\"File\",\"role\":\"file\",\"items\":[…]}]}`, each line"]
+    #[doc = " `{\"type\":\"action\",\"id\":3,\"title\":\"Open…\",\"shortcut\":\"ctrl+o\",\"enabled\":true,\"checked\":null,\"standard\":null}`,"]
+    #[doc = " `\"submenu\"` (with `items`), `\"header\"` or `\"separator\"`. `mac`: the menus of macOS (the menu of the app,"]
+    #[doc = " Window), else those of Windows. Ask again before showing it: checks and disabled lines are those of"]
+    #[doc = " now. Valid until the next call; NULL on error."]
+    pub host_menu_bar: unsafe extern "C" fn(host: *mut VekaHost, mac: bool) -> *const c_char,
+    #[doc = " Runs the line `id` of the last `veka_host_menu_bar`. Returns 0, 1 when the line asks the app to quit"]
+    #[doc = " (« Exit »: the host closes), or -1 on error. A line of a window command (« Minimize ») goes to the"]
+    #[doc = " callback of `veka_host_set_window_command_callback`."]
+    pub host_perform_menu_item: unsafe extern "C" fn(host: *mut VekaHost, id: u32) -> i32,
 }

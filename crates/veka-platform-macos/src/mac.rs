@@ -1065,6 +1065,15 @@ define_class!(
     }
 
     impl AppDelegate {
+        /// A line of the menu bar made from the app's menus (`set_menu_bar`): its tag is its id.
+        #[unsafe(method(vekaMenuItem:))]
+        fn menu_item(&self, sender: &NSMenuItem) {
+            push(PlatformEvent::MenuCommand {
+                id: sender.tag() as u32,
+            });
+            pump();
+        }
+
         /// « Réduire les animations », contraste… (Réglages > Accessibilité) ou couleur d'accent
         /// changés pendant que l'application tourne.
         #[unsafe(method(vekaSystemSettingsChanged:))]
@@ -1127,13 +1136,169 @@ fn request_close_all() {
     pump();
 }
 
-/// Le menu d'application minimal que macOS attend : sans lui, ni ⌘Q ni ⌘H ni ⌘W.
-fn install_menu(mtm: MainThreadMarker, app: &NSApplication) {
-    // Le nom du paquet .app s'il y en a un, sinon celui de l'exécutable.
-    let name = NSRunningApplication::currentApplication()
+/// Le nom du paquet .app s'il y en a un, sinon celui de l'exécutable.
+fn app_name() -> String {
+    NSRunningApplication::currentApplication()
         .localizedName()
         .unwrap_or_else(|| NSProcessInfo::processInfo().processName())
-        .to_string();
+        .to_string()
+}
+
+/// The key equivalent of a shortcut, for `NSMenuItem`: its character and its modifiers.
+fn key_equivalent(key: Key, modifiers: Modifiers) -> Option<(String, NSEventModifierFlags)> {
+    let c: char = match key {
+        Key::Character(c) => c,
+        Key::Enter => '\r',
+        Key::Tab => '\t',
+        Key::Escape => '\u{1b}',
+        Key::Backspace => '\u{8}',
+        Key::Delete => '\u{F728}',
+        Key::ArrowUp => '\u{F700}',
+        Key::ArrowDown => '\u{F701}',
+        Key::ArrowLeft => '\u{F702}',
+        Key::ArrowRight => '\u{F703}',
+        Key::Home => '\u{F729}',
+        Key::End => '\u{F72B}',
+        Key::PageUp => '\u{F72C}',
+        Key::PageDown => '\u{F72D}',
+        Key::F(n) if (1..=35).contains(&n) => char::from_u32(0xF704 + n as u32 - 1)?,
+        _ => return None,
+    };
+    let mut mask = NSEventModifierFlags::empty();
+    for (m, f) in [
+        (Modifiers::META, NSEventModifierFlags::Command),
+        (Modifiers::ALT, NSEventModifierFlags::Option),
+        (Modifiers::CONTROL, NSEventModifierFlags::Control),
+        (Modifiers::SHIFT, NSEventModifierFlags::Shift),
+    ] {
+        if modifiers.contains(m) {
+            mask |= f;
+        }
+    }
+    Some((c.to_string(), mask))
+}
+
+/// The selector of AppKit for a command it runs itself; `None`: the app runs it (`vekaMenuItem:`).
+fn native_action(command: veka_platform::menu::StandardCommand) -> Option<Sel> {
+    use veka_platform::menu::StandardCommand as S;
+    Some(match command {
+        S::About => sel!(orderFrontStandardAboutPanel:),
+        S::Hide => sel!(hide:),
+        S::HideOthers => sel!(hideOtherApplications:),
+        S::ShowAll => sel!(unhideAllApplications:),
+        S::Quit => sel!(terminate:),
+        S::CloseWindow => sel!(performClose:),
+        // `miniaturize:` and `zoom:`: the `perform…` ones press the buttons, hidden with `Chrome::Custom`.
+        S::Minimize => sel!(miniaturize:),
+        S::Zoom => sel!(zoom:),
+        S::ToggleFullScreen => sel!(toggleFullScreen:),
+        S::BringAllToFront => sel!(arrangeInFront:),
+        _ => return None,
+    })
+}
+
+/// The menu bar of the app, from its menus: replaces the one of `install_menu`.
+fn set_menu_bar(mtm: MainThreadMarker, bar: &veka_platform::menu::MenuBar) {
+    use veka_platform::menu::{MenuItem, MenuRole, StandardCommand};
+    let app = NSApplication::sharedApplication(mtm);
+    let new_item = |title: &str, action: Option<Sel>, key: &str| {
+        // SAFETY : initialiseur désigné ; l'action va à la chaîne de répondeurs (le délégué de l'app
+        // répond à `vekaMenuItem:`).
+        unsafe {
+            NSMenuItem::initWithTitle_action_keyEquivalent(
+                NSMenuItem::alloc(mtm),
+                &NSString::from_str(title),
+                action,
+                &NSString::from_str(key),
+            )
+        }
+    };
+    fn fill(
+        mtm: MainThreadMarker,
+        app: &NSApplication,
+        menu: &NSMenu,
+        items: &[MenuItem],
+        new_item: &dyn Fn(&str, Option<Sel>, &str) -> Retained<NSMenuItem>,
+    ) {
+        // The lines say themselves whether they can be chosen.
+        menu.setAutoenablesItems(false);
+        for item in items {
+            match item {
+                MenuItem::Separator => menu.addItem(&NSMenuItem::separatorItem(mtm)),
+                MenuItem::Header(title) => {
+                    let i = new_item(title, None, "");
+                    i.setEnabled(false);
+                    menu.addItem(&i);
+                }
+                MenuItem::Submenu {
+                    title,
+                    enabled,
+                    items,
+                } => {
+                    let sub = NSMenu::initWithTitle(NSMenu::alloc(mtm), &NSString::from_str(title));
+                    fill(mtm, app, &sub, items, new_item);
+                    let i = new_item(title, None, "");
+                    i.setSubmenu(Some(&sub));
+                    i.setEnabled(*enabled);
+                    menu.addItem(&i);
+                }
+                MenuItem::Action {
+                    id,
+                    title,
+                    shortcut,
+                    enabled,
+                    checked,
+                    standard,
+                } => {
+                    if *standard == Some(StandardCommand::Services) {
+                        let sub = NSMenu::initWithTitle(NSMenu::alloc(mtm), &NSString::from_str(title));
+                        let i = new_item(title, None, "");
+                        i.setSubmenu(Some(&sub));
+                        app.setServicesMenu(Some(&sub));
+                        menu.addItem(&i);
+                        continue;
+                    }
+                    let action = standard.and_then(native_action).unwrap_or(sel!(vekaMenuItem:));
+                    let key = shortcut.and_then(|(k, m)| key_equivalent(k, m));
+                    let i = new_item(title, Some(action), key.as_ref().map_or("", |(k, _)| k));
+                    if let Some((_, mask)) = key {
+                        i.setKeyEquivalentModifierMask(mask);
+                    }
+                    i.setTag(*id as isize);
+                    i.setEnabled(*enabled);
+                    if let Some(on) = checked {
+                        i.setState(if *on {
+                            objc2_app_kit::NSControlStateValueOn
+                        } else {
+                            objc2_app_kit::NSControlStateValueOff
+                        });
+                    }
+                    menu.addItem(&i);
+                }
+            }
+        }
+    }
+    let main = NSMenu::new(mtm);
+    for m in &bar.menus {
+        let menu = NSMenu::initWithTitle(NSMenu::alloc(mtm), &NSString::from_str(&m.title));
+        fill(mtm, &app, &menu, &m.items, &new_item);
+        let top = new_item(&m.title, None, "");
+        top.setSubmenu(Some(&menu));
+        main.addItem(&top);
+        match m.role {
+            // macOS adds the list of the windows.
+            MenuRole::Window => app.setWindowsMenu(Some(&menu)),
+            // macOS adds its search field.
+            MenuRole::Help => app.setHelpMenu(Some(&menu)),
+            _ => {}
+        }
+    }
+    app.setMainMenu(Some(&main));
+}
+
+/// Le menu d'application minimal que macOS attend : sans lui, ni ⌘Q ni ⌘H ni ⌘W.
+fn install_menu(mtm: MainThreadMarker, app: &NSApplication) {
+    let name = app_name();
     let item = |title: &str, action: Option<objc2::runtime::Sel>, key: &str| {
         // SAFETY : initialiseur désigné ; les actions sont des méthodes standard d'AppKit, envoyées
         // à la chaîne de répondeurs.
@@ -1478,6 +1643,18 @@ impl PlatformContext for Ctx {
 
     fn set_drop_accepted(&mut self, accepted: bool) {
         DROP_ACCEPTED.with(|a| a.set(accepted));
+    }
+
+    fn has_menu_bar(&self) -> bool {
+        true
+    }
+
+    fn set_menu_bar(&mut self, bar: &veka_platform::menu::MenuBar) {
+        set_menu_bar(self.mtm, bar);
+    }
+
+    fn app_name(&self) -> Option<String> {
+        Some(app_name())
     }
 
     fn waker(&self) -> Option<veka_platform::Waker> {

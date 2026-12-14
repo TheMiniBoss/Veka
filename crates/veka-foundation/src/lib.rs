@@ -8,6 +8,7 @@ mod color;
 mod cursor;
 mod geometry;
 mod key;
+pub mod menu;
 mod time;
 mod window;
 

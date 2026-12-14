@@ -4615,3 +4615,56 @@ fn navigation_en_c() {
     assert!(s.texts().contains(&"The file Waves".to_owned()));
     drop(s);
 }
+
+unsafe extern "C" fn compte(_cx: *mut VekaContext, user: *mut c_void) {
+    // SAFETY: a `Cell<u32>` of the test.
+    let c = unsafe { &*(user as *const std::cell::Cell<u32>) };
+    c.set(c.get() + 1);
+}
+
+#[test]
+fn menus_d_app_en_c() {
+    let count = std::cell::Cell::new(0u32);
+    let user = &count as *const _ as *mut c_void;
+    let e = unsafe {
+        let count_line = veka_keyboard_shortcut(
+            veka_button(c"Count words".as_ptr(), Some(compte), user),
+            c"k".as_ptr(),
+            VEKA_MODIFIER_COMMAND,
+        );
+        let tools = [count_line];
+        let menu = veka_command_menu(c"Tools".as_ptr(), tools.as_ptr(), 1);
+        let help = [veka_button(c"Guide".as_ptr(), None, std::ptr::null_mut())];
+        let group = veka_command_group(
+            VekaCommandGroupPosition::Replacing,
+            VekaCommandGroupPlacement::Help,
+            help.as_ptr(),
+            1,
+        );
+        let commands = [menu, group];
+        let body = [veka_menu_bar(), veka_text(c"Body".as_ptr())];
+        let root = veka_vstack(0.0, body.as_ptr(), 2);
+        take(veka_commands(root, commands.as_ptr(), 2)).unwrap()
+    };
+    let mut s = Surface::new(e);
+    s.resize(Size::new(700.0, 400.0), 1.0);
+    s.frame();
+    let bar = s.menu_bar_for(false);
+    let names: Vec<&str> = bar.menus.iter().map(|m| m.title.as_str()).collect();
+    assert_eq!(names, ["File", "Edit", "Tools", "Help"]);
+    let json = bar.to_json();
+    assert!(
+        json.contains("\"title\":\"Count words\",\"shortcut\":\""),
+        "{json}"
+    );
+    let veka_foundation::menu::MenuItem::Action { id, .. } = &bar.menus[2].items[0] else {
+        panic!()
+    };
+    s.perform_menu_item(*id);
+    assert_eq!(count.get(), 1);
+    assert!(
+        s.texts().contains(&"Tools".to_owned()),
+        "the bar drawn: {:?}",
+        s.texts()
+    );
+}

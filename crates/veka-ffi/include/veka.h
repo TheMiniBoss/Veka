@@ -192,6 +192,37 @@ typedef enum VekaColorScheme {
   VEKA_COLOR_SCHEME_DARK,
 } VekaColorScheme;
 
+// Where a `veka_command_group` goes, from its placement.
+typedef enum VekaCommandGroupPosition {
+  // Instead of the standard lines.
+  VEKA_COMMAND_GROUP_POSITION_REPLACING,
+  VEKA_COMMAND_GROUP_POSITION_BEFORE,
+  VEKA_COMMAND_GROUP_POSITION_AFTER,
+} VekaCommandGroupPosition;
+
+// A group of the standard menus.
+typedef enum VekaCommandGroupPlacement {
+  VEKA_COMMAND_GROUP_PLACEMENT_APP_INFO,
+  VEKA_COMMAND_GROUP_PLACEMENT_APP_SETTINGS,
+  VEKA_COMMAND_GROUP_PLACEMENT_SYSTEM_SERVICES,
+  VEKA_COMMAND_GROUP_PLACEMENT_APP_VISIBILITY,
+  VEKA_COMMAND_GROUP_PLACEMENT_APP_TERMINATION,
+  VEKA_COMMAND_GROUP_PLACEMENT_NEW_ITEM,
+  VEKA_COMMAND_GROUP_PLACEMENT_SAVE_ITEM,
+  VEKA_COMMAND_GROUP_PLACEMENT_IMPORT_EXPORT,
+  VEKA_COMMAND_GROUP_PLACEMENT_PRINTING,
+  VEKA_COMMAND_GROUP_PLACEMENT_UNDO,
+  VEKA_COMMAND_GROUP_PLACEMENT_PASTEBOARD,
+  VEKA_COMMAND_GROUP_PLACEMENT_TEXT_EDITING,
+  VEKA_COMMAND_GROUP_PLACEMENT_TEXT_FORMATTING,
+  VEKA_COMMAND_GROUP_PLACEMENT_TOOLBAR,
+  VEKA_COMMAND_GROUP_PLACEMENT_SIDEBAR,
+  VEKA_COMMAND_GROUP_PLACEMENT_WINDOW_SIZE,
+  VEKA_COMMAND_GROUP_PLACEMENT_WINDOW_ARRANGEMENT,
+  VEKA_COMMAND_GROUP_PLACEMENT_WINDOW_LIST,
+  VEKA_COMMAND_GROUP_PLACEMENT_HELP,
+} VekaCommandGroupPlacement;
+
 // Le style d'un `veka_picker`.
 typedef enum VekaPickerStyle {
   // Des segments côte à côte.
@@ -2080,6 +2111,47 @@ int32_t veka_theme_set_metric(struct VekaTheme *theme, const char *name, float v
 
 // Libère un thème. Les éléments qui l'utilisent gardent leur copie.
 void veka_theme_free(struct VekaTheme *theme);
+
+// The menus of the app on `element` (consumed), its root view: the `count` items (consumed) are
+// `veka_command_menu` and `veka_command_group`. The menu bar of macOS shows them, `veka_title_bar` draws
+// them on Windows, `veka_menu_bar` anywhere.
+struct VekaElement *veka_commands(struct VekaElement *element,
+                                  struct VekaElement *const *items,
+                                  size_t count);
+
+// A menu of the app, after the View menu. Its `count` lines (consumed) are made as those of `veka_menu`:
+// `veka_button` (with `veka_keyboard_shortcut`), `veka_toggle`, `veka_menu`, `veka_picker`, `veka_divider`.
+struct VekaElement *veka_command_menu(const char *title,
+                                      struct VekaElement *const *items,
+                                      size_t count);
+
+// Lines (`count`, consumed) put in a standard menu: instead of the group `placement`, before or after it.
+struct VekaElement *veka_command_group(enum VekaCommandGroupPosition position,
+                                       enum VekaCommandGroupPlacement placement_,
+                                       struct VekaElement *const *items,
+                                       size_t count);
+
+// The menus of the `veka_commands` around, drawn by Veka as a bar of titles: a click opens a menu, Alt +
+// its first letter or F10 too.
+struct VekaElement *veka_menu_bar(void);
+
+// The name of the app in its menus (« About Notes », « Quit Notes »). By default, the name of the program.
+void veka_set_app_name(const char *name);
+
+// The menu bar of the host's view, as JSON, for a host that shows it itself (the menu bar of its own
+// window, or of macOS): `{"menus":[{"title":"File","role":"file","items":[…]}]}`, each line
+// `{"type":"action","id":3,"title":"Open…","shortcut":"ctrl+o","enabled":true,"checked":null,"standard":null}`,
+// `"submenu"` (with `items`), `"header"` or `"separator"`. `mac`: the menus of macOS (the menu of the app,
+// Window), else those of Windows. Ask again before showing it: checks and disabled lines are those of
+// now. Valid until the next call; NULL on error.
+const char *veka_host_menu_bar(struct VekaHost *host,
+                               bool mac);
+
+// Runs the line `id` of the last `veka_host_menu_bar`. Returns 0, 1 when the line asks the app to quit
+// (« Exit »: the host closes), or -1 on error. A line of a window command (« Minimize ») goes to the
+// callback of `veka_host_set_window_command_callback`.
+int32_t veka_host_perform_menu_item(struct VekaHost *host,
+                                    uint32_t id);
 
 // Un interrupteur avec un libellé (NULL : aucun), relié à un état booléen.
 struct VekaElement *veka_toggle(const char *title, struct VekaState *is_on);

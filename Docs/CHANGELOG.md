@@ -2,6 +2,28 @@
 
 Le plus récent en premier.
 
+## 0.46.0: App menus: `.commands`, `CommandMenu`, `CommandGroup` and the menu bar
+- `.commands(vec![…])` on the root view of a window gives the app its menus, as SwiftUI's `.commands`:
+  `CommandMenu("Tools", lines)` adds a menu after View, `CommandGroup(position, placement, lines)` puts lines
+  before, after or instead of a group of the standard menus (`NewItem`, `Pasteboard`, `Help`…). The lines
+  are those of `Menu` (buttons with their shortcut, toggles as checked lines, submenus, pickers, sections,
+  dividers, disabled lines). The standard menus have the lines of the system (Undo, Cut, Copy, Paste, Select
+  All, and on macOS Hide, Quit, Minimize, Zoom, Enter Full Screen), sent to the view with the focus or the
+  window. The shortcuts of the lines work with no menu open and no menu bar on screen.
+- macOS: the menu bar of the system shows the menus of the window in front (`NSMenu`), given again when
+  they change; Hide, Quit, Minimize, Zoom and Full Screen are run by the system.
+- Windows (choice M1): `MenuBar()` draws the menus as a bar of titles, and `TitleBar` shows it before the
+  title. A click opens a menu, the pointer goes from one title to the next while one is open, Alt + the
+  first letter of a title or F10 opens one from the keyboard, ← and → go to the next. « Exit » (Alt+F4)
+  asks each window to close.
+- The menu bar as data: `Surface::menu_bar()` (`veka_foundation::menu::MenuBar`, with `to_json()`),
+  `Surface::perform_menu_item(id)`, `Surface::take_app_commands()`; for the platforms,
+  `PlatformContext::set_menu_bar` and `PlatformEvent::MenuCommand`.
+- `.vk`: `.commands { CommandMenu("Tools") { … } CommandGroup(after: .newItem) { … } }` and `MenuBar()`.
+- C: `veka_commands`, `veka_command_menu`, `veka_command_group`, `veka_menu_bar`, `veka_set_app_name`, and
+  for hosts `veka_host_menu_bar` (JSON) and `veka_host_perform_menu_item`.
+- A studio scene « Menus » and a guide « Menus d'app » on the site.
+
 ## 0.45.0: Navigation: stacks, split views, toolbar placements and search
 - `NavigationStack` with `NavigationLink(title, value)` and `.navigation_destination(|v: T| page)`: the
   page of a value slides in from the right (still when motion is reduced), and the back button of the

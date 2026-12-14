@@ -1799,6 +1799,79 @@ fn builtin_entries() -> Vec<Entry> {
             },
         },
         Entry {
+            name: "commands",
+            kind: Modifier,
+            children: Many,
+            doc: "the menus of the app, on the root view of the window: `CommandMenu(\"Tools\") { … }` adds a menu, `CommandGroup(after: .newItem) { … }` changes a standard one (`.commands { CommandMenu(\"Tools\") { Button(\"Count\") { … }.keyboardShortcut(\"k\") } }`); the menu bar of macOS shows them, `TitleBar` draws them on Windows",
+            params: NO_PARAMS,
+            build: |_, c| {
+                let (view, items) = split_first(c);
+                view.commands(items)
+            },
+        },
+        Entry {
+            name: "CommandMenu",
+            kind: Primitive,
+            params: const { &[p("title", ValueType::String, true, "the title of the menu")] },
+            children: Many,
+            doc: "a menu of the app in `.commands`, after the View menu; its lines are those of `Menu` (`Button`, `Toggle`, `Menu`, `Picker`, `Section`, `Divider`)",
+            build: |p, c| views::CommandMenu(p.string("title").unwrap_or_default(), c),
+        },
+        Entry {
+            name: "CommandGroup",
+            kind: Primitive,
+            params: const {
+                &[
+                    p(
+                        "replacing",
+                        ValueType::Enum(&views::CommandGroupPlacement::NAMES),
+                        false,
+                        "the standard lines it replaces",
+                    ),
+                    p(
+                        "before",
+                        ValueType::Enum(&views::CommandGroupPlacement::NAMES),
+                        false,
+                        "the standard lines it goes before",
+                    ),
+                    p(
+                        "after",
+                        ValueType::Enum(&views::CommandGroupPlacement::NAMES),
+                        false,
+                        "the standard lines it goes after",
+                    ),
+                ]
+            },
+            children: Many,
+            doc: "lines of `.commands` in a standard menu: `CommandGroup(after: .newItem) { … }`, `before:`, or `replacing:` (`replacing: .help` puts your own help)",
+            build: |p, c| {
+                let (position, placement) = [
+                    (views::CommandGroupPosition::Replacing, "replacing"),
+                    (views::CommandGroupPosition::Before, "before"),
+                    (views::CommandGroupPosition::After, "after"),
+                ]
+                .into_iter()
+                .find_map(|(pos, name)| {
+                    p.enumeration(name)
+                        .and_then(views::CommandGroupPlacement::from_name)
+                        .map(|pl| (pos, pl))
+                })
+                .unwrap_or((
+                    views::CommandGroupPosition::After,
+                    views::CommandGroupPlacement::NewItem,
+                ));
+                views::CommandGroup(position, placement, c)
+            },
+        },
+        Entry {
+            name: "MenuBar",
+            kind: Primitive,
+            params: NO_PARAMS,
+            children: None,
+            doc: "the menus of `.commands` drawn by Veka as a bar of titles (`TitleBar` already shows it on Windows): a click opens a menu, Alt + its first letter or F10 too",
+            build: |_, _| views::MenuBar(),
+        },
+        Entry {
             name: "ToolbarItem",
             kind: Primitive,
             params: const {

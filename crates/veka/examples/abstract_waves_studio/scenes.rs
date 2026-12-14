@@ -5,7 +5,7 @@ use veka::prelude::*;
 use veka::ui::views::{Alignment2D, ButtonStyle, PickerStyle};
 
 /// The levels of the use cases.
-pub const SCENES: [&str; 10] = [
+pub const SCENES: [&str; 11] = [
     "Simple",
     "Medium",
     "Complex",
@@ -16,6 +16,7 @@ pub const SCENES: [&str; 10] = [
     "Controls",
     "Alerts",
     "Navigation",
+    "Menus",
 ];
 
 fn leading(e: Element) -> Element {
@@ -628,6 +629,62 @@ fn navigation(ink: Color) -> Element {
     )
 }
 
+/// The menus of the app of lot 8: `.commands` with a menu of its own and a changed standard menu, drawn by
+/// Veka as on Windows (on macOS, the menu bar at the top of the screen shows them too).
+fn menus(ink: Color) -> Element {
+    card(
+        VStack![alignment: Alignment::Leading, spacing: 12;
+            Text("App menus").font(Font::Title).foreground(ink),
+            component(move || {
+                let words = State::new(0);
+                let wrap = State::new(true);
+                let zoom = State::new(100);
+                let bar = HStack![spacing: 6;
+                    MenuBarWith(false),
+                    Text("Notes").font(Font::Footnote),
+                    Spacer(),
+                ]
+                .padding_hv(6, 4)
+                .font(Font::Callout)
+                .frame_height(32);
+                let body = VStack![alignment: Alignment::Leading, spacing: 8;
+                    Text(format!("Words counted: {}", words.get())),
+                    Text(if wrap.get() { "Lines wrap" } else { "Lines do not wrap" }).font(Font::Callout),
+                    Spacer(),
+                ]
+                .padding(14)
+                .frame_flex(Flex::new().max(f32::INFINITY), Flex::new().max(f32::INFINITY));
+                VStack![spacing: 0; bar, Divider(), body]
+                    .frame(560, 240)
+                    .commands(vec![
+                        CommandMenu(
+                            "Tools",
+                            vec![
+                                Button("Count words", move || words.set(words.get() + 1))
+                                    .keyboard_shortcut(KeyEquivalent::Character('k'), Modifiers::COMMAND),
+                                Toggle("Wrap lines", wrap),
+                                Divider(),
+                                Picker("Zoom", zoom, [(90, "90 %"), (100, "100 %"), (125, "125 %")]),
+                            ],
+                        ),
+                        CommandGroup(
+                            CommandGroupPosition::After,
+                            CommandGroupPlacement::NewItem,
+                            vec![Button("New Note", || {}).keyboard_shortcut(KeyEquivalent::Character('n'), Modifiers::COMMAND)],
+                        ),
+                        CommandGroup(
+                            CommandGroupPosition::Replacing,
+                            CommandGroupPlacement::Help,
+                            vec![Button("Notes Guide", || {})],
+                        ),
+                    ])
+            })
+            .foreground(ink),
+        ],
+        ink,
+    )
+}
+
 /// The use case of `level` (one of [`SCENES`]).
 pub fn scene(level: &str, v: Values, ink: Color) -> Element {
     match level {
@@ -640,6 +697,7 @@ pub fn scene(level: &str, v: Values, ink: Color) -> Element {
         "Controls" => controls(v, ink),
         "Alerts" => alerts(ink),
         "Navigation" => navigation(ink),
+        "Menus" => menus(ink),
         _ => simple(v, ink),
     }
 }
