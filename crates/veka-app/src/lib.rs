@@ -581,6 +581,7 @@ impl App {
                 changed: Vec::new(),
                 on: self.hot_reload,
             },
+            menu: None,
         };
         let result = platform
             .run(Box::new(Reporter {
@@ -809,6 +810,8 @@ struct Host {
     launch_files: veka_system::LaunchFiles,
     refresher: Refresher,
     watch: Watch,
+    /// The menu bar given to the system (macOS), and the window whose `.commands` it shows.
+    menu: Option<(WindowId, veka_platform::menu::MenuBar)>,
 }
 
 /// Le rechargement à chaud : un fil surveille la date des fichiers et réveille la boucle.
@@ -1117,6 +1120,10 @@ impl Host {
         }
         let actions = w.surface.take_window_actions();
         let force_close = w.surface.take_force_close();
+        let quit = w
+            .surface
+            .take_app_commands()
+            .contains(&veka_platform::menu::StandardCommand::Quit);
         if w.surface.needs_frame() {
             ctx.window(id).request_redraw();
         }
@@ -1128,7 +1135,34 @@ impl Host {
             self.close(ctx, id);
             return;
         }
+        if quit {
+            // « Exit » of the File menu: each window is asked to close, as the system does on macOS.
+            let ids: Vec<WindowId> = self.windows.keys().copied().collect();
+            for window in ids {
+                self.event(ctx, PlatformEvent::CloseRequested { window });
+            }
+            return;
+        }
         self.requests(ctx);
+    }
+
+    /// The menu bar of the system (macOS): the menus of the window in front, given again when they change.
+    fn sync_menu_bar(&mut self, ctx: &mut dyn PlatformContext, id: WindowId) {
+        if !ctx.has_menu_bar() || !ctx.window(id).info().active {
+            return;
+        }
+        let Some(w) = self.windows.get_mut(&id) else {
+            return;
+        };
+        if w.floating.is_some() {
+            return;
+        }
+        let bar = w.surface.menu_bar_for(true);
+        if self.menu.as_ref().is_some_and(|(wid, b)| *wid == id && *b == bar) {
+            return;
+        }
+        ctx.set_menu_bar(&bar);
+        self.menu = Some((id, bar));
     }
 
     /// `open_window` et `dismiss_window_id` demandés par les vues.
@@ -1199,6 +1233,9 @@ impl Host {
     fn event(&mut self, ctx: &mut dyn PlatformContext, event: PlatformEvent) {
         match event {
             PlatformEvent::Resumed => {
+                if let Some(name) = ctx.app_name() {
+                    veka_ui::views::set_app_name(name);
+                }
                 for (desc, root) in std::mem::take(&mut self.pending) {
                     if let Err(e) = self.open(ctx, desc, root, None) {
                         self.error = Some(e);
@@ -1313,6 +1350,18 @@ impl Host {
                     ctx.window(window).request_redraw();
                 }
                 self.sync_floating(ctx, window);
+                self.sync_menu_bar(ctx, window);
+            }
+            PlatformEvent::MenuCommand { id } => {
+                let Some((window, _)) = self.menu else {
+                    return;
+                };
+                let Some(w) = self.windows.get_mut(&window) else {
+                    return;
+                };
+                w.surface.set_now(ctx.now());
+                w.surface.perform_menu_item(id);
+                self.after_input(ctx, window);
             }
             PlatformEvent::WindowStateChanged { window, info } => {
                 if let Some(w) = self.windows.get_mut(&window) {
@@ -1321,6 +1370,8 @@ impl Host {
                         ctx.window(window).request_redraw();
                     }
                 }
+                // Another window in front: its menus.
+                self.sync_menu_bar(ctx, window);
             }
             PlatformEvent::AppearanceChanged { appearance } => {
                 for (&id, w) in self.windows.iter_mut() {

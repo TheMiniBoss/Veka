@@ -1941,6 +1941,8 @@ impl Primitive for MenuPrim {
                 None => r.message = Some(Rc::new(crate::primitive::DismissOverlay)),
             },
             K::Escape => r.message = Some(Rc::new(crate::primitive::DismissOverlay)),
+            // ← and → go on: a menu bar moves to the next menu.
+            K::ArrowLeft | K::ArrowRight => return EventResult::default(),
             _ => {}
         }
         r

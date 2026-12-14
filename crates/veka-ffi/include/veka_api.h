@@ -513,6 +513,13 @@ typedef struct VekaApi {
     struct VekaElement *(*searchable)(struct VekaElement *element, struct VekaState *text, enum VekaSearchFieldPlacement placement, const char *prompt);
     struct VekaElement *(*search_suggestions)(struct VekaElement *element, struct VekaElement *const *items, size_t count);
     struct VekaElement *(*search_completion)(struct VekaElement *element, const char *text);
+    struct VekaElement *(*commands)(struct VekaElement *element, struct VekaElement *const *items, size_t count);
+    struct VekaElement *(*command_menu)(const char *title, struct VekaElement *const *items, size_t count);
+    struct VekaElement *(*command_group)(enum VekaCommandGroupPosition position, enum VekaCommandGroupPlacement placement_, struct VekaElement *const *items, size_t count);
+    struct VekaElement *(*menu_bar)(void);
+    void (*set_app_name)(const char *name);
+    const char *(*host_menu_bar)(struct VekaHost *host, bool mac);
+    int32_t (*host_perform_menu_item)(struct VekaHost *host, uint32_t id);
 } VekaApi;
 
 /* Whether `api` (a const VekaApi *) has the function `f`: false with an older Veka. */

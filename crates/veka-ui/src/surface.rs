@@ -162,6 +162,10 @@ pub struct Surface {
     system_scheme: ColorScheme,
     preferred_scheme: Option<ColorScheme>,
     preferred_changed: bool,
+    /// The actions of the lines of the last `menu_bar`.
+    menu_actions: Vec<crate::views::MenuAction>,
+    /// The commands of the system for the host (`take_app_commands`).
+    app_commands: Vec<veka_foundation::menu::StandardCommand>,
     /// Les vues qui bougent toutes seules (défilement, élan) : elles reçoivent `tick` à chaque image.
     moving: Vec<NodeId>,
     /// La vue qui reçoit le geste de défilement en cours, et l'heure de son dernier événement.
@@ -231,6 +235,8 @@ impl Surface {
             system_scheme: ColorScheme::default(),
             preferred_scheme: None,
             preferred_changed: false,
+            menu_actions: Vec::new(),
+            app_commands: Vec::new(),
             moving: Vec::new(),
             scroll_latch: None,
             reveal_focus: false,
@@ -844,6 +850,12 @@ impl Surface {
 
     /// Traite un événement. Renvoie `true` si une nouvelle image est nécessaire.
     pub fn handle(&mut self, event: InputEvent) -> bool {
+        let frame = self.handle_event(event);
+        self.run_standard_commands();
+        frame || self.needs_frame()
+    }
+
+    fn handle_event(&mut self, event: InputEvent) -> bool {
         if self.needs_layout || state::has_dirty(self.id) {
             // Le hit-test doit voir l'interface telle qu'elle est affichée.
             self.frame();
@@ -1228,6 +1240,17 @@ impl Surface {
             }
         }
         if !overlays.is_empty() {
+            // A menu bar keeps the pointer over its titles while one of its menus is open.
+            for &o in overlays.iter().rev() {
+                let mut up = self.tree.nodes[o].parent;
+                while let Some(n) = up {
+                    let node = &self.tree.nodes[n];
+                    if node.prim.hit_with_open_layer() && node.rect.contains(p) {
+                        return Some(n);
+                    }
+                    up = node.parent;
+                }
+            }
             return None;
         }
         walk(&self.tree, self.root, p)
@@ -1764,7 +1787,148 @@ impl Surface {
                 .find_map(|n| self.tree.nodes[n].prim.primary_action())
         {
             actions.push(a);
+        } else if found.is_none()
+            && let Some(a) = self.command_shortcut(event.key, event.modifiers)
+        {
+            // A line of the app's menus (`.commands`), when no `MenuBar` shows them.
+            actions.push(a);
         }
+    }
+
+    /// The action of the line of the app's menus that has this shortcut. The commands of text editing are
+    /// left to the view with the focus.
+    fn command_shortcut(
+        &self,
+        key: veka_foundation::Key,
+        modifiers: veka_foundation::Modifiers,
+    ) -> Option<crate::Action> {
+        use veka_foundation::menu::MenuItem;
+        let commands = self.commands();
+        if commands.is_empty() {
+            return None;
+        }
+        let specs = crate::views::app_menus(&commands, &crate::views::app_name(), cfg!(target_os = "macos"));
+        let (bar, actions) = crate::views::menu_bar_model(specs);
+        fn find(items: &[MenuItem], key: veka_foundation::Key, m: veka_foundation::Modifiers) -> Option<u32> {
+            items.iter().find_map(|i| match i {
+                MenuItem::Action {
+                    id,
+                    shortcut: Some(s),
+                    enabled: true,
+                    standard,
+                    ..
+                } if *s == (key, m) && !standard.is_some_and(|c| c.is_editing()) => Some(*id),
+                MenuItem::Submenu {
+                    items, enabled: true, ..
+                } => find(items, key, m),
+                _ => None,
+            })
+        }
+        let id = bar
+            .menus
+            .iter()
+            .find_map(|menu| find(&menu.items, key, modifiers))?;
+        match actions.get(id as usize - 1)? {
+            crate::views::MenuAction::Run(a) => Some(a.clone()),
+            &crate::views::MenuAction::Standard(c) => Some(crate::Action::new(move || {
+                crate::views::perform_standard_command(c)
+            })),
+        }
+    }
+
+    /// The commands of the app (`.commands`) in the window, in the order of the tree.
+    pub fn commands(&self) -> Vec<Element> {
+        let mut out = Vec::new();
+        self.walk(self.root, &mut |n| {
+            if let Some(c) =
+                (n.prim.as_ref() as &dyn std::any::Any).downcast_ref::<crate::views::CommandsPrim>()
+            {
+                out.extend(c.0.iter().cloned());
+            }
+        });
+        out
+    }
+
+    /// The menu bar of the window, from its `.commands`, for the system (macOS) or a host that shows it
+    /// itself. A chosen line goes back through [`Surface::perform_menu_item`]. Its checks and disabled lines
+    /// are those of now: ask again before showing it.
+    pub fn menu_bar(&mut self) -> veka_foundation::menu::MenuBar {
+        self.menu_bar_for(cfg!(target_os = "macos"))
+    }
+
+    /// [`Surface::menu_bar`] with the menus of macOS (`mac`) or of Windows.
+    pub fn menu_bar_for(&mut self, mac: bool) -> veka_foundation::menu::MenuBar {
+        if self.needs_layout || state::has_dirty(self.id) {
+            self.frame();
+        }
+        let specs = crate::views::app_menus(&self.commands(), &crate::views::app_name(), mac);
+        let (bar, actions) = crate::views::menu_bar_model(specs);
+        self.menu_actions = actions;
+        bar
+    }
+
+    /// Runs the line `id` of the last [`Surface::menu_bar`]. Returns `true` if a new frame is needed.
+    pub fn perform_menu_item(&mut self, id: u32) -> bool {
+        let Some(a) = id
+            .checked_sub(1)
+            .and_then(|i| self.menu_actions.get(i as usize))
+            .cloned()
+        else {
+            return false;
+        };
+        match a {
+            crate::views::MenuAction::Run(a) => a.call(),
+            crate::views::MenuAction::Standard(c) => self.standard_command(c),
+        }
+        self.run_standard_commands();
+        self.needs_frame()
+    }
+
+    /// The commands of the system asked by the views (a line of a menu) since the last event.
+    fn run_standard_commands(&mut self) {
+        for _ in 0..4 {
+            let commands = crate::views::take_standard_commands();
+            if commands.is_empty() {
+                break;
+            }
+            for c in commands {
+                self.standard_command(c);
+            }
+        }
+    }
+
+    fn standard_command(&mut self, c: veka_foundation::menu::StandardCommand) {
+        use veka_foundation::menu::StandardCommand as S;
+        if c.is_editing() {
+            // As its shortcut, to the view with the focus.
+            let shortcut = crate::views::standard_shortcut(c, cfg!(target_os = "macos"))
+                .or((c == S::Delete)
+                    .then_some((veka_foundation::Key::Delete, veka_foundation::Modifiers::NONE)));
+            if let Some((key, modifiers)) = shortcut {
+                for pressed in [true, false] {
+                    self.handle_event(InputEvent::Key {
+                        key,
+                        modifiers,
+                        pressed,
+                        repeat: false,
+                    });
+                }
+            }
+            return;
+        }
+        match c {
+            S::Minimize => crate::window::perform_window_action(WindowAction::Minimize),
+            S::Zoom => crate::window::perform_window_action(WindowAction::ToggleMaximize),
+            S::ToggleFullScreen => crate::window::perform_window_action(WindowAction::ToggleFullscreen),
+            S::CloseWindow => crate::window::perform_window_action(WindowAction::Close),
+            _ => self.app_commands.push(c),
+        }
+    }
+
+    /// The commands of the system for the app (Quit, About, Hide…) asked by a line of a menu, to run by the
+    /// host.
+    pub fn take_app_commands(&mut self) -> Vec<veka_foundation::menu::StandardCommand> {
+        std::mem::take(&mut self.app_commands)
     }
 
     fn start_moving(&mut self, id: NodeId) {

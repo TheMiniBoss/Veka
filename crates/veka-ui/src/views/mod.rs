@@ -10,6 +10,7 @@ mod canvas;
 mod chart;
 mod code;
 mod color_picker;
+mod commands;
 mod control_styles;
 mod controls;
 mod cursor;
@@ -35,7 +36,7 @@ mod material;
 pub(crate) mod menu;
 mod modifiers;
 pub(crate) mod morph;
-mod navigation;
+pub(crate) mod navigation;
 mod outline;
 mod overflow;
 mod present;
@@ -69,6 +70,13 @@ pub use chart::{Chart, ChartSeries, ChartView};
 pub use code::{CodeKind, CodeSyntax, code_color, highlight, highlight_colors};
 pub use color_picker::{
     ChannelRange, ColorPicker, ColorPickerView, from_hsb, hex, hex_with_alpha, parse_hex, to_hsb,
+};
+pub(crate) use commands::take_standard_commands;
+pub use commands::{
+    CommandGroup, CommandGroupPlacement, CommandGroupPosition, CommandGroupPrim, CommandMenu,
+    CommandMenuPrim, CommandsKey, CommandsPrim, MenuAction, MenuBar, MenuBarPrim, MenuBarState, MenuBarWith,
+    MenuShortcutHint, MenuSpec, StandardCommandMark, app_menus, app_name, menu_bar_model,
+    perform_standard_command, set_app_name, standard_shortcut,
 };
 pub use control_styles::{
     ControlStyles, DatePickerStyle, DatePickerStyleKey, FormStyle, GaugeStyle, LabelStyle, ProgressViewStyle,

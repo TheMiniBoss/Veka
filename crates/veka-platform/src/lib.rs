@@ -9,6 +9,7 @@
 //! logiques** (indépendants de l'écran) ; l'échelle (`scale`) donne le nombre de pixels par point.
 
 use raw_window_handle::{HasDisplayHandle, HasWindowHandle};
+pub use veka_foundation::menu;
 pub use veka_foundation::{
     Color, ColorScheme, Instant, Key, Modifiers, Point, Rect, RegionKind, ScrollPhase, Size, Vector,
     WindowAction, WindowControl, WindowInfo, WindowRegion,
@@ -359,6 +360,10 @@ pub enum PlatformEvent {
     },
     /// Un autre fil a appelé le [`Waker`] de la boucle (fichier relu, travail fini…).
     Wake,
+    /// A line of the menu bar given by [`PlatformContext::set_menu_bar`] was chosen: its `id`.
+    MenuCommand {
+        id: u32,
+    },
 }
 
 /// Réveille la boucle depuis n'importe quel fil : elle reçoit un [`PlatformEvent::Wake`].
@@ -439,6 +444,20 @@ pub trait PlatformContext {
     }
     /// De quoi réveiller la boucle depuis un autre fil, si la plateforme le sait.
     fn waker(&self) -> Option<Waker> {
+        None
+    }
+    /// Whether the system has a menu bar of its own for the app (macOS): the app gives it its menus with
+    /// [`PlatformContext::set_menu_bar`]. Elsewhere, the app draws them (`MenuBar`).
+    fn has_menu_bar(&self) -> bool {
+        false
+    }
+    /// The menu bar of the system, now. A chosen line comes back as [`PlatformEvent::MenuCommand`]; the
+    /// lines of a [`menu::StandardCommand`] the system knows (Hide, Quit, Minimize…) it runs itself.
+    fn set_menu_bar(&mut self, bar: &menu::MenuBar) {
+        let _ = bar;
+    }
+    /// The name of the app, as the system shows it (`None`: not known).
+    fn app_name(&self) -> Option<String> {
         None
     }
 }

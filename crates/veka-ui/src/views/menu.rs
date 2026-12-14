@@ -29,11 +29,11 @@ use crate::views::{
 };
 
 /// Les actions des lignes d'un menu : `None` pour un filet ou un texte.
-type Actions = Rc<Vec<Option<Action>>>;
+pub(crate) type Actions = Rc<Vec<Option<Action>>>;
 
 /// The items of a menu with its sections opened: a [`Section`](crate::views::Section) gives a separator
 /// (but at the top), its title as a line that is not chosen, then its rows.
-fn flatten(items: Vec<Element>) -> Vec<Element> {
+pub(crate) fn flatten(items: Vec<Element>) -> Vec<Element> {
     let mut out = Vec::with_capacity(items.len());
     for item in items {
         if let Some(sec) = item.primitive::<crate::views::SectionRows>() {
@@ -135,7 +135,7 @@ fn shortcut_text(k: &crate::views::KeyboardShortcut) -> String {
 /// - une `Section`, un filet, son titre et ses lignes ;
 /// - un `Divider`, un filet ; `.disabled(true)`, une ligne pâle qu'on ne choisit pas ;
 /// - le reste, une ligne de texte qu'on ne choisit pas.
-fn menu_rows(items: Vec<Element>) -> (Element, Actions) {
+pub(crate) fn menu_rows(items: Vec<Element>) -> (Element, Actions) {
     let items = flatten(items);
     let mut rows = Vec::with_capacity(items.len());
     let mut inert = Vec::with_capacity(items.len());
@@ -144,12 +144,22 @@ fn menu_rows(items: Vec<Element>) -> (Element, Actions) {
         // The wrappers that a menu reads: a shortcut, a disabled line.
         let mut item = item;
         let mut shortcut = None;
+        // A shortcut that the line only shows (a command of the system, run by the system or the host).
+        let mut hint_only = false;
         let mut disabled = false;
         // A `.help` on the item: the row keeps it (a tooltip on a submenu row too).
         let mut help = None;
         loop {
             if let Some(k) = item.primitive::<crate::views::KeyboardShortcut>() {
                 shortcut = Some(k.clone());
+            } else if let Some(h) = item.primitive::<crate::views::MenuShortcutHint>() {
+                shortcut = Some(crate::views::KeyboardShortcut {
+                    key: h.key,
+                    modifiers: h.modifiers,
+                });
+                hint_only = true;
+            } else if item.primitive::<crate::views::StandardCommandMark>().is_some() {
+                // Read by the menu bar of the system.
             } else if let Some(d) = item.primitive::<crate::views::DisabledPrim>() {
                 disabled |= d.disabled;
             } else if let Some(h) = item.primitive::<crate::views::HelpPrim>() {
@@ -178,7 +188,7 @@ fn menu_rows(items: Vec<Element>) -> (Element, Actions) {
                 vec![line(label, shortcut.as_ref().map(shortcut_text), check)],
             );
             let row = match shortcut {
-                Some(k) if !disabled => row.wrap(k.clone()),
+                Some(k) if !disabled && !hint_only => row.wrap(k.clone()),
                 _ => row,
             };
             if disabled {
@@ -470,8 +480,8 @@ fn run(actions: &Actions, i: usize) -> Option<Action> {
 /// What `Menu` is made of, kept so that a menu inside a menu becomes a submenu.
 #[derive(Clone)]
 pub struct MenuButtonPrim {
-    title: String,
-    items: Vec<Element>,
+    pub(crate) title: String,
+    pub(crate) items: Vec<Element>,
 }
 
 impl std::fmt::Debug for MenuButtonPrim {
