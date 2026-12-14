@@ -1197,11 +1197,14 @@ fn native_action(command: veka_platform::menu::StandardCommand) -> Option<Sel> {
     })
 }
 
+/// Makes a line of a menu: its title, its action and its key equivalent.
+type NewItem = dyn Fn(&str, Option<Sel>, &str) -> Retained<NSMenuItem>;
+
 /// The menu bar of the app, from its menus: replaces the one of `install_menu`.
 fn set_menu_bar(mtm: MainThreadMarker, bar: &veka_platform::menu::MenuBar) {
     use veka_platform::menu::{MenuItem, MenuRole, StandardCommand};
     let app = NSApplication::sharedApplication(mtm);
-    let new_item = |title: &str, action: Option<Sel>, key: &str| {
+    let new_item = move |title: &str, action: Option<Sel>, key: &str| {
         // SAFETY : initialiseur désigné ; l'action va à la chaîne de répondeurs (le délégué de l'app
         // répond à `vekaMenuItem:`).
         unsafe {
@@ -1218,7 +1221,7 @@ fn set_menu_bar(mtm: MainThreadMarker, bar: &veka_platform::menu::MenuBar) {
         app: &NSApplication,
         menu: &NSMenu,
         items: &[MenuItem],
-        new_item: &dyn Fn(&str, Option<Sel>, &str) -> Retained<NSMenuItem>,
+        new_item: &NewItem,
     ) {
         // The lines say themselves whether they can be chosen.
         menu.setAutoenablesItems(false);
