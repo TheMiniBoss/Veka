@@ -87,6 +87,9 @@ impl Theme {
 /// Les jetons de Veka : (nom, clair, alpha clair, sombre, alpha sombre). Palette système d'Apple, comme
 /// Alpha 13.
 const DEFAULTS: &[(&str, u32, f32, u32, f32)] = &[
+    ("Success", 0x248A3D, 1.0, 0x30D158, 1.0),
+    ("Warning", 0xAD5700, 1.0, 0xFF9F0A, 1.0),
+    ("Danger", 0xD70015, 1.0, 0xFF453A, 1.0),
     ("Accent", 0x007AFF, 1.0, 0x0A84FF, 1.0),
     ("Black", 0x000000, 1.0, 0x000000, 1.0),
     ("Blue", 0x007AFF, 1.0, 0x0A84FF, 1.0),
@@ -488,7 +491,7 @@ mod tests {
         assert_eq!(light.color(&Token::Foreground.into()), Color::Black);
         assert_eq!(dark.color(&Token::Foreground.into()), Color::White);
         assert_eq!(light.color(&Token::Tint.into()), Color::hex(0x007AFF));
-        assert_eq!(default_tokens().count(), 26);
+        assert_eq!(default_tokens().count(), 29);
     }
 
     #[test]

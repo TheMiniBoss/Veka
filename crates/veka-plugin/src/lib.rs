@@ -635,6 +635,19 @@ impl Element {
         .expect("veka_element(Button)")
     }
 
+    /// Apply a named design token through the host schema, e.g. design_token("padding", "all", "medium").
+    pub fn design_token(self, modifier: &str, param: &str, token: &str) -> Result<Element, String> {
+        let name = |s: &str| CString::new(s).map_err(|_| "Unexpected NUL in design token".to_owned());
+        let (modifier, param, token) = (name(modifier)?, name(param)?, name(token)?);
+        // SAFETY: all strings and the parameter live through the synchronous host call.
+        self.map(|el| unsafe {
+            let p = veka::VekaParam {
+                name: param.as_ptr(),
+                value: (veka().enum_)(token.as_ptr()),
+            };
+            (veka().modifier)(el, modifier.as_ptr(), &p, 1)
+        })
+    }
     /// Applies a modifier of `veka.h` that consumes the element and gives a new one:
     /// `el.map(|p| unsafe { (veka().padding)(p, 8.0) })`.
     pub fn map(
