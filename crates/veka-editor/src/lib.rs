@@ -9,6 +9,8 @@
 //! rechargement à chaud.
 
 mod assistance;
+#[cfg(any(windows, target_os = "macos"))]
+mod input;
 pub mod library;
 pub mod player;
 pub mod symbol_editor;
@@ -68,6 +70,9 @@ pub fn run(files: Vec<PathBuf>) -> Result<(), veka::app::AppError> {
         .min_size(Size::new(MIN_SIZE.0, MIN_SIZE.1));
     let program = app.window_vk_source(window, EDITOR_VK, EDITOR_VIEW);
     program.set_model(veka::lang::Val::from(std::env::consts::OS));
+    #[cfg(any(windows, target_os = "macos"))]
+    return input::run(app, &program);
+    #[cfg(not(any(windows, target_os = "macos")))]
     app.run()
 }
 
