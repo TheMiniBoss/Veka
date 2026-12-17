@@ -5,6 +5,7 @@ func validName(value: String) -> Bool {
 }
 
 view App {
+    @Event completionActive(Bool)
     // The open project (empty: none).
     @State var root = ""
     @State var name = ""
@@ -30,6 +31,9 @@ view App {
     @State var appearance = 0
     @State var livePreview = true
     @State var wrapLines = false
+    @State var viewportWidth = 0.0
+    @State var viewportHeight = 0.0
+    @State var scrollY = 0.0
     @State var line = 1
     @State var column = 1
     @State var selection = []
@@ -63,9 +67,11 @@ view App {
     let nativeEditor = model == "windows" || model == "macos" || model == "linux"
     let modal = showNewProject || showInstall || showPermissions || showExport || showDelete || showClose || showUninstall
     let isSource = file != "" && fileExtension(file) == "vk"
-    let design = isSource ? designCheck(file, code, autocomplete ? selection : []) : { issues: [], ranges: [], error: "" }
+    let design = isSource ? designCheck(file, code, autocomplete ? selection : [], wrapLines ? viewportWidth : 0, scrollY, viewportHeight) : { issues: [], ranges: [], error: "" }
     let contentWidth = nativeEditor && isSource && !wrapLines ? design.width : 0
+    let contentHeight = nativeEditor && isSource ? design.height : 0
     let suggestions = nativeEditor && isSource && autocomplete ? design.suggestions : []
+    let canComplete = editorFocused && !modal && suggestions.count > 0
     let modified = file != "" && code != saved
     // The last project the system asks to open (double-click on a `.veka`, drop on the icon…).
     let launched = launchFiles()
@@ -354,19 +360,45 @@ view App {
                             }
                         }
                     }
-                    GeometryReader { area in
-                        ScrollView(axes: .horizontal) {
-                            TextEditor(text: $code)
-                                .codeHighlighting(.vk, warnings: design.ranges)
-                                .readOnly(file == "")
-                                .textSelection($selection)
-                                .focused($editorFocused)
-                                .monospaced()
-                                .onCursorChange { c in
-                                    line = c.line
-                                    column = c.column
+                    HStack(spacing: .xs) {
+                        if nativeEditor && isSource {
+                            ZStack {
+                                ForEach(design.rows) { row in
+                                    Text("\(row.number)")
+                                        .numeric()
+                                        .font(.footnote)
+                                        .foregroundStyle(row.number == line ? .Tint : .Foreground.secondary)
+                                        .frame(width: design.gutter, height: design.rowHeight, alignment: .trailing)
+                                        .offset(y: row.y)
                                 }
-                                .frame(width: contentWidth > area.size.width ? contentWidth : area.size.width, height: area.size.height)
+                            }
+                            .frame(width: design.gutter, maxHeight: .infinity, alignment: .topTrailing)
+                            .cornerRadius(.small)
+                        }
+                        GeometryReader { area in
+                            ScrollView(axes: [.horizontal, .vertical]) {
+                                // The outer viewport handles both axes so the gutter can follow it.
+                                TextEditor(text: $code)
+                                    .codeHighlighting(.vk, warnings: design.ranges)
+                                    .readOnly(file == "")
+                                    .textSelection($selection)
+                                    .focused($editorFocused)
+                                    .monospaced()
+                                    .onCursorChange { c in
+                                        line = c.line
+                                        column = c.column
+                                    }
+                                    .scrollDisabled(nativeEditor && isSource)
+                                    .frame(width: contentWidth > area.size.width ? contentWidth : area.size.width, height: contentHeight > area.size.height ? contentHeight : area.size.height)
+                            }
+                            .onScrollGeometryChange { g in
+                                viewportWidth = g.width
+                                viewportHeight = g.height
+                                scrollY = g.offsetY
+                            }
+                            .scrollIndicators(.visible)
+                            .scrollBounceBehavior(.never)
+                            .frame(width: area.size.width, height: area.size.height)
                         }
                     }
                     if suggestions.count > 0 {
@@ -635,7 +667,7 @@ view App {
             if nativeEditor {
                 Toggle("Autocomplete", isOn: $autocomplete)
                 Button("Accept first suggestion") {
-                    if suggestions.count > 0 && !modal {
+                    if canComplete {
                         let item = suggestions.first
                         code = item.text
                         selection = item.selection
@@ -644,7 +676,7 @@ view App {
                     }
                 }
                 .keyboardShortcut("j")
-                .disabled(suggestions.count == 0 || modal)
+                .disabled(!canComplete)
             }
         }
         CommandGroup(after: .help) {
@@ -653,6 +685,9 @@ view App {
                 let checking = checkForUpdates()
             }
         }
+    }
+    .onChange(of: canComplete) { active in
+        emit completionActive(active)
     }
     .onChange(of: file) { path in
         selection = []
