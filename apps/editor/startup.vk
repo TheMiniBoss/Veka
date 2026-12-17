@@ -1,0 +1,39 @@
+view Startup {
+    @State var entered = false
+    @Timeline var intro = Unfold(autoplay: true)
+    if entered {
+        App()
+    } else {
+        GeometryReader { area in
+            let d = min(188.0, area.size.height * 0.29)
+            ZStack {
+                AuroraField(phase: intro.crest)
+                Prism(diameter: d)
+                    .scaleEffect(intro.lens)
+                    .opacity(intro.reveal)
+                    .offset(y: -area.size.height * 0.08)
+                VStack(spacing: .small) {
+                    Text("Veka Editor").font(.largeTitle).fontWeight(700)
+                    Text(appVersion()).font(.footnote).foregroundStyle(.Aurora.Mist)
+                }
+                .opacity(intro.reveal)
+                .offset(y: area.size.height * 0.255)
+                VStack {
+                    Spacer()
+                    HStack {
+                        Spacer()
+                        Button("Skip") { entered = true }
+                            .keyboardShortcut(.cancelAction)
+                    }
+                }
+                .padding(.xl)
+            }
+            .frame(width: area.size.width, height: area.size.height)
+            .foregroundStyle(.Aurora.Pearl)
+            .theme(Aurora)
+            .colorScheme(.dark)
+            .onTapGesture { entered = true }
+        }
+        .onTimelineEvent(intro, ready) { entered = true }
+    }
+}
