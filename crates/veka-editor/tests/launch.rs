@@ -31,6 +31,9 @@ fn surface(source: &str, view: &str, size: Size) -> (Program, Surface, Rc<Host>)
     p.set_system(host.clone());
     p.set_model(Val::from("windows"));
     let mut s = Surface::new(p.view(view));
+    let mut env = s.environment().clone();
+    env.background = Color::Clear.into();
+    s.set_environment(env);
     s.resize(size, 1.);
     for i in 0..=14 {
         s.frame_at(Instant::from_nanos(i * 100_000_000));
@@ -58,32 +61,24 @@ fn snapshot(s: &Surface, name: &str, width: u32, height: u32) {
 }
 
 #[test]
-fn escape_skips_the_intro() {
+fn splash_finishes_once_without_embedding_the_editor() {
     let source = [AURORA_VK, STARTUP_VK, EDITOR_VK].join("\n");
-    let (_p, mut s, _host) = surface(&source, "Startup", Size::new(1024., 640.));
-    for pressed in [true, false] {
-        s.handle(InputEvent::Key {
-            key: KeyEquivalent::Escape,
-            modifiers: Modifiers::NONE,
-            pressed,
-            repeat: false,
-        });
-    }
-    s.frame_at(Instant::from_nanos(1_500_000_000));
-    assert!(s.texts().iter().any(|t| t == "New project…"));
-}
-
-#[test]
-fn splash_hands_off_to_the_editor() {
-    let source = [AURORA_VK, STARTUP_VK, EDITOR_VK].join("\n");
-    let (_p, mut s, _host) = surface(&source, "Startup", Size::new(1024., 640.));
-    assert!(s.texts().iter().any(|t| t == "Skip"), "{:?}", s.texts());
-    snapshot(&s, "splash", 1024, 640);
-    for i in 15..=23 {
+    let (p, mut s, _host) = surface(&source, "Startup", Size::new(660., 420.));
+    let finished = Rc::new(Cell::new(0));
+    let count = finished.clone();
+    p.on_event(move |view, event, _| {
+        assert_eq!((view, event), ("Startup", "finished"));
+        count.set(count.get() + 1);
+    });
+    assert!(s.texts().iter().any(|t| t == "Veka Editor"));
+    assert!(s.rects_of("Button").is_empty());
+    snapshot(&s, "splash", 660, 420);
+    for i in 15..=28 {
         s.frame_at(Instant::from_nanos(i * 100_000_000));
     }
     assert_eq!(Program::take_runtime_error(), None);
-    assert!(s.texts().iter().any(|t| t == "New project…"), "{:?}", s.texts());
+    assert_eq!(finished.get(), 1);
+    assert!(!s.texts().iter().any(|t| t == "New project…"));
 }
 
 fn click(s: &mut Surface, label: &str) {
@@ -115,17 +110,20 @@ fn click(s: &mut Surface, label: &str) {
 #[test]
 fn setup_states_and_localization() {
     let source = [AURORA_VK, SETUP].join("\n");
-    let (p, mut s, host) = surface(&source, "Setup", Size::new(880., 584.));
-    snapshot(&s, "setup", 880, 584);
+    let (p, mut s, host) = surface(&source, "Setup", Size::new(896., 600.));
+    snapshot(&s, "setup", 896, 600);
     let requested = Rc::new(Cell::new(false));
     let signal = requested.clone();
     p.on_event(move |_, event, request| {
         assert_eq!(event, "install");
+        assert_eq!(request.get("launch"), None);
         assert_eq!(request.get("french"), Some(Val::Bool(true)));
         signal.set(true);
     });
     click(&mut s, "Français");
-    snapshot(&s, "setup-fr", 880, 584);
+    assert!(!s.texts().iter().any(|t| t == "Ouvrir Veka Editor"));
+    s.frame_at(Instant::from_nanos(2_100_000_000));
+    snapshot(&s, "setup-fr", 896, 600);
     click(&mut s, "Installer");
     assert!(requested.get());
     for (state, label) in [
@@ -140,4 +138,16 @@ fn setup_states_and_localization() {
         assert_eq!(Program::take_runtime_error(), None);
         assert!(s.texts().iter().any(|t| t == label), "{:?}", s.texts());
     }
+    let finished = Rc::new(Cell::new(None));
+    let choice = finished.clone();
+    p.on_event(move |_, event, value| {
+        assert_eq!(event, "finish");
+        choice.set(value.as_bool());
+    });
+    s.frame_at(Instant::from_nanos(3_100_000_000));
+    snapshot(&s, "setup-done", 896, 600);
+    assert_eq!(finished.get(), None);
+    click(&mut s, "Ouvrir Veka Editor");
+    click(&mut s, "Terminer");
+    assert_eq!(finished.get(), Some(false));
 }

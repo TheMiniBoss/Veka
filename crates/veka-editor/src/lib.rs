@@ -28,6 +28,34 @@ pub const EDITOR_VK: &str = include_str!("../../../apps/editor/editor.vk");
 pub const AURORA_VK: &str = include_str!("../../../apps/editor/aurora.vk");
 pub const STARTUP_VK: &str = include_str!("../../../apps/editor/startup.vk");
 
+/// Let Veka paint the whole window, including its translucent edges.
+pub fn floating_window(title: &str, width: f32, height: f32) -> veka::app::Window {
+    use veka::app::{Chrome, Size, Window};
+    let window = Window::new(title)
+        .size(Size::new(width, height))
+        .resizable(false)
+        .resize_margin(0.)
+        .chrome(Chrome::transparent());
+    #[cfg(windows)]
+    {
+        use windows::Win32::UI::{
+            HiDpi::GetDpiForSystem,
+            WindowsAndMessaging::{GetSystemMetrics, SM_CXSCREEN, SM_CYSCREEN},
+        };
+        // SAFETY: these queries have no pointer arguments. Both use the caller's DPI context.
+        let (w, h) = unsafe {
+            let scale = GetDpiForSystem().max(96) as f32 / 96.;
+            (
+                GetSystemMetrics(SM_CXSCREEN) as f32 / scale,
+                GetSystemMetrics(SM_CYSCREEN) as f32 / scale,
+            )
+        };
+        window.position(veka::prelude::Point::new((w - width) * 0.5, (h - height) * 0.5))
+    }
+    #[cfg(not(windows))]
+    window
+}
+
 /// Keep the artwork in the executable, independent of the working directory.
 pub fn launch_art(name: &str, args: &[veka::lang::Val]) -> Option<Result<veka::lang::Val, String>> {
     use veka::lang::Val;
@@ -74,7 +102,6 @@ pub fn run(files: Vec<PathBuf>) -> Result<(), veka::app::AppError> {
     // The plugins of the project it opens, before the window (its previews call them).
     let library = library::Library::new();
     library.load_launch_project(&files);
-    let welcome = files.is_empty();
     let app = App::new().hot_reload(false).launch_files(files);
     let refresher = app.refresher();
     let updater = update::Updater::new(move || refresher.refresh());
@@ -87,12 +114,10 @@ pub fn run(files: Vec<PathBuf>) -> Result<(), veka::app::AppError> {
     let window = Window::new(TITLE)
         .size(Size::new(SIZE.0, SIZE.1))
         .min_size(Size::new(MIN_SIZE.0, MIN_SIZE.1));
-    let program = if welcome {
-        let source = [AURORA_VK, STARTUP_VK, EDITOR_VK].join("\n");
-        app.window_vk_source(window, &source, "Startup")
-    } else {
-        app.window_vk_source(window, EDITOR_VK, EDITOR_VIEW)
-    };
+    let source = [AURORA_VK, STARTUP_VK, EDITOR_VK].join("\n");
+    let program = app.window_vk_source(floating_window(TITLE, 660., 420.), &source, "Startup");
+    let editor = program.clone();
+    let app = app.window_group("Editor", window, move || editor.view(EDITOR_VIEW));
     program.set_model(veka::lang::Val::from(std::env::consts::OS));
     #[cfg(any(windows, target_os = "macos"))]
     return input::run(app, &program);

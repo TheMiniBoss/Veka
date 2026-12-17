@@ -1774,7 +1774,9 @@ dependencies = [
 name = "veka-editor"
 version = "0.48.0"
 dependencies = [
+ "objc2-app-kit",
  "png",
+ "raw-window-handle",
  "serde_json",
  "sha2",
  "tempfile",
@@ -1787,6 +1789,7 @@ dependencies = [
  "veka-render-wgpu",
  "veka-system",
  "veka-tooling",
+ "windows",
  "winresource",
 ]
 

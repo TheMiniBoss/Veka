@@ -3,8 +3,8 @@
 Le plus récent en premier.
 
 ## Unreleased: Veka Editor
-- Added a skippable animated launch screen when opening the editor without files. Opening a project goes straight to the editor.
-- Added a bilingual Windows setup interface with an animated Veka scene, per-user installation options, an advanced wizard and a `--preview` simulation. Existing unattended installer arguments still go to Inno Setup.
+- The editor now opens a separate centered, transparent, always-on-top splash with continuous motion. Click or press Escape to skip it, including when opening a project.
+- Added a frameless bilingual Windows setup with animated transitions, a draggable logo area, per-user and machine-wide options and a `--preview` simulation. The final screen offers to open the editor only after Finish. Existing unattended installer arguments still go to Inno Setup.
 - Added a fixed line-number gutter, highlighted the current line and kept both scrollbars at the edges of the code pane. Tab accepts the first active suggestion and otherwise indents as usual.
 - Moved project commands, preview controls, Symbols and updates into application menus. Preview follows the system or explicitly uses light or dark mode. Turn off Live preview to stop rendering while editing.
 - Added contextual .vk completions with documentation and a keyboard shortcut to accept the first result. Long source lines scroll horizontally by default. View > Wrap lines restores wrapping. The status bar shows the line and column.
