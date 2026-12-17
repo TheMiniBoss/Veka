@@ -27,7 +27,16 @@ view App {
     @State var exportError = ""
     @State var newItemName = ""
     @State var message = "Ready"
-    @State var darkPreview = false
+    @State var appearance = 0
+    @State var livePreview = true
+    @State var wrapLines = false
+    @State var line = 1
+    @State var column = 1
+    @State var selection = []
+    @State var editorFocused = false
+    @State var autocomplete = true
+    @State var chosenPath = ""
+    @State var lastLaunch = ""
     @State var panel = "preview"
     @State var manifest = ""
     // Sheets: new project, delete confirmation, close confirmation.
@@ -51,7 +60,12 @@ view App {
     let search = query.trimmed().lowercased()
     let matches = search == "" ? [] : sources.filter { path in fileName(path).lowercased().contains(search) }
     let itemValid = validName(newItemName) && newItemName != ".vk"
-    let design = file != "" && fileExtension(file) == "vk" ? designCheck(file, code) : { issues: [], ranges: [], error: "" }
+    let nativeEditor = model == "windows" || model == "macos" || model == "linux"
+    let modal = showNewProject || showInstall || showPermissions || showExport || showDelete || showClose || showUninstall
+    let isSource = file != "" && fileExtension(file) == "vk"
+    let design = isSource ? designCheck(file, code, autocomplete ? selection : []) : { issues: [], ranges: [], error: "" }
+    let contentWidth = nativeEditor && isSource && !wrapLines ? design.width : 0
+    let suggestions = nativeEditor && isSource && autocomplete ? design.suggestions : []
     let modified = file != "" && code != saved
     // The last project the system asks to open (double-click on a `.veka`, drop on the icon…).
     let launched = launchFiles()
@@ -62,6 +76,9 @@ view App {
     let exportBlocked = exportInfo.errors.count > 0 || exportInfo.plugins.contains { p in p.problem != "" && !excluded.contains(p.id) }
 
     VStack(spacing: .xxs) {
+        if model != "macos" {
+            MenuBar().frame(maxWidth: .infinity, alignment: .leading)
+        }
         if root == "" {
             Spacer()
             VStack(spacing: .small) {
@@ -81,39 +98,39 @@ view App {
             } else {
                 Spacer()
             }
-            Button("New project…") {
-                showNewProject = true
-            }
-            .buttonStyle(root == "" ? .prominent : .automatic)
-            .keyboardShortcut("n", modifiers: .command)
-            .overflowPriority(.never)
-            Button("Open…") {
-                let chosen = openFileDialog(["veka"], "Open a Veka project")
-                if chosen != "" {
-                    if modified {
-                        let ok = writeFile(file, code)
-                    }
-                    let p = openProject(chosen)
-                    query = ""
-                    newItemName = ""
-                    panel = "preview"
-                    root = p.root
-                    name = p.name
-                    startView = p.startView
-                    entry = p.entry
-                    manifest = p.manifest
-                    sources = p.sources
-                    tree = fileTree(joinPath(p.root, "Sources"))
-                    resources = fileTree(joinPath(p.root, "Ressources"))
-                    problems = p.problems
-                    file = p.entry
-                    code = fileExists(p.entry) ? readFile(p.entry) : ""
-                    saved = code
-                    message = "Opened project: \(p.name)"
+            if root == "" || !nativeEditor {
+                Button("New project…") {
+                    showNewProject = true
                 }
+                .buttonStyle(root == "" ? .prominent : .automatic)
+                .overflowPriority(.never)
+                Button("Open…") {
+                    let chosen = openFileDialog(["veka"], "Open a Veka project")
+                    if chosen != "" {
+                        if modified {
+                            let ok = writeFile(file, code)
+                        }
+                        let p = openProject(chosen)
+                        query = ""
+                        newItemName = ""
+                        panel = "preview"
+                        root = p.root
+                        name = p.name
+                        startView = p.startView
+                        entry = p.entry
+                        manifest = p.manifest
+                        sources = p.sources
+                        tree = fileTree(joinPath(p.root, "Sources"))
+                        resources = fileTree(joinPath(p.root, "Ressources"))
+                        problems = p.problems
+                        file = p.entry
+                        code = fileExists(p.entry) ? readFile(p.entry) : ""
+                        saved = code
+                        message = "Opened project: \(p.name)"
+                    }
+                }
+                .overflowPriority(.never)
             }
-            .keyboardShortcut("o", modifiers: .command)
-            .overflowPriority(.never)
             if root != "" {
                 Button("Save") {
                     if file != "" {
@@ -124,7 +141,6 @@ view App {
                 }
                 .buttonStyle(.prominent)
                 .disabled(file == "")
-                .keyboardShortcut("s", modifiers: .command)
                 .overflowPriority(.never)
             }
             Spacer()
@@ -338,9 +354,37 @@ view App {
                             }
                         }
                     }
-                    TextEditor(text: $code)
-                        .codeHighlighting(.vk, warnings: design.ranges)
-                        .readOnly(file == "")
+                    GeometryReader { area in
+                        ScrollView(axes: .horizontal) {
+                            TextEditor(text: $code)
+                                .codeHighlighting(.vk, warnings: design.ranges)
+                                .readOnly(file == "")
+                                .textSelection($selection)
+                                .focused($editorFocused)
+                                .monospaced()
+                                .onCursorChange { c in
+                                    line = c.line
+                                    column = c.column
+                                }
+                                .frame(width: contentWidth > area.size.width ? contentWidth : area.size.width, height: area.size.height)
+                        }
+                    }
+                    if suggestions.count > 0 {
+                        OverflowStack(spacing: .xs) {
+                            ForEach(suggestions) { item in
+                                Button(item.label) {
+                                    code = item.text
+                                    selection = item.selection
+                                    column = item.column
+                                    editorFocused = true
+                                }
+                                .help(item.doc)
+                            }
+                        }
+                        if suggestions.first.detail != "" {
+                            Text(suggestions.first.detail).font(.footnote).lineLimit(2)
+                        }
+                    }
                     if design.error != "" {
                         Text(design.error).font(.footnote).foregroundStyle(.danger)
                     }
@@ -370,13 +414,22 @@ view App {
                 TabView(selection: $panel) {
                     VStack(alignment: .leading, spacing: .xs) {
                         if file != "" && fileExtension(file) == "vk" {
-                            Toggle("Dark preview", isOn: $darkPreview)
+                            Picker("Appearance", selection: $appearance) {
+                                Text("System").tag(0)
+                                Text("Light").tag(1)
+                                Text("Dark").tag(2)
+                            }
                             Divider()
-                            // The background follows the preview's color scheme (otherwise light text on white in dark mode).
-                            VkPreview(source: code, view: file == entry ? startView : "", folder: parentPath(file))
-                                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                                .background(.Background)
-                                .colorScheme(darkPreview ? .dark : .system)
+                            if panel == "preview" && livePreview {
+                                VkPreview(source: code, view: file == entry ? startView : "", folder: parentPath(file))
+                                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                    .background(.Background)
+                                    .colorScheme(appearance == 1 ? .light : appearance == 2 ? .dark : .system)
+                            } else if !livePreview {
+                                Text("Preview paused").font(.headline)
+                                Button("Resume preview") { livePreview = true }
+                                Spacer()
+                            }
                         } else {
                             Text("Select a .vk file to preview it.").font(.footnote)
                             Spacer()
@@ -531,33 +584,81 @@ view App {
             Text(message).font(.footnote).overflowPriority(-1)
             Spacer()
             if file != "" {
+                Text("Ln \(line), Col \(column)").font(.footnote).numeric()
                 Text(modified ? "Unsaved changes" : "Saved")
                     .font(.footnote)
                     .foregroundStyle(modified ? .Warning : .Foreground.secondary)
                     .overflowPriority(.never)
             }
-            // The library of symbols, in its own window.
+            Text(update.state == "checking" ? "\(appVersion()) · checking…" : update.state == "upToDate" ? "\(appVersion()) · up to date" : appVersion())
+                .font(.footnote)
+                .foregroundStyle(.Foreground.secondary)
+        }
+        .padding(.small)
+        .background(.WindowBackground)
+    }
+    .disabled(modal)
+    .commands {
+        CommandGroup(after: .newItem) {
+            Button("New project…") { showNewProject = true }
+                .keyboardShortcut("n")
+                .disabled(modal)
+            Button("Open…") { chosenPath = openFileDialog(["veka"], "Open a Veka project") }
+                .keyboardShortcut("o")
+                .disabled(modal)
+        }
+        CommandGroup(after: .saveItem) {
+            Button("Save") {
+                if file != "" && !modal {
+                    let ok = writeFile(file, code)
+                    saved = code
+                    message = "Saved: \(fileName(file))"
+                }
+            }
+            .keyboardShortcut("s")
+            .disabled(file == "" || modal)
+        }
+        CommandGroup(after: .toolbar) {
+            Toggle("Live preview", isOn: $livePreview)
+            Toggle("Design Check", isOn: $showChecks)
+            if nativeEditor {
+                Toggle("Wrap lines", isOn: $wrapLines)
+            }
+        }
+        CommandMenu("Tools") {
             Button("Symbols") {
                 let error = openSymbols()
                 if error != "" {
                     message = error
                 }
             }
-            Divider()
-                .frame(height: 20)
-            Text(update.state == "checking" ? "\(appVersion()) · checking…" : update.state == "upToDate" ? "\(appVersion()) · up to date" : appVersion())
-                .font(.footnote)
-                .foregroundStyle(.Foreground.secondary)
+            if nativeEditor {
+                Toggle("Autocomplete", isOn: $autocomplete)
+                Button("Accept first suggestion") {
+                    if suggestions.count > 0 && !modal {
+                        let item = suggestions.first
+                        code = item.text
+                        selection = item.selection
+                        column = item.column
+                        editorFocused = true
+                    }
+                }
+                .keyboardShortcut("j")
+                .disabled(suggestions.count == 0 || modal)
+            }
+        }
+        CommandGroup(after: .help) {
             Button("Check for updates") {
                 deferredVersion = ""
                 let checking = checkForUpdates()
             }
-            .overflowPriority(-2)
         }
-        .padding(.small)
-        .background(.WindowBackground)
     }
-    .disabled(showNewProject || showInstall || showPermissions || showExport || showDelete || showClose || showUninstall)
+    .onChange(of: file) { path in
+        selection = []
+        line = 1
+        column = 1
+    }
     .alert("Uninstall \(pending.name)?", isPresented: $showUninstall, message: "This removes the installed files and may deactivate dependent packages.") {
         Button("Cancel", role: .cancel) {}
         Button("Uninstall", role: .destructive) {
@@ -850,6 +951,7 @@ view App {
     }
     // A project received at launch, or while the editor is running (macOS).
     .onAppear {
+        lastLaunch = requested
         if requested != "" && (fileExtension(requested) == "veka" || isDirectory(requested)) {
             let p = openProject(requested)
             query = ""
@@ -870,12 +972,15 @@ view App {
             message = "Opened project: \(p.name)"
         }
     }
-    .onChange(of: requested) { d in
-        if requested != "" && (fileExtension(requested) == "veka" || isDirectory(requested)) {
+    .onChange(of: [requested, chosenPath]) { paths in
+        let next = chosenPath != "" ? chosenPath : requested != lastLaunch ? requested : ""
+        lastLaunch = requested
+        if next != "" && (fileExtension(next) == "veka" || isDirectory(next)) {
             if modified {
                 let ok = writeFile(file, code)
             }
-            let p = openProject(requested)
+            let p = openProject(next)
+            chosenPath = ""
             query = ""
             newItemName = ""
             panel = "preview"
