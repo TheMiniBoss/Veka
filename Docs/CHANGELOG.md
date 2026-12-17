@@ -3,6 +3,7 @@
 Le plus récent en premier.
 
 ## Unreleased: Veka Editor
+- Windows now prepares the editor and interactive installer behind a fresh splash on each launch. The fade waits for the destination window to render. Aligned the glass logo with its orbits, matched the panel corners and separated the installer drag areas from the controls.
 - The editor now opens a separate centered, transparent, always-on-top splash with continuous motion. Click or press Escape to skip it, including when opening a project.
 - Added a frameless bilingual Windows setup with animated transitions, a draggable logo area, per-user and machine-wide options and a `--preview` simulation. The final screen offers to open the editor only after Finish. Existing unattended installer arguments still go to Inno Setup.
 - Added a fixed line-number gutter, highlighted the current line and kept both scrollbars at the edges of the code pane. Tab accepts the first active suggestion and otherwise indents as usual.

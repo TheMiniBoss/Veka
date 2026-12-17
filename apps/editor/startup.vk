@@ -1,23 +1,30 @@
+timeline Dissolve(length: 0.4) {
+    track opacity { 0: 1 .easeInOut ; 0.36: 0 }
+    event 0.38 closed
+}
+
 view Startup {
     @Event finished(Bool)
+    @Event skip(Bool)
+    @Timeline var exit = Dissolve(autoplay: false)
     @Timeline var intro = Unfold(autoplay: true)
     ZStack {
-        AuroraField(phase: intro.crest)
-        Prism(diameter: 124.0)
-            .scaleEffect(intro.lens)
-            .offset(y: -32)
+        AuroraField(phase: intro.crest, lens: intro.lens)
         VStack(spacing: .xs) {
-            Text("Veka Editor").font(.largeTitle).fontWeight(700)
+            Text(model.title).font(.largeTitle).fontWeight(700)
             Text(appVersion()).font(.footnote).foregroundStyle(.Aurora.Mist)
         }
         .offset(y: 119 + 12 * (1 - intro.reveal))
     }
     .padding(.small)
-    .opacity(intro.reveal * intro.veil)
+    .opacity(intro.reveal * exit.opacity)
     .scaleEffect(0.96 + 0.04 * intro.reveal)
     .foregroundStyle(.Aurora.Pearl)
     .theme(Aurora)
     .colorScheme(.dark)
-    .onTapGesture { emit finished(true) }
-    .onTimelineEvent(intro, ready) { emit finished(true) }
+    .onTapGesture { emit skip(true) }
+    .onChange(of: model.ready) { ready in
+        if ready { exit.play() }
+    }
+    .onTimelineEvent(exit, closed) { emit finished(true) }
 }

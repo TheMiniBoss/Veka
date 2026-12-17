@@ -145,6 +145,7 @@ mod setup {
         if !cli.is_empty() && !preview {
             return Ok(engine(&cli, false)?.0);
         }
+        let startup = veka_editor::Launch::start("Veka Setup");
         let host = Rc::new(Host::default());
         let mut app = App::new().hot_reload(false).host_system(host.clone());
         let wake = app.refresher();
@@ -208,7 +209,7 @@ mod setup {
                 wake.refresh();
             });
         });
-        app.run()?;
+        startup.run(app, None)?;
         if launch.get()
             && !preview
             && let Phase::Done(editor) = &*result.lock().unwrap()
