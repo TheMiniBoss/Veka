@@ -32,10 +32,48 @@ use veka_platform::WindowId;
 #[derive(Default)]
 struct Gate {
     rendered: AtomicBool,
+    target: std::sync::OnceLock<veka_platform::Rect>,
+    present: AtomicBool,
+    visible: AtomicBool,
     #[cfg(windows)]
-    closed: AtomicBool,
+    expired: AtomicBool,
+    #[cfg(windows)]
+    ended: AtomicBool,
+    #[cfg(windows)]
+    splash_wake: std::sync::OnceLock<veka_platform::Waker>,
     #[cfg(windows)]
     wake: std::sync::OnceLock<veka_platform::Waker>,
+}
+
+impl Gate {
+    fn present(&self) {
+        self.present.store(true, Ordering::Release);
+        #[cfg(windows)]
+        if let Some(wake) = self.wake.get() {
+            wake();
+        }
+        #[cfg(target_os = "macos")]
+        self.visible.store(true, Ordering::Release);
+    }
+
+    #[cfg(windows)]
+    fn guard_transition(self: &Arc<Self>) {
+        // A transparent surface may stop receiving paint messages, e.g.
+        // when occluded. Never make access to setup depend on its last frame.
+        let gate = Arc::downgrade(self);
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_secs(5));
+            if let Some(gate) = gate.upgrade()
+                && !gate.ended.load(Ordering::Acquire)
+            {
+                gate.expired.store(true, Ordering::Release);
+                gate.present();
+                if let Some(wake) = gate.splash_wake.get() {
+                    wake();
+                }
+            }
+        });
+    }
 }
 
 /// Also release the main window if splash creation or rendering fails.
@@ -44,10 +82,8 @@ struct Release(Arc<Gate>);
 #[cfg(windows)]
 impl Drop for Release {
     fn drop(&mut self) {
-        self.0.closed.store(true, Ordering::Release);
-        if let Some(wake) = self.0.wake.get() {
-            wake();
-        }
+        self.0.ended.store(true, Ordering::Release);
+        self.0.present();
     }
 }
 
@@ -114,7 +150,7 @@ impl Launch {
         let splash = {
             // Start the main loop after the splash registered its host, so the
             // editor owns the plugin refresher. A failed splash drops the sender.
-            let _ = self.started.recv();
+            let _ = self.started.recv_timeout(Duration::from_secs(5));
             None
         };
         #[cfg(target_os = "macos")]
@@ -136,7 +172,10 @@ impl Launch {
 
 struct Splash {
     program: Program,
-    title: &'static str,
+    inset: f64,
+    window: Option<WindowId>,
+    expanding: bool,
+    present: Rc<Cell<bool>>,
     first_frame: Option<Instant>,
     skip: Rc<Cell<bool>>,
     finished: Rc<Cell<bool>>,
@@ -149,16 +188,23 @@ impl Splash {
         let program = app.window_vk_source(crate::floating_window(title, 660., 420.), &source, "Startup");
         let skip = Rc::new(Cell::new(false));
         let finished = Rc::new(Cell::new(false));
+        let present = Rc::new(Cell::new(false));
+        let open = present.clone();
         let (shorten, close) = (skip.clone(), finished.clone());
         program.on_event(move |_, event, _| match event {
             "skip" => shorten.set(true),
+            "present" => open.set(true),
             "finished" => close.set(true),
             _ => (),
         });
-        program.set_model(Self::model(title, false));
+        let inset = if title == crate::TITLE { 0. } else { 8. };
+        program.set_model(Self::model(inset, false, false));
         Self {
             program,
-            title,
+            inset,
+            window: None,
+            expanding: false,
+            present,
             first_frame: None,
             skip,
             finished,
@@ -166,11 +212,17 @@ impl Splash {
         }
     }
 
-    fn model(title: &str, ready: bool) -> Val {
-        Val::record([("title", Val::from(title)), ("ready", Val::Bool(ready))])
+    fn model(inset: f64, ready: bool, visible: bool) -> Val {
+        Val::record([
+            ("inset", Val::Float(inset)),
+            ("setup", Val::Bool(inset > 0.)),
+            ("ready", Val::Bool(ready)),
+            ("visible", Val::Bool(visible)),
+        ])
     }
 
-    fn before_frame(&mut self, window: &dyn veka_platform::PlatformWindow, ready: bool) {
+    fn before_frame(&mut self, window: &dyn veka_platform::PlatformWindow, gate: &Gate) {
+        self.window = Some(window.id());
         #[cfg(windows)]
         float_splash(window);
         let Some(start) = self.first_frame else {
@@ -178,9 +230,19 @@ impl Splash {
             float_splash(window);
             return;
         };
-        if !self.fading && ready && (self.skip.get() || start.elapsed() >= Duration::from_millis(1450)) {
+        if !self.expanding
+            && gate.rendered.load(Ordering::Acquire)
+            && (self.skip.get() || start.elapsed() >= Duration::from_millis(1150))
+        {
+            self.expanding = true;
+            if let Some(target) = gate.target.get() {
+                window.set_frame(*target);
+            }
+            self.program.set_model(Self::model(self.inset, true, false));
+        }
+        if self.expanding && !self.fading && gate.visible.load(Ordering::Acquire) {
             self.fading = true;
-            self.program.set_model(Self::model(self.title, true));
+            self.program.set_model(Self::model(self.inset, true, true));
         }
     }
 }
@@ -200,7 +262,7 @@ impl Platform for LaunchPlatform {
             launch: self,
             main: None,
             #[cfg(windows)]
-            hidden: None,
+            staged: None,
         }))
     }
 }
@@ -210,7 +272,7 @@ struct LaunchEvents {
     launch: LaunchPlatform,
     main: Option<WindowId>,
     #[cfg(windows)]
-    hidden: Option<WindowId>,
+    staged: Option<(WindowId, veka_platform::Rect)>,
 }
 
 fn float_splash(window: &dyn veka_platform::PlatformWindow) {
@@ -247,26 +309,45 @@ fn float_splash(window: &dyn veka_platform::PlatformWindow) {
     }
 }
 
-// Hide only the first native window while Veka builds its renderer. The
+// Stage the destination offscreen while Veka builds its renderer. The
 // underlying Windows context still owns all handles and processes its events.
 #[cfg(windows)]
 struct Preparing<'a> {
     ctx: &'a mut dyn PlatformContext,
     window: Option<WindowId>,
     splash: bool,
+    destination: Option<veka_platform::Rect>,
 }
 
 #[cfg(windows)]
-fn show(window: &dyn veka_platform::PlatformWindow, visible: bool) {
-    use windows::Win32::{Foundation::HWND, UI::WindowsAndMessaging::*};
+fn outer_frame(
+    window: &dyn veka_platform::PlatformWindow,
+    content: veka_platform::Rect,
+) -> veka_platform::Rect {
+    use windows::Win32::{
+        Foundation::{HWND, POINT, RECT},
+        Graphics::Gdi::ClientToScreen,
+        UI::WindowsAndMessaging::GetWindowRect,
+    };
     if let Ok(handle) = window.window_handle()
         && let raw_window_handle::RawWindowHandle::Win32(win) = handle.as_raw()
     {
-        // SAFETY: this is the current thread's own live Veka window.
-        unsafe {
-            let _ = ShowWindow(HWND(win.hwnd.get() as _), if visible { SW_SHOW } else { SW_HIDE });
+        let hwnd = HWND(win.hwnd.get() as _);
+        let mut bounds = RECT::default();
+        let mut origin = POINT::default();
+        // SAFETY: the live HWND and both output buffers belong to this UI thread.
+        if unsafe { GetWindowRect(hwnd, &mut bounds).is_ok() && ClientToScreen(hwnd, &mut origin).as_bool() }
+        {
+            let scale = window.scale();
+            return veka_platform::Rect::new(
+                content.x() + (bounds.left - origin.x) as f32 / scale,
+                content.y() + (bounds.top - origin.y) as f32 / scale,
+                (bounds.right - bounds.left) as f32 / scale,
+                (bounds.bottom - bounds.top) as f32 / scale,
+            );
         }
     }
+    content
 }
 
 #[cfg(windows)]
@@ -302,9 +383,7 @@ impl PlatformContext for Preparing<'_> {
         });
         let staging = veka_platform::Point::new(left.min(0.) - size.width - 80., 0.);
         let id = self.ctx.create_window(desc.position(staging))?;
-        let window = self.ctx.window(id);
-        show(window, false);
-        window.set_frame(veka_platform::Rect::new(
+        self.destination = Some(veka_platform::Rect::new(
             origin.x,
             origin.y,
             size.width,
@@ -343,10 +422,14 @@ impl PlatformApp for LaunchEvents {
     fn event(&mut self, ctx: &mut dyn PlatformContext, mut event: PlatformEvent) {
         #[cfg(windows)]
         if self.launch.splash.is_some() && matches!(event, PlatformEvent::Resumed) {
+            if let Some(wake) = ctx.waker() {
+                let _ = self.launch.ready.splash_wake.set(wake);
+            }
             let mut initial = Preparing {
                 ctx,
                 window: None,
                 splash: true,
+                destination: None,
             };
             self.app.event(&mut initial, event);
             // Hidden launches do not receive WM_PAINT. Never hold the main
@@ -367,6 +450,11 @@ impl PlatformApp for LaunchEvents {
             return;
         }
         #[cfg(windows)]
+        if self.launch.splash.is_some() && self.launch.ready.expired.load(Ordering::Acquire) {
+            ctx.exit();
+            return;
+        }
+        #[cfg(windows)]
         if self.launch.splash.is_none() {
             if matches!(event, PlatformEvent::Resumed)
                 && let Some(wake) = ctx.waker()
@@ -376,24 +464,30 @@ impl PlatformApp for LaunchEvents {
                     ctx,
                     window: None,
                     splash: false,
+                    destination: None,
                 };
                 self.app.event(&mut preparing, event);
-                self.hidden = preparing.window;
-                if let Some(window) = self.hidden {
-                    // Hidden HWNDs don't receive WM_PAINT. Render onAppear and
-                    // the resulting layout explicitly, on the owning thread.
+                self.staged = preparing.window.zip(preparing.destination);
+                if let Some((window, rect)) = self.staged {
+                    let gate = &self.launch.ready;
+                    let _ = gate.target.set(outer_frame(ctx.window(window), rect));
+                    // Present the initial layout and the changes made by onAppear.
                     for _ in 0..2 {
                         self.app.event(ctx, PlatformEvent::RedrawRequested { window });
                     }
-                    self.launch.ready.rendered.store(true, Ordering::Release);
+                    gate.rendered.store(true, Ordering::Release);
+                    gate.guard_transition();
                 }
                 event = PlatformEvent::Wake;
             }
-            if self.launch.ready.closed.load(Ordering::Acquire)
-                && let Some(id) = self.hidden.take()
+            if self.launch.ready.present.load(Ordering::Acquire)
+                && let Some((id, rect)) = self.staged.take()
             {
-                show(ctx.window(id), true);
-                ctx.window(id).request_redraw();
+                let window = ctx.window(id);
+                window.set_frame(rect);
+                window.perform(veka_platform::WindowAction::Activate);
+                self.app.event(ctx, PlatformEvent::RedrawRequested { window: id });
+                self.launch.ready.visible.store(true, Ordering::Release);
             }
         }
         if let PlatformEvent::Key {
@@ -417,14 +511,19 @@ impl PlatformApp for LaunchEvents {
         #[cfg(windows)]
         let is_splash = self.launch.splash.is_some();
         #[cfg(target_os = "macos")]
-        let is_splash = self.launch.splash.is_some() && ctx.window(window).size().width < crate::MIN_SIZE.0;
+        let is_splash = self.launch.splash.as_ref().is_some_and(|s| {
+            s.window.map_or_else(
+                || ctx.window(window).size().width < crate::MIN_SIZE.0,
+                |id| id == window,
+            )
+        });
         if is_splash && let Some(splash) = &mut self.launch.splash {
-            splash.before_frame(
-                ctx.window(window),
-                self.launch.ready.rendered.load(Ordering::Acquire),
-            );
+            splash.before_frame(ctx.window(window), &self.launch.ready);
             self.app.event(ctx, event);
             splash.first_frame.get_or_insert_with(Instant::now);
+            if splash.present.replace(false) {
+                self.launch.ready.present();
+            }
             if splash.finished.get() {
                 self.launch.splash = None;
                 self.app.event(ctx, PlatformEvent::CloseRequested { window });
@@ -439,6 +538,15 @@ impl PlatformApp for LaunchEvents {
                 self.launch.ready.rendered.store(true, Ordering::Release);
             } else if self.main.is_none() {
                 self.main = Some(window);
+                let w = ctx.window(window);
+                if let Some(p) = w.position() {
+                    let _ = self.launch.ready.target.set(veka_platform::Rect::new(
+                        p.x,
+                        p.y,
+                        w.size().width,
+                        w.size().height,
+                    ));
+                }
                 ctx.window(window).request_redraw();
             }
         }

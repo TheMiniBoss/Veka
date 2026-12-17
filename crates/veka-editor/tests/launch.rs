@@ -29,10 +29,7 @@ fn surface(source: &str, view: &str, size: Size) -> (Program, Surface, Rc<Host>)
     assert!(p.errors().is_empty(), "{:?}", p.errors());
     let host = Rc::new(Host(Cell::new("ready")));
     p.set_system(host.clone());
-    p.set_model(Val::record([
-        ("title", Val::from("Veka Editor")),
-        ("ready", Val::Bool(false)),
-    ]));
+    p.set_model(launch_model(8., false, false));
     let mut s = Surface::new(p.view(view));
     let mut env = s.environment().clone();
     env.background = Color::Clear.into();
@@ -63,55 +60,74 @@ fn snapshot(s: &Surface, name: &str, width: u32, height: u32) {
     encoder.write_header().unwrap().write_image_data(&bytes).unwrap();
 }
 
-#[test]
-fn splash_finishes_once_without_embedding_the_editor() {
-    let source = [AURORA_VK, STARTUP_VK].join("\n");
-    let (p, mut s, _host) = surface(&source, "Startup", Size::new(660., 420.));
-    let finished = Rc::new(Cell::new(0));
-    let count = finished.clone();
-    p.on_event(move |view, event, _| {
-        assert_eq!((view, event), ("Startup", "finished"));
-        count.set(count.get() + 1);
-    });
-    assert!(s.texts().iter().any(|t| t == "Veka Editor"));
-    assert!(s.rects_of("Button").is_empty());
-    snapshot(&s, "splash", 660, 420);
-    for i in 15..=28 {
-        s.frame_at(Instant::from_nanos(i * 100_000_000));
-    }
-    assert_eq!(Program::take_runtime_error(), None);
-    assert_eq!(
-        finished.get(),
-        0,
-        "a slow first render must keep the splash alive"
-    );
-    p.set_model(Val::record([
-        ("title", Val::from("Veka Editor")),
-        ("ready", Val::Bool(true)),
-    ]));
-    for i in 29..=31 {
-        s.frame_at(Instant::from_nanos(i * 100_000_000));
-    }
-    assert_eq!(finished.get(), 0, "the fade must finish before closing");
-    for i in 32..=40 {
-        s.frame_at(Instant::from_nanos(i * 100_000_000));
-    }
-    assert_eq!(finished.get(), 1);
-    assert!(!s.texts().iter().any(|t| t == "New project…"));
+fn launch_model(inset: f64, ready: bool, visible: bool) -> Val {
+    Val::record([
+        ("inset", Val::Float(inset)),
+        ("setup", Val::Bool(inset > 0.)),
+        ("ready", Val::Bool(ready)),
+        ("visible", Val::Bool(visible)),
+    ])
 }
 
 #[test]
-fn setup_launch_has_its_own_splash() {
+fn shared_splash_grows_then_waits_for_the_window_before_fading() {
     let source = [AURORA_VK, STARTUP_VK].join("\n");
-    let (p, mut s, _host) = surface(&source, "Startup", Size::new(660., 420.));
-    p.set_model(Val::record([
-        ("title", Val::from("Veka Setup")),
-        ("ready", Val::Bool(false)),
-    ]));
-    s.frame_at(Instant::from_nanos(1_500_000_000));
-    assert!(s.texts().iter().any(|t| t == "Veka Setup"));
-    assert!(s.needs_frame());
-    snapshot(&s, "setup-splash", 660, 420);
+    for (width, height, inset, name) in [(896, 600, 8., "setup"), (1296, 819, 0., "editor")] {
+        let (p, mut s, _host) = surface(&source, "Startup", Size::new(660., 420.));
+        let step = Rc::new(Cell::new(0));
+        let event_step = step.clone();
+        p.on_event(move |view, event, _| {
+            assert_eq!(view, "Startup");
+            let next = match (event_step.get(), event) {
+                (0, "present") => 1,
+                (1, "finished") => 2,
+                other => panic!("unexpected launch event {other:?}"),
+            };
+            event_step.set(next);
+        });
+        assert!(s.texts().iter().any(|t| t == "Veka"));
+        assert!(s.rects_of("Button").is_empty());
+        if name == "setup" {
+            snapshot(&s, "splash", 660, 420);
+        }
+        for i in 15..=28 {
+            s.frame_at(Instant::from_nanos(i * 100_000_000));
+        }
+        assert_eq!(step.get(), 0, "wait for a slow renderer");
+        s.resize(Size::new(width as f32, height as f32), 1.);
+        p.set_model(launch_model(inset, true, false));
+        for i in 29..=31 {
+            s.frame_at(Instant::from_nanos(i * 100_000_000));
+        }
+        assert_eq!(step.get(), 0);
+        let mid = s.rects_of("Canvas")[0].size;
+        let final_width = width as f32 - 2. * inset as f32;
+        let final_height = height as f32 - 2. * inset as f32;
+        assert!(mid.width > 644. && mid.width < final_width, "{mid:?}");
+        assert!(mid.height > 404. && mid.height < final_height, "{mid:?}");
+        snapshot(&s, &format!("{name}-expanding"), width, height);
+        for i in 32..=46 {
+            s.frame_at(Instant::from_nanos(i * 100_000_000));
+        }
+        assert_eq!(
+            step.get(),
+            1,
+            "stay opaque until the window acknowledges presentation"
+        );
+        let full = s.rects_of("Canvas")[0].size;
+        assert_eq!(full, Size::new(final_width, final_height));
+        snapshot(&s, &format!("{name}-expanded"), width, height);
+        p.set_model(launch_model(inset, true, true));
+        for i in 47..=49 {
+            s.frame_at(Instant::from_nanos(i * 100_000_000));
+        }
+        assert_eq!(step.get(), 1);
+        for i in 50..=58 {
+            s.frame_at(Instant::from_nanos(i * 100_000_000));
+        }
+        assert_eq!(step.get(), 2);
+        assert_eq!(Program::take_runtime_error(), None);
+    }
 }
 
 fn click(s: &mut Surface, label: &str) {
