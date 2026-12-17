@@ -1,30 +1,52 @@
-timeline Dissolve(length: 0.4) {
-    track opacity { 0: 1 .easeInOut ; 0.36: 0 }
-    event 0.38 closed
+// The transparent surface is sized once. Only the artwork grows each frame.
+timeline Expand(length: 0.50) {
+    track fraction { 0: 0 .easeInOut ; 0.46: 1 }
+    event 0.48 present
+}
+
+timeline Reveal(length: 0.34) {
+    track veil { 0: 1 .easeInOut ; 0.30: 0 }
+    event 0.32 closed
 }
 
 view Startup {
     @Event finished(Bool)
+    @Event present(Bool)
     @Event skip(Bool)
-    @Timeline var exit = Dissolve(autoplay: false)
+    @Timeline var grow = Expand(autoplay: false)
+    @Timeline var reveal = Reveal(autoplay: false)
     @Timeline var intro = Unfold(autoplay: true)
-    ZStack {
-        AuroraField(phase: intro.crest, lens: intro.lens)
-        VStack(spacing: .xs) {
-            Text(model.title).font(.largeTitle).fontWeight(700)
-            Text(appVersion()).font(.footnote).foregroundStyle(.Aurora.Mist)
+    GeometryReader { area in
+        let progress = grow.fraction
+        let width = 644 + (area.size.width - 644 - model.inset * 2) * progress
+        let height = 404 + (area.size.height - 404 - model.inset * 2) * progress
+        let dock = model.setup ? progress : 0.0
+        let centre = width * 0.5 + (192 - width * 0.5) * dock
+        let diameter = 124 + progress * (model.setup ? 34 : 40)
+        ZStack {
+            AuroraField(phase: intro.crest, centreX: centre, lift: 32 + 15 * dock, lens: intro.lens, diameter: diameter)
+            VStack(spacing: .xs) {
+                Text("Veka").font(.largeTitle).fontWeight(700)
+                Text(appVersion()).font(.footnote).foregroundStyle(.Aurora.Mist)
+            }
+            .offset(x: centre - width * 0.5, y: height * 0.295 + 12 * (1 - intro.reveal))
+            .opacity(1 - progress)
         }
-        .offset(y: 119 + 12 * (1 - intro.reveal))
+        .frame(width: width, height: height)
+        .scaleEffect(0.96 + 0.04 * intro.reveal)
+        .offset(x: (area.size.width - width) * 0.5, y: (area.size.height - height) * 0.5)
+        .opacity(intro.reveal * reveal.veil)
     }
-    .padding(.small)
-    .opacity(intro.reveal * exit.opacity)
-    .scaleEffect(0.96 + 0.04 * intro.reveal)
     .foregroundStyle(.Aurora.Pearl)
     .theme(Aurora)
     .colorScheme(.dark)
     .onTapGesture { emit skip(true) }
     .onChange(of: model.ready) { ready in
-        if ready { exit.play() }
+        if ready { grow.play() }
     }
-    .onTimelineEvent(exit, closed) { emit finished(true) }
+    .onTimelineEvent(grow, present) { emit present(true) }
+    .onChange(of: model.visible) { visible in
+        if visible { reveal.play() }
+    }
+    .onTimelineEvent(reveal, closed) { emit finished(true) }
 }
