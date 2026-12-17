@@ -2,7 +2,7 @@ use std::{cell::Cell, rc::Rc};
 use veka::foundation::Instant;
 use veka::lang::{Program, System, Val};
 use veka::ui::{InputEvent, PointerButton, prelude::*};
-use veka_editor::{AURORA_VK, EDITOR_VK, STARTUP_VK};
+use veka_editor::{AURORA_VK, STARTUP_VK};
 
 const SETUP: &str = include_str!("../../../installer/windows/setup.vk");
 
@@ -29,7 +29,10 @@ fn surface(source: &str, view: &str, size: Size) -> (Program, Surface, Rc<Host>)
     assert!(p.errors().is_empty(), "{:?}", p.errors());
     let host = Rc::new(Host(Cell::new("ready")));
     p.set_system(host.clone());
-    p.set_model(Val::from("windows"));
+    p.set_model(Val::record([
+        ("title", Val::from("Veka Editor")),
+        ("ready", Val::Bool(false)),
+    ]));
     let mut s = Surface::new(p.view(view));
     let mut env = s.environment().clone();
     env.background = Color::Clear.into();
@@ -62,7 +65,7 @@ fn snapshot(s: &Surface, name: &str, width: u32, height: u32) {
 
 #[test]
 fn splash_finishes_once_without_embedding_the_editor() {
-    let source = [AURORA_VK, STARTUP_VK, EDITOR_VK].join("\n");
+    let source = [AURORA_VK, STARTUP_VK].join("\n");
     let (p, mut s, _host) = surface(&source, "Startup", Size::new(660., 420.));
     let finished = Rc::new(Cell::new(0));
     let count = finished.clone();
@@ -77,8 +80,38 @@ fn splash_finishes_once_without_embedding_the_editor() {
         s.frame_at(Instant::from_nanos(i * 100_000_000));
     }
     assert_eq!(Program::take_runtime_error(), None);
+    assert_eq!(
+        finished.get(),
+        0,
+        "a slow first render must keep the splash alive"
+    );
+    p.set_model(Val::record([
+        ("title", Val::from("Veka Editor")),
+        ("ready", Val::Bool(true)),
+    ]));
+    for i in 29..=31 {
+        s.frame_at(Instant::from_nanos(i * 100_000_000));
+    }
+    assert_eq!(finished.get(), 0, "the fade must finish before closing");
+    for i in 32..=40 {
+        s.frame_at(Instant::from_nanos(i * 100_000_000));
+    }
     assert_eq!(finished.get(), 1);
     assert!(!s.texts().iter().any(|t| t == "New project…"));
+}
+
+#[test]
+fn setup_launch_has_its_own_splash() {
+    let source = [AURORA_VK, STARTUP_VK].join("\n");
+    let (p, mut s, _host) = surface(&source, "Startup", Size::new(660., 420.));
+    p.set_model(Val::record([
+        ("title", Val::from("Veka Setup")),
+        ("ready", Val::Bool(false)),
+    ]));
+    s.frame_at(Instant::from_nanos(1_500_000_000));
+    assert!(s.texts().iter().any(|t| t == "Veka Setup"));
+    assert!(s.needs_frame());
+    snapshot(&s, "setup-splash", 660, 420);
 }
 
 fn click(s: &mut Surface, label: &str) {

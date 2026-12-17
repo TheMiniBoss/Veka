@@ -13,8 +13,6 @@ timeline Unfold(length: 2.25) {
     track crest { 0: 0 .easeOut ; 1.65: 1 }
     track lens { 0: 0.78 .easeOut ; 0.72: 1.035 .easeInOut ; 1.26: 1 }
     track reveal { 0: 0.1 .easeOut ; 0.46: 1 }
-    track veil { 0: 1 .linear ; 1.87: 1 .easeInOut ; 2.18: 0 }
-    event 2.19 ready
 }
 
 timeline Tide(loop: true, length: 16) {
@@ -24,7 +22,10 @@ timeline Tide(loop: true, length: 16) {
 // Two families of cubic curves fold through the same optical centre.
 view AuroraField {
     @Param var phase = 1.0
-    @Param var centre = 0.5
+    @Param var centreX = 0.0
+    @Param var lift = 32.0
+    @Param var diameter = 124.0
+    @Param var lens = 1.0
     @Timeline var tide = Tide(autoplay: true)
     let t = tide.angle
     ZStack {
@@ -33,8 +34,8 @@ view AuroraField {
         Canvas { ctx, size in
             let w = size.width
             let h = size.height
-            let x = w * centre
-            let y = h * 0.42
+            let x = centreX > 0 ? centreX : w * 0.5
+            let y = h * 0.5 - lift
             let r = min(w, h) * 0.168
             ForEach(0..<86) { i in
                 let a = Float(i)
@@ -61,6 +62,12 @@ view AuroraField {
                 ctx.fill(Path.circle(x: px, y: py, radius: 6), rgba(0.31, 0.9, 1, 0.18))
                 ctx.fill(Path.circle(x: px, y: py, radius: 2.2), .Aurora.Pearl)
             }
+        }
+        GeometryReader { area in
+            let x = centreX > 0 ? centreX : area.size.width * 0.5
+            Prism(diameter: diameter)
+                .scaleEffect(lens)
+                .offset(x: x - diameter * 0.5, y: area.size.height * 0.5 - lift - diameter * 0.5)
         }
     }
 }

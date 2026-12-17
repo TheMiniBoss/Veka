@@ -11,6 +11,10 @@
 mod assistance;
 #[cfg(any(windows, target_os = "macos"))]
 mod input;
+#[cfg(any(windows, target_os = "macos"))]
+mod launch;
+#[cfg(any(windows, target_os = "macos"))]
+pub use launch::Launch;
 pub mod library;
 pub mod player;
 pub mod symbol_editor;
@@ -99,6 +103,8 @@ pub fn launch_args(args: impl IntoIterator<Item = OsString>) -> Vec<PathBuf> {
 /// the views are re-evaluated when the update state changes.
 pub fn run(files: Vec<PathBuf>) -> Result<(), veka::app::AppError> {
     use veka::prelude::*;
+    #[cfg(any(windows, target_os = "macos"))]
+    let launch = Launch::start(TITLE);
     // The plugins of the project it opens, before the window (its previews call them).
     let library = library::Library::new();
     library.load_launch_project(&files);
@@ -114,13 +120,10 @@ pub fn run(files: Vec<PathBuf>) -> Result<(), veka::app::AppError> {
     let window = Window::new(TITLE)
         .size(Size::new(SIZE.0, SIZE.1))
         .min_size(Size::new(MIN_SIZE.0, MIN_SIZE.1));
-    let source = [AURORA_VK, STARTUP_VK, EDITOR_VK].join("\n");
-    let program = app.window_vk_source(floating_window(TITLE, 660., 420.), &source, "Startup");
-    let editor = program.clone();
-    let app = app.window_group("Editor", window, move || editor.view(EDITOR_VIEW));
+    let program = app.window_vk_source(window, EDITOR_VK, EDITOR_VIEW);
     program.set_model(veka::lang::Val::from(std::env::consts::OS));
     #[cfg(any(windows, target_os = "macos"))]
-    return input::run(app, &program);
+    return launch.run(app, Some(&program));
     #[cfg(not(any(windows, target_os = "macos")))]
     app.run()
 }
