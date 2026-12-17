@@ -3,6 +3,8 @@
 Le plus récent en premier.
 
 ## Unreleased: Veka Editor
+- Moved project commands, preview controls, Symbols and updates into application menus. Preview follows the system or explicitly uses light or dark mode. Turn off Live preview to stop rendering while editing.
+- Added contextual .vk completions with documentation and a keyboard shortcut to accept the first result. Long source lines scroll horizontally by default. View > Wrap lines restores wrapping. The status bar shows the line and column.
 - Added a welcome screen, source search, a collapsible Design Check panel and a persistent save indicator.
 - Updated the project, preview and library panels to use Veka Guidelines. Export errors keep the current options available for retry.
 - Save pending edits before switching projects or creating a file. Confirm package removal and require deliberate file deletion.

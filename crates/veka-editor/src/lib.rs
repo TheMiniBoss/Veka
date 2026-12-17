@@ -8,6 +8,7 @@
 //! En développement, `cargo run -p veka-run -- apps/editor/editor.vk --size 1280x780` garde le
 //! rechargement à chaud.
 
+mod assistance;
 pub mod library;
 pub mod player;
 pub mod symbol_editor;
@@ -32,7 +33,7 @@ pub const TITLE: &str = "Veka Editor";
 /// La taille de la fenêtre au lancement.
 pub const SIZE: (f32, f32) = (1280.0, 780.0);
 
-/// The smallest window: the three panes at their minimum width (sources 160, code 260, preview 270)
+/// The smallest window: the three panes at their minimum width (sources 190, code 260, preview 270)
 /// and the top bar, whose buttons that no longer fit go into its « … » menu. Narrower, the panes
 /// would be cut on both sides.
 pub const MIN_SIZE: (f32, f32) = (760.0, 480.0);
@@ -57,6 +58,7 @@ pub fn run(files: Vec<PathBuf>) -> Result<(), veka::app::AppError> {
     let refresher = app.refresher();
     let updater = update::Updater::new(move || refresher.refresh());
     let mut app = app.host_system(std::rc::Rc::new(EditorSystem {
+        assistance: Default::default(),
         updater: updater.clone(),
         library,
     }));
@@ -64,18 +66,23 @@ pub fn run(files: Vec<PathBuf>) -> Result<(), veka::app::AppError> {
     let window = Window::new(TITLE)
         .size(Size::new(SIZE.0, SIZE.1))
         .min_size(Size::new(MIN_SIZE.0, MIN_SIZE.1));
-    app.window_vk_source(window, EDITOR_VK, EDITOR_VIEW);
+    let program = app.window_vk_source(window, EDITOR_VK, EDITOR_VIEW);
+    program.set_model(veka::lang::Val::from(std::env::consts::OS));
     app.run()
 }
 
 /// The editor's own system functions: updates, then the Library.
 struct EditorSystem {
+    assistance: assistance::Assistance,
     updater: update::Updater,
     library: library::Library,
 }
 
 impl veka::lang::System for EditorSystem {
     fn call(&self, name: &str, args: &[veka::lang::Val]) -> Option<Result<veka::lang::Val, String>> {
+        if name == "designCheck" {
+            return Some(self.assistance.check(args));
+        }
         if name == "openSymbols" {
             // `openSymbols()`: opens Veka Symbols; "" or why it could not.
             return Some(Ok(veka::lang::Val::Str(
