@@ -25,6 +25,24 @@ use std::path::PathBuf;
 
 /// Le source de l'éditeur, compilé dans l'exécutable.
 pub const EDITOR_VK: &str = include_str!("../../../apps/editor/editor.vk");
+pub const AURORA_VK: &str = include_str!("../../../apps/editor/aurora.vk");
+pub const STARTUP_VK: &str = include_str!("../../../apps/editor/startup.vk");
+
+/// Keep the artwork in the executable, independent of the working directory.
+pub fn launch_art(name: &str, args: &[veka::lang::Val]) -> Option<Result<veka::lang::Val, String>> {
+    use veka::lang::Val;
+    if name != "loadImage" || !matches!(args, [Val::Str(path)] if path.as_ref() == "veka:mark") {
+        return None;
+    }
+    static MARK: std::sync::OnceLock<Result<veka::graphics::Image, String>> = std::sync::OnceLock::new();
+    Some(
+        MARK.get_or_init(|| {
+            veka::graphics::Image::decode(include_bytes!("../../../site/assets/img/mark-color.png"))
+        })
+        .clone()
+        .map(Val::Image),
+    )
+}
 
 /// La vue racine de l'éditeur.
 pub const EDITOR_VIEW: &str = "App";
@@ -56,6 +74,7 @@ pub fn run(files: Vec<PathBuf>) -> Result<(), veka::app::AppError> {
     // The plugins of the project it opens, before the window (its previews call them).
     let library = library::Library::new();
     library.load_launch_project(&files);
+    let welcome = files.is_empty();
     let app = App::new().hot_reload(false).launch_files(files);
     let refresher = app.refresher();
     let updater = update::Updater::new(move || refresher.refresh());
@@ -68,7 +87,12 @@ pub fn run(files: Vec<PathBuf>) -> Result<(), veka::app::AppError> {
     let window = Window::new(TITLE)
         .size(Size::new(SIZE.0, SIZE.1))
         .min_size(Size::new(MIN_SIZE.0, MIN_SIZE.1));
-    let program = app.window_vk_source(window, EDITOR_VK, EDITOR_VIEW);
+    let program = if welcome {
+        let source = [AURORA_VK, STARTUP_VK, EDITOR_VK].join("\n");
+        app.window_vk_source(window, &source, "Startup")
+    } else {
+        app.window_vk_source(window, EDITOR_VK, EDITOR_VIEW)
+    };
     program.set_model(veka::lang::Val::from(std::env::consts::OS));
     #[cfg(any(windows, target_os = "macos"))]
     return input::run(app, &program);
@@ -85,6 +109,9 @@ struct EditorSystem {
 
 impl veka::lang::System for EditorSystem {
     fn call(&self, name: &str, args: &[veka::lang::Val]) -> Option<Result<veka::lang::Val, String>> {
+        if let Some(result) = launch_art(name, args) {
+            return Some(result);
+        }
         if name == "designCheck" {
             return Some(self.assistance.check(args));
         }

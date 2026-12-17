@@ -1774,14 +1774,17 @@ dependencies = [
 name = "veka-editor"
 version = "0.48.0"
 dependencies = [
+ "png",
  "serde_json",
  "sha2",
+ "tempfile",
  "veka",
  "veka-ffi",
  "veka-platform",
  "veka-platform-macos",
  "veka-platform-windows",
  "veka-project",
+ "veka-render-wgpu",
  "veka-system",
  "veka-tooling",
  "winresource",
