@@ -2,6 +2,11 @@
 
 Le plus récent en premier.
 
+## Unreleased: Veka Editor
+- Added a welcome screen, source search, a collapsible Design Check panel and a persistent save indicator.
+- Updated the project, preview and library panels to use Veka Guidelines. Export errors keep the current options available for retry.
+- Save pending edits before switching projects or creating a file. Confirm package removal and require deliberate file deletion.
+
 ## 0.48.0: Veka Design Check
 - Added design warnings and exact token fixes to the editor, with project and line exceptions.
 - Added `veka check --design` and `--deny-design` for files and projects. See [Design Check](DESIGN_CHECK.md).
