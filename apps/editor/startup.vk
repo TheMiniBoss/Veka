@@ -1,39 +1,23 @@
 view Startup {
-    @State var entered = false
+    @Event finished(Bool)
     @Timeline var intro = Unfold(autoplay: true)
-    if entered {
-        App()
-    } else {
-        GeometryReader { area in
-            let d = min(188.0, area.size.height * 0.29)
-            ZStack {
-                AuroraField(phase: intro.crest)
-                Prism(diameter: d)
-                    .scaleEffect(intro.lens)
-                    .opacity(intro.reveal)
-                    .offset(y: -area.size.height * 0.08)
-                VStack(spacing: .small) {
-                    Text("Veka Editor").font(.largeTitle).fontWeight(700)
-                    Text(appVersion()).font(.footnote).foregroundStyle(.Aurora.Mist)
-                }
-                .opacity(intro.reveal)
-                .offset(y: area.size.height * 0.255)
-                VStack {
-                    Spacer()
-                    HStack {
-                        Spacer()
-                        Button("Skip") { entered = true }
-                            .keyboardShortcut(.cancelAction)
-                    }
-                }
-                .padding(.xl)
-            }
-            .frame(width: area.size.width, height: area.size.height)
-            .foregroundStyle(.Aurora.Pearl)
-            .theme(Aurora)
-            .colorScheme(.dark)
-            .onTapGesture { entered = true }
+    ZStack {
+        AuroraField(phase: intro.crest)
+        Prism(diameter: 124.0)
+            .scaleEffect(intro.lens)
+            .offset(y: -32)
+        VStack(spacing: .xs) {
+            Text("Veka Editor").font(.largeTitle).fontWeight(700)
+            Text(appVersion()).font(.footnote).foregroundStyle(.Aurora.Mist)
         }
-        .onTimelineEvent(intro, ready) { entered = true }
+        .offset(y: 119 + 12 * (1 - intro.reveal))
     }
+    .padding(.small)
+    .opacity(intro.reveal * intro.veil)
+    .scaleEffect(0.96 + 0.04 * intro.reveal)
+    .foregroundStyle(.Aurora.Pearl)
+    .theme(Aurora)
+    .colorScheme(.dark)
+    .onTapGesture { emit finished(true) }
+    .onTimelineEvent(intro, ready) { emit finished(true) }
 }

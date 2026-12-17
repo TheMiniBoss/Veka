@@ -6,21 +6,30 @@ theme Aurora {
     Aurora.Mist: #B6C7E0
     Aurora.Ice: #74F5F0
     Aurora.Sky: MeshGradient(3, 3, [#060D20, #10183B, #06101E, #102F55, #191D50, #063843, #050A19, #080D20, #081126])
+    Aurora.Tide: MeshGradient(3, 3, [#11112E, #15203D, #08192B, #381873, #0A4283, #007578, #090F28, #101630, #051829])
 }
 
-timeline Unfold(length: 1.85) {
+timeline Unfold(length: 2.25) {
     track crest { 0: 0 .easeOut ; 1.65: 1 }
     track lens { 0: 0.78 .easeOut ; 0.72: 1.035 .easeInOut ; 1.26: 1 }
     track reveal { 0: 0.1 .easeOut ; 0.46: 1 }
-    event 1.74 ready
+    track veil { 0: 1 .linear ; 1.87: 1 .easeInOut ; 2.18: 0 }
+    event 2.19 ready
+}
+
+timeline Tide(loop: true, length: 16) {
+    track angle { 0: 0 .linear ; 16: 6.2831853 }
 }
 
 // Two families of cubic curves fold through the same optical centre.
 view AuroraField {
     @Param var phase = 1.0
     @Param var centre = 0.5
+    @Timeline var tide = Tide(autoplay: true)
+    let t = tide.angle
     ZStack {
-        Rectangle().fill(.Aurora.Sky)
+        RoundedRectangle(.large).fill(.Aurora.Sky)
+        RoundedRectangle(.large).fill(.Aurora.Tide).opacity(0.39 + 0.29 * sin(t * 2))
         Canvas { ctx, size in
             let w = size.width
             let h = size.height
@@ -29,26 +38,27 @@ view AuroraField {
             let r = min(w, h) * 0.168
             ForEach(0..<86) { i in
                 let a = Float(i)
-                let px = (sin(84.32 * a) * 0.499 + 0.5) * w
-                let py = (sin(13.71 * a + 1.2) * 0.499 + 0.5) * h
-                ctx.fill(Path.circle(x: px, y: py, radius: i % 9 == 0 ? 1.35 : 0.62), rgba(0.67, 0.91, 1, 0.22 + 0.28 * sin(a) * sin(a)))
+                let px = (sin(84.32 * a) * 0.47 + 0.5) * w + 6 * cos(t + a)
+                let py = (sin(13.71 * a + 1.2) * 0.44 + 0.5) * h + 11 * sin(t * 2 + a)
+                ctx.fill(Path.circle(x: px, y: py, radius: i % 9 == 0 ? 1.5 : 0.72), rgba(0.67, 0.91, 1, 0.35 + 0.26 * cos(a + 3 * t)))
             }
             ForEach(0..<38) { i in
                 let u = Float(i) / 37.0
                 let f = sin(u * pi)
-                let bend = h * (0.32 + 0.24 * phase)
-                let left = Path.curve(from: [-4, h * (0.39 + 0.47 * u)], control1: [x * 0.56, y - bend * (0.7 - u)], control2: [x - r, y + bend * (1.12 - u)], to: [x + r * 0.52, y - u * r * 0.58])
-                let right = Path.curve(from: [x - 0.56 * r, y + r * (0.43 - u * 0.37)], control1: [x + r * 1.68, y - bend * (1.28 - u)], control2: [w * 0.82, y + bend * (1.04 - u)], to: [w + 4, h * (0.09 + u * 0.46)])
+                let bend = h * (0.32 + 0.24 * phase + 0.17 * sin(t * 2 + u * 2.8) + 0.085 * cos(t * 3 - u * 2))
+                let left = Path.curve(from: [0, h * (0.39 + 0.47 * u)], control1: [x * 0.56, y - bend * (0.7 - u)], control2: [x - r, y + bend * (1.12 - u)], to: [x + r * 0.52, y - u * r * 0.58])
+                let right = Path.curve(from: [x - 0.56 * r, y + r * (0.43 - u * 0.37)], control1: [x + r * 1.68, y - bend * (1.28 - u)], control2: [w * 0.82, y + bend * (1.04 - u)], to: [w, h * (0.09 + u * 0.46)])
                 ctx.stroke(left, rgba(0.21 + u * 0.41, 0.33 + f * 0.29, 1, 0.22 + f * 0.43), lineWidth: i % 12 == 0 ? 1.85 : 0.83)
                 ctx.stroke(right, rgba(0.06, 0.55 + u * 0.44, 1 - u * 0.13, 0.24 + f * 0.52), lineWidth: i % 12 == 0 ? 1.85 : 0.83)
             }
             ForEach(0..<3) { i in
                 let orbit = r * (0.99 + Float(i) * 0.23)
-                let angle = 2.2 * Float(i) + phase * 1.45
+                let angle = 2.2 * Float(i) + phase * 1.45 + t * (i == 1 ? -1 : 1)
                 let px = x + cos(angle) * orbit
                 let py = y + sin(angle) * orbit
                 ctx.stroke(Path.circle(x: x, y: y, radius: orbit), rgba(0.58, 0.84, 1, 0.23), lineWidth: 0.75)
-                ctx.fill(Path.circle(x: px, y: py, radius: 7), rgba(0.31, 0.9, 1, 0.14))
+                ctx.fill(Path.circle(x: px, y: py, radius: 11 + 3 * sin(4 * t)), rgba(0.31, 0.9, 1, 0.065))
+                ctx.fill(Path.circle(x: px, y: py, radius: 6), rgba(0.31, 0.9, 1, 0.18))
                 ctx.fill(Path.circle(x: px, y: py, radius: 2.2), .Aurora.Pearl)
             }
         }
@@ -57,13 +67,16 @@ view AuroraField {
 
 view Prism {
     @Param var diameter = 148.0
+    @Timeline var tide = Tide(autoplay: true)
     ZStack {
         Circle().fill(RadialGradient([#163963, #07162E], diameter * 0.5))
             .opacity(0.76)
         Image("veka:mark")
             .resizable()
             .frame(width: diameter * 0.48, height: diameter * 0.5592)
+            .scaleEffect(1 + 0.042 * sin(tide.angle * 4))
+            .offset(y: 3 * cos(tide.angle * 4))
     }
     .frame(width: diameter, height: diameter)
-    .material(.abstractWaves(shape: .circle, intensity: 0.86, amplitude: 0.73, magnification: 0.84, speed: 0, chroma: .always))
+    .material(.abstractWaves(shape: .circle, intensity: 0.86, amplitude: 0.73, magnification: 0.84, speed: 0.42, chroma: .always))
 }
