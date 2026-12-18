@@ -60,6 +60,8 @@ view App {
     @State var exportInfo = { target: "", name: "", addons: [], plugins: [], errors: [] }
     @State var excluded = []
     @State var showExport = false
+    // A click in the preview selects the view under it in the code, instead of using it.
+    @State var picking = false
 
     let search = query.trimmed().lowercased()
     let matches = search == "" ? [] : sources.filter { path in fileName(path).lowercased().contains(search) }
@@ -67,6 +69,8 @@ view App {
     let nativeEditor = model == "windows" || model == "macos" || model == "linux"
     let modal = showNewProject || showInstall || showPermissions || showExport || showDelete || showClose || showUninstall
     let isSource = file != "" && fileExtension(file) == "vk"
+    // The view declared where the cursor is, outlined in the preview (the selection of the editor).
+    let selected = isSource && selection.count == 2 ? vkDeclarationAt(code, selection[0]) : { name: "", start: 0, end: 0, line: 0, column: 0 }
     let design = isSource ? designCheck(file, code, autocomplete ? selection : [], wrapLines ? viewportWidth : 0, scrollY, viewportHeight) : { issues: [], ranges: [], error: "" }
     let contentWidth = nativeEditor && isSource && !wrapLines ? design.width : 0
     let contentHeight = nativeEditor && isSource ? design.height : 0
@@ -450,14 +454,25 @@ view App {
                 TabView(selection: $panel) {
                     VStack(alignment: .leading, spacing: .xs) {
                         if file != "" && fileExtension(file) == "vk" {
-                            Picker("Appearance", selection: $appearance) {
-                                Text("System").tag(0)
-                                Text("Light").tag(1)
-                                Text("Dark").tag(2)
+                            HStack(spacing: .small) {
+                                Picker("Appearance", selection: $appearance) {
+                                    Text("System").tag(0)
+                                    Text("Light").tag(1)
+                                    Text("Dark").tag(2)
+                                }
+                                Toggle("Select views", isOn: $picking)
+                                    .help("Click a view of the preview to select it in the code")
                             }
                             Divider()
                             if panel == "preview" && livePreview {
                                 VkPreview(source: code, view: file == entry ? startView : "", folder: parentPath(file))
+                                    .sourcePicker(picking: picking, selected: selected) { place in
+                                        let d = vkDeclarationAt(code, place.line, place.column)
+                                        if d.name != "" {
+                                            selection = [d.start, d.start + d.name.count]
+                                            editorFocused = true
+                                        }
+                                    }
                                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                                     .background(.Background)
                                     .colorScheme(appearance == 1 ? .light : appearance == 2 ? .dark : .system)

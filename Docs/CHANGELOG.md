@@ -2,6 +2,15 @@
 
 Le plus récent en premier.
 
+## 0.54.0: Shared selection between the code and the preview in Veka Editor
+- The view declared where the cursor of the code is is outlined in the preview.
+- « Select views » in the preview: a click selects the view under the pointer in the code (the innermost one
+  written in the file) instead of using it.
+- `.sourcePicker(picking: on, selected: place) { place in … }` around a `VkPreview`: the views built from the
+  previewed file carry the place of their declaration (`{ line, column }`).
+- `vkDeclarations(code)`: the views written in a `.vk` text, with their bytes from the name to the end of the
+  modifiers; `vkDeclarationAt(code, offset)` and `vkDeclarationAt(code, line, column)` find one.
+
 ## 0.53.0: Undo for the whole document in Veka Editor
 - A change of a `TextEditor`'s text made elsewhere (a completion, a plugin's edit, a reload) is now one undo
   step: Undo gives the text back as it was, and Redo makes the change again.

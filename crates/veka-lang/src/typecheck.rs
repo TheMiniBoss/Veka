@@ -263,6 +263,7 @@ impl Cx<'_> {
                                     | "onTimelineEvent"
                                     | "onDelete"
                                     | "onCursorChange"
+                                    | "sourcePicker"
                                     | "onChange"
                             )
                             && let Some(entry) = self.schema.get(name)

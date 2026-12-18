@@ -948,6 +948,12 @@ impl Surface {
                     }
                     return self.needs_frame();
                 }
+                if self.pick_source(position, &mut actions) {
+                    for a in actions {
+                        a.call();
+                    }
+                    return self.needs_frame();
+                }
                 self.waves.press(position, self.now);
                 // Un clic donne le focus à la vue qui peut le prendre sous le pointeur, ou le retire.
                 let target = hit.and_then(|h| self.focusable_ancestor(h));
@@ -1931,6 +1937,32 @@ impl Surface {
                 self.standard_command(c);
             }
         }
+    }
+
+    /// A click in a `source_picker` that picks: the innermost declaration under the pointer (the last one in
+    /// the order of drawing) goes to its handler. `true` when the click was taken.
+    fn pick_source(&mut self, p: Point, actions: &mut Vec<crate::Action>) -> bool {
+        let Some((picker, on_pick)) = self.live_nodes(self.root).into_iter().find_map(|n| {
+            let node = &self.tree.nodes[n];
+            node.rect
+                .contains(p)
+                .then(|| node.prim.source_picker())
+                .flatten()
+                .map(|h| (n, h))
+        }) else {
+            return false;
+        };
+        let pos = self
+            .live_nodes(picker)
+            .into_iter()
+            .rev()
+            .filter(|&n| self.tree.nodes[n].rect.contains(p))
+            .find_map(|n| self.tree.nodes[n].source)
+            .map(crate::views::PackedSource::pos);
+        if let Some(pos) = pos {
+            actions.push(crate::Action::new(move || (on_pick.0)(pos)));
+        }
+        true
     }
 
     /// Undo or Redo that no view with the focus took, to a `TextEditor` under `.window_undo` (the deepest

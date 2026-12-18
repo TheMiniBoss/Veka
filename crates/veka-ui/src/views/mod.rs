@@ -45,6 +45,7 @@ mod recorder;
 mod rich_text;
 mod scroll;
 mod shape;
+mod source_pick;
 mod split;
 mod symbol;
 mod symbol_effect;
@@ -180,6 +181,8 @@ pub use scroll::{
 };
 pub(crate) use scroll::{has_scroll_requests, reveal_offset, take_scroll_requests};
 pub use shape::ShapePrim;
+pub(crate) use source_pick::PackedSource;
+pub use source_pick::{SourcePickHandler, SourcePicker, SourcePos};
 pub use split::{
     HSplitView, SPLIT_HANDLE, SplitState, SplitViewPrim, VSplitView, split_view, split_view_fractions,
 };

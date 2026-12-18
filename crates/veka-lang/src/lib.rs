@@ -21,6 +21,7 @@
 
 pub mod ast;
 mod canvas;
+mod decls;
 pub mod design;
 mod eval;
 mod gestures;
@@ -34,6 +35,7 @@ mod uses;
 mod value;
 
 pub use ast::Span;
+pub use decls::{Declaration, declaration_at, declarations};
 pub use imports::called_functions;
 pub use parser::{parse, parse_expr};
 pub use printer::{print, print_expr};
