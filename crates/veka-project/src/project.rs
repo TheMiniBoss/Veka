@@ -265,16 +265,23 @@ impl Project {
     /// The `.vk` prefixes of the plugins the project activates (`sfml` for `sfml.loadTexture(…)`),
     /// read from their manifests without loading them: for the tools that check a `.vk`.
     pub fn plugin_prefixes(&self) -> Vec<String> {
+        self.plugin_views().into_iter().map(|(p, _)| p).collect()
+    }
+
+    /// The prefix of each plugin it activates, with the names of its views (`views` of `plugin.vk`), for
+    /// `use prefix` in its `.vk` files.
+    pub fn plugin_views(&self) -> Vec<(String, Vec<String>)> {
         let lib = self.plugin_library();
         let lock = crate::library::read_lock_section(&self.lock_path(), "plugins");
+        let of = |p: crate::plugin::InstalledPlugin| (p.manifest.prefix, p.manifest.views);
         match lib.resolve(&self.manifest.plugins, &lock) {
-            Ok(r) => r.into_iter().map(|p| p.manifest.prefix).collect(),
-            // What can be found: the prefixes of the installed plugins of these ids.
+            Ok(r) => r.into_iter().map(of).collect(),
+            // What can be found: the installed plugins of these ids.
             Err(_) => lib
                 .all()
                 .into_iter()
                 .filter(|p| self.manifest.plugins.iter().any(|d| d.id == p.manifest.id))
-                .map(|p| p.manifest.prefix)
+                .map(of)
                 .collect(),
         }
     }

@@ -2,6 +2,16 @@
 
 Le plus récent en premier.
 
+## 0.47.0: Short names for the views of plugins (`use lyoka`)
+- `use lyoka` at the top of a `.vk` file lets it write the views of that plugin without their prefix:
+  `Scene { Camera(fov: 60) }` for `lyoka.Scene { lyoka.Camera(fov: 60) }`. Files without `use` are unchanged.
+- The short names are rewritten into the full ones when the file is read: the editor, `veka check` and the app
+  resolve them the same way, and the plugin receives the full name and its arguments.
+- A view of the file wins; a name of two used plugins, or of a used plugin and Veka, is an error that asks for
+  the full name; `use` of a prefix no activated plugin has is an error.
+- `views: ["Scene", …]` in `plugin.vk` lists a plugin's views, so `veka check` and the editor know them
+  without loading the library; the views a loaded plugin registers count too.
+
 ## 0.46.0: App menus: `.commands`, `CommandMenu`, `CommandGroup` and the menu bar
 - `.commands(vec![…])` on the root view of a window gives the app its menus, as SwiftUI's `.commands`:
   `CommandMenu("Tools", lines)` adds a menu after View, `CommandGroup(position, placement, lines)` puts lines

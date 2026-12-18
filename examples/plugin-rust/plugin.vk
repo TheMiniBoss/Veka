@@ -15,4 +15,5 @@
         linux: "bin/libveka_plugin_hello.so",
     },
     provides: ["functions", "views"],
+    views: ["Card", "Counter"],     // `use hello`: `Card(…)` for `hello.Card(…)`
 }

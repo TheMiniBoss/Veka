@@ -41,6 +41,7 @@ pub enum Item {
     Func(FuncDecl),
     Timeline(TimelineDecl),
     Import(ImportDecl),
+    Use(UseDecl),
     Window(WindowDecl),
     Class(ClassDecl),
 }
@@ -139,6 +140,14 @@ pub struct EnvironmentDecl {
 pub struct ImportDecl {
     pub path: String,
     pub alias: Option<String>,
+    pub span: Span,
+}
+
+/// `use lyoka`: the views of the plugin `lyoka` are written without their prefix in this file (`Scene(…)`
+/// for `lyoka.Scene(…)`); the full name still works.
+#[derive(Clone, Debug, PartialEq)]
+pub struct UseDecl {
+    pub prefix: String,
     pub span: Span,
 }
 

@@ -107,11 +107,20 @@ pub struct PluginManifest {
     pub binaries: BTreeMap<String, String>,
     /// What it registers (`functions`, `views`…), shown by the editor.
     pub provides: Vec<String>,
+    /// The names of its views (`Scene`, `Camera`…): what a `.vk` with `use prefix` may write without the
+    /// prefix, known to `veka check` and the editor without loading the library.
+    pub views: Vec<String>,
     pub description: String,
     pub author: String,
     pub license: String,
     /// Other plugins it needs.
     pub plugins: Vec<Dependency>,
+}
+
+/// The name of a view: a capital letter, then letters, digits and `_`.
+fn valid_view_name(v: &str) -> bool {
+    let mut b = v.bytes();
+    b.next().is_some_and(|c| c.is_ascii_uppercase()) && b.all(|c| c.is_ascii_alphanumeric() || c == b'_')
 }
 
 /// A `.vk` name: a lowercase letter, then letters, digits and `_`.
@@ -236,12 +245,36 @@ impl PluginManifest {
                 }
             },
         };
+        let views = match get("views") {
+            None => Vec::new(),
+            Some(e) => match &e.kind {
+                ExprKind::Array(items) => items
+                    .iter()
+                    .filter_map(|i| {
+                        string(i).filter(|v| valid_view_name(v)).or_else(|| {
+                            errs.push(Diagnostic::error(
+                                i.span,
+                                "a view is a capital letter, then letters, digits and `_`",
+                            ));
+                            None
+                        })
+                    })
+                    .collect(),
+                _ => {
+                    errs.push(Diagnostic::error(
+                        e.span,
+                        "`views` is an array of names: `[\"Scene\", \"Camera\"]`",
+                    ));
+                    Vec::new()
+                }
+            },
+        };
         let description = text("description", false, &mut errs);
         let author = text("author", false, &mut errs);
         let license = text("license", false, &mut errs);
         let plugins = get("plugins").map_or_else(Vec::new, |e| dependencies(e, "plugins", &mut errs));
         for (k, v) in fields {
-            const KNOWN: [&str; 14] = [
+            const KNOWN: [&str; 15] = [
                 "id",
                 "name",
                 "version",
@@ -251,6 +284,7 @@ impl PluginManifest {
                 "prefix",
                 "binaries",
                 "provides",
+                "views",
                 "description",
                 "author",
                 "license",
@@ -274,6 +308,7 @@ impl PluginManifest {
             prefix: prefix.unwrap(),
             binaries,
             provides,
+            views,
             description: description.unwrap(),
             author: author.unwrap(),
             license: license.unwrap(),
@@ -537,6 +572,21 @@ mod tests {
             id: id.into(),
             version: VersionReq::parse(v).unwrap(),
         }
+    }
+
+    #[test]
+    fn views_of_the_manifest() {
+        let m = PluginManifest::parse(
+            r#"{ id: "tmb/lyoka", name: "Lyoka", version: "0.1.1", abi: "1.3", views: ["Scene", "DirectionalLight"] }"#,
+        )
+        .unwrap();
+        assert_eq!(m.views, ["Scene", "DirectionalLight"]);
+        assert!(
+            PluginManifest::parse(
+                r#"{ id: "a/b", name: "B", version: "1.0.0", abi: "1.3", views: ["scene"] }"#
+            )
+            .is_err()
+        );
     }
 
     #[test]

@@ -180,7 +180,16 @@ pub fn load_plugins(plugins: &[InstalledPlugin], report: &mut Report) {
         }
         match load_one(p, marker.as_deref()) {
             Ok(l) => {
-                veka_lang::add_plugin_prefix(&l.prefix);
+                // `use prefix`: the views of its manifest, and those it registered.
+                let dot = format!("{}.", l.prefix);
+                let registered: Vec<String> = STATE.with(|s| {
+                    s.borrow()
+                        .views
+                        .keys()
+                        .filter_map(|k| k.strip_prefix(&dot).map(str::to_string))
+                        .collect()
+                });
+                veka_lang::add_plugin_views(&l.prefix, p.manifest.views.iter().chain(&registered));
                 STATE.with(|s| s.borrow_mut().loaded.push(l.clone()));
                 report.loaded.push(l);
             }
