@@ -111,6 +111,8 @@ pub unsafe extern "C" fn veka_vk_load_file(path: *const c_char) -> *mut VekaVk {
         // A wrong `.vkglyph` only loses its own symbols.
         let _ = veka_project::load_symbols_for_file(&path);
         let program = Program::with_loader(&source, Schema::builtin(), move |p| imports.load(p));
+        // The views of plugins resolve their resources from the file's folder (`source_dir`).
+        program.set_source_dir(path.parent().map(std::path::Path::to_path_buf));
         match errors_text(&program) {
             Some(e) => Err(e),
             None => Ok(Box::into_raw(Box::new(VekaVk::new(program)))),

@@ -304,6 +304,8 @@ pub(crate) struct Host {
     pub model: RefCell<Val>,
     /// Les fonctions système (fichiers, dialogues), données par l'hôte ; absentes dans le cœur sans OS.
     pub system: RefCell<Option<Rc<dyn crate::System>>>,
+    /// The folder of the file, given to the views of plugins (`System::view_in`).
+    pub source_dir: RefCell<Option<std::path::PathBuf>>,
     #[allow(clippy::type_complexity)]
     pub on_event: RefCell<Option<Rc<dyn Fn(&str, &str, &Val)>>>,
 }
@@ -1362,7 +1364,8 @@ impl Cx {
             Some(c) => self.body(&c.body)?,
             None => Vec::new(),
         };
-        match system.view(&full, &values, children) {
+        let dir = self.host.source_dir.borrow().clone();
+        match system.view_in(&full, &values, children, dir.as_deref()) {
             Some(r) => r.map_err(|m| err(span, format!("`{full}` : {m}"))),
             None => Err(err(
                 span,
@@ -2120,7 +2123,8 @@ impl Cx {
         if name == "VkPreview" {
             let vals = self.args(args)?;
             let system = self.host.system.borrow().clone();
-            return crate::program::preview(&shared, system, &vals, cache).map_err(|m| err(span, m));
+            let dir = self.host.source_dir.borrow().clone();
+            return crate::program::preview(&shared, system, dir, &vals, cache).map_err(|m| err(span, m));
         }
         if name == "Image" {
             return self.image_view(args, span);
