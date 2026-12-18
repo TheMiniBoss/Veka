@@ -7,11 +7,13 @@
 //!
 //! hello.Card(title: "Notes") { Text("a") }  // a view: the title above the children
 //! hello.Counter(value: $count)              // a view that changes a `@State`
+//! hello.Outline { hello.Card(title: "A") { … } }  // reads its nested declarations without building them
+//! hello.Folder()                            // the folder of the `.vk` and the root of its project
 //! ```
 
 use std::rc::Rc;
 
-use veka_plugin::{Element, Plugin, Value, ViewCall};
+use veka_plugin::{ChildView, Element, Plugin, Value, ViewCall};
 
 fn init(plugin: &mut Plugin) -> Result<(), String> {
     plugin
@@ -34,7 +36,11 @@ fn init(plugin: &mut Plugin) -> Result<(), String> {
         })?;
     // Views need a Veka that can build them (plugin interface 1.1); the functions work without.
     if plugin.can_build_views() {
-        plugin.view("Card", card)?.view("Counter", counter)?;
+        plugin
+            .view("Card", card)?
+            .view("Counter", counter)?
+            .view("Outline", outline)?
+            .view("Folder", folder)?;
     } else {
         plugin.warn("this Veka cannot build views: no hello.Card nor hello.Counter");
     }
@@ -71,6 +77,51 @@ fn counter(call: &mut ViewCall) -> Result<Element, String> {
         })
     });
     Ok(Element::hstack(8.0, vec![Element::text(&shown), add]))
+}
+
+/// `hello.Outline { … }`: one line per declaration of its block, at every depth, without building them
+/// (plugin interface 1.3): `hello.Card title: A`, indented by depth; `?` for a child that is not a view of
+/// a plugin.
+fn outline(call: &mut ViewCall) -> Result<Element, String> {
+    fn lines(children: &[Option<ChildView>], depth: usize, out: &mut Vec<Element>) {
+        for c in children {
+            let indent = "  ".repeat(depth);
+            match c {
+                None => out.push(Element::text(&format!("{indent}?"))),
+                Some(c) => {
+                    let args: Vec<String> = c
+                        .args
+                        .iter()
+                        .map(|(l, v)| {
+                            let v = match v {
+                                Value::Text(t) => t.clone(),
+                                v => v.as_number().map_or_else(|| "…".into(), |n| n.to_string()),
+                            };
+                            l.as_ref().map_or(v.clone(), |l| format!("{l}: {v}"))
+                        })
+                        .collect();
+                    out.push(Element::text(&format!("{indent}{} {}", c.name, args.join(", "))));
+                    lines(&c.children, depth + 1, out);
+                }
+            }
+        }
+    }
+    let mut out = Vec::new();
+    lines(&call.child_views(), 0, &mut out);
+    Ok(Element::vstack(0.0, out))
+}
+
+/// `hello.Folder()`: where the `.vk` that wrote it is, and its project (plugin interface 1.3).
+fn folder(call: &mut ViewCall) -> Result<Element, String> {
+    let show =
+        |p: Option<std::path::PathBuf>| p.map_or_else(|| "unknown".into(), |p| p.display().to_string());
+    Ok(Element::vstack(
+        0.0,
+        vec![
+            Element::text(&format!("source: {}", show(call.source_dir()))),
+            Element::text(&format!("project: {}", show(call.project_dir()))),
+        ],
+    ))
 }
 
 /// `[1, 2.5, …]`: the numbers of the only argument.

@@ -335,6 +335,10 @@ pub unsafe fn __entry(
         let child_calls = api_abi & 0xffff >= 2
             && (*api).size as usize >= std::mem::offset_of!(VekaPluginApi, view_name) + size_of::<usize>();
         CHILD_CALLS.store(child_calls, Ordering::Release);
+        // Interface 1.3: nested declarations, `source_dir` and `project_dir`.
+        let nested = api_abi & 0xffff >= 3
+            && (*api).size as usize >= std::mem::offset_of!(VekaPluginApi, project_dir) + size_of::<usize>();
+        NESTED.store(nested, Ordering::Release);
     }
     let result = catch_unwind(AssertUnwindSafe(|| init(&mut plugin)));
     let message = match result {
@@ -513,6 +517,8 @@ pub unsafe fn c_str<'a>(p: *const c_char) -> Option<&'a str> {
 static VEKA: AtomicPtr<veka::VekaApi> = AtomicPtr::new(std::ptr::null_mut());
 /// Whether Veka gives `child_call` and `view_name` (plugin interface 1.2).
 static CHILD_CALLS: AtomicBool = AtomicBool::new(false);
+/// Whether Veka gives the children of declared views, `source_dir` and `project_dir` (interface 1.3).
+static NESTED: AtomicBool = AtomicBool::new(false);
 
 /// The functions of `veka.h` (`veka().vstack(…)` is `veka_vstack(…)`), to build views. Their rules are
 /// those of `veka.h`: an element given to a function is consumed, a string is UTF-8 ending with a 0.
@@ -708,28 +714,28 @@ impl ViewCall {
             return Vec::new();
         }
         // SAFETY: see `binding`; `child_call` is there (interface 1.2, checked above).
-        unsafe {
-            let api = &*self.api;
-            (0..(api.child_count)(self.call))
-                .map(|i| {
-                    let c = (api.child_call)(self.call, i);
-                    if c.is_null() {
-                        return None;
-                    }
-                    let mut len = 0;
-                    let n = (api.view_name)(c, &mut len);
-                    let name = if n.is_null() {
-                        String::new()
-                    } else {
-                        String::from_utf8_lossy(std::slice::from_raw_parts(n.cast::<u8>(), len)).into_owned()
-                    };
-                    Some(ChildView {
-                        name,
-                        args: labelled_args(api, c),
-                    })
-                })
-                .collect()
-        }
+        unsafe { child_views(&*self.api, self.call, NESTED.load(Ordering::Acquire)) }
+    }
+
+    /// The folder of the `.vk` file that wrote this view, to resolve its relative resources (`None`: unknown,
+    /// like a `.vk` embedded in the executable, or a Veka older than plugin interface 1.3).
+    pub fn source_dir(&self) -> Option<std::path::PathBuf> {
+        // SAFETY: see `binding`; `source_dir` is there (interface 1.3, checked).
+        NESTED
+            .load(Ordering::Acquire)
+            .then(|| unsafe { c_text((*self.api).source_dir, self.call) })
+            .flatten()
+            .map(Into::into)
+    }
+
+    /// The root of the project of that file (the folder of its `.veka`), like [`ViewCall::source_dir`].
+    pub fn project_dir(&self) -> Option<std::path::PathBuf> {
+        // SAFETY: see `source_dir`.
+        NESTED
+            .load(Ordering::Acquire)
+            .then(|| unsafe { c_text((*self.api).project_dir, self.call) })
+            .flatten()
+            .map(Into::into)
     }
 
     /// The child views of the block `{ … }`, now owned by the plugin.
@@ -744,6 +750,54 @@ impl ViewCall {
     }
 }
 
+/// The children of `call` that are views of plugins; their own children too when `nested` (interface 1.3).
+///
+/// # Safety
+/// `api` and `call` come from Veka for the time of the call, and `child_call` is in the table.
+unsafe fn child_views(
+    api: &VekaPluginApi,
+    call: *mut VekaPluginCall,
+    nested: bool,
+) -> Vec<Option<ChildView>> {
+    // SAFETY: see above.
+    unsafe {
+        (0..(api.child_count)(call))
+            .map(|i| {
+                let c = (api.child_call)(call, i);
+                if c.is_null() {
+                    return None;
+                }
+                Some(ChildView {
+                    name: c_text(api.view_name, c).unwrap_or_default(),
+                    args: labelled_args(api, c),
+                    children: if nested {
+                        child_views(api, c, true)
+                    } else {
+                        Vec::new()
+                    },
+                })
+            })
+            .collect()
+    }
+}
+
+/// A text a function of the table gives for a call (`view_name`, `source_dir`…), copied.
+///
+/// # Safety
+/// `call` comes from Veka for the time of the call.
+unsafe fn c_text(
+    f: unsafe extern "C" fn(*mut VekaPluginCall, *mut usize) -> *const c_char,
+    call: *mut VekaPluginCall,
+) -> Option<String> {
+    let mut len = 0;
+    // SAFETY: see above; the text has `len` bytes.
+    unsafe {
+        let p = f(call, &mut len);
+        (!p.is_null())
+            .then(|| String::from_utf8_lossy(std::slice::from_raw_parts(p.cast::<u8>(), len)).into_owned())
+    }
+}
+
 /// A child of a view that is itself a view of a plugin ([`ViewCall::child_views`]).
 #[derive(Clone, Debug, PartialEq)]
 pub struct ChildView {
@@ -751,6 +805,11 @@ pub struct ChildView {
     pub name: String,
     /// Its arguments, with their labels. A `$state` gives its current value.
     pub args: Vec<(Option<String>, Value)>,
+    /// Its own children, in order, read the same way (`Scene { Entity { Model { Material } } }`): `None`
+    /// for a child that is not a view of a plugin (`Text`, a view of the file), which the plugin can report
+    /// as unsupported. A `ForEach` or an `if` of the block gives the children it makes. Empty for a leaf,
+    /// and always empty before plugin interface 1.3.
+    pub children: Vec<Option<ChildView>>,
 }
 
 impl ChildView {
