@@ -107,6 +107,9 @@ pub struct PluginManifest {
     pub binaries: BTreeMap<String, String>,
     /// What it registers (`functions`, `views`…), shown by the editor.
     pub provides: Vec<String>,
+    /// Programs it ships (a CLI, a helper), relative to its folder: made executable when it is installed on
+    /// macOS and Linux, even from a zip made on Windows.
+    pub executables: Vec<String>,
     /// The names of its views (`Scene`, `Camera`…): what a `.vk` with `use prefix` may write without the
     /// prefix, known to `veka check` and the editor without loading the library.
     pub views: Vec<String>,
@@ -245,6 +248,30 @@ impl PluginManifest {
                 }
             },
         };
+        let executables = match get("executables") {
+            None => Vec::new(),
+            Some(e) => match &e.kind {
+                ExprKind::Array(items) => items
+                    .iter()
+                    .filter_map(|i| {
+                        string(i).filter(|p| inside(p)).or_else(|| {
+                            errs.push(Diagnostic::error(
+                                i.span,
+                                "an executable is a path inside the plugin's folder, with `/`",
+                            ));
+                            None
+                        })
+                    })
+                    .collect(),
+                _ => {
+                    errs.push(Diagnostic::error(
+                        e.span,
+                        "`executables` is an array of paths: `[\"bin/tool\"]`",
+                    ));
+                    Vec::new()
+                }
+            },
+        };
         let views = match get("views") {
             None => Vec::new(),
             Some(e) => match &e.kind {
@@ -274,7 +301,7 @@ impl PluginManifest {
         let license = text("license", false, &mut errs);
         let plugins = get("plugins").map_or_else(Vec::new, |e| dependencies(e, "plugins", &mut errs));
         for (k, v) in fields {
-            const KNOWN: [&str; 15] = [
+            const KNOWN: [&str; 16] = [
                 "id",
                 "name",
                 "version",
@@ -284,6 +311,7 @@ impl PluginManifest {
                 "prefix",
                 "binaries",
                 "provides",
+                "executables",
                 "views",
                 "description",
                 "author",
@@ -308,6 +336,7 @@ impl PluginManifest {
             prefix: prefix.unwrap(),
             binaries,
             provides,
+            executables,
             views,
             description: description.unwrap(),
             author: author.unwrap(),

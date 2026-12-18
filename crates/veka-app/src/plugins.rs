@@ -341,6 +341,16 @@ impl veka_lang::System for PluginSystem {
         args: &[(Option<String>, Val)],
         children: Vec<Element>,
     ) -> Option<Result<Element, String>> {
+        self.view_in(name, args, children, None)
+    }
+
+    fn view_in(
+        &self,
+        name: &str,
+        args: &[(Option<String>, Val)],
+        children: Vec<Element>,
+        source_dir: Option<&std::path::Path>,
+    ) -> Option<Result<Element, String>> {
         let f = STATE.with(|s| s.borrow().views.get(name).copied())?;
         let Some(bridge) = BRIDGE.get().copied() else {
             return Some(Err(
@@ -356,9 +366,12 @@ impl veka_lang::System for PluginSystem {
             ("veka-plugin-view", &*name).hash(&mut h);
             h.finish()
         };
+        let source_dir: Option<Rc<std::path::Path>> = source_dir.map(Into::into);
         let declared: Rc<dyn std::any::Any> = Rc::new(Declared {
             name: name.clone(),
             args: args.clone(),
+            children: children.iter().map(declared_of).collect(),
+            source_dir: source_dir.clone(),
         });
         // Its own component: the states the plugin makes while building belong to this view. Its name
         // and arguments stay readable on the element, for a view of a plugin that contains it.
@@ -367,7 +380,7 @@ impl veka_lang::System for PluginSystem {
             "plugin view",
             Some(declared),
             move || {
-                build_view(f, bridge, &name, &args, &children)
+                build_view(f, bridge, &name, &args, &children, source_dir.as_deref())
                     .unwrap_or_else(|m| error_view(&format!("`{name}` : {m}")))
             },
         )))
@@ -405,13 +418,22 @@ impl Call {
             bridge: None,
             name: None,
             child_calls: Vec::new(),
+            source_dir: None,
+            dirs: RefCell::new([None, None]),
         }
     }
 
-    /// The call of a declared view: its name and arguments, without children.
+    /// The call of a declared view: its name, its arguments and, at every depth, the calls of its children
+    /// that are views of plugins (interface 1.3). Nothing is built.
     fn declared(d: &Declared) -> Self {
         let mut c = Self::with_args(d.args.iter().cloned());
         c.name = CString::new(&*d.name).ok();
+        c.child_calls = d
+            .children
+            .iter()
+            .map(|c| c.as_deref().map(|d| Box::new(Call::declared(d))))
+            .collect();
+        c.source_dir = d.source_dir.clone();
         c
     }
 }
@@ -431,17 +453,16 @@ fn build_view(
     name: &str,
     args: &[(Option<String>, Val)],
     children: &[Element],
+    source_dir: Option<&std::path::Path>,
 ) -> Result<Element, String> {
     let mut call = Call::with_args(args.iter().cloned());
+    call.source_dir = source_dir.map(Into::into);
     call.children = RefCell::new(children.iter().cloned().map(Some).collect());
     call.bridge = Some(bridge);
     call.name = CString::new(name).ok();
     call.child_calls = children
         .iter()
-        .map(|c| {
-            let d = c.component_data()?.downcast_ref::<Declared>()?;
-            Some(Box::new(Call::declared(d)))
-        })
+        .map(|c| declared_of(c).map(|d| Box::new(Call::declared(&d))))
         .collect();
     // SAFETY: a view the plugin registered, with its own pointer.
     unsafe { (f.call)(f.user, std::ptr::from_ref(&call).cast_mut().cast()) };
@@ -507,12 +528,24 @@ struct Call {
     name: Option<CString>,
     /// For each child that is a view of a plugin, a call with its arguments (`child_call`).
     child_calls: Vec<Option<Box<Call>>>,
+    /// The folder of the `.vk` file that wrote the view (`source_dir`).
+    source_dir: Option<Rc<std::path::Path>>,
+    /// `source_dir` and `project_dir` as C texts, made when first asked.
+    dirs: RefCell<[Option<CString>; 2]>,
 }
 
 /// What a view of a plugin keeps on its element, for the view that contains it (`child_call`).
 struct Declared {
     name: Rc<str>,
     args: Rc<[(Option<String>, Val)]>,
+    /// Its children, in order: what each one declared when it is a view of a plugin (interface 1.3).
+    children: Vec<Option<Rc<Declared>>>,
+    source_dir: Option<Rc<std::path::Path>>,
+}
+
+/// What a child declared, when it is a view of a plugin.
+fn declared_of(e: &Element) -> Option<Rc<Declared>> {
+    e.component_data()?.clone().downcast::<Declared>().ok()
 }
 
 /// A value (`VekaPluginValue*`).
@@ -605,6 +638,8 @@ static API: VekaPluginApi = VekaPluginApi {
     binding_update: api_binding_update,
     child_call: api_child_call,
     view_name: api_view_name,
+    source_dir: api_source_dir,
+    project_dir: api_project_dir,
 };
 
 /// # Safety
@@ -965,8 +1000,8 @@ unsafe extern "C" fn api_arg_label(
 }
 
 unsafe extern "C" fn api_child_count(call: *mut VekaPluginCall) -> usize {
-    // SAFETY: per veka_plugin.h.
-    unsafe { call_ref(call) }.map_or(0, |c| c.children.borrow().len())
+    // SAFETY: per veka_plugin.h. A declared view (`child_call`) has its children's calls but no elements.
+    unsafe { call_ref(call) }.map_or(0, |c| c.children.borrow().len().max(c.child_calls.len()))
 }
 
 unsafe extern "C" fn api_take_child(call: *mut VekaPluginCall, index: usize) -> *mut c_void {
@@ -1000,6 +1035,41 @@ unsafe extern "C" fn api_view_name(call: *mut VekaPluginCall, len: *mut usize) -
         unsafe { *len = name.as_bytes().len() };
     }
     name.as_ptr()
+}
+
+/// `source_dir` (`which` 0) or `project_dir` (1) of a call, like `view_name`.
+unsafe fn call_dir(call: *mut VekaPluginCall, which: usize, len: *mut usize) -> *const c_char {
+    // SAFETY: per veka_plugin.h.
+    let Some(c) = (unsafe { call_ref(call) }) else {
+        return std::ptr::null();
+    };
+    let mut dirs = c.dirs.borrow_mut();
+    if dirs[which].is_none() {
+        let dir = c.source_dir.as_deref().and_then(|d| match which {
+            0 => Some(d.to_path_buf()),
+            _ => veka_project::Project::find_for(d).map(|p| p.root().to_path_buf()),
+        });
+        dirs[which] = dir.and_then(|d| CString::new(d.to_string_lossy().into_owned()).ok());
+    }
+    let Some(s) = dirs[which].as_ref() else {
+        return std::ptr::null();
+    };
+    if !len.is_null() {
+        // SAFETY: the plugin gives a place for the length.
+        unsafe { *len = s.as_bytes().len() };
+    }
+    // The text lives in the call, which outlives this function.
+    s.as_ptr()
+}
+
+unsafe extern "C" fn api_source_dir(call: *mut VekaPluginCall, len: *mut usize) -> *const c_char {
+    // SAFETY: per veka_plugin.h.
+    unsafe { call_dir(call, 0, len) }
+}
+
+unsafe extern "C" fn api_project_dir(call: *mut VekaPluginCall, len: *mut usize) -> *const c_char {
+    // SAFETY: per veka_plugin.h.
+    unsafe { call_dir(call, 1, len) }
 }
 
 unsafe extern "C" fn api_set_view(call: *mut VekaPluginCall, element: *mut c_void) {

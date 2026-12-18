@@ -2,7 +2,7 @@
 
 Le plus récent en premier.
 
-## 0.47.0: Short names for the views of plugins (`use lyoka`)
+## 0.48.0: Short names for the views of plugins (`use lyoka`)
 - `use lyoka` at the top of a `.vk` file lets it write the views of that plugin without their prefix:
   `Scene { Camera(fov: 60) }` for `lyoka.Scene { lyoka.Camera(fov: 60) }`. Files without `use` are unchanged.
 - The short names are rewritten into the full ones when the file is read: the editor, `veka check` and the app
@@ -11,6 +11,25 @@ Le plus récent en premier.
   the full name; `use` of a prefix no activated plugin has is an error.
 - `views: ["Scene", …]` in `plugin.vk` lists a plugin's views, so `veka check` and the editor know them
   without loading the library; the views a loaded plugin registers count too.
+
+## 0.47.0: Plugin interface 1.3: nested declarations and the folder of a view
+- A call given by `child_call` now has its own children: `child_count` and `child_call` work on it at every
+  depth (`Scene { Entity { Model { Material } } }`), with the evaluated arguments and without building
+  anything. A plugin can tell a leaf (no children) from a child that is not a view of a plugin (`child_call`
+  null) and report it as unsupported. Rust SDK: `ChildView::children`.
+- `source_dir(call)` gives the folder of the `.vk` file that wrote a view (the previewed file's folder in the
+  editor) and `project_dir(call)` the root of its project, to resolve relative resources. Rust SDK:
+  `ViewCall::source_dir()` and `ViewCall::project_dir()`. In `.vk` hosts: `Program::set_source_dir` and
+  `System::view_in`.
+- The example plugin in Rust shows both (`hello.Outline`, `hello.Folder`). Plugins built for 1.0 to 1.2 keep
+  working.
+
+## 0.46.1: Executable helpers in `.vkplugin` packages
+- Installing a `.vkplugin` (or `.vkaddon`) on macOS and Linux keeps the Unix permissions the zip recorded:
+  a CLI shipped with `0755` can be launched directly from the user's or the project's library. The setuid,
+  setgid and sticky bits are dropped; the owner can always read and write.
+- `executables: ["bin/tool"]` in `plugin.vk` lists the programs a plugin ships: they are made executable
+  (`0755`) when it is installed, even from a zip made on Windows. A path for another system may be absent.
 
 ## 0.46.0: App menus: `.commands`, `CommandMenu`, `CommandGroup` and the menu bar
 - `.commands(vec![…])` on the root view of a window gives the app its menus, as SwiftUI's `.commands`:
