@@ -2,6 +2,13 @@
 
 Le plus récent en premier.
 
+## 0.48.0: Design tokens, Veka Guidelines and Veka Design Check
+- Colora themes now supply spacing, radii, material opacity and animation durations. Stacks and grids default to `spacing.small`. Explicit numeric values stay fixed.
+- Added Success, Warning and Danger colors, numeric text, capsule and concentric corners, and named tokens for Rust, .vk, C and plugins through the existing schema.
+- Added the [Veka Guidelines](guidelines/README.md) with six design principles, foundations, component choices, interaction patterns, accessibility checks and platform guidance.
+- Added design warnings and exact token fixes to the editor, with project and line exceptions.
+- Added `veka check --design` and `--deny-design` for files and projects. See [Design Check](DESIGN_CHECK.md).
+
 ## CI: macOS jobs off unless `MACOS_CI` is set
 - The macOS jobs (CI tests and the macOS disk image) only run when the repository variable `MACOS_CI` is
   `true` (Settings > Secrets and variables > Actions > Variables), and on fork PRs. Off by default: the

@@ -1,0 +1,26 @@
+# Forms and feedback
+
+### VG-FORM-01 (must) Keep field labels and essential constraints visible during entry.
+
+Use `Form` to group fields in the order people can answer them. Use `Section` for a meaningful break and `LabeledContent` for a label and its value. Put an example in the placeholder and keep any required format in nearby text.
+
+| Part of a row | Example |
+| --- | --- |
+| Label | Project name |
+| Placeholder | Autumn collection |
+| Persistent constraint | Use up to 60 characters. |
+| Correction | Shorten the name by 4 characters. |
+
+### VG-FORM-02 (should) Validate when the person can act on the result.
+
+Let people finish entering a value before reporting an incomplete format. On submission, place each correction beside its field and move focus to the first invalid field. Keep all other values. While the person edits, update the message without repeatedly moving focus.
+
+### VG-FORM-03 (must) Preserve entered data until the operation succeeds or the person discards it.
+
+A request can fail after every field passes validation. Keep the draft and show the recovery action where the person tried to submit. If the destination became read-only, let the person choose another folder without reentering the name.
+
+### VG-FEEDBACK-01 (should) Confirm the result at the point of action.
+
+After “Save address”, show “Address saved” beside the form or return to the updated address. During a slow save, show “Saving…” and prevent duplicate submissions. Distinguish a local check from an actual save. “Name available” says nothing about whether the account was created.
+
+See [working and failure states](states.md) and [discarding a draft](presentations.md).

@@ -44,7 +44,37 @@ impl Alignment {
 }
 
 /// Espacement par défaut entre les enfants d'une pile.
-pub const DEFAULT_SPACING: f32 = 8.0;
+pub const DEFAULT_SPACING: Gap = Gap::Token(crate::Spacing::Small);
+
+/// A stack gap or a padding axis. Explicit numbers stay fixed even when equal to a default.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Gap {
+    Points(f32),
+    Token(crate::Spacing),
+}
+impl From<Option<f32>> for Gap {
+    fn from(value: Option<f32>) -> Self {
+        value.map_or(DEFAULT_SPACING, Self::Points)
+    }
+}
+impl From<crate::Spacing> for Gap {
+    fn from(value: crate::Spacing) -> Self {
+        Self::Token(value)
+    }
+}
+impl<T: crate::views::Length> From<T> for Gap {
+    fn from(value: T) -> Self {
+        Self::Points(value.points())
+    }
+}
+impl Gap {
+    pub(crate) fn resolve(self, cx: &LayoutCx<'_>) -> f32 {
+        match self {
+            Self::Points(n) => n,
+            Self::Token(t) => t.resolve(cx.env().palette().theme),
+        }
+    }
+}
 /// Longueur minimale par défaut d'un `Spacer`.
 pub const DEFAULT_SPACER_MIN: f32 = 8.0;
 
@@ -95,7 +125,7 @@ fn make_proposal(axis: Axis, main: Option<f32>, cross: Option<f32>) -> Proposal 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Stack {
     pub axis: Axis,
-    pub spacing: f32,
+    pub spacing: Gap,
     /// Alignement sur l'axe croisé (pour `Depth` : sur les deux axes).
     pub alignment: Alignment,
 }
@@ -136,7 +166,8 @@ impl Stack {
             .iter()
             .map(|&c| main_of(axis, self.measure(cx, c, make_proposal(axis, Some(0.0), cross))))
             .collect();
-        let mut remaining = (main - self.spacing * children.len().saturating_sub(1) as f32).max(0.0);
+        let mut remaining =
+            (main - self.spacing.resolve(cx) * children.len().saturating_sub(1) as f32).max(0.0);
         let mut sizes: Vec<Option<Size>> = vec![None; children.len()];
         for level in levels {
             let group: Vec<usize> = (0..children.len()).filter(|&i| priorities[i] == level).collect();
@@ -145,7 +176,8 @@ impl Stack {
                 .map(|i| minimum[i])
                 .sum();
             let ids: Vec<NodeId> = group.iter().map(|&i| children[i]).collect();
-            let own = (remaining - lower).max(0.0) + self.spacing * ids.len().saturating_sub(1) as f32;
+            let own =
+                (remaining - lower).max(0.0) + self.spacing.resolve(cx) * ids.len().saturating_sub(1) as f32;
             for (k, (_, s)) in self
                 .distribute_equal(cx, &ids, make_proposal(axis, Some(own), cross))
                 .into_iter()
@@ -172,7 +204,7 @@ impl Stack {
         let axis = self.axis;
         let cross = proposal_cross(axis, p);
         let n = children.len();
-        let spacing = self.spacing * n.saturating_sub(1) as f32;
+        let spacing = self.spacing.resolve(cx) * n.saturating_sub(1) as f32;
         let Some(main) = proposal_main(axis, p) else {
             return children
                 .iter()
@@ -357,7 +389,7 @@ impl Stack {
     pub(crate) fn size_of(&self, cx: &mut LayoutCx<'_>, children: &[NodeId], p: Proposal) -> Size {
         let sizes = self.distribute(cx, children, p);
         let main: f32 = sizes.iter().map(|(_, s)| main_of(self.axis, *s)).sum::<f32>()
-            + self.spacing * sizes.len().saturating_sub(1) as f32;
+            + self.spacing.resolve(cx) * sizes.len().saturating_sub(1) as f32;
         let cross = if let Some(g) = self.guides(cx, &sizes) {
             let (before, after) = self.guide_extent(&sizes, &g);
             before + after
@@ -399,7 +431,7 @@ impl Stack {
                 Rect::new(at(rect.x(), rect.width(), s.width), pos, s.width, s.height)
             };
             cx.place(c, r);
-            pos += main_of(self.axis, s) + self.spacing;
+            pos += main_of(self.axis, s) + self.spacing.resolve(cx);
         }
     }
 }
@@ -433,8 +465,21 @@ impl Primitive for Spacer {
 
 /// Marges autour du contenu.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Padding {
-    pub insets: Insets,
+pub enum Padding {
+    Fixed(Insets),
+    Axes(Gap, Gap),
+}
+
+impl Padding {
+    fn resolved(&self, cx: &LayoutCx<'_>) -> Insets {
+        match *self {
+            Self::Fixed(insets) => insets,
+            Self::Axes(h, v) => {
+                let (h, v) = (h.resolve(cx), v.resolve(cx));
+                Insets::new(v, h, v, h)
+            }
+        }
+    }
 }
 
 impl Primitive for Padding {
@@ -443,7 +488,7 @@ impl Primitive for Padding {
     }
 
     fn size_that_fits(&self, cx: &mut LayoutCx<'_>, p: Proposal) -> Size {
-        let i = self.insets;
+        let i = self.resolved(cx);
         let inner = Proposal::new(
             p.width.map(|w| (w - i.horizontal()).max(0.0)),
             p.height.map(|h| (h - i.vertical()).max(0.0)),
@@ -457,7 +502,7 @@ impl Primitive for Padding {
     }
 
     fn place(&self, cx: &mut LayoutCx<'_>, rect: Rect) {
-        let inner = rect.inset(self.insets);
+        let inner = rect.inset(self.resolved(cx));
         for c in cx.children() {
             cx.place(c, inner);
         }

@@ -101,8 +101,8 @@ pub(crate) fn grid_cell_of(t: &tree::Tree, mut id: NodeId) -> GridCell {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct GridPrim {
     pub alignment: Alignment2D,
-    pub horizontal_spacing: f32,
-    pub vertical_spacing: f32,
+    pub horizontal_spacing: crate::Gap,
+    pub vertical_spacing: crate::Gap,
 }
 
 /// The primitive of [`GridRow`]: in a grid, its children are the cells of a row; elsewhere, a `HStack`.
@@ -182,10 +182,10 @@ impl GridPrim {
         (rows, count)
     }
 
-    fn span_width(&self, columns: &[f32], from: usize, span: usize) -> f32 {
+    fn span_width(&self, cx: &LayoutCx<'_>, columns: &[f32], from: usize, span: usize) -> f32 {
         let end = (from + span).min(columns.len());
         columns[from.min(end)..end].iter().sum::<f32>()
-            + self.horizontal_spacing * span.saturating_sub(1) as f32
+            + self.horizontal_spacing.resolve(cx) * span.saturating_sub(1) as f32
     }
 
     fn plan(&self, cx: &mut LayoutCx<'_>, p: Proposal) -> Plan {
@@ -212,7 +212,7 @@ impl GridPrim {
                         );
                         flexible[cell.column] |= wide.width > w + 0.5;
                     } else {
-                        let have = self.span_width(&columns, cell.column, cell.span);
+                        let have = self.span_width(cx, &columns, cell.column, cell.span);
                         if w > have && cell.column + cell.span <= count {
                             columns[cell.column + cell.span - 1] += w - have;
                         }
@@ -222,7 +222,7 @@ impl GridPrim {
         }
         // The width proposed: the flexible columns share what is left, or every column shrinks.
         if let Some(w) = p.width.filter(|w| w.is_finite() && count > 0) {
-            let total = self.span_width(&columns, 0, count);
+            let total = self.span_width(cx, &columns, 0, count);
             let n = flexible.iter().filter(|&&f| f).count();
             if w > total && n > 0 {
                 let extra = (w - total) / n as f32;
@@ -233,7 +233,8 @@ impl GridPrim {
                 }
             } else if w < total {
                 let content: f32 = columns.iter().sum();
-                let room = (w - self.horizontal_spacing * count.saturating_sub(1) as f32).max(0.0);
+                let room =
+                    (w - self.horizontal_spacing.resolve(cx) * count.saturating_sub(1) as f32).max(0.0);
                 if content > 0.0 {
                     columns.iter_mut().for_each(|c| *c *= room / content);
                 }
@@ -246,7 +247,7 @@ impl GridPrim {
                 if cell.info.unsized_axes.is_some_and(|u| u.vertical) {
                     continue;
                 }
-                let w = self.span_width(&columns, cell.column, cell.span);
+                let w = self.span_width(cx, &columns, cell.column, cell.span);
                 let s = tree::measure(cx.tree, cx.text, cell.id, Proposal::new(Some(w), None));
                 h = h.max(s.height);
             }
@@ -255,11 +256,11 @@ impl GridPrim {
         Plan { columns, rows, grid }
     }
 
-    fn size(&self, plan: &Plan) -> Size {
+    fn size(&self, cx: &LayoutCx<'_>, plan: &Plan) -> Size {
         let n = plan.columns.len();
-        let w = self.span_width(&plan.columns, 0, n);
-        let h =
-            plan.rows.iter().sum::<f32>() + self.vertical_spacing * plan.rows.len().saturating_sub(1) as f32;
+        let w = self.span_width(cx, &plan.columns, 0, n);
+        let h = plan.rows.iter().sum::<f32>()
+            + self.vertical_spacing.resolve(cx) * plan.rows.len().saturating_sub(1) as f32;
         Size::new(w, h)
     }
 }
@@ -271,12 +272,12 @@ impl Primitive for GridPrim {
 
     fn size_that_fits(&self, cx: &mut LayoutCx<'_>, p: Proposal) -> Size {
         let plan = self.plan(cx, p);
-        self.size(&plan)
+        self.size(cx, &plan)
     }
 
     fn place(&self, cx: &mut LayoutCx<'_>, rect: Rect) {
         let plan = self.plan(cx, Proposal::new(Some(rect.width()), Some(rect.height())));
-        let size = self.size(&plan);
+        let size = self.size(cx, &plan);
         let origin = self.alignment.place(rect, size).origin;
         // The alignment of each column, from its first cell that gives one.
         let mut column_alignment = vec![None; plan.columns.len()];
@@ -293,16 +294,16 @@ impl Primitive for GridPrim {
         let mut x = origin.x;
         for w in &plan.columns {
             lefts.push(x);
-            x += w + self.horizontal_spacing;
+            x += w + self.horizontal_spacing.resolve(cx);
         }
         let mut y = origin.y;
         for (row, &h) in plan.grid.iter().zip(&plan.rows) {
-            let width = self.span_width(&plan.columns, 0, plan.columns.len());
+            let width = self.span_width(cx, &plan.columns, 0, plan.columns.len());
             if !row.whole {
                 tree::place(cx.tree, cx.text, row.id, Rect::new(origin.x, y, width, h));
             }
             for cell in &row.cells {
-                let w = self.span_width(&plan.columns, cell.column, cell.span);
+                let w = self.span_width(cx, &plan.columns, cell.column, cell.span);
                 let left = lefts.get(cell.column).copied().unwrap_or(origin.x);
                 let slot = Rect::new(left, y, w, h);
                 let s = tree::measure(cx.tree, cx.text, cell.id, Proposal::new(Some(w), Some(h)));
@@ -316,7 +317,7 @@ impl Primitive for GridPrim {
                 ));
                 tree::place(cx.tree, cx.text, cell.id, alignment.place(slot, s));
             }
-            y += h + self.vertical_spacing;
+            y += h + self.vertical_spacing.resolve(cx);
         }
     }
 }
@@ -368,15 +369,15 @@ pub fn Grid(rows: Vec<Element>) -> Element {
 #[allow(non_snake_case)]
 pub fn GridWith(
     alignment: Alignment2D,
-    horizontal_spacing: f32,
-    vertical_spacing: f32,
+    horizontal_spacing: impl Into<crate::Gap>,
+    vertical_spacing: impl Into<crate::Gap>,
     rows: Vec<Element>,
 ) -> Element {
     Element::new(
         GridPrim {
             alignment,
-            horizontal_spacing,
-            vertical_spacing,
+            horizontal_spacing: horizontal_spacing.into(),
+            vertical_spacing: vertical_spacing.into(),
         },
         rows,
     )

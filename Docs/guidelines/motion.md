@@ -1,0 +1,35 @@
+# Motion
+
+### VG-MOTION-03 (must) Respect reduced motion.
+
+Keep the final state readable without animation. Use quick for local feedback, standard for a change of state and slow for a larger rearrangement. The Colora keys use seconds.
+
+| Key | Seconds |
+| --- | ---: |
+| duration.quick | 0.15 |
+| duration.standard | 0.35 |
+| duration.slow | 0.60 |
+
+Use `.animation(.quick, value: count)` for ease-in-out or `.animation(.linear(duration: .slow), value: count)` for a timed curve. In Rust, use `.animation_duration(Animation::linear(0.6), DurationToken::Slow, count)`. Keep spring motion on the existing smooth, snappy and bouncy presets.
+
+### VG-MOTION-01 (must) Keep idle content still.
+
+A loop in the content area is appropriate only while work is in progress. Stop it on success, failure and cancellation. A progress label such as “Copying 4 of 12 files” must remain readable throughout. Keep any slow ambient drift behind the content and pause it when the window loses focus.
+
+### VG-MOTION-02 (should) Use at most one celebration per completed action.
+
+For a first successful publish, a single symbol bounce can draw attention to the result. Keep the confirmation visible after it settles. A routine autosave only needs a quiet change from “Saving…” to “Saved”. Reopening the window should never replay the celebration.
+
+### VG-MOTION-04 (should) Match the motion to the change.
+
+| Change | Starting point | What to check |
+| --- | --- | --- |
+| A panel opens | `.smooth` | The panel settles without bouncing over its text |
+| A selection snaps into place | `.snappy` | A small rebound reinforces the destination |
+| A playful milestone | `.bouncy` | The effect ends after one response |
+| An item moves between layouts | `matchedGeometryEffect` | Its identity remains clear across both positions |
+| A value or color changes | A timed curve | The final value stays easy to read |
+
+Anima's three spring presets share a 0.5 second response and use damping of 1.0, 0.85 and 0.7 respectively. Response describes the spring, so use a timed curve when the end time matters. Use a timeline for a sequence whose stages have distinct meanings.
+
+With reduced motion, keep the same final layout and focus. A fade or immediate change can replace travel and scaling. For essential progress, provide a count or status label that works even when the wave field is still.
