@@ -15,6 +15,13 @@ Serveur MCP du langage `.vk`. Il permet à Claude (projets Unreal, AzOS, ou n'im
 | `check_project` | vérifie un projet `.veka` : manifeste, fichiers cités, vue annoncée, chaque `.vk` de `Sources/` |
 | `list_project_files` | les fichiers d'un projet (`Sources/` et `Ressources/`) |
 | `render_vk` | capture PNG d'une vue (taille, échelle, clair/sombre, instant d'animation, `@Param`) |
+| `list_guidelines` | the Veka Guidelines pages and their rules (id, must/should, statement, whether Design Check reports it) |
+| `get_guideline` | the Markdown of a page (`presentations`) or of a rule (`VG-BUTTON-03`) |
+| `list_tokens` | the design tokens (spacing, radius, duration, material, colors) and their default values |
+
+`check_vk` also returns the Veka Design Check warnings (`design`, each with its rule and a `fix` when there is one;
+`design: false` leaves them out). The `design_screen` prompt gives an AI the principles, the required rules and the
+steps (write, `check_vk`, `render_vk`) before it designs a screen.
 
 Le catalogue vient directement du schéma de Veka : il est toujours à jour. La capture se fait hors fenêtre
 et demande un GPU (ou un adaptateur logiciel : lavapipe sous Linux, WARP sous Windows).

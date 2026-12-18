@@ -27,6 +27,9 @@ fn initialize_et_liste() {
             "list_components",
             "describe_component",
             "check_vk",
+            "list_guidelines",
+            "get_guideline",
+            "list_tokens",
             "complete_vk",
             "hover_vk",
             "check_project",
@@ -205,4 +208,105 @@ fn modifications_confinees() {
     );
     assert_eq!(r["isError"], true);
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn guidelines_et_jetons() {
+    let pages: Value = serde_json::from_str(&texte(&call("list_guidelines", json!({})))).unwrap();
+    let presentations = pages
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|p| p["slug"] == "presentations")
+        .unwrap();
+    assert!(
+        presentations["rules"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|r| r["id"] == "VG-BUTTON-03" && r["level"] == "must")
+    );
+    let must: Value = serde_json::from_str(&texte(&call(
+        "list_guidelines",
+        json!({ "level": "must", "query": "cancel" }),
+    )))
+    .unwrap();
+    assert!(
+        must.as_array()
+            .unwrap()
+            .iter()
+            .all(|p| !p["rules"].as_array().unwrap().is_empty())
+    );
+
+    let r = call("get_guideline", json!({ "topic": "vg-button-03" }));
+    assert!(texte(&r).contains("ActionRow"), "{}", texte(&r));
+    let r = call("get_guideline", json!({ "topic": "settings" }));
+    assert!(texte(&r).starts_with("# Settings"));
+    assert_eq!(call("get_guideline", json!({ "topic": "nope" }))["isError"], true);
+
+    let tokens: Value =
+        serde_json::from_str(&texte(&call("list_tokens", json!({ "family": "spacing" })))).unwrap();
+    let medium = tokens
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|t| t["name"] == "medium")
+        .unwrap();
+    assert_eq!(medium["value"], 12.0);
+    assert_eq!(medium["key"], "spacing.medium");
+    let colors: Value =
+        serde_json::from_str(&texte(&call("list_tokens", json!({ "family": "color" })))).unwrap();
+    let accent = colors
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|t| t["name"] == "Accent")
+        .unwrap();
+    assert!(accent["light"].as_str().unwrap().starts_with('#'));
+
+    let d: Value = serde_json::from_str(&texte(&call(
+        "describe_component",
+        json!({ "name": "ActionRow" }),
+    )))
+    .unwrap();
+    assert!(
+        d["guidelines"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|r| r["id"] == "VG-BUTTON-03"),
+        "{d}"
+    );
+}
+
+#[test]
+fn verification_de_design() {
+    let src = "view V {\n    VStack(spacing: 13) {\n        Text(\"A\")\n    }\n}\n";
+    let r: Value = serde_json::from_str(&texte(&call("check_vk", json!({ "source": src })))).unwrap();
+    assert_eq!(r["ok"], true);
+    let design = r["design"].as_array().unwrap();
+    assert!(design.iter().any(|f| f["rule"] == "VG-SPACING-01"), "{r}");
+    let r: Value = serde_json::from_str(&texte(&call(
+        "check_vk",
+        json!({ "source": src, "design": false }),
+    )))
+    .unwrap();
+    assert!(r.get("design").is_none());
+}
+
+#[test]
+fn prompt_design_screen() {
+    let r = handle(&json!({ "jsonrpc": "2.0", "id": 1, "method": "prompts/list" })).unwrap();
+    assert_eq!(r["result"]["prompts"][0]["name"], "design_screen");
+    let r = handle(&json!({ "jsonrpc": "2.0", "id": 2, "method": "prompts/get",
+        "params": { "name": "design_screen", "arguments": { "task": "export a report" } } }))
+    .unwrap();
+    let t = r["result"]["messages"][0]["content"]["text"].as_str().unwrap();
+    assert!(
+        t.contains("export a report") && t.contains("VG-ALERT-02") && t.contains("check_vk"),
+        "{t}"
+    );
+    let r = handle(&json!({ "jsonrpc": "2.0", "id": 3, "method": "prompts/get", "params": { "name": "x" } }))
+        .unwrap();
+    assert_eq!(r["error"]["code"], -32602);
 }

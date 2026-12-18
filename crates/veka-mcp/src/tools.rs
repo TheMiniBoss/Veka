@@ -1,6 +1,7 @@
 use crate::{Config, base64};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
+use veka_tooling::guidelines::{self, Rule, TokenValue};
 use veka_tooling::{
     ChildrenInfo, ComponentInfo, ComponentKind, ParamValue, Problem, RenderError, RenderOptions, Severity,
 };
@@ -22,13 +23,38 @@ pub fn definitions() -> Value {
         },
         {
             "name": "describe_component",
-            "description": "Décrit un composant ou un modificateur : doc, enfants acceptés, paramètres (type, valeurs possibles, obligatoire).",
+            "description": "Describes a component or a modifier: doc, accepted children, parameters (type, possible values, required), and the Veka Guidelines rules that name it.",
             "inputSchema": { "type": "object", "properties": { "name": { "type": "string" } }, "required": ["name"] }
         },
         {
             "name": "check_vk",
-            "description": "Vérifie un fichier .vk : erreurs de syntaxe, composant ou paramètre inconnu, imports, avec ligne et colonne.",
-            "inputSchema": { "type": "object", "properties": source_or_path }
+            "description": "Checks a .vk file: syntax errors, unknown components or parameters, imports, with line and column; then Veka Design Check warnings, each with its rule (`VG-…`, see get_guideline) and a fix when there is one. A project's `veka.toml` `[design] allow` is respected for `path`.",
+            "inputSchema": { "type": "object", "properties": {
+                "path": source_or_path["path"], "source": source_or_path["source"], "base_dir": source_or_path["base_dir"],
+                "design": { "type": "boolean", "description": "Include the design warnings (true by default)." }
+            } }
+        },
+        {
+            "name": "list_guidelines",
+            "description": "Lists the Veka Guidelines: each page (slug, title) and its rules (id, level must/should, statement, whether Design Check reports it). Optional filters: `query` (text in a statement or id) and `level`.",
+            "inputSchema": { "type": "object", "properties": {
+                "query": { "type": "string" },
+                "level": { "type": "string", "enum": ["must", "should"] }
+            } }
+        },
+        {
+            "name": "get_guideline",
+            "description": "The text of a guidelines page (`presentations`, `color`…; `README` is the overview) or of one rule (`VG-BUTTON-03`), in Markdown with its examples.",
+            "inputSchema": { "type": "object", "properties": {
+                "topic": { "type": "string", "description": "A page slug or a rule id." }
+            }, "required": ["topic"] }
+        },
+        {
+            "name": "list_tokens",
+            "description": "Lists the design tokens and their values in Veka's default theme: spacing, radius (points), duration (seconds), material (opacity) and colors (light and dark). Use their names (`.medium`, `.accent`) instead of literal values.",
+            "inputSchema": { "type": "object", "properties": {
+                "family": { "type": "string", "enum": ["spacing", "radius", "duration", "material", "color"] }
+            } }
         },
         {
             "name": "complete_vk",
@@ -116,6 +142,9 @@ pub fn call(config: &Config, name: &str, args: &Value) -> Option<Value> {
         "list_components" => Ok(list_components(args)),
         "describe_component" => describe_component(args),
         "check_vk" => check_vk(args),
+        "list_guidelines" => Ok(list_guidelines(args)),
+        "get_guideline" => get_guideline(args),
+        "list_tokens" => Ok(list_tokens(args)),
         "render_vk" => render_vk(args),
         "edit_vk" => edit_vk(config, args),
         "write_vk" => write_vk(config, args),
@@ -175,9 +204,16 @@ fn describe_component(args: &Value) -> Result<Vec<Value>, String> {
         .and_then(Value::as_str)
         .ok_or("paramètre `name` manquant")?;
     match veka_tooling::component(name) {
-        Some(c) => Ok(vec![text(
-            &serde_json::to_string_pretty(&component_json(&c)).unwrap_or_default(),
-        )]),
+        Some(c) => {
+            let mut v = component_json(&c);
+            v["guidelines"] = json!(
+                guidelines::rules_about(&c.name)
+                    .iter()
+                    .map(rule_summary)
+                    .collect::<Vec<_>>()
+            );
+            Ok(vec![text(&serde_json::to_string_pretty(&v).unwrap_or_default())])
+        }
         None => Err(format!("composant inconnu : `{name}`")),
     }
 }
@@ -229,7 +265,25 @@ fn check_vk(args: &Value) -> Result<Vec<Value>, String> {
     let (src, dir) = input(args)?;
     let problems = veka_tooling::check(&src, loader(dir));
     let errors = problems.iter().filter(|p| p.severity == Severity::Error).count();
-    let report = json!({ "ok": errors == 0, "errors": errors, "problems": problems_json(&problems) });
+    let mut report = json!({ "ok": errors == 0, "errors": errors, "problems": problems_json(&problems) });
+    if args.get("design").and_then(Value::as_bool).unwrap_or(true) {
+        let allow = match args.get("path").and_then(Value::as_str) {
+            Some(p) => veka_project::design::allowed(Path::new(p)).unwrap_or_default(),
+            None => Vec::new(),
+        };
+        report["design"] = json!(
+            guidelines::design_check(&src, &allow)
+                .into_iter()
+                .map(|f| {
+                    let mut v = json!({ "rule": f.rule, "line": f.line, "col": f.col, "message": f.message });
+                    if let Some(r) = f.replacement {
+                        v["fix"] = json!(r);
+                    }
+                    v
+                })
+                .collect::<Vec<_>>()
+        );
+    }
     Ok(vec![text(
         &serde_json::to_string_pretty(&report).unwrap_or_default(),
     )])
@@ -430,4 +484,83 @@ fn create_project_file(config: &Config, args: &Value) -> Result<Vec<Value>, Stri
         args.get("content").and_then(Value::as_str),
     )?;
     Ok(report(args, &r))
+}
+
+fn rule_summary(r: &Rule) -> Value {
+    json!({ "id": r.id, "level": r.level.name(), "statement": r.statement, "page": r.page, "checked": r.checked })
+}
+
+fn list_guidelines(args: &Value) -> Vec<Value> {
+    let query = args.get("query").and_then(Value::as_str).map(str::to_lowercase);
+    let level = args.get("level").and_then(Value::as_str);
+    let rules = guidelines::rules();
+    let pages: Vec<Value> = guidelines::pages()
+        .iter()
+        .filter_map(|p| {
+            let rules: Vec<Value> = rules
+                .iter()
+                .filter(|r| r.page == p.slug)
+                .filter(|r| level.is_none_or(|l| l == r.level.name()))
+                .filter(|r| {
+                    query.as_ref().is_none_or(|q| {
+                        r.statement.to_lowercase().contains(q) || r.id.to_lowercase().contains(q)
+                    })
+                })
+                .map(rule_summary)
+                .collect();
+            let filtered = query.is_some() || level.is_some();
+            (!filtered || !rules.is_empty())
+                .then(|| json!({ "slug": p.slug, "title": p.title, "rules": rules }))
+        })
+        .collect();
+    vec![text(&serde_json::to_string_pretty(&pages).unwrap_or_default())]
+}
+
+fn get_guideline(args: &Value) -> Result<Vec<Value>, String> {
+    let topic = args
+        .get("topic")
+        .and_then(Value::as_str)
+        .ok_or("missing `topic`")?
+        .trim();
+    if let Some(r) = guidelines::rule(topic) {
+        return Ok(vec![text(&format!(
+            "### {} ({}) {}\n\n{}\n\n(Page: {})",
+            r.id,
+            r.level.name(),
+            r.statement,
+            r.body,
+            r.page
+        ))]);
+    }
+    match guidelines::page(topic) {
+        Some(p) => Ok(vec![text(p.markdown)]),
+        None => Err(format!(
+            "unknown topic `{topic}`: give a page ({}) or a rule id (`VG-BUTTON-03`)",
+            guidelines::pages()
+                .iter()
+                .map(|p| p.slug)
+                .collect::<Vec<_>>()
+                .join(", ")
+        )),
+    }
+}
+
+fn list_tokens(args: &Value) -> Vec<Value> {
+    let family = args.get("family").and_then(Value::as_str);
+    let list: Vec<Value> = guidelines::tokens()
+        .into_iter()
+        .filter(|t| family.is_none_or(|f| f == t.family))
+        .map(|t| {
+            let mut v = json!({ "family": t.family, "name": t.name, "key": t.key });
+            match t.value {
+                TokenValue::Number(n) => v["value"] = json!(n),
+                TokenValue::Color { light, dark } => {
+                    v["light"] = json!(light);
+                    v["dark"] = json!(dark);
+                }
+            }
+            v
+        })
+        .collect();
+    vec![text(&serde_json::to_string_pretty(&list).unwrap_or_default())]
 }
