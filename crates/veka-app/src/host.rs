@@ -250,7 +250,7 @@ impl Host {
                         Taken::POINTER
                     }
                     None => {
-                        let taken = self.surface.pointer_taken(position);
+                        let taken = self.surface.pointer_taken_shown(position);
                         self.surface.handle(event);
                         if taken { Taken::POINTER } else { Taken::NONE }
                     }

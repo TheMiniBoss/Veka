@@ -240,6 +240,17 @@ impl Tree {
         self.in_z_order(self.live_children(id))
     }
 
+    /// The live children from the top one down (the order of hit testing). Allocates only when a child
+    /// has a `.z_index`: a hit test visits every node, many times per frame while the pointer moves.
+    pub fn live_children_top_first(&self, id: NodeId) -> TopFirst<'_> {
+        let children = &self.nodes[id].children;
+        if children.iter().any(|&c| self.z_index_of(c) != 0.0) {
+            TopFirst::Sorted(self.live_children_z(id).into_iter().rev())
+        } else {
+            TopFirst::Plain(self, children.iter().rev())
+        }
+    }
+
     /// Ré-évalue une vue composée et met à jour son contenu.
     pub fn rebuild(&mut self, id: NodeId) {
         let Some(comp) = self.nodes.get_mut(id).and_then(|n| n.component.as_mut()) else {
@@ -464,4 +475,21 @@ pub(crate) fn paint_overlay(tree: &Tree, list: &mut DrawList, id: NodeId) {
         list.push(veka_graphics::DrawCommand::PopTransform);
     }
     crate::anim::pop(list, pops);
+}
+
+/// See [`Tree::live_children_top_first`].
+pub enum TopFirst<'a> {
+    Plain(&'a Tree, std::iter::Rev<std::slice::Iter<'a, NodeId>>),
+    Sorted(std::iter::Rev<std::vec::IntoIter<NodeId>>),
+}
+
+impl Iterator for TopFirst<'_> {
+    type Item = NodeId;
+
+    fn next(&mut self) -> Option<NodeId> {
+        match self {
+            TopFirst::Plain(tree, it) => it.by_ref().copied().find(|&c| !tree.nodes[c].leaving),
+            TopFirst::Sorted(it) => it.next(),
+        }
+    }
 }
