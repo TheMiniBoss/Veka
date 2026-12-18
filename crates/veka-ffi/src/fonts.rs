@@ -133,3 +133,30 @@ pub unsafe extern "C" fn veka_ambient_background(element: *mut VekaElement) -> *
     // SAFETY: API contract.
     unsafe { modify(element, "ambientBackground", Params::new()) }
 }
+
+/// A task runs in the content while `working` is true: its Abstract Waves surfaces flow and take their color.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_working(element: *mut VekaElement, working: bool) -> *mut VekaElement {
+    // SAFETY: API contract.
+    unsafe {
+        modify(
+            element,
+            "working",
+            Params::new().with("isWorking", Value::Bool(working)),
+        )
+    }
+}
+
+/// The Abstract Waves surfaces of the content bloom once each time `value` changes (pass a counter of
+/// finished actions, for example).
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_celebrate(element: *mut VekaElement, value: i64) -> *mut VekaElement {
+    // SAFETY: API contract.
+    unsafe {
+        modify(
+            element,
+            "celebrate",
+            Params::new().with("value", Value::Int(value)),
+        )
+    }
+}

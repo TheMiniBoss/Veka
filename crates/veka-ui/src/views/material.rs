@@ -65,7 +65,7 @@ impl Material {
     /// The field moves: the host must draw new frames.
     fn animates(&self, env: &Environment) -> bool {
         match self {
-            Material::AbstractWaves(w) => w.speed > 0.0 && !env.reduces_motion(),
+            Material::AbstractWaves(w) => (w.speed > 0.0 || env.working) && !env.reduces_motion(),
         }
     }
 
@@ -365,8 +365,15 @@ impl AbstractWaves {
         AbstractWavesMaterial {
             amplitude: self.amplitude.max(0.0),
             wave_size: self.wave_size.max(1.0),
-            speed: if env.reduces_motion() { 0.0 } else { self.speed },
-            intensity: self.intensity.max(0.0),
+            speed: if env.reduces_motion() {
+                0.0
+            } else if env.working {
+                // At work: the waves flow, faster than at rest.
+                self.speed.max(1.0) * 2.2
+            } else {
+                self.speed
+            },
+            intensity: self.intensity.max(0.0) + if env.working { 0.2 } else { 0.0 },
             refraction: self.refraction,
             dispersion: self.dispersion.max(0.0),
             highlight: self.highlight.max(0.0),
@@ -378,7 +385,7 @@ impl AbstractWaves {
                 0.0
             },
             spectrum: self.resolve_spectrum(env),
-            chroma: if self.chroma == Chroma::Always {
+            chroma: if self.chroma == Chroma::Always || env.working {
                 env.chroma_scale()
             } else {
                 0.0
@@ -394,6 +401,9 @@ impl AbstractWaves {
 /// height, for the strain of a resize.
 #[derive(Default)]
 struct FocusMemo {
+    /// The celebration key last seen, and when the last bloom started (field time).
+    celebration: Cell<Option<u64>>,
+    bloom: Cell<Option<f32>>,
     focused: Cell<Option<bool>>,
     from: Cell<f32>,
     since: Cell<f32>,
@@ -437,6 +447,41 @@ fn with_strain(effect: &mut MaterialEffect, (strain, since): (f32, f32)) {
 }
 
 /// The focus easing of the surface painted by `cx` (its own focus or a child's).
+/// How long a bloom lasts, in field seconds: held 0.15 s, then e^(−8t) is below 1/255 after 0.7 s.
+const BLOOM: f32 = 1.2;
+
+/// A bloom of color for `.celebrate`: the color at its height when the value changed, fading out from
+/// there; `None` outside a bloom (and when the view first appears).
+fn bloom(cx: &mut PaintCx<'_>) -> Option<ChromaFocus> {
+    let key = cx.env().celebration;
+    let time = cx.list().waves.time;
+    let memo = cx.state::<FocusMemo>();
+    let seen = memo.celebration.replace(key);
+    if seen.is_some() && key.is_some() && seen != key {
+        memo.bloom.set(Some(time));
+    }
+    let since = memo.bloom.get()?;
+    if time - since > BLOOM {
+        memo.bloom.set(None);
+        return None;
+    }
+    let list = cx.list();
+    list.waves.settling_until = list.waves.settling_until.max(since + BLOOM);
+    // From 1 down to the surface's own color, with a slower easing than the focus (a held breath).
+    Some(ChromaFocus {
+        from: 1.0,
+        to: 0.0,
+        since: since + 0.15,
+    })
+}
+
+/// The bloom, if any, in place of the effect's focus easing.
+fn with_bloom(effect: &mut MaterialEffect, bloom: Option<ChromaFocus>) {
+    if let (MaterialKind::AbstractWaves(m), Some(b)) = (&mut effect.kind, bloom) {
+        m.focus = Some(b);
+    }
+}
+
 fn focus_easing(cx: &mut PaintCx<'_>) -> ChromaFocus {
     let focused = cx.contains_focus();
     let time = cx.list().waves.time;
@@ -525,6 +570,7 @@ impl Primitive for MaterialPrim {
             let env = env.clone();
             let focus = focus_easing(cx);
             let mut effect = self.material.effect(&env, Some(focus));
+            with_bloom(&mut effect, bloom(cx));
             with_strain(&mut effect, resize_strain(cx, rect.height()));
             push_with_opacity(
                 cx,
@@ -595,6 +641,7 @@ impl Primitive for MaterialGroup {
         let env = env.clone();
         let focus = focus_easing(cx);
         let mut effect = self.material.effect(&env, Some(focus));
+        with_bloom(&mut effect, bloom(cx));
         let shapes = super::effects::collect_members(cx.list(), start);
         if shapes.is_empty() {
             return;
@@ -692,6 +739,7 @@ pub(crate) fn push_matter(
     }
     if no_transparency(env) {
         let colored = match waves.chroma {
+            _ if env.working => 1.0,
             Chroma::Always => 1.0,
             Chroma::Monochrome | Chroma::Focus => 0.0,
         };

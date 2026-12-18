@@ -220,6 +220,10 @@ pub struct Environment {
     pub dynamic_type_size: DynamicTypeSize,
     /// `.vibrance`: how much color and life the subtree shows.
     pub vibrance: Vibrance,
+    /// `.working(true)`: a task runs here; the Abstract Waves surfaces of the subtree flow and take color.
+    pub working: bool,
+    /// `.celebrate(value)`: the key of the value; when it changes, the surfaces of the subtree bloom once.
+    pub celebration: Option<u64>,
     /// Graisse imposée (`.font_weight()`), sinon celle de la police.
     pub font_weight: Option<Weight>,
     /// Couleur du texte et des formes sans remplissage explicite.
@@ -402,6 +406,8 @@ impl Default for Environment {
             font: Font::Body,
             dynamic_type_size: DynamicTypeSize::Large,
             vibrance: Vibrance::Balanced,
+            working: false,
+            celebration: None,
             font_weight: None,
             foreground: Token::Foreground.into(),
             accent: Token::ButtonAccent.into(),

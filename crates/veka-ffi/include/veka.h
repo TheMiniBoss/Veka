@@ -2501,6 +2501,9 @@ int32_t veka_symbols_register_file(const char *path);
 // file could not be read, the others are still added and `veka_last_error` names it.
 int32_t veka_symbols_register_dir(const char *path);
 
+// A white symbol on a rounded tile of a color, as the icons of a settings list or a sidebar.
+struct VekaElement *veka_symbol_tile(const char *system_image, struct VekaColor c);
+
 // A symbol and a title side by side (UTF-8, copied), as `Label(_:systemImage:)`.
 struct VekaElement *veka_label(const char *title, const char *system_image);
 
@@ -2575,6 +2578,15 @@ struct VekaElement *veka_vibrance(struct VekaElement *element, enum VekaVibrance
 
 // A slow, soft background of the app's spectrum behind the content (nothing when calm).
 struct VekaElement *veka_ambient_background(struct VekaElement *element);
+
+// A task runs in the content while `working` is true: its Abstract Waves surfaces flow and take their color.
+struct VekaElement *veka_working(struct VekaElement *element,
+                                 bool working);
+
+// The Abstract Waves surfaces of the content bloom once each time `value` changes (pass a counter of
+// finished actions, for example).
+struct VekaElement *veka_celebrate(struct VekaElement *element,
+                                   int64_t value);
 
 // Now, in local time (the host's time when it set one with `veka_set_local_now`).
 struct VekaDateTime veka_date_time_now(void);

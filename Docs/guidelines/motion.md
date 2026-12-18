@@ -20,6 +20,8 @@ A loop in the content area is appropriate only while work is in progress. Stop i
 
 For a first successful publish, a single symbol bounce can draw attention to the result. Keep the confirmation visible after it settles. A routine autosave only needs a quiet change from “Saving…” to “Saved”. Reopening the window should never replay the celebration.
 
+Give an Abstract Waves surface that shows the result `.celebrate(value)` (`.celebrate(value: exports)` in `.vk`), with a value that changes once per finished action, such as a counter. Its color rises at once and fades out in under a second. It does not play when the view first appears.
+
 ### VG-MOTION-04 (should) Match the motion to the change.
 
 | Change | Starting point | What to check |

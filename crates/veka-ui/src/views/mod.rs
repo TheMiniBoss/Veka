@@ -187,7 +187,7 @@ pub use split::{
 };
 pub use symbol::{
     ImageScale, Label, LabelPrim, LabelWith, SymbolColorRenderingMode, SymbolEnv, SymbolImage, SymbolPrim,
-    SymbolRenderingMode, SymbolVariableValueMode, SymbolVariants, SystemImage,
+    SymbolRenderingMode, SymbolTile, SymbolVariableValueMode, SymbolVariants, SystemImage,
 };
 pub use symbol_effect::{
     EffectRepeat, EffectScope, EffectSpec, EffectTrigger, LayerMotion, ReplaceEffect, SymbolEffect,

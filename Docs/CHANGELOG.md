@@ -2,6 +2,15 @@
 
 Le plus récent en premier.
 
+## 0.54.0: Moments of life: symbol tiles, working surfaces and celebrations
+- `SymbolTile(name, color)` draws a white symbol on a rounded tile of a color, the icon of a settings list
+  or a sidebar row (`SymbolTile("wifi", color: .blue)` in `.vk`, `veka_symbol_tile` in C and plugins).
+- `.working(true)` marks the Abstract Waves surfaces of a subtree as busy: their waves flow faster and take
+  their color until it is false, instead of a spinner beside them (`veka_working`).
+- `.celebrate(value)` makes those surfaces bloom once each time the value changes: their color rises at
+  once and fades out in under a second, never when the view first appears (`veka_celebrate`).
+- The Motion, States and Symbols pages of the Veka Guidelines say when to use them.
+
 ## 0.53.0: Color and life: vibrance and the ambient background
 - `vibrance` sets how much color and life an app shows: `calm`, `balanced` (the default) or `vivid`.
   `App::vibrance(…)` for every window, `.vibrance(…)` in Rust and `.vk`, `veka_vibrance` in C and plugins.

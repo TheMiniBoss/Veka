@@ -3658,4 +3658,11 @@ pub struct VekaApi {
     pub vibrance: unsafe extern "C" fn(element: *mut VekaElement, vibrance: VekaVibrance) -> *mut VekaElement,
     #[doc = " A slow, soft background of the app's spectrum behind the content (nothing when calm)."]
     pub ambient_background: unsafe extern "C" fn(element: *mut VekaElement) -> *mut VekaElement,
+    #[doc = " A white symbol on a rounded tile of a color, as the icons of a settings list or a sidebar."]
+    pub symbol_tile: unsafe extern "C" fn(system_image: *const c_char, c: VekaColor) -> *mut VekaElement,
+    #[doc = " A task runs in the content while `working` is true: its Abstract Waves surfaces flow and take their color."]
+    pub working: unsafe extern "C" fn(element: *mut VekaElement, working: bool) -> *mut VekaElement,
+    #[doc = " The Abstract Waves surfaces of the content bloom once each time `value` changes (pass a counter of"]
+    #[doc = " finished actions, for example)."]
+    pub celebrate: unsafe extern "C" fn(element: *mut VekaElement, value: i64) -> *mut VekaElement,
 }
