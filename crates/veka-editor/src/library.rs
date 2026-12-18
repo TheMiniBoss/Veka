@@ -190,6 +190,23 @@ impl System for Library {
         };
         let r = match name {
             "libraryPackages" => text(0).and_then(|root| self.packages(Path::new(&root))),
+            // The panels of the plugins the open file uses: `{ plugin, id, title, place, view }`.
+            "pluginPanels" => text(0).map(|code| {
+                Val::from(
+                    veka::app::plugins::panels_for(&code)
+                        .into_iter()
+                        .map(|(p, panel)| {
+                            Val::record([
+                                ("plugin", Val::from(p.id.as_str())),
+                                ("id", Val::from(format!("{}/{}", p.id, panel.id).as_str())),
+                                ("title", Val::from(panel.title.as_str())),
+                                ("place", Val::from(panel.place.name())),
+                                ("view", Val::from(format!("{}.{}", p.prefix, panel.view).as_str())),
+                            ])
+                        })
+                        .collect::<Vec<_>>(),
+                )
+            }),
             "packageInfo" => text(0).and_then(|path| {
                 let (p, sha) = packages::inspect(Path::new(&path))?;
                 Ok(with(package_val(&p), [("sha256", Val::from(sha.as_str()))]))

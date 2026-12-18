@@ -84,3 +84,8 @@ qui s'appuie sur `veka-project`.
   it (`.sourcePicker(picking:selected:) { place in … }`). `vkDeclarations(code)` lists the views written in a
   file (`{ name, start, end, line, column }`, bytes from the name to the end of the modifiers) and
   `vkDeclarationAt(code, offset)` / `vkDeclarationAt(code, line, column)` find one.
+- Plugin panels, step 3 (0.57.0): plugin interface 1.5 (see `PLUGINS.md`, « Panels in Veka Editor »); the code
+  view publishes the document with `.editorDocument(text:selection:path:project:)`.
+- Plugin panels, step 4 (0.58.0): the panels show in the editor when the open file uses their plugin
+  (`pluginPanels(code)`, `PluginView(name:)`): `center` and `right` as tabs beside Preview, Project and Library,
+  `left` under the explorer, `bottom` under the code.

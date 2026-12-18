@@ -1397,6 +1397,34 @@ impl Cx {
         }
     }
 
+    /// `PluginView(name: "lyoka.Inspector")`: the view of a plugin named by a value (a panel of the editor),
+    /// without arguments.
+    fn plugin_view_named(&mut self, args: &[Arg], span: Span) -> R<Element> {
+        let full = match args {
+            [a] if matches!(a.label.as_deref(), None | Some("name")) => match self.eval(&a.value)? {
+                Val::Str(s) => s.to_string(),
+                v => {
+                    return Err(err(
+                        a.value.span,
+                        format!("`PluginView(name:)` : un nom attendu, trouvé {}", v.type_name()),
+                    ));
+                }
+            },
+            _ => return Err(err(span, "`PluginView(name: \"prefix.Vue\")`")),
+        };
+        let Some(system) = self.host.system.borrow().clone() else {
+            return Err(err(
+                span,
+                format!("`{full}` : les plugins ne sont pas chargés dans cet hôte"),
+            ));
+        };
+        let dir = self.host.source_dir.borrow().clone();
+        match system.view_in(&full, &[], Vec::new(), dir.as_deref()) {
+            Some(r) => r.map_err(|m| err(span, format!("`{full}` : {m}"))),
+            None => Err(err(span, format!("`{full}` : aucun plugin n'a cette vue"))),
+        }
+    }
+
     /// Une fermeture `{ valeur in … }` qui agit dans ce contexte.
     fn handler(&self, c: &Closure) -> Handler {
         let cx = self.clone();
@@ -2198,6 +2226,9 @@ impl Cx {
                     "`.on({ev})` : `{name}` n'envoie pas d'événements (seule une vue du fichier le peut)"
                 ),
             ));
+        }
+        if name == "PluginView" {
+            return self.plugin_view_named(args, span);
         }
         if name == "VkPreview" {
             let vals = self.args(args)?;
@@ -3547,6 +3578,7 @@ const BUILTINS: &[&str] = &[
     "openSymbols",
     "designCheck",
     "designFix",
+    "pluginPanels",
 ];
 
 /// Les fonctions qui touchent au système : l'hôte les fournit (`System`).
@@ -3583,6 +3615,7 @@ pub(crate) const SYSTEM_FNS: &[&str] = &[
     "openSymbols",
     "designCheck",
     "designFix",
+    "pluginPanels",
 ];
 
 /// Chemins : purs (du texte), donc dans le cœur. Le séparateur reste `/` ; `\\` est lu comme `/`.
@@ -4247,6 +4280,7 @@ fn check_view_expr(e: &Expr, module: &Module, schema: &Schema, out: &mut Vec<Dia
             || name == "Canvas"
             || name == "GeometryReader"
             || name == "VkPreview"
+            || name == "PluginView"
             || name == "OutlineGroup"
             || name == "Table"
             || name == "Image"

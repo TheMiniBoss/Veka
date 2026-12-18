@@ -2,6 +2,14 @@
 
 Le plus récent en premier.
 
+## 0.58.0: The panels of plugins in Veka Editor
+- When the open file uses a plugin (`use lyoka`, or one of its views), Veka Editor shows its panels: `center` and
+  `right` ones as tabs beside Preview, Project and Library, `left` ones under the explorer, `bottom` ones under
+  the code. Opening a file that does not use it brings the preview back.
+- `PluginView(name: "lyoka.Inspector")` in `.vk`: the view of a plugin named by a value.
+- `pluginPanels(code)` (Veka Editor): the panels of the loaded plugins a code uses,
+  `{ plugin, id, title, place, view }`.
+
 ## 0.57.0: Plugin interface 1.5: panels in Veka Editor
 - `editor: { panels: [{ id, title, place, view }] }` in `plugin.vk`: a plugin's panels in Veka Editor
   (`center`, `left`, `right`, `bottom`), views it registers only when `is_editor` is true. An exported app's
