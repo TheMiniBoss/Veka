@@ -35,7 +35,10 @@ mod uses;
 mod value;
 
 pub use ast::Span;
-pub use decls::{Declaration, declaration_at, declarations};
+pub use decls::{
+    Declaration, argument_text, declaration_at, declarations, insert_child, remove as remove_declaration,
+    set_argument,
+};
 pub use imports::called_functions;
 pub use parser::{parse, parse_expr};
 pub use printer::{print, print_expr};

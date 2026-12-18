@@ -106,6 +106,9 @@ pub struct TextFieldState {
     synced: Option<Range<usize>>,
     /// The buffer has followed the bound text once (the first text is not an undo step).
     followed: bool,
+    /// The edit group (`document::begin_edit_group`) of the last change made elsewhere: the next ones of
+    /// the same group join its undo step.
+    group: Option<u64>,
 }
 
 /// Où est le curseur d'un `TextEditor` : la ligne et la colonne (à partir de 1, en caractères), l'octet, et
@@ -195,7 +198,10 @@ impl TextFieldState {
             return;
         }
         b.set_text(value);
-        if record && !first {
+        let group = crate::document::edit_group();
+        let joined = group.is_some() && self.group == group;
+        self.group = group;
+        if record && !first && !joined {
             self.undo.push(before);
             if self.undo.len() > UNDO_DEPTH {
                 self.undo.remove(0);
@@ -285,6 +291,7 @@ impl TextFieldPrim {
         let after = b.text();
         let changed = after != before.0;
         if changed {
+            st.group = None;
             // Une frappe qui suit une frappe s'annule avec elle.
             if !(typing && st.typing) {
                 st.undo.push(before);

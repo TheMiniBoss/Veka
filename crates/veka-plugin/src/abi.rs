@@ -11,7 +11,7 @@ use std::ffi::{c_char, c_void};
 /// The major version of the plugin interface: a plugin built for another major is refused.
 pub const VEKA_PLUGIN_ABI_MAJOR: u32 = 1;
 /// The minor version: a plugin built for a minor up to this one is accepted.
-pub const VEKA_PLUGIN_ABI_MINOR: u32 = 4;
+pub const VEKA_PLUGIN_ABI_MINOR: u32 = 5;
 /// The version of the interface, `(major << 16) | minor`: given to `veka_plugin_entry`, and written by
 /// the plugin in [`VekaPlugin::abi`].
 pub const VEKA_PLUGIN_ABI: u32 = (VEKA_PLUGIN_ABI_MAJOR << 16) | VEKA_PLUGIN_ABI_MINOR;
@@ -245,6 +245,98 @@ pub struct VekaPluginApi {
     ) -> *mut c_void,
     /// Asks for a frame of the GPU view `view` ([`VekaGpuFrame::view`]), from any thread.
     pub gpu_redraw: unsafe extern "C" fn(view: u64),
+
+    // --- Interface 1.5: Veka Editor --------------------------------------------------------------------
+    // The panels of a plugin in Veka Editor are views it registers only there (`is_editor`), named in the
+    // `editor: { panels: [...] }` of its `plugin.vk`. They read the document open in the editor (its
+    // declarations, their arguments, the selection) and change it through edits that the editor writes into
+    // the code, one undo step per group. On the UI thread. A text these functions give stays valid until
+    // the next call of one of them.
+    /// Veka Editor loaded the plugin: `true` there (register the panels' views), `false` in an app.
+    pub is_editor: unsafe extern "C" fn(host: *mut VekaPluginHost) -> bool,
+    /// The text of the `.vk` file open in the editor, like `get_string`; null when there is none.
+    pub document_text: unsafe extern "C" fn(host: *mut VekaPluginHost, len: *mut usize) -> *const c_char,
+    /// The path of that file, like `document_text`.
+    pub document_path: unsafe extern "C" fn(host: *mut VekaPluginHost, len: *mut usize) -> *const c_char,
+    /// The number of views declared in the document (`document_declaration`), 0 without one.
+    pub document_count: unsafe extern "C" fn(host: *mut VekaPluginHost) -> usize,
+    /// The declaration `index` of the document, in the order of the text (a parent before its children).
+    /// `false` past the end.
+    pub document_declaration:
+        unsafe extern "C" fn(host: *mut VekaPluginHost, index: usize, out: *mut VekaDeclaration) -> bool,
+    /// The argument `label` of the declaration `id`, as it is written (`"[0, 1, 2]"`), like
+    /// `document_text`; null when it has none.
+    pub document_argument: unsafe extern "C" fn(
+        host: *mut VekaPluginHost,
+        id: *const c_char,
+        label: *const c_char,
+        len: *mut usize,
+    ) -> *const c_char,
+    /// The id of the selected declaration (where the cursor of the code is), like `document_text`; null
+    /// when none.
+    pub selection_get: unsafe extern "C" fn(host: *mut VekaPluginHost, len: *mut usize) -> *const c_char,
+    /// Selects the declaration `id` in the code (and outlines it in the preview). `false`: no such
+    /// declaration.
+    pub selection_set: unsafe extern "C" fn(host: *mut VekaPluginHost, id: *const c_char) -> bool,
+    /// Opens a group of edits named `label` (`"Move Model"`): the edits until `edit_end` are one undo step,
+    /// even when they come over several frames (a drag). Groups nest.
+    pub edit_begin: unsafe extern "C" fn(host: *mut VekaPluginHost, label: *const c_char),
+    /// Sets the argument `label` of the declaration `id` to `value` (`.vk` code, `"[1, 2, 3]"`), adding it
+    /// when it has none. The code and the preview change at once. `false`: no such declaration, or the code
+    /// would no longer read.
+    pub edit_set_argument: unsafe extern "C" fn(
+        host: *mut VekaPluginHost,
+        id: *const c_char,
+        label: *const c_char,
+        value: *const c_char,
+    ) -> bool,
+    /// Writes `code` (one view, `.vk`) as the child `index` of the declaration `id` (at the end past its
+    /// children). `false` like `edit_set_argument`.
+    pub edit_insert_child: unsafe extern "C" fn(
+        host: *mut VekaPluginHost,
+        id: *const c_char,
+        index: usize,
+        code: *const c_char,
+    ) -> bool,
+    /// Removes the declaration `id`. `false` like `edit_set_argument`.
+    pub edit_remove: unsafe extern "C" fn(host: *mut VekaPluginHost, id: *const c_char) -> bool,
+    /// Closes the group of `edit_begin`.
+    pub edit_end: unsafe extern "C" fn(host: *mut VekaPluginHost),
+    /// The absolute path of a resource of the view's project (`"Ressources/Models/x.glb"`): relative to the
+    /// root of the project, else to the folder of the `.vk` file, like `source_dir`. An absolute path stays
+    /// as it is. Null when the call has neither.
+    pub resolve_asset: unsafe extern "C" fn(
+        call: *mut VekaPluginCall,
+        path: *const c_char,
+        len: *mut usize,
+    ) -> *const c_char,
+    /// Calls `f(user)` once, when the editor closes its project (or opens another): free what the panels
+    /// keep for it. Nothing happens outside the editor.
+    pub on_project_close: unsafe extern "C" fn(
+        host: *mut VekaPluginHost,
+        f: Option<unsafe extern "C" fn(user: *mut c_void)>,
+        user: *mut c_void,
+    ),
+}
+
+/// A view declared in the document of the editor (`document_declaration`). Its texts stay valid until the
+/// next call of a document function.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct VekaDeclaration {
+    /// Its place in the tree, `"0.2.1"` (UTF-8, ending with a 0): what the other functions take. It holds
+    /// until the code changes above it.
+    pub id: *const c_char,
+    /// Its name as written: `"lyoka.Model"`, `"Text"`.
+    pub name: *const c_char,
+    /// Its bytes in the text, from its name to the end of its modifiers.
+    pub start: usize,
+    pub end: usize,
+    /// Where it starts, from 1.
+    pub line: u32,
+    pub column: u32,
+    /// The index of its parent, -1 for none.
+    pub parent: isize,
 }
 
 /// The native API of a GPU view's device ([`VekaGpuFrame::backend`]).

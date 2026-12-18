@@ -350,6 +350,14 @@ pub unsafe fn __entry(
             },
             Ordering::Release,
         );
+        // Interface 1.5: Veka Editor.
+        let editor = api_abi & 0xffff >= 5
+            && (*api).size as usize
+                >= std::mem::offset_of!(VekaPluginApi, on_project_close) + size_of::<usize>();
+        if editor {
+            editor::EDITOR_HOST.store(out.host.cast(), Ordering::Release);
+            editor::EDITOR_API.store(api.cast_mut(), Ordering::Release);
+        }
     }
     let result = catch_unwind(AssertUnwindSafe(|| init(&mut plugin)));
     let message = match result {
@@ -766,6 +774,24 @@ impl ViewCall {
         unsafe { Element::from_raw(((*self.api).gpu_view)(self.call, key.as_ptr(), &desc).cast()) }
     }
 
+    /// The absolute path of a resource of this view's project (`"Ressources/Models/x.glb"`): relative to
+    /// the root of the project, else to the folder of the `.vk` file. `None` when neither is known, or
+    /// before plugin interface 1.5.
+    pub fn resolve_asset(&self, path: &str) -> Option<std::path::PathBuf> {
+        editor::api()?;
+        let c = CString::new(path.replace('\0', " ")).unwrap_or_default();
+        let mut len = 0;
+        // SAFETY: interface 1.5 (checked); the text lives as long as the call.
+        unsafe {
+            let p = ((*self.api).resolve_asset)(self.call, c.as_ptr(), &mut len);
+            (!p.is_null()).then(|| {
+                String::from_utf8_lossy(std::slice::from_raw_parts(p.cast::<u8>(), len))
+                    .into_owned()
+                    .into()
+            })
+        }
+    }
+
     /// The child views of the block `{ … }`, now owned by the plugin.
     pub fn take_children(&mut self) -> Vec<Element> {
         // SAFETY: see `binding`.
@@ -1064,5 +1090,202 @@ pub mod gpu {
             release: Some(release),
             user: Box::into_raw(Box::new(drawing)).cast(),
         }
+    }
+}
+
+/// Veka Editor (plugin interface 1.5): the panels of a plugin are views it registers only there
+/// ([`is_editor`]) and names in the `editor: { panels: [...] }` of its `plugin.vk`. They read the document
+/// open in the editor and change it with edits the editor writes into the code: the code and the preview
+/// change at once, one undo step per [`edit`]. On the UI thread (while building a view, or in an action).
+pub mod editor {
+    use super::*;
+
+    pub(crate) static EDITOR_API: AtomicPtr<VekaPluginApi> = AtomicPtr::new(std::ptr::null_mut());
+    pub(crate) static EDITOR_HOST: AtomicPtr<VekaPluginHost> = AtomicPtr::new(std::ptr::null_mut());
+
+    /// The table and the host, with interface 1.5.
+    pub(crate) fn api() -> Option<(&'static VekaPluginApi, *mut VekaPluginHost)> {
+        let api = EDITOR_API.load(Ordering::Acquire);
+        // SAFETY: given by Veka, alive until the process ends.
+        (!api.is_null()).then(|| (unsafe { &*api }, EDITOR_HOST.load(Ordering::Acquire)))
+    }
+
+    fn c(s: &str) -> CString {
+        CString::new(s.replace('\0', " ")).unwrap_or_default()
+    }
+
+    /// A text of the table (valid until its next call), copied.
+    fn copied(p: *const c_char, len: usize) -> Option<String> {
+        // SAFETY: Veka gives `len` bytes at `p`, or null.
+        (!p.is_null()).then(|| unsafe {
+            String::from_utf8_lossy(std::slice::from_raw_parts(p.cast::<u8>(), len)).into_owned()
+        })
+    }
+
+    /// The plugin runs in Veka Editor: register the views of its panels.
+    pub fn is_editor() -> bool {
+        // SAFETY: interface 1.5.
+        api().is_some_and(|(a, h)| unsafe { (a.is_editor)(h) })
+    }
+
+    /// A view declared in the document ([`declarations`]).
+    #[derive(Clone, Debug, PartialEq, Eq)]
+    pub struct Declaration {
+        /// Its place in the tree, `"0.2.1"`: what the other functions take.
+        pub id: String,
+        /// Its name as written: `"lyoka.Model"`, `"Text"`.
+        pub name: String,
+        /// Its bytes in the text, from its name to the end of its modifiers.
+        pub range: std::ops::Range<usize>,
+        /// Where it starts, from 1.
+        pub line: u32,
+        pub column: u32,
+        /// The index of its parent in the list.
+        pub parent: Option<usize>,
+    }
+
+    /// The text of the `.vk` file open in the editor.
+    pub fn document() -> Option<String> {
+        let (a, h) = api()?;
+        let mut len = 0;
+        // SAFETY: interface 1.5.
+        copied(unsafe { (a.document_text)(h, &mut len) }, len)
+    }
+
+    /// The path of that file.
+    pub fn document_path() -> Option<std::path::PathBuf> {
+        let (a, h) = api()?;
+        let mut len = 0;
+        // SAFETY: interface 1.5.
+        copied(unsafe { (a.document_path)(h, &mut len) }, len).map(Into::into)
+    }
+
+    /// The views declared in the document, in the order of the text (a parent before its children).
+    pub fn declarations() -> Vec<Declaration> {
+        let Some((a, h)) = api() else {
+            return Vec::new();
+        };
+        // SAFETY: interface 1.5; each text is copied before the next call.
+        unsafe {
+            let n = (a.document_count)(h);
+            (0..n)
+                .map_while(|i| {
+                    let mut d = std::mem::zeroed::<abi::VekaDeclaration>();
+                    (a.document_declaration)(h, i, &mut d).then(|| {
+                        let text = |p: *const c_char| {
+                            if p.is_null() {
+                                String::new()
+                            } else {
+                                CStr::from_ptr(p).to_string_lossy().into_owned()
+                            }
+                        };
+                        Declaration {
+                            id: text(d.id),
+                            name: text(d.name),
+                            range: d.start..d.end,
+                            line: d.line,
+                            column: d.column,
+                            parent: usize::try_from(d.parent).ok(),
+                        }
+                    })
+                })
+                .collect()
+        }
+    }
+
+    /// The argument `label` of the declaration `id`, as written (`"[0, 1, 2]"`).
+    pub fn argument(id: &str, label: &str) -> Option<String> {
+        let (a, h) = api()?;
+        let (id, label) = (c(id), c(label));
+        let mut len = 0;
+        // SAFETY: interface 1.5.
+        copied(
+            unsafe { (a.document_argument)(h, id.as_ptr(), label.as_ptr(), &mut len) },
+            len,
+        )
+    }
+
+    /// The id of the selected declaration (where the cursor of the code is).
+    pub fn selection() -> Option<String> {
+        let (a, h) = api()?;
+        let mut len = 0;
+        // SAFETY: interface 1.5.
+        copied(unsafe { (a.selection_get)(h, &mut len) }, len)
+    }
+
+    /// Selects the declaration `id` in the code (outlined in the preview).
+    pub fn select(id: &str) -> bool {
+        let Some((a, h)) = api() else { return false };
+        let id = c(id);
+        // SAFETY: interface 1.5.
+        unsafe { (a.selection_set)(h, id.as_ptr()) }
+    }
+
+    /// Runs `f`, whose edits are one undo step named `label` (`"Move Model"`).
+    pub fn edit<R>(label: &str, f: impl FnOnce() -> R) -> R {
+        let Some((a, h)) = api() else { return f() };
+        let label = c(label);
+        // SAFETY: interface 1.5.
+        unsafe { (a.edit_begin)(h, label.as_ptr()) };
+        let r = f();
+        // SAFETY: as above.
+        unsafe { (a.edit_end)(h) };
+        r
+    }
+
+    /// Opens a group of edits that ends with [`end_edit`] (a drag over several frames): one undo step.
+    pub fn begin_edit(label: &str) {
+        if let Some((a, h)) = api() {
+            let label = c(label);
+            // SAFETY: interface 1.5.
+            unsafe { (a.edit_begin)(h, label.as_ptr()) };
+        }
+    }
+
+    /// Closes the group of [`begin_edit`].
+    pub fn end_edit() {
+        if let Some((a, h)) = api() {
+            // SAFETY: interface 1.5.
+            unsafe { (a.edit_end)(h) };
+        }
+    }
+
+    /// Sets the argument `label` of the declaration `id` to `value` (`.vk` code), adding it when missing.
+    pub fn set_argument(id: &str, label: &str, value: &str) -> bool {
+        let Some((a, h)) = api() else { return false };
+        let (id, label, value) = (c(id), c(label), c(value));
+        // SAFETY: interface 1.5.
+        unsafe { (a.edit_set_argument)(h, id.as_ptr(), label.as_ptr(), value.as_ptr()) }
+    }
+
+    /// Writes `code` (one view) as the child `index` of the declaration `id` (at the end past its children).
+    pub fn insert_child(id: &str, index: usize, code: &str) -> bool {
+        let Some((a, h)) = api() else { return false };
+        let (id, code) = (c(id), c(code));
+        // SAFETY: interface 1.5.
+        unsafe { (a.edit_insert_child)(h, id.as_ptr(), index, code.as_ptr()) }
+    }
+
+    /// Removes the declaration `id`.
+    pub fn remove(id: &str) -> bool {
+        let Some((a, h)) = api() else { return false };
+        let id = c(id);
+        // SAFETY: interface 1.5.
+        unsafe { (a.edit_remove)(h, id.as_ptr()) }
+    }
+
+    /// Runs `f` once when the editor closes its project (or opens another).
+    pub fn on_project_close(f: impl FnOnce() + 'static) {
+        type F = Box<dyn FnOnce()>;
+        unsafe extern "C" fn run(user: *mut c_void) {
+            // SAFETY: the `F` below, called once.
+            let f = unsafe { Box::from_raw(user.cast::<F>()) };
+            f();
+        }
+        let Some((a, h)) = api() else { return };
+        let user = Box::into_raw(Box::new(Box::new(f) as F));
+        // SAFETY: interface 1.5; Veka calls `run(user)` once, or never (the box then leaks, as the
+        // process ends).
+        unsafe { (a.on_project_close)(h, Some(run), user.cast()) };
     }
 }

@@ -219,6 +219,48 @@ void *element = api->gpu_view(call, "main", &desc);   /* a VekaElement * */
   `gpu::Redraw(frame.view).request()`.
 - Not yet: host mode (`veka.h` in a game engine) shows nothing for a GPU view, and other formats (float, HDR).
 
+## Panels in Veka Editor (interface 1.5)
+
+One package holds both the views of the app (`kind: "runtime"`) and panels for Veka Editor only. A panel is a
+view the plugin registers only when `is_editor(host)` says it runs in the editor, named in `plugin.vk`:
+
+```
+{
+    id: "tmb/lyoka", kind: "runtime", prefix: "lyoka", abi: "1.5",
+    views: ["Scene", "Model"],
+    editor: {
+        panels: [
+            { id: "inspector", title: "Inspector", place: "right", view: "Inspector" },
+            { id: "timeline", title: "Timeline", place: "bottom", view: "Timeline" },
+        ],
+    },
+}
+```
+
+- **Places**: `center` (with the preview, a 3D view), `left` (beside the code, a hierarchy), `right` (beside the
+  preview, an inspector), `bottom` (under the code, a timeline). The editor shows a plugin's panels when the open
+  file uses it (`use lyoka`, or one of its views).
+- **The document**: the source `.vk` stays the truth; there is no second model. `document_count` and
+  `document_declaration` list the views declared in the open file, in the order of the text, each with its id
+  (`"0.2.1"`, its place in the tree), its name, its bytes and its parent. `document_argument(host, id, label)`
+  gives an argument as written (`"[0, 1, 2]"`).
+- **Selection**: the declaration where the cursor of the code is. `selection_get` reads it, `selection_set`
+  moves the cursor there (and the preview outlines it). A panel is evaluated again when the selection changes.
+- **Edits**: `edit_set_argument(host, id, "position", "[1, 2, 3]")`, `edit_insert_child(host, id, index, code)`,
+  `edit_remove(host, id)`. The editor rewrites the code (the rest of the file stays as it is), the preview
+  follows at once, and the change is one undo step (⌘Z / Ctrl+Z, from the code or the preview). Between
+  `edit_begin(host, "Move Model")` and `edit_end(host)`, every edit, even over many frames (a drag), is one
+  step. An edit that would make the code unreadable is refused (`false`).
+- **Resources**: `resolve_asset(call, "Ressources/Models/x.glb")` gives the absolute path, relative to the root
+  of the project, else to the folder of the `.vk` file (in an app too).
+- **Life**: `on_project_close(host, f, user)` calls `f(user)` once when the editor closes its project or opens
+  another. The GPU views of panels are released like those of any view.
+- **Export**: an exported app's `plugin.vk` has no `editor` part, and `is_editor` is `false` there: the panels'
+  views are never registered.
+- Rust SDK: `veka_plugin::editor` (`is_editor`, `declarations`, `argument`, `selection`, `select`,
+  `edit(label, || …)`, `set_argument`, `insert_child`, `remove`, `on_project_close`) and
+  `ViewCall::resolve_asset`.
+
 ## The plugins shipped with Veka
 
 `veka/dock` (`plugins/dock`, see its README): panels in zones, splits and tabs, rearranged by dragging their

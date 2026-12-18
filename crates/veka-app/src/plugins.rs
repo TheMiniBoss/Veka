@@ -29,6 +29,9 @@ use veka_ui::Element;
 
 use crate::Refresher;
 
+mod editor;
+pub use editor::{is_editor, set_editor};
+
 /// The file of the safe mode, in the user's library: the plugin being loaded.
 const LOADING_FILE: &str = "plugin-loading.txt";
 
@@ -715,6 +718,21 @@ static API: VekaPluginApi = VekaPluginApi {
     project_dir: api_project_dir,
     gpu_view: api_gpu_view,
     gpu_redraw: api_gpu_redraw,
+    is_editor: editor::api_is_editor,
+    document_text: editor::api_document_text,
+    document_path: editor::api_document_path,
+    document_count: editor::api_document_count,
+    document_declaration: editor::api_document_declaration,
+    document_argument: editor::api_document_argument,
+    selection_get: editor::api_selection_get,
+    selection_set: editor::api_selection_set,
+    edit_begin: editor::api_edit_begin,
+    edit_set_argument: editor::api_edit_set_argument,
+    edit_insert_child: editor::api_edit_insert_child,
+    edit_remove: editor::api_edit_remove,
+    edit_end: editor::api_edit_end,
+    resolve_asset: editor::api_resolve_asset,
+    on_project_close: editor::api_on_project_close,
 };
 
 /// # Safety
