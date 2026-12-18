@@ -36,6 +36,10 @@ pub struct WindowRenderer {
     config: wgpu::SurfaceConfiguration,
     painter: Painter,
     frame: FrameInfo,
+    /// The frame clock (seconds) given to GPU views ([`WindowRenderer::set_time`]).
+    time: f64,
+    /// Tells this window's painter apart for the GPU views.
+    id: usize,
 }
 
 impl std::fmt::Debug for WindowRenderer {
@@ -98,11 +102,27 @@ impl WindowRenderer {
         frame: FrameInfo,
         options: SurfaceOptions,
     ) -> Result<Self, RenderError> {
-        let instance = if options.transparent {
+        #[allow(unused_mut)]
+        let mut instance = if options.transparent {
             Gpu::transparent_instance()
         } else {
             Gpu::default_instance()
         };
+        // A plugin with GPU views (D3D12 on Windows) is loaded: D3D12 when the system has it.
+        #[cfg(windows)]
+        if crate::gpu_views::prefers_native_backend() {
+            let mut desc = wgpu::InstanceDescriptor {
+                backends: wgpu::Backends::DX12,
+                ..wgpu::InstanceDescriptor::new_without_display_handle()
+            };
+            if options.transparent {
+                desc.backend_options.dx12.presentation_system = wgpu::Dx12SwapchainKind::DxgiFromVisual;
+            }
+            let dx12 = wgpu::Instance::new(desc);
+            if !pollster::block_on(dx12.enumerate_adapters(wgpu::Backends::DX12)).is_empty() {
+                instance = dx12;
+            }
+        }
         // SAFETY : la fenêtre reste valide tant que le renderer existe (contrat de la fonction).
         let target =
             unsafe { wgpu::SurfaceTargetUnsafe::from_display_and_window(&ByRef(window), &ByRef(window)) }
@@ -151,11 +171,21 @@ impl WindowRenderer {
             config,
             painter,
             frame,
+            time: 0.0,
+            id: {
+                static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(1);
+                NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+            },
         })
     }
 
     pub fn gpu(&self) -> &Gpu {
         &self.gpu
+    }
+
+    /// The time of the frame about to be drawn (seconds, the window's clock), given to GPU views.
+    pub fn set_time(&mut self, time: f64) {
+        self.time = time;
     }
 }
 
@@ -187,6 +217,8 @@ impl Renderer for WindowRenderer {
             height: self.config.height,
             scale: self.frame.scale,
         };
+        // The GPU views of the list draw first, on the same queue (nothing to do without one).
+        crate::gpu_views::prepare(&self.gpu, &mut self.painter, self.id, list, frame.scale, self.time);
         self.painter
             .draw(&self.gpu.device, &self.gpu.queue, list, frame, &view);
         self.gpu.queue.present(texture);
