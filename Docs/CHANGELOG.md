@@ -2,7 +2,7 @@
 
 Le plus récent en premier.
 
-## 0.47.0: GPU views for plugins (plugin interface 1.4)
+## 0.48.0: GPU views for plugins (plugin interface 1.4)
 - `gpu_view(call, key, desc)`: a view of a plugin shows what the plugin draws with the GPU, composed by
   Veka without copy or CPU wait. The plugin gets the window's own device, queue and texture (D3D12 on
   Windows, Metal on macOS), records its work and submits it on that queue before returning; Veka's
