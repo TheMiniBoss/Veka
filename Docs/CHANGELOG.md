@@ -2,6 +2,21 @@
 
 Le plus récent en premier.
 
+## 0.46.1: Pointer moves no longer rebuild the interface in each event
+- A pointer move hit-tests the interface of the last frame (what the user sees) instead of rebuilding the
+  tree first when a state changed: during a drag that writes a state on each move (the bar of a `veka/dock`
+  panel), the tree was rebuilt and laid out once per event, so a few hundred moves in a frame took half a
+  second. The frame now rebuilds once what the moves changed. A press, a release, a key or a scroll still
+  sees the tree as the last events left it.
+- Host mode: `Surface::pointer_taken_shown(p)` answers against the last frame; `veka_app::Host` uses it for
+  pointer moves (`pointer_taken` still rebuilds first, for presses).
+- Hit testing walks the tree without allocating (children from the top one down, a list only when a child
+  has a `.z_index`), and the open menus are found without listing every node.
+- A benchmark of a large view (a dock with a table, a chart and a floating panel):
+  `cargo run --release -p veka-ffi --example event_bench`. Median per frame, events of the frame, before →
+  after: hover with 4 moves 0.31 → 0.13 ms, drag with 16 moves 27.85 → 0.06 ms, drag with 256 moves
+  512.94 → 0.80 ms. The frame itself stays at about 1.6 ms (the dock space is rebuilt once per frame).
+
 ## 0.46.0: App menus: `.commands`, `CommandMenu`, `CommandGroup` and the menu bar
 - `.commands(vec![…])` on the root view of a window gives the app its menus, as SwiftUI's `.commands`:
   `CommandMenu("Tools", lines)` adds a menu after View, `CommandGroup(position, placement, lines)` puts lines
