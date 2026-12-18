@@ -157,7 +157,11 @@ jobs:
   macos:
     name: Image disque macOS
     needs: version
-    if: needs.version.outputs.skip != 'true'
+    # Only when the repository variable MACOS_CI is `true` (or on fork PRs): the project's Mac is not always
+    # online. Without it the Release goes out with the Windows installer only.
+    if: >-
+      needs.version.outputs.skip != 'true' &&
+      (vars.MACOS_CI == 'true' || github.event.pull_request.head.repo.fork)
     # The project's own Mac; fork PRs stay on GitHub's runners (public repository).
     runs-on: ${{ github.event.pull_request.head.repo.fork && 'macos-latest' || fromJSON('["self-hosted","macOS","ARM64","veka-mac"]') }}
     env:
