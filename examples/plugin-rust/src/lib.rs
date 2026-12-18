@@ -11,11 +11,14 @@
 //! hello.Folder()                            // the folder of the `.vk` and the root of its project
 //! hello.Gpu()                               // a GPU view (interface 1.4)
 //! ```
+//!
+//! In Veka Editor it also has a panel (interface 1.5), the « Inspector » tab: the selected view of the
+//! open file, its `title`, and a button that renames it (one undo step).
 
 use std::rc::Rc;
 use std::sync::atomic::{AtomicI64, Ordering};
 
-use veka_plugin::{ChildView, Element, Plugin, Value, ViewCall};
+use veka_plugin::{ChildView, Element, Plugin, Value, ViewCall, editor};
 
 fn init(plugin: &mut Plugin) -> Result<(), String> {
     plugin
@@ -51,10 +54,39 @@ fn init(plugin: &mut Plugin) -> Result<(), String> {
             .view("Outline", outline)?
             .view("Folder", folder)?
             .view("Gpu", gpu_view)?;
+        // The panel of `plugin.vk`'s `editor: { panels }`, in Veka Editor only.
+        if editor::is_editor() {
+            plugin.view("Inspector", inspector)?;
+        }
     } else {
         plugin.warn("this Veka cannot build views: no hello.Card nor hello.Counter");
     }
     Ok(())
+}
+
+/// The « Inspector » panel: the view selected in the code, its `title`, and « Rename », which writes a new
+/// title into the code (the preview follows, and Undo takes it back).
+fn inspector(_call: &mut ViewCall) -> Result<Element, String> {
+    let Some(id) = editor::selection() else {
+        return Ok(Element::text("Select a view in the code"));
+    };
+    let name = editor::declarations()
+        .into_iter()
+        .find(|d| d.id == id)
+        .map(|d| d.name)
+        .unwrap_or_default();
+    let title = editor::argument(&id, "title").unwrap_or_else(|| "none".into());
+    let rename = Element::button("Rename", move || {
+        editor::edit("Rename", || editor::set_argument(&id, "title", "\"Renamed\""));
+    });
+    Ok(Element::vstack(
+        4.0,
+        vec![
+            Element::text(&name),
+            Element::text(&format!("title: {title}")),
+            rename,
+        ],
+    ))
 }
 
 /// `hello.Card(title: "…") { … }`: the title, then the children, in a column.

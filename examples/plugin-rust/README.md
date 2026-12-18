@@ -1,6 +1,9 @@
 # Example plugin in Rust
 
-`hello.greet(name)`, `hello.sum(numbers)` and `hello.stats(numbers)` for `.vk` files.
+`hello.greet(name)`, `hello.sum(numbers)` and `hello.stats(numbers)` for `.vk` files, views (`hello.Card`,
+`hello.Counter`, `hello.Outline`, `hello.Folder`, `hello.Gpu`), and in Veka Editor an « Inspector » panel: the view
+selected in the code, its `title`, and « Rename », which writes a new title into the code in one undo step
+(plugin interface 1.5).
 
 ```sh
 cargo build -p veka-plugin-hello --release
