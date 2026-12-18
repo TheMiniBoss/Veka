@@ -34,9 +34,15 @@ hello/
         linux: "bin/libveka_plugin_hello.so",
     },
     provides: ["functions"],
+    executables: [],           // optional: programs it ships (a CLI), made executable on macOS and Linux
     plugins: [],               // other plugins it needs
 }
 ```
+
+A plugin can ship programs next to its library (a command line tool, a helper it starts). On macOS and Linux,
+an install from a `.vkplugin` keeps the permissions the zip recorded (`0755` for a CLI; never setuid, setgid or
+sticky), and the paths of `executables` are always made executable (`0755`), for a zip made on Windows, which
+records none. A path for another system (`bin/tool.exe`) may be absent.
 
 - `runtime`: loaded by Veka when a project activates it (the editor and an exported app).
 - `editor`: for the editor only (v2: panels, menus); not loaded by an app.

@@ -270,6 +270,9 @@ pub fn install(src: &Path, base: &Path, source: Source) -> Result<Package, Strin
             fs::remove_dir_all(&dest).map_err(|e| format!("{}: {e}", dest.display()))?;
         }
         copy_dir(&from, &dest)?;
+        if p.kind == PackageKind::Plugin {
+            mark_executables(&dest)?;
+        }
         Package::read(&dest, source)
     })();
     let _ = fs::remove_dir_all(&staging);
@@ -360,6 +363,34 @@ fn unzip(src: &Path, dest: &Path) -> Result<(), String> {
         }
         let mut w = fs::File::create(&out).map_err(|e| err(&e))?;
         std::io::copy(&mut f, &mut w).map_err(|e| err(&e))?;
+        // The permissions the archive recorded (a CLI's `0755`), without setuid, setgid or sticky bits; the
+        // owner can always read and write.
+        #[cfg(unix)]
+        if let Some(mode) = f.unix_mode() {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = (mode & 0o777) | 0o600;
+            fs::set_permissions(&out, fs::Permissions::from_mode(mode)).map_err(|e| err(&e))?;
+        }
+    }
+    Ok(())
+}
+
+/// Makes the `executables` of an installed plugin's manifest executable (`0755`) on macOS and Linux.
+fn mark_executables(dir: &Path) -> Result<(), String> {
+    let text = fs::read_to_string(dir.join(PLUGIN_MANIFEST)).map_err(|e| e.to_string())?;
+    let m = PluginManifest::parse(&text).map_err(|e| manifest_error(PLUGIN_MANIFEST, &e))?;
+    for rel in &m.executables {
+        let path = dir.join(rel);
+        // A helper for another system (`bin/tool.exe` in a macOS install) may be absent.
+        if !path.is_file() {
+            continue;
+        }
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(&path, fs::Permissions::from_mode(0o755))
+                .map_err(|e| format!("{}: {e}", path.display()))?;
+        }
     }
     Ok(())
 }
@@ -498,5 +529,55 @@ mod tests {
         assert!(e.contains("leaves the package's folder"), "{e}");
         assert!(!d.join("escaped.txt").exists() && !d.parent().unwrap().join("escaped.txt").exists());
         assert!(inspect(&d.join("missing.vkaddon")).is_err());
+    }
+
+    /// A CLI shipped in a `.vkplugin`: executable after the install, from the mode the zip recorded or
+    /// from `executables` of `plugin.vk` (a zip made on Windows records no mode).
+    #[cfg(unix)]
+    #[test]
+    fn plugin_executables_keep_their_execute_bit() {
+        use std::os::unix::fs::PermissionsExt;
+        let d = tmp("packages-exec");
+        let archive = d.join("lyoka.vkplugin");
+        let mut z = zip::ZipWriter::new(fs::File::create(&archive).unwrap());
+        let plain = zip::write::SimpleFileOptions::default();
+        z.start_file("plugin.vk", plain).unwrap();
+        z.write_all(
+            br#"{ id: "tmb/lyoka", name: "Lyoka", version: "0.1.1", abi: "1.2", executables: ["bin/helper"] }"#,
+        )
+        .unwrap();
+        z.start_file("bin/lyoka", plain.unix_permissions(0o4755)).unwrap();
+        z.write_all(b"#!/bin/sh\necho lyoka\n").unwrap();
+        z.start_file("bin/helper", plain.unix_permissions(0o644)).unwrap();
+        z.write_all(b"#!/bin/sh\necho helper\n").unwrap();
+        z.start_file("README.md", plain.unix_permissions(0o644)).unwrap();
+        z.write_all(b"hi").unwrap();
+        z.finish().unwrap();
+        for base in [d.join("Library"), d.join("Project")] {
+            let p = install(&archive, &base, Source::User).unwrap();
+            let mode = |rel: &str| fs::metadata(p.dir.join(rel)).unwrap().permissions().mode() & 0o7777;
+            assert_eq!(mode("bin/lyoka"), 0o755, "mode of the zip, without setuid");
+            assert_eq!(mode("bin/helper"), 0o755, "declared in `executables`");
+            assert_eq!(mode("README.md"), 0o644);
+            let out = std::process::Command::new(p.dir.join("bin/lyoka"))
+                .output()
+                .unwrap();
+            assert_eq!(out.stdout, b"lyoka\n");
+        }
+    }
+
+    #[test]
+    fn executables_are_paths_inside_the_plugin() {
+        let m = PluginManifest::parse(
+            r#"{ id: "a/b", name: "B", version: "1.0.0", abi: "1.2", executables: ["bin/b", "bin/b.exe"] }"#,
+        )
+        .unwrap();
+        assert_eq!(m.executables, ["bin/b", "bin/b.exe"]);
+        assert!(
+            PluginManifest::parse(
+                r#"{ id: "a/b", name: "B", version: "1.0.0", abi: "1.2", executables: ["../x"] }"#
+            )
+            .is_err()
+        );
     }
 }
