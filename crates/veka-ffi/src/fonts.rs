@@ -117,7 +117,10 @@ pub enum VekaVibrance {
 
 /// The vibrance of the content.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn veka_vibrance(element: *mut VekaElement, vibrance: VekaVibrance) -> *mut VekaElement {
+pub unsafe extern "C" fn veka_vibrance(
+    element: *mut VekaElement,
+    vibrance: VekaVibrance,
+) -> *mut VekaElement {
     let name = veka_ui::Vibrance::NAMES[vibrance as usize];
     let params = Params::new().with("level", Value::Enum(Rc::from(name)));
     // SAFETY: API contract.
