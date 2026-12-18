@@ -565,6 +565,22 @@ pub unsafe extern "C" fn veka_symbols_register_dir(path: *const c_char) -> i32 {
     })
 }
 
+/// A white symbol on a rounded tile of a color, as the icons of a settings list or a sidebar.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_symbol_tile(system_image: *const c_char, c: VekaColor) -> *mut VekaElement {
+    guard(std::ptr::null_mut(), || {
+        // SAFETY: the API's contract.
+        let image = unsafe { string(system_image, "veka_symbol_tile") }?;
+        build_boxed(
+            "SymbolTile",
+            Params::new()
+                .with("systemImage", Value::String(Rc::from(image)))
+                .with("color", color(c)),
+            vec![],
+        )
+    })
+}
+
 /// A symbol and a title side by side (UTF-8, copied), as `Label(_:systemImage:)`.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_label(title: *const c_char, system_image: *const c_char) -> *mut VekaElement {

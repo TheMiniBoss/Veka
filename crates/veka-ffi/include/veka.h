@@ -416,6 +416,16 @@ typedef enum VekaDynamicTypeSize {
   VEKA_DYNAMIC_TYPE_SIZE_ACCESSIBILITY5,
 } VekaDynamicTypeSize;
 
+// How much color and life the content shows (Veka Guidelines « Color and life »).
+typedef enum VekaVibrance {
+  // Dense tools: no ambient background, softer matter.
+  VEKA_VIBRANCE_CALM,
+  // The default: a light ambient background, color for the main action and the selection.
+  VEKA_VIBRANCE_BALANCED,
+  // Welcome screens, games: a stronger ambient background, controls colored at rest.
+  VEKA_VIBRANCE_VIVID,
+} VekaVibrance;
+
 // What a `veka_date_picker` shows.
 typedef enum VekaDatePickerComponents {
   VEKA_DATE_PICKER_COMPONENTS_DATE,
@@ -2491,6 +2501,9 @@ int32_t veka_symbols_register_file(const char *path);
 // file could not be read, the others are still added and `veka_last_error` names it.
 int32_t veka_symbols_register_dir(const char *path);
 
+// A white symbol on a rounded tile of a color, as the icons of a settings list or a sidebar.
+struct VekaElement *veka_symbol_tile(const char *system_image, struct VekaColor c);
+
 // A symbol and a title side by side (UTF-8, copied), as `Label(_:systemImage:)`.
 struct VekaElement *veka_label(const char *title, const char *system_image);
 
@@ -2559,6 +2572,21 @@ struct VekaElement *veka_font_custom(struct VekaElement *element,
 // The size of text of the content: its text styles and custom fonts follow it.
 struct VekaElement *veka_dynamic_type_size(struct VekaElement *element,
                                            enum VekaDynamicTypeSize size);
+
+// The vibrance of the content.
+struct VekaElement *veka_vibrance(struct VekaElement *element, enum VekaVibrance vibrance);
+
+// A slow, soft background of the app's spectrum behind the content (nothing when calm).
+struct VekaElement *veka_ambient_background(struct VekaElement *element);
+
+// A task runs in the content while `working` is true: its Abstract Waves surfaces flow and take their color.
+struct VekaElement *veka_working(struct VekaElement *element,
+                                 bool working);
+
+// The Abstract Waves surfaces of the content bloom once each time `value` changes (pass a counter of
+// finished actions, for example).
+struct VekaElement *veka_celebrate(struct VekaElement *element,
+                                   int64_t value);
 
 // Now, in local time (the host's time when it set one with `veka_set_local_now`).
 struct VekaDateTime veka_date_time_now(void);
