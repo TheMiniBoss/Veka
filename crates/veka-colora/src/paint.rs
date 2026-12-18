@@ -76,6 +76,9 @@ macro_rules! tokens {
 
 tokens!(
     // Couleurs de la palette système.
+    Success,
+    Warning,
+    Danger,
     Accent,
     Black,
     Blue,

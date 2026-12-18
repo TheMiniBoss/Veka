@@ -101,6 +101,7 @@ pub struct EditView {
     pub cursor: Option<Rect>,
     /// Les rectangles de la sélection.
     pub selection: Vec<Rect>,
+    pub warnings: Vec<Rect>,
     /// Le texte en composition, à souligner.
     pub compose: Option<Rect>,
     /// La zone à donner à la fenêtre de l'IME.
@@ -293,6 +294,11 @@ impl EditBuffer {
 
     /// La mise en page, le curseur et la sélection, en coordonnées du texte.
     pub fn view(&mut self, ts: &mut TextSystem) -> EditView {
+        self.view_with_warnings(ts, &[])
+    }
+
+    /// Map UTF-8 byte ranges to visible fragments using the same wrapped layout as the caret.
+    pub fn view_with_warnings(&mut self, ts: &mut TextSystem, ranges: &[Range<usize>]) -> EditView {
         self.apply_style(ts);
         let (fonts, layout_cx) = ts.contexts();
         let layout = self.editor.layout(fonts, layout_cx).clone();
@@ -328,6 +334,23 @@ impl EditBuffer {
                 .reduce(|a, b| a.union(&b))
                 .unwrap_or_default()
         });
+        let mut warnings = Vec::new();
+        if !ranges.is_empty() && compose.is_none() {
+            let text = self.text();
+            for r in ranges {
+                if r.is_empty() || text.get(r.clone()).is_none() {
+                    continue;
+                }
+                let start = parley::Cursor::from_byte_index(&layout, r.start, parley::Affinity::Downstream);
+                let end = parley::Cursor::from_byte_index(&layout, r.end, parley::Affinity::Upstream);
+                warnings.extend(
+                    parley::Selection::new(start, end)
+                        .geometry(&layout)
+                        .into_iter()
+                        .map(|(b, _)| rect(b)),
+                );
+            }
+        }
         let ime_area = rect(self.editor.ime_cursor_area());
         let mut layout = convert(&layout);
         // Coloré : les mêmes lignes, refaites avec les couleurs (l'éditeur n'a qu'un style).
@@ -343,6 +366,7 @@ impl EditBuffer {
             layout,
             cursor,
             selection,
+            warnings,
             compose,
             ime_area,
         }
@@ -372,6 +396,7 @@ impl EditBuffer {
             },
             compose: None,
             ime_area: cursor,
+            warnings: vec![],
         }
     }
 }

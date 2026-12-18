@@ -39,6 +39,7 @@ pub enum Value {
     Action(Action),
     /// Une spec d'animation Anima (courbe ou ressort).
     Animation(Animation),
+    Timed(Animation, crate::DurationToken),
     /// Une transition d'entrée et de sortie.
     Transition(Transition),
     /// Un état lu et écrit par la vue (`$nom` en `.vk`), comme un `Binding` de SwiftUI (étape 9).
@@ -154,6 +155,16 @@ impl Params {
         self.0.iter().find(|(n, _)| n == name).map(|(_, v)| v)
     }
 
+    fn corner(&self, name: &str) -> views::CornerRadius {
+        self.enumeration(name)
+            .and_then(views::CornerRadius::named)
+            .unwrap_or_else(|| views::CornerRadius::Points(self.number(name).unwrap_or_default()))
+    }
+    fn gap(&self, name: &str) -> Option<crate::Gap> {
+        self.number(name)
+            .map(crate::Gap::Points)
+            .or_else(|| crate::Spacing::named(self.enumeration(name)?).map(Into::into))
+    }
     pub fn number(&self, name: &str) -> Option<f32> {
         match self.get(name)? {
             Value::Int(i) => Some(*i as f32),
@@ -215,7 +226,7 @@ impl Params {
 
     pub fn animation(&self, name: &str) -> Option<Animation> {
         match self.get(name)? {
-            Value::Animation(a) => Some(*a),
+            Value::Animation(a) | Value::Timed(a, _) => Some(*a),
             _ => None,
         }
     }
@@ -307,6 +318,25 @@ pub struct Entry {
     pub build: BuildFn,
 }
 
+impl Entry {
+    /// The same contextual token validation is used by .vk, C and plugins.
+    pub fn accepts_token(&self, param: &str, name: &str) -> bool {
+        match (self.name, param) {
+            ("Grid", "horizontalSpacing" | "verticalSpacing")
+            | ("LazyVGrid", "spacing" | "columnSpacing")
+            | ("padding", "all" | "horizontal" | "vertical")
+            | ("VStack" | "HStack" | "LazyVStack" | "LazyHStack" | "OverflowStack", "spacing") => {
+                crate::Spacing::named(name).is_some()
+            }
+            ("cornerRadius", "radius") | ("RoundedRectangle", "cornerRadius") => {
+                views::CornerRadius::named(name).is_some()
+            }
+            ("material", "material") => crate::Thickness::named(name).is_some(),
+            ("animation", "spec") => crate::DurationToken::named(name).is_some(),
+            _ => false,
+        }
+    }
+}
 impl fmt::Debug for Entry {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Entry")
@@ -369,6 +399,7 @@ impl Schema {
                     });
                 }
                 None => {}
+                Some(Value::Enum(token)) if entry.accepts_token(spec.name, token) => {}
                 Some(v) if !type_matches(spec.ty, v) => {
                     return Err(SchemaError::WrongType {
                         entry: entry.name,
@@ -413,7 +444,7 @@ fn type_matches(ty: ValueType, v: &Value) -> bool {
         | (ValueType::Paint, Value::Color(_) | Value::Paint(_))
         | (ValueType::Theme, Value::Theme(_))
         | (ValueType::Action, Value::Action(_))
-        | (ValueType::Animation, Value::Animation(_))
+        | (ValueType::Animation, Value::Animation(_) | Value::Timed(..))
         | (ValueType::Transition, Value::Transition(_))
         | (ValueType::Material, Value::Material(_))
         | (ValueType::Binding, Value::Binding(_))
@@ -862,7 +893,7 @@ fn stack(axis: Axis, params: &Params, children: Vec<Element>) -> Element {
     Element::new(
         Stack {
             axis,
-            spacing: params.number("spacing").unwrap_or(DEFAULT_SPACING),
+            spacing: params.gap("spacing").unwrap_or(DEFAULT_SPACING),
             alignment: alignment(params),
         },
         children,
@@ -872,7 +903,7 @@ fn stack(axis: Axis, params: &Params, children: Vec<Element>) -> Element {
 fn lazy(axis: Axis, params: &Params, children: Vec<Element>) -> Element {
     views::lazy_stack(
         axis,
-        params.number("spacing"),
+        params.gap("spacing").unwrap_or(DEFAULT_SPACING),
         alignment(params),
         children.into_iter().map(views::ForEach::from_child).collect(),
     )
@@ -1159,8 +1190,8 @@ fn builtin_entries() -> Vec<Entry> {
             build: |p, c| {
                 views::GridWith(
                     alignment_2d(p),
-                    p.number("horizontalSpacing").unwrap_or(DEFAULT_SPACING),
-                    p.number("verticalSpacing").unwrap_or(DEFAULT_SPACING),
+                    p.gap("horizontalSpacing").unwrap_or(DEFAULT_SPACING),
+                    p.gap("verticalSpacing").unwrap_or(DEFAULT_SPACING),
                     c,
                 )
             },
@@ -1204,7 +1235,7 @@ fn builtin_entries() -> Vec<Entry> {
             params: STACK_PARAMS,
             children: Many,
             doc: "pile horizontale qui range dans un menu « … » à son bout les éléments qui ne tiennent pas : un `Button` devient une ligne, un `Toggle` une ligne cochée, un `Picker` ou un `Menu` un sous-menu ; les autres vues restent dans la rangée",
-            build: |p, c| views::overflow_stack(p.number("spacing"), alignment(p), c),
+            build: |p, c| views::overflow_stack(p.gap("spacing").unwrap_or(DEFAULT_SPACING), alignment(p), c),
         },
         Entry {
             name: "LazyVGrid",
@@ -1259,10 +1290,10 @@ fn builtin_entries() -> Vec<Entry> {
                 }
                 let cells = views::ForEach::chain(c.into_iter().map(views::ForEach::from_child).collect());
                 let mut g = views::LazyVGrid(columns, cells).alignment(alignment(p));
-                if let Some(sp) = p.number("spacing") {
+                if let Some(sp) = p.gap("spacing") {
                     g = g.spacing(sp);
                 }
-                if let Some(sp) = p.number("columnSpacing") {
+                if let Some(sp) = p.gap("columnSpacing") {
                     g = g.column_spacing(sp);
                 }
                 crate::View::into_element(g)
@@ -2424,9 +2455,7 @@ fn builtin_entries() -> Vec<Entry> {
             children: None,
             doc: "rectangle aux coins arrondis",
             params: const { &[p("cornerRadius", ValueType::Number, true, "rayon des coins")] },
-            build: |p, _| {
-                views::UnevenRoundedRectangle(CornerRadii::all(p.number("cornerRadius").unwrap_or(0.0)))
-            },
+            build: |p, _| views::RoundedRectangle(p.corner("cornerRadius")),
         },
         Entry {
             name: "Capsule",
@@ -2608,6 +2637,22 @@ fn builtin_entries() -> Vec<Entry> {
         },
         // --- Modifiers ---
         Entry {
+            name: "cornerRadius",
+            kind: Modifier,
+            children: One,
+            doc: "Clip to a radius in points or .small, .medium, .large, .capsule or .concentric.",
+            params: const { &[p("radius", ValueType::Number, true, "Corner radius or token")] },
+            build: |p, c| one(c).corner_radius(p.corner("radius")),
+        },
+        Entry {
+            name: "numeric",
+            kind: Modifier,
+            children: One,
+            doc: "Use fixed-width digits for numeric columns.",
+            params: NO_PARAMS,
+            build: |_, c| one(c).numeric(),
+        },
+        Entry {
             name: "padding",
             kind: Modifier,
             children: One,
@@ -2620,10 +2665,10 @@ fn builtin_entries() -> Vec<Entry> {
                 ]
             },
             build: |p, c| {
-                let all = p.number("all").unwrap_or(0.0);
+                let all = p.gap("all").unwrap_or(crate::Gap::Points(0.));
                 one(c).padding_hv(
-                    p.number("horizontal").unwrap_or(all),
-                    p.number("vertical").unwrap_or(all),
+                    p.gap("horizontal").unwrap_or(all),
+                    p.gap("vertical").unwrap_or(all),
                 )
             },
         },
@@ -3515,7 +3560,14 @@ fn builtin_entries() -> Vec<Entry> {
             build: |p, c| {
                 let key = p.get("value").map_or(0, Value::key);
                 one(c).wrap(views::AnimationPrim {
-                    spec: p.animation("spec"),
+                    duration: match p.get("spec") {
+                        Some(Value::Timed(_, d)) => Some(*d),
+                        _ => p.enumeration("spec").and_then(crate::DurationToken::named),
+                    },
+                    spec: p.animation("spec").or_else(|| {
+                        p.enumeration("spec")
+                            .map(|_| Animation::ease_in_out(crate::DurationToken::Standard.fallback()))
+                    }),
                     value: key,
                 })
             },
@@ -3584,9 +3636,14 @@ fn builtin_entries() -> Vec<Entry> {
                     "the material: `.abstractWaves(amplitude: 2, waveSize: 81, speed: 1.571, intensity: 1, refraction: 26.703, dispersion: 8, highlight: 1, magnification: 0, blur: 0, opacity: 1, spectrum: <color or gradient>, palette: .veka|.accent|.original|.amethyst|.ocean|.aurora|.sunset|.silver, chroma: .always|.focus|.monochrome, interactive: true, shape: .capsule|.circle|..., cornerRadius: 16)`, every setting optional (the Veka palette by default)",
                 )]
             },
-            build: |p, c| match p.material("material") {
-                Some(m) => one(c).material(m),
-                Option::None => one(c),
+            build: |p, c| {
+                if let Some(t) = p.enumeration("material").and_then(crate::Thickness::named) {
+                    return one(c).material_thickness(t);
+                }
+                match p.material("material") {
+                    Some(m) => one(c).material(m),
+                    Option::None => one(c),
+                }
             },
         },
         Entry {
@@ -4145,13 +4202,40 @@ fn builtin_entries() -> Vec<Entry> {
             kind: Modifier,
             children: One,
             doc: "colore le code des `TextEditor` du sous-arbre : `.vk` (mots-clés, chaînes, nombres, commentaires…) ou `.none`",
-            params: const { &[p("syntax", ValueType::Enum(CODE_SYNTAXES), true, "langage")] },
+            params: const {
+                &[
+                    p("syntax", ValueType::Enum(CODE_SYNTAXES), true, "langage"),
+                    p(
+                        "warnings",
+                        ValueType::Any,
+                        false,
+                        "Warning ranges as [start, end] byte pairs",
+                    ),
+                ]
+            },
             build: |p, c| {
                 let syntax = match p.enumeration("syntax") {
                     Some("vk") => Some(views::CodeSyntax::Vk),
                     _ => Option::None,
                 };
-                one(c).code_highlighting(syntax)
+                let editor = one(c).code_highlighting(syntax);
+                if let Some(Value::Array(items)) = p.get("warnings") {
+                    let ranges = items
+                        .iter()
+                        .filter_map(|pair| {
+                            let Value::Array(values) = pair else {
+                                return Option::None;
+                            };
+                            let [Value::Int(start), Value::Int(end)] = values.as_ref() else {
+                                return Option::None;
+                            };
+                            Some(usize::try_from(*start).ok()?..usize::try_from(*end).ok()?)
+                        })
+                        .collect();
+                    editor.wrap(views::FieldEnv::Warnings(ranges))
+                } else {
+                    editor
+                }
             },
         },
         Entry {

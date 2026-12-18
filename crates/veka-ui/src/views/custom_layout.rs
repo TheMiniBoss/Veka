@@ -8,7 +8,7 @@ use std::rc::Rc;
 use veka_foundation::{Point, Rect, Size};
 
 use crate::element::Element;
-use crate::layout::{Alignment, Axis, DEFAULT_SPACING, Stack};
+use crate::layout::{Alignment, Axis, Stack};
 use crate::primitive::{LayoutCx, Primitive, Proposal};
 use crate::tree::NodeId;
 
@@ -277,7 +277,7 @@ impl AnyLayout {
     fn stack(axis: Axis, alignment: Alignment, spacing: Option<f32>) -> Self {
         AnyLayout(Kind::Stack(Stack {
             axis,
-            spacing: spacing.unwrap_or(DEFAULT_SPACING),
+            spacing: spacing.into(),
             alignment,
         }))
     }

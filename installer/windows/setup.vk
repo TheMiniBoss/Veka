@@ -1,0 +1,155 @@
+// This view only collects choices. The bundled Inno engine owns system changes.
+view Setup {
+    @Event install
+    @Event finish(Bool)
+    @State var french = false
+    @State var desktop = false
+    @State var path = true
+    @State var folder = ""
+    @State var launch = true
+    @State var allUsers = false
+    @Timeline var intro = Unfold(autoplay: true)
+    @Timeline var tide = Tide(autoplay: true)
+    @Timeline var arrival = Unfold(autoplay: true)
+    let task = updateStatus()
+    let busy = task.state == "working"
+    let done = task.state == "done"
+    let failed = task.state == "failed"
+    let fr = french
+    let pulse = sin(tide.angle * 6)
+
+    ZStack {
+        AuroraField(phase: intro.crest, centreX: 192, lift: 47, diameter: 158, lens: intro.lens * (busy ? 1.04 + 0.048 * pulse : 1))
+        // Stable drag regions, independent of the animated content and controls.
+        VStack(spacing: .xs) {
+            Rectangle().fill(.clear).frame(height: 48).windowDragArea()
+            HStack(spacing: .xs) {
+                Rectangle().fill(.clear).frame(width: 360, height: 420).windowDragArea()
+                Spacer()
+            }
+            Spacer()
+        }
+        HStack(spacing: .medium) {
+            VStack(spacing: .small) {
+                VStack(spacing: .small) {
+                    Spacer()
+                    Spacer().frame(height: 158)
+                    VStack(spacing: .small) {
+                        Text("Veka").font(.largeTitle).fontWeight(700)
+                        Text(appVersion()).font(.footnote).foregroundStyle(.Aurora.Mist)
+                    }
+                    .offset(y: 90)
+                    Spacer()
+                }
+                .frame(maxWidth: .infinity)
+                Button(fr ? "English" : "Français") { french.toggle() }
+                    .foregroundStyle(.Aurora.Pearl)
+            }
+            .padding(vertical: .xxl)
+            .frame(width: 336)
+            ZStack {
+                RoundedRectangle(.large).fill(rgba(0.026, 0.047, 0.11, 0.86))
+                VStack(alignment: .leading, spacing: .large) {
+                    if busy {
+                        Spacer()
+                        HStack(spacing: .small) {
+                            ForEach(0..<5) { i in
+                                let beat = sin(tide.angle * 12 - Float(i) * 0.8)
+                                Circle().fill(.Aurora.Ice)
+                                    .frame(width: 9, height: 9)
+                                    .scaleEffect(0.9 + 0.2 * beat)
+                                    .opacity(0.62 + 0.36 * beat)
+                                    .offset(y: beat * 5)
+                            }
+                        }
+                        Text(fr ? "Installation en cours…" : "Installing Veka…").font(.largeTitle)
+                        Text(fr ? "Gardez cette fenêtre ouverte." : "Keep this window open until setup finishes.")
+                        Spacer()
+                    } else if done {
+                        Spacer()
+                        Image(systemName: "checkmark.circle").font(.largeTitle).foregroundStyle(.Aurora.Ice)
+                            .scaleEffect(arrival.lens)
+                        Text(fr ? "Veka est prêt" : "Veka is ready").font(.largeTitle)
+                        Text(fr ? "Retrouvez Veka Editor et Veka Symbols dans le menu Démarrer." : "Open Veka Editor and Veka Symbols from the Start menu.")
+                        if path {
+                            Text(fr ? "Ouvrez un nouveau terminal pour utiliser veka." : "Open a new terminal to use the veka command.").font(.footnote)
+                        }
+                        Divider()
+                        Toggle(fr ? "Ouvrir Veka Editor" : "Open Veka Editor", isOn: $launch)
+                        Spacer()
+                        HStack {
+                            Spacer()
+                            Button(fr ? "Terminer" : "Finish") {
+                                emit finish(launch)
+                                dismissWindow()
+                            }
+                                .buttonStyle(.prominent)
+                                .keyboardShortcut(.defaultAction)
+                        }
+                    } else {
+                        Text(fr ? "Installer Veka" : "Install Veka").font(.largeTitle).fontWeight(700)
+                        Text(allUsers ? (fr ? "Autorisation administrateur requise" : "Administrator approval required") : (fr ? "Pour votre compte Windows" : "For your Windows account"))
+                            .foregroundStyle(.Aurora.Mist)
+                        VStack(alignment: .leading, spacing: .small) {
+                            Label("Veka Editor   +   Veka Symbols", systemImage: "square.stack.3d.up")
+                            Label(fr ? "Ligne de commande et SDK C" : "Command line and C SDK", systemImage: "chevron.left.forwardslash.chevron.right")
+                        }
+                        Divider()
+                        HStack(spacing: .small) {
+                            VStack(alignment: .leading, spacing: .xs) {
+                                Text(fr ? "Destination" : "Install location").font(.headline)
+                                Text(folder == "" ? (fr ? "Emplacement par défaut ou existant" : "Default or existing installation") : folder)
+                                    .font(.footnote).lineLimit(2).help(folder)
+                            }
+                            Spacer()
+                            Button(fr ? "Modifier…" : "Change…") {
+                                let chosen = chooseFolderDialog(fr ? "Choisir le dossier de Veka" : "Choose the Veka folder")
+                                if chosen != "" { folder = chosen }
+                            }
+                        }
+                        VStack(alignment: .leading, spacing: .small) {
+                            Toggle(fr ? "Ajouter veka au PATH" : "Add veka to PATH", isOn: $path)
+                            Toggle(fr ? "Raccourci sur le bureau" : "Create a desktop shortcut", isOn: $desktop)
+                            Toggle(fr ? "Tous les utilisateurs" : "Install for all users", isOn: $allUsers)
+                        }
+                        if failed {
+                            Text(task.message).font(.footnote).foregroundStyle(.warning).lineLimit(2).help(task.message)
+                        }
+                        Spacer()
+                        HStack(spacing: .small) {
+                            Spacer()
+                            Button(fr ? "Annuler" : "Cancel") { dismissWindow() }
+                                .keyboardShortcut(.cancelAction)
+                            Button(failed ? (fr ? "Réessayer" : "Retry") : (fr ? "Installer" : "Install")) {
+                                emit install({ allUsers: allUsers, french: fr, path: path, desktop: desktop, folder: folder })
+                            }
+                            .buttonStyle(.prominent)
+                            .keyboardShortcut(.defaultAction)
+                        }
+                    }
+                }
+                .opacity(arrival.reveal)
+                .offset(y: (1 - arrival.reveal) * 18)
+                .padding(.xxl)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            }
+            .material(.abstractWaves(cornerRadius: .large, intensity: 0.54, amplitude: 0.46, speed: 0.28, chroma: .focus))
+        }
+        .padding(.xl)
+    }
+    .padding(.small)
+    .theme(Aurora)
+    .onChange(of: task.state) { state in
+        arrival.seek(0)
+        arrival.play()
+    }
+    .onChange(of: fr) { value in
+        arrival.seek(0.12)
+        arrival.play()
+    }
+    .foregroundStyle(.Aurora.Pearl)
+    .colorScheme(.dark)
+    .onCloseRequest {
+        if !busy { dismissWindow() }
+    }
+}

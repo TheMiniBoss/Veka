@@ -1,10 +1,11 @@
 // The Veka editor, written in .vk: `cargo run -p veka-run -- apps/editor/editor.vk --size 1280x780`
-//
-// Create, open and save a `.veka` project; its file tree, the code and the live preview (clickable), in
-// resizable panes; the Library of its add-ons and plugins. Menus and the toolbar will come with the
-// matching Veka views.
+
+func validName(value: String) -> Bool {
+    value.trimmed() != "" && value == value.trimmed() && value != "." && value != ".." && !value.contains("/") && !value.contains("\\") && !value.contains(":")
+}
 
 view App {
+    @Event completionActive(Bool)
     // The open project (empty: none).
     @State var root = ""
     @State var name = ""
@@ -20,9 +21,26 @@ view App {
     @State var code = ""
     @State var saved = ""
     @State var newProjectName = "MyApp"
+    @State var deferredVersion = ""
+    @State var query = ""
+    @State var showChecks = true
+    @State var showUninstall = false
+    @State var exportError = ""
     @State var newItemName = ""
-    @State var message = "Create a project or open one."
-    @State var darkPreview = false
+    @State var message = "Ready"
+    @State var appearance = 0
+    @State var livePreview = true
+    @State var wrapLines = false
+    @State var viewportWidth = 0.0
+    @State var viewportHeight = 0.0
+    @State var scrollY = 0.0
+    @State var line = 1
+    @State var column = 1
+    @State var selection = []
+    @State var editorFocused = false
+    @State var autocomplete = true
+    @State var chosenPath = ""
+    @State var lastLaunch = ""
     @State var panel = "preview"
     @State var manifest = ""
     // Sheets: new project, delete confirmation, close confirmation.
@@ -43,6 +61,17 @@ view App {
     @State var excluded = []
     @State var showExport = false
 
+    let search = query.trimmed().lowercased()
+    let matches = search == "" ? [] : sources.filter { path in fileName(path).lowercased().contains(search) }
+    let itemValid = validName(newItemName) && newItemName != ".vk"
+    let nativeEditor = model == "windows" || model == "macos" || model == "linux"
+    let modal = showNewProject || showInstall || showPermissions || showExport || showDelete || showClose || showUninstall
+    let isSource = file != "" && fileExtension(file) == "vk"
+    let design = isSource ? designCheck(file, code, autocomplete ? selection : [], wrapLines ? viewportWidth : 0, scrollY, viewportHeight) : { issues: [], ranges: [], error: "" }
+    let contentWidth = nativeEditor && isSource && !wrapLines ? design.width : 0
+    let contentHeight = nativeEditor && isSource ? design.height : 0
+    let suggestions = nativeEditor && isSource && autocomplete ? design.suggestions : []
+    let canComplete = editorFocused && !modal && suggestions.count > 0
     let modified = file != "" && code != saved
     // The last project the system asks to open (double-click on a `.veka`, drop on the icon…).
     let launched = launchFiles()
@@ -52,98 +81,106 @@ view App {
     // The export cannot go while something is unresolved, or an included plugin has no library here.
     let exportBlocked = exportInfo.errors.count > 0 || exportInfo.plugins.contains { p in p.problem != "" && !excluded.contains(p.id) }
 
-    VStack(spacing: 0) {
-        // The top bar: when the window is too narrow, the items that no longer fit go into a « … » menu
-        // at its end (Check for Updates first, then Dark Preview, Open… and New Project…).
-        OverflowStack(spacing: 10) {
-            Text(name == "" ? "Veka" : name)
-                .font(.headline)
-            Divider()
-                .frame(height: 20)
-            Button("New Project…") {
-                showNewProject = true
+    VStack(spacing: .xxs) {
+        if model != "macos" {
+            MenuBar().frame(maxWidth: .infinity, alignment: .leading)
+        }
+        if root == "" {
+            Spacer()
+            VStack(spacing: .small) {
+                Image(systemName: "square.stack.3d.up")
+                    .font(.largeTitle)
+                    .foregroundStyle(.Tint)
+                Text("Veka Editor").font(.largeTitle)
+                Text("Create an app or open a .veka project.")
+                    .foregroundStyle(.Foreground.secondary)
             }
-            Button("Open…") {
-                let chosen = openFileDialog(["veka"], "Open a Veka project")
-                if chosen != "" {
-                    if modified {
-                        let ok = writeFile(file, code)
+            .padding(.large)
+        }
+        OverflowStack(spacing: .small) {
+            if root != "" {
+                Text(name).font(.headline).overflowPriority(-1)
+                Divider().frame(height: 20)
+            } else {
+                Spacer()
+            }
+            if root == "" || !nativeEditor {
+                Button("New project…") {
+                    showNewProject = true
+                }
+                .buttonStyle(root == "" ? .prominent : .automatic)
+                .overflowPriority(.never)
+                Button("Open…") {
+                    let chosen = openFileDialog(["veka"], "Open a Veka project")
+                    if chosen != "" {
+                        if modified {
+                            let ok = writeFile(file, code)
+                        }
+                        let p = openProject(chosen)
+                        query = ""
+                        newItemName = ""
+                        panel = "preview"
+                        root = p.root
+                        name = p.name
+                        startView = p.startView
+                        entry = p.entry
+                        manifest = p.manifest
+                        sources = p.sources
+                        tree = fileTree(joinPath(p.root, "Sources"))
+                        resources = fileTree(joinPath(p.root, "Ressources"))
+                        problems = p.problems
+                        file = p.entry
+                        code = fileExists(p.entry) ? readFile(p.entry) : ""
+                        saved = code
+                        message = "Opened project: \(p.name)"
                     }
-                    let p = openProject(chosen)
-                    root = p.root
-                    name = p.name
-                    startView = p.startView
-                    entry = p.entry
-                    manifest = p.manifest
-                    sources = p.sources
-                    tree = fileTree(joinPath(p.root, "Sources"))
-                    resources = fileTree(joinPath(p.root, "Ressources"))
-                    problems = p.problems
-                    file = p.entry
-                    code = fileExists(p.entry) ? readFile(p.entry) : ""
-                    saved = code
-                    message = "Opened project: \(p.name)"
                 }
+                .overflowPriority(.never)
             }
-            Button(modified ? "Save •" : "Save") {
-                if file != "" {
-                    let ok = writeFile(file, code)
-                    saved = code
-                    message = "Saved: \(fileName(file))"
+            if root != "" {
+                Button("Save") {
+                    if file != "" {
+                        let ok = writeFile(file, code)
+                        saved = code
+                        message = "Saved: \(fileName(file))"
+                    }
                 }
-            }
-            .keyboardShortcut("s", modifiers: .command)
-            .overflowPriority(.never)
-            // The library of symbols, in its own window.
-            Button("Symbols") {
-                let error = openSymbols()
-                if error != "" {
-                    message = error
-                }
+                .buttonStyle(.prominent)
+                .disabled(file == "")
+                .overflowPriority(.never)
             }
             Spacer()
-            Toggle("Dark Preview", isOn: $darkPreview)
-                .frame(width: 160)
-                .overflowPriority(-1)
-            Divider()
-                .frame(height: 20)
-            Text(update.state == "checking" ? "\(appVersion()) · checking…" : update.state == "upToDate" ? "\(appVersion()) · up to date" : appVersion())
-                .font(.caption)
-                .foregroundColor(.Gray)
-            Button("Check for Updates") {
-                let checking = checkForUpdates()
-            }
-            .overflowPriority(-2)
         }
-        .padding(10)
-        Divider()
-        // A newer version: one click installs it (the open file is saved first).
-        if update.state == "available" || update.state == "downloading" || update.state == "error" {
-            HStack(spacing: 10) {
-                Text(update.state == "available" ? "Veka \(update.version) is available." : update.state == "downloading" ? "Downloading Veka \(update.version)… The editor will close and reopen." : "Update failed: \(update.message)")
+        .padding(.medium)
+        if root != "" { Divider() }
+        // Keep updates opt-in, even when a release is ready.
+        if (update.state == "available" && deferredVersion != update.version) || update.state == "downloading" || update.state == "error" {
+            HStack(spacing: .small) {
+                Text(update.state == "available" ? "Veka \(update.version) is available. Updating restarts the editor." : update.state == "downloading" ? "Downloading Veka \(update.version)… The editor will close and reopen." : "Update failed: \(update.message)")
                 Spacer()
                 if update.state == "available" {
-                    Button(modified ? "Save and Update" : "Update") {
+                    Button("Later") { deferredVersion = update.version }
+                    Button(modified ? "Save and update" : "Update") {
                         if modified {
                             let ok = writeFile(file, code)
                             saved = code
                         }
                         let started = installUpdate()
                     }
-                    .keyboardShortcut(.defaultAction)
+                } else if update.state == "error" {
+                    Button("Retry") { let checking = checkForUpdates() }
                 }
             }
-            .padding(8)
-            .background(update.state == "error" ? .Orange : .Tint)
-            .foregroundColor(.White)
+            .padding(.small)
+            .background(.WindowBackground)
             Divider()
         }
         // A plugin was activated or deactivated: plugins are loaded when the editor starts.
         if root != "" && library.restartNeeded {
-            HStack(spacing: 10) {
+            HStack(spacing: .small) {
                 Text("Restart the editor to apply the plugin changes.")
                 Spacer()
-                Button(modified ? "Save and Restart" : "Restart") {
+                Button(modified ? "Save and restart" : "Restart") {
                     if modified {
                         let ok = writeFile(file, code)
                         saved = code
@@ -152,84 +189,131 @@ view App {
                     dismissWindow()
                 }
             }
-            .padding(8)
-            .background(.Tint)
-            .foregroundColor(.White)
+            .padding(.small)
+            .background(.WindowBackground)
             Divider()
         }
-        HSplitView {
-            // The explorer.
-            VStack(alignment: .leading, spacing: 6) {
-                Text("SOURCES")
-                    .font(.caption)
-                ScrollView {
-                    OutlineGroup(tree, children: .children) { f in
-                        HStack(spacing: 6) {
-                            // The icon: orange folder, blue .vk file, grey for other files.
-                            if f.isDir {
-                                RoundedRectangle(cornerRadius: 2)
-                                    .fill(.Orange)
-                                    .frame(width: 13, height: 10)
-                            } else {
-                                RoundedRectangle(cornerRadius: 2)
-                                    .fill(fileExtension(f.path) == "vk" ? .Blue : .Gray)
-                                    .frame(width: 10, height: 12)
-                            }
-                            Text(f.name)
-                                .foregroundColor(f.path == file ? .Tint : .Foreground)
-                            Spacer()
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .onTapGesture {
-                            if !f.isDir && fileExtension(f.path) == "vk" {
-                                if modified {
-                                    let ok = writeFile(file, code)
+        if root == "" {
+            Spacer()
+        } else {
+            HSplitView {
+                // The explorer.
+                VStack(alignment: .leading, spacing: .xs) {
+                    Label("Sources", systemImage: "folder").font(.headline)
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: .small) {
+                            if search != "" {
+                                Button("Clear search") { query = "" }
+                                if matches.count == 0 {
+                                    Text("No matching files").font(.footnote)
                                 }
-                                file = f.path
-                                code = readFile(f.path)
-                                saved = code
-                            }
-                        }
-                        .contextMenu {
-                            Button("Duplicate") {
-                                if !f.isDir {
-                                    // `Screen.vk` → `ScreenCopy.vk`, and its view `Screen` becomes `ScreenCopy`.
-                                    let copy = joinPath(parentPath(f.path), "\(fileStem(f.path))Copy.\(fileExtension(f.path))")
-                                    let ok = writeFile(copy, readFile(f.path).replacing("view \(fileStem(f.path)) ", with: "view \(fileStem(f.path))Copy "))
-                                    if modified {
-                                        let saved2 = writeFile(file, code)
+                                ForEach(matches) { path in
+                                    Button(fileName(path)) {
+                                        if modified {
+                                            let ok = writeFile(file, code)
+                                        }
+                                        file = path
+                                        code = readFile(path)
+                                        saved = code
+                                        message = "Opened \(fileName(path))"
                                     }
-                                    tree = fileTree(joinPath(root, "Sources"))
-                                    sources = openProject(root).sources
-                                    file = copy
-                                    code = readFile(copy)
-                                    saved = code
-                                    message = "Created copy: \(fileName(copy))"
+                                    Text(parentPath(path).replacing(root, with: "")).font(.footnote)
                                 }
-                            }
-                            Divider()
-                            Button("Delete…") {
-                                if !f.isDir && f.path != entry {
-                                    pendingDelete = f.path
-                                    showDelete = true
-                                } else {
-                                    message = f.isDir ? "Empty the folder before deleting it." : "The entry file cannot be deleted."
+                            } else {
+                                ForEach(problems) { p in
+                                    Text("⚠︎ \(p)")
+                                        .font(.footnote)
+                                        .foregroundStyle(.warning)
+                                }
+                                OutlineGroup(tree, children: .children) { f in
+                                    HStack(spacing: .xs) {
+                                        Image(systemName: f.isDir ? "folder" : f.path == file ? "checkmark.circle" : "doc.text")
+                                            .foregroundStyle(f.path == file ? .Tint : .Foreground.secondary)
+                                        if !f.isDir && fileExtension(f.path) == "vk" {
+                                            Button(f.name) {
+                                                if modified {
+                                                    let ok = writeFile(file, code)
+                                                }
+                                                message = "Opened \(f.name)"
+                                                file = f.path
+                                                code = readFile(f.path)
+                                                saved = code
+                                            }
+                                            .buttonStyle(.plain)
+                                            .foregroundStyle(f.path == file ? .Tint : .Foreground)
+                                        } else {
+                                            Text(f.name)
+                                        }
+                                        Spacer()
+                                    }
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .contextMenu {
+                                        Button("Duplicate") {
+                                            if !f.isDir {
+                                                // `Screen.vk` → `ScreenCopy.vk`, and its view `Screen` becomes `ScreenCopy`.
+                                                let copy = joinPath(parentPath(f.path), "\(fileStem(f.path))Copy.\(fileExtension(f.path))")
+                                                if fileExists(copy) {
+                                                    message = "\(fileName(copy)) already exists."
+                                                } else {
+                                                    if modified {
+                                                        let saved2 = writeFile(file, code)
+                                                    }
+                                                    let ok = writeFile(copy, readFile(f.path).replacing("view \(fileStem(f.path)) ", with: "view \(fileStem(f.path))Copy "))
+                                                    tree = fileTree(joinPath(root, "Sources"))
+                                                    sources = openProject(root).sources
+                                                    file = copy
+                                                    code = readFile(copy)
+                                                    saved = code
+                                                    message = "Created copy: \(fileName(copy))"
+                                                }
+                                            }
+                                        }
+                                        Divider()
+                                        Button("Delete…") {
+                                            if !f.isDir && f.path != entry {
+                                                pendingDelete = f.path
+                                                showDelete = true
+                                            } else {
+                                                message = f.isDir ? "Only files can be deleted here." : "The entry file cannot be deleted."
+                                            }
+                                        }
+                                    }
+                                }
+                                Divider()
+                                Label("Resources", systemImage: "square.stack.3d.up").font(.headline)
+                                if resources.count == 0 {
+                                    Text("No resources").font(.footnote)
+                                }
+                                OutlineGroup(resources, children: .children) { r in
+                                    HStack(spacing: .xs) {
+                                        Image(systemName: r.isDir ? "folder" : "doc")
+                                        Text(r.name)
+                                            .font(.footnote)
+                                        Spacer()
+                                    }
+                                    .frame(maxWidth: .infinity, alignment: .leading)
                                 }
                             }
                         }
                     }
-                }
-                if root != "" {
+                    .searchable(text: $query, prompt: "Find a source file")
                     Divider()
-                    TextField("New file or folder name", text: $newItemName)
-                    HStack(spacing: 6) {
-                        Button("+ File") {
-                            if newItemName != "" {
-                                let n = fileExtension(newItemName) == "vk" ? newItemName : "\(newItemName).vk"
-                                let newPath = joinPath(root, "Sources", n)
-                                if !fileExists(newPath) {
-                                    let ok = writeFile(newPath, "view \(fileStem(n)) {\n    Text(\"\(fileStem(n))\")\n}\n")
+                    Text("New file or folder").font(.footnote)
+                    TextField("Name", text: $newItemName)
+                    if newItemName != "" && !itemValid {
+                        Text("Enter a name without a path.").font(.footnote).foregroundStyle(.warning)
+                    }
+                    HStack(spacing: .small) {
+                        Button("Add file") {
+                            let n = fileExtension(newItemName) == "vk" ? newItemName : "\(newItemName).vk"
+                            let newPath = joinPath(root, "Sources", n)
+                            if fileExists(newPath) {
+                                message = "\(n) already exists."
+                            } else {
+                                if modified {
+                                    let ok = writeFile(file, code)
                                 }
+                                let ok = writeFile(newPath, "view \(fileStem(n)) {\n    Text(\"\(fileStem(n))\")\n}\n")
                                 sources = openProject(root).sources
                                 tree = fileTree(joinPath(root, "Sources"))
                                 file = newPath
@@ -237,98 +321,191 @@ view App {
                                 saved = code
                                 message = "Created file: \(n)"
                                 newItemName = ""
+                                query = ""
                             }
                         }
-                        Button("+ Folder") {
-                            if newItemName != "" {
-                                let ok = createDir(joinPath(root, "Sources", newItemName))
+                        Button("Folder") {
+                            let path = joinPath(root, "Sources", newItemName)
+                            if fileExists(path) {
+                                message = "\(newItemName) already exists."
+                            } else {
+                                let ok = createDir(path)
                                 tree = fileTree(joinPath(root, "Sources"))
                                 message = "Created folder: \(newItemName)"
                                 newItemName = ""
+                                query = ""
                             }
                         }
                     }
-                    Text("RESOURCES")
-                        .font(.caption)
-                    OutlineGroup(resources, children: .children) { r in
-                        HStack(spacing: 6) {
-                            RoundedRectangle(cornerRadius: 2)
-                                .fill(r.isDir ? .Orange : .Gray)
-                                .frame(width: r.isDir ? 13 : 10, height: r.isDir ? 10 : 12)
-                            Text(r.name)
-                                .font(.footnote)
+                    .disabled(!itemValid)
+                }
+                .padding(.medium)
+                .background(.WindowBackground)
+                .frame(minWidth: 190, idealWidth: 230, maxWidth: 400, maxHeight: .infinity)
+                // The code.
+                VStack(alignment: .leading, spacing: .xs) {
+                    OverflowStack(spacing: .small) {
+                        Text(file == "" ? "No file" : fileName(file)).font(.headline)
+                        Spacer()
+                        if file != "" && file != entry && file != manifest {
+                            Button("Delete file…") {
+                                pendingDelete = file
+                                showDelete = true
+                            }
+                            .overflowPriority(-1)
+                        }
+                        if design.issues.count > 0 {
+                            Button(showChecks ? "Hide issues" : "Issues (\(design.issues.count))") {
+                                showChecks = !showChecks
+                            }
+                        }
+                    }
+                    HStack(spacing: .xs) {
+                        if nativeEditor && isSource {
+                            ZStack {
+                                ForEach(design.rows) { row in
+                                    Text("\(row.number)")
+                                        .numeric()
+                                        .font(.footnote)
+                                        .foregroundStyle(row.number == line ? .Tint : .Foreground.secondary)
+                                        .frame(width: design.gutter, height: design.rowHeight, alignment: .trailing)
+                                        .offset(y: row.y)
+                                }
+                            }
+                            .frame(width: design.gutter, maxHeight: .infinity, alignment: .topTrailing)
+                            .cornerRadius(.small)
+                        }
+                        GeometryReader { area in
+                            ScrollView(axes: [.horizontal, .vertical]) {
+                                // The outer viewport handles both axes so the gutter can follow it.
+                                TextEditor(text: $code)
+                                    .codeHighlighting(.vk, warnings: design.ranges)
+                                    .readOnly(file == "")
+                                    .textSelection($selection)
+                                    .focused($editorFocused)
+                                    .monospaced()
+                                    .onCursorChange { c in
+                                        line = c.line
+                                        column = c.column
+                                    }
+                                    .scrollDisabled(nativeEditor && isSource)
+                                    .frame(width: contentWidth > area.size.width ? contentWidth : area.size.width, height: contentHeight > area.size.height ? contentHeight : area.size.height)
+                            }
+                            .onScrollGeometryChange { g in
+                                viewportWidth = g.width
+                                viewportHeight = g.height
+                                scrollY = g.offsetY
+                            }
+                            .scrollIndicators(.visible)
+                            .scrollBounceBehavior(.never)
+                            .frame(width: area.size.width, height: area.size.height)
+                        }
+                    }
+                    if suggestions.count > 0 {
+                        OverflowStack(spacing: .xs) {
+                            ForEach(suggestions) { item in
+                                Button(item.label) {
+                                    code = item.text
+                                    selection = item.selection
+                                    column = item.column
+                                    editorFocused = true
+                                }
+                                .help(item.doc)
+                            }
+                        }
+                        if suggestions.first.detail != "" {
+                            Text(suggestions.first.detail).font(.footnote).lineLimit(2)
+                        }
+                    }
+                    if design.error != "" {
+                        Text(design.error).font(.footnote).foregroundStyle(.danger)
+                    }
+                    if showChecks && design.issues.count > 0 {
+                        Divider()
+                        Text("Design Check (\(design.issues.count))").font(.headline)
+                        ScrollView {
+                            VStack(alignment: .leading, spacing: .small) {
+                                ForEach(design.issues) { issue in
+                                    HStack(spacing: .small) {
+                                        Text(issue.message).font(.footnote)
+                                        if issue.fix != "" {
+                                            Button("Use \(issue.fix)") {
+                                                code = designFix(file, code, issue.start, issue.rule, issue.old)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        .frame(maxHeight: 128)
+                    }
+                }
+                .padding(.medium)
+                .frame(minWidth: 260, maxWidth: .infinity, maxHeight: .infinity)
+                // The live preview (recompiled on every keystroke, still clickable), and the project info.
+                TabView(selection: $panel) {
+                    VStack(alignment: .leading, spacing: .xs) {
+                        if file != "" && fileExtension(file) == "vk" {
+                            Picker("Appearance", selection: $appearance) {
+                                Text("System").tag(0)
+                                Text("Light").tag(1)
+                                Text("Dark").tag(2)
+                            }
+                            Divider()
+                            if panel == "preview" && livePreview {
+                                VkPreview(source: code, view: file == entry ? startView : "", folder: parentPath(file))
+                                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                    .background(.Background)
+                                    .colorScheme(appearance == 1 ? .light : appearance == 2 ? .dark : .system)
+                            } else if !livePreview {
+                                Text("Preview paused").font(.headline)
+                                Button("Resume preview") { livePreview = true }
+                                Spacer()
+                            }
+                        } else {
+                            Text("Select a .vk file to preview it.").font(.footnote)
                             Spacer()
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                }
-                ForEach(problems) { p in
-                    Text("⚠︎ \(p)")
-                        .font(.footnote)
-                        .foregroundColor(.Orange)
-                }
-            }
-            .padding(10)
-            .frame(minWidth: 160, idealWidth: 230, maxWidth: 400, maxHeight: .infinity)
-            // The code.
-            VStack(alignment: .leading, spacing: 6) {
-                Text(file == "" ? "No file" : fileName(file))
-                    .font(.caption)
-                TextEditor(text: $code)
-                    .codeHighlighting(.vk)
-                    .readOnly(file == "")
-            }
-            .padding(10)
-            .frame(minWidth: 260, maxWidth: .infinity, maxHeight: .infinity)
-            // The live preview (recompiled on every keystroke, still clickable), and the project info.
-            TabView(selection: $panel) {
-                VStack(alignment: .leading, spacing: 6) {
-                    if file != "" && fileExtension(file) == "vk" {
-                        // The background follows the preview's color scheme (otherwise light text on white in dark mode).
-                        VkPreview(source: code, view: file == entry ? startView : "", folder: parentPath(file))
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
-                            .background(.Background)
-                            .colorScheme(darkPreview ? .dark : .system)
-                    } else {
-                        Spacer()
-                    }
-                }
-                .tabItem("Preview")
-                .tag("preview")
+                    .tabItem("Preview")
+                    .tag("preview")
 
-                VStack(alignment: .leading, spacing: 8) {
-                    if root != "" {
-                        Text("Project \(name)")
+                    VStack(alignment: .leading, spacing: .small) {
+                        Label(name, systemImage: "cube")
                             .font(.headline)
+                        Divider()
+                        Text("Launch").font(.headline)
                         Text("Start view: \(startView)")
                         Text("Entry file: \(fileName(entry))")
+                        Divider()
+                        Text("Configuration").font(.headline)
                         Text("Manifest: \(fileName(manifest))")
                             .font(.footnote)
-                        Button("Open Manifest") {
+                        Button("Open manifest") {
                             if modified {
                                 let ok = writeFile(file, code)
                             }
+                            message = "Opened \(fileName(manifest))"
                             file = manifest
                             code = readFile(manifest)
                             saved = code
                         }
+                        Divider()
+                        Text("Distribution").font(.headline)
                         Button("Export App…") {
+                            exportError = ""
                             exportInfo = exportPlan(root)
                             excluded = []
                             showExport = true
                         }
-                    } else {
-                        Text("No project open.")
+                        Spacer()
                     }
-                    Spacer()
-                }
-                .tabItem("Project")
-                .tag("project")
+                    .tabItem("Project")
+                    .tag("project")
 
-                // The Library: activate the add-ons (at once) and the plugins (after a restart) of the project.
-                VStack(alignment: .leading, spacing: 8) {
-                    if root != "" {
-                        HStack(spacing: 8) {
+                    // The Library: activate the add-ons (at once) and the plugins (after a restart) of the project.
+                    VStack(alignment: .leading, spacing: .small) {
+                        OverflowStack(spacing: .small) {
                             Text("Library")
                                 .font(.headline)
                             Spacer()
@@ -340,7 +517,7 @@ view App {
                                     showInstall = true
                                 }
                             }
-                            Button("Install Folder…") {
+                            Button("Install folder…") {
                                 let chosen = chooseFolderDialog("The folder of an add-on or a plugin")
                                 if chosen != "" {
                                     pending = packageInfo(chosen)
@@ -352,52 +529,53 @@ view App {
                         ForEach(library.errors) { e in
                             Text("⚠︎ \(e)")
                                 .font(.footnote)
-                                .foregroundColor(.Orange)
+                                .foregroundStyle(.warning)
                         }
                         ScrollView {
-                            VStack(alignment: .leading, spacing: 10) {
-                                if library.packages.count == 0 {
-                                    Text("No add-on or plugin installed. Install a .vkaddon or a .vkplugin, or put one in the project's Addons or Plugins folder.")
+                            VStack(alignment: .leading, spacing: .small) {
+                                if library.errors.count == 0 && library.packages.count == 0 {
+                                    Text("No packages installed. Choose Install to add a .vkaddon or .vkplugin file.")
                                         .font(.footnote)
-                                        .foregroundColor(.Gray)
+                                        .foregroundStyle(.Foreground.secondary)
                                 }
                                 ForEach(library.packages) { p in
-                                    HStack(spacing: 10) {
-                                        if p.preview != "" {
-                                            Image(p.preview)
-                                                .resizable()
-                                                .frame(width: 48, height: 48)
-                                        } else {
-                                            RoundedRectangle(cornerRadius: 6)
-                                                .fill(p.kind == "plugin" ? .Purple : .Blue)
-                                                .frame(width: 48, height: 48)
-                                        }
-                                        VStack(alignment: .leading, spacing: 2) {
-                                            Text("\(p.name) \(p.version)")
-                                                .font(.headline)
-                                            Text(p.kind == "plugin" ? "Plugin (\(p.pluginKind)) · \(p.id) · \(p.source)" : "Add-on · \(p.id) · \(p.source)")
-                                                .font(.caption)
-                                                .foregroundColor(.Gray)
-                                            if p.description != "" {
-                                                Text(p.description)
+                                    VStack(alignment: .leading, spacing: .small) {
+                                        HStack(spacing: .small) {
+                                            if p.preview != "" {
+                                                Image(p.preview)
+                                                    .resizable()
+                                                    .frame(width: 48, height: 48)
+                                            } else {
+                                                Image(systemName: p.kind == "plugin" ? "cube" : "shippingbox")
+                                                    .font(.headline)
+                                                    .foregroundStyle(.Tint)
+                                            }
+                                            VStack(alignment: .leading, spacing: .xxs) {
+                                                Text("\(p.name) \(p.version)")
+                                                    .font(.headline)
+                                                Text(p.kind == "plugin" ? "Plugin (\(p.pluginKind)) · \(p.id) · \(p.source)" : "Add-on · \(p.id) · \(p.source)")
                                                     .font(.footnote)
-                                            }
-                                            if p.needs.count > 0 {
-                                                Text("Needs: \(p.needs)")
-                                                    .font(.caption)
-                                            }
-                                            if p.permissions.count > 0 {
-                                                Text("Permissions: \(p.permissions)")
-                                                    .font(.caption)
-                                            }
-                                            if p.kind == "plugin" && p.active && !p.loaded && !library.restartNeeded {
-                                                Text("Not loaded: see the message above.")
-                                                    .font(.caption)
-                                                    .foregroundColor(.Orange)
+                                                    .foregroundStyle(.Foreground.secondary)
+                                                if p.description != "" {
+                                                    Text(p.description)
+                                                        .font(.footnote)
+                                                }
+                                                if p.needs.count > 0 {
+                                                    Text("Needs: \(p.needs)")
+                                                        .font(.footnote)
+                                                }
+                                                if p.permissions.count > 0 {
+                                                    Text("Permissions: \(p.permissions)")
+                                                        .font(.footnote)
+                                                }
+                                                if p.kind == "plugin" && p.active && !p.loaded && !library.restartNeeded {
+                                                    Text("Not loaded: see the message above.")
+                                                        .font(.footnote)
+                                                        .foregroundStyle(.warning)
+                                                }
                                             }
                                         }
-                                        Spacer()
-                                        VStack(alignment: .trailing, spacing: 4) {
+                                        HStack(spacing: .small) {
                                             Button(p.active ? "Deactivate" : "Activate") {
                                                 if p.active {
                                                     let also = setPackageActive(root, p.kind, p.id, p.version, false)
@@ -413,13 +591,9 @@ view App {
                                                 }
                                             }
                                             if p.source != "veka" {
-                                                Button("Uninstall") {
-                                                    if p.active {
-                                                        let also = setPackageActive(root, p.kind, p.id, p.version, false)
-                                                    }
-                                                    let ok = uninstallPackage(p.dir)
-                                                    message = "Uninstalled \(p.name) \(p.version)"
-                                                    library = libraryPackages(root)
+                                                Button("Uninstall…") {
+                                                    pending = p
+                                                    showUninstall = true
                                                 }
                                             }
                                         }
@@ -428,42 +602,126 @@ view App {
                                 }
                             }
                         }
-                    } else {
-                        Text("Open a project to manage its add-ons and plugins.")
+                        Spacer()
                     }
-                    Spacer()
+                    .tabItem("Library")
+                    .tag("library")
                 }
-                .tabItem("Library")
-                .tag("library")
+                .padding(.medium)
+                .frame(minWidth: 270, idealWidth: 420, maxWidth: .infinity, maxHeight: .infinity)
             }
-            .padding(10)
-            .frame(minWidth: 270, idealWidth: 420, maxWidth: .infinity, maxHeight: .infinity)
         }
         Divider()
-        HStack {
-            Text(message)
-                .font(.footnote)
+        OverflowStack(spacing: .small) {
+            Text(message).font(.footnote).overflowPriority(-1)
             Spacer()
+            if file != "" {
+                Text("Ln \(line), Col \(column)").font(.footnote).numeric()
+                Text(modified ? "Unsaved changes" : "Saved")
+                    .font(.footnote)
+                    .foregroundStyle(modified ? .Warning : .Foreground.secondary)
+                    .overflowPriority(.never)
+            }
+            Text(update.state == "checking" ? "\(appVersion()) · checking…" : update.state == "upToDate" ? "\(appVersion()) · up to date" : appVersion())
+                .font(.footnote)
+                .foregroundStyle(.Foreground.secondary)
         }
-        .padding(6)
+        .padding(.small)
+        .background(.WindowBackground)
+    }
+    .disabled(modal)
+    .commands {
+        CommandGroup(after: .newItem) {
+            Button("New project…") { showNewProject = true }
+                .keyboardShortcut("n")
+                .disabled(modal)
+            Button("Open…") { chosenPath = openFileDialog(["veka"], "Open a Veka project") }
+                .keyboardShortcut("o")
+                .disabled(modal)
+        }
+        CommandGroup(after: .saveItem) {
+            Button("Save") {
+                if file != "" && !modal {
+                    let ok = writeFile(file, code)
+                    saved = code
+                    message = "Saved: \(fileName(file))"
+                }
+            }
+            .keyboardShortcut("s")
+            .disabled(file == "" || modal)
+        }
+        CommandGroup(after: .toolbar) {
+            Toggle("Live preview", isOn: $livePreview)
+            Toggle("Design Check", isOn: $showChecks)
+            if nativeEditor {
+                Toggle("Wrap lines", isOn: $wrapLines)
+            }
+        }
+        CommandMenu("Tools") {
+            Button("Symbols") {
+                let error = openSymbols()
+                if error != "" {
+                    message = error
+                }
+            }
+            if nativeEditor {
+                Toggle("Autocomplete", isOn: $autocomplete)
+                Button("Accept first suggestion") {
+                    if canComplete {
+                        let item = suggestions.first
+                        code = item.text
+                        selection = item.selection
+                        column = item.column
+                        editorFocused = true
+                    }
+                }
+                .keyboardShortcut("j")
+                .disabled(!canComplete)
+            }
+        }
+        CommandGroup(after: .help) {
+            Button("Check for updates") {
+                deferredVersion = ""
+                let checking = checkForUpdates()
+            }
+        }
+    }
+    .onChange(of: canComplete) { active in
+        emit completionActive(active)
+    }
+    .onChange(of: file) { path in
+        selection = []
+        line = 1
+        column = 1
+    }
+    .alert("Uninstall \(pending.name)?", isPresented: $showUninstall, message: "This removes the installed files and may deactivate dependent packages.") {
+        Button("Cancel", role: .cancel) {}
+        Button("Uninstall", role: .destructive) {
+            if pending.active {
+                let also = setPackageActive(root, pending.kind, pending.id, pending.version, false)
+            }
+            let ok = uninstallPackage(pending.dir)
+            message = "Uninstalled \(pending.name) \(pending.version)"
+            library = libraryPackages(root)
+        }
     }
     // Installing a package: what it is, and for a plugin, what it means.
     .sheet(isPresented: $showInstall) {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: .medium) {
             Text("Install \(pending.name) \(pending.version)?")
                 .font(.headline)
             Text(pending.kind == "plugin" ? "Plugin \(pending.id), by \(pending.author == "" ? "an unknown author" : pending.author)" : "Add-on \(pending.id), by \(pending.author == "" ? "an unknown author" : pending.author)")
             if pending.kind == "plugin" {
                 Text("This plugin runs code on your computer with all your rights. Install it only if you trust its author and its source.")
-                    .foregroundColor(.Orange)
+                    .foregroundStyle(.warning)
                 Text("SHA-256: \(pending.sha256)")
-                    .font(.caption)
+                    .font(.footnote)
             }
             if pending.permissions.count > 0 {
                 Text("It asks for: \(pending.permissions)")
             }
             Toggle("Copy into the project (shared with it, in git)", isOn: $installIntoProject)
-            HStack(spacing: 8) {
+            HStack(spacing: .small) {
                 Spacer()
                 Button("Cancel") {
                     showInstall = false
@@ -475,86 +733,98 @@ view App {
                     library = libraryPackages(root)
                     showInstall = false
                 }
+                .buttonStyle(.prominent)
                 .keyboardShortcut(.defaultAction)
             }
         }
-        .padding(24)
+        .padding(.xl)
         .frame(width: 460)
+        .disabled(!showInstall)
     }
     // Activating an add-on that uses system functions: ask first.
     .sheet(isPresented: $showPermissions) {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: .medium) {
             Text("Activate \(pending.name)?")
                 .font(.headline)
             Text("This add-on asks to use: \(pending.permissions).")
             Text("Files: read and write files. Dialogs: open the system's file dialogs. Projects: open and create Veka projects.")
                 .font(.footnote)
-                .foregroundColor(.Gray)
-            HStack(spacing: 8) {
+                .foregroundStyle(.Foreground.secondary)
+            HStack(spacing: .small) {
                 Spacer()
                 Button("Cancel") {
                     showPermissions = false
                 }
                 .keyboardShortcut(.cancelAction)
-                Button("Allow and Activate") {
+                Button("Allow and activate") {
                     let none = setPackageActive(root, pending.kind, pending.id, pending.version, true)
                     message = "Activated \(pending.name)"
                     library = libraryPackages(root)
                     showPermissions = false
                 }
+                .buttonStyle(.prominent)
                 .keyboardShortcut(.defaultAction)
             }
         }
-        .padding(24)
+        .padding(.xl)
         .frame(width: 420)
+        .disabled(!showPermissions)
     }
     // Exporting the project as an app for this system: the add-ons always go, each runtime plugin can be left out.
     .sheet(isPresented: $showExport) {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: .medium) {
             Text("Export \(exportInfo.name) for \(exportInfo.target)")
                 .font(.headline)
-            Text("The app is Veka's player with the project's files: nothing is compiled. Its .vk sources are inside it, readable, and it is not signed.")
+            Text("The exported app is unsigned and includes readable .vk source files.")
                 .font(.footnote)
-                .foregroundColor(.Gray)
-            ForEach(exportInfo.errors) { e in
-                Text("⚠︎ \(e)")
-                    .foregroundColor(.Orange)
-            }
-            Text(exportInfo.addons.count == 0 ? "Add-ons: none" : "Add-ons (always included):")
-            ForEach(exportInfo.addons) { a in
-                Text("• \(a.name) \(a.version)")
-                    .font(.footnote)
-            }
-            Text(exportInfo.plugins.count == 0 ? "Runtime plugins: none" : "Runtime plugins:")
-            ForEach(exportInfo.plugins) { p in
-                HStack(spacing: 8) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(excluded.contains(p.id) ? "\(p.name) \(p.version) (left out)" : "\(p.name) \(p.version)")
-                        if p.problem != "" && !excluded.contains(p.id) {
-                            Text(p.problem)
-                                .font(.caption)
-                                .foregroundColor(.Orange)
-                        }
+                .foregroundStyle(.Foreground.secondary)
+            ScrollView {
+                VStack(alignment: .leading, spacing: .small) {
+                    ForEach(exportInfo.errors) { e in
+                        Text("⚠︎ \(e)")
+                            .foregroundStyle(.warning)
                     }
-                    Spacer()
-                    Button(excluded.contains(p.id) ? "Include" : "Leave Out") {
-                        if excluded.contains(p.id) {
-                            excluded = excluded.filter { x in x != p.id }
-                        } else {
-                            excluded.append(p.id)
+                    Text(exportInfo.addons.count == 0 ? "Add-ons: none" : "Add-ons (always included):")
+                    ForEach(exportInfo.addons) { a in
+                        Text("• \(a.name) \(a.version)")
+                            .font(.footnote)
+                    }
+                    Text(exportInfo.plugins.count == 0 ? "Runtime plugins: none" : "Runtime plugins:")
+                    ForEach(exportInfo.plugins) { p in
+                        HStack(spacing: .small) {
+                            VStack(alignment: .leading, spacing: .xxs) {
+                                Text(excluded.contains(p.id) ? "\(p.name) \(p.version) (left out)" : "\(p.name) \(p.version)")
+                                if p.problem != "" && !excluded.contains(p.id) {
+                                    Text(p.problem)
+                                        .font(.footnote)
+                                        .foregroundStyle(.warning)
+                                }
+                            }
+                            Spacer()
+                            Button(excluded.contains(p.id) ? "Include" : "Leave out") {
+                                if excluded.contains(p.id) {
+                                    excluded = excluded.filter { x in x != p.id }
+                                } else {
+                                    excluded.append(p.id)
+                                }
+                            }
                         }
                     }
                 }
             }
+            .frame(maxHeight: 160)
             if exportBlocked {
                 Text("Fix or leave out what is marked above to export.")
-                    .font(.caption)
-                    .foregroundColor(.Orange)
+                    .font(.footnote)
+                    .foregroundStyle(.warning)
             }
-            Text("Editor plugins never go into an app.")
-                .font(.caption)
-                .foregroundColor(.Gray)
-            HStack(spacing: 8) {
+            if exportError != "" {
+                Text(exportError).font(.footnote).foregroundStyle(.danger)
+            }
+            Text("Editor plugins are excluded.")
+                .font(.footnote)
+                .foregroundStyle(.Foreground.secondary)
+            HStack(spacing: .small) {
                 Spacer()
                 Button("Cancel") {
                     showExport = false
@@ -569,16 +839,23 @@ view App {
                         let folder = chooseFolderDialog("Where should “\(exportInfo.name)” be exported?")
                         if folder != "" {
                             let r = exportApp(root, folder, excluded)
-                            message = r.error == "" ? "Exported: \(r.app)" : "Export failed: \(r.error)"
-                            showExport = false
+                            if r.error == "" {
+                                message = "Exported: \(r.app)"
+                                showExport = false
+                            } else {
+                                exportError = "Export failed: \(r.error)"
+                            }
                         }
                     }
                 }
+                .buttonStyle(.prominent)
                 .keyboardShortcut(.defaultAction)
+                .disabled(exportBlocked)
             }
         }
-        .padding(24)
+        .padding(.xl)
         .frame(width: 480)
+        .disabled(!showExport)
     }
     // The Library follows the open project (read when its tab is shown).
     .onChange(of: root) { r in
@@ -591,22 +868,29 @@ view App {
     }
     // New project: its name, then where to put it.
     .sheet(isPresented: $showNewProject) {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("New Project")
-                .font(.title)
-            Text("App name:")
+        VStack(alignment: .leading, spacing: .medium) {
+            Text("New project")
+                .font(.headline)
+            Text("App name")
             TextField("Project name", text: $newProjectName)
-            HStack(spacing: 8) {
+            Text(validName(newProjectName) ? "Choose where to create the project next." : "Enter an app name without a path.").font(.footnote)
+            HStack(spacing: .small) {
                 Spacer()
                 Button("Cancel") {
                     showNewProject = false
                 }
                 .keyboardShortcut(.cancelAction)
-                Button("Choose Location…") {
-                    if newProjectName != "" {
+                Button("Choose location…") {
+                    if validName(newProjectName) {
                         let folder = chooseFolderDialog("Where should “\(newProjectName)” be created?")
                         if folder != "" {
+                            if modified {
+                                let ok = writeFile(file, code)
+                            }
                             let p = createProject(folder, newProjectName)
+                            query = ""
+                            newItemName = ""
+                            panel = "preview"
                             root = p.root
                             name = p.name
                             startView = p.startView
@@ -624,25 +908,28 @@ view App {
                         }
                     }
                 }
+                .buttonStyle(.prominent)
                 .keyboardShortcut(.defaultAction)
+                .disabled(!validName(newProjectName))
             }
         }
-        .padding(24)
+        .padding(.xl)
         .frame(width: 380)
+        .disabled(!showNewProject)
     }
     // Deleting a file: ask first.
     .sheet(isPresented: $showDelete) {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: .medium) {
             Text("Delete “\(fileName(pendingDelete))”?")
                 .font(.headline)
-            Text("The file is removed from disk. This cannot be undone.")
-            HStack(spacing: 8) {
+            Text(pendingDelete == file && modified ? "This permanently deletes the file and its unsaved changes." : "This permanently deletes the file from disk.")
+            HStack(spacing: .small) {
                 Spacer()
-                Button("Cancel") {
+                Button("Cancel", role: .cancel) {
                     showDelete = false
                 }
                 .keyboardShortcut(.cancelAction)
-                Button("Delete") {
+                Button("Delete", role: .destructive) {
                     let ok = removePath(pendingDelete)
                     if pendingDelete == file {
                         file = entry
@@ -654,11 +941,11 @@ view App {
                     message = "Deleted: \(fileName(pendingDelete))"
                     showDelete = false
                 }
-                .keyboardShortcut(.defaultAction)
             }
         }
-        .padding(24)
+        .padding(.xl)
         .frame(width: 380)
+        .disabled(!showDelete)
     }
     // Closing the window (close button, ⌘W, ⌘Q, Alt+F4) with unsaved changes: ask first.
     .onCloseRequest {
@@ -669,12 +956,12 @@ view App {
         }
     }
     .sheet(isPresented: $showClose) {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: .medium) {
             Text("Save changes to “\(fileName(file))”?")
                 .font(.headline)
             Text("Your changes will be lost if you don't save them.")
-            HStack(spacing: 8) {
-                Button("Don't Save") {
+            HStack(spacing: .small) {
+                Button("Discard changes", role: .destructive) {
                     showClose = false
                     dismissWindow()
                 }
@@ -689,47 +976,62 @@ view App {
                     showClose = false
                     dismissWindow()
                 }
+                .buttonStyle(.prominent)
                 .keyboardShortcut(.defaultAction)
             }
         }
-        .padding(24)
+        .padding(.xl)
         .frame(width: 420)
+        .disabled(!showClose)
     }
     // A project received at launch, or while the editor is running (macOS).
     .onAppear {
-                if requested != "" && (fileExtension(requested) == "veka" || isDirectory(requested)) {
-                    let p = openProject(requested)
-                    root = p.root
-                    name = p.name
-                    startView = p.startView
-                    entry = p.entry
-                    manifest = p.manifest
-                    sources = p.sources
-                    tree = fileTree(joinPath(p.root, "Sources"))
-                    resources = fileTree(joinPath(p.root, "Ressources"))
-                    problems = p.problems
-                    file = p.entry
-                    code = fileExists(p.entry) ? readFile(p.entry) : ""
-                    saved = code
-                    message = "Opened project: \(p.name)"
-                }
+        lastLaunch = requested
+        if requested != "" && (fileExtension(requested) == "veka" || isDirectory(requested)) {
+            let p = openProject(requested)
+            query = ""
+            newItemName = ""
+            panel = "preview"
+            root = p.root
+            name = p.name
+            startView = p.startView
+            entry = p.entry
+            manifest = p.manifest
+            sources = p.sources
+            tree = fileTree(joinPath(p.root, "Sources"))
+            resources = fileTree(joinPath(p.root, "Ressources"))
+            problems = p.problems
+            file = p.entry
+            code = fileExists(p.entry) ? readFile(p.entry) : ""
+            saved = code
+            message = "Opened project: \(p.name)"
+        }
     }
-    .onChange(of: requested) { d in
-                if requested != "" && (fileExtension(requested) == "veka" || isDirectory(requested)) {
-                    let p = openProject(requested)
-                    root = p.root
-                    name = p.name
-                    startView = p.startView
-                    entry = p.entry
-                    manifest = p.manifest
-                    sources = p.sources
-                    tree = fileTree(joinPath(p.root, "Sources"))
-                    resources = fileTree(joinPath(p.root, "Ressources"))
-                    problems = p.problems
-                    file = p.entry
-                    code = fileExists(p.entry) ? readFile(p.entry) : ""
-                    saved = code
-                    message = "Opened project: \(p.name)"
-                }
+    .onChange(of: [requested, chosenPath]) { paths in
+        let next = chosenPath != "" ? chosenPath : requested != lastLaunch ? requested : ""
+        lastLaunch = requested
+        if next != "" && (fileExtension(next) == "veka" || isDirectory(next)) {
+            if modified {
+                let ok = writeFile(file, code)
+            }
+            let p = openProject(next)
+            chosenPath = ""
+            query = ""
+            newItemName = ""
+            panel = "preview"
+            root = p.root
+            name = p.name
+            startView = p.startView
+            entry = p.entry
+            manifest = p.manifest
+            sources = p.sources
+            tree = fileTree(joinPath(p.root, "Sources"))
+            resources = fileTree(joinPath(p.root, "Ressources"))
+            problems = p.problems
+            file = p.entry
+            code = fileExists(p.entry) ? readFile(p.entry) : ""
+            saved = code
+            message = "Opened project: \(p.name)"
+        }
     }
 }

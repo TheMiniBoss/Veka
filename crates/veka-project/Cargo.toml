@@ -8,6 +8,7 @@ publish.workspace = true
 description = "Le projet .veka : manifeste en .vk, création, ouverture et vérification de la structure."
 
 [dependencies]
+toml = { version = "0.9", default-features = false, features = ["parse", "std", "serde"] }
 veka-lang.workspace = true
 veka-symbols.workspace = true
 sha2 = "0.10"
