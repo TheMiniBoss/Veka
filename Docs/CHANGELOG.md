@@ -21,6 +21,12 @@ Le plus récent en premier.
 - `veka_symbols`: `Layer::masters`, `Layer::path_at`, `Glyph::at_weight`, `Glyph::has_masters`,
   `compatible`, `lerp_path`, `outline_stroke`, `WEIGHTS`, `weight_named`, `weight_name`, `is_template`,
   `import_template`, `to_template`.
+## 0.46.1: Executable helpers in `.vkplugin` packages
+- Installing a `.vkplugin` (or `.vkaddon`) on macOS and Linux keeps the Unix permissions the zip recorded:
+  a CLI shipped with `0755` can be launched directly from the user's or the project's library. The setuid,
+  setgid and sticky bits are dropped; the owner can always read and write.
+- `executables: ["bin/tool"]` in `plugin.vk` lists the programs a plugin ships: they are made executable
+  (`0755`) when it is installed, even from a zip made on Windows. A path for another system may be absent.
 
 ## 0.46.0: App menus: `.commands`, `CommandMenu`, `CommandGroup` and the menu bar
 - `.commands(vec![…])` on the root view of a window gives the app its menus, as SwiftUI's `.commands`:
