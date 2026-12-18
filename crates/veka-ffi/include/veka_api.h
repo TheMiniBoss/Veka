@@ -525,6 +525,11 @@ typedef struct VekaApi {
     struct VekaElement *(*symbol_tile)(const char *system_image, struct VekaColor c);
     struct VekaElement *(*working)(struct VekaElement *element, bool working);
     struct VekaElement *(*celebrate)(struct VekaElement *element, int64_t value);
+    struct VekaElement *(*action_row)(struct VekaElement *const *items, size_t count);
+    struct VekaElement *(*content_unavailable)(const char *title, const char *system_image, const char *description, struct VekaElement *const *actions, size_t count);
+    struct VekaElement *(*content_unavailable_search)(const char *text);
+    struct VekaElement *(*inspector)(struct VekaElement *element, struct VekaState *is_presented, struct VekaElement *content);
+    int32_t (*app_settings)(struct VekaApp *app, VekaSetupFn setup, VekaBodyFn body, void *user);
 } VekaApi;
 
 /* Whether `api` (a const VekaApi *) has the function `f`: false with an older Veka. */

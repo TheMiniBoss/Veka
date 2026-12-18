@@ -238,6 +238,24 @@ impl Banner {
     }
 }
 
+/// The id of the window of [`App::settings`].
+pub const SETTINGS_WINDOW: &str = "settings";
+
+/// The « Settings… » command that opens the window of [`App::settings`].
+fn settings_command() -> Element {
+    use veka_ui::views::{Button, CommandGroup, CommandGroupPlacement, CommandGroupPosition};
+    CommandGroup(
+        CommandGroupPosition::Replacing,
+        CommandGroupPlacement::AppSettings,
+        vec![
+            Button("Settings…", || veka_ui::window::open_window(SETTINGS_WINDOW)).keyboard_shortcut(
+                veka_foundation::Key::Character(','),
+                veka_foundation::Modifiers::COMMAND,
+            ),
+        ],
+    )
+}
+
 /// Les réglages d'une `window` du `.vk` : `title:`, `width:`, `height:`, `minWidth:`, `minHeight:`,
 /// `resizable:`, `chrome: .system / .hidden / .custom / .transparent`,
 /// `backdrop: .none / .mica / .micaAlt / .acrylic`.
@@ -391,6 +409,23 @@ impl App {
             }),
         });
         self
+    }
+
+    /// The settings of the app, as SwiftUI's `Settings` scene: a window (id `"settings"`) that the
+    /// « Settings… » command opens, in the app menu on macOS and the File menu on Windows, with
+    /// Command (Ctrl) + comma. Use a `Form` (or a `TabView` of forms) for its content.
+    pub fn settings<F, V>(self, view: F) -> Self
+    where
+        F: Fn() -> V + 'static,
+        V: View,
+    {
+        self.window_group(
+            SETTINGS_WINDOW,
+            WindowDesc::new("Settings")
+                .size(Size::new(560.0, 420.0))
+                .resizable(false),
+            view,
+        )
     }
 
     /// Ajoute une fenêtre qui affiche la vue `view` du fichier `.vk` `path` (le titre est le nom
@@ -950,6 +985,12 @@ impl Host {
         // the ambient background of its vibrance behind its content.
         let root = if desc.owner.is_none() && !transparent && desc.backdrop == SystemBackdrop::None {
             root.ambient_background()
+        } else {
+            root
+        };
+        // With a settings window, every window of the app has the command that opens it.
+        let root = if desc.owner.is_none() && self.groups.iter().any(|g| g.id == SETTINGS_WINDOW) {
+            root.commands(vec![settings_command()])
         } else {
             root
         };

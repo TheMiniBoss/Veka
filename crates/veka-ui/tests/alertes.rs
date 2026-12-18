@@ -128,3 +128,73 @@ fn une_alerte_sans_bouton_a_un_ok() {
     assert!(s.texts().contains(&"OK".to_owned()));
     assert!(s.texts().contains(&"Saved".to_owned()));
 }
+
+/// Two buttons, given in the « wrong » order: the Veka order puts Cancel on the left and the main
+/// action on the right, on every platform, and Enter chooses the main action.
+#[test]
+fn deux_boutons_suivent_l_ordre_veka() {
+    let log: Log = Rc::default();
+    let open: Rc<RefCell<Option<State<bool>>>> = Rc::default();
+    let (l, o) = (log.clone(), open.clone());
+    let mut s = surface(component(move || {
+        let asking = State::new(false);
+        *o.borrow_mut() = Some(asking);
+        let l = l.clone();
+        let actions = vec![
+            AlertAction::primary("Save", move || l.borrow_mut().push("save")),
+            AlertAction::cancel("Cancel"),
+        ];
+        Text("x").alert("Save changes?", asking, actions, None)
+    }));
+    open.borrow().unwrap().set(true);
+    s.frame();
+    let (save, cancel) = (button(&s, "Save"), button(&s, "Cancel"));
+    assert!(cancel.x < save.x, "{cancel:?} {save:?}");
+    assert!((cancel.y - save.y).abs() < 1.0);
+    press(&mut s, KeyEquivalent::Enter);
+    assert_eq!(*log.borrow(), vec!["save"]);
+}
+
+#[test]
+fn action_row_range_les_boutons_et_les_pousse_a_droite() {
+    let s = surface(component(|| {
+        VStack![
+            ActionRow(vec![
+                Button("Save", || {}).role(ButtonRole::Primary),
+                Button("Delete", || {}).role(ButtonRole::Destructive),
+                Button("Cancel", || {}).role(ButtonRole::Cancel),
+                Button("Help", || {}),
+            ]),
+            Spacer(),
+        ]
+    }));
+    let xs: Vec<f32> = ["Cancel", "Help", "Delete", "Save"]
+        .iter()
+        .map(|t| button(&s, t).x)
+        .collect();
+    assert!(xs.windows(2).all(|w| w[0] < w[1]), "{xs:?}");
+    assert!(xs[3] > 450.0, "trailing: {xs:?}");
+}
+
+#[test]
+fn content_unavailable_et_inspector() {
+    let open: Rc<RefCell<Option<State<bool>>>> = Rc::default();
+    let o = open.clone();
+    let mut s = surface(component(move || {
+        let shown = State::new(false);
+        *o.borrow_mut() = Some(shown);
+        ContentUnavailableView::search("veka")
+            .into_element()
+            .inspector(shown, Text("Details"))
+    }));
+    assert!(
+        s.texts().iter().any(|t| t.contains("No Results for")),
+        "{:?}",
+        s.texts()
+    );
+    assert!(!s.texts().contains(&"Details".to_owned()));
+    open.borrow().unwrap().set(true);
+    s.frame();
+    let details = button(&s, "Details");
+    assert!(details.x > 600.0 - INSPECTOR_WIDTH, "{details:?}");
+}

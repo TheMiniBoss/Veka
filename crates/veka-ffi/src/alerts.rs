@@ -18,6 +18,8 @@ pub enum VekaButtonRole {
     Cancel,
     /// Deletes or loses something: drawn in red.
     Destructive,
+    /// The main action: prominent, the default button, last in a row of actions.
+    Primary,
 }
 
 /// Gives a role to `element` (consumed), usually a `veka_button` for `veka_alert`: a destructive button
@@ -34,6 +36,7 @@ pub unsafe extern "C" fn veka_button_role(
             VekaButtonRole::None => ButtonRole::None,
             VekaButtonRole::Cancel => ButtonRole::Cancel,
             VekaButtonRole::Destructive => ButtonRole::Destructive,
+            VekaButtonRole::Primary => ButtonRole::Primary,
         })))
     })
 }

@@ -13,6 +13,14 @@ An empty list alone cannot explain what happened. Choose the message only after 
 | No matching release | No installer is available for this system | Choose another system |
 | Request failed | Couldn’t load the release list. | Retry |
 
+Show these states with `ContentUnavailableView`: a large symbol, the message as its title, a description of what to do and the useful action as its button. `ContentUnavailableView(search: query)` gives the standard “No Results” for a search. It centers itself in the place of the missing content, so keep the toolbar and the filter that caused it visible.
+
+```swift
+ContentUnavailableView(title: "No projects yet", systemImage: "folder", description: "Projects you create appear here.") {
+    Button("Create project", role: .primary) { create() }
+}
+```
+
 ### VG-LOADING-01 (should) Show progress at the scope of the work.
 
 Use an indeterminate `ProgressView` while discovering the total. Show a fraction, count or measured percentage when the total is known. A row downloading a file needs a row-level indicator. Keep the rest of the window usable.

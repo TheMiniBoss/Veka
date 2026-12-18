@@ -2,6 +2,22 @@
 
 Le plus récent en premier.
 
+## 0.55.0: Semantic components: one button order, empty states, inspector and Settings
+- `ButtonRole::Primary` (`role: .primary`, `VEKA_BUTTON_ROLE_PRIMARY`) marks the main action: it is
+  prominent, Enter chooses it in an alert, and `AlertAction::primary` builds one.
+- One button order on Windows and macOS: a two-button alert puts Cancel on the left and the main action on
+  the right whatever the declaration order. `ActionRow` (`veka_action_row`) does the same for the buttons of
+  a sheet or a form and pushes them to the trailing edge. Destructive buttons use the `danger` token.
+- `ContentUnavailableView` shows an empty state: a large symbol, a title, a description and its buttons;
+  `ContentUnavailableView::search(text)` gives the standard “No Results” (`veka_content_unavailable`,
+  `veka_content_unavailable_search`).
+- `.inspector(isPresented, content)` shows a panel on the trailing side of a view, for the properties of
+  the selection (`veka_inspector`).
+- `App::settings(view)` declares the Settings window; every window gets the Settings… command with
+  Command or Ctrl and comma (`veka_app_settings`).
+- `Form` row insets follow the theme's `spacing.medium` and `spacing.small` tokens (same values as before).
+- The Presentations, States, Settings, Navigation and Forms pages of the Veka Guidelines use them.
+
 ## 0.54.0: Moments of life: symbol tiles, working surfaces and celebrations
 - `SymbolTile(name, color)` draws a white symbol on a rounded tile of a color, the icon of a settings list
   or a sidebar row (`SymbolTile("wifi", color: .blue)` in `.vk`, `veka_symbol_tile` in C and plugins).

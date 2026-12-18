@@ -52,6 +52,7 @@ mod symbol_effect;
 mod table;
 mod text;
 mod text_field;
+mod unavailable;
 mod waves_controls;
 pub(crate) use waves_controls::tooltip as waves_tooltip;
 pub(crate) use waves_controls::{
@@ -59,7 +60,7 @@ pub(crate) use waves_controls::{
     window_light_off as waves_window_light_off,
 };
 
-pub use alert::{AlertAction, ButtonRole, ButtonRoleMark};
+pub use alert::{ActionRow, AlertAction, ButtonRole, ButtonRoleMark};
 pub use alignment_guide::{AlignmentGuide, GuideFn, ViewDimensions};
 pub use ambient::{AmbientBackground, ambient_amount, ambient_mesh};
 pub use anima::{
@@ -203,6 +204,7 @@ pub use text_field::{
     SecureField, SelectionBinding, TextEditor, TextField, TextFieldPrim, TextFieldState, TextFieldValue,
     text_editor_element, value_field,
 };
+pub use unavailable::{ContentUnavailableView, INSPECTOR_WIDTH};
 
 use veka_graphics::{CornerRadii, Shape};
 

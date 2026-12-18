@@ -13,6 +13,8 @@ A project browser might show folders in a sidebar, files in a list and a preview
 | One view filtered by a choice | Segmented `Picker` | Current context and filter |
 | Properties of the selected object | An inspector beside the content | The object being edited |
 
+Use `.inspector(isPresented:)` for the properties of the selection. The panel takes a fixed width on the trailing side and the content keeps the rest. Offer a toolbar button that shows and hides it, and keep the selection when it closes.
+
 ### VG-NAV-02 (must) Provide a predictable way back.
 
 After opening a result, Back should restore the query, selection and position. When a narrow window hides a column, provide a route back to that column. On returning to a wide layout, show the same item. Avoid opening a fresh window for every level.

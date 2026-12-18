@@ -504,3 +504,8 @@ veka_ambient_background
 veka_symbol_tile
 veka_working
 veka_celebrate
+veka_action_row
+veka_content_unavailable
+veka_content_unavailable_search
+veka_inspector
+veka_app_settings
