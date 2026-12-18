@@ -2,7 +2,7 @@
 
 Le plus récent en premier.
 
-## 0.46.1: Pointer moves no longer rebuild the interface in each event
+## 0.46.2: Pointer moves no longer rebuild the interface in each event
 - A pointer move hit-tests the interface of the last frame (what the user sees) instead of rebuilding the
   tree first when a state changed: during a drag that writes a state on each move (the bar of a `veka/dock`
   panel), the tree was rebuilt and laid out once per event, so a few hundred moves in a frame took half a
@@ -16,6 +16,13 @@ Le plus récent en premier.
   `cargo run --release -p veka-ffi --example event_bench`. Median per frame, events of the frame, before →
   after: hover with 4 moves 0.31 → 0.13 ms, drag with 16 moves 27.85 → 0.06 ms, drag with 256 moves
   512.94 → 0.80 ms. The frame itself stays at about 1.6 ms (the dock space is rebuilt once per frame).
+
+## 0.46.1: Executable helpers in `.vkplugin` packages
+- Installing a `.vkplugin` (or `.vkaddon`) on macOS and Linux keeps the Unix permissions the zip recorded:
+  a CLI shipped with `0755` can be launched directly from the user's or the project's library. The setuid,
+  setgid and sticky bits are dropped; the owner can always read and write.
+- `executables: ["bin/tool"]` in `plugin.vk` lists the programs a plugin ships: they are made executable
+  (`0755`) when it is installed, even from a zip made on Windows. A path for another system may be absent.
 
 ## 0.46.0: App menus: `.commands`, `CommandMenu`, `CommandGroup` and the menu bar
 - `.commands(vec![…])` on the root view of a window gives the app its menus, as SwiftUI's `.commands`:
