@@ -948,6 +948,12 @@ impl Surface {
                     }
                     return self.needs_frame();
                 }
+                if self.pick_source(position, &mut actions) {
+                    for a in actions {
+                        a.call();
+                    }
+                    return self.needs_frame();
+                }
                 self.waves.press(position, self.now);
                 // Un clic donne le focus à la vue qui peut le prendre sous le pointeur, ou le retire.
                 let target = hit.and_then(|h| self.focusable_ancestor(h));
@@ -1782,6 +1788,11 @@ impl Surface {
                 return;
             }
         }
+        if let Some(redo) = undo_shortcut(&event)
+            && self.window_undo(redo, actions)
+        {
+            return;
+        }
         let plain = event.modifiers.without_shift().is_empty();
         if event.key == veka_foundation::Key::Tab && plain {
             let back = event.modifiers.contains(veka_foundation::Modifiers::SHIFT);
@@ -1926,6 +1937,66 @@ impl Surface {
                 self.standard_command(c);
             }
         }
+    }
+
+    /// A click in a `source_picker` that picks: the innermost declaration under the pointer (the last one in
+    /// the order of drawing) goes to its handler. `true` when the click was taken.
+    fn pick_source(&mut self, p: Point, actions: &mut Vec<crate::Action>) -> bool {
+        let Some((picker, on_pick)) = self.live_nodes(self.root).into_iter().find_map(|n| {
+            let node = &self.tree.nodes[n];
+            node.rect
+                .contains(p)
+                .then(|| node.prim.source_picker())
+                .flatten()
+                .map(|h| (n, h))
+        }) else {
+            return false;
+        };
+        let pos = self
+            .live_nodes(picker)
+            .into_iter()
+            .rev()
+            .filter(|&n| self.tree.nodes[n].rect.contains(p))
+            .find_map(|n| self.tree.nodes[n].source)
+            .map(crate::views::PackedSource::pos);
+        if let Some(pos) = pos {
+            actions.push(crate::Action::new(move || (on_pick.0)(pos)));
+        }
+        true
+    }
+
+    /// Undo or Redo that no view with the focus took, to a `TextEditor` under `.window_undo` (the deepest
+    /// first). `true` when one took it.
+    fn window_undo(&mut self, redo: bool, actions: &mut Vec<crate::Action>) -> bool {
+        let mut all = self.live_nodes(self.root);
+        all.reverse();
+        for id in all {
+            let node = &mut self.tree.nodes[id];
+            if node.env.disabled || !node.env.window_undo {
+                continue;
+            }
+            let prim = node.prim.clone();
+            let env = node.env.clone();
+            let r = prim.window_undo(
+                &mut EventCx {
+                    state: node.state.as_mut(),
+                    rect: node.rect,
+                    text: &mut self.text,
+                    focused: false,
+                    env: &env,
+                    now: self.now,
+                    modifiers: self.modifiers,
+                    button: self.button,
+                },
+                redo,
+            );
+            if let Some(r) = r
+                && self.apply(id, r, actions)
+            {
+                return true;
+            }
+        }
+        false
     }
 
     fn standard_command(&mut self, c: veka_foundation::menu::StandardCommand) {
@@ -2194,5 +2265,21 @@ impl Drop for Surface {
         state::set_waker(self.id, None);
         crate::timeline::forget(self.id);
         let _ = state::take_dirty(self.id);
+    }
+}
+
+/// Undo (`Some(false)`) or Redo (`Some(true)`), by its shortcut (as a text field reads it: ⌘Z / Ctrl+Z,
+/// with Shift to redo, and Ctrl+Y outside the Mac).
+fn undo_shortcut(event: &KeyEvent) -> Option<bool> {
+    use veka_foundation::{Key, Modifiers};
+    let m = event.modifiers;
+    if m.without_shift() != Modifiers::COMMAND {
+        return None;
+    }
+    let shift = m.contains(Modifiers::SHIFT);
+    match event.key {
+        Key::Character('z' | 'Z') => Some(shift),
+        Key::Character('y' | 'Y') if !cfg!(target_os = "macos") && !shift => Some(true),
+        _ => None,
     }
 }

@@ -1,0 +1,102 @@
+//! Picking the declarations of a previewed `.vk` file: each view built from the file carries the place of
+//! its declaration (`source_mark`, kept on its node), and `source_picker` turns a click in the preview into that place, and
+//! outlines the selected declaration.
+
+use std::rc::Rc;
+
+use veka_foundation::Rect;
+use veka_graphics::Shape;
+
+use crate::element::Element;
+use crate::primitive::{PaintCx, Primitive};
+
+/// Where a declaration starts in its source: line and column, from 1.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct SourcePos {
+    pub line: u32,
+    pub col: u32,
+}
+
+/// A `SourcePos` in 8 bytes (an `Option` of it too), kept on every element and node.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct PackedSource(std::num::NonZeroU64);
+
+impl PackedSource {
+    pub(crate) fn new(pos: SourcePos) -> Option<Self> {
+        std::num::NonZeroU64::new(u64::from(pos.line) << 32 | u64::from(pos.col)).map(Self)
+    }
+
+    pub(crate) fn pos(self) -> SourcePos {
+        let v = self.0.get();
+        SourcePos {
+            line: (v >> 32) as u32,
+            col: v as u32,
+        }
+    }
+}
+
+/// What a click on a declaration does.
+#[derive(Clone)]
+pub struct SourcePickHandler(pub Rc<dyn Fn(SourcePos)>);
+
+impl std::fmt::Debug for SourcePickHandler {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("SourcePickHandler")
+    }
+}
+
+/// `source_picker`: the place of the subtree where clicks pick declarations.
+#[derive(Clone, Debug)]
+pub struct SourcePicker {
+    pub picking: bool,
+    pub selected: Option<SourcePos>,
+    pub on_pick: SourcePickHandler,
+}
+
+impl Primitive for SourcePicker {
+    fn name(&self) -> &'static str {
+        "sourcePicker"
+    }
+
+    fn paint(&self, cx: &mut PaintCx<'_>, _rect: Rect) {
+        cx.paint_children();
+        let Some(rect) = self.selected.and_then(|s| cx.source_rect(s)) else {
+            return;
+        };
+        let accent = cx.env().accent.clone();
+        cx.list().stroke(
+            Shape::RoundedRectangle(veka_graphics::CornerRadii::all(3.0)),
+            rect.inset(veka_foundation::Insets::all(-1.0)),
+            accent,
+            2.0,
+        );
+    }
+
+    fn source_picker(&self) -> Option<SourcePickHandler> {
+        self.picking.then(|| self.on_pick.clone())
+    }
+}
+
+impl Element {
+    /// This view is built from the declaration at `pos` of a source (a previewed `.vk` file).
+    pub fn source_mark(mut self, pos: SourcePos) -> Element {
+        self.source = PackedSource::new(pos);
+        self
+    }
+
+    /// While `picking`, a click in the subtree does not reach its views: it picks the innermost declaration
+    /// under the pointer (`source_mark`) and gives its place to `on_pick`. The declaration at `selected` is
+    /// outlined, picking or not.
+    pub fn source_picker(
+        self,
+        picking: bool,
+        selected: Option<SourcePos>,
+        on_pick: impl Fn(SourcePos) + 'static,
+    ) -> Element {
+        self.wrap(SourcePicker {
+            picking,
+            selected,
+            on_pick: SourcePickHandler(Rc::new(on_pick)),
+        })
+    }
+}

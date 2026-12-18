@@ -60,6 +60,8 @@ view App {
     @State var exportInfo = { target: "", name: "", addons: [], plugins: [], errors: [] }
     @State var excluded = []
     @State var showExport = false
+    // A click in the preview selects the view under it in the code, instead of using it.
+    @State var picking = false
 
     let search = query.trimmed().lowercased()
     let matches = search == "" ? [] : sources.filter { path in fileName(path).lowercased().contains(search) }
@@ -67,6 +69,13 @@ view App {
     let nativeEditor = model == "windows" || model == "macos" || model == "linux"
     let modal = showNewProject || showInstall || showPermissions || showExport || showDelete || showClose || showUninstall
     let isSource = file != "" && fileExtension(file) == "vk"
+    // The panels of the plugins the open file uses (`editor: { panels }` of their plugin.vk).
+    let panels = isSource ? pluginPanels(code) : []
+    let sidePanels = panels.filter { p in p.place == "center" || p.place == "right" }
+    let leftPanels = panels.filter { p in p.place == "left" }
+    let bottomPanels = panels.filter { p in p.place == "bottom" }
+    // The view declared where the cursor is, outlined in the preview (the selection of the editor).
+    let selected = isSource && selection.count == 2 ? vkDeclarationAt(code, selection[0]) : { name: "", start: 0, end: 0, line: 0, column: 0 }
     let design = isSource ? designCheck(file, code, autocomplete ? selection : [], wrapLines ? viewportWidth : 0, scrollY, viewportHeight) : { issues: [], ranges: [], error: "" }
     let contentWidth = nativeEditor && isSource && !wrapLines ? design.width : 0
     let contentHeight = nativeEditor && isSource ? design.height : 0
@@ -338,6 +347,12 @@ view App {
                         }
                     }
                     .disabled(!itemValid)
+                    ForEach(leftPanels) { p in
+                        Divider()
+                        Text(p.title).font(.headline)
+                        PluginView(name: p.view)
+                            .frame(maxWidth: .infinity, minHeight: 120, maxHeight: 320)
+                    }
                 }
                 .padding(.medium)
                 .background(.WindowBackground)
@@ -378,7 +393,13 @@ view App {
                         GeometryReader { area in
                             ScrollView(axes: [.horizontal, .vertical]) {
                                 // The outer viewport handles both axes so the gutter can follow it.
+                                // One undo history per open file, kept after saving, and also taken from the
+                                // preview and the panels (a plugin's edit is one step).
                                 TextEditor(text: $code)
+                                    .id(file)
+                                    .windowUndo()
+                                    // What the panels of plugins read and edit.
+                                    .editorDocument(text: $code, selection: $selection, path: isSource ? file : "", project: root)
                                     .codeHighlighting(.vk, warnings: design.ranges)
                                     .readOnly(file == "")
                                     .textSelection($selection)
@@ -439,6 +460,12 @@ view App {
                         }
                         .frame(maxHeight: 128)
                     }
+                    ForEach(bottomPanels) { p in
+                        Divider()
+                        Text(p.title).font(.headline)
+                        PluginView(name: p.view)
+                            .frame(maxWidth: .infinity, minHeight: 120, maxHeight: 260)
+                    }
                 }
                 .padding(.medium)
                 .frame(minWidth: 260, maxWidth: .infinity, maxHeight: .infinity)
@@ -446,14 +473,25 @@ view App {
                 TabView(selection: $panel) {
                     VStack(alignment: .leading, spacing: .xs) {
                         if file != "" && fileExtension(file) == "vk" {
-                            Picker("Appearance", selection: $appearance) {
-                                Text("System").tag(0)
-                                Text("Light").tag(1)
-                                Text("Dark").tag(2)
+                            HStack(spacing: .small) {
+                                Picker("Appearance", selection: $appearance) {
+                                    Text("System").tag(0)
+                                    Text("Light").tag(1)
+                                    Text("Dark").tag(2)
+                                }
+                                Toggle("Select views", isOn: $picking)
+                                    .help("Click a view of the preview to select it in the code")
                             }
                             Divider()
                             if panel == "preview" && livePreview {
                                 VkPreview(source: code, view: file == entry ? startView : "", folder: parentPath(file))
+                                    .sourcePicker(picking: picking, selected: selected) { place in
+                                        let d = vkDeclarationAt(code, place.line, place.column)
+                                        if d.name != "" {
+                                            selection = [d.start, d.start + d.name.count]
+                                            editorFocused = true
+                                        }
+                                    }
                                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                                     .background(.Background)
                                     .colorScheme(appearance == 1 ? .light : appearance == 2 ? .dark : .system)
@@ -606,6 +644,13 @@ view App {
                     }
                     .tabItem("Library")
                     .tag("library")
+                    // The 3D views and inspectors of plugins, beside the preview.
+                    ForEach(sidePanels) { p in
+                        PluginView(name: p.view)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .tabItem(p.title)
+                            .tag(p.id)
+                    }
                 }
                 .padding(.medium)
                 .frame(minWidth: 270, idealWidth: 420, maxWidth: .infinity, maxHeight: .infinity)
@@ -693,6 +738,11 @@ view App {
         selection = []
         line = 1
         column = 1
+        // A panel of a plugin the new file does not use goes away: back to the preview.
+        let shown = sidePanels.filter { p in p.id == panel }.count
+        if panel != "preview" && panel != "project" && panel != "library" && shown == 0 {
+            panel = "preview"
+        }
     }
     .alert("Uninstall \(pending.name)?", isPresented: $showUninstall, message: "This removes the installed files and may deactivate dependent packages.") {
         Button("Cancel", role: .cancel) {}

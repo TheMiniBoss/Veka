@@ -300,6 +300,8 @@ impl System for FsSystem {
                 ])));
             }
             "checkForUpdates" | "installUpdate" => return Some(Ok(Val::Bool(false))),
+            // The panels of plugins are Veka Editor's (`veka-editor`).
+            "pluginPanels" => return Some(Ok(Val::from(Vec::<Val>::new()))),
             _ => {}
         }
         if name == "launchFiles" {

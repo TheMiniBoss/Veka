@@ -4,7 +4,7 @@
     id: "veka/hello",
     name: "Hello",
     version: "1.0.0",
-    abi: "1.4",
+    abi: "1.5",
     kind: "runtime",
     description: "An example plugin in Rust.",
     author: "Veka",
@@ -16,4 +16,10 @@
     },
     provides: ["functions", "views", "gpu-views"],
     views: ["Card", "Counter", "Outline", "Folder", "Gpu"],
+    // In Veka Editor: the « Inspector » tab, beside the preview, when the open file uses `hello`.
+    editor: {
+        panels: [
+            { id: "inspector", title: "Inspector", place: "right", view: "Inspector" },
+        ],
+    },
 }

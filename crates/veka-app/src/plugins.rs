@@ -29,6 +29,9 @@ use veka_ui::Element;
 
 use crate::Refresher;
 
+mod editor;
+pub use editor::{is_editor, set_editor};
+
 /// The file of the safe mode, in the user's library: the plugin being loaded.
 const LOADING_FILE: &str = "plugin-loading.txt";
 
@@ -39,6 +42,8 @@ pub struct LoadedPlugin {
     pub version: String,
     pub prefix: String,
     pub dir: PathBuf,
+    /// Its panels in Veka Editor (`editor: { panels }` of its `plugin.vk`).
+    pub panels: Vec<veka_project::EditorPanel>,
 }
 
 /// What loading the plugins of a project gave.
@@ -207,6 +212,43 @@ pub fn loaded() -> Vec<LoadedPlugin> {
     STATE.with(|s| s.borrow().loaded.clone())
 }
 
+/// Whether a `.vk` text uses the plugin of `prefix`: `use prefix`, or one of its views (`prefix.Name`).
+pub fn code_uses(code: &str, prefix: &str) -> bool {
+    let used = code
+        .lines()
+        .any(|l| l.trim().strip_prefix("use ").is_some_and(|p| p.trim() == prefix));
+    used || code.match_indices(prefix).any(|(i, _)| {
+        let before = code[..i].chars().next_back();
+        let after = &code[i + prefix.len()..];
+        !before.is_some_and(|c| c.is_alphanumeric() || c == '_' || c == '.')
+            && after
+                .strip_prefix('.')
+                .and_then(|a| a.chars().next())
+                .is_some_and(char::is_uppercase)
+    })
+}
+
+#[cfg(test)]
+#[test]
+fn code_uses_a_plugin_by_use_or_by_its_views() {
+    assert!(code_uses("use lyoka\nview A {\n    Scene {}\n}\n", "lyoka"));
+    assert!(code_uses("view A {\n    lyoka.Scene {}\n}\n", "lyoka"));
+    assert!(!code_uses(
+        "view A {\n    mylyoka.Scene {}\n    Text(lyoka)\n}\n",
+        "lyoka"
+    ));
+    assert!(!code_uses("view A {\n    lyoka.scene()\n}\n", "lyoka"));
+}
+
+/// The panels of the loaded plugins that `code` uses, for Veka Editor.
+pub fn panels_for(code: &str) -> Vec<(LoadedPlugin, veka_project::EditorPanel)> {
+    loaded()
+        .into_iter()
+        .filter(|p| !p.panels.is_empty() && code_uses(code, &p.prefix))
+        .flat_map(|p| p.panels.clone().into_iter().map(move |panel| (p.clone(), panel)))
+        .collect()
+}
+
 /// Calls `shutdown` of every loaded plugin, once (when Veka closes). Their functions are no longer called.
 pub fn shutdown() {
     let calls = STATE.with(|s| {
@@ -302,6 +344,7 @@ fn load_one(p: &InstalledPlugin, marker: Option<&Path>) -> Result<LoadedPlugin, 
         version: m.version.to_string(),
         prefix: m.prefix.clone(),
         dir: p.dir.clone(),
+        panels: m.panels.clone(),
     })
 }
 
@@ -715,6 +758,21 @@ static API: VekaPluginApi = VekaPluginApi {
     project_dir: api_project_dir,
     gpu_view: api_gpu_view,
     gpu_redraw: api_gpu_redraw,
+    is_editor: editor::api_is_editor,
+    document_text: editor::api_document_text,
+    document_path: editor::api_document_path,
+    document_count: editor::api_document_count,
+    document_declaration: editor::api_document_declaration,
+    document_argument: editor::api_document_argument,
+    selection_get: editor::api_selection_get,
+    selection_set: editor::api_selection_set,
+    edit_begin: editor::api_edit_begin,
+    edit_set_argument: editor::api_edit_set_argument,
+    edit_insert_child: editor::api_edit_insert_child,
+    edit_remove: editor::api_edit_remove,
+    edit_end: editor::api_edit_end,
+    resolve_asset: editor::api_resolve_asset,
+    on_project_close: editor::api_on_project_close,
 };
 
 /// # Safety

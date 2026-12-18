@@ -278,6 +278,10 @@ pub(crate) struct Shared {
     pub loader: Option<Rc<crate::program::Loader>>,
     /// Les textes déjà lus par `source(…)` (relus au rechargement suivant).
     pub sources: RefCell<HashMap<String, Result<Rc<str>, String>>>,
+    /// The views written in the file itself (not imported), whose views carry the place of their
+    /// declaration when `marks` is on (a preview where declarations are picked).
+    pub own_views: std::collections::HashSet<String>,
+    pub marks: std::cell::Cell<bool>,
 }
 
 impl Shared {
@@ -1216,6 +1220,19 @@ impl Cx {
     }
 
     /// Une expression qui décrit une vue.
+    /// A view of a declaration of the file itself carries its place when the program marks them
+    /// (`Program::set_source_marks`).
+    fn marked(&self, e: Element, span: Span) -> Element {
+        if self.shared.marks.get() && self.shared.own_views.contains(&*self.view) {
+            e.source_mark(veka_ui::views::SourcePos {
+                line: span.line,
+                col: span.col,
+            })
+        } else {
+            e
+        }
+    }
+
     pub fn element(&mut self, e: &Expr) -> R<Element> {
         let mut handlers = Vec::new();
         self.element_h(e, &mut handlers)
@@ -1226,7 +1243,10 @@ impl Cx {
     fn element_h(&mut self, e: &Expr, handlers: &mut Vec<(String, Span, Handler)>) -> R<Element> {
         let span = e.span;
         match &e.kind {
-            ExprKind::Ident(n) => self.entry_or_view(n, &[], None, handlers, span, &e.cache),
+            ExprKind::Ident(n) => {
+                let v = self.entry_or_view(n, &[], None, handlers, span, &e.cache)?;
+                Ok(self.marked(v, span))
+            }
             ExprKind::Call {
                 callee,
                 args,
@@ -1251,7 +1271,8 @@ impl Cx {
                     Ok(self.geometry_reader(c))
                 }
                 ExprKind::Ident(n) => {
-                    self.entry_or_view(n, args, trailing.as_ref(), handlers, span, &e.cache)
+                    let v = self.entry_or_view(n, args, trailing.as_ref(), handlers, span, &e.cache)?;
+                    Ok(self.marked(v, span))
                 }
                 ExprKind::Member { recv, name } if name == "on" => {
                     let event = match args.first().map(|a| &a.value.kind) {
@@ -1302,7 +1323,8 @@ impl Cx {
                     self.element_h(recv, handlers)
                 }
                 ExprKind::Member { recv, name } if self.is_plugin_view(recv, name) => {
-                    self.plugin_view(recv, name, args, trailing.as_ref(), span)
+                    let v = self.plugin_view(recv, name, args, trailing.as_ref(), span)?;
+                    Ok(self.marked(v, span))
                 }
                 ExprKind::Member { recv, name } => {
                     let child = self.element_h(recv, handlers)?;
@@ -1311,7 +1333,8 @@ impl Cx {
                 _ => Err(err(span, "une vue attendue")),
             },
             ExprKind::Member { recv, name } if self.is_plugin_view(recv, name) => {
-                self.plugin_view(recv, name, &[], None, span)
+                let v = self.plugin_view(recv, name, &[], None, span)?;
+                Ok(self.marked(v, span))
             }
             ExprKind::Member { recv, name } => {
                 let child = self.element_h(recv, handlers)?;
@@ -1371,6 +1394,34 @@ impl Cx {
                 span,
                 format!("`{full}` : le plugin `{p}` n'a pas de vue `{name}`"),
             )),
+        }
+    }
+
+    /// `PluginView(name: "lyoka.Inspector")`: the view of a plugin named by a value (a panel of the editor),
+    /// without arguments.
+    fn plugin_view_named(&mut self, args: &[Arg], span: Span) -> R<Element> {
+        let full = match args {
+            [a] if matches!(a.label.as_deref(), None | Some("name")) => match self.eval(&a.value)? {
+                Val::Str(s) => s.to_string(),
+                v => {
+                    return Err(err(
+                        a.value.span,
+                        format!("`PluginView(name:)` : un nom attendu, trouvé {}", v.type_name()),
+                    ));
+                }
+            },
+            _ => return Err(err(span, "`PluginView(name: \"prefix.Vue\")`")),
+        };
+        let Some(system) = self.host.system.borrow().clone() else {
+            return Err(err(
+                span,
+                format!("`{full}` : les plugins ne sont pas chargés dans cet hôte"),
+            ));
+        };
+        let dir = self.host.source_dir.borrow().clone();
+        match system.view_in(&full, &[], Vec::new(), dir.as_deref()) {
+            Some(r) => r.map_err(|m| err(span, format!("`{full}` : {m}"))),
+            None => Err(err(span, format!("`{full}` : aucun plugin n'a cette vue"))),
         }
     }
 
@@ -1528,6 +1579,9 @@ impl Cx {
         if let Some(e) = self.drag_modifier(&child, name, args, trailing, span)? {
             return Ok(e);
         }
+        if name == "sourcePicker" {
+            return self.source_picker(child, args, trailing, span);
+        }
         if name == "onCursorChange" {
             let c =
                 trailing.ok_or_else(|| err(span, "`.onCursorChange { c in … }` : la fermeture manque"))?;
@@ -1612,6 +1666,7 @@ impl Cx {
                                 "tag",
                                 "onDelete",
                                 "onCursorChange",
+                                "sourcePicker",
                                 "onChange",
                                 "navigationDestination",
                             ])
@@ -1623,6 +1678,58 @@ impl Cx {
                 ))
             }
         }
+    }
+
+    /// `.sourcePicker(picking: on, selected: place) { place in … }`: while `picking`, a click in the subtree
+    /// picks the innermost declaration of a previewed file (`VkPreview`) and gives its place
+    /// (`{ line, column }`); the declaration at `selected` is outlined.
+    fn source_picker(
+        &mut self,
+        child: Element,
+        args: &[Arg],
+        trailing: Option<&Closure>,
+        span: Span,
+    ) -> R<Element> {
+        let c = trailing.ok_or_else(|| {
+            err(
+                span,
+                "`.sourcePicker(picking: …) { place in … }` : la fermeture manque",
+            )
+        })?;
+        let mut picking = true;
+        let mut selected = None;
+        for a in args {
+            match a.label.as_deref() {
+                Some("picking") => picking = self.bool(&a.value)?,
+                Some("selected") => selected = source_pos(&self.eval(&a.value)?),
+                l => {
+                    return Err(err(
+                        a.value.span,
+                        format!(
+                            "`.sourcePicker` n'a pas de paramètre `{}` (picking, selected)",
+                            l.unwrap_or("_")
+                        ),
+                    ));
+                }
+            }
+        }
+        let cx = self.clone();
+        let body = Rc::new(c.clone());
+        Ok(child.source_picker(picking, selected, move |pos| {
+            let mut cx = cx.clone();
+            if let Some(p) = body.params.first() {
+                cx.locals.push((
+                    p.clone(),
+                    Val::record([
+                        ("line", Val::Int(i64::from(pos.line))),
+                        ("column", Val::Int(i64::from(pos.col))),
+                    ]),
+                ));
+            }
+            if let Err(d) = cx.exec(&body.body) {
+                crate::program::report(d);
+            }
+        }))
     }
 
     /// `.gesture(g)`, `.onHover { inside in … }`, `.onScrollWheel { w in … }`… (`None`: not one of them).
@@ -2119,6 +2226,9 @@ impl Cx {
                     "`.on({ev})` : `{name}` n'envoie pas d'événements (seule une vue du fichier le peut)"
                 ),
             ));
+        }
+        if name == "PluginView" {
+            return self.plugin_view_named(args, span);
         }
         if name == "VkPreview" {
             let vals = self.args(args)?;
@@ -3435,6 +3545,8 @@ const BUILTINS: &[&str] = &[
     "fileStem",
     "fileExtension",
     "parentPath",
+    "vkDeclarations",
+    "vkDeclarationAt",
     "readFile",
     "writeFile",
     "listDir",
@@ -3466,6 +3578,7 @@ const BUILTINS: &[&str] = &[
     "openSymbols",
     "designCheck",
     "designFix",
+    "pluginPanels",
 ];
 
 /// Les fonctions qui touchent au système : l'hôte les fournit (`System`).
@@ -3502,6 +3615,7 @@ pub(crate) const SYSTEM_FNS: &[&str] = &[
     "openSymbols",
     "designCheck",
     "designFix",
+    "pluginPanels",
 ];
 
 /// Chemins : purs (du texte), donc dans le cœur. Le séparateur reste `/` ; `\\` est lu comme `/`.
@@ -3711,6 +3825,36 @@ fn builtin(name: &str, args: &[(Option<String>, Val)]) -> Result<Val, String> {
         }
     };
     Ok(match name {
+        "vkDeclarations" => Val::from(
+            crate::decls::declarations(&text_arg(0)?)
+                .iter()
+                .map(declaration_val)
+                .collect::<Vec<_>>(),
+        ),
+        "vkDeclarationAt" => {
+            let source = text_arg(0)?;
+            let found = if args.len() >= 3 {
+                // `vkDeclarationAt(code, line, column)`: the declaration that starts there.
+                let (line, column) = (n(1)? as u32, n(2)? as u32);
+                crate::decls::declarations(&source)
+                    .into_iter()
+                    .find(|d| d.line == line && d.column == column)
+            } else {
+                let at = usize::try_from(n(1)? as i64).unwrap_or(0);
+                crate::decls::declaration_at(&source, at)
+            };
+            match found {
+                Some(d) => declaration_val(&d),
+                None => declaration_val(&crate::decls::Declaration {
+                    name: String::new(),
+                    range: 0..0,
+                    line: 0,
+                    column: 0,
+                    id: String::new(),
+                    parent: None,
+                }),
+            }
+        }
         "clipboardText" => Val::from(veka_ui::clipboard_text().unwrap_or_default()),
         "setClipboardText" => {
             veka_ui::set_clipboard_text(&text_arg(0)?);
@@ -3886,6 +4030,8 @@ pub(crate) fn themes(module: &Module, schema: &Rc<Schema>) -> (HashMap<String, A
                     themes: out.clone(),
                     loader: None,
                     sources: RefCell::default(),
+                    own_views: Default::default(),
+                    marks: Default::default(),
                 }),
                 Rc::new(Host::default()),
                 Rc::new(|_, _| veka_ui::views::Text("")),
@@ -4134,6 +4280,7 @@ fn check_view_expr(e: &Expr, module: &Module, schema: &Schema, out: &mut Vec<Dia
             || name == "Canvas"
             || name == "GeometryReader"
             || name == "VkPreview"
+            || name == "PluginView"
             || name == "OutlineGroup"
             || name == "Table"
             || name == "Image"
@@ -4230,6 +4377,7 @@ fn check_view_expr(e: &Expr, module: &Module, schema: &Schema, out: &mut Vec<Dia
                         | "onTimelineEvent"
                         | "onDelete"
                         | "onCursorChange"
+                        | "sourcePicker"
                         | "onChange"
                         | "navigationDestination"
                 ) || crate::gestures::MODIFIERS.contains(&name.as_str())
@@ -4288,6 +4436,32 @@ fn compare_vals(a: &Val, b: &Val) -> std::cmp::Ordering {
 /// A string literal without interpolation.
 fn is_plain_string(e: &Expr) -> bool {
     matches!(&e.kind, ExprKind::Str(parts) if parts.iter().all(|p| matches!(p, StrPart::Text(_))))
+}
+
+/// A place `{ line, column }` (from 1) of a previewed source, or `None`.
+fn source_pos(v: &Val) -> Option<veka_ui::views::SourcePos> {
+    let n = |k: &str| match v.get(k) {
+        Some(Val::Int(i)) if i > 0 => u32::try_from(i).ok(),
+        _ => None,
+    };
+    Some(veka_ui::views::SourcePos {
+        line: n("line")?,
+        col: n("column")?,
+    })
+}
+
+/// A declaration of a `.vk` text for the language: `{ name, id, start, end, line, column }` (bytes, and the
+/// place from 1; an empty name for none).
+fn declaration_val(d: &crate::decls::Declaration) -> Val {
+    let n = |v: usize| Val::Int(v as i64);
+    Val::record([
+        ("name", Val::from(d.name.as_str())),
+        ("id", Val::from(d.id.as_str())),
+        ("start", n(d.range.start)),
+        ("end", n(d.range.end)),
+        ("line", Val::Int(i64::from(d.line))),
+        ("column", Val::Int(i64::from(d.column))),
+    ])
 }
 
 #[cfg(test)]

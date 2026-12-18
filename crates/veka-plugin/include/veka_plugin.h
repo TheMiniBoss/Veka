@@ -37,7 +37,7 @@
 #define VEKA_PLUGIN_ABI_MAJOR 1
 
 // The minor version: a plugin built for a minor up to this one is accepted.
-#define VEKA_PLUGIN_ABI_MINOR 4
+#define VEKA_PLUGIN_ABI_MINOR 5
 
 // The version of the interface, `(major << 16) | minor`: given to `veka_plugin_entry`, and written by
 // the plugin in [`VekaPlugin::abi`].
@@ -134,6 +134,24 @@ typedef struct VekaGpuViewDesc {
   void (*release)(void *user);
   void *user;
 } VekaGpuViewDesc;
+
+// A view declared in the document of the editor (`document_declaration`). Its texts stay valid until the
+// next call of a document function.
+typedef struct VekaDeclaration {
+  // Its place in the tree, `"0.2.1"` (UTF-8, ending with a 0): what the other functions take. It holds
+  // until the code changes above it.
+  const char *id;
+  // Its name as written: `"lyoka.Model"`, `"Text"`.
+  const char *name;
+  // Its bytes in the text, from its name to the end of its modifiers.
+  size_t start;
+  size_t end;
+  // Where it starts, from 1.
+  uint32_t line;
+  uint32_t column;
+  // The index of its parent, -1 for none.
+  ptrdiff_t parent;
+} VekaDeclaration;
 
 // What Veka offers the plugin. `abi` and `size` say which functions it has: a function is there when
 // `size` covers its field.
@@ -265,6 +283,58 @@ typedef struct VekaPluginApi {
   void *(*gpu_view)(struct VekaPluginCall *call, const char *key, const struct VekaGpuViewDesc *desc);
   // Asks for a frame of the GPU view `view` ([`VekaGpuFrame::view`]), from any thread.
   void (*gpu_redraw)(uint64_t view);
+  // Veka Editor loaded the plugin: `true` there (register the panels' views), `false` in an app.
+  bool (*is_editor)(struct VekaPluginHost *host);
+  // The text of the `.vk` file open in the editor, like `get_string`; null when there is none.
+  const char *(*document_text)(struct VekaPluginHost *host, size_t *len);
+  // The path of that file, like `document_text`.
+  const char *(*document_path)(struct VekaPluginHost *host, size_t *len);
+  // The number of views declared in the document (`document_declaration`), 0 without one.
+  size_t (*document_count)(struct VekaPluginHost *host);
+  // The declaration `index` of the document, in the order of the text (a parent before its children).
+  // `false` past the end.
+  bool (*document_declaration)(struct VekaPluginHost *host,
+                               size_t index,
+                               struct VekaDeclaration *out);
+  // The argument `label` of the declaration `id`, as it is written (`"[0, 1, 2]"`), like
+  // `document_text`; null when it has none.
+  const char *(*document_argument)(struct VekaPluginHost *host,
+                                   const char *id,
+                                   const char *label,
+                                   size_t *len);
+  // The id of the selected declaration (where the cursor of the code is), like `document_text`; null
+  // when none.
+  const char *(*selection_get)(struct VekaPluginHost *host, size_t *len);
+  // Selects the declaration `id` in the code (and outlines it in the preview). `false`: no such
+  // declaration.
+  bool (*selection_set)(struct VekaPluginHost *host, const char *id);
+  // Opens a group of edits named `label` (`"Move Model"`): the edits until `edit_end` are one undo step,
+  // even when they come over several frames (a drag). Groups nest.
+  void (*edit_begin)(struct VekaPluginHost *host, const char *label);
+  // Sets the argument `label` of the declaration `id` to `value` (`.vk` code, `"[1, 2, 3]"`), adding it
+  // when it has none. The code and the preview change at once. `false`: no such declaration, or the code
+  // would no longer read.
+  bool (*edit_set_argument)(struct VekaPluginHost *host,
+                            const char *id,
+                            const char *label,
+                            const char *value);
+  // Writes `code` (one view, `.vk`) as the child `index` of the declaration `id` (at the end past its
+  // children). `false` like `edit_set_argument`.
+  bool (*edit_insert_child)(struct VekaPluginHost *host,
+                            const char *id,
+                            size_t index,
+                            const char *code);
+  // Removes the declaration `id`. `false` like `edit_set_argument`.
+  bool (*edit_remove)(struct VekaPluginHost *host, const char *id);
+  // Closes the group of `edit_begin`.
+  void (*edit_end)(struct VekaPluginHost *host);
+  // The absolute path of a resource of the view's project (`"Ressources/Models/x.glb"`): relative to the
+  // root of the project, else to the folder of the `.vk` file, like `source_dir`. An absolute path stays
+  // as it is. Null when the call has neither.
+  const char *(*resolve_asset)(struct VekaPluginCall *call, const char *path, size_t *len);
+  // Calls `f(user)` once, when the editor closes its project (or opens another): free what the panels
+  // keep for it. Nothing happens outside the editor.
+  void (*on_project_close)(struct VekaPluginHost *host, void (*f)(void *user), void *user);
 } VekaPluginApi;
 
 // What the plugin gives Veka, filled by `veka_plugin_entry`.

@@ -88,6 +88,8 @@ pub(crate) enum ElementKind {
 pub struct Element {
     pub(crate) kind: ElementKind,
     pub(crate) key: Option<Key>,
+    /// The declaration of a previewed source this view is built from (`.source_mark`).
+    pub(crate) source: Option<crate::views::PackedSource>,
 }
 
 impl fmt::Debug for Element {
@@ -122,6 +124,7 @@ impl Element {
                 children,
             },
             key: None,
+            source: None,
         }
     }
 
@@ -179,6 +182,7 @@ impl Element {
                     children,
                 },
                 key: self.key,
+                source: self.source,
             });
         }
         Err(self)
@@ -230,6 +234,7 @@ where
             data: None,
         },
         key: None,
+        source: None,
     }
 }
 
@@ -256,6 +261,7 @@ pub fn component_with_data(
             data,
         },
         key: None,
+        source: None,
     }
 }
 

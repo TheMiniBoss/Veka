@@ -497,3 +497,65 @@ view Hub {
     assert!(t.contains(&"Verre 1".to_string()), "{t:?}");
     assert!(t.iter().any(|x| x.contains("attendu")), "{t:?}");
 }
+
+#[test]
+fn a_click_in_a_preview_picks_the_view_declared_under_it() {
+    let src = r#"
+view Hub {
+    @State var code = "view P {\n    VStack {\n        Text(\"a\").frame(width: 100, height: 40)\n        Button(\"b\") {\n            n += 1\n        }\n    }\n    @State var n = 0\n}\n"
+    @State var picking = true
+    @State var picked = "none"
+    @State var place = { line: 0, column: 0 }
+    VStack {
+        VkPreview(source: code, view: "P")
+            .sourcePicker(picking: picking, selected: place) { p in
+                let d = vkDeclarationAt(code, p.line, p.column)
+                picked = "\(d.name) \(p.line):\(p.column) \(d.start)"
+                place = p
+            }
+        Text(picked)
+        Text(vkDeclarationAt(code, 60).name)
+    }
+}
+"#;
+    let p = ok(src);
+    let mut s = surface(p.view("Hub"));
+    let click = |s: &mut Surface, at: Point| {
+        s.handle(InputEvent::PointerDown {
+            position: at,
+            button: PointerButton::Primary,
+        });
+        s.handle(InputEvent::PointerUp {
+            position: at,
+            button: PointerButton::Primary,
+        });
+        s.frame();
+    };
+    // The text of the preview: its declaration, and its place in the code.
+    let a = s
+        .rects_of("Text")
+        .into_iter()
+        .zip(s.texts())
+        .find(|(_, t)| t == "a")
+        .map(|(r, _)| r)
+        .expect("the text of the preview");
+    click(&mut s, a.center());
+    let code = "view P {\n    VStack {\n        Text(\"a\")";
+    let start = code.len() - "Text(\"a\")".len();
+    assert!(
+        s.texts().contains(&format!("Text 3:9 {start}")),
+        "{:?}",
+        s.texts()
+    );
+    // While picking, the button of the preview does not run: it is picked.
+    let b = s.rects_of("Button")[0];
+    click(&mut s, b.center());
+    assert!(
+        s.texts().iter().any(|t| t.starts_with("Button 4:9")),
+        "{:?}",
+        s.texts()
+    );
+    assert!(s.texts().contains(&"b".to_string()));
+    // The declaration under a byte of the code.
+    assert!(s.texts().contains(&"Text".to_string()), "{:?}", s.texts());
+}

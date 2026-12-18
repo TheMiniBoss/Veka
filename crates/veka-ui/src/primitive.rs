@@ -236,6 +236,17 @@ pub trait Primitive: Any {
         EventResult::default()
     }
 
+    /// Undo (or Redo) of the window that no view with the focus took: `Some` when this primitive answers it
+    /// (a `TextEditor` under `.window_undo`).
+    fn window_undo(&self, _cx: &mut EventCx<'_>, _redo: bool) -> Option<EventResult> {
+        None
+    }
+
+    /// While it picks declarations (`.source_picker`), what a click on one does.
+    fn source_picker(&self) -> Option<crate::views::SourcePickHandler> {
+        None
+    }
+
     /// Le raccourci clavier de ce primitive (`.keyboard_shortcut`) : il déclenche l'action principale de
     /// son contenu, de n'importe où dans la fenêtre.
     fn keyboard_shortcut(&self) -> Option<(veka_foundation::Key, veka_foundation::Modifiers)> {
@@ -514,6 +525,20 @@ impl PaintCx<'_> {
 
     pub fn children(&self) -> smallvec::SmallVec<[NodeId; 4]> {
         self.tree.nodes[self.node].children.iter().copied().collect()
+    }
+
+    /// The rectangle of the first view of the subtree built from the declaration at `pos` (`.source_mark`).
+    pub fn source_rect(&self, pos: crate::views::SourcePos) -> Option<Rect> {
+        let pos = crate::views::PackedSource::new(pos)?;
+        let mut stack = vec![self.node];
+        while let Some(n) = stack.pop() {
+            let node = &self.tree.nodes[n];
+            if node.source == Some(pos) && !node.leaving {
+                return Some(node.rect);
+            }
+            stack.extend(node.children.iter().rev().copied());
+        }
+        None
     }
 
     /// Dessine un seul enfant (les autres restent cachés).

@@ -113,11 +113,129 @@ pub struct PluginManifest {
     /// The names of its views (`Scene`, `Camera`…): what a `.vk` with `use prefix` may write without the
     /// prefix, known to `veka check` and the editor without loading the library.
     pub views: Vec<String>,
+    /// Its panels in Veka Editor (`editor: { panels: [...] }`), left out of an exported app.
+    pub panels: Vec<EditorPanel>,
     pub description: String,
     pub author: String,
     pub license: String,
     /// Other plugins it needs.
     pub plugins: Vec<Dependency>,
+}
+
+/// A panel of a plugin in Veka Editor: a view the plugin registers only there (`is_editor`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EditorPanel {
+    /// Its name inside the plugin (`"inspector"`): lowercase letters, digits, `-` and `_`.
+    pub id: String,
+    /// What its tab shows (`"Inspector"`).
+    pub title: String,
+    /// Where the editor puts it.
+    pub place: PanelPlace,
+    /// The view the plugin registers for it (`"Inspector"`, shown as `prefix.Inspector`).
+    pub view: String,
+}
+
+/// Where a panel goes in Veka Editor.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PanelPlace {
+    /// With the preview (a 3D view).
+    Center,
+    /// Beside the code (a hierarchy).
+    Left,
+    /// Beside the preview (an inspector).
+    Right,
+    /// Under the code (a timeline).
+    Bottom,
+}
+
+impl PanelPlace {
+    pub fn parse(s: &str) -> Option<Self> {
+        Some(match s {
+            "center" => Self::Center,
+            "left" => Self::Left,
+            "right" => Self::Right,
+            "bottom" => Self::Bottom,
+            _ => return None,
+        })
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Center => "center",
+            Self::Left => "left",
+            Self::Right => "right",
+            Self::Bottom => "bottom",
+        }
+    }
+}
+
+/// `editor: { panels: [{ id, title, place, view }] }`.
+fn editor_panels(e: &Expr, errs: &mut Vec<Diagnostic>) -> Vec<EditorPanel> {
+    let shape = "`editor` is `{ panels: [{ id: \"inspector\", title: \"Inspector\", place: \"right\", view: \"Inspector\" }] }`";
+    let ExprKind::Record(fields) = &e.kind else {
+        errs.push(Diagnostic::error(e.span, shape));
+        return Vec::new();
+    };
+    let mut panels = Vec::new();
+    for (k, v) in fields {
+        if k != "panels" {
+            errs.push(Diagnostic::warning(v.span, format!("unknown field `editor.{k}`")));
+            continue;
+        }
+        let ExprKind::Array(items) = &v.kind else {
+            errs.push(Diagnostic::error(v.span, shape));
+            continue;
+        };
+        for item in items {
+            let ExprKind::Record(f) = &item.kind else {
+                errs.push(Diagnostic::error(item.span, shape));
+                continue;
+            };
+            let field = |n: &str| f.iter().find(|(k, _)| k == n).and_then(|(_, v)| string(v));
+            let id = field("id").filter(|i| {
+                !i.is_empty()
+                    && i.bytes()
+                        .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-' || c == b'_')
+            });
+            let view = field("view").filter(|v| valid_view_name(v));
+            let place = match field("place") {
+                None => Some(PanelPlace::Right),
+                Some(p) => PanelPlace::parse(&p),
+            };
+            match (id, view, place) {
+                (Some(id), Some(view), Some(place)) => panels.push(EditorPanel {
+                    title: field("title").unwrap_or_else(|| id.clone()),
+                    id,
+                    place,
+                    view,
+                }),
+                (None, ..) => errs.push(Diagnostic::error(
+                    item.span,
+                    "a panel needs an `id`: lowercase letters, digits, `-` and `_`",
+                )),
+                (_, None, _) => errs.push(Diagnostic::error(
+                    item.span,
+                    "a panel needs a `view`: the name of the view the plugin registers for it",
+                )),
+                (.., None) => errs.push(Diagnostic::error(
+                    item.span,
+                    "`place` is \"center\", \"left\", \"right\" or \"bottom\"",
+                )),
+            }
+        }
+    }
+    panels
+}
+
+/// `plugin.vk` without its `editor` part, for an exported app (`None`: it has none, or does not read).
+pub fn manifest_without_editor(source: &str) -> Option<String> {
+    let mut e = parse_expr(source).ok()?;
+    let ExprKind::Record(fields) = &mut e.kind else {
+        return None;
+    };
+    let n = fields.len();
+    fields.retain(|(k, _)| k != "editor");
+    (fields.len() != n).then(|| veka_lang::print_expr(&e) + "\n")
 }
 
 /// The name of a view: a capital letter, then letters, digits and `_`.
@@ -296,12 +414,13 @@ impl PluginManifest {
                 }
             },
         };
+        let panels = get("editor").map_or_else(Vec::new, |e| editor_panels(e, &mut errs));
         let description = text("description", false, &mut errs);
         let author = text("author", false, &mut errs);
         let license = text("license", false, &mut errs);
         let plugins = get("plugins").map_or_else(Vec::new, |e| dependencies(e, "plugins", &mut errs));
         for (k, v) in fields {
-            const KNOWN: [&str; 16] = [
+            const KNOWN: [&str; 17] = [
                 "id",
                 "name",
                 "version",
@@ -313,6 +432,7 @@ impl PluginManifest {
                 "provides",
                 "executables",
                 "views",
+                "editor",
                 "description",
                 "author",
                 "license",
@@ -338,6 +458,7 @@ impl PluginManifest {
             provides,
             executables,
             views,
+            panels,
             description: description.unwrap(),
             author: author.unwrap(),
             license: license.unwrap(),
@@ -601,6 +722,27 @@ mod tests {
             id: id.into(),
             version: VersionReq::parse(v).unwrap(),
         }
+    }
+
+    #[test]
+    fn panels_of_the_manifest() {
+        let src = r#"{ id: "tmb/lyoka", name: "Lyoka", version: "0.1.1", abi: "1.5",
+            editor: { panels: [
+                { id: "inspector", title: "Inspector", place: "right", view: "Inspector" },
+                { id: "timeline", view: "Timeline", place: "bottom" },
+            ] } }"#;
+        let m = PluginManifest::parse(src).unwrap();
+        assert_eq!(m.panels.len(), 2);
+        assert_eq!(m.panels[0].view, "Inspector");
+        assert_eq!(m.panels[1].title, "timeline");
+        assert_eq!(m.panels[1].place, PanelPlace::Bottom);
+        // An exported app leaves the panels out.
+        let out = manifest_without_editor(src).unwrap();
+        assert!(!out.contains("editor") && out.contains("tmb/lyoka"), "{out}");
+        assert!(PluginManifest::parse(&out).unwrap().panels.is_empty());
+        assert_eq!(manifest_without_editor(&out), None);
+        let bad = r#"{ id: "a/b", name: "B", version: "1.0.0", abi: "1.5", editor: { panels: [{ id: "x", view: "x" }] } }"#;
+        assert!(PluginManifest::parse(bad).is_err());
     }
 
     #[test]

@@ -2,7 +2,7 @@
 
 Le plus récent en premier.
 
-## 0.55.0: Semantic components: one button order, empty states, inspector and Settings
+## 0.59.0: Semantic components: one button order, empty states, inspector and Settings
 - `ButtonRole::Primary` (`role: .primary`, `VEKA_BUTTON_ROLE_PRIMARY`) marks the main action: it is
   prominent, Enter chooses it in an alert, and `AlertAction::primary` builds one.
 - One button order on Windows and macOS: a two-button alert puts Cancel on the left and the main action on
@@ -17,6 +17,49 @@ Le plus récent en premier.
   Command or Ctrl and comma (`veka_app_settings`).
 - `Form` row insets follow the theme's `spacing.medium` and `spacing.small` tokens (same values as before).
 - The Presentations, States, Settings, Navigation and Forms pages of the Veka Guidelines use them.
+## Example plugin: an Inspector panel for Veka Editor
+- The Rust example plugin (`examples/plugin-rust`, interface 1.5) has an « Inspector » panel in Veka Editor: the
+  view selected in the code, its `title`, and « Rename », which writes a new title into the code.
+- A test runs the acceptance of the panels: the inspector reads the selection, its edit changes the code and the
+  preview in one step, and one Undo takes both back.
+
+## 0.58.0: The panels of plugins in Veka Editor
+- When the open file uses a plugin (`use lyoka`, or one of its views), Veka Editor shows its panels: `center` and
+  `right` ones as tabs beside Preview, Project and Library, `left` ones under the explorer, `bottom` ones under
+  the code. Opening a file that does not use it brings the preview back.
+- `PluginView(name: "lyoka.Inspector")` in `.vk`: the view of a plugin named by a value.
+- `pluginPanels(code)` (Veka Editor): the panels of the loaded plugins a code uses,
+  `{ plugin, id, title, place, view }`.
+
+## 0.57.0: Plugin interface 1.5: panels in Veka Editor
+- `editor: { panels: [{ id, title, place, view }] }` in `plugin.vk`: a plugin's panels in Veka Editor
+  (`center`, `left`, `right`, `bottom`), views it registers only when `is_editor` is true. An exported app's
+  `plugin.vk` leaves them out.
+- The open document for panels: `document_text`, `document_path`, `document_count`, `document_declaration` (id,
+  name, bytes, place, parent) and `document_argument`; `selection_get` and `selection_set`.
+- Edits written into the code: `edit_set_argument`, `edit_insert_child`, `edit_remove`, one undo step each, or
+  one for every edit between `edit_begin` and `edit_end` (a drag); an edit that would break the code is refused.
+- `resolve_asset` (a resource of the view's project), `on_project_close`.
+- `.editorDocument(text:selection:path:project:)` in `.vk` publishes the document (Veka Editor's code editor);
+  `veka_ui::document` holds it, with the edit groups.
+- Rust SDK: `veka_plugin::editor` and `ViewCall::resolve_asset`.
+
+## 0.56.0: Shared selection between the code and the preview in Veka Editor
+- The view declared where the cursor of the code is is outlined in the preview.
+- « Select views » in the preview: a click selects the view under the pointer in the code (the innermost one
+  written in the file) instead of using it.
+- `.sourcePicker(picking: on, selected: place) { place in … }` around a `VkPreview`: the views built from the
+  previewed file carry the place of their declaration (`{ line, column }`).
+- `vkDeclarations(code)`: the views written in a `.vk` text, with their bytes from the name to the end of the
+  modifiers; `vkDeclarationAt(code, offset)` and `vkDeclarationAt(code, line, column)` find one.
+
+## 0.55.0: Undo for the whole document in Veka Editor
+- A change of a `TextEditor`'s text made elsewhere (a completion, a plugin's edit, a reload) is now one undo
+  step: Undo gives the text back as it was, and Redo makes the change again.
+- `.windowUndo()`: the `TextEditor`s under it also take Undo and Redo (menu or shortcut) when the focus is
+  elsewhere in the window and nothing else takes them.
+- Veka Editor keeps one undo history per open file, also after saving, until the file is closed, and Undo
+  works from the preview as well as from the code.
 
 ## 0.54.0: Moments of life: symbol tiles, working surfaces and celebrations
 - `SymbolTile(name, color)` draws a white symbol on a rounded tile of a color, the icon of a settings list
