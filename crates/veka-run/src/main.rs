@@ -19,6 +19,14 @@ fn main() {
         }
     };
     match command {
+        Command::Check { path, design, deny } => match veka_run::check(&path, design, deny) {
+            Ok(true) => {}
+            Ok(false) => std::process::exit(1),
+            Err(e) => {
+                eprintln!("{e}");
+                std::process::exit(2);
+            }
+        },
         Command::Run(options) => run(&options),
         Command::Editor(files) => editor(&files),
         Command::Mcp(args) => match veka_mcp::parse_args(args) {

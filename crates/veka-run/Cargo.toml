@@ -8,6 +8,8 @@ publish.workspace = true
 description = "La commande `veka` (installée sous ce nom ; `veka-run` dans `target/`) : ouvrir un .vk dans une fenêtre, Veka Editor, le serveur MCP."
 
 [dependencies]
+veka-tooling.workspace = true
+veka-project.workspace = true
 veka.workspace = true
 veka-editor.workspace = true
 veka-mcp.workspace = true

@@ -1,0 +1,23 @@
+# Material and depth
+
+### VG-MATERIAL-01 (should) Choose the lightest surface that keeps content legible.
+
+Use thin over quiet backgrounds, regular for general panels and thick over detailed imagery. These Abstract Waves presets control layer opacity. The Colora keys are `material.thin` (0.55), `material.regular` (0.80) and `material.thick` (1.00). Keep overrides between zero and one.
+
+Check reduced transparency as well as both appearances. Apply a corner clip after the material to contain the entire surface.
+
+### VG-MATERIAL-02 (should) Reserve depth for controls and floating surfaces.
+
+Let a toolbar, an inspector or a transient menu float above a plain reading surface. Start with one expressive material per region. If a window already shows two or three distinct surfaces, try removing one before adding another. A long document or table benefits from a stable background.
+
+Use glass when the main cue is separation from the background. Use Abstract Waves when a press, drag or change in focus should be felt across a surface. A quiet backdrop gives refraction something to reveal without competing with the label.
+
+### VG-MATERIAL-03 (must) Keep text legible as the background changes.
+
+Move a floating panel across a bright image, a dark image and a detailed pattern. Read the smallest label at each position. Try `.focus` or `.monochrome` for text-heavy controls. If a label still disappears, use a solid backing. Repeat with transparency reduced.
+
+### VG-MATERIAL-04 (should) Group surfaces that behave as one object.
+
+Use a material group when neighboring controls should merge as they approach. Keep an independently draggable thumb distinct from its parent panel. Reduce local backdrop quality if a dense group slows resizing or scrolling. Check the effect at normal window size before changing the quality of the whole app.
+
+See [control states](abstract-waves-controls.md) for what should change during a gesture.

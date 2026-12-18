@@ -21,6 +21,7 @@
 
 pub mod ast;
 mod canvas;
+pub mod design;
 mod eval;
 mod gestures;
 mod imports;

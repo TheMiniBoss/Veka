@@ -315,6 +315,7 @@ impl Primitive for RotationPrim {
 /// `.animation(spec, valeur)` : quand `value` change, le sous-arbre s'anime avec `spec`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct AnimationPrim {
+    pub duration: Option<crate::DurationToken>,
     pub spec: Option<Animation>,
     /// Empreinte de la valeur surveillée.
     pub value: u64,
@@ -438,10 +439,24 @@ impl Element {
     pub fn animation(self, spec: impl Into<Option<Animation>>, value: impl Hash) -> Element {
         self.wrap(AnimationPrim {
             spec: spec.into(),
+            duration: None,
             value: value_key(&value),
         })
     }
 
+    /// Resolve a timed animation's duration in the local theme.
+    pub fn animation_duration(
+        self,
+        spec: Animation,
+        duration: crate::DurationToken,
+        value: impl Hash,
+    ) -> Element {
+        self.wrap(AnimationPrim {
+            spec: Some(spec),
+            duration: Some(duration),
+            value: value_key(&value),
+        })
+    }
     /// Comment la vue entre dans l'arbre et en sort pendant une animation (fondu par défaut).
     pub fn transition(self, transition: Transition) -> Element {
         self.wrap(TransitionPrim { transition })

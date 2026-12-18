@@ -145,7 +145,8 @@ pub use menu::{
     open_context_menu, tab_parts, tab_view_element,
 };
 pub use modifiers::{
-    Background, DISABLED_OPACITY, DisabledPrim, EnvModifier, Length, PreferredColorScheme, TapGesture,
+    Background, CornerRadius, DISABLED_OPACITY, DisabledPrim, EnvModifier, Length, PreferredColorScheme,
+    TapGesture,
 };
 pub use navigation::{
     BarKind, BarPrim, ColumnWidthPrim, DestinationPrim, NavigationLink, NavigationLinkPrim,
@@ -204,7 +205,7 @@ pub use text_field::{
 use veka_graphics::{CornerRadii, Shape};
 
 use crate::element::{Action, Element, View};
-use crate::layout::{Alignment, Axis, DEFAULT_SPACER_MIN, DEFAULT_SPACING, Spacer as SpacerPrim, Stack};
+use crate::layout::{Alignment, Axis, DEFAULT_SPACER_MIN, Spacer as SpacerPrim, Stack};
 
 /// Du texte : une chaîne, un [`AttributedString`] (`AttributedString::markdown("**gras**")`) ou une vue
 /// dans le texte (`Text(Image::system("star"))`). `Text("a") + Text("b").bold()` joins texts.
@@ -218,8 +219,19 @@ pub fn Rectangle() -> Element {
 }
 
 /// Un rectangle aux coins arrondis de rayon `radius`.
-pub fn RoundedRectangle(radius: impl Length) -> Element {
-    ShapePrim::element(Shape::RoundedRectangle(CornerRadii::all(radius.points())))
+pub fn RoundedRectangle(radius: impl Into<CornerRadius>) -> Element {
+    match radius.into() {
+        CornerRadius::Points(n) => UnevenRoundedRectangle(CornerRadii::all(n)),
+        r => Element::new(
+            ShapePrim {
+                shape: Shape::RoundedRectangle(CornerRadii::all(0.)),
+                radius: Some(r),
+                fill: None,
+                stroke: None,
+            },
+            vec![],
+        ),
+    }
 }
 
 /// Un rectangle aux coins arrondis, un rayon par coin.
@@ -268,11 +280,11 @@ pub fn ButtonWith(label: impl View, action: impl FnMut() + 'static) -> Element {
 }
 
 /// Une pile (utilisée par les macros `VStack!`, `HStack!`, `ZStack!`).
-pub fn stack(axis: Axis, spacing: Option<f32>, children: Vec<Element>) -> Element {
+pub fn stack(axis: Axis, spacing: impl Into<crate::Gap>, children: Vec<Element>) -> Element {
     Element::new(
         Stack {
             axis,
-            spacing: spacing.unwrap_or(DEFAULT_SPACING),
+            spacing: spacing.into(),
             alignment: Alignment::Center,
         },
         children,
@@ -284,13 +296,13 @@ pub fn stack(axis: Axis, spacing: Option<f32>, children: Vec<Element>) -> Elemen
 pub fn stack_aligned(
     axis: Axis,
     alignment: Alignment,
-    spacing: Option<f32>,
+    spacing: impl Into<crate::Gap>,
     children: Vec<Element>,
 ) -> Element {
     Element::new(
         Stack {
             axis,
-            spacing: spacing.unwrap_or(DEFAULT_SPACING),
+            spacing: spacing.into(),
             alignment,
         },
         children,

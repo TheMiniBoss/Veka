@@ -12,7 +12,7 @@ use veka_ui::schema::{Entry, EntryKind, Schema, ValueType};
 
 use crate::ast::*;
 use crate::eval::{SYSTEM_FNS, suggest};
-use crate::value::{Sym, Val, to_schema};
+use crate::value::{Sym, Val, to_param};
 use crate::{Diagnostic, Span};
 
 fn err(span: Span, msg: impl Into<String>) -> Diagnostic {
@@ -357,7 +357,7 @@ impl Cx<'_> {
             if !checkable {
                 continue;
             }
-            if let Err(m) = to_schema(&v, spec.ty) {
+            if let Err(m) = to_param(&v, entry, spec) {
                 let m = match (spec.ty, &v) {
                     (ValueType::Enum(names), Val::Sym(s)) if !names.contains(&s.name.as_str()) => format!(
                         "`.{}` inconnu{} ; possibles : {}",

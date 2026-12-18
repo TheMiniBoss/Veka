@@ -11,7 +11,10 @@ type R<T> = Result<T, Diagnostic>;
 
 /// Lit un fichier `.vk`. Renvoie le module (au mieux, même avec des erreurs) et les erreurs.
 pub fn parse(source: &str) -> (Module, Vec<Diagnostic>) {
-    let (tokens, mut errors) = lex(source, Span::START);
+    parse_tokens(lex(source, Span::START))
+}
+
+pub(crate) fn parse_tokens((tokens, mut errors): (Vec<Token>, Vec<Diagnostic>)) -> (Module, Vec<Diagnostic>) {
     let mut p = Parser {
         t: tokens,
         i: 0,

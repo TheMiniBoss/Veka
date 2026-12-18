@@ -2,7 +2,7 @@
 
 Le plus récent en premier.
 
-## 0.48.0: Short names for the views of plugins (`use lyoka`)
+## 0.50.0: Short names for the views of plugins (`use lyoka`)
 - `use lyoka` at the top of a `.vk` file lets it write the views of that plugin without their prefix:
   `Scene { Camera(fov: 60) }` for `lyoka.Scene { lyoka.Camera(fov: 60) }`. Files without `use` are unchanged.
 - The short names are rewritten into the full ones when the file is read: the editor, `veka check` and the app
@@ -11,6 +11,25 @@ Le plus récent en premier.
   the full name; `use` of a prefix no activated plugin has is an error.
 - `views: ["Scene", …]` in `plugin.vk` lists a plugin's views, so `veka check` and the editor know them
   without loading the library; the views a loaded plugin registers count too.
+
+## 0.49.0: Veka Editor redesign, splash and Veka Setup for Windows
+- The editor and Windows setup share one Veka splash. It grows to the destination window and fades over its content. Windows setup can appear even if the splash stops receiving frames.
+- Windows now prepares the editor and interactive installer behind a fresh splash on each launch. The fade waits for the destination window to render. Aligned the glass logo with its orbits, matched the panel corners and separated the installer drag areas from the controls.
+- The editor now opens a separate centered, transparent, always-on-top splash with continuous motion. Click or press Escape to skip it, including when opening a project.
+- Added a frameless bilingual Windows setup with animated transitions, a draggable logo area, per-user and machine-wide options and a `--preview` simulation. The final screen offers to open the editor only after Finish. Existing unattended installer arguments still go to Inno Setup.
+- Added a fixed line-number gutter, highlighted the current line and kept both scrollbars at the edges of the code pane. Tab accepts the first active suggestion and otherwise indents as usual.
+- Moved project commands, preview controls, Symbols and updates into application menus. Preview follows the system or explicitly uses light or dark mode. Turn off Live preview to stop rendering while editing.
+- Added contextual .vk completions with documentation and a keyboard shortcut to accept the first result. Long source lines scroll horizontally by default. View > Wrap lines restores wrapping. The status bar shows the line and column.
+- Added a welcome screen, source search, a collapsible Design Check panel and a persistent save indicator.
+- Updated the project, preview and library panels to use Veka Guidelines. Export errors keep the current options available for retry.
+- Save pending edits before switching projects or creating a file. Confirm package removal and require deliberate file deletion.
+
+## 0.48.0: Design tokens, Veka Guidelines and Veka Design Check
+- Colora themes now supply spacing, radii, material opacity and animation durations. Stacks and grids default to `spacing.small`. Explicit numeric values stay fixed.
+- Added Success, Warning and Danger colors, numeric text, capsule and concentric corners, and named tokens for Rust, .vk, C and plugins through the existing schema.
+- Added the [Veka Guidelines](guidelines/README.md) with six design principles, foundations, component choices, interaction patterns, accessibility checks and platform guidance.
+- Added design warnings and exact token fixes to the editor, with project and line exceptions.
+- Added `veka check --design` and `--deny-design` for files and projects. See [Design Check](DESIGN_CHECK.md).
 
 ## CI: macOS jobs off unless `MACOS_CI` is set
 - The macOS jobs (CI tests and the macOS disk image) only run when the repository variable `MACOS_CI` is

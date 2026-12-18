@@ -1,0 +1,50 @@
+# Choosing components
+
+Start with what the person expects to happen. Selecting “Week” changes the range of a chart. Opening “Reports” changes the destination. “Export report” runs a command. These choices may sit next to each other, but each needs a different control.
+
+### VG-BUTTON-01 (must) Use at most one prominent button per screen or sheet.
+
+Use `Button` for an immediate action. Choose `.prominent` for the step that advances the task, `.automatic` for supporting commands and `.plain` for a quiet action in an already clear context. A reading screen can have no prominent action. If a sheet opens, the sheet owns the active decision.
+
+Use `Link` for a destination and `NavigationLink` for a step in the current navigation path. A button can open a chooser when its label makes the pending decision clear.
+
+### VG-BUTTON-02 (must) Give every icon-only action a meaningful name.
+
+Keep a text label in the design even when a compact layout shows only its symbol. Provide a short hint for pointer users. If the symbol is unfamiliar or the action is destructive, show the label. See [current accessibility limits](accessibility.md).
+
+### VG-CONTROL-01 (should) Match the control to the type of input.
+
+| Component | Use it for | Choose another control when |
+| --- | --- | --- |
+| `TextField` | One line, a name or a formatted number | Paragraphs need a `TextEditor` |
+| `SecureField` | A secret the person enters | Ordinary text needs to stay readable |
+| `TextEditor` | Notes or multiline content | A short value fits in one field |
+| `Toggle` | An independent on/off setting | Several choices exclude one another |
+| `Slider` | Exploring a continuous range with live feedback | A precise amount needs a field or stepper |
+| `Stepper` | Small, exact increments within limits | A wide range would require repeated clicks |
+| `Picker` | One value from a known set | Each choice leads to a different panel |
+| `DatePicker` | A calendar date or time | The value represents elapsed time |
+| `ColorPicker` | Choosing a color with a live sample | The available choices are named themes |
+| `ShortcutRecorder` | Assigning a keyboard shortcut | People only need to see the current shortcut |
+
+Use segments for two to four short choices that fit side by side. Switch to a menu picker as labels grow or choices multiply. Keep the current value visible when the menu closes.
+
+### VG-DATA-01 (should) Choose a structure that supports the comparison people need.
+
+| Component | Best use | Watch for |
+| --- | --- | --- |
+| `List` and `Section` | Scan and select records grouped by meaning | Repeated labels across rows may call for columns |
+| `Table` | Compare or sort several properties | A single useful column usually fits a list |
+| `OutlineGroup` | Explore parent and child records | A flat collection rarely needs disclosure arrows |
+| `DisclosureGroup` | Reveal optional details in place | Required fields must remain discoverable |
+| `Grid` and `GridRow` | Align related cells across rows | Independent rows can use stacks |
+| `LazyVStack`, `LazyHStack` and `LazyVGrid` | Browse many items with `ForEach` | Preserve identity as items move or filter |
+| `Chart` | Show a trend or relationship | Provide exact values when the decision requires them |
+| `Gauge` | Show a value within a range, such as disk usage | Active work belongs in a `ProgressView` |
+| `ProgressView` | Indicate work or completion fraction | A completed result needs stable text |
+
+### VG-CONTROL-02 (should) Explain unavailable actions where people look for them.
+
+Keep “Export” visible while no rows are selected. Add “Select at least one row to export” beside the selection or action. Disable only the affected controls. Keep the explanation, Back and Cancel available.
+
+For containers, see [navigation](navigation-and-panels.md), [presentations](presentations.md) and [forms](forms-and-feedback.md).

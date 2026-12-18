@@ -1,0 +1,24 @@
+# Navigation and panels
+
+### VG-NAV-01 (should) Keep destinations stable and show the current location.
+
+A project browser might show folders in a sidebar, files in a list and a preview in the detail pane. Selecting a file changes the preview. Opening a folder changes the path. Keep the selected file and the navigation title visible so people can tell which happened.
+
+| Situation | Use | Preserve |
+| --- | --- | --- |
+| Successive levels of detail | `NavigationStack` and `NavigationLink` | Path, Back action and scroll position |
+| Sidebar, list and detail | `NavigationSplitView` | Parent selection as columns collapse |
+| Peer areas with separate content | `TabView` | Each tab's selection and position |
+| Resizable work areas | `HSplitView` or `VSplitView` | Usable minimum size for each pane |
+| One view filtered by a choice | Segmented `Picker` | Current context and filter |
+| Properties of the selected object | An inspector beside the content | The object being edited |
+
+### VG-NAV-02 (must) Provide a predictable way back.
+
+After opening a result, Back should restore the query, selection and position. When a narrow window hides a column, provide a route back to that column. On returning to a wide layout, show the same item. Avoid opening a fresh window for every level.
+
+### VG-TOOLBAR-01 (should) Keep frequent commands visible and move occasional commands into a menu.
+
+Keep navigation controls at the leading edge and commands for the current page near its content. Group related actions with `ToolbarItemGroup`. When space runs out, preserve the task's main action and move lower-priority commands to an overflow menu. Keep the same names and shortcuts there.
+
+Use a context menu for actions on the item under the pointer. Make frequent commands available from a visible toolbar or the app menu as well. See [platform conventions](platforms.md).

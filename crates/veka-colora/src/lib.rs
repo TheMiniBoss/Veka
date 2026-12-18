@@ -3,10 +3,12 @@
 //! Tout ce qui colore une vue : espaces de couleur (Oklab), dégradés, jetons du thème, thèmes et
 //! réglages de couleur. Sans aucun appel système.
 
+mod metrics;
 mod paint;
 mod sample;
 mod space;
 mod theme;
+pub use metrics::{DurationToken, Radius, Spacing, Thickness};
 
 pub use paint::{
     AngularGradient, EllipticalGradient, Gradient, Hierarchy, Ink, LinearGradient, MeshGradient, MeshPoint,
