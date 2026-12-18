@@ -2,7 +2,7 @@
 
 Le plus récent en premier.
 
-## 0.54.0: Shared selection between the code and the preview in Veka Editor
+## 0.56.0: Shared selection between the code and the preview in Veka Editor
 - The view declared where the cursor of the code is is outlined in the preview.
 - « Select views » in the preview: a click selects the view under the pointer in the code (the innermost one
   written in the file) instead of using it.
@@ -11,13 +11,35 @@ Le plus récent en premier.
 - `vkDeclarations(code)`: the views written in a `.vk` text, with their bytes from the name to the end of the
   modifiers; `vkDeclarationAt(code, offset)` and `vkDeclarationAt(code, line, column)` find one.
 
-## 0.53.0: Undo for the whole document in Veka Editor
+## 0.55.0: Undo for the whole document in Veka Editor
 - A change of a `TextEditor`'s text made elsewhere (a completion, a plugin's edit, a reload) is now one undo
   step: Undo gives the text back as it was, and Redo makes the change again.
 - `.windowUndo()`: the `TextEditor`s under it also take Undo and Redo (menu or shortcut) when the focus is
   elsewhere in the window and nothing else takes them.
 - Veka Editor keeps one undo history per open file, also after saving, until the file is closed, and Undo
   works from the preview as well as from the code.
+
+## 0.54.0: Moments of life: symbol tiles, working surfaces and celebrations
+- `SymbolTile(name, color)` draws a white symbol on a rounded tile of a color, the icon of a settings list
+  or a sidebar row (`SymbolTile("wifi", color: .blue)` in `.vk`, `veka_symbol_tile` in C and plugins).
+- `.working(true)` marks the Abstract Waves surfaces of a subtree as busy: their waves flow faster and take
+  their color until it is false, instead of a spinner beside them (`veka_working`).
+- `.celebrate(value)` makes those surfaces bloom once each time the value changes: their color rises at
+  once and fades out in under a second, never when the view first appears (`veka_celebrate`).
+- The Motion, States and Symbols pages of the Veka Guidelines say when to use them.
+
+## 0.53.0: Color and life: vibrance and the ambient background
+- `vibrance` sets how much color and life an app shows: `calm`, `balanced` (the default) or `vivid`.
+  `App::vibrance(…)` for every window, `.vibrance(…)` in Rust and `.vk`, `veka_vibrance` in C and plugins.
+- Every app window now has an ambient background: a slow, soft mesh of the app's spectrum behind its content,
+  which Abstract Waves surfaces bend. None when calm, for floating panels, transparent windows and windows
+  with a system material (Mica, Acrylic), or with reduced transparency; still with reduced motion.
+  `.ambient_background()` (`ambientBackground()`, `veka_ambient_background`) adds one to any view.
+- An inactive window quiets down: its ambient background stops and fades, and materials show a quarter of
+  their color, so the active window stands out.
+- Calm softens the color of matter; vivid keeps buttons and toggles colored at rest.
+- The Color page of the Veka Guidelines describes the three levels; a before / after scene renders the same
+  app in each of them.
 
 ## 0.52.0: Short names for the views of plugins (`use lyoka`)
 - `use lyoka` at the top of a `.vk` file lets it write the views of that plugin without their prefix:

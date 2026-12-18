@@ -2424,6 +2424,25 @@ fn builtin_entries() -> Vec<Entry> {
             },
         },
         Entry {
+            name: "SymbolTile",
+            kind: Primitive,
+            children: None,
+            doc: "a white symbol on a rounded tile of a color, as the icons of a settings list",
+            params: const {
+                &[
+                    p("systemImage", ValueType::String, true, "the symbol's name"),
+                    p("color", ValueType::Paint, true, "the tile's color"),
+                ]
+            },
+            build: |p, _| {
+                views::SymbolTile(
+                    p.string("systemImage").unwrap_or_default(),
+                    p.paint("color")
+                        .unwrap_or_else(|| veka_colora::Token::Accent.into()),
+                )
+            },
+        },
+        Entry {
             name: "Label",
             kind: Primitive,
             children: None,
@@ -3357,6 +3376,54 @@ fn builtin_entries() -> Vec<Entry> {
                 Some(t) => one(c).theme(t),
                 Option::None => one(c),
             },
+        },
+        Entry {
+            name: "vibrance",
+            kind: Modifier,
+            children: One,
+            doc: "how much color and life the subtree shows: `.calm`, `.balanced` (default) or `.vivid`",
+            params: const {
+                &[p(
+                    "level",
+                    ValueType::Enum(&crate::env::Vibrance::NAMES),
+                    true,
+                    "level",
+                )]
+            },
+            build: |p, c| {
+                one(c).vibrance(
+                    p.enumeration("level")
+                        .and_then(crate::env::Vibrance::from_name)
+                        .unwrap_or_default(),
+                )
+            },
+        },
+        Entry {
+            name: "working",
+            kind: Modifier,
+            children: One,
+            doc: "a task runs here: the Abstract Waves surfaces of the subtree flow and take their color",
+            params: const { &[p("isWorking", ValueType::Bool, true, "whether the task runs")] },
+            build: |p, c| one(c).working(p.bool("isWorking").unwrap_or(false)),
+        },
+        Entry {
+            name: "celebrate",
+            kind: Modifier,
+            children: One,
+            doc: "the Abstract Waves surfaces of the subtree bloom once each time `value` changes",
+            params: const { &[p("value", ValueType::Any, true, "blooms when this value changes")] },
+            build: |p, c| match p.get("value") {
+                Some(v) => one(c).wrap(views::EnvModifier::Celebrate(v.key())),
+                Option::None => one(c),
+            },
+        },
+        Entry {
+            name: "ambientBackground",
+            kind: Modifier,
+            children: One,
+            doc: "a slow, soft background of the app's spectrum behind the content (none when calm)",
+            params: &[],
+            build: |_, c| one(c).ambient_background(),
         },
         Entry {
             name: "colorScheme",
