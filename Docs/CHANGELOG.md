@@ -2,7 +2,7 @@
 
 Le plus récent en premier.
 
-## 0.49.1: Pointer moves no longer rebuild the interface in each event
+## 0.50.1: Pointer moves no longer rebuild the interface in each event
 - A pointer move hit-tests the interface of the last frame (what the user sees) instead of rebuilding the
   tree first when a state changed: during a drag that writes a state on each move (the bar of a `veka/dock`
   panel), the tree was rebuilt and laid out once per event, so a few hundred moves in a frame took half a
@@ -17,6 +17,25 @@ Le plus récent en premier.
   after: hover with 4 moves 0.31 → 0.13 ms, drag with 16 moves 27.85 → 0.06 ms, drag with 256 moves
   512.94 → 0.80 ms. The frame itself stays at about 1.6 ms (the dock space is rebuilt once per frame).
 
+## 0.50.0: Custom symbols drawn at several weights, and the SF Symbols template
+- A layer of a custom symbol can be drawn at other weights than regular: `path.ultralight "…"`,
+  `path.black "…"` (and `thin`, `light`, `medium`, `semibold`, `bold`, `heavy`) next to its `path` in a
+  `.vkglyph` file. The symbol is then drawn between its drawings at any weight from 1 to 1000 (the
+  lightest or heaviest drawing outside them), instead of growing by its outline. A drawing without the
+  same points in the same order as `path` is refused with its line.
+- `import_svg` (and Import SVG… in Veka Symbols) reads the custom symbol template of SF Symbols: the
+  Small-scale drawings (`Ultralight-S`, `Regular-S`, `Black-S`, and any other weight drawn) become the
+  drawings of each layer; the paths with the same layer in their classes make a layer, with its role
+  (`hierarchical-0:secondary`) and color (`multicolor-0:systemRedColor`). The cap line is 15 units tall on
+  the grid of 24, each drawing centered between its margins. Refused with a clear message: a template
+  without Regular-S, or whose drawings do not have the same paths and points.
+- `to_template(symbol)` and Export Template… in the symbol editor of Veka Symbols write any symbol, built-in
+  or custom, as a template (Ultralight, Regular and Black): strokes become their outline at each weight,
+  to redraw in a drawing app and import again. The editor shows the weights each layer is drawn at; Split
+  and Merge keep the drawings at other weights.
+- `veka_symbols`: `Layer::masters`, `Layer::path_at`, `Glyph::at_weight`, `Glyph::has_masters`,
+  `compatible`, `lerp_path`, `outline_stroke`, `WEIGHTS`, `weight_named`, `weight_name`, `is_template`,
+  `import_template`, `to_template`.
 ## 0.49.0: Veka Editor redesign, splash and Veka Setup for Windows
 - The editor and Windows setup share one Veka splash. It grows to the destination window and fades over its content. Windows setup can appear even if the splash stops receiving frames.
 - Windows now prepares the editor and interactive installer behind a fresh splash on each launch. The fade waits for the destination window to render. Aligned the glass logo with its orbits, matched the panel corners and separated the installer drag areas from the controls.
