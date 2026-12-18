@@ -138,6 +138,8 @@ impl Section {
 }
 
 /// Un morceau d'une liste : des lignes ou une section.
+// A list has few parts, built once per evaluation: boxing its sections would gain nothing.
+#[allow(clippy::large_enum_variant)]
 pub enum ListPart {
     Rows(ForEach),
     Section(Section),

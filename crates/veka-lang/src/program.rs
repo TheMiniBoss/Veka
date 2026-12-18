@@ -55,6 +55,8 @@ struct Inner {
     host: Rc<Host>,
     loader: Option<Rc<Loader>>,
     imports: RefCell<Vec<String>>,
+    /// The views of the file carry the place of their declaration (`set_source_marks`).
+    marks: std::cell::Cell<bool>,
 }
 
 /// Lit et construit un fichier et ses imports : l'arbre et ses thèmes, ou ses erreurs.
@@ -136,6 +138,15 @@ fn compile(
     // view of the file or of an import wins).
     errors.extend(crate::uses::resolve(&mut module, own, schema));
     // Le contenu de chaque `window` devient une vue cachée, évaluée comme les autres.
+    let mut own_views: std::collections::HashSet<String> = module.items[..own]
+        .iter()
+        .filter_map(|i| match i {
+            Item::View(v) => Some(v.name.clone()),
+            Item::Window(w) => Some(format!("{WINDOW_VIEW}{}", w.name)),
+            _ => None,
+        })
+        .collect();
+    own_views.shrink_to_fit();
     let bodies: Vec<Item> = module
         .windows()
         .map(|w| {
@@ -163,6 +174,8 @@ fn compile(
         themes,
         loader: loader.cloned(),
         sources: RefCell::default(),
+        own_views,
+        marks: Default::default(),
     };
     (Rc::new(shared), errors, imported)
 }
@@ -205,6 +218,7 @@ impl Program {
                 host: Rc::new(Host::default()),
                 loader,
                 imports: RefCell::new(imports),
+                marks: std::cell::Cell::new(false),
             }),
         }
     }
@@ -229,9 +243,17 @@ impl Program {
         if errors.iter().any(Diagnostic::is_error) {
             return Err(errors);
         }
+        shared.marks.set(self.inner.marks.get());
         *self.inner.shared.borrow_mut() = shared;
         self.refresh();
         Ok(())
+    }
+
+    /// The views built from the file's own declarations carry their place (line and column), so a
+    /// `source_picker` around them can pick them (a preview in an editor).
+    pub fn set_source_marks(&self, on: bool) {
+        self.inner.marks.set(on);
+        self.inner.shared.borrow().marks.set(on);
     }
 
     /// Ré-évalue toutes les vues affichées.
@@ -716,6 +738,8 @@ pub(crate) fn preview(
                 .map(|f| std::path::PathBuf::from(&**f))
                 .or_else(|| host_dir.clone());
             program.set_source_dir(dir);
+            // Its views can be picked in the editor (`.sourcePicker`).
+            program.set_source_marks(true);
             let errors = messages(&program.errors());
             *slot = Some(Preview {
                 program,

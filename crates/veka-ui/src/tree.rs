@@ -52,6 +52,8 @@ pub(crate) struct Node {
     pub leaving: bool,
     /// Mesures de l'image en cours.
     pub cache: Vec<(Proposal, Size)>,
+    /// The declaration of a previewed source this view is built from (`.source_mark`).
+    pub source: Option<crate::views::PackedSource>,
 }
 
 impl Node {
@@ -111,6 +113,7 @@ impl Tree {
     /// Crée le nœud d'un élément et tout son sous-arbre.
     pub fn insert(&mut self, element: Element, parent: Option<NodeId>) -> NodeId {
         let key = element.key;
+        let source = element.source;
         let (prim, type_id, component, children): (Rc<dyn Primitive>, (TypeId, u64), _, Vec<Element>) =
             match element.kind {
                 ElementKind::Primitive { prim, children } => {
@@ -146,6 +149,7 @@ impl Tree {
             prev: None,
             leaving: false,
             cache: Vec::new(),
+            source,
         });
         self.created += 1;
         if self.nodes[id].component.is_some() {
@@ -288,6 +292,7 @@ impl Tree {
 
     /// Met à jour `id` avec un nouvel élément du même type.
     fn update(&mut self, id: NodeId, element: Element) {
+        self.nodes[id].source = element.source;
         match element.kind {
             ElementKind::Primitive { prim, children } => {
                 let node = &mut self.nodes[id];

@@ -77,3 +77,10 @@ qui s'appuie sur `veka-project`.
 - PR 7 : l'éditeur ouvre tout seul le projet reçu du système (`launchFiles()`, au lancement par `.onAppear`, puis par `.onChange`). Correctif du langage : un appel système (`readFile("x")`, `launchFiles()`…) n'est plus mis en cache comme une constante.
 - PR 8 : corrections après l'essai sur le Mac (indentation et Tab, couleurs du code, aperçu sombre, feuille « Nouveau projet », confirmation de suppression, arbre avec icônes, dialogues titrés et en français, premier plan au double-clic).
 - PR 9 : fermer la fenêtre avec des changements ouvre la feuille « Enregistrer / Ne pas enregistrer / Annuler » (`.onCloseRequest`) ; « Dupliquer » crée `EcranCopie.vk` et renomme sa vue.
+- Plugin panels, step 1 (0.55.0): one undo history per open file, kept after saving, and also taken from the
+  preview (`.windowUndo()`); a change of the code made elsewhere (a completion, a plugin's edit) is one step.
+- Plugin panels, step 2 (0.56.0): the shared selection. The view declared where the cursor is is outlined in
+  the preview; with « Select views » on, a click in the preview selects that view in the code instead of using
+  it (`.sourcePicker(picking:selected:) { place in … }`). `vkDeclarations(code)` lists the views written in a
+  file (`{ name, start, end, line, column }`, bytes from the name to the end of the modifiers) and
+  `vkDeclarationAt(code, offset)` / `vkDeclarationAt(code, line, column)` find one.
