@@ -322,7 +322,7 @@ impl Reader {
     }
 }
 
-fn hex_color(hex: &str) -> Option<Color> {
+pub(crate) fn hex_color(hex: &str) -> Option<Color> {
     let v = u32::from_str_radix(hex, 16).ok()?;
     match hex.len() {
         6 => Some(Color::hex(v)),
@@ -450,6 +450,18 @@ fn layer(r: &mut Reader) -> Result<Layer, GlyphError> {
     if !set.contains(&"path") {
         return r.err("the layer has no path");
     }
+    for (w, p) in &l.masters {
+        if !crate::compatible(&l.path, p) {
+            let name = crate::weight_name(*w).unwrap_or("?");
+            r.i -= 1;
+            return r.err(format!(
+                "path.{name} does not have the same points as path (each drawing needs the same \
+                 commands in the same order to turn into the others)"
+            ));
+        }
+    }
+    let mut l = l;
+    l.masters.sort_by(|a, b| a.0.total_cmp(&b.0));
     Ok(l)
 }
 
@@ -473,6 +485,7 @@ fn layer_fields(r: &mut Reader, settings: bool) -> Result<(Layer, Vec<&'static s
         knockout: false,
         pivot: None,
         group: None,
+        masters: Vec::new(),
     };
     loop {
         match r.next() {
@@ -549,10 +562,36 @@ fn layer_fields(r: &mut Reader, settings: bool) -> Result<(Layer, Vec<&'static s
                     l.knockout = true;
                 }
                 "path" => {
-                    let d = r.string("path")?;
-                    let p = crate::parse_path(&d).or_else(|e| r.err(format!("path: {e}")))?;
-                    l.path = Arc::new(p);
-                    set.push("path");
+                    // `path.black "…"`: the drawing at another weight.
+                    let weight = match r.peek() {
+                        Some(Tok::Dot(_)) => {
+                            let names: Vec<&str> = crate::WEIGHTS
+                                .iter()
+                                .map(|(n, _)| *n)
+                                .filter(|n| *n != "regular")
+                                .collect();
+                            let n = r.dot("path", &names)?;
+                            crate::weight_named(&n)
+                        }
+                        _ => None,
+                    };
+                    let what = weight
+                        .and_then(crate::weight_name)
+                        .map_or("path".to_string(), |n| format!("path.{n}"));
+                    let d = r.string(&what)?;
+                    let p = crate::parse_path(&d).or_else(|e| r.err(format!("{what}: {e}")))?;
+                    match weight {
+                        Some(w) => {
+                            if l.masters.iter().any(|(m, _)| *m == w) {
+                                return r.err(format!("{what} is written twice"));
+                            }
+                            l.masters.push((w, Arc::new(p)));
+                        }
+                        None => {
+                            l.path = Arc::new(p);
+                            set.push("path");
+                        }
+                    }
                 }
                 other => return r.err(format!("`{other}` is not a setting of a layer")),
             },
@@ -652,6 +691,11 @@ impl CustomSymbol {
                 s.push_str("        knockout\n");
             }
             let _ = writeln!(s, "        path {}", quoted(&path_to_svg(&l.path)));
+            for (w, p) in &l.masters {
+                if let Some(n) = crate::weight_name(*w) {
+                    let _ = writeln!(s, "        path.{n} {}", quoted(&path_to_svg(p)));
+                }
+            }
             s.push_str("    }\n");
         }
         s.push_str("}\n");
@@ -783,12 +827,12 @@ pub fn register_dir(dir: &FsPath) -> (Vec<String>, Vec<String>) {
 
 /// An affine transform `[a b c d e f]`, as SVG's `matrix(…)`.
 #[derive(Clone, Copy, Debug, PartialEq)]
-struct Affine([f32; 6]);
+pub(crate) struct Affine([f32; 6]);
 
 impl Affine {
-    const IDENTITY: Affine = Affine([1.0, 0.0, 0.0, 1.0, 0.0, 0.0]);
+    pub(crate) const IDENTITY: Affine = Affine([1.0, 0.0, 0.0, 1.0, 0.0, 0.0]);
 
-    fn then(self, o: Affine) -> Affine {
+    pub(crate) fn then(self, o: Affine) -> Affine {
         // `o` applied after `self`.
         let [a, b, c, d, e, f] = self.0;
         let [oa, ob, oc, od, oe, of] = o.0;
@@ -802,13 +846,13 @@ impl Affine {
         ])
     }
 
-    fn apply(self, p: Point) -> Point {
+    pub(crate) fn apply(self, p: Point) -> Point {
         let [a, b, c, d, e, f] = self.0;
         Point::new(a * p.x + c * p.y + e, b * p.x + d * p.y + f)
     }
 }
 
-fn numbers(s: &str) -> Vec<f32> {
+pub(crate) fn numbers(s: &str) -> Vec<f32> {
     s.split(|c: char| c == ',' || c.is_whitespace())
         .filter(|t| !t.is_empty())
         .filter_map(|t| t.parse().ok())
@@ -816,7 +860,7 @@ fn numbers(s: &str) -> Vec<f32> {
 }
 
 /// SVG's `transform` attribute: `translate`, `scale`, `rotate`, `skewX`, `skewY` and `matrix`, in order.
-fn transform(s: &str) -> Affine {
+pub(crate) fn transform(s: &str) -> Affine {
     let mut t = Affine::IDENTITY;
     let mut rest = s;
     while let Some(open) = rest.find('(') {
@@ -849,15 +893,15 @@ fn transform(s: &str) -> Affine {
 }
 
 #[derive(Clone, Debug)]
-struct Tag {
-    name: String,
+pub(crate) struct Tag {
+    pub(crate) name: String,
     attrs: Vec<(String, String)>,
-    closing: bool,
-    self_closing: bool,
+    pub(crate) closing: bool,
+    pub(crate) self_closing: bool,
 }
 
 impl Tag {
-    fn attr(&self, name: &str) -> Option<&str> {
+    pub(crate) fn attr(&self, name: &str) -> Option<&str> {
         // A `style="fill: none"` wins over the attribute.
         if let Some(style) = self.attrs.iter().find(|(k, _)| k == "style").map(|(_, v)| v) {
             for decl in style.split(';') {
@@ -882,7 +926,7 @@ impl Tag {
 }
 
 /// The tags of an XML text, comments, declarations and text left out.
-fn tags(src: &str) -> Vec<Tag> {
+pub(crate) fn tags(src: &str) -> Vec<Tag> {
     let mut out = Vec::new();
     let mut rest = src;
     while let Some(start) = rest.find('<') {
@@ -982,7 +1026,7 @@ fn svg_color(v: &str) -> Option<Color> {
 }
 
 /// The shape of an element, in its own coordinates.
-fn shape(t: &Tag) -> Option<Path> {
+pub(crate) fn shape(t: &Tag) -> Option<Path> {
     let pts = |s: &str| -> Vec<Point> {
         numbers(s)
             .chunks_exact(2)
@@ -1027,8 +1071,12 @@ struct Piece {
 /// Imports an SVG as a custom symbol named `name`. Each group (`<g>`) at the top of the drawing becomes a
 /// layer, and each shape outside groups another (a single group around everything is opened). Shapes
 /// without fill become strokes, the others fills; a fill of its own color (not black) is the layer's
-/// color in the multicolor mode. The drawing is brought to the grid of 24, centered.
+/// color in the multicolor mode. The drawing is brought to the grid of 24, centered. A template of SF
+/// Symbols (its drawings at several weights) is read as one ([`crate::import_template`]).
 pub fn import_svg(name: &str, svg: &str) -> Result<CustomSymbol, String> {
+    if crate::is_template(svg) {
+        return crate::import_template(name, svg);
+    }
     let tags = tags(svg);
     let root = tags
         .iter()
@@ -1197,6 +1245,7 @@ pub fn import_svg(name: &str, svg: &str) -> Result<CustomSymbol, String> {
             knockout: false,
             pivot: None,
             group: None,
+            masters: Vec::new(),
         })
         .collect();
     default_roles(&mut layers);
