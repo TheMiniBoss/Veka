@@ -416,6 +416,16 @@ typedef enum VekaDynamicTypeSize {
   VEKA_DYNAMIC_TYPE_SIZE_ACCESSIBILITY5,
 } VekaDynamicTypeSize;
 
+// How much color and life the content shows (Veka Guidelines « Color and life »).
+typedef enum VekaVibrance {
+  // Dense tools: no ambient background, softer matter.
+  VEKA_VIBRANCE_CALM,
+  // The default: a light ambient background, color for the main action and the selection.
+  VEKA_VIBRANCE_BALANCED,
+  // Welcome screens, games: a stronger ambient background, controls colored at rest.
+  VEKA_VIBRANCE_VIVID,
+} VekaVibrance;
+
 // What a `veka_date_picker` shows.
 typedef enum VekaDatePickerComponents {
   VEKA_DATE_PICKER_COMPONENTS_DATE,
@@ -2559,6 +2569,12 @@ struct VekaElement *veka_font_custom(struct VekaElement *element,
 // The size of text of the content: its text styles and custom fonts follow it.
 struct VekaElement *veka_dynamic_type_size(struct VekaElement *element,
                                            enum VekaDynamicTypeSize size);
+
+// The vibrance of the content.
+struct VekaElement *veka_vibrance(struct VekaElement *element, enum VekaVibrance vibrance);
+
+// A slow, soft background of the app's spectrum behind the content (nothing when calm).
+struct VekaElement *veka_ambient_background(struct VekaElement *element);
 
 // Now, in local time (the host's time when it set one with `veka_set_local_now`).
 struct VekaDateTime veka_date_time_now(void);

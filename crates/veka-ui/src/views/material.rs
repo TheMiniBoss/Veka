@@ -378,7 +378,11 @@ impl AbstractWaves {
                 0.0
             },
             spectrum: self.resolve_spectrum(env),
-            chroma: if self.chroma == Chroma::Always { 1.0 } else { 0.0 },
+            chroma: if self.chroma == Chroma::Always {
+                env.chroma_scale()
+            } else {
+                0.0
+            },
             interactive: self.interactive,
             tuning: self.tuning,
             ..AbstractWavesMaterial::default()

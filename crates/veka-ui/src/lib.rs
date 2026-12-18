@@ -54,7 +54,7 @@ pub use date::{
     Date, DateTime, LocalNowFn, MONTH_NAMES, Time, Weekday, days_in_month, is_leap_year, set_local_now,
 };
 pub use element::{Action, Element, Key, View, component, component_tagged, component_with_data};
-pub use env::{BackdropQuality, ControlStyle, DynamicTypeSize, Environment, Font, ThemeRef};
+pub use env::{BackdropQuality, ControlStyle, DynamicTypeSize, Environment, Font, ThemeRef, Vibrance};
 pub use fonts::{merge_font, register_font, register_font_file};
 pub use layout::{Alignment, Axis, Flex, Gap};
 pub use open_url::{OpenUrlFn, open_url, set_open_url, take_opened_urls};

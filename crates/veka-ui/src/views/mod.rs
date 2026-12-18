@@ -4,6 +4,7 @@
 
 mod alert;
 pub(crate) mod alignment_guide;
+mod ambient;
 mod anima;
 mod button;
 mod canvas;
@@ -60,6 +61,7 @@ pub(crate) use waves_controls::{
 
 pub use alert::{AlertAction, ButtonRole, ButtonRoleMark};
 pub use alignment_guide::{AlignmentGuide, GuideFn, ViewDimensions};
+pub use ambient::{AmbientBackground, ambient_amount, ambient_mesh};
 pub use anima::{
     AnimationEndPrim, AnimationPrim, MatchedGeometryPrim, OffsetPrim, OnAppearPrim, OnChangePrim,
     OnCloseRequestPrim, OpacityPrim, RotationPrim, ScaleEffectPrim, TransitionPrim, value_key,

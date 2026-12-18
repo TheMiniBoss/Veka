@@ -44,6 +44,31 @@ pub enum Font {
     },
 }
 
+/// How much color and life an app shows (`.vibrance(…)`, Veka Guidelines « Color and life »).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum Vibrance {
+    /// Dense tools (editors, tables): no ambient background, softer matter, color on interaction.
+    Calm,
+    /// The default: a light ambient background, color for the main action and the selection.
+    #[default]
+    Balanced,
+    /// Welcome screens, onboarding, games: a stronger ambient background, interactive matter colored at rest.
+    Vivid,
+}
+
+impl Vibrance {
+    pub const NAMES: [&'static str; 3] = ["calm", "balanced", "vivid"];
+
+    pub fn from_name(name: &str) -> Option<Vibrance> {
+        Some(match name {
+            "calm" => Vibrance::Calm,
+            "balanced" => Vibrance::Balanced,
+            "vivid" => Vibrance::Vivid,
+            _ => return None,
+        })
+    }
+}
+
 /// The size of text the person chose, as SwiftUI's `DynamicTypeSize`: the text styles (`.body`,
 /// `.title`…) and custom fonts grow or shrink with it; margins and `Font::System` sizes do not.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -193,6 +218,8 @@ pub struct Environment {
     pub font: Font,
     /// `.dynamic_type_size`: the size of text.
     pub dynamic_type_size: DynamicTypeSize,
+    /// `.vibrance`: how much color and life the subtree shows.
+    pub vibrance: Vibrance,
     /// Graisse imposée (`.font_weight()`), sinon celle de la police.
     pub font_weight: Option<Weight>,
     /// Couleur du texte et des formes sans remplissage explicite.
@@ -374,6 +401,7 @@ impl Default for Environment {
         Self {
             font: Font::Body,
             dynamic_type_size: DynamicTypeSize::Large,
+            vibrance: Vibrance::Balanced,
             font_weight: None,
             foreground: Token::Foreground.into(),
             accent: Token::ButtonAccent.into(),
@@ -447,6 +475,20 @@ impl Environment {
     /// transitions réduites à leur fondu.
     pub fn reduces_motion(&self) -> bool {
         self.reduce_motion && !self.ignore_reduce_motion
+    }
+
+    /// How much of their color the materials show here (0 to 1): less in a calm subtree, and much less
+    /// while the window is not the active one, so the active window stands out.
+    pub fn chroma_scale(&self) -> f32 {
+        let vibrance = match self.vibrance {
+            Vibrance::Calm => 0.65,
+            Vibrance::Balanced | Vibrance::Vivid => 1.0,
+        };
+        if self.window.active {
+            vibrance
+        } else {
+            0.25 * vibrance
+        }
     }
 
     /// De quoi résoudre les jetons de ce sous-arbre.

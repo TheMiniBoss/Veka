@@ -499,3 +499,5 @@ veka_menu_bar
 veka_set_app_name
 veka_host_menu_bar
 veka_host_perform_menu_item
+veka_vibrance
+veka_ambient_background

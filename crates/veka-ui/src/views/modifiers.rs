@@ -46,6 +46,8 @@ pub enum EnvModifier {
     ButtonStyle(crate::views::ButtonStyle),
     /// `.control_tuning(…)`: how the controls of the subtree are adapted.
     ControlTuning(std::rc::Rc<crate::ControlTuning>),
+    /// `.vibrance(…)`: how much color and life the subtree shows.
+    Vibrance(crate::env::Vibrance),
 }
 
 impl EnvModifier {
@@ -70,6 +72,7 @@ impl EnvModifier {
             EnvModifier::ControlStyle(_) => "controlStyle",
             EnvModifier::ButtonStyle(_) => "buttonStyle",
             EnvModifier::ControlTuning(_) => "controlTuning",
+            EnvModifier::Vibrance(_) => "vibrance",
         }
     }
 }
@@ -95,6 +98,7 @@ impl Primitive for EnvModifier {
             EnvModifier::ControlStyle(c) => env.control_style = *c,
             EnvModifier::ButtonStyle(b) => env.button_style = *b,
             EnvModifier::ControlTuning(t) => env.control_tuning = t.clone(),
+            EnvModifier::Vibrance(v) => env.vibrance = *v,
         }
         true
     }
@@ -393,6 +397,18 @@ impl Element {
     /// fonts follow it.
     pub fn dynamic_type_size(self, size: crate::env::DynamicTypeSize) -> Element {
         self.wrap(EnvModifier::DynamicTypeSize(size))
+    }
+
+    /// How much color and life the subtree shows (`Vibrance::Calm`, `Balanced`, `Vivid`).
+    pub fn vibrance(self, vibrance: crate::env::Vibrance) -> Element {
+        self.wrap(EnvModifier::Vibrance(vibrance))
+    }
+
+    /// A slow, soft background drawn from the app's accent, behind the content (Abstract Waves surfaces
+    /// over it bend its color). Nothing in a calm subtree; frozen in an inactive window or with reduced
+    /// motion.
+    pub fn ambient_background(self) -> Element {
+        self.wrap(super::ambient::AmbientBackground)
     }
 
     pub fn font(self, font: Font) -> Element {

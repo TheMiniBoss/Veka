@@ -2,6 +2,19 @@
 
 Le plus récent en premier.
 
+## 0.53.0: Color and life: vibrance and the ambient background
+- `vibrance` sets how much color and life an app shows: `calm`, `balanced` (the default) or `vivid`.
+  `App::vibrance(…)` for every window, `.vibrance(…)` in Rust and `.vk`, `veka_vibrance` in C and plugins.
+- Every app window now has an ambient background: a slow, soft mesh of the app's spectrum behind its content,
+  which Abstract Waves surfaces bend. None when calm, for floating panels, transparent windows and windows
+  with a system material (Mica, Acrylic), or with reduced transparency; still with reduced motion.
+  `.ambient_background()` (`ambientBackground()`, `veka_ambient_background`) adds one to any view.
+- An inactive window quiets down: its ambient background stops and fades, and materials show a quarter of
+  their color, so the active window stands out.
+- Calm softens the color of matter; vivid keeps buttons and toggles colored at rest.
+- The Color page of the Veka Guidelines describes the three levels; a before / after scene renders the same
+  app in each of them.
+
 ## 0.52.0: Short names for the views of plugins (`use lyoka`)
 - `use lyoka` at the top of a `.vk` file lets it write the views of that plugin without their prefix:
   `Scene { Camera(fov: 60) }` for `lyoka.Scene { lyoka.Camera(fov: 60) }`. Files without `use` are unchanged.
