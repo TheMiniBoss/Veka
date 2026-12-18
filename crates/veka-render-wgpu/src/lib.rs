@@ -11,6 +11,7 @@
 mod atlas;
 mod backdrop;
 mod external;
+pub mod gpu_views;
 mod group;
 mod offscreen;
 mod painter;
