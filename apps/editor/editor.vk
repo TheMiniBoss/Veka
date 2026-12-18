@@ -378,7 +378,11 @@ view App {
                         GeometryReader { area in
                             ScrollView(axes: [.horizontal, .vertical]) {
                                 // The outer viewport handles both axes so the gutter can follow it.
+                                // One undo history per open file, kept after saving, and also taken from the
+                                // preview and the panels (a plugin's edit is one step).
                                 TextEditor(text: $code)
+                                    .id(file)
+                                    .windowUndo()
                                     .codeHighlighting(.vk, warnings: design.ranges)
                                     .readOnly(file == "")
                                     .textSelection($selection)

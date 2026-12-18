@@ -397,3 +397,78 @@ fn le_curseur_est_signale_avec_sa_ligne_sa_colonne_et_son_rectangle() {
     assert_eq!(c.line, 1);
     assert!(c.rect.y() < dernier.rect.y());
 }
+
+fn editeur_du_document(depart: &'static str, window_undo: bool) -> (Surface, Etat) {
+    let etat: Etat = Rc::new(Cell::new(None));
+    let e = etat.clone();
+    let mut s = Surface::new(component(move || {
+        let code = State::new(depart.to_string());
+        e.set(Some(code));
+        VStack![
+            TextEditor(code).frame(200, 100).window_undo(window_undo),
+            Spacer()
+        ]
+    }));
+    s.resize(Size::new(300.0, 300.0), 1.0);
+    s.frame();
+    (s, etat)
+}
+
+#[test]
+fn a_change_made_elsewhere_is_one_undo_step() {
+    let (mut s, etat) = editeur_du_document("a", false);
+    let code = etat.get().unwrap();
+    let c = cadre(&s);
+    click(&mut s, c.center());
+    if cfg!(target_os = "macos") {
+        key(&mut s, KeyEquivalent::ArrowDown, Modifiers::META);
+    } else {
+        key(&mut s, KeyEquivalent::End, Modifiers::CONTROL);
+    }
+    type_text(&mut s, "x");
+    assert_eq!(code.get(), "ax");
+    // A plugin's edit rewrites the whole text: one step, undone and redone in the editor.
+    code.set("ax!".to_string());
+    s.frame();
+    key(&mut s, KeyEquivalent::Character('z'), Modifiers::COMMAND);
+    assert_eq!(code.get(), "ax");
+    key(&mut s, KeyEquivalent::Character('z'), Modifiers::COMMAND);
+    assert_eq!(code.get(), "a");
+    key(
+        &mut s,
+        KeyEquivalent::Character('z'),
+        Modifiers::COMMAND | Modifiers::SHIFT,
+    );
+    assert_eq!(code.get(), "ax");
+}
+
+#[test]
+fn window_undo_takes_undo_when_the_focus_is_elsewhere() {
+    let (mut s, etat) = editeur_du_document("a", true);
+    let code = etat.get().unwrap();
+    code.set("a1".to_string());
+    s.frame();
+    code.set("a12".to_string());
+    s.frame();
+    // Nothing has the focus: Undo and Redo of the window go to the editor of the document.
+    key(&mut s, KeyEquivalent::Character('z'), Modifiers::COMMAND);
+    assert_eq!(code.get(), "a1");
+    key(&mut s, KeyEquivalent::Character('z'), Modifiers::COMMAND);
+    assert_eq!(code.get(), "a");
+    key(&mut s, KeyEquivalent::Character('z'), Modifiers::COMMAND);
+    assert_eq!(code.get(), "a");
+    key(
+        &mut s,
+        KeyEquivalent::Character('z'),
+        Modifiers::COMMAND | Modifiers::SHIFT,
+    );
+    assert_eq!(code.get(), "a1");
+
+    // Without `.window_undo`, an editor without the focus leaves them.
+    let (mut s, etat) = editeur_du_document("a", false);
+    let code = etat.get().unwrap();
+    code.set("a1".to_string());
+    s.frame();
+    key(&mut s, KeyEquivalent::Character('z'), Modifiers::COMMAND);
+    assert_eq!(code.get(), "a1");
+}

@@ -2,6 +2,14 @@
 
 Le plus récent en premier.
 
+## 0.55.0: Undo for the whole document in Veka Editor
+- A change of a `TextEditor`'s text made elsewhere (a completion, a plugin's edit, a reload) is now one undo
+  step: Undo gives the text back as it was, and Redo makes the change again.
+- `.windowUndo()`: the `TextEditor`s under it also take Undo and Redo (menu or shortcut) when the focus is
+  elsewhere in the window and nothing else takes them.
+- Veka Editor keeps one undo history per open file, also after saving, until the file is closed, and Undo
+  works from the preview as well as from the code.
+
 ## 0.54.0: Moments of life: symbol tiles, working surfaces and celebrations
 - `SymbolTile(name, color)` draws a white symbol on a rounded tile of a color, the icon of a settings list
   or a sidebar row (`SymbolTile("wifi", color: .blue)` in `.vk`, `veka_symbol_tile` in C and plugins).

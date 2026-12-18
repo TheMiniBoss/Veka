@@ -4314,6 +4314,14 @@ fn builtin_entries() -> Vec<Entry> {
             build: |p, c| one(c).read_only(p.bool("readOnly").unwrap_or(true)),
         },
         Entry {
+            name: "windowUndo",
+            kind: Modifier,
+            children: One,
+            doc: "the TextEditors of the subtree also take Undo and Redo of the window when the focus is elsewhere (the code of a document, undone from its preview)",
+            params: const { &[p("windowUndo", ValueType::Bool, false, "true by default")] },
+            build: |p, c| one(c).window_undo(p.bool("windowUndo").unwrap_or(true)),
+        },
+        Entry {
             name: "onKeyPress",
             kind: Modifier,
             children: One,

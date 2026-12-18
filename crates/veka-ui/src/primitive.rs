@@ -236,6 +236,12 @@ pub trait Primitive: Any {
         EventResult::default()
     }
 
+    /// Undo (or Redo) of the window that no view with the focus took: `Some` when this primitive answers it
+    /// (a `TextEditor` under `.window_undo`).
+    fn window_undo(&self, _cx: &mut EventCx<'_>, _redo: bool) -> Option<EventResult> {
+        None
+    }
+
     /// Le raccourci clavier de ce primitive (`.keyboard_shortcut`) : il déclenche l'action principale de
     /// son contenu, de n'importe où dans la fenêtre.
     fn keyboard_shortcut(&self) -> Option<(veka_foundation::Key, veka_foundation::Modifiers)> {
