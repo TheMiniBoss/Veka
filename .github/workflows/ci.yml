@@ -24,7 +24,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        # macOS only runs when the repository variable MACOS_CI is `true` (Settings > Secrets and variables >
+        # Actions > Variables), or on fork PRs. Off by default: the project's Mac is not always online, and a
+        # job waiting for it keeps every PR pending.
+        os: ${{ fromJSON((vars.MACOS_CI == 'true' || github.event.pull_request.head.repo.fork) && '["ubuntu-latest","windows-latest","macos-latest"]' || '["ubuntu-latest","windows-latest"]') }}
     # macOS runs on the project's own Mac (GitHub's macOS runners often never start). Fork PRs stay on
     # GitHub's runners: the repository is public.
     runs-on: ${{ matrix.os != 'macos-latest' && matrix.os || github.event.pull_request.head.repo.fork && matrix.os || fromJSON('["self-hosted","macOS","ARM64","veka-mac"]') }}

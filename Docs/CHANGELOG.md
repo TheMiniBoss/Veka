@@ -12,6 +12,12 @@ Le plus récent en premier.
 - `views: ["Scene", …]` in `plugin.vk` lists a plugin's views, so `veka check` and the editor know them
   without loading the library; the views a loaded plugin registers count too.
 
+## CI: macOS jobs off unless `MACOS_CI` is set
+- The macOS jobs (CI tests and the macOS disk image) only run when the repository variable `MACOS_CI` is
+  `true` (Settings > Secrets and variables > Actions > Variables), and on fork PRs. Off by default: the
+  project's Mac is offline and its queued jobs kept every PR pending. Releases go out with the Windows
+  installer only while it is off.
+
 ## 0.47.0: Plugin interface 1.3: nested declarations and the folder of a view
 - A call given by `child_call` now has its own children: `child_count` and `child_call` work on it at every
   depth (`Scene { Entity { Model { Material } } }`), with the evaluated arguments and without building
