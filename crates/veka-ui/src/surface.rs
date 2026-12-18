@@ -1782,6 +1782,11 @@ impl Surface {
                 return;
             }
         }
+        if let Some(redo) = undo_shortcut(&event)
+            && self.window_undo(redo, actions)
+        {
+            return;
+        }
         let plain = event.modifiers.without_shift().is_empty();
         if event.key == veka_foundation::Key::Tab && plain {
             let back = event.modifiers.contains(veka_foundation::Modifiers::SHIFT);
@@ -1926,6 +1931,40 @@ impl Surface {
                 self.standard_command(c);
             }
         }
+    }
+
+    /// Undo or Redo that no view with the focus took, to a `TextEditor` under `.window_undo` (the deepest
+    /// first). `true` when one took it.
+    fn window_undo(&mut self, redo: bool, actions: &mut Vec<crate::Action>) -> bool {
+        let mut all = self.live_nodes(self.root);
+        all.reverse();
+        for id in all {
+            let node = &mut self.tree.nodes[id];
+            if node.env.disabled || !node.env.window_undo {
+                continue;
+            }
+            let prim = node.prim.clone();
+            let env = node.env.clone();
+            let r = prim.window_undo(
+                &mut EventCx {
+                    state: node.state.as_mut(),
+                    rect: node.rect,
+                    text: &mut self.text,
+                    focused: false,
+                    env: &env,
+                    now: self.now,
+                    modifiers: self.modifiers,
+                    button: self.button,
+                },
+                redo,
+            );
+            if let Some(r) = r
+                && self.apply(id, r, actions)
+            {
+                return true;
+            }
+        }
+        false
     }
 
     fn standard_command(&mut self, c: veka_foundation::menu::StandardCommand) {
@@ -2194,5 +2233,21 @@ impl Drop for Surface {
         state::set_waker(self.id, None);
         crate::timeline::forget(self.id);
         let _ = state::take_dirty(self.id);
+    }
+}
+
+/// Undo (`Some(false)`) or Redo (`Some(true)`), by its shortcut (as a text field reads it: ⌘Z / Ctrl+Z,
+/// with Shift to redo, and Ctrl+Y outside the Mac).
+fn undo_shortcut(event: &KeyEvent) -> Option<bool> {
+    use veka_foundation::{Key, Modifiers};
+    let m = event.modifiers;
+    if m.without_shift() != Modifiers::COMMAND {
+        return None;
+    }
+    let shift = m.contains(Modifiers::SHIFT);
+    match event.key {
+        Key::Character('z' | 'Z') => Some(shift),
+        Key::Character('y' | 'Y') if !cfg!(target_os = "macos") && !shift => Some(true),
+        _ => None,
     }
 }

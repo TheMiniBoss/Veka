@@ -2,6 +2,14 @@
 
 Le plus récent en premier.
 
+## 0.53.0: Undo for the whole document in Veka Editor
+- A change of a `TextEditor`'s text made elsewhere (a completion, a plugin's edit, a reload) is now one undo
+  step: Undo gives the text back as it was, and Redo makes the change again.
+- `.windowUndo()`: the `TextEditor`s under it also take Undo and Redo (menu or shortcut) when the focus is
+  elsewhere in the window and nothing else takes them.
+- Veka Editor keeps one undo history per open file, also after saving, until the file is closed, and Undo
+  works from the preview as well as from the code.
+
 ## 0.52.0: Short names for the views of plugins (`use lyoka`)
 - `use lyoka` at the top of a `.vk` file lets it write the views of that plugin without their prefix:
   `Scene { Camera(fov: 60) }` for `lyoka.Scene { lyoka.Camera(fov: 60) }`. Files without `use` are unchanged.

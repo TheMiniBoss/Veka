@@ -248,6 +248,8 @@ pub struct Environment {
     pub text_field_plain: bool,
     /// `.read_only` : les champs de texte se lisent, se sélectionnent et se copient, sans se modifier.
     pub text_read_only: bool,
+    /// `.window_undo`: the `TextEditor`s also take Undo and Redo of the window when the focus is elsewhere.
+    pub window_undo: bool,
     /// `.code_highlighting` : le code des `TextEditor` du sous-arbre est coloré.
     pub code_syntax: Option<crate::views::CodeSyntax>,
     pub code_warnings: std::rc::Rc<[std::ops::Range<usize>]>,
@@ -400,6 +402,7 @@ impl Default for Environment {
             on_cursor: None,
             text_field_plain: false,
             text_read_only: false,
+            window_undo: false,
             code_syntax: None,
             code_warnings: Default::default(),
             scroll_indicators: crate::views::ScrollIndicators::Automatic,

@@ -104,6 +104,8 @@ pub struct TextFieldState {
     has_focus: bool,
     /// The selection last read from or written to `.text_selection`.
     synced: Option<Range<usize>>,
+    /// The buffer has followed the bound text once (the first text is not an undo step).
+    followed: bool,
 }
 
 /// Où est le curseur d'un `TextEditor` : la ligne et la colonne (à partir de 1, en caractères), l'octet, et
@@ -182,6 +184,27 @@ impl CursorInfo {
 }
 
 impl TextFieldState {
+    /// Follows the bound text. A change made elsewhere (a plugin's edit, a reload) becomes one undo step of a
+    /// `TextEditor`, so Undo gives the text back as it was.
+    fn follow(&mut self, style: &TextStyle, secure: bool, value: &str, record: bool) {
+        let first = !self.followed;
+        self.followed = true;
+        let b = self.buffer(style, secure);
+        let before = (b.text(), b.selection());
+        if before.0 == value {
+            return;
+        }
+        b.set_text(value);
+        if record && !first {
+            self.undo.push(before);
+            if self.undo.len() > UNDO_DEPTH {
+                self.undo.remove(0);
+            }
+            self.redo.clear();
+            self.typing = false;
+        }
+    }
+
     fn buffer(&mut self, style: &TextStyle, secure: bool) -> &mut EditBuffer {
         let b = self
             .buffer
@@ -433,8 +456,8 @@ impl Primitive for TextFieldPrim {
                 let style = self.style(env);
                 let width = p.width.unwrap_or(EDITOR_IDEAL.width);
                 st.wrap = Some((width - insets.horizontal()).max(1.0));
+                st.follow(&style, false, &value, true);
                 let b = st.buffer(&style, false);
-                b.set_text(&value);
                 let height = b.view(text).layout.size.height;
                 Size::new(width, height + insets.vertical())
             });
@@ -463,7 +486,8 @@ impl Primitive for TextFieldPrim {
                 st.wrap = Some(st.area.width().max(1.0));
             }
             // L'état a pu changer ailleurs : l'éditeur le suit.
-            st.buffer(&style, self.secure).set_text(&value);
+            let record = self.multiline && st.draft.is_none();
+            st.follow(&style, self.secure, &value, record);
             // A selection set by the code.
             if let Some(want) = env.text_selection.as_ref().and_then(|b| (b.0.get)())
                 && st.synced.as_ref() != Some(&want)
@@ -571,6 +595,15 @@ impl Primitive for TextFieldPrim {
         let r = reveal_if(self.multiline, r);
         let r = self.report_selection(cx, r);
         self.report_cursor(cx, r)
+    }
+
+    fn window_undo(&self, cx: &mut EventCx<'_>, redo: bool) -> Option<EventResult> {
+        if !self.multiline || !cx.env().window_undo {
+            return None;
+        }
+        let action = self.undo(cx, redo);
+        let r = reveal_if(true, result(true, action));
+        Some(self.report_cursor(cx, r))
     }
 
     fn text_input(&self, cx: &mut EventCx<'_>, input: &TextInput) -> EventResult {
@@ -1089,6 +1122,7 @@ pub enum FieldEnv {
     OnCancel(Action),
     Plain(bool),
     ReadOnly(bool),
+    WindowUndo(bool),
     Syntax(Option<super::CodeSyntax>),
     Warnings(Rc<[Range<usize>]>),
     OnCursor(CursorHandler),
@@ -1103,6 +1137,7 @@ impl Primitive for FieldEnv {
             FieldEnv::OnCancel(_) => "onCancel",
             FieldEnv::Plain(_) => "textFieldStyle",
             FieldEnv::ReadOnly(_) => "readOnly",
+            FieldEnv::WindowUndo(_) => "windowUndo",
             FieldEnv::Warnings(_) => "codeWarnings",
             FieldEnv::Syntax(_) => "codeHighlighting",
             FieldEnv::OnCursor(_) => "onCursorChange",
@@ -1117,6 +1152,7 @@ impl Primitive for FieldEnv {
             FieldEnv::OnCancel(a) => env.on_cancel = Some(a.clone()),
             FieldEnv::Plain(p) => env.text_field_plain = *p,
             FieldEnv::ReadOnly(r) => env.text_read_only = *r,
+            FieldEnv::WindowUndo(w) => env.window_undo = *w,
             FieldEnv::Warnings(ranges) => env.code_warnings = ranges.clone(),
             FieldEnv::Syntax(s) => env.code_syntax = *s,
             FieldEnv::OnCursor(h) => env.on_cursor = Some(h.clone()),
@@ -1174,6 +1210,13 @@ impl Element {
     /// (clic, glisser, Maj + flèches, ⌘A, ⌘C), mais la frappe, le collage et les annulations ne le changent pas.
     pub fn read_only(self, read_only: bool) -> Element {
         self.wrap(FieldEnv::ReadOnly(read_only))
+    }
+
+    /// The `TextEditor`s of the subtree also take Undo and Redo (menu or shortcut) when the focus is
+    /// elsewhere in the window and nothing else takes them: the code of a document, undone from its preview
+    /// or a panel as well.
+    pub fn window_undo(self, window_undo: bool) -> Element {
+        self.wrap(FieldEnv::WindowUndo(window_undo))
     }
 }
 
