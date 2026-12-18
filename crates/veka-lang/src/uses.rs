@@ -24,6 +24,7 @@ const SPECIAL_VIEWS: &[&str] = &[
     "TableColumn",
     "Text",
     "VkPreview",
+    "PluginView",
     "Canvas",
 ];
 

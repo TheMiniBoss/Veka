@@ -69,6 +69,11 @@ view App {
     let nativeEditor = model == "windows" || model == "macos" || model == "linux"
     let modal = showNewProject || showInstall || showPermissions || showExport || showDelete || showClose || showUninstall
     let isSource = file != "" && fileExtension(file) == "vk"
+    // The panels of the plugins the open file uses (`editor: { panels }` of their plugin.vk).
+    let panels = isSource ? pluginPanels(code) : []
+    let sidePanels = panels.filter { p in p.place == "center" || p.place == "right" }
+    let leftPanels = panels.filter { p in p.place == "left" }
+    let bottomPanels = panels.filter { p in p.place == "bottom" }
     // The view declared where the cursor is, outlined in the preview (the selection of the editor).
     let selected = isSource && selection.count == 2 ? vkDeclarationAt(code, selection[0]) : { name: "", start: 0, end: 0, line: 0, column: 0 }
     let design = isSource ? designCheck(file, code, autocomplete ? selection : [], wrapLines ? viewportWidth : 0, scrollY, viewportHeight) : { issues: [], ranges: [], error: "" }
@@ -342,6 +347,12 @@ view App {
                         }
                     }
                     .disabled(!itemValid)
+                    ForEach(leftPanels) { p in
+                        Divider()
+                        Text(p.title).font(.headline)
+                        PluginView(name: p.view)
+                            .frame(maxWidth: .infinity, minHeight: 120, maxHeight: 320)
+                    }
                 }
                 .padding(.medium)
                 .background(.WindowBackground)
@@ -448,6 +459,12 @@ view App {
                             }
                         }
                         .frame(maxHeight: 128)
+                    }
+                    ForEach(bottomPanels) { p in
+                        Divider()
+                        Text(p.title).font(.headline)
+                        PluginView(name: p.view)
+                            .frame(maxWidth: .infinity, minHeight: 120, maxHeight: 260)
                     }
                 }
                 .padding(.medium)
@@ -627,6 +644,13 @@ view App {
                     }
                     .tabItem("Library")
                     .tag("library")
+                    // The 3D views and inspectors of plugins, beside the preview.
+                    ForEach(sidePanels) { p in
+                        PluginView(name: p.view)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .tabItem(p.title)
+                            .tag(p.id)
+                    }
                 }
                 .padding(.medium)
                 .frame(minWidth: 270, idealWidth: 420, maxWidth: .infinity, maxHeight: .infinity)
@@ -714,6 +738,11 @@ view App {
         selection = []
         line = 1
         column = 1
+        // A panel of a plugin the new file does not use goes away: back to the preview.
+        let shown = sidePanels.filter { p in p.id == panel }.count
+        if panel != "preview" && panel != "project" && panel != "library" && shown == 0 {
+            panel = "preview"
+        }
     }
     .alert("Uninstall \(pending.name)?", isPresented: $showUninstall, message: "This removes the installed files and may deactivate dependent packages.") {
         Button("Cancel", role: .cancel) {}

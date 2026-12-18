@@ -358,3 +358,47 @@ fn plugin_short_names() {
         veka_lang::print(&m)
     );
 }
+
+/// `PluginView(name:)`: the view of a plugin named by a value, as Veka Editor shows the panels of plugins
+/// (a tab of a `TabView` made by `ForEach`).
+#[test]
+fn plugin_views_named_by_a_value() {
+    use std::rc::Rc;
+    struct Panels;
+    impl veka_lang::System for Panels {
+        fn call(&self, name: &str, _: &[veka_lang::Val]) -> Option<Result<veka_lang::Val, String>> {
+            (name == "pluginPanels").then(|| {
+                Ok(veka_lang::Val::from(vec![veka_lang::Val::record([
+                    ("id", veka_lang::Val::from("tmb/pp/inspector")),
+                    ("title", veka_lang::Val::from("Inspector")),
+                    ("view", veka_lang::Val::from("pp.Inspector")),
+                ])]))
+            })
+        }
+        fn view(
+            &self,
+            name: &str,
+            _: &[(Option<String>, veka_lang::Val)],
+            _: Vec<veka_ui::Element>,
+        ) -> Option<Result<veka_ui::Element, String>> {
+            (name == "pp.Inspector").then(|| Ok(veka_ui::views::Text("the inspector")))
+        }
+    }
+    let src = "view A {\n    @State var tab = \"tmb/pp/inspector\"\n    let panels = pluginPanels(\"\")\n    TabView(selection: $tab) {\n        Text(\"preview\").tabItem(\"Preview\").tag(\"preview\")\n        ForEach(panels) { p in\n            PluginView(name: p.view).tabItem(p.title).tag(p.id)\n        }\n    }\n}\nview B {\n    PluginView(name: \"pp.Missing\")\n}\n";
+    let p = Program::new(src);
+    assert!(p.errors().is_empty(), "{:?}", p.errors());
+    p.set_system(Rc::new(Panels));
+    let s = surface(p.view("A"));
+    assert!(
+        s.texts().contains(&"the inspector".to_string()),
+        "{:?}",
+        s.texts()
+    );
+    assert!(s.texts().contains(&"Inspector".to_string()), "{:?}", s.texts());
+    let s = surface(p.view("B"));
+    assert!(
+        s.texts().iter().any(|t| t.contains("`pp.Missing`")),
+        "{:?}",
+        s.texts()
+    );
+}
