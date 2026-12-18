@@ -240,6 +240,13 @@ impl Program {
         self.refresh();
     }
 
+    /// The folder of the file (`None`: unknown, like a `.vk` embedded in the executable): the views of
+    /// plugins resolve their relative resources from it (`System::view_in`).
+    pub fn set_source_dir(&self, dir: Option<std::path::PathBuf>) {
+        *self.inner.host.source_dir.borrow_mut() = dir;
+        self.refresh();
+    }
+
     /// Les données de l'hôte, lues par `model` dans le fichier. Les vues affichées sont ré-évaluées.
     pub fn set_model(&self, model: Val) {
         *self.inner.host.model.borrow_mut() = model;
@@ -579,6 +586,16 @@ impl crate::System for PluginsOnly {
     ) -> Option<Result<Element, String>> {
         self.0.view(name, args, children)
     }
+
+    fn view_in(
+        &self,
+        name: &str,
+        args: &[(Option<String>, Val)],
+        children: Vec<Element>,
+        source_dir: Option<&std::path::Path>,
+    ) -> Option<Result<Element, String>> {
+        self.0.view_in(name, args, children, source_dir)
+    }
 }
 
 /// `VkPreview(source: code, view: "Verre", params: { … })` : compile le texte et affiche la vue. Un texte
@@ -589,6 +606,7 @@ impl crate::System for PluginsOnly {
 pub(crate) fn preview(
     shared: &Shared,
     system: Option<Rc<dyn crate::System>>,
+    host_dir: Option<std::path::PathBuf>,
     args: &[(Option<String>, Val)],
     cache: &crate::ast::Cache,
 ) -> Result<Element, String> {
@@ -677,6 +695,12 @@ pub(crate) fn preview(
             if let Some(system) = system {
                 program.set_system(Rc::new(PluginsOnly(system)));
             }
+            // The previewed file's folder, for the views of plugins (else the folder of the file that shows it).
+            let dir = folder
+                .as_ref()
+                .map(|f| std::path::PathBuf::from(&**f))
+                .or_else(|| host_dir.clone());
+            program.set_source_dir(dir);
             let errors = messages(&program.errors());
             *slot = Some(Preview {
                 program,

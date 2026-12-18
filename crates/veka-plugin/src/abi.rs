@@ -11,7 +11,7 @@ use std::ffi::{c_char, c_void};
 /// The major version of the plugin interface: a plugin built for another major is refused.
 pub const VEKA_PLUGIN_ABI_MAJOR: u32 = 1;
 /// The minor version: a plugin built for a minor up to this one is accepted.
-pub const VEKA_PLUGIN_ABI_MINOR: u32 = 2;
+pub const VEKA_PLUGIN_ABI_MINOR: u32 = 3;
 /// The version of the interface, `(major << 16) | minor`: given to `veka_plugin_entry`, and written by
 /// the plugin in [`VekaPlugin::abi`].
 pub const VEKA_PLUGIN_ABI: u32 = (VEKA_PLUGIN_ABI_MAJOR << 16) | VEKA_PLUGIN_ABI_MINOR;
@@ -219,6 +219,17 @@ pub struct VekaPluginApi {
     pub child_call: unsafe extern "C" fn(call: *mut VekaPluginCall, index: usize) -> *mut VekaPluginCall,
     /// The full name of the view of a call (`"dock.Panel"`), like `get_string`; null for a function.
     pub view_name: unsafe extern "C" fn(call: *mut VekaPluginCall, len: *mut usize) -> *const c_char,
+
+    // --- Interface 1.3: nested declarations, and where the view is written --------------------------------
+    // Since 1.3, a call given by `child_call` also has its own children: `child_count` and `child_call` work
+    // on it at every depth (`Scene { Entity { Model { Material } } }`), without building anything. A
+    // `child_count` of 0 there means the child has no block (a leaf).
+    /// The folder of the `.vk` file that wrote the view (also in a call given by `child_call`), like `get_string`, to
+    /// resolve its relative resources; null when unknown (a `.vk` embedded in the executable, a C call).
+    pub source_dir: unsafe extern "C" fn(call: *mut VekaPluginCall, len: *mut usize) -> *const c_char,
+    /// The root of the project (the folder of its `.veka`) of that file, like `source_dir`; null outside a
+    /// project.
+    pub project_dir: unsafe extern "C" fn(call: *mut VekaPluginCall, len: *mut usize) -> *const c_char,
 }
 
 /// What the plugin gives Veka, filled by `veka_plugin_entry`.

@@ -124,6 +124,20 @@ view Bad {
 view Missing {
     hello.Nope()
 }
+view Nested {
+    hello.Outline {
+        hello.Card(title: "Entity") {
+            hello.Card(title: "Model") {
+                hello.Card(title: "Material")
+            }
+            Text("leaf")
+        }
+        hello.Counter(value: 1)
+    }
+}
+view Where {
+    hello.Folder()
+}
 "#;
 
 #[test]
@@ -176,6 +190,28 @@ fn plugin_views() {
             .iter()
             .any(|t| t.contains("le plugin `hello` n'a pas de vue `Nope`")),
         "{missing:?}"
+    );
+
+    // Interface 1.3: the declarations of the block at every depth, with their evaluated arguments, without
+    // building them; `?` for a child that is not a view of a plugin.
+    assert_eq!(
+        surface(&program, "Nested").texts(),
+        [
+            "hello.Card title: Entity",
+            "  hello.Card title: Model",
+            "    hello.Card title: Material",
+            "  ?",
+            "hello.Counter value: 1",
+        ]
+    );
+    // The folder of the `.vk` that wrote the view, and the root of its project.
+    let sources = p.resolve("Sources");
+    assert_eq!(
+        surface(&program, "Where").texts(),
+        [
+            format!("source: {}", sources.display()),
+            format!("project: {}", p.root().display()),
+        ]
     );
 
     // The C example, when CI built it (`examples/plugin-c`).
