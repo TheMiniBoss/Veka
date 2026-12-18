@@ -520,6 +520,8 @@ typedef struct VekaApi {
     void (*set_app_name)(const char *name);
     const char *(*host_menu_bar)(struct VekaHost *host, bool mac);
     int32_t (*host_perform_menu_item)(struct VekaHost *host, uint32_t id);
+    struct VekaElement *(*vibrance)(struct VekaElement *element, enum VekaVibrance vibrance);
+    struct VekaElement *(*ambient_background)(struct VekaElement *element);
 } VekaApi;
 
 /* Whether `api` (a const VekaApi *) has the function `f`: false with an older Veka. */

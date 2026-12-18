@@ -574,6 +574,17 @@ pub enum VekaDynamicTypeSize {
     Accessibility4,
     Accessibility5,
 }
+#[doc = " How much color and life the content shows (Veka Guidelines « Color and life »)."]
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VekaVibrance {
+    #[doc = " Dense tools: no ambient background, softer matter."]
+    Calm,
+    #[doc = " The default: a light ambient background, color for the main action and the selection."]
+    Balanced,
+    #[doc = " Welcome screens, games: a stronger ambient background, controls colored at rest."]
+    Vivid,
+}
 #[doc = " A date and a time of day in local time (no time zone). `month` and `day` start at 1."]
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -3643,4 +3654,8 @@ pub struct VekaApi {
     #[doc = " (« Exit »: the host closes), or -1 on error. A line of a window command (« Minimize ») goes to the"]
     #[doc = " callback of `veka_host_set_window_command_callback`."]
     pub host_perform_menu_item: unsafe extern "C" fn(host: *mut VekaHost, id: u32) -> i32,
+    #[doc = " The vibrance of the content."]
+    pub vibrance: unsafe extern "C" fn(element: *mut VekaElement, vibrance: VekaVibrance) -> *mut VekaElement,
+    #[doc = " A slow, soft background of the app's spectrum behind the content (nothing when calm)."]
+    pub ambient_background: unsafe extern "C" fn(element: *mut VekaElement) -> *mut VekaElement,
 }

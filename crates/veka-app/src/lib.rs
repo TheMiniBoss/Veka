@@ -89,6 +89,7 @@ pub struct App {
     backdrop_quality: BackdropQuality,
     control_style: veka_ui::ControlStyle,
     control_tuning: veka_ui::ControlTuning,
+    vibrance: veka_ui::Vibrance,
 }
 
 /// Re-evaluates the `.vk` views from any thread: background work (network, computation) changed what
@@ -135,6 +136,7 @@ impl Default for App {
             backdrop_quality: BackdropQuality::High,
             control_style: veka_ui::ControlStyle::AbstractWaves,
             control_tuning: veka_ui::ControlTuning::default(),
+            vibrance: veka_ui::Vibrance::Balanced,
         }
     }
 }
@@ -545,6 +547,14 @@ impl App {
         self
     }
 
+    /// How much color and life every window shows (Veka Guidelines « Color and life »):
+    /// [`Vibrance::Balanced`](veka_ui::Vibrance::Balanced) by default, with a soft ambient background
+    /// behind the content of each window; `Calm` for dense tools, `Vivid` for welcome screens or games.
+    pub fn vibrance(mut self, vibrance: veka_ui::Vibrance) -> Self {
+        self.vibrance = vibrance;
+        self
+    }
+
     /// Ouvre les fenêtres avec la plateforme de l'OS et tourne jusqu'à la fermeture de la dernière.
     pub fn run(self) -> Result<(), AppError> {
         #[cfg(any(windows, target_os = "macos"))]
@@ -575,6 +585,7 @@ impl App {
             backdrop_quality: self.backdrop_quality,
             control_style: self.control_style,
             control_tuning: self.control_tuning,
+            vibrance: self.vibrance,
             programs: self.programs,
             launch_files: self.launch_files,
             refresher: self.refresher,
@@ -818,6 +829,7 @@ struct Host {
     backdrop_quality: BackdropQuality,
     control_style: veka_ui::ControlStyle,
     control_tuning: veka_ui::ControlTuning,
+    vibrance: veka_ui::Vibrance,
     programs: Vec<Program>,
     launch_files: veka_system::LaunchFiles,
     refresher: Refresher,
@@ -928,6 +940,13 @@ impl Host {
         group: Option<String>,
     ) -> Result<WindowId, AppError> {
         let transparent = desc.is_transparent();
+        // A window of the app (not a floating panel, not see-through, without a system material) gets
+        // the ambient background of its vibrance behind its content.
+        let root = if desc.owner.is_none() && !transparent && desc.backdrop == SystemBackdrop::None {
+            root.ambient_background()
+        } else {
+            root
+        };
         let click_through = desc.chrome.is_transparent();
         let id = ctx.create_window(desc).map_err(AppError::Platform)?;
         let window = ctx.window(id);
@@ -947,6 +966,9 @@ impl Host {
         surface.set_backdrop_quality(self.backdrop_quality);
         surface.set_control_style(self.control_style);
         surface.set_control_tuning(self.control_tuning.clone());
+        let mut env = surface.environment().clone();
+        env.vibrance = self.vibrance;
+        surface.set_environment(env);
         let (width, height) = window.pixel_size();
         let frame = FrameInfo {
             width,
