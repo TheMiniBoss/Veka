@@ -652,6 +652,12 @@ pub fn install_open_url() {
     veka_ui::set_open_url(Some(Rc::new(veka_platform_macos::open_url)));
 }
 
+/// Seconds since the first frame drawn: the clock of the GPU views.
+fn gpu_clock() -> f64 {
+    static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+    START.get_or_init(std::time::Instant::now).elapsed().as_secs_f64()
+}
+
 /// The host app's functions, then the file functions.
 struct HostThenFiles {
     host: Option<Rc<dyn veka_lang::System>>,
@@ -1285,6 +1291,8 @@ impl Host {
                     if let Ok(mut w) = self.refresher.waker.lock() {
                         *w = Some(waker.clone());
                     }
+                    // A GPU view asks for a frame from another thread.
+                    veka_render_wgpu::gpu_views::set_waker(waker.clone());
                     // A request made before the windows were open.
                     if self.refresher.requested.load(Ordering::Acquire) {
                         waker();
@@ -1312,8 +1320,9 @@ impl Host {
                         p.set_model(p.model());
                     }
                 }
+                let gpu = veka_render_wgpu::gpu_views::wants_frame();
                 for (&id, w) in self.windows.iter() {
-                    if w.surface.needs_frame() {
+                    if gpu || w.surface.needs_frame() {
                         ctx.window(id).request_redraw();
                     }
                 }
@@ -1352,6 +1361,7 @@ impl Host {
                     ctx.window(window).set_hit_area(Some(&list.painted_bounds(16)));
                 }
                 let t1 = std::time::Instant::now();
+                w.renderer.set_time(gpu_clock());
                 let result = w.renderer.render(list);
                 if let Some(stats) = &mut w.stats {
                     stats.add(window, (t1 - t0).as_secs_f64(), t1.elapsed().as_secs_f64());
@@ -1380,7 +1390,7 @@ impl Host {
                         ctx.exit();
                     }
                 }
-                if w.surface.needs_frame() {
+                if w.surface.needs_frame() || veka_render_wgpu::gpu_views::wants_frame() {
                     ctx.window(window).request_redraw();
                 }
                 self.sync_floating(ctx, window);

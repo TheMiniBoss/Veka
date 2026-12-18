@@ -65,6 +65,8 @@ fn compile(
 ) -> (Rc<Shared>, Vec<Diagnostic>, Vec<String>) {
     let (mut module, mut errors) = parse(source);
     crate::imports::resolve_aliases(&mut module);
+    // The items of the file itself (the imported ones are added after, already resolved).
+    let own = module.items.len();
     let mut imported = Vec::new();
     let mut done: Vec<(String, Option<String>)> = Vec::new();
     let mut todo: Vec<(String, Option<String>, crate::Span)> = module
@@ -98,6 +100,16 @@ fn compile(
                         .map(|i| (crate::imports::nested_path(&path, &i.path), i.alias.clone(), at)),
                 );
                 crate::imports::resolve_aliases(&mut m);
+                // Its own `use`, with its own names.
+                let n = m.items.len();
+                errors.extend(
+                    crate::uses::resolve(&mut m, n, schema)
+                        .into_iter()
+                        .map(|d| Diagnostic {
+                            message: format!("{path} : {}", d.message),
+                            ..d
+                        }),
+                );
                 if let Some(a) = &alias {
                     crate::imports::prefix(&mut m, a);
                 }
@@ -110,7 +122,7 @@ fn compile(
                         Item::Theme(t) => module.themes().any(|x| x.name == t.name),
                         Item::Window(w) => module.window(&w.name).is_some(),
                         Item::Class(c) => module.class(&c.name).is_some(),
-                        Item::Import(_) => true,
+                        Item::Import(_) | Item::Use(_) => true,
                     };
                     if !clash {
                         module.items.push(item);
@@ -120,6 +132,9 @@ fn compile(
             Err(e) => errors.push(Diagnostic::error(at, format!("`import \"{path}\"` : {e}"))),
         }
     }
+    // `use lyoka`: the short names of the file's own items, now that every name of the file is known (a
+    // view of the file or of an import wins).
+    errors.extend(crate::uses::resolve(&mut module, own, schema));
     // Le contenu de chaque `window` devient une vue cachée, évaluée comme les autres.
     let bodies: Vec<Item> = module
         .windows()

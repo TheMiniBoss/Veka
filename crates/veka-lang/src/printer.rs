@@ -48,6 +48,9 @@ pub fn print(module: &Module) -> String {
                 }
                 p.out.push('\n');
             }
+            Item::Use(u) => {
+                let _ = writeln!(p.out, "use {}", u.prefix);
+            }
         }
     }
     p.out

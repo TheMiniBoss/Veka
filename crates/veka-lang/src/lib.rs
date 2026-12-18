@@ -30,6 +30,7 @@ mod parser;
 mod printer;
 mod program;
 mod typecheck;
+mod uses;
 mod value;
 
 pub use ast::Span;
@@ -50,6 +51,29 @@ pub fn add_plugin_prefix(prefix: &str) {
     if let Ok(mut p) = PLUGIN_PREFIXES.write() {
         p.insert(prefix.to_string());
     }
+}
+
+/// The names of the views of each plugin prefix (`lyoka` → `Scene`, `Camera`…), for `use lyoka`.
+static PLUGIN_VIEWS: std::sync::RwLock<
+    std::collections::BTreeMap<String, std::collections::BTreeSet<String>>,
+> = std::sync::RwLock::new(std::collections::BTreeMap::new());
+
+/// Gives the views of the plugin `prefix` (from `views` of its manifest, or those it registered): a file
+/// with `use prefix` can then write `Scene(…)` for `prefix.Scene(…)`. Also adds the prefix.
+pub fn add_plugin_views<S: AsRef<str>>(prefix: &str, views: impl IntoIterator<Item = S>) {
+    add_plugin_prefix(prefix);
+    if let Ok(mut p) = PLUGIN_VIEWS.write() {
+        p.entry(prefix.to_string())
+            .or_default()
+            .extend(views.into_iter().map(|v| v.as_ref().to_string()));
+    }
+}
+
+/// Whether the plugin `prefix` has the view `name` ([`add_plugin_views`]).
+pub fn is_plugin_view(prefix: &str, name: &str) -> bool {
+    PLUGIN_VIEWS
+        .read()
+        .is_ok_and(|p| p.get(prefix).is_some_and(|v| v.contains(name)))
 }
 
 /// Whether `name` is the prefix of a plugin ([`add_plugin_prefix`]).

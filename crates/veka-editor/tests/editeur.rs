@@ -83,79 +83,73 @@ fn the_update_banner_shows_without_errors() {
     assert!(downloading > none && error > none, "{texts_per_state:?}");
 }
 
-/// At the smallest window, nothing is cut: the top bar folds what does not fit into its « … » menu,
-/// and the three panes keep their tabs and titles on screen, each text on one line.
+/// Exercise both the welcome screen and an open workspace at the supported widths.
 #[test]
 fn the_smallest_window_cuts_nothing() {
-    use std::rc::Rc;
-    use veka::lang::{System, Val};
+    use std::{cell::RefCell, rc::Rc};
     use veka::ui::prelude::*;
     use veka_editor::MIN_SIZE;
+    use veka_project::{Layout, Project};
 
-    struct Host;
-    impl System for Host {
-        fn call(&self, name: &str, _args: &[Val]) -> Option<Result<Val, String>> {
-            match name {
-                "launchFiles" => Some(Ok(Val::from(Vec::<Val>::new()))),
-                "appVersion" => Some(Ok(Val::from("0.33.0 (261211.1)"))),
-                "updateStatus" => Some(Ok(Val::record([("state", Val::from("upToDate"))]))),
-                _ => None,
-            }
-        }
-    }
-
+    let name = format!("Layout{}", std::process::id());
+    let project = Project::create(&std::env::temp_dir(), &name, Layout::Folder).unwrap();
+    let files = Rc::new(RefCell::new(Vec::new()));
     let p = Program::new(EDITOR_VK);
-    p.set_system(Rc::new(Host));
+    p.set_system(Rc::new(
+        veka_system::FsSystem::new().with_launch_files(files.clone()),
+    ));
     let mut s = Surface::new(p.view(EDITOR_VIEW));
-    for width in [SIZE.0, 1000.0, MIN_SIZE.0] {
-        s.resize(Size::new(width, MIN_SIZE.1), 1.0);
-        s.frame();
-        s.frame();
-        assert_eq!(Program::take_runtime_error(), None);
-        let texts = s.texts();
-        let rects = s.rects_of("Text");
-        assert_eq!(texts.len(), rects.len());
-        // The texts shown at the top: the top bar, then the pane titles and the tabs. Folded items and
-        // closed sheets are drawn out of the window (above or left of it): a text cut on the left is
-        // missing from this list.
-        let top: Vec<_> = texts
-            .iter()
-            .zip(&rects)
-            .filter(|(t, r)| !t.is_empty() && r.x() >= 0.0 && r.y() >= 0.0 && r.y() < 100.0)
-            .collect();
-        for t in [
-            "Veka", "Save", "SOURCES", "No file", "Preview", "Project", "Library", "…",
-        ] {
-            // The « … » menu only shows when something is folded.
-            if t == "…" && width != MIN_SIZE.0 {
-                continue;
-            }
-            assert!(
-                top.iter().any(|(x, _)| x.as_str() == t),
-                "{t} at {width}: {top:?}"
-            );
+    for open in [false, true] {
+        if open {
+            files
+                .borrow_mut()
+                .push(project.manifest_path().to_string_lossy().into_owned());
+            p.set_model(p.model());
         }
-        // Each of those, and the top bar items still in the row, whole and on one line.
-        let watched = [
-            "Veka",
-            "New Project…",
-            "Open…",
-            "Save",
-            "Dark Preview",
-            "0.33.0 (261211.1) · up to date",
-            "Check for Updates",
-            "SOURCES",
-            "No file",
-            "Preview",
-            "Project",
-            "Library",
-            "…",
-        ];
-        for (t, r) in top.iter().filter(|(t, _)| watched.contains(&t.as_str())) {
-            assert!(
-                r.max_x() <= width && r.height() < 24.0,
-                "{t} cut or wrapped at {width}: {r:?}"
+        for width in [SIZE.0, 1000.0, MIN_SIZE.0] {
+            let compact = width == MIN_SIZE.0;
+            s.set_system_appearance(
+                if compact {
+                    ColorScheme::Dark
+                } else {
+                    ColorScheme::Light
+                },
+                None,
             );
+            s.set_reduce_motion(compact);
+            s.set_reduce_transparency(compact);
+            s.resize(Size::new(width, MIN_SIZE.1), 1.0);
+            s.frame();
+            s.frame();
+            assert_eq!(Program::take_runtime_error(), None);
+            let texts = s.texts();
+            let rects = s.rects_of("Text");
+            let mut required = vec!["New project…", "Open…"];
+            if open {
+                required.extend([
+                    "Save", "Sources", "App.vk", "Preview", "Project", "Library", "Add file", "Folder",
+                ]);
+            } else {
+                required.push("Veka Editor");
+                assert!(s.rects_of("TextEditorFrame").is_empty());
+            }
+            for label in required {
+                let visible = texts.iter().zip(&rects).any(|(t, r)| {
+                    t == label
+                        && r.x() >= 0.
+                        && r.max_x() <= width
+                        && r.y() >= 0.
+                        && r.max_y() <= MIN_SIZE.1
+                        && r.height() > 0.
+                        && (label == "Veka Editor" || r.height() < 24.)
+                });
+                assert!(
+                    visible,
+                    "{label} at {width}: {:?}",
+                    texts.iter().zip(&rects).collect::<Vec<_>>()
+                );
+            }
         }
     }
+    std::fs::remove_dir_all(project.root()).unwrap();
 }

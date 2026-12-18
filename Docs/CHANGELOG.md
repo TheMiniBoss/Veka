@@ -2,6 +2,75 @@
 
 Le plus récent en premier.
 
+## 0.52.0: Short names for the views of plugins (`use lyoka`)
+- `use lyoka` at the top of a `.vk` file lets it write the views of that plugin without their prefix:
+  `Scene { Camera(fov: 60) }` for `lyoka.Scene { lyoka.Camera(fov: 60) }`. Files without `use` are unchanged.
+- The short names are rewritten into the full ones when the file is read: the editor, `veka check` and the app
+  resolve them the same way, and the plugin receives the full name and its arguments.
+- A view of the file wins; a name of two used plugins, or of a used plugin and Veka, is an error that asks for
+  the full name; `use` of a prefix no activated plugin has is an error.
+- `views: ["Scene", …]` in `plugin.vk` lists a plugin's views, so `veka check` and the editor know them
+  without loading the library; the views a loaded plugin registers count too.
+
+## 0.51.0: GPU views for plugins (plugin interface 1.4)
+- `gpu_view(call, key, desc)`: a view of a plugin shows what the plugin draws with the GPU, composed by
+  Veka without copy or CPU wait. The plugin gets the window's own device, queue and texture (D3D12 on
+  Windows, Metal on macOS), records its work and submits it on that queue before returning; Veka's
+  composition, submitted after on the same queue, samples the same texture.
+- Veka owns two textures per drawing (BGRA 8 bits, sRGB-encoded, premultiplied alpha, physical pixels),
+  alternates them, gives a new pair on resize or scale change, and releases the drawing once the GPU is
+  done when the view goes away. D3D12 textures have `ALLOW_SIMULTANEOUS_ACCESS`.
+- `VEKA_GPU_AGAIN` animates without re-evaluating the views; `gpu_redraw(view)` asks for a frame from any
+  thread. A plugin with `"gpu-views"` in `provides` makes Windows windows use D3D12 when the system has it.
+- Rust SDK: `ViewCall::gpu_view` and `veka_plugin::gpu`; core: `veka_render_wgpu::gpu_views`. Not yet in host
+  mode. Not tried on a real GPU yet (Windows and macOS were unavailable): only built for both systems.
+
+## 0.50.1: Pointer moves no longer rebuild the interface in each event
+- A pointer move hit-tests the interface of the last frame (what the user sees) instead of rebuilding the
+  tree first when a state changed: during a drag that writes a state on each move (the bar of a `veka/dock`
+  panel), the tree was rebuilt and laid out once per event, so a few hundred moves in a frame took half a
+  second. The frame now rebuilds once what the moves changed. A press, a release, a key or a scroll still
+  sees the tree as the last events left it.
+- Host mode: `Surface::pointer_taken_shown(p)` answers against the last frame; `veka_app::Host` uses it for
+  pointer moves (`pointer_taken` still rebuilds first, for presses).
+- Hit testing walks the tree without allocating (children from the top one down, a list only when a child
+  has a `.z_index`), and the open menus are found without listing every node.
+- A benchmark of a large view (a dock with a table, a chart and a floating panel):
+  `cargo run --release -p veka-ffi --example event_bench`. Median per frame, events of the frame, before →
+  after: hover with 4 moves 0.31 → 0.13 ms, drag with 16 moves 27.85 → 0.06 ms, drag with 256 moves
+  512.94 → 0.80 ms. The frame itself stays at about 1.6 ms (the dock space is rebuilt once per frame).
+
+## 0.50.0: Custom symbols drawn at several weights, and the SF Symbols template
+- A layer of a custom symbol can be drawn at other weights than regular: `path.ultralight "…"`,
+  `path.black "…"` (and `thin`, `light`, `medium`, `semibold`, `bold`, `heavy`) next to its `path` in a
+  `.vkglyph` file. The symbol is then drawn between its drawings at any weight from 1 to 1000 (the
+  lightest or heaviest drawing outside them), instead of growing by its outline. A drawing without the
+  same points in the same order as `path` is refused with its line.
+- `import_svg` (and Import SVG… in Veka Symbols) reads the custom symbol template of SF Symbols: the
+  Small-scale drawings (`Ultralight-S`, `Regular-S`, `Black-S`, and any other weight drawn) become the
+  drawings of each layer; the paths with the same layer in their classes make a layer, with its role
+  (`hierarchical-0:secondary`) and color (`multicolor-0:systemRedColor`). The cap line is 15 units tall on
+  the grid of 24, each drawing centered between its margins. Refused with a clear message: a template
+  without Regular-S, or whose drawings do not have the same paths and points.
+- `to_template(symbol)` and Export Template… in the symbol editor of Veka Symbols write any symbol, built-in
+  or custom, as a template (Ultralight, Regular and Black): strokes become their outline at each weight,
+  to redraw in a drawing app and import again. The editor shows the weights each layer is drawn at; Split
+  and Merge keep the drawings at other weights.
+- `veka_symbols`: `Layer::masters`, `Layer::path_at`, `Glyph::at_weight`, `Glyph::has_masters`,
+  `compatible`, `lerp_path`, `outline_stroke`, `WEIGHTS`, `weight_named`, `weight_name`, `is_template`,
+  `import_template`, `to_template`.
+## 0.49.0: Veka Editor redesign, splash and Veka Setup for Windows
+- The editor and Windows setup share one Veka splash. It grows to the destination window and fades over its content. Windows setup can appear even if the splash stops receiving frames.
+- Windows now prepares the editor and interactive installer behind a fresh splash on each launch. The fade waits for the destination window to render. Aligned the glass logo with its orbits, matched the panel corners and separated the installer drag areas from the controls.
+- The editor now opens a separate centered, transparent, always-on-top splash with continuous motion. Click or press Escape to skip it, including when opening a project.
+- Added a frameless bilingual Windows setup with animated transitions, a draggable logo area, per-user and machine-wide options and a `--preview` simulation. The final screen offers to open the editor only after Finish. Existing unattended installer arguments still go to Inno Setup.
+- Added a fixed line-number gutter, highlighted the current line and kept both scrollbars at the edges of the code pane. Tab accepts the first active suggestion and otherwise indents as usual.
+- Moved project commands, preview controls, Symbols and updates into application menus. Preview follows the system or explicitly uses light or dark mode. Turn off Live preview to stop rendering while editing.
+- Added contextual .vk completions with documentation and a keyboard shortcut to accept the first result. Long source lines scroll horizontally by default. View > Wrap lines restores wrapping. The status bar shows the line and column.
+- Added a welcome screen, source search, a collapsible Design Check panel and a persistent save indicator.
+- Updated the project, preview and library panels to use Veka Guidelines. Export errors keep the current options available for retry.
+- Save pending edits before switching projects or creating a file. Confirm package removal and require deliberate file deletion.
+
 ## 0.48.0: Design tokens, Veka Guidelines and Veka Design Check
 - Colora themes now supply spacing, radii, material opacity and animation durations. Stacks and grids default to `spacing.small`. Explicit numeric values stay fixed.
 - Added Success, Warning and Danger colors, numeric text, capsule and concentric corners, and named tokens for Rust, .vk, C and plugins through the existing schema.

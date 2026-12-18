@@ -180,7 +180,20 @@ pub fn load_plugins(plugins: &[InstalledPlugin], report: &mut Report) {
         }
         match load_one(p, marker.as_deref()) {
             Ok(l) => {
-                veka_lang::add_plugin_prefix(&l.prefix);
+                // `use prefix`: the views of its manifest, and those it registered.
+                let dot = format!("{}.", l.prefix);
+                let registered: Vec<String> = STATE.with(|s| {
+                    s.borrow()
+                        .views
+                        .keys()
+                        .filter_map(|k| k.strip_prefix(&dot).map(str::to_string))
+                        .collect()
+                });
+                veka_lang::add_plugin_views(&l.prefix, p.manifest.views.iter().chain(&registered));
+                // GPU views get native D3D12 objects on Windows when the windows use D3D12.
+                if p.manifest.provides.iter().any(|x| x == "gpu-views") {
+                    veka_render_wgpu::gpu_views::prefer_native_backend();
+                }
                 STATE.with(|s| s.borrow_mut().loaded.push(l.clone()));
                 report.loaded.push(l);
             }
@@ -411,6 +424,7 @@ impl Call {
             child_calls: Vec::new(),
             source_dir: None,
             dirs: RefCell::new([None, None]),
+            gpu: None,
         }
     }
 
@@ -448,6 +462,11 @@ fn build_view(
 ) -> Result<Element, String> {
     let mut call = Call::with_args(args.iter().cloned());
     call.source_dir = source_dir.map(Into::into);
+    // The GPU views of this view (interface 1.4), kept by its component from one evaluation to the next.
+    // Always the first state of the component, before the plugin makes its own.
+    let gpu = veka_ui::State::new_with(|| Rc::new(GpuViews::default())).with(Rc::clone);
+    gpu.seen.borrow_mut().clear();
+    call.gpu = Some(gpu.clone());
     call.children = RefCell::new(children.iter().cloned().map(Some).collect());
     call.bridge = Some(bridge);
     call.name = CString::new(name).ok();
@@ -457,6 +476,14 @@ fn build_view(
         .collect();
     // SAFETY: a view the plugin registered, with its own pointer.
     unsafe { (f.call)(f.user, std::ptr::from_ref(&call).cast_mut().cast()) };
+    // A drawing the plugin no longer gives goes (after the GPU is done with it).
+    let gone: Vec<veka_render_wgpu::gpu_views::GpuView> = {
+        let seen = gpu.seen.borrow();
+        let mut views = gpu.views.borrow_mut();
+        let keys: Vec<String> = views.keys().filter(|k| !seen.contains(*k)).cloned().collect();
+        keys.iter().filter_map(|k| views.remove(k)).collect()
+    };
+    drop(gone);
     if let Some(Err(m)) = call.result.into_inner() {
         return Err(m);
     }
@@ -523,6 +550,61 @@ struct Call {
     source_dir: Option<Rc<std::path::Path>>,
     /// `source_dir` and `project_dir` as C texts, made when first asked.
     dirs: RefCell<[Option<CString>; 2]>,
+    /// The GPU views of the view being built (interface 1.4).
+    gpu: Option<Rc<GpuViews>>,
+}
+
+/// The GPU views of a view of a plugin, by key.
+#[derive(Default)]
+struct GpuViews {
+    views: RefCell<HashMap<String, veka_render_wgpu::gpu_views::GpuView>>,
+    /// The keys given during the current evaluation.
+    seen: RefCell<std::collections::HashSet<String>>,
+}
+
+/// A drawing of a plugin (`VekaGpuViewDesc`).
+struct PluginDrawing {
+    desc: abi::VekaGpuViewDesc,
+    view: u64,
+}
+
+impl veka_render_wgpu::gpu_views::GpuDrawing for PluginDrawing {
+    fn render(&mut self, f: &veka_render_wgpu::gpu_views::GpuFrame) -> u32 {
+        let Some(render) = self.desc.render else {
+            return 0;
+        };
+        let frame = abi::VekaGpuFrame {
+            size: size_of::<abi::VekaGpuFrame>() as u32,
+            backend: f.native.backend as u32,
+            device: f.native.device,
+            queue: f.native.queue,
+            texture: f.native_texture,
+            format: abi::VEKA_GPU_BGRA8_UNORM,
+            width: f.width,
+            height: f.height,
+            scale: f.scale,
+            frame: f.frame,
+            time: f.time,
+            view: self.view,
+            adapter_id: f.native.adapter_id,
+        };
+        // SAFETY: the plugin's function, with its own pointer, per veka_plugin.h.
+        unsafe { render(self.desc.user, &frame) }
+    }
+
+    fn release(&mut self) {
+        if let Some(release) = self.desc.release.take() {
+            // SAFETY: once, per veka_plugin.h.
+            unsafe { release(self.desc.user) };
+        }
+    }
+}
+
+impl Drop for PluginDrawing {
+    fn drop(&mut self) {
+        // Never registered (or replaced without release): the plugin still frees its `user`.
+        veka_render_wgpu::gpu_views::GpuDrawing::release(self);
+    }
 }
 
 /// What a view of a plugin keeps on its element, for the view that contains it (`child_call`).
@@ -631,6 +713,8 @@ static API: VekaPluginApi = VekaPluginApi {
     view_name: api_view_name,
     source_dir: api_source_dir,
     project_dir: api_project_dir,
+    gpu_view: api_gpu_view,
+    gpu_redraw: api_gpu_redraw,
 };
 
 /// # Safety
@@ -1061,6 +1145,69 @@ unsafe extern "C" fn api_source_dir(call: *mut VekaPluginCall, len: *mut usize) 
 unsafe extern "C" fn api_project_dir(call: *mut VekaPluginCall, len: *mut usize) -> *const c_char {
     // SAFETY: per veka_plugin.h.
     unsafe { call_dir(call, 1, len) }
+}
+
+unsafe extern "C" fn api_gpu_view(
+    call: *mut VekaPluginCall,
+    key: *const c_char,
+    desc: *const abi::VekaGpuViewDesc,
+) -> *mut c_void {
+    // SAFETY: per veka_plugin.h: `desc` is null or valid for the call.
+    let Some(desc) = (unsafe { desc.as_ref() }).copied() else {
+        return std::ptr::null_mut();
+    };
+    // From here, `desc.user` is released whatever happens (by `PluginDrawing`'s drop if not kept).
+    let mut drawing = PluginDrawing { desc, view: 0 };
+    if (desc.size as usize) < size_of::<abi::VekaGpuViewDesc>() {
+        return std::ptr::null_mut();
+    }
+    // SAFETY: per veka_plugin.h.
+    let (Some(c), Some(key)) = (unsafe { call_ref(call) }, unsafe { text(key) }) else {
+        return std::ptr::null_mut();
+    };
+    let (Some(gpu), Some(bridge)) = (c.gpu.as_ref(), c.bridge) else {
+        return std::ptr::null_mut();
+    };
+    gpu.seen.borrow_mut().insert(key.clone());
+    let view = {
+        let mut views = gpu.views.borrow_mut();
+        match views.get(&key) {
+            // Kept: this `desc` is released at once (`drawing` drops at the end).
+            Some(v) => v.clone(),
+            None => {
+                use veka_render_wgpu::gpu_views::GpuView;
+                // Its id is known once registered: registered empty, then given the plugin's drawing,
+                // which now owns `desc.user` (the local one no longer releases it).
+                let v = GpuView::new(Box::new(NoDrawing));
+                let kept = PluginDrawing {
+                    desc,
+                    view: v.redraw_handle().id(),
+                };
+                drawing.desc.release = None;
+                v.replace(Box::new(kept));
+                views.insert(key, v.clone());
+                v
+            }
+        }
+    };
+    let element = veka_ui::views::Image(view.image()).resizable().frame_flex(
+        veka_ui::Flex::new().max(f32::INFINITY),
+        veka_ui::Flex::new().max(f32::INFINITY),
+    );
+    (bridge.to_c)(element)
+}
+
+/// The drawing of a GPU view before the plugin's is given.
+struct NoDrawing;
+
+impl veka_render_wgpu::gpu_views::GpuDrawing for NoDrawing {
+    fn render(&mut self, _: &veka_render_wgpu::gpu_views::GpuFrame) -> u32 {
+        0
+    }
+}
+
+unsafe extern "C" fn api_gpu_redraw(view: u64) {
+    veka_render_wgpu::gpu_views::GpuRedraw::from_id(view).request();
 }
 
 unsafe extern "C" fn api_set_view(call: *mut VekaPluginCall, element: *mut c_void) {

@@ -266,3 +266,95 @@ fn plugin_functions() {
         s.texts()
     );
 }
+
+/// `use prefix`: the views of a plugin written without their prefix give the same calls as the full names;
+/// a view of the file wins; a name of two used plugins, or of a used plugin and Veka, is an error; a file
+/// without `use` is unchanged.
+#[test]
+fn plugin_short_names() {
+    use std::cell::RefCell;
+    use std::rc::Rc;
+    struct Views(RefCell<Vec<String>>);
+    impl veka_lang::System for Views {
+        fn call(&self, _: &str, _: &[veka_lang::Val]) -> Option<Result<veka_lang::Val, String>> {
+            None
+        }
+        fn view(
+            &self,
+            name: &str,
+            args: &[(Option<String>, veka_lang::Val)],
+            children: Vec<veka_ui::Element>,
+        ) -> Option<Result<veka_ui::Element, String>> {
+            let args: Vec<String> = args
+                .iter()
+                .map(|(l, v)| format!("{}: {v}", l.as_deref().unwrap_or("_")))
+                .collect();
+            let line = format!("{name}({})", args.join(", "));
+            self.0.borrow_mut().push(line.clone());
+            let mut items = vec![veka_ui::views::Text(line)];
+            items.extend(children);
+            Some(Ok(veka_ui::views::stack(veka_ui::Axis::Vertical, None, items)))
+        }
+    }
+    veka_lang::add_plugin_views("shorta", ["Scene", "Entity", "Divider", "Both", "Local"]);
+    veka_lang::add_plugin_views("shortb", ["Both"]);
+    let shown = |src: &str| {
+        let p = Program::new(src);
+        assert!(p.errors().is_empty(), "{:?}", p.errors());
+        let views = Rc::new(Views(RefCell::new(Vec::new())));
+        p.set_system(views.clone());
+        let texts = surface(p.view("A")).texts();
+        let calls = views.0.borrow().clone();
+        (texts, calls)
+    };
+    let short = shown(
+        "use shorta\nview A {\n    Scene(name: \"s\") {\n        ForEach([1, 2]) { i in\n            Entity(id: i)\n        }\n        Local()\n    }\n}\nview Local {\n    Text(\"mine\")\n}\n",
+    );
+    let full = shown(
+        "view A {\n    shorta.Scene(name: \"s\") {\n        ForEach([1, 2]) { i in\n            shorta.Entity(id: i)\n        }\n        Local()\n    }\n}\nview Local {\n    Text(\"mine\")\n}\n",
+    );
+    assert_eq!(short, full);
+    assert_eq!(
+        short.0,
+        [
+            "shorta.Scene(name: s)",
+            "shorta.Entity(id: 1)",
+            "shorta.Entity(id: 2)",
+            "mine"
+        ]
+    );
+
+    let errors = |src: &str| messages(&Program::new(src));
+    let both = errors("use shorta\nuse shortb\nview A {\n    Both()\n}\n");
+    assert!(
+        both.iter()
+            .any(|m| m.contains("`Both` est une vue de plusieurs plugins (`shorta.Both`, `shortb.Both`)")),
+        "{both:?}"
+    );
+    // The full name settles it.
+    assert!(errors("use shorta\nuse shortb\nview A {\n    shortb.Both()\n}\n").is_empty());
+    let veka = errors("use shorta\nview A {\n    Divider()\n}\n");
+    assert!(
+        veka.iter()
+            .any(|m| m.contains("`Divider` est une vue de Veka et de `shorta`")),
+        "{veka:?}"
+    );
+    let unknown = errors("use nope\nview A {\n    Text(\"x\")\n}\n");
+    assert!(
+        unknown
+            .iter()
+            .any(|m| m.contains("`use nope` : aucun plugin activé")),
+        "{unknown:?}"
+    );
+    // Without `use`: a short name is still unknown, and `Divider` is Veka's.
+    assert!(!errors("view A {\n    Scene()\n}\n").is_empty());
+    assert!(errors("view A {\n    Divider()\n}\n").is_empty());
+    // `use` is printed back.
+    let (m, e) = veka_lang::parse("use shorta\nview A {\n    Scene()\n}\n");
+    assert!(e.is_empty(), "{e:?}");
+    assert!(
+        veka_lang::print(&m).starts_with("use shorta\n"),
+        "{}",
+        veka_lang::print(&m)
+    );
+}

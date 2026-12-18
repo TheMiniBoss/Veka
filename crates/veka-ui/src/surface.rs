@@ -132,6 +132,9 @@ pub struct Surface {
     scale: f32,
     list: DrawList,
     needs_layout: bool,
+    /// True once a layout has given every node its rectangle: pointer moves can then hit-test the
+    /// geometry of the last frame instead of rebuilding the tree in the event.
+    laid_out: bool,
     /// The fonts of the app this surface's text system has taken.
     fonts_applied: crate::fonts::Applied,
     needs_paint: bool,
@@ -218,6 +221,7 @@ impl Surface {
             scale: 1.0,
             list: DrawList::new(),
             needs_layout: true,
+            laid_out: false,
             fonts_applied: (0, 0),
             needs_paint: true,
             hovered: None,
@@ -542,6 +546,7 @@ impl Surface {
             // Une `LazyVStack` a pu mesurer des lignes nouvelles : un tour de plus.
             self.needs_layout = std::mem::take(&mut self.tree.relayout);
             self.needs_paint = true;
+            self.laid_out = true;
             self.revalidate_pointer();
             self.update_regions();
             self.update_preferred_scheme();
@@ -654,6 +659,16 @@ impl Surface {
         if self.needs_layout || state::has_dirty(self.id) {
             self.frame();
         }
+        self.pointer_taken_shown(p)
+    }
+
+    /// Like [`pointer_taken`](Self::pointer_taken), against the interface of the last frame (what the
+    /// user sees): the tree is not rebuilt when a state changed since. For pointer moves, which come
+    /// many times per frame; a press or a release should use `pointer_taken`.
+    pub fn pointer_taken_shown(&mut self, p: Point) -> bool {
+        if !self.laid_out {
+            self.frame();
+        }
         #[derive(PartialEq)]
         enum Hit {
             Taken,
@@ -669,7 +684,7 @@ impl Surface {
                 return Hit::Taken;
             }
             if node.prim.hit_children() {
-                for c in tree.live_children_z(id).into_iter().rev() {
+                for c in tree.live_children_top_first(id) {
                     match walk(tree, c, p) {
                         Hit::None => {}
                         other => return other,
@@ -744,7 +759,7 @@ impl Surface {
             return None;
         }
         if node.prim.hit_children() {
-            for c in self.tree.live_children_z(id).into_iter().rev() {
+            for c in self.tree.live_children_top_first(id) {
                 if let Some(cursor) = self.cursor_below(c, p) {
                     return Some(cursor);
                 }
@@ -856,8 +871,12 @@ impl Surface {
     }
 
     fn handle_event(&mut self, event: InputEvent) -> bool {
-        if self.needs_layout || state::has_dirty(self.id) {
-            // Le hit-test doit voir l'interface telle qu'elle est affichée.
+        // A pointer move (many per frame during a drag) hit-tests the geometry of the last frame, what
+        // the user sees: rebuilding the tree in each move made a drag cost one rebuild per event. The
+        // frame rebuilds once what the moves changed. A press, a release or a key sees the tree as the
+        // last events left it.
+        let stale_ok = self.laid_out && matches!(event, InputEvent::PointerMoved { .. });
+        if !stale_ok && (self.needs_layout || state::has_dirty(self.id)) {
             self.frame();
         }
         // A view disabled while it had the focus loses it.
@@ -1199,7 +1218,7 @@ impl Surface {
             if !node.rect.contains(p) {
                 return None;
             }
-            for c in tree.live_children_z(id).into_iter().rev() {
+            for c in tree.live_children_top_first(id) {
                 if let Some(h) = walk(tree, c, p) {
                     return Some(h);
                 }
@@ -1220,7 +1239,7 @@ impl Surface {
                 return Some(id);
             }
             if node.prim.hit_children() {
-                for c in tree.live_children_z(id).into_iter().rev() {
+                for c in tree.live_children_top_first(id) {
                     if let Some(h) = walk(tree, c, p) {
                         return Some(h);
                     }
@@ -1382,13 +1401,19 @@ impl Surface {
 
     /// Les couches ouvertes (menus), de la plus basse à la plus haute.
     fn open_overlays(&self) -> Vec<NodeId> {
-        self.live_nodes(self.root)
-            .into_iter()
-            .filter(|&n| {
-                let node = &self.tree.nodes[n];
-                node.prim.is_overlay() && node.rect.width() > 0.0 && node.rect.height() > 0.0
-            })
-            .collect()
+        // In the tree's order, without listing every node (each pointer move asks).
+        fn walk(tree: &Tree, id: NodeId, out: &mut Vec<NodeId>) {
+            let node = &tree.nodes[id];
+            if node.prim.is_overlay() && node.rect.width() > 0.0 && node.rect.height() > 0.0 {
+                out.push(id);
+            }
+            for c in tree.live_children_iter(id) {
+                walk(tree, c, out);
+            }
+        }
+        let mut out = Vec::new();
+        walk(&self.tree, self.root, &mut out);
+        out
     }
 
     fn update_preferred_scheme(&mut self) {
@@ -1587,9 +1612,15 @@ impl Surface {
         let mut stack = vec![from];
         while let Some(id) = stack.pop() {
             out.push(id);
-            let mut children: Vec<NodeId> = self.tree.live_children_iter(id).collect();
-            children.reverse();
-            stack.extend(children);
+            let tree = &self.tree;
+            stack.extend(
+                tree.nodes[id]
+                    .children
+                    .iter()
+                    .rev()
+                    .copied()
+                    .filter(|&c| !tree.nodes[c].leaving),
+            );
         }
         out
     }

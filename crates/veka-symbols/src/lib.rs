@@ -27,12 +27,14 @@ use veka_graphics::{Path, PathEl};
 
 mod custom;
 mod svg;
+mod template;
 
 pub use custom::{
     CustomSymbol, EXTENSION, GlyphError, GlyphFile, LayerSettings, SymbolSettings, import_svg,
     name_from_file, parse_glyph_file, parse_vkglyph, path_to_svg, register_dir, register_file,
 };
 pub use svg::parse_path;
+pub use template::{import_template, is_template, outline_stroke, to_template};
 
 /// The side of the grid symbols are drawn on.
 pub const GRID: f32 = 24.0;
@@ -191,6 +193,93 @@ pub struct Layer {
     pub pivot: Option<Point>,
     /// Layers with the same group move together in effects by layer (`None`: each on its own).
     pub group: Option<u8>,
+    /// Its drawings at other weights than regular (`path`), by weight (100 ultralight to 900 black), each
+    /// with the same points as `path`: the layer is then drawn between them at any weight
+    /// ([`Layer::path_at`]) instead of growing by its outline. Empty for most layers.
+    pub masters: Vec<(f32, Arc<Path>)>,
+}
+
+/// The weights a drawing can be made at, by name, as SF Symbols' (100 ultralight to 900 black).
+pub const WEIGHTS: [(&str, f32); 9] = [
+    ("ultralight", 100.0),
+    ("thin", 200.0),
+    ("light", 300.0),
+    ("regular", 400.0),
+    ("medium", 500.0),
+    ("semibold", 600.0),
+    ("bold", 700.0),
+    ("heavy", 800.0),
+    ("black", 900.0),
+];
+
+/// The weight named `name` (`"black"`: 900).
+pub fn weight_named(name: &str) -> Option<f32> {
+    WEIGHTS.iter().find(|(n, _)| *n == name).map(|(_, w)| *w)
+}
+
+/// The name of a weight of [`WEIGHTS`] (900: `"black"`).
+pub fn weight_name(weight: f32) -> Option<&'static str> {
+    WEIGHTS.iter().find(|(_, w)| *w == weight).map(|(n, _)| *n)
+}
+
+/// Whether two paths have the same points in the same order (one can turn into the other).
+pub fn compatible(a: &Path, b: &Path) -> bool {
+    a.elements.len() == b.elements.len()
+        && a.elements
+            .iter()
+            .zip(&b.elements)
+            .all(|(x, y)| std::mem::discriminant(x) == std::mem::discriminant(y))
+}
+
+/// The path between `a` (`t` = 0) and `b` (`t` = 1), point by point. `a` and `b` are [`compatible`].
+pub fn lerp_path(a: &Path, b: &Path, t: f32) -> Path {
+    let l = |p: Point, q: Point| Point::new(p.x + (q.x - p.x) * t, p.y + (q.y - p.y) * t);
+    Path {
+        elements: a
+            .elements
+            .iter()
+            .zip(&b.elements)
+            .map(|(x, y)| match (*x, *y) {
+                (PathEl::MoveTo(p), PathEl::MoveTo(q)) => PathEl::MoveTo(l(p, q)),
+                (PathEl::LineTo(p), PathEl::LineTo(q)) => PathEl::LineTo(l(p, q)),
+                (PathEl::QuadTo(p, p2), PathEl::QuadTo(q, q2)) => PathEl::QuadTo(l(p, q), l(p2, q2)),
+                (PathEl::CubicTo(p, p2, p3), PathEl::CubicTo(q, q2, q3)) => {
+                    PathEl::CubicTo(l(p, q), l(p2, q2), l(p3, q3))
+                }
+                (x, _) => x,
+            })
+            .collect(),
+    }
+}
+
+impl Layer {
+    /// Its path at `weight`: between its two nearest drawings ([`Layer::masters`] and `path`, the
+    /// regular one), the lightest or heaviest one outside them.
+    pub fn path_at(&self, weight: f32) -> Arc<Path> {
+        if self.masters.is_empty() {
+            return self.path.clone();
+        }
+        let mut all: Vec<(f32, &Arc<Path>)> = self.masters.iter().map(|(w, p)| (*w, p)).collect();
+        all.push((400.0, &self.path));
+        all.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let w = weight.clamp(all[0].0, all[all.len() - 1].0);
+        for pair in all.windows(2) {
+            let ((w0, p0), (w1, p1)) = (pair[0], pair[1]);
+            if w <= w1 {
+                if w <= w0 || w1 <= w0 {
+                    return p0.clone();
+                }
+                if w >= w1 {
+                    return p1.clone();
+                }
+                if !compatible(p0, p1) {
+                    return if w - w0 < w1 - w { p0.clone() } else { p1.clone() };
+                }
+                return Arc::new(lerp_path(p0, p1, (w - w0) / (w1 - w0)));
+            }
+        }
+        all[all.len() - 1].1.clone()
+    }
 }
 
 /// A symbol ready to draw: its layers, back to front.
@@ -220,6 +309,31 @@ impl Glyph {
                 .iter()
                 .map(|l| Layer {
                     path: Arc::new(map_path(&l.path, &f)),
+                    masters: l
+                        .masters
+                        .iter()
+                        .map(|(w, p)| (*w, Arc::new(map_path(p, &f))))
+                        .collect(),
+                    ..l.clone()
+                })
+                .collect(),
+        }
+    }
+
+    /// Whether some layer has drawings at other weights ([`Layer::masters`]).
+    pub fn has_masters(&self) -> bool {
+        self.layers.iter().any(|l| !l.masters.is_empty())
+    }
+
+    /// The symbol at `weight`: each layer with drawings at other weights takes its path between them
+    /// ([`Layer::path_at`]) and keeps its drawings.
+    pub fn at_weight(&self, weight: f32) -> Glyph {
+        Glyph {
+            layers: self
+                .layers
+                .iter()
+                .map(|l| Layer {
+                    path: l.path_at(weight),
                     ..l.clone()
                 })
                 .collect(),
@@ -428,7 +542,7 @@ pub fn dotted_name(tabler: &str) -> String {
     }
 }
 
-fn color_named(name: &str) -> Option<Color> {
+pub(crate) fn color_named(name: &str) -> Option<Color> {
     Some(match name {
         "red" => Color::Red,
         "orange" => Color::Orange,
@@ -936,6 +1050,7 @@ fn load(i: usize, filled: bool) -> Glyph {
                 knockout: false,
                 pivot: None,
                 group: None,
+                masters: Vec::new(),
             }
         })
         .collect();
@@ -1061,6 +1176,7 @@ fn enclosed(glyph: Glyph, kind: Enclosure, filled: bool) -> Glyph {
         knockout: false,
         pivot: None,
         group: None,
+        masters: Vec::new(),
     }];
     layers.extend(inner.layers.into_iter().map(|l| Layer {
         knockout: filled,
@@ -1088,6 +1204,7 @@ fn slashed(mut glyph: Glyph) -> Glyph {
         knockout: false,
         pivot: None,
         group: None,
+        masters: Vec::new(),
     });
     glyph.layers.push(Layer {
         path: line,
@@ -1098,6 +1215,7 @@ fn slashed(mut glyph: Glyph) -> Glyph {
         knockout: false,
         pivot: None,
         group: None,
+        masters: Vec::new(),
     });
     glyph
 }
@@ -1259,6 +1377,7 @@ mod tests {
                     knockout: false,
                     pivot: None,
                     group: None,
+                    masters: Vec::new(),
                 }],
             },
         );
