@@ -19,6 +19,8 @@ site/
   site styles in browsers without WebGPU.
 - A page starts with front matter: `title` and `summary` (required), `order`, `layout`
   (`home`, `section`, `hub`, `doc`, `page`, `downloads`), `group`, `status` (`available`, `usable`, `planned`).
+- The build also writes `llms.txt`, `llms-full.txt` and `guidelines/*.md` from `Docs/guidelines/`, for AIs without
+  the MCP server.
 - Link to another page with `[text](@/docs/start/install.md)`: a broken link fails the build.
 - Code blocks: ` ```rust ` highlights; add `tab` to several adjacent blocks to get tabs (` ```rust tab `).
 - Callouts: `> [!NOTE]`, `> [!TIP]`, `> [!IMPORTANT]`, `> [!WARNING]`, `> [!CAUTION]`.

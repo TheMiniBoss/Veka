@@ -1,11 +1,19 @@
 //! Le protocole MCP (JSON-RPC 2.0, un message par ligne) et les outils Veka.
 
 mod base64;
+mod prompts;
 mod tools;
 
 use serde_json::{Value, json};
 
 pub const PROTOCOL_VERSION: &str = "2025-06-18";
+
+const INSTRUCTIONS: &str = "Tools for Veka's .vk language and the Veka Guidelines. Before designing a screen, read the \
+    design_screen prompt or list_guidelines and get_guideline; use list_tokens for spacing, radius and colors. \
+    list_components and describe_component give the catalog. check_vk reports errors and Design Check \
+    warnings (rule ids `VG-…`); render_vk shows the result as a PNG. check_project and list_project_files read \
+    .veka projects; complete_vk and hover_vk help while writing; edit_vk, write_vk and create_project_file \
+    change .vk files inside the root folder.";
 
 /// Réglages du serveur.
 #[derive(Clone, Debug)]
@@ -56,13 +64,22 @@ pub fn handle_with(config: &Config, request: &Value) -> Option<Value> {
                 id,
                 json!({
                     "protocolVersion": version,
-                    "capabilities": { "tools": {} },
+                    "capabilities": { "tools": {}, "prompts": {} },
                     "serverInfo": { "name": "veka-mcp", "version": env!("CARGO_PKG_VERSION") },
-                    "instructions": "Outils pour le langage .vk de Veka : list_components et describe_component (catalogue des composants et de leurs paramètres), check_vk (erreurs d'un fichier), render_vk (capture PNG d'une vue), check_project et list_project_files (projets .veka), complete_vk et hover_vk (autocomplétion), edit_vk, write_vk et create_project_file (modifier des .vk, confinés au dossier racine)."
+                    "instructions": INSTRUCTIONS
                 }),
             )
         }
         "ping" => result(id, json!({})),
+        "prompts/list" => result(id, json!({ "prompts": prompts::definitions() })),
+        "prompts/get" => {
+            let name = params.get("name").and_then(Value::as_str).unwrap_or("");
+            let args = params.get("arguments").cloned().unwrap_or_else(|| json!({}));
+            match prompts::get(name, &args) {
+                Some(p) => result(id, p),
+                None => error(id, -32602, &format!("unknown prompt: {name}")),
+            }
+        }
         "tools/list" => result(id, json!({ "tools": tools::definitions() })),
         "tools/call" => {
             let name = params.get("name").and_then(Value::as_str).unwrap_or("");

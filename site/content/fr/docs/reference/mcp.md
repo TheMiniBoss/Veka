@@ -39,7 +39,10 @@ Pour un terminal qui ne trouve pas la commande, donnez au client le chemin compl
 | Compléter ou expliquer un symbole | `complete_vk` ou `hover_vk`, avec `line` et `col` à partir de 1 |
 | Voir les fichiers d'un projet | `list_project_files` avec le chemin du projet |
 | Préparer une retouche | `edit_vk` pour remplacer un texte exact, `write_vk` pour écrire un fichier, `create_project_file` pour ajouter une source |
+| Concevoir selon les Veka Guidelines | le prompt `design_screen`, puis `list_guidelines`, `get_guideline` avec une page ou une règle (`VG-BUTTON-03`) et `list_tokens` |
 | Vérifier le rendu | `render_vk` avec la source ou le chemin, une vue facultative, sa taille et le mode clair ou sombre |
+
+`check_vk` renvoie aussi les avertissements de design (`design`), chacun avec sa règle et une correction quand elle existe ; `design: false` les retire. Une IA sans MCP trouve les mêmes Guidelines dans [`llms.txt`](https://theminiboss.github.io/Veka/llms.txt).
 
 Le rendu PNG est calculé sans fenêtre et demande un GPU ou un adaptateur logiciel. Pour une source fournie directement, passez `base_dir` si elle contient des imports relatifs.
 

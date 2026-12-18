@@ -16,6 +16,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
 mod highlight;
+mod llms;
 mod markdown;
 
 use markdown::{Context, Heading};
@@ -960,6 +961,7 @@ fn build(root: &Path, out: &Path, web_controls: bool) -> Result<(), String> {
     }
     sitemap.push_str("</urlset>\n");
     write(&out.join("sitemap.xml"), &sitemap)?;
+    llms::build(root, out)?;
     write(
         &out.join("robots.txt"),
         &format!("User-agent: *\nAllow: /\nSitemap: {BASE_URL}sitemap.xml\n"),

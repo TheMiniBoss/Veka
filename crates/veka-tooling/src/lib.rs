@@ -10,6 +10,7 @@ mod check;
 mod complete;
 mod components;
 mod edit;
+pub mod guidelines;
 mod project;
 mod render;
 

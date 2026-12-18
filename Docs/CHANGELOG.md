@@ -2,6 +2,18 @@
 
 Le plus récent en premier.
 
+## 0.60.0: The Veka Guidelines for AIs: MCP tools, design_screen prompt and llms.txt
+- `veka mcp` serves the Veka Guidelines: `list_guidelines` (pages and rules, filters `query` and `level`),
+  `get_guideline` (a page or a rule such as `VG-BUTTON-03`) and `list_tokens` (spacing, radius, duration,
+  material and colors with their default values).
+- `check_vk` also returns the Veka Design Check warnings, with their rule and fix, and respects a project's
+  `[design] allow`; `design: false` leaves them out.
+- `describe_component` lists the rules that name the component.
+- The `design_screen` MCP prompt gives the principles, the required rules, the tokens and the steps (write,
+  `check_vk`, `render_vk`) before an AI designs a screen; it is built from the guidelines themselves.
+- `veka_tooling::guidelines` reads the pages, rules and tokens for other tools (the guidelines are built in).
+- The website publishes `llms.txt`, `llms-full.txt` and `guidelines/*.md`, generated from `Docs/guidelines/`.
+
 ## 0.59.0: Semantic components: one button order, empty states, inspector and Settings
 - `ButtonRole::Primary` (`role: .primary`, `VEKA_BUTTON_ROLE_PRIMARY`) marks the main action: it is
   prominent, Enter chooses it in an alert, and `AlertAction::primary` builds one.
