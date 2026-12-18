@@ -4668,3 +4668,24 @@ fn menus_d_app_en_c() {
         s.texts()
     );
 }
+
+#[test]
+fn design_tokens_use_the_schema_abi() {
+    // SAFETY: all strings are static and each owned handle is consumed once.
+    unsafe {
+        let mut item = veka_rectangle();
+        for (modifier, param, token) in [
+            (c"padding", c"all", c"medium"),
+            (c"cornerRadius", c"radius", c"large"),
+            (c"material", c"material", c"thin"),
+        ] {
+            let p = VekaParam {
+                name: param.as_ptr(),
+                value: veka_enum(token.as_ptr()),
+            };
+            item = veka_modifier(item, modifier.as_ptr(), &p, 1);
+            assert!(!item.is_null());
+        }
+        veka_element_free(item);
+    }
+}

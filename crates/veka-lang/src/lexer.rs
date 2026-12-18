@@ -48,11 +48,29 @@ struct Lexer<'a> {
     errors: Vec<Diagnostic>,
     /// Parenthèses ouvertes : 1 pour `(` et `[` (retours à la ligne ignorés), 0 pour `{`.
     depth: Vec<u8>,
+    locations: Option<&'a mut Locations>,
 }
 
 /// Découpe `text` ; `base` : position de son premier caractère.
 pub(crate) fn lex(text: &str, base: Span) -> (Vec<Token>, Vec<Diagnostic>) {
+    scan(text, base, None)
+}
+
+/// Optional source metadata for tooling. Span equality deliberately ignores location,
+/// so index by the actual line and column.
+#[derive(Default)]
+pub(crate) struct Locations {
+    pub comments: Vec<(u32, usize)>,
+    pub ranges: std::collections::HashMap<(u32, u32), std::ops::Range<usize>>,
+}
+
+pub(crate) fn scan<'a>(
+    text: &'a str,
+    base: Span,
+    locations: Option<&'a mut Locations>,
+) -> (Vec<Token>, Vec<Diagnostic>) {
     let mut l = Lexer {
+        locations,
         src: text.as_bytes(),
         text,
         pos: 0,
@@ -101,6 +119,8 @@ impl Lexer<'_> {
     fn run(&mut self) {
         while let Some(c) = self.peek(0) {
             let start = self.span();
+            let from = self.pos;
+            let count = self.out.len();
             match c {
                 b'\n' => {
                     self.bump();
@@ -115,6 +135,9 @@ impl Lexer<'_> {
                     self.bump();
                 }
                 b'/' if self.peek(1) == Some(b'/') => {
+                    if let Some(loc) = &mut self.locations {
+                        loc.comments.push((self.line, self.pos));
+                    }
                     while self.peek(0).is_some_and(|c| c != b'\n') {
                         self.bump();
                     }
@@ -185,6 +208,11 @@ impl Lexer<'_> {
                         }
                     }
                 }
+            }
+            if let Some(loc) = &mut self.locations
+                && self.out.len() > count
+            {
+                loc.ranges.insert((start.line, start.col), from..self.pos);
             }
         }
         let end = self.span();

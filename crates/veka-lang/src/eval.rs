@@ -12,7 +12,7 @@ use veka_ui::schema::{Children, EntryKind, Params, Schema, Value, ValueType};
 use veka_ui::{Action, Element, Key, State, TimelineState, with_animation};
 
 pub(crate) use crate::ast::*;
-use crate::value::{Sym, Val, gradient, to_animation, to_paint, to_schema};
+use crate::value::{Sym, Val, gradient, to_animation, to_paint, to_param};
 use crate::{Diagnostic, Span};
 
 pub(crate) type Vars = HashMap<String, Val, BuildHasherDefault<FxHasher>>;
@@ -304,6 +304,8 @@ pub(crate) struct Host {
     pub model: RefCell<Val>,
     /// Les fonctions système (fichiers, dialogues), données par l'hôte ; absentes dans le cœur sans OS.
     pub system: RefCell<Option<Rc<dyn crate::System>>>,
+    /// The folder of the file, given to the views of plugins (`System::view_in`).
+    pub source_dir: RefCell<Option<std::path::PathBuf>>,
     #[allow(clippy::type_complexity)]
     pub on_event: RefCell<Option<Rc<dyn Fn(&str, &str, &Val)>>>,
 }
@@ -1362,7 +1364,8 @@ impl Cx {
             Some(c) => self.body(&c.body)?,
             None => Vec::new(),
         };
-        match system.view(&full, &values, children) {
+        let dir = self.host.source_dir.borrow().clone();
+        match system.view_in(&full, &values, children, dir.as_deref()) {
             Some(r) => r.map_err(|m| err(span, format!("`{full}` : {m}"))),
             None => Err(err(
                 span,
@@ -2120,7 +2123,8 @@ impl Cx {
         if name == "VkPreview" {
             let vals = self.args(args)?;
             let system = self.host.system.borrow().clone();
-            return crate::program::preview(&shared, system, &vals, cache).map_err(|m| err(span, m));
+            let dir = self.host.source_dir.borrow().clone();
+            return crate::program::preview(&shared, system, dir, &vals, cache).map_err(|m| err(span, m));
         }
         if name == "Image" {
             return self.image_view(args, span);
@@ -2527,7 +2531,7 @@ impl Cx {
             given.push(spec.name);
             let v = self.eval(&a.value)?;
             let value =
-                to_schema(&v, spec.ty).map_err(|m| err(a.value.span, format!("`{}` : {m}", spec.name)))?;
+                to_param(&v, entry, spec).map_err(|m| err(a.value.span, format!("`{}` : {m}", spec.name)))?;
             params = params.with_static(spec.name, value);
         }
         if let Some(c) = trailing {
@@ -3460,6 +3464,8 @@ const BUILTINS: &[&str] = &[
     "exportPlan",
     "exportApp",
     "openSymbols",
+    "designCheck",
+    "designFix",
 ];
 
 /// Les fonctions qui touchent au système : l'hôte les fournit (`System`).
@@ -3494,6 +3500,8 @@ pub(crate) const SYSTEM_FNS: &[&str] = &[
     "exportPlan",
     "exportApp",
     "openSymbols",
+    "designCheck",
+    "designFix",
 ];
 
 /// Chemins : purs (du texte), donc dans le cœur. Le séparateur reste `/` ; `\\` est lu comme `/`.

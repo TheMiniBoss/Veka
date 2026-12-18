@@ -17,7 +17,7 @@ use std::any::Any;
 use veka_foundation::{Point, Rect, Size};
 
 use crate::element::Element;
-use crate::layout::{Alignment, Axis, DEFAULT_SPACING, Stack};
+use crate::layout::{Alignment, Axis, Stack};
 use crate::primitive::{LayoutCx, PaintCx, Primitive, Proposal};
 use crate::tree::NodeId;
 use crate::views::ScrollAxes;
@@ -218,7 +218,7 @@ fn infos(items: &[Element]) -> Vec<ItemInfo> {
 /// The primitive of `OverflowStack`: its children are the items, then the « … » button.
 #[derive(Clone, Debug)]
 pub struct OverflowStackPrim {
-    pub spacing: f32,
+    pub spacing: crate::Gap,
     pub alignment: Alignment,
     items: Vec<ItemInfo>,
 }
@@ -262,10 +262,11 @@ impl OverflowStackPrim {
             })
             .collect();
         let more_w = cx.measure(more, Proposal::new(None, p.height)).width;
+        let spacing = self.spacing.resolve(cx);
         let total = |shown: &[bool], with_more: bool| {
             let count = shown.iter().filter(|&&s| s).count() + usize::from(with_more);
             let sum: f32 = ideal.iter().zip(shown).filter(|(_, s)| **s).map(|(w, _)| w).sum();
-            sum + if with_more { more_w } else { 0.0 } + self.spacing * count.saturating_sub(1) as f32
+            sum + if with_more { more_w } else { 0.0 } + spacing * count.saturating_sub(1) as f32
         };
         if total(&shown, false) <= width + 0.5 {
             return shown;
@@ -496,14 +497,14 @@ pub fn OverflowStack(spacing: Option<f32>, items: Vec<Element>) -> Element {
 }
 
 /// An `OverflowStack` with an alignment on the vertical axis.
-pub fn overflow_stack(spacing: Option<f32>, alignment: Alignment, items: Vec<Element>) -> Element {
+pub fn overflow_stack(spacing: impl Into<crate::Gap>, alignment: Alignment, items: Vec<Element>) -> Element {
     let infos = infos(&items);
     let more = Element::new(OverflowMenuPrim { items: items.clone() }, Vec::new());
     let mut children = items;
     children.push(more);
     Element::new(
         OverflowStackPrim {
-            spacing: spacing.unwrap_or(DEFAULT_SPACING),
+            spacing: spacing.into(),
             alignment,
             items: infos,
         },

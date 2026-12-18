@@ -21,6 +21,7 @@
 
 pub mod ast;
 mod canvas;
+pub mod design;
 mod eval;
 mod gestures;
 mod imports;
@@ -70,6 +71,20 @@ pub trait System {
         _children: Vec<veka_ui::Element>,
     ) -> Option<Result<veka_ui::Element, String>> {
         None
+    }
+
+    /// Like [`view`](Self::view), for a view written in a file of the folder `source_dir` (given by
+    /// [`Program::set_source_dir`](crate::Program::set_source_dir)): what a plugin resolves its relative
+    /// resources from. By default, [`view`](Self::view).
+    fn view_in(
+        &self,
+        name: &str,
+        args: &[(Option<String>, Val)],
+        children: Vec<veka_ui::Element>,
+        source_dir: Option<&std::path::Path>,
+    ) -> Option<Result<veka_ui::Element, String>> {
+        let _ = source_dir;
+        self.view(name, args, children)
     }
 }
 

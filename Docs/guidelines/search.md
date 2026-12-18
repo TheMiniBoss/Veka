@@ -1,0 +1,15 @@
+# Search
+
+### VG-SEARCH-01 (should) State the scope of the search.
+
+Place `.searchable` near the collection it filters. “Search this folder” and “Search all projects” describe different result sets. Keep active filters visible while typing. A scope switch should preserve the query.
+
+### VG-SEARCH-02 (must) Keep the query and the route back to the results.
+
+On opening search, focus the field. Let people move through suggestions with the keyboard. Make the current suggestion distinct from the committed result. A completion fills the query. A destination opens the item. Label the two clearly if both appear together.
+
+When a result opens, remember the selected row and scroll position. Back restores both. Escape dismisses the active suggestion or panel first. Clearing a query restores the unfiltered collection. Closing a search panel returns focus to the control that opened it.
+
+### VG-SEARCH-03 (should) Give a specific way out of an empty result.
+
+For “No projects match ‘winter’ in Favorites”, offer “Search all projects” or “Clear filters”. Keep “winter” available to edit. If the search service fails, say so and offer Retry. Only show “No results” after the current query has completed. Ignore late responses to an older query.

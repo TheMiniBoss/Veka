@@ -43,6 +43,7 @@ view App {
     @State var excluded = []
     @State var showExport = false
 
+    let design = file != "" && fileExtension(file) == "vk" ? designCheck(file, code) : { issues: [], ranges: [], error: "" }
     let modified = file != "" && code != saved
     // The last project the system asks to open (double-click on a `.veka`, drop on the icon…).
     let launched = launchFiles()
@@ -275,8 +276,30 @@ view App {
                 Text(file == "" ? "No file" : fileName(file))
                     .font(.caption)
                 TextEditor(text: $code)
-                    .codeHighlighting(.vk)
+                    .codeHighlighting(.vk, warnings: design.ranges)
                     .readOnly(file == "")
+                if design.error != "" {
+                    Text(design.error).font(.caption).foregroundStyle(.danger)
+                }
+                if design.issues.count > 0 {
+                    Divider()
+                    Text("Design Check (\(design.issues.count))").font(.headline)
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: .small) {
+                            ForEach(design.issues) { issue in
+                                HStack(spacing: .small) {
+                                    Text(issue.message).font(.caption)
+                                    if issue.fix != "" {
+                                        Button("Use \(issue.fix)") {
+                                            code = designFix(file, code, issue.start, issue.rule, issue.old)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    .frame(maxHeight: 128)
+                }
             }
             .padding(10)
             .frame(minWidth: 260, maxWidth: .infinity, maxHeight: .infinity)

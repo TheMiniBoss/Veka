@@ -175,7 +175,12 @@ fn walk(tree: &mut Tree, id: NodeId, mut spec: Option<Animation>, fresh: bool, c
             && let Some(prev) = node.prev.as_ref().and_then(downcast::<AnimationPrim>)
             && prev.value != a.value
         {
-            spec = a.spec;
+            spec = a.spec.map(|mut anim| {
+                if let Some(duration) = a.duration {
+                    anim.duration = duration.resolve(node.env.palette().theme);
+                }
+                anim
+            });
         }
     }
 
