@@ -33,6 +33,7 @@ pub const HELP: &str = "veka : Veka en ligne de commande
   veka run fichier.vk [options] options : --view Nom, --size 800x600, --title \"Titre\"
   veka editor [MonApp.veka]     ouvre Veka Editor (et le projet donné)
   veka mcp [--root DOSSIER]     serveur MCP pour Claude et les autres agents
+  veka check [path] [--design] [--deny-design]   check a .vk file or project (default .)
   veka --version                version
   veka help                     cette aide";
 
@@ -40,6 +41,11 @@ pub const HELP: &str = "veka : Veka en ligne de commande
 #[derive(Clone, Debug, PartialEq)]
 pub enum Command {
     Run(Options),
+    Check {
+        path: PathBuf,
+        design: bool,
+        deny: bool,
+    },
     Editor(Vec<PathBuf>),
     /// Les arguments après `mcp`, lus par `veka_mcp::parse_args`.
     Mcp(Vec<String>),
@@ -55,6 +61,29 @@ pub fn parse_command(args: impl IntoIterator<Item = String>) -> Result<Command, 
     }
     let first = args.remove(0);
     match first.as_str() {
+        "check" => {
+            let mut path = None;
+            let mut design = false;
+            let mut deny = false;
+            for arg in args {
+                match arg.as_str() {
+                    "--design" => design = true,
+                    "--deny-design" => deny = true,
+                    "-h" | "--help" => return Ok(Command::Help),
+                    _ if arg.starts_with('-') || path.is_some() => {
+                        return Err(format!(
+                            "Unexpected argument {arg}. Usage: veka check [path] [--design] [--deny-design]"
+                        ));
+                    }
+                    _ => path = Some(PathBuf::from(arg)),
+                }
+            }
+            Ok(Command::Check {
+                path: path.unwrap_or_else(|| PathBuf::from(".")),
+                design: design || deny,
+                deny,
+            })
+        }
         "run" => parse_args(args).map(Command::Run),
         "editor" | "edit" => Ok(Command::Editor(
             args.into_iter()
@@ -129,4 +158,56 @@ pub fn main_view(source: &str, asked: Option<&str>) -> Option<String> {
         return Some("App".to_string());
     }
     views.last().map(|v| v.to_string())
+}
+
+fn report(
+    path: &std::path::Path,
+    line: u32,
+    col: u32,
+    severity: veka_tooling::Severity,
+    message: &str,
+) -> bool {
+    let error = severity == veka_tooling::Severity::Error;
+    let level = if error { "error" } else { "warning" };
+    eprintln!("{}:{line}:{col}: {level}: {message}", path.display());
+    error
+}
+
+/// Check syntax, imports and types before running optional file-local design rules.
+pub fn check(path: &std::path::Path, design: bool, deny: bool) -> Result<bool, String> {
+    // Project discovery uses the folder name to locate its .veka manifest.
+    let absolute = std::path::absolute(path).map_err(|e| e.to_string())?;
+    let path = absolute.as_path();
+    let mut failed = false;
+    let mut files = vec![];
+    if path.extension().is_some_and(|ext| ext == "vk") && !path.is_dir() {
+        for p in veka_tooling::check_file(path)? {
+            failed |= report(path, p.line, p.col, p.severity, &p.message);
+        }
+        files.push(path.to_owned());
+    } else {
+        let project = veka_tooling::check_project(path)?;
+        for p in project.problems {
+            failed |= report(&project.root.join(p.file), p.line, p.col, p.severity, &p.message);
+        }
+        files.extend(project.sources.iter().map(|f| project.root.join(f)));
+    }
+    if design {
+        let allow = veka_project::design::allowed(path)?;
+        for file in files {
+            let src = std::fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
+            for finding in veka::lang::design::check(&src, &allow) {
+                let d = finding.diagnostic;
+                report(
+                    &file,
+                    d.span.line,
+                    d.span.col,
+                    veka_tooling::Severity::Warning,
+                    &d.message,
+                );
+                failed |= deny;
+            }
+        }
+    }
+    Ok(!failed)
 }

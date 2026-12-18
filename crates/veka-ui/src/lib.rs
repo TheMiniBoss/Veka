@@ -56,7 +56,7 @@ pub use date::{
 pub use element::{Action, Element, Key, View, component, component_tagged, component_with_data};
 pub use env::{BackdropQuality, ControlStyle, DynamicTypeSize, Environment, Font, ThemeRef};
 pub use fonts::{merge_font, register_font, register_font_file};
-pub use layout::{Alignment, Axis, Flex};
+pub use layout::{Alignment, Axis, Flex, Gap};
 pub use open_url::{OpenUrlFn, open_url, set_open_url, take_opened_urls};
 pub use primitive::{
     EventCx, EventResult, KeyEvent, LayoutCx, PaintCx, PointerEvent, Primitive, Proposal, ScrollEvent,
@@ -70,8 +70,9 @@ pub use veka_anima as anima;
 pub use veka_anima::{Animation, Curve, Edge, Keyframe, Repeat, Timeline, Transition, TransitionEffect};
 pub use veka_colora as colora;
 pub use veka_colora::{
-    AngularGradient, ColorAdjust, ColorScheme, ColorSpace, EllipticalGradient, Gradient, Hierarchy, Ink,
-    LinearGradient, MeshGradient, MeshPoint, Paint, RadialGradient, Stop, Theme, Token, UnitPoint,
+    AngularGradient, ColorAdjust, ColorScheme, ColorSpace, DurationToken, EllipticalGradient, Gradient,
+    Hierarchy, Ink, LinearGradient, MeshGradient, MeshPoint, Paint, RadialGradient, Radius, Spacing, Stop,
+    Theme, Thickness, Token, UnitPoint,
 };
 pub use veka_foundation::{
     Color, Insets, Point, Rect, RegionKind, Size, WindowAction, WindowControl, WindowInfo, WindowRegion,
@@ -93,11 +94,11 @@ pub mod prelude {
     };
     pub use crate::{
         Alignment, AngularGradient, Axis, BackdropQuality, BlendMode, Color, ColorScheme, ColorSpace,
-        ControlKind, ControlLook, ControlStyle, ControlTuning, CornerRadii, Date, DateTime, Element,
-        EllipticalGradient, Environment, FillRule, Flex, Font, Gradient, Hierarchy, ImageData, Ink, Insets,
-        Key, LineCap, LineJoin, LinearGradient, MeshGradient, Paint, Path, Point, RadialGradient, Rect,
-        Shape, Shared, Size, State, Stop, StrokeStyle, Surface, Theme, Time, Token, UnitPoint, View, Weekday,
-        Weight, WindowAction, WindowControl, WindowInfo, component,
+        ControlKind, ControlLook, ControlStyle, ControlTuning, CornerRadii, Date, DateTime, DurationToken,
+        Element, EllipticalGradient, Environment, FillRule, Flex, Font, Gradient, Hierarchy, ImageData, Ink,
+        Insets, Key, LineCap, LineJoin, LinearGradient, MeshGradient, Paint, Path, Point, RadialGradient,
+        Radius, Rect, Shape, Shared, Size, Spacing, State, Stop, StrokeStyle, Surface, Theme, Thickness,
+        Time, Token, UnitPoint, View, Weekday, Weight, WindowAction, WindowControl, WindowInfo, component,
     };
     pub use crate::{Animation, Curve, Edge, Keyframe, Timeline, TimelineState, Transition, with_animation};
     pub use crate::{

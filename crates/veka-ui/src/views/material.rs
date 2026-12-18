@@ -468,6 +468,7 @@ pub(crate) fn no_transparency(env: &Environment) -> bool {
 /// shape to the group.
 #[derive(Clone, Debug, PartialEq)]
 pub struct MaterialPrim {
+    thickness: Option<crate::Thickness>,
     pub material: Material,
 }
 
@@ -505,7 +506,10 @@ impl Primitive for MaterialPrim {
     fn paint(&self, cx: &mut PaintCx<'_>, rect: Rect) {
         let env: &Environment = cx.env();
         let shape = self.material.shape();
-        let alpha = opacity(&self.material);
+        let alpha = self.thickness.map_or_else(
+            || opacity(&self.material),
+            |t| t.resolve(env.palette().theme).min(1.),
+        );
         if env.in_glass_group && env.material_depth <= 1 {
             // The group takes the shape.
             cx.list().backdrop(shape, rect, BackdropEffect::GlassMember);
@@ -547,6 +551,7 @@ impl Primitive for MaterialPrim {
     ) -> Option<std::rc::Rc<dyn Primitive>> {
         Some(std::rc::Rc::new(MaterialPrim {
             material: self.material.with_animatable(data),
+            thickness: self.thickness,
         }))
     }
 }
@@ -715,10 +720,18 @@ pub(crate) fn push_matter(
 }
 
 impl Element {
+    /// Apply a theme-controlled Abstract Waves opacity.
+    pub fn material_thickness(self, t: crate::Thickness) -> Element {
+        self.wrap(MaterialPrim {
+            material: Material::abstract_waves().into(),
+            thickness: Some(t),
+        })
+    }
     /// Places a material behind the view (Veka Material System).
     pub fn material(self, material: impl Into<Material>) -> Element {
         self.wrap(MaterialPrim {
             material: material.into(),
+            thickness: None,
         })
     }
 

@@ -12,7 +12,7 @@ use veka_ui::schema::{Children, EntryKind, Params, Schema, Value, ValueType};
 use veka_ui::{Action, Element, Key, State, TimelineState, with_animation};
 
 pub(crate) use crate::ast::*;
-use crate::value::{Sym, Val, gradient, to_animation, to_paint, to_schema};
+use crate::value::{Sym, Val, gradient, to_animation, to_paint, to_param};
 use crate::{Diagnostic, Span};
 
 pub(crate) type Vars = HashMap<String, Val, BuildHasherDefault<FxHasher>>;
@@ -2531,7 +2531,7 @@ impl Cx {
             given.push(spec.name);
             let v = self.eval(&a.value)?;
             let value =
-                to_schema(&v, spec.ty).map_err(|m| err(a.value.span, format!("`{}` : {m}", spec.name)))?;
+                to_param(&v, entry, spec).map_err(|m| err(a.value.span, format!("`{}` : {m}", spec.name)))?;
             params = params.with_static(spec.name, value);
         }
         if let Some(c) = trailing {
@@ -3464,6 +3464,8 @@ const BUILTINS: &[&str] = &[
     "exportPlan",
     "exportApp",
     "openSymbols",
+    "designCheck",
+    "designFix",
 ];
 
 /// Les fonctions qui touchent au système : l'hôte les fournit (`System`).
@@ -3498,6 +3500,8 @@ pub(crate) const SYSTEM_FNS: &[&str] = &[
     "exportPlan",
     "exportApp",
     "openSymbols",
+    "designCheck",
+    "designFix",
 ];
 
 /// Chemins : purs (du texte), donc dans le cœur. Le séparateur reste `/` ; `\\` est lu comme `/`.

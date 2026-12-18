@@ -250,6 +250,7 @@ pub struct Environment {
     pub text_read_only: bool,
     /// `.code_highlighting` : le code des `TextEditor` du sous-arbre est coloré.
     pub code_syntax: Option<crate::views::CodeSyntax>,
+    pub code_warnings: std::rc::Rc<[std::ops::Range<usize>]>,
     /// `.scroll_indicators` : les barres des vues qui défilent.
     pub scroll_indicators: crate::views::ScrollIndicators,
     /// `.scroll_disabled` : les vues qui défilent ne bougent plus.
@@ -400,6 +401,7 @@ impl Default for Environment {
             text_field_plain: false,
             text_read_only: false,
             code_syntax: None,
+            code_warnings: Default::default(),
             scroll_indicators: crate::views::ScrollIndicators::Automatic,
             scroll_disabled: false,
             disabled: false,

@@ -8,6 +8,13 @@
 //! En développement, `cargo run -p veka-run -- apps/editor/editor.vk --size 1280x780` garde le
 //! rechargement à chaud.
 
+mod assistance;
+#[cfg(any(windows, target_os = "macos"))]
+mod input;
+#[cfg(any(windows, target_os = "macos"))]
+mod launch;
+#[cfg(any(windows, target_os = "macos"))]
+pub use launch::Launch;
 pub mod library;
 pub mod player;
 pub mod symbol_editor;
@@ -22,6 +29,52 @@ use std::path::PathBuf;
 
 /// Le source de l'éditeur, compilé dans l'exécutable.
 pub const EDITOR_VK: &str = include_str!("../../../apps/editor/editor.vk");
+pub const AURORA_VK: &str = include_str!("../../../apps/editor/aurora.vk");
+pub const STARTUP_VK: &str = include_str!("../../../apps/editor/startup.vk");
+
+/// Let Veka paint the whole window, including its translucent edges.
+pub fn floating_window(title: &str, width: f32, height: f32) -> veka::app::Window {
+    use veka::app::{Chrome, Size, Window};
+    let window = Window::new(title)
+        .size(Size::new(width, height))
+        .resizable(false)
+        .resize_margin(0.)
+        .chrome(Chrome::transparent());
+    #[cfg(windows)]
+    {
+        use windows::Win32::UI::{
+            HiDpi::GetDpiForSystem,
+            WindowsAndMessaging::{GetSystemMetrics, SM_CXSCREEN, SM_CYSCREEN},
+        };
+        // SAFETY: these queries have no pointer arguments. Both use the caller's DPI context.
+        let (w, h) = unsafe {
+            let scale = GetDpiForSystem().max(96) as f32 / 96.;
+            (
+                GetSystemMetrics(SM_CXSCREEN) as f32 / scale,
+                GetSystemMetrics(SM_CYSCREEN) as f32 / scale,
+            )
+        };
+        window.position(veka::prelude::Point::new((w - width) * 0.5, (h - height) * 0.5))
+    }
+    #[cfg(not(windows))]
+    window
+}
+
+/// Keep the artwork in the executable, independent of the working directory.
+pub fn launch_art(name: &str, args: &[veka::lang::Val]) -> Option<Result<veka::lang::Val, String>> {
+    use veka::lang::Val;
+    if name != "loadImage" || !matches!(args, [Val::Str(path)] if path.as_ref() == "veka:mark") {
+        return None;
+    }
+    static MARK: std::sync::OnceLock<Result<veka::graphics::Image, String>> = std::sync::OnceLock::new();
+    Some(
+        MARK.get_or_init(|| {
+            veka::graphics::Image::decode(include_bytes!("../../../site/assets/img/mark-color.png"))
+        })
+        .clone()
+        .map(Val::Image),
+    )
+}
 
 /// La vue racine de l'éditeur.
 pub const EDITOR_VIEW: &str = "App";
@@ -32,7 +85,7 @@ pub const TITLE: &str = "Veka Editor";
 /// La taille de la fenêtre au lancement.
 pub const SIZE: (f32, f32) = (1280.0, 780.0);
 
-/// The smallest window: the three panes at their minimum width (sources 160, code 260, preview 270)
+/// The smallest window: the three panes at their minimum width (sources 190, code 260, preview 270)
 /// and the top bar, whose buttons that no longer fit go into its « … » menu. Narrower, the panes
 /// would be cut on both sides.
 pub const MIN_SIZE: (f32, f32) = (760.0, 480.0);
@@ -50,6 +103,8 @@ pub fn launch_args(args: impl IntoIterator<Item = OsString>) -> Vec<PathBuf> {
 /// the views are re-evaluated when the update state changes.
 pub fn run(files: Vec<PathBuf>) -> Result<(), veka::app::AppError> {
     use veka::prelude::*;
+    #[cfg(any(windows, target_os = "macos"))]
+    let launch = Launch::start(TITLE);
     // The plugins of the project it opens, before the window (its previews call them).
     let library = library::Library::new();
     library.load_launch_project(&files);
@@ -57,6 +112,7 @@ pub fn run(files: Vec<PathBuf>) -> Result<(), veka::app::AppError> {
     let refresher = app.refresher();
     let updater = update::Updater::new(move || refresher.refresh());
     let mut app = app.host_system(std::rc::Rc::new(EditorSystem {
+        assistance: Default::default(),
         updater: updater.clone(),
         library,
     }));
@@ -64,18 +120,29 @@ pub fn run(files: Vec<PathBuf>) -> Result<(), veka::app::AppError> {
     let window = Window::new(TITLE)
         .size(Size::new(SIZE.0, SIZE.1))
         .min_size(Size::new(MIN_SIZE.0, MIN_SIZE.1));
-    app.window_vk_source(window, EDITOR_VK, EDITOR_VIEW);
+    let program = app.window_vk_source(window, EDITOR_VK, EDITOR_VIEW);
+    program.set_model(veka::lang::Val::from(std::env::consts::OS));
+    #[cfg(any(windows, target_os = "macos"))]
+    return launch.run(app, Some(&program));
+    #[cfg(not(any(windows, target_os = "macos")))]
     app.run()
 }
 
 /// The editor's own system functions: updates, then the Library.
 struct EditorSystem {
+    assistance: assistance::Assistance,
     updater: update::Updater,
     library: library::Library,
 }
 
 impl veka::lang::System for EditorSystem {
     fn call(&self, name: &str, args: &[veka::lang::Val]) -> Option<Result<veka::lang::Val, String>> {
+        if let Some(result) = launch_art(name, args) {
+            return Some(result);
+        }
+        if name == "designCheck" {
+            return Some(self.assistance.check(args));
+        }
         if name == "openSymbols" {
             // `openSymbols()`: opens Veka Symbols; "" or why it could not.
             return Some(Ok(veka::lang::Val::Str(

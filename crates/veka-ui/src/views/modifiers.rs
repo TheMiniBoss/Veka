@@ -303,18 +303,18 @@ impl Primitive for TapGesture {
 
 impl Element {
     /// Marges égales sur les quatre côtés.
-    pub fn padding(self, all: impl Length) -> Element {
-        self.padding_insets(Insets::all(all.points()))
+    pub fn padding(self, all: impl Into<crate::Gap>) -> Element {
+        let gap = all.into();
+        self.padding_hv(gap, gap)
     }
 
     /// Marges horizontales et verticales.
-    pub fn padding_hv(self, horizontal: impl Length, vertical: impl Length) -> Element {
-        let (h, v) = (horizontal.points(), vertical.points());
-        self.padding_insets(Insets::new(v, h, v, h))
+    pub fn padding_hv(self, horizontal: impl Into<crate::Gap>, vertical: impl Into<crate::Gap>) -> Element {
+        self.wrap(Padding::Axes(horizontal.into(), vertical.into()))
     }
 
     pub fn padding_insets(self, insets: Insets) -> Element {
-        self.wrap(Padding { insets })
+        self.wrap(Padding::Fixed(insets))
     }
 
     /// Taille imposée (largeur × hauteur).
@@ -542,5 +542,85 @@ impl Element {
     /// The views inside take no input and are drawn lighter (`true`), like SwiftUI's `.disabled`.
     pub fn disabled(self, disabled: bool) -> Element {
         self.wrap(DisabledPrim { disabled })
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum CornerRadius {
+    Points(f32),
+    Token(crate::Radius),
+    Capsule,
+    Concentric,
+}
+impl From<crate::Radius> for CornerRadius {
+    fn from(r: crate::Radius) -> Self {
+        Self::Token(r)
+    }
+}
+impl<T: Length> From<T> for CornerRadius {
+    fn from(n: T) -> Self {
+        Self::Points(n.points())
+    }
+}
+impl CornerRadius {
+    pub fn named(name: &str) -> Option<Self> {
+        match name {
+            "capsule" => Some(Self::Capsule),
+            "concentric" => Some(Self::Concentric),
+            _ => crate::Radius::named(name).map(Self::Token),
+        }
+    }
+    pub(super) fn radius(self, cx: &PaintCx<'_>, id: crate::tree::NodeId, rect: Rect) -> f32 {
+        let half = rect.width().min(rect.height()) * 0.5;
+        let env = &cx.tree.nodes[id].env;
+        let value = match self {
+            Self::Points(n) => n,
+            Self::Token(t) => t.resolve(env.palette().theme),
+            Self::Capsule => half,
+            Self::Concentric => {
+                let mut parent = cx.tree.nodes[id].parent;
+                while let Some(p) = parent {
+                    let node = &cx.tree.nodes[p];
+                    if let Some(r) = (node.shown().as_ref() as &dyn std::any::Any).downcast_ref::<Self>() {
+                        let outer = node.rect;
+                        let inset = (rect.x() - outer.x())
+                            .min(rect.y() - outer.y())
+                            .min(outer.x() + outer.width() - rect.x() - rect.width())
+                            .min(outer.y() + outer.height() - rect.y() - rect.height())
+                            .max(0.);
+                        return (r.radius(cx, p, outer) - inset).max(0.).min(half);
+                    }
+                    parent = node.parent;
+                }
+                crate::Radius::Medium.resolve(env.palette().theme)
+            }
+        };
+        value.max(0.).min(half)
+    }
+}
+impl Primitive for CornerRadius {
+    fn name(&self) -> &'static str {
+        "cornerRadius"
+    }
+    fn paint(&self, cx: &mut PaintCx<'_>, rect: Rect) {
+        let radius = self.radius(cx, cx.node, rect);
+        let shape = Shape::RoundedRectangle(crate::CornerRadii::all(radius));
+        cx.list()
+            .push(veka_graphics::DrawCommand::PushClip { shape, rect });
+        cx.paint_children();
+        cx.list().push(veka_graphics::DrawCommand::PopClip);
+    }
+    fn clips_hits(&self) -> bool {
+        true
+    }
+}
+impl Element {
+    /// Clip the subtree to rounded corners, resolving the enclosing theme at paint time.
+    pub fn corner_radius(self, radius: impl Into<CornerRadius>) -> Element {
+        self.wrap(radius.into())
+    }
+    /// Use the monospaced family for stable columns of numbers.
+    pub fn numeric(self) -> Element {
+        self.monospaced()
     }
 }
