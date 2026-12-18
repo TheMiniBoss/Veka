@@ -1,4 +1,4 @@
-//! Fonts of the app (a file or bytes), a font merged into all others, and the size of text.
+//! Fonts of the app (a file or bytes), a font merged into all others, the size of text, and vibrance.
 
 use std::ffi::{CString, c_char};
 use std::rc::Rc;
@@ -101,4 +101,62 @@ pub unsafe extern "C" fn veka_dynamic_type_size(
     let params = Params::new().with("size", Value::Enum(Rc::from(name)));
     // SAFETY: API contract.
     unsafe { modify(element, "dynamicTypeSize", params) }
+}
+
+/// How much color and life the content shows (Veka Guidelines « Color and life »).
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VekaVibrance {
+    /// Dense tools: no ambient background, softer matter.
+    Calm,
+    /// The default: a light ambient background, color for the main action and the selection.
+    Balanced,
+    /// Welcome screens, games: a stronger ambient background, controls colored at rest.
+    Vivid,
+}
+
+/// The vibrance of the content.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_vibrance(
+    element: *mut VekaElement,
+    vibrance: VekaVibrance,
+) -> *mut VekaElement {
+    let name = veka_ui::Vibrance::NAMES[vibrance as usize];
+    let params = Params::new().with("level", Value::Enum(Rc::from(name)));
+    // SAFETY: API contract.
+    unsafe { modify(element, "vibrance", params) }
+}
+
+/// A slow, soft background of the app's spectrum behind the content (nothing when calm).
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_ambient_background(element: *mut VekaElement) -> *mut VekaElement {
+    // SAFETY: API contract.
+    unsafe { modify(element, "ambientBackground", Params::new()) }
+}
+
+/// A task runs in the content while `working` is true: its Abstract Waves surfaces flow and take their color.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_working(element: *mut VekaElement, working: bool) -> *mut VekaElement {
+    // SAFETY: API contract.
+    unsafe {
+        modify(
+            element,
+            "working",
+            Params::new().with("isWorking", Value::Bool(working)),
+        )
+    }
+}
+
+/// The Abstract Waves surfaces of the content bloom once each time `value` changes (pass a counter of
+/// finished actions, for example).
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_celebrate(element: *mut VekaElement, value: i64) -> *mut VekaElement {
+    // SAFETY: API contract.
+    unsafe {
+        modify(
+            element,
+            "celebrate",
+            Params::new().with("value", Value::Int(value)),
+        )
+    }
 }

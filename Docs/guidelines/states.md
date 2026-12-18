@@ -19,6 +19,8 @@ Use an indeterminate `ProgressView` while discovering the total. Show a fraction
 
 When refreshing, leave existing results in place if they are still useful and identify them as previous results. Stop the indicator on completion, failure or cancellation. If Cancel takes time, show “Stopping…” until the work actually stops.
 
+When the work belongs to one Abstract Waves surface, such as a card being rendered, mark the surface instead of adding a spinner beside it: `.working(isRendering)` makes its waves flow and take their color until the work ends. Keep a label such as “Rendering, 64 %” on the surface.
+
 ### VG-ERROR-01 (must) Explain what happened and preserve a path to recovery.
 
 Identify the failed operation, say what was preserved and provide a next action. “Couldn’t upload 2 files. The other 8 are online.” pairs naturally with “Retry 2 files”. A retry should leave the eight completed uploads alone.
