@@ -339,6 +339,17 @@ pub unsafe fn __entry(
         let nested = api_abi & 0xffff >= 3
             && (*api).size as usize >= std::mem::offset_of!(VekaPluginApi, project_dir) + size_of::<usize>();
         NESTED.store(nested, Ordering::Release);
+        // Interface 1.4: GPU views.
+        let gpu = api_abi & 0xffff >= 4
+            && (*api).size as usize >= std::mem::offset_of!(VekaPluginApi, gpu_redraw) + size_of::<usize>();
+        GPU_REDRAW.store(
+            if gpu {
+                (*api).gpu_redraw as *mut ()
+            } else {
+                std::ptr::null_mut()
+            },
+            Ordering::Release,
+        );
     }
     let result = catch_unwind(AssertUnwindSafe(|| init(&mut plugin)));
     let message = match result {
@@ -519,6 +530,8 @@ static VEKA: AtomicPtr<veka::VekaApi> = AtomicPtr::new(std::ptr::null_mut());
 static CHILD_CALLS: AtomicBool = AtomicBool::new(false);
 /// Whether Veka gives the children of declared views, `source_dir` and `project_dir` (interface 1.3).
 static NESTED: AtomicBool = AtomicBool::new(false);
+/// `gpu_redraw` of the table (interface 1.4), null before.
+static GPU_REDRAW: AtomicPtr<()> = AtomicPtr::new(std::ptr::null_mut());
 
 /// The functions of `veka.h` (`veka().vstack(…)` is `veka_vstack(…)`), to build views. Their rules are
 /// those of `veka.h`: an element given to a function is consumed, a string is UTF-8 ending with a 0.
@@ -725,6 +738,21 @@ impl ViewCall {
             .map(Into::into)
     }
 
+    /// A view drawn with the GPU (plugin interface 1.4): it takes the space the layout gives it, and
+    /// `drawing` draws it into a texture Veka owns, on the window's own device and queue
+    /// ([`gpu::GpuDrawing`]). `key` names the drawing inside this view: the first drawing given for a key is
+    /// kept while the view gives that key at each evaluation (a drawing given again is dropped at once), and
+    /// is dropped when the view stops giving it, after the GPU is done with it. `None` before interface 1.4.
+    pub fn gpu_view(&mut self, key: &str, drawing: impl gpu::GpuDrawing + 'static) -> Option<Element> {
+        if GPU_REDRAW.load(Ordering::Acquire).is_null() {
+            return None;
+        }
+        let key = CString::new(key.replace('\0', " ")).unwrap_or_default();
+        let desc = gpu::desc(Box::new(drawing));
+        // SAFETY: interface 1.4 (checked above); `desc` is valid for the call, its `user` is released by Veka.
+        unsafe { Element::from_raw(((*self.api).gpu_view)(self.call, key.as_ptr(), &desc).cast()) }
+    }
+
     /// The child views of the block `{ … }`, now owned by the plugin.
     pub fn take_children(&mut self) -> Vec<Element> {
         // SAFETY: see `binding`.
@@ -919,6 +947,109 @@ unsafe extern "C" fn view_trampoline(user: *mut c_void, call: *mut VekaPluginCal
             let c = CString::new(e.replace('\0', " ")).unwrap_or_default();
             // SAFETY: see above.
             unsafe { (api.set_error)(call, c.as_ptr()) }
+        }
+    }
+}
+
+/// GPU views (plugin interface 1.4): [`ViewCall::gpu_view`].
+///
+/// The frame gives the window's native device, queue and texture (`ID3D12Device*`, `ID3D12CommandQueue*`,
+/// `ID3D12Resource*` on Windows; `id<MTLDevice>`, `id<MTLCommandQueue>`, `id<MTLTexture>` on macOS). A
+/// plugin that draws with wgpu wraps them (`create_device_from_hal`, `texture_from_raw` then
+/// `create_texture_from_hal` with `TextureUses::UNINITIALIZED`) with its own wgpu version: no Rust type
+/// crosses the library boundary. It submits its work on that queue before `render` returns.
+pub mod gpu {
+    use std::ffi::c_void;
+    use std::panic::{AssertUnwindSafe, catch_unwind};
+    use std::sync::atomic::Ordering;
+
+    use crate::abi::{VekaGpuFrame, VekaGpuViewDesc};
+
+    pub use crate::abi::{VEKA_GPU_AGAIN as AGAIN, VEKA_GPU_DREW as DREW};
+
+    /// The native API of the window's GPU.
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    pub enum Backend {
+        /// No native objects (Vulkan, OpenGL…): draw nothing.
+        Other,
+        D3d12,
+        Metal,
+    }
+
+    /// One frame to draw, valid for the time of [`GpuDrawing::render`].
+    #[derive(Clone, Copy, Debug)]
+    pub struct Frame {
+        pub backend: Backend,
+        /// Borrowed native objects (see the [module](self)).
+        pub device: *mut c_void,
+        pub queue: *mut c_void,
+        pub texture: *mut c_void,
+        /// Physical pixels.
+        pub width: u32,
+        pub height: u32,
+        pub scale: f32,
+        pub frame: u64,
+        pub time: f64,
+        /// D3D12: the adapter's LUID; Metal: the device's `registryID`.
+        pub adapter_id: u64,
+        /// For [`Redraw`].
+        pub view: u64,
+    }
+
+    /// What draws a GPU view. Called on the UI thread.
+    pub trait GpuDrawing {
+        /// Draws into `frame.texture` (BGRA 8 bits, sRGB-encoded, premultiplied alpha) and submits the work on
+        /// `frame.queue` before returning. Returns [`DREW`] and/or [`AGAIN`].
+        fn render(&mut self, frame: &Frame) -> u32;
+    }
+
+    /// Asks for a frame of a GPU view from any thread ([`Frame::view`]).
+    #[derive(Clone, Copy, Debug)]
+    pub struct Redraw(pub u64);
+
+    impl Redraw {
+        pub fn request(self) {
+            let f = crate::GPU_REDRAW.load(Ordering::Acquire);
+            if !f.is_null() {
+                // SAFETY: `gpu_redraw` of the table (interface 1.4), callable from any thread.
+                let f: unsafe extern "C" fn(u64) = unsafe { std::mem::transmute(f) };
+                unsafe { f(self.0) };
+            }
+        }
+    }
+
+    pub(crate) fn desc(drawing: Box<dyn GpuDrawing>) -> VekaGpuViewDesc {
+        unsafe extern "C" fn render(user: *mut c_void, frame: *const VekaGpuFrame) -> u32 {
+            // SAFETY: the box below, alive until `release`; `frame` valid for the call.
+            let (d, f) = unsafe { (&mut *user.cast::<Box<dyn GpuDrawing>>(), &*frame) };
+            let frame = Frame {
+                backend: match f.backend {
+                    crate::abi::VEKA_GPU_D3D12 => Backend::D3d12,
+                    crate::abi::VEKA_GPU_METAL => Backend::Metal,
+                    _ => Backend::Other,
+                },
+                device: f.device,
+                queue: f.queue,
+                texture: f.texture,
+                width: f.width,
+                height: f.height,
+                scale: f.scale,
+                frame: f.frame,
+                time: f.time,
+                adapter_id: f.adapter_id,
+                view: f.view,
+            };
+            catch_unwind(AssertUnwindSafe(|| d.render(&frame))).unwrap_or(0)
+        }
+        unsafe extern "C" fn release(user: *mut c_void) {
+            // SAFETY: the box below, released once.
+            drop(unsafe { Box::from_raw(user.cast::<Box<dyn GpuDrawing>>()) });
+        }
+        VekaGpuViewDesc {
+            size: size_of::<VekaGpuViewDesc>() as u32,
+            render: Some(render),
+            release: Some(release),
+            user: Box::into_raw(Box::new(drawing)).cast(),
         }
     }
 }

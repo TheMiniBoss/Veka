@@ -2,6 +2,19 @@
 
 Le plus récent en premier.
 
+## 0.47.0: GPU views for plugins (plugin interface 1.4)
+- `gpu_view(call, key, desc)`: a view of a plugin shows what the plugin draws with the GPU, composed by
+  Veka without copy or CPU wait. The plugin gets the window's own device, queue and texture (D3D12 on
+  Windows, Metal on macOS), records its work and submits it on that queue before returning; Veka's
+  composition, submitted after on the same queue, samples the same texture.
+- Veka owns two textures per drawing (BGRA 8 bits, sRGB-encoded, premultiplied alpha, physical pixels),
+  alternates them, gives a new pair on resize or scale change, and releases the drawing once the GPU is
+  done when the view goes away. D3D12 textures have `ALLOW_SIMULTANEOUS_ACCESS`.
+- `VEKA_GPU_AGAIN` animates without re-evaluating the views; `gpu_redraw(view)` asks for a frame from any
+  thread. A plugin with `"gpu-views"` in `provides` makes Windows windows use D3D12 when the system has it.
+- Rust SDK: `ViewCall::gpu_view` and `veka_plugin::gpu`; core: `veka_render_wgpu::gpu_views`. Not yet in host
+  mode. Not tried on a real GPU yet (Windows and macOS were unavailable): only built for both systems.
+
 ## 0.47.0: Plugin interface 1.3: nested declarations and the folder of a view
 - A call given by `child_call` now has its own children: `child_count` and `child_call` work on it at every
   depth (`Scene { Entity { Model { Material } } }`), with the evaluated arguments and without building

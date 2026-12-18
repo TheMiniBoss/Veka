@@ -170,7 +170,11 @@ pub fn set_waker(waker: Arc<dyn Fn() + Send + Sync>) {
 /// Whether a GPU view wants a frame (an animation, or a request): the window draws again.
 pub fn wants_frame() -> bool {
     with_requests(|r| !r.ids.is_empty())
-        || DRAWINGS.with(|d| d.borrow().values().any(|e| e.again || e.needs_frame && !e.textures.is_empty()))
+        || DRAWINGS.with(|d| {
+            d.borrow()
+                .values()
+                .any(|e| e.again || e.needs_frame && !e.textures.is_empty())
+        })
 }
 
 /// A drawing shown by `Image(view.image())`: its textures and its [`GpuDrawing`] live as long as a clone of
@@ -284,6 +288,16 @@ pub struct GpuRedraw {
 }
 
 impl GpuRedraw {
+    /// The handle of the view whose [`GpuRedraw::id`] is `id` (a view gone ignores requests).
+    pub fn from_id(id: u64) -> GpuRedraw {
+        GpuRedraw { id }
+    }
+
+    /// Identifies the view (to cross a C interface).
+    pub fn id(&self) -> u64 {
+        self.id
+    }
+
     pub fn request(&self) {
         let waker = with_requests(|r| {
             r.ids.insert(self.id);
@@ -470,10 +484,7 @@ mod native {
                 DepthOrArraySize: 1,
                 MipLevels: 1,
                 Format: DXGI_FORMAT_B8G8R8A8_UNORM,
-                SampleDesc: DXGI_SAMPLE_DESC {
-                    Count: 1,
-                    Quality: 0,
-                },
+                SampleDesc: DXGI_SAMPLE_DESC { Count: 1, Quality: 0 },
                 Layout: D3D12_TEXTURE_LAYOUT_UNKNOWN,
                 Flags: D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET
                     | D3D12_RESOURCE_FLAG_ALLOW_SIMULTANEOUS_ACCESS,

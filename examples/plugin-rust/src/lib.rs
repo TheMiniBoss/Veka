@@ -9,9 +9,11 @@
 //! hello.Counter(value: $count)              // a view that changes a `@State`
 //! hello.Outline { hello.Card(title: "A") { … } }  // reads its nested declarations without building them
 //! hello.Folder()                            // the folder of the `.vk` and the root of its project
+//! hello.Gpu()                               // a GPU view (interface 1.4)
 //! ```
 
 use std::rc::Rc;
+use std::sync::atomic::{AtomicI64, Ordering};
 
 use veka_plugin::{ChildView, Element, Plugin, Value, ViewCall};
 
@@ -33,6 +35,13 @@ fn init(plugin: &mut Plugin) -> Result<(), String> {
                 ("count".into(), Value::Int(n.len() as i64)),
                 ("mean".into(), Value::Number(mean)),
             ]))
+        })?
+        // How many drawings of `hello.Gpu` were made and dropped (GPU views are released by Veka).
+        .function("gpuDrawings", |_| {
+            Ok(Value::Record(vec![
+                ("made".into(), Value::Int(MADE.load(Ordering::Relaxed))),
+                ("dropped".into(), Value::Int(DROPPED.load(Ordering::Relaxed))),
+            ]))
         })?;
     // Views need a Veka that can build them (plugin interface 1.1); the functions work without.
     if plugin.can_build_views() {
@@ -40,7 +49,8 @@ fn init(plugin: &mut Plugin) -> Result<(), String> {
             .view("Card", card)?
             .view("Counter", counter)?
             .view("Outline", outline)?
-            .view("Folder", folder)?;
+            .view("Folder", folder)?
+            .view("Gpu", gpu_view)?;
     } else {
         plugin.warn("this Veka cannot build views: no hello.Card nor hello.Counter");
     }
@@ -122,6 +132,42 @@ fn folder(call: &mut ViewCall) -> Result<Element, String> {
             Element::text(&format!("project: {}", show(call.project_dir()))),
         ],
     ))
+}
+
+static MADE: AtomicI64 = AtomicI64::new(0);
+static DROPPED: AtomicI64 = AtomicI64::new(0);
+
+/// The drawing of `hello.Gpu`: a real plugin records its D3D12 or Metal work into `frame.texture` and
+/// submits it on `frame.queue`; this example only shows the life of a drawing.
+struct Drawing;
+
+impl Drawing {
+    fn new() -> Self {
+        MADE.fetch_add(1, Ordering::Relaxed);
+        Drawing
+    }
+}
+
+impl Drop for Drawing {
+    fn drop(&mut self) {
+        DROPPED.fetch_add(1, Ordering::Relaxed);
+    }
+}
+
+impl veka_plugin::gpu::GpuDrawing for Drawing {
+    fn render(&mut self, frame: &veka_plugin::gpu::Frame) -> u32 {
+        // Nothing drawn: the texture keeps its previous content (none: the view shows nothing).
+        let _ = frame;
+        0
+    }
+}
+
+/// `hello.Gpu()`: a GPU view filling its space, under a caption.
+fn gpu_view(call: &mut ViewCall) -> Result<Element, String> {
+    let view = call
+        .gpu_view("main", Drawing::new())
+        .ok_or("hello.Gpu: this Veka has no GPU views (plugin interface 1.4)")?;
+    Ok(Element::vstack(0.0, vec![Element::text("GPU"), view]))
 }
 
 /// `[1, 2.5, …]`: the numbers of the only argument.

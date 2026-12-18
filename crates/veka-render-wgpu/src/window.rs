@@ -218,7 +218,14 @@ impl Renderer for WindowRenderer {
             scale: self.frame.scale,
         };
         // The GPU views of the list draw first, on the same queue (nothing to do without one).
-        crate::gpu_views::prepare(&self.gpu, &mut self.painter, self.id, list, frame.scale, self.time);
+        crate::gpu_views::prepare(
+            &self.gpu,
+            &mut self.painter,
+            self.id,
+            list,
+            frame.scale,
+            self.time,
+        );
         self.painter
             .draw(&self.gpu.device, &self.gpu.queue, list, frame, &view);
         self.gpu.queue.present(texture);
