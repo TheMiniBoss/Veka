@@ -2,6 +2,12 @@
 
 Le plus récent en premier.
 
+## CI: macOS jobs off unless `MACOS_CI` is set
+- The macOS jobs (CI tests and the macOS disk image) only run when the repository variable `MACOS_CI` is
+  `true` (Settings > Secrets and variables > Actions > Variables), and on fork PRs. Off by default: the
+  project's Mac is offline and its queued jobs kept every PR pending. Releases go out with the Windows
+  installer only while it is off.
+
 ## 0.46.0: App menus: `.commands`, `CommandMenu`, `CommandGroup` and the menu bar
 - `.commands(vec![…])` on the root view of a window gives the app its menus, as SwiftUI's `.commands`:
   `CommandMenu("Tools", lines)` adds a menu after View, `CommandGroup(position, placement, lines)` puts lines
