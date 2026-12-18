@@ -203,7 +203,7 @@ fn waves(list: &veka::graphics::DrawList) -> Vec<veka::graphics::AbstractWavesMa
                 effect: BackdropEffect::Material(m),
                 ..
             } => match &m.kind {
-                MaterialKind::AbstractWaves(w) => Some(w.clone()),
+                MaterialKind::AbstractWaves(w) => Some(*w),
                 #[allow(unreachable_patterns)]
                 _ => None,
             },
@@ -219,7 +219,7 @@ fn a_working_surface_flows_and_takes_its_color() {
             .frame(200, 80)
             .material(Material::abstract_waves().chroma(Chroma::Monochrome).speed(0.0))
     };
-    let mut idle = Surface::new(veka::ui::component(move || quiet()));
+    let mut idle = Surface::new(veka::ui::component(quiet));
     idle.resize(Size::new(300.0, 200.0), 1.0);
     let w = waves(&idle.frame().clone());
     assert_eq!((w[0].chroma, w[0].speed), (0.0, 0.0));
