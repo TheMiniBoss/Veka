@@ -48,6 +48,10 @@ pub enum EnvModifier {
     ControlTuning(std::rc::Rc<crate::ControlTuning>),
     /// `.vibrance(…)`: how much color and life the subtree shows.
     Vibrance(crate::env::Vibrance),
+    /// `.working(…)`: a task runs in the subtree.
+    Working(bool),
+    /// `.celebrate(value)`: the key of the value that makes the subtree bloom when it changes.
+    Celebrate(u64),
 }
 
 impl EnvModifier {
@@ -73,6 +77,8 @@ impl EnvModifier {
             EnvModifier::ButtonStyle(_) => "buttonStyle",
             EnvModifier::ControlTuning(_) => "controlTuning",
             EnvModifier::Vibrance(_) => "vibrance",
+            EnvModifier::Working(_) => "working",
+            EnvModifier::Celebrate(_) => "celebrate",
         }
     }
 }
@@ -99,6 +105,8 @@ impl Primitive for EnvModifier {
             EnvModifier::ButtonStyle(b) => env.button_style = *b,
             EnvModifier::ControlTuning(t) => env.control_tuning = t.clone(),
             EnvModifier::Vibrance(v) => env.vibrance = *v,
+            EnvModifier::Working(w) => env.working = *w,
+            EnvModifier::Celebrate(k) => env.celebration = Some(*k),
         }
         true
     }
@@ -409,6 +417,18 @@ impl Element {
     /// motion.
     pub fn ambient_background(self) -> Element {
         self.wrap(super::ambient::AmbientBackground)
+    }
+
+    /// A task runs here while `working` is true: the Abstract Waves surfaces of the subtree flow faster and
+    /// take their color, instead of a spinner beside them. Still with reduced motion (color only).
+    pub fn working(self, working: bool) -> Element {
+        self.wrap(EnvModifier::Working(working))
+    }
+
+    /// Each time `value` changes, the Abstract Waves surfaces of the subtree bloom once: their color rises
+    /// at once and fades out (the end of an important action). Not when the view first appears.
+    pub fn celebrate(self, value: impl std::hash::Hash) -> Element {
+        self.wrap(EnvModifier::Celebrate(super::value_key(&value)))
     }
 
     pub fn font(self, font: Font) -> Element {

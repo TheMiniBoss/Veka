@@ -522,6 +522,9 @@ typedef struct VekaApi {
     int32_t (*host_perform_menu_item)(struct VekaHost *host, uint32_t id);
     struct VekaElement *(*vibrance)(struct VekaElement *element, enum VekaVibrance vibrance);
     struct VekaElement *(*ambient_background)(struct VekaElement *element);
+    struct VekaElement *(*symbol_tile)(const char *system_image, struct VekaColor c);
+    struct VekaElement *(*working)(struct VekaElement *element, bool working);
+    struct VekaElement *(*celebrate)(struct VekaElement *element, int64_t value);
 } VekaApi;
 
 /* Whether `api` (a const VekaApi *) has the function `f`: false with an older Veka. */

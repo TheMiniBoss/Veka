@@ -2424,6 +2424,25 @@ fn builtin_entries() -> Vec<Entry> {
             },
         },
         Entry {
+            name: "SymbolTile",
+            kind: Primitive,
+            children: None,
+            doc: "a white symbol on a rounded tile of a color, as the icons of a settings list",
+            params: const {
+                &[
+                    p("systemImage", ValueType::String, true, "the symbol's name"),
+                    p("color", ValueType::Paint, true, "the tile's color"),
+                ]
+            },
+            build: |p, _| {
+                views::SymbolTile(
+                    p.string("systemImage").unwrap_or_default(),
+                    p.paint("color")
+                        .unwrap_or_else(|| veka_colora::Token::Accent.into()),
+                )
+            },
+        },
+        Entry {
             name: "Label",
             kind: Primitive,
             children: None,
@@ -3377,6 +3396,25 @@ fn builtin_entries() -> Vec<Entry> {
                         .and_then(crate::env::Vibrance::from_name)
                         .unwrap_or_default(),
                 )
+            },
+        },
+        Entry {
+            name: "working",
+            kind: Modifier,
+            children: One,
+            doc: "a task runs here: the Abstract Waves surfaces of the subtree flow and take their color",
+            params: const { &[p("isWorking", ValueType::Bool, true, "whether the task runs")] },
+            build: |p, c| one(c).working(p.bool("isWorking").unwrap_or(false)),
+        },
+        Entry {
+            name: "celebrate",
+            kind: Modifier,
+            children: One,
+            doc: "the Abstract Waves surfaces of the subtree bloom once each time `value` changes",
+            params: const { &[p("value", ValueType::Any, true, "blooms when this value changes")] },
+            build: |p, c| match p.get("value") {
+                Some(v) => one(c).wrap(views::EnvModifier::Celebrate(v.key())),
+                Option::None => one(c),
             },
         },
         Entry {
