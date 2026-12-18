@@ -107,6 +107,9 @@ pub struct PluginManifest {
     pub binaries: BTreeMap<String, String>,
     /// What it registers (`functions`, `views`…), shown by the editor.
     pub provides: Vec<String>,
+    /// Programs it ships (a CLI, a helper), relative to its folder: made executable when it is installed on
+    /// macOS and Linux, even from a zip made on Windows.
+    pub executables: Vec<String>,
     pub description: String,
     pub author: String,
     pub license: String,
@@ -236,12 +239,36 @@ impl PluginManifest {
                 }
             },
         };
+        let executables = match get("executables") {
+            None => Vec::new(),
+            Some(e) => match &e.kind {
+                ExprKind::Array(items) => items
+                    .iter()
+                    .filter_map(|i| {
+                        string(i).filter(|p| inside(p)).or_else(|| {
+                            errs.push(Diagnostic::error(
+                                i.span,
+                                "an executable is a path inside the plugin's folder, with `/`",
+                            ));
+                            None
+                        })
+                    })
+                    .collect(),
+                _ => {
+                    errs.push(Diagnostic::error(
+                        e.span,
+                        "`executables` is an array of paths: `[\"bin/tool\"]`",
+                    ));
+                    Vec::new()
+                }
+            },
+        };
         let description = text("description", false, &mut errs);
         let author = text("author", false, &mut errs);
         let license = text("license", false, &mut errs);
         let plugins = get("plugins").map_or_else(Vec::new, |e| dependencies(e, "plugins", &mut errs));
         for (k, v) in fields {
-            const KNOWN: [&str; 14] = [
+            const KNOWN: [&str; 15] = [
                 "id",
                 "name",
                 "version",
@@ -251,6 +278,7 @@ impl PluginManifest {
                 "prefix",
                 "binaries",
                 "provides",
+                "executables",
                 "description",
                 "author",
                 "license",
@@ -274,6 +302,7 @@ impl PluginManifest {
             prefix: prefix.unwrap(),
             binaries,
             provides,
+            executables,
             description: description.unwrap(),
             author: author.unwrap(),
             license: license.unwrap(),
