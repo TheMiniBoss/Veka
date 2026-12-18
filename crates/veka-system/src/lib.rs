@@ -231,8 +231,57 @@ fn io(p: &std::path::Path, e: std::io::Error) -> String {
     format!("{} : {e}", p.display())
 }
 
+/// Check the unsaved buffer. Recompute before editing so stale locations cannot replace arbitrary bytes.
+fn design_call(name: &str, args: &[Val]) -> Result<Val, String> {
+    let file = path(name, args, 0)?;
+    let Some(Val::Str(src)) = args.get(1) else {
+        return Err("Expected source text".into());
+    };
+    let config = veka_project::design::allowed(&file);
+    let findings = veka_lang::design::check(src, config.as_deref().unwrap_or_default());
+    if name == "designFix" {
+        let mut result = src.to_string();
+        if let [_, _, Val::Int(start), Val::Str(id), Val::Str(old)] = args
+            && let Some(f) = findings.iter().find(|f| {
+                f.range.start as i64 == *start
+                    && f.rule == id.as_ref()
+                    && &src[f.range.clone()] == old.as_ref()
+            })
+            && let Some(new) = &f.replacement
+        {
+            result.replace_range(f.range.clone(), new);
+        }
+        return Ok(Val::from(result));
+    }
+    let mut ranges = vec![];
+    let mut issues = vec![];
+    for f in findings {
+        let start = Val::Int(f.range.start as i64);
+        ranges.push(Val::from(vec![start.clone(), Val::Int(f.range.end as i64)]));
+        let d = f.diagnostic;
+        issues.push(Val::record([
+            (
+                "message",
+                Val::from(format!("{}:{}  {}", d.span.line, d.span.col, d.message)),
+            ),
+            ("start", start),
+            ("rule", Val::from(f.rule)),
+            ("old", Val::from(&src[f.range])),
+            ("fix", Val::from(f.replacement.unwrap_or_default())),
+        ]));
+    }
+    Ok(Val::record([
+        ("ranges", Val::from(ranges)),
+        ("issues", Val::from(issues)),
+        ("error", Val::from(config.err().unwrap_or_default())),
+    ]))
+}
+
 impl System for FsSystem {
     fn call(&self, name: &str, args: &[Val]) -> Option<Result<Val, String>> {
+        if matches!(name, "designCheck" | "designFix") {
+            return Some(design_call(name, args));
+        }
         if let Some(r) = project_fn(name, args) {
             return Some(r);
         }

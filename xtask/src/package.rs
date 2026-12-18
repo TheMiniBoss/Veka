@@ -182,14 +182,24 @@ fn windows_setup() -> Result<PathBuf, String> {
         "ISCC.exe (Inno Setup 6) introuvable : installez-le (https://jrsoftware.org/isdl.php ou \
          `winget install JRSoftware.InnoSetup`)",
     )?;
+    // Keep the original Inno engine for unattended updates and uninstallation.
+    // Only the self-contained Veka front end belongs in the release directory.
+    let engine = out.join("engine");
+    std::fs::create_dir_all(&engine).map_err(|e| e.to_string())?;
+    let filename = format!("VekaSetup-{file_version}-x64.exe");
     run(Command::new(iscc)
         .arg(format!("/DVersion={version}"))
         .arg(format!("/DFileVersion={file_version}"))
         .arg(format!("/DVerName=Veka {ver_name}"))
         .arg(format!("/DStage={}", stage.display()))
-        .arg(format!("/DOutDir={}", out.display()))
+        .arg(format!("/DOutDir={}", engine.display()))
         .arg(root.join("installer/windows/Veka.iss")))?;
-    Ok(out.join(format!("VekaSetup-{file_version}-x64.exe")))
+    run(cargo()
+        .args(["build", "--release", "-p", "veka-editor", "--bin", "VekaSetup"])
+        .env("VEKA_SETUP_ENGINE", engine.join(&filename)))?;
+    let setup = out.join(filename);
+    copy(&products.join("VekaSetup.exe"), &setup)?;
+    Ok(setup)
 }
 
 /// `ISCC.exe` : dans le `PATH`, sinon aux emplacements habituels d'Inno Setup 6.

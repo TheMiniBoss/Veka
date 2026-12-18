@@ -94,7 +94,7 @@ fn row_id(e: &Element, i: usize) -> RowId {
 #[derive(Clone)]
 pub struct LazyStack {
     pub axis: Axis,
-    pub spacing: f32,
+    pub spacing: crate::Gap,
     pub alignment: Alignment,
     pub rows: ForEach,
 }
@@ -111,6 +111,7 @@ impl std::fmt::Debug for LazyStack {
 /// L'état d'une pile paresseuse : les longueurs mesurées et les lignes construites.
 #[derive(Default)]
 pub struct LazyState {
+    spacing: f32,
     /// La longueur de chaque ligne sur l'axe de la pile, si elle a été mesurée.
     lengths: Vec<Option<f32>>,
     measured_sum: f64,
@@ -127,6 +128,7 @@ pub struct LazyState {
 
 /// The rows of a grid, kept while the width and the cells stay the same (so the rows built are kept too).
 struct GridRows {
+    column_spacing: f32,
     widths: Vec<f32>,
     cells: Rc<dyn Fn(usize) -> Element>,
     rows: ForEach,
@@ -227,7 +229,7 @@ impl Primitive for LazyStack {
 
     fn size_that_fits(&self, cx: &mut LayoutCx<'_>, p: Proposal) -> Size {
         let axis = self.axis;
-        let spacing = self.spacing;
+        let spacing = self.spacing.resolve(cx);
         let count = self.rows.count;
         cx.state_and_text(|st: &mut LazyState, _, _| {
             st.lengths.resize(count, None);
@@ -244,7 +246,7 @@ impl Primitive for LazyStack {
 
     fn place(&self, cx: &mut LayoutCx<'_>, rect: Rect) {
         let axis = self.axis;
-        let spacing = self.spacing;
+        let spacing = self.spacing.resolve(cx);
         let count = self.rows.count;
         let (start, len) = span(axis, rect);
         // La zone à construire : la vue qui défile, plus une vue de chaque côté.
@@ -370,7 +372,10 @@ impl Primitive for LazyStack {
             cx.place(n, r);
             at += l + spacing;
         }
-        cx.state_and_text(|st: &mut LazyState, _, _| st.built = rows);
+        cx.state_and_text(|st: &mut LazyState, _, _| {
+            st.spacing = spacing;
+            st.built = rows
+        });
     }
 
     fn find_key(&self, state: &dyn Any, rect: Rect, key: &Key) -> Option<Rect> {
@@ -384,7 +389,7 @@ impl Primitive for LazyStack {
         })?;
         let est = st.estimate();
         let at = (0..i)
-            .map(|j| st.lengths.get(j).copied().flatten().unwrap_or(est) + self.spacing)
+            .map(|j| st.lengths.get(j).copied().flatten().unwrap_or(est) + st.spacing)
             .sum::<f32>();
         let l = st.lengths.get(i).copied().flatten().unwrap_or(est);
         Some(if self.axis == Axis::Vertical {
@@ -396,11 +401,16 @@ impl Primitive for LazyStack {
 }
 
 /// Une pile paresseuse : `LazyVStack![ForEach(0..100_000, |i| ligne(*i))]` dans une `ScrollView`.
-pub fn lazy_stack(axis: Axis, spacing: Option<f32>, alignment: Alignment, parts: Vec<ForEach>) -> Element {
+pub fn lazy_stack(
+    axis: Axis,
+    spacing: impl Into<crate::Gap>,
+    alignment: Alignment,
+    parts: Vec<ForEach>,
+) -> Element {
     Element::new(
         LazyStack {
             axis,
-            spacing: spacing.unwrap_or(DEFAULT_SPACING),
+            spacing: spacing.into(),
             alignment,
             rows: ForEach::chain(parts),
         },
@@ -597,8 +607,8 @@ pub fn grid_column_widths(items: &[GridItem], width: f32, spacing: f32) -> Vec<f
 #[derive(Clone)]
 pub struct LazyGrid {
     pub columns: Vec<GridItem>,
-    pub spacing: f32,
-    pub column_spacing: f32,
+    pub spacing: crate::Gap,
+    pub column_spacing: crate::Gap,
     pub alignment: Alignment,
     pub cells: ForEach,
 }
@@ -616,13 +626,14 @@ impl LazyGrid {
     /// The rows for `width`, kept in the state while the columns and the cells stay the same.
     fn stack(&self, cx: &mut LayoutCx<'_>, width: Option<f32>) -> LazyStack {
         let columns = self.columns.clone();
-        let (spacing, column_spacing) = (self.spacing, self.column_spacing);
+        let (spacing, column_spacing) = (self.spacing, self.column_spacing.resolve(cx));
         let cells = self.cells.clone();
         let alignment = self.alignment;
         let rows = cx.state_and_text(|st: &mut LazyState, _, _| {
             let width = width.unwrap_or(st.cross);
             let widths = grid_column_widths(&columns, width, column_spacing);
             if let Some(g) = &st.grid
+                && g.column_spacing == column_spacing
                 && g.widths == widths
                 && Rc::ptr_eq(&g.cells, &cells.build)
             {
@@ -658,6 +669,7 @@ impl LazyGrid {
                 e
             });
             st.grid = Some(GridRows {
+                column_spacing,
                 widths,
                 cells: cells.build.clone(),
                 rows: rows.clone(),
@@ -691,8 +703,8 @@ impl Primitive for LazyGrid {
         let s = stack.size_that_fits(cx, p);
         // Its width: what the columns take when nothing is proposed.
         let width = p.width.unwrap_or_else(|| {
-            let w = grid_column_widths(&self.columns, 0.0, self.column_spacing);
-            w.iter().sum::<f32>() + self.column_spacing * w.len().saturating_sub(1) as f32
+            let w = grid_column_widths(&self.columns, 0.0, self.column_spacing.resolve(cx));
+            w.iter().sum::<f32>() + self.column_spacing.resolve(cx) * w.len().saturating_sub(1) as f32
         });
         cx.state_and_text(|st: &mut LazyState, _, _| st.cross = st.cross.max(width));
         Size::new(width, s.height)
@@ -717,10 +729,10 @@ impl Primitive for LazyGrid {
         let row = i / n;
         let est = st.estimate();
         let at = (0..row)
-            .map(|j| st.lengths.get(j).copied().flatten().unwrap_or(est) + self.spacing)
+            .map(|j| st.lengths.get(j).copied().flatten().unwrap_or(est) + st.spacing)
             .sum::<f32>();
         let l = st.lengths.get(row).copied().flatten().unwrap_or(est);
-        let x = (0..i % n).map(|c| g.widths[c] + self.column_spacing).sum::<f32>();
+        let x = (0..i % n).map(|c| g.widths[c] + g.column_spacing).sum::<f32>();
         Some(Rect::new(rect.x() + x, rect.y() + at, g.widths[i % n], l))
     }
 }
@@ -749,14 +761,14 @@ pub struct LazyVGridView {
 
 impl LazyVGridView {
     /// The space between rows.
-    pub fn spacing(mut self, spacing: f32) -> Self {
-        self.grid.spacing = spacing;
+    pub fn spacing(mut self, spacing: impl Into<crate::Gap>) -> Self {
+        self.grid.spacing = spacing.into();
         self
     }
 
     /// The space between columns.
-    pub fn column_spacing(mut self, spacing: f32) -> Self {
-        self.grid.column_spacing = spacing;
+    pub fn column_spacing(mut self, spacing: impl Into<crate::Gap>) -> Self {
+        self.grid.column_spacing = spacing.into();
         self
     }
 

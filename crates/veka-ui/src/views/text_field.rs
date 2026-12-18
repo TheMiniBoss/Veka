@@ -76,6 +76,7 @@ impl std::fmt::Debug for TextFieldPrim {
 pub struct TextFieldState {
     buffer: Option<EditBuffer>,
     view: EditView,
+    warnings: Rc<[Range<usize>]>,
     placeholder: Option<Rc<TextLayout>>,
     /// Décalage du texte vers la gauche, pour garder le curseur visible.
     scroll: f32,
@@ -206,7 +207,7 @@ impl TextFieldState {
             );
             self.colored = Some((current, self.syntax));
         }
-        self.view = b.view(text);
+        self.view = b.view_with_warnings(text, &self.warnings);
         if self.wrap.is_some() {
             // Plusieurs lignes : rien ne dépasse de côté, c'est la `ScrollView` qui suit le curseur.
             self.scroll = 0.0;
@@ -453,6 +454,7 @@ impl Primitive for TextFieldPrim {
             let insets = self.insets(env);
             let style = self.style(env);
             st.area = rect.inset(insets);
+            st.warnings = env.code_warnings.clone();
             st.syntax = env
                 .code_syntax
                 .filter(|_| !self.secure)
@@ -528,6 +530,10 @@ impl Primitive for TextFieldPrim {
             }
         } else {
             view.layout.draw(list, origin);
+        }
+        for r in &view.warnings {
+            let line = Rect::new(origin.x + r.x(), origin.y + r.max_y() - 2.0, r.width(), 2.);
+            list.fill(Shape::Rectangle, line, env.color(&Token::Yellow.into()));
         }
         if let Some(c) = view.compose {
             let line = Rect::new(c.x(), c.max_y() - 1.5, c.width(), 1.0)
@@ -1084,6 +1090,7 @@ pub enum FieldEnv {
     Plain(bool),
     ReadOnly(bool),
     Syntax(Option<super::CodeSyntax>),
+    Warnings(Rc<[Range<usize>]>),
     OnCursor(CursorHandler),
     OnEditing(EditingHandler),
     Selection(SelectionBinding),
@@ -1096,6 +1103,7 @@ impl Primitive for FieldEnv {
             FieldEnv::OnCancel(_) => "onCancel",
             FieldEnv::Plain(_) => "textFieldStyle",
             FieldEnv::ReadOnly(_) => "readOnly",
+            FieldEnv::Warnings(_) => "codeWarnings",
             FieldEnv::Syntax(_) => "codeHighlighting",
             FieldEnv::OnCursor(_) => "onCursorChange",
             FieldEnv::OnEditing(_) => "onEditingChanged",
@@ -1109,6 +1117,7 @@ impl Primitive for FieldEnv {
             FieldEnv::OnCancel(a) => env.on_cancel = Some(a.clone()),
             FieldEnv::Plain(p) => env.text_field_plain = *p,
             FieldEnv::ReadOnly(r) => env.text_read_only = *r,
+            FieldEnv::Warnings(ranges) => env.code_warnings = ranges.clone(),
             FieldEnv::Syntax(s) => env.code_syntax = *s,
             FieldEnv::OnCursor(h) => env.on_cursor = Some(h.clone()),
             FieldEnv::OnEditing(h) => env.on_editing_changed = Some(h.clone()),

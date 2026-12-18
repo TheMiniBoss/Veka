@@ -149,6 +149,24 @@ fn library_tab() {
     for t in ["Library", "Fireworks 1.2.0", "Hello 1.0.0", "Install…"] {
         assert!(texts.iter().any(|x| x == t), "{t} in {texts:?}");
     }
+    let uninstall = tab(&s, "Uninstall…");
+    click(&mut s, uninstall);
+    assert!(s.texts().iter().any(|t| t.starts_with("Uninstall ")));
+    for key in [KeyEquivalent::Enter, KeyEquivalent::Escape] {
+        for pressed in [true, false] {
+            s.handle(InputEvent::Key {
+                key,
+                modifiers: Modifiers::NONE,
+                pressed,
+                repeat: false,
+            });
+        }
+        s.frame();
+        s.frame();
+        assert_eq!(Program::take_runtime_error(), None);
+        assert!(Path::new(&get(&installed, "dir").to_string()).is_dir());
+        assert!(project.root().join("Addons/tmb/fireworks/addon.vk").is_file());
+    }
     assert!(
         !texts.iter().any(|x| x.contains("Restart the editor")),
         "{texts:?}"

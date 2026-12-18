@@ -436,7 +436,12 @@ fn token_ink(s: &Sym) -> Result<Ink, String> {
             )),
         };
     }
-    let mut name = s.name.clone();
+    let mut name = match s.name.as_str() {
+        "success" => "Success".to_owned(),
+        "warning" => "Warning".to_owned(),
+        "danger" => "Danger".to_owned(),
+        _ => s.name.clone(),
+    };
     let mut h = Hierarchy::Primary;
     for (i, (part, args)) in s.chain.iter().enumerate() {
         if args.is_some() {
@@ -884,6 +889,19 @@ pub(crate) fn from_simple(v: &Value, old: &Val) -> Option<Val> {
 }
 
 /// Convertit une valeur pour un paramètre du schéma de type `ty`.
+pub fn to_param(
+    v: &Val,
+    entry: &veka_ui::schema::Entry,
+    spec: &veka_ui::schema::ParamSpec,
+) -> Result<Value, String> {
+    if let Val::Sym(_) = v
+        && let Some(name) = v.enum_name()
+        && entry.accepts_token(spec.name, name)
+    {
+        return Ok(Value::Enum(Rc::from(name)));
+    }
+    to_schema(v, spec.ty)
+}
 pub fn to_schema(v: &Val, ty: ValueType) -> Result<Value, String> {
     let wrong = || format!("{} attendu, trouvé {} ({v})", type_label(ty), v.type_name());
     Ok(match ty {
@@ -945,7 +963,32 @@ pub fn to_schema(v: &Val, ty: ValueType) -> Result<Value, String> {
             }
             Value::Enum(Rc::from(n))
         }
-        ValueType::Animation => Value::Animation(to_animation(v)?),
+        ValueType::Animation => {
+            let animation = to_animation(v)?;
+            if let Some(s) = v.sym()
+                && let Some(args) = s.args.as_deref()
+                && matches!(
+                    s.name.as_str(),
+                    "linear"
+                        | "easeIn"
+                        | "easeOut"
+                        | "easeInOut"
+                        | "circEaseIn"
+                        | "circEaseOut"
+                        | "circEaseInOut"
+                        | "timingCurve"
+                )
+                && let Some(Val::Sym(token)) =
+                    arg(args, if s.name == "timingCurve" { 4 } else { 0 }, "duration")
+            {
+                let duration = veka_ui::DurationToken::named(&token.name)
+                    .filter(|_| token.chain.is_empty() && token.args.is_none())
+                    .ok_or_else(|| "Expected .quick, .standard or .slow".to_owned())?;
+                Value::Timed(animation, duration)
+            } else {
+                Value::Animation(animation)
+            }
+        }
         ValueType::Transition => Value::Transition(to_transition(v)?),
         ValueType::Material => Value::Material(Rc::new(to_material(v)?)),
         ValueType::Weight => match v {

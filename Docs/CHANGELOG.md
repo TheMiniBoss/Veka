@@ -2,7 +2,7 @@
 
 Le plus récent en premier.
 
-## 0.46.2: Pointer moves no longer rebuild the interface in each event
+## 0.49.1: Pointer moves no longer rebuild the interface in each event
 - A pointer move hit-tests the interface of the last frame (what the user sees) instead of rebuilding the
   tree first when a state changed: during a drag that writes a state on each move (the bar of a `veka/dock`
   panel), the tree was rebuilt and laid out once per event, so a few hundred moves in a frame took half a
@@ -16,6 +16,43 @@ Le plus récent en premier.
   `cargo run --release -p veka-ffi --example event_bench`. Median per frame, events of the frame, before →
   after: hover with 4 moves 0.31 → 0.13 ms, drag with 16 moves 27.85 → 0.06 ms, drag with 256 moves
   512.94 → 0.80 ms. The frame itself stays at about 1.6 ms (the dock space is rebuilt once per frame).
+
+## 0.49.0: Veka Editor redesign, splash and Veka Setup for Windows
+- The editor and Windows setup share one Veka splash. It grows to the destination window and fades over its content. Windows setup can appear even if the splash stops receiving frames.
+- Windows now prepares the editor and interactive installer behind a fresh splash on each launch. The fade waits for the destination window to render. Aligned the glass logo with its orbits, matched the panel corners and separated the installer drag areas from the controls.
+- The editor now opens a separate centered, transparent, always-on-top splash with continuous motion. Click or press Escape to skip it, including when opening a project.
+- Added a frameless bilingual Windows setup with animated transitions, a draggable logo area, per-user and machine-wide options and a `--preview` simulation. The final screen offers to open the editor only after Finish. Existing unattended installer arguments still go to Inno Setup.
+- Added a fixed line-number gutter, highlighted the current line and kept both scrollbars at the edges of the code pane. Tab accepts the first active suggestion and otherwise indents as usual.
+- Moved project commands, preview controls, Symbols and updates into application menus. Preview follows the system or explicitly uses light or dark mode. Turn off Live preview to stop rendering while editing.
+- Added contextual .vk completions with documentation and a keyboard shortcut to accept the first result. Long source lines scroll horizontally by default. View > Wrap lines restores wrapping. The status bar shows the line and column.
+- Added a welcome screen, source search, a collapsible Design Check panel and a persistent save indicator.
+- Updated the project, preview and library panels to use Veka Guidelines. Export errors keep the current options available for retry.
+- Save pending edits before switching projects or creating a file. Confirm package removal and require deliberate file deletion.
+
+## 0.48.0: Design tokens, Veka Guidelines and Veka Design Check
+- Colora themes now supply spacing, radii, material opacity and animation durations. Stacks and grids default to `spacing.small`. Explicit numeric values stay fixed.
+- Added Success, Warning and Danger colors, numeric text, capsule and concentric corners, and named tokens for Rust, .vk, C and plugins through the existing schema.
+- Added the [Veka Guidelines](guidelines/README.md) with six design principles, foundations, component choices, interaction patterns, accessibility checks and platform guidance.
+- Added design warnings and exact token fixes to the editor, with project and line exceptions.
+- Added `veka check --design` and `--deny-design` for files and projects. See [Design Check](DESIGN_CHECK.md).
+
+## CI: macOS jobs off unless `MACOS_CI` is set
+- The macOS jobs (CI tests and the macOS disk image) only run when the repository variable `MACOS_CI` is
+  `true` (Settings > Secrets and variables > Actions > Variables), and on fork PRs. Off by default: the
+  project's Mac is offline and its queued jobs kept every PR pending. Releases go out with the Windows
+  installer only while it is off.
+
+## 0.47.0: Plugin interface 1.3: nested declarations and the folder of a view
+- A call given by `child_call` now has its own children: `child_count` and `child_call` work on it at every
+  depth (`Scene { Entity { Model { Material } } }`), with the evaluated arguments and without building
+  anything. A plugin can tell a leaf (no children) from a child that is not a view of a plugin (`child_call`
+  null) and report it as unsupported. Rust SDK: `ChildView::children`.
+- `source_dir(call)` gives the folder of the `.vk` file that wrote a view (the previewed file's folder in the
+  editor) and `project_dir(call)` the root of its project, to resolve relative resources. Rust SDK:
+  `ViewCall::source_dir()` and `ViewCall::project_dir()`. In `.vk` hosts: `Program::set_source_dir` and
+  `System::view_in`.
+- The example plugin in Rust shows both (`hello.Outline`, `hello.Folder`). Plugins built for 1.0 to 1.2 keep
+  working.
 
 ## 0.46.1: Executable helpers in `.vkplugin` packages
 - Installing a `.vkplugin` (or `.vkaddon`) on macOS and Linux keeps the Unix permissions the zip recorded:
