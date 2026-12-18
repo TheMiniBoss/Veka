@@ -152,6 +152,18 @@ view Gpu {
 view Counts {
     Text("\(hello.gpuDrawings().made) \(hello.gpuDrawings().dropped)")
 }
+view Editor {
+    @State var code = "view Doc {\n    hello.Card(title: \"Notes\")\n}\n"
+    @State var selection = [15, 15]
+    VStack {
+        TextEditor(text: $code)
+            .windowUndo()
+            .editorDocument(text: $code, selection: $selection, path: "Doc.vk", project: "")
+            .frame(height: 60)
+        VkPreview(source: code, view: "Doc")
+        PluginView(name: "hello.Inspector")
+    }
+}
 "#;
 
 #[test]
@@ -160,6 +172,8 @@ fn plugin_views() {
     // SAFETY: the only test of this file, before any thread reads the environment.
     unsafe { std::env::set_var("VEKA_LIBRARY", &library) };
     veka::install_plugin_views();
+    // As Veka Editor does: the plugin registers its panel.
+    plugins::set_editor(true);
     let lib = build_hello();
 
     let p = project("hello", "veka/hello", APP_VK);
@@ -240,6 +254,40 @@ fn plugin_views() {
     click(&mut s, "Hide");
     assert_eq!(s.texts(), ["Again 1", "Hide"]);
     assert_eq!(counts(), ["2 2"]);
+
+    // Interface 1.5, the acceptance of Veka Editor's panels: the inspector reads the view selected in the
+    // code, and its button writes a new title: the code and the preview change in one step, and one Undo
+    // takes both back.
+    let mut s = surface(&program, "Editor");
+    let t = s.texts();
+    assert!(
+        t.contains(&"hello.Card".to_string()) && t.contains(&"title: \"Notes\"".to_string()),
+        "{t:?}"
+    );
+    assert!(t.contains(&"Notes".to_string()), "{t:?}");
+    click(&mut s, "Rename");
+    let t = s.texts();
+    assert!(t.contains(&"Renamed".to_string()), "{t:?}");
+    assert!(t.contains(&"title: \"Renamed\"".to_string()), "{t:?}");
+    let undo = if cfg!(target_os = "macos") {
+        Modifiers::META
+    } else {
+        Modifiers::CONTROL
+    };
+    s.handle(InputEvent::Key {
+        key: KeyEquivalent::Character('z'),
+        modifiers: undo,
+        pressed: true,
+        repeat: false,
+    });
+    s.frame();
+    s.frame();
+    let t = s.texts();
+    assert!(
+        t.contains(&"Notes".to_string()) && !t.contains(&"Renamed".to_string()),
+        "{t:?}"
+    );
+    assert!(t.contains(&"title: \"Notes\"".to_string()), "{t:?}");
 
     // The C example, when CI built it (`examples/plugin-c`).
     if let Some(c_dir) = std::env::var_os("VEKA_TEST_C_PLUGIN") {

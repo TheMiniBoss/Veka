@@ -2,6 +2,12 @@
 
 Le plus récent en premier.
 
+## Example plugin: an Inspector panel for Veka Editor
+- The Rust example plugin (`examples/plugin-rust`, interface 1.5) has an « Inspector » panel in Veka Editor: the
+  view selected in the code, its `title`, and « Rename », which writes a new title into the code.
+- A test runs the acceptance of the panels: the inspector reads the selection, its edit changes the code and the
+  preview in one step, and one Undo takes both back.
+
 ## 0.56.0: The panels of plugins in Veka Editor
 - When the open file uses a plugin (`use lyoka`, or one of its views), Veka Editor shows its panels: `center` and
   `right` ones as tabs beside Preview, Project and Library, `left` ones under the explorer, `bottom` ones under
