@@ -431,6 +431,8 @@ impl App {
             ),
         };
         errors.splice(0..0, plugin_errors);
+        // The views of plugins resolve their resources from the file's folder (`source_dir`).
+        program.set_source_dir(path.parent().map(std::path::Path::to_path_buf));
         let banner = self.add_vk_window(desc, &program, errors, view);
         let file = VkFile {
             path,
@@ -669,6 +671,16 @@ impl veka_lang::System for HostThenFiles {
         children: Vec<veka_ui::Element>,
     ) -> Option<Result<veka_ui::Element, String>> {
         plugins::PluginSystem.view(name, args, children)
+    }
+
+    fn view_in(
+        &self,
+        name: &str,
+        args: &[(Option<String>, Val)],
+        children: Vec<veka_ui::Element>,
+        source_dir: Option<&std::path::Path>,
+    ) -> Option<Result<veka_ui::Element, String>> {
+        plugins::PluginSystem.view_in(name, args, children, source_dir)
     }
 }
 
