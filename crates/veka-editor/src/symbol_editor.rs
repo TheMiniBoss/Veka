@@ -182,6 +182,18 @@ impl Edit {
         let mut path = (*l.path).clone();
         path.elements.extend(next.path.elements.iter().copied());
         l.path = Arc::new(path);
+        // Drawn at other weights: each drawing merged with the next layer's at the same weight; a weight
+        // that one of them lacks is let go (the other drawings would not have the same points).
+        let masters = std::mem::take(&mut l.masters);
+        l.masters = masters
+            .into_iter()
+            .filter_map(|(w, p)| {
+                let other = next.masters.iter().find(|(nw, _)| *nw == w)?;
+                let mut p = (*p).clone();
+                p.elements.extend(other.1.elements.iter().copied());
+                Some((w, Arc::new(p)))
+            })
+            .collect();
     }
 
     /// Splits the selected layer into one layer for each of its shapes (subpaths). Custom symbols only.
@@ -199,10 +211,22 @@ impl Edit {
         }
         let name = self.symbol.layer_names.get(i).cloned().unwrap_or_default();
         let n = parts.len();
+        // Its drawings at other weights split the same way, shape by shape.
+        let masters: Vec<(f32, Vec<Path>)> = layer
+            .masters
+            .iter()
+            .map(|(w, p)| (*w, subpaths(p)))
+            .filter(|(_, m)| m.len() == n)
+            .collect();
         let layers: Vec<Layer> = parts
             .into_iter()
-            .map(|p| Layer {
+            .enumerate()
+            .map(|(k, p)| Layer {
                 path: Arc::new(p),
+                masters: masters
+                    .iter()
+                    .map(|(w, m)| (*w, Arc::new(m[k].clone())))
+                    .collect(),
                 ..layer.clone()
             })
             .collect();
@@ -241,6 +265,34 @@ fn show(custom: bool, symbol: &CustomSymbol, base: Option<&Glyph>) -> Result<(),
             name: symbol.name.clone(),
             layers,
         })
+    }
+}
+
+/// Which weights a layer is drawn at: "Drawn at Ultralight, Regular and Black", or how it follows the
+/// weight.
+fn weights_text(l: &Layer) -> String {
+    if l.masters.is_empty() {
+        return match l.style {
+            LayerStyle::Fill => "Follows the weight by its outline".to_string(),
+            _ => "Follows the weight by its stroke width".to_string(),
+        };
+    }
+    let mut weights: Vec<f32> = l.masters.iter().map(|m| m.0).collect();
+    weights.push(400.0);
+    weights.sort_by(f32::total_cmp);
+    let names: Vec<String> = weights
+        .iter()
+        .filter_map(|w| veka::symbols::weight_name(*w))
+        .map(|n| format!("{}{}", n[..1].to_uppercase(), &n[1..]))
+        .collect();
+    match names.split_last() {
+        Some((last, rest)) if !rest.is_empty() => {
+            format!(
+                "Drawn at {} and {last}, in between at other weights",
+                rest.join(", ")
+            )
+        }
+        _ => format!("Drawn at {}", names.join(", ")),
     }
 }
 
@@ -544,6 +596,9 @@ pub fn editor(
                     -1..=15,
                 ),
                 Toggle("Knockout (cut out in one color)", knockout),
+                Text(weights_text(&l))
+                    .font(Font::Caption)
+                    .foreground(Token::Foreground.secondary()),
             ]
             .into_element()
         }
@@ -558,6 +613,7 @@ pub fn editor(
         format!("Animation settings of {}", e.name())
     };
     let export_name = e.name().to_string();
+    let template_name = export_name.clone();
     let bar = HStack![spacing: 8;
         Button("Revert", move || modify(edit, layer_name, status, |e| e.revert().err()))
         .disabled(!changed),
@@ -582,6 +638,20 @@ pub fn editor(
             };
             match std::fs::write(&path, e.symbol.to_svg()) {
                 Ok(()) => status.set(format!("Exported {path}")),
+                Err(m) => status.set(format!("{path}: {m}")),
+            }
+        }),
+        Button("Export Template…", move || {
+            let Some(e) = edit.get() else { return };
+            let Some(path) = veka::app::save_file_dialog(
+                &format!("{template_name}.svg"),
+                &["svg".to_string()],
+                "Export the symbol as an SF Symbols template (Ultralight, Regular and Black)",
+            ) else {
+                return;
+            };
+            match std::fs::write(&path, veka::symbols::to_template(&e.symbol)) {
+                Ok(()) => status.set(format!("Exported the template {path}")),
                 Err(m) => status.set(format!("{path}: {m}")),
             }
         }),
@@ -668,6 +738,32 @@ mod tests {
             2
         );
         veka::symbols::unregister_symbol("editor.test.layers");
+    }
+
+    #[test]
+    fn drawings_at_other_weights_split_and_merge_with_their_layer() {
+        let name = "editor.test.weights";
+        let s = veka::symbols::parse_vkglyph(&format!(
+            "glyph \"{name}\" {{\n  layer \"a\" {{ style .fill\n    path \"M4 4 L8 4 L8 8 Z M12 4 L16 4 L16 8 Z\"\n    path.black \"M3 3 L9 3 L9 9 Z M11 3 L17 3 L17 9 Z\" }}\n}}\n"
+        ))
+        .unwrap()
+        .remove(0);
+        veka::symbols::register_symbol(s).unwrap();
+        let mut e = Edit::open(name).unwrap();
+        assert!(weights_text(&e.layers()[0]).contains("Regular and Black"));
+        e.split();
+        assert_eq!(e.layers().len(), 2);
+        for l in e.layers() {
+            assert_eq!(l.masters.len(), 1);
+            assert!(veka::symbols::compatible(&l.path, &l.masters[0].1));
+        }
+        e.layer = 0;
+        e.merge_next();
+        let l = &e.layers()[0];
+        assert!(l.masters.len() == 1 && veka::symbols::compatible(&l.path, &l.masters[0].1));
+        let template = veka::symbols::to_template(&e.symbol);
+        assert!(veka::symbols::import_template("editor.test.back", &template).is_ok());
+        veka::symbols::unregister_symbol(name);
     }
 
     #[test]
