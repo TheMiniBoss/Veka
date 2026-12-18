@@ -41,12 +41,24 @@ For a gradient, start with neighboring colors such as indigo and blue. Colora us
 
 ## Choosing the amount of color
 
-These are design targets for reviewing screens. They describe the intended visual result and do not require a `vibrance` API.
+Set the amount once with `vibrance`: `App::vibrance(Vibrance::Calm)` for every window, or `.vibrance(.calm)` on a part of a view. Balanced is the default.
 
-| Target | Typical use | At rest |
+| Vibrance | Typical use | At rest |
 | --- | --- | --- |
-| Calm | Dense editor or table | Quiet surfaces, no ambient background, color on interaction |
-| Balanced | Starting point for most apps | Persistent primary action and selection, gentle accent behind the main window and sidebar |
-| Vivid | Welcome or onboarding | Stronger background and persistent color on interactive surfaces |
+| `calm` | Dense editor or table | No ambient background, softer matter, color on interaction |
+| `balanced` | Starting point for most apps | Primary action and selection in color, a gentle ambient background behind each window |
+| `vivid` | Welcome, onboarding or a game | A stronger ambient background and interactive matter colored at rest |
 
-Keep ambient motion outside the reading area. Pause it in an inactive window and soften its accent while preserving legible status messages. Respect reduced motion and transparency in every treatment.
+Each app window gets the ambient background of its vibrance: a slow mesh of the app's spectrum that Abstract Waves surfaces bend. A floating panel, a transparent window and a window with a system material (Mica, Acrylic) get none. Add `.ambient_background()` to give one to another view.
+
+```vk
+view Welcome {
+    VStack { … }
+        .vibrance(.vivid)
+        .ambientBackground()
+}
+```
+
+The ambient background drifts only in the active window. In an inactive window it stays still, its color falls and every material shows a quarter of its color, so the window people are using stands out. With reduced motion it stays still. With reduced transparency, and in a calm subtree, there is none.
+
+Keep ambient motion outside the reading area. Keep status messages legible over it, in both appearances.

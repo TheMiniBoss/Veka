@@ -31,6 +31,15 @@ pub(crate) fn control_matter(env: &Environment) -> AbstractWaves {
     w
 }
 
+/// The color of a control's matter at rest: neutral, but for a vivid subtree, where it keeps its spectrum.
+fn rest_chroma(env: &Environment) -> Chroma {
+    if env.vibrance == crate::env::Vibrance::Vivid {
+        Chroma::Always
+    } else {
+        Chroma::Monochrome
+    }
+}
+
 /// The tuning of `kind` in this environment (see [`crate::ControlTuning`]).
 pub(crate) fn tune(env: &Environment, kind: ControlKind) -> Tune {
     Tune::of(&env.control_tuning, kind)
@@ -159,7 +168,7 @@ pub(crate) fn button(
                 None => w,
             }
         }
-        _ => w.chroma(Chroma::Monochrome),
+        _ => w.chroma(rest_chroma(&env)),
     };
     w.intensity += if hovered { 0.12 } else { 0.0 } + 0.35 * press;
     // The pressed button swells, as a drop being pushed.
@@ -768,7 +777,7 @@ pub(crate) fn window_light(
     }
     // Small: a calm relief, a thin highlight, no lens (a bright rim would wash the color out).
     let mut w = control_matter(&env)
-        .chroma(if lit { Chroma::Always } else { Chroma::Monochrome })
+        .chroma(if lit { Chroma::Always } else { rest_chroma(&env) })
         .spectrum(color)
         .intensity(0.4 + 0.1 * hover + 0.3 * press)
         .magnification(0.0);

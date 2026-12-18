@@ -163,6 +163,21 @@ pub fn SymbolImage(name: impl Into<String>) -> Element {
     SystemImage(name)
 }
 
+/// A white symbol on a rounded tile of `color`, as the icons of a settings list or a sidebar: one color
+/// per category (`SymbolTile("wifi", Token::Blue)`). Use it as the icon of a label:
+/// `LabelWith(Text("Wi-Fi"), SymbolTile("wifi", Token::Blue))`. Toolbar icons stay monochrome.
+#[allow(non_snake_case)]
+pub fn SymbolTile(name: impl Into<String>, color: impl Into<Paint>) -> Element {
+    SystemImage(name)
+        .font(crate::env::Font::Callout)
+        .foreground(Color::White)
+        .frame(26.0, 26.0)
+        .background_shape(
+            color,
+            veka_graphics::Shape::RoundedRectangle(veka_graphics::CornerRadii::all(7.0)),
+        )
+}
+
 /// A symbol and a title side by side, as `Label(_:systemImage:)` of SwiftUI. `.label_style` shows both,
 /// the title only or the icon only (a toolbar shows the icon only).
 #[allow(non_snake_case)]
