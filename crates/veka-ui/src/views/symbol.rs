@@ -459,6 +459,14 @@ const INACTIVE: f32 = 0.25;
 /// The commands of a symbol in a square of `key.side` points from (0, 0).
 fn draw(glyph: &Glyph, key: &Key, motions: Option<&[LayerMotion]>) -> Vec<DrawCommand> {
     let k = key.side / veka_symbols::GRID;
+    // A symbol drawn at several weights: its drawing at this one.
+    let weighted;
+    let glyph = if glyph.has_masters() {
+        weighted = glyph.at_weight(key.weight);
+        &weighted
+    } else {
+        glyph
+    };
     let scaled = glyph.map(|p| Point::new(p.x * k, p.y * k));
     let stroke_units = veka_symbols::stroke_width(key.weight);
     let stroke = stroke_units * k;
@@ -560,9 +568,11 @@ fn draw(glyph: &Glyph, key: &Key, motions: Option<&[LayerMotion]>) -> Vec<DrawCo
                     paint: paint.clone(),
                     rule: FillRule::default(),
                 });
-                // Heavier than regular: the fill grows by its outline.
+                // Heavier than regular: the fill grows by its outline (unless it is drawn at each weight).
                 let outline = if layer.style == LayerStyle::FillAndStroke {
                     stroke
+                } else if !layer.masters.is_empty() {
+                    0.0
                 } else {
                     (stroke_units - 2.0).max(0.0) * k
                 };
