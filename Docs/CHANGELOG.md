@@ -2,7 +2,7 @@
 
 Le plus récent en premier.
 
-## 0.47.0: Custom symbols drawn at several weights, and the SF Symbols template
+## 0.48.0: Custom symbols drawn at several weights, and the SF Symbols template
 - A layer of a custom symbol can be drawn at other weights than regular: `path.ultralight "…"`,
   `path.black "…"` (and `thin`, `light`, `medium`, `semibold`, `bold`, `heavy`) next to its `path` in a
   `.vkglyph` file. The symbol is then drawn between its drawings at any weight from 1 to 1000 (the
@@ -21,6 +21,24 @@ Le plus récent en premier.
 - `veka_symbols`: `Layer::masters`, `Layer::path_at`, `Glyph::at_weight`, `Glyph::has_masters`,
   `compatible`, `lerp_path`, `outline_stroke`, `WEIGHTS`, `weight_named`, `weight_name`, `is_template`,
   `import_template`, `to_template`.
+## CI: macOS jobs off unless `MACOS_CI` is set
+- The macOS jobs (CI tests and the macOS disk image) only run when the repository variable `MACOS_CI` is
+  `true` (Settings > Secrets and variables > Actions > Variables), and on fork PRs. Off by default: the
+  project's Mac is offline and its queued jobs kept every PR pending. Releases go out with the Windows
+  installer only while it is off.
+
+## 0.47.0: Plugin interface 1.3: nested declarations and the folder of a view
+- A call given by `child_call` now has its own children: `child_count` and `child_call` work on it at every
+  depth (`Scene { Entity { Model { Material } } }`), with the evaluated arguments and without building
+  anything. A plugin can tell a leaf (no children) from a child that is not a view of a plugin (`child_call`
+  null) and report it as unsupported. Rust SDK: `ChildView::children`.
+- `source_dir(call)` gives the folder of the `.vk` file that wrote a view (the previewed file's folder in the
+  editor) and `project_dir(call)` the root of its project, to resolve relative resources. Rust SDK:
+  `ViewCall::source_dir()` and `ViewCall::project_dir()`. In `.vk` hosts: `Program::set_source_dir` and
+  `System::view_in`.
+- The example plugin in Rust shows both (`hello.Outline`, `hello.Folder`). Plugins built for 1.0 to 1.2 keep
+  working.
+
 ## 0.46.1: Executable helpers in `.vkplugin` packages
 - Installing a `.vkplugin` (or `.vkaddon`) on macOS and Linux keeps the Unix permissions the zip recorded:
   a CLI shipped with `0755` can be launched directly from the user's or the project's library. The setuid,

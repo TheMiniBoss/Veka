@@ -136,6 +136,15 @@ view App {
   that holds its arguments when it is itself a view of a plugin (`dock.Panel(id: "scene") { … }` inside
   `dock.Space { … }`), read like the view's own (`arg_count`, `arg`, `arg_label`), and `view_name` gives its
   full name. A view reads them without building the child. Rust: `ViewCall::child_views()`.
+- **Nested declarations** (interface 1.3): a call given by `child_call` has its own children too, at every
+  depth: `child_count` and `child_call` work on it (`Scene { Entity { Model { Material } } }`), with the
+  evaluated arguments, and nothing is built. `child_count` 0 there is a leaf (no block); `child_call` null is a
+  child that is not a view of a plugin (`Text`, a view of the file), which the plugin can report as unsupported.
+  A `ForEach` or an `if` of the block gives the children it makes. Rust: `ChildView::children`.
+- **Where the view is written** (interface 1.3): `source_dir(call, &len)` gives the folder of the `.vk` file
+  that wrote the view (the previewed file's folder in the editor), and `project_dir(call, &len)` the root of
+  its project, to resolve relative resources; null when unknown (a `.vk` embedded in the executable, a call
+  from C). Rust: `ViewCall::source_dir()` and `ViewCall::project_dir()`.
 - Views need a Veka that gives `VekaApi`: the editor, `veka` and exported apps do. A plugin checks it and can work
   without views on an older Veka (`examples/plugin-c` does).
 

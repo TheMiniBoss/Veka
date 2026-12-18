@@ -37,7 +37,7 @@
 #define VEKA_PLUGIN_ABI_MAJOR 1
 
 // The minor version: a plugin built for a minor up to this one is accepted.
-#define VEKA_PLUGIN_ABI_MINOR 2
+#define VEKA_PLUGIN_ABI_MINOR 3
 
 // The version of the interface, `(major << 16) | minor`: given to `veka_plugin_entry`, and written by
 // the plugin in [`VekaPlugin::abi`].
@@ -187,6 +187,12 @@ typedef struct VekaPluginApi {
   struct VekaPluginCall *(*child_call)(struct VekaPluginCall *call, size_t index);
   // The full name of the view of a call (`"dock.Panel"`), like `get_string`; null for a function.
   const char *(*view_name)(struct VekaPluginCall *call, size_t *len);
+  // The folder of the `.vk` file that wrote the view (also in a call given by `child_call`), like `get_string`, to
+  // resolve its relative resources; null when unknown (a `.vk` embedded in the executable, a C call).
+  const char *(*source_dir)(struct VekaPluginCall *call, size_t *len);
+  // The root of the project (the folder of its `.veka`) of that file, like `source_dir`; null outside a
+  // project.
+  const char *(*project_dir)(struct VekaPluginCall *call, size_t *len);
 } VekaPluginApi;
 
 // What the plugin gives Veka, filled by `veka_plugin_entry`.
