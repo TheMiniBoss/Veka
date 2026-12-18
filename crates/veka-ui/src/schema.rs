@@ -4314,6 +4314,44 @@ fn builtin_entries() -> Vec<Entry> {
             build: |p, c| one(c).read_only(p.bool("readOnly").unwrap_or(true)),
         },
         Entry {
+            name: "editorDocument",
+            kind: Modifier,
+            children: One,
+            doc: "the open document of an editor, for the panels of plugins: its text and selection (both ways), its file and its project",
+            params: const {
+                &[
+                    p("text", ValueType::Binding, true, "the text of the file (`$code`)"),
+                    p(
+                        "selection",
+                        ValueType::Binding,
+                        true,
+                        "its selection, `[start, end]` in bytes (`$selection`)",
+                    ),
+                    p("path", ValueType::String, true, "the file (empty: none)"),
+                    p("project", ValueType::String, false, "the root of its project"),
+                ]
+            },
+            build: |p, c| {
+                let text = p.binding("text").expect("vérifié par le schéma");
+                let (get, set) = (text.get.clone(), text.set.clone());
+                let text = views::Bind::new(
+                    move || match get() {
+                        Value::String(s) => s.to_string(),
+                        _ => String::new(),
+                    },
+                    move |s: String| set(Value::String(s.into())),
+                );
+                let selection = selection_bind(p.binding("selection").expect("vérifié par le schéma"));
+                crate::document::set_editor_document(Some(crate::document::EditorDocument {
+                    text,
+                    selection,
+                    path: p.string("path").unwrap_or_default().to_owned(),
+                    project: p.string("project").unwrap_or_default().to_owned(),
+                }));
+                one(c)
+            },
+        },
+        Entry {
             name: "windowUndo",
             kind: Modifier,
             children: One,

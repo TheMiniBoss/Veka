@@ -105,7 +105,9 @@ pub fn run(files: Vec<PathBuf>) -> Result<(), veka::app::AppError> {
     use veka::prelude::*;
     #[cfg(any(windows, target_os = "macos"))]
     let launch = Launch::start(TITLE);
-    // The plugins of the project it opens, before the window (its previews call them).
+    // The plugins of the project it opens, before the window (its previews call them). They run in the
+    // editor: they register their panels.
+    veka::app::plugins::set_editor(true);
     let library = library::Library::new();
     library.load_launch_project(&files);
     let app = App::new().hot_reload(false).launch_files(files);

@@ -472,3 +472,22 @@ fn window_undo_takes_undo_when_the_focus_is_elsewhere() {
     key(&mut s, KeyEquivalent::Character('z'), Modifiers::COMMAND);
     assert_eq!(code.get(), "a1");
 }
+
+#[test]
+fn the_changes_of_one_edit_group_are_one_undo_step() {
+    let (mut s, etat) = editeur_du_document("a", true);
+    let code = etat.get().unwrap();
+    // A drag moves a model: the text changes on each step, and Undo takes the whole drag back.
+    veka_ui::document::begin_edit_group();
+    for t in ["a1", "a12", "a123"] {
+        code.set(t.to_string());
+        s.frame();
+    }
+    veka_ui::document::end_edit_group();
+    code.set("a123!".to_string());
+    s.frame();
+    key(&mut s, KeyEquivalent::Character('z'), Modifiers::COMMAND);
+    assert_eq!(code.get(), "a123");
+    key(&mut s, KeyEquivalent::Character('z'), Modifiers::COMMAND);
+    assert_eq!(code.get(), "a");
+}

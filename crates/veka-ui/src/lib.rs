@@ -28,6 +28,7 @@ mod anim;
 mod clipboard;
 mod control_tuning;
 mod date;
+pub mod document;
 mod element;
 mod env;
 mod fonts;

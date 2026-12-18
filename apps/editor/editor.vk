@@ -387,6 +387,8 @@ view App {
                                 TextEditor(text: $code)
                                     .id(file)
                                     .windowUndo()
+                                    // What the panels of plugins read and edit.
+                                    .editorDocument(text: $code, selection: $selection, path: isSource ? file : "", project: root)
                                     .codeHighlighting(.vk, warnings: design.ranges)
                                     .readOnly(file == "")
                                     .textSelection($selection)

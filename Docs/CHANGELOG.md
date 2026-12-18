@@ -2,6 +2,19 @@
 
 Le plus récent en premier.
 
+## 0.57.0: Plugin interface 1.5: panels in Veka Editor
+- `editor: { panels: [{ id, title, place, view }] }` in `plugin.vk`: a plugin's panels in Veka Editor
+  (`center`, `left`, `right`, `bottom`), views it registers only when `is_editor` is true. An exported app's
+  `plugin.vk` leaves them out.
+- The open document for panels: `document_text`, `document_path`, `document_count`, `document_declaration` (id,
+  name, bytes, place, parent) and `document_argument`; `selection_get` and `selection_set`.
+- Edits written into the code: `edit_set_argument`, `edit_insert_child`, `edit_remove`, one undo step each, or
+  one for every edit between `edit_begin` and `edit_end` (a drag); an edit that would break the code is refused.
+- `resolve_asset` (a resource of the view's project), `on_project_close`.
+- `.editorDocument(text:selection:path:project:)` in `.vk` publishes the document (Veka Editor's code editor);
+  `veka_ui::document` holds it, with the edit groups.
+- Rust SDK: `veka_plugin::editor` and `ViewCall::resolve_asset`.
+
 ## 0.56.0: Shared selection between the code and the preview in Veka Editor
 - The view declared where the cursor of the code is is outlined in the preview.
 - « Select views » in the preview: a click selects the view under the pointer in the code (the innermost one

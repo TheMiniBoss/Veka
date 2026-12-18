@@ -221,6 +221,14 @@ pub fn export(
         copy_dir(&p.plugin.dir, &plugin_dir.join(&m.id), &|rel: &Path| {
             !others.iter().any(|o| o == rel)
         })?;
+        // Its panels belong to Veka Editor only.
+        let manifest = plugin_dir.join(&m.id).join(crate::plugin::PLUGIN_MANIFEST);
+        if let Some(t) = std::fs::read_to_string(&manifest)
+            .ok()
+            .and_then(|t| crate::plugin::manifest_without_editor(&t))
+        {
+            std::fs::write(&manifest, t).map_err(|e| e.to_string())?;
+        }
     }
     copy_file(player, &exe)?;
     if target == Target::MacOs {

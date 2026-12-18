@@ -3817,6 +3817,8 @@ fn builtin(name: &str, args: &[(Option<String>, Val)]) -> Result<Val, String> {
                     range: 0..0,
                     line: 0,
                     column: 0,
+                    id: String::new(),
+                    parent: None,
                 }),
             }
         }
@@ -4414,12 +4416,13 @@ fn source_pos(v: &Val) -> Option<veka_ui::views::SourcePos> {
     })
 }
 
-/// A declaration of a `.vk` text for the language: `{ name, start, end, line, column }` (bytes, and the
+/// A declaration of a `.vk` text for the language: `{ name, id, start, end, line, column }` (bytes, and the
 /// place from 1; an empty name for none).
 fn declaration_val(d: &crate::decls::Declaration) -> Val {
     let n = |v: usize| Val::Int(v as i64);
     Val::record([
         ("name", Val::from(d.name.as_str())),
+        ("id", Val::from(d.id.as_str())),
         ("start", n(d.range.start)),
         ("end", n(d.range.end)),
         ("line", Val::Int(i64::from(d.line))),
