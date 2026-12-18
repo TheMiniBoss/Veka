@@ -3359,6 +3359,35 @@ fn builtin_entries() -> Vec<Entry> {
             },
         },
         Entry {
+            name: "vibrance",
+            kind: Modifier,
+            children: One,
+            doc: "how much color and life the subtree shows: `.calm`, `.balanced` (default) or `.vivid`",
+            params: const {
+                &[p(
+                    "level",
+                    ValueType::Enum(&crate::env::Vibrance::NAMES),
+                    true,
+                    "level",
+                )]
+            },
+            build: |p, c| {
+                one(c).vibrance(
+                    p.enumeration("level")
+                        .and_then(crate::env::Vibrance::from_name)
+                        .unwrap_or_default(),
+                )
+            },
+        },
+        Entry {
+            name: "ambientBackground",
+            kind: Modifier,
+            children: One,
+            doc: "a slow, soft background of the app's spectrum behind the content (none when calm)",
+            params: &[],
+            build: |_, c| one(c).ambient_background(),
+        },
+        Entry {
             name: "colorScheme",
             kind: Modifier,
             children: One,
