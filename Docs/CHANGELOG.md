@@ -2,6 +2,18 @@
 
 Le plus récent en premier.
 
+## 0.47.0: Plugin interface 1.3: nested declarations and the folder of a view
+- A call given by `child_call` now has its own children: `child_count` and `child_call` work on it at every
+  depth (`Scene { Entity { Model { Material } } }`), with the evaluated arguments and without building
+  anything. A plugin can tell a leaf (no children) from a child that is not a view of a plugin (`child_call`
+  null) and report it as unsupported. Rust SDK: `ChildView::children`.
+- `source_dir(call)` gives the folder of the `.vk` file that wrote a view (the previewed file's folder in the
+  editor) and `project_dir(call)` the root of its project, to resolve relative resources. Rust SDK:
+  `ViewCall::source_dir()` and `ViewCall::project_dir()`. In `.vk` hosts: `Program::set_source_dir` and
+  `System::view_in`.
+- The example plugin in Rust shows both (`hello.Outline`, `hello.Folder`). Plugins built for 1.0 to 1.2 keep
+  working.
+
 ## 0.46.1: Executable helpers in `.vkplugin` packages
 - Installing a `.vkplugin` (or `.vkaddon`) on macOS and Linux keeps the Unix permissions the zip recorded:
   a CLI shipped with `0755` can be launched directly from the user's or the project's library. The setuid,
