@@ -127,3 +127,38 @@ fn l_exemple_du_guide() {
     press(&mut s, KeyEquivalent::Enter);
     assert!(s.rects_of("Sheet").iter().all(|r| r.width() == 0.0));
 }
+
+#[test]
+fn composants_semantiques_en_vk() {
+    let mut s = surface(
+        r#"view Vue {
+            @State var details = false
+            @State var saved = 0
+
+            VStack {
+                ContentUnavailableView(title: "No Notes", systemImage: "note.text", description: "Notes appear here.") {
+                    Button("New Note") { details = true }
+                }
+                ActionRow {
+                    Button("Save", role: .primary) { saved += 1 }
+                    Button("Cancel", role: .cancel) {}
+                }
+            }
+            .inspector(isPresented: $details) {
+                Text("Inspector")
+            }
+        }"#,
+    );
+    let at = |s: &Surface, t: &str| {
+        let i = s
+            .texts()
+            .iter()
+            .position(|x| x == t)
+            .unwrap_or_else(|| panic!("{t}"));
+        s.rects_of("Text")[i].center()
+    };
+    assert!(s.texts().contains(&"Notes appear here.".to_owned()));
+    assert!(at(&s, "Cancel").x < at(&s, "Save").x);
+    click_text(&mut s, "New Note");
+    assert!(s.texts().contains(&"Inspector".to_owned()), "{:?}", s.texts());
+}

@@ -2114,6 +2114,24 @@ fn builtin_entries() -> Vec<Entry> {
             },
         },
         Entry {
+            name: "inspector",
+            kind: Modifier,
+            children: Many,
+            doc: "a panel on the trailing side while the state is true (`.inspector(isPresented: $open) { … }`), for the details of the selection",
+            params: const {
+                &[p(
+                    "isPresented",
+                    ValueType::Binding,
+                    true,
+                    "bound state (`$open`)",
+                )]
+            },
+            build: |p, c| {
+                let (view, items) = split_first(c);
+                view.inspector(bool_bind(p), group(items))
+            },
+        },
+        Entry {
             name: "popover",
             kind: Modifier,
             children: Many,
@@ -2443,6 +2461,52 @@ fn builtin_entries() -> Vec<Entry> {
             },
         },
         Entry {
+            name: "ActionRow",
+            kind: Primitive,
+            children: Many,
+            doc: "the buttons of a sheet or a form, trailing and in the Veka order: cancel on the left, the primary action on the right",
+            params: NO_PARAMS,
+            build: |_, c| views::ActionRow(c),
+        },
+        Entry {
+            name: "ContentUnavailableView",
+            kind: Primitive,
+            children: Many,
+            doc: "an empty state: a large symbol, a title, a description and, as children, its buttons",
+            params: const {
+                &[
+                    p(
+                        "title",
+                        ValueType::String,
+                        false,
+                        "the title (`No Results` with `search:`)",
+                    ),
+                    p("systemImage", ValueType::String, false, "the symbol's name"),
+                    p("description", ValueType::String, false, "what to do next"),
+                    p(
+                        "search",
+                        ValueType::String,
+                        false,
+                        "no results for this text, as `.search(text:)`",
+                    ),
+                ]
+            },
+            build: |p, c| {
+                let v = match p.string("search") {
+                    Some(t) => views::ContentUnavailableView::search(t),
+                    Option::None => views::ContentUnavailableView::new(
+                        p.string("title").unwrap_or_default(),
+                        p.string("systemImage").unwrap_or("questionmark.circle"),
+                    ),
+                };
+                let v = match p.string("description") {
+                    Some(d) => v.description(d),
+                    Option::None => v,
+                };
+                v.actions(c).into_element()
+            },
+        },
+        Entry {
             name: "Label",
             kind: Primitive,
             children: None,
@@ -2512,7 +2576,7 @@ fn builtin_entries() -> Vec<Entry> {
                         "role",
                         ValueType::Enum(&views::ButtonRole::NAMES),
                         false,
-                        "`.cancel` or `.destructive` (red), read by `.alert` and `.confirmationDialog`",
+                        "`.cancel`, `.destructive` (red) or `.primary` (the main action, prominent), read by `.alert`, `.confirmationDialog` and `ActionRow`",
                     ),
                     p("action", ValueType::Action, true, "action au clic"),
                 ]

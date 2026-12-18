@@ -756,3 +756,54 @@ pub unsafe extern "C" fn veka_foreground_style(
     // SAFETY: the API's contract.
     unsafe { modify(element, "foregroundStyle", params) }
 }
+
+/// The buttons of a sheet or a form, trailing and in the Veka order: cancel on the left, the primary
+/// action on the right (`veka_button_role`). The `count` elements are consumed.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_action_row(items: *const *mut VekaElement, count: usize) -> *mut VekaElement {
+    guard(std::ptr::null_mut(), || {
+        // SAFETY: the API's contract.
+        let items = unsafe { take_all(items, count) }?;
+        Ok(boxed(veka_ui::views::ActionRow(items)))
+    })
+}
+
+/// An empty state (UTF-8, copied): a large symbol, a title, a description (may be NULL) and the `count`
+/// buttons under it, which are consumed. As `ContentUnavailableView` of SwiftUI.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_content_unavailable(
+    title: *const c_char,
+    system_image: *const c_char,
+    description: *const c_char,
+    actions: *const *mut VekaElement,
+    count: usize,
+) -> *mut VekaElement {
+    guard(std::ptr::null_mut(), || {
+        // SAFETY: the API's contract.
+        let title = unsafe { string(title, "veka_content_unavailable") }?;
+        let image = unsafe { string(system_image, "veka_content_unavailable") }?;
+        let description = if description.is_null() {
+            None
+        } else {
+            Some(unsafe { string(description, "veka_content_unavailable") }?)
+        };
+        let actions = unsafe { take_all(actions, count) }?;
+        let mut v = veka_ui::views::ContentUnavailableView::new(title, image).actions(actions);
+        if let Some(d) = description {
+            v = v.description(d);
+        }
+        Ok(boxed(v.into_element()))
+    })
+}
+
+/// No results for `text` (UTF-8, copied; may be empty), as `ContentUnavailableView.search(text:)`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_content_unavailable_search(text: *const c_char) -> *mut VekaElement {
+    guard(std::ptr::null_mut(), || {
+        // SAFETY: the API's contract.
+        let text = unsafe { string(text, "veka_content_unavailable_search") }?;
+        Ok(boxed(
+            veka_ui::views::ContentUnavailableView::search(text).into_element(),
+        ))
+    })
+}

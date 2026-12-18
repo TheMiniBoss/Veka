@@ -12,6 +12,8 @@ pub enum VekaButtonRole {
     Cancel,
     #[doc = " Deletes or loses something: drawn in red."]
     Destructive,
+    #[doc = " The main action: prominent, the default button, last in a row of actions."]
+    Primary,
 }
 #[doc = " La forme d'une animation."]
 #[repr(C)]
@@ -3665,4 +3667,33 @@ pub struct VekaApi {
     #[doc = " The Abstract Waves surfaces of the content bloom once each time `value` changes (pass a counter of"]
     #[doc = " finished actions, for example)."]
     pub celebrate: unsafe extern "C" fn(element: *mut VekaElement, value: i64) -> *mut VekaElement,
+    #[doc = " The buttons of a sheet or a form, trailing and in the Veka order: cancel on the left, the primary"]
+    #[doc = " action on the right (`veka_button_role`). The `count` elements are consumed."]
+    pub action_row: unsafe extern "C" fn(items: *const *mut VekaElement, count: usize) -> *mut VekaElement,
+    #[doc = " An empty state (UTF-8, copied): a large symbol, a title, a description (may be NULL) and the `count`"]
+    #[doc = " buttons under it, which are consumed. As `ContentUnavailableView` of SwiftUI."]
+    pub content_unavailable: unsafe extern "C" fn(
+        title: *const c_char,
+        system_image: *const c_char,
+        description: *const c_char,
+        actions: *const *mut VekaElement,
+        count: usize,
+    ) -> *mut VekaElement,
+    #[doc = " No results for `text` (UTF-8, copied; may be empty), as `ContentUnavailableView.search(text:)`."]
+    pub content_unavailable_search: unsafe extern "C" fn(text: *const c_char) -> *mut VekaElement,
+    #[doc = " A panel on the trailing side of `element` while `is_presented` (a boolean state) is true, as"]
+    #[doc = " `.inspector` of SwiftUI. `element` and `content` are consumed."]
+    pub inspector: unsafe extern "C" fn(
+        element: *mut VekaElement,
+        is_presented: *mut VekaState,
+        content: *mut VekaElement,
+    ) -> *mut VekaElement,
+    #[doc = " Declares the settings window of the app, as SwiftUI's `Settings` scene: the « Settings… » command"]
+    #[doc = " (Command or Ctrl + comma) opens it, and `veka_open_window(\"settings\")` too. Returns 0, or -1 on error."]
+    pub app_settings: unsafe extern "C" fn(
+        app: *mut VekaApp,
+        setup: VekaSetupFn,
+        body: VekaBodyFn,
+        user: *mut c_void,
+    ) -> i32,
 }

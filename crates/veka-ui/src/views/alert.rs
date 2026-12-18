@@ -39,18 +39,33 @@ pub enum ButtonRole {
     None,
     /// Gives up: Escape runs it; it goes last in a confirmation dialog.
     Cancel,
-    /// Deletes or loses something: drawn in red, never the default.
+    /// Deletes or loses something: drawn in the danger color, never the default.
     Destructive,
+    /// The main action of a screen, a sheet or a dialog (one per screen): prominent, and the default
+    /// button of an alert; it goes last (on the right) in an [`ActionRow`] and an alert.
+    Primary,
 }
 
 impl ButtonRole {
-    pub const NAMES: [&'static str; 3] = ["none", "cancel", "destructive"];
+    pub const NAMES: [&'static str; 4] = ["none", "cancel", "destructive", "primary"];
+
+    /// Where a button of this role goes in a row of actions, from the left: Cancel first, the main
+    /// action last, on Windows as on macOS (Veka Guidelines, one order everywhere).
+    pub fn order(self) -> u8 {
+        match self {
+            ButtonRole::Cancel => 0,
+            ButtonRole::None => 1,
+            ButtonRole::Destructive => 2,
+            ButtonRole::Primary => 3,
+        }
+    }
 
     pub fn from_name(name: &str) -> Option<ButtonRole> {
         Some(match name {
             "none" => ButtonRole::None,
             "cancel" => ButtonRole::Cancel,
             "destructive" => ButtonRole::Destructive,
+            "primary" => ButtonRole::Primary,
             _ => return None,
         })
     }
@@ -79,6 +94,11 @@ impl AlertAction {
     /// A button that deletes or loses something (red).
     pub fn destructive(title: impl Into<String>, action: impl Fn() + 'static) -> Self {
         Self::with_role(title, ButtonRole::Destructive, Some(Rc::new(action)))
+    }
+
+    /// The main action (prominent, on the right, chosen by Enter).
+    pub fn primary(title: impl Into<String>, action: impl Fn() + 'static) -> Self {
+        Self::with_role(title, ButtonRole::Primary, Some(Rc::new(action)))
     }
 
     /// The button that gives up: it only closes the alert.
@@ -134,18 +154,25 @@ impl crate::primitive::Primitive for ButtonRoleMark {
     }
 
     fn update_env(&self, env: &mut crate::env::Environment) -> bool {
-        if self.0 != ButtonRole::Destructive {
-            return false;
+        match self.0 {
+            ButtonRole::Destructive => {
+                env.accent = Token::Danger.into();
+                env.destructive = true;
+                true
+            }
+            ButtonRole::Primary => {
+                env.button_style = ButtonStyle::Prominent;
+                true
+            }
+            ButtonRole::None | ButtonRole::Cancel => false,
         }
-        env.accent = Token::Red.into();
-        env.destructive = true;
-        true
     }
 }
 
 impl Element {
     /// The role of a button (`Button("Delete", f).role(ButtonRole::Destructive)`), as `Button(role:)` of
-    /// SwiftUI: an alert built from views reads it, and a destructive button is red.
+    /// SwiftUI: an alert or an [`ActionRow`] built from views reads it, a destructive button takes the
+    /// danger color and a primary one is prominent.
     pub fn role(self, role: ButtonRole) -> Element {
         self.wrap(ButtonRoleMark(role))
     }
@@ -178,11 +205,15 @@ fn panel(
     if kind == Kind::Confirmation {
         // The `Cancel` button goes last.
         actions.sort_by_key(|a| a.role == ButtonRole::Cancel);
+    } else if actions.len() == 2 {
+        // Side by side: one order everywhere, Cancel on the left, the main action on the right.
+        actions.sort_by_key(|a| a.role.order());
     }
     let open = (presented.get)();
     let default = actions
         .iter()
-        .position(|a| a.role == ButtonRole::None)
+        .position(|a| a.role == ButtonRole::Primary)
+        .or_else(|| actions.iter().position(|a| a.role == ButtonRole::None))
         .or_else(|| (actions.len() == 1 && actions[0].role == ButtonRole::Cancel).then_some(0));
     let cancel = actions.iter().position(|a| a.role == ButtonRole::Cancel);
     let buttons: Vec<Element> = actions
@@ -202,7 +233,7 @@ fn panel(
                 crate::layout::Flex::new(),
             );
             b = match a.role {
-                ButtonRole::Destructive => b.tint(Token::Red).button_style(ButtonStyle::Prominent),
+                ButtonRole::Destructive => b.tint(Token::Danger).button_style(ButtonStyle::Prominent),
                 _ if Some(i) == default => b.button_style(ButtonStyle::Prominent),
                 _ => b,
             };
@@ -291,4 +322,20 @@ impl Element {
             message.map(str::to_owned),
         )
     }
+}
+
+/// A row of actions, as at the bottom of a sheet, a form or a dialog: right-aligned, in one order
+/// everywhere from their roles (Cancel on the left, then the others, the destructive and the primary
+/// action on the right), whatever order they are written in. `ActionRow(vec![Button("Save", save)
+/// .role(ButtonRole::Primary), Button("Cancel", close).role(ButtonRole::Cancel)])`.
+#[allow(non_snake_case)]
+pub fn ActionRow(mut buttons: Vec<Element>) -> Element {
+    buttons.sort_by_key(|b| {
+        b.primitive::<ButtonRoleMark>()
+            .map_or(ButtonRole::None, |m| m.0)
+            .order()
+    });
+    let mut items = vec![crate::views::Spacer()];
+    items.extend(buttons);
+    stack(Axis::Horizontal, None, items)
 }

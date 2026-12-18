@@ -28,7 +28,16 @@ Use this horizontal order in sheets, alerts and dialog bars on **both Windows an
 | Create a copy | Cancel | Duplicate |
 | Permanently remove files | Cancel | Delete 3 files |
 
-Position and keyboard default are separate decisions. Enter may confirm an ordinary safe action. A destructive action must require deliberate activation. In this version, supply the horizontal order explicitly where the container preserves declaration order.
+Position and keyboard default are separate decisions. Enter may confirm an ordinary safe action. A destructive action must require deliberate activation.
+
+Give each button its role and let Veka place it: `.role(.cancel)`, `.role(.destructive)` and `.role(.primary)` for the main action, which is also prominent. A two-button alert sorts its buttons in this order whatever the order they are declared in, and Enter chooses the primary button (never a destructive one). In a sheet or a form, put the buttons in an `ActionRow`: it pushes them to the trailing edge, Cancel first and the primary action last.
+
+```swift
+ActionRow {
+    Button("Save changes", role: .primary) { save() }
+    Button("Cancel", role: .cancel) { close() }
+}
+```
 
 ### VG-ALERT-01 (should) Interrupt only when the consequence warrants a decision.
 

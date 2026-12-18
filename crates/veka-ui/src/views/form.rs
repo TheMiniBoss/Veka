@@ -30,8 +30,7 @@ const GROUP_SPACING: f32 = 20.0;
 /// The space under a section's header.
 const HEADER_GAP: f32 = 6.0;
 /// `Grouped`: the margins inside a group, and the space above and under the content of a row.
-const INSET: f32 = 12.0;
-const ROW_PADDING: f32 = 8.0;
+// Insets follow the theme's spacing tokens (medium and small).
 /// `Grouped`: the least height of a row's content (a row of text is as tall as a row with a switch).
 const ROW_MIN: f32 = 22.0;
 const RADIUS: f32 = 10.0;
@@ -305,10 +304,13 @@ impl FormPrim {
 
     fn grouped(cx: &mut LayoutCx<'_>, p: Proposal) -> Plan {
         let groups = groups(cx);
+        let theme = cx.env().palette().theme;
+        let inset = crate::Spacing::Medium.resolve(theme);
+        let row_padding = crate::Spacing::Small.resolve(theme);
         let ideal = p.width.filter(|w| w.is_finite()).is_none();
         // The rows' width: the proposal's, or the widest row's.
         let inner_w = match p.width.filter(|w| w.is_finite()) {
-            Some(w) => (w - 2.0 * INSET).max(0.0),
+            Some(w) => (w - 2.0 * inset).max(0.0),
             None => {
                 let mut w = 0.0f32;
                 for g in &groups {
@@ -316,13 +318,13 @@ impl FormPrim {
                         w = w.max(cx.measure(r, Proposal::IDEAL).width);
                     }
                     if let Some(h) = g.header {
-                        w = w.max(cx.measure(h, Proposal::IDEAL).width - INSET);
+                        w = w.max(cx.measure(h, Proposal::IDEAL).width - inset);
                     }
                 }
                 w
             }
         };
-        let width = inner_w + 2.0 * INSET;
+        let width = inner_w + 2.0 * inset;
         let mut places = Vec::new();
         let mut boxes = Vec::new();
         let mut lines = Vec::new();
@@ -335,21 +337,21 @@ impl FormPrim {
             let mut inner = Vec::new();
             if let Some(h) = g.header {
                 let s = cx.measure(h, Proposal::new(Some(inner_w), None));
-                inner.push((h, Rect::new(INSET, y, s.width, s.height)));
+                inner.push((h, Rect::new(inset, y, s.width, s.height)));
                 y += s.height + HEADER_GAP;
             }
             let box_top = y;
             for (j, &r) in g.rows.iter().enumerate() {
                 if j > 0 {
-                    lines.push(Rect::new(INSET, y, inner_w + INSET, 1.0));
+                    lines.push(Rect::new(inset, y, inner_w + inset, 1.0));
                 }
                 let s = cx.measure(r, Proposal::new(Some(inner_w), None));
                 let h = s.height.max(ROW_MIN);
                 // A row of text keeps its width; a labeled row (flexible) takes the whole row.
                 let w = if ideal { s.width } else { s.width.min(inner_w) };
-                let row_y = y + ROW_PADDING + (h - s.height) * 0.5;
-                inner.push((r, Rect::new(INSET, row_y, w, s.height)));
-                y += h + 2.0 * ROW_PADDING;
+                let row_y = y + row_padding + (h - s.height) * 0.5;
+                inner.push((r, Rect::new(inset, row_y, w, s.height)));
+                y += h + 2.0 * row_padding;
             }
             if !g.rows.is_empty() {
                 boxes.push(Rect::new(0.0, box_top, width, y - box_top));

@@ -2,7 +2,7 @@
 
 ### VG-FORM-01 (must) Keep field labels and essential constraints visible during entry.
 
-Use `Form` to group fields in the order people can answer them. Use `Section` for a meaningful break and `LabeledContent` for a label and its value. Put an example in the placeholder and keep any required format in nearby text.
+Use `Form` to group fields in the order people can answer them. Its row insets follow the theme's spacing tokens (`spacing.medium` on the sides, `spacing.small` above and below each row), so a theme changes every form at once. Use `Section` for a meaningful break and `LabeledContent` for a label and its value. Put an example in the placeholder and keep any required format in nearby text.
 
 | Part of a row | Example |
 | --- | --- |

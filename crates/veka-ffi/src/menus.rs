@@ -167,6 +167,23 @@ pub unsafe extern "C" fn veka_sheet(
     })
 }
 
+/// A panel on the trailing side of `element` while `is_presented` (a boolean state) is true, as
+/// `.inspector` of SwiftUI. `element` and `content` are consumed.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_inspector(
+    element: *mut VekaElement,
+    is_presented: *mut VekaState,
+    content: *mut VekaElement,
+) -> *mut VekaElement {
+    guard(std::ptr::null_mut(), || {
+        // SAFETY: the API's contract.
+        let content = unsafe { take(content) }?;
+        let element = unsafe { take(element) }?;
+        let s = state::<bool>(is_presented)?;
+        Ok(boxed(element.inspector(Bind::from(s), content)))
+    })
+}
+
 /// Une bulle sous `element` tant que `is_presented` est vrai ; un clic à côté ou Échap la ferme. `element`
 /// et `content` sont consommés.
 #[unsafe(no_mangle)]

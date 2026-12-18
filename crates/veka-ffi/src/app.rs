@@ -234,6 +234,29 @@ pub unsafe extern "C" fn veka_app_window_group(
     })
 }
 
+/// Declares the settings window of the app, as SwiftUI's `Settings` scene: the « Settings… » command
+/// (Command or Ctrl + comma) opens it, and `veka_open_window("settings")` too. Returns 0, or -1 on error.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_app_settings(
+    app: *mut VekaApp,
+    setup: VekaSetupFn,
+    body: VekaBodyFn,
+    user: *mut c_void,
+) -> i32 {
+    guard(-1, || {
+        if app.is_null() {
+            return Err("veka_app_settings : application NULL".into());
+        }
+        if body.is_none() {
+            return Err("veka_app_settings : body NULL".into());
+        }
+        // SAFETY: the API's contract.
+        let app = unsafe { &mut *app };
+        app.app = std::mem::take(&mut app.app).settings(window_view(setup, body, user));
+        Ok(0)
+    })
+}
+
 /// Ouvre la fenêtre déclarée sous le nom `id` (`veka_app_window_group`, ou `window` d'un `.vk`), ou
 /// la passe devant si elle est déjà ouverte. À appeler dans une action. Renvoie 0, ou -1 en cas
 /// d'erreur.

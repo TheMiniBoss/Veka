@@ -94,6 +94,8 @@ typedef enum VekaButtonRole {
   VEKA_BUTTON_ROLE_CANCEL,
   // Deletes or loses something: drawn in red.
   VEKA_BUTTON_ROLE_DESTRUCTIVE,
+  // The main action: prominent, the default button, last in a row of actions.
+  VEKA_BUTTON_ROLE_PRIMARY,
 } VekaButtonRole;
 
 // La forme d'une animation.
@@ -1795,6 +1797,13 @@ int32_t veka_app_window_group(struct VekaApp *app,
                               VekaBodyFn body,
                               void *user);
 
+// Declares the settings window of the app, as SwiftUI's `Settings` scene: the « Settings… » command
+// (Command or Ctrl + comma) opens it, and `veka_open_window("settings")` too. Returns 0, or -1 on error.
+int32_t veka_app_settings(struct VekaApp *app,
+                          VekaSetupFn setup,
+                          VekaBodyFn body,
+                          void *user);
+
 // Ouvre la fenêtre déclarée sous le nom `id` (`veka_app_window_group`, ou `window` d'un `.vk`), ou
 // la passe devant si elle est déjà ouverte. À appeler dans une action. Renvoie 0, ou -1 en cas
 // d'erreur.
@@ -2552,6 +2561,21 @@ struct VekaElement *veka_foreground_style(struct VekaElement *element,
                                           struct VekaColor primary,
                                           struct VekaColor secondary,
                                           struct VekaColor tertiary);
+
+// The buttons of a sheet or a form, trailing and in the Veka order: cancel on the left, the primary
+// action on the right (`veka_button_role`). The `count` elements are consumed.
+struct VekaElement *veka_action_row(struct VekaElement *const *items, size_t count);
+
+// An empty state (UTF-8, copied): a large symbol, a title, a description (may be NULL) and the `count`
+// buttons under it, which are consumed. As `ContentUnavailableView` of SwiftUI.
+struct VekaElement *veka_content_unavailable(const char *title,
+                                             const char *system_image,
+                                             const char *description,
+                                             struct VekaElement *const *actions,
+                                             size_t count);
+
+// No results for `text` (UTF-8, copied; may be empty), as `ContentUnavailableView.search(text:)`.
+struct VekaElement *veka_content_unavailable_search(const char *text);
 
 // Registers the font file at `path` (TTF, OTF or a collection). Returns its first family, for
 // `veka_font_custom`, or `""` when the file can't be read or isn't a font. Valid until the next call.
@@ -3317,6 +3341,12 @@ struct VekaElement *veka_tab_view(struct VekaState *selection,
 struct VekaElement *veka_sheet(struct VekaElement *element,
                                struct VekaState *is_presented,
                                struct VekaElement *content);
+
+// A panel on the trailing side of `element` while `is_presented` (a boolean state) is true, as
+// `.inspector` of SwiftUI. `element` and `content` are consumed.
+struct VekaElement *veka_inspector(struct VekaElement *element,
+                                   struct VekaState *is_presented,
+                                   struct VekaElement *content);
 
 // Une bulle sous `element` tant que `is_presented` est vrai ; un clic à côté ou Échap la ferme. `element`
 // et `content` sont consommés.
