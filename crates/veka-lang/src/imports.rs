@@ -46,7 +46,7 @@ pub(crate) fn prefix(module: &mut Module, alias: &str) {
             Item::Timeline(t) => &mut t.name,
             Item::Class(c) => &mut c.name,
             // Les thèmes et les fenêtres restent communs : `openWindow(id: "Reglages")`.
-            Item::Theme(_) | Item::Import(_) | Item::Window(_) => continue,
+            Item::Theme(_) | Item::Import(_) | Item::Use(_) | Item::Window(_) => continue,
         };
         local.insert(name.clone());
         *name = format!("{alias}.{name}");
@@ -99,7 +99,12 @@ pub(crate) fn nested_path(parent: &str, path: &str) -> String {
 
 /// Chaque expression du fichier, une fois (les parents avant leurs enfants).
 fn each_expr(module: &mut Module, f: &mut dyn FnMut(&mut Expr)) {
-    for item in &mut module.items {
+    each_item_expr(&mut module.items, f);
+}
+
+/// Every expression of `items`, outermost first.
+pub(crate) fn each_item_expr(items: &mut [Item], f: &mut dyn FnMut(&mut Expr)) {
+    for item in items {
         match item {
             Item::View(v) => {
                 for p in &mut v.params {
@@ -144,7 +149,7 @@ fn each_expr(module: &mut Module, f: &mut dyn FnMut(&mut Expr)) {
                     expr(&mut s.init, f);
                 }
             }
-            Item::Import(_) => {}
+            Item::Import(_) | Item::Use(_) => {}
         }
     }
 }

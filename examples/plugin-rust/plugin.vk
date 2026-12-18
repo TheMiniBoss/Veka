@@ -15,4 +15,5 @@
         linux: "bin/libveka_plugin_hello.so",
     },
     provides: ["functions", "views", "gpu-views"],
+    views: ["Card", "Counter", "Outline", "Folder", "Gpu"],
 }

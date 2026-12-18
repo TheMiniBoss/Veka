@@ -192,6 +192,11 @@ impl Parser {
                 self.timeline().map(Item::Timeline)
             } else if self.is_ident("import") {
                 self.import().map(Item::Import)
+            } else if self.is_ident("use") {
+                let span = self.span();
+                self.bump();
+                self.ident("le préfixe d'un plugin (`use lyoka`)")
+                    .map(|prefix| Item::Use(UseDecl { prefix, span }))
             } else if self.is_ident("window") {
                 self.window().map(Item::Window)
             } else if matches!(self.peek(), Tok::Attr(a) if a == "Observable") {
@@ -203,7 +208,7 @@ impl Parser {
                 ))
             } else {
                 Err(self.unexpected(
-                    "`view`, `window`, `theme`, `func`, `timeline`, `@Observable class` ou `import`",
+                    "`view`, `window`, `theme`, `func`, `timeline`, `@Observable class`, `import` ou `use`",
                 ))
             };
             match r {
@@ -1170,7 +1175,9 @@ impl Parser {
 }
 
 /// Les mots qui commencent une déclaration (pour reprendre après une erreur).
-const TOP: &[&str] = &["view", "window", "theme", "func", "timeline", "import", "class"];
+const TOP: &[&str] = &[
+    "view", "window", "theme", "func", "timeline", "import", "use", "class",
+];
 
 pub(crate) fn is_curve(name: &str) -> bool {
     matches!(

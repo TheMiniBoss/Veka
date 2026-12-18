@@ -117,6 +117,7 @@ impl Known {
                         self.names.insert(a.clone());
                     }
                 }
+                Item::Use(_) => {}
             }
         }
     }

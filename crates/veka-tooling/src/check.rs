@@ -51,8 +51,8 @@ pub fn check_file(path: &Path) -> Result<Vec<Problem>, String> {
     // `prefix.name(…)`: the functions of the plugins the project activates (read from their manifests,
     // without loading them).
     if let Some(project) = veka_project::Project::find_for(&dir) {
-        for prefix in project.plugin_prefixes() {
-            veka_lang::add_plugin_prefix(&prefix);
+        for (prefix, views) in project.plugin_views() {
+            veka_lang::add_plugin_views(&prefix, &views);
         }
     }
     Ok(check(&source, move |rel| {

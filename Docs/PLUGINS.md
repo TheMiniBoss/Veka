@@ -34,6 +34,7 @@ hello/
         linux: "bin/libveka_plugin_hello.so",
     },
     provides: ["functions"],
+    views: [],                 // optional: its views, for `use hello` (see below)
     executables: [],           // optional: programs it ships (a CLI), made executable on macOS and Linux
     plugins: [],               // other plugins it needs
 }
@@ -101,6 +102,32 @@ view App {
 wins). Its result is never cached: a plugin answers from outside the file. An error of the function appears where
 it is called, like any `.vk` error. The checks of the editor and of `veka check` know the prefixes from the
 manifests, without loading the libraries.
+
+## Short names: `use`
+
+A file can write the views of an activated plugin without their prefix:
+
+```
+use lyoka
+
+view App {
+    Scene {
+        Camera(fov: 60)
+        DirectionalLight(intensity: 2)
+        Landscape(map: "Ressources/terrain.png")
+    }
+}
+```
+
+- `use lyoka` names a plugin's prefix; a file without it is unchanged. Only views (names starting with a
+  capital letter) get a short name, not functions.
+- The plugin lists its views in `views` of `plugin.vk`: the editor and `veka check` know them without loading
+  the library. When it is loaded, the views it registers count too.
+- The short name is rewritten into the full one when the file is read, so the editor, `veka check` and the app
+  resolve it the same way, and the plugin receives `lyoka.Scene` (`view_name`, `child_call`).
+- A view of the file (or of an import) wins over the plugin's. A name that two used plugins have, or a used
+  plugin and Veka (`Text`, `Divider`…), is an error that asks for the full name; `lyoka.Scene` always works.
+- `use` of a prefix no activated plugin has is an error.
 
 ## Views of a plugin (interface 1.1)
 
