@@ -172,8 +172,52 @@ view App {
   that wrote the view (the previewed file's folder in the editor), and `project_dir(call, &len)` the root of
   its project, to resolve relative resources; null when unknown (a `.vk` embedded in the executable, a call
   from C). Rust: `ViewCall::source_dir()` and `ViewCall::project_dir()`.
+- **GPU views** (interface 1.4): see the next section.
 - Views need a Veka that gives `VekaApi`: the editor, `veka` and exported apps do. A plugin checks it and can work
   without views on an older Veka (`examples/plugin-c` does).
+
+## GPU views (interface 1.4)
+
+A view can show what the plugin draws with the GPU (a 3D scene, a video), composed by Veka with no copy and no
+CPU wait: `gpu_view(call, "main", &desc)` gives an element that takes the space the layout gives it.
+
+```c
+static uint32_t render(void *user, const VekaGpuFrame *f) {
+    if (f->backend != VEKA_GPU_D3D12) return 0;          /* or VEKA_GPU_METAL */
+    /* record into f->texture (ID3D12Resource*), f->width × f->height physical pixels,
+       then ExecuteCommandLists on f->queue (ID3D12CommandQueue*) before returning */
+    return VEKA_GPU_DREW | VEKA_GPU_AGAIN;               /* AGAIN: animate */
+}
+static void release(void *user) { /* free the drawing's GPU objects and user */ }
+
+VekaGpuViewDesc desc = { sizeof desc, render, release, scene };
+void *element = api->gpu_view(call, "main", &desc);   /* a VekaElement * */
+```
+
+- **Device**: the window's own device and queue (`frame->device`, `frame->queue`): `ID3D12Device*` and
+  `ID3D12CommandQueue*` on Windows, `id<MTLDevice>` and `id<MTLCommandQueue>` on macOS. `frame->backend` is
+  `VEKA_GPU_OTHER` elsewhere (Vulkan, OpenGL, Linux): no native objects, draw nothing. A plugin whose
+  `plugin.vk` has `"gpu-views"` in `provides` makes the windows opened after it use D3D12 on Windows when the
+  system has it.
+- **Texture**: `VEKA_GPU_BGRA8_UNORM`, values sRGB-encoded, alpha premultiplied; `width` × `height` are the
+  physical pixels of the view (its size × the display scale, rounded up). Veka owns two textures per drawing
+  and alternates them; a resize or a scale change gives a new pair.
+- **Synchronisation**: `render` is called on the UI thread during Veka's frame, before the composition, when
+  the view is on screen and needs a frame (the first, a new size, `VEKA_GPU_AGAIN` returned last time, or
+  `gpu_redraw(frame->view)` from any thread). The plugin submits its work on `frame->queue` before returning;
+  Veka submits after, on the same queue, so the queue's order is the synchronisation. D3D12: the textures have
+  `ALLOW_SIMULTANEOUS_ACCESS` (they decay to `COMMON` after each `ExecuteCommandLists`): barriers start from
+  `COMMON`, any state may be left. Metal: commit the command buffer on `frame->queue`. Return `VEKA_GPU_DREW`
+  when the texture holds a new frame (0 keeps the previous one).
+- **Life**: the first `desc` given for a key is kept while the view gives that key at each evaluation (keep
+  your data in `user`, or find it from the key); a `desc` given again for the same key is released at once
+  (`release(user)`). When the view stops giving the key or leaves the screen for good (removed, window or
+  project closed), Veka waits for the GPU once, calls `release`, then frees the textures.
+- **wgpu**: a plugin that draws with wgpu wraps the native objects with its own wgpu version
+  (`create_device_from_hal` on the device and queue, `texture_from_raw` then `create_texture_from_hal` with
+  `TextureUses::UNINITIALIZED`). Rust SDK: `ViewCall::gpu_view(key, drawing)` with a `gpu::GpuDrawing`, and
+  `gpu::Redraw(frame.view).request()`.
+- Not yet: host mode (`veka.h` in a game engine) shows nothing for a GPU view, and other formats (float, HDR).
 
 ## The plugins shipped with Veka
 

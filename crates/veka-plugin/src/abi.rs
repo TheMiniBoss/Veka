@@ -11,7 +11,7 @@ use std::ffi::{c_char, c_void};
 /// The major version of the plugin interface: a plugin built for another major is refused.
 pub const VEKA_PLUGIN_ABI_MAJOR: u32 = 1;
 /// The minor version: a plugin built for a minor up to this one is accepted.
-pub const VEKA_PLUGIN_ABI_MINOR: u32 = 3;
+pub const VEKA_PLUGIN_ABI_MINOR: u32 = 4;
 /// The version of the interface, `(major << 16) | minor`: given to `veka_plugin_entry`, and written by
 /// the plugin in [`VekaPlugin::abi`].
 pub const VEKA_PLUGIN_ABI: u32 = (VEKA_PLUGIN_ABI_MAJOR << 16) | VEKA_PLUGIN_ABI_MINOR;
@@ -230,6 +230,85 @@ pub struct VekaPluginApi {
     /// The root of the project (the folder of its `.veka`) of that file, like `source_dir`; null outside a
     /// project.
     pub project_dir: unsafe extern "C" fn(call: *mut VekaPluginCall, len: *mut usize) -> *const c_char,
+
+    // --- Interface 1.4: GPU views ------------------------------------------------------------------------
+    /// A view the plugin draws with the GPU (a `VekaElement *`, owned by the plugin like a child), called
+    /// while building a view. It takes the space the layout gives it. `key` names the drawing inside the
+    /// view: the first `desc` given for a key is kept as long as the view shows that key (its textures, its
+    /// `user`); a `desc` given again for the same key is released at once (`desc->release(desc->user)`),
+    /// and a key the view stops giving is released after the GPU is done with it. Null when the call is
+    /// not a view's or `desc` is invalid (its `release` is then called).
+    pub gpu_view: unsafe extern "C" fn(
+        call: *mut VekaPluginCall,
+        key: *const c_char,
+        desc: *const VekaGpuViewDesc,
+    ) -> *mut c_void,
+    /// Asks for a frame of the GPU view `view` ([`VekaGpuFrame::view`]), from any thread.
+    pub gpu_redraw: unsafe extern "C" fn(view: u64),
+}
+
+/// The native API of a GPU view's device ([`VekaGpuFrame::backend`]).
+pub const VEKA_GPU_OTHER: u32 = 0;
+/// `ID3D12Device*`, `ID3D12CommandQueue*`, `ID3D12Resource*` (Windows).
+pub const VEKA_GPU_D3D12: u32 = 1;
+/// `id<MTLDevice>`, `id<MTLCommandQueue>`, `id<MTLTexture>` (macOS).
+pub const VEKA_GPU_METAL: u32 = 2;
+
+/// The texture of a GPU view: 8 bits per channel, blue first, values sRGB-encoded, alpha premultiplied.
+pub const VEKA_GPU_BGRA8_UNORM: u32 = 1;
+
+/// `render` wrote a new frame into the texture (without it, the previous frame stays).
+pub const VEKA_GPU_DREW: u32 = 1;
+/// `render` wants another frame at the next vsync (an animation).
+pub const VEKA_GPU_AGAIN: u32 = 2;
+
+/// One frame of a GPU view to draw, valid for the time of `render`.
+///
+/// The plugin records its work into `texture` and submits it on `queue` before `render` returns; Veka
+/// submits its composition after, on the same queue, so it sees the frame: no fence, no CPU wait, no
+/// copy. D3D12: the texture has `ALLOW_SIMULTANEOUS_ACCESS` (barriers start from `COMMON`, any state may
+/// be left). Metal: commit the command buffer on `queue`. Veka owns the texture: two alternate, a new pair
+/// comes with a new size.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct VekaGpuFrame {
+    /// `sizeof(VekaGpuFrame)`.
+    pub size: u32,
+    /// `VEKA_GPU_D3D12`, `VEKA_GPU_METAL`, or `VEKA_GPU_OTHER` (no native objects: draw nothing).
+    pub backend: u32,
+    /// The device and queue of the window (borrowed).
+    pub device: *mut c_void,
+    pub queue: *mut c_void,
+    /// The texture to draw into (borrowed).
+    pub texture: *mut c_void,
+    /// `VEKA_GPU_BGRA8_UNORM`.
+    pub format: u32,
+    /// Physical pixels: the view's size at the window's scale, rounded up.
+    pub width: u32,
+    pub height: u32,
+    /// The display scale of the window.
+    pub scale: f32,
+    /// Increases by 1 for each call.
+    pub frame: u64,
+    /// Seconds, the window's frame clock.
+    pub time: f64,
+    /// Identifies this GPU view for `gpu_redraw`.
+    pub view: u64,
+    /// D3D12: the adapter's LUID; Metal: the device's `registryID`.
+    pub adapter_id: u64,
+}
+
+/// What draws a GPU view (`gpu_view`).
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct VekaGpuViewDesc {
+    /// `sizeof(VekaGpuViewDesc)`.
+    pub size: u32,
+    /// Draws a frame (on the UI thread): returns `VEKA_GPU_DREW` and/or `VEKA_GPU_AGAIN`.
+    pub render: Option<unsafe extern "C" fn(user: *mut c_void, frame: *const VekaGpuFrame) -> u32>,
+    /// The drawing is gone and the GPU is done with it: free its objects and `user` (on the UI thread).
+    pub release: Option<unsafe extern "C" fn(user: *mut c_void)>,
+    pub user: *mut c_void,
 }
 
 /// What the plugin gives Veka, filled by `veka_plugin_entry`.

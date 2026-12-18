@@ -138,6 +138,20 @@ view Nested {
 view Where {
     hello.Folder()
 }
+view Gpu {
+    @State var on = true
+    @State var n = 0
+    VStack {
+        if on {
+            hello.Gpu()
+        }
+        Text("Again \(n)").onTapGesture { n += 1 }
+        Text("Hide").onTapGesture { on = false }
+    }
+}
+view Counts {
+    Text("\(hello.gpuDrawings().made) \(hello.gpuDrawings().dropped)")
+}
 "#;
 
 #[test]
@@ -213,6 +227,19 @@ fn plugin_views() {
             format!("project: {}", p.root().display()),
         ]
     );
+
+    // Interface 1.4: a GPU view keeps its first drawing; one given again is dropped at once, and the
+    // kept one when the view goes.
+    let counts = || surface(&program, "Counts").texts();
+    let mut s = surface(&program, "Gpu");
+    assert_eq!(s.texts(), ["GPU", "Again 0", "Hide"]);
+    assert_eq!(counts(), ["1 0"]);
+    click(&mut s, "Again 0");
+    assert_eq!(s.texts(), ["GPU", "Again 1", "Hide"]);
+    assert_eq!(counts(), ["2 1"]);
+    click(&mut s, "Hide");
+    assert_eq!(s.texts(), ["Again 1", "Hide"]);
+    assert_eq!(counts(), ["2 2"]);
 
     // The C example, when CI built it (`examples/plugin-c`).
     if let Some(c_dir) = std::env::var_os("VEKA_TEST_C_PLUGIN") {
