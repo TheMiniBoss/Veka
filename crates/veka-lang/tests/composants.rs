@@ -559,3 +559,69 @@ view Hub {
     // The declaration under a byte of the code.
     assert!(s.texts().contains(&"Text".to_string()), "{:?}", s.texts());
 }
+
+#[test]
+fn a_pick_gives_the_chain_of_declarations_and_reaches_views_with_no_area() {
+    // Line 2: the VStack; line 3: the Text; line 4: an empty HStack (no area); line 5: a Spacer.
+    let src = r#"
+view Hub {
+    @State var code = "view P {\n    VStack(spacing: 0) {\n        Text(\"a\").frame(width: 100, height: 40)\n        HStack { }\n        Spacer()\n    }\n}\n"
+    @State var picked = "none"
+    VStack(spacing: 0) {
+        VkPreview(source: code, view: "P")
+            .frame(width: 300, height: 200)
+            .sourcePicker(picking: true) { p in
+                picked = "\(p.line):\(p.column) | \(p.chain[0].line):\(p.chain[0].column) \(p.chain[1].line):\(p.chain[1].column)"
+            }
+        Text(picked)
+    }
+}
+"#;
+    let p = ok(src);
+    let mut s = surface(p.view("Hub"));
+    let click = |s: &mut Surface, at: Point| {
+        for e in [
+            InputEvent::PointerDown {
+                position: at,
+                button: PointerButton::Primary,
+            },
+            InputEvent::PointerUp {
+                position: at,
+                button: PointerButton::Primary,
+            },
+        ] {
+            s.handle(e);
+        }
+        s.frame();
+    };
+    let a = s
+        .rects_of("Text")
+        .into_iter()
+        .zip(s.texts())
+        .find(|(_, t)| t == "a")
+        .map(|(r, _)| r)
+        .expect("the text of the preview");
+    // The text, then the stack that contains it.
+    click(&mut s, a.center());
+    assert!(
+        s.texts().iter().any(|t| t.starts_with("3:9 | 3:9 2:5")),
+        "{:?}",
+        s.texts()
+    );
+    // Just under the text's frame: the empty HStack (no area), inside the VStack.
+    let empty = s.rects_of("HStack")[0];
+    assert!(empty.height() < 1.0, "{empty:?}");
+    click(&mut s, Point::new(a.center().x, empty.y() + 2.0));
+    assert!(
+        s.texts().iter().any(|t| t.starts_with("4:9 | 4:9 2:5")),
+        "{:?}",
+        s.texts()
+    );
+    // Lower: the Spacer, which has room.
+    click(&mut s, Point::new(a.center().x, empty.y() + 60.0));
+    assert!(
+        s.texts().iter().any(|t| t.starts_with("5:9 | 5:9 2:5")),
+        "{:?}",
+        s.texts()
+    );
+}

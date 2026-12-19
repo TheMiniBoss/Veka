@@ -142,10 +142,13 @@ const DRAG_START: f32 = 4.0;
 
 // --- `.draggable` -----------------------------------------------------------------------------------
 
-/// The primitive of `.draggable(payload)`.
+/// The primitive of `.draggable(payload)` and `.draggable_preview(payload, preview)`.
 #[derive(Clone, Debug)]
 pub struct DraggablePrim {
     pub payload: Payload,
+    /// The second child is the view that follows the pointer during the drag (laid out at its ideal size,
+    /// parked out of sight until then); `false`: the view itself follows it, in transparency.
+    pub preview: bool,
 }
 
 #[derive(Default)]
@@ -164,6 +167,33 @@ impl Primitive for DraggablePrim {
 
     fn hit_shape(&self) -> Option<Shape> {
         Some(Shape::Rectangle)
+    }
+
+    fn size_that_fits(&self, cx: &mut LayoutCx<'_>, proposal: Proposal) -> veka_foundation::Size {
+        match cx.children().first() {
+            Some(&c) => cx.measure(c, proposal),
+            None => veka_foundation::Size::ZERO,
+        }
+    }
+
+    fn place(&self, cx: &mut LayoutCx<'_>, rect: Rect) {
+        let children = cx.children();
+        if let Some(&c) = children.first() {
+            cx.place(c, rect);
+        }
+        if self.preview
+            && let Some(&p) = children.get(1)
+        {
+            let size = cx.measure(p, Proposal::IDEAL);
+            cx.place(p, Rect::new(HELP_PARKED, HELP_PARKED, size.width, size.height));
+        }
+    }
+
+    fn paint(&self, cx: &mut PaintCx<'_>, _rect: Rect) {
+        // The preview shows only during the drag (drawn by the surface, under the pointer).
+        if let Some(&c) = cx.children().first() {
+            cx.paint_child(c);
+        }
     }
 
     fn gesture_priority(&self) -> Option<crate::views::GesturePriority> {
@@ -508,7 +538,22 @@ impl Element {
     /// The view can be dragged with `payload` (into a `.drop_destination`, or out to other apps for
     /// text and files). The view follows the pointer in transparency.
     pub fn draggable(self, payload: Payload) -> Element {
-        self.wrap(DraggablePrim { payload })
+        self.wrap(DraggablePrim {
+            payload,
+            preview: false,
+        })
+    }
+
+    /// As [`draggable`](Self::draggable), with `preview` under the pointer during the drag instead of the
+    /// view itself (at its ideal size, centered on the pointer), like SwiftUI's `.draggable(_:preview:)`.
+    pub fn draggable_preview(self, payload: Payload, preview: Element) -> Element {
+        Element::new(
+            DraggablePrim {
+                payload,
+                preview: true,
+            },
+            vec![self, preview],
+        )
     }
 
     /// `f(items, location)` when items of one of `kinds` are dropped on the view (location in the view;

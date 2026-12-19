@@ -1952,17 +1952,62 @@ impl Surface {
         }) else {
             return false;
         };
-        let pos = self
+        let chain = self.source_chain(picker, p);
+        if !chain.is_empty() {
+            actions.push(crate::Action::new(move || (on_pick.0)(&chain)));
+        }
+        true
+    }
+
+    /// The declarations under `p` in the `source_picker` `picker`: the innermost one (the last one in the
+    /// order of drawing), then each declaration that contains it. A declared view with no area (a `Spacer`
+    /// with no room, an empty stack) is picked within `REACH` points of its place, inside the declaration
+    /// that contains the view under the pointer.
+    fn source_chain(&self, picker: NodeId, p: Point) -> Vec<crate::views::SourcePos> {
+        const REACH: f32 = 4.0;
+        let tree = &self.tree;
+        let marked = |n: NodeId| tree.nodes[n].source.is_some();
+        let hit = self
             .live_nodes(picker)
             .into_iter()
             .rev()
-            .filter(|&n| self.tree.nodes[n].rect.contains(p))
-            .find_map(|n| self.tree.nodes[n].source)
-            .map(crate::views::PackedSource::pos);
-        if let Some(pos) = pos {
-            actions.push(crate::Action::new(move || (on_pick.0)(pos)));
+            .find(|&n| marked(n) && tree.nodes[n].rect.contains(p));
+        // A view with no area near the pointer, in the declaration that contains the one hit (an empty
+        // stack between two views, at the edge of a `Spacer`): within `REACH` points, it wins.
+        let mut scope = hit.and_then(|h| tree.nodes[h].parent).unwrap_or(picker);
+        while scope != picker && !marked(scope) {
+            scope = tree.nodes[scope].parent.unwrap_or(picker);
         }
-        true
+        // The smallest first (an empty stack before a `Spacer` that has no width but a height).
+        let flat = self
+            .live_nodes(scope)
+            .into_iter()
+            .skip(1)
+            .filter(|&n| {
+                let r = tree.nodes[n].rect;
+                marked(n)
+                    && (r.width() < 1.0 || r.height() < 1.0)
+                    && r.inset(veka_foundation::Insets::all(-REACH)).contains(p)
+            })
+            .rev()
+            .min_by(|&a, &b| {
+                let size = |n: NodeId| tree.nodes[n].rect.width() + tree.nodes[n].rect.height();
+                size(a).total_cmp(&size(b))
+            });
+        let mut chain = Vec::new();
+        let mut at = flat.or(hit);
+        while let Some(n) = at {
+            if let Some(pos) = tree.nodes[n].source.map(crate::views::PackedSource::pos)
+                && !chain.contains(&pos)
+            {
+                chain.push(pos);
+            }
+            if n == picker {
+                break;
+            }
+            at = tree.nodes[n].parent;
+        }
+        chain
     }
 
     /// Undo or Redo that no view with the focus took, to a `TextEditor` under `.window_undo` (the deepest
