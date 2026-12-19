@@ -2,6 +2,19 @@
 
 Le plus récent en premier.
 
+## 0.62.0: The edit engine of Veka Editor's Design mode
+- Veka Editor 2.0, PR 1: the edits the Design mode makes on a `.vk`, each on one declaration and changing only
+  the bytes it needs (comments and formatting elsewhere stay): insert a view in a container (reindented),
+  remove, duplicate, move (also into another container), set an argument, list, set or remove a modifier, and
+  add a `@State`. An edit that would no longer read is refused.
+- In `.vk`: `vkSetArgument`, `vkInsertChild`, `vkRemove`, `vkDuplicate`, `vkMove`, `vkSetModifier`,
+  `vkRemoveModifier` and `vkAddState` return `{ ok, code, id }` (the new id follows the view); `vkArgument`
+  and `vkModifiers` read a declaration.
+- In Rust: `veka_lang::{modifiers, set_modifier, remove_modifier, duplicate_declaration, move_declaration,
+  add_state}`, and `veka_tooling::{DesignEdit, design_edit_file}`.
+- MCP: `list_declarations` (ids, lines, modifiers) and `design_edit`, confined to the root folder like
+  `edit_vk`.
+
 ## Veka Editor 2.0 design
 - `Docs/VEKA_EDITOR_V2.md`: the design of Veka Editor 2.0, to build apps without writing code (Design, Side by side
   and Code modes over one `.vk`, Library, Inspector, Data and Actions, templates, and a shared edit engine).

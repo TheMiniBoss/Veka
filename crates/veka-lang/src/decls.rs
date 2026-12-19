@@ -173,7 +173,7 @@ pub fn set_argument(source: &str, id: &str, label: &str, value: &str) -> Option<
 }
 
 /// Writes `code` (one view, `.vk`) as the child `index` of the declaration `id`, on its own line (at the
-/// end when `index` is past its children). `None`: no such declaration, or the text would no longer read.
+/// end when `index` is past its children); the next lines of `code` get the indentation of the child. `None`: no such declaration, or the text would no longer read.
 pub fn insert_child(source: &str, id: &str, index: usize, code: &str) -> Option<String> {
     let (text, found) = analyze(source);
     let at = found.iter().position(|f| f.decl.id == id)?;
@@ -184,13 +184,16 @@ pub fn insert_child(source: &str, id: &str, index: usize, code: &str) -> Option<
     if let Some(c) = children.get(index) {
         let line = line_start(source, c.decl.range.start);
         let pad = indent(source, c.decl.range.start);
+        let code = reindent(code, &pad);
         return checked(source, line..line, &format!("{pad}{code}\n"));
     }
     if let Some(c) = children.last() {
         let pad = indent(source, c.decl.range.start);
+        let code = reindent(code, &pad);
         let end = c.decl.range.end;
         return checked(source, end..end, &format!("\n{pad}{code}"));
     }
+    let code = reindent(code, &inner);
     // No child yet: inside its braces, or in new ones after its arguments.
     match content_braces(&text, f) {
         Some(braces) => checked(
@@ -213,16 +216,296 @@ pub fn insert_child(source: &str, id: &str, index: usize, code: &str) -> Option<
 pub fn remove(source: &str, id: &str) -> Option<String> {
     let (_, found) = analyze(source);
     let f = found.iter().find(|f| f.decl.id == id)?;
+    checked(source, whole_lines(source, f.decl.range.clone()), "")
+}
+
+/// A modifier of a declaration: `.padding(8)`, `.overlay { … }`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Modifier {
+    pub name: String,
+    /// Its bytes in the text, from its `.` to its last parenthesis or brace.
+    pub range: Range<usize>,
+    /// Its arguments as written, without the parentheses (`""` when it has none).
+    pub arguments: String,
+}
+
+/// A modifier and the bytes of its parentheses (both included), if it has some.
+struct ModifierAt {
+    modifier: Modifier,
+    name_end: usize,
+    parens: Option<Range<usize>>,
+}
+
+/// The modifiers of a declaration, in the order of the text.
+fn modifiers_at(source: &str, text: &Text, f: &Found) -> Option<Vec<ModifierAt>> {
+    let mut i = f.name_tok;
+    if text.punct(i + 1, ".") && matches!(text.tokens.get(i + 2).map(|t| &t.tok), Some(Tok::Ident(_))) {
+        i += 2;
+    }
+    if text.punct(i + 1, "(") {
+        i = matching(text, i + 1)?;
+    }
+    if text.punct(i + 1, "{") {
+        i = matching(text, i + 1)?;
+    }
+    let mut out = Vec::new();
+    while i < f.last_tok {
+        let mut dot = i + 1;
+        while matches!(text.tokens.get(dot).map(|t| &t.tok), Some(Tok::Newline)) {
+            dot += 1;
+        }
+        let Some(Tok::Ident(name)) = text.tokens.get(dot + 1).map(|t| &t.tok) else {
+            break;
+        };
+        if !text.punct(dot, ".") || dot + 1 > f.last_tok {
+            break;
+        }
+        let name_end = text.bytes(dot + 1)?.end;
+        let mut last = dot + 1;
+        let mut parens = None;
+        if text.punct(last + 1, "(") {
+            let close = matching(text, last + 1)?;
+            parens = Some(text.bytes(last + 1)?.start..text.bytes(close)?.end);
+            last = close;
+        }
+        if text.punct(last + 1, "{") {
+            last = matching(text, last + 1)?;
+        }
+        let range = text.bytes(dot)?.start..text.bytes(last)?.end;
+        let arguments = parens
+            .as_ref()
+            .map(|p| source[p.start + 1..p.end - 1].trim().to_string())
+            .unwrap_or_default();
+        out.push(ModifierAt {
+            modifier: Modifier {
+                name: name.clone(),
+                range,
+                arguments,
+            },
+            name_end,
+            parens,
+        });
+        i = last;
+    }
+    Some(out)
+}
+
+/// The modifiers of the declaration `id`, in the order of the text. `None`: no such declaration.
+pub fn modifiers(source: &str, id: &str) -> Option<Vec<Modifier>> {
+    let (text, found) = analyze(source);
+    let f = found.iter().find(|f| f.decl.id == id)?;
+    Some(
+        modifiers_at(source, &text, f)?
+            .into_iter()
+            .map(|m| m.modifier)
+            .collect(),
+    )
+}
+
+/// Sets the arguments of the modifier `name` of the declaration `id` to `arguments` (`.vk` code, without
+/// the parentheses), adding the modifier on a new line after its last one when it has none. `None`: no
+/// such declaration, or the text would no longer read.
+pub fn set_modifier(source: &str, id: &str, name: &str, arguments: &str) -> Option<String> {
+    if !identifier(name) {
+        return None;
+    }
+    let (text, found) = analyze(source);
+    let f = found.iter().find(|f| f.decl.id == id)?;
+    let mods = modifiers_at(source, &text, f)?;
+    if let Some(m) = mods.iter().find(|m| m.modifier.name == name) {
+        return match &m.parens {
+            Some(p) => checked(source, p.start + 1..p.end - 1, arguments),
+            None => checked(source, m.name_end..m.name_end, &format!("({arguments})")),
+        };
+    }
+    let pad = indent(source, f.decl.range.start);
+    let end = f.decl.range.end;
+    checked(source, end..end, &format!("\n{pad}    .{name}({arguments})"))
+}
+
+/// Removes the modifier `name` of the declaration `id` (with its line, when nothing else is written on
+/// it). `None`: no such declaration or modifier, or the text would no longer read.
+pub fn remove_modifier(source: &str, id: &str, name: &str) -> Option<String> {
+    let (text, found) = analyze(source);
+    let f = found.iter().find(|f| f.decl.id == id)?;
+    let mods = modifiers_at(source, &text, f)?;
+    let m = mods.iter().find(|m| m.modifier.name == name)?;
+    checked(source, whole_lines(source, m.modifier.range.clone()), "")
+}
+
+/// Writes a copy of the declaration `id` right after it. The new text and the id of the copy. `None`: no
+/// such declaration, or the text would no longer read.
+pub fn duplicate(source: &str, id: &str) -> Option<(String, String)> {
+    let (_, found) = analyze(source);
+    let f = found.iter().find(|f| f.decl.id == id)?;
     let r = f.decl.range.clone();
+    let pad = indent(source, r.start);
+    let out = checked(source, r.end..r.end, &format!("\n{pad}{}", &source[r]))?;
+    Some((out, next_sibling(id)?))
+}
+
+/// Moves the declaration `id` into the declaration `parent`, where it becomes its child `index` (the last
+/// one when `index` is past its children). The new text and the new id of the declaration. `None`: no such
+/// declaration, a move into itself, or the text would no longer read.
+pub fn move_to(source: &str, id: &str, parent: &str, index: usize) -> Option<(String, String)> {
+    if parent == id || parent.starts_with(&format!("{id}.")) {
+        return None;
+    }
+    let (_, found) = analyze(source);
+    let f = found.iter().find(|f| f.decl.id == id)?;
+    if !found.iter().any(|f| f.decl.id == parent) {
+        return None;
+    }
+    let r = f.decl.range.clone();
+    // Its text, without the indentation of its first line on the next ones.
+    let pad = indent(source, r.start);
+    let code = source[r]
+        .split('\n')
+        .map(|l| l.strip_prefix(pad.as_str()).unwrap_or(l))
+        .collect::<Vec<_>>()
+        .join("\n");
+    let without = remove(source, id)?;
+    let parent = after_removal(parent, id)?;
+    let (_, found) = analyze(&without);
+    let p = found.iter().position(|f| f.decl.id == parent)?;
+    let count = found.iter().filter(|c| c.decl.parent == Some(p)).count();
+    let out = insert_child(&without, &parent, index, &code)?;
+    Some((out, format!("{parent}.{}", index.min(count))))
+}
+
+/// Writes `@State var name = value` in the view `view`, after its other properties. `None`: no such view,
+/// a name that is not an identifier or already used in the view, or the text would no longer read.
+pub fn add_state(source: &str, view: &str, name: &str, value: &str) -> Option<String> {
+    if !identifier(name) {
+        return None;
+    }
+    let (module, _) = crate::parser::parse(source);
+    let v = module.items.iter().find_map(|i| match i {
+        Item::View(v) if v.name == view => Some(v),
+        _ => None,
+    })?;
+    let used = v
+        .states
+        .iter()
+        .map(|s| s.name.as_str())
+        .chain(v.params.iter().map(|p| p.name.as_str()))
+        .chain(v.timelines.iter().map(|t| t.name.as_str()))
+        .chain(v.environments.iter().map(|e| e.name.as_str()))
+        .chain(v.clocks.iter().map(String::as_str))
+        .chain(v.slots.iter().map(String::as_str));
+    if used.into_iter().any(|n| n == name) {
+        return None;
+    }
+    let (text, _) = analyze(source);
+    let t = &text.tokens;
+    let is = |i: usize, s: &str| matches!(t.get(i).map(|t| &t.tok), Some(Tok::Ident(n)) if n == s);
+    let head = (0..t.len()).find(|&i| is(i, "view") && is(i + 1, view) && text.punct(i + 2, "{"))?;
+    let open = head + 2;
+    let line = format!("@State var {name} = {value}");
+    // After the properties written at the top of its body (`@State`, `@Param`…), one per line.
+    let mut i = open + 1;
+    let mut after = None;
+    loop {
+        while matches!(t.get(i).map(|t| &t.tok), Some(Tok::Newline)) {
+            i += 1;
+        }
+        if !matches!(t.get(i).map(|t| &t.tok), Some(Tok::Attr(_))) {
+            break;
+        }
+        let first = i;
+        let mut depth = 0i32;
+        while let Some(tok) = t.get(i) {
+            match &tok.tok {
+                Tok::Punct("(" | "[" | "{") => depth += 1,
+                Tok::Punct(")" | "]" | "}") => depth -= 1,
+                Tok::Newline if depth <= 0 => break,
+                Tok::Eof => break,
+                _ => {}
+            }
+            i += 1;
+        }
+        after = Some((first, i - 1));
+    }
+    match after {
+        Some((first, last)) => {
+            let pad = indent(source, text.bytes(first)?.start);
+            let end = text.bytes(last)?.end;
+            checked(source, end..end, &format!("\n{pad}{line}"))
+        }
+        None => {
+            let pad = indent(source, text.bytes(head)?.start);
+            let at = text.bytes(open)?.end;
+            checked(source, at..at, &format!("\n{pad}    {line}"))
+        }
+    }
+}
+
+/// `code` with `pad` before each of its lines after the first one (empty lines stay empty).
+fn reindent(code: &str, pad: &str) -> String {
+    code.split('\n')
+        .enumerate()
+        .map(|(i, l)| {
+            if i == 0 || l.is_empty() {
+                l.to_string()
+            } else {
+                format!("{pad}{l}")
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// Whether `name` can name a state or a modifier: a letter or `_`, then letters, digits or `_`.
+fn identifier(name: &str) -> bool {
+    let mut c = name.chars();
+    c.next().is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
+        && c.all(|c| c.is_ascii_alphanumeric() || c == '_')
+}
+
+/// `range`, widened to its whole lines when nothing else is written on them.
+fn whole_lines(source: &str, r: Range<usize>) -> Range<usize> {
     let start = line_start(source, r.start);
     let end = source[r.end..].find('\n').map_or(source.len(), |n| r.end + n);
-    let alone = source[start..r.start].trim().is_empty() && source[r.end..end].trim().is_empty();
-    let edit = if alone {
-        start..(end + 1).min(source.len())
+    if source[start..r.start].trim().is_empty() && source[r.end..end].trim().is_empty() {
+        // The line break before it, so that a declaration at the end of a file leaves no empty line.
+        match start.checked_sub(1) {
+            Some(nl) if end == source.len() => nl..end,
+            _ => start..(end + 1).min(source.len()),
+        }
     } else {
         r
+    }
+}
+
+/// The id of the declaration right after `id` among its siblings.
+fn next_sibling(id: &str) -> Option<String> {
+    let (head, last) = match id.rsplit_once('.') {
+        Some((h, l)) => (Some(h), l),
+        None => (None, id),
     };
-    checked(source, edit, "")
+    let n: usize = last.parse().ok()?;
+    Some(match head {
+        Some(h) => format!("{h}.{}", n + 1),
+        None => (n + 1).to_string(),
+    })
+}
+
+/// The id that `target` takes once the declaration `removed` is gone (`None` if it was inside it).
+fn after_removal(target: &str, removed: &str) -> Option<String> {
+    let t: Vec<&str> = target.split('.').collect();
+    let r: Vec<&str> = removed.split('.').collect();
+    if t.len() >= r.len() && t[..r.len()] == r[..] {
+        return None;
+    }
+    let depth = r.len() - 1;
+    let mut out: Vec<String> = t.iter().map(|s| s.to_string()).collect();
+    if t.len() > depth && t[..depth] == r[..depth] {
+        let (ti, ri): (usize, usize) = (t[depth].parse().ok()?, r[depth].parse().ok()?);
+        if ti > ri {
+            out[depth] = (ti - 1).to_string();
+        }
+    }
+    Some(out.join("."))
 }
 
 /// `source` with `range` replaced by `with`, if it still reads as well as before (no new error).
@@ -509,5 +792,113 @@ mod tests {
             "view App {\n    lyoka.Scene {\n        lyoka.Light()\n    }\n    Text(\"x\")\n}\n"
         );
         assert_eq!(insert_child(SCENE, "0", 0, "lyoka.Camera("), None);
+    }
+
+    const SCREEN: &str = "view Home {\n    @State var count = 0\n\n    VStack {\n        Text(\"Hi\")\n            .font(.title)\n            .padding()\n        HStack {\n            Button(\"Add\") {\n                count += 1\n            }\n        }\n    }\n}\n";
+
+    #[test]
+    fn modifiers_are_read_set_and_removed() {
+        let m = modifiers(SCREEN, "0.0").unwrap();
+        let names: Vec<&str> = m.iter().map(|m| m.name.as_str()).collect();
+        assert_eq!(names, ["font", "padding"]);
+        assert_eq!(m[0].arguments, ".title");
+        assert_eq!(&SCREEN[m[1].range.clone()], ".padding()");
+        assert_eq!(modifiers(SCREEN, "0.1").unwrap(), []);
+        // An existing modifier gets new arguments; a new one goes on its own line after the last one.
+        let big = set_modifier(SCREEN, "0.0", "font", ".largeTitle").unwrap();
+        assert!(
+            big.contains("Text(\"Hi\")\n            .font(.largeTitle)\n"),
+            "{big}"
+        );
+        let padded = set_modifier(SCREEN, "0.0", "padding", "16").unwrap();
+        assert!(padded.contains(".padding(16)\n"), "{padded}");
+        let red = set_modifier(SCREEN, "0.0", "foregroundStyle", ".red").unwrap();
+        assert!(
+            red.contains("            .padding()\n            .foregroundStyle(.red)\n        HStack"),
+            "{red}"
+        );
+        let framed = set_modifier(SCREEN, "0.1", "frame", "width: 100").unwrap();
+        assert!(
+            framed.contains("        }\n            .frame(width: 100)\n    }"),
+            "{framed}"
+        );
+        assert_eq!(set_modifier(SCREEN, "0.0", "font", ".title("), None);
+        assert_eq!(set_modifier(SCREEN, "0.0", "no such", "1"), None);
+        // Removing one takes its line.
+        let plain = remove_modifier(SCREEN, "0.0", "font").unwrap();
+        assert!(
+            plain.contains("Text(\"Hi\")\n            .padding()\n        HStack"),
+            "{plain}"
+        );
+        assert_eq!(remove_modifier(SCREEN, "0.0", "frame"), None);
+        // An inline modifier.
+        let inline = "view A {\n    Text(\"a\").bold().padding()\n}\n";
+        assert_eq!(
+            remove_modifier(inline, "0", "bold").unwrap(),
+            "view A {\n    Text(\"a\").padding()\n}\n"
+        );
+    }
+
+    #[test]
+    fn declarations_are_duplicated_and_moved() {
+        let (two, id) = duplicate(SCREEN, "0.0").unwrap();
+        assert_eq!(id, "0.1");
+        assert!(
+            two.contains("            .padding()\n        Text(\"Hi\")\n            .font(.title)\n            .padding()\n        HStack"),
+            "{two}"
+        );
+        assert_eq!(declarations(&two)[2].name, "Text");
+        // Down one place among its siblings.
+        let (down, id) = move_to(SCREEN, "0.0", "0", 1).unwrap();
+        assert_eq!(id, "0.1");
+        assert!(
+            down.contains("    VStack {\n        HStack {\n            Button(\"Add\") {\n                count += 1\n            }\n        }\n        Text(\"Hi\")\n            .font(.title)\n            .padding()\n    }"),
+            "{down}"
+        );
+        // Into another container, reindented; the target's id moves up once the view is gone.
+        let (into, id) = move_to(SCREEN, "0.0", "0.1", 0).unwrap();
+        assert_eq!(id, "0.0.0");
+        assert!(
+            into.contains("        HStack {\n            Text(\"Hi\")\n                .font(.title)\n                .padding()\n            Button(\"Add\")"),
+            "{into}"
+        );
+        // Out of a container, and past the end.
+        let (out, id) = move_to(SCREEN, "0.1.0", "0", 9).unwrap();
+        assert_eq!(id, "0.2");
+        assert!(
+            out.contains("        HStack {\n        }\n        Button(\"Add\") {\n            count += 1\n        }\n    }"),
+            "{out}"
+        );
+        // Never into itself.
+        assert_eq!(move_to(SCREEN, "0", "0.1", 0), None);
+        assert_eq!(move_to(SCREEN, "0.1", "0.1", 0), None);
+        assert_eq!(move_to(SCREEN, "0.0", "7", 0), None);
+    }
+
+    #[test]
+    fn states_are_added() {
+        let two = add_state(SCREEN, "Home", "name", "\"\"").unwrap();
+        assert!(
+            two.starts_with(
+                "view Home {\n    @State var count = 0\n    @State var name = \"\"\n\n    VStack {"
+            ),
+            "{two}"
+        );
+        let first = add_state("view A {\n    Text(\"a\")\n}\n", "A", "on", "false").unwrap();
+        assert_eq!(first, "view A {\n    @State var on = false\n    Text(\"a\")\n}\n");
+        assert_eq!(add_state(SCREEN, "Home", "count", "1"), None);
+        assert_eq!(add_state(SCREEN, "Home", "2x", "1"), None);
+        assert_eq!(add_state(SCREEN, "Other", "x", "1"), None);
+        assert_eq!(add_state(SCREEN, "Home", "x", "[1,"), None);
+    }
+
+    #[test]
+    fn identifiers_follow_removals() {
+        assert_eq!(after_removal("0.2.1", "0.1").as_deref(), Some("0.1.1"));
+        assert_eq!(after_removal("0.1", "0.2").as_deref(), Some("0.1"));
+        assert_eq!(after_removal("1", "0").as_deref(), Some("0"));
+        assert_eq!(after_removal("0.1.3", "0.1.0").as_deref(), Some("0.1.2"));
+        assert_eq!(after_removal("0.1.0", "0.1"), None);
+        assert_eq!(next_sibling("0.4").as_deref(), Some("0.5"));
     }
 }
