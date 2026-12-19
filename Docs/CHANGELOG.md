@@ -2,7 +2,7 @@
 
 Le plus récent en premier.
 
-## 0.62.0: The edit engine of Veka Editor's Design mode
+## 0.63.0: The edit engine of Veka Editor's Design mode
 - Veka Editor 2.0, PR 1: the edits the Design mode makes on a `.vk`, each on one declaration and changing only
   the bytes it needs (comments and formatting elsewhere stay): insert a view in a container (reindented),
   remove, duplicate, move (also into another container), set an argument, list, set or remove a modifier, and
@@ -14,6 +14,16 @@ Le plus récent en premier.
   add_state}`, and `veka_tooling::{DesignEdit, design_edit_file}`.
 - MCP: `list_declarations` (ids, lines, modifiers) and `design_edit`, confined to the root folder like
   `edit_vk`.
+
+## 0.62.0: Drag previews, and the chain of picked declarations for Veka Editor 2.0
+- `.draggable(value, kind:) { preview }` in `.vk` and `draggable_preview(payload, preview)` in Rust: the preview
+  follows the pointer during the drag, at its ideal size and centered on it, instead of the view itself.
+- `.sourcePicker { place in … }` gives `place.chain`: the picked declaration, then each declaration that contains
+  it (`place.chain[1]` is its parent), as `{ line, column }`. In Rust, `source_picker_chain(picking, selected, f)`.
+- Picking reaches declared views with no area (an empty stack, a `Spacer` that got no width): within 4 points of
+  where they are, the smallest one wins.
+- Veka Guidelines: VG-DRAG-01 (show what a drag carries and where it can land) and VG-DRAG-02 (a drag can be
+  cancelled with nothing changed). The drag and drop guide shows the preview.
 
 ## Veka Editor 2.0 design
 - `Docs/VEKA_EDITOR_V2.md`: the design of Veka Editor 2.0, to build apps without writing code (Design, Side by side

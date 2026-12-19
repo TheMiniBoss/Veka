@@ -97,4 +97,17 @@ En C, les octets reçus sont valides pendant le rappel et le texte n'est pas ter
 
 Pour recevoir un fichier, déclarez le type `file`. La valeur reçue est le chemin du fichier. Gardez aussi une [action accessible au clavier](@/docs/guides/keyboard-and-focus.md) pour les tâches que vous proposez par glisser-déposer.
 
+## Montrez ce qui est transporté
+
+Par défaut, la vue elle-même suit le pointeur, en transparence. Donnez un aperçu quand la source est grande ou quand elle ne dit pas clairement ce qui part, par exemple une ligne de bibliothèque qui dépose une vue entière :
+
+```vk
+Label("Bouton", systemImage: "rectangle.fill")
+    .draggable("Button", kind: "composant") {
+        Text("Bouton").padding(8).background(.Fill)
+    }
+```
+
+En Rust, `draggable_preview(payload, apercu)` fait de même. L'aperçu garde sa taille idéale et se centre sur le pointeur pendant le glisser.
+
 Si votre interface doit [afficher une image ou tracer une forme](@/docs/guides/images-and-canvas.md), utilisez les vues du guide suivant.

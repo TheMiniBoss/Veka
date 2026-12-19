@@ -336,6 +336,22 @@ impl Surface {
         let Some(source) = d.source.filter(|s| self.tree.nodes.contains_key(*s)) else {
             return;
         };
+        // `.draggable_preview`: its preview, centered on the pointer.
+        let preview = downcast::<crate::views::DraggablePrim>(&self.tree, source)
+            .filter(|p| p.preview)
+            .and_then(|_| self.tree.nodes[source].children.get(1).copied());
+        if let Some(p) = preview {
+            let r = self.tree.nodes[p].rect;
+            let (dx, dy) = (
+                d.at.x - r.width() / 2.0 - r.x(),
+                d.at.y - r.height() / 2.0 - r.y(),
+            );
+            self.list
+                .push(DrawCommand::PushTransform(Transform2D::translation(dx, dy)));
+            crate::tree::paint(&self.tree, &mut self.list, p);
+            self.list.push(DrawCommand::PopTransform);
+            return;
+        }
         let (dx, dy) = (d.at.x - d.start.x, d.at.y - d.start.y);
         self.list
             .push(DrawCommand::PushTransform(Transform2D::translation(dx, dy)));
