@@ -15,6 +15,13 @@ Le plus récent en premier.
 - MCP: `list_declarations` (ids, lines, modifiers) and `design_edit`, confined to the root folder like
   `edit_vk`.
 
+## 0.62.1: The installer opens on older Intel graphics
+- On Windows, Veka draws with DirectX 12 and no longer loads Vulkan when DirectX 12 works. An old Intel
+  Vulkan driver (`igvk64.dll` 27.20.100.9664) crashed the installer, and could crash any Veka app, before
+  their first window was drawn: the window stayed blank in the taskbar, stopped responding, then closed.
+  Vulkan stays the fallback without DirectX 12, and `WGPU_BACKEND` (for example `vulkan`) still chooses.
+- Windows of Veka apps show the executable's icon in the taskbar and in Alt+Tab instead of a blank one.
+
 ## 0.62.0: Drag previews, and the chain of picked declarations for Veka Editor 2.0
 - `.draggable(value, kind:) { preview }` in `.vk` and `draggable_preview(payload, preview)` in Rust: the preview
   follows the pointer during the drag, at its ideal size and centered on it, instead of the view itself.
