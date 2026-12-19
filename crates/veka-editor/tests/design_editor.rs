@@ -236,3 +236,14 @@ fn design_mode_stops_while_the_code_has_an_error() {
     assert!(!s.rects_of("TextEditorFrame").is_empty());
     fs::remove_dir_all(project.root()).unwrap();
 }
+
+#[test]
+fn the_preview_shows_the_app_in_its_window() {
+    let src = "window Main(title: \"Window title\", width: 500, height: 300) {\n    App()\n}\n\nview App {\n    Text(\"inside\")\n}\n";
+    let (project, _, s) = design_project("window", src);
+    let texts = s.texts();
+    assert!(texts.iter().any(|t| t == "Window title"), "{texts:?}");
+    assert!(texts.iter().any(|t| t == "inside"), "{texts:?}");
+    assert!(texts.iter().any(|t| t == "Platform"), "{texts:?}");
+    fs::remove_dir_all(project.root()).unwrap();
+}

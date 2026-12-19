@@ -2,12 +2,20 @@
 
 Le plus récent en premier.
 
-## 0.65.1: Updates from Veka Editor use the Veka Setup design
+## 0.66.1: Updates from Veka Editor use the Veka Setup design
 ### Changed
 - Updating from Veka Editor on Windows now shows Veka Setup's own window, with its splash and progress, instead of
   the classic Inno Setup window. There is nothing to choose: Veka Editor reopens when the update is done. If the
   update fails or administrator approval is refused, the window says so and offers Retry or Close.
 - Other unattended arguments (`/SILENT`, `/VERYSILENT` without `/relaunch=yes`) still go straight to Inno Setup.
+
+## 0.66.0: Veka Editor previews the app in its window
+### Added
+- In every mode, the preview shows the app in its window, as it opens: the title bar and buttons of this computer,
+  Windows or macOS (**Platform** picker) for `chrome: .system`, or the app's own chrome, at the window's size.
+- **Size**: Window (its declared size), Phone or Tablet; dragging the window's bottom right corner tries any size
+  within its minimum size, and that size shows in the picker.
+- Veka Guidelines: Designing in Veka Editor describes the window preview and checking the layout at other sizes.
 
 ## 0.65.0: Window previews in `VkPreview`
 - `VkPreview(source:, view:, window: true or "Main", platform: .windows / .macos / .current, size: [w, h] or $size)`
