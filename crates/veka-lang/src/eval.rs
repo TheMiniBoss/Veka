@@ -3570,6 +3570,7 @@ const BUILTINS: &[&str] = &[
     "parentPath",
     "vkDeclarations",
     "vkDeclarationAt",
+    "vkErrors",
     "vkArgument",
     "vkSetArgument",
     "vkInsertChild",
@@ -3887,6 +3888,37 @@ fn builtin(name: &str, args: &[(Option<String>, Val)]) -> Result<Val, String> {
                     parent: None,
                 }),
             }
+        }
+        // `vkErrors(code)`: the errors that keep the text from reading, `{ line, column, offset, message }`.
+        "vkErrors" => {
+            let source = text_arg(0)?;
+            let (_, errors) = crate::parser::parse(&source);
+            Val::from(
+                errors
+                    .iter()
+                    .filter(|d| d.is_error())
+                    .map(|d| {
+                        let (line, column) = (d.span.line.max(1), d.span.col.max(1));
+                        let start: usize = source
+                            .split_inclusive('\n')
+                            .take(line as usize - 1)
+                            .map(str::len)
+                            .sum();
+                        let offset = start
+                            + source[start.min(source.len())..]
+                                .chars()
+                                .take(column as usize - 1)
+                                .map(char::len_utf8)
+                                .sum::<usize>();
+                        Val::record([
+                            ("line", Val::Int(i64::from(line))),
+                            ("column", Val::Int(i64::from(column))),
+                            ("offset", Val::Int(offset.min(source.len()) as i64)),
+                            ("message", Val::from(d.message.as_str())),
+                        ])
+                    })
+                    .collect::<Vec<_>>(),
+            )
         }
         "vkArgument" => Val::from(
             crate::decls::argument_text(&text_arg(0)?, &text_arg(1)?, &text_arg(2)?).unwrap_or_default(),
@@ -4558,6 +4590,12 @@ fn declaration_val(d: &crate::decls::Declaration) -> Val {
     Val::record([
         ("name", Val::from(d.name.as_str())),
         ("id", Val::from(d.id.as_str())),
+        // Its parent's id (`""` at the root) and its place among its siblings.
+        ("parent", Val::from(d.id.rsplit_once('.').map_or("", |(p, _)| p))),
+        (
+            "index",
+            n(d.id.rsplit('.').next().and_then(|i| i.parse().ok()).unwrap_or(0)),
+        ),
         ("start", n(d.range.start)),
         ("end", n(d.range.end)),
         ("line", Val::Int(i64::from(d.line))),

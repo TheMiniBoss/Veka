@@ -11,6 +11,7 @@ Use these guidelines to design, implement and review a Veka app on Windows and m
 | How do people edit and find things? | [Forms and feedback](forms-and-feedback.md) · [Settings](settings.md) · [Search](search.md) |
 | What happens before and after the task? | [Empty, loading and error states](states.md) · [Downloads and updates](downloads-and-updates.md) |
 | What should I test before shipping? | [Accessibility](accessibility.md) · [Windows and macOS](platforms.md) |
+| How do I build a screen without code? | [Designing in Veka Editor](designing-in-veka-editor.md) |
 
 ## Reading a rule
 
