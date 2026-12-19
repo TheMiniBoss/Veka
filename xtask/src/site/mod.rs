@@ -15,6 +15,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
+mod changelog;
 mod highlight;
 mod llms;
 mod markdown;
@@ -972,6 +973,9 @@ fn build(root: &Path, out: &Path, web_controls: bool) -> Result<(), String> {
     sitemap.push_str("</urlset>\n");
     write(&out.join("sitemap.xml"), &sitemap)?;
     llms::build(root, out)?;
+    let changelog =
+        fs::read_to_string(root.join("Docs/CHANGELOG.md")).map_err(|e| format!("Docs/CHANGELOG.md: {e}"))?;
+    write(&out.join("changelog.json"), &changelog::build(&changelog))?;
     write(
         &out.join("robots.txt"),
         &format!("User-agent: *\nAllow: /\nSitemap: {BASE_URL}sitemap.xml\n"),

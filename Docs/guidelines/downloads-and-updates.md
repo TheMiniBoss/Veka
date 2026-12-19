@@ -2,7 +2,7 @@
 
 ### VG-DOWNLOAD-01 (should) Identify the release before asking someone to download it.
 
-Show the version, channel, date and important changes. Lead with the stable release when available. If the only build is a preview, label it clearly and explain who should try it. Keep release notes and checksums close to the file.
+Show the version, channel, date and important changes. Lead with the stable release when available. Put the changelog of the release below its download actions, collapsed by default, with a segmented picker for the kinds of change it contains (Added, Changed, Removed, Known issues) and no segment for an empty kind. If the only build is a preview, label it clearly and explain who should try it. Keep release notes and checksums close to the file.
 
 Let people change the selected operating system to prepare an installation on another computer. Show architecture, file name, size and package type beside the action. A picker changes the selection. “Download Windows installer” starts the transfer.
 

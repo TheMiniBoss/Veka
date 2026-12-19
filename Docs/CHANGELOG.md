@@ -3,24 +3,38 @@
 Le plus récent en premier.
 
 ## 0.64.0: Design mode in Veka Editor
+### Added
 - Veka Editor 2.0, PR 2: the modes **Design** (the canvas, no code), **Side by side** (code and canvas) and **Code**,
   in the toolbar and with Command or Ctrl 1, 2 and 3. A project remembers its mode in `.veka-editor` at its root; a new
   project opens in Design, an older one in Code.
 - The canvas selects the view under a click and edits it: **Select parent**, **Move up** and **Move down** (Command
   ↑ ↓), **Duplicate** (Command D) and **Delete** (Delete), each one step of Undo. Option-click (Alt-click) or **Try
-  the app** uses the app instead of selecting. The canvas previews at the window's size, a phone's or a tablet's, in light or dark.
+  the app** uses the app instead of selecting. The canvas previews at the window's size, a phone's or a tablet's,
+  in light or dark.
 - While the code has an error, Design mode dims the last preview, says which line to fix and **Show in code** opens it.
 - `.vk`: `vkErrors(code)` lists the errors that keep a text from reading (`{ line, column, offset, message }`), and
   the declarations of `vkDeclarations` give their `parent` id and `index`.
 - Veka Guidelines: a new page, Designing in Veka Editor (VG-DESIGNER-01 to 03).
 
+## Website: the changelog of each release on the Downloads page
+### Added
+- Below the download actions, each release card has a collapsed « Journal des modifications ». A segmented
+  picker shows its Ajouts, Modifications, Suppressions or Problèmes connus, with only the kinds it contains.
+  A stable release lists every version since the previous stable one.
+- `cargo xtask site` writes `changelog.json` from `Docs/CHANGELOG.md`. Entries now sort their points under
+  `### Added`, `### Changed`, `### Removed` and `### Known issues` (`Docs/VERSIONING.md`), from 0.61.0 on.
+- Veka Guidelines: VG-DOWNLOAD-01 puts the changelog below the download actions, collapsed, by kind of change.
+
 ## 0.63.1: ⌥-click uses the preview while picking, and Escape past closed sheets
+### Added
 - While `.sourcePicker(picking: true)` picks, a click with ⌥ (Alt on Windows) held goes to the previewed app (a
   button runs, a toggle switches) instead of picking its declaration. `source_picker` in Rust does the same.
+### Changed
 - Fix: a `.sheet`, `.popover` or `.alert` that is not shown no longer takes Escape when nothing has the focus,
   so a `.keyboardShortcut(.escape, modifiers: [])` of the window runs.
 
 ## 0.63.0: The edit engine of Veka Editor's Design mode
+### Added
 - Veka Editor 2.0, PR 1: the edits the Design mode makes on a `.vk`, each on one declaration and changing only
   the bytes it needs (comments and formatting elsewhere stay): insert a view in a container (reindented),
   remove, duplicate, move (also into another container), set an argument, list, set or remove a modifier, and
@@ -34,6 +48,7 @@ Le plus récent en premier.
   `edit_vk`.
 
 ## 0.62.1: The installer opens on older Intel graphics
+### Changed
 - On Windows, Veka draws with DirectX 12 and no longer loads Vulkan when DirectX 12 works. An old Intel
   Vulkan driver (`igvk64.dll` 27.20.100.9664) crashed the installer, and could crash any Veka app, before
   their first window was drawn: the window stayed blank in the taskbar, stopped responding, then closed.
@@ -41,28 +56,34 @@ Le plus récent en premier.
 - Windows of Veka apps show the executable's icon in the taskbar and in Alt+Tab instead of a blank one.
 
 ## 0.62.0: Drag previews, and the chain of picked declarations for Veka Editor 2.0
+### Added
 - `.draggable(value, kind:) { preview }` in `.vk` and `draggable_preview(payload, preview)` in Rust: the preview
   follows the pointer during the drag, at its ideal size and centered on it, instead of the view itself.
 - `.sourcePicker { place in … }` gives `place.chain`: the picked declaration, then each declaration that contains
   it (`place.chain[1]` is its parent), as `{ line, column }`. In Rust, `source_picker_chain(picking, selected, f)`.
-- Picking reaches declared views with no area (an empty stack, a `Spacer` that got no width): within 4 points of
-  where they are, the smallest one wins.
 - Veka Guidelines: VG-DRAG-01 (show what a drag carries and where it can land) and VG-DRAG-02 (a drag can be
   cancelled with nothing changed). The drag and drop guide shows the preview.
+### Changed
+- Picking reaches declared views with no area (an empty stack, a `Spacer` that got no width): within 4 points of
+  where they are, the smallest one wins.
 
 ## Veka Editor 2.0 design
+### Added
 - `Docs/VEKA_EDITOR_V2.md`: the design of Veka Editor 2.0, to build apps without writing code (Design, Side by side
   and Code modes over one `.vk`, Library, Inspector, Data and Actions, templates, and a shared edit engine).
 
 ## A Settings window in .vk
+### Added
 - A `.vk` `window Settings { … }` is the app's Settings window, like `App::settings` in Rust
   (VG-SETTINGS-01). Every window gets the Settings… command (Command or Ctrl and comma), which opens it
   or brings it forward. Without a size it is 560 × 420 and not resizable.
+### Changed
 - A `window` declared in an embedded `.vk` source (`App::window_vk_source`) now opens with
   `openWindow(id:)`, like one in a `.vk` file.
 - The Settings guideline and the custom windows guide show it.
 
 ## 0.61.2: Timelines respect Reduce motion
+### Changed
 - With Reduce motion on, a looping timeline (`@Timeline` in `.vk`, `TimelineState` in Rust) holds still
   and asks for no frame. A timeline that ends jumps to its end, and its events still fire (VG-MOTION-01,
   VG-MOTION-03).
@@ -71,6 +92,7 @@ Le plus récent en premier.
 - The installer, the editor's launch scene and every `.vk` app that loops a timeline follow it.
 
 ## 0.61.1: The Veka apps follow the Veka Guidelines
+### Changed
 - **Veka Editor**: the first screen is an empty state with **New project…** and **Open…** (VG-STATE-01).
   The Library and a search with no result also show an empty state, with **Clear search** (VG-SEARCH-03).
 - A failed save never shows « Saved »: the status bar says the file couldn't be saved, and the Save changes
@@ -88,6 +110,7 @@ Le plus récent en premier.
 - **Website**: the Downloads page names the action, « Download the Windows installer ».
 
 ## 0.61.0: Veka Design Check for apps written in Rust
+### Added
 - In a debug build, `App::run` checks the views each window shows and prints each warning once in the console,
   with its rule: spacing or padding off the spacing scale (VG-SPACING-01), more than one prominent button in a
   window or sheet (VG-BUTTON-01), an icon-only button without `.help` (VG-BUTTON-02), a destructive choice
@@ -98,6 +121,7 @@ Le plus récent en premier.
   (`=1` on, in a release build). `Surface::design_check(&allow)` runs it in tests.
 
 ## Website: the rules of the Veka Guidelines on the Design pages
+### Added
 - Each Design page of the website ends with the rules of its guidelines (id, level, statement in French) and a
   link to the full English text; a new « Règles des Veka Guidelines » page lists every rule.
 - `guidelines: presentations, settings` in a page's front matter lists those rules; `<!-- rules: all -->` gives
