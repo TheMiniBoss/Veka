@@ -640,6 +640,11 @@ impl crate::System for PluginsOnly {
 ///
 /// `view: ""` (ou absent) : la vue `App`, sinon la dernière du texte. `folder: "/chemin/du/projet"` : les
 /// `import "…"` du texte sont lus depuis ce dossier (l'éditeur affiche un projet qui n'est pas le sien).
+///
+/// `window: true` or `window: "Main"`: the view in its window, as the app opens it (the first `window` of
+/// the file, the one named, or a default window when the file has none), drawn by `WindowPreview` with the
+/// title bar of `platform: .windows / .macos / .current`. `size: [l, h]` or `size: $taille` sets the size
+/// of the content; the handle of the window gives the new size back to `$taille`.
 pub(crate) fn preview(
     shared: &Shared,
     system: Option<Rc<dyn crate::System>>,
@@ -654,10 +659,15 @@ pub(crate) fn preview(
     };
     if let Some((Some(l), _)) = args
         .iter()
-        .find(|(l, _)| !matches!(l.as_deref(), Some("source" | "view" | "params" | "folder")))
+        .find(|(l, _)| {
+            !matches!(
+                l.as_deref(),
+                Some("source" | "view" | "params" | "folder" | "window" | "platform" | "size")
+            )
+        })
     {
         return Err(format!(
-            "`VkPreview` n'a pas de paramètre `{l}` (source, view, params, folder)"
+            "`VkPreview` n'a pas de paramètre `{l}` (source, view, params, folder, window, platform, size)"
         ));
     }
     let Some(Val::Str(source)) = arg("source") else {
@@ -762,7 +772,77 @@ pub(crate) fn preview(
     } else {
         view.to_string()
     };
-    let shown = p.program.view_with_params(&name, params);
+    // `window: true` or `window: "Nom"`: the view in its window, drawn as on the platform.
+    let window: Option<Option<Rc<str>>> = match arg("window") {
+        None | Some(Val::Bool(false)) => None,
+        Some(Val::Bool(true)) => Some(None),
+        Some(Val::Str(n)) => Some(Some(n.clone())),
+        Some(v) => {
+            return Err(format!(
+                "`VkPreview` : `window` attend `true` ou le nom d'une `window`, trouvé {}",
+                v.type_name()
+            ));
+        }
+    };
+    let shown = match &window {
+        None => p.program.view_with_params(&name, params),
+        Some(asked) => {
+            let windows = p.program.window_names();
+            let declared = match asked {
+                Some(n) if windows.iter().any(|w| **w == **n) => Some(n.to_string()),
+                Some(n) => return Err(format!("`VkPreview` : pas de `window {n}` dans le fichier")),
+                // The window of the view shown: the first one declared.
+                None => windows.first().cloned(),
+            };
+            let mut settings = match &declared {
+                Some(w) => match p.program.window_args(w) {
+                    Some(Ok(args)) => crate::window_settings(w, &args).map_err(|e| format!("`window {w}` : {e}"))?,
+                    Some(Err(d)) => return Err(d.to_string()),
+                    None => veka_ui::window::PreviewWindow::new(w.as_str()),
+                },
+                None => veka_ui::window::PreviewWindow::new(name.as_str()),
+            };
+            settings.style = match arg("platform") {
+                None => veka_ui::window::TitleBarStyle::native(),
+                Some(v) => match v.enum_name() {
+                    Some("current") => veka_ui::window::TitleBarStyle::native(),
+                    Some("windows") => veka_ui::window::TitleBarStyle::Windows,
+                    Some("macos" | "macOS" | "mac") => veka_ui::window::TitleBarStyle::Mac,
+                    _ => {
+                        return Err(
+                            "`VkPreview` : `platform` attend `.windows`, `.macos` ou `.current`".into(),
+                        );
+                    }
+                },
+            };
+            // `size: [l, h]` or `size: $taille`: the size of the content, given back by the handle.
+            let mut binding = None;
+            match arg("size") {
+                None => {}
+                Some(Val::Binding(b)) => {
+                    if let Some(s) = crate::window::size_val(&Val::from_binding(&(b.get)())) {
+                        settings.size = s;
+                    }
+                    binding = Some(b.clone());
+                }
+                Some(v) => {
+                    settings.size = crate::window::size_val(v)
+                        .ok_or("`VkPreview` : `size` attend `[largeur, hauteur]` ou `$taille`")?;
+                }
+            }
+            // The content of the window: the view asked, else the window's own.
+            let content = match &declared {
+                Some(w) if view.is_empty() => p.program.window_view(w),
+                _ => p.program.view_with_params(&name, params),
+            };
+            veka_ui::window::WindowPreview(settings, content, move |s| {
+                if let Some(b) = &binding {
+                    let v = |n: f32| Val::Int(n.round() as i64);
+                    (b.set)(Val::Array(Rc::new(vec![v(s.width), v(s.height)])).to_binding());
+                }
+            })
+        }
+    };
     let lines: Vec<Element> = p
         .errors
         .iter()

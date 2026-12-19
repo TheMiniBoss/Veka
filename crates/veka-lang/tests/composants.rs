@@ -718,3 +718,118 @@ view Hub {
         s.texts()
     );
 }
+
+const WINDOWED: &str = r#"
+view Hub {
+    @State var code = "window Main(title: \"Notes\", width: 300, height: 200, minWidth: 200, minHeight: 150) {\n    Text(\"body\")\n}\nview P {\n    Text(\"p\")\n}\n"
+    @State var size = [300, 200]
+    @State var picked = "none"
+    VStack(spacing: 0) {
+        VkPreview(source: code, window: "Main", platform: .macos, size: $size)
+            .frame(width: 600, height: 340)
+            .sourcePicker(picking: true) { p in picked = "\(p.line)" }
+        Text("size \(size[0]) \(size[1]) \(picked)")
+    }
+}
+"#;
+
+#[test]
+fn a_preview_shows_the_view_in_its_window_and_resizes_it() {
+    let p = ok(WINDOWED);
+    let mut s = surface(p.view("Hub"));
+    s.frame();
+    let texts = s.texts();
+    assert!(texts.contains(&"Notes".to_string()), "the title of the system bar: {texts:?}");
+    assert!(texts.contains(&"body".to_string()), "the window's content: {texts:?}");
+    // The title bar and its buttons do not act on the window that shows the preview.
+    assert!(s.regions().is_empty(), "{:?}", s.regions());
+    let lights = s.rects_of("WindowControls")[0];
+    let at = Point::new(lights.x() + 6.0, lights.center().y);
+    for e in [
+        InputEvent::PointerMoved { position: at },
+        InputEvent::PointerDown {
+            position: at,
+            button: PointerButton::Primary,
+        },
+        InputEvent::PointerUp {
+            position: at,
+            button: PointerButton::Primary,
+        },
+    ] {
+        s.handle(e);
+    }
+    s.frame();
+    assert!(s.take_window_actions().is_empty());
+    // The content is 300 × 200 under a 28-point bar.
+    let frame = s.rects_of("windowPreview")[0];
+    assert_eq!((frame.width(), frame.height()), (300.0, 228.0), "{frame:?}");
+    // The handle at the bottom right corner: the size follows, within the minimum, and comes back.
+    let corner = Point::new(frame.max_x() - 4.0, frame.max_y() - 4.0);
+    let to = |dx: f32, dy: f32| Point::new(corner.x + dx, corner.y + dy);
+    s.handle(InputEvent::PointerDown {
+        position: corner,
+        button: PointerButton::Primary,
+    });
+    for (dx, dy) in [(10.0, 10.0), (40.0, 20.0)] {
+        s.handle(InputEvent::PointerMoved { position: to(dx, dy) });
+        s.frame();
+    }
+    let frame = s.rects_of("windowPreview")[0];
+    // Centered, it grows on both sides: twice the move, so its corner stays under the pointer.
+    assert_eq!((frame.width(), frame.height()), (380.0, 268.0), "live: {frame:?}");
+    assert!((frame.max_x() - 4.0 - to(40.0, 20.0).x).abs() < 0.5, "{frame:?}");
+    s.handle(InputEvent::PointerMoved { position: to(-500.0, -500.0) });
+    s.handle(InputEvent::PointerUp {
+        position: to(-500.0, -500.0),
+        button: PointerButton::Primary,
+    });
+    s.frame();
+    s.frame();
+    assert!(s.texts().iter().any(|t| t.starts_with("size 200 150")), "{:?}", s.texts());
+    // Picking still finds the declarations inside the window.
+    let body = s
+        .rects_of("Text")
+        .into_iter()
+        .zip(s.texts())
+        .find(|(_, t)| t == "body")
+        .map(|(r, _)| r)
+        .expect("the content");
+    s.handle(InputEvent::PointerDown {
+        position: body.center(),
+        button: PointerButton::Primary,
+    });
+    s.handle(InputEvent::PointerUp {
+        position: body.center(),
+        button: PointerButton::Primary,
+    });
+    s.frame();
+    assert!(s.texts().iter().any(|t| t.ends_with(" 2")), "{:?}", s.texts());
+}
+
+#[test]
+fn a_preview_window_follows_its_chrome() {
+    let custom = r#"
+view Hub {
+    @State var code = "window Main(chrome: .custom, width: 200, height: 100) {\n    Text(\"body\")\n}\n"
+    VkPreview(source: code, window: true, platform: .windows)
+}
+"#;
+    let p = ok(custom);
+    let mut s = surface(p.view("Hub"));
+    s.frame();
+    assert!(s.rects_of("WindowControls").is_empty(), "the app draws its own bar");
+    let frame = s.rects_of("windowPreview")[0];
+    assert_eq!((frame.width(), frame.height()), (200.0, 100.0));
+    // No window declared: a default window around the view.
+    let plain = r#"
+view Hub {
+    @State var code = "view P {\n    Text(\"p\")\n}\n"
+    VkPreview(source: code, view: "P", window: true, platform: .windows)
+}
+"#;
+    let p = ok(plain);
+    let mut s = surface(p.view("Hub"));
+    s.frame();
+    assert!(s.texts().contains(&"P".to_string()), "{:?}", s.texts());
+    assert_eq!(s.rects_of("WindowControls").len(), 1);
+}

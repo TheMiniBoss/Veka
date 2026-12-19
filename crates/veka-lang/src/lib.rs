@@ -33,6 +33,7 @@ mod program;
 mod typecheck;
 mod uses;
 mod value;
+mod window;
 
 pub use ast::Span;
 pub use decls::{
@@ -45,6 +46,7 @@ pub use parser::{parse, parse_expr};
 pub use printer::{print, print_expr};
 pub use program::{Program, WindowArgs};
 pub use value::{Obj, Val};
+pub use window::window_settings;
 
 /// The `.vk` prefixes of the loaded plugins (`sfml` for `sfml.loadTexture(path)`), for the whole process:
 /// plugins are loaded once, when Veka starts.

@@ -1465,6 +1465,10 @@ impl Surface {
         }
         fn collect(tree: &Tree, id: NodeId, in_drag: bool, out: &mut Vec<WindowRegion>) {
             let node = &tree.nodes[id];
+            // A window drawn as a preview (`WindowPreview`) does not move or resize the real one.
+            if node.env.window_preview {
+                return;
+            }
             let rect = node.rect;
             match node.prim.window_region() {
                 Some(RegionKind::Control(c)) => {
@@ -1955,6 +1959,17 @@ impl Surface {
         }) else {
             return false;
         };
+        // A view that takes clicks while picking (the handle of a window preview).
+        let mut at = self.hit_test(p);
+        while let Some(n) = at {
+            if self.tree.nodes[n].prim.passes_source_picking() {
+                return false;
+            }
+            if n == picker {
+                break;
+            }
+            at = self.tree.nodes[n].parent;
+        }
         let chain = self.source_chain(picker, p);
         if !chain.is_empty() {
             actions.push(crate::Action::new(move || (on_pick.0)(&chain)));

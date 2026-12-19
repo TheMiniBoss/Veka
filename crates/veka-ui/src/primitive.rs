@@ -247,6 +247,12 @@ pub trait Primitive: Any {
         None
     }
 
+    /// A click on this subtree goes to it even while a `.source_picker` around picks (the resize handle of
+    /// a `WindowPreview`, which is not part of the previewed app).
+    fn passes_source_picking(&self) -> bool {
+        false
+    }
+
     /// Le raccourci clavier de ce primitive (`.keyboard_shortcut`) : il déclenche l'action principale de
     /// son contenu, de n'importe où dans la fenêtre.
     fn keyboard_shortcut(&self) -> Option<(veka_foundation::Key, veka_foundation::Modifiers)> {
