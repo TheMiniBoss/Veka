@@ -432,8 +432,11 @@ impl Primitive for PresentationLayer {
         }
     }
 
-    fn key(&self, _cx: &mut EventCx<'_>, event: &KeyEvent) -> EventResult {
-        if event.key == veka_foundation::Key::Escape {
+    fn key(&self, cx: &mut EventCx<'_>, event: &KeyEvent) -> EventResult {
+        // A layer that is not shown (no room: its presentation is closed) takes no key: Escape goes on to a
+        // `.keyboard_shortcut(.escape)` of the window.
+        let shown = cx.rect.width() > 0.0 && cx.rect.height() > 0.0;
+        if shown && event.key == veka_foundation::Key::Escape {
             return EventResult {
                 handled: true,
                 message: Some(std::rc::Rc::new(DismissPresentation)),

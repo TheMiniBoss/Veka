@@ -948,7 +948,10 @@ impl Surface {
                     }
                     return self.needs_frame();
                 }
-                if self.pick_source(position, &mut actions) {
+                // ⌥-click (Alt on Windows) uses the previewed app instead of picking.
+                if !self.modifiers.contains(veka_foundation::Modifiers::ALT)
+                    && self.pick_source(position, &mut actions)
+                {
                     for a in actions {
                         a.call();
                     }
@@ -1939,7 +1942,7 @@ impl Surface {
         }
     }
 
-    /// A click in a `source_picker` that picks: the innermost declaration under the pointer (the last one in
+    /// A click (without ⌥ or Alt) in a `source_picker` that picks: the innermost declaration under the pointer (the last one in
     /// the order of drawing) goes to its handler. `true` when the click was taken.
     fn pick_source(&mut self, p: Point, actions: &mut Vec<crate::Action>) -> bool {
         let Some((picker, on_pick)) = self.live_nodes(self.root).into_iter().find_map(|n| {
