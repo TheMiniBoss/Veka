@@ -286,6 +286,14 @@ impl Banner {
 /// The id of the window of [`App::settings`].
 pub const SETTINGS_WINDOW: &str = "settings";
 
+/// The name of the `.vk` window that is the app's Settings window: `window Settings { … }`, as the
+/// `Settings` scene of SwiftUI. Veka adds the Settings… command (Command or Ctrl and comma) to every
+/// window and opens or brings forward this one.
+pub const VK_SETTINGS_WINDOW: &str = "Settings";
+
+/// The size of a Settings window that gives none.
+const SETTINGS_SIZE: Size = Size::new(560.0, 420.0);
+
 /// The « Settings… » command that opens the window of [`App::settings`].
 fn settings_command() -> Element {
     use veka_ui::views::{Button, CommandGroup, CommandGroupPlacement, CommandGroupPosition};
@@ -365,6 +373,18 @@ fn vk_window_desc(id: &str, args: &[(Option<String>, Val)]) -> Result<WindowDesc
     }
     if min_w.is_some() || min_h.is_some() {
         desc.min_size = Some(Size::new(min_w.unwrap_or(0.0), min_h.unwrap_or(0.0)));
+    }
+    Ok(desc)
+}
+
+/// The settings of the `.vk` window `name`. `window Settings` without a size takes the usual size of a
+/// Settings window, and is not resizable unless it says so.
+fn vk_declared_desc(name: &str, args: &[(Option<String>, Val)]) -> Result<WindowDesc, String> {
+    let mut desc = vk_window_desc(name, args).map_err(|e| format!("`window {name}` : {e}"))?;
+    let has = |label: &str| args.iter().any(|(l, _)| l.as_deref() == Some(label));
+    if name == VK_SETTINGS_WINDOW && !has("width") && !has("height") {
+        desc.size = SETTINGS_SIZE;
+        desc.resizable = has("resizable") && desc.resizable;
     }
     Ok(desc)
 }
@@ -466,9 +486,7 @@ impl App {
     {
         self.window_group(
             SETTINGS_WINDOW,
-            WindowDesc::new("Settings")
-                .size(Size::new(560.0, 420.0))
-                .resizable(false),
+            WindowDesc::new("Settings").size(SETTINGS_SIZE).resizable(false),
             view,
         )
     }
@@ -1057,7 +1075,7 @@ impl Host {
             root
         };
         // With a settings window, every window of the app has the command that opens it.
-        let root = if desc.owner.is_none() && self.groups.iter().any(|g| g.id == SETTINGS_WINDOW) {
+        let root = if desc.owner.is_none() && self.has_settings() {
             root.commands(vec![settings_command()])
         } else {
             root
@@ -1357,26 +1375,46 @@ impl Host {
             .map(|(&wid, _)| wid)
     }
 
-    /// Les réglages et le contenu de la fenêtre déclarée `id` : en Rust, puis dans les fichiers `.vk`.
+    /// True if the app has a Settings window: [`App::settings`] or a `.vk` `window Settings`.
+    fn has_settings(&self) -> bool {
+        self.groups.iter().any(|g| g.id == SETTINGS_WINDOW)
+            || self
+                .programs
+                .iter()
+                .any(|p| p.window_names().iter().any(|n| n == VK_SETTINGS_WINDOW))
+    }
+
+    /// Les réglages et le contenu de la fenêtre déclarée `id` : en Rust, puis dans les fichiers `.vk`,
+    /// puis dans les sources `.vk` embarquées.
     fn declared(&self, id: &str) -> Option<(WindowDesc, Element)> {
         if let Some(g) = self.groups.iter().find(|g| g.id == id) {
             return Some((g.desc.clone(), (g.view)()));
         }
+        // The Settings… command opens `window Settings` of the `.vk`.
+        let name = if id == SETTINGS_WINDOW {
+            VK_SETTINGS_WINDOW
+        } else {
+            id
+        };
+        let desc_of = |args: Result<veka_lang::WindowArgs, Diagnostic>| -> Result<WindowDesc, String> {
+            vk_declared_desc(name, &args.map_err(|e| e.to_string())?)
+        };
         for f in &self.watch.files {
-            let Some(args) = f.program.window_args(id) else {
+            let Some(args) = f.program.window_args(name) else {
                 continue;
             };
-            let desc = match args {
-                Ok(args) => vk_window_desc(id, &args).unwrap_or_else(|e| {
-                    f.banner.set(vec![format!("`window {id}` : {e}")]);
-                    WindowDesc::new(id)
-                }),
-                Err(e) => {
-                    f.banner.set(vec![e.to_string()]);
-                    WindowDesc::new(id)
-                }
+            let desc = desc_of(args).unwrap_or_else(|e| {
+                f.banner.set(vec![e]);
+                WindowDesc::new(name)
+            });
+            return Some((desc, f.program.window_view(name)));
+        }
+        for p in &self.programs {
+            let Some(args) = p.window_args(name) else {
+                continue;
             };
-            return Some((desc, f.program.window_view(id)));
+            let desc = desc_of(args).unwrap_or_else(|_| WindowDesc::new(name));
+            return Some((desc, p.window_view(name)));
         }
         None
     }
@@ -1706,4 +1744,39 @@ fn drag_data(payload: &Payload) -> Vec<DragData> {
             }
         })
         .collect()
+}
+
+#[cfg(test)]
+mod settings_tests {
+    use super::*;
+
+    fn args(source: &str, name: &str) -> veka_lang::WindowArgs {
+        let p = Program::new(source);
+        assert!(p.errors().is_empty(), "{:?}", p.errors());
+        p.window_args(name).expect("declared").expect("valid")
+    }
+
+    #[test]
+    fn a_vk_settings_window_takes_the_usual_size() {
+        let source = "window Settings { Text(\"General\") }\nview App { Text(\"App\") }";
+        let p = Program::new(source);
+        assert!(p.window_names().iter().any(|n| n == VK_SETTINGS_WINDOW));
+        let desc = vk_declared_desc(VK_SETTINGS_WINDOW, &args(source, "Settings")).unwrap();
+        assert_eq!(desc.title, "Settings");
+        assert_eq!(desc.size, SETTINGS_SIZE);
+        assert!(!desc.resizable);
+    }
+
+    #[test]
+    fn a_vk_settings_window_keeps_its_own_settings() {
+        let source = "window Settings(title: \"Preferences\", width: 640, height: 480, resizable: true) { Text(\"A\") }";
+        let desc = vk_declared_desc(VK_SETTINGS_WINDOW, &args(source, "Settings")).unwrap();
+        assert_eq!(desc.title, "Preferences");
+        assert_eq!(desc.size, Size::new(640.0, 480.0));
+        assert!(desc.resizable);
+        // Another window keeps the plain rules.
+        let source = "window Panel { Text(\"A\") }";
+        let desc = vk_declared_desc("Panel", &args(source, "Panel")).unwrap();
+        assert_ne!(desc.size, SETTINGS_SIZE);
+    }
 }

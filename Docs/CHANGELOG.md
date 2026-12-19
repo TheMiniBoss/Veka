@@ -2,6 +2,14 @@
 
 Le plus récent en premier.
 
+## A Settings window in .vk
+- A `.vk` `window Settings { … }` is the app's Settings window, like `App::settings` in Rust
+  (VG-SETTINGS-01). Every window gets the Settings… command (Command or Ctrl and comma), which opens it
+  or brings it forward. Without a size it is 560 × 420 and not resizable.
+- A `window` declared in an embedded `.vk` source (`App::window_vk_source`) now opens with
+  `openWindow(id:)`, like one in a `.vk` file.
+- The Settings guideline and the custom windows guide show it.
+
 ## 0.61.2: Timelines respect Reduce motion
 - With Reduce motion on, a looping timeline (`@Timeline` in `.vk`, `TimelineState` in Rust) holds still
   and asks for no frame. A timeline that ends jumps to its end, and its events still fire (VG-MOTION-01,
