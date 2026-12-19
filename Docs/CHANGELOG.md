@@ -9,7 +9,7 @@ Le plus récent en premier.
   the index. The statements come from `site/i18n/fr-rules.txt`, and the build fails when a rule of
   `Docs/guidelines/` is missing there or no longer exists.
 
-## 0.60.1: Timelines respect Reduce motion
+## 0.60.2: Timelines respect Reduce motion
 - With Reduce motion on, a looping timeline (`@Timeline` in `.vk`, `TimelineState` in Rust) holds still
   and asks for no frame. A timeline that ends jumps to its end, and its events still fire (VG-MOTION-01,
   VG-MOTION-03).
