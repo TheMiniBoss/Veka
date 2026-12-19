@@ -124,8 +124,8 @@ impl Primitive for Root {
 /// Une interface Veka : arbre de vues + layout + dessin + événements.
 pub struct Surface {
     id: u32,
-    tree: Tree,
-    root: NodeId,
+    pub(crate) tree: Tree,
+    pub(crate) root: NodeId,
     text: TextSystem,
     env: Rc<Environment>,
     size: Size,
@@ -452,7 +452,7 @@ impl Surface {
     /// Vrai tant qu'une animation tourne : l'hôte doit alors redessiner à chaque image.
     pub fn is_animating(&self) -> bool {
         !self.tree.anims.is_empty()
-            || crate::timeline::has_playing(self.id)
+            || crate::timeline::has_playing(self.id, self.env.reduce_motion, self.env.window.active)
             || !self.moving.is_empty()
             || self.list.waves.animated
             || self.list.waves.time < self.list.waves.settling_until
@@ -498,7 +498,7 @@ impl Surface {
         }
         let now = self.now;
         if self.clock {
-            crate::timeline::advance(self.id, now);
+            crate::timeline::advance(self.id, now, self.env.reduce_motion, self.env.window.active);
         }
         let ticked = crate::anim::tick(&mut self.tree, now);
         self.needs_paint |= ticked.paint;
@@ -1186,7 +1186,7 @@ impl Surface {
     }
 
     /// Parcourt l'arbre affiché, sans les nœuds qui sortent.
-    fn walk(&self, id: NodeId, f: &mut dyn FnMut(&tree::Node)) {
+    pub(crate) fn walk(&self, id: NodeId, f: &mut dyn FnMut(&tree::Node)) {
         let node = &self.tree.nodes[id];
         f(node);
         for c in self.tree.live_children_iter(id) {

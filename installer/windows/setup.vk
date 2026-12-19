@@ -77,14 +77,12 @@ view Setup {
                         Divider()
                         Toggle(fr ? "Ouvrir Veka Editor" : "Open Veka Editor", isOn: $launch)
                         Spacer()
-                        HStack {
-                            Spacer()
-                            Button(fr ? "Terminer" : "Finish") {
+                        ActionRow {
+                            Button(fr ? "Terminer" : "Finish", role: .primary) {
                                 emit finish(launch)
                                 dismissWindow()
                             }
-                                .buttonStyle(.prominent)
-                                .keyboardShortcut(.defaultAction)
+                            .keyboardShortcut(.defaultAction)
                         }
                     } else {
                         Text(fr ? "Installer Veka" : "Install Veka").font(.largeTitle).fontWeight(700)
@@ -112,18 +110,17 @@ view Setup {
                             Toggle(fr ? "Raccourci sur le bureau" : "Create a desktop shortcut", isOn: $desktop)
                             Toggle(fr ? "Tous les utilisateurs" : "Install for all users", isOn: $allUsers)
                         }
+                        // The failure keeps every choice above, with Retry where Install was (VG-ERROR-01).
                         if failed {
-                            Text(task.message).font(.footnote).foregroundStyle(.warning).lineLimit(2).help(task.message)
+                            Label(task.message, systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(.warning).lineLimit(2).help(task.message)
                         }
                         Spacer()
-                        HStack(spacing: .small) {
-                            Spacer()
-                            Button(fr ? "Annuler" : "Cancel") { dismissWindow() }
+                        ActionRow {
+                            Button(fr ? "Annuler" : "Cancel", role: .cancel) { dismissWindow() }
                                 .keyboardShortcut(.cancelAction)
-                            Button(failed ? (fr ? "Réessayer" : "Retry") : (fr ? "Installer" : "Install")) {
+                            Button(failed ? (fr ? "Réessayer" : "Retry") : (fr ? "Installer" : "Install"), role: .primary) {
                                 emit install({ allUsers: allUsers, french: fr, path: path, desktop: desktop, folder: folder })
                             }
-                            .buttonStyle(.prominent)
                             .keyboardShortcut(.defaultAction)
                         }
                     }

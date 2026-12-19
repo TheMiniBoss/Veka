@@ -10,6 +10,41 @@ Le plus récent en premier.
   `openWindow(id:)`, like one in a `.vk` file.
 - The Settings guideline and the custom windows guide show it.
 
+## 0.61.2: Timelines respect Reduce motion
+- With Reduce motion on, a looping timeline (`@Timeline` in `.vk`, `TimelineState` in Rust) holds still
+  and asks for no frame. A timeline that ends jumps to its end, and its events still fire (VG-MOTION-01,
+  VG-MOTION-03).
+- A looping timeline also holds while its window is inactive, and resumes where it stopped without
+  jumping over the time it held.
+- The installer, the editor's launch scene and every `.vk` app that loops a timeline follow it.
+
+## 0.61.1: The Veka apps follow the Veka Guidelines
+- **Veka Editor**: the first screen is an empty state with **New project…** and **Open…** (VG-STATE-01).
+  The Library and a search with no result also show an empty state, with **Clear search** (VG-SEARCH-03).
+- A failed save never shows « Saved »: the status bar says the file couldn't be saved, and the Save changes
+  sheet shows the error and stays open (VG-FORM-03).
+- Deleting a file asks in an alert (**Delete file**, Cancel on the left, Enter deletes nothing) instead of
+  a sheet (VG-ALERT-02). The sheets put their buttons in an `ActionRow` with their roles (VG-BUTTON-03).
+- Problems, plugin warnings and errors carry a warning symbol next to their text (VG-COLOR-03). An update
+  that fails says which version is still in use (VG-UPDATE-01). **Folder** becomes **Add folder**,
+  **Update** becomes **Update and restart**, and Tools > **Symbols** becomes **Open Veka Symbols**.
+- **Veka Symbols**: **Done** no longer drops unsaved changes: it asks to save, discard or cancel
+  (VG-FORM-03). Deleting a custom symbol asks first (VG-ALERT-02). A search with no result, or an empty
+  Custom category, shows an empty state. Spacing uses the spacing tokens and buttons use sentence case.
+- **Installer**: Cancel, Install and Finish take their roles in an `ActionRow`, and a failure shows a
+  warning symbol, keeps every choice and offers Retry.
+- **Website**: the Downloads page names the action, « Download the Windows installer ».
+
+## 0.61.0: Veka Design Check for apps written in Rust
+- In a debug build, `App::run` checks the views each window shows and prints each warning once in the console,
+  with its rule: spacing or padding off the spacing scale (VG-SPACING-01), more than one prominent button in a
+  window or sheet (VG-BUTTON-01), an icon-only button without `.help` (VG-BUTTON-02), a destructive choice
+  without Cancel (VG-ALERT-02).
+- Only the app's own numbers count: Veka's views and `.vk` views use `Gap::Exact`, a new variant for distances
+  chosen on purpose. `stack`, `stack_aligned`, `padding` and `padding_hv` note where they are called from.
+- `App::design_allow([…])` and `veka_app_design_allow` skip rules; `VEKA_DESIGN_CHECK=0` turns the check off
+  (`=1` on, in a release build). `Surface::design_check(&allow)` runs it in tests.
+
 ## Website: the rules of the Veka Guidelines on the Design pages
 - Each Design page of the website ends with the rules of its guidelines (id, level, statement in French) and a
   link to the full English text; a new « Règles des Veka Guidelines » page lists every rule.

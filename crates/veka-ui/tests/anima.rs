@@ -581,3 +581,59 @@ fn liquid_distortion_avance_avec_le_temps() {
         assert!((time - t as f32).abs() < 1e-3, "t = {t} : {time}");
     }
 }
+
+#[test]
+fn reduced_motion_holds_loops_and_ends_timelines_at_once() {
+    thread_local! {
+        static BOUCLE: Cell<Option<TimelineState>> = const { Cell::new(None) };
+        static UNE_FOIS: Cell<Option<TimelineState>> = const { Cell::new(None) };
+        static FINS: Cell<u32> = const { Cell::new(0) };
+    }
+    fn vue() -> impl View {
+        let boucle = TimelineState::playing(
+            Timeline::new()
+                .track("x", [Keyframe::new(0.0, 0.0), Keyframe::new(4.0, 1.0)])
+                .looping(true),
+        );
+        let une_fois = TimelineState::new(
+            Timeline::new()
+                .track("y", [Keyframe::new(0.0, 0.0), Keyframe::new(2.0, 1.0)])
+                .event(2.0, "fin"),
+        );
+        une_fois.on_event(|_| FINS.with(|f| f.set(f.get() + 1)));
+        BOUCLE.with(|c| c.set(Some(boucle)));
+        UNE_FOIS.with(|c| c.set(Some(une_fois)));
+        Rectangle().frame(10, 10)
+    }
+    let mut s = Surface::new(component(vue));
+    s.resize(Size::new(100.0, 100.0), 1.0);
+    s.set_reduce_motion(true);
+    s.frame();
+    let boucle = BOUCLE.with(|c| c.get()).unwrap();
+    let une_fois = UNE_FOIS.with(|c| c.get()).unwrap();
+    at(&mut s, 10.0);
+    at(&mut s, 11.0);
+    // The loop holds still and asks for no frame.
+    assert_eq!(boucle.time(), 0.0);
+    assert!(!s.is_animating());
+    // A timeline that ends goes to its end in one frame, and its event fires.
+    une_fois.play();
+    at(&mut s, 11.01);
+    assert_eq!(une_fois.time(), 2.0);
+    assert!(!une_fois.is_playing());
+    assert_eq!(FINS.with(|f| f.get()), 1);
+    // Motion back: the loop resumes where it held, without jumping over the held time.
+    s.set_reduce_motion(false);
+    at(&mut s, 20.0);
+    at(&mut s, 21.0);
+    assert!((boucle.time() - 1.0).abs() < 0.01, "{}", boucle.time());
+    // An inactive window holds the loop too.
+    s.set_window_info(WindowInfo {
+        active: false,
+        ..WindowInfo::default()
+    });
+    at(&mut s, 22.0);
+    at(&mut s, 23.0);
+    assert!((boucle.time() - 1.0).abs() < 0.01, "{}", boucle.time());
+    assert!(!s.is_animating());
+}

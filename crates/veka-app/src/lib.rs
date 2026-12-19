@@ -90,6 +90,8 @@ pub struct App {
     control_style: veka_ui::ControlStyle,
     control_tuning: veka_ui::ControlTuning,
     vibrance: veka_ui::Vibrance,
+    /// The rules Veka Design Check skips (`App::design_allow`); `None`: the check is off.
+    design: Option<Vec<String>>,
 }
 
 /// Re-evaluates the `.vk` views from any thread: background work (network, computation) changed what
@@ -137,6 +139,49 @@ impl Default for App {
             control_style: veka_ui::ControlStyle::AbstractWaves,
             control_tuning: veka_ui::ControlTuning::default(),
             vibrance: veka_ui::Vibrance::Balanced,
+            design: design_check_default(),
+        }
+    }
+}
+
+/// On in debug builds, off in release; `VEKA_DESIGN_CHECK=0` turns it off, `=1` on.
+fn design_check_default() -> Option<Vec<String>> {
+    let on = match std::env::var("VEKA_DESIGN_CHECK") {
+        Ok(v) => v != "0",
+        Err(_) => cfg!(debug_assertions),
+    };
+    on.then(Vec::new)
+}
+
+/// Veka Design Check on the views shown: each warning printed once, at most every two seconds a window.
+struct DesignCheck {
+    allow: Vec<String>,
+    seen: std::collections::HashSet<veka_ui::DesignWarning>,
+    last: HashMap<WindowId, std::time::Instant>,
+}
+
+impl DesignCheck {
+    fn run(&mut self, window: WindowId, title: &str, surface: &Surface) {
+        let now = std::time::Instant::now();
+        if self
+            .last
+            .get(&window)
+            .is_some_and(|t| now.duration_since(*t) < std::time::Duration::from_secs(2))
+        {
+            return;
+        }
+        self.last.insert(window, now);
+        for w in surface.design_check(&self.allow) {
+            if self.seen.insert(w.clone()) {
+                eprintln!("warning[{}]: {} (window “{title}”)", w.rule, w.message);
+                if self.seen.len() == 1 {
+                    eprintln!(
+                        "  Veka Design Check, debug builds only: see Docs/guidelines; skip a rule with \
+                         App::design_allow([\"{}\"]), or all with VEKA_DESIGN_CHECK=0",
+                        w.rule
+                    );
+                }
+            }
         }
     }
 }
@@ -608,6 +653,21 @@ impl App {
         self
     }
 
+    /// Rules of the Veka Guidelines that Veka Design Check does not report for this app
+    /// (`["VG-SPACING-01"]`). The check runs in debug builds and prints its warnings in the console:
+    /// spacing off the scale, more than one prominent button in a window or sheet, an icon-only button
+    /// without a name, a destructive choice without Cancel. `VEKA_DESIGN_CHECK=0` turns it off.
+    pub fn design_allow<I, S>(mut self, rules: I) -> Self
+    where
+        I: IntoIterator<Item = S>,
+        S: Into<String>,
+    {
+        if let Some(allow) = &mut self.design {
+            allow.extend(rules.into_iter().map(Into::into));
+        }
+        self
+    }
+
     /// Ouvre les fenêtres avec la plateforme de l'OS et tourne jusqu'à la fermeture de la dernière.
     pub fn run(self) -> Result<(), AppError> {
         #[cfg(any(windows, target_os = "macos"))]
@@ -639,6 +699,11 @@ impl App {
             control_style: self.control_style,
             control_tuning: self.control_tuning,
             vibrance: self.vibrance,
+            design: self.design.map(|allow| DesignCheck {
+                allow,
+                seen: Default::default(),
+                last: HashMap::new(),
+            }),
             programs: self.programs,
             launch_files: self.launch_files,
             refresher: self.refresher,
@@ -808,6 +873,8 @@ impl veka_system::Dialogs for SystemDialogs {
 
 struct HostWindow {
     surface: Surface,
+    /// The title it opened with, to name it in the console.
+    title: String,
     renderer: WindowRenderer,
     /// `VEKA_STATS=1` : le temps des images, affiché chaque seconde.
     stats: Option<Stats>,
@@ -889,6 +956,7 @@ struct Host {
     control_style: veka_ui::ControlStyle,
     control_tuning: veka_ui::ControlTuning,
     vibrance: veka_ui::Vibrance,
+    design: Option<DesignCheck>,
     programs: Vec<Program>,
     launch_files: veka_system::LaunchFiles,
     refresher: Refresher,
@@ -1013,6 +1081,7 @@ impl Host {
             root
         };
         let click_through = desc.chrome.is_transparent();
+        let title = desc.title.clone();
         let id = ctx.create_window(desc).map_err(AppError::Platform)?;
         let window = ctx.window(id);
         let mut surface = Surface::new(root);
@@ -1053,6 +1122,7 @@ impl Host {
         self.windows.insert(
             id,
             HostWindow {
+                title,
                 surface,
                 renderer,
                 stats: Stats::from_env(),
@@ -1442,6 +1512,9 @@ impl Host {
                 let t1 = std::time::Instant::now();
                 w.renderer.set_time(gpu_clock());
                 let result = w.renderer.render(list);
+                if let Some(design) = &mut self.design {
+                    design.run(window, &w.title, &w.surface);
+                }
                 if let Some(stats) = &mut w.stats {
                     stats.add(window, (t1 - t0).as_secs_f64(), t1.elapsed().as_secs_f64());
                 }

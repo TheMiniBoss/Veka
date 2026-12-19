@@ -234,6 +234,21 @@ pub unsafe extern "C" fn veka_app_window_group(
     })
 }
 
+/// Skips a rule of the Veka Guidelines (`"VG-SPACING-01"`, UTF-8, copied) in Veka Design Check, which
+/// runs in debug builds of Veka and prints its warnings in the console. Returns 0, or -1 on error.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_app_design_allow(app: *mut VekaApp, rule: *const c_char) -> i32 {
+    guard(-1, || {
+        if app.is_null() {
+            return Err("veka_app_design_allow : application NULL".into());
+        }
+        // SAFETY: the API's contract.
+        let (app, rule) = unsafe { (&mut *app, string(rule, "veka_app_design_allow")?) };
+        app.app = std::mem::take(&mut app.app).design_allow([rule]);
+        Ok(0)
+    })
+}
+
 /// Declares the settings window of the app, as SwiftUI's `Settings` scene: the « Settings… » command
 /// (Command or Ctrl + comma) opens it, and `veka_open_window("settings")` too. Returns 0, or -1 on error.
 #[unsafe(no_mangle)]

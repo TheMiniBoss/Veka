@@ -171,7 +171,11 @@ impl TimelineState {
 }
 
 /// Fait avancer les timelines de `surface` jusqu'à `now` et lance leurs rappels d'événements.
-pub(crate) fn advance(surface: u32, now: f64) {
+///
+/// Veka Guidelines (VG-MOTION-01, VG-MOTION-03): with `reduce_motion`, a timeline that ends goes straight
+/// to its end (its events still fire), and a looping one holds still; a looping one also holds while the
+/// window is not `active`. A held loop resumes where it stopped, without jumping over the time it held.
+pub(crate) fn advance(surface: u32, now: f64, reduce_motion: bool, active: bool) {
     let entries: Vec<Entry> = PLAYING.with(|p| {
         let mut p = p.borrow_mut();
         let (mine, others): (Vec<Entry>, Vec<Entry>) = p.drain(..).partition(|e| e.surface == surface);
@@ -183,8 +187,25 @@ pub(crate) fn advance(surface: u32, now: f64) {
         if !e.state.is_alive() {
             continue;
         }
+        let looping = e.state.try_with(|s| s.playback.timeline.looping).unwrap_or(false);
+        if looping && (reduce_motion || !active) {
+            e.last = None;
+            kept.push(e);
+            continue;
+        }
         let dt = e.last.map_or(0.0, |l| now - l);
         e.last = Some(now);
+        let dt = if reduce_motion && !looping {
+            // The whole remaining length, whatever the speed: one step to the end.
+            e.state
+                .try_with(|s| {
+                    let speed = s.playback.timeline.speed.abs().max(1e-3);
+                    (s.playback.timeline.duration() / speed) as f64 + 1.0
+                })
+                .unwrap_or(dt)
+        } else {
+            dt
+        };
         let playing = if dt > 0.0 {
             let (events, playing, handler) = e.state.update(|s| {
                 let ev = s.playback.advance(dt as f32);
@@ -215,12 +236,16 @@ pub(crate) fn advance(surface: u32, now: f64) {
     });
 }
 
-/// Vrai si une timeline de `surface` est en lecture.
-pub(crate) fn has_playing(surface: u32) -> bool {
+/// Vrai si une timeline de `surface` avance : une boucle tenue immobile (voir [`advance`]) ne demande
+/// pas d'image.
+pub(crate) fn has_playing(surface: u32, reduce_motion: bool, active: bool) -> bool {
     PLAYING.with(|p| {
-        p.borrow()
-            .iter()
-            .any(|e| e.surface == surface && e.state.is_alive())
+        p.borrow().iter().any(|e| {
+            e.surface == surface
+                && e.state.is_alive()
+                && !((reduce_motion || !active)
+                    && e.state.try_with(|s| s.playback.timeline.looping).unwrap_or(false))
+        })
     })
 }
 
