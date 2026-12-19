@@ -124,8 +124,8 @@ impl Primitive for Root {
 /// Une interface Veka : arbre de vues + layout + dessin + événements.
 pub struct Surface {
     id: u32,
-    tree: Tree,
-    root: NodeId,
+    pub(crate) tree: Tree,
+    pub(crate) root: NodeId,
     text: TextSystem,
     env: Rc<Environment>,
     size: Size,
@@ -1186,7 +1186,7 @@ impl Surface {
     }
 
     /// Parcourt l'arbre affiché, sans les nœuds qui sortent.
-    fn walk(&self, id: NodeId, f: &mut dyn FnMut(&tree::Node)) {
+    pub(crate) fn walk(&self, id: NodeId, f: &mut dyn FnMut(&tree::Node)) {
         let node = &self.tree.nodes[id];
         f(node);
         for c in self.tree.live_children_iter(id) {
