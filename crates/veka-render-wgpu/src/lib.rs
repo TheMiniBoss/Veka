@@ -61,6 +61,7 @@ impl Gpu {
             })
             .await
             .map_err(|e| RenderError::NoAdapter(e.to_string()))?;
+        veka_foundation::startup::mark("gpu adapter");
         let (device, queue) = adapter
             .request_device(&wgpu::DeviceDescriptor {
                 label: Some("veka"),
@@ -69,6 +70,7 @@ impl Gpu {
             })
             .await
             .map_err(|e| RenderError::Other(e.to_string()))?;
+        veka_foundation::startup::mark("gpu device");
         Ok(Self {
             instance,
             adapter,

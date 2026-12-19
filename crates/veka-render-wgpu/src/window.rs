@@ -5,6 +5,7 @@ use veka_graphics::DrawList;
 use veka_render::{FrameInfo, RenderError, Renderer};
 
 use crate::{Gpu, Painter};
+use veka_foundation::startup::mark;
 
 /// Pour passer une fenêtre de taille inconnue (`&dyn PlatformWindow`) à wgpu, qui veut un type sized.
 struct ByRef<'a, W: ?Sized>(&'a W);
@@ -123,6 +124,7 @@ impl WindowRenderer {
                 instance = dx12;
             }
         }
+        mark("gpu instance");
         // SAFETY : la fenêtre reste valide tant que le renderer existe (contrat de la fonction).
         let target =
             unsafe { wgpu::SurfaceTargetUnsafe::from_display_and_window(&ByRef(window), &ByRef(window)) }
@@ -130,6 +132,7 @@ impl WindowRenderer {
         // SAFETY : la fenêtre reste valide tant que le renderer existe (contrat de la fonction).
         let surface = unsafe { instance.create_surface_unsafe(target) }
             .map_err(|e| RenderError::Other(e.to_string()))?;
+        mark("gpu surface");
         let gpu = Gpu::new(instance, Some(&surface)).await?;
         let caps = surface.get_capabilities(&gpu.adapter);
         let format = caps
@@ -164,7 +167,9 @@ impl WindowRenderer {
             color_space: wgpu::SurfaceColorSpace::Auto,
         };
         surface.configure(&gpu.device, &config);
+        mark("surface configured");
         let painter = Painter::new(&gpu.device, format);
+        mark("pipelines compiled");
         Ok(Self {
             gpu,
             surface,
