@@ -118,6 +118,7 @@ pub struct WindowButtonState {
 }
 
 fn button_pointer(control: WindowControl, cx: &mut EventCx<'_>, event: PointerEvent) -> EventResult {
+    let preview = cx.env.window_preview;
     let st = cx.state::<WindowButtonState>();
     let before = *st;
     let mut action = None;
@@ -132,7 +133,7 @@ fn button_pointer(control: WindowControl, cx: &mut EventCx<'_>, event: PointerEv
             st.hovered = true;
         }
         PointerEvent::Up { inside, .. } => {
-            if st.tracking && inside {
+            if st.tracking && inside && !preview {
                 action = Some(Action::new(move || perform_window_action(control.action())));
             }
             st.tracking = false;
@@ -681,7 +682,10 @@ impl Primitive for WindowControlsPrim {
                     if is_zoom(c) {
                         c = zoom_control(c, self.style, alt);
                     }
-                    action = Some(self.act(c));
+                    // In a window preview, the buttons act on nothing (unless they say what to do).
+                    if self.on_action.is_some() || !env.window_preview {
+                        action = Some(self.act(c));
+                    }
                 }
                 st.tracking = None;
                 st.pressed = None;
@@ -1061,4 +1065,264 @@ pub fn TitleBarWith(title: impl Into<String>, style: TitleBarStyle) -> Element {
         ),
     };
     Element::new(TitleBarPrim { style }, vec![content])
+}
+
+// --- Window previews --------------------------------------------------------------------------
+
+/// The decoration of a previewed window, as `chrome:` of a `.vk` window (`Chrome` of the platform).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum PreviewChrome {
+    /// The title bar and buttons of the system (drawn by Veka in the style of the platform).
+    #[default]
+    System,
+    /// No title bar: macOS keeps the traffic lights over the content, Windows keeps the border.
+    Hidden,
+    /// The app draws everything (its own title bar, `WindowControls`…).
+    Custom,
+    /// Like `Custom`, and what the app does not draw shows what is behind the window.
+    Transparent,
+}
+
+/// The material of the system behind a previewed window (`backdrop:`), drawn as a plain window background:
+/// the desktop is not there to show through it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum PreviewBackdrop {
+    #[default]
+    None,
+    Mica,
+    MicaAlt,
+    Acrylic,
+}
+
+/// A window as `WindowPreview` draws it: the settings of a `.vk` `window`, and the platform to imitate.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PreviewWindow {
+    pub title: String,
+    /// The size of the content, in points (as `width:` and `height:`).
+    pub size: Size,
+    /// `minWidth:` and `minHeight:` (zero: none).
+    pub min_size: Size,
+    pub resizable: bool,
+    pub chrome: PreviewChrome,
+    pub backdrop: PreviewBackdrop,
+    /// The look of the title bar and its buttons.
+    pub style: TitleBarStyle,
+}
+
+impl PreviewWindow {
+    /// A window of 480 × 320 points with the title bar of the system, in the style of this platform (the
+    /// defaults of a `.vk` window).
+    pub fn new(title: impl Into<String>) -> Self {
+        Self {
+            title: title.into(),
+            size: Size::new(480.0, 320.0),
+            min_size: Size::ZERO,
+            resizable: true,
+            chrome: PreviewChrome::System,
+            backdrop: PreviewBackdrop::None,
+            style: TitleBarStyle::native(),
+        }
+    }
+
+    /// `size` within the minimum size (and at least 1 point).
+    pub fn clamp(&self, size: Size) -> Size {
+        Size::new(
+            size.width.max(self.min_size.width).max(1.0),
+            size.height.max(self.min_size.height).max(1.0),
+        )
+    }
+}
+
+/// Puts `env.window_preview` on the subtree, with the state of the previewed window.
+#[derive(Clone, Debug)]
+struct WindowPreviewScope {
+    resizable: bool,
+}
+
+impl Primitive for WindowPreviewScope {
+    fn name(&self) -> &'static str {
+        "windowPreview"
+    }
+
+    fn update_env(&self, env: &mut Environment) -> bool {
+        env.window_preview = true;
+        env.window = veka_foundation::WindowInfo {
+            maximized: false,
+            fullscreen: false,
+            active: true,
+            resizable: self.resizable,
+        };
+        true
+    }
+}
+
+/// The resize handle of a window preview: it takes clicks while a `.source_picker` picks.
+#[derive(Clone, Debug)]
+struct PreviewGrip;
+
+impl Primitive for PreviewGrip {
+    fn name(&self) -> &'static str {
+        "windowPreviewGrip"
+    }
+
+    fn passes_source_picking(&self) -> bool {
+        true
+    }
+}
+
+/// The side of the resize handle at the bottom right corner of a previewed window, in points.
+const PREVIEW_GRIP: f32 = 14.0;
+
+/// `content` in a window drawn as it shows on the platform of `window.style`: the title bar and buttons of
+/// the system for `PreviewChrome::System`, the traffic lights of macOS for `Hidden`, nothing more for
+/// `Custom` and `Transparent` (the app draws its own), with the background a window of the app gets. The
+/// window is centered in the place given. Its title bar, drag areas and buttons act on nothing.
+///
+/// A resizable window has a handle at its bottom right corner: the window follows it within the minimum
+/// size, and `on_resize` gets the new content size on release (keep it and give it back as `window.size`).
+pub fn WindowPreview(window: PreviewWindow, content: Element, on_resize: impl Fn(Size) + 'static) -> Element {
+    let on_resize: std::rc::Rc<dyn Fn(Size)> = std::rc::Rc::new(on_resize);
+    crate::element::component(move || window_preview(&window, &content, &on_resize))
+}
+
+fn window_preview(
+    window: &PreviewWindow,
+    content: &Element,
+    on_resize: &std::rc::Rc<dyn Fn(Size)>,
+) -> Element {
+    use crate::views::{CornerRadius, RoundedRectangle};
+    use veka_colora::Token;
+    // The size while the handle is dragged.
+    let live = crate::State::new(None::<Size>);
+    let base = window.clamp(window.size);
+    let size = live.get().map_or(base, |s| window.clamp(s));
+    let style = window.style;
+    let radius: f32 = match style {
+        TitleBarStyle::Mac => 10.0,
+        TitleBarStyle::Windows => 8.0,
+    };
+    let transparent = window.chrome == PreviewChrome::Transparent;
+    let mut body = content.clone();
+    // As `veka-app` does: the ambient background of the app, or the window color behind a material.
+    if !transparent {
+        body = if window.backdrop == PreviewBackdrop::None {
+            body.ambient_background()
+        } else {
+            body.background(Token::WindowBackground)
+        };
+    }
+    let body = body.frame(size.width, size.height);
+    let lights = || {
+        stack(
+            Axis::Horizontal,
+            Some(0.0),
+            vec![
+                WindowControlsPreview(style, |_| {}),
+                Element::new(Spacer { min_length: 0.0 }, vec![]),
+            ],
+        )
+        .padding_hv(12.0, 0.0)
+    };
+    let bar_height = match style {
+        TitleBarStyle::Windows => WIN_BUTTON.height,
+        TitleBarStyle::Mac => 28.0,
+    };
+    let framed = match (window.chrome, style) {
+        (PreviewChrome::System, _) => {
+            let bar = match style {
+                TitleBarStyle::Windows => stack(
+                    Axis::Horizontal,
+                    Some(0.0),
+                    vec![
+                        Text(window.title.clone()).padding_hv(12.0, 0.0),
+                        Element::new(Spacer { min_length: 0.0 }, vec![]),
+                        WindowControlsPreview(style, |_| {}),
+                    ],
+                ),
+                TitleBarStyle::Mac => stack(Axis::Depth, None, vec![Text(window.title.clone()), lights()]),
+            };
+            let bar = Element::new(TitleBarPrim { style }, vec![bar])
+                .frame(size.width, bar_height)
+                .background(Token::WindowBackground);
+            stack(Axis::Vertical, Some(0.0), vec![bar, body])
+        }
+        // The traffic lights stay over the content, at the place of the bar.
+        (PreviewChrome::Hidden, TitleBarStyle::Mac) => stack(
+            Axis::Depth,
+            None,
+            vec![
+                body,
+                stack(
+                    Axis::Vertical,
+                    Some(0.0),
+                    vec![
+                        lights().frame_height(bar_height),
+                        Element::new(Spacer { min_length: 0.0 }, vec![]),
+                    ],
+                ),
+            ],
+        ),
+        _ => body,
+    };
+    let mut framed = if transparent {
+        framed
+    } else {
+        framed
+            .corner_radius(CornerRadius::Points(radius))
+            .overlay(RoundedRectangle(radius).stroke(Token::Separator, 1.0))
+    };
+    if window.resizable {
+        let (w, on_resize) = (window.clone(), on_resize.clone());
+        // The window is centered: it grows on both sides, and its corner (the handle) follows the pointer
+        // when it grows by twice the move. The handle reports the move from where it is now drawn, which
+        // has moved by half of the growth since the press (`size`, the size of the drawn window).
+        let resized = move |v: &crate::views::DragValue| {
+            let moved = |t: f32, drawn: f32, base: f32| 2.0 * (t + (drawn - base) / 2.0);
+            w.clamp(Size::new(
+                base.width + moved(v.translation.x, size.width, base.width),
+                base.height + moved(v.translation.y, size.height, base.height),
+            ))
+        };
+        let grip = crate::views::Rectangle()
+            .foreground(Color::Clear)
+            .frame(PREVIEW_GRIP, PREVIEW_GRIP)
+            .cursor(veka_foundation::Cursor::ResizeNwse)
+            .gesture(
+                crate::views::DragGesture::new()
+                    .minimum_distance(0.0)
+                    .on_changed({
+                        let resized = resized.clone();
+                        move |v| live.set(Some(resized(&v)))
+                    })
+                    .on_ended(move |v| {
+                        let size = resized(&v);
+                        live.set(None);
+                        on_resize(size);
+                    }),
+            );
+        let grip = Element::new(PreviewGrip, vec![grip]);
+        let corner = stack(
+            Axis::Vertical,
+            Some(0.0),
+            vec![
+                Element::new(Spacer { min_length: 0.0 }, vec![]),
+                stack(
+                    Axis::Horizontal,
+                    Some(0.0),
+                    vec![Element::new(Spacer { min_length: 0.0 }, vec![]), grip],
+                ),
+            ],
+        );
+        framed = framed.overlay(corner);
+    }
+    Element::new(
+        WindowPreviewScope {
+            resizable: window.resizable,
+        },
+        vec![framed],
+    )
+    .frame_flex(
+        crate::layout::Flex::new().max(f32::INFINITY),
+        crate::layout::Flex::new().max(f32::INFINITY),
+    )
 }

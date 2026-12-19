@@ -2,12 +2,27 @@
 
 Le plus récent en premier.
 
-## 0.64.1: Updates from Veka Editor use the Veka Setup design
+## 0.65.1: Updates from Veka Editor use the Veka Setup design
 ### Changed
 - Updating from Veka Editor on Windows now shows Veka Setup's own window, with its splash and progress, instead of
   the classic Inno Setup window. There is nothing to choose: Veka Editor reopens when the update is done. If the
   update fails or administrator approval is refused, the window says so and offers Retry or Close.
 - Other unattended arguments (`/SILENT`, `/VERYSILENT` without `/relaunch=yes`) still go straight to Inno Setup.
+
+## 0.65.0: Window previews in `VkPreview`
+- `VkPreview(source:, view:, window: true or "Main", platform: .windows / .macos / .current, size: [w, h] or $size)`
+  shows the previewed app in its window, as the app opens it: the first `window` of the file (or the one named, or
+  a default 480 × 320 window around the view when there is none), with its `title`, `width`/`height`,
+  `minWidth`/`minHeight`, `resizable`, `chrome` and `backdrop`. `.system` draws the title bar and buttons of the
+  platform; `.hidden` keeps the traffic lights of macOS over the content; `.custom` and `.transparent` show what
+  the app draws itself. A material (`backdrop`) is drawn as the window background.
+- A resizable window has a handle at its bottom right corner: it follows the pointer within the minimum size, and
+  gives the new content size back to `size: $size` on release. It works while `.sourcePicker` picks; picking and
+  ⌥-click work inside the window as before.
+- The title bar, drag areas and window buttons of a preview act on nothing: they no longer move, close or minimize
+  the window that shows the preview (`Environment::window_preview`).
+- Rust: `veka_ui::window::WindowPreview(PreviewWindow, content, on_resize)`. `veka_lang::window_settings` reads
+  the settings of a `.vk` window, for `veka-app` and for the previews.
 
 ## Website: a clearer changelog on the Downloads page
 ### Changed
