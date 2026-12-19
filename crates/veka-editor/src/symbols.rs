@@ -364,7 +364,7 @@ fn variable_hint(name: &str, mode: SymbolVariableValueMode) -> String {
 fn cell(name: &str, selected: State<String>, is_selected: bool) -> Element {
     let name = name.to_string();
     let shown = name.clone();
-    let tile = VStack![spacing: 8;
+    let tile = VStack![spacing: Spacing::Small;
         SystemImage(name.clone()).font(Font::Title),
         Text(shown)
             .font(Font::Caption2)
@@ -406,7 +406,7 @@ fn sidebar(category: State<String>) -> Element {
             row.on_tap(move || category.set(key.clone()))
         })
         .collect();
-    ScrollView![stack(Axis::Vertical, Some(2.0), items).padding(8)].frame_width(190)
+    ScrollView![stack(Axis::Vertical, Spacing::Xxs, items).padding(Spacing::Small)].frame_width(190)
 }
 
 fn title_case(s: &str) -> String {
@@ -486,6 +486,8 @@ pub fn view() -> impl View {
     let copied = State::new(String::new());
     let edit = State::new(None::<crate::symbol_editor::Edit>);
     let layer_name = State::new(String::new());
+    let closing = State::new(false);
+    let removing = State::new(false);
 
     let q = query.get();
     let cat = category.get();
@@ -503,6 +505,20 @@ pub fn view() -> impl View {
     )]
     // Built again when the selection, the search or the category change (the rows are kept otherwise).
     .id(format!("{q}|{cat}|{sel}"));
+    // Nothing to show: say why and give the way out (VG-STATE-01, VG-SEARCH-03).
+    let grid = if total > 0 {
+        grid.into_element()
+    } else if !q.trim().is_empty() {
+        ContentUnavailableView::search(q.trim())
+            .actions(vec![
+                Button("Clear search", move || query.set(String::new())).into_element(),
+            ])
+            .into_element()
+    } else {
+        ContentUnavailableView::new("No custom symbols yet", "square.dashed")
+            .description("Choose Import SVG… to add your own symbol.")
+            .into_element()
+    };
     let look = Look {
         name: sel.clone(),
         variant: variant.get(),
@@ -525,8 +541,8 @@ pub fn view() -> impl View {
             e
         }
     };
-    let center = VStack![spacing: 10;
-        HStack![spacing: 10;
+    let center = VStack![spacing: Spacing::Small;
+        HStack![spacing: Spacing::Small;
             TextField("Search (trash, wifi, bell.circle.fill…)", query).frame_width(340),
             Text(format!("{total} symbols"))
                 .foreground(Token::Foreground.secondary()),
@@ -552,13 +568,13 @@ pub fn view() -> impl View {
         ],
         style(grid.frame_flex(Flex::new().max(f32::INFINITY), Flex::new().max(f32::INFINITY))),
     ]
-    .padding(12)
+    .padding(Spacing::Medium)
     .frame_flex(Flex::new().max(f32::INFINITY), Flex::new().max(f32::INFINITY));
 
     // Editing a symbol: the editor takes the place of the grid.
     let editing = edit.get().is_some();
     let center = if editing {
-        crate::symbol_editor::editor(edit, layer_name, style, copied, user_symbols_dir())
+        crate::symbol_editor::editor(edit, layer_name, style, copied, user_symbols_dir(), closing)
     } else {
         center
     };
@@ -599,9 +615,9 @@ pub fn view() -> impl View {
     let edit_name = sel.clone();
     let edit_button = Button(
         if look.custom {
-            "Edit Layers"
+            "Edit layers"
         } else {
-            "Edit Animation Settings"
+            "Edit animation settings"
         },
         move || {
             if let Some(e) = crate::symbol_editor::Edit::open(&edit_name) {
@@ -613,32 +629,41 @@ pub fn view() -> impl View {
     .disabled(!can_edit);
     let custom = if look.custom {
         let name = sel.clone();
-        HStack![spacing: 8;
+        HStack![spacing: Spacing::Small;
             Text("Custom symbol").font(Font::Caption).foreground(Token::Foreground.secondary()),
-            Button("Remove", move || {
-                let Some(dir) = user_symbols_dir() else { return };
-                match remove_custom(&name, &dir) {
-                    Ok(()) => {
-                        selected.set("star".into());
-                        copied.set(format!("{name} removed"));
-                    }
-                    Err(e) => copied.set(e),
-                }
-            }),
+            // A permanent removal asks first, Cancel on the left (VG-ALERT-02).
+            Button("Delete symbol…", move || removing.set(true)),
         ]
-        .into_element()
+        .alert(
+            format!("Delete “{name}”?"),
+            removing,
+            vec![
+                AlertAction::cancel("Cancel"),
+                AlertAction::destructive("Delete symbol", move || {
+                    let Some(dir) = user_symbols_dir() else { return };
+                    match remove_custom(&name, &dir) {
+                        Ok(()) => {
+                            selected.set("star".into());
+                            copied.set(format!("Deleted {name}"));
+                        }
+                        Err(e) => copied.set(e),
+                    }
+                }),
+            ],
+            Some("Its file is removed from your symbols. You can't undo this."),
+        )
     } else {
         stack(Axis::Vertical, Some(0.0), Vec::new())
     };
     let full_name = full.clone();
-    let code_block = VStack![spacing: 12;
+    let code_block = VStack![spacing: Spacing::Medium;
         // The name and the code first: they stay in sight in a small window.
-        HStack![spacing: 8;
-            Button("Copy Name", move || {
+        HStack![spacing: Spacing::Small;
+            Button("Copy name", move || {
                 veka::ui::set_clipboard_text(&full);
                 copied.set("Name copied".into());
             }),
-            Button("Copy Code", move || {
+            Button("Copy code", move || {
                 veka::ui::set_clipboard_text(&code_for_copy);
                 copied.set("Code copied".into());
             }),
@@ -646,14 +671,14 @@ pub fn view() -> impl View {
         Text(copied.get()).font(Font::Caption).foreground(Token::Foreground.secondary()),
         Picker("", lang, Lang::ALL.map(|l| (l, l.name()))),
         // Scrolls rather than overflowing the inspector or pushing the settings out of sight.
-        ScrollView![ScrollAxes::BOTH; Text(code).font(Font::Footnote).padding(10)]
+        ScrollView![ScrollAxes::BOTH; Text(code).font(Font::Footnote).padding(Spacing::Small)]
             .frame(WIDTH, CODE_HEIGHT)
             .background_shape(
                 Token::TextFieldBackground,
                 Shape::RoundedRectangle(CornerRadii::all(8.0)),
             ),
     ];
-    let look_block = VStack![spacing: 12;
+    let look_block = VStack![spacing: Spacing::Medium;
         Divider(),
         Picker("Rendering", mode, SymbolRenderingMode::ALL.map(|m| (m, m.name()))).picker_style(PickerStyle::Menu),
         HStack![Text("Weight"), Spacer(), Text(weight_label(weight.get())).foreground(Token::Foreground.secondary())],
@@ -673,7 +698,7 @@ pub fn view() -> impl View {
             VARIANTS.map(|v| (v.to_string(), if v.is_empty() { "none".to_string() } else { v.to_string() })),
         )
         .picker_style(PickerStyle::Menu),
-        HStack![spacing: 8;
+        HStack![spacing: Spacing::Small;
             Toggle("Variable value", variable),
             Slider(level, 0.0..=1.0).disabled(!variable.get()),
         ],
@@ -689,16 +714,16 @@ pub fn view() -> impl View {
         color_row("Secondary", secondary),
         color_row("Tertiary", tertiary),
     ];
-    let effects_block = VStack![spacing: 12;
+    let effects_block = VStack![spacing: Spacing::Medium;
         Divider(),
         Text("Effects").font(Font::Headline),
         // Alone on its line: the longest names take the whole width.
         Picker("", effect, EFFECTS.map(|e| (e.to_string(), e.to_string()))).picker_style(PickerStyle::Menu),
-        HStack![spacing: 8;
+        HStack![spacing: Spacing::Small;
             Button("Play", move || plays.set(plays.get() + 1)).disabled(active.get()),
             Toggle("Active", active),
         ],
-        HStack![spacing: 8;
+        HStack![spacing: Spacing::Small;
             Text(format!("Speed {:.1}×", speed.get())).frame_width(90),
             Slider(speed, 0.25..=3.0),
         ],
@@ -718,15 +743,15 @@ pub fn view() -> impl View {
         ]
     };
     let inspector = ScrollView![
-        VStack![spacing: 12;
+        VStack![spacing: Spacing::Medium;
             preview,
             Text(full_name).font(Font::Headline),
             custom,
             edit_button,
-            stack(Axis::Vertical, Some(12.0), blocks),
+            stack(Axis::Vertical, Spacing::Medium, blocks),
         ]
         .frame_width(WIDTH)
-        .padding(14)
+        .padding(Spacing::Medium)
     ]
     .frame_width(WIDTH + 30.0);
 
