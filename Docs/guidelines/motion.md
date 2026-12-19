@@ -34,4 +34,6 @@ Give an Abstract Waves surface that shows the result `.celebrate(value)` (`.cele
 
 Anima's three spring presets share a 0.5 second response and use damping of 1.0, 0.85 and 0.7 respectively. Response describes the spring, so use a timed curve when the end time matters. Use a timeline for a sequence whose stages have distinct meanings.
 
+Timelines follow these rules for you: with reduced motion, a timeline that ends jumps to its end and still fires its events, and a looping timeline holds still. A looping timeline also holds while its window is inactive.
+
 With reduced motion, keep the same final layout and focus. A fade or immediate change can replace travel and scaling. For essential progress, provide a count or status label that works even when the wave field is still.
