@@ -2,6 +2,14 @@
 
 Le plus récent en premier.
 
+## 0.66.0: Veka Editor previews the app in its window
+### Added
+- In every mode, the preview shows the app in its window, as it opens: the title bar and buttons of this computer,
+  Windows or macOS (**Platform** picker) for `chrome: .system`, or the app's own chrome, at the window's size.
+- **Size**: Window (its declared size), Phone or Tablet; dragging the window's bottom right corner tries any size
+  within its minimum size, and that size shows in the picker.
+- Veka Guidelines: Designing in Veka Editor describes the window preview and checking the layout at other sizes.
+
 ## 0.65.0: Window previews in `VkPreview`
 - `VkPreview(source:, view:, window: true or "Main", platform: .windows / .macos / .current, size: [w, h] or $size)`
   shows the previewed app in its window, as the app opens it: the first `window` of the file (or the one named, or

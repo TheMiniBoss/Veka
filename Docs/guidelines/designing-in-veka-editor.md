@@ -26,6 +26,8 @@ and that Undo brings it back, instead of asking first (VG-ALERT-01).
 
 ## Trying the app
 
-The canvas runs the screen. Hold Option (Alt on Windows) while clicking, or turn on **Try the app**, to use its buttons
-and fields instead of selecting views, and
-preview it in light or dark, at the window's size, a phone's or a tablet's.
+The canvas runs the screen in its window, as the app opens it: the title bar and buttons of Windows or macOS for
+`chrome: .system`, or what the app draws itself for `.custom`, at the window's size and never below its minimum size.
+Hold Option (Alt on Windows) while clicking, or turn on **Try the app**, to use its buttons and fields instead of
+selecting views. Drag the window's bottom right corner to check how the layout responds, or pick a phone's or a
+tablet's size, in light or dark.

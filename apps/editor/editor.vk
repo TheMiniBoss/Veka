@@ -73,8 +73,12 @@ view App {
     @State var picking = false
     // Design (canvas only), Side by side (code and canvas) or Code, remembered per project.
     @State var mode = "code"
-    // The canvas: the window's size, a phone or a tablet; and whether clicks use the app.
+    // The preview shows the app in its window, as on Windows, macOS or this computer, at the window's own size
+    // (`[]`), a phone's, a tablet's, or the size its resize handle gave.
     @State var canvasSize = "fill"
+    @State var previewSize = []
+    @State var previewPlatform = "current"
+    // Whether clicks on the canvas use the app instead of selecting views.
     @State var tryApp = false
 
     let search = query.trimmed().lowercased()
@@ -96,8 +100,7 @@ view App {
     let codeErrors = designing ? vkErrors(code) : []
     let siblings = designing && selected.name != "" ? vkDeclarations(code).filter { d in d.parent == selected.parent }.count : 0
     let canEdit = designing && selected.name != "" && codeErrors.count == 0 && !tryApp
-    let canvasWidth = canvasSize == "phone" ? 390 : canvasSize == "tablet" ? 820 : 0
-    let canvasHeight = canvasSize == "phone" ? 844 : canvasSize == "tablet" ? 1180 : 0
+    let previewSizeText = previewSize.count == 2 ? "\(previewSize[0]) × \(previewSize[1])" : ""
     let design = isSource ? designCheck(file, code, autocomplete ? selection : [], wrapLines ? viewportWidth : 0, scrollY, viewportHeight) : { issues: [], ranges: [], error: "" }
     let contentWidth = nativeEditor && isSource && !wrapLines ? design.width : 0
     let contentHeight = nativeEditor && isSource ? design.height : 0
@@ -502,18 +505,28 @@ view App {
                 TabView(selection: $panel) {
                     VStack(alignment: .leading, spacing: .xs) {
                         if file != "" && fileExtension(file) == "vk" {
-                            HStack(spacing: .small) {
+                            OverflowStack(spacing: .small) {
                                 Picker("Appearance", selection: $appearance) {
                                     Text("System").tag(0)
                                     Text("Light").tag(1)
                                     Text("Dark").tag(2)
                                 }
-                                if designing {
-                                    Picker("Size", selection: $canvasSize) {
-                                        Text("Window").tag("fill")
-                                        Text("Phone").tag("phone")
-                                        Text("Tablet").tag("tablet")
+                                Picker("Platform", selection: $previewPlatform) {
+                                    Text("This computer").tag("current")
+                                    Text("Windows").tag("windows")
+                                    Text("macOS").tag("macos")
+                                }
+                                .help("The window's title bar and buttons as on this system")
+                                Picker("Size", selection: $canvasSize) {
+                                    Text("Window").tag("fill")
+                                    Text("Phone").tag("phone")
+                                    Text("Tablet").tag("tablet")
+                                    if canvasSize == "custom" {
+                                        Text(previewSizeText).tag("custom")
                                     }
+                                }
+                                .help("Drag the window's bottom right corner to try other sizes")
+                                if designing {
                                     Toggle("Try the app", isOn: $tryApp)
                                         .help("Clicks use the app instead of selecting views (or hold Option or Alt while clicking)")
                                 } else {
@@ -603,7 +616,9 @@ view App {
                             }
                             Divider()
                             if panel == "preview" && livePreview {
-                                VkPreview(source: code, view: file == entry ? startView : "", folder: parentPath(file))
+                                // The app in its window (its `window` declaration: title bar, buttons or custom chrome,
+                                // size, minimum size), resized by the handle at its corner.
+                                VkPreview(source: code, view: file == entry ? startView : "", folder: parentPath(file), window: true, platform: previewPlatform == "windows" ? .windows : previewPlatform == "macos" ? .macos : .current, size: $previewSize)
                                     .sourcePicker(picking: designing ? !tryApp : picking, selected: selected) { place in
                                         let d = vkDeclarationAt(code, place.line, place.column)
                                         if d.name != "" {
@@ -611,7 +626,7 @@ view App {
                                             editorFocused = !designing
                                         }
                                     }
-                                    .frame(maxWidth: canvasWidth > 0 ? canvasWidth : .infinity, maxHeight: canvasHeight > 0 ? canvasHeight : .infinity)
+                                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                                     .background(.Background)
                                     .colorScheme(appearance == 1 ? .light : appearance == 2 ? .dark : .system)
                                     .opacity(codeErrors.count > 0 ? 0.4 : 1)
@@ -859,6 +874,22 @@ view App {
                 deferredVersion = ""
                 let checking = checkForUpdates()
             }
+        }
+    }
+    // A size preset sets the preview's window; the handle's size shows as its own choice.
+    .onChange(of: canvasSize) { preset in
+        if preset == "phone" {
+            previewSize = [390, 844]
+        } else if preset == "tablet" {
+            previewSize = [820, 1180]
+        } else if preset == "fill" {
+            previewSize = []
+        }
+    }
+    .onChange(of: previewSize) { size in
+        let preset = size.count != 2 ? "fill" : size[0] == 390 && size[1] == 844 ? "phone" : size[0] == 820 && size[1] == 1180 ? "tablet" : "custom"
+        if preset != canvasSize {
+            canvasSize = preset
         }
     }
     // The mode is remembered per project (nothing is written for a project that stays in Code).
