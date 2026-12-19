@@ -15,6 +15,13 @@ Le plus récent en premier.
   `Declaration::view`.
 - Veka Guidelines: VG-DESIGNER-04 (add views from the Library, then name what they show).
 
+## 0.66.1: Updates from Veka Editor use the Veka Setup design
+### Changed
+- Updating from Veka Editor on Windows now shows Veka Setup's own window, with its splash and progress, instead of
+  the classic Inno Setup window. There is nothing to choose: Veka Editor reopens when the update is done. If the
+  update fails or administrator approval is refused, the window says so and offers Retry or Close.
+- Other unattended arguments (`/SILENT`, `/VERYSILENT` without `/relaunch=yes`) still go straight to Inno Setup.
+
 ## 0.66.0: Veka Editor previews the app in its window
 ### Added
 - In every mode, the preview shows the app in its window, as it opens: the title bar and buttons of this computer,

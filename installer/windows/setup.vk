@@ -16,6 +16,8 @@ view Setup {
     let done = task.state == "done"
     let failed = task.state == "failed"
     let fr = french
+    // The editor's updater: no choices, only the progress, then the editor reopens.
+    let updating = task.mode == "update"
     let pulse = sin(tide.angle * 6)
 
     ZStack {
@@ -62,9 +64,37 @@ view Setup {
                                     .offset(y: beat * 5)
                             }
                         }
-                        Text(fr ? "Installation en cours…" : "Installing Veka…").font(.largeTitle)
-                        Text(fr ? "Gardez cette fenêtre ouverte." : "Keep this window open until setup finishes.")
+                        if updating {
+                            Text(fr ? "Mise à jour de Veka…" : "Updating Veka…").font(.largeTitle)
+                            Text(fr ? "Veka Editor se rouvrira à la fin." : "Veka Editor reopens when the update is done.")
+                        } else {
+                            Text(fr ? "Installation en cours…" : "Installing Veka…").font(.largeTitle)
+                            Text(fr ? "Gardez cette fenêtre ouverte." : "Keep this window open until setup finishes.")
+                        }
                         Spacer()
+                    } else if updating {
+                        // Done closes the window (see onChange). Failed or cancelled keeps a way back.
+                        Spacer()
+                        Image(systemName: done ? "checkmark.circle" : "exclamationmark.triangle").font(.largeTitle)
+                            .foregroundStyle(done ? .Aurora.Ice : .warning)
+                            .scaleEffect(arrival.lens)
+                        Text(done ? (fr ? "Veka est à jour" : "Veka is up to date") : (fr ? "Mise à jour non installée" : "Update not installed")).font(.largeTitle)
+                        if failed {
+                            Text(task.message).font(.footnote).lineLimit(2).help(task.message)
+                        } else if !done {
+                            Text(fr ? "La mise à jour a été annulée." : "The update was cancelled.")
+                        }
+                        Spacer()
+                        if !done {
+                            ActionRow {
+                                Button(fr ? "Fermer" : "Close", role: .cancel) { dismissWindow() }
+                                    .keyboardShortcut(.cancelAction)
+                                Button(fr ? "Réessayer" : "Retry", role: .primary) {
+                                    emit install({ french: fr })
+                                }
+                                .keyboardShortcut(.defaultAction)
+                            }
+                        }
                     } else if done {
                         Spacer()
                         Image(systemName: "checkmark.circle").font(.largeTitle).foregroundStyle(.Aurora.Ice)
@@ -137,6 +167,10 @@ view Setup {
     .padding(.small)
     .theme(Aurora)
     .onChange(of: task.state) { state in
+        // After an update, the engine reopens the editor, which takes over with its own splash.
+        if updating && state == "done" {
+            dismissWindow()
+        }
         arrival.seek(0)
         arrival.play()
     }
