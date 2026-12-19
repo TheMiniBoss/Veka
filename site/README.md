@@ -19,6 +19,8 @@ site/
   site styles in browsers without WebGPU.
 - A page starts with front matter: `title` and `summary` (required), `order`, `layout`
   (`home`, `section`, `hub`, `doc`, `page`, `downloads`), `group`, `status` (`available`, `usable`, `planned`).
+- The build writes `changelog.json` from `Docs/CHANGELOG.md`: the Downloads page shows the changes of each release
+  below its download actions, collapsed, with a segmented picker per kind of change.
 - The build also writes `llms.txt`, `llms-full.txt` and `guidelines/*.md` from `Docs/guidelines/`, for AIs without
   the MCP server.
 - `guidelines: color, writing` in the front matter of a Design page appends the rules of those pages of

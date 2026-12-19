@@ -18,6 +18,21 @@ All crates share the workspace version.
 entry title: `## 0.3.0: Library tab in the editor`. The `Version` check refuses a PR that lowers the version
 or raises it without that CHANGELOG title.
 
+## CHANGELOG entries
+
+Each entry sorts its points under `### Added`, `### Changed` (fixes included), `### Removed` and
+`### Known issues`, in that order, and leaves out a heading with no point. The Downloads page of the website
+shows these categories under each release (`changelog.json`, built by `cargo xtask site`). An entry without a
+version (docs, website, CI) is released with the next versioned entry written above it.
+
+```markdown
+## 0.3.1: The editor opens on older graphics
+### Changed
+- …
+### Known issues
+- …
+```
+
 ## Two kinds of Releases
 
 - **Test builds (beta)**: a merge into `main` that **raises the version** (at least a fix) publishes a
