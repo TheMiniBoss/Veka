@@ -51,6 +51,8 @@ pub const DEFAULT_SPACING: Gap = Gap::Token(crate::Spacing::Small);
 pub enum Gap {
     Points(f32),
     Token(crate::Spacing),
+    /// An exact distance Veka's own views chose on purpose: Veka Design Check does not report it.
+    Exact(f32),
 }
 impl From<Option<f32>> for Gap {
     fn from(value: Option<f32>) -> Self {
@@ -70,11 +72,29 @@ impl<T: crate::views::Length> From<T> for Gap {
 impl Gap {
     pub(crate) fn resolve(self, cx: &LayoutCx<'_>) -> f32 {
         match self {
-            Self::Points(n) => n,
+            Self::Points(n) | Self::Exact(n) => n,
             Self::Token(t) => t.resolve(cx.env().palette().theme),
         }
     }
 }
+impl Gap {
+    /// `self`, made exact when the code that wrote it is Veka's own (a `veka-…/src` file): Design Check
+    /// reports the numbers of the app, not those of Veka's controls or of a `.vk` file (checked on its own).
+    pub(crate) fn exact_if_veka(self, caller: &std::panic::Location<'_>) -> Self {
+        match self {
+            Self::Points(p) if is_veka_source(caller.file()) => Self::Exact(p),
+            g => g,
+        }
+    }
+}
+
+fn is_veka_source(file: &str) -> bool {
+    let parts: Vec<&str> = file.split(['/', '\\']).collect();
+    parts
+        .windows(2)
+        .any(|w| w[0].starts_with("veka-") && w[1] == "src")
+}
+
 /// Longueur minimale par défaut d'un `Spacer`.
 pub const DEFAULT_SPACER_MIN: f32 = 8.0;
 

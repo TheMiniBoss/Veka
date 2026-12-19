@@ -315,14 +315,20 @@ impl Primitive for TapGesture {
 
 impl Element {
     /// Marges égales sur les quatre côtés.
+    #[track_caller]
     pub fn padding(self, all: impl Into<crate::Gap>) -> Element {
         let gap = all.into();
         self.padding_hv(gap, gap)
     }
 
     /// Marges horizontales et verticales.
+    #[track_caller]
     pub fn padding_hv(self, horizontal: impl Into<crate::Gap>, vertical: impl Into<crate::Gap>) -> Element {
-        self.wrap(Padding::Axes(horizontal.into(), vertical.into()))
+        let caller = std::panic::Location::caller();
+        self.wrap(Padding::Axes(
+            horizontal.into().exact_if_veka(caller),
+            vertical.into().exact_if_veka(caller),
+        ))
     }
 
     pub fn padding_insets(self, insets: Insets) -> Element {

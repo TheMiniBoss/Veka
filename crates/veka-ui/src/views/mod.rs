@@ -287,11 +287,12 @@ pub fn ButtonWith(label: impl View, action: impl FnMut() + 'static) -> Element {
 }
 
 /// Une pile (utilisée par les macros `VStack!`, `HStack!`, `ZStack!`).
+#[track_caller]
 pub fn stack(axis: Axis, spacing: impl Into<crate::Gap>, children: Vec<Element>) -> Element {
     Element::new(
         Stack {
             axis,
-            spacing: spacing.into(),
+            spacing: spacing.into().exact_if_veka(std::panic::Location::caller()),
             alignment: Alignment::Center,
         },
         children,
@@ -300,6 +301,7 @@ pub fn stack(axis: Axis, spacing: impl Into<crate::Gap>, children: Vec<Element>)
 
 /// Une pile dont les enfants sont alignés en travers (`VStack![alignment: Alignment::Leading; …]`), comme
 /// `VStack(alignment: .leading)` de SwiftUI.
+#[track_caller]
 pub fn stack_aligned(
     axis: Axis,
     alignment: Alignment,
@@ -309,7 +311,7 @@ pub fn stack_aligned(
     Element::new(
         Stack {
             axis,
-            spacing: spacing.into(),
+            spacing: spacing.into().exact_if_veka(std::panic::Location::caller()),
             alignment,
         },
         children,

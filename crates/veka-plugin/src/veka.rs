@@ -3696,4 +3696,7 @@ pub struct VekaApi {
         body: VekaBodyFn,
         user: *mut c_void,
     ) -> i32,
+    #[doc = " Skips a rule of the Veka Guidelines (`\"VG-SPACING-01\"`, UTF-8, copied) in Veka Design Check, which"]
+    #[doc = " runs in debug builds of Veka and prints its warnings in the console. Returns 0, or -1 on error."]
+    pub app_design_allow: unsafe extern "C" fn(app: *mut VekaApp, rule: *const c_char) -> i32,
 }
