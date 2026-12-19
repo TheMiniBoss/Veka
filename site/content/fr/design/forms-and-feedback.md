@@ -3,6 +3,7 @@ title: Formulaires et retours
 summary: Rendez la saisie prévisible et aidez la personne à corriger ce qui bloque.
 order: 75
 group: design-patterns
+guidelines: forms-and-feedback, states, settings, search
 ---
 Une personne doit pouvoir lire ce qui est demandé, corriger une erreur et savoir quand son action a abouti. Dans cet exemple, « Nom complet » reste visible pendant la saisie. Le bouton « Vérifier le nom » contrôle seulement que le champ est rempli.
 

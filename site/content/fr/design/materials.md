@@ -3,6 +3,7 @@ title: Matériaux
 summary: Quand et comment utiliser Abstract Waves et le verre, avec les réglages qui comptent.
 order: 40
 group: design-principles
+guidelines: material
 ---
 Un **matériau** est placé derrière une vue et transforme ce qui est dessiné derrière elle. La liste des matériaux de Veka est fermée : le verre (Liquid Glass) et **Abstract Waves**, ce dernier étant le matériau signature de Veka.
 

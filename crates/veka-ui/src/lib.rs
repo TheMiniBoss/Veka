@@ -28,6 +28,7 @@ mod anim;
 mod clipboard;
 mod control_tuning;
 mod date;
+mod design_check;
 pub mod document;
 mod element;
 mod env;
@@ -54,6 +55,7 @@ pub use control_tuning::{ControlInternals, ControlKind, ControlLook, ControlTuni
 pub use date::{
     Date, DateTime, LocalNowFn, MONTH_NAMES, Time, Weekday, days_in_month, is_leap_year, set_local_now,
 };
+pub use design_check::DesignWarning;
 pub use element::{Action, Element, Key, View, component, component_tagged, component_with_data};
 pub use env::{BackdropQuality, ControlStyle, DynamicTypeSize, Environment, Font, ThemeRef, Vibrance};
 pub use fonts::{merge_font, register_font, register_font_file};

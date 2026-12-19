@@ -509,3 +509,4 @@ veka_content_unavailable
 veka_content_unavailable_search
 veka_inspector
 veka_app_settings
+veka_app_design_allow

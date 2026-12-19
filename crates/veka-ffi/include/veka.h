@@ -1797,6 +1797,11 @@ int32_t veka_app_window_group(struct VekaApp *app,
                               VekaBodyFn body,
                               void *user);
 
+// Skips a rule of the Veka Guidelines (`"VG-SPACING-01"`, UTF-8, copied) in Veka Design Check, which
+// runs in debug builds of Veka and prints its warnings in the console. Returns 0, or -1 on error.
+int32_t veka_app_design_allow(struct VekaApp *app,
+                              const char *rule);
+
 // Declares the settings window of the app, as SwiftUI's `Settings` scene: the « Settings… » command
 // (Command or Ctrl + comma) opens it, and `veka_open_window("settings")` too. Returns 0, or -1 on error.
 int32_t veka_app_settings(struct VekaApp *app,
