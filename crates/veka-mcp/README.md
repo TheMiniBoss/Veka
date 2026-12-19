@@ -11,6 +11,8 @@ Serveur MCP du langage `.vk`. Il permet à Claude (projets Unreal, AzOS, ou n'im
 | `hover_vk` | explication du mot à une position |
 | `edit_vk` | remplace un texte exact dans un `.vk` ; vérifié, annulé si le résultat a plus d'erreurs (`allow_errors` pour forcer), `preview` pour joindre une capture |
 | `write_vk` | crée un `.vk` ou remplace son contenu (mêmes garde-fous) |
+| `list_declarations` | the declarations of a `.vk` (each view written in a body): name, id in the tree (`"0.2.1"`), line, column, modifiers |
+| `design_edit` | edits one declaration the way Veka Editor's Design mode does: `set_argument`, `insert_child`, `remove`, `duplicate`, `move`, `set_modifier`, `remove_modifier`, `add_state`; only the bytes needed change, refused if the code would no longer read (same root folder rule) |
 | `create_project_file` | crée un `.vk` dans `Sources/` d'un projet `.veka`, avec une vue de départ |
 | `check_project` | vérifie un projet `.veka` : manifeste, fichiers cités, vue annoncée, chaque `.vk` de `Sources/` |
 | `list_project_files` | les fichiers d'un projet (`Sources/` et `Ressources/`) |
@@ -51,7 +53,7 @@ utilisent le même cœur (l'éditeur Veka) appellent directement le crate `veka-
 
 ## Modifier des fichiers : le dossier racine
 
-`edit_vk`, `write_vk` et `create_project_file` n'écrivent que dans le **dossier racine** du serveur, et
+`edit_vk`, `write_vk`, `design_edit` et `create_project_file` n'écrivent que dans le **dossier racine** du serveur, et
 seulement des fichiers `.vk` ou `.veka` (pas de `..`, pas d'échappement par lien symbolique). Par défaut,
 c'est le dossier où le serveur est lancé ; pour le choisir :
 

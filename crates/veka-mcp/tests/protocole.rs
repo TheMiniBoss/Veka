@@ -36,6 +36,8 @@ fn initialize_et_liste() {
             "list_project_files",
             "edit_vk",
             "write_vk",
+            "list_declarations",
+            "design_edit",
             "create_project_file",
             "render_vk"
         ]
@@ -196,6 +198,24 @@ fn modifications_confinees() {
             .unwrap()
             .contains("\"b\"")
     );
+    // The edits of the Design mode, on the declarations it lists.
+    let r = appel("list_declarations", json!({ "path": dir.join("a.vk") }));
+    assert!(texte(&r).contains("\"id\": \"0\""), "{}", texte(&r));
+    let r = appel(
+        "design_edit",
+        json!({ "path": "a.vk", "operation": "set_modifier", "id": "0", "name": "padding", "arguments": "8" }),
+    );
+    assert!(texte(&r).contains("\"written\": true"), "{}", texte(&r));
+    assert!(
+        std::fs::read_to_string(dir.join("a.vk"))
+            .unwrap()
+            .contains(".padding(8)")
+    );
+    let r = appel(
+        "design_edit",
+        json!({ "path": "a.vk", "operation": "remove_modifier", "id": "0", "name": "frame" }),
+    );
+    assert_eq!(r["isError"], true, "{r}");
     // Hors du dossier racine.
     let r = appel(
         "write_vk",

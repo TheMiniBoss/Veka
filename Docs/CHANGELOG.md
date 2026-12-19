@@ -11,6 +11,20 @@ Le plus récent en premier.
   `### Added`, `### Changed`, `### Removed` and `### Known issues` (`Docs/VERSIONING.md`), from 0.61.0 on.
 - Veka Guidelines: VG-DOWNLOAD-01 puts the changelog below the download actions, collapsed, by kind of change.
 
+## 0.63.0: The edit engine of Veka Editor's Design mode
+### Added
+- Veka Editor 2.0, PR 1: the edits the Design mode makes on a `.vk`, each on one declaration and changing only
+  the bytes it needs (comments and formatting elsewhere stay): insert a view in a container (reindented),
+  remove, duplicate, move (also into another container), set an argument, list, set or remove a modifier, and
+  add a `@State`. An edit that would no longer read is refused.
+- In `.vk`: `vkSetArgument`, `vkInsertChild`, `vkRemove`, `vkDuplicate`, `vkMove`, `vkSetModifier`,
+  `vkRemoveModifier` and `vkAddState` return `{ ok, code, id }` (the new id follows the view); `vkArgument`
+  and `vkModifiers` read a declaration.
+- In Rust: `veka_lang::{modifiers, set_modifier, remove_modifier, duplicate_declaration, move_declaration,
+  add_state}`, and `veka_tooling::{DesignEdit, design_edit_file}`.
+- MCP: `list_declarations` (ids, lines, modifiers) and `design_edit`, confined to the root folder like
+  `edit_vk`.
+
 ## 0.62.1: The installer opens on older Intel graphics
 ### Changed
 - On Windows, Veka draws with DirectX 12 and no longer loads Vulkan when DirectX 12 works. An old Intel
