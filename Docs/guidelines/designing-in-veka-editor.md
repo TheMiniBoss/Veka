@@ -1,0 +1,30 @@
+# Designing in Veka Editor
+
+Veka Editor's **Design** mode builds a screen without writing code, and every change it makes is ordinary `.vk` in the
+file. **Side by side** shows that code next to the canvas, and **Code** is the text editor alone. Switch with the
+toolbar or Command 1, 2 and 3 (Ctrl on Windows). A project remembers its mode; a new project opens in Design.
+
+### VG-DESIGNER-01 (must) Keep the `.vk` file the only source of the design.
+
+Design mode writes the same code a person would: a view it inserts, moves or duplicates is a line of `.vk` at the
+indentation of its place, and comments and formatting elsewhere stay as they were. There is no hidden layout file to
+keep in sync. Review a design change in the code, or in version control, like any other change. When the code has an
+error, Design mode stops editing, dims the last preview and says which line to fix (**Show in code**), so it never
+writes over code that doesn't read.
+
+### VG-DESIGNER-02 (should) Give each view a place a click can reach.
+
+The canvas selects the view under the pointer, the deepest one first; **Select parent** (Escape) climbs to the view
+that contains it. Keep containers meaningful, so that each step up selects something a person recognizes: a card, a
+row, a section. A view with no area, such as an empty stack, is picked within a few points of where it is.
+
+### VG-DESIGNER-03 (should) Make every canvas edit reachable from the keyboard and undoable.
+
+Each action on the selected view has a visible button and a shortcut: **Move up** and **Move down** (Command ↑ and ↓),
+**Duplicate** (Command D) and **Delete** (Delete). Each edit is one step of Undo. Deleting a view says what was deleted
+and that Undo brings it back, instead of asking first (VG-ALERT-01).
+
+## Trying the app
+
+The canvas runs the screen. Turn on **Try the app** to use its buttons and fields instead of selecting views, and
+preview it in light or dark, at the window's size, a phone's or a tablet's.

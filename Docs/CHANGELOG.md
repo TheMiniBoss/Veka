@@ -2,6 +2,18 @@
 
 Le plus récent en premier.
 
+## 0.64.0: Design mode in Veka Editor
+- Veka Editor 2.0, PR 2: the modes **Design** (the canvas, no code), **Side by side** (code and canvas) and **Code**,
+  in the toolbar and with Command or Ctrl 1, 2 and 3. A project remembers its mode in `.veka-editor` at its root; a new
+  project opens in Design, an older one in Code.
+- The canvas selects the view under a click and edits it: **Select parent**, **Move up** and **Move down** (Command
+  ↑ ↓), **Duplicate** (Command D) and **Delete** (Delete), each one step of Undo. **Try the app** uses the app instead
+  of selecting. The canvas previews at the window's size, a phone's or a tablet's, in light or dark.
+- While the code has an error, Design mode dims the last preview, says which line to fix and **Show in code** opens it.
+- `.vk`: `vkErrors(code)` lists the errors that keep a text from reading (`{ line, column, offset, message }`), and
+  the declarations of `vkDeclarations` give their `parent` id and `index`.
+- Veka Guidelines: a new page, Designing in Veka Editor (VG-DESIGNER-01 to 03).
+
 ## 0.63.0: The edit engine of Veka Editor's Design mode
 - Veka Editor 2.0, PR 1: the edits the Design mode makes on a `.vk`, each on one declaration and changing only
   the bytes it needs (comments and formatting elsewhere stay): insert a view in a container (reindented),

@@ -145,3 +145,94 @@ fn fix_changes_the_buffer_only() {
     assert_eq!(fs::read_to_string(&file).unwrap(), src);
     fs::remove_dir_all(project.root()).unwrap();
 }
+
+fn press(s: &mut Surface, key: KeyEquivalent, modifiers: Modifiers) {
+    for pressed in [true, false] {
+        s.handle(InputEvent::Key {
+            key,
+            modifiers,
+            pressed,
+            repeat: false,
+        });
+    }
+    s.frame();
+    s.frame();
+    assert_eq!(Program::take_runtime_error(), None);
+}
+
+/// Opens a project whose remembered mode is Design, on `src`.
+fn design_project(tag: &str, src: &str) -> (Project, std::path::PathBuf, Surface) {
+    let name = format!("veka-design-mode-{tag}-{}", std::process::id());
+    let project = Project::create(&std::env::temp_dir(), &name, Layout::Folder).unwrap();
+    let file = project.resolve(&project.manifest.entree);
+    fs::write(&file, src).unwrap();
+    fs::write(project.root().join(".veka-editor"), "design\n").unwrap();
+    let files = Rc::new(RefCell::new(vec![
+        project.manifest_path().to_string_lossy().into_owned(),
+    ]));
+    let program = Program::new(EDITOR_VK);
+    program.set_system(Rc::new(veka_system::FsSystem::new().with_launch_files(files)));
+    let mut s = Surface::new(program.view(EDITOR_VIEW));
+    s.resize(Size::new(1280., 780.), 1.);
+    s.frame();
+    s.frame();
+    assert_eq!(Program::take_runtime_error(), None);
+    (project, file, s)
+}
+
+#[test]
+fn design_mode_edits_the_view_picked_on_the_canvas() {
+    let src = "view App {\n    VStack {\n        Text(\"first\")\n        Text(\"second\")\n    }\n}\n";
+    let (project, file, mut s) = design_project("edit", src);
+    // Design: the canvas without the code.
+    assert!(s.rects_of("TextEditorFrame").is_empty());
+    assert!(s.texts().iter().any(|t| t == "Click a view to select it"));
+    // A click on the canvas selects the view; Command-D duplicates it.
+    click_label(&mut s, "first");
+    assert!(s.texts().iter().any(|t| t == "Text"), "{:?}", s.texts());
+    press(&mut s, KeyEquivalent::Character('d'), Modifiers::COMMAND);
+    press(&mut s, KeyEquivalent::Character('s'), Modifiers::COMMAND);
+    let saved = fs::read_to_string(&file).unwrap();
+    assert_eq!(saved.matches("Text(\"first\")").count(), 2, "{saved}");
+    // Command-Down moves the copy below "second"; Delete removes it.
+    press(&mut s, KeyEquivalent::ArrowDown, Modifiers::COMMAND);
+    press(&mut s, KeyEquivalent::Character('s'), Modifiers::COMMAND);
+    let saved = fs::read_to_string(&file).unwrap();
+    assert!(
+        saved.contains("Text(\"first\")\n        Text(\"second\")\n        Text(\"first\")"),
+        "{saved}"
+    );
+    press(&mut s, KeyEquivalent::Backspace, Modifiers::NONE);
+    press(&mut s, KeyEquivalent::Character('s'), Modifiers::COMMAND);
+    assert_eq!(fs::read_to_string(&file).unwrap(), src);
+    // Escape selects the parent of the selected view.
+    click_label(&mut s, "second");
+    click_label(&mut s, "Select parent");
+    assert!(s.texts().iter().any(|t| t == "VStack"), "{:?}", s.texts());
+    // Command-3 shows the code again, and the mode is remembered for the project.
+    press(&mut s, KeyEquivalent::Character('3'), Modifiers::COMMAND);
+    assert!(!s.rects_of("TextEditorFrame").is_empty());
+    assert_eq!(
+        fs::read_to_string(project.root().join(".veka-editor")).unwrap(),
+        "code\n"
+    );
+    fs::remove_dir_all(project.root()).unwrap();
+}
+
+#[test]
+fn design_mode_stops_while_the_code_has_an_error() {
+    let (project, _, mut s) = design_project(
+        "error",
+        "view App {\n    VStack {\n        Text(\"a\"\n    }\n}\n",
+    );
+    let banner = s
+        .texts()
+        .into_iter()
+        .find(|t| t.starts_with("The code has an error on line"))
+        .unwrap_or_else(|| panic!("{:?}", s.texts()));
+    assert!(banner.contains("line 4") || banner.contains("line 3"), "{banner}");
+    // Show in code: Side by side, with the code.
+    click_label(&mut s, "Show in code");
+    assert!(!s.rects_of("TextEditorFrame").is_empty());
+    fs::remove_dir_all(project.root()).unwrap();
+}
