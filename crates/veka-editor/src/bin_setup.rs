@@ -105,6 +105,25 @@ mod setup {
         args
     }
 
+    /// The editor's updater runs `VekaSetup.exe /SILENT … /relaunch=yes`. Older editors send the
+    /// same list, so this is how setup recognises an update and shows it with the Veka design.
+    fn is_update(cli: &[OsString]) -> bool {
+        cli.iter().any(|a| a.eq_ignore_ascii_case("/relaunch=yes"))
+    }
+
+    /// The updater's arguments for the engine: Veka Setup draws the progress, so Inno stays hidden.
+    fn update_arguments(cli: &[OsString]) -> Vec<OsString> {
+        cli.iter()
+            .map(|a| {
+                if a.eq_ignore_ascii_case("/SILENT") {
+                    OsString::from("/VERYSILENT")
+                } else {
+                    a.clone()
+                }
+            })
+            .collect()
+    }
+
     #[derive(Default)]
     enum Phase {
         #[default]
@@ -115,7 +134,7 @@ mod setup {
     }
 
     #[derive(Default)]
-    struct Host(Arc<Mutex<Phase>>);
+    struct Host(Arc<Mutex<Phase>>, bool);
     impl System for Host {
         fn call(&self, name: &str, args: &[Val]) -> Option<Result<Val, String>> {
             match name {
@@ -131,6 +150,7 @@ mod setup {
                     Some(Ok(Val::record([
                         ("state", Val::from(state)),
                         ("message", Val::from(message)),
+                        ("mode", Val::from(if self.1 { "update" } else { "install" })),
                     ])))
                 }
                 _ => veka_editor::launch_art(name, args),
@@ -138,15 +158,47 @@ mod setup {
         }
     }
 
+    /// Runs the engine on a thread and reports the result to the view.
+    fn run_engine(
+        state: Arc<Mutex<Phase>>,
+        wake: veka::app::Refresher,
+        args: Vec<OsString>,
+        fr: bool,
+        interactive: bool,
+        preview: bool,
+    ) {
+        std::thread::spawn(move || {
+            let status = if preview {
+                std::thread::sleep(std::time::Duration::from_secs(2));
+                Ok((0, None))
+            } else {
+                engine(&args, interactive)
+            };
+            let result = match status {
+                Ok((0, editor)) => Phase::Done(editor),
+                Ok((2 | 5, _)) => Phase::Ready,
+                Ok((code, _)) => Phase::Failed(if fr {
+                    format!("Échec de l’installation ({code}). Vérifiez le dossier et les droits d’accès.")
+                } else {
+                    format!("Setup failed ({code}). Check the folder and permissions.")
+                }),
+                Err(e) => Phase::Failed(e.to_string()),
+            };
+            *state.lock().unwrap() = result;
+            wake.refresh();
+        });
+    }
+
     pub fn run() -> Result<i32, Box<dyn std::error::Error>> {
         // The updater and unattended deployments keep the original argument list and exit code.
         let cli = std::env::args_os().skip(1).collect::<Vec<_>>();
         let preview = cli == ["--preview"];
-        if !cli.is_empty() && !preview {
+        let update = is_update(&cli);
+        if !cli.is_empty() && !preview && (!update || ENGINE.is_empty()) {
             return Ok(engine(&cli, false)?.0);
         }
         let startup = veka_editor::Launch::start("Veka Setup");
-        let host = Rc::new(Host::default());
+        let host = Rc::new(Host(Arc::default(), update));
         let mut app = App::new().hot_reload(false).host_system(host.clone());
         let wake = app.refresher();
         let title = if preview || ENGINE.is_empty() {
@@ -167,6 +219,23 @@ mod setup {
         let launch = Rc::new(Cell::new(false));
         let choice = launch.clone();
         let result = host.0.clone();
+        let start = {
+            let state = host.0.clone();
+            move |args: Vec<OsString>, fr: bool, interactive: bool| {
+                let mut phase = state.lock().unwrap();
+                if !matches!(*phase, Phase::Ready | Phase::Failed(_)) {
+                    return;
+                }
+                *phase = Phase::Working;
+                drop(phase);
+                wake.refresh();
+                run_engine(state.clone(), wake.clone(), args, fr, interactive, preview);
+            }
+        };
+        // An update starts at once: there is nothing to choose.
+        if update {
+            start(update_arguments(&cli), false, false);
+        }
         program.on_event(move |_, event, request| {
             if event == "finish" {
                 choice.set(request.as_bool() == Some(true));
@@ -175,43 +244,16 @@ mod setup {
             if event != "install" {
                 return;
             }
-            let mut phase = host.0.lock().unwrap();
-            if !matches!(*phase, Phase::Ready | Phase::Failed(_)) {
-                return;
+            if update {
+                start(update_arguments(&cli), flag(request, "french"), false);
+            } else {
+                start(arguments(request), flag(request, "french"), true);
             }
-            *phase = Phase::Working;
-            drop(phase);
-            wake.refresh();
-            let state = host.0.clone();
-            let wake = wake.clone();
-            let args = arguments(request);
-            let fr = flag(request, "french");
-            std::thread::spawn(move || {
-                let status = if preview {
-                    std::thread::sleep(std::time::Duration::from_secs(2));
-                    Ok((0, None))
-                } else {
-                    engine(&args, true)
-                };
-                let result = match status {
-                    Ok((0, editor)) => Phase::Done(editor),
-                    Ok((2 | 5, _)) => Phase::Ready,
-                    Ok((code, _)) => Phase::Failed(if fr {
-                        format!(
-                            "Échec de l’installation ({code}). Vérifiez le dossier et les droits d’accès."
-                        )
-                    } else {
-                        format!("Setup failed ({code}). Check the folder and permissions.")
-                    }),
-                    Err(e) => Phase::Failed(e.to_string()),
-                };
-                *state.lock().unwrap() = result;
-                wake.refresh();
-            });
         });
         startup.run(app, None)?;
         if launch.get()
             && !preview
+            && !update
             && let Phase::Done(editor) = &*result.lock().unwrap()
         {
             let opened = editor
@@ -252,6 +294,31 @@ mod setup {
         let exe = dir.join("VekaEditor.exe");
         std::fs::write(&exe, []).unwrap();
         assert_eq!(installed_editor(&inf), Some(exe));
+    }
+
+    #[test]
+    fn the_editor_update_hides_inno_behind_veka_setup() {
+        let cli = [
+            "/SILENT",
+            "/SUPPRESSMSGBOXES",
+            "/NORESTART",
+            "/relaunch=yes",
+            "/CURRENTUSER",
+        ]
+        .map(OsString::from);
+        assert!(is_update(&cli));
+        assert!(!is_update(&["/SILENT", "/NORESTART"].map(OsString::from)));
+        assert_eq!(
+            update_arguments(&cli),
+            [
+                "/VERYSILENT",
+                "/SUPPRESSMSGBOXES",
+                "/NORESTART",
+                "/relaunch=yes",
+                "/CURRENTUSER"
+            ]
+            .map(OsString::from)
+        );
     }
 
     #[test]
