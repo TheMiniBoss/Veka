@@ -24,6 +24,14 @@ Each action on the selected view has a visible button and a shortcut: **Move up*
 **Duplicate** (Command D) and **Delete** (Delete). Each edit is one step of Undo. Deleting a view says what was deleted
 and that Undo brings it back, instead of asking first (VG-ALERT-01).
 
+### VG-DESIGNER-04 (should) Add views from the Library, then name what they show.
+
+The **Library** inserts a view after the selected one, or inside the selected container when it is empty, with a
+short default that already follows these guidelines (`Button("Button") { }`, `VStack(spacing: .medium) { }`). A
+control that edits a value gets a `@State` of its own (`@State var isOn = false`). Replace each default title with
+the words people will read (VG-WRITING-01), and rename its state after what it means. The **Outline** lists every
+view of the file, nested as in the code, to select one the canvas can't reach easily.
+
 ## Trying the app
 
 The canvas runs the screen in its window, as the app opens it: the title bar and buttons of Windows or macOS for

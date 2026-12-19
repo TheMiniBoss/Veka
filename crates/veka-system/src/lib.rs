@@ -769,9 +769,9 @@ mod tests {
         assert!(texts.iter().any(|t| t == "MyApp"), "{texts:?}");
         // L'aperçu montre l'app du modèle.
         assert!(texts.iter().any(|t| t == "Hello MyApp"), "{texts:?}");
-        // L'arbre des sources montre le fichier ouvert, et les dossiers des ressources.
-        assert!(texts.iter().any(|t| t == "App.vk"), "{texts:?}");
-        assert!(texts.iter().any(|t| t == "Images"), "{texts:?}");
+        // A new project opens in Design mode: the Outline shows the views of the open file.
+        assert!(texts.iter().any(|t| t == "Outline"), "{texts:?}");
+        assert!(texts.iter().any(|t| t == "VStack"), "{texts:?}");
         let app = d.join("MyApp");
         let manifest = if app.join("MyApp.veka").is_file() {
             app.join("MyApp.veka")
