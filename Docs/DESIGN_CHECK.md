@@ -73,3 +73,20 @@ Rules inspect syntax in a view or window without running the app. Sheets, alerts
 | [VG-MOTION-03](guidelines/motion.md) | An explicit override of reduced motion |
 
 Review work indicators, delegated dismissal actions and selection styling in context. The same source can represent different states at runtime. Use a narrow exception when the result meets the guideline.
+
+## Apps written in Rust
+
+A Rust app has no `.vk` source to read, so Veka checks the views it shows. In a debug build, `App::run` checks each window after it draws, at most every two seconds, and prints each warning once in the console:
+
+```text
+warning[VG-SPACING-01]: VStack spacing of 13 is not on the spacing scale: use `Spacing::Medium` (12, `.medium`) (window “Notes”)
+```
+
+| Rule | Signal to review |
+| --- | --- |
+| [VG-SPACING-01](guidelines/layout.md) | A stack spacing or a padding of the app that is not a spacing token value |
+| [VG-BUTTON-01](guidelines/components.md) | More than one prominent button in a window, or in one sheet or popover |
+| [VG-BUTTON-02](guidelines/components.md) | A button that shows only a symbol, without `.help` |
+| [VG-ALERT-02](guidelines/presentations.md) | A sheet or popover with a destructive button and no Cancel button |
+
+Only the numbers written in the app count: the views of Veka itself, and the views of a `.vk` file (checked on its own above), use exact distances on purpose. A release build never runs the check. Skip rules with `App::design_allow(["VG-SPACING-01"])` (`veka_app_design_allow` in C), or every rule with `VEKA_DESIGN_CHECK=0`; `VEKA_DESIGN_CHECK=1` turns it on in a release build of Veka. Tests can call `Surface::design_check(&allow)` directly.

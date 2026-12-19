@@ -2,6 +2,16 @@
 
 Le plus récent en premier.
 
+## 0.61.0: Veka Design Check for apps written in Rust
+- In a debug build, `App::run` checks the views each window shows and prints each warning once in the console,
+  with its rule: spacing or padding off the spacing scale (VG-SPACING-01), more than one prominent button in a
+  window or sheet (VG-BUTTON-01), an icon-only button without `.help` (VG-BUTTON-02), a destructive choice
+  without Cancel (VG-ALERT-02).
+- Only the app's own numbers count: Veka's views and `.vk` views use `Gap::Exact`, a new variant for distances
+  chosen on purpose. `stack`, `stack_aligned`, `padding` and `padding_hv` note where they are called from.
+- `App::design_allow([…])` and `veka_app_design_allow` skip rules; `VEKA_DESIGN_CHECK=0` turns the check off
+  (`=1` on, in a release build). `Surface::design_check(&allow)` runs it in tests.
+
 ## Website: the rules of the Veka Guidelines on the Design pages
 - Each Design page of the website ends with the rules of its guidelines (id, level, statement in French) and a
   link to the full English text; a new « Règles des Veka Guidelines » page lists every rule.

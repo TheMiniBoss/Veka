@@ -530,6 +530,7 @@ typedef struct VekaApi {
     struct VekaElement *(*content_unavailable_search)(const char *text);
     struct VekaElement *(*inspector)(struct VekaElement *element, struct VekaState *is_presented, struct VekaElement *content);
     int32_t (*app_settings)(struct VekaApp *app, VekaSetupFn setup, VekaBodyFn body, void *user);
+    int32_t (*app_design_allow)(struct VekaApp *app, const char *rule);
 } VekaApi;
 
 /* Whether `api` (a const VekaApi *) has the function `f`: false with an older Veka. */
