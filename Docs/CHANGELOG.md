@@ -2,6 +2,14 @@
 
 Le plus récent en premier.
 
+## 0.61.2: Timelines respect Reduce motion
+- With Reduce motion on, a looping timeline (`@Timeline` in `.vk`, `TimelineState` in Rust) holds still
+  and asks for no frame. A timeline that ends jumps to its end, and its events still fire (VG-MOTION-01,
+  VG-MOTION-03).
+- A looping timeline also holds while its window is inactive, and resumes where it stopped without
+  jumping over the time it held.
+- The installer, the editor's launch scene and every `.vk` app that loops a timeline follow it.
+
 ## 0.61.1: The Veka apps follow the Veka Guidelines
 - **Veka Editor**: the first screen is an empty state with **New project…** and **Open…** (VG-STATE-01).
   The Library and a search with no result also show an empty state, with **Clear search** (VG-SEARCH-03).
