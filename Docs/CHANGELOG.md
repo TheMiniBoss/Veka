@@ -2,12 +2,26 @@
 
 Le plus récent en premier.
 
-## 0.61.3: The installer opens on older Intel graphics
+## 0.62.1: The installer opens on older Intel graphics
 - On Windows, Veka draws with DirectX 12 and no longer loads Vulkan when DirectX 12 works. An old Intel
   Vulkan driver (`igvk64.dll` 27.20.100.9664) crashed the installer, and could crash any Veka app, before
   their first window was drawn: the window stayed blank in the taskbar, stopped responding, then closed.
   Vulkan stays the fallback without DirectX 12, and `WGPU_BACKEND` (for example `vulkan`) still chooses.
 - Windows of Veka apps show the executable's icon in the taskbar and in Alt+Tab instead of a blank one.
+
+## 0.62.0: Drag previews, and the chain of picked declarations for Veka Editor 2.0
+- `.draggable(value, kind:) { preview }` in `.vk` and `draggable_preview(payload, preview)` in Rust: the preview
+  follows the pointer during the drag, at its ideal size and centered on it, instead of the view itself.
+- `.sourcePicker { place in … }` gives `place.chain`: the picked declaration, then each declaration that contains
+  it (`place.chain[1]` is its parent), as `{ line, column }`. In Rust, `source_picker_chain(picking, selected, f)`.
+- Picking reaches declared views with no area (an empty stack, a `Spacer` that got no width): within 4 points of
+  where they are, the smallest one wins.
+- Veka Guidelines: VG-DRAG-01 (show what a drag carries and where it can land) and VG-DRAG-02 (a drag can be
+  cancelled with nothing changed). The drag and drop guide shows the preview.
+
+## Veka Editor 2.0 design
+- `Docs/VEKA_EDITOR_V2.md`: the design of Veka Editor 2.0, to build apps without writing code (Design, Side by side
+  and Code modes over one `.vk`, Library, Inspector, Data and Actions, templates, and a shared edit engine).
 
 ## A Settings window in .vk
 - A `.vk` `window Settings { … }` is the app's Settings window, like `App::settings` in Rust

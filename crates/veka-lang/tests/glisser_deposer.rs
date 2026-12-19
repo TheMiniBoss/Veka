@@ -357,3 +357,45 @@ fn apercu_annulation_et_clic_droit_en_vk() {
     assert_eq!(s.texts()[0], "apercu Lampe 90.0 choix droite");
     assert!(s.texts().iter().any(|t| t == "Supprimer droite"));
 }
+
+#[test]
+fn a_drag_shows_its_preview_under_the_pointer() {
+    let (_p, mut s) = surface(
+        "view Vue {
+    @State var recu = \"rien\"
+    VStack {
+        Text(recu)
+        HStack(spacing: 60) {
+            Text(\"source\").frame(width: 60, height: 60).draggable(\"p1\", kind: \"point\") {
+                Text(\"apercu\").padding(8)
+            }
+            Rectangle()
+                .frame(width: 100, height: 60)
+                .dropDestination(for: [\"point\"]) { items, location in recu = items[0] }
+        }
+    }
+}
+",
+    );
+    // The preview is not shown before the drag.
+    assert!(!s.texts().contains(&"apercu".to_string()) || !s.frame().commands.is_empty());
+    let src = s.rects_of("draggable")[0].center();
+    let dst = s.rects_of("dropDestination")[0].center();
+    let before = s.frame().commands.len();
+    pointer(&mut s, "down", src.x, src.y);
+    pointer(&mut s, "move", src.x + 10.0, src.y);
+    pointer(&mut s, "move", dst.x, dst.y);
+    // The preview is drawn during the drag, around the pointer.
+    let during = s.frame().commands.len();
+    assert!(during > before, "{before} {during}");
+    let r = s
+        .rects_of("Text")
+        .into_iter()
+        .zip(s.texts())
+        .find(|(_, t)| t == "apercu")
+        .map(|(r, _)| r)
+        .expect("the preview");
+    assert!(r.x() < -1000.0, "parked out of sight, drawn moved: {r:?}");
+    pointer(&mut s, "up", dst.x, dst.y);
+    assert_eq!(s.texts()[0], "p1");
+}

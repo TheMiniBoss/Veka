@@ -35,9 +35,13 @@ impl PackedSource {
     }
 }
 
-/// What a click on a declaration does.
+/// What a click on a declaration does: it gets the chain of the declarations under the pointer, the
+/// picked one first, then the ones that contain it (its parent, then the parent's parent…).
 #[derive(Clone)]
-pub struct SourcePickHandler(pub Rc<dyn Fn(SourcePos)>);
+pub struct SourcePickHandler(pub Rc<SourcePickFn>);
+
+/// The function of a [`SourcePickHandler`].
+pub type SourcePickFn = dyn Fn(&[SourcePos]);
 
 impl std::fmt::Debug for SourcePickHandler {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -92,6 +96,23 @@ impl Element {
         picking: bool,
         selected: Option<SourcePos>,
         on_pick: impl Fn(SourcePos) + 'static,
+    ) -> Element {
+        self.source_picker_chain(picking, selected, move |chain| {
+            if let Some(&pos) = chain.first() {
+                on_pick(pos);
+            }
+        })
+    }
+
+    /// As [`source_picker`](Self::source_picker), and `on_pick` gets the chain of declarations under the
+    /// pointer: the picked one first, then each one that contains it, up to the picker (an editor selects
+    /// the parent with it). A view with no area (a `Spacer` that got no room, an empty stack) is picked
+    /// within 4 points of where it is.
+    pub fn source_picker_chain(
+        self,
+        picking: bool,
+        selected: Option<SourcePos>,
+        on_pick: impl Fn(&[SourcePos]) + 'static,
     ) -> Element {
         self.wrap(SourcePicker {
             picking,
