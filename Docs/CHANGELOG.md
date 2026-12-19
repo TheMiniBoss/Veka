@@ -9,6 +9,14 @@ Le plus récent en premier.
   the index. The statements come from `site/i18n/fr-rules.txt`, and the build fails when a rule of
   `Docs/guidelines/` is missing there or no longer exists.
 
+## 0.60.2: Timelines respect Reduce motion
+- With Reduce motion on, a looping timeline (`@Timeline` in `.vk`, `TimelineState` in Rust) holds still
+  and asks for no frame. A timeline that ends jumps to its end, and its events still fire (VG-MOTION-01,
+  VG-MOTION-03).
+- A looping timeline also holds while its window is inactive, and resumes where it stopped without
+  jumping over the time it held.
+- The installer, the editor's launch scene and every `.vk` app that loops a timeline follow it.
+
 ## 0.60.0: The Veka Guidelines for AIs: MCP tools, design_screen prompt and llms.txt
 - `veka mcp` serves the Veka Guidelines: `list_guidelines` (pages and rules, filters `query` and `level`),
   `get_guideline` (a page or a rule such as `VG-BUTTON-03`) and `list_tokens` (spacing, radius, duration,

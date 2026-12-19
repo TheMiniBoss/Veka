@@ -78,6 +78,8 @@ En C, passez l'adresse d'une variable `VekaState *ouvert = NULL` comme donnée p
 
 Une **ligne de temps** (timeline) contient des pistes nommées. Chaque piste donne une valeur à des instants choisis, appelés images clés. Par exemple, la piste d'échelle de `Pulsation` dans `anima.vk` démarre à 1, atteint 1,35 à 0,15 seconde et revient à 1 à 0,5 seconde. Veka calcule les valeurs intermédiaires.
 
+Quand « Réduire les animations » est activé, une timeline qui se termine passe directement à sa fin et ses événements se déclenchent quand même. Une timeline en boucle reste immobile. Elle s'arrête aussi tant que sa fenêtre n'est pas au premier plan, puis reprend là où elle s'était arrêtée.
+
 Lancez `cargo run --example vk -- anima` et essayez le bouton « Pause » à côté de la pastille rose. Le même exemple existe en Rust (`cargo run --example anima`) et dans la cible CMake `anima`. Consultez aussi les [conseils sur le mouvement](@/design/motion.md).
 
 Ensuite, [personnalisez les couleurs du panneau](@/docs/guides/themes-and-dark-mode.md).
