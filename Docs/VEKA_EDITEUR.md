@@ -99,6 +99,9 @@ qui s'appuie sur `veka-project`.
   the canvas selects views and edits them (Select parent, Move up/down, Duplicate, Delete, with shortcuts), previews
   phone, tablet or window sizes, and stops with a banner while the code has an error (`vkErrors(code)`). Declarations
   of `vkDeclarations` also give `parent` and `index`. Guidelines: `designing-in-veka-editor.md`.
+- Veka Editor 2.0, PR 3 (0.67.0): in Design and Side by side, the leading panel shows the **Outline** (the views of
+  the file, nested, a click selects one), the **Library** (20 views in 5 groups, searchable; a click inserts one with
+  a conforming default, and a `@State` for a control) and the files. Declarations give their `view`.
 - Window preview (0.66.0): in every mode the preview shows the app in its window (`VkPreview(window: true,
   platform:, size: $previewSize)`): title bar and buttons of this computer, Windows or macOS (Platform picker), or
   the app's own chrome; the Size picker (Window, Phone, Tablet) and the window's resize handle set its size.
