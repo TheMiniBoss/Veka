@@ -625,3 +625,46 @@ view Hub {
         s.texts()
     );
 }
+
+#[test]
+fn vk_functions_rewrite_the_declarations_of_a_text() {
+    let src = r#"
+view Hub {
+    @State var code = "view P {\n    VStack {\n        Text(\"a\")\n        Button(\"b\") {\n        }\n    }\n}\n"
+    VStack {
+        let red = vkSetModifier(code, "0.0", "foregroundStyle", ".red")
+        Text(red.ok ? "set \(red.id)" : "refused")
+        Text(vkModifiers(red.code, "0.0")[0].name)
+        let added = vkInsertChild(code, "0", 9, "Toggle(\"c\", isOn: $on)")
+        Text("inserted \(added.id)")
+        let copy = vkDuplicate(code, "0.1")
+        Text("copy \(copy.id) \(vkDeclarations(copy.code).count)")
+        let moved = vkMove(code, "0.0", "0.1", 0)
+        Text("moved \(moved.id)")
+        let gone = vkRemove(code, "0.0")
+        Text("left \(vkDeclarations(gone.code).count)")
+        let state = vkAddState(code, "P", "on", "false")
+        Text("state \(state.ok)")
+        Text("again \(vkAddState(state.code, "P", "on", "true").ok)")
+        Text("label \(vkArgument(vkSetArgument(code, "0.1", "role", ".destructive").code, "0.1", "role"))")
+    }
+}
+"#;
+    let p = ok(src);
+    let mut s = surface(p.view("Hub"));
+    s.frame();
+    let t = s.texts();
+    for want in [
+        "set 0.0",
+        "foregroundStyle",
+        "inserted 0.2",
+        "copy 0.2 4",
+        "moved 0.0.0",
+        "left 2",
+        "state true",
+        "again false",
+        "label .destructive",
+    ] {
+        assert!(t.contains(&want.to_string()), "{want}: {t:?}");
+    }
+}

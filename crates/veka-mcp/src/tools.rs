@@ -111,6 +111,31 @@ pub fn definitions() -> Value {
             }, "required": ["path", "content"] }
         },
         {
+            "name": "list_declarations",
+            "description": "Lists the declarations of a .vk file (each view written in a body), in the order of the text: name, id in the tree (\"0.2.1\"), line and column, and modifiers. design_edit names a declaration by this id; an id holds until the text changes above it.",
+            "inputSchema": { "type": "object", "properties": {
+                "path": source_or_path["path"], "source": source_or_path["source"], "base_dir": source_or_path["base_dir"]
+            } }
+        },
+        {
+            "name": "design_edit",
+            "description": "Edits a .vk file the way Veka Editor's Design mode does, on one declaration (a view written in a body, named by its id in the tree, such as \"0.2.1\", as list_declarations gives it). Operations: set_argument (id, label, value), insert_child (parent, index, code), remove (id), duplicate (id), move (id, parent, index), set_modifier (id, name, arguments), remove_modifier (id, name), add_state (view, name, value). Only the bytes needed change; the edit is refused if the code would no longer read or would have more problems. Confined to the server's root folder.",
+            "inputSchema": { "type": "object", "properties": {
+                "path": { "type": "string" },
+                "operation": { "type": "string", "enum": ["set_argument", "insert_child", "remove", "duplicate", "move", "set_modifier", "remove_modifier", "add_state"] },
+                "id": { "type": "string", "description": "The declaration to change." },
+                "parent": { "type": "string", "description": "insert_child, move: the container." },
+                "index": { "type": "integer", "description": "insert_child, move: its place among the children of parent (the end when left out)." },
+                "label": { "type": "string" },
+                "value": { "type": "string", "description": ".vk code: the argument's or the state's value." },
+                "code": { "type": "string", "description": "insert_child: the view to write, in .vk." },
+                "name": { "type": "string", "description": "The modifier, or the new state." },
+                "arguments": { "type": "string", "description": "set_modifier: its arguments in .vk, without parentheses." },
+                "view": { "type": "string", "description": "add_state: the view; also the view to capture with preview." },
+                "preview": { "type": "boolean" }
+            }, "required": ["path", "operation"] }
+        },
+        {
             "name": "create_project_file",
             "description": "Crée un fichier .vk dans le dossier Sources d'un projet .veka, avec une vue de départ (ou `content`). Crée les sous-dossiers nécessaires ; refuse un fichier qui existe déjà.",
             "inputSchema": { "type": "object", "properties": {
@@ -148,6 +173,8 @@ pub fn call(config: &Config, name: &str, args: &Value) -> Option<Value> {
         "render_vk" => render_vk(args),
         "edit_vk" => edit_vk(config, args),
         "write_vk" => write_vk(config, args),
+        "list_declarations" => list_declarations(args),
+        "design_edit" => design_edit(config, args),
         "create_project_file" => create_project_file(config, args),
         "complete_vk" => complete_vk(args),
         "hover_vk" => hover_vk(args),
@@ -474,6 +501,36 @@ fn write_vk(config: &Config, args: &Value) -> Result<Vec<Value>, String> {
         flag(args, "allow_errors"),
     )?;
     Ok(report(args, &r))
+}
+
+fn list_declarations(args: &Value) -> Result<Vec<Value>, String> {
+    let (src, _) = input(args)?;
+    let list: Vec<Value> = veka_lang::declarations(&src)
+        .into_iter()
+        .map(|d| {
+            let mods: Vec<Value> = veka_lang::modifiers(&src, &d.id)
+                .unwrap_or_default()
+                .into_iter()
+                .map(|m| json!({ "name": m.name, "arguments": m.arguments }))
+                .collect();
+            json!({ "name": d.name, "id": d.id, "line": d.line, "column": d.column, "modifiers": mods })
+        })
+        .collect();
+    Ok(vec![text(
+        &serde_json::to_string_pretty(&list).unwrap_or_default(),
+    )])
+}
+
+fn design_edit(config: &Config, args: &Value) -> Result<Vec<Value>, String> {
+    let edit = veka_tooling::DesignEdit::parse(str_arg(args, "operation")?, |k| match args.get(k)? {
+        Value::String(s) => Some(s.clone()),
+        Value::Null => None,
+        v => Some(v.to_string()),
+    })?;
+    let (r, id) = veka_tooling::design_edit_file(&config.root, Path::new(str_arg(args, "path")?), &edit)?;
+    let mut content = report(args, &r);
+    content.insert(1.min(content.len()), text(&format!("declaration: {id}")));
+    Ok(content)
 }
 
 fn create_project_file(config: &Config, args: &Value) -> Result<Vec<Value>, String> {

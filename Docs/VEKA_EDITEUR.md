@@ -89,3 +89,6 @@ qui s'appuie sur `veka-project`.
 - Plugin panels, step 4 (0.58.0): the panels show in the editor when the open file uses their plugin
   (`pluginPanels(code)`, `PluginView(name:)`): `center` and `right` as tabs beside Preview, Project and Library,
   `left` under the explorer, `bottom` under the code.
+- Veka Editor 2.0, PR 1 (0.63.0): the edit engine of the Design mode (see `VEKA_EDITOR_V2.md`, section 8).
+  `vkSetArgument`, `vkInsertChild`, `vkRemove`, `vkDuplicate`, `vkMove`, `vkSetModifier`, `vkRemoveModifier` and
+  `vkAddState` rewrite one declaration and return `{ ok, code, id }`; `vkArgument` and `vkModifiers` read one.

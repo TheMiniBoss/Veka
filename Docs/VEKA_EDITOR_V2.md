@@ -135,29 +135,31 @@ switches to Side by side with the expression selected.
 
 ### 8. The edit engine (shared core)
 
-A new module in `veka-tooling`, `design`, with operations on a source text and declaration ids (the `id` of
-`vkDeclarations`, `"0.2.1"`):
+The operations live in `veka_lang`'s declarations module (`decls.rs`, next to `set_argument`, `insert_child` and
+`remove`, which plugin panels already use), with a thin layer in `veka-tooling` (`DesignEdit`, `design_edit_file`).
+They work on a source text and declaration ids (the `id` of `vkDeclarations`, `"0.2.1"`):
 
-| Operation | Effect |
-| --- | --- |
-| `insert(parent, index, snippet)` | Inserts a view in a container |
-| `remove(id)` / `duplicate(id)` | Removes or copies a view and its modifiers |
-| `move(id, parent, index)` | Moves a view, including to another container |
-| `set_argument(id, label, value)` | Changes or adds an argument of the view |
-| `set_modifier(id, name, args)` / `remove_modifier(id, name)` | Adds, changes or removes a modifier |
-| `add_state(view, name, value)` | Adds `@State var name = value` to a view |
-| `set_action(id, steps)` | Writes the body of a Button or of `.onTapGesture` |
+| Operation | Effect | Status |
+| --- | --- | --- |
+| `insert_child(parent, index, code)` | Inserts a view in a container, reindented to its place | PR 1 |
+| `remove(id)` / `duplicate(id)` | Removes or copies a view and its modifiers | PR 1 |
+| `move_to(id, parent, index)` | Moves a view, including to another container; `index` is its place once moved | PR 1 |
+| `set_argument(id, label, value)` | Changes or adds an argument of the view | PR 1 |
+| `modifiers(id)`, `set_modifier(id, name, arguments)` / `remove_modifier(id, name)` | Lists, adds, changes or removes a modifier | PR 1 |
+| `add_state(view, name, value)` | Adds `@State var name = value` to a view, after its other properties | PR 1 |
+| `set_action(id, steps)` | Writes the body of a Button or of `.onTapGesture` | PR 5 |
 
-Each operation returns the new text and the new selection, as a **minimal text edit**: it replaces only the bytes of
-the declaration or argument it changes, and new code is printed by the existing printer at the indentation of its
-place. Before returning, the result is parsed again; an operation that would not parse, or that would change another
-declaration, is refused with a message. Comments and the person's formatting elsewhere are untouched.
+Each operation is a **minimal text edit**: it replaces only the bytes it needs, new code goes on its own line at the
+indentation of its place, and comments and the person's formatting elsewhere are untouched. Before returning, the
+result is parsed again; an operation that would add a parse error is refused. Operations that write or move a
+declaration also return its new id, so the selection follows it.
 
 The operations are exposed:
 
-- to `.vk`, as system functions of the editor (`vkInsert`, `vkRemove`, `vkMove`, `vkSetArgument`, `vkSetModifier`,
-  `vkAddState`, `vkSetAction`), so the editor stays written in `.vk`;
-- to MCP as tools, so an AI edits the same way the mouse does.
+- to `.vk`, as system functions (`vkArgument`, `vkSetArgument`, `vkInsertChild`, `vkRemove`, `vkDuplicate`, `vkMove`,
+  `vkModifiers`, `vkSetModifier`, `vkRemoveModifier`, `vkAddState`), so the editor stays written in `.vk`. The editing
+  ones return `{ ok, code, id }`: on a refusal, `ok` is false and `code` is the text unchanged;
+- to MCP as `list_declarations` and `design_edit`, so an AI edits the same way the mouse does.
 
 ### 9. Veka Guidelines
 

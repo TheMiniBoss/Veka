@@ -3569,6 +3569,16 @@ const BUILTINS: &[&str] = &[
     "parentPath",
     "vkDeclarations",
     "vkDeclarationAt",
+    "vkArgument",
+    "vkSetArgument",
+    "vkInsertChild",
+    "vkRemove",
+    "vkDuplicate",
+    "vkMove",
+    "vkModifiers",
+    "vkSetModifier",
+    "vkRemoveModifier",
+    "vkAddState",
     "readFile",
     "writeFile",
     "listDir",
@@ -3876,6 +3886,74 @@ fn builtin(name: &str, args: &[(Option<String>, Val)]) -> Result<Val, String> {
                     parent: None,
                 }),
             }
+        }
+        "vkArgument" => Val::from(
+            crate::decls::argument_text(&text_arg(0)?, &text_arg(1)?, &text_arg(2)?).unwrap_or_default(),
+        ),
+        "vkModifiers" => Val::from(
+            crate::decls::modifiers(&text_arg(0)?, &text_arg(1)?)
+                .unwrap_or_default()
+                .into_iter()
+                .map(|m| {
+                    Val::record([
+                        ("name", Val::from(m.name.as_str())),
+                        ("arguments", Val::from(m.arguments.as_str())),
+                        ("start", Val::Int(m.range.start as i64)),
+                        ("end", Val::Int(m.range.end as i64)),
+                    ])
+                })
+                .collect::<Vec<_>>(),
+        ),
+        "vkSetArgument" | "vkInsertChild" | "vkRemove" | "vkDuplicate" | "vkMove" | "vkSetModifier"
+        | "vkRemoveModifier" | "vkAddState" => {
+            let source = text_arg(0)?;
+            let index = |i: usize| n(i).map(|v| usize::try_from(v as i64).unwrap_or(0));
+            let same = |out: Option<String>, id: String| out.map(|o| (o, id));
+            let done = match name {
+                "vkSetArgument" => {
+                    let id = text_arg(1)?;
+                    same(
+                        crate::decls::set_argument(&source, &id, &text_arg(2)?, &text_arg(3)?),
+                        id,
+                    )
+                }
+                "vkInsertChild" => {
+                    let (id, at) = (text_arg(1)?, index(2)?);
+                    let count = crate::decls::declarations(&source)
+                        .iter()
+                        .filter(|d| d.id.rsplit_once('.').map(|(p, _)| p) == Some(id.as_str()))
+                        .count();
+                    let child = format!("{id}.{}", at.min(count));
+                    same(crate::decls::insert_child(&source, &id, at, &text_arg(3)?), child)
+                }
+                "vkRemove" => same(crate::decls::remove(&source, &text_arg(1)?), String::new()),
+                "vkDuplicate" => crate::decls::duplicate(&source, &text_arg(1)?),
+                "vkMove" => crate::decls::move_to(&source, &text_arg(1)?, &text_arg(2)?, index(3)?),
+                "vkSetModifier" => {
+                    let id = text_arg(1)?;
+                    same(
+                        crate::decls::set_modifier(&source, &id, &text_arg(2)?, &text_arg(3)?),
+                        id,
+                    )
+                }
+                "vkRemoveModifier" => {
+                    let id = text_arg(1)?;
+                    same(crate::decls::remove_modifier(&source, &id, &text_arg(2)?), id)
+                }
+                _ => same(
+                    crate::decls::add_state(&source, &text_arg(1)?, &text_arg(2)?, &text_arg(3)?),
+                    String::new(),
+                ),
+            };
+            let (ok, code, id) = match done {
+                Some((code, id)) => (true, code, id),
+                None => (false, source, String::new()),
+            };
+            Val::record([
+                ("ok", Val::Bool(ok)),
+                ("code", Val::from(code.as_str())),
+                ("id", Val::from(id.as_str())),
+            ])
         }
         "clipboardText" => Val::from(veka_ui::clipboard_text().unwrap_or_default()),
         "setClipboardText" => {
