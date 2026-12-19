@@ -53,7 +53,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     CREATESTRUCTW, CS_HREDRAW, CS_VREDRAW, CW_USEDEFAULT, CreateWindowExW, DefWindowProcW, DestroyWindow,
     DispatchMessageW, GWL_EXSTYLE, GWL_STYLE, GetClientRect, GetMessageW, GetWindowLongW, GetWindowRect,
     HTBOTTOM, HTBOTTOMLEFT, HTBOTTOMRIGHT, HTCAPTION, HTCLIENT, HTLEFT, HTMAXBUTTON, HTNOWHERE, HTRIGHT,
-    HTTOP, HTTOPLEFT, HTTOPRIGHT, IDC_ARROW, IsIconic, IsZoomed, LoadCursorW, MINMAXINFO, MSG,
+    HTTOP, HTTOPLEFT, HTTOPRIGHT, IDC_ARROW, IsIconic, IsZoomed, LoadCursorW, LoadIconW, MINMAXINFO, MSG,
     NCCALCSIZE_PARAMS, PostMessageW, PostQuitMessage, PostThreadMessageW, RegisterClassExW, SIZE_MAXIMIZED,
     SIZE_MINIMIZED, SM_CXFRAME, SM_CXPADDEDBORDER, SM_CYFRAME, SPI_GETCLIENTAREAANIMATION,
     SPI_GETWHEELSCROLLCHARS, SPI_GETWHEELSCROLLLINES, SW_MAXIMIZE, SW_MINIMIZE, SW_RESTORE, SW_SHOW,
@@ -795,6 +795,9 @@ impl Platform for WindowsPlatform {
                 lpfnWndProc: Some(wndproc),
                 hInstance: hinstance,
                 hCursor: LoadCursorW(None, IDC_ARROW).map_err(os)?,
+                // The executable's icon (resource 1, as `winresource` names it) in the taskbar and
+                // Alt+Tab, the default icon when it has none.
+                hIcon: LoadIconW(Some(hinstance), PCWSTR(1 as _)).unwrap_or_default(),
                 lpszClassName: CLASS,
                 ..Default::default()
             };

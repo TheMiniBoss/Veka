@@ -78,10 +78,39 @@ impl Gpu {
         })
     }
 
-    /// Instance avec les backends natifs de l'OS (DX12, Metal, Vulkan).
+    /// The native backends of the system: DX12 on Windows (Vulkan only as a fallback), Metal on
+    /// macOS, Vulkan elsewhere. `WGPU_BACKEND` (e.g. `vulkan`, `dx12,gl`) chooses others.
+    ///
+    /// On Windows, Vulkan is not even loaded when DX12 works: an old Vulkan driver can crash the
+    /// process as the instance enumerates it (Intel's `igvk64.dll` 27.20.100.9664, an access
+    /// violation before the first window was drawn).
+    pub fn native_backends() -> wgpu::Backends {
+        if let Some(backends) = wgpu::Backends::from_env() {
+            return backends;
+        }
+        #[cfg(windows)]
+        {
+            static BACKENDS: std::sync::OnceLock<wgpu::Backends> = std::sync::OnceLock::new();
+            *BACKENDS.get_or_init(|| {
+                let dx12 = wgpu::Instance::new(wgpu::InstanceDescriptor {
+                    backends: wgpu::Backends::DX12,
+                    ..wgpu::InstanceDescriptor::new_without_display_handle()
+                });
+                if pollster::block_on(dx12.enumerate_adapters(wgpu::Backends::DX12)).is_empty() {
+                    wgpu::Backends::PRIMARY
+                } else {
+                    wgpu::Backends::DX12
+                }
+            })
+        }
+        #[cfg(not(windows))]
+        wgpu::Backends::PRIMARY
+    }
+
+    /// Instance with the native backends of the system ([`native_backends`](Self::native_backends)).
     pub fn default_instance() -> wgpu::Instance {
         wgpu::Instance::new(wgpu::InstanceDescriptor {
-            backends: wgpu::Backends::PRIMARY,
+            backends: Self::native_backends(),
             ..wgpu::InstanceDescriptor::new_without_display_handle()
         })
     }
@@ -89,7 +118,7 @@ impl Gpu {
     /// Instance pour une fenêtre transparente : sur Windows, DX12 présente par DirectComposition.
     pub fn transparent_instance() -> wgpu::Instance {
         let mut desc = wgpu::InstanceDescriptor {
-            backends: wgpu::Backends::PRIMARY,
+            backends: Self::native_backends(),
             ..wgpu::InstanceDescriptor::new_without_display_handle()
         };
         desc.backend_options.dx12.presentation_system = wgpu::Dx12SwapchainKind::DxgiFromVisual;

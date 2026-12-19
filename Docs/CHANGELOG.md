@@ -2,6 +2,13 @@
 
 Le plus récent en premier.
 
+## 0.61.3: The installer opens on older Intel graphics
+- On Windows, Veka draws with DirectX 12 and no longer loads Vulkan when DirectX 12 works. An old Intel
+  Vulkan driver (`igvk64.dll` 27.20.100.9664) crashed the installer, and could crash any Veka app, before
+  their first window was drawn: the window stayed blank in the taskbar, stopped responding, then closed.
+  Vulkan stays the fallback without DirectX 12, and `WGPU_BACKEND` (for example `vulkan`) still chooses.
+- Windows of Veka apps show the executable's icon in the taskbar and in Alt+Tab instead of a blank one.
+
 ## A Settings window in .vk
 - A `.vk` `window Settings { … }` is the app's Settings window, like `App::settings` in Rust
   (VG-SETTINGS-01). Every window gets the Settings… command (Command or Ctrl and comma), which opens it
