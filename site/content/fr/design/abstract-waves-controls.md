@@ -3,6 +3,7 @@ title: Composants Abstract Waves
 summary: Retrouvez les boutons, menus, champs et panneaux Abstract Waves dans leurs états courants.
 order: 72
 group: design-components
+guidelines: abstract-waves-controls
 ---
 ## Actions et réglages
 

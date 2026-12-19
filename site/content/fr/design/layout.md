@@ -3,6 +3,7 @@ title: Mise en page
 summary: Piles, espacements et marges : comment organiser un écran.
 order: 60
 group: design-principles
+guidelines: layout
 ---
 Veka organise les vues avec des **piles** : `VStack` (verticale), `HStack` (horizontale) et `ZStack` (en couches). On compose un écran en imbriquant des piles, comme avec SwiftUI.
 

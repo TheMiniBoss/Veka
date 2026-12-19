@@ -106,3 +106,7 @@ design.demo.flat.description = Une teinte uniforme remplace la réfraction. Le c
 design.filter = Filtrer les chapitres
 design.filter.example = Ex. menus, couleurs…
 design.filter.empty = Aucun chapitre ne correspond à la recherche.
+rules.title = Règles
+rules.must = obligatoire
+rules.should = recommandée
+rules.source = Texte complet, en anglais, avec exemples :

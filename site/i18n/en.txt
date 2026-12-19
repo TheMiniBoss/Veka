@@ -106,3 +106,7 @@ design.demo.flat.description = A solid tint replaces refraction. The outline kee
 design.filter = Filter chapters
 design.filter.example = E.g. menus, colors…
 design.filter.empty = No chapters match your search.
+rules.title = Rules
+rules.must = must
+rules.should = should
+rules.source = Full text with examples:
