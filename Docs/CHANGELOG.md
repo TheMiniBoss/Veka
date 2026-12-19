@@ -2,6 +2,12 @@
 
 Le plus récent en premier.
 
+## 0.66.1: Undo from a plugin panel's field
+### Fixed
+- ⌘Z / Ctrl+Z with the focus in a text field of a plugin panel (an inspector) now undoes the panel's edit in the
+  document: a field with nothing of its own to undo passes Undo and Redo on to the editor of the document
+  (`.windowUndo`), and a value field forgets its typing once it commits its value.
+
 ## 0.66.0: Veka Editor previews the app in its window
 ### Added
 - In every mode, the preview shows the app in its window, as it opens: the title bar and buttons of this computer,
