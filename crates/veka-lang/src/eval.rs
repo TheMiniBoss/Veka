@@ -1682,7 +1682,8 @@ impl Cx {
 
     /// `.sourcePicker(picking: on, selected: place) { place in … }`: while `picking`, a click in the subtree
     /// picks the innermost declaration of a previewed file (`VkPreview`) and gives its place
-    /// (`{ line, column }`); the declaration at `selected` is outlined.
+    /// (`{ line, column, chain }`, `chain` from it up to the outermost declaration that contains it); the
+    /// declaration at `selected` is outlined.
     fn source_picker(
         &mut self,
         child: Element,
@@ -1715,16 +1716,24 @@ impl Cx {
         }
         let cx = self.clone();
         let body = Rc::new(c.clone());
-        Ok(child.source_picker(picking, selected, move |pos| {
+        let place = |pos: &veka_ui::views::SourcePos| {
+            Val::record([
+                ("line", Val::Int(i64::from(pos.line))),
+                ("column", Val::Int(i64::from(pos.col))),
+            ])
+        };
+        Ok(child.source_picker_chain(picking, selected, move |chain| {
+            let Some(pos) = chain.first() else { return };
             let mut cx = cx.clone();
             if let Some(p) = body.params.first() {
-                cx.locals.push((
-                    p.clone(),
-                    Val::record([
-                        ("line", Val::Int(i64::from(pos.line))),
-                        ("column", Val::Int(i64::from(pos.col))),
-                    ]),
-                ));
+                // `{ line, column, chain }`: `chain` lists the picked declaration then the ones that
+                // contain it (`chain[1]` is its parent), each as `{ line, column }`.
+                let picked = Val::record([
+                    ("line", Val::Int(i64::from(pos.line))),
+                    ("column", Val::Int(i64::from(pos.col))),
+                    ("chain", Val::Array(Rc::new(chain.iter().map(place).collect()))),
+                ]);
+                cx.locals.push((p.clone(), picked));
             }
             if let Err(d) = cx.exec(&body.body) {
                 crate::program::report(d);
@@ -1861,7 +1870,7 @@ impl Cx {
         })
     }
 
-    /// `.draggable("texte", kind: "sorte")`, `.dropDestination(for: ["sorte"], isTargeted: $cible) { items,
+    /// `.draggable("texte", kind: "sorte") { aperçu }`, `.dropDestination(for: ["sorte"], isTargeted: $cible) { items,
     /// location in … }`, `.help("…")`, `.onMove { ids, cible, apres in … }` (`None`: not one of them).
     fn drag_modifier(
         &mut self,
@@ -1906,7 +1915,20 @@ impl Cx {
                     Some(k) => text(self, k)?,
                     None => Rc::from(veka_ui::views::TEXT_KIND),
                 };
-                child.draggable(Payload::new(&kind, data.as_bytes()))
+                let payload = Payload::new(&kind, data.as_bytes());
+                // `.draggable("…") { Label(…) }`: the view under the pointer during the drag.
+                match trailing {
+                    Some(c) => {
+                        let mut views = self.body(&c.body)?;
+                        let preview = if views.len() == 1 {
+                            views.pop().expect("une vue")
+                        } else {
+                            veka_ui::views::stack(veka_ui::Axis::Depth, None, views)
+                        };
+                        child.draggable_preview(payload, preview)
+                    }
+                    None => child.draggable(payload),
+                }
             }
             "help" => {
                 let a = first().ok_or_else(|| err(span, "`.help(…)` : un texte ou une vue attendu"))?;
