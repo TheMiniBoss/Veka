@@ -281,6 +281,9 @@ pub struct Environment {
     pub text_read_only: bool,
     /// `.window_undo`: the `TextEditor`s also take Undo and Redo of the window when the focus is elsewhere.
     pub window_undo: bool,
+    /// Inside a [`WindowPreview`](crate::window::WindowPreview): the title bars, drag areas and window
+    /// buttons of the subtree act on nothing (not on the window that shows the preview).
+    pub window_preview: bool,
     /// `.code_highlighting` : le code des `TextEditor` du sous-arbre est coloré.
     pub code_syntax: Option<crate::views::CodeSyntax>,
     pub code_warnings: std::rc::Rc<[std::ops::Range<usize>]>,
@@ -437,6 +440,7 @@ impl Default for Environment {
             text_field_plain: false,
             text_read_only: false,
             window_undo: false,
+            window_preview: false,
             code_syntax: None,
             code_warnings: Default::default(),
             scroll_indicators: crate::views::ScrollIndicators::Automatic,
