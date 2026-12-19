@@ -174,16 +174,22 @@ The operations are exposed:
 - **Drag and drop** in `.vk` (`.draggable`, `.dropDestination`) for dragging from the Library and in the Outline. Until
   then, Library items are inserted by click and Outline rows are moved by command.
 - Picking the **parent** of a view and views without a visible area (Spacer, empty stacks) in `VkPreview` picking.
+  (Both landed in 0.62.0.)
+- **Option-click** (Alt-click) through the picker to use the app, and **Escape** reaching a `.keyboardShortcut` while a
+  hidden sheet exists (both landed in 0.63.1).
 
 ## Plan of PRs
 
-1. **Edit engine**: `veka_tooling::design`, its tests (round trips, comments kept, refusals), `.vk` functions and MCP
-   tools.
-2. **Modes, canvas, Outline, Library** (insert by click), Inspector Content and Layout. Guidelines page.
-3. **Inspector Style, Modifiers and Accessibility**, tokens first, Design Check in fields.
-4. **Data and Actions**.
-5. **Screens and templates**, navigation.
-6. **Drag and drop**, once Veka supports it.
+1. **Edit engine** (done, 0.63.0): `veka_lang` declarations module and `veka_tooling::DesignEdit`, their tests,
+   `.vk` functions and MCP tools.
+2. **Modes and canvas** (0.64.0): Design / Side by side / Code, remembered per project in `.veka-editor`; picking on,
+   Select parent, Move up and down, Duplicate, Delete with their shortcuts; error banner; light/dark and phone, tablet
+   or window sizes; Option-click or "Try the app" passes clicks to the app. Guidelines page.
+3. **Outline and Library** (insert by click).
+4. **Inspector**: Content and Layout, then Style, Modifiers and Accessibility, tokens first, Design Check in fields.
+5. **Data and Actions**.
+6. **Screens and templates**, navigation; drag and drop from the Library and in the Outline (Veka supports it since
+   0.62.0).
 
 Each PR is tried on screen on Windows and on macOS before merging (asking first how TheMiniBoss wants each tried).
 

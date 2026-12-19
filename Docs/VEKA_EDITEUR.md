@@ -92,3 +92,8 @@ qui s'appuie sur `veka-project`.
 - Veka Editor 2.0, PR 1 (0.63.0): the edit engine of the Design mode (see `VEKA_EDITOR_V2.md`, section 8).
   `vkSetArgument`, `vkInsertChild`, `vkRemove`, `vkDuplicate`, `vkMove`, `vkSetModifier`, `vkRemoveModifier` and
   `vkAddState` rewrite one declaration and return `{ ok, code, id }`; `vkArgument` and `vkModifiers` read one.
+- Veka Editor 2.0, PR 2 (0.64.0): the modes Design, Side by side and Code (toolbar, Command 1/2/3), remembered per
+  project in `.veka-editor` at its root (new projects open in Design, older ones in Code). In Design and Side by side
+  the canvas selects views and edits them (Select parent, Move up/down, Duplicate, Delete, with shortcuts), previews
+  phone, tablet or window sizes, and stops with a banner while the code has an error (`vkErrors(code)`). Declarations
+  of `vkDeclarations` also give `parent` and `index`. Guidelines: `designing-in-veka-editor.md`.
