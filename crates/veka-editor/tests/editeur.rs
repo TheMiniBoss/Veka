@@ -127,10 +127,17 @@ fn the_smallest_window_cuts_nothing() {
             let mut required = vec!["New project…", "Open…"];
             if open {
                 required.extend([
-                    "Save", "Sources", "App.vk", "Preview", "Project", "Library", "Add file", "Folder",
+                    "Save",
+                    "Sources",
+                    "App.vk",
+                    "Preview",
+                    "Project",
+                    "Library",
+                    "Add file",
+                    "Add folder",
                 ]);
             } else {
-                required.push("Veka Editor");
+                required.push("No project open");
                 assert!(s.rects_of("TextEditorFrame").is_empty());
             }
             for label in required {
@@ -141,7 +148,7 @@ fn the_smallest_window_cuts_nothing() {
                         && r.y() >= 0.
                         && r.max_y() <= MIN_SIZE.1
                         && r.height() > 0.
-                        && (label == "Veka Editor" || r.height() < 24.)
+                        && (label == "No project open" || r.height() < 24.)
                 });
                 assert!(
                     visible,

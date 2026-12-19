@@ -2,6 +2,23 @@
 
 Le plus récent en premier.
 
+## 0.61.1: The Veka apps follow the Veka Guidelines
+- **Veka Editor**: the first screen is an empty state with **New project…** and **Open…** (VG-STATE-01).
+  The Library and a search with no result also show an empty state, with **Clear search** (VG-SEARCH-03).
+- A failed save never shows « Saved »: the status bar says the file couldn't be saved, and the Save changes
+  sheet shows the error and stays open (VG-FORM-03).
+- Deleting a file asks in an alert (**Delete file**, Cancel on the left, Enter deletes nothing) instead of
+  a sheet (VG-ALERT-02). The sheets put their buttons in an `ActionRow` with their roles (VG-BUTTON-03).
+- Problems, plugin warnings and errors carry a warning symbol next to their text (VG-COLOR-03). An update
+  that fails says which version is still in use (VG-UPDATE-01). **Folder** becomes **Add folder**,
+  **Update** becomes **Update and restart**, and Tools > **Symbols** becomes **Open Veka Symbols**.
+- **Veka Symbols**: **Done** no longer drops unsaved changes: it asks to save, discard or cancel
+  (VG-FORM-03). Deleting a custom symbol asks first (VG-ALERT-02). A search with no result, or an empty
+  Custom category, shows an empty state. Spacing uses the spacing tokens and buttons use sentence case.
+- **Installer**: Cancel, Install and Finish take their roles in an `ActionRow`, and a failure shows a
+  warning symbol, keeps every choice and offers Retry.
+- **Website**: the Downloads page names the action, « Download the Windows installer ».
+
 ## 0.61.0: Veka Design Check for apps written in Rust
 - In a debug build, `App::run` checks the views each window shows and prints each warning once in the console,
   with its rule: spacing or padding off the spacing scale (VG-SPACING-01), more than one prominent button in a
