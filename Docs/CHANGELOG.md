@@ -2,6 +2,14 @@
 
 Le plus récent en premier.
 
+## Website: a clearer changelog on the Downloads page
+### Changed
+- The « Journal des modifications » of a release is a framed panel: its summary names the version's title, or
+  how many versions a stable release covers, with a chevron. Each segment shows how many points it holds.
+- Within a kind, the points are grouped by version, each with its number and title, and a colored dot marks
+  the kind (green for Ajouts, blue for Modifications, red for Suppressions, orange for Problèmes connus).
+- `changelog.json` gives each version's title. Older points with no category show under « Autres ».
+
 ## 0.64.0: Design mode in Veka Editor
 ### Added
 - Veka Editor 2.0, PR 2: the modes **Design** (the canvas, no code), **Side by side** (code and canvas) and **Code**,

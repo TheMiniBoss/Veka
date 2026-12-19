@@ -19,6 +19,8 @@ const KINDS: &[(&str, &str)] = &[
 
 struct Version {
     number: String,
+    /// The entry's title, after the version (`The installer opens on older Intel graphics`).
+    title: String,
     /// Markdown of each category, by its key (`""` for points with no category).
     sections: Vec<(&'static str, String)>,
 }
@@ -42,6 +44,7 @@ fn parse(text: &str) -> Vec<Version> {
             if let Some(number) = version_of(heading.trim()) {
                 versions.push(Version {
                     number: number.to_string(),
+                    title: heading.trim()[number.len() + 1..].trim().to_string(),
                     sections: Vec::new(),
                 });
             }
@@ -94,7 +97,7 @@ fn to_html(markdown: &str) -> String {
     out.trim().to_string()
 }
 
-/// `[{"version":"0.62.1","sections":[{"kind":"added","html":"<ul>…</ul>"}]}]`, newest first.
+/// `[{"version":"0.62.1","title":"…","sections":[{"kind":"added","html":"<ul>…</ul>"}]}]`, newest first.
 pub fn build(text: &str) -> String {
     let versions = parse(text)
         .into_iter()
@@ -112,8 +115,9 @@ pub fn build(text: &str) -> String {
                 .collect::<Vec<_>>()
                 .join(",");
             format!(
-                "{{\"version\":{},\"sections\":[{sections}]}}",
-                json_string(&version.number)
+                "{{\"version\":{},\"title\":{},\"sections\":[{sections}]}}",
+                json_string(&version.number),
+                json_string(&version.title)
             )
         })
         .collect::<Vec<_>>();
@@ -131,6 +135,7 @@ mod tests {
         let versions = parse(SAMPLE);
         assert_eq!(versions.len(), 2);
         assert_eq!(versions[0].number, "0.2.0");
+        assert_eq!(versions[0].title, "Big step");
         let kinds: Vec<&str> = versions[0].sections.iter().map(|(k, _)| *k).collect();
         assert_eq!(kinds, ["added", "removed", "issues"]);
         let added = to_html(&versions[0].sections[0].1);

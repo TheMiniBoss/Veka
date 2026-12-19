@@ -49,41 +49,80 @@ function changesOf(release, until) {
   const start = changelog.findIndex((entry) => entry.version === version);
   if (start < 0) return [];
   const end = until ? changelog.findIndex((entry, index) => index > start && entry.version === until) : -1;
-  const entries = changelog.slice(start, end > start ? end : start + 1);
-  const merged = new Map();
-  for (const { kind, html } of entries.flatMap((entry) => entry.sections)) {
-    merged.set(kind, (merged.get(kind) ?? "") + html);
-  }
-  return [...merged].map(([kind, html]) => ({ kind, html }))
-    .sort((a, b) => kinds.indexOf(a.kind) - kinds.indexOf(b.kind));
+  return changelog.slice(start, end > start ? end : start + 1)
+    .filter((entry) => entry.sections.length);
 }
 
-function changesBlock(sections, channel) {
-  const state = changesState.get(channel) ?? { open: false, kind: sections[0].kind };
-  if (!sections.some((section) => section.kind === state.kind)) state.kind = sections[0].kind;
+function countItems(html) {
+  const template = document.createElement("template");
+  template.innerHTML = html;
+  return [...template.content.children]
+    .filter((element) => element.tagName === "UL")
+    .reduce((count, list) => count + list.childElementCount, 0);
+}
+
+function kindLabel(kind) {
+  return labels[kind || "other"];
+}
+
+function changesBlock(entries, channel) {
+  const counts = new Map();
+  for (const { kind, html } of entries.flatMap((entry) => entry.sections)) {
+    counts.set(kind, (counts.get(kind) ?? 0) + countItems(html));
+  }
+  const present = [...counts.keys()].sort((a, b) =>
+    (kinds.indexOf(a) + 5) % 5 - (kinds.indexOf(b) + 5) % 5);
+  const state = changesState.get(channel) ?? { open: false, kind: present[0] };
+  if (!counts.has(state.kind)) state.kind = present[0];
   changesState.set(channel, state);
 
   const block = node("details", "rel-changes");
   block.open = state.open;
   block.addEventListener("toggle", () => { state.open = block.open; });
-  block.append(node("summary", "", labels.changes));
+  const summary = node("summary");
+  const heading = node("span", "rel-changes-heading");
+  heading.append(node("strong", "", labels.changes));
+  const single = entries.length === 1;
+  heading.append(node("span", "rel-changes-sub",
+    single ? entries[0].title : labels.changesVersions.replace("{n}", entries.length)));
+  summary.append(heading, node("span", "rel-changes-chevron"));
+  block.append(summary);
+
+  const body = node("div", "rel-changes-body");
   const list = node("div", "rel-changes-list");
   const show = () => {
-    list.innerHTML = sections.find((section) => section.kind === state.kind).html;
+    list.dataset.kind = state.kind || "other";
+    list.replaceChildren();
+    for (const entry of entries) {
+      const section = entry.sections.find(({ kind }) => kind === state.kind);
+      if (!section) continue;
+      const group = node("section", "rel-change-version");
+      if (!single) {
+        const title = node("h3");
+        title.append(node("span", "rel-change-number", `v${entry.version}`), node("span", "", entry.title));
+        group.append(title);
+      }
+      const items = node("div");
+      items.innerHTML = section.html;
+      group.append(...items.childNodes);
+      list.append(group);
+    }
   };
-  if (sections.length > 1) {
+  if (present.length > 1) {
     const picker = node("fieldset", "rel-changes-kinds");
     picker.append(node("legend", "visually-hidden", labels.changesKind));
     const segments = node("div", "segments");
     segments.dataset.vekaControl = "segmented";
-    for (const { kind } of sections) {
+    for (const kind of present) {
       const label = node("label");
       const input = node("input");
       input.type = "radio";
       input.name = `changes-${channel}`;
       input.value = kind;
       input.checked = kind === state.kind;
-      label.append(input, node("span", "", labels[kind]));
+      const text = node("span", "", kindLabel(kind));
+      text.append(node("small", "rel-changes-count", String(counts.get(kind))));
+      label.append(input, text);
       segments.append(label);
     }
     segments.addEventListener("change", (event) => {
@@ -91,12 +130,13 @@ function changesBlock(sections, channel) {
       show();
     });
     picker.append(segments);
-    block.append(picker);
-  } else if (sections[0].kind) {
-    block.append(node("h3", "rel-changes-kind", labels[sections[0].kind]));
+    body.append(picker);
+  } else if (present[0]) {
+    body.append(node("p", "rel-changes-kind", kindLabel(present[0])));
   }
   show();
-  block.append(list);
+  body.append(list);
+  block.append(body);
   return block;
 }
 
