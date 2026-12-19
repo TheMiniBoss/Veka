@@ -34,6 +34,7 @@ const SOURCES: &[(&str, &str)] = pages!(
     "downloads-and-updates",
     "accessibility",
     "platforms",
+    "designing-in-veka-editor",
 );
 
 /// A page of the guidelines.

@@ -801,6 +801,18 @@ mod tests {
         assert!(s.request_close());
         s.frame();
         assert!(s.take_force_close());
+        // A new project opens in Design mode (no code); Command-3 shows the code.
+        assert!(s.rects_of("TextEditorFrame").is_empty());
+        for pressed in [true, false] {
+            s.handle(InputEvent::Key {
+                key: veka_ui::prelude::KeyEquivalent::Character('3'),
+                modifiers: veka_ui::prelude::Modifiers::COMMAND,
+                pressed,
+                repeat: false,
+            });
+        }
+        s.frame();
+        s.frame();
         // Avec un changement : la feuille « Enregistrer les modifications » ; « Enregistrer » (le dernier
         // bouton) écrit le fichier puis ferme.
         let editeur = s.rects_of("TextEditorFrame")[0];

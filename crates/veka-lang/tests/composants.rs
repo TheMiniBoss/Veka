@@ -631,6 +631,7 @@ fn vk_functions_rewrite_the_declarations_of_a_text() {
     let src = r#"
 view Hub {
     @State var code = "view P {\n    VStack {\n        Text(\"a\")\n        Button(\"b\") {\n        }\n    }\n}\n"
+    @State var broken = "view A {\n    Text(\"a\"\n}\n"
     VStack {
         let red = vkSetModifier(code, "0.0", "foregroundStyle", ".red")
         Text(red.ok ? "set \(red.id)" : "refused")
@@ -647,6 +648,8 @@ view Hub {
         Text("state \(state.ok)")
         Text("again \(vkAddState(state.code, "P", "on", "true").ok)")
         Text("label \(vkArgument(vkSetArgument(code, "0.1", "role", ".destructive").code, "0.1", "role"))")
+        Text("place \(vkDeclarations(code)[2].parent) \(vkDeclarations(code)[2].index)")
+        Text("errors \(vkErrors(code).count) \(vkErrors(broken).first.line)")
     }
 }
 "#;
@@ -664,6 +667,8 @@ view Hub {
         "state true",
         "again false",
         "label .destructive",
+        "place 0 1",
+        "errors 0 3",
     ] {
         assert!(t.contains(&want.to_string()), "{want}: {t:?}");
     }
