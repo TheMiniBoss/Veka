@@ -354,6 +354,7 @@ pub fn editor(
     style: impl Fn(Element) -> Element,
     status: State<String>,
     dir: Option<std::path::PathBuf>,
+    closing: State<bool>,
 ) -> Element {
     let Some(e) = edit.get() else {
         return stack(Axis::Vertical, Some(0.0), Vec::new());
@@ -378,7 +379,7 @@ pub fn editor(
                 LayerStyle::FillAndStroke => "fill + stroke",
                 LayerStyle::Gap { .. } => "gap",
             };
-            let row = VStack![spacing: 2;
+            let row = VStack![spacing: Spacing::Xxs;
                 HStack![Text(format!("{}. {name}", i + 1)), Spacer()],
                 HStack![
                     Text(format!("{kind} · {}", role_name(l.role).to_lowercase()))
@@ -403,15 +404,15 @@ pub fn editor(
         })
         .collect();
     let custom = e.custom;
-    let list = VStack![spacing: 8;
+    let list = VStack![spacing: Spacing::Small;
         HStack![Text("Layers").font(Font::Headline), Spacer()],
-        stack(Axis::Vertical, Some(2.0), rows),
-        HStack![spacing: 6;
-            Button("Up", move || change(Box::new(|e| e.move_layer(-1)))).disabled(!custom),
-            Button("Down", move || change(Box::new(|e| e.move_layer(1)))).disabled(!custom),
+        stack(Axis::Vertical, Spacing::Xxs, rows),
+        HStack![spacing: Spacing::Small;
+            Button("Move up", move || change(Box::new(|e| e.move_layer(-1)))).disabled(!custom),
+            Button("Move down", move || change(Box::new(|e| e.move_layer(1)))).disabled(!custom),
             Spacer(),
         ],
-        HStack![spacing: 6;
+        HStack![spacing: Spacing::Small;
             Button("Merge", move || change(Box::new(|e| e.merge_next()))).disabled(!custom),
             Button("Split", move || change(Box::new(|e| e.split()))).disabled(!custom),
             Spacer(),
@@ -542,7 +543,7 @@ pub fn editor(
                 None => "Pivot: none (click the symbol to place it)".to_string(),
             };
             let name_row: Element = if custom {
-                HStack![spacing: 8;
+                HStack![spacing: Spacing::Small;
                     Text("Name").frame_width(80),
                     TextField("Layer name", layer_name)
                         .on_change(layer_name.get(), move || {
@@ -562,14 +563,14 @@ pub fn editor(
                     .foreground(Token::Foreground.secondary())
                     .into_element()
             };
-            VStack![spacing: 10;
+            VStack![spacing: Spacing::Small;
                 name_row,
                 Picker("Style", style_bind, [(0, "Stroke"), (1, "Fill"), (2, "Fill + Stroke")])
                     .picker_style(PickerStyle::Menu)
                     .disabled(!custom),
                 Picker("Role", role, [(Role::Primary, "Primary"), (Role::Secondary, "Secondary"), (Role::Tertiary, "Tertiary")])
                     .picker_style(PickerStyle::Menu),
-                HStack![spacing: 8;
+                HStack![spacing: Spacing::Small;
                     Toggle("Own color (multicolor)", has_color),
                     Spacer(),
                     ColorPicker("", color),
@@ -582,10 +583,10 @@ pub fn editor(
                     variable,
                     -1..=15,
                 ),
-                HStack![spacing: 8;
+                HStack![spacing: Spacing::Small;
                     Text(pivot_text),
                     Spacer(),
-                    Button("Clear", move || change(Box::new(|e| e.set(|l| l.pivot = None)))).disabled(l.pivot.is_none()),
+                    Button("Clear pivot", move || change(Box::new(|e| e.set(|l| l.pivot = None)))).disabled(l.pivot.is_none()),
                 ],
                 Stepper(
                     match l.group {
@@ -613,8 +614,10 @@ pub fn editor(
         format!("Animation settings of {}", e.name())
     };
     let export_name = e.name().to_string();
+    let closing_title = format!("Save changes to “{}”?", e.name());
+    let close_dir = dir.clone();
     let template_name = export_name.clone();
-    let bar = HStack![spacing: 8;
+    let bar = HStack![spacing: Spacing::Small;
         Button("Revert", move || modify(edit, layer_name, status, |e| e.revert().err()))
         .disabled(!changed),
         Button("Save", move || {
@@ -641,7 +644,7 @@ pub fn editor(
                 Err(m) => status.set(format!("{path}: {m}")),
             }
         }),
-        Button("Export Template…", move || {
+        Button("Export template…", move || {
             let Some(e) = edit.get() else { return };
             let Some(path) = veka::app::save_file_dialog(
                 &format!("{template_name}.svg"),
@@ -655,21 +658,50 @@ pub fn editor(
                 Err(m) => status.set(format!("{path}: {m}")),
             }
         }),
+        // Unsaved changes are never let go without asking (VG-FORM-03).
         Button("Done", move || {
-            // Unsaved changes are let go.
-            if let Some(mut e) = edit.get()
-                && e.changed()
-                && let Err(m) = e.revert()
-            {
-                status.set(m);
+            if edit.get().is_some_and(|e| e.changed()) {
+                closing.set(true);
+            } else {
+                edit.set(None);
             }
-            edit.set(None);
         }),
-    ];
+    ]
+    .alert(
+        closing_title,
+        closing,
+        vec![
+            AlertAction::cancel("Cancel"),
+            AlertAction::destructive("Discard changes", move || {
+                if let Some(mut e) = edit.get()
+                    && let Err(m) = e.revert()
+                {
+                    status.set(m);
+                }
+                edit.set(None);
+            }),
+            AlertAction::primary("Save changes", move || {
+                let Some(dir) = close_dir.clone() else {
+                    status.set("Couldn't save: no folder for your symbols.".into());
+                    return;
+                };
+                let Some(mut e) = edit.get() else { return };
+                match e.save(&dir) {
+                    Ok(()) => {
+                        status.set(format!("Saved {}", e.file_name()));
+                        edit.set(None);
+                    }
+                    // The edit stays open with its changes.
+                    Err(m) => status.set(format!("Couldn't save: {m}")),
+                }
+            }),
+        ],
+        Some("Your changes will be lost if you don't save them."),
+    );
 
     // Its own size, scrolled in a small window rather than drawn over the panes beside it.
-    let content = VStack![spacing: 12;
-        HStack![spacing: 8;
+    let content = VStack![spacing: Spacing::Medium;
+        HStack![spacing: Spacing::Small;
             Text(title).font(Font::Headline),
             Text(if changed { "Edited" } else { "" }).font(Font::Caption).foreground(Token::Foreground.secondary()),
             Spacer(),
@@ -679,11 +711,11 @@ pub fn editor(
         stack_aligned(
             Axis::Horizontal,
             Alignment::Leading,
-            Some(16.0),
-            vec![list, VStack![spacing: 12; canvas, settings.frame_width(CANVAS)].into_element()],
+            Spacing::Large,
+            vec![list, VStack![spacing: Spacing::Medium; canvas, settings.frame_width(CANVAS)].into_element()],
         ),
     ]
-    .padding(12)
+    .padding(Spacing::Medium)
     .frame_width(LIST + 16.0 + CANVAS + 24.0);
     ScrollView![ScrollAxes::BOTH; content]
         .clipped()
@@ -831,7 +863,7 @@ mod tests {
                 e.symbol_rendering_mode(SymbolRenderingMode::Hierarchical)
                     .foreground(Color::Blue)
             };
-            editor(edit, layer_name, style, status, dir.clone())
+            editor(edit, layer_name, style, status, dir.clone(), State::new(false))
         }
     }
 
@@ -904,6 +936,41 @@ mod tests {
         assert!(s.texts().iter().any(|t| t == "1. a"), "{:?}", s.texts());
         let _ = std::fs::remove_dir_all(&dir);
         veka::symbols::unregister_symbol("editor.test.buttons");
+    }
+
+    #[test]
+    fn done_asks_before_letting_changes_go() {
+        custom("editor.test.done");
+        let mut s = Surface::new(component(editing("editor.test.done")));
+        s.resize(Size::new(700.0, 900.0), 1.0);
+        s.frame();
+        let p = text_at(&s, "Split");
+        click(&mut s, p);
+        assert!(s.texts().iter().any(|t| t == "Edited"));
+        // Done keeps the edit and asks; Cancel leaves it as it was.
+        let p = text_at(&s, "Done");
+        click(&mut s, p);
+        assert!(
+            s.texts()
+                .iter()
+                .any(|t| t == "Save changes to “editor.test.done”?"),
+            "{:?}",
+            s.texts()
+        );
+        let p = text_at(&s, "Cancel");
+        click(&mut s, p);
+        assert!(s.texts().iter().any(|t| t == "1. a 1"), "{:?}", s.texts());
+        // Discard changes reverts the symbol and closes the editor.
+        let p = text_at(&s, "Done");
+        click(&mut s, p);
+        let p = text_at(&s, "Discard changes");
+        click(&mut s, p);
+        assert!(
+            !s.texts().iter().any(|t| t == "Editing editor.test.done"),
+            "{:?}",
+            s.texts()
+        );
+        veka::symbols::unregister_symbol("editor.test.done");
     }
 
     #[test]

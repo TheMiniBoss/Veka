@@ -48,6 +48,8 @@ view App {
     @State var pendingDelete = ""
     @State var showDelete = false
     @State var showClose = false
+    // A save from the close sheet that failed.
+    @State var saveError = ""
     // The Library: the add-ons and plugins the project can see (`libraryPackages`), read again when the
     // project or the tab changes and after each action.
     @State var library = { packages: [], restartNeeded: false, errors: [] }
@@ -94,61 +96,54 @@ view App {
         if model != "macos" {
             MenuBar().frame(maxWidth: .infinity, alignment: .leading)
         }
+        // First use: the empty state carries the two ways in (VG-STATE-01).
         if root == "" {
             Spacer()
-            VStack(spacing: .small) {
-                Image(systemName: "square.stack.3d.up")
-                    .font(.largeTitle)
-                    .foregroundStyle(.Tint)
-                Text("Veka Editor").font(.largeTitle)
-                Text("Create an app or open a .veka project.")
-                    .foregroundStyle(.Foreground.secondary)
+            ContentUnavailableView(title: "No project open", systemImage: "square.stack.3d.up", description: "Create an app or open a .veka project.") {
+                Button("New project…", role: .primary) { showNewProject = true }
+                Button("Open…") { chosenPath = openFileDialog(["veka"], "Open a Veka project") }
             }
             .padding(.large)
-        }
-        OverflowStack(spacing: .small) {
-            if root != "" {
+        } else {
+            OverflowStack(spacing: .small) {
                 Text(name).font(.headline).overflowPriority(-1)
                 Divider().frame(height: 20)
-            } else {
-                Spacer()
-            }
-            if root == "" || !nativeEditor {
-                Button("New project…") {
-                    showNewProject = true
-                }
-                .buttonStyle(root == "" ? .prominent : .automatic)
-                .overflowPriority(.never)
-                Button("Open…") {
-                    let chosen = openFileDialog(["veka"], "Open a Veka project")
-                    if chosen != "" {
-                        if modified {
-                            let ok = writeFile(file, code)
-                        }
-                        let p = openProject(chosen)
-                        query = ""
-                        newItemName = ""
-                        panel = "preview"
-                        root = p.root
-                        name = p.name
-                        startView = p.startView
-                        entry = p.entry
-                        manifest = p.manifest
-                        sources = p.sources
-                        tree = fileTree(joinPath(p.root, "Sources"))
-                        resources = fileTree(joinPath(p.root, "Ressources"))
-                        problems = p.problems
-                        file = p.entry
-                        code = fileExists(p.entry) ? readFile(p.entry) : ""
-                        saved = code
-                        message = "Opened project: \(p.name)"
+                if !nativeEditor {
+                    Button("New project…") {
+                        showNewProject = true
                     }
+                    .overflowPriority(.never)
+                    Button("Open…") {
+                        let chosen = openFileDialog(["veka"], "Open a Veka project")
+                        if chosen != "" {
+                            if modified {
+                                let ok = writeFile(file, code)
+                            }
+                            let p = openProject(chosen)
+                            query = ""
+                            newItemName = ""
+                            panel = "preview"
+                            root = p.root
+                            name = p.name
+                            startView = p.startView
+                            entry = p.entry
+                            manifest = p.manifest
+                            sources = p.sources
+                            tree = fileTree(joinPath(p.root, "Sources"))
+                            resources = fileTree(joinPath(p.root, "Ressources"))
+                            problems = p.problems
+                            file = p.entry
+                            code = fileExists(p.entry) ? readFile(p.entry) : ""
+                            saved = code
+                            message = "Opened project: \(p.name)"
+                        }
+                    }
+                    .overflowPriority(.never)
                 }
-                .overflowPriority(.never)
-            }
-            if root != "" {
                 Button("Save") {
                     if file != "" {
+                        // Stays if the write fails (the action stops there): never a false « Saved ».
+                        message = "Couldn't save \(fileName(file)). Check that the file and its folder can be written."
                         let ok = writeFile(file, code)
                         saved = code
                         message = "Saved: \(fileName(file))"
@@ -157,19 +152,19 @@ view App {
                 .buttonStyle(.prominent)
                 .disabled(file == "")
                 .overflowPriority(.never)
+                Spacer()
             }
-            Spacer()
+            .padding(.medium)
+            Divider()
         }
-        .padding(.medium)
-        if root != "" { Divider() }
         // Keep updates opt-in, even when a release is ready.
         if (update.state == "available" && deferredVersion != update.version) || update.state == "downloading" || update.state == "error" {
             HStack(spacing: .small) {
-                Text(update.state == "available" ? "Veka \(update.version) is available. Updating restarts the editor." : update.state == "downloading" ? "Downloading Veka \(update.version)… The editor will close and reopen." : "Update failed: \(update.message)")
+                Text(update.state == "available" ? "Veka \(update.version) is available. Updating restarts the editor." : update.state == "downloading" ? "Downloading Veka \(update.version)… The editor will close and reopen." : "Couldn't install the update. This version (\(appVersion())) is still in use. \(update.message)")
                 Spacer()
                 if update.state == "available" {
                     Button("Later") { deferredVersion = update.version }
-                    Button(modified ? "Save and update" : "Update") {
+                    Button(modified ? "Save, update and restart" : "Update and restart") {
                         if modified {
                             let ok = writeFile(file, code)
                             saved = code
@@ -212,9 +207,12 @@ view App {
                     ScrollView {
                         VStack(alignment: .leading, spacing: .small) {
                             if search != "" {
-                                Button("Clear search") { query = "" }
                                 if matches.count == 0 {
-                                    Text("No matching files").font(.footnote)
+                                    ContentUnavailableView(search: query.trimmed()) {
+                                        Button("Clear search") { query = "" }
+                                    }
+                                } else {
+                                    Button("Clear search") { query = "" }
                                 }
                                 ForEach(matches) { path in
                                     Button(fileName(path)) {
@@ -230,7 +228,7 @@ view App {
                                 }
                             } else {
                                 ForEach(problems) { p in
-                                    Text("⚠︎ \(p)")
+                                    Label(p, systemImage: "exclamationmark.triangle")
                                         .font(.footnote)
                                         .foregroundStyle(.warning)
                                 }
@@ -291,7 +289,7 @@ view App {
                                 Divider()
                                 Label("Resources", systemImage: "square.stack.3d.up").font(.headline)
                                 if resources.count == 0 {
-                                    Text("No resources").font(.footnote)
+                                    Text("No resources").font(.footnote).foregroundStyle(.Foreground.secondary)
                                 }
                                 OutlineGroup(resources, children: .children) { r in
                                     HStack(spacing: .xs) {
@@ -333,7 +331,7 @@ view App {
                                 query = ""
                             }
                         }
-                        Button("Folder") {
+                        Button("Add folder") {
                             let path = joinPath(root, "Sources", newItemName)
                             if fileExists(path) {
                                 message = "\(newItemName) already exists."
@@ -439,7 +437,7 @@ view App {
                         }
                     }
                     if design.error != "" {
-                        Text(design.error).font(.footnote).foregroundStyle(.danger)
+                        Label(design.error, systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(.danger)
                     }
                     if showChecks && design.issues.count > 0 {
                         Divider()
@@ -565,16 +563,14 @@ view App {
                             }
                         }
                         ForEach(library.errors) { e in
-                            Text("⚠︎ \(e)")
+                            Label(e, systemImage: "exclamationmark.triangle")
                                 .font(.footnote)
                                 .foregroundStyle(.warning)
                         }
                         ScrollView {
                             VStack(alignment: .leading, spacing: .small) {
                                 if library.errors.count == 0 && library.packages.count == 0 {
-                                    Text("No packages installed. Choose Install to add a .vkaddon or .vkplugin file.")
-                                        .font(.footnote)
-                                        .foregroundStyle(.Foreground.secondary)
+                                    ContentUnavailableView(title: "No packages installed", systemImage: "shippingbox", description: "Choose Install… to add a .vkaddon or .vkplugin file.")
                                 }
                                 ForEach(library.packages) { p in
                                     VStack(alignment: .leading, spacing: .small) {
@@ -607,7 +603,7 @@ view App {
                                                         .font(.footnote)
                                                 }
                                                 if p.kind == "plugin" && p.active && !p.loaded && !library.restartNeeded {
-                                                    Text("Not loaded: see the message above.")
+                                                    Label("Not loaded: see the message above.", systemImage: "exclamationmark.triangle")
                                                         .font(.footnote)
                                                         .foregroundStyle(.warning)
                                                 }
@@ -687,6 +683,7 @@ view App {
         CommandGroup(after: .saveItem) {
             Button("Save") {
                 if file != "" && !modal {
+                    message = "Couldn't save \(fileName(file)). Check that the file and its folder can be written."
                     let ok = writeFile(file, code)
                     saved = code
                     message = "Saved: \(fileName(file))"
@@ -703,7 +700,7 @@ view App {
             }
         }
         CommandMenu("Tools") {
-            Button("Symbols") {
+            Button("Open Veka Symbols") {
                 let error = openSymbols()
                 if error != "" {
                     message = error
@@ -762,7 +759,7 @@ view App {
                 .font(.headline)
             Text(pending.kind == "plugin" ? "Plugin \(pending.id), by \(pending.author == "" ? "an unknown author" : pending.author)" : "Add-on \(pending.id), by \(pending.author == "" ? "an unknown author" : pending.author)")
             if pending.kind == "plugin" {
-                Text("This plugin runs code on your computer with all your rights. Install it only if you trust its author and its source.")
+                Label("This plugin runs code on your computer with all your rights. Install it only if you trust its author and its source.", systemImage: "exclamationmark.triangle")
                     .foregroundStyle(.warning)
                 Text("SHA-256: \(pending.sha256)")
                     .font(.footnote)
@@ -771,19 +768,17 @@ view App {
                 Text("It asks for: \(pending.permissions)")
             }
             Toggle("Copy into the project (shared with it, in git)", isOn: $installIntoProject)
-            HStack(spacing: .small) {
-                Spacer()
-                Button("Cancel") {
+            ActionRow {
+                Button("Cancel", role: .cancel) {
                     showInstall = false
                 }
                 .keyboardShortcut(.cancelAction)
-                Button("Install") {
+                Button("Install", role: .primary) {
                     let p = installPackage(pending.dir, root, installIntoProject)
                     message = "Installed \(p.name) \(p.version) in \(installIntoProject ? "the project" : "your library"). Activate it in the Library."
                     library = libraryPackages(root)
                     showInstall = false
                 }
-                .buttonStyle(.prominent)
                 .keyboardShortcut(.defaultAction)
             }
         }
@@ -800,19 +795,17 @@ view App {
             Text("Files: read and write files. Dialogs: open the system's file dialogs. Projects: open and create Veka projects.")
                 .font(.footnote)
                 .foregroundStyle(.Foreground.secondary)
-            HStack(spacing: .small) {
-                Spacer()
-                Button("Cancel") {
+            ActionRow {
+                Button("Cancel", role: .cancel) {
                     showPermissions = false
                 }
                 .keyboardShortcut(.cancelAction)
-                Button("Allow and activate") {
+                Button("Allow and activate", role: .primary) {
                     let none = setPackageActive(root, pending.kind, pending.id, pending.version, true)
                     message = "Activated \(pending.name)"
                     library = libraryPackages(root)
                     showPermissions = false
                 }
-                .buttonStyle(.prominent)
                 .keyboardShortcut(.defaultAction)
             }
         }
@@ -831,7 +824,7 @@ view App {
             ScrollView {
                 VStack(alignment: .leading, spacing: .small) {
                     ForEach(exportInfo.errors) { e in
-                        Text("⚠︎ \(e)")
+                        Label(e, systemImage: "exclamationmark.triangle")
                             .foregroundStyle(.warning)
                     }
                     Text(exportInfo.addons.count == 0 ? "Add-ons: none" : "Add-ons (always included):")
@@ -864,23 +857,22 @@ view App {
             }
             .frame(maxHeight: 160)
             if exportBlocked {
-                Text("Fix or leave out what is marked above to export.")
+                Label("Fix or leave out what is marked above to export.", systemImage: "exclamationmark.triangle")
                     .font(.footnote)
                     .foregroundStyle(.warning)
             }
             if exportError != "" {
-                Text(exportError).font(.footnote).foregroundStyle(.danger)
+                Label(exportError, systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(.danger)
             }
             Text("Editor plugins are excluded.")
                 .font(.footnote)
                 .foregroundStyle(.Foreground.secondary)
-            HStack(spacing: .small) {
-                Spacer()
-                Button("Cancel") {
+            ActionRow {
+                Button("Cancel", role: .cancel) {
                     showExport = false
                 }
                 .keyboardShortcut(.cancelAction)
-                Button("Export…") {
+                Button("Export…", role: .primary) {
                     if !exportBlocked {
                         if modified {
                             let ok = writeFile(file, code)
@@ -898,7 +890,6 @@ view App {
                         }
                     }
                 }
-                .buttonStyle(.prominent)
                 .keyboardShortcut(.defaultAction)
                 .disabled(exportBlocked)
             }
@@ -924,13 +915,12 @@ view App {
             Text("App name")
             TextField("Project name", text: $newProjectName)
             Text(validName(newProjectName) ? "Choose where to create the project next." : "Enter an app name without a path.").font(.footnote)
-            HStack(spacing: .small) {
-                Spacer()
-                Button("Cancel") {
+            ActionRow {
+                Button("Cancel", role: .cancel) {
                     showNewProject = false
                 }
                 .keyboardShortcut(.cancelAction)
-                Button("Choose location…") {
+                Button("Choose location…", role: .primary) {
                     if validName(newProjectName) {
                         let folder = chooseFolderDialog("Where should “\(newProjectName)” be created?")
                         if folder != "" {
@@ -958,7 +948,6 @@ view App {
                         }
                     }
                 }
-                .buttonStyle(.prominent)
                 .keyboardShortcut(.defaultAction)
                 .disabled(!validName(newProjectName))
             }
@@ -967,35 +956,20 @@ view App {
         .frame(width: 380)
         .disabled(!showNewProject)
     }
-    // Deleting a file: ask first.
-    .sheet(isPresented: $showDelete) {
-        VStack(alignment: .leading, spacing: .medium) {
-            Text("Delete “\(fileName(pendingDelete))”?")
-                .font(.headline)
-            Text(pendingDelete == file && modified ? "This permanently deletes the file and its unsaved changes." : "This permanently deletes the file from disk.")
-            HStack(spacing: .small) {
-                Spacer()
-                Button("Cancel", role: .cancel) {
-                    showDelete = false
-                }
-                .keyboardShortcut(.cancelAction)
-                Button("Delete", role: .destructive) {
-                    let ok = removePath(pendingDelete)
-                    if pendingDelete == file {
-                        file = entry
-                        code = readFile(entry)
-                        saved = code
-                    }
-                    tree = fileTree(joinPath(root, "Sources"))
-                    sources = openProject(root).sources
-                    message = "Deleted: \(fileName(pendingDelete))"
-                    showDelete = false
-                }
+    // Deleting a file: an alert, Cancel on the left, nothing deleted by Enter (VG-ALERT-02).
+    .alert("Delete “\(fileName(pendingDelete))”?", isPresented: $showDelete, message: pendingDelete == file && modified ? "This permanently deletes the file and its unsaved changes. You can't undo this." : "This permanently deletes the file from disk. You can't undo this.") {
+        Button("Cancel", role: .cancel) {}
+        Button("Delete file", role: .destructive) {
+            let ok = removePath(pendingDelete)
+            if pendingDelete == file {
+                file = entry
+                code = readFile(entry)
+                saved = code
             }
+            tree = fileTree(joinPath(root, "Sources"))
+            sources = openProject(root).sources
+            message = "Deleted: \(fileName(pendingDelete))"
         }
-        .padding(.xl)
-        .frame(width: 380)
-        .disabled(!showDelete)
     }
     // Closing the window (close button, ⌘W, ⌘Q, Alt+F4) with unsaved changes: ask first.
     .onCloseRequest {
@@ -1010,24 +984,31 @@ view App {
             Text("Save changes to “\(fileName(file))”?")
                 .font(.headline)
             Text("Your changes will be lost if you don't save them.")
+            if saveError != "" {
+                Label(saveError, systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(.danger)
+            }
             HStack(spacing: .small) {
                 Button("Discard changes", role: .destructive) {
                     showClose = false
                     dismissWindow()
                 }
                 Spacer()
-                Button("Cancel") {
-                    showClose = false
+                ActionRow {
+                    Button("Cancel", role: .cancel) {
+                        showClose = false
+                    }
+                    .keyboardShortcut(.cancelAction)
+                    Button("Save", role: .primary) {
+                        // Stays in sight if the write fails (the action stops there).
+                        saveError = "Couldn't save \(fileName(file)). Check that the file and its folder can be written."
+                        let ok = writeFile(file, code)
+                        saveError = ""
+                        saved = code
+                        showClose = false
+                        dismissWindow()
+                    }
+                    .keyboardShortcut(.defaultAction)
                 }
-                .keyboardShortcut(.cancelAction)
-                Button("Save") {
-                    let ok = writeFile(file, code)
-                    saved = code
-                    showClose = false
-                    dismissWindow()
-                }
-                .buttonStyle(.prominent)
-                .keyboardShortcut(.defaultAction)
             }
         }
         .padding(.xl)
