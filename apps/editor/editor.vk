@@ -83,6 +83,13 @@ view App {
     @State var libraryQuery = ""
     // Whether clicks on the canvas use the app instead of selecting views.
     @State var tryApp = false
+    // The Inspector (Design and Side by side): open by itself in Design, and the field being typed in.
+    @State var inspectorOpen = false
+    @State var inspectorField = ""
+    @State var inspectorRow = { key: "", target: "", name: "", label: "", edit: "" }
+    @State var inspectorDraft = ""
+    @State var inspectorError = ""
+    @State var inspectorSubmit = false
 
     let search = query.trimmed().lowercased()
     let matches = search == "" ? [] : sources.filter { path in fileName(path).lowercased().contains(search) }
@@ -107,6 +114,30 @@ view App {
     let outline = designing ? vkDeclarations(code) : []
     let containers = ["VStack", "HStack", "ZStack", "List", "Form", "Section", "ScrollView", "GroupBox", "Grid", "GridRow", "NavigationStack", "LazyVStack", "LazyHStack"]
     let selectedChildren = designing && selected.name != "" ? outline.filter { d in d.parent == selected.id }.count : 0
+    // The Inspector: the selected view's own arguments (from the schema) and the usual modifiers, tokens first.
+    // Only literal values are edited here; anything else is shown and opens the code.
+    let component = canEdit ? vkComponent(selected.name) : { name: "", kind: "", params: [] }
+    let spacingTokens = ["xxs", "xs", "small", "medium", "large", "xl", "xxl"]
+    let argFound = component.params.filter { prm in prm.type == "string" || prm.type == "number" || prm.type == "bool" || prm.type == "enum" }.map { prm in { prm: prm, labeled: vkArgument(code, selected.id, prm.name), first: prm.index == 0 ? vkArgument(code, selected.id, "") : "" } }
+    let argRows = argFound.map { a in { key: "arg:\(a.prm.name)", section: a.prm.name == "spacing" || a.prm.name == "alignment" ? "Layout" : "Content", title: a.prm.title, target: "arg", name: a.prm.name, label: a.labeled != "" || a.first == "" ? a.prm.name : "", text: a.labeled != "" ? a.labeled : a.first, present: a.labeled != "" || a.first != "", kind: a.prm.type == "string" || (a.prm.type == "number" && a.prm.name != "spacing") ? "field" : "choice", edit: a.prm.type, tokens: a.prm.type == "enum" ? a.prm.values : a.prm.type == "bool" ? ["true", "false"] : spacingTokens, prefix: a.prm.type == "bool" ? "" : ".", custom: a.prm.type == "number" } }
+    let selectedMods = canEdit ? vkModifiers(code, selected.id) : []
+    let modSpecs = [
+        { section: "Layout", name: "padding", title: "Padding", kind: "choice", edit: "raw", tokens: spacingTokens },
+        { section: "Layout", name: "frame", title: "Frame", kind: "field", edit: "raw", tokens: [] },
+        { section: "Style", name: "font", title: "Font", kind: "choice", edit: "raw", tokens: ["largeTitle", "title", "title2", "title3", "headline", "body", "callout", "subheadline", "footnote", "caption", "caption2"] },
+        { section: "Style", name: "foregroundStyle", title: "Color", kind: "choice", edit: "raw", tokens: ["Foreground", "Foreground.secondary", "Tint", "Success", "Warning", "Danger"] },
+        { section: "Style", name: "background", title: "Background", kind: "choice", edit: "raw", tokens: ["Background", "WindowBackground", "Fill", "Tint"] },
+        { section: "Style", name: "cornerRadius", title: "Corner radius", kind: "choice", edit: "raw", tokens: ["small", "medium", "large", "capsule", "concentric"] },
+        { section: "Style", name: "opacity", title: "Opacity", kind: "field", edit: "number", tokens: [] },
+        { section: "Accessibility", name: "accessibilityLabel", title: "Label", kind: "field", edit: "string", tokens: [] },
+        { section: "Accessibility", name: "accessibilityHint", title: "Hint", kind: "field", edit: "string", tokens: [] }
+    ]
+    let modNames = modSpecs.map { m in m.name }
+    let modFound = modSpecs.map { m in { spec: m, found: selectedMods.filter { f in f.name == m.name } } }
+    let modRows = modFound.map { m in { key: "mod:\(m.spec.name)", section: m.spec.section, title: m.spec.title, target: "mod", name: m.spec.name, label: "", text: m.found.count > 0 ? m.found.first.arguments : "", present: m.found.count > 0, kind: m.spec.kind, edit: m.spec.edit, tokens: m.spec.tokens, prefix: ".", custom: true } }
+    let inspectorRows = (argRows + modRows).map { r in { key: r.key, section: r.section, title: r.title, target: r.target, name: r.name, label: r.label, text: r.text, present: r.present, kind: r.kind, edit: r.edit, tokens: r.tokens, prefix: r.prefix, custom: r.custom, literal: vkLiteral(r.text) } }
+    let inspectorSections = ["Content", "Layout", "Style", "Accessibility"].filter { s in inspectorRows.filter { r in r.section == s }.count > 0 }
+    let otherMods = selectedMods.filter { m in !modNames.contains(m.name) }
     let libraryGroups = ["Text and images", "Controls", "Layout", "Containers", "States"]
     let libraryAll = [
         { group: "Text and images", name: "Text", symbol: "textformat", detail: "A line or paragraph of text", code: "Text(\"Text\")", state: "", initial: "" },
@@ -171,6 +202,12 @@ view App {
                 }
                 .pickerStyle(.segmented)
                 .help("Design builds the screen without code; the code always stays in sync")
+                if designing {
+                    Button(inspectorOpen ? "Hide Inspector" : "Show Inspector") { inspectorOpen = !inspectorOpen }
+                        .keyboardShortcut("i", modifiers: [.command, .option])
+                        .help("The properties of the selected view")
+                        .overflowPriority(-1)
+                }
                 Divider().frame(height: 20)
                 if !nativeEditor {
                     Button("New project…") {
@@ -189,6 +226,7 @@ view App {
                             panel = "preview"
                             root = p.root
                             mode = projectMode(p.root)
+                            inspectorOpen = projectMode(p.root) == "design"
                             name = p.name
                             startView = p.startView
                             entry = p.entry
@@ -916,6 +954,126 @@ view App {
                 .padding(.medium)
                 .frame(minWidth: 270, idealWidth: 420, maxWidth: .infinity, maxHeight: .infinity)
             }
+            // The Inspector: the properties of the selected view, on the trailing side (VG-NAV-01).
+            .inspector(isPresented: $inspectorOpen) {
+                if codeErrors.count > 0 {
+                    ContentUnavailableView(title: "The code has an error", systemImage: "exclamationmark.triangle", description: "Fix it to edit the view's properties again.")
+                } else if tryApp {
+                    ContentUnavailableView(title: "Trying the app", systemImage: "hand.tap", description: "Turn off Try the app to select a view and edit it.")
+                } else if selected.name == "" {
+                    ContentUnavailableView(title: "No selection", systemImage: "cursorarrow.click", description: "Click a view on the canvas or in the Outline to see its properties.")
+                } else {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: .small) {
+                            Text(selected.name).font(.title3)
+                            if component.kind == "" {
+                                Text("Veka Editor doesn't know this view's options. Its modifiers are below, and the code has the rest.")
+                                    .font(.footnote)
+                                    .foregroundStyle(.Foreground.secondary)
+                            }
+                            ForEach(inspectorSections) { section in
+                                Divider()
+                                Text(section).font(.headline)
+                                ForEach(inspectorRows.filter { r in r.section == section }) { r in
+                                    VStack(alignment: .leading, spacing: .xxs) {
+                                        Text(r.title)
+                                            .font(.caption)
+                                            .foregroundStyle(.Foreground.secondary)
+                                        if inspectorField == r.key {
+                                            TextField(r.title, text: $inspectorDraft)
+                                                .onSubmit { inspectorSubmit = true }
+                                            if inspectorError != "" {
+                                                Text(inspectorError).font(.footnote).foregroundStyle(.Danger)
+                                            }
+                                            HStack(spacing: .small) {
+                                                Button("Cancel") {
+                                                    inspectorField = ""
+                                                    inspectorError = ""
+                                                }
+                                                Spacer()
+                                                Button("Apply") { inspectorSubmit = true }
+                                                    .buttonStyle(.prominent)
+                                            }
+                                        } else if r.target == "arg" && r.literal.kind == "expression" {
+                                            // A state or a computation: shown as written, edited in the code.
+                                            Text(r.text).monospaced().lineLimit(2)
+                                            Button("Edit in code") { mode = "split" }
+                                        } else {
+                                            HStack(spacing: .small) {
+                                                if r.kind == "choice" {
+                                                    Menu(!r.present ? "None" : r.text == "" ? "Default" : r.literal.kind == "symbol" ? r.literal.value : r.text) {
+                                                        ForEach(r.tokens) { t in
+                                                            Button(t) {
+                                                                let value = "\(r.prefix)\(t)"
+                                                                let e = r.target == "arg" ? vkSetArgument(code, selected.id, r.label, value) : vkSetModifier(code, selected.id, r.name, value)
+                                                                if e.ok {
+                                                                    code = e.code
+                                                                }
+                                                            }
+                                                        }
+                                                        if r.custom {
+                                                            Divider()
+                                                            Button("Custom…") {
+                                                                inspectorRow = { key: r.key, target: r.target, name: r.name, label: r.label, edit: r.edit }
+                                                                inspectorDraft = r.text
+                                                                inspectorError = ""
+                                                                inspectorField = r.key
+                                                            }
+                                                        }
+                                                    }
+                                                } else {
+                                                    Button(!r.present ? "None" : r.literal.kind == "string" ? (r.literal.value == "" ? "Empty" : r.literal.value) : r.text == "" ? "Default" : r.text) {
+                                                        inspectorRow = { key: r.key, target: r.target, name: r.name, label: r.label, edit: r.edit }
+                                                        inspectorDraft = r.literal.kind == "string" ? r.literal.value : r.text
+                                                        inspectorError = ""
+                                                        inspectorField = r.key
+                                                    }
+                                                    .help("Edit \(r.title)")
+                                                }
+                                                Spacer()
+                                                if r.target == "mod" && r.present {
+                                                    Button("Remove") {
+                                                        let e = vkRemoveModifier(code, selected.id, r.name)
+                                                        if e.ok {
+                                                            code = e.code
+                                                        }
+                                                    }
+                                                    .help("Remove .\(r.name) from the view")
+                                                } else if r.target == "mod" && r.kind == "field" {
+                                                    Button("Add") {
+                                                        inspectorRow = { key: r.key, target: r.target, name: r.name, label: r.label, edit: r.edit }
+                                                        inspectorDraft = r.name == "frame" ? "maxWidth: .infinity" : r.edit == "number" ? "1" : ""
+                                                        inspectorError = ""
+                                                        inspectorField = r.key
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            if otherMods.count > 0 {
+                                Divider()
+                                Text("Other modifiers").font(.headline)
+                                ForEach(otherMods) { m in
+                                    HStack(spacing: .small) {
+                                        Text(".\(m.name)(\(m.arguments))").monospaced().lineLimit(2)
+                                        Spacer()
+                                        Button("Remove") {
+                                            let e = vkRemoveModifier(code, selected.id, m.name)
+                                            if e.ok {
+                                                code = e.code
+                                            }
+                                        }
+                                    }
+                                }
+                                Button("Edit in code") { mode = "split" }
+                            }
+                        }
+                        .padding(.medium)
+                    }
+                }
+            }
         }
         Divider()
         OverflowStack(spacing: .small) {
@@ -1027,6 +1185,39 @@ view App {
         }
         if m == "design" {
             editorFocused = false
+        }
+    }
+    // The Inspector opens by itself in Design (Side by side keeps the room for the code), and closes out of it.
+    .onChange(of: designing && mode == "design") { open in
+        inspectorOpen = open
+    }
+    .onChange(of: designing) { d in
+        if !d {
+            inspectorOpen = false
+        }
+    }
+    .onChange(of: selected.id) { id in
+        inspectorField = ""
+        inspectorError = ""
+    }
+    // Apply the typed value (Return or Apply): a text is quoted, a number checked, anything else written as is;
+    // an empty modifier is removed.
+    .onChange(of: inspectorSubmit) { go in
+        if go {
+            inspectorSubmit = false
+            let value = inspectorRow.edit == "string" ? vkQuote(inspectorDraft) : inspectorDraft.trimmed()
+            if inspectorRow.edit == "number" && value != "" && vkLiteral(value).kind != "number" {
+                inspectorError = "Type a number, like 0.5."
+            } else {
+                let e = inspectorRow.target == "arg" ? vkSetArgument(code, selected.id, inspectorRow.label, value) : inspectorDraft.trimmed() == "" ? vkRemoveModifier(code, selected.id, inspectorRow.name) : vkSetModifier(code, selected.id, inspectorRow.name, value)
+                if e.ok {
+                    code = e.code
+                    inspectorField = ""
+                    inspectorError = ""
+                } else {
+                    inspectorError = "This value doesn't read as Veka code."
+                }
+            }
         }
     }
     .onChange(of: canComplete) { active in
@@ -1236,6 +1427,7 @@ view App {
                             panel = "preview"
                             root = p.root
                             mode = projectMode(p.root)
+                            inspectorOpen = projectMode(p.root) == "design"
                             name = p.name
                             startView = p.startView
                             entry = p.entry
@@ -1329,6 +1521,7 @@ view App {
             panel = "preview"
             root = p.root
             mode = projectMode(p.root)
+            inspectorOpen = projectMode(p.root) == "design"
             name = p.name
             startView = p.startView
             entry = p.entry
@@ -1357,6 +1550,7 @@ view App {
             panel = "preview"
             root = p.root
             mode = projectMode(p.root)
+            inspectorOpen = projectMode(p.root) == "design"
             name = p.name
             startView = p.startView
             entry = p.entry
