@@ -89,7 +89,8 @@ impl Element {
     }
 
     /// While `picking`, a click in the subtree does not reach its views: it picks the innermost declaration
-    /// under the pointer (`source_mark`) and gives its place to `on_pick`. The declaration at `selected` is
+    /// under the pointer (`source_mark`) and gives its place to `on_pick`. A click with ⌥ (Alt on Windows)
+    /// held goes to the views, to try them. The declaration at `selected` is
     /// outlined, picking or not.
     pub fn source_picker(
         self,

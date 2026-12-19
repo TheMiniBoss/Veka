@@ -2,6 +2,12 @@
 
 Le plus récent en premier.
 
+## 0.63.1: ⌥-click uses the preview while picking, and Escape past closed sheets
+- While `.sourcePicker(picking: true)` picks, a click with ⌥ (Alt on Windows) held goes to the previewed app (a
+  button runs, a toggle switches) instead of picking its declaration. `source_picker` in Rust does the same.
+- Fix: a `.sheet`, `.popover` or `.alert` that is not shown no longer takes Escape when nothing has the focus,
+  so a `.keyboardShortcut(.escape, modifiers: [])` of the window runs.
+
 ## 0.63.0: The edit engine of Veka Editor's Design mode
 - Veka Editor 2.0, PR 1: the edits the Design mode makes on a `.vk`, each on one declaration and changing only
   the bytes it needs (comments and formatting elsewhere stay): insert a view in a container (reindented),
