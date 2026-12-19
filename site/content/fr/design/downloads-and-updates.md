@@ -3,6 +3,7 @@ title: Téléchargements et mises à jour
 summary: Aidez la personne à choisir un fichier et à reprendre son parcours après un échec.
 order: 77
 group: design-patterns
+guidelines: downloads-and-updates
 ---
 Un téléchargement engage la personne à ouvrir un fichier sur sa machine. Elle doit pouvoir vérifier sa version, sa compatibilité et sa taille avant de le récupérer.
 

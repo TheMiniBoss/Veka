@@ -21,6 +21,9 @@ site/
   (`home`, `section`, `hub`, `doc`, `page`, `downloads`), `group`, `status` (`available`, `usable`, `planned`).
 - The build also writes `llms.txt`, `llms-full.txt` and `guidelines/*.md` from `Docs/guidelines/`, for AIs without
   the MCP server.
+- `guidelines: color, writing` in the front matter of a Design page appends the rules of those pages of
+  `Docs/guidelines/`, in the page's language from `i18n/<lang>-rules.txt` (the build checks it covers every rule);
+  `<!-- rules: all -->` is replaced by the index of every rule.
 - Link to another page with `[text](@/docs/start/install.md)`: a broken link fails the build.
 - Code blocks: ` ```rust ` highlights; add `tab` to several adjacent blocks to get tabs (` ```rust tab `).
 - Callouts: `> [!NOTE]`, `> [!TIP]`, `> [!IMPORTANT]`, `> [!WARNING]`, `> [!CAUTION]`.

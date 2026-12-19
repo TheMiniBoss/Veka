@@ -2,6 +2,13 @@
 
 Le plus récent en premier.
 
+## Website: the rules of the Veka Guidelines on the Design pages
+- Each Design page of the website ends with the rules of its guidelines (id, level, statement in French) and a
+  link to the full English text; a new « Règles des Veka Guidelines » page lists every rule.
+- `guidelines: presentations, settings` in a page's front matter lists those rules; `<!-- rules: all -->` gives
+  the index. The statements come from `site/i18n/fr-rules.txt`, and the build fails when a rule of
+  `Docs/guidelines/` is missing there or no longer exists.
+
 ## 0.60.0: The Veka Guidelines for AIs: MCP tools, design_screen prompt and llms.txt
 - `veka mcp` serves the Veka Guidelines: `list_guidelines` (pages and rules, filters `query` and `level`),
   `get_guideline` (a page or a rule such as `VG-BUTTON-03`) and `list_tokens` (spacing, radius, duration,

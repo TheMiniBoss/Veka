@@ -18,6 +18,7 @@ use std::process::{Command, ExitCode};
 mod highlight;
 mod llms;
 mod markdown;
+mod rules;
 
 use markdown::{Context, Heading};
 
@@ -243,10 +244,12 @@ fn load(root: &Path) -> Result<Site, String> {
         .map(|e| e.file_name().to_string_lossy().into_owned())
         .collect();
     codes.sort_by_key(|c| (c != DEFAULT_LANG, c.clone()));
+    let guidelines = rules::Guidelines::load(root)?;
     let mut languages = Vec::new();
     for code in codes {
         let strings = read_strings(&site_dir.join("i18n").join(format!("{code}.txt")))?;
         let lang_dir = content.join(&code);
+        let rule_text = guidelines.translations(root, &code)?;
         let mut sources = Vec::new();
         collect_sources(&lang_dir, &lang_dir, root, &mut sources)?;
         // Output paths of every page, to resolve and check the links.
@@ -266,7 +269,14 @@ fn load(root: &Path) -> Result<Site, String> {
                 pages: &outs,
                 i18n: &strings,
             };
-            let rendered = markdown::render(&source.body, &ctx)?;
+            let body = guidelines.expand(
+                &source.body,
+                source.meta.get("guidelines").map(String::as_str),
+                rule_text.as_ref(),
+                &strings,
+                &source.file,
+            )?;
+            let rendered = markdown::render(&body, &ctx)?;
             pages.push(Page {
                 reference: source.reference,
                 out,
