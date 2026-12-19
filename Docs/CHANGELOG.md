@@ -2,7 +2,7 @@
 
 Le plus récent en premier.
 
-## Veka Editor 2.0 design (draft)
+## Veka Editor 2.0 design
 - `Docs/VEKA_EDITOR_V2.md`: the design of Veka Editor 2.0, to build apps without writing code (Design, Side by side
   and Code modes over one `.vk`, Library, Inspector, Data and Actions, templates, and a shared edit engine).
 

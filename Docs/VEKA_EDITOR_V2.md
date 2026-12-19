@@ -1,6 +1,6 @@
 # Veka Editor 2.0: build apps without writing code
 
-Status: **draft**, waiting for TheMiniBoss's approval (2026-12-19).
+Status: **approved** by TheMiniBoss (2026-12-19).
 
 ## Intent
 
