@@ -515,7 +515,7 @@ view App {
                                         Text("Tablet").tag("tablet")
                                     }
                                     Toggle("Try the app", isOn: $tryApp)
-                                        .help("Clicks use the app instead of selecting views")
+                                        .help("Clicks use the app instead of selecting views (or hold Option or Alt while clicking)")
                                 } else {
                                     Toggle("Select views", isOn: $picking)
                                         .help("Click a view of the preview to select it in the code")

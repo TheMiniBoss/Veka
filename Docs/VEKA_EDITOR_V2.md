@@ -176,7 +176,7 @@ The operations are exposed:
 - Picking the **parent** of a view and views without a visible area (Spacer, empty stacks) in `VkPreview` picking.
   (Both landed in 0.62.0.)
 - **Option-click** (Alt-click) through the picker to use the app, and **Escape** reaching a `.keyboardShortcut` while a
-  hidden sheet exists (asked; until then "Try the app" and the Select parent button).
+  hidden sheet exists (both landed in 0.63.1).
 
 ## Plan of PRs
 
@@ -184,7 +184,7 @@ The operations are exposed:
    `.vk` functions and MCP tools.
 2. **Modes and canvas** (0.64.0): Design / Side by side / Code, remembered per project in `.veka-editor`; picking on,
    Select parent, Move up and down, Duplicate, Delete with their shortcuts; error banner; light/dark and phone, tablet
-   or window sizes; "Try the app" until Option-click passes clicks to the app. Guidelines page.
+   or window sizes; Option-click or "Try the app" passes clicks to the app. Guidelines page.
 3. **Outline and Library** (insert by click).
 4. **Inspector**: Content and Layout, then Style, Modifiers and Accessibility, tokens first, Design Check in fields.
 5. **Data and Actions**.

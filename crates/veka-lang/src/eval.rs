@@ -1681,7 +1681,8 @@ impl Cx {
     }
 
     /// `.sourcePicker(picking: on, selected: place) { place in … }`: while `picking`, a click in the subtree
-    /// picks the innermost declaration of a previewed file (`VkPreview`) and gives its place
+    /// (without ⌥ or Alt held, which uses the preview) picks the innermost declaration of a previewed file
+    /// (`VkPreview`) and gives its place
     /// (`{ line, column, chain }`, `chain` from it up to the outermost declaration that contains it); the
     /// declaration at `selected` is outlined.
     fn source_picker(

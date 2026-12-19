@@ -673,3 +673,53 @@ view Hub {
         assert!(t.contains(&want.to_string()), "{want}: {t:?}");
     }
 }
+
+#[test]
+fn an_option_click_uses_the_preview_instead_of_picking() {
+    let src = r#"
+view Hub {
+    @State var code = "view P {\n    @State var n = 0\n    Button(\"n \\(n)\") {\n        n += 1\n    }\n}\n"
+    @State var picked = "none"
+    VStack {
+        VkPreview(source: code, view: "P")
+            .sourcePicker(picking: true) { p in
+                picked = "\(p.line):\(p.column)"
+            }
+        Text(picked)
+    }
+}
+"#;
+    let p = ok(src);
+    let mut s = surface(p.view("Hub"));
+    let click = |s: &mut Surface, at: Point| {
+        for e in [
+            InputEvent::PointerDown {
+                position: at,
+                button: PointerButton::Primary,
+            },
+            InputEvent::PointerUp {
+                position: at,
+                button: PointerButton::Primary,
+            },
+        ] {
+            s.handle(e);
+        }
+        s.frame();
+    };
+    let b = s.rects_of("Button")[0].center();
+    click(&mut s, b);
+    assert!(s.texts().contains(&"3:5".to_string()), "picked: {:?}", s.texts());
+    assert!(s.texts().contains(&"n 0".to_string()), "{:?}", s.texts());
+    // ⌥ (Alt) held: the button runs, nothing is picked.
+    s.handle(InputEvent::Modifiers(veka_foundation::Modifiers::ALT));
+    s.handle(InputEvent::PointerMoved { position: b });
+    click(&mut s, b);
+    assert!(s.texts().contains(&"n 1".to_string()), "{:?}", s.texts());
+    s.handle(InputEvent::Modifiers(veka_foundation::Modifiers::NONE));
+    click(&mut s, b);
+    assert!(
+        s.texts().contains(&"n 1".to_string()),
+        "picking again: {:?}",
+        s.texts()
+    );
+}

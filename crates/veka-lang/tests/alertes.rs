@@ -162,3 +162,45 @@ fn composants_semantiques_en_vk() {
     click_text(&mut s, "New Note");
     assert!(s.texts().contains(&"Inspector".to_owned()), "{:?}", s.texts());
 }
+
+#[test]
+fn a_closed_sheet_or_alert_lets_escape_reach_a_shortcut() {
+    for presentation in [
+        ".sheet(isPresented: $shown) { Text(\"s\") }",
+        ".alert(\"Title\", isPresented: $shown) { Button(\"OK\") { } }",
+    ] {
+        let mut s = surface(&format!(
+            "view Vue {{
+    @State var n = 0
+    @State var shown = false
+    VStack {{
+        Text(\"n \\(n)\")
+        Button(\"Up\") {{ n += 1 }}.keyboardShortcut(.escape, modifiers: [])
+    }}
+    {presentation}
+}}"
+        ));
+        press(&mut s, KeyEquivalent::Escape);
+        assert!(
+            s.texts().contains(&"n 1".to_string()),
+            "{presentation}: {:?}",
+            s.texts()
+        );
+    }
+}
+
+#[test]
+fn an_open_sheet_still_closes_with_escape() {
+    let mut s = surface(
+        "view Vue {
+    @State var shown = true
+    VStack {
+        Text(shown ? \"open\" : \"closed\")
+    }
+    .sheet(isPresented: $shown) { Text(\"s\") }
+}",
+    );
+    settle(&mut s);
+    press(&mut s, KeyEquivalent::Escape);
+    assert!(s.texts().contains(&"closed".to_string()), "{:?}", s.texts());
+}

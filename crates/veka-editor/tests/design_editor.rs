@@ -207,7 +207,7 @@ fn design_mode_edits_the_view_picked_on_the_canvas() {
     assert_eq!(fs::read_to_string(&file).unwrap(), src);
     // Escape selects the parent of the selected view.
     click_label(&mut s, "second");
-    click_label(&mut s, "Select parent");
+    press(&mut s, KeyEquivalent::Escape, Modifiers::NONE);
     assert!(s.texts().iter().any(|t| t == "VStack"), "{:?}", s.texts());
     // Command-3 shows the code again, and the mode is remembered for the project.
     press(&mut s, KeyEquivalent::Character('3'), Modifiers::COMMAND);

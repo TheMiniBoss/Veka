@@ -26,5 +26,6 @@ and that Undo brings it back, instead of asking first (VG-ALERT-01).
 
 ## Trying the app
 
-The canvas runs the screen. Turn on **Try the app** to use its buttons and fields instead of selecting views, and
+The canvas runs the screen. Hold Option (Alt on Windows) while clicking, or turn on **Try the app**, to use its buttons
+and fields instead of selecting views, and
 preview it in light or dark, at the window's size, a phone's or a tablet's.
