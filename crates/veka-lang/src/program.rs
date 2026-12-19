@@ -657,15 +657,12 @@ pub(crate) fn preview(
             .find(|(l, _)| l.as_deref() == Some(name))
             .map(|(_, v)| v)
     };
-    if let Some((Some(l), _)) = args
-        .iter()
-        .find(|(l, _)| {
-            !matches!(
-                l.as_deref(),
-                Some("source" | "view" | "params" | "folder" | "window" | "platform" | "size")
-            )
-        })
-    {
+    if let Some((Some(l), _)) = args.iter().find(|(l, _)| {
+        !matches!(
+            l.as_deref(),
+            Some("source" | "view" | "params" | "folder" | "window" | "platform" | "size")
+        )
+    }) {
         return Err(format!(
             "`VkPreview` n'a pas de paramètre `{l}` (source, view, params, folder, window, platform, size)"
         ));
@@ -796,7 +793,9 @@ pub(crate) fn preview(
             };
             let mut settings = match &declared {
                 Some(w) => match p.program.window_args(w) {
-                    Some(Ok(args)) => crate::window_settings(w, &args).map_err(|e| format!("`window {w}` : {e}"))?,
+                    Some(Ok(args)) => {
+                        crate::window_settings(w, &args).map_err(|e| format!("`window {w}` : {e}"))?
+                    }
                     Some(Err(d)) => return Err(d.to_string()),
                     None => veka_ui::window::PreviewWindow::new(w.as_str()),
                 },

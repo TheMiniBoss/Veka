@@ -1185,7 +1185,11 @@ pub fn WindowPreview(window: PreviewWindow, content: Element, on_resize: impl Fn
     crate::element::component(move || window_preview(&window, &content, &on_resize))
 }
 
-fn window_preview(window: &PreviewWindow, content: &Element, on_resize: &std::rc::Rc<dyn Fn(Size)>) -> Element {
+fn window_preview(
+    window: &PreviewWindow,
+    content: &Element,
+    on_resize: &std::rc::Rc<dyn Fn(Size)>,
+) -> Element {
     use crate::views::{CornerRadius, RoundedRectangle};
     use veka_colora::Token;
     // The size while the handle is dragged.
@@ -1251,7 +1255,10 @@ fn window_preview(window: &PreviewWindow, content: &Element, on_resize: &std::rc
                 stack(
                     Axis::Vertical,
                     Some(0.0),
-                    vec![lights().frame_height(bar_height), Element::new(Spacer { min_length: 0.0 }, vec![])],
+                    vec![
+                        lights().frame_height(bar_height),
+                        Element::new(Spacer { min_length: 0.0 }, vec![]),
+                    ],
                 ),
             ],
         ),

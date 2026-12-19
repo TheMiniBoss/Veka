@@ -744,8 +744,14 @@ fn a_preview_shows_the_view_in_its_window_and_resizes_it() {
     let mut s = surface(p.view("Hub"));
     s.frame();
     let texts = s.texts();
-    assert!(texts.contains(&"Notes".to_string()), "the title of the system bar: {texts:?}");
-    assert!(texts.contains(&"body".to_string()), "the window's content: {texts:?}");
+    assert!(
+        texts.contains(&"Notes".to_string()),
+        "the title of the system bar: {texts:?}"
+    );
+    assert!(
+        texts.contains(&"body".to_string()),
+        "the window's content: {texts:?}"
+    );
     // The title bar and its buttons do not act on the window that shows the preview.
     assert!(s.regions().is_empty(), "{:?}", s.regions());
     let lights = s.rects_of("WindowControls")[0];
@@ -783,14 +789,20 @@ fn a_preview_shows_the_view_in_its_window_and_resizes_it() {
     // Centered, it grows on both sides: twice the move, so its corner stays under the pointer.
     assert_eq!((frame.width(), frame.height()), (380.0, 268.0), "live: {frame:?}");
     assert!((frame.max_x() - 4.0 - to(40.0, 20.0).x).abs() < 0.5, "{frame:?}");
-    s.handle(InputEvent::PointerMoved { position: to(-500.0, -500.0) });
+    s.handle(InputEvent::PointerMoved {
+        position: to(-500.0, -500.0),
+    });
     s.handle(InputEvent::PointerUp {
         position: to(-500.0, -500.0),
         button: PointerButton::Primary,
     });
     s.frame();
     s.frame();
-    assert!(s.texts().iter().any(|t| t.starts_with("size 200 150")), "{:?}", s.texts());
+    assert!(
+        s.texts().iter().any(|t| t.starts_with("size 200 150")),
+        "{:?}",
+        s.texts()
+    );
     // Picking still finds the declarations inside the window.
     let body = s
         .rects_of("Text")
@@ -822,7 +834,10 @@ view Hub {
     let p = ok(custom);
     let mut s = surface(p.view("Hub"));
     s.frame();
-    assert!(s.rects_of("WindowControls").is_empty(), "the app draws its own bar");
+    assert!(
+        s.rects_of("WindowControls").is_empty(),
+        "the app draws its own bar"
+    );
     let frame = s.rects_of("windowPreview")[0];
     assert_eq!((frame.width(), frame.height()), (200.0, 100.0));
     // No window declared: a default window around the view.
