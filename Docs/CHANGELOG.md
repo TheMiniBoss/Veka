@@ -2,6 +2,13 @@
 
 Le plus récent en premier.
 
+## 0.64.1: Updates from Veka Editor use the Veka Setup design
+### Changed
+- Updating from Veka Editor on Windows now shows Veka Setup's own window, with its splash and progress, instead of
+  the classic Inno Setup window. There is nothing to choose: Veka Editor reopens when the update is done. If the
+  update fails or administrator approval is refused, the window says so and offers Retry or Close.
+- Other unattended arguments (`/SILENT`, `/VERYSILENT` without `/relaunch=yes`) still go straight to Inno Setup.
+
 ## Website: a clearer changelog on the Downloads page
 ### Changed
 - The « Journal des modifications » of a release is a framed panel: its summary names the version's title, or
