@@ -2,6 +2,14 @@
 
 Le plus récent en premier.
 
+## A Settings window in .vk
+- A `.vk` `window Settings { … }` is the app's Settings window, like `App::settings` in Rust
+  (VG-SETTINGS-01). Every window gets the Settings… command (Command or Ctrl and comma), which opens it
+  or brings it forward. Without a size it is 560 × 420 and not resizable.
+- A `window` declared in an embedded `.vk` source (`App::window_vk_source`) now opens with
+  `openWindow(id:)`, like one in a `.vk` file.
+- The Settings guideline and the custom windows guide show it.
+
 ## Website: the rules of the Veka Guidelines on the Design pages
 - Each Design page of the website ends with the rules of its guidelines (id, level, statement in French) and a
   link to the full English text; a new « Règles des Veka Guidelines » page lists every rule.

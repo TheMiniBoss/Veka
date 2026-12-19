@@ -65,6 +65,22 @@ int main(void) {
 
 En `.vk`, lancez le fichier avec `veka`, puis ouvrez les réglages depuis le bouton de la vue `Accueil`. `openWindow` réutilise la fenêtre déclarée si elle est déjà ouverte.
 
+Une fenêtre nommée `Settings` devient la fenêtre Réglages de l'app, comme `App::settings` en Rust. Veka ajoute la commande « Settings… » à chaque fenêtre, avec Commande ou Ctrl et la virgule. La commande ouvre la fenêtre ou la fait passer devant. Si vous n'indiquez pas de taille, la fenêtre mesure 560 × 420 et ne se redimensionne pas.
+
+```vk
+window Settings {
+    Preferences()
+}
+
+view Preferences {
+    @State var lineNumbers = true
+
+    Form {
+        Toggle("Show line numbers", isOn: $lineNumbers)
+    }
+}
+```
+
 ## Choisissez ce que le système dessine
 
 - **Barre masquée** (`Chrome::Hidden`, `.hidden`, `VEKA_CHROME_HIDDEN`). Le système masque le titre. macOS garde ses boutons de fenêtre et Windows garde sa bordure. Prévoyez la place nécessaire aux boutons sur macOS.
