@@ -9,7 +9,7 @@
 | Selected object | Inspector | Width of the selected image |
 | One operation | Options in the task | File name for this export |
 
-Declare the Settings window with `App::settings` in Rust, `veka_app_settings` in C. Veka adds the Settings… command in the expected place on each platform, with Command or Ctrl and comma, and opens or brings forward one window. Fill it with a `Form`, or a `TabView` of forms for several categories.
+Declare the Settings window with `App::settings` in Rust, `veka_app_settings` in C, or `window Settings { … }` in .vk. Veka adds the Settings… command in the expected place on each platform, with Command or Ctrl and comma, and opens or brings forward one window. Fill it with a `Form`, or a `TabView` of forms for several categories.
 
 Use stable category names such as General, Appearance and Shortcuts. Keep the same category order in the sidebar and search results. Distinguish a project override from the inherited app value. “Use app default (PDF)” makes the source visible.
 
