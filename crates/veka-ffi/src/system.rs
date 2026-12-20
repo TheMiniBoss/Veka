@@ -148,7 +148,10 @@ pub type VekaNotificationResponseFn =
 
 /// Asks the user whether the app may post notifications; `then(granted, user)` gets the answer.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn veka_notifications_request_authorization(then: VekaAuthorizationFn, user: *mut c_void) {
+pub unsafe extern "C" fn veka_notifications_request_authorization(
+    then: VekaAuthorizationFn,
+    user: *mut c_void,
+) {
     Notifications::request_authorization(move |granted| {
         if let Some(f) = then {
             // SAFETY: a function and `user` given by the C, valid while the app runs.
