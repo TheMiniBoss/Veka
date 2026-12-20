@@ -1520,32 +1520,6 @@ typedef void (*VekaFractionsFn)(struct VekaContext *cx,
 // The number of a preference, once it is known and each time it changes.
 typedef void (*VekaPreferenceFn)(struct VekaContext *cx, double value, void *user);
 
-// A button of a notification.
-typedef struct VekaNotificationAction {
-  // Given back to `veka_notifications_on_response`.
-  const char *id;
-  const char *title;
-} VekaNotificationAction;
-
-// A notification (`veka_notification_post_ex`). NULL strings are empty; `id` NULL makes one.
-typedef struct VekaNotification {
-  const char *id;
-  const char *title;
-  const char *subtitle;
-  const char *body;
-  const struct VekaNotificationAction *actions;
-  size_t action_count;
-  // Without the sound of the system.
-  bool silent;
-} VekaNotification;
-
-// Called with the answer of the user to `veka_notifications_request_authorization`.
-typedef void (*VekaAuthorizationFn)(bool granted, void *user);
-
-// Called when the user clicks a notification (`action` NULL) or one of its buttons. The strings live
-// during the call.
-typedef void (*VekaNotificationResponseFn)(const char *notification, const char *action, void *user);
-
 // Gives the stored settings (a JSON text) that the host kept last time, or NULL the first time. The text
 // is copied before the function returns.
 typedef const char *(*VekaStorageLoadFn)(void *user);
@@ -1608,6 +1582,32 @@ typedef struct VekaScrollGeometry {
 typedef void (*VekaScrollGeometryFn)(struct VekaContext *cx,
                                      const struct VekaScrollGeometry *geometry,
                                      void *user);
+
+// A button of a notification.
+typedef struct VekaNotificationAction {
+  // Given back to `veka_notifications_on_response`.
+  const char *id;
+  const char *title;
+} VekaNotificationAction;
+
+// A notification (`veka_notification_post_ex`). NULL strings are empty; `id` NULL makes one.
+typedef struct VekaNotification {
+  const char *id;
+  const char *title;
+  const char *subtitle;
+  const char *body;
+  const struct VekaNotificationAction *actions;
+  size_t action_count;
+  // Without the sound of the system.
+  bool silent;
+} VekaNotification;
+
+// Called with the answer of the user to `veka_notifications_request_authorization`.
+typedef void (*VekaAuthorizationFn)(bool granted, void *user);
+
+// Called when the user clicks a notification (`action` NULL) or one of its buttons. The strings live
+// during the call.
+typedef void (*VekaNotificationResponseFn)(const char *notification, const char *action, void *user);
 
 // Called with the URL (UTF-8, valid during the call) of a link clicked in a text.
 typedef void (*VekaOpenUrlFn)(struct VekaContext *cx, const char *url, void *user);
@@ -3937,35 +3937,6 @@ struct VekaElement *veka_on_preference_change(struct VekaElement *element,
                                               VekaPreferenceFn changed,
                                               void *user);
 
-// Adds an icon of the app in the menu bar of macOS or the notification area of Windows, as SwiftUI's
-// `MenuBarExtra`. `system_image` names a symbol (`"bolt"`). `body` gives the menu: a `veka_vstack` of
-// `veka_button`, `veka_toggle`, `veka_divider` and `veka_menu` (its lines), rebuilt when a state changes.
-// An app with only this icon runs without a window until a `veka_quit_app()`. Returns 0, or -1 on error.
-int32_t veka_app_menu_bar_extra(struct VekaApp *app,
-                                const char *title,
-                                const char *system_image,
-                                VekaSetupFn setup,
-                                VekaBodyFn body,
-                                void *user);
-
-// Quits the app, as the « Quit » command (each window is asked to close first). Call it in an action.
-void veka_quit_app(void);
-
-// Shows a notification of the system with `title` and `body` (macOS Notification Center, Windows toast;
-// run by `cargo run`, it is written to the log). Returns 0, or -1 on error.
-int32_t veka_notification_post(const char *title,
-                               const char *body);
-
-// Shows `notification`, with its subtitle and buttons. Returns 0, or -1 on error.
-int32_t veka_notification_post_ex(const struct VekaNotification *notification);
-
-// Asks the user whether the app may post notifications; `then(granted, user)` gets the answer.
-void veka_notifications_request_authorization(VekaAuthorizationFn then, void *user);
-
-// `f` is called when the user clicks a notification of the app or one of its buttons (NULL: no more).
-void veka_notifications_on_response(VekaNotificationResponseFn f,
-                                    void *user);
-
 // Crée un état entier (la première fois) ou retrouve le même (les fois suivantes).
 struct VekaState *veka_state_new_int(struct VekaContext *_cx, int64_t initial);
 
@@ -4118,6 +4089,35 @@ struct VekaElement *veka_default_scroll_anchor(struct VekaElement *element,
 struct VekaElement *veka_on_scroll_geometry(struct VekaElement *element,
                                             VekaScrollGeometryFn callback,
                                             void *user);
+
+// Adds an icon of the app in the menu bar of macOS or the notification area of Windows, as SwiftUI's
+// `MenuBarExtra`. `system_image` names a symbol (`"bolt"`). `body` gives the menu: a `veka_vstack` of
+// `veka_button`, `veka_toggle`, `veka_divider` and `veka_menu` (its lines), rebuilt when a state changes.
+// An app with only this icon runs without a window until a `veka_quit_app()`. Returns 0, or -1 on error.
+int32_t veka_app_menu_bar_extra(struct VekaApp *app,
+                                const char *title,
+                                const char *system_image,
+                                VekaSetupFn setup,
+                                VekaBodyFn body,
+                                void *user);
+
+// Quits the app, as the « Quit » command (each window is asked to close first). Call it in an action.
+void veka_quit_app(void);
+
+// Shows a notification of the system with `title` and `body` (macOS Notification Center, Windows toast;
+// run by `cargo run`, it is written to the log). Returns 0, or -1 on error.
+int32_t veka_notification_post(const char *title,
+                               const char *body);
+
+// Shows `notification`, with its subtitle and buttons. Returns 0, or -1 on error.
+int32_t veka_notification_post_ex(const struct VekaNotification *notification);
+
+// Asks the user whether the app may post notifications; `then(granted, user)` gets the answer.
+void veka_notifications_request_authorization(VekaAuthorizationFn then, void *user);
+
+// `f` is called when the user clicks a notification of the app or one of its buttons (NULL: no more).
+void veka_notifications_on_response(VekaNotificationResponseFn f,
+                                    void *user);
 
 // A text read as Markdown: `**bold**`, `*italic*`, `~~struck~~`, `` `code` ``, `[link](url)`.
 struct VekaElement *veka_text_markdown(const char *markdown);

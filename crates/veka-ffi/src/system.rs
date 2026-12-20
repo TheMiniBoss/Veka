@@ -148,7 +148,7 @@ pub type VekaNotificationResponseFn =
 
 /// Asks the user whether the app may post notifications; `then(granted, user)` gets the answer.
 #[unsafe(no_mangle)]
-pub extern "C" fn veka_notifications_request_authorization(then: VekaAuthorizationFn, user: *mut c_void) {
+pub unsafe extern "C" fn veka_notifications_request_authorization(then: VekaAuthorizationFn, user: *mut c_void) {
     Notifications::request_authorization(move |granted| {
         if let Some(f) = then {
             // SAFETY: a function and `user` given by the C, valid while the app runs.
@@ -159,7 +159,7 @@ pub extern "C" fn veka_notifications_request_authorization(then: VekaAuthorizati
 
 /// `f` is called when the user clicks a notification of the app or one of its buttons (NULL: no more).
 #[unsafe(no_mangle)]
-pub extern "C" fn veka_notifications_on_response(f: VekaNotificationResponseFn, user: *mut c_void) {
+pub unsafe extern "C" fn veka_notifications_on_response(f: VekaNotificationResponseFn, user: *mut c_void) {
     Notifications::on_response(move |r| {
         let Some(f) = f else { return };
         let id = CString::new(r.notification.clone()).unwrap_or_default();
