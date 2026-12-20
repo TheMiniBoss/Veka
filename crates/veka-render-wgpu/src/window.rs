@@ -4,7 +4,10 @@ use raw_window_handle::{HasDisplayHandle, HasWindowHandle};
 use veka_graphics::DrawList;
 use veka_render::{FrameInfo, RenderError, Renderer};
 
-use crate::{Gpu, Painter};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+
+use crate::{Gpu, Painter, Pipelines};
 use veka_foundation::startup::mark;
 
 /// Pour passer une fenêtre de taille inconnue (`&dyn PlatformWindow`) à wgpu, qui veut un type sized.
@@ -76,8 +79,12 @@ impl WindowRenderer {
         frame: FrameInfo,
         options: SurfaceOptions,
     ) -> Result<Self, RenderError> {
+        // The windows of the process share one GPU (one per presentation kind) and its compiled
+        // pipelines: the second window opens without enumerating adapters nor compiling shaders. The
+        // lock is held while the first one opens it, so a window opened meanwhile waits and reuses it.
+        let mut slot = shared_slot(options).lock().unwrap_or_else(|e| e.into_inner());
         // SAFETY : garanti par l'appelant.
-        unsafe { pollster::block_on(Self::new_async_with(window, frame, options)) }
+        unsafe { pollster::block_on(Self::open(window, frame, options, Some(&mut slot))) }
     }
 
     /// Version asynchrone (nécessaire sur le web).
@@ -103,37 +110,59 @@ impl WindowRenderer {
         frame: FrameInfo,
         options: SurfaceOptions,
     ) -> Result<Self, RenderError> {
-        #[allow(unused_mut)]
-        let mut instance = if options.transparent {
-            Gpu::transparent_instance()
-        } else {
-            Gpu::default_instance()
-        };
-        // A plugin with GPU views (D3D12 on Windows) is loaded: D3D12 when the system has it.
-        #[cfg(windows)]
-        if crate::gpu_views::prefers_native_backend() {
-            let mut desc = wgpu::InstanceDescriptor {
-                backends: wgpu::Backends::DX12,
-                ..wgpu::InstanceDescriptor::new_without_display_handle()
-            };
-            if options.transparent {
-                desc.backend_options.dx12.presentation_system = wgpu::Dx12SwapchainKind::DxgiFromVisual;
-            }
-            let dx12 = wgpu::Instance::new(desc);
-            if !pollster::block_on(dx12.enumerate_adapters(wgpu::Backends::DX12)).is_empty() {
-                instance = dx12;
-            }
+        // SAFETY : comme ci-dessus.
+        unsafe { Self::open(window, frame, options, None).await }
+    }
+
+    /// Opens the renderer, reusing the GPU of `shared` when there is one (and keeping the one it opens
+    /// there).
+    ///
+    /// # Safety
+    ///
+    /// Comme [`new`](Self::new).
+    async unsafe fn open<W: HasWindowHandle + HasDisplayHandle + ?Sized>(
+        window: &W,
+        frame: FrameInfo,
+        options: SurfaceOptions,
+        mut shared: Option<&mut Option<Shared>>,
+    ) -> Result<Self, RenderError> {
+        if let Some(slot) = shared.as_deref_mut()
+            && slot.as_ref().is_some_and(|s| s.lost.load(Ordering::Acquire))
+        {
+            *slot = None;
         }
-        mark("gpu instance");
-        // SAFETY : la fenêtre reste valide tant que le renderer existe (contrat de la fonction).
-        let target =
-            unsafe { wgpu::SurfaceTargetUnsafe::from_display_and_window(&ByRef(window), &ByRef(window)) }
-                .map_err(|e| RenderError::Other(e.to_string()))?;
-        // SAFETY : la fenêtre reste valide tant que le renderer existe (contrat de la fonction).
-        let surface = unsafe { instance.create_surface_unsafe(target) }
-            .map_err(|e| RenderError::Other(e.to_string()))?;
-        mark("gpu surface");
-        let gpu = Gpu::new(instance, Some(&surface)).await?;
+        let reused = match shared.as_deref() {
+            Some(Some(s)) => {
+                // SAFETY : la fenêtre reste valide tant que le renderer existe (contrat de la fonction).
+                let surface = unsafe { create_surface(&s.gpu.instance, window) }?;
+                s.gpu
+                    .adapter
+                    .is_surface_supported(&surface)
+                    .then(|| (s.gpu.clone(), surface))
+            }
+            _ => None,
+        };
+        let reusing = reused.is_some();
+        let (gpu, surface) = match reused {
+            Some(found) => found,
+            // SAFETY : comme ci-dessus.
+            None => unsafe { open_gpu(window, options) }.await?,
+        };
+        mark("gpu ready");
+        if !reusing
+            && let Some(slot) = shared.as_deref_mut()
+            && slot.is_none()
+        {
+            let lost = Arc::new(AtomicBool::new(false));
+            let flag = lost.clone();
+            gpu.device
+                .set_device_lost_callback(move |_, _| flag.store(true, Ordering::Release));
+            *slot = Some(Shared {
+                gpu: gpu.clone(),
+                pipelines: Vec::new(),
+                lost,
+            });
+        }
         let caps = surface.get_capabilities(&gpu.adapter);
         let format = caps
             .formats
@@ -168,7 +197,23 @@ impl WindowRenderer {
         };
         surface.configure(&gpu.device, &config);
         mark("surface configured");
-        let painter = Painter::new(&gpu.device, format);
+        let painter = match shared
+            .and_then(|slot| slot.as_mut())
+            .filter(|s| s.gpu.device == gpu.device)
+        {
+            Some(s) => {
+                let pipelines = match s.pipelines.iter().find(|p| p.format() == format) {
+                    Some(p) => p.clone(),
+                    None => {
+                        let p = Pipelines::compile(&gpu.device, format);
+                        s.pipelines.push(p.clone());
+                        p
+                    }
+                };
+                Painter::with_pipelines(&gpu.device, &pipelines)
+            }
+            None => Painter::new(&gpu.device, format),
+        };
         mark("pipelines compiled");
         Ok(Self {
             gpu,
@@ -192,6 +237,100 @@ impl WindowRenderer {
     pub fn set_time(&mut self, time: f64) {
         self.time = time;
     }
+}
+
+/// A GPU opened for windows, kept for the next ones.
+struct Shared {
+    gpu: Gpu,
+    /// Compiled for each target format met.
+    pipelines: Vec<Pipelines>,
+    /// Set when the device is lost (driver reset): the next window opens a new one.
+    lost: Arc<AtomicBool>,
+}
+
+/// The shared GPU of a presentation kind. On Windows, a see-through window presents through
+/// DirectComposition, which takes its own instance; elsewhere every window shares the same one.
+fn shared_slot(options: SurfaceOptions) -> &'static Mutex<Option<Shared>> {
+    static SLOTS: [Mutex<Option<Shared>>; 2] = [Mutex::new(None), Mutex::new(None)];
+    &SLOTS[usize::from(cfg!(windows) && options.transparent)]
+}
+
+/// # Safety
+///
+/// The window must outlive the surface.
+unsafe fn create_surface<W: HasWindowHandle + HasDisplayHandle + ?Sized>(
+    instance: &wgpu::Instance,
+    window: &W,
+) -> Result<wgpu::Surface<'static>, RenderError> {
+    // SAFETY: guaranteed by the caller.
+    let target =
+        unsafe { wgpu::SurfaceTargetUnsafe::from_display_and_window(&ByRef(window), &ByRef(window)) }
+            .map_err(|e| RenderError::Other(e.to_string()))?;
+    // SAFETY: guaranteed by the caller.
+    unsafe { instance.create_surface_unsafe(target) }.map_err(|e| RenderError::Other(e.to_string()))
+}
+
+/// Set once DX12 failed to open on this system: the next windows go straight to the fallback.
+#[cfg(windows)]
+static DX12_FAILED: AtomicBool = AtomicBool::new(false);
+
+/// The backends to try, in order. On Windows, DX12 alone first (Vulkan is not even loaded when DX12
+/// works: an old Vulkan driver can crash the process as the instance enumerates it), then the others.
+/// Trying DX12 directly enumerates the adapters once, where a separate check did it twice.
+fn backend_attempts() -> Vec<wgpu::Backends> {
+    #[cfg(windows)]
+    {
+        // A plugin with GPU views (D3D12) is loaded: D3D12 when the system has it, whatever
+        // `WGPU_BACKEND` says.
+        let env = wgpu::Backends::from_env().filter(|_| !crate::gpu_views::prefers_native_backend());
+        if let Some(backends) = env {
+            return vec![backends];
+        }
+        if DX12_FAILED.load(Ordering::Relaxed) {
+            return vec![wgpu::Backends::PRIMARY];
+        }
+        vec![wgpu::Backends::DX12, wgpu::Backends::PRIMARY]
+    }
+    #[cfg(not(windows))]
+    vec![wgpu::Backends::from_env().unwrap_or(wgpu::Backends::PRIMARY)]
+}
+
+/// Opens a GPU able to present to `window`, and its surface.
+///
+/// # Safety
+///
+/// The window must outlive the surface.
+async unsafe fn open_gpu<W: HasWindowHandle + HasDisplayHandle + ?Sized>(
+    window: &W,
+    options: SurfaceOptions,
+) -> Result<(Gpu, wgpu::Surface<'static>), RenderError> {
+    let attempts = backend_attempts();
+    let mut error = None;
+    for (i, backends) in attempts.iter().enumerate() {
+        let mut desc = wgpu::InstanceDescriptor {
+            backends: *backends,
+            ..wgpu::InstanceDescriptor::new_without_display_handle()
+        };
+        if options.transparent {
+            desc.backend_options.dx12.presentation_system = wgpu::Dx12SwapchainKind::DxgiFromVisual;
+        }
+        let instance = wgpu::Instance::new(desc);
+        mark("gpu instance");
+        // SAFETY: guaranteed by the caller.
+        let surface = unsafe { create_surface(&instance, window) }?;
+        match Gpu::new(instance, Some(&surface)).await {
+            Ok(gpu) => return Ok((gpu, surface)),
+            Err(e) => {
+                #[cfg(windows)]
+                if *backends == wgpu::Backends::DX12 && i + 1 < attempts.len() {
+                    DX12_FAILED.store(true, Ordering::Relaxed);
+                }
+                let _ = i;
+                error = Some(e);
+            }
+        }
+    }
+    Err(error.unwrap_or_else(|| RenderError::NoAdapter("no backend".into())))
 }
 
 impl Renderer for WindowRenderer {

@@ -19,6 +19,14 @@ pub(crate) struct GroupInstance {
 
 const GROUP_ATTRS: [wgpu::VertexAttribute; 2] = wgpu::vertex_attr_array![0 => Float32x4, 1 => Float32x4];
 
+/// The compiled part of [`Groups`], shared by the windows of a device.
+#[derive(Clone)]
+pub(crate) struct GroupPipelines {
+    format: wgpu::TextureFormat,
+    layout: wgpu::BindGroupLayout,
+    pipeline: wgpu::RenderPipeline,
+}
+
 pub(crate) struct Groups {
     format: wgpu::TextureFormat,
     layout: wgpu::BindGroupLayout,
@@ -31,7 +39,7 @@ pub(crate) struct Groups {
     pub instance_buf: Option<wgpu::Buffer>,
 }
 
-impl Groups {
+impl GroupPipelines {
     pub fn new(
         device: &wgpu::Device,
         format: wgpu::TextureFormat,
@@ -75,6 +83,21 @@ impl Groups {
             // Le shader calcule le résultat complet (fond compris).
             None,
         );
+        Self {
+            format,
+            layout,
+            pipeline,
+        }
+    }
+}
+
+impl Groups {
+    pub fn new(compiled: GroupPipelines) -> Self {
+        let GroupPipelines {
+            format,
+            layout,
+            pipeline,
+        } = compiled;
         Self {
             format,
             layout,

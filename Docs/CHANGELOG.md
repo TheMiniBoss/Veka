@@ -2,6 +2,19 @@
 
 Le plus récent en premier.
 
+## 0.68.1: Apps open faster
+### Added
+- `VEKA_STARTUP_TRACE=1` prints how long each step of a launch takes (window, GPU adapter and device, shader
+  compilation, first frames), to find what slows an app down.
+### Changed
+- On Windows, shaders are compiled by DXC, linked into Veka, instead of the old FXC compiler: opening a window no
+  longer spends over a second compiling them (building Veka on Windows needs MSVC 17.11 or later).
+- On Windows, the graphics card is looked for once instead of twice: DX12 opens directly, Vulkan is still only
+  tried when DX12 fails.
+- The windows of an app share one GPU device and its compiled shaders: a second window (settings, sheet, panel,
+  the editor's main window after its splash on macOS) opens without looking for the graphics card or compiling
+  anything. A lost device (driver reset) is replaced by a new one for the next window.
+
 ## 0.68.0: Accessibility labels and hints
 ### Added
 - `.accessibilityLabel("Delete")` and `.accessibilityHint("Moves the file to the Trash")` in `.vk`, and

@@ -22,7 +22,7 @@ mod window;
 pub use external::VulkanDevice;
 pub use external::{HostFormat, HostTextureUse};
 pub use offscreen::OffscreenRenderer;
-pub use painter::{FrameStats, Painter};
+pub use painter::{FrameStats, Painter, Pipelines};
 pub use veka_render::{FrameInfo, RenderError, Renderer};
 pub use window::{SurfaceOptions, WindowRenderer};
 
