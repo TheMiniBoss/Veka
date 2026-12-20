@@ -22,6 +22,8 @@ pub struct Declaration {
     pub id: String,
     /// The index of its parent in the list of `declarations`, if it has one.
     pub parent: Option<usize>,
+    /// The `view` or `window` it is written in.
+    pub view: String,
 }
 
 /// A declaration and the tokens it spans.
@@ -60,12 +62,21 @@ fn analyze(source: &str) -> (Text, Vec<Found>) {
     let (module, _) = crate::parser::parse_tokens((tokens.clone(), errors));
     let loc = loc;
     let mut starts = Vec::new();
+    let mut owners: Vec<String> = Vec::new();
     for item in &module.items {
-        match item {
-            Item::View(v) => stmts(&v.body, &mut starts),
-            Item::Window(w) => stmts(&w.body, &mut starts),
-            _ => {}
-        }
+        let before = starts.len();
+        let owner = match item {
+            Item::View(v) => {
+                stmts(&v.body, &mut starts);
+                &v.name
+            }
+            Item::Window(w) => {
+                stmts(&w.body, &mut starts);
+                &w.name
+            }
+            _ => continue,
+        };
+        owners.extend(std::iter::repeat_n(owner.clone(), starts.len() - before));
     }
     let at: HashMap<(u32, u32), usize> = tokens
         .iter()
@@ -74,7 +85,8 @@ fn analyze(source: &str) -> (Text, Vec<Found>) {
         .collect();
     let mut out: Vec<Found> = starts
         .into_iter()
-        .filter_map(|(name, span)| {
+        .zip(owners)
+        .filter_map(|((name, span), view)| {
             let first = *at.get(&(span.line, span.col))?;
             // A plugin's view starts at its prefix (its place is the one of its name).
             let head = match first.checked_sub(2).map(|p| (&tokens[p], &tokens[p + 1].tok)) {
@@ -93,6 +105,7 @@ fn analyze(source: &str) -> (Text, Vec<Found>) {
                     column: span.col,
                     id: String::new(),
                     parent: None,
+                    view,
                 },
                 name_tok: first,
                 last_tok: last,
@@ -740,6 +753,8 @@ mod tests {
         let ids: Vec<&str> = d.iter().map(|d| d.id.as_str()).collect();
         assert_eq!(ids, ["0", "0.0", "0.1", "0.1.0"]);
         assert_eq!(d[3].parent, Some(2));
+        // The view each one is written in.
+        assert!(d.iter().all(|d| d.view == "App"));
     }
 
     const SCENE: &str = "view App {\n    lyoka.Scene {\n        lyoka.Model(path: \"a.glb\", position: [0, 0, 0])\n        lyoka.Light()\n    }\n    Text(\"x\")\n}\n";

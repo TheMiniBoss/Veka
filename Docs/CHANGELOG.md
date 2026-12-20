@@ -2,6 +2,31 @@
 
 Le plus récent en premier.
 
+## 0.68.0: Accessibility labels and hints
+### Added
+- `.accessibilityLabel("Delete")` and `.accessibilityHint("Moves the file to the Trash")` in `.vk`, and
+  `accessibility_label` / `accessibility_hint` in Rust, as in SwiftUI. They change nothing on screen.
+- `Surface::accessibility_elements()` lists the views that have a label or hint, with their place.
+- Veka Guidelines and the keyboard guide: name icon-only controls by their action, add a hint only when the name
+  does not say what happens.
+
+### Known issues
+- The labels and hints are not yet given to VoiceOver or Narrator: Veka publishes no accessibility tree to the
+  system so far.
+
+## 0.67.0: Outline and Library in Veka Editor's Design mode
+### Added
+- Veka Editor 2.0, PR 3: in Design and Side by side, the leading panel shows the **Outline**, the **Library** and the
+  files. The Outline lists the views of the file, nested as in the code; a click selects one on the canvas and in
+  the code.
+- The Library holds 20 views in 5 groups (Text and images, Controls, Layout, Containers, States), with a symbol and a
+  line each, and a search. A click inserts the view after the selected one, or inside the selected container when it
+  is empty, with a default that follows the Guidelines, and selects it. A Toggle, Slider, Stepper or Text field gets
+  a `@State` of its own.
+- `.vk`: the declarations of `vkDeclarations` give the `view` (or `window`) they are written in; in Rust,
+  `Declaration::view`.
+- Veka Guidelines: VG-DESIGNER-04 (add views from the Library, then name what they show).
+
 ## 0.66.1: Updates from Veka Editor use the Veka Setup design
 ### Changed
 - Updating from Veka Editor on Windows now shows Veka Setup's own window, with its splash and progress, instead of

@@ -3886,6 +3886,7 @@ fn builtin(name: &str, args: &[(Option<String>, Val)]) -> Result<Val, String> {
                     column: 0,
                     id: String::new(),
                     parent: None,
+                    view: String::new(),
                 }),
             }
         }
@@ -4596,6 +4597,7 @@ fn declaration_val(d: &crate::decls::Declaration) -> Val {
             "index",
             n(d.id.rsplit('.').next().and_then(|i| i.parse().ok()).unwrap_or(0)),
         ),
+        ("view", Val::from(d.view.as_str())),
         ("start", n(d.range.start)),
         ("end", n(d.range.end)),
         ("line", Val::Int(i64::from(d.line))),
