@@ -181,41 +181,98 @@ impl std::fmt::Debug for Painter {
     }
 }
 
+/// A value computed on another thread, where there are threads (the web has none: computed at once).
+pub(crate) struct Later<T> {
+    #[cfg(not(target_arch = "wasm32"))]
+    thread: std::thread::JoinHandle<T>,
+    #[cfg(target_arch = "wasm32")]
+    value: T,
+}
+
+impl<T: Send + 'static> Later<T> {
+    pub fn spawn(f: impl FnOnce() -> T + Send + 'static) -> Self {
+        #[cfg(not(target_arch = "wasm32"))]
+        return Self {
+            thread: std::thread::Builder::new()
+                .name("Veka shaders".into())
+                .spawn(f)
+                .expect("thread to compile shaders"),
+        };
+        #[cfg(target_arch = "wasm32")]
+        Self { value: f() }
+    }
+
+    /// Waits for the value (a panic of its thread goes on here).
+    pub fn get(self) -> T {
+        #[cfg(not(target_arch = "wasm32"))]
+        return self
+            .thread
+            .join()
+            .unwrap_or_else(|panic| std::panic::resume_unwind(panic));
+        #[cfg(target_arch = "wasm32")]
+        self.value
+    }
+}
+
+/// Starts compiling a render pipeline. Each one compiles on its own thread: the driver's shader
+/// compiler (DXC, Metal) is the longest step of opening a window, and the pipelines do not depend on
+/// each other.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn pipeline(
     device: &wgpu::Device,
     module: &wgpu::ShaderModule,
     layout: &wgpu::PipelineLayout,
-    vs: &str,
-    fs: &str,
+    vs: &'static str,
+    fs: &'static str,
     buffers: &[Option<wgpu::VertexBufferLayout<'_>>],
     format: wgpu::TextureFormat,
     blend: Option<wgpu::BlendState>,
-) -> wgpu::RenderPipeline {
-    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-        label: Some(vs),
-        layout: Some(layout),
-        vertex: wgpu::VertexState {
-            module,
-            entry_point: Some(vs),
-            compilation_options: Default::default(),
-            buffers,
-        },
-        fragment: Some(wgpu::FragmentState {
-            module,
-            entry_point: Some(fs),
-            compilation_options: Default::default(),
-            targets: &[Some(wgpu::ColorTargetState {
-                format,
-                blend,
-                write_mask: wgpu::ColorWrites::ALL,
-            })],
-        }),
-        primitive: wgpu::PrimitiveState::default(),
-        depth_stencil: None,
-        multisample: wgpu::MultisampleState::default(),
-        multiview_mask: None,
-        cache: None,
+) -> Later<wgpu::RenderPipeline> {
+    let (device, module, layout) = (device.clone(), module.clone(), layout.clone());
+    let buffers: Vec<_> = buffers
+        .iter()
+        .map(|b| {
+            b.as_ref()
+                .map(|b| (b.array_stride, b.step_mode, b.attributes.to_vec()))
+        })
+        .collect();
+    Later::spawn(move || {
+        let buffers: Vec<_> = buffers
+            .iter()
+            .map(|b| {
+                b.as_ref()
+                    .map(|(array_stride, step_mode, attributes)| wgpu::VertexBufferLayout {
+                        array_stride: *array_stride,
+                        step_mode: *step_mode,
+                        attributes,
+                    })
+            })
+            .collect();
+        device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some(vs),
+            layout: Some(&layout),
+            vertex: wgpu::VertexState {
+                module: &module,
+                entry_point: Some(vs),
+                compilation_options: Default::default(),
+                buffers: &buffers,
+            },
+            fragment: Some(wgpu::FragmentState {
+                module: &module,
+                entry_point: Some(fs),
+                compilation_options: Default::default(),
+                targets: &[Some(wgpu::ColorTargetState {
+                    format,
+                    blend,
+                    write_mask: wgpu::ColorWrites::ALL,
+                })],
+            }),
+            primitive: wgpu::PrimitiveState::default(),
+            depth_stencil: None,
+            multisample: wgpu::MultisampleState::default(),
+            multiview_mask: None,
+            cache: None,
+        })
     })
 }
 
@@ -295,6 +352,11 @@ impl Pipelines {
                 count: None,
             }],
         });
+        // The effects and layers compile meanwhile, on their own threads.
+        let (d, layout) = (device.clone(), globals_layout.clone());
+        let backdrop = Later::spawn(move || BackdropPipelines::new(&d, format, &layout));
+        let (d, layout) = (device.clone(), globals_layout.clone());
+        let groups = Later::spawn(move || GroupPipelines::new(&d, format, &layout));
         let texture_layout = |label| {
             device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
                 label: Some(label),
@@ -434,26 +496,24 @@ impl Pipelines {
                 ..Default::default()
             })
         };
-        let backdrop = BackdropPipelines::new(device, format, &globals_layout);
-        let groups = GroupPipelines::new(device, format, &globals_layout);
         Self {
             format: target_format,
             inner: format,
             globals_layout,
             ramps_layout,
-            shape_pipeline,
-            path_pipeline,
-            glyph_pipeline,
+            shape_pipeline: shape_pipeline.get(),
+            path_pipeline: path_pipeline.get(),
+            glyph_pipeline: glyph_pipeline.get(),
             glyph_layout,
-            image_pipeline,
-            image_bytes_pipeline,
-            blit_pipeline,
-            blit_over_pipeline,
+            image_pipeline: image_pipeline.get(),
+            image_bytes_pipeline: image_bytes_pipeline.get(),
+            blit_pipeline: blit_pipeline.get(),
+            blit_over_pipeline: blit_over_pipeline.get(),
             blit_layout,
             sampler_linear: sampler(wgpu::FilterMode::Linear),
             sampler_nearest: sampler(wgpu::FilterMode::Nearest),
-            backdrop,
-            groups,
+            backdrop: backdrop.get(),
+            groups: groups.get(),
         }
     }
 }

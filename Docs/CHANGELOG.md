@@ -10,6 +10,7 @@ Le plus récent en premier.
 - On Windows, shaders are compiled by DXC, linked into Veka, instead of the old FXC compiler: opening a window no
   longer spends over a second compiling them. Building Veka on Windows needs MSVC 17.11 or later and the
   "C++ ATL" component of Visual Studio.
+- The shader pipelines of a window compile in parallel, each on its own thread.
 - On Windows, the graphics card is looked for once instead of twice: DX12 opens directly, Vulkan is still only
   tried when DX12 fails.
 - The windows of an app share one GPU device and its compiled shaders: a second window (settings, sheet, panel,

@@ -86,7 +86,7 @@ impl GroupPipelines {
         Self {
             format,
             layout,
-            pipeline,
+            pipeline: pipeline.get(),
         }
     }
 }
