@@ -95,6 +95,14 @@ impl ImagePrim {
 }
 
 impl Primitive for ImagePrim {
+    fn accessibility(
+        &self,
+        _: &dyn std::any::Any,
+        _: &crate::env::Environment,
+    ) -> Option<crate::access::AccessInfo> {
+        Some(crate::access::AccessInfo::new(accesskit::Role::Image))
+    }
+
     fn name(&self) -> &'static str {
         "Image"
     }

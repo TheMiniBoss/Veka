@@ -1,0 +1,273 @@
+//! The tree given to screen readers (AccessKit): the roles each view says without code, the modifiers that
+//! change them, and what a screen reader asks (click, increment, set a text, named actions).
+
+use std::cell::Cell;
+use std::rc::Rc;
+
+use veka_ui::access::accesskit::{Action, ActionData, ActionRequest, Node, NodeId, Role, Toggled, TreeId};
+use veka_ui::prelude::*;
+
+fn surface(view: impl View) -> Surface {
+    let mut s = Surface::new(view);
+    s.resize(Size::new(500.0, 400.0), 1.0);
+    s.frame();
+    s
+}
+
+fn nodes(s: &Surface) -> Vec<(NodeId, Node)> {
+    s.accessibility_update().nodes
+}
+
+/// The node named `name` (its label, or the value of a text).
+fn find(s: &Surface, name: &str) -> (NodeId, Node) {
+    nodes(s)
+        .into_iter()
+        .find(|(_, n)| n.label() == Some(name) || (n.role() == Role::Label && n.value() == Some(name)))
+        .unwrap_or_else(|| {
+            let all: Vec<_> = nodes(s)
+                .iter()
+                .map(|(_, n)| format!("{:?} {:?} {:?}", n.role(), n.label(), n.value()))
+                .collect();
+            panic!("{name} in {all:?}")
+        })
+}
+
+fn ask(s: &mut Surface, id: NodeId, action: Action, data: Option<ActionData>) {
+    s.perform_accessibility_action(ActionRequest {
+        action,
+        target_tree: TreeId::ROOT,
+        target_node: id,
+        data,
+    });
+    s.frame();
+}
+
+#[test]
+fn every_view_says_what_it_is() {
+    let s = surface(component(|| {
+        let on = State::new(true);
+        let volume = State::new(0.5);
+        let name = State::new(String::from("Ada"));
+        VStack![
+            Text("Settings"),
+            Button("Save", || {}),
+            Toggle("Wi-Fi", on),
+            Slider(volume, 0.0..=1.0),
+            TextField("Name", name),
+        ]
+    }));
+    let u = s.accessibility_update();
+    let root = u.tree.as_ref().unwrap().root;
+    assert_eq!(u.focus, root);
+    let (_, text) = find(&s, "Settings");
+    assert_eq!(text.role(), Role::Label);
+    let (_, save) = find(&s, "Save");
+    assert_eq!(save.role(), Role::Button);
+    assert!(save.supports_action(Action::Click));
+    let (_, wifi) = find(&s, "Wi-Fi");
+    assert_eq!(wifi.role(), Role::Switch);
+    assert_eq!(wifi.toggled(), Some(Toggled::True));
+    let slider = nodes(&s)
+        .into_iter()
+        .find(|(_, n)| n.role() == Role::Slider)
+        .unwrap()
+        .1;
+    assert_eq!(slider.numeric_value(), Some(0.5));
+    assert_eq!(slider.max_numeric_value(), Some(1.0));
+    let field = nodes(&s)
+        .into_iter()
+        .find(|(_, n)| n.role() == Role::TextInput)
+        .unwrap()
+        .1;
+    assert_eq!(field.value(), Some("Ada"));
+    assert_eq!(field.placeholder(), Some("Name"));
+    // The button's text is its label, not an element of its own.
+    assert_eq!(
+        nodes(&s)
+            .iter()
+            .filter(|(_, n)| n.value() == Some("Save"))
+            .count(),
+        0
+    );
+}
+
+#[test]
+fn modifiers_change_what_is_said() {
+    let s = surface(VStack![
+        Text("Inbox").accessibility_add_traits(AccessibilityTraits::IS_HEADER),
+        ButtonWith(SystemImage("trash"), || {})
+            .accessibility_label("Delete")
+            .accessibility_hint("Moves the mail to the Trash")
+            .accessibility_identifier("delete"),
+        Text("decoration").accessibility_hidden(true),
+        HStack![Text("Ada"), Text("10:30")].accessibility_element(AccessibilityChildBehavior::Combine),
+        Text("42")
+            .accessibility_value("42 messages")
+            .accessibility_label("Unread"),
+    ]);
+    let (_, inbox) = find(&s, "Inbox");
+    assert_eq!(inbox.role(), Role::Heading);
+    let (_, delete) = find(&s, "Delete");
+    assert_eq!(delete.role(), Role::Button);
+    assert_eq!(delete.description(), Some("Moves the mail to the Trash"));
+    assert_eq!(delete.author_id(), Some("delete"));
+    assert!(!nodes(&s).iter().any(|(_, n)| n.value() == Some("decoration")));
+    let (_, row) = find(&s, "Ada 10:30");
+    assert_eq!(row.children().len(), 0);
+    let unread = nodes(&s)
+        .into_iter()
+        .find(|(_, n)| n.value() == Some("Unread, 42 messages"))
+        .unwrap()
+        .1;
+    assert_eq!(unread.role(), Role::Label);
+    // Images without a label are decorations.
+    assert!(!nodes(&s).iter().any(|(_, n)| n.role() == Role::Image));
+}
+
+#[test]
+fn a_screen_reader_uses_the_controls() {
+    let clicks = Rc::new(Cell::new(0));
+    let c = clicks.clone();
+    type Values = Option<(State<f64>, State<String>)>;
+    let values: Rc<Cell<Values>> = Rc::default();
+    let v = values.clone();
+    let deleted = Rc::new(Cell::new(false));
+    let d = deleted.clone();
+    let mut s = surface(component(move || {
+        let volume = State::new(0.5);
+        let name = State::new(String::new());
+        v.set(Some((volume, name)));
+        let c = c.clone();
+        let d = d.clone();
+        VStack![
+            Button("Save", move || c.set(c.get() + 1)),
+            Slider(volume, 0.0..=1.0),
+            TextField("Name", name),
+            Text("Mail").accessibility_action("Delete", move || d.set(true)),
+        ]
+    }));
+    let (save, _) = find(&s, "Save");
+    ask(&mut s, save, Action::Click, None);
+    assert_eq!(clicks.get(), 1);
+    let (slider, _) = nodes(&s)
+        .into_iter()
+        .find(|(_, n)| n.role() == Role::Slider)
+        .unwrap();
+    ask(&mut s, slider, Action::Increment, None);
+    let (volume, name) = values.get().unwrap();
+    assert!((volume.get() - 0.6).abs() < 1e-9, "{}", volume.get());
+    let (field, _) = nodes(&s)
+        .into_iter()
+        .find(|(_, n)| n.role() == Role::TextInput)
+        .unwrap();
+    ask(
+        &mut s,
+        field,
+        Action::SetValue,
+        Some(ActionData::Value("Grace".into())),
+    );
+    assert_eq!(name.get(), "Grace");
+    ask(&mut s, field, Action::Focus, None);
+    assert_eq!(s.accessibility_update().focus, field);
+    let (mail, node) = find(&s, "Mail");
+    assert_eq!(node.custom_actions()[0].description, "Delete");
+    ask(
+        &mut s,
+        mail,
+        Action::CustomAction,
+        Some(ActionData::CustomAction(0)),
+    );
+    assert!(deleted.get());
+}
+
+#[test]
+fn sort_priority_orders_the_children() {
+    let s = surface(VStack![
+        Text("Second"),
+        Text("First").accessibility_sort_priority(1.0),
+    ]);
+    let u = s.accessibility_update();
+    let root = u.tree.as_ref().unwrap().root;
+    let root = &u.nodes.iter().find(|(id, _)| *id == root).unwrap().1;
+    let first = root.children()[0];
+    let n = &u.nodes.iter().find(|(id, _)| *id == first).unwrap().1;
+    assert_eq!(n.value(), Some("First"));
+}
+
+/// A whole window makes a tree AccessKit takes (every node is the root or a child of another), and the
+/// next update applies over it.
+#[test]
+fn the_tree_is_valid_for_accesskit() {
+    let mut s = surface(component(|| {
+        let open = State::new(true);
+        let items = State::new(vec![1, 2, 3]);
+        let page = State::new(1i64);
+        VStack![
+            List![ForEach(items.get(), |&i| Text(format!("Row {i}")).id(i as i64))],
+            Stepper("Page", page, 1..=10),
+            ProgressView(),
+            Link("Site", "https://veka.dev"),
+            Button("Open", move || open.set(true)),
+        ]
+        .sheet(open, VStack![Text("Sheet"), Button("Close", || {})])
+    }));
+    let tree = accesskit_consumer::Tree::new(s.accessibility_update(), true);
+    assert!(tree.state().root().children().count() > 0);
+    let (_, sheet) = find(&s, "Sheet");
+    assert_eq!(sheet.role(), Role::Label);
+    s.frame();
+    let mut tree = tree;
+    tree.update_and_process_changes(s.accessibility_update(), &mut NoChanges);
+}
+
+struct NoChanges;
+
+impl accesskit_consumer::TreeChangeHandler for NoChanges {
+    fn node_added(&mut self, _: &accesskit_consumer::NodeRef) {}
+    fn node_updated(&mut self, _: &accesskit_consumer::NodeRef, _: &accesskit_consumer::NodeRef) {}
+    fn focus_moved(
+        &mut self,
+        _: Option<&accesskit_consumer::NodeRef>,
+        _: Option<&accesskit_consumer::NodeRef>,
+    ) {
+    }
+    fn node_removed(&mut self, _: &accesskit_consumer::NodeRef) {}
+}
+
+/// The Rust example of the site's guide.
+#[test]
+fn the_example_of_the_guide() {
+    use veka_ui::access::accesskit::Role;
+    fn avis() -> impl View {
+        component(|| {
+            let etoiles = State::new(3);
+            VStack![spacing: 12;
+                Text("Votre avis").accessibility_add_traits(AccessibilityTraits::IS_HEADER),
+                Text(format!("{} étoiles", etoiles.get()))
+                    .accessibility_label("Note")
+                    .accessibility_value(format!("{} sur 5", etoiles.get()))
+                    .accessibility_adjustable_action(move |sens| match sens {
+                        AccessibilityAdjustmentDirection::Increment => etoiles.set((etoiles.get() + 1).min(5)),
+                        AccessibilityAdjustmentDirection::Decrement => etoiles.set((etoiles.get() - 1).max(0)),
+                    }),
+                Button("×", move || etoiles.set(0)).accessibility_label("Effacer la note"),
+            ]
+            .padding(16)
+        })
+    }
+    let mut s = Surface::new(avis());
+    s.resize(Size::new(400.0, 300.0), 1.0);
+    s.frame();
+    let nodes = s.accessibility_update().nodes;
+    assert!(
+        nodes
+            .iter()
+            .any(|(_, n)| n.role() == Role::Heading && n.value() == Some("Votre avis")),
+        "{nodes:?}"
+    );
+    assert!(
+        nodes
+            .iter()
+            .any(|(_, n)| n.role() == Role::Button && n.label() == Some("Effacer la note"))
+    );
+}

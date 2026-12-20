@@ -221,6 +221,15 @@ fn inline_sizes(cx: &mut LayoutCx<'_>) -> Vec<Size> {
 }
 
 impl Primitive for TextPrim {
+    fn accessibility(
+        &self,
+        _: &dyn std::any::Any,
+        _: &crate::env::Environment,
+    ) -> Option<crate::access::AccessInfo> {
+        (!self.content.trim().is_empty())
+            .then(|| crate::access::AccessInfo::new(accesskit::Role::Label).value(self.content.clone()))
+    }
+
     fn name(&self) -> &'static str {
         "Text"
     }

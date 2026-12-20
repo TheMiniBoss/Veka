@@ -11,6 +11,8 @@
 //! wgpu crée sa couche `CAMetalLayer` à partir de la vue. Sur les autres systèmes, la crate est vide.
 
 #[cfg(target_os = "macos")]
+mod access;
+#[cfg(target_os = "macos")]
 mod dialog;
 #[cfg(target_os = "macos")]
 mod mac;
@@ -25,3 +27,6 @@ pub use dialog::{choose_folder_dialog, open_file_dialog, save_file_dialog};
 pub use mac::{MacPlatform, MacWindow, clipboard_text, open_url, set_clipboard_text};
 #[cfg(target_os = "macos")]
 pub use share::share;
+
+#[cfg(target_os = "macos")]
+pub use access::NativeAccess;

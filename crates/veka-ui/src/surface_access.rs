@@ -1,0 +1,391 @@
+//! The tree of the window for screen readers, and what they ask, in [`Surface`].
+
+use std::collections::HashMap;
+
+use accesskit::{
+    Action as AkAction, ActionData, ActionRequest, Affine, CustomAction, Node, NodeId as AkId,
+    Rect as AkRect, Role, Toggled, TreeId, TreeInfo, TreeUpdate,
+};
+use slotmap::{Key as _, KeyData};
+
+use super::Surface;
+use crate::access::{AccessInfo, AccessRequest};
+use crate::tree::NodeId;
+use crate::views::{
+    AccessibilityAdjustmentDirection, AccessibilityChildBehavior, AccessibilityPrim, AccessibilityTraits,
+};
+
+fn ak_id(id: NodeId) -> AkId {
+    AkId(id.data().as_ffi())
+}
+
+fn of(s: &Surface, id: NodeId) -> Option<&AccessibilityPrim> {
+    (s.tree.nodes[id].prim.as_ref() as &dyn std::any::Any).downcast_ref::<AccessibilityPrim>()
+}
+
+/// What is built while walking the tree.
+struct Build {
+    nodes: Vec<(AkId, Node)>,
+    /// The views made elements (the view under the modifiers).
+    emitted: HashMap<NodeId, AkId>,
+}
+
+impl Surface {
+    /// The whole tree of the window for screen readers, as AccessKit takes it (the platform layer gives it
+    /// to VoiceOver or Narrator). Each view says what it is (`Primitive::accessibility`), changed by its
+    /// `.accessibility_…` modifiers; the views that say nothing are read through.
+    pub fn accessibility_update(&self) -> TreeUpdate {
+        let mut b = Build {
+            nodes: Vec::new(),
+            emitted: HashMap::new(),
+        };
+        let mut children = Vec::new();
+        for c in self.tree.live_children_iter(self.root).collect::<Vec<_>>() {
+            self.access_walk(c, &mut b, &mut children);
+        }
+        let mut root = Node::new(Role::Window);
+        root.set_transform(Affine::scale(self.scale as f64));
+        root.set_bounds(ak_rect(veka_foundation::Rect::new(
+            0.0,
+            0.0,
+            self.size.width,
+            self.size.height,
+        )));
+        root.set_children(sorted(children));
+        let root_id = ak_id(self.root);
+        b.nodes.push((root_id, root));
+        let focus = self
+            .tree
+            .focused
+            .and_then(|f| {
+                std::iter::successors(Some(f), |&n| self.tree.nodes.get(n).and_then(|n| n.parent))
+                    .find_map(|n| b.emitted.get(&n).copied())
+            })
+            .unwrap_or(root_id);
+        let mut info = TreeInfo::new(root_id);
+        info.toolkit_name = Some("Veka".into());
+        info.toolkit_version = Some(env!("CARGO_PKG_VERSION").into());
+        TreeUpdate {
+            nodes: b.nodes,
+            tree: Some(info),
+            tree_id: TreeId::ROOT,
+            focus,
+        }
+    }
+
+    /// The modifiers on the view `view` (the `AccessibilityPrim`s right above it), added up.
+    fn access_mods(&self, view: NodeId) -> AccessibilityPrim {
+        let mut chain = Vec::new();
+        let mut n = self.tree.nodes[view].parent;
+        while let Some(p) = n {
+            match of(self, p) {
+                Some(a) => chain.push(a),
+                None => break,
+            }
+            n = self.tree.nodes[p].parent;
+        }
+        let mut m = AccessibilityPrim::default();
+        for a in chain {
+            m.merge_outer(a);
+        }
+        m
+    }
+
+    /// A view that is drawn, and read (not inside a closed sheet, popover or menu).
+    fn access_skipped(&self, id: NodeId) -> bool {
+        let node = &self.tree.nodes[id];
+        node.leaving || (node.prim.is_overlay() && node.rect.width() <= 0.0 && node.rect.height() <= 0.0)
+    }
+
+    fn access_walk(&self, id: NodeId, b: &mut Build, out: &mut Vec<(AkId, f64)>) {
+        if self.access_skipped(id) {
+            return;
+        }
+        // The modifiers, then the view under them.
+        let mut view = id;
+        while of(self, view).is_some() {
+            match self.tree.live_children_iter(view).next() {
+                Some(c) => view = c,
+                None => break,
+            }
+        }
+        let mods = if view == id {
+            AccessibilityPrim::default()
+        } else {
+            self.access_mods(view)
+        };
+        if mods.hidden == Some(true) {
+            return;
+        }
+        let node = &self.tree.nodes[view];
+        // An image says nothing without a label: a decoration (SwiftUI reads its name, Veka has none).
+        let info = node
+            .prim
+            .accessibility(node.state.as_ref(), &node.env)
+            .filter(|i| i.role != Role::Image || mods.label.is_some() || i.label.is_some());
+        let modified = mods.label.is_some()
+            || mods.value.is_some()
+            || mods.add_traits != AccessibilityTraits::NONE
+            || mods.element.is_some()
+            || !mods.actions.is_empty()
+            || mods.adjustable.is_some()
+            || mods.identifier.is_some()
+            || mods.heading.is_some()
+            || mods.focused.is_some();
+        if info.is_none() && !modified {
+            for c in self.tree.live_children_iter(view).collect::<Vec<_>>() {
+                self.access_walk(c, b, out);
+            }
+            return;
+        }
+        let info = info.unwrap_or_else(|| AccessInfo::new(Role::GenericContainer));
+        let (ak, children_behavior) = self.access_node(view, info, &mods);
+        let me = ak_id(view);
+        b.emitted.insert(view, me);
+        let mut ak = ak;
+        if children_behavior == AccessibilityChildBehavior::Contain {
+            let mut kids = Vec::new();
+            for c in self.tree.live_children_iter(view).collect::<Vec<_>>() {
+                self.access_walk(c, b, &mut kids);
+            }
+            ak.set_children(sorted(kids));
+        }
+        b.nodes.push((me, ak));
+        out.push((me, mods.sort_priority.unwrap_or(0.0)));
+    }
+
+    /// The node of a view, and what becomes of the views inside it.
+    fn access_node(
+        &self,
+        view: NodeId,
+        info: AccessInfo,
+        mods: &AccessibilityPrim,
+    ) -> (Node, AccessibilityChildBehavior) {
+        let node = &self.tree.nodes[view];
+        let traits = AccessibilityTraits(mods.add_traits.0 & !mods.remove_traits.0);
+        let removed = mods.remove_traits;
+        let mut role = info.role;
+        if traits.contains(AccessibilityTraits::IS_HEADER) || mods.heading.is_some() {
+            role = Role::Heading;
+        } else if traits.contains(AccessibilityTraits::IS_BUTTON) {
+            role = Role::Button;
+        } else if traits.contains(AccessibilityTraits::IS_LINK) {
+            role = Role::Link;
+        } else if traits.contains(AccessibilityTraits::IS_IMAGE) {
+            role = Role::Image;
+        } else if traits.contains(AccessibilityTraits::IS_SEARCH_FIELD) {
+            role = Role::SearchInput;
+        } else if traits.contains(AccessibilityTraits::IS_TOGGLE) && info.toggled.is_none() {
+            role = Role::Switch;
+        }
+        if (removed.contains(AccessibilityTraits::IS_BUTTON) && role == Role::Button)
+            || (removed.contains(AccessibilityTraits::IS_LINK) && role == Role::Link)
+            || (removed.contains(AccessibilityTraits::IS_HEADER) && role == Role::Heading)
+        {
+            role = Role::GenericContainer;
+        }
+        let behavior = match mods.element {
+            Some(b) => b,
+            None if info.leaf => AccessibilityChildBehavior::Combine,
+            None => AccessibilityChildBehavior::Contain,
+        };
+        let mut n = Node::new(role);
+        n.set_bounds(ak_rect(node.rect));
+        let label = mods.label.clone().or(info.label.clone()).or_else(|| {
+            (behavior == AccessibilityChildBehavior::Combine)
+                .then(|| self.access_texts(view).join(" "))
+                .filter(|t| !t.is_empty())
+        });
+        // A text says itself in its value: a heading made of a text keeps it as its label.
+        if role == Role::Label {
+            // Its label replaces its text, and a value set by `.accessibility_value` follows it.
+            let text = match (mods.label.clone(), mods.value.clone()) {
+                (Some(l), Some(v)) => Some(format!("{l}, {v}")),
+                (Some(l), None) => Some(l),
+                (None, v) => v.or(info.value.clone()).or(label.clone()),
+            };
+            if let Some(t) = text {
+                n.set_value(t);
+            }
+        } else {
+            if let Some(l) = label.or_else(|| (role == Role::Heading).then(|| info.value.clone()).flatten()) {
+                n.set_label(l);
+            }
+            if let Some(v) = mods.value.clone().or(info.value.clone()) {
+                n.set_value(v);
+            }
+        }
+        if let Some(h) = &mods.hint {
+            n.set_description(h.clone());
+        }
+        if let Some(id) = &mods.identifier {
+            n.set_author_id(id.clone());
+        }
+        if let Some(level) = mods.heading.filter(|l| l.number() > 0) {
+            n.set_level(level.number());
+        }
+        if let Some(t) = info.toggled {
+            n.set_toggled(t);
+        } else if traits.contains(AccessibilityTraits::IS_TOGGLE) {
+            n.set_toggled(Toggled::False);
+        }
+        if let Some((v, lo, hi, step)) = info.numeric {
+            n.set_numeric_value(v);
+            n.set_min_numeric_value(lo);
+            n.set_max_numeric_value(hi);
+            n.set_numeric_value_step(step);
+        }
+        let selected = info.selected.unwrap_or(false) || traits.contains(AccessibilityTraits::IS_SELECTED);
+        if selected || info.selected.is_some() {
+            n.set_selected(selected);
+        }
+        if let Some(e) = info.expanded {
+            n.set_expanded(e);
+        }
+        if let Some(p) = &info.placeholder {
+            n.set_placeholder(p.clone());
+        }
+        if info.read_only {
+            n.set_read_only();
+        }
+        if traits.contains(AccessibilityTraits::IS_MODAL) {
+            n.set_modal();
+        }
+        if node.env.disabled {
+            n.set_disabled();
+        } else {
+            for a in &info.actions {
+                n.add_action(*a);
+            }
+            if mods.adjustable.is_some() {
+                n.add_action(AkAction::Increment);
+                n.add_action(AkAction::Decrement);
+            }
+            if !mods.actions.is_empty() {
+                n.add_action(AkAction::CustomAction);
+                n.set_custom_actions(
+                    mods.actions
+                        .iter()
+                        .enumerate()
+                        .map(|(i, (name, _))| CustomAction {
+                            id: i as i32,
+                            description: name.clone(),
+                        })
+                        .collect::<Vec<_>>(),
+                );
+            }
+        }
+        if self.can_focus(view) {
+            n.add_action(AkAction::Focus);
+        }
+        (n, behavior)
+    }
+
+    /// The texts inside a view that are read (for a label made of them).
+    fn access_texts(&self, id: NodeId) -> Vec<String> {
+        let mut out = Vec::new();
+        let mut stack = vec![id];
+        while let Some(n) = stack.pop() {
+            if self.access_skipped(n) || of(self, n).is_some_and(|a| a.hidden == Some(true)) {
+                continue;
+            }
+            if let Some(a) = of(self, n).filter(|a| a.label.is_some()) {
+                out.push(a.label.clone().unwrap_or_default());
+                continue;
+            }
+            let node = &self.tree.nodes[n];
+            if let Some(t) =
+                (node.prim.as_ref() as &dyn std::any::Any).downcast_ref::<crate::views::TextPrim>()
+            {
+                out.push(t.content.clone());
+            }
+            let kids: Vec<NodeId> = self.tree.live_children_iter(n).collect();
+            stack.extend(kids.into_iter().rev());
+        }
+        out
+    }
+
+    /// Does what a screen reader asks: click, focus, increase, set a value, run a named action. Returns
+    /// `true` if a new frame is needed.
+    pub fn perform_accessibility_action(&mut self, request: ActionRequest) -> bool {
+        let _active = crate::undo::activate(self.id);
+        let id = NodeId::from(KeyData::from_ffi(request.target_node.0));
+        if !self.tree.nodes.contains_key(id) {
+            return false;
+        }
+        if self.needs_layout || crate::state::has_dirty(self.id) {
+            self.frame();
+        }
+        let mods = self.access_mods(id);
+        let node = &self.tree.nodes[id];
+        let prim = node.prim.clone();
+        let req = match (request.action, &request.data) {
+            (AkAction::Click, _) => {
+                let p = node.rect.center();
+                let button = crate::PointerButton::Primary;
+                self.handle(crate::InputEvent::PointerMoved { position: p });
+                self.handle(crate::InputEvent::PointerDown { position: p, button });
+                return self.handle(crate::InputEvent::PointerUp { position: p, button });
+            }
+            (AkAction::Focus, _) => {
+                if self.can_focus(id) {
+                    self.set_focus(Some(id));
+                }
+                if let Some(f) = &mods.focused {
+                    (f.0.set)(true);
+                }
+                return true;
+            }
+            (AkAction::Blur, _) => {
+                if let Some(f) = &mods.focused {
+                    (f.0.set)(false);
+                }
+                return true;
+            }
+            (AkAction::CustomAction, Some(ActionData::CustomAction(i))) => {
+                if let Some((_, a)) = mods.actions.get(*i as usize) {
+                    a.call();
+                }
+                return true;
+            }
+            (AkAction::Increment | AkAction::Decrement, _) if mods.adjustable.is_some() => {
+                let dir = if request.action == AkAction::Increment {
+                    AccessibilityAdjustmentDirection::Increment
+                } else {
+                    AccessibilityAdjustmentDirection::Decrement
+                };
+                (mods.adjustable.as_ref().expect("adjustable").0)(dir);
+                return true;
+            }
+            (AkAction::Increment, _) => AccessRequest::Increment,
+            (AkAction::Decrement, _) => AccessRequest::Decrement,
+            (AkAction::SetValue, Some(ActionData::Value(v))) => AccessRequest::SetValue(v.to_string()),
+            (AkAction::SetValue, Some(ActionData::NumericValue(v))) => AccessRequest::SetNumber(*v),
+            _ => return false,
+        };
+        match prim.accessibility_request(node.state.as_ref(), &req) {
+            Some(a) => {
+                let undo = crate::undo::for_surface(self.id);
+                undo.group("", || a.call());
+                self.needs_layout = true;
+                true
+            }
+            None => false,
+        }
+    }
+}
+
+fn ak_rect(r: veka_foundation::Rect) -> AkRect {
+    AkRect {
+        x0: r.x() as f64,
+        y0: r.y() as f64,
+        x1: r.max_x() as f64,
+        y1: r.max_y() as f64,
+    }
+}
+
+/// The children in the order of their `.accessibility_sort_priority` (the higher first), then of the tree.
+fn sorted(mut children: Vec<(AkId, f64)>) -> Vec<AkId> {
+    children.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
+    children.into_iter().map(|(id, _)| id).collect()
+}

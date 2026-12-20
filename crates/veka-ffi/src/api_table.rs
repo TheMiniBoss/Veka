@@ -5,7 +5,7 @@
 #[repr(C)]
 pub struct VekaApiTable {
     pub size: usize,
-    pub functions: [*const (); 527usize],
+    pub functions: [*const (); 542usize],
 }
 unsafe impl Sync for VekaApiTable {}
 #[doc = r" The table given to plugins."]
@@ -539,5 +539,20 @@ pub static VEKA_API: VekaApiTable = VekaApiTable {
         crate::undo::veka_undo_action_name as *const (),
         crate::undo::veka_undo_set_levels as *const (),
         crate::undo::veka_undo_remove_all as *const (),
+        crate::access::veka_accessibility_label as *const (),
+        crate::access::veka_accessibility_hint as *const (),
+        crate::access::veka_accessibility_value as *const (),
+        crate::access::veka_accessibility_add_traits as *const (),
+        crate::access::veka_accessibility_remove_traits as *const (),
+        crate::access::veka_accessibility_hidden as *const (),
+        crate::access::veka_accessibility_element as *const (),
+        crate::access::veka_accessibility_action as *const (),
+        crate::access::veka_accessibility_adjustable_action as *const (),
+        crate::access::veka_accessibility_sort_priority as *const (),
+        crate::access::veka_accessibility_heading as *const (),
+        crate::access::veka_accessibility_identifier as *const (),
+        crate::access::veka_host_set_native_window as *const (),
+        crate::access::veka_host_handle_wm_getobject as *const (),
+        crate::access::veka_host_accessibility_nodes as *const (),
     ],
 };

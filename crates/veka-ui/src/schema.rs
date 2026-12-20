@@ -1110,6 +1110,38 @@ fn path_access(b: Binding) -> views::PathAccess {
     }
 }
 
+/// The traits of `.accessibilityAddTraits`, by their names in SwiftUI.
+const ACCESSIBILITY_TRAITS: &[&str] = &[
+    "isButton",
+    "isHeader",
+    "isSelected",
+    "isLink",
+    "isImage",
+    "isStaticText",
+    "isToggle",
+    "isModal",
+    "isSearchField",
+    "updatesFrequently",
+];
+const ACCESSIBILITY_CHILDREN: &[&str] = &["ignore", "combine", "contain"];
+const ACCESSIBILITY_HEADINGS: &[&str] = &["unspecified", "h1", "h2", "h3", "h4", "h5", "h6"];
+
+fn access_traits(p: &Params) -> views::AccessibilityTraits {
+    p.enumeration("traits")
+        .and_then(views::AccessibilityTraits::from_name)
+        .unwrap_or_default()
+}
+
+/// A boolean binding under `name`.
+fn bool_bind_named(p: &Params, name: &str) -> views::Bind<bool> {
+    let b = p.binding(name).expect("checked by the schema");
+    let (get, set) = (b.get.clone(), b.set.clone());
+    views::Bind::new(
+        move || matches!(get(), Value::Bool(true)),
+        move |v| set(Value::Bool(v)),
+    )
+}
+
 fn bool_bind(p: &Params) -> views::Bind<bool> {
     let b = p.binding("isPresented").expect("vérifié par le schéma");
     let (get, set) = (b.get.clone(), b.set.clone());
@@ -2015,6 +2047,134 @@ fn builtin_entries() -> Vec<Entry> {
             doc: "what using the view does, said after its label (\"Moves the file to the Trash\")",
             params: const { &[p("hint", ValueType::String, true, "the hint, as said")] },
             build: |p, c| one(c).accessibility_hint(p.string("hint").unwrap_or_default()),
+        },
+        Entry {
+            name: "accessibilityValue",
+            kind: Modifier,
+            children: One,
+            doc: "the value a screen reader says after the label (\"50 %\"), when the view's own does not say it well",
+            params: const { &[p("value", ValueType::String, true, "the value, as said")] },
+            build: |p, c| one(c).accessibility_value(p.string("value").unwrap_or_default()),
+        },
+        Entry {
+            name: "accessibilityAddTraits",
+            kind: Modifier,
+            children: One,
+            doc: "adds a trait to what the view says it is (`.isHeader` on a title, `.isButton`…)",
+            params: const {
+                &[p(
+                    "traits",
+                    ValueType::Enum(ACCESSIBILITY_TRAITS),
+                    true,
+                    "the trait",
+                )]
+            },
+            build: |p, c| one(c).accessibility_add_traits(access_traits(p)),
+        },
+        Entry {
+            name: "accessibilityRemoveTraits",
+            kind: Modifier,
+            children: One,
+            doc: "removes a trait from what the view says it is",
+            params: const {
+                &[p(
+                    "traits",
+                    ValueType::Enum(ACCESSIBILITY_TRAITS),
+                    true,
+                    "the trait",
+                )]
+            },
+            build: |p, c| one(c).accessibility_remove_traits(access_traits(p)),
+        },
+        Entry {
+            name: "accessibilityHidden",
+            kind: Modifier,
+            children: One,
+            doc: "hides the view and what it holds from screen readers (a decoration)",
+            params: const { &[p("hidden", ValueType::Bool, false, "true by default")] },
+            build: |p, c| one(c).accessibility_hidden(p.bool("hidden").unwrap_or(true)),
+        },
+        Entry {
+            name: "accessibilityElement",
+            kind: Modifier,
+            children: One,
+            doc: "makes the view one element for screen readers: `.combine` reads its texts in one go, `.contain` keeps them inside, `.ignore` says only its label",
+            params: const {
+                &[p(
+                    "children",
+                    ValueType::Enum(ACCESSIBILITY_CHILDREN),
+                    false,
+                    "what becomes of the views inside (`.ignore` by default)",
+                )]
+            },
+            build: |p, c| {
+                let b = p
+                    .enumeration("children")
+                    .and_then(views::AccessibilityChildBehavior::from_name)
+                    .unwrap_or_default();
+                one(c).accessibility_element(b)
+            },
+        },
+        Entry {
+            name: "accessibilityAction",
+            kind: Modifier,
+            children: One,
+            doc: "an action a screen reader offers for the view in its menu (\"Delete\", \"Reply\")",
+            params: const {
+                &[
+                    p("named", ValueType::String, true, "its name, as said"),
+                    p("action", ValueType::Action, true, "what it does"),
+                ]
+            },
+            build: |p, c| {
+                let a = p.action("action").expect("checked by the schema");
+                one(c).accessibility_action(p.string("named").unwrap_or_default(), move || a.call())
+            },
+        },
+        Entry {
+            name: "accessibilitySortPriority",
+            kind: Modifier,
+            children: One,
+            doc: "the order in which screen readers go through views of the same container: the higher first",
+            params: const { &[p("priority", ValueType::Number, true, "0 by default")] },
+            build: |p, c| one(c).accessibility_sort_priority(p.number("priority").unwrap_or(0.0) as f64),
+        },
+        Entry {
+            name: "accessibilityHeading",
+            kind: Modifier,
+            children: One,
+            doc: "makes the view a heading of this level (`.h1` for the title of the window)",
+            params: const {
+                &[p(
+                    "level",
+                    ValueType::Enum(ACCESSIBILITY_HEADINGS),
+                    true,
+                    "the level",
+                )]
+            },
+            build: |p, c| {
+                let level = p
+                    .enumeration("level")
+                    .and_then(views::AccessibilityHeadingLevel::from_name)
+                    .unwrap_or(views::AccessibilityHeadingLevel::Unspecified);
+                one(c).accessibility_heading(level)
+            },
+        },
+        Entry {
+            name: "accessibilityIdentifier",
+            kind: Modifier,
+            children: One,
+            doc: "a name for tests and automation, never said",
+            params: const { &[p("identifier", ValueType::String, true, "the identifier")] },
+            build: |p, c| one(c).accessibility_identifier(p.string("identifier").unwrap_or_default()),
+        },
+        Entry {
+            name: "accessibilityFocused",
+            kind: Modifier,
+            children: One,
+            doc: "a boolean state true while the screen reader is on the view; setting it to true moves it there",
+            params: const { &[p("focused", ValueType::Binding, true, "the state (`$onIt`)")] },
+            build: |p, c| one(c).accessibility_focused(bool_bind_named(p, "focused")),
         },
         Entry {
             name: "navigationTitle",

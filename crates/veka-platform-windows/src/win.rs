@@ -56,17 +56,18 @@ use windows::Win32::UI::WindowsAndMessaging::{
     HTTOP, HTTOPLEFT, HTTOPRIGHT, IDC_ARROW, IsIconic, IsZoomed, LoadCursorW, LoadIconW, MINMAXINFO, MSG,
     NCCALCSIZE_PARAMS, PostMessageW, PostQuitMessage, PostThreadMessageW, RegisterClassExW, SIZE_MAXIMIZED,
     SIZE_MINIMIZED, SM_CXFRAME, SM_CXPADDEDBORDER, SM_CYFRAME, SPI_GETCLIENTAREAANIMATION,
-    SPI_GETWHEELSCROLLCHARS, SPI_GETWHEELSCROLLLINES, SW_MAXIMIZE, SW_MINIMIZE, SW_RESTORE, SW_SHOW,
-    SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SYSTEM_PARAMETERS_INFO_ACTION,
-    SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SetForegroundWindow, SetWindowPos, SetWindowTextW, ShowWindow,
-    SystemParametersInfoW, TranslateMessage, WA_INACTIVE, WINDOW_EX_STYLE, WINDOW_STYLE, WM_ACTIVATE, WM_APP,
-    WM_CAPTURECHANGED, WM_CHAR, WM_CLOSE, WM_DESTROY, WM_DPICHANGED, WM_DWMCOLORIZATIONCOLORCHANGED,
-    WM_ERASEBKGND, WM_GETMINMAXINFO, WM_IME_COMPOSITION, WM_IME_ENDCOMPOSITION, WM_IME_SETCONTEXT,
-    WM_IME_STARTCOMPOSITION, WM_KEYDOWN, WM_KEYUP, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONDOWN,
-    WM_MBUTTONUP, WM_MOUSEHWHEEL, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_MOVE, WM_NCCALCSIZE, WM_NCCREATE,
-    WM_NCHITTEST, WM_NCLBUTTONDBLCLK, WM_NCLBUTTONDOWN, WM_NCLBUTTONUP, WM_NCMOUSELEAVE, WM_NCMOUSEMOVE,
-    WM_PAINT, WM_RBUTTONDOWN, WM_RBUTTONUP, WM_SETTINGCHANGE, WM_SIZE, WM_SYSKEYDOWN, WM_SYSKEYUP,
-    WNDCLASSEXW, WS_EX_NOREDIRECTIONBITMAP, WS_MAXIMIZEBOX, WS_OVERLAPPEDWINDOW, WS_THICKFRAME,
+    SPI_GETHIGHCONTRAST, SPI_GETWHEELSCROLLCHARS, SPI_GETWHEELSCROLLLINES, SW_MAXIMIZE, SW_MINIMIZE,
+    SW_RESTORE, SW_SHOW, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER,
+    SYSTEM_PARAMETERS_INFO_ACTION, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SetForegroundWindow, SetWindowPos,
+    SetWindowTextW, ShowWindow, SystemParametersInfoW, TranslateMessage, WA_INACTIVE, WINDOW_EX_STYLE,
+    WINDOW_STYLE, WM_ACTIVATE, WM_APP, WM_CAPTURECHANGED, WM_CHAR, WM_CLOSE, WM_DESTROY, WM_DPICHANGED,
+    WM_DWMCOLORIZATIONCOLORCHANGED, WM_ERASEBKGND, WM_GETMINMAXINFO, WM_GETOBJECT, WM_IME_COMPOSITION,
+    WM_IME_ENDCOMPOSITION, WM_IME_SETCONTEXT, WM_IME_STARTCOMPOSITION, WM_KEYDOWN, WM_KEYUP, WM_KILLFOCUS,
+    WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONDOWN, WM_MBUTTONUP, WM_MOUSEHWHEEL, WM_MOUSEMOVE, WM_MOUSEWHEEL,
+    WM_MOVE, WM_NCCALCSIZE, WM_NCCREATE, WM_NCHITTEST, WM_NCLBUTTONDBLCLK, WM_NCLBUTTONDOWN, WM_NCLBUTTONUP,
+    WM_NCMOUSELEAVE, WM_NCMOUSEMOVE, WM_PAINT, WM_RBUTTONDOWN, WM_RBUTTONUP, WM_SETFOCUS, WM_SETTINGCHANGE,
+    WM_SIZE, WM_SYSKEYDOWN, WM_SYSKEYUP, WNDCLASSEXW, WS_EX_NOREDIRECTIONBITMAP, WS_MAXIMIZEBOX,
+    WS_OVERLAPPEDWINDOW, WS_THICKFRAME,
 };
 use windows::core::{HSTRING, PCWSTR, w};
 
@@ -117,6 +118,8 @@ struct WinData {
     /// The styles it was made with, to turn a content frame into a window frame.
     style: WINDOW_STYLE,
     ex_style: WINDOW_EX_STYLE,
+    /// Screen readers: the window's UI Automation provider (AccessKit).
+    access: RefCell<Option<accesskit_windows::Adapter>>,
 }
 
 /// Une fenêtre Win32 ouverte par Veka.
@@ -265,6 +268,18 @@ impl PlatformWindow for Win32Window {
         self.data.info.get()
     }
 
+    fn update_accessibility(&self, tree: &mut dyn FnMut() -> veka_platform::accesskit::TreeUpdate) {
+        let events = self
+            .data
+            .access
+            .borrow_mut()
+            .as_mut()
+            .and_then(|a| a.update_if_active(tree));
+        if let Some(events) = events {
+            events.raise();
+        }
+    }
+
     fn perform(&self, action: WindowAction) {
         let hwnd = self.hwnd();
         // SAFETY : HWND valide ; ces appels envoient des messages traités par `wndproc`.
@@ -356,6 +371,7 @@ impl PlatformContext for Ctx {
             nc_tracking: Cell::new(false),
             style,
             ex_style,
+            access: RefCell::new(None),
         });
         let (w, h) = outer_size(desc.size, style, ex_style, dpi, custom);
         // The window's top-left corner that puts the content at `desc.position`.
@@ -386,6 +402,15 @@ impl PlatformContext for Ctx {
             )
         }
         .map_err(|e| PlatformError::Os(e.message()))?;
+        // Screen readers: before the window is shown (AccessKit sets UI Automation up first).
+        *data.access.borrow_mut() = Some(accesskit_windows::Adapter::new(
+            accesskit_windows::HWND(hwnd.0),
+            false,
+            crate::access::Actions {
+                window: id,
+                thread: self.thread,
+            },
+        ));
 
         // La fenêtre peut s'ouvrir sur un écran dont l'échelle n'est pas celle du système.
         // SAFETY : HWND tout juste créé.
@@ -666,11 +691,29 @@ fn read_appearance() -> Appearance {
         w!("Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize"),
         w!("EnableTransparency"),
     ) == Some(0);
+    // A high contrast theme.
+    use windows::Win32::UI::Accessibility::{HCF_HIGHCONTRASTON, HIGHCONTRASTW};
+    let mut contrast = HIGHCONTRASTW {
+        cbSize: std::mem::size_of::<HIGHCONTRASTW>() as u32,
+        ..Default::default()
+    };
+    // SAFETY: `contrast` is a valid HIGHCONTRASTW with its size during the call.
+    let ok = unsafe {
+        SystemParametersInfoW(
+            SPI_GETHIGHCONTRAST,
+            contrast.cbSize,
+            Some(&mut contrast as *mut _ as *mut c_void),
+            SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0),
+        )
+    };
+    let increase_contrast = ok.is_ok() && contrast.dwFlags.contains(HCF_HIGHCONTRASTON);
     Appearance {
         scheme,
         accent,
         reduce_motion,
         reduce_transparency,
+        increase_contrast,
+        differentiate_without_color: false,
     }
 }
 
@@ -827,6 +870,10 @@ impl Platform for WindowsPlatform {
                 }
                 if msg.hwnd.is_invalid() && msg.message == WM_VEKA_WAKE {
                     push(PlatformEvent::Wake);
+                } else if msg.hwnd.is_invalid() && msg.message == crate::access::WM_VEKA_ACCESS {
+                    for (window, request) in crate::access::take_requests() {
+                        push(PlatformEvent::AccessibilityAction { window, request });
+                    }
                 } else {
                     let _ = TranslateMessage(&msg);
                     DispatchMessageW(&msg);
@@ -978,6 +1025,34 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
 
         match msg {
             WM_ERASEBKGND => return LRESULT(1),
+            WM_GETOBJECT => {
+                let result = data.access.borrow_mut().as_mut().and_then(|a| {
+                    a.handle_wm_getobject(
+                        accesskit_windows::WPARAM(wparam.0),
+                        accesskit_windows::LPARAM(lparam.0),
+                        &mut crate::access::Activation {
+                            hwnd: hwnd.0 as isize,
+                        },
+                    )
+                });
+                // Outside the borrow: UI Automation may send `WM_GETOBJECT` again.
+                return match result {
+                    Some(r) => LRESULT(r.into().0),
+                    None => DefWindowProcW(hwnd, msg, wparam, lparam),
+                };
+            }
+            WM_SETFOCUS | WM_KILLFOCUS => {
+                let focused = msg == WM_SETFOCUS;
+                let events = data
+                    .access
+                    .borrow_mut()
+                    .as_mut()
+                    .and_then(|a| a.update_window_focus_state(focused));
+                if let Some(events) = events {
+                    events.raise();
+                }
+                return DefWindowProcW(hwnd, msg, wparam, lparam);
+            }
             WM_SETTINGCHANGE | WM_DWMCOLORIZATIONCOLORCHANGED => {
                 refresh_appearance();
                 pump();

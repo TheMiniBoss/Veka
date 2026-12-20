@@ -1104,6 +1104,10 @@ impl Host {
         surface.set_system_appearance(appearance.scheme, appearance.accent);
         surface.set_reduce_motion(appearance.reduce_motion);
         surface.set_reduce_transparency(appearance.reduce_transparency);
+        surface.set_accessibility_display(
+            appearance.increase_contrast,
+            appearance.differentiate_without_color,
+        );
         surface.set_backdrop_quality(self.backdrop_quality);
         surface.set_control_style(self.control_style);
         surface.set_control_tuning(self.control_tuning.clone());
@@ -1532,6 +1536,10 @@ impl Host {
                 if let Some(scheme) = w.surface.take_preferred_color_scheme_if_changed() {
                     ctx.window(window).set_color_scheme(scheme);
                 }
+                // Screen readers: the tree of the frame (built only while one listens).
+                let surface = &w.surface;
+                ctx.window(window)
+                    .update_accessibility(&mut || surface.accessibility_update());
                 let ime = w.surface.text_input_area();
                 if ime != w.ime_area {
                     w.ime_area = ime;
@@ -1566,6 +1574,14 @@ impl Host {
                 self.sync_floating(ctx, window);
                 self.sync_menu_bar(ctx, window);
             }
+            PlatformEvent::AccessibilityAction { window, request } => {
+                let Some(w) = self.windows.get_mut(&window) else {
+                    return;
+                };
+                w.surface.set_now(ctx.now());
+                w.surface.perform_accessibility_action(request);
+                self.after_input(ctx, window);
+            }
             PlatformEvent::MenuCommand { id } => {
                 let Some((window, _)) = self.menu else {
                     return;
@@ -1593,6 +1609,10 @@ impl Host {
                         .set_system_appearance(appearance.scheme, appearance.accent);
                     w.surface.set_reduce_motion(appearance.reduce_motion);
                     w.surface.set_reduce_transparency(appearance.reduce_transparency);
+                    w.surface.set_accessibility_display(
+                        appearance.increase_contrast,
+                        appearance.differentiate_without_color,
+                    );
                     if w.surface.needs_frame() {
                         ctx.window(id).request_redraw();
                     }

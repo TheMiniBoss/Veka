@@ -129,7 +129,30 @@ pub struct Host {
     windows: Vec<HostWindow>,
     /// What the host must do with its windows ([`Host::take_window_changes`]).
     changes: Vec<WindowChange>,
+    /// Screen readers in the host's window, and where Veka's area is in it (points).
+    #[cfg(any(windows, target_os = "macos"))]
+    access: Option<(NativeAccess, Point)>,
 }
+
+/// The tree of `surface` for screen readers, its root placed at `origin` (points) in the host's window.
+fn tree_at(surface: &Surface, scale: f32, origin: Point) -> veka_ui::access::accesskit::TreeUpdate {
+    let mut update = surface.accessibility_update();
+    if origin != Point::ZERO
+        && let Some(root) = update.tree.as_ref().map(|t| t.root)
+        && let Some((_, node)) = update.nodes.iter_mut().find(|(id, _)| *id == root)
+    {
+        use veka_ui::access::accesskit::{Affine, Vec2};
+        node.set_transform(
+            Affine::scale(scale as f64) * Affine::translate(Vec2::new(origin.x as f64, origin.y as f64)),
+        );
+    }
+    update
+}
+
+#[cfg(target_os = "macos")]
+use veka_platform_macos::NativeAccess;
+#[cfg(windows)]
+use veka_platform_windows::NativeAccess;
 
 /// A floating window of the host: what a view declared, and the surface that shows its content.
 struct HostWindow {
@@ -198,6 +221,71 @@ impl Host {
             drawn_once: false,
             windows: Vec::new(),
             changes: Vec::new(),
+            #[cfg(any(windows, target_os = "macos"))]
+            access: None,
+        }
+    }
+
+    /// Plugs screen readers (Narrator, VoiceOver) into the host's window: its `HWND` on Windows (the host
+    /// then forwards `WM_GETOBJECT` to [`Host::handle_wm_getobject`]), its `NSView` on macOS. `origin`:
+    /// where Veka's area is in that window, in points. Does nothing on other systems.
+    ///
+    /// # Safety
+    ///
+    /// `native` is a valid window (or view), alive as long as this host.
+    pub unsafe fn set_native_window(&mut self, native: *mut std::ffi::c_void, origin: Point) {
+        #[cfg(windows)]
+        {
+            self.access = Some((NativeAccess::new(native as isize, true), origin));
+        }
+        #[cfg(target_os = "macos")]
+        {
+            // SAFETY: contract of the function.
+            self.access = Some((unsafe { NativeAccess::new(native) }, origin));
+        }
+        #[cfg(not(any(windows, target_os = "macos")))]
+        let _ = (native, origin);
+    }
+
+    /// Answers `WM_GETOBJECT` of the host's window (Windows): `Some(result)` to return from its window
+    /// procedure, `None` to give the message to `DefWindowProc`.
+    pub fn handle_wm_getobject(&mut self, wparam: usize, lparam: isize) -> Option<isize> {
+        #[cfg(windows)]
+        {
+            self.access.as_mut()?.0.handle_wm_getobject(wparam, lparam)
+        }
+        #[cfg(not(windows))]
+        {
+            let _ = (wparam, lparam);
+            None
+        }
+    }
+
+    /// The tree of Veka's area for screen readers, for hosts that add it to their own (its root is placed
+    /// at the origin given to [`Host::set_native_window`]).
+    pub fn accessibility_tree(&self) -> veka_ui::access::accesskit::TreeUpdate {
+        #[cfg(any(windows, target_os = "macos"))]
+        let origin = self.access.as_ref().map_or(Point::ZERO, |a| a.1);
+        #[cfg(not(any(windows, target_os = "macos")))]
+        let origin = Point::ZERO;
+        tree_at(&self.surface, self.scale, origin)
+    }
+
+    /// Does what screen readers asked, and gives them the tree if they listen.
+    fn sync_access(&mut self) {
+        #[cfg(any(windows, target_os = "macos"))]
+        {
+            let Some((access, _)) = self.access.as_ref() else {
+                return;
+            };
+            for r in access.take_requests() {
+                self.surface.perform_accessibility_action(r);
+            }
+            let (surface, scale) = (&self.surface, self.scale);
+            if let Some((access, origin)) = self.access.as_mut() {
+                let origin = *origin;
+                access.update(&mut || tree_at(surface, scale, origin));
+            }
         }
     }
 
@@ -240,6 +328,7 @@ impl Host {
 
     /// Gives Veka an event of the host. Returns what Veka took: do not act on it yourself.
     pub fn event(&mut self, event: InputEvent) -> Taken {
+        self.sync_access();
         match event {
             InputEvent::PointerMoved { position } => {
                 self.pointer = Some(position);
@@ -350,6 +439,10 @@ impl Host {
 
     /// The host window gained or lost the focus. On loss, a drag stops and the pointer leaves.
     pub fn set_window_focus(&mut self, focused: bool) {
+        #[cfg(any(windows, target_os = "macos"))]
+        if let Some((access, _)) = self.access.as_mut() {
+            access.set_focused(focused);
+        }
         if !focused {
             self.drag = None;
             self.buttons_down = 0;
@@ -413,6 +506,10 @@ impl Host {
 
     /// `true` if something changed or animates. At rest it is `false`: Veka does no work.
     pub fn needs_frame(&self) -> bool {
+        #[cfg(any(windows, target_os = "macos"))]
+        if self.access.as_ref().is_some_and(|a| a.0.wants_tree()) {
+            return true;
+        }
         !self.drawn_once || self.surface.needs_frame()
     }
 
@@ -449,6 +546,7 @@ impl Host {
             },
         );
         self.drawn_once = true;
+        self.sync_access();
         Some(HostFrame {
             pixels,
             width,
@@ -517,6 +615,7 @@ impl Host {
             let _ = self.gpu.device.poll(wgpu::PollType::wait_indefinitely());
         }
         self.drawn_once = true;
+        self.sync_access();
         true
     }
 

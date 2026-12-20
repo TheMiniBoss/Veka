@@ -2,6 +2,21 @@
 
 Le plus récent en premier.
 
+## 0.78.0: Accessibility for screen readers
+### Added
+- Every window describes itself to screen readers through AccessKit: VoiceOver on macOS, Narrator and NVDA on
+  Windows. Buttons, links, toggles, sliders, steppers, pickers, menus, text fields, lists, tabs, sheets, progress
+  views, images and texts say what they are, their name and their value, and can be pressed, adjusted or filled
+  without a mouse.
+- The modifiers of SwiftUI, in Rust, `.vk` and C (`veka_accessibility_*`): `accessibilityValue`,
+  `accessibilityAddTraits` / `RemoveTraits`, `accessibilityHidden`, `accessibilityElement(children:)`,
+  `accessibilityAction(named:)`, `accessibilityAdjustableAction`, `accessibilitySortPriority`,
+  `accessibilityHeading`, `accessibilityIdentifier` and `accessibilityFocused`, next to the label and hint.
+- `Environment` gives `increase_contrast` and `differentiate_without_color`, read from the system settings.
+- Host mode: `veka_host_set_native_window`, `veka_host_handle_wm_getobject` (Windows) and
+  `veka_host_accessibility_nodes` describe a Veka view placed in another app's window.
+- Site guide: Accessibility.
+
 ## 0.77.0: Undo and Redo for the whole app
 ### Added
 - `UndoManager`: one history of Undo and Redo per window, as in SwiftUI. `Environment::undo_manager()` in Rust,

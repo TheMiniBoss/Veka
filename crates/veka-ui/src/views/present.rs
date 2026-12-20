@@ -298,6 +298,17 @@ pub struct LayerState {
 }
 
 impl Primitive for PresentationLayer {
+    fn accessibility(
+        &self,
+        _: &dyn std::any::Any,
+        _: &crate::env::Environment,
+    ) -> Option<crate::access::AccessInfo> {
+        Some(crate::access::AccessInfo::new(match self.kind {
+            Presentation::Sheet => accesskit::Role::Dialog,
+            Presentation::Popover => accesskit::Role::Group,
+        }))
+    }
+
     fn name(&self) -> &'static str {
         match self.kind {
             Presentation::Sheet => "Sheet",

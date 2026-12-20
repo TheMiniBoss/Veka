@@ -2,6 +2,49 @@
 #![doc = r" sources of `veka-ffi` by `cargo xtask header`. Do not edit by hand."]
 #![allow(missing_docs, non_camel_case_types, clippy::all, rustdoc::all)]
 use std::ffi::{c_char, c_void};
+#[doc = " A trait of `veka_accessibility_add_traits` (combine them with `|`)."]
+pub const VEKA_TRAIT_BUTTON: u32 = 1;
+pub const VEKA_TRAIT_HEADER: u32 = 1 << 1;
+pub const VEKA_TRAIT_SELECTED: u32 = 1 << 2;
+pub const VEKA_TRAIT_LINK: u32 = 1 << 3;
+pub const VEKA_TRAIT_IMAGE: u32 = 1 << 4;
+pub const VEKA_TRAIT_STATIC_TEXT: u32 = 1 << 5;
+pub const VEKA_TRAIT_TOGGLE: u32 = 1 << 6;
+pub const VEKA_TRAIT_MODAL: u32 = 1 << 7;
+pub const VEKA_TRAIT_SEARCH_FIELD: u32 = 1 << 8;
+pub const VEKA_TRAIT_UPDATES_FREQUENTLY: u32 = 1 << 9;
+#[doc = " What becomes of the views inside one made an element (`veka_accessibility_element`)."]
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VekaAccessibilityChildren {
+    #[doc = " They are not read: the element says only its own label."]
+    Ignore,
+    #[doc = " Their texts make the element's label."]
+    Combine,
+    #[doc = " They stay elements of their own, inside this one."]
+    Contain,
+}
+#[doc = " A swipe up (`increment` true) or down on an adjustable element."]
+pub type VekaAdjustFn =
+    Option<unsafe extern "C" fn(cx: *mut VekaContext, increment: bool, user: *mut c_void)>;
+#[doc = " A node of the tree given to screen readers (`veka_host_accessibility_nodes`), for hosts that add it to"]
+#[doc = " their own. The texts stay valid until the next call."]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct VekaAccessNode {
+    pub id: u64,
+    #[doc = " The node it is in (0: the root)."]
+    pub parent: u64,
+    #[doc = " What it is: \"Button\", \"Label\", \"Slider\"… (AccessKit's roles)."]
+    pub role: *const c_char,
+    pub label: *const c_char,
+    pub value: *const c_char,
+    #[doc = " Where it is in Veka's area, in points."]
+    pub x: f32,
+    pub y: f32,
+    pub width: f32,
+    pub height: f32,
+}
 #[doc = " What a button does in an alert or a dialog."]
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -3782,4 +3825,64 @@ pub struct VekaApi {
     pub undo_set_levels: unsafe extern "C" fn(levels: usize),
     #[doc = " Forgets every step."]
     pub undo_remove_all: unsafe extern "C" fn(),
+    #[doc = " What a screen reader says for the view instead of its content: name an icon-only button by its action."]
+    pub accessibility_label:
+        unsafe extern "C" fn(element: *mut VekaElement, label: *const c_char) -> *mut VekaElement,
+    #[doc = " What using the view does, said after its label (\"Moves the file to the Trash\")."]
+    pub accessibility_hint:
+        unsafe extern "C" fn(element: *mut VekaElement, hint: *const c_char) -> *mut VekaElement,
+    #[doc = " The value said after the label (\"50 %\"), when the view's own does not say it well."]
+    pub accessibility_value:
+        unsafe extern "C" fn(element: *mut VekaElement, value: *const c_char) -> *mut VekaElement,
+    #[doc = " Adds traits (`VEKA_TRAIT_HEADER | …`) to what the view says it is."]
+    pub accessibility_add_traits:
+        unsafe extern "C" fn(element: *mut VekaElement, traits: u32) -> *mut VekaElement,
+    #[doc = " Removes traits from what the view says it is."]
+    pub accessibility_remove_traits:
+        unsafe extern "C" fn(element: *mut VekaElement, traits: u32) -> *mut VekaElement,
+    #[doc = " Hides the view and what it holds from screen readers (a decoration)."]
+    pub accessibility_hidden:
+        unsafe extern "C" fn(element: *mut VekaElement, hidden: bool) -> *mut VekaElement,
+    #[doc = " Makes the view one element for screen readers."]
+    pub accessibility_element: unsafe extern "C" fn(
+        element: *mut VekaElement,
+        children: VekaAccessibilityChildren,
+    ) -> *mut VekaElement,
+    #[doc = " An action a screen reader offers for the view in its menu (\"Delete\"). `callback` and `user` stay valid"]
+    #[doc = " as long as the interface."]
+    pub accessibility_action: unsafe extern "C" fn(
+        element: *mut VekaElement,
+        name: *const c_char,
+        callback: VekaActionFn,
+        user: *mut c_void,
+    ) -> *mut VekaElement,
+    #[doc = " What a swipe up or down does on the view: it becomes adjustable, as a slider."]
+    pub accessibility_adjustable_action: unsafe extern "C" fn(
+        element: *mut VekaElement,
+        callback: VekaAdjustFn,
+        user: *mut c_void,
+    ) -> *mut VekaElement,
+    #[doc = " The order in which screen readers go through views of the same container: the higher first."]
+    pub accessibility_sort_priority:
+        unsafe extern "C" fn(element: *mut VekaElement, priority: f64) -> *mut VekaElement,
+    #[doc = " Makes the view a heading of `level` (1 to 6; 0: unspecified)."]
+    pub accessibility_heading:
+        unsafe extern "C" fn(element: *mut VekaElement, level: u32) -> *mut VekaElement,
+    #[doc = " A name for tests and automation, never said."]
+    pub accessibility_identifier:
+        unsafe extern "C" fn(element: *mut VekaElement, identifier: *const c_char) -> *mut VekaElement,
+    #[doc = " Plugs screen readers into the host's window: its `HWND` on Windows (forward `WM_GETOBJECT` to"]
+    #[doc = " `veka_host_handle_wm_getobject`), its `NSView` on macOS. `x`, `y`: where Veka's area is in that window,"]
+    #[doc = " in points. Call it once, before the window is first focused if possible. Nothing on other systems."]
+    pub host_set_native_window:
+        unsafe extern "C" fn(host: *mut VekaHost, native: *mut c_void, x: f32, y: f32) -> i32,
+    #[doc = " Answers `WM_GETOBJECT` of the host's window (Windows): `true` and `*result` to return from the window"]
+    #[doc = " procedure, `false` to give the message to `DefWindowProc`."]
+    pub host_handle_wm_getobject:
+        unsafe extern "C" fn(host: *mut VekaHost, wparam: usize, lparam: isize, result: *mut isize) -> bool,
+    #[doc = " Writes up to `capacity` nodes of Veka's tree for screen readers in `out` (NULL to count them) and"]
+    #[doc = " returns how many there are. A view the host shows over its own takes a click of the screen reader with"]
+    #[doc = " `veka_host_event`."]
+    pub host_accessibility_nodes:
+        unsafe extern "C" fn(host: *mut VekaHost, out: *mut VekaAccessNode, capacity: usize) -> usize,
 }

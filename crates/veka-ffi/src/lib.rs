@@ -19,6 +19,7 @@
 
 #![allow(clippy::missing_safety_doc)]
 
+mod access;
 mod alerts;
 mod anima;
 mod api_table;
@@ -55,6 +56,7 @@ mod undo;
 mod value;
 mod vk;
 
+pub use access::*;
 pub use alerts::*;
 pub use anima::*;
 pub use app::*;

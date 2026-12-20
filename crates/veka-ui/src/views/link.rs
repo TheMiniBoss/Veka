@@ -47,6 +47,14 @@ impl LinkPrim {
 }
 
 impl Primitive for LinkPrim {
+    fn accessibility(
+        &self,
+        _: &dyn std::any::Any,
+        _: &crate::env::Environment,
+    ) -> Option<crate::access::AccessInfo> {
+        Some(crate::access::AccessInfo::clickable(accesskit::Role::Link))
+    }
+
     fn name(&self) -> &'static str {
         "Link"
     }
