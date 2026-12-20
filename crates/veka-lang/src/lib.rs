@@ -39,7 +39,7 @@ pub use ast::Span;
 pub use decls::{
     Declaration, Modifier, StateInfo, Step, action as action_steps, add_state, argument_text, declaration_at,
     declarations, duplicate as duplicate_declaration, insert_child, modifiers, move_to as move_declaration,
-    remove as remove_declaration, remove_modifier, set_action, set_argument, set_modifier,
+    remove as remove_declaration, remove_modifier, route_screen, set_action, set_argument, set_modifier,
     states as view_states, step as action_step,
 };
 pub use imports::called_functions;

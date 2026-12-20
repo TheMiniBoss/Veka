@@ -117,6 +117,12 @@ qui s'appuie sur `veka-project`.
 - Veka Editor 2.0, PR 7 (0.74.0): drag and drop. Library rows drag onto the canvas (`.onSourceDrop`, before, after or
   inside the view under the pointer); Outline rows drag onto another row (inside a container, else after it) or
   onto the canvas (`vkMove`). A click on a Library item and a drop share one insertion (`libraryRequest`).
+- Veka Editor 2.0, PR 8 (0.75.0): navigation between screens. **Screen link** in the Library writes
+  `NavigationLink("Open", value: "")`; **Opens** in the Inspector picks one of the screens (the `.vk` files at the top
+  of `Sources`). The Behavior step **Go to a screen** writes `path.append("Name")`, on the entry screen only. Both go
+  through `screenRequest`, then `vkRouteScreen(code, view, screen, file, id)` prepares the entry view (written to its
+  file when another file is open): `import`, `@State var path: [String] = []`, `NavigationStack(path: $path)` and a
+  branch in `.navigationDestination(for: String.self)`. MCP: `design_edit` `route_screen`.
 - Window preview (0.66.0): in every mode the preview shows the app in its window (`VkPreview(window: true,
   platform:, size: $previewSize)`): title bar and buttons of this computer, Windows or macOS (Platform picker), or
   the app's own chrome; the Size picker (Window, Phone, Tablet) and the window's resize handle set its size.

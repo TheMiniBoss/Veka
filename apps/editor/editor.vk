@@ -104,6 +104,9 @@ view App {
     @State var showNewScreen = false
     // A view to add from the Library (a click or a drop on the canvas): its name and place.
     @State var libraryRequest = { name: "", parent: "", index: 0, owner: "", serial: 0 }
+    // A screen to open from a Screen link ("link") or a step of a button ("step"): its name, its file, the
+    // declaration, and the button's steps.
+    @State var screenRequest = { kind: "", name: "", file: "", id: "", lines: [], serial: 0 }
     @State var newScreenName = "Detail"
     @State var newScreenTemplate = "blank"
 
@@ -179,6 +182,9 @@ view App {
     let newScreenPath = root == "" ? "" : joinPath(root, "Sources", "\(newScreenName.trimmed()).vk")
     let newScreenTaken = showNewScreen && root != "" ? fileExists(newScreenPath) : false
     let newScreenValid = validName(newScreenName) && !newScreenName.contains(" ") && !newScreenName.contains(".") && !newScreenTaken
+    // The other screens of the app: the `.vk` files at the top of Sources, each named after its view.
+    let screens = designing ? tree.filter { f in !f.isDir && fileExtension(f.path) == "vk" && f.name != fileName(entry) && f.name != fileName(file) && !fileStem(f.path).contains(" ") }.map { f in { id: fileStem(f.path), name: fileStem(f.path), file: f.name } } : []
+    let linkScreen = canEdit && selected.name == "NavigationLink" ? vkArgument(code, selected.id, "value").replacing("\"", with: "") : ""
     let libraryGroups = ["Text and images", "Controls", "Layout", "Containers", "States"]
     let libraryAll = [
         { group: "Text and images", name: "Text", symbol: "textformat", detail: "A line or paragraph of text", code: "Text(\"Text\")", state: "", initial: "" },
@@ -190,6 +196,7 @@ view App {
         { group: "Controls", name: "Stepper", symbol: "plusminus", detail: "Adds or removes one at a time", code: "Stepper(\"Count\", value: $value, in: 0...10)", state: "count", initial: "0" },
         { group: "Controls", name: "Text field", symbol: "character.cursor.ibeam", detail: "One line of text to type", code: "TextField(\"Name\", text: $value)", state: "text", initial: "\"\"" },
         { group: "Controls", name: "Link", symbol: "arrow.up.right.square", detail: "Opens a web address", code: "Link(\"Website\", destination: \"https://example.com\")", state: "", initial: "" },
+        { group: "Controls", name: "Screen link", symbol: "arrow.forward.square", detail: "Opens another screen of the app", code: "NavigationLink(\"Open\", value: \"\")", state: "", initial: "" },
         { group: "Layout", name: "Vertical stack", symbol: "rectangle.grid.1x2", detail: "Views one under the other", code: "VStack(spacing: .medium) {\n}", state: "", initial: "" },
         { group: "Layout", name: "Horizontal stack", symbol: "rectangle.split.2x1", detail: "Views side by side", code: "HStack(spacing: .medium) {\n}", state: "", initial: "" },
         { group: "Layout", name: "Overlay stack", symbol: "square.3.layers.3d", detail: "Views on top of each other", code: "ZStack {\n}", state: "", initial: "" },
@@ -1242,6 +1249,25 @@ view App {
                                     }
                                 }
                             }
+                            // A Screen link: the screen it opens, picked among the app's screens.
+                            if canEdit && selected.name == "NavigationLink" {
+                                Divider()
+                                Text("Opens").font(.headline)
+                                if screens.count == 0 {
+                                    Text("Make another screen first with New screen.")
+                                        .font(.footnote)
+                                        .foregroundStyle(.Foreground.secondary)
+                                } else {
+                                    Menu(linkScreen == "" ? "Choose a screen" : linkScreen) {
+                                        ForEach(screens) { sc in
+                                            Button(sc.name) {
+                                                screenRequest = { kind: "link", name: sc.name, file: sc.file, id: selected.id, lines: [], serial: screenRequest.serial + 1 }
+                                            }
+                                        }
+                                    }
+                                    .help("The screen shown when this link is clicked, with a back button")
+                                }
+                            }
                             // Behavior: what a Button does, as steps (each one line of code).
                             if actionInfo.ok {
                                 Divider()
@@ -1264,10 +1290,9 @@ view App {
                                             stepTarget = t.count == 1 ? t.first.name : ""
                                             stepKind = "toggle"
                                         }
-                                        Button("Go to a page") {
-                                            let t = dataValues.filter { v in v.kind == "list" }
-                                            stepTarget = t.count == 1 ? t.first.name : ""
-                                            stepKind = "push"
+                                        Button("Go to a screen") {
+                                            stepTarget = screens.count == 1 ? screens.first.name : ""
+                                            stepKind = "screen"
                                         }
                                         Button("Go back") {
                                             let t = dataValues.filter { v in v.kind == "list" }
@@ -1284,7 +1309,7 @@ view App {
                                 }
                                 ForEach(actionInfo.steps) { st in
                                     VStack(alignment: .leading, spacing: .xxs) {
-                                        Text(st.kind == "set" ? "Set \(st.target) to \(st.value)" : st.kind == "add" ? "Add \(st.value) to \(st.target)" : st.kind == "subtract" ? "Subtract \(st.value) from \(st.target)" : st.kind == "toggle" ? "Switch \(st.target)" : st.kind == "push" ? "Go to \(st.value)" : st.kind == "back" ? "Go back" : st.kind == "link" ? "Open \(st.value)" : "Custom code")
+                                        Text(st.kind == "set" ? "Set \(st.target) to \(st.value)" : st.kind == "add" ? "Add \(st.value) to \(st.target)" : st.kind == "subtract" ? "Subtract \(st.value) from \(st.target)" : st.kind == "toggle" ? "Switch \(st.target)" : st.kind == "push" ? "Go to \(st.value.replacing("\"", with: ""))" : st.kind == "back" ? "Go back" : st.kind == "link" ? "Open \(st.value)" : "Custom code")
                                         if st.kind == "custom" {
                                             Text(st.code).font(.footnote).monospaced().lineLimit(3)
                                         }
@@ -1320,7 +1345,24 @@ view App {
                                 }
                                 // The new step: which value, and what to set or add.
                                 if stepKind != "" {
-                                    if stepKind != "link" {
+                                    if stepKind == "screen" {
+                                        if file != entry {
+                                            Text("A step goes to a screen only on the app's first screen, \(fileName(entry)). Here, add a Screen link from the Library.")
+                                                .font(.footnote)
+                                                .foregroundStyle(.Foreground.secondary)
+                                        } else if screens.count == 0 {
+                                            Text("Make another screen first with New screen.")
+                                                .font(.footnote)
+                                                .foregroundStyle(.Foreground.secondary)
+                                        } else {
+                                            Picker("Screen", selection: $stepTarget) {
+                                                Text("Choose…").tag("")
+                                                ForEach(screens) { sc in
+                                                    Text(sc.name).tag(sc.name)
+                                                }
+                                            }
+                                        }
+                                    } else if stepKind != "link" {
                                         if stepTargets.count == 0 {
                                             Text(stepKind == "push" || stepKind == "back" ? "Add a List value named path, and give it to a NavigationStack (path: $path)." : "Add a value of this kind in Data first.")
                                                 .font(.footnote)
@@ -1351,7 +1393,12 @@ view App {
                                             let value = stepKind == "push" || stepKind == "link" || (stepKind == "set" && stepTargetKind == "text") ? vkQuote(v) : v
                                             let line = stepKind == "set" ? "\(stepTarget) = \(value)" : stepKind == "add" ? "\(stepTarget) += \(value)" : stepKind == "toggle" ? "\(stepTarget) = !\(stepTarget)" : stepKind == "push" ? "\(stepTarget).append(\(value))" : stepKind == "back" ? "\(stepTarget).removeLast()" : "openURL(\(value))"
                                             let wrong = (stepKind == "add" || (stepKind == "set" && stepTargetKind == "number")) && vkLiteral(v).kind != "number" ? "Type a number." : stepKind == "set" && stepTargetKind == "bool" && v != "true" && v != "false" ? "Type true or false." : stepKind == "link" && !v.hasPrefix("https://") && !v.hasPrefix("http://") && !v.hasPrefix("mailto:") ? "Type a web address that starts with https://." : ""
-                                            if wrong != "" {
+                                            let target = screens.filter { sc in sc.name == stepTarget }
+                                            if stepKind == "screen" && target.count > 0 {
+                                                screenRequest = { kind: "step", name: target.first.name, file: target.first.file, id: selected.id, lines: actionLines, serial: screenRequest.serial + 1 }
+                                                stepKind = ""
+                                                stepError = ""
+                                            } else if wrong != "" {
                                                 stepError = wrong
                                             } else {
                                                 let e = vkSetAction(code, selected.id, actionLines + [line])
@@ -1366,7 +1413,7 @@ view App {
                                             }
                                         }
                                         .buttonStyle(.prominent)
-                                        .disabled(stepKind != "link" && stepTarget == "")
+                                        .disabled((stepKind != "link" && stepTarget == "") || (stepKind == "screen" && file != entry))
                                     }
                                 }
                             }
@@ -1560,6 +1607,33 @@ view App {
             } else {
                 message = codeErrors.count > 0 ? "Fix the error in the code first." : "Select a container (a stack, a list…) or a view inside one to add \(item.name)."
             }
+        }
+    }
+    // Open a screen: the link's value or the button's new step, then the entry screen gets what it needs to
+    // show it (its import, the navigation path, a NavigationStack and the screen's page).
+    .onChange(of: screenRequest.serial) { n in
+        let rq = screenRequest
+        let step = "path.append(\(vkQuote(rq.name)))"
+        let valued = rq.kind == "link" ? vkSetArgument(code, rq.id, "value", vkQuote(rq.name)) : vkSetAction(code, rq.id, rq.lines + [step])
+        let own = rq.kind == "link" && valued.ok && vkArgument(code, rq.id, "") == "\"Open\"" ? vkSetArgument(valued.code, rq.id, "", vkQuote(rq.name)) : valued
+        if !own.ok {
+            message = "This change doesn't read as Veka code."
+        } else if file == entry {
+            let r = vkRouteScreen(own.code, startView, rq.name, rq.file, rq.id)
+            let moved = vkDeclarations(r.code).filter { m in m.id == r.id }
+            code = r.ok ? r.code : own.code
+            if r.ok && moved.count > 0 {
+                selection = [moved.first.start, moved.first.start + moved.first.name.count]
+            }
+            message = r.ok ? "\(startView) opens \(rq.name)" : "\(startView) can't open \(rq.name): its path is already something else than a list."
+        } else {
+            code = own.code
+            let main = readFile(entry)
+            let r = vkRouteScreen(main, startView, rq.name, rq.file, "")
+            if r.ok && r.code != main {
+                let written = writeFile(entry, r.code)
+            }
+            message = r.ok ? "\(startView) opens \(rq.name)" : "\(startView) can't open \(rq.name): its path is already something else than a list."
         }
     }
     .onChange(of: canComplete) { active in

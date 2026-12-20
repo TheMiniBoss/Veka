@@ -627,3 +627,100 @@ fn library_views_are_dropped_on_the_canvas() {
     );
     fs::remove_dir_all(project.root()).unwrap();
 }
+
+/// The visible menu rows (a Menu or a Picker that just opened).
+fn menu_rows(s: &Surface) -> Vec<Rect> {
+    s.rects_of("MenuItem")
+        .into_iter()
+        .filter(|r| r.size.width > 0.0)
+        .collect()
+}
+
+/// Opens the Menu whose title is the last `label` on screen.
+fn open_menu(s: &mut Surface, label: &str) {
+    let texts = s.texts();
+    let i = texts
+        .iter()
+        .rposition(|t| t == label)
+        .unwrap_or_else(|| panic!("{label} in {texts:?}"));
+    let rect = s.rects_of("Text")[i];
+    s.handle(InputEvent::PointerMoved {
+        position: rect.center(),
+    });
+    click(s, rect);
+}
+
+#[test]
+fn screens_open_from_a_screen_link_and_a_button_step() {
+    let src = "view App {\n    VStack {\n        Button(\"Go\") {\n        }\n    }\n}\n";
+    let name = format!("veka-design-mode-navigation-{}", std::process::id());
+    let project = Project::create(&std::env::temp_dir(), &name, Layout::Folder).unwrap();
+    let file = project.resolve(&project.manifest.entree);
+    fs::write(&file, src).unwrap();
+    let detail = file.with_file_name("Detail.vk");
+    fs::write(&detail, "view Detail {\n    Text(\"The detail page\")\n}\n").unwrap();
+    fs::write(project.root().join(".veka-editor"), "design\n").unwrap();
+    let files = Rc::new(RefCell::new(vec![
+        project.manifest_path().to_string_lossy().into_owned(),
+    ]));
+    let program = Program::new(EDITOR_VK);
+    program.set_system(Rc::new(veka_system::FsSystem::new().with_launch_files(files)));
+    let mut s = Surface::new(program.view(EDITOR_VIEW));
+    s.resize(Size::new(1280., 1400.), 1.);
+    s.frame();
+    s.frame();
+    assert_eq!(Program::take_runtime_error(), None);
+    // A step of the button: Go to a screen, Detail (the only other screen, already picked).
+    click_label(&mut s, "Go");
+    open_menu(&mut s, "Add step");
+    let rows = menu_rows(&s);
+    assert_eq!(rows.len(), 6, "{rows:?}");
+    click(&mut s, rows[3]);
+    click_last(&mut s, "Add step");
+    press(&mut s, KeyEquivalent::Character('s'), Modifiers::COMMAND);
+    let saved = fs::read_to_string(&file).unwrap();
+    assert!(
+        saved.starts_with("import \"Detail.vk\"\n\nview App {\n    @State var path: [String] = []\n"),
+        "{saved}"
+    );
+    assert!(
+        saved.contains("    NavigationStack(path: $path) {\n        VStack {\n            Button(\"Go\") {\n                path.append(\"Detail\")\n            }\n        }\n        .navigationDestination(for: String.self) { screen in\n            if screen == \"Detail\" {\n                Detail()\n            }\n        }\n    }\n"),
+        "{saved}"
+    );
+    // The button is still selected, and shows its step.
+    assert!(s.texts().iter().any(|t| t == "Go to Detail"), "{:?}", s.texts());
+    // A Screen link from the Library, then the screen it opens from the Inspector.
+    click_label(&mut s, "Library");
+    click_label(&mut s, "Screen link");
+    open_menu(&mut s, "Choose a screen");
+    let rows = menu_rows(&s);
+    assert_eq!(rows.len(), 1, "{rows:?}");
+    click(&mut s, rows[0]);
+    press(&mut s, KeyEquivalent::Character('s'), Modifiers::COMMAND);
+    let saved = fs::read_to_string(&file).unwrap();
+    assert!(
+        saved.contains("            NavigationLink(\"Detail\", value: \"Detail\")\n"),
+        "{saved}"
+    );
+    assert_eq!(saved.matches("if screen == \"Detail\"").count(), 1, "{saved}");
+    // The app goes to the screen, with its back button.
+    let folder = file.parent().unwrap().to_path_buf();
+    let app = Program::with_loader(&saved, veka::ui::schema::Schema::builtin(), move |p| {
+        fs::read_to_string(folder.join(p)).map_err(|e| e.to_string())
+    });
+    assert!(app.errors().is_empty(), "{:?}", app.errors());
+    let mut run = Surface::new(app.view("App"));
+    run.resize(Size::new(600., 400.), 1.);
+    run.frame();
+    run.frame();
+    click_label(&mut run, "Go");
+    for _ in 0..60 {
+        run.frame();
+    }
+    assert!(
+        run.texts().iter().any(|t| t == "The detail page"),
+        "{:?}",
+        run.texts()
+    );
+    fs::remove_dir_all(project.root()).unwrap();
+}

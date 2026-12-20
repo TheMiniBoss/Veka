@@ -70,6 +70,16 @@ insertion line before you let go (VG-DRAG-01). Drag a row of the **Outline** ont
 inside a container or right after a view, or onto the canvas. Escape, or letting go outside, changes nothing
 (VG-DRAG-02), and each move is one step of Undo. The canvas and the Outline write the same code as the buttons.
 
+### VG-DESIGNER-09 (should) Link screens with a Screen link, and use a step only to act before going.
+
+To open another screen, add a **Screen link** from the Library and pick the screen under **Opens** in the Inspector:
+clicking it shows that screen with a back button (VG-NAV-02), from any screen of the app. When a button must do
+something first (set a value, then show the result), add the step **Go to a screen** after the other steps; it works
+on the app's first screen, which keeps the navigation path. Either way, the editor prepares the first screen once:
+it imports the screen's file, adds `@State var path: [String] = []`, puts the body in a `NavigationStack(path:
+$path)` and shows each screen in its `.navigationDestination`. Name a link after the screen it opens, and give each
+screen a navigation title, so people always know where they are and how to go back.
+
 ## Trying the app
 
 The canvas runs the screen in its window, as the app opens it: the title bar and buttons of Windows or macOS for
