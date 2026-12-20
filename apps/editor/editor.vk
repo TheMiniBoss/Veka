@@ -510,6 +510,18 @@ view App {
                         PluginView(name: p.view)
                             .frame(maxWidth: .infinity, minHeight: 120, maxHeight: 320)
                     }
+                    // Design mode hides the code: this unseen editor keeps its undo history, so ⌘Z / Ctrl+Z
+                    // undoes the canvas's edits (and a panel's), and the panels of plugins still read the file.
+                    if mode == "design" && isSource {
+                        TextEditor(text: $code)
+                            .id(file)
+                            .windowUndo()
+                            .editorDocument(text: $code, selection: $selection, path: file, project: root)
+                            .textSelection($selection)
+                            .allowsHitTesting(false)
+                            .opacity(0)
+                            .frame(width: 0, height: 0)
+                    }
                 }
                 .padding(.medium)
                 .background(.WindowBackground)

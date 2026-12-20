@@ -2,11 +2,14 @@
 
 Le plus récent en premier.
 
-## 0.67.1: Undo from a plugin panel's field
+## 0.67.1: Undo in Design mode and from a plugin panel's field
 ### Changed
+- ⌘Z / Ctrl+Z in Veka Editor's Design mode undoes the canvas's edits (Duplicate, Move, Delete…), as « Undo brings
+  it back » says: the hidden code keeps its undo history. The panels of plugins also read the file in Design mode.
 - ⌘Z / Ctrl+Z with the focus in a text field of a plugin panel (an inspector) now undoes the panel's edit in the
   document: a field with nothing of its own to undo passes Undo and Redo on to the editor of the document
   (`.windowUndo`), and a value field forgets its typing once it commits its value.
+
 ## 0.67.0: Outline and Library in Veka Editor's Design mode
 ### Added
 - Veka Editor 2.0, PR 3: in Design and Side by side, the leading panel shows the **Outline**, the **Library** and the
