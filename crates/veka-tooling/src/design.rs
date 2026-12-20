@@ -49,6 +49,13 @@ pub enum DesignEdit {
     },
     /// Replaces the statements of a declaration's action (a Button's closure) with `code`.
     SetAction { id: String, code: String },
+    /// Prepares the entry view `view` to show the screen `name`, written in `file`, when its name is pushed
+    /// on the navigation path (`NavigationLink("…", value: "Name")`, `path.append("Name")`).
+    RouteScreen {
+        view: String,
+        name: String,
+        file: String,
+    },
 }
 
 impl DesignEdit {
@@ -97,6 +104,11 @@ impl DesignEdit {
                 id: need("id")?,
                 code: get("code").unwrap_or_default(),
             },
+            "route_screen" => Self::RouteScreen {
+                view: need("view")?,
+                name: need("name")?,
+                file: need("file")?,
+            },
             _ => return Err(format!("unknown operation `{op}`")),
         })
     }
@@ -137,6 +149,9 @@ pub fn apply(source: &str, edit: &DesignEdit) -> Result<(String, String), String
         DesignEdit::SetAction { id, code } => {
             let lines: Vec<String> = code.lines().map(str::to_string).collect();
             keep(veka_lang::set_action(source, id, &lines), id)
+        }
+        DesignEdit::RouteScreen { view, name, file } => {
+            veka_lang::route_screen(source, view, name, file, "").ok_or_else(refused)
         }
     }
 }

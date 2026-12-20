@@ -2,6 +2,21 @@
 
 Le plus récent en premier.
 
+## 0.75.0: Navigation between screens in Veka Editor's Design mode
+### Added
+- Veka Editor 2.0, PR 8: **Screen link** in the Library adds a link to another screen; **Opens**, in the Inspector,
+  picks the screen among the app's other screens. Clicking the link shows the screen with a back button, from any
+  screen of the app.
+- Behavior: the step **Go to a screen** on a button of the app's first screen, after the other steps
+  (`path.append("Detail")`).
+- The first time, the editor prepares the app's first screen to show the screen: `import "Detail.vk"`,
+  `@State var path: [String] = []`, a `NavigationStack(path: $path)` around its body and a branch in its
+  `.navigationDestination(for: String.self)`. `vkRouteScreen(code, view, screen, file, id)` in `.vk`,
+  `veka_lang::route_screen` in Rust, and `design_edit` `route_screen` in the MCP server do the same.
+- Veka Guidelines: VG-DESIGNER-09 (link screens with a Screen link, and use a step only to act before going).
+### Known issues
+- The step **Go to a screen** works on the app's first screen only; on another screen, use a Screen link.
+
 ## 0.74.0: Drag and drop in Veka Editor's Design mode
 ### Added
 - Veka Editor 2.0, PR 7: views from the **Library** are dragged onto the canvas, where they land before or after the

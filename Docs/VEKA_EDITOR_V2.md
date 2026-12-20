@@ -131,7 +131,8 @@ switches to Side by side with the expression selected.
 
 - **New screen…** creates a `.vk` file in `Sources/` with one view, from a template: Blank, List, Detail, Form,
   Settings, Empty state, Sign in. Each template is a conforming screen (Guidelines) with placeholder content.
-- Navigation between screens uses the "go to a screen" action and a NavigationStack in the entry view.
+- Navigation between screens uses a Screen link (`NavigationLink`, from any screen) or the "go to a screen" step (on the
+  entry screen), and a NavigationStack in the entry view that the editor writes (PR 8, 0.75.0).
 
 ### 8. The edit engine (shared core)
 
@@ -148,6 +149,7 @@ They work on a source text and declaration ids (the `id` of `vkDeclarations`, `"
 | `modifiers(id)`, `set_modifier(id, name, arguments)` / `remove_modifier(id, name)` | Lists, adds, changes or removes a modifier | PR 1 |
 | `add_state(view, name, value)` | Adds `@State var name = value` to a view, after its other properties | PR 1 |
 | `set_action(id, steps)` | Writes the body of a Button or of `.onTapGesture` | PR 5 |
+| `route_screen(view, screen, file, id)` | Prepares the entry view to show a screen: import, path, NavigationStack, destination | PR 8 |
 
 Each operation is a **minimal text edit**: it replaces only the bytes it needs, new code goes on its own line at the
 indentation of its place, and comments and the person's formatting elsewhere are untouched. Before returning, the

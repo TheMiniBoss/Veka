@@ -3675,6 +3675,7 @@ const BUILTINS: &[&str] = &[
     "vkSetModifier",
     "vkRemoveModifier",
     "vkAddState",
+    "vkRouteScreen",
     "readFile",
     "writeFile",
     "listDir",
@@ -4222,7 +4223,7 @@ fn builtin(name: &str, args: &[(Option<String>, Val)]) -> Result<Val, String> {
                 .collect::<Vec<_>>(),
         ),
         "vkSetArgument" | "vkInsertChild" | "vkRemove" | "vkDuplicate" | "vkMove" | "vkSetModifier"
-        | "vkRemoveModifier" | "vkAddState" | "vkSetAction" => {
+        | "vkRemoveModifier" | "vkAddState" | "vkSetAction" | "vkRouteScreen" => {
             let source = text_arg(0)?;
             let index = |i: usize| n(i).map(|v| usize::try_from(v as i64).unwrap_or(0));
             let same = |out: Option<String>, id: String| out.map(|o| (o, id));
@@ -4257,6 +4258,15 @@ fn builtin(name: &str, args: &[(Option<String>, Val)]) -> Result<Val, String> {
                     let id = text_arg(1)?;
                     same(crate::decls::remove_modifier(&source, &id, &text_arg(2)?), id)
                 }
+                // `vkRouteScreen(code, view, screen, file, id)`: the entry view shows the screen `screen`
+                // (written in `file`) when its name is pushed; `id` is where the declaration `id` went.
+                "vkRouteScreen" => crate::decls::route_screen(
+                    &source,
+                    &text_arg(1)?,
+                    &text_arg(2)?,
+                    &text_arg(3)?,
+                    &text_arg(4)?,
+                ),
                 "vkSetAction" => {
                     let id = text_arg(1)?;
                     let lines: Vec<String> = match args.get(2) {

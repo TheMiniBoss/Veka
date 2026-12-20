@@ -407,6 +407,11 @@ pub fn move_to(source: &str, id: &str, parent: &str, index: usize) -> Option<(St
 /// Writes `@State var name = value` in the view `view`, after its other properties. `None`: no such view,
 /// a name that is not an identifier or already used in the view, or the text would no longer read.
 pub fn add_state(source: &str, view: &str, name: &str, value: &str) -> Option<String> {
+    add_state_line(source, view, name, &format!("@State var {name} = {value}"))
+}
+
+/// Writes the property `line` (`@State var name…`) in the view `view`, after its other properties.
+fn add_state_line(source: &str, view: &str, name: &str, line: &str) -> Option<String> {
     if !identifier(name) {
         return None;
     }
@@ -432,7 +437,6 @@ pub fn add_state(source: &str, view: &str, name: &str, value: &str) -> Option<St
     let is = |i: usize, s: &str| matches!(t.get(i).map(|t| &t.tok), Some(Tok::Ident(n)) if n == s);
     let head = (0..t.len()).find(|&i| is(i, "view") && is(i + 1, view) && text.punct(i + 2, "{"))?;
     let open = head + 2;
-    let line = format!("@State var {name} = {value}");
     // After the properties written at the top of its body (`@State`, `@Param`…), one per line.
     let mut i = open + 1;
     let mut after = None;
@@ -651,6 +655,165 @@ pub fn set_action(source: &str, id: &str, lines: &[String]) -> Option<String> {
     }
     body.push_str(&pad);
     checked(source, braces.start + 1..braces.end - 1, &body)
+}
+
+/// Prepares the view `view` (the entry screen of an app) to show the screen `screen`, written in `file` (a
+/// path from the entry file), when its name is pushed on the navigation path: by a `NavigationLink("…",
+/// value: "Screen")` in any screen it shows, or a step `path.append("Screen")` of its own actions. Each part
+/// is written only when it is missing: `import "file"`, `@State var path: [String] = []`, a
+/// `NavigationStack(path: $path)` around its body, and in its `.navigationDestination(for: String.self)`,
+/// a branch `if screen == "Screen" { Screen() }`. Returns the new text and the id that the declaration
+/// `id` takes in it (its body moves into the `NavigationStack`). `None`: no such view, `path` already holds
+/// something else than a list, or the text would no longer read.
+pub fn route_screen(
+    source: &str,
+    view: &str,
+    screen: &str,
+    file: &str,
+    id: &str,
+) -> Option<(String, String)> {
+    if !identifier(screen) || file.is_empty() || file.contains(['"', '\\', '\n']) {
+        return None;
+    }
+    let mut out = source.to_string();
+    let mut id = id.to_string();
+    // The import of the screen's file, after the other imports.
+    let import = format!("import \"{file}\"");
+    if !out.lines().any(|l| l.trim() == import) {
+        let mut pos = 0;
+        let mut after = None;
+        for l in out.split_inclusive('\n') {
+            pos += l.len();
+            if l.trim_start().starts_with("import ") {
+                after = Some(pos);
+            }
+        }
+        out = match after {
+            Some(at) if out[..at].ends_with('\n') => checked(&out, at..at, &format!("{import}\n"))?,
+            Some(at) => checked(&out, at..at, &format!("\n{import}"))?,
+            None => checked(&out, 0..0, &format!("{import}\n\n"))?,
+        };
+    }
+    // The navigation path.
+    match states(&out, view)?.iter().find(|s| s.name == "path") {
+        Some(s) if s.kind != "list" => return None,
+        Some(_) => {}
+        None => out = add_state_line(&out, view, "path", "@State var path: [String] = []")?,
+    }
+    // The NavigationStack around the body.
+    let (text, found) = analyze(&out);
+    let roots: Vec<usize> = (0..found.len())
+        .filter(|&i| found[i].decl.parent.is_none() && found[i].decl.view == view)
+        .collect();
+    let first = *roots.first()?;
+    let stack = if roots.len() == 1 && found[first].decl.name == "NavigationStack" {
+        let f = &found[first];
+        let bound = arguments(&text, f).is_some_and(|(_, a)| a.iter().any(|(l, _)| labelled(l, "path")));
+        if !bound {
+            out = set_argument(&out, &f.decl.id, "path", "$path")?;
+        }
+        f.decl.id.clone()
+    } else {
+        let last = *roots.last()?;
+        let start = line_start(&out, found[first].decl.range.start);
+        let end = found[last].decl.range.end;
+        let pad = indent(&out, found[first].decl.range.start);
+        let shift = if roots.len() == 1 { "    " } else { "        " };
+        let body = out[start..end]
+            .split('\n')
+            .map(|l| {
+                if l.trim().is_empty() {
+                    String::new()
+                } else {
+                    format!("{shift}{l}")
+                }
+            })
+            .collect::<Vec<_>>()
+            .join("\n");
+        let wrapped = if roots.len() == 1 {
+            format!("{pad}NavigationStack(path: $path) {{\n{body}\n{pad}}}")
+        } else {
+            format!("{pad}NavigationStack(path: $path) {{\n{pad}    VStack {{\n{body}\n{pad}    }}\n{pad}}}")
+        };
+        let k: usize = found[first].decl.id.parse().ok()?;
+        id = rewrapped(&id, k, roots.len());
+        out = checked(&out, start..end, &wrapped)?;
+        k.to_string()
+    };
+    // The branch of the screen in the destination of the pages.
+    let (text, found) = analyze(&out);
+    let s = found.iter().position(|f| f.decl.id == stack)?;
+    let range = found[s].decl.range.clone();
+    let t = &text.tokens;
+    let destination = (1..t.len()).find(|&i| {
+        matches!(&t[i].tok, Tok::Ident(n) if n == "navigationDestination")
+            && text.punct(i - 1, ".")
+            && text.bytes(i).is_some_and(|b| range.contains(&b.start))
+            && text.punct(i + 1, "(")
+            && matching(&text, i + 1)
+                .and_then(|c| Some(text.bytes(i + 1)?.start..text.bytes(c)?.end))
+                .is_some_and(|a| out[a].contains("String.self"))
+    });
+    let branch =
+        |pad: &str, param: &str| format!("{pad}if {param} == \"{screen}\" {{\n{pad}    {screen}()\n{pad}}}");
+    match destination {
+        Some(i) => {
+            let open = matching(&text, i + 1)? + 1;
+            if !text.punct(open, "{") {
+                return None;
+            }
+            let close = matching(&text, open)?;
+            let param = match (&t.get(open + 1)?.tok, &t.get(open + 2)?.tok) {
+                (Tok::Ident(p), Tok::Ident(k)) if k == "in" => p.clone(),
+                _ => return None,
+            };
+            let closure = text.bytes(open)?.start..text.bytes(close)?.end;
+            if out[closure].contains(&format!("{param} == \"{screen}\"")) {
+                return Some((out, id));
+            }
+            let end = text.bytes(close)?.start;
+            let at = line_start(&out, end);
+            if !out[at..end].trim().is_empty() {
+                return None;
+            }
+            let pad = format!("{}    ", indent(&out, end));
+            out = checked(&out, at..at, &format!("{}\n", branch(&pad, &param)))?;
+        }
+        None => {
+            let c = found.iter().find(|c| c.decl.parent == Some(s))?;
+            let pad = indent(&out, c.decl.range.start);
+            let end = c.decl.range.end;
+            let inner = format!("{pad}    ");
+            let m = format!(
+                "\n{pad}.navigationDestination(for: String.self) {{ screen in\n{}\n{pad}}}",
+                branch(&inner, "screen")
+            );
+            out = checked(&out, end..end, &m)?;
+        }
+    }
+    Some((out, id))
+}
+
+/// The id that the declaration `id` takes once the `n` roots from the root `k` are put in a
+/// `NavigationStack` (in a `VStack` in it when there are several).
+fn rewrapped(id: &str, k: usize, n: usize) -> String {
+    let (head, rest) = match id.split_once('.') {
+        Some((h, r)) => (h, format!(".{r}")),
+        None => (id, String::new()),
+    };
+    let Ok(r) = head.parse::<usize>() else {
+        return id.to_string();
+    };
+    if r < k {
+        id.to_string()
+    } else if r < k + n {
+        match n {
+            1 => format!("{k}.0{rest}"),
+            _ => format!("{k}.0.{}{rest}", r - k),
+        }
+    } else {
+        format!("{}{rest}", r + 1 - n)
+    }
 }
 
 /// `lines` joined, without the indentation they all share.
@@ -1186,5 +1349,57 @@ mod tests {
         assert_eq!(action(&out, "0.0").unwrap().len(), 2);
         let empty = set_action(src, "0.0", &[]).unwrap();
         assert!(empty.contains("Button(\"Go\") {\n        }"), "{empty}");
+    }
+
+    #[test]
+    fn screens_are_routed_from_the_entry_view() {
+        let home = "view App {\n    @State var count = 0\n\n    VStack {\n        Text(\"Hi\")\n        Button(\"Go\") {\n        }\n    }\n    .padding()\n}\n";
+        let (once, id) = route_screen(home, "App", "Detail", "Detail.vk", "0.1").unwrap();
+        assert_eq!(id, "0.0.1");
+        assert_eq!(
+            once,
+            "import \"Detail.vk\"\n\nview App {\n    @State var count = 0\n    @State var path: [String] = []\n\n    NavigationStack(path: $path) {\n        VStack {\n            Text(\"Hi\")\n            Button(\"Go\") {\n            }\n        }\n        .padding()\n        .navigationDestination(for: String.self) { screen in\n            if screen == \"Detail\" {\n                Detail()\n            }\n        }\n    }\n}\n"
+        );
+        assert_eq!(declarations(&once)[3].id, id);
+        assert_eq!(declarations(&once)[3].name, "Button");
+        // A second screen: one more import and one more branch; the same screen again changes nothing.
+        let (twice, same) = route_screen(&once, "App", "Settings", "Settings.vk", "0.0.1").unwrap();
+        assert_eq!(same, "0.0.1");
+        assert!(
+            twice.starts_with("import \"Detail.vk\"\nimport \"Settings.vk\"\n\nview App {"),
+            "{twice}"
+        );
+        assert!(
+            twice.contains("            if screen == \"Detail\" {\n                Detail()\n            }\n            if screen == \"Settings\" {\n                Settings()\n            }\n        }\n"),
+            "{twice}"
+        );
+        assert_eq!(
+            route_screen(&twice, "App", "Detail", "Detail.vk", "").unwrap().0,
+            twice
+        );
+        let whole = format!(
+            "{}view Detail {{\n    Text(\"D\")\n}}\nview Settings {{\n    Text(\"S\")\n}}\n",
+            twice.replace("import \"Detail.vk\"\nimport \"Settings.vk\"\n", "")
+        );
+        assert!(crate::Program::new(&whole).errors().is_empty());
+        // Several views in the body go in a VStack; ids after them follow.
+        let two = "view App {\n    Text(\"A\")\n    Text(\"B\")\n}\n";
+        let (out, id) = route_screen(two, "App", "Detail", "Detail.vk", "1").unwrap();
+        assert_eq!(id, "0.0.1");
+        assert!(out.contains("    NavigationStack(path: $path) {\n        VStack {\n            Text(\"A\")\n            Text(\"B\")\n        }\n        .navigationDestination"), "{out}");
+        // A path that is not a list, and a screen name that is not a name.
+        assert_eq!(
+            route_screen(
+                "view App {\n    @State var path = 0\n    Text(\"A\")\n}\n",
+                "App",
+                "D",
+                "D.vk",
+                ""
+            ),
+            None
+        );
+        assert_eq!(route_screen(home, "App", "my screen", "x.vk", ""), None);
+        assert_eq!(rewrapped("3.1", 1, 2), "2.1");
+        assert_eq!(rewrapped("0", 1, 2), "0");
     }
 }
