@@ -2,6 +2,16 @@
 
 Le plus récent en premier.
 
+## 0.73.0: Drop views on a preview's declarations
+### Added
+- `.vk`: `.onSourceDrop(for: ["veka.view"]) { items, place in … }` on a `VkPreview` takes drops on the views
+  of the previewed file. `place` is `{ line, column, chain, edge }`: the declaration under the pointer and its
+  chain, as `.sourcePicker` gives, and `edge`, `"before"` or `"after"` (which half of the view, along its parent
+  stack) or `"inside"` (an empty container). In Rust, `Element::on_source_drop` gives a `SourceDrop`.
+- While a drag is over the preview, the target view is outlined and an insertion line shows where the drop lands.
+  The previewed app never sees the drag, nor do its own drop destinations.
+- Veka Guidelines (VG-DRAG-01) and the drag and drop guide: dropping on a preview.
+
 ## 0.72.0: New screen from templates in Veka Editor
 ### Added
 - Veka Editor 2.0, PR 6 (first step): **New screen…**, above the Outline in Design and Side by side, writes a `.vk`
