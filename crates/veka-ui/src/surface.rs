@@ -1176,6 +1176,41 @@ impl Surface {
         out
     }
 
+    /// The views given an accessibility label or hint (`.accessibility_label`, `.accessibility_hint`), in
+    /// the order of the tree. Several of them on one view make one element: the outermost value wins.
+    pub fn accessibility_elements(&self) -> Vec<crate::views::AccessibilityElement> {
+        use crate::views::AccessibilityPrim;
+        let of = |id: NodeId| {
+            (self.tree.nodes[id].prim.as_ref() as &dyn std::any::Any).downcast_ref::<AccessibilityPrim>()
+        };
+        let mut out = Vec::new();
+        let mut stack = vec![self.root];
+        while let Some(id) = stack.pop() {
+            let node = &self.tree.nodes[id];
+            let mut next = id;
+            if of(id).is_some() && node.parent.is_none_or(|p| of(p).is_none()) {
+                let mut e = crate::views::AccessibilityElement {
+                    rect: node.rect,
+                    label: None,
+                    hint: None,
+                };
+                // The chain of modifiers on the view, outermost first.
+                while let Some(a) = of(next) {
+                    e.label = e.label.or_else(|| a.label.clone());
+                    e.hint = e.hint.or_else(|| a.hint.clone());
+                    match self.tree.live_children_iter(next).next() {
+                        Some(c) => next = c,
+                        None => break,
+                    }
+                }
+                out.push(e);
+            }
+            let children: Vec<NodeId> = self.tree.live_children_iter(next).collect();
+            stack.extend(children.into_iter().rev());
+        }
+        out
+    }
+
     /// Les textes affichés, dans l'ordre de l'arbre.
     pub fn texts(&self) -> Vec<String> {
         let mut out = Vec::new();

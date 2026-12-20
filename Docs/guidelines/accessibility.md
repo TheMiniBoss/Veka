@@ -26,3 +26,5 @@ Give small symbols a larger interactive frame. Test the edges as well as the cen
 ## Current screen reader support
 
 The native Veka views in this version do not publish a complete accessibility tree to Narrator or VoiceOver. A tooltip, a visible label and keyboard focus alone do not provide screen reader support. Document this limitation when evaluating a release. Record the intended role, name, value and state for each custom control so they can be verified when the platform integration is available.
+
+Write the name and hint in the code now, so they are ready for the platform integration. Name an icon-only control by its action with `.accessibilityLabel("Delete")`, not by its symbol. Add `.accessibilityHint("Moves the file to the Trash")` only when the name does not say what happens. A view with visible text already has its name: do not repeat it in a label.
