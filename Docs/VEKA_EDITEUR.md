@@ -112,6 +112,8 @@ qui s'appuie sur `veka-project`.
   **Behavior** edits a Button's action as steps (`vkAction(code, id)`, `vkSetAction(code, id, lines)`,
   `vkStep(line)`): set, add, switch, go to a page, go back, open a link, and custom code kept as written. MCP:
   `design_edit` `set_action`.
+- Veka Editor 2.0, PR 6, step 1: **New screen…** above the Outline writes `Sources/<Name>.vk` from one of 7
+  templates (Blank, List, Detail, Form, Settings, Empty state, Sign in) that follow the Guidelines, and opens it.
 - Window preview (0.66.0): in every mode the preview shows the app in its window (`VkPreview(window: true,
   platform:, size: $previewSize)`): title bar and buttons of this computer, Windows or macOS (Platform picker), or
   the app's own chrome; the Size picker (Window, Phone, Tablet) and the window's resize handle set its size.

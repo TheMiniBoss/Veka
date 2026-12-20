@@ -100,12 +100,16 @@ view App {
     @State var stepTarget = ""
     @State var stepValue = ""
     @State var stepError = ""
+    // New screen: its name and template.
+    @State var showNewScreen = false
+    @State var newScreenName = "Detail"
+    @State var newScreenTemplate = "blank"
 
     let search = query.trimmed().lowercased()
     let matches = search == "" ? [] : sources.filter { path in fileName(path).lowercased().contains(search) }
     let itemValid = validName(newItemName) && newItemName != ".vk"
     let nativeEditor = model == "windows" || model == "macos" || model == "linux"
-    let modal = showNewProject || showInstall || showPermissions || showExport || showDelete || showClose || showUninstall
+    let modal = showNewProject || showNewScreen || showInstall || showPermissions || showExport || showDelete || showClose || showUninstall
     let isSource = file != "" && fileExtension(file) == "vk"
     // The panels of the plugins the open file uses (`editor: { panels }` of their plugin.vk).
     let panels = isSource ? pluginPanels(code) : []
@@ -160,6 +164,18 @@ view App {
     let actionLines = actionInfo.steps.map { st in st.code }
     let stepTargets = stepKind == "add" ? dataValues.filter { v in v.kind == "number" } : stepKind == "toggle" ? dataValues.filter { v in v.kind == "bool" } : stepKind == "push" || stepKind == "back" ? dataValues.filter { v in v.kind == "list" } : dataValues
     let stepTargetKind = dataValues.filter { v in v.name == stepTarget }.count > 0 ? dataValues.filter { v in v.name == stepTarget }.first.kind : ""
+    // The templates of New screen: conforming screens (Guidelines) with placeholder content; NAME is the screen's name.
+    let screenTemplates = [
+        { id: "blank", title: "Blank", symbol: "square.dashed", detail: "An empty screen with a title", code: "view NAME {\n    VStack(spacing: .medium) {\n        Text(\"NAME\")\n            .font(.title)\n    }\n    .padding(.large)\n}\n" },
+        { id: "list", title: "List", symbol: "list.bullet", detail: "Rows people scroll and pick from", code: "view NAME {\n    @State var items = [\"First item\", \"Second item\", \"Third item\"]\n    List {\n        ForEach(items) { item in\n            Text(item)\n        }\n    }\n    .navigationTitle(\"NAME\")\n}\n" },
+        { id: "detail", title: "Detail", symbol: "doc.text", detail: "One item: a title, a description and its facts", code: "view NAME {\n    ScrollView {\n        VStack(alignment: .leading, spacing: .medium) {\n            Image(systemName: \"photo\")\n                .font(.largeTitle)\n                .foregroundStyle(.Foreground.secondary)\n            Text(\"Title\")\n                .font(.title)\n            Text(\"A short description of this item, in a sentence or two.\")\n                .foregroundStyle(.Foreground.secondary)\n            LabeledContent(\"Created\", value: \"Today\")\n            LabeledContent(\"Status\", value: \"Ready\")\n        }\n        .padding(.large)\n    }\n    .navigationTitle(\"NAME\")\n}\n" },
+        { id: "form", title: "Form", symbol: "square.and.pencil", detail: "Fields to fill in and a button to send them", code: "view NAME {\n    @State var name = \"\"\n    @State var email = \"\"\n    @State var subscribed = false\n    Form {\n        Section(header: \"Contact\") {\n            TextField(\"Name\", text: $name)\n            TextField(\"Email\", text: $email)\n        }\n        Section(header: \"Preferences\") {\n            Toggle(\"Email me news\", isOn: $subscribed)\n        }\n        Section {\n            Button(\"Send\") {\n            }\n            .disabled(name == \"\" || email == \"\")\n        }\n    }\n    .navigationTitle(\"NAME\")\n}\n" },
+        { id: "settings", title: "Settings", symbol: "gearshape", detail: "Options grouped in sections", code: "view NAME {\n    @State var notifications = true\n    @State var sounds = false\n    @State var theme = \"system\"\n    Form {\n        Section(header: \"General\") {\n            Toggle(\"Notifications\", isOn: $notifications)\n            Toggle(\"Sounds\", isOn: $sounds)\n        }\n        Section(header: \"Appearance\") {\n            Picker(\"Theme\", selection: $theme) {\n                Text(\"System\").tag(\"system\")\n                Text(\"Light\").tag(\"light\")\n                Text(\"Dark\").tag(\"dark\")\n            }\n        }\n        Section(header: \"About\") {\n            LabeledContent(\"Version\", value: \"1.0\")\n        }\n    }\n    .navigationTitle(\"NAME\")\n}\n" },
+        { id: "empty", title: "Empty state", symbol: "tray", detail: "Says what's missing and what to do", code: "view NAME {\n    ContentUnavailableView(title: \"Nothing here yet\", systemImage: \"tray\", description: \"Add an item to get started.\") {\n        Button(\"Add item\") {\n        }\n    }\n}\n" },
+        { id: "signin", title: "Sign in", symbol: "person.crop.circle", detail: "An email, a password and a button", code: "view NAME {\n    @State var email = \"\"\n    @State var password = \"\"\n    VStack(spacing: .medium) {\n        Image(systemName: \"person.crop.circle\")\n            .font(.largeTitle)\n            .foregroundStyle(.Tint)\n        Text(\"Sign in\")\n            .font(.title)\n        TextField(\"Email\", text: $email)\n        SecureField(\"Password\", text: $password)\n        Button(\"Sign in\") {\n        }\n        .disabled(email == \"\" || password == \"\")\n    }\n    .padding(.xl)\n    .frame(maxWidth: 360)\n}\n" }
+    ]
+    let newScreenPath = root == "" ? "" : joinPath(root, "Sources", "\(newScreenName.trimmed()).vk")
+    let newScreenValid = validName(newScreenName) && !newScreenName.contains(" ") && !newScreenName.contains(".") && !fileExists(newScreenPath)
     let libraryGroups = ["Text and images", "Controls", "Layout", "Containers", "States"]
     let libraryAll = [
         { group: "Text and images", name: "Text", symbol: "textformat", detail: "A line or paragraph of text", code: "Text(\"Text\")", state: "", initial: "" },
@@ -338,6 +354,16 @@ view App {
                         .pickerStyle(.segmented)
                     }
                     if designing && sidePanel == "outline" {
+                        HStack(spacing: .small) {
+                            Text(fileName(file)).font(.headline).lineLimit(1)
+                            Spacer()
+                            Button("New screen…") {
+                                newScreenName = "Detail"
+                                newScreenTemplate = "blank"
+                                showNewScreen = true
+                            }
+                            .help("A new screen from a template, in its own file")
+                        }
                         // Every view written in the file, nested; a click selects it on the canvas and in the code.
                         ScrollView {
                             VStack(alignment: .leading, spacing: .xxs) {
@@ -876,7 +902,7 @@ view App {
                                 // The app in its window (its `window` declaration: title bar, buttons or custom chrome,
                                 // size, minimum size), resized by the handle at its corner.
                                 VkPreview(source: code, view: file == entry ? startView : "", folder: parentPath(file), window: true, platform: previewPlatform == "windows" ? .windows : previewPlatform == "macos" ? .macos : .current, size: $previewSize)
-                                    .sourcePicker(picking: designing ? !tryApp : picking, selected: selected) { place in
+                                    .sourcePicker(picking: !modal && (designing ? !tryApp : picking), selected: selected) { place in
                                         let d = vkDeclarationAt(code, place.line, place.column)
                                         if d.name != "" {
                                             selection = [d.start, d.start + d.name.count]
@@ -1697,6 +1723,65 @@ view App {
         .padding(.xl)
         .frame(width: 380)
         .disabled(!showNewProject)
+    }
+    // New screen: a .vk file in Sources with one view, from a template that follows the Guidelines.
+    .sheet(isPresented: $showNewScreen) {
+        VStack(alignment: .leading, spacing: .medium) {
+            Text("New screen")
+                .font(.headline)
+            TextField("Screen name", text: $newScreenName)
+            Text(newScreenValid ? "Creates \(newScreenName.trimmed()).vk in Sources." : fileExists(newScreenPath) ? "A file with this name already exists." : "Enter a name without spaces or a path, like Detail.")
+                .font(.footnote)
+                .foregroundStyle(newScreenValid ? .Foreground.secondary : .Warning)
+            Text("Template").font(.subheadline)
+            ForEach(screenTemplates) { t in
+                HStack(spacing: .small) {
+                    Image(systemName: t.symbol)
+                        .foregroundStyle(newScreenTemplate == t.id ? .Tint : .Foreground.secondary)
+                        .frame(width: 24)
+                    Button(t.title) { newScreenTemplate = t.id }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(newScreenTemplate == t.id ? .Tint : .Foreground)
+                        .help(t.detail)
+                    Spacer()
+                    if newScreenTemplate == t.id {
+                        Image(systemName: "checkmark").foregroundStyle(.Tint)
+                    }
+                }
+            }
+            Text(screenTemplates.filter { t in t.id == newScreenTemplate }.first.detail)
+                .font(.footnote)
+                .foregroundStyle(.Foreground.secondary)
+            ActionRow {
+                Button("Cancel", role: .cancel) {
+                    showNewScreen = false
+                }
+                .keyboardShortcut(.cancelAction)
+                Button("Create", role: .primary) {
+                    if newScreenValid {
+                        if modified {
+                            let ok = writeFile(file, code)
+                        }
+                        let screen = newScreenName.trimmed()
+                        let template = screenTemplates.filter { t in t.id == newScreenTemplate }.first
+                        let ok = writeFile(newScreenPath, template.code.replacing("NAME", with: screen))
+                        sources = openProject(root).sources
+                        tree = fileTree(joinPath(root, "Sources"))
+                        file = newScreenPath
+                        code = readFile(newScreenPath)
+                        saved = code
+                        selection = []
+                        message = "Created screen: \(screen)"
+                        showNewScreen = false
+                    }
+                }
+                .keyboardShortcut(.defaultAction)
+                .disabled(!newScreenValid)
+            }
+        }
+        .padding(.xl)
+        .frame(width: 380)
+        .disabled(!showNewScreen)
     }
     // Deleting a file: an alert, Cancel on the left, nothing deleted by Enter (VG-ALERT-02).
     .alert("Delete “\(fileName(pendingDelete))”?", isPresented: $showDelete, message: pendingDelete == file && modified ? "This permanently deletes the file and its unsaved changes. You can't undo this." : "This permanently deletes the file from disk. You can't undo this.") {

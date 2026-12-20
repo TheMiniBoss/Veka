@@ -189,8 +189,8 @@ The operations are exposed:
 4. **Inspector** (0.69.0): Content and Layout, then Style, Modifiers and Accessibility, tokens first. Design Check
    findings in the Inspector's fields come later.
 5. **Data and Actions** (0.71.0).
-6. **Screens and templates**, navigation; drag and drop from the Library and in the Outline (Veka supports it since
-   0.62.0).
+6. **Screens and templates**: New screen with 7 templates first; then navigation between screens and drag and drop
+   from the Library and in the Outline (Veka supports it since 0.62.0), in following PRs.
 
 Each PR is tried on screen on Windows and on macOS before merging (asking first how TheMiniBoss wants each tried).
 

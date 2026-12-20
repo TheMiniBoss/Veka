@@ -755,11 +755,11 @@ mod tests {
         };
 
         // « Nouveau projet… » (le premier bouton) ouvre une feuille ; « Choisir l'emplacement… » crée le
-        // projet. Les feuilles (créer : 2 boutons, supprimer : 2, fermer : 3) sont les dernières vues.
+        // projet. Les feuilles (créer : 2 boutons, New screen : 9, supprimer : 2, fermer : 3) sont les dernières vues.
         let at = button(&s, 0);
         click(&mut s, at);
         let buttons = s.rects_of("Button");
-        click(&mut s, buttons[buttons.len() - 6].center());
+        click(&mut s, buttons[buttons.len() - 15].center());
         assert!(Program::take_runtime_error().is_none());
         let texts = s.texts();
         assert!(
