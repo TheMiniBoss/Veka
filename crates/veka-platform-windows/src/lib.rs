@@ -22,6 +22,8 @@ mod drag;
 #[cfg(windows)]
 mod locale;
 #[cfg(windows)]
+mod notify;
+#[cfg(windows)]
 mod print;
 #[cfg(windows)]
 mod share;

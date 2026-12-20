@@ -19,6 +19,8 @@ mod locale;
 #[cfg(target_os = "macos")]
 mod mac;
 #[cfg(target_os = "macos")]
+mod notify;
+#[cfg(target_os = "macos")]
 mod print;
 #[cfg(target_os = "macos")]
 mod share;

@@ -40,6 +40,7 @@ mod layout;
 mod locale;
 mod localization;
 pub mod macros;
+mod notifications;
 mod open_url;
 mod primitive;
 pub mod schema;
@@ -82,6 +83,10 @@ pub use localization::{
     FormatArg, LocalizedStringKey, StringCatalog, Translation, Verbatim, add_string_catalog,
     clear_string_catalogs, format_pattern, has_string_catalogs, localized_format, localized_format_in,
     translation,
+};
+pub use notifications::{
+    Notification, NotificationAction, NotificationRequest, NotificationResponse, Notifications,
+    deliver_notification_authorization, deliver_notification_response, take_notification_requests,
 };
 pub use open_url::{OpenUrlFn, open_url, set_open_url, take_opened_urls};
 pub use primitive::{
@@ -131,10 +136,10 @@ pub mod prelude {
         ColorSpace, ControlKind, ControlLook, ControlStyle, ControlTuning, CornerRadii, Date, DateStyle,
         DateTime, Document, DurationToken, Element, EllipticalGradient, Environment, FillRule, Flex, Font,
         Formatted, Gradient, Hierarchy, ImageData, Ink, Insets, Key, LayoutDirection, LineCap, LineJoin,
-        LinearGradient, Locale, LocalizedStringKey, MeshGradient, Paint, Path, Point, RadialGradient, Radius,
-        Rect, SceneStorage, Shape, ShareItem, Shared, Size, Spacing, State, Stop, StrokeStyle, Surface,
-        Theme, Thickness, Time, Token, UndoManager, UnitPoint, UserDefaults, Verbatim, View, Weekday, Weight,
-        WindowAction, WindowControl, WindowInfo, component,
+        LinearGradient, Locale, LocalizedStringKey, MeshGradient, Notification, Notifications, Paint, Path,
+        Point, RadialGradient, Radius, Rect, SceneStorage, Shape, ShareItem, Shared, Size, Spacing, State,
+        Stop, StrokeStyle, Surface, Theme, Thickness, Time, Token, UndoManager, UnitPoint, UserDefaults,
+        Verbatim, View, Weekday, Weight, WindowAction, WindowControl, WindowInfo, component,
     };
     pub use crate::{Animation, Curve, Edge, Keyframe, Timeline, TimelineState, Transition, with_animation};
     pub use crate::{

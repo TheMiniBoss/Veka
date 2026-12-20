@@ -1703,6 +1703,14 @@ impl PlatformContext for Ctx {
         crate::status::set_status_item(self.mtm, item);
     }
 
+    fn request_notification_authorization(&mut self, _app_id: &str) -> bool {
+        crate::notify::request_authorization()
+    }
+
+    fn post_notification(&mut self, _app_id: &str, notification: &veka_platform::Notification) -> bool {
+        crate::notify::post(notification)
+    }
+
     fn app_name(&self) -> Option<String> {
         Some(app_name())
     }

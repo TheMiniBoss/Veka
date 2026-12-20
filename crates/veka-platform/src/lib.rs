@@ -12,8 +12,9 @@ pub use accesskit;
 use raw_window_handle::{HasDisplayHandle, HasWindowHandle};
 pub use veka_foundation::menu;
 pub use veka_foundation::{
-    Color, ColorScheme, Instant, Key, Modifiers, Point, Rect, RegionKind, ScrollPhase, Size, Vector,
-    WindowAction, WindowControl, WindowInfo, WindowRegion,
+    Color, ColorScheme, Instant, Key, Modifiers, Notification, NotificationAction, NotificationResponse,
+    Point, Rect, RegionKind, ScrollPhase, Size, Vector, WindowAction, WindowControl, WindowInfo,
+    WindowRegion,
 };
 
 /// L'apparence choisie dans les réglages du système.
@@ -418,6 +419,14 @@ pub enum PlatformEvent {
     StatusItemCommand {
         id: u32,
     },
+    /// The answer to [`PlatformContext::request_notification_authorization`].
+    NotificationAuthorization {
+        granted: bool,
+    },
+    /// The user clicked a notification of the app, or one of its buttons.
+    NotificationResponse {
+        response: NotificationResponse,
+    },
     /// A screen reader (VoiceOver, Narrator) asks something of a view of the window: click it, focus it,
     /// increase it… (see [`PlatformWindow::update_accessibility`]).
     AccessibilityAction {
@@ -534,6 +543,19 @@ pub trait PlatformContext {
     /// removes it.
     fn set_status_item(&mut self, item: Option<&StatusItem>) {
         let _ = item;
+    }
+    /// Asks the user whether the app `app_id` may post notifications; the answer comes back as
+    /// [`PlatformEvent::NotificationAuthorization`]. False when this platform cannot post them (an app not
+    /// packaged, for example): nothing comes back.
+    fn request_notification_authorization(&mut self, app_id: &str) -> bool {
+        let _ = app_id;
+        false
+    }
+    /// Shows `notification` of the app `app_id`; a click comes back as
+    /// [`PlatformEvent::NotificationResponse`]. False when this platform cannot post it.
+    fn post_notification(&mut self, app_id: &str, notification: &Notification) -> bool {
+        let _ = (app_id, notification);
+        false
     }
     /// The name of the app, as the system shows it (`None`: not known).
     fn app_name(&self) -> Option<String> {

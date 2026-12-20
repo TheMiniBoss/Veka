@@ -1827,10 +1827,50 @@ impl Host {
 
     fn event(&mut self, ctx: &mut dyn PlatformContext, event: PlatformEvent) {
         self.handle_event(ctx, event);
+        self.notifications(ctx);
         self.sync_status_item(ctx, false);
     }
 
     /// The status item, when its menu changed (`force`: built again).
+    /// Shows the notifications the views asked for. Run by `cargo run`, or where the system cannot (an
+    /// app not packaged on macOS), they are written to the log instead, and allowed.
+    fn notifications(&mut self, ctx: &mut dyn PlatformContext) {
+        let requests = veka_ui::take_notification_requests();
+        if requests.is_empty() {
+            return;
+        }
+        let app_id = veka_ui::app_id().unwrap_or_else(|| "veka".into());
+        let logged = std::env::var_os("CARGO").is_some();
+        for request in requests {
+            match request {
+                veka_ui::NotificationRequest::Authorize => {
+                    if logged || !ctx.request_notification_authorization(&app_id) {
+                        veka_ui::deliver_notification_authorization(true);
+                    }
+                }
+                veka_ui::NotificationRequest::Post(n) => {
+                    if logged || !ctx.post_notification(&app_id, &n) {
+                        eprintln!("{}", notification_log_line(&n));
+                    }
+                }
+            }
+        }
+        self.redraw_dirty(ctx);
+    }
+
+    /// Asks a frame of each window whose views changed outside of its own events.
+    fn redraw_dirty(&mut self, ctx: &mut dyn PlatformContext) {
+        let dirty: Vec<WindowId> = self
+            .windows
+            .iter()
+            .filter(|(_, w)| w.surface.needs_frame())
+            .map(|(id, _)| *id)
+            .collect();
+        for id in dirty {
+            ctx.window(id).request_redraw();
+        }
+    }
+
     fn sync_status_item(&mut self, ctx: &mut dyn PlatformContext, force: bool) {
         let Some(extra) = self.extra.as_mut() else { return };
         if !force && !extra.needs_update() {
@@ -2031,15 +2071,17 @@ impl Host {
                 }
                 // Its actions may open windows or change what they show.
                 self.requests(ctx);
-                let dirty: Vec<WindowId> = self
-                    .windows
-                    .iter()
-                    .filter(|(_, w)| w.surface.needs_frame())
-                    .map(|(id, _)| *id)
-                    .collect();
-                for id in dirty {
-                    ctx.window(id).request_redraw();
-                }
+                self.redraw_dirty(ctx);
+            }
+            PlatformEvent::NotificationAuthorization { granted } => {
+                veka_ui::deliver_notification_authorization(granted);
+                self.requests(ctx);
+                self.redraw_dirty(ctx);
+            }
+            PlatformEvent::NotificationResponse { response } => {
+                veka_ui::deliver_notification_response(&response);
+                self.requests(ctx);
+                self.redraw_dirty(ctx);
             }
             PlatformEvent::MenuCommand { id } => {
                 let Some((window, _)) = self.menu else {
@@ -2285,6 +2327,22 @@ mod settings_tests {
     }
 }
 
+/// How a notification is written to the log when it cannot be shown.
+fn notification_log_line(n: &veka_ui::Notification) -> String {
+    let mut line = format!("Veka: notification \"{}\"", n.title);
+    if !n.subtitle.is_empty() {
+        line.push_str(&format!(" ({})", n.subtitle));
+    }
+    if !n.body.is_empty() {
+        line.push_str(&format!(": {}", n.body));
+    }
+    if !n.actions.is_empty() {
+        let titles: Vec<&str> = n.actions.iter().map(|a| a.title.as_str()).collect();
+        line.push_str(&format!(" [{}]", titles.join(", ")));
+    }
+    line
+}
+
 thread_local! {
     static LOADED_CATALOGS: RefCell<Vec<std::path::PathBuf>> = const { RefCell::new(Vec::new()) };
 }
@@ -2334,4 +2392,21 @@ fn apply_locale(forced: Option<&str>, system: Option<veka_platform::LocaleInfo>)
         am: info.am,
         pm: info.pm,
     })));
+}
+
+#[cfg(test)]
+mod notification_tests {
+    use super::*;
+
+    #[test]
+    fn a_notification_is_written_to_the_log_in_one_line() {
+        let n = veka_ui::Notification::new("Export done", "photos.zip is ready.")
+            .subtitle("Photos")
+            .action("show", "Show")
+            .action("later", "Later");
+        assert_eq!(
+            notification_log_line(&n),
+            "Veka: notification \"Export done\" (Photos): photos.zip is ready. [Show, Later]"
+        );
+    }
 }
