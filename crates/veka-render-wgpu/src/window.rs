@@ -4,8 +4,10 @@ use raw_window_handle::{HasDisplayHandle, HasWindowHandle};
 use veka_graphics::DrawList;
 use veka_render::{FrameInfo, RenderError, Renderer};
 
+use std::sync::Arc;
+#[cfg(not(target_arch = "wasm32"))]
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
 
 use crate::{Gpu, Painter, Pipelines};
 use veka_foundation::startup::mark;
@@ -82,9 +84,15 @@ impl WindowRenderer {
         // The windows of the process share one GPU (one per presentation kind) and its compiled
         // pipelines: the second window opens without enumerating adapters nor compiling shaders. The
         // lock is held while the first one opens it, so a window opened meanwhile waits and reuses it.
+        #[cfg(not(target_arch = "wasm32"))]
         let mut slot = shared_slot(options).lock().unwrap_or_else(|e| e.into_inner());
+        #[cfg(not(target_arch = "wasm32"))]
+        let shared = Some(&mut *slot);
+        // On the web, the GPU objects are not `Send`: each window opens its own.
+        #[cfg(target_arch = "wasm32")]
+        let shared = None;
         // SAFETY : garanti par l'appelant.
-        unsafe { pollster::block_on(Self::open(window, frame, options, Some(&mut slot))) }
+        unsafe { pollster::block_on(Self::open(window, frame, options, shared)) }
     }
 
     /// Version asynchrone (nécessaire sur le web).
@@ -250,6 +258,7 @@ struct Shared {
 
 /// The shared GPU of a presentation kind. On Windows, a see-through window presents through
 /// DirectComposition, which takes its own instance; elsewhere every window shares the same one.
+#[cfg(not(target_arch = "wasm32"))]
 fn shared_slot(options: SurfaceOptions) -> &'static Mutex<Option<Shared>> {
     static SLOTS: [Mutex<Option<Shared>>; 2] = [Mutex::new(None), Mutex::new(None)];
     &SLOTS[usize::from(cfg!(windows) && options.transparent)]
