@@ -938,6 +938,33 @@ pub fn to_schema(v: &Val, ty: ValueType) -> Result<Value, String> {
                         .join(".")
                 })
             };
+            // `.numericText(countsDown: true)`, `.numericText(value: n)` (`.contentTransition(…)`).
+            if let Val::Sym(s) = v
+                && s.name == "numericText"
+                && s.chain.is_empty()
+                && names.contains(&"numericText")
+            {
+                let name = match s.args.as_deref() {
+                    Option::None | Some([]) => "numericText".to_owned(),
+                    Some([(Some(k), b)]) if k == "countsDown" => match b.as_bool() {
+                        Some(true) => "numericText.countsDown".to_owned(),
+                        Some(false) => "numericText".to_owned(),
+                        Option::None => return Err(format!("`countsDown:` attend un booléen, trouvé {b}")),
+                    },
+                    Some([(Some(k), n)]) if k == "value" => match n {
+                        Val::Int(i) => format!("numericText.value:{i}"),
+                        Val::Float(f) => format!("numericText.value:{f}"),
+                        _ => return Err(format!("`value:` attend un nombre, trouvé {n}")),
+                    },
+                    _ => {
+                        return Err(
+                            "`.numericText()`, `.numericText(countsDown:)` ou `.numericText(value:)` attendu"
+                                .to_owned(),
+                        );
+                    }
+                };
+                return Ok(Value::Enum(Rc::from(name)));
+            }
             let dotted = match v {
                 // `.symbolEffect(.replace.magic)` (`.contentTransition(…)`): the effect's name.
                 Val::Sym(s) if s.name == "symbolEffect" && s.chain.is_empty() => match s.args.as_deref() {

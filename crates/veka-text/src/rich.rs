@@ -125,6 +125,8 @@ pub struct Paragraph {
     pub alignment: TextAlignment,
     /// Extra space between lines, in points (`lineSpacing`).
     pub line_spacing: f32,
+    /// Fill [`TextLayout::char_boxes`] (the place of each character, for `numericText`).
+    pub char_boxes: bool,
 }
 
 /// Where a text that does not fit loses its characters for "…".
@@ -543,8 +545,37 @@ impl TextSystem {
             layout.set_alignment(alignment, AlignmentOptions::default());
             layout.break_all_lines(Some(width));
         }
-        convert(&layout, paragraph.line_spacing * scale)
+        let spacing = paragraph.line_spacing * scale;
+        let mut out = convert(&layout, spacing);
+        if paragraph.char_boxes {
+            out.char_boxes = char_boxes(&layout, text, spacing);
+        }
+        out
     }
+}
+
+/// The rectangle of each character of `text` (its byte index first), from the top-left of the text.
+fn char_boxes(layout: &parley::Layout<Ink>, text: &str, line_spacing: f32) -> Vec<(usize, Rect)> {
+    text.char_indices()
+        .filter_map(|(i, c)| {
+            let start = parley::Cursor::from_byte_index(layout, i, parley::Affinity::Downstream);
+            let end = parley::Cursor::from_byte_index(layout, i + c.len_utf8(), parley::Affinity::Upstream);
+            let (b, line) = parley::Selection::new(start, end)
+                .geometry(layout)
+                .into_iter()
+                .next()?;
+            let dy = line_spacing * line as f32;
+            Some((
+                i,
+                Rect::new(
+                    b.x0 as f32,
+                    b.y0 as f32 + dy,
+                    (b.x1 - b.x0) as f32,
+                    (b.y1 - b.y0) as f32,
+                ),
+            ))
+        })
+        .collect()
 }
 
 /// The range when it lies on character boundaries of `text`.

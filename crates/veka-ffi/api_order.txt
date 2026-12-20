@@ -510,3 +510,10 @@ veka_content_unavailable_search
 veka_inspector
 veka_app_settings
 veka_app_design_allow
+veka_phase_animator
+veka_content_transition
+veka_content_transition_numeric_value
+veka_share_link
+veka_redacted
+veka_unredacted
+veka_privacy_sensitive

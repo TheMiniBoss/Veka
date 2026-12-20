@@ -756,3 +756,52 @@ pub extern "C" fn veka_timeline_on_event(
         Ok(())
     })
 }
+
+// --- Phases ----------------------------------------------------------------------------------
+
+/// Draws the view for a phase of `veka_phase_animator`: `content` is a copy of the view (consumed), `phase`
+/// the index of the phase. Returns the view to show (`content` with its modifiers).
+pub type VekaPhaseContentFn = Option<
+    unsafe extern "C" fn(content: *mut VekaElement, phase: usize, user: *mut c_void) -> *mut VekaElement,
+>;
+
+/// Goes through `phase_count` phases, as `.phaseAnimator(_:trigger:)`: `content` draws `element` (consumed)
+/// for each phase, and Veka animates from one to the next with `animation` (NULL: `smooth`). With
+/// `has_trigger`, each change of `trigger` plays the phases once, from the first back to it; without, they
+/// loop as long as the view is shown. `user` must stay valid while the view exists.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_phase_animator(
+    element: *mut VekaElement,
+    phase_count: usize,
+    has_trigger: bool,
+    trigger: i64,
+    animation: *const VekaAnimation,
+    content: VekaPhaseContentFn,
+    user: *mut c_void,
+) -> *mut VekaElement {
+    guard(std::ptr::null_mut(), || {
+        let content = content.ok_or("veka_phase_animator: NULL function")?;
+        // SAFETY: contract of the API.
+        let child = unsafe { take(element) }?;
+        let spec: Animation = if animation.is_null() {
+            Animation::default()
+        } else {
+            // SAFETY: a readable pointer (contract of the API).
+            unsafe { *animation }.into()
+        };
+        let user = user as usize;
+        let phases: Vec<usize> = (0..phase_count).collect();
+        Ok(crate::boxed(child.phase_animator(
+            phases,
+            has_trigger.then_some(trigger),
+            move |view, &phase| {
+                let fallback = view.clone();
+                // SAFETY: function and `user` given by the C; the copy of the view is the C's to consume.
+                let e = unsafe { content(crate::boxed(view), phase, user as *mut c_void) };
+                // SAFETY: an element given by Veka (or NULL: the view as it is).
+                unsafe { take(e) }.unwrap_or(fallback)
+            },
+            move |_| spec,
+        )))
+    })
+}

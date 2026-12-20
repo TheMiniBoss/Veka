@@ -729,6 +729,16 @@ typedef enum VekaPreferenceReduce {
   VEKA_PREFERENCE_REDUCE_LAST,
 } VekaPreferenceReduce;
 
+// Why content is hidden (`.redacted(reason:)`).
+typedef enum VekaRedactionReason {
+  // Nothing hidden.
+  VEKA_REDACTION_REASON_NONE,
+  // Every text and image shows a placeholder (`.placeholder`).
+  VEKA_REDACTION_REASON_PLACEHOLDER,
+  // Only the views marked `veka_privacy_sensitive` show a placeholder (`.privacy`).
+  VEKA_REDACTION_REASON_PRIVACY,
+} VekaRedactionReason;
+
 // The look of an underline or a strikethrough.
 typedef enum VekaLinePattern {
   VEKA_LINE_PATTERN_SOLID,
@@ -847,6 +857,12 @@ typedef void (*VekaActionFn)(struct VekaContext *cx, void *user);
 
 // Fonction appelée pour chaque événement franchi, avec son nom.
 typedef void (*VekaEventFn)(struct VekaContext *cx, const char *name, void *user);
+
+// Draws the view for a phase of `veka_phase_animator`: `content` is a copy of the view (consumed), `phase`
+// the index of the phase. Returns the view to show (`content` with its modifiers).
+typedef struct VekaElement *(*VekaPhaseContentFn)(struct VekaElement *content,
+                                                  size_t phase,
+                                                  void *user);
 
 // Déclare les états de la fenêtre (rappelée avant chaque `body`).
 typedef void (*VekaSetupFn)(struct VekaContext *cx, void *user);
@@ -1765,6 +1781,18 @@ void veka_timeline_on_event(struct VekaContext *_cx,
                             VekaEventFn callback,
                             void *user);
 
+// Goes through `phase_count` phases, as `.phaseAnimator(_:trigger:)`: `content` draws `element` (consumed)
+// for each phase, and Veka animates from one to the next with `animation` (NULL: `smooth`). With
+// `has_trigger`, each change of `trigger` plays the phases once, from the first back to it; without, they
+// loop as long as the view is shown. `user` must stay valid while the view exists.
+struct VekaElement *veka_phase_animator(struct VekaElement *element,
+                                        size_t phase_count,
+                                        bool has_trigger,
+                                        int64_t trigger,
+                                        const struct VekaAnimation *animation,
+                                        VekaPhaseContentFn content,
+                                        void *user);
+
 // Crée une application vide.
 struct VekaApp *veka_app_new(void);
 
@@ -2560,6 +2588,17 @@ struct VekaElement *veka_symbol_effect_with(struct VekaElement *element,
 struct VekaElement *veka_content_transition_symbol(struct VekaElement *element,
                                                    const char *transition);
 
+// How the content of `element` (consumed) shows a change, as `.contentTransition(_:)`: `"numericText"`,
+// `"numericText.countsDown"`, `"opacity"`, `"interpolate"`, `"identity"`, or a symbol replacement
+// (`"replace.magic"`…). For `.numericText(value:)`, see [`veka_content_transition_numeric_value`].
+struct VekaElement *veka_content_transition(struct VekaElement *element,
+                                            const char *transition);
+
+// Digits of `element` (consumed) that roll up when `value` grows and down when it shrinks, as
+// `.contentTransition(.numericText(value:))`: pass the number the text shows.
+struct VekaElement *veka_content_transition_numeric_value(struct VekaElement *element,
+                                                          double value);
+
 // The three styles of palette symbols: primary (also the foreground of the rest), secondary and
 // tertiary. `element` is consumed.
 struct VekaElement *veka_foreground_style(struct VekaElement *element,
@@ -2655,6 +2694,15 @@ struct VekaElement *veka_gauge(double value,
 // function of `veka_set_open_url`, or the system's browser).
 struct VekaElement *veka_link(const char *title,
                               const char *url);
+
+// A button that opens the system's share sheet (`ShareLink`) for `count` items: an address
+// (`https://…`) is shared as a link, `file:///…` as a file, anything else as text. `title` (NULL: « Share »),
+// `subject` and `message` (NULL: none) are optional.
+struct VekaElement *veka_share_link(const char *const *items,
+                                    size_t count,
+                                    const char *title,
+                                    const char *subject,
+                                    const char *message);
 
 // A label whose title and icon are any elements (both consumed).
 struct VekaElement *veka_label_with(struct VekaElement *title, struct VekaElement *icon);
@@ -3733,6 +3781,17 @@ struct VekaElement *veka_bold(struct VekaElement *element);
 
 // Italic text (the family's italic, or slanted glyphs when it has none).
 struct VekaElement *veka_italic(struct VekaElement *element);
+
+// Shows the texts and images of `element` as placeholders (`.redacted(reason:)`); the views keep their
+// size and still react.
+struct VekaElement *veka_redacted(struct VekaElement *element,
+                                  enum VekaRedactionReason reason);
+
+// Shows `element` as it is, even inside `veka_redacted` (`.unredacted()`).
+struct VekaElement *veka_unredacted(struct VekaElement *element);
+
+// Hides `element` when the reason is `VEKA_REDACTION_REASON_PRIVACY` (`.privacySensitive()`).
+struct VekaElement *veka_privacy_sensitive(struct VekaElement *element);
 
 // Text in the monospaced family.
 struct VekaElement *veka_monospaced(struct VekaElement *element);

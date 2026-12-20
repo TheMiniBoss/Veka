@@ -740,6 +740,45 @@ pub unsafe extern "C" fn veka_content_transition_symbol(
     })
 }
 
+/// How the content of `element` (consumed) shows a change, as `.contentTransition(_:)`: `"numericText"`,
+/// `"numericText.countsDown"`, `"opacity"`, `"interpolate"`, `"identity"`, or a symbol replacement
+/// (`"replace.magic"`…). For `.numericText(value:)`, see [`veka_content_transition_numeric_value`].
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_content_transition(
+    element: *mut VekaElement,
+    transition: *const c_char,
+) -> *mut VekaElement {
+    guard(std::ptr::null_mut(), || {
+        // SAFETY: the API's contract.
+        let transition = unsafe { string(transition, "veka_content_transition") }?;
+        let child = unsafe { take(element) }?;
+        build_boxed(
+            "contentTransition",
+            Params::new().with("transition", Value::Enum(Rc::from(transition))),
+            vec![child],
+        )
+    })
+}
+
+/// Digits of `element` (consumed) that roll up when `value` grows and down when it shrinks, as
+/// `.contentTransition(.numericText(value:))`: pass the number the text shows.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_content_transition_numeric_value(
+    element: *mut VekaElement,
+    value: f64,
+) -> *mut VekaElement {
+    guard(std::ptr::null_mut(), || {
+        // SAFETY: the API's contract.
+        let child = unsafe { take(element) }?;
+        let name = format!("numericText.value:{value}");
+        build_boxed(
+            "contentTransition",
+            Params::new().with("transition", Value::Enum(Rc::from(name.as_str()))),
+            vec![child],
+        )
+    })
+}
+
 /// The three styles of palette symbols: primary (also the foreground of the rest), secondary and
 /// tertiary. `element` is consumed.
 #[unsafe(no_mangle)]

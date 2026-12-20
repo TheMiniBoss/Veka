@@ -181,6 +181,51 @@ pub unsafe extern "C" fn veka_link(title: *const c_char, url: *const c_char) -> 
     })
 }
 
+/// A button that opens the system's share sheet (`ShareLink`) for `count` items: an address
+/// (`https://…`) is shared as a link, `file:///…` as a file, anything else as text. `title` (NULL: « Share »),
+/// `subject` and `message` (NULL: none) are optional.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_share_link(
+    items: *const *const c_char,
+    count: usize,
+    title: *const c_char,
+    subject: *const c_char,
+    message: *const c_char,
+) -> *mut VekaElement {
+    guard(std::ptr::null_mut(), || {
+        if items.is_null() && count > 0 {
+            return Err("veka_share_link: NULL items".into());
+        }
+        let mut list = Vec::with_capacity(count);
+        for i in 0..count {
+            // SAFETY: `count` readable strings (API contract).
+            let item = unsafe { string(*items.add(i), "veka_share_link: item") }?;
+            list.push(veka_ui::ShareItem::from(item));
+        }
+        let optional = |p: *const c_char, what: &str| -> Result<Option<String>, String> {
+            if p.is_null() {
+                Ok(None)
+            } else {
+                // SAFETY: a valid string (API contract).
+                unsafe { string(p, what) }
+                    .map(|s| Some(s.to_owned()))
+                    .map_err(|e| e.to_string())
+            }
+        };
+        let mut link = views::ShareLinkItems(list);
+        if let Some(t) = optional(title, "veka_share_link: title")? {
+            link = link.title(t);
+        }
+        if let Some(s) = optional(subject, "veka_share_link: subject")? {
+            link = link.subject(s);
+        }
+        if let Some(m) = optional(message, "veka_share_link: message")? {
+            link = link.message(m);
+        }
+        Ok(boxed(veka_ui::View::into_element(link)))
+    })
+}
+
 /// A label whose title and icon are any elements (both consumed).
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_label_with(

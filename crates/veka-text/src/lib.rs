@@ -117,6 +117,8 @@ pub struct TextLayout {
     pub inline_boxes: Vec<Rect>,
     /// The text was shortened with "…" to fit (`line_limit`).
     pub truncated: bool,
+    /// The rectangle of each character (its byte index first), only when [`Paragraph::char_boxes`] asks.
+    pub char_boxes: Vec<(usize, veka_foundation::Rect)>,
 }
 
 impl TextLayout {

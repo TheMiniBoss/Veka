@@ -531,6 +531,13 @@ typedef struct VekaApi {
     struct VekaElement *(*inspector)(struct VekaElement *element, struct VekaState *is_presented, struct VekaElement *content);
     int32_t (*app_settings)(struct VekaApp *app, VekaSetupFn setup, VekaBodyFn body, void *user);
     int32_t (*app_design_allow)(struct VekaApp *app, const char *rule);
+    struct VekaElement *(*phase_animator)(struct VekaElement *element, size_t phase_count, bool has_trigger, int64_t trigger, const struct VekaAnimation *animation, VekaPhaseContentFn content, void *user);
+    struct VekaElement *(*content_transition)(struct VekaElement *element, const char *transition);
+    struct VekaElement *(*content_transition_numeric_value)(struct VekaElement *element, double value);
+    struct VekaElement *(*share_link)(const char *const *items, size_t count, const char *title, const char *subject, const char *message);
+    struct VekaElement *(*redacted)(struct VekaElement *element, enum VekaRedactionReason reason);
+    struct VekaElement *(*unredacted)(struct VekaElement *element);
+    struct VekaElement *(*privacy_sensitive)(struct VekaElement *element);
 } VekaApi;
 
 /* Whether `api` (a const VekaApi *) has the function `f`: false with an older Veka. */

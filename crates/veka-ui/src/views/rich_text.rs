@@ -459,6 +459,8 @@ pub struct TextEnv {
     pub minimum_scale: f32,
     /// What a click on a link does (`on_open_url`).
     pub open_url: Option<OpenUrlHandler>,
+    /// How a text whose characters change shows the change (`content_transition`).
+    pub content_transition: TextTransition,
 }
 
 impl Default for TextEnv {
@@ -477,6 +479,7 @@ impl Default for TextEnv {
             line_spacing: 0.0,
             minimum_scale: 1.0,
             open_url: None,
+            content_transition: TextTransition::Identity,
         }
     }
 }
@@ -486,6 +489,7 @@ impl TextEnv {
         Paragraph {
             alignment: self.alignment,
             line_spacing: self.line_spacing,
+            char_boxes: matches!(self.content_transition, TextTransition::NumericText(_)),
         }
     }
 
@@ -514,6 +518,7 @@ pub enum TextModifier {
     LineSpacing(f32),
     MinimumScale(f32),
     OpenUrl(OpenUrlHandler),
+    ContentTransition(TextTransition),
 }
 
 impl TextModifier {
@@ -548,6 +553,7 @@ impl Primitive for TextModifier {
             TextModifier::LineSpacing(_) => "lineSpacing",
             TextModifier::MinimumScale(_) => "minimumScaleFactor",
             TextModifier::OpenUrl(_) => "onOpenUrl",
+            TextModifier::ContentTransition(_) => "contentTransition",
         }
     }
 
@@ -569,8 +575,87 @@ impl Primitive for TextModifier {
             TextModifier::LineSpacing(v) => t.line_spacing = *v,
             TextModifier::MinimumScale(v) => t.minimum_scale = v.clamp(0.01, 1.0),
             TextModifier::OpenUrl(h) => t.open_url = Some(h.clone()),
+            TextModifier::ContentTransition(c) => t.content_transition = *c,
         }
         true
+    }
+}
+
+/// Which way the changed characters of a `numericText` transition roll.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum NumericDirection {
+    /// New characters come up from below (`.numericText()`).
+    Up,
+    /// New characters come down from above (`.numericText(countsDown: true)`).
+    Down,
+    /// Up when this value grows, down when it shrinks (`.numericText(value:)`).
+    Value(f64),
+}
+
+/// How a `Text` whose characters change shows the change, as SwiftUI's `ContentTransition`.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum TextTransition {
+    /// At once.
+    #[default]
+    Identity,
+    /// The old text fades out while the new one fades in (`.opacity`, `.interpolate`).
+    Opacity,
+    /// The characters that change roll, the others slide to their new place (`.numericText()`).
+    NumericText(NumericDirection),
+}
+
+/// What `.content_transition(…)` takes: a transition of text, or of symbols.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum ContentTransition {
+    Text(TextTransition),
+    Symbol(super::ReplaceEffect),
+}
+
+impl ContentTransition {
+    /// At once, for texts and symbols.
+    pub const IDENTITY: ContentTransition = ContentTransition::Text(TextTransition::Identity);
+    /// A cross-fade of the text.
+    pub const OPACITY: ContentTransition = ContentTransition::Text(TextTransition::Opacity);
+
+    /// Digits that roll up, as `.numericText()`.
+    pub fn numeric_text() -> Self {
+        ContentTransition::Text(TextTransition::NumericText(NumericDirection::Up))
+    }
+
+    /// Digits that roll down when `counts_down`, as `.numericText(countsDown:)`.
+    pub fn numeric_text_counts_down(counts_down: bool) -> Self {
+        let d = if counts_down {
+            NumericDirection::Down
+        } else {
+            NumericDirection::Up
+        };
+        ContentTransition::Text(TextTransition::NumericText(d))
+    }
+
+    /// Digits that roll up when `value` grows and down when it shrinks, as `.numericText(value:)`.
+    pub fn numeric_text_value(value: f64) -> Self {
+        ContentTransition::Text(TextTransition::NumericText(NumericDirection::Value(value)))
+    }
+
+    /// The transition of a symbol whose name changes, as `.symbolEffect(.replace)`.
+    pub fn symbol(effect: super::ReplaceEffect) -> Self {
+        ContentTransition::Symbol(effect)
+    }
+
+    /// From its name in the `.vk` and the C: `"numericText"`, `"numericText.countsDown"`,
+    /// `"numericText.value:12.5"`, `"opacity"`, `"interpolate"`, `"identity"`, or a symbol replacement
+    /// (`"replace.magic"`).
+    pub fn from_name(name: &str) -> Option<Self> {
+        Some(match name {
+            "identity" => Self::IDENTITY,
+            "opacity" | "interpolate" => Self::OPACITY,
+            "numericText" | "numericText.countsUp" => Self::numeric_text(),
+            "numericText.countsDown" => Self::numeric_text_counts_down(true),
+            _ => match name.strip_prefix("numericText.value:") {
+                Some(v) => Self::numeric_text_value(v.trim().parse().ok()?),
+                None => Self::Symbol(super::ReplaceEffect::from_name(name)?),
+            },
+        })
     }
 }
 
@@ -614,6 +699,24 @@ impl LineLimit for RangeInclusive<i32> {
 }
 
 impl Element {
+    /// How the content of the subtree shows a change, as `.contentTransition(_:)` of SwiftUI: digits that
+    /// roll (`ContentTransition::numeric_text()`), a cross-fade, or how a symbol is replaced. A text plays
+    /// its transition each time its characters change (with "reduce motion", a cross-fade).
+    pub fn content_transition(self, transition: ContentTransition) -> Element {
+        match transition {
+            ContentTransition::Text(t) => {
+                let e = self.wrap(TextModifier::ContentTransition(t));
+                // `.identity` also stops the replacement of symbols.
+                if t == TextTransition::Identity {
+                    e.wrap(super::SymbolEnv::ContentTransition(None))
+                } else {
+                    e
+                }
+            }
+            ContentTransition::Symbol(effect) => self.content_transition_symbol(effect),
+        }
+    }
+
     /// Bold text (`.font_weight(Weight::Bold)`).
     pub fn bold(self) -> Element {
         self.font_weight(Weight::Bold)
