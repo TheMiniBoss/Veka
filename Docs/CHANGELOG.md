@@ -2,6 +2,18 @@
 
 Le plus récent en premier.
 
+## 0.68.0: Accessibility labels and hints
+### Added
+- `.accessibilityLabel("Delete")` and `.accessibilityHint("Moves the file to the Trash")` in `.vk`, and
+  `accessibility_label` / `accessibility_hint` in Rust, as in SwiftUI. They change nothing on screen.
+- `Surface::accessibility_elements()` lists the views that have a label or hint, with their place.
+- Veka Guidelines and the keyboard guide: name icon-only controls by their action, add a hint only when the name
+  does not say what happens.
+
+### Known issues
+- The labels and hints are not yet given to VoiceOver or Narrator: Veka publishes no accessibility tree to the
+  system so far.
+
 ## 0.67.0: Outline and Library in Veka Editor's Design mode
 ### Added
 - Veka Editor 2.0, PR 3: in Design and Side by side, the leading panel shows the **Outline**, the **Library** and the

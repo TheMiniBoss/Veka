@@ -77,6 +77,6 @@ Pour rendre une vue personnalisée accessible avec Tab, ajoutez `.focusable()` e
 
 Un **raccourci** active un bouton depuis la fenêtre. Le modificateur Command correspond à Ctrl sous Windows et à Cmd sous macOS. Gardez le bouton visible pour que l'action reste trouvable à la souris.
 
-La navigation au clavier est disponible. La prise en charge de Narrator et VoiceOver reste à faire. Pour vérifier votre interface, suivez les [conseils d'accessibilité](@/design/accessibility.md).
+La navigation au clavier est disponible. La prise en charge de Narrator et VoiceOver reste à faire. Préparez-la dès maintenant : `.accessibilityLabel("Supprimer")` nomme un bouton qui n'a qu'une icône, et `.accessibilityHint("Place le fichier dans la corbeille")` dit ce qu'il fait quand son nom ne suffit pas. En Rust, ce sont `accessibility_label` et `accessibility_hint`. Pour vérifier votre interface, suivez les [conseils d'accessibilité](@/design/accessibility.md).
 
 Poursuivez avec [l'ouverture animée d'un panneau](@/docs/guides/animation.md).

@@ -1933,6 +1933,22 @@ fn builtin_entries() -> Vec<Entry> {
             build: |p, c| views::ToolbarItemGroup(toolbar_placement(p), c),
         },
         Entry {
+            name: "accessibilityLabel",
+            kind: Modifier,
+            children: One,
+            doc: "what a screen reader says for the view instead of its content: name an icon-only button by its action",
+            params: const { &[p("label", ValueType::String, true, "the label, as said")] },
+            build: |p, c| one(c).accessibility_label(p.string("label").unwrap_or_default()),
+        },
+        Entry {
+            name: "accessibilityHint",
+            kind: Modifier,
+            children: One,
+            doc: "what using the view does, said after its label (\"Moves the file to the Trash\")",
+            params: const { &[p("hint", ValueType::String, true, "the hint, as said")] },
+            build: |p, c| one(c).accessibility_hint(p.string("hint").unwrap_or_default()),
+        },
+        Entry {
             name: "navigationTitle",
             kind: Modifier,
             children: One,

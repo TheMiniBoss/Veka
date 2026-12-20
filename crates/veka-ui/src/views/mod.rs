@@ -2,6 +2,7 @@
 
 #![allow(non_snake_case)]
 
+mod accessibility;
 mod alert;
 pub(crate) mod alignment_guide;
 mod ambient;
@@ -61,6 +62,7 @@ pub(crate) use waves_controls::{
     window_light_off as waves_window_light_off,
 };
 
+pub use accessibility::{AccessibilityElement, AccessibilityPrim};
 pub use alert::{ActionRow, AlertAction, ButtonRole, ButtonRoleMark};
 pub use alignment_guide::{AlignmentGuide, GuideFn, ViewDimensions};
 pub use ambient::{AmbientBackground, ambient_amount, ambient_mesh};
