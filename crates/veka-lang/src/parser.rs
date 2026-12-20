@@ -430,6 +430,7 @@ impl Parser {
                 ty,
                 init,
                 span: at,
+                storage: None,
             });
         }
         Ok(ClassDecl { name, fields, span })
@@ -461,6 +462,9 @@ impl Parser {
             }
             let r = match self.peek().clone() {
                 Tok::Attr(a) if a == "State" => self.state().map(|s| states.push(s)),
+                Tok::Attr(a) if a == "AppStorage" || a == "SceneStorage" => {
+                    self.stored(a == "SceneStorage").map(|s| states.push(s))
+                }
                 Tok::Attr(a) if a == "Timeline" => self.state().map(|s| timelines.push(s)),
                 Tok::Attr(a) if a == "Environment" => self.environment().map(|e| environments.push(e)),
                 Tok::Attr(a) if a == "Param" => self.param().map(|p| params.push(p)),
@@ -495,7 +499,7 @@ impl Parser {
                 Tok::Attr(a) => Err(Diagnostic::error(
                     self.span(),
                     format!(
-                        "`@{a}` inconnu (`@State`, `@Param`, `@Slot`, `@Event`, `@Timeline`, `@Clock`, `@Environment`)"
+                        "`@{a}` inconnu (`@State`, `@AppStorage`, `@SceneStorage`, `@Param`, `@Slot`, `@Event`, `@Timeline`, `@Clock`, `@Environment`)"
                     ),
                 )),
                 _ => self.stmt().map(|s| body.push(s)),
@@ -546,9 +550,41 @@ impl Parser {
         Ok(EnvironmentDecl { name, ty, span })
     }
 
+    /// `@AppStorage("key") var name = default`, `@SceneStorage("key") var name = default`.
+    fn stored(&mut self, scene: bool) -> R<StateDecl> {
+        let span = self.span();
+        self.bump();
+        self.expect("(")?;
+        let Tok::Str(pieces) = self.peek().clone() else {
+            return Err(self.unexpected("the key, a text (`@AppStorage(\"fontSize\")`)"));
+        };
+        self.bump();
+        let mut key = String::new();
+        for p in pieces {
+            match p {
+                StrPiece::Text(t) => key.push_str(&t),
+                StrPiece::Code(_, at) => {
+                    return Err(Diagnostic::error(
+                        at,
+                        "the key of `@AppStorage` is a text without `\\(…)`",
+                    ));
+                }
+            }
+        }
+        self.expect(")")?;
+        // `state` reads `var name = …` after the attribute: put the attribute back in its place.
+        let mut s = self.state_after_attr(span)?;
+        s.storage = Some(StorageDecl { scene, key });
+        Ok(s)
+    }
+
     fn state(&mut self) -> R<StateDecl> {
         let span = self.span();
         self.bump();
+        self.state_after_attr(span)
+    }
+
+    fn state_after_attr(&mut self, span: Span) -> R<StateDecl> {
         if !self.is_ident("var") {
             return Err(self.unexpected("`var`"));
         }
@@ -561,7 +597,13 @@ impl Parser {
         };
         self.expect("=")?;
         let init = self.expr(false)?;
-        Ok(StateDecl { name, ty, init, span })
+        Ok(StateDecl {
+            name,
+            ty,
+            init,
+            span,
+            storage: None,
+        })
     }
 
     fn param(&mut self) -> R<ParamDecl> {

@@ -224,6 +224,16 @@ pub struct StateDecl {
     pub ty: Option<TypeName>,
     pub init: Expr,
     pub span: Span,
+    /// `@AppStorage("key")` or `@SceneStorage("key")`: kept in the app's settings.
+    pub storage: Option<StorageDecl>,
+}
+
+/// Where a `@AppStorage("key")` / `@SceneStorage("key")` state is kept.
+#[derive(Clone, Debug, PartialEq)]
+pub struct StorageDecl {
+    /// `@SceneStorage`: one value per window.
+    pub scene: bool,
+    pub key: String,
 }
 
 /// `@Param var nom: Type = défaut` (sans défaut : l'appelant doit le donner).

@@ -42,6 +42,7 @@ pub mod schema;
 mod share;
 mod shared;
 mod state;
+mod storage;
 mod surface;
 mod timeline;
 mod tree;
@@ -71,6 +72,12 @@ pub use primitive::{
 pub use share::{ShareFn, ShareItem, ShareRequest, set_share, share, take_share_requests};
 pub use shared::{ObservationRegistrar, Shared};
 pub use state::{State, with_animation};
+pub use storage::{
+    AppStorage, DefaultAppStorageKey, SceneStorage, Storable, StorageBackend, StorageValue, UserDefaults,
+    app_data_dir, app_id, set_app_id, set_standard_defaults,
+};
+#[doc(hidden)]
+pub use storage::{read_current as storage_read_current, writer_current as storage_writer_current};
 pub use surface::{ExternalDrag, InputEvent, PointerButton, Surface};
 pub use timeline::TimelineState;
 pub use undo::{UndoManager, UndoManagerKey};
@@ -101,13 +108,13 @@ pub mod prelude {
         perform_window_action,
     };
     pub use crate::{
-        Alignment, AngularGradient, Axis, BackdropQuality, BlendMode, Color, ColorScheme, ColorSpace,
-        ControlKind, ControlLook, ControlStyle, ControlTuning, CornerRadii, Date, DateTime, DurationToken,
-        Element, EllipticalGradient, Environment, FillRule, Flex, Font, Gradient, Hierarchy, ImageData, Ink,
-        Insets, Key, LineCap, LineJoin, LinearGradient, MeshGradient, Paint, Path, Point, RadialGradient,
-        Radius, Rect, Shape, ShareItem, Shared, Size, Spacing, State, Stop, StrokeStyle, Surface, Theme,
-        Thickness, Time, Token, UndoManager, UnitPoint, View, Weekday, Weight, WindowAction, WindowControl,
-        WindowInfo, component,
+        Alignment, AngularGradient, AppStorage, Axis, BackdropQuality, BlendMode, Color, ColorScheme,
+        ColorSpace, ControlKind, ControlLook, ControlStyle, ControlTuning, CornerRadii, Date, DateTime,
+        DurationToken, Element, EllipticalGradient, Environment, FillRule, Flex, Font, Gradient, Hierarchy,
+        ImageData, Ink, Insets, Key, LineCap, LineJoin, LinearGradient, MeshGradient, Paint, Path, Point,
+        RadialGradient, Radius, Rect, SceneStorage, Shape, ShareItem, Shared, Size, Spacing, State, Stop,
+        StrokeStyle, Surface, Theme, Thickness, Time, Token, UndoManager, UnitPoint, UserDefaults, View,
+        Weekday, Weight, WindowAction, WindowControl, WindowInfo, component,
     };
     pub use crate::{Animation, Curve, Edge, Keyframe, Timeline, TimelineState, Transition, with_animation};
     pub use crate::{

@@ -104,7 +104,15 @@ impl Printer {
         }
         for (attr, list) in [("State", &v.states), ("Timeline", &v.timelines)] {
             for s in list {
-                let _ = write!(self.out, "    @{attr} var {}", s.name);
+                match &s.storage {
+                    Some(st) => {
+                        let attr = if st.scene { "SceneStorage" } else { "AppStorage" };
+                        let _ = write!(self.out, "    @{attr}({:?}) var {}", st.key, s.name);
+                    }
+                    None => {
+                        let _ = write!(self.out, "    @{attr} var {}", s.name);
+                    }
+                }
                 if let Some(t) = &s.ty {
                     let _ = write!(self.out, ": {}", type_text(t));
                 }

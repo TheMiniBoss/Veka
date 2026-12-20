@@ -4774,3 +4774,56 @@ fn accessibilite_en_c() {
     );
     assert!(!nodes.iter().any(|(_, n)| n.value() == Some("deco")));
 }
+
+#[test]
+fn reglages_en_c() {
+    use crate::storage::*;
+    use std::ffi::{CStr, c_char, c_void};
+    thread_local! {
+        static COUNT: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+        static SAVED: std::cell::RefCell<String> = const { std::cell::RefCell::new(String::new()) };
+    }
+    unsafe extern "C" fn load(_user: *mut c_void) -> *const c_char {
+        c"{\"app\": {\"count\": 5}, \"scenes\": {}}".as_ptr()
+    }
+    unsafe extern "C" fn save(contents: *const c_char, _user: *mut c_void) {
+        // SAFETY: test.
+        let c = unsafe { CStr::from_ptr(contents) }.to_str().unwrap().to_owned();
+        SAVED.with(|s| *s.borrow_mut() = c);
+    }
+    unsafe extern "C" fn setup(cx: *mut crate::VekaContext, _user: *mut c_void) {
+        let s = veka_app_storage_new_int(cx, c"count".as_ptr(), 0);
+        COUNT.with(|c| c.set(s as usize));
+    }
+    unsafe extern "C" fn body(cx: *mut crate::VekaContext, _user: *mut c_void) -> *mut crate::VekaElement {
+        let s = COUNT.with(|c| c.get()) as *mut crate::VekaState;
+        let n = crate::veka_state_get_int(cx, s);
+        let t = std::ffi::CString::new(format!("count {n}")).unwrap();
+        // SAFETY: test.
+        unsafe { crate::veka_text(t.as_ptr()) }
+    }
+    assert_eq!(
+        veka_app_storage_set_backend(Some(load), Some(save), std::ptr::null_mut()),
+        0
+    );
+    // SAFETY: test.
+    let e = unsafe { take(veka_view(Some(setup), Some(body), std::ptr::null_mut())).unwrap() };
+    let mut s = veka_ui::Surface::new(e);
+    s.resize(veka_ui::Size::new(300.0, 200.0), 1.0);
+    s.frame();
+    assert!(s.texts().contains(&"count 5".to_owned()), "{:?}", s.texts());
+    let state = COUNT.with(|c| c.get()) as *mut crate::VekaState;
+    crate::veka_state_set_int(std::ptr::null_mut(), state, 6);
+    s.frame();
+    assert!(s.texts().contains(&"count 6".to_owned()), "{:?}", s.texts());
+    assert!(
+        SAVED.with(|c| c.borrow().contains("\"count\": 6")),
+        "{}",
+        SAVED.with(|c| c.borrow().clone())
+    );
+    // SAFETY: test.
+    assert_eq!(unsafe { veka_app_storage_remove(c"count".as_ptr()) }, 0);
+    s.frame();
+    assert!(s.texts().contains(&"count 0".to_owned()), "{:?}", s.texts());
+    veka_ui::set_standard_defaults(veka_ui::UserDefaults::in_memory());
+}

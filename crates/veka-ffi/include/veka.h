@@ -1511,6 +1511,13 @@ typedef void (*VekaFractionsFn)(struct VekaContext *cx,
 // The number of a preference, once it is known and each time it changes.
 typedef void (*VekaPreferenceFn)(struct VekaContext *cx, double value, void *user);
 
+// Gives the stored settings (a JSON text) that the host kept last time, or NULL the first time. The text
+// is copied before the function returns.
+typedef const char *(*VekaStorageLoadFn)(void *user);
+
+// Keeps `contents` (UTF-8 JSON, valid during the call), all the settings, after each change.
+typedef void (*VekaStorageSaveFn)(const char *contents, void *user);
+
 // A column of `veka_table`. Widths of 0 take the defaults (120 points, from 40 to 1000); the same `min`,
 // `width` and `max` give a fixed width.
 typedef struct VekaTableColumn {
@@ -3839,6 +3846,89 @@ struct VekaState *veka_state_new_color(struct VekaContext *_cx, struct VekaColor
 struct VekaColor veka_state_get_color(struct VekaContext *_cx, struct VekaState *s);
 
 void veka_state_set_color(struct VekaContext *_cx, struct VekaState *s, struct VekaColor value);
+
+// A whole number setting kept by the app under `key` (UTF-8, copied), `initial` until it has one: every view
+// with the same key shares it, and it is there again at the next launch. Same rules as `veka_state_new_*`.
+struct VekaState *veka_app_storage_new_int(struct VekaContext *_cx,
+                                           const char *key,
+                                           int64_t initial);
+
+// A whole number value kept for this window under `key` (the tab it shows), found again when the window opens
+// again.
+struct VekaState *veka_scene_storage_new_int(struct VekaContext *_cx,
+                                             const char *key,
+                                             int64_t initial);
+
+// A number setting kept by the app under `key` (UTF-8, copied), `initial` until it has one: every view
+// with the same key shares it, and it is there again at the next launch. Same rules as `veka_state_new_*`.
+struct VekaState *veka_app_storage_new_number(struct VekaContext *_cx,
+                                              const char *key,
+                                              double initial);
+
+// A number value kept for this window under `key` (the tab it shows), found again when the window opens
+// again.
+struct VekaState *veka_scene_storage_new_number(struct VekaContext *_cx,
+                                                const char *key,
+                                                double initial);
+
+// A boolean setting kept by the app under `key` (UTF-8, copied), `initial` until it has one: every view
+// with the same key shares it, and it is there again at the next launch. Same rules as `veka_state_new_*`.
+struct VekaState *veka_app_storage_new_bool(struct VekaContext *_cx,
+                                            const char *key,
+                                            bool initial);
+
+// A boolean value kept for this window under `key` (the tab it shows), found again when the window opens
+// again.
+struct VekaState *veka_scene_storage_new_bool(struct VekaContext *_cx,
+                                              const char *key,
+                                              bool initial);
+
+// A color setting kept by the app under `key` (UTF-8, copied), `initial` until it has one: every view
+// with the same key shares it, and it is there again at the next launch. Same rules as `veka_state_new_*`.
+struct VekaState *veka_app_storage_new_color(struct VekaContext *_cx,
+                                             const char *key,
+                                             struct VekaColor initial);
+
+// A color value kept for this window under `key` (the tab it shows), found again when the window opens
+// again.
+struct VekaState *veka_scene_storage_new_color(struct VekaContext *_cx,
+                                               const char *key,
+                                               struct VekaColor initial);
+
+// A text (NULL: "") setting kept by the app under `key` (UTF-8, copied), `initial` until it has one: every view
+// with the same key shares it, and it is there again at the next launch. Same rules as `veka_state_new_*`.
+struct VekaState *veka_app_storage_new_string(struct VekaContext *_cx,
+                                              const char *key,
+                                              const char *initial);
+
+// A text (NULL: "") value kept for this window under `key` (the tab it shows), found again when the window opens
+// again.
+struct VekaState *veka_scene_storage_new_string(struct VekaContext *_cx,
+                                                const char *key,
+                                                const char *initial);
+
+// Names the app (`"com.example.notes"`, UTF-8, copied): its settings are kept in `settings.json` in the
+// folder of its data. `veka_app_run` uses the name of the program when none is given. Returns 0, or -1
+// on error.
+int32_t veka_app_set_id(const char *id);
+
+// Forgets the setting `key` of the app: the views that keep it go back to their initial value.
+int32_t veka_app_storage_remove(const char *key);
+
+// Returns once every change of the settings is written (before the host app quits).
+void veka_app_storage_flush(void);
+
+// Host mode: the settings are kept by the host app (its save system, a game's profile) instead of a
+// file. `load` is called now; `save` after each change. `user` is given back to both and stays valid as
+// long as the interface. Returns 0, or -1 on error.
+int32_t veka_app_storage_set_backend(VekaStorageLoadFn load,
+                                     VekaStorageSaveFn save,
+                                     void *user);
+
+// Host mode: names the window of `host`'s view for `veka_scene_storage_new_*` (`"inventory"`, UTF-8,
+// copied). Views with the same id find the same values. Returns 0, or -1 on error.
+int32_t veka_host_set_scene_id(struct VekaHost *host,
+                               const char *id);
 
 // A table of `rows` rows in `count` columns, like SwiftUI's `Table`: a fixed header, columns resized by
 // dragging their edge, a sort by a click on a sortable header, alternating rows. `cell(cx, row, column,

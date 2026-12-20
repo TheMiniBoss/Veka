@@ -2,6 +2,23 @@
 
 Le plus récent en premier.
 
+## 0.79.0: Settings kept between launches
+### Added
+- `AppStorage::new("key", default)` gives a `State` read from the app's settings and written back on each
+  change, as SwiftUI's `@AppStorage`: every view with the same key shares the value, kept at the next launch.
+  `@AppStorage("key") var name = default` in `.vk`, `veka_app_storage_new_*` in C.
+- `SceneStorage::new("key", default)`: a value of one window, found again when it opens again.
+  `@SceneStorage("key")` in `.vk`, `veka_scene_storage_new_*` in C.
+- `UserDefaults`, the store: `standard()`, `in_memory()`, `file(path)`, `with_backend(…)`, `get`, `set`,
+  `remove`, `remove_all`, `flush`. `.default_app_storage(store)` gives views another one. Kept types: booleans,
+  numbers, texts, dates, colors, their `Option` and `Vec`, and any type that implements `Storable`.
+- The app's settings are a JSON file, `settings.json`, in the folder of its data, written on a thread of its
+  own through a temporary file. `App::app_id("com.example.notes")` (`veka_app_set_id`) names that folder;
+  by default, the name of the program.
+- Host mode: `veka_app_storage_set_backend` keeps the settings in the host's own storage;
+  `veka_host_set_scene_id` names the window of a view.
+- Site guide: Settings storage.
+
 ## 0.78.0: Accessibility for screen readers
 ### Added
 - Every window describes itself to screen readers through AccessKit: VoiceOver on macOS, Narrator and NVDA on

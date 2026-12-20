@@ -1069,3 +1069,82 @@ fn type_label(ty: ValueType) -> &'static str {
         ValueType::Any => "une valeur",
     }
 }
+
+/// A state's value as kept by `@AppStorage` (JSON): booleans, numbers, texts, colors, `.symbols`
+/// without arguments, arrays and records of those. `None` for what cannot be kept.
+pub(crate) fn to_storage(v: &Val) -> Option<veka_ui::StorageValue> {
+    use veka_ui::{Storable, StorageValue as J};
+    Some(match v {
+        Val::Bool(b) => J::Bool(*b),
+        Val::Int(i) => J::from(*i),
+        Val::Float(f) => J::from(*f),
+        Val::Str(s) => J::String(s.to_string()),
+        Val::Color(c) => c.to_storage(),
+        Val::Sym(s) if s.args.is_none() && s.chain.is_empty() => J::String(s.name.clone()),
+        Val::Array(a) => J::Array(a.iter().map(to_storage).collect::<Option<_>>()?),
+        Val::Record(r) => J::Object(
+            r.iter()
+                .map(|(k, v)| Some((k.to_string(), to_storage(v)?)))
+                .collect::<Option<_>>()?,
+        ),
+        _ => return None,
+    })
+}
+
+/// A value kept by `@AppStorage`, read back as the type of `like` (the state's default). `None` when it
+/// is not of that type.
+pub(crate) fn from_storage(j: &veka_ui::StorageValue, like: &Val) -> Option<Val> {
+    use veka_ui::Storable;
+    Some(match like {
+        Val::Bool(_) => Val::Bool(j.as_bool()?),
+        Val::Int(_) => Val::Int(i64::from_storage(j)?),
+        Val::Float(_) => Val::Float(j.as_f64()?),
+        Val::Str(_) => Val::Str(Rc::from(j.as_str()?)),
+        Val::Color(_) => Val::Color(Color::from_storage(j)?),
+        Val::Sym(s) if s.args.is_none() && s.chain.is_empty() => Val::Sym(Rc::new(Sym {
+            name: j.as_str()?.to_owned(),
+            args: None,
+            chain: Vec::new(),
+        })),
+        Val::Array(a) => {
+            let items = j.as_array()?;
+            match a.first() {
+                // The type of an empty array's items is not known: texts, numbers, booleans as they are.
+                None => Val::Array(Rc::new(items.iter().map(plain).collect::<Option<_>>()?)),
+                Some(first) => Val::Array(Rc::new(
+                    items
+                        .iter()
+                        .map(|i| from_storage(i, first))
+                        .collect::<Option<_>>()?,
+                )),
+            }
+        }
+        Val::Record(r) => {
+            let o = j.as_object()?;
+            Val::Record(Rc::new(
+                r.iter()
+                    .map(|(k, v)| {
+                        Some((
+                            k.clone(),
+                            o.get(&**k).and_then(|x| from_storage(x, v)).unwrap_or(v.clone()),
+                        ))
+                    })
+                    .collect::<Option<_>>()?,
+            ))
+        }
+        _ => return None,
+    })
+}
+
+/// A JSON value without a model: booleans, whole numbers, numbers and texts.
+fn plain(j: &veka_ui::StorageValue) -> Option<Val> {
+    Some(if let Some(b) = j.as_bool() {
+        Val::Bool(b)
+    } else if let Some(i) = j.as_i64() {
+        Val::Int(i)
+    } else if let Some(f) = j.as_f64() {
+        Val::Float(f)
+    } else {
+        Val::Str(Rc::from(j.as_str()?))
+    })
+}

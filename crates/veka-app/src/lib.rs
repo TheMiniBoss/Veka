@@ -93,6 +93,8 @@ pub struct App {
     vibrance: veka_ui::Vibrance,
     /// The rules Veka Design Check skips (`App::design_allow`); `None`: the check is off.
     design: Option<Vec<String>>,
+    /// The id of the app (`App::app_id`), which names the folder of its settings.
+    app_id: Option<String>,
 }
 
 /// Re-evaluates the `.vk` views from any thread: background work (network, computation) changed what
@@ -141,6 +143,7 @@ impl Default for App {
             control_tuning: veka_ui::ControlTuning::default(),
             vibrance: veka_ui::Vibrance::Balanced,
             design: design_check_default(),
+            app_id: None,
         }
     }
 }
@@ -584,6 +587,14 @@ impl App {
         banner
     }
 
+    /// Names the app, as a bundle identifier (`"com.example.notes"`): `AppStorage` and `SceneStorage` are
+    /// kept in `settings.json` in the folder of its data (`%APPDATA%\com.example.notes\` on Windows,
+    /// `~/Library/Application Support/com.example.notes/` on macOS). By default, the name of the program.
+    pub fn app_id(mut self, id: impl Into<String>) -> Self {
+        self.app_id = Some(id.into());
+        self
+    }
+
     /// Relit les fichiers `.vk` quand ils changent. Par défaut : oui en debug, non en release.
     pub fn hot_reload(mut self, on: bool) -> Self {
         self.hot_reload = on;
@@ -655,6 +666,15 @@ impl App {
             std::env::var_os("VEKA_EXIT_AFTER_FIRST_FRAME").is_some_and(|v| v != "0");
         let error = Rc::new(RefCell::new(None));
         plugins::set_refresher(self.refresher.clone());
+        let app_id = self.app_id.clone().or_else(|| {
+            std::env::current_exe()
+                .ok()
+                .and_then(|p| p.file_stem().map(|s| s.to_string_lossy().into_owned()))
+        });
+        match app_id {
+            Some(id) if veka_ui::app_id().as_deref() != Some(&id) => veka_ui::set_app_id(&id),
+            _ => {}
+        }
         let host = Host {
             pending: self.windows,
             groups: self.groups,
@@ -687,6 +707,7 @@ impl App {
             }))
             .map_err(AppError::Platform);
         plugins::shutdown();
+        veka_ui::UserDefaults::standard().flush();
         result?;
         error.borrow_mut().take().map_or(Ok(()), Err)
     }
@@ -1070,6 +1091,7 @@ impl Host {
         desc: WindowDesc,
         root: Element,
         group: Option<String>,
+        scene: &str,
     ) -> Result<WindowId, AppError> {
         let transparent = desc.is_transparent();
         // A window of the app (not a floating panel, not see-through, without a system material) gets
@@ -1092,6 +1114,7 @@ impl Host {
         startup::mark("window created");
         let window = ctx.window(id);
         let mut surface = Surface::new(root);
+        surface.set_scene_id(scene);
         if transparent {
             let mut env = surface.environment().clone();
             env.background = Color::Clear.into();
@@ -1204,7 +1227,8 @@ impl Host {
                         .size(d.frame.size)
                         .position(Point::new(origin.x + d.frame.x(), origin.y + d.frame.y()))
                         .owner(parent);
-                    match self.open(ctx, desc, d.content.clone(), None) {
+                    let scene = format!("floating-{}", d.title);
+                    match self.open(ctx, desc, d.content.clone(), None, &scene) {
                         Ok(id) => {
                             if let Some(w) = self.windows.get_mut(&id) {
                                 w.floating = Some(Floating {
@@ -1359,7 +1383,7 @@ impl Host {
                         eprintln!("Veka : `open_window(\"{id}\")` : aucune fenêtre déclarée sous ce nom");
                         continue;
                     };
-                    if let Err(e) = self.open(ctx, desc, root, Some(id)) {
+                    if let Err(e) = self.open(ctx, desc, root, Some(id.clone()), &id) {
                         eprintln!(
                             "Veka : `open_window` : {}",
                             match &e {
@@ -1437,8 +1461,8 @@ impl Host {
                 if let Some(name) = ctx.app_name() {
                     veka_ui::views::set_app_name(name);
                 }
-                for (desc, root) in std::mem::take(&mut self.pending) {
-                    if let Err(e) = self.open(ctx, desc, root, None) {
+                for (i, (desc, root)) in std::mem::take(&mut self.pending).into_iter().enumerate() {
+                    if let Err(e) = self.open(ctx, desc, root, None, &format!("window-{}", i + 1)) {
                         self.error = Some(e);
                         ctx.exit();
                         return;
