@@ -63,7 +63,8 @@ fn vk_texts_are_translated() {
 
 #[test]
 fn the_guide_example_reads() {
-    let guide = include_str!("../../../site/content/fr/docs/guides/localization.md");
+    // A Windows checkout may end its lines with `\r\n`.
+    let guide = include_str!("../../../site/content/fr/docs/guides/localization.md").replace("\r\n", "\n");
     let src = guide
         .split("```vk tab\n")
         .nth(1)
