@@ -301,6 +301,10 @@ pub struct Environment {
     /// `.code_highlighting` : le code des `TextEditor` du sous-arbre est coloré.
     pub code_syntax: Option<crate::views::CodeSyntax>,
     pub code_warnings: std::rc::Rc<[std::ops::Range<usize>]>,
+    /// `.spell_checking`: the text fields of the subtree underline the words the checker does not know.
+    pub spell_checking: bool,
+    /// The menu of `.spell_checking(true)`, told which word a right click was on.
+    pub spell_menu: Option<crate::spell::SpellMenu>,
     /// `.scroll_indicators` : les barres des vues qui défilent.
     pub scroll_indicators: crate::views::ScrollIndicators,
     /// `.scroll_disabled` : les vues qui défilent ne bougent plus.
@@ -464,6 +468,8 @@ impl Default for Environment {
             window_preview: false,
             code_syntax: None,
             code_warnings: Default::default(),
+            spell_checking: false,
+            spell_menu: None,
             scroll_indicators: crate::views::ScrollIndicators::Automatic,
             scroll_disabled: false,
             disabled: false,

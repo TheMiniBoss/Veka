@@ -46,6 +46,7 @@ mod primitive;
 pub mod schema;
 mod share;
 mod shared;
+mod spell;
 mod state;
 mod storage;
 mod surface;
@@ -95,6 +96,10 @@ pub use primitive::{
 };
 pub use share::{ShareFn, ShareItem, ShareRequest, set_share, share, take_share_requests};
 pub use shared::{ObservationRegistrar, Shared};
+pub use spell::{
+    SpellChecker, SpellMenu, SpellTarget, WordListChecker, ignore_spelling, learn_spelling, misspelled,
+    set_spell_checker, spell_checker, suggestions as spelling_suggestions,
+};
 pub use state::{State, with_animation};
 pub use storage::{
     AppStorage, DefaultAppStorageKey, SceneStorage, Storable, StorageBackend, StorageValue, UserDefaults,

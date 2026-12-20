@@ -25,6 +25,8 @@ mod print;
 #[cfg(target_os = "macos")]
 mod share;
 #[cfg(target_os = "macos")]
+mod spell;
+#[cfg(target_os = "macos")]
 mod status;
 #[cfg(target_os = "macos")]
 mod vibrancy;
@@ -37,6 +39,8 @@ pub use mac::{MacPlatform, MacWindow, clipboard_text, open_url, set_clipboard_te
 pub use print::print_pdf;
 #[cfg(target_os = "macos")]
 pub use share::share;
+#[cfg(target_os = "macos")]
+pub use spell::{spell_check, spell_learn, spell_suggestions};
 
 #[cfg(target_os = "macos")]
 pub use access::NativeAccess;
