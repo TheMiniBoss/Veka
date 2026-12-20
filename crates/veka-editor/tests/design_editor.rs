@@ -350,5 +350,25 @@ fn the_inspector_edits_the_selected_view() {
     press(&mut s, KeyEquivalent::Character('s'), Modifiers::COMMAND);
     let saved = fs::read_to_string(&file).unwrap();
     assert!(!saved.contains(".padding"), "{saved}");
+    // Accessibility (lower in the Inspector, so in a taller window): Add opens the label's field, written quoted.
+    s.resize(Size::new(1280., 1400.), 1.);
+    s.frame();
+    s.frame();
+    let texts = s.texts();
+    let label = texts.iter().position(|t| t == "Accessibility").unwrap();
+    let add = label + texts[label..].iter().position(|t| t == "Add").unwrap();
+    let rect = s.rects_of("Text")[add];
+    click(&mut s, rect);
+    let field = *s
+        .rects_of("TextField")
+        .iter()
+        .find(|r| r.origin.x > 1000.0 && r.size.width > 0.0)
+        .unwrap();
+    click(&mut s, field);
+    type_text(&mut s, "Greeting");
+    press(&mut s, KeyEquivalent::Enter, Modifiers::NONE);
+    press(&mut s, KeyEquivalent::Character('s'), Modifiers::COMMAND);
+    let saved = fs::read_to_string(&file).unwrap();
+    assert!(saved.contains(".accessibilityLabel(\"Greeting\")"), "{saved}");
     fs::remove_dir_all(project.root()).unwrap();
 }
