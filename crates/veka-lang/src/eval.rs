@@ -3200,6 +3200,7 @@ impl Cx {
                         | "mergeFont"
                         | "cancelDrag"
                         | "openContextMenu"
+                        | "openURL"
                 ) =>
             {
                 self.eval(e)?;
@@ -3525,6 +3526,7 @@ fn compare(a: &Val, b: &Val) -> std::cmp::Ordering {
 
 /// Les noms de la bibliothèque (pour « vouliez-vous dire »).
 const BUILTINS: &[&str] = &[
+    "openURL",
     "clipboardText",
     "setClipboardText",
     "setClipboard",
@@ -3571,6 +3573,12 @@ const BUILTINS: &[&str] = &[
     "vkDeclarations",
     "vkDeclarationAt",
     "vkErrors",
+    "vkComponent",
+    "vkLiteral",
+    "vkQuote",
+    "vkStates",
+    "vkAction",
+    "vkStep",
     "vkArgument",
     "vkSetArgument",
     "vkInsertChild",
@@ -3831,7 +3839,39 @@ fn math(name: &str, args: &[(Option<String>, Val)]) -> Option<Result<Val, String
     })
 }
 
+/// A parameter's name as a title for people: `systemImage` → "System image".
+fn title_of(name: &str) -> String {
+    let mut out = String::new();
+    for (i, c) in name.chars().enumerate() {
+        if i == 0 {
+            out.extend(c.to_uppercase());
+        } else if c.is_uppercase() {
+            out.push(' ');
+            out.extend(c.to_lowercase());
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
+thread_local! {
+    /// The schema of the views and modifiers, for `vkComponent`.
+    static SCHEMA: veka_ui::schema::Schema = veka_ui::schema::Schema::builtin();
+}
+
 /// Les fonctions de base.
+/// Opens `url` when its scheme is `http`, `https` or `mailto`: true when something opened it.
+fn open_url_checked(url: &str) -> Result<bool, String> {
+    let scheme = url.split_once(':').map(|(s, _)| s.to_ascii_lowercase());
+    match scheme.as_deref() {
+        Some("http" | "https" | "mailto") => Ok(veka_ui::open_url(url)),
+        _ => Err(format!(
+            "`openURL(\"{url}\")` : seules les adresses http, https et mailto s'ouvrent"
+        )),
+    }
+}
+
 fn builtin(name: &str, args: &[(Option<String>, Val)]) -> Result<Val, String> {
     if let Some(p) = gradient(name, args) {
         return p.map(Val::Paint);
@@ -3921,6 +3961,163 @@ fn builtin(name: &str, args: &[(Option<String>, Val)]) -> Result<Val, String> {
                     .collect::<Vec<_>>(),
             )
         }
+        // `vkComponent(name)`: a view or a modifier of Veka, from the schema: `{ name, kind, params }`, each
+        // parameter `{ name, type, values, required, index }` (`kind` is `""` for an unknown name).
+        "vkComponent" => {
+            let name = text_arg(0)?;
+            // `Image` is built by the language (a symbol or a picture), not by the schema.
+            const IMAGE: &[veka_ui::schema::ParamSpec] = &[veka_ui::schema::ParamSpec {
+                name: "systemName",
+                ty: veka_ui::schema::ValueType::String,
+                required: false,
+                doc: "the symbol's name",
+            }];
+            SCHEMA.with(|schema| {
+                let entry = schema.get(&name);
+                let kind = match entry.map(|e| e.kind) {
+                    _ if name == "Image" => "view",
+                    Some(veka_ui::schema::EntryKind::Primitive) => "view",
+                    Some(veka_ui::schema::EntryKind::Modifier) => "modifier",
+                    None => "",
+                };
+                let params: Vec<Val> = if name == "Image" {
+                    Some(IMAGE)
+                } else {
+                    entry.map(|e| e.params)
+                }
+                .unwrap_or_default()
+                .iter()
+                .enumerate()
+                .map(|(i, p)| {
+                    use veka_ui::schema::ValueType as T;
+                    let (ty, values): (&str, Vec<Val>) = match p.ty {
+                        T::Bool => ("bool", vec![]),
+                        T::Number => ("number", vec![]),
+                        T::String => ("string", vec![]),
+                        T::Color | T::Paint => ("color", vec![]),
+                        T::Enum(v) => ("enum", v.iter().map(|s| Val::from(*s)).collect()),
+                        T::Weight => (
+                            "enum",
+                            veka_ui::schema::WEIGHTS.iter().map(|s| Val::from(*s)).collect(),
+                        ),
+                        T::Action => ("action", vec![]),
+                        T::Binding => ("binding", vec![]),
+                        _ => ("other", vec![]),
+                    };
+                    Val::record([
+                        ("name", Val::from(p.name)),
+                        ("title", Val::from(title_of(p.name).as_str())),
+                        ("type", Val::from(ty)),
+                        ("values", Val::from(values)),
+                        ("required", Val::Bool(p.required)),
+                        ("index", Val::Int(i as i64)),
+                    ])
+                })
+                .collect();
+                Val::record([
+                    ("name", Val::from(name.as_str())),
+                    ("kind", Val::from(kind)),
+                    ("params", Val::from(params)),
+                ])
+            })
+        }
+        // `vkLiteral(code)`: what a value written in `.vk` is, for an editor field: `{ kind, value }` with kind
+        // "string" (value: the text, unescaped), "number", "bool", "symbol" (value without the `.`), "none"
+        // (nothing written) or "expression" (anything else: a state, a computation…).
+        "vkLiteral" => {
+            let code = text_arg(0)?;
+            let code = code.trim();
+            let (kind, value) = match crate::parser::parse_expr(code).map(|e| e.kind) {
+                _ if code.is_empty() => ("none", String::new()),
+                Ok(ExprKind::Str(parts))
+                    if parts.iter().all(|p| matches!(p, crate::ast::StrPart::Text(_))) =>
+                {
+                    (
+                        "string",
+                        parts
+                            .iter()
+                            .map(|p| match p {
+                                crate::ast::StrPart::Text(t) => t.as_str(),
+                                crate::ast::StrPart::Expr(_) => "",
+                            })
+                            .collect(),
+                    )
+                }
+                Ok(ExprKind::Int(_) | ExprKind::Float(_)) => ("number", code.to_string()),
+                Ok(ExprKind::Unary { expr, .. })
+                    if matches!(expr.kind, ExprKind::Int(_) | ExprKind::Float(_)) =>
+                {
+                    ("number", code.to_string())
+                }
+                Ok(ExprKind::Bool(b)) => ("bool", b.to_string()),
+                Ok(ExprKind::Symbol(n)) => ("symbol", n),
+                _ => ("expression", code.to_string()),
+            };
+            Val::record([("kind", Val::from(kind)), ("value", Val::from(value.as_str()))])
+        }
+        // `vkQuote(text)`: a `.vk` string literal that reads as `text` (`"Say \"hi\""`).
+        "vkQuote" => {
+            let t = text_arg(0)?;
+            let mut out = String::from("\"");
+            for c in t.chars() {
+                match c {
+                    '"' => out.push_str("\\\""),
+                    '\\' => out.push_str("\\\\"),
+                    '\n' => out.push_str("\\n"),
+                    '\t' => out.push_str("\\t"),
+                    _ => out.push(c),
+                }
+            }
+            out.push('"');
+            Val::from(out.as_str())
+        }
+        // `vkStates(code, view)`: the `@State` values of a view, `{ name, value, kind }` (kind: "text",
+        // "number", "bool", "list", "record" or "other").
+        "vkStates" => Val::from(
+            crate::decls::states(&text_arg(0)?, &text_arg(1)?)
+                .unwrap_or_default()
+                .into_iter()
+                .map(|st| {
+                    Val::record([
+                        ("name", Val::from(st.name.as_str())),
+                        ("value", Val::from(st.value.as_str())),
+                        ("kind", Val::from(st.kind)),
+                    ])
+                })
+                .collect::<Vec<_>>(),
+        ),
+        // `vkAction(code, id)`: the steps of a declaration's action, `{ ok, steps }`, each step
+        // `{ index, kind, target, value, code }`; `vkStep(line)`: what one statement does.
+        "vkAction" | "vkStep" => {
+            let step = |(i, s): (usize, crate::decls::Step)| {
+                Val::record([
+                    ("index", Val::Int(i as i64)),
+                    ("kind", Val::from(s.kind)),
+                    ("target", Val::from(s.target.as_str())),
+                    ("value", Val::from(s.value.as_str())),
+                    ("code", Val::from(s.code.as_str())),
+                ])
+            };
+            if name == "vkStep" {
+                step((0, crate::decls::step(&text_arg(0)?)))
+            } else {
+                let found = crate::decls::action(&text_arg(0)?, &text_arg(1)?);
+                Val::record([
+                    ("ok", Val::Bool(found.is_some())),
+                    (
+                        "steps",
+                        Val::from(
+                            found
+                                .unwrap_or_default()
+                                .into_iter()
+                                .enumerate()
+                                .map(step)
+                                .collect::<Vec<_>>(),
+                        ),
+                    ),
+                ])
+            }
+        }
         "vkArgument" => Val::from(
             crate::decls::argument_text(&text_arg(0)?, &text_arg(1)?, &text_arg(2)?).unwrap_or_default(),
         ),
@@ -3939,7 +4136,7 @@ fn builtin(name: &str, args: &[(Option<String>, Val)]) -> Result<Val, String> {
                 .collect::<Vec<_>>(),
         ),
         "vkSetArgument" | "vkInsertChild" | "vkRemove" | "vkDuplicate" | "vkMove" | "vkSetModifier"
-        | "vkRemoveModifier" | "vkAddState" => {
+        | "vkRemoveModifier" | "vkAddState" | "vkSetAction" => {
             let source = text_arg(0)?;
             let index = |i: usize| n(i).map(|v| usize::try_from(v as i64).unwrap_or(0));
             let same = |out: Option<String>, id: String| out.map(|o| (o, id));
@@ -3974,6 +4171,20 @@ fn builtin(name: &str, args: &[(Option<String>, Val)]) -> Result<Val, String> {
                     let id = text_arg(1)?;
                     same(crate::decls::remove_modifier(&source, &id, &text_arg(2)?), id)
                 }
+                "vkSetAction" => {
+                    let id = text_arg(1)?;
+                    let lines: Vec<String> = match args.get(2) {
+                        Some((_, Val::Array(a))) => a
+                            .iter()
+                            .map(|v| match v {
+                                Val::Str(t) => t.to_string(),
+                                v => v.to_string(),
+                            })
+                            .collect(),
+                        _ => return Err("`vkSetAction` : une liste de lignes attendue en argument 3".into()),
+                    };
+                    same(crate::decls::set_action(&source, &id, &lines), id)
+                }
                 _ => same(
                     crate::decls::add_state(&source, &text_arg(1)?, &text_arg(2)?, &text_arg(3)?),
                     String::new(),
@@ -3993,6 +4204,15 @@ fn builtin(name: &str, args: &[(Option<String>, Val)]) -> Result<Val, String> {
         "setClipboardText" => {
             veka_ui::set_clipboard_text(&text_arg(0)?);
             Val::Unit
+        }
+        // `openURL("https://veka.dev")`: a step of an action that opens a web address, as `openURL` of
+        // SwiftUI. The app opens it in the system's browser, a host with its own function, a test keeps it.
+        "openURL" => {
+            let url = match args {
+                [(None, Val::Str(s))] => s.to_string(),
+                _ => return Err("`openURL(\"https://…\")` : une adresse attendue".into()),
+            };
+            Val::Bool(open_url_checked(&url)?)
         }
         // `setClipboard(text: "Lampe", kind: "krampus/actor", data: "{…}")`.
         "setClipboard" => {

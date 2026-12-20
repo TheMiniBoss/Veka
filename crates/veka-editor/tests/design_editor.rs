@@ -321,3 +321,162 @@ fn the_library_inserts_views_and_the_outline_selects_them() {
     assert!(!s.texts().iter().any(|t| t == "Divider"));
     fs::remove_dir_all(project.root()).unwrap();
 }
+
+fn click_last(surface: &mut Surface, label: &str) {
+    let texts = surface.texts();
+    let i = texts
+        .iter()
+        .rposition(|t| t == label)
+        .unwrap_or_else(|| panic!("{label} in {texts:?}"));
+    let rect = surface.rects_of("Text")[i];
+    click(surface, rect);
+}
+
+fn type_text(s: &mut Surface, text: &str) {
+    for c in text.chars() {
+        s.handle(InputEvent::Char(c));
+        s.frame();
+    }
+}
+
+#[test]
+fn the_inspector_edits_the_selected_view() {
+    let src = "view App {\n    VStack {\n        Text(\"Hello\")\n            .padding(.small)\n    }\n}\n";
+    let (project, file, mut s) = design_project("inspector", src);
+    // Nothing selected: the Inspector says what to do.
+    assert!(s.texts().iter().any(|t| t == "No selection"), "{:?}", s.texts());
+    click_label(&mut s, "Hello");
+    let texts = s.texts();
+    for expected in ["Content", "Layout", "Style", "Padding", "small", "Font"] {
+        assert!(texts.iter().any(|t| t == expected), "{expected} in {texts:?}");
+    }
+    // The text, typed in its field and applied with Return, is written quoted.
+    click_last(&mut s, "Hello");
+    // The Inspector's field (on the trailing side; the hidden sheets have fields too).
+    let field = *s
+        .rects_of("TextField")
+        .iter()
+        .find(|r| r.origin.x > 1000.0 && r.size.width > 0.0)
+        .unwrap_or_else(|| panic!("{:?}", s.rects_of("TextField")));
+    click(&mut s, field);
+    press(&mut s, KeyEquivalent::Character('a'), Modifiers::COMMAND);
+    type_text(&mut s, "Say \"hi\"");
+    press(&mut s, KeyEquivalent::Enter, Modifiers::NONE);
+    press(&mut s, KeyEquivalent::Character('s'), Modifiers::COMMAND);
+    let saved = fs::read_to_string(&file).unwrap();
+    assert!(saved.contains("Text(\"Say \\\"hi\\\"\")"), "{saved}");
+    // A token from a menu replaces the padding; Remove takes it away.
+    let texts = s.texts();
+    let padding = texts.iter().position(|t| t == "Padding").unwrap();
+    let menu = padding + texts[padding..].iter().position(|t| t == "small").unwrap();
+    let rect = s.rects_of("Text")[menu];
+    s.handle(InputEvent::PointerMoved {
+        position: rect.center(),
+    });
+    click(&mut s, rect);
+    // The open menu's rows: xxs, xs, small, medium, large…
+    let rows: Vec<Rect> = s
+        .rects_of("MenuItem")
+        .into_iter()
+        .filter(|r| r.size.width > 0.0)
+        .collect();
+    assert!(rows.len() >= 7, "{rows:?}");
+    click(&mut s, rows[4]);
+    press(&mut s, KeyEquivalent::Character('s'), Modifiers::COMMAND);
+    let saved = fs::read_to_string(&file).unwrap();
+    assert!(saved.contains(".padding(.large)"), "{saved}");
+    click_last(&mut s, "Remove");
+    press(&mut s, KeyEquivalent::Character('s'), Modifiers::COMMAND);
+    let saved = fs::read_to_string(&file).unwrap();
+    assert!(!saved.contains(".padding"), "{saved}");
+    // Accessibility (lower in the Inspector, so in a taller window): Add opens the label's field, written quoted.
+    s.resize(Size::new(1280., 1400.), 1.);
+    s.frame();
+    s.frame();
+    let texts = s.texts();
+    let label = texts.iter().position(|t| t == "Accessibility").unwrap();
+    let add = label + texts[label..].iter().position(|t| t == "Add").unwrap();
+    let rect = s.rects_of("Text")[add];
+    click(&mut s, rect);
+    let field = *s
+        .rects_of("TextField")
+        .iter()
+        .find(|r| r.origin.x > 1000.0 && r.size.width > 0.0)
+        .unwrap();
+    click(&mut s, field);
+    type_text(&mut s, "Greeting");
+    press(&mut s, KeyEquivalent::Enter, Modifiers::NONE);
+    press(&mut s, KeyEquivalent::Character('s'), Modifiers::COMMAND);
+    let saved = fs::read_to_string(&file).unwrap();
+    assert!(saved.contains(".accessibilityLabel(\"Greeting\")"), "{saved}");
+    fs::remove_dir_all(project.root()).unwrap();
+}
+
+#[test]
+fn data_values_and_button_steps_are_written_as_code() {
+    let src = "view App {\n    VStack {\n        Button(\"Count\") {\n        }\n    }\n}\n";
+    let (project, file, mut s) = design_project("actions", src);
+    s.resize(Size::new(1280., 1400.), 1.);
+    s.frame();
+    s.frame();
+    // Data: a number named count, from the Outline.
+    click_label(&mut s, "Add value…");
+    let name = *s
+        .rects_of("TextField")
+        .iter()
+        .find(|r| r.origin.x < 300.0 && r.size.width > 0.0)
+        .unwrap_or_else(|| panic!("{:?}", s.texts()));
+    click(&mut s, name);
+    type_text(&mut s, "count");
+    // Number: the kind menu's second choice.
+    let picker = *s
+        .rects_of("Picker")
+        .iter()
+        .rfind(|r| r.origin.x < 300.0 && r.origin.y > 1000.0 && r.size.width > 0.0)
+        .unwrap();
+    let at = Point::new(picker.origin.x + picker.size.width - 20.0, picker.center().y);
+    s.handle(InputEvent::PointerMoved { position: at });
+    click(&mut s, Rect::new(at.x, at.y, 0.0, 0.0));
+    let rows: Vec<Rect> = s
+        .rects_of("MenuItem")
+        .into_iter()
+        .filter(|r| r.size.width > 0.0)
+        .collect();
+    assert_eq!(rows.len(), 4, "{rows:?}");
+    click(&mut s, rows[1]);
+    click_last(&mut s, "Add");
+    press(&mut s, KeyEquivalent::Character('s'), Modifiers::COMMAND);
+    let saved = fs::read_to_string(&file).unwrap();
+    assert!(saved.contains("@State var count = 0"), "{saved}");
+    // Behavior: the button adds 1 to count.
+    click_label(&mut s, "Count");
+    let texts = s.texts();
+    let add = texts.iter().rposition(|t| t == "Add step").unwrap();
+    let rect = s.rects_of("Text")[add];
+    s.handle(InputEvent::PointerMoved {
+        position: rect.center(),
+    });
+    click(&mut s, rect);
+    let rows: Vec<Rect> = s
+        .rects_of("MenuItem")
+        .into_iter()
+        .filter(|r| r.size.width > 0.0)
+        .collect();
+    click(&mut s, rows[1]);
+    let amount = *s
+        .rects_of("TextField")
+        .iter()
+        .find(|r| r.origin.x > 1000.0 && r.size.width > 0.0)
+        .unwrap_or_else(|| panic!("{:?}", s.texts()));
+    click(&mut s, amount);
+    type_text(&mut s, "1");
+    click_last(&mut s, "Add step");
+    press(&mut s, KeyEquivalent::Character('s'), Modifiers::COMMAND);
+    let saved = fs::read_to_string(&file).unwrap();
+    assert!(
+        saved.contains("        Button(\"Count\") {\n            count += 1\n        }"),
+        "{saved}"
+    );
+    assert!(s.texts().iter().any(|t| t == "Add 1 to count"), "{:?}", s.texts());
+    fs::remove_dir_all(project.root()).unwrap();
+}

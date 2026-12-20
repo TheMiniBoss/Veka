@@ -780,9 +780,9 @@ mod tests {
         };
         assert!(manifest.is_file());
 
-        // Rouvrir le projet par « Ouvrir… ».
+        // Rouvrir le projet par « Ouvrir… » (after Design's Hide Inspector and New project…).
         *script.file.borrow_mut() = manifest.to_string_lossy().replace('\\', "/");
-        let at = button(&s, 1);
+        let at = button(&s, 2);
         click(&mut s, at);
         assert!(Program::take_runtime_error().is_none());
         assert!(
@@ -792,7 +792,7 @@ mod tests {
         );
 
         // Enregistrer écrit le fichier tel quel.
-        let at = button(&s, 2);
+        let at = button(&s, 3);
         click(&mut s, at);
         assert!(Program::take_runtime_error().is_none());
         assert!(s.texts().iter().any(|t| t == "Saved: App.vk"), "{:?}", s.texts());
@@ -801,8 +801,9 @@ mod tests {
         assert!(s.request_close());
         s.frame();
         assert!(s.take_force_close());
-        // A new project opens in Design mode (no code); Command-3 shows the code.
-        assert!(s.rects_of("TextEditorFrame").is_empty());
+        // A new project opens in Design mode (no code shown: only the unseen editor that keeps the undo
+        // history, with no size); Command-3 shows the code.
+        assert!(s.rects_of("TextEditorFrame").iter().all(|r| r.size.width == 0.0));
         for pressed in [true, false] {
             s.handle(InputEvent::Key {
                 key: veka_ui::prelude::KeyEquivalent::Character('3'),

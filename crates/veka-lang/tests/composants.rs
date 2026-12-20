@@ -675,6 +675,74 @@ view Hub {
 }
 
 #[test]
+fn vk_functions_describe_components_and_values() {
+    let src = r#"
+view Hub {
+    VStack {
+        let button = vkComponent("Button")
+        Text("button \(button.kind) \(button.params[0].name) \(button.params[0].title) \(button.params[0].type)")
+        Text("role \(button.params[1].type) \(button.params[1].values.contains("destructive"))")
+        Text("image \(vkComponent("Image").params[0].title)")
+        Text("padding \(vkComponent("padding").kind)")
+        Text("unknown [\(vkComponent("Nope").kind)]")
+        Text("literal \(vkLiteral("\"Hi\"").kind) \(vkLiteral("\"Hi\"").value)")
+        Text("literal \(vkLiteral("-2.5").kind) \(vkLiteral(".medium").value) \(vkLiteral("true").kind)")
+        Text("literal \(vkLiteral("count + 1").kind) \(vkLiteral("\"n \\(n)\"").kind) \(vkLiteral("").kind)")
+        Text("quote \(vkQuote("Say \"hi\""))")
+        Text("first \(vkArgument("view P {\n    Text(\"a\")\n}\n", "0", ""))")
+    }
+}
+"#;
+    let p = ok(src);
+    let mut s = surface(p.view("Hub"));
+    s.frame();
+    let t = s.texts();
+    for want in [
+        "button view title Title string",
+        "role enum true",
+        "image System name",
+        "padding modifier",
+        "unknown []",
+        "literal string Hi",
+        "literal number medium bool",
+        "literal expression expression none",
+        "quote \"Say \\\"hi\\\"\"",
+        "first \"a\"",
+    ] {
+        assert!(t.contains(&want.to_string()), "{want}: {t:?}");
+    }
+}
+
+#[test]
+fn vk_functions_read_and_write_data_and_actions() {
+    let src = r#"
+view Hub {
+    @State var code = "view P {\n    @State var count = 0\n    Button(\"b\") {\n        count += 1\n    }\n}\n"
+    VStack {
+        Text("states \(vkStates(code, "P").count) \(vkStates(code, "P")[0].name) \(vkStates(code, "P")[0].kind)")
+        let a = vkAction(code, "0")
+        Text("steps \(a.ok) \(a.steps[0].kind) \(a.steps[0].target) \(a.steps[0].value) \(a.steps[0].index)")
+        let set = vkSetAction(code, "0", ["count = 0", "openURL(\"https://veka.dev\")"])
+        Text("set \(set.ok) \(vkAction(set.code, "0").steps[1].kind)")
+        Text("step \(vkStep("on = !on").kind)")
+    }
+}
+"#;
+    let p = ok(src);
+    let mut s = surface(p.view("Hub"));
+    s.frame();
+    let t = s.texts();
+    for want in [
+        "states 1 count number",
+        "steps true add count 1 0",
+        "set true link",
+        "step toggle",
+    ] {
+        assert!(t.contains(&want.to_string()), "{want}: {t:?}");
+    }
+}
+
+#[test]
 fn an_option_click_uses_the_preview_instead_of_picking() {
     let src = r#"
 view Hub {

@@ -32,6 +32,28 @@ control that edits a value gets a `@State` of its own (`@State var isOn = false`
 the words people will read (VG-WRITING-01), and rename its state after what it means. The **Outline** lists every
 view of the file, nested as in the code, to select one the canvas can't reach easily.
 
+### VG-DESIGNER-05 (should) Set properties in the Inspector with tokens first.
+
+The **Inspector**, on the trailing side, shows the selected view's own options (the text of a `Text`, the title and
+role of a `Button`, the spacing of a stack) and its usual modifiers: padding and frame, then font, color, background,
+corner radius and opacity, then its accessibility label and hint. Each menu offers the design tokens first (`.medium`,
+`.headline`, `.Tint`, `.large`), so a screen built from it already follows the spacing, type and color rules;
+**Custom…** writes any other value. A text is written quoted, and only literal values are edited there: a value that
+reads a state or computes something is shown as written, with **Edit in code**. The other modifiers of the view are
+listed in order, each with **Remove**. The Inspector opens by itself in Design; Command Option I shows or hides it
+(Ctrl Alt I on Windows).
+
+### VG-DESIGNER-06 (should) Keep a screen's data in named values, and its actions in plain steps.
+
+**Data**, under the Outline, lists the values the screen remembers (`@State`). **Add value…** asks a name, a kind
+(text, number, yes or no, list) and a first value, and writes `@State var count = 0`. Name a value after what it
+means (`isSubscribed`, not `toggle1`). A control's **Value** in the Inspector picks which one it shows and changes
+(`Toggle("Notifications", isOn: $notifications)`). A Button's **Behavior** is a list of steps, each one line of
+`.vk`: set a value, add to a number, switch yes or no, go to a page or go back (`path.append("Detail")`,
+`path.removeLast()` with a `NavigationStack(path: $path)`), or open a link (`openURL("https://…")`). Steps move up
+and down and are removed as rows; anything else written in the action stays as it is and shows as **Custom code**.
+Keep an action short: when it needs more than a few steps, it belongs in the code.
+
 ## Trying the app
 
 The canvas runs the screen in its window, as the app opens it: the title bar and buttons of Windows or macOS for

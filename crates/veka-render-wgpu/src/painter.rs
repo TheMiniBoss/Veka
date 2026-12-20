@@ -6,8 +6,10 @@ use veka_graphics::{BackdropEffect, BlendMode, DrawCommand, DrawList, ImageFilte
 use veka_render::FrameInfo;
 
 use crate::atlas::{Atlas, Full, GlyphKey};
-use crate::backdrop::{self, Backdrop, Capture, EffectInstance, GlassInstance, GlassShapeGpu, WavesInstance};
-use crate::group::{self, GroupInstance, Groups};
+use crate::backdrop::{
+    self, Backdrop, BackdropPipelines, Capture, EffectInstance, GlassInstance, GlassShapeGpu, WavesInstance,
+};
+use crate::group::{self, GroupInstance, GroupPipelines, Groups};
 use crate::ramps::{self, Ramps, RampsFull};
 
 #[repr(C)]
@@ -179,41 +181,104 @@ impl std::fmt::Debug for Painter {
     }
 }
 
+/// A value computed on another thread, where there are threads (the web has none: computed at once).
+pub(crate) struct Later<T> {
+    #[cfg(not(target_arch = "wasm32"))]
+    thread: std::thread::JoinHandle<T>,
+    #[cfg(target_arch = "wasm32")]
+    value: T,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl<T: Send + 'static> Later<T> {
+    pub fn spawn(f: impl FnOnce() -> T + Send + 'static) -> Self {
+        Self {
+            thread: std::thread::Builder::new()
+                .name("Veka shaders".into())
+                .spawn(f)
+                .expect("thread to compile shaders"),
+        }
+    }
+
+    /// Waits for the value (a panic of its thread goes on here).
+    pub fn get(self) -> T {
+        self.thread
+            .join()
+            .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
+    }
+}
+
+/// On the web, GPU objects are not `Send` and there are no threads.
+#[cfg(target_arch = "wasm32")]
+impl<T> Later<T> {
+    pub fn spawn(f: impl FnOnce() -> T) -> Self {
+        Self { value: f() }
+    }
+
+    pub fn get(self) -> T {
+        self.value
+    }
+}
+
+/// Starts compiling a render pipeline. Each one compiles on its own thread: the driver's shader
+/// compiler (DXC, Metal) is the longest step of opening a window, and the pipelines do not depend on
+/// each other.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn pipeline(
     device: &wgpu::Device,
     module: &wgpu::ShaderModule,
     layout: &wgpu::PipelineLayout,
-    vs: &str,
-    fs: &str,
+    vs: &'static str,
+    fs: &'static str,
     buffers: &[Option<wgpu::VertexBufferLayout<'_>>],
     format: wgpu::TextureFormat,
     blend: Option<wgpu::BlendState>,
-) -> wgpu::RenderPipeline {
-    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-        label: Some(vs),
-        layout: Some(layout),
-        vertex: wgpu::VertexState {
-            module,
-            entry_point: Some(vs),
-            compilation_options: Default::default(),
-            buffers,
-        },
-        fragment: Some(wgpu::FragmentState {
-            module,
-            entry_point: Some(fs),
-            compilation_options: Default::default(),
-            targets: &[Some(wgpu::ColorTargetState {
-                format,
-                blend,
-                write_mask: wgpu::ColorWrites::ALL,
-            })],
-        }),
-        primitive: wgpu::PrimitiveState::default(),
-        depth_stencil: None,
-        multisample: wgpu::MultisampleState::default(),
-        multiview_mask: None,
-        cache: None,
+) -> Later<wgpu::RenderPipeline> {
+    let (device, module, layout) = (device.clone(), module.clone(), layout.clone());
+    let buffers: Vec<_> = buffers
+        .iter()
+        .map(|b| {
+            b.as_ref()
+                .map(|b| (b.array_stride, b.step_mode, b.attributes.to_vec()))
+        })
+        .collect();
+    Later::spawn(move || {
+        let buffers: Vec<_> = buffers
+            .iter()
+            .map(|b| {
+                b.as_ref()
+                    .map(|(array_stride, step_mode, attributes)| wgpu::VertexBufferLayout {
+                        array_stride: *array_stride,
+                        step_mode: *step_mode,
+                        attributes,
+                    })
+            })
+            .collect();
+        device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some(vs),
+            layout: Some(&layout),
+            vertex: wgpu::VertexState {
+                module: &module,
+                entry_point: Some(vs),
+                compilation_options: Default::default(),
+                buffers: &buffers,
+            },
+            fragment: Some(wgpu::FragmentState {
+                module: &module,
+                entry_point: Some(fs),
+                compilation_options: Default::default(),
+                targets: &[Some(wgpu::ColorTargetState {
+                    format,
+                    blend,
+                    write_mask: wgpu::ColorWrites::ALL,
+                })],
+            }),
+            primitive: wgpu::PrimitiveState::default(),
+            depth_stencil: None,
+            multisample: wgpu::MultisampleState::default(),
+            multiview_mask: None,
+            cache: None,
+        })
     })
 }
 
@@ -227,11 +292,45 @@ const PATH_ATTRS: [wgpu::VertexAttribute; 6] = wgpu::vertex_attr_array![
 const GLYPH_ATTRS: [wgpu::VertexAttribute; 3] =
     wgpu::vertex_attr_array![0 => Float32x4, 1 => Float32x4, 2 => Float32x4];
 
-impl Painter {
-    /// `target_format` : format de la cible. Veka mélange toujours les couleurs en linéaire, dans une
-    /// texture intermédiaire sRGB ; une cible 8 bits sans sRGB (la texture d'un hôte, lue comme des
-    /// octets sRGB) reçoit les couleurs encodées en sRGB par la copie finale.
-    pub fn new(device: &wgpu::Device, target_format: wgpu::TextureFormat) -> Self {
+/// What [`Painter`] compiles for a device and a target format: shaders, pipelines, layouts, samplers.
+/// Shared by the painters of several windows on the same device ([`Painter::with_pipelines`]): the
+/// shader compilation is the longest step of opening a window.
+#[derive(Clone)]
+pub struct Pipelines {
+    format: wgpu::TextureFormat,
+    inner: wgpu::TextureFormat,
+    globals_layout: wgpu::BindGroupLayout,
+    ramps_layout: wgpu::BindGroupLayout,
+    shape_pipeline: wgpu::RenderPipeline,
+    path_pipeline: wgpu::RenderPipeline,
+    glyph_pipeline: wgpu::RenderPipeline,
+    glyph_layout: wgpu::BindGroupLayout,
+    image_pipeline: wgpu::RenderPipeline,
+    image_bytes_pipeline: wgpu::RenderPipeline,
+    blit_pipeline: wgpu::RenderPipeline,
+    blit_over_pipeline: wgpu::RenderPipeline,
+    blit_layout: wgpu::BindGroupLayout,
+    sampler_linear: wgpu::Sampler,
+    sampler_nearest: wgpu::Sampler,
+    backdrop: BackdropPipelines,
+    groups: GroupPipelines,
+}
+
+impl std::fmt::Debug for Pipelines {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Pipelines").field("format", &self.format).finish()
+    }
+}
+
+impl Pipelines {
+    /// The target format they draw to.
+    pub fn format(&self) -> wgpu::TextureFormat {
+        self.format
+    }
+
+    /// Compiles them for `target_format` (see [`Painter::new`]); blocks the time of the shader
+    /// compilation.
+    pub fn compile(device: &wgpu::Device, target_format: wgpu::TextureFormat) -> Self {
         let format = target_format.add_srgb_suffix();
         let blit_fs = if format == target_format {
             "blit_fs"
@@ -246,12 +345,6 @@ impl Painter {
             label: Some("veka blit"),
             source: wgpu::ShaderSource::Wgsl(include_str!("blit.wgsl").into()),
         });
-        let globals = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("veka globals"),
-            size: std::mem::size_of::<Globals>() as u64,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
         let globals_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("veka globals"),
             entries: &[wgpu::BindGroupLayoutEntry {
@@ -265,14 +358,11 @@ impl Painter {
                 count: None,
             }],
         });
-        let globals_bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("veka globals"),
-            layout: &globals_layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: globals.as_entire_binding(),
-            }],
-        });
+        // The effects and layers compile meanwhile, on their own threads.
+        let (d, layout) = (device.clone(), globals_layout.clone());
+        let backdrop = Later::spawn(move || BackdropPipelines::new(&d, format, &layout));
+        let (d, layout) = (device.clone(), globals_layout.clone());
+        let groups = Later::spawn(move || GroupPipelines::new(&d, format, &layout));
         let texture_layout = |label| {
             device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
                 label: Some(label),
@@ -412,10 +502,75 @@ impl Painter {
                 ..Default::default()
             })
         };
-        let backdrop = Backdrop::new(device, format, &globals_layout);
-        let groups = Groups::new(device, format, &globals_layout);
+        Self {
+            format: target_format,
+            inner: format,
+            globals_layout,
+            ramps_layout,
+            shape_pipeline: shape_pipeline.get(),
+            path_pipeline: path_pipeline.get(),
+            glyph_pipeline: glyph_pipeline.get(),
+            glyph_layout,
+            image_pipeline: image_pipeline.get(),
+            image_bytes_pipeline: image_bytes_pipeline.get(),
+            blit_pipeline: blit_pipeline.get(),
+            blit_over_pipeline: blit_over_pipeline.get(),
+            blit_layout,
+            sampler_linear: sampler(wgpu::FilterMode::Linear),
+            sampler_nearest: sampler(wgpu::FilterMode::Nearest),
+            backdrop: backdrop.get(),
+            groups: groups.get(),
+        }
+    }
+}
+
+impl Painter {
+    /// `target_format` : format de la cible. Veka mélange toujours les couleurs en linéaire, dans une
+    /// texture intermédiaire sRGB ; une cible 8 bits sans sRGB (la texture d'un hôte, lue comme des
+    /// octets sRGB) reçoit les couleurs encodées en sRGB par la copie finale.
+    pub fn new(device: &wgpu::Device, target_format: wgpu::TextureFormat) -> Self {
+        Self::with_pipelines(device, &Pipelines::compile(device, target_format))
+    }
+
+    /// Like [`new`](Self::new), with pipelines already compiled for this device (by another painter's
+    /// window): nothing to compile.
+    pub fn with_pipelines(device: &wgpu::Device, compiled: &Pipelines) -> Self {
+        let Pipelines {
+            format: target_format,
+            inner: format,
+            globals_layout,
+            ramps_layout,
+            shape_pipeline,
+            path_pipeline,
+            glyph_pipeline,
+            glyph_layout,
+            image_pipeline,
+            image_bytes_pipeline,
+            blit_pipeline,
+            blit_over_pipeline,
+            blit_layout,
+            sampler_linear,
+            sampler_nearest,
+            backdrop,
+            groups,
+        } = compiled.clone();
+        let globals = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("veka globals"),
+            size: std::mem::size_of::<Globals>() as u64,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let globals_bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("veka globals"),
+            layout: &globals_layout,
+            entries: &[wgpu::BindGroupEntry {
+                binding: 0,
+                resource: globals.as_entire_binding(),
+            }],
+        });
+        let backdrop = Backdrop::new(backdrop);
+        let groups = Groups::new(groups);
         let ramps = Ramps::new(device);
-        let sampler_linear = sampler(wgpu::FilterMode::Linear);
         let ramps_bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("veka dégradés"),
             layout: &ramps_layout,
@@ -454,7 +609,7 @@ impl Painter {
             blit_over_pipeline,
             blit_layout,
             sampler_linear,
-            sampler_nearest: sampler(wgpu::FilterMode::Nearest),
+            sampler_nearest,
             atlas: Atlas::new(device, 1024),
             intermediate: None,
             shape_buf: None,

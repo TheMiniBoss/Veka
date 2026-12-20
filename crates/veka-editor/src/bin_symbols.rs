@@ -4,6 +4,7 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 fn main() {
+    veka::foundation::startup::mark("main");
     if let Err(e) = veka_editor::symbols::run() {
         eprintln!("Veka Symbols : {e}");
         std::process::exit(1);
