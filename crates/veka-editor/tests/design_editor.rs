@@ -527,3 +527,59 @@ fn new_screen_writes_each_template_as_a_screen_that_reads() {
     }
     fs::remove_dir_all(project.root()).unwrap();
 }
+
+#[test]
+fn outline_rows_are_moved_by_dragging() {
+    let src = "view App {\n    VStack {\n        Text(\"first\")\n        HStack {\n        }\n        Text(\"second\")\n    }\n}\n";
+    let (project, file, mut s) = design_project("drag", src);
+    let drag = |s: &mut Surface, from: Rect, to: Rect| {
+        let (a, b) = (from.center(), to.center());
+        for (kind, p) in [
+            ("down", a),
+            ("move", Point::new(a.x + 10.0, a.y)),
+            ("move", b),
+            ("up", b),
+        ] {
+            let button = PointerButton::Primary;
+            s.handle(match kind {
+                "down" => InputEvent::PointerDown { position: p, button },
+                "up" => InputEvent::PointerUp { position: p, button },
+                _ => InputEvent::PointerMoved { position: p },
+            });
+            s.frame();
+        }
+        s.frame();
+        assert_eq!(Program::take_runtime_error(), None);
+    };
+    // The Outline's rows, in order: VStack, Text, HStack, Text.
+    let rows: Vec<Rect> = s
+        .rects_of("draggable")
+        .into_iter()
+        .filter(|r| r.size.width > 0.0 && r.origin.x < 300.0)
+        .collect();
+    assert_eq!(rows.len(), 4, "{rows:?}");
+    // "second" onto the HStack: inside it.
+    drag(&mut s, rows[3], rows[2]);
+    press(&mut s, KeyEquivalent::Character('s'), Modifiers::COMMAND);
+    let saved = fs::read_to_string(&file).unwrap();
+    assert!(
+        saved.contains("        HStack {\n            Text(\"second\")\n        }\n    }"),
+        "{saved}"
+    );
+    // "first" onto "second", now inside the HStack: right after it.
+    let rows: Vec<Rect> = s
+        .rects_of("draggable")
+        .into_iter()
+        .filter(|r| r.size.width > 0.0 && r.origin.x < 300.0)
+        .collect();
+    drag(&mut s, rows[1], rows[3]);
+    press(&mut s, KeyEquivalent::Character('s'), Modifiers::COMMAND);
+    let saved = fs::read_to_string(&file).unwrap();
+    assert!(
+        saved.contains(
+            "        HStack {\n            Text(\"second\")\n            Text(\"first\")\n        }"
+        ),
+        "{saved}"
+    );
+    fs::remove_dir_all(project.root()).unwrap();
+}

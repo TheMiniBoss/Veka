@@ -391,6 +391,28 @@ view App {
                                             .numeric()
                                             .foregroundStyle(.Foreground.secondary)
                                     }
+                                    // Dragged onto another row: inside it when it is a container, else right after it.
+                                    .draggable("decl:\(d.id)", kind: "veka.view") {
+                                        Label(d.name, systemImage: containers.contains(d.name) ? "square.stack" : "rectangle")
+                                    }
+                                    .dropDestination(for: ["veka.view"]) { items, location in
+                                        let from = items[0].replacing("decl:", with: "")
+                                        let moving = outline.filter { o in o.id == from }
+                                        let into = containers.contains(d.name)
+                                        if moving.count > 0 && from != d.id && codeErrors.count == 0 && (into || d.parent != "") {
+                                            let a = moving.first
+                                            let index = into ? 999 : a.parent == d.parent && a.index < d.index ? d.index : d.index + 1
+                                            let r = vkMove(code, from, into ? d.id : d.parent, index)
+                                            let moved = vkDeclarations(r.code).filter { m in m.id == r.id }
+                                            if r.ok && moved.count > 0 {
+                                                code = r.code
+                                                selection = [moved.first.start, moved.first.start + moved.first.name.count]
+                                                message = into ? "Moved \(a.name) into \(d.name)" : "Moved \(a.name) after \(d.name)"
+                                            } else {
+                                                message = "\(a.name) can't go there."
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
