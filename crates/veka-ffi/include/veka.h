@@ -3801,6 +3801,30 @@ struct VekaElement *veka_plugin_view(const char *name,
                                      struct VekaElement *const *children,
                                      size_t children_count);
 
+// `element` (consumed) as a one-page vector PDF: `width` and `height` offered to it (0: its ideal size).
+// Its bytes, `*len` of them, valid until the next call; NULL on error.
+const uint8_t *veka_pdf(struct VekaElement *element,
+                        float width,
+                        float height,
+                        size_t *len);
+
+// `element` (consumed) on pages of `paper_width` × `paper_height` points (595 × 842: A4) with `margin`
+// points around, as many as its height needs. Same rules as `veka_pdf`.
+const uint8_t *veka_pdf_pages(struct VekaElement *element,
+                              float paper_width,
+                              float paper_height,
+                              float margin,
+                              size_t *len);
+
+// Prints `element` (consumed) with the print dialog of the system, on pages as `veka_pdf_pages` (0 for
+// the paper: A4). `job_name` (UTF-8, NULL: "Veka") names it in the queue. 1: printed, 0: cancelled, -1
+// with `veka_last_error`.
+int32_t veka_print(struct VekaElement *element,
+                   const char *job_name,
+                   float paper_width,
+                   float paper_height,
+                   float margin);
+
 // Une vue qui défile : `axes` est `VEKA_SCROLL_VERTICAL`, `VEKA_SCROLL_HORIZONTAL` ou les deux.
 // `content` est consommé.
 struct VekaElement *veka_scroll_view(uint32_t axes, struct VekaElement *content);

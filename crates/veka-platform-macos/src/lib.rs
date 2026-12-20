@@ -19,6 +19,8 @@ mod locale;
 #[cfg(target_os = "macos")]
 mod mac;
 #[cfg(target_os = "macos")]
+mod print;
+#[cfg(target_os = "macos")]
 mod share;
 #[cfg(target_os = "macos")]
 mod vibrancy;
@@ -27,6 +29,8 @@ mod vibrancy;
 pub use dialog::{choose_folder_dialog, open_file_dialog, save_file_dialog};
 #[cfg(target_os = "macos")]
 pub use mac::{MacPlatform, MacWindow, clipboard_text, open_url, set_clipboard_text};
+#[cfg(target_os = "macos")]
+pub use print::print_pdf;
 #[cfg(target_os = "macos")]
 pub use share::share;
 

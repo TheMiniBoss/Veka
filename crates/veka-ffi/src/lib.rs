@@ -49,6 +49,7 @@ mod menus;
 mod navigation;
 mod panneaux;
 mod plugins;
+mod print;
 mod scroll;
 mod shared;
 mod state;

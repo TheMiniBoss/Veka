@@ -4899,3 +4899,19 @@ fn traduction_en_c() {
     veka_strings_clear();
     veka_ui::set_system_locale(veka_ui::Locale::new("en-US"));
 }
+
+#[test]
+fn pdf_en_c() {
+    use crate::print::*;
+    // SAFETY: test.
+    unsafe {
+        let mut len = 0;
+        let p = veka_pdf(crate::veka_text(c"Hello".as_ptr()), 0.0, 0.0, &mut len);
+        assert!(!p.is_null() && len > 100);
+        assert!(std::slice::from_raw_parts(p, len).starts_with(b"%PDF-1.4"));
+        let p = veka_pdf_pages(crate::veka_text(c"Hello".as_ptr()), 595.0, 842.0, 36.0, &mut len);
+        let pdf = String::from_utf8_lossy(std::slice::from_raw_parts(p, len)).into_owned();
+        assert!(pdf.contains("/MediaBox [0 0 595 842]"));
+        assert!(veka_pdf_pages(crate::veka_text(c"Hello".as_ptr()), 0.0, 842.0, 0.0, &mut len).is_null());
+    }
+}

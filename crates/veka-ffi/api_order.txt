@@ -569,3 +569,6 @@ veka_localized
 veka_text_verbatim
 veka_locale
 veka_host_set_locale
+veka_pdf
+veka_pdf_pages
+veka_print

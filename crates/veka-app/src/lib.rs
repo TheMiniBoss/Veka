@@ -38,8 +38,10 @@ pub mod plugins;
 use veka_foundation::startup;
 
 mod documents;
+mod image_renderer;
 pub use documents::BytesDocument;
 use documents::{DocKind, DocRequest};
+pub use image_renderer::{ImageRenderer, PaperSize, PrintOptions, print};
 use veka_lang::Diagnostic;
 pub use veka_lang::{Program, Val};
 

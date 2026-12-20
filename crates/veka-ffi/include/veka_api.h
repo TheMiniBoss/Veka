@@ -590,6 +590,9 @@ typedef struct VekaApi {
     struct VekaElement *(*text_verbatim)(const char *content);
     struct VekaElement *(*locale)(struct VekaElement *element, const char *identifier);
     int32_t (*host_set_locale)(struct VekaHost *host, const char *identifier);
+    const uint8_t *(*pdf)(struct VekaElement *element, float width, float height, size_t *len);
+    const uint8_t *(*pdf_pages)(struct VekaElement *element, float paper_width, float paper_height, float margin, size_t *len);
+    int32_t (*print)(struct VekaElement *element, const char *job_name, float paper_width, float paper_height, float margin);
 } VekaApi;
 
 /* Whether `api` (a const VekaApi *) has the function `f`: false with an older Veka. */

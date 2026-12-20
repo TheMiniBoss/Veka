@@ -2,6 +2,25 @@
 
 Le plus récent en premier.
 
+## 0.82.0: PDF and printing
+### Added
+- `ImageRenderer::new(view)`, as SwiftUI's: `pdf()` gives a one-page vector PDF of the view's ideal size,
+  `pdf_pages(PaperSize::A4, margin)` lays it out at a page's width and cuts it into pages, `pages(…)` gives
+  their draw lists, `rgba()` its pixels (`scale`, `proposed_size`, `color_scheme`).
+- `veka::print(view, PrintOptions)` prints with the print dialog of the system: a vector PDF through PDFKit
+  on macOS, pages drawn at the printer's resolution (600 dpi at most) on Windows.
+- The `veka-pdf` crate writes a draw list as a PDF: shapes, paths, strokes and dashes, linear and radial
+  gradients as shadings, text as glyph outlines, images with their alpha, clips, transforms, opacity and
+  blend modes.
+- `Surface::size_that_fits(proposal)`, the size the content takes.
+- C: `veka_pdf`, `veka_pdf_pages`, `veka_print`.
+- Site guide: PDF and printing.
+
+### Known issues
+- Text in a PDF is drawn as outlines: sharp, but it can't be selected or searched.
+- Blur and glass become their tint in a PDF; angular, elliptical and mesh gradients their average color.
+- A page break can cut a line of text in two.
+
 ## 0.81.0: Translations, local formats and right-to-left layout
 ### Added
 - Translations in `.vktrad` catalogs, the JSON of Apple's `.xcstrings`: `Text("Hello")`, `Button`, `Label`,

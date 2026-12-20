@@ -22,6 +22,8 @@ mod drag;
 #[cfg(windows)]
 mod locale;
 #[cfg(windows)]
+mod print;
+#[cfg(windows)]
 mod share;
 #[cfg(windows)]
 mod text;
@@ -32,6 +34,8 @@ mod win;
 pub use assoc::register_document_types;
 #[cfg(windows)]
 pub use dialog::{choose_folder_dialog, open_file_dialog, save_file_dialog};
+#[cfg(windows)]
+pub use print::{RenderPage, print_bitmaps};
 #[cfg(windows)]
 pub use share::share;
 #[cfg(windows)]

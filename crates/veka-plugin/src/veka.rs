@@ -4004,4 +4004,31 @@ pub struct VekaApi {
         unsafe extern "C" fn(element: *mut VekaElement, identifier: *const c_char) -> *mut VekaElement,
     #[doc = " The language of the system for a host app (`\"fr-FR\"`): its texts and formats follow it. 0, or -1."]
     pub host_set_locale: unsafe extern "C" fn(host: *mut VekaHost, identifier: *const c_char) -> i32,
+    #[doc = " `element` (consumed) as a one-page vector PDF: `width` and `height` offered to it (0: its ideal size)."]
+    #[doc = " Its bytes, `*len` of them, valid until the next call; NULL on error."]
+    pub pdf: unsafe extern "C" fn(
+        element: *mut VekaElement,
+        width: f32,
+        height: f32,
+        len: *mut usize,
+    ) -> *const u8,
+    #[doc = " `element` (consumed) on pages of `paper_width` × `paper_height` points (595 × 842: A4) with `margin`"]
+    #[doc = " points around, as many as its height needs. Same rules as `veka_pdf`."]
+    pub pdf_pages: unsafe extern "C" fn(
+        element: *mut VekaElement,
+        paper_width: f32,
+        paper_height: f32,
+        margin: f32,
+        len: *mut usize,
+    ) -> *const u8,
+    #[doc = " Prints `element` (consumed) with the print dialog of the system, on pages as `veka_pdf_pages` (0 for"]
+    #[doc = " the paper: A4). `job_name` (UTF-8, NULL: \"Veka\") names it in the queue. 1: printed, 0: cancelled, -1"]
+    #[doc = " with `veka_last_error`."]
+    pub print: unsafe extern "C" fn(
+        element: *mut VekaElement,
+        job_name: *const c_char,
+        paper_width: f32,
+        paper_height: f32,
+        margin: f32,
+    ) -> i32,
 }
