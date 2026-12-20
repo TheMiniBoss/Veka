@@ -2,6 +2,18 @@
 
 Le plus récent en premier.
 
+## 0.74.0: Drag and drop in Veka Editor's Design mode
+### Added
+- Veka Editor 2.0, PR 7: views from the **Library** are dragged onto the canvas, where they land before or after the
+  view under the pointer, or inside an empty container, with an insertion line while dragging. A control still gets
+  a `@State` of its own, as with a click.
+- Rows of the **Outline** are dragged onto another row, to move that view inside a container or right after a view,
+  or onto the canvas.
+- Veka Guidelines: VG-DESIGNER-08 (place views by dragging them where they go).
+### Known issues
+- A Library item is dragged by its symbol or its description line: a drag that starts on its name is taken by the
+  name's button.
+
 ## 0.73.0: Drop views on a preview's declarations
 ### Added
 - `.vk`: `.onSourceDrop(for: ["veka.view"]) { items, place in … }` on a `VkPreview` takes drops on the views

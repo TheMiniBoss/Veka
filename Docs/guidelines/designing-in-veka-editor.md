@@ -62,6 +62,14 @@ follows these guidelines (a navigation title, sections with headers, an empty st
 disabled until its fields are filled), with placeholder words to replace. Pick the one whose structure matches what
 people will do on the screen, then change its content; don't rebuild a list or a form from a Blank screen.
 
+### VG-DESIGNER-08 (should) Place views by dragging them where they go.
+
+Drag a view from the **Library** (by its symbol or its line, since a click on its name inserts it) onto the canvas:
+it lands before or after the view under the pointer, or inside an empty container, and the canvas shows the
+insertion line before you let go (VG-DRAG-01). Drag a row of the **Outline** onto another row to move that view
+inside a container or right after a view, or onto the canvas. Escape, or letting go outside, changes nothing
+(VG-DRAG-02), and each move is one step of Undo. The canvas and the Outline write the same code as the buttons.
+
 ## Trying the app
 
 The canvas runs the screen in its window, as the app opens it: the title bar and buttons of Windows or macOS for
