@@ -437,6 +437,11 @@ impl Host {
         }
     }
 
+    /// Names the window of this view for `SceneStorage`: views with the same id find the same values.
+    pub fn set_scene_id(&mut self, id: &str) {
+        self.surface.set_scene_id(id);
+    }
+
     /// The host window gained or lost the focus. On loss, a drag stops and the pointer leaves.
     pub fn set_window_focus(&mut self, focused: bool) {
         #[cfg(any(windows, target_os = "macos"))]

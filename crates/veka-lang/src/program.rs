@@ -471,6 +471,13 @@ impl Program {
                 };
                 let v = cx.eval(&s.init)?;
                 let v = check_type(&s.ty, v, s.init.span)?;
+                // `@AppStorage`: the kept value, if it has the type of the default.
+                let v = match &s.storage {
+                    Some(st) => veka_ui::storage_read_current(st.scene, &st.key)
+                        .and_then(|j| crate::value::from_storage(&j, &v))
+                        .unwrap_or(v),
+                    None => v,
+                };
                 pre.insert(s.name.clone(), v);
             }
             Ok(pre)
@@ -504,6 +511,7 @@ impl Program {
                 Err(d) => return error_element(&d.to_string()),
             }
         }
+        sync_storage(vars, decl);
         let cx = Cx {
             vars: Some(vars),
             ..base
@@ -522,6 +530,43 @@ impl Program {
         let decl = Rc::new(decl.clone());
         component_tagged(h.finish(), "vk-timelines", move || timelines(cx.clone(), &decl))
     }
+}
+
+/// `@AppStorage` and `@SceneStorage`: takes the values changed in the store elsewhere (another view), and
+/// writes the view's changes to it.
+fn sync_storage(vars: State<Vars>, decl: &ViewDecl) {
+    let stored: Vec<_> = decl
+        .states
+        .iter()
+        .filter_map(|s| s.storage.as_ref().map(|st| (s.name.clone(), st)))
+        .collect();
+    if stored.is_empty() {
+        return;
+    }
+    for (name, st) in &stored {
+        let Some(j) = veka_ui::storage_read_current(st.scene, &st.key) else {
+            continue;
+        };
+        let now = vars.with(|m| m.get(name).cloned());
+        if let Some(new) = now.as_ref().and_then(|v| crate::value::from_storage(&j, v))
+            && now.as_ref() != Some(&new)
+        {
+            vars.update_quietly(|m| {
+                m.insert(name.clone(), new);
+            });
+        }
+    }
+    let writers: Vec<_> = stored
+        .iter()
+        .map(|(name, st)| (name.clone(), veka_ui::storage_writer_current(st.scene, &st.key)))
+        .collect();
+    vars.on_write(move |m: &Vars| {
+        for (name, write) in &writers {
+            if let Some(j) = m.get(name).and_then(crate::value::to_storage) {
+                write(j);
+            }
+        }
+    });
 }
 
 fn tag(name: &str) -> u64 {

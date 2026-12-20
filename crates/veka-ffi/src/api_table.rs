@@ -5,7 +5,7 @@
 #[repr(C)]
 pub struct VekaApiTable {
     pub size: usize,
-    pub functions: [*const (); 542usize],
+    pub functions: [*const (); 557usize],
 }
 unsafe impl Sync for VekaApiTable {}
 #[doc = r" The table given to plugins."]
@@ -554,5 +554,20 @@ pub static VEKA_API: VekaApiTable = VekaApiTable {
         crate::access::veka_host_set_native_window as *const (),
         crate::access::veka_host_handle_wm_getobject as *const (),
         crate::access::veka_host_accessibility_nodes as *const (),
+        crate::storage::veka_app_set_id as *const (),
+        crate::storage::veka_app_storage_remove as *const (),
+        crate::storage::veka_app_storage_flush as *const (),
+        crate::storage::veka_app_storage_set_backend as *const (),
+        crate::storage::veka_host_set_scene_id as *const (),
+        crate::storage::veka_app_storage_new_int as *const (),
+        crate::storage::veka_scene_storage_new_int as *const (),
+        crate::storage::veka_app_storage_new_number as *const (),
+        crate::storage::veka_scene_storage_new_number as *const (),
+        crate::storage::veka_app_storage_new_bool as *const (),
+        crate::storage::veka_scene_storage_new_bool as *const (),
+        crate::storage::veka_app_storage_new_color as *const (),
+        crate::storage::veka_scene_storage_new_color as *const (),
+        crate::storage::veka_app_storage_new_string as *const (),
+        crate::storage::veka_scene_storage_new_string as *const (),
     ],
 };

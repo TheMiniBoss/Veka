@@ -916,6 +916,13 @@ impl Surface {
         frame || self.needs_frame()
     }
 
+    /// Names this surface's window for `SceneStorage`: windows with the same id find the same values,
+    /// such as a window opened again at the next launch. Without an id, the window is `"main"`.
+    pub fn set_scene_id(&mut self, id: &str) {
+        crate::storage::set_scene(self.id, Some(id));
+        state::mark_surface_dirty(self.id);
+    }
+
     /// The history of Undo and Redo of the window (`Environment::undo_manager()` in its views).
     pub fn undo_manager(&self) -> crate::UndoManager {
         crate::undo::for_surface(self.id)
@@ -2551,6 +2558,7 @@ impl Drop for Surface {
         state::set_waker(self.id, None);
         crate::timeline::forget(self.id);
         crate::undo::forget(self.id);
+        crate::storage::set_scene(self.id, None);
         let _ = state::take_dirty(self.id);
     }
 }

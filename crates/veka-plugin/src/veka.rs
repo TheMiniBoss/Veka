@@ -1409,6 +1409,11 @@ pub type VekaPreferenceFn = Option<unsafe extern "C" fn(cx: *mut VekaContext, va
 pub struct VekaState {
     _private: [u8; 0],
 }
+#[doc = " Gives the stored settings (a JSON text) that the host kept last time, or NULL the first time. The text"]
+#[doc = " is copied before the function returns."]
+pub type VekaStorageLoadFn = Option<unsafe extern "C" fn(user: *mut c_void) -> *const c_char>;
+#[doc = " Keeps `contents` (UTF-8 JSON, valid during the call), all the settings, after each change."]
+pub type VekaStorageSaveFn = Option<unsafe extern "C" fn(contents: *const c_char, user: *mut c_void)>;
 #[doc = " A column of `veka_table`. Widths of 0 take the defaults (120 points, from 40 to 1000); the same `min`,"]
 #[doc = " `width` and `max` give a fixed width."]
 #[repr(C)]
@@ -3885,4 +3890,66 @@ pub struct VekaApi {
     #[doc = " `veka_host_event`."]
     pub host_accessibility_nodes:
         unsafe extern "C" fn(host: *mut VekaHost, out: *mut VekaAccessNode, capacity: usize) -> usize,
+    #[doc = " Names the app (`\"com.example.notes\"`, UTF-8, copied): its settings are kept in `settings.json` in the"]
+    #[doc = " folder of its data. `veka_app_run` uses the name of the program when none is given. Returns 0, or -1"]
+    #[doc = " on error."]
+    pub app_set_id: unsafe extern "C" fn(id: *const c_char) -> i32,
+    #[doc = " Forgets the setting `key` of the app: the views that keep it go back to their initial value."]
+    pub app_storage_remove: unsafe extern "C" fn(key: *const c_char) -> i32,
+    #[doc = " Returns once every change of the settings is written (before the host app quits)."]
+    pub app_storage_flush: unsafe extern "C" fn(),
+    #[doc = " Host mode: the settings are kept by the host app (its save system, a game's profile) instead of a"]
+    #[doc = " file. `load` is called now; `save` after each change. `user` is given back to both and stays valid as"]
+    #[doc = " long as the interface. Returns 0, or -1 on error."]
+    pub app_storage_set_backend:
+        unsafe extern "C" fn(load: VekaStorageLoadFn, save: VekaStorageSaveFn, user: *mut c_void) -> i32,
+    #[doc = " Host mode: names the window of `host`'s view for `veka_scene_storage_new_*` (`\"inventory\"`, UTF-8,"]
+    #[doc = " copied). Views with the same id find the same values. Returns 0, or -1 on error."]
+    pub host_set_scene_id: unsafe extern "C" fn(host: *mut VekaHost, id: *const c_char) -> i32,
+    #[doc = " A whole number setting kept by the app under `key` (UTF-8, copied), `initial` until it has one: every view"]
+    #[doc = " with the same key shares it, and it is there again at the next launch. Same rules as `veka_state_new_*`."]
+    pub app_storage_new_int:
+        unsafe extern "C" fn(cx: *mut VekaContext, key: *const c_char, initial: i64) -> *mut VekaState,
+    #[doc = " A whole number value kept for this window under `key` (the tab it shows), found again when the window opens"]
+    #[doc = " again."]
+    pub scene_storage_new_int:
+        unsafe extern "C" fn(cx: *mut VekaContext, key: *const c_char, initial: i64) -> *mut VekaState,
+    #[doc = " A number setting kept by the app under `key` (UTF-8, copied), `initial` until it has one: every view"]
+    #[doc = " with the same key shares it, and it is there again at the next launch. Same rules as `veka_state_new_*`."]
+    pub app_storage_new_number:
+        unsafe extern "C" fn(cx: *mut VekaContext, key: *const c_char, initial: f64) -> *mut VekaState,
+    #[doc = " A number value kept for this window under `key` (the tab it shows), found again when the window opens"]
+    #[doc = " again."]
+    pub scene_storage_new_number:
+        unsafe extern "C" fn(cx: *mut VekaContext, key: *const c_char, initial: f64) -> *mut VekaState,
+    #[doc = " A boolean setting kept by the app under `key` (UTF-8, copied), `initial` until it has one: every view"]
+    #[doc = " with the same key shares it, and it is there again at the next launch. Same rules as `veka_state_new_*`."]
+    pub app_storage_new_bool:
+        unsafe extern "C" fn(cx: *mut VekaContext, key: *const c_char, initial: bool) -> *mut VekaState,
+    #[doc = " A boolean value kept for this window under `key` (the tab it shows), found again when the window opens"]
+    #[doc = " again."]
+    pub scene_storage_new_bool:
+        unsafe extern "C" fn(cx: *mut VekaContext, key: *const c_char, initial: bool) -> *mut VekaState,
+    #[doc = " A color setting kept by the app under `key` (UTF-8, copied), `initial` until it has one: every view"]
+    #[doc = " with the same key shares it, and it is there again at the next launch. Same rules as `veka_state_new_*`."]
+    pub app_storage_new_color:
+        unsafe extern "C" fn(cx: *mut VekaContext, key: *const c_char, initial: VekaColor) -> *mut VekaState,
+    #[doc = " A color value kept for this window under `key` (the tab it shows), found again when the window opens"]
+    #[doc = " again."]
+    pub scene_storage_new_color:
+        unsafe extern "C" fn(cx: *mut VekaContext, key: *const c_char, initial: VekaColor) -> *mut VekaState,
+    #[doc = " A text (NULL: \"\") setting kept by the app under `key` (UTF-8, copied), `initial` until it has one: every view"]
+    #[doc = " with the same key shares it, and it is there again at the next launch. Same rules as `veka_state_new_*`."]
+    pub app_storage_new_string: unsafe extern "C" fn(
+        cx: *mut VekaContext,
+        key: *const c_char,
+        initial: *const c_char,
+    ) -> *mut VekaState,
+    #[doc = " A text (NULL: \"\") value kept for this window under `key` (the tab it shows), found again when the window opens"]
+    #[doc = " again."]
+    pub scene_storage_new_string: unsafe extern "C" fn(
+        cx: *mut VekaContext,
+        key: *const c_char,
+        initial: *const c_char,
+    ) -> *mut VekaState,
 }

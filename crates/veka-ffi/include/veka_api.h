@@ -562,6 +562,21 @@ typedef struct VekaApi {
     int32_t (*host_set_native_window)(struct VekaHost *host, void *native, float x, float y);
     bool (*host_handle_wm_getobject)(struct VekaHost *host, size_t wparam, ptrdiff_t lparam, ptrdiff_t *result);
     size_t (*host_accessibility_nodes)(struct VekaHost *host, struct VekaAccessNode *out, size_t capacity);
+    int32_t (*app_set_id)(const char *id);
+    int32_t (*app_storage_remove)(const char *key);
+    void (*app_storage_flush)(void);
+    int32_t (*app_storage_set_backend)(VekaStorageLoadFn load, VekaStorageSaveFn save, void *user);
+    int32_t (*host_set_scene_id)(struct VekaHost *host, const char *id);
+    struct VekaState *(*app_storage_new_int)(struct VekaContext *_cx, const char *key, int64_t initial);
+    struct VekaState *(*scene_storage_new_int)(struct VekaContext *_cx, const char *key, int64_t initial);
+    struct VekaState *(*app_storage_new_number)(struct VekaContext *_cx, const char *key, double initial);
+    struct VekaState *(*scene_storage_new_number)(struct VekaContext *_cx, const char *key, double initial);
+    struct VekaState *(*app_storage_new_bool)(struct VekaContext *_cx, const char *key, bool initial);
+    struct VekaState *(*scene_storage_new_bool)(struct VekaContext *_cx, const char *key, bool initial);
+    struct VekaState *(*app_storage_new_color)(struct VekaContext *_cx, const char *key, struct VekaColor initial);
+    struct VekaState *(*scene_storage_new_color)(struct VekaContext *_cx, const char *key, struct VekaColor initial);
+    struct VekaState *(*app_storage_new_string)(struct VekaContext *_cx, const char *key, const char *initial);
+    struct VekaState *(*scene_storage_new_string)(struct VekaContext *_cx, const char *key, const char *initial);
 } VekaApi;
 
 /* Whether `api` (a const VekaApi *) has the function `f`: false with an older Veka. */

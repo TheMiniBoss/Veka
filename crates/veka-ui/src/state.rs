@@ -33,10 +33,15 @@ pub(crate) struct Owner {
     pub node: NodeId,
 }
 
+/// What a state tells of its changes (`State::on_write`).
+type OnWrite = Rc<dyn Fn(&dyn Any)>;
+
 struct Slot {
     value: Box<dyn Any>,
     type_id: TypeId,
     owner: Owner,
+    /// Told of each change made by `update` (`AppStorage` writes the value to its store).
+    on_write: Option<OnWrite>,
 }
 
 /// Les états d'une vue pendant qu'elle est évaluée.
@@ -183,6 +188,22 @@ pub(crate) fn current_owner() -> Option<Owner> {
     FRAME.with(|f| f.borrow().as_ref().map(|f| f.owner))
 }
 
+/// Evaluates again every view of `surface` that has a state (what they read changed: their window's id).
+pub(crate) fn mark_surface_dirty(surface: u32) {
+    let owners: Vec<Owner> = STATES.with(|s| {
+        let mut out = Vec::new();
+        for slot in s.borrow().values() {
+            if slot.owner.surface == surface && !out.contains(&slot.owner) {
+                out.push(slot.owner);
+            }
+        }
+        out
+    });
+    for owner in owners {
+        mark_dirty(owner);
+    }
+}
+
 pub(crate) fn mark_dirty(owner: Owner) {
     if let Some(spec) = TRANSACTION.with(|t| t.get()) {
         PENDING.with(|p| p.borrow_mut().insert(owner.surface, spec));
@@ -226,7 +247,7 @@ impl<T: 'static> State<T> {
 
     /// Comme [`new`](Self::new), la valeur initiale n'étant calculée que la première fois.
     pub fn new_with(initial: impl FnOnce() -> T) -> Self {
-        let key = FRAME.with(|f| {
+        let (existing, owner, i) = FRAME.with(|f| {
             let mut f = f.borrow_mut();
             let frame = f.as_mut().expect(
                 "Veka : State::new doit être appelé pendant l'évaluation d'une vue \
@@ -234,32 +255,39 @@ impl<T: 'static> State<T> {
             );
             let i = frame.index;
             frame.index += 1;
-            if let Some(&key) = frame.hooks.get(i) {
-                let ok = STATES.with(|s| {
-                    s.borrow()
-                        .get(key)
-                        .is_some_and(|slot| slot.type_id == TypeId::of::<T>())
-                });
-                assert!(
-                    ok,
-                    "Veka : l'état n° {} de cette vue a changé de type ; \
-                     appelez toujours les State::new dans le même ordre (pas dans un `if`)",
-                    i + 1
-                );
-                key
-            } else {
-                let owner = frame.owner;
-                let key = STATES.with(|s| {
-                    s.borrow_mut().insert(Slot {
-                        value: Box::new(initial()),
-                        type_id: TypeId::of::<T>(),
-                        owner,
-                    })
-                });
-                frame.hooks.push(key);
-                key
-            }
+            (frame.hooks.get(i).copied(), frame.owner, i)
         });
+        let key = if let Some(key) = existing {
+            let ok = STATES.with(|s| {
+                s.borrow()
+                    .get(key)
+                    .is_some_and(|slot| slot.type_id == TypeId::of::<T>())
+            });
+            assert!(
+                ok,
+                "Veka : l'état n° {} de cette vue a changé de type ; \
+                 appelez toujours les State::new dans le même ordre (pas dans un `if`)",
+                i + 1
+            );
+            key
+        } else {
+            // Outside the borrows: the first value may read the view's environment or its store.
+            let value: Box<dyn Any> = Box::new(initial());
+            let key = STATES.with(|s| {
+                s.borrow_mut().insert(Slot {
+                    value,
+                    type_id: TypeId::of::<T>(),
+                    owner,
+                    on_write: None,
+                })
+            });
+            FRAME.with(|f| {
+                if let Some(frame) = f.borrow_mut().as_mut() {
+                    frame.hooks.push(key);
+                }
+            });
+            key
+        };
         Self { key, _t: PhantomData }
     }
 
@@ -276,16 +304,47 @@ impl<T: 'static> State<T> {
 
     /// Modifie la valeur ; la vue propriétaire sera ré-évaluée avant la prochaine image.
     pub fn update<R>(&self, f: impl FnOnce(&mut T) -> R) -> R {
-        let (r, owner) = STATES.with(|s| {
+        let (r, owner, on_write) = STATES.with(|s| {
             let mut s = s.borrow_mut();
             let slot = s
                 .get_mut(self.key)
                 .expect("Veka : cet état appartient à une vue qui n'existe plus");
             let r = f(slot.value.downcast_mut::<T>().expect("type d'état"));
-            (r, slot.owner)
+            (r, slot.owner, slot.on_write.clone())
         });
         mark_dirty(owner);
+        if let Some(on_write) = on_write {
+            // Read-only borrow: `on_write` may read states, never change them.
+            STATES.with(|s| {
+                if let Some(slot) = s.borrow().get(self.key) {
+                    on_write(&*slot.value);
+                }
+            });
+        }
         r
+    }
+
+    /// Calls `f` with the new value after each change made by [`update`](Self::update) or
+    /// [`set`](Self::set) (not the quiet ones), until it is replaced. `f` must not change a state.
+    #[doc(hidden)]
+    pub fn on_write(&self, f: impl Fn(&T) + 'static) {
+        let f: OnWrite = Rc::new(move |v: &dyn Any| {
+            if let Some(v) = v.downcast_ref::<T>() {
+                f(v)
+            }
+        });
+        STATES.with(|s| {
+            if let Some(slot) = s.borrow_mut().get_mut(self.key) {
+                slot.on_write = Some(f);
+            }
+        });
+    }
+
+    /// Changes the value without evaluating the view again nor telling `on_write`: for a view that
+    /// brings a state in line with its source while it is evaluated.
+    #[doc(hidden)]
+    pub fn update_quietly<R>(&self, f: impl FnOnce(&mut T) -> R) -> R {
+        self.update_silent(f)
     }
 
     /// Modifie la valeur sans ré-évaluer la vue (ce qui n'est pas affiché : un rappel…).
