@@ -3495,6 +3495,8 @@ impl Cx {
                         | "cancelDrag"
                         | "openContextMenu"
                         | "openURL"
+                        | "postNotification"
+                        | "requestNotificationAuthorization"
                 ) =>
             {
                 self.eval(e)?;
@@ -4013,6 +4015,8 @@ fn compare(a: &Val, b: &Val) -> std::cmp::Ordering {
 /// Les noms de la bibliothèque (pour « vouliez-vous dire »).
 const BUILTINS: &[&str] = &[
     "openURL",
+    "postNotification",
+    "requestNotificationAuthorization",
     "withUndo",
     "clipboardText",
     "setClipboardText",
@@ -4710,6 +4714,33 @@ fn builtin(name: &str, args: &[(Option<String>, Val)]) -> Result<Val, String> {
                 _ => return Err("`openURL(\"https://…\")` : une adresse attendue".into()),
             };
             Val::Bool(open_url_checked(&url)?)
+        }
+        // `postNotification(title: "Done", body: "photos.zip is ready", subtitle: "Export", id: "export")`:
+        // a notification of the system (written to the log when run by `cargo run`).
+        "postNotification" => {
+            let get = |l: &str| {
+                args.iter()
+                    .find(|(k, _)| k.as_deref() == Some(l))
+                    .map(|(_, v)| match v {
+                        Val::Str(s) => s.to_string(),
+                        v => v.to_string(),
+                    })
+            };
+            let Some(title) = get("title") else {
+                return Err("`postNotification(title: \"…\", body: \"…\")` : a title expected".into());
+            };
+            let mut n = veka_ui::Notification::new(title, get("body").unwrap_or_default())
+                .subtitle(get("subtitle").unwrap_or_default());
+            if let Some(id) = get("id") {
+                n = n.id(id);
+            }
+            veka_ui::Notifications::post(n);
+            Val::Unit
+        }
+        // `requestNotificationAuthorization()`: asks the user once whether the app may post notifications.
+        "requestNotificationAuthorization" => {
+            veka_ui::Notifications::request_authorization(|_| {});
+            Val::Unit
         }
         // `setClipboard(text: "Lampe", kind: "krampus/actor", data: "{…}")`.
         "setClipboard" => {

@@ -1487,6 +1487,33 @@ pub struct VekaScrollGeometry {
 pub type VekaScrollGeometryFn = Option<
     unsafe extern "C" fn(cx: *mut VekaContext, geometry: *const VekaScrollGeometry, user: *mut c_void),
 >;
+#[doc = " A button of a notification."]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct VekaNotificationAction {
+    #[doc = " Given back to `veka_notifications_on_response`."]
+    pub id: *const c_char,
+    pub title: *const c_char,
+}
+#[doc = " A notification (`veka_notification_post_ex`). NULL strings are empty; `id` NULL makes one."]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct VekaNotification {
+    pub id: *const c_char,
+    pub title: *const c_char,
+    pub subtitle: *const c_char,
+    pub body: *const c_char,
+    pub actions: *const VekaNotificationAction,
+    pub action_count: usize,
+    #[doc = " Without the sound of the system."]
+    pub silent: bool,
+}
+#[doc = " Called with the answer of the user to `veka_notifications_request_authorization`."]
+pub type VekaAuthorizationFn = Option<unsafe extern "C" fn(granted: bool, user: *mut c_void)>;
+#[doc = " Called when the user clicks a notification (`action` NULL) or one of its buttons. The strings live"]
+#[doc = " during the call."]
+pub type VekaNotificationResponseFn =
+    Option<unsafe extern "C" fn(notification: *const c_char, action: *const c_char, user: *mut c_void)>;
 #[doc = " The look of an underline or a strikethrough."]
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -4031,4 +4058,31 @@ pub struct VekaApi {
         paper_height: f32,
         margin: f32,
     ) -> i32,
+    #[doc = " The text fields of the subtree check their spelling (`true`): the words the system's checker does"]
+    #[doc = " not know are underlined in red, and a right click on one offers its corrections."]
+    pub spell_checking: unsafe extern "C" fn(element: *mut VekaElement, on: bool) -> *mut VekaElement,
+    #[doc = " Adds an icon of the app in the menu bar of macOS or the notification area of Windows, as SwiftUI's"]
+    #[doc = " `MenuBarExtra`. `system_image` names a symbol (`\"bolt\"`). `body` gives the menu: a `veka_vstack` of"]
+    #[doc = " `veka_button`, `veka_toggle`, `veka_divider` and `veka_menu` (its lines), rebuilt when a state changes."]
+    #[doc = " An app with only this icon runs without a window until a `veka_quit_app()`. Returns 0, or -1 on error."]
+    pub app_menu_bar_extra: unsafe extern "C" fn(
+        app: *mut VekaApp,
+        title: *const c_char,
+        system_image: *const c_char,
+        setup: VekaSetupFn,
+        body: VekaBodyFn,
+        user: *mut c_void,
+    ) -> i32,
+    #[doc = " Quits the app, as the « Quit » command (each window is asked to close first). Call it in an action."]
+    pub quit_app: unsafe extern "C" fn(),
+    #[doc = " Shows a notification of the system with `title` and `body` (macOS Notification Center, Windows toast;"]
+    #[doc = " run by `cargo run`, it is written to the log). Returns 0, or -1 on error."]
+    pub notification_post: unsafe extern "C" fn(title: *const c_char, body: *const c_char) -> i32,
+    #[doc = " Shows `notification`, with its subtitle and buttons. Returns 0, or -1 on error."]
+    pub notification_post_ex: unsafe extern "C" fn(notification: *const VekaNotification) -> i32,
+    #[doc = " Asks the user whether the app may post notifications; `then(granted, user)` gets the answer."]
+    pub notifications_request_authorization:
+        unsafe extern "C" fn(then: VekaAuthorizationFn, user: *mut c_void),
+    #[doc = " `f` is called when the user clicks a notification of the app or one of its buttons (NULL: no more)."]
+    pub notifications_on_response: unsafe extern "C" fn(f: VekaNotificationResponseFn, user: *mut c_void),
 }

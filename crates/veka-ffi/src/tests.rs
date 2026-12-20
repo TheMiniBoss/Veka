@@ -4915,3 +4915,70 @@ fn pdf_en_c() {
         assert!(veka_pdf_pages(crate::veka_text(c"Hello".as_ptr()), 0.0, 842.0, 0.0, &mut len).is_null());
     }
 }
+
+#[test]
+fn notifications_en_c() {
+    use std::cell::{Cell, RefCell};
+    thread_local! {
+        static GRANTED: Cell<Option<bool>> = const { Cell::new(None) };
+        static CLICKED: RefCell<Vec<(String, Option<String>)>> = const { RefCell::new(Vec::new()) };
+    }
+    unsafe extern "C" fn granted(ok: bool, _: *mut std::ffi::c_void) {
+        GRANTED.with(|g| g.set(Some(ok)));
+    }
+    unsafe extern "C" fn clicked(n: *const c_char, a: *const c_char, _: *mut std::ffi::c_void) {
+        // SAFETY: strings given by Veka during the call.
+        let read = |p: *const c_char| {
+            unsafe { std::ffi::CStr::from_ptr(p) }
+                .to_string_lossy()
+                .into_owned()
+        };
+        CLICKED.with(|c| c.borrow_mut().push((read(n), (!a.is_null()).then(|| read(a)))));
+    }
+    // SAFETY: test.
+    unsafe {
+        veka_notifications_request_authorization(Some(granted), std::ptr::null_mut());
+        assert_eq!(veka_notification_post(c"Done".as_ptr(), std::ptr::null()), 0);
+        let actions = [VekaNotificationAction {
+            id: c"show".as_ptr(),
+            title: c"Show".as_ptr(),
+        }];
+        let n = VekaNotification {
+            id: c"export".as_ptr(),
+            title: c"Export".as_ptr(),
+            subtitle: std::ptr::null(),
+            body: c"Ready".as_ptr(),
+            actions: actions.as_ptr(),
+            action_count: 1,
+            silent: true,
+        };
+        assert_eq!(veka_notification_post_ex(&n), 0);
+        let requests = veka_ui::take_notification_requests();
+        assert_eq!(requests.len(), 3);
+        let veka_ui::NotificationRequest::Post(p) = &requests[2] else {
+            panic!()
+        };
+        assert_eq!(
+            (p.id.as_str(), p.body.as_str(), p.sound),
+            ("export", "Ready", false)
+        );
+        assert_eq!(p.actions[0].title, "Show");
+
+        veka_ui::deliver_notification_authorization(true);
+        assert_eq!(GRANTED.with(|g| g.get()), Some(true));
+        veka_notifications_on_response(Some(clicked), std::ptr::null_mut());
+        veka_ui::deliver_notification_response(&veka_ui::NotificationResponse {
+            notification: "export".into(),
+            action: None,
+        });
+        assert_eq!(
+            CLICKED.with(|c| c.borrow().clone()),
+            vec![("export".to_owned(), None)]
+        );
+
+        // The modifier of spell checking builds.
+        let field = veka_spell_checking(crate::veka_text(c"Hello".as_ptr()), true);
+        assert!(!field.is_null());
+        crate::veka_element_free(field);
+    }
+}

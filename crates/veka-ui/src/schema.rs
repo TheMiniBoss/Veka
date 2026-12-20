@@ -4662,6 +4662,14 @@ fn builtin_entries() -> Vec<Entry> {
             build: |p, c| one(c).read_only(p.bool("readOnly").unwrap_or(true)),
         },
         Entry {
+            name: "spellChecking",
+            kind: Modifier,
+            children: One,
+            doc: "the text fields of the subtree underline in red the words the system's spell checker does not know, and a right click offers corrections",
+            params: const { &[p("spellChecking", ValueType::Bool, false, "true by default")] },
+            build: |p, c| one(c).spell_checking(p.bool("spellChecking").unwrap_or(true)),
+        },
+        Entry {
             name: "editorDocument",
             kind: Modifier,
             children: One,

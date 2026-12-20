@@ -218,6 +218,15 @@ pub unsafe extern "C" fn veka_read_only(element: *mut VekaElement, read_only: bo
     unsafe { modify(element, "readOnly", Ok(params)) }
 }
 
+/// The text fields of the subtree check their spelling (`true`): the words the system's checker does
+/// not know are underlined in red, and a right click on one offers its corrections.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_spell_checking(element: *mut VekaElement, on: bool) -> *mut VekaElement {
+    let params = Params::new().with("spellChecking", Value::Bool(on));
+    // SAFETY: the contract of the API.
+    unsafe { modify(element, "spellChecking", Ok(params)) }
+}
+
 /// La vue prend le focus du clavier (clic, Tab).
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_focusable(element: *mut VekaElement) -> *mut VekaElement {

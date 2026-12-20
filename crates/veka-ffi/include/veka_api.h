@@ -593,6 +593,13 @@ typedef struct VekaApi {
     const uint8_t *(*pdf)(struct VekaElement *element, float width, float height, size_t *len);
     const uint8_t *(*pdf_pages)(struct VekaElement *element, float paper_width, float paper_height, float margin, size_t *len);
     int32_t (*print)(struct VekaElement *element, const char *job_name, float paper_width, float paper_height, float margin);
+    struct VekaElement *(*spell_checking)(struct VekaElement *element, bool on);
+    int32_t (*app_menu_bar_extra)(struct VekaApp *app, const char *title, const char *system_image, VekaSetupFn setup, VekaBodyFn body, void *user);
+    void (*quit_app)(void);
+    int32_t (*notification_post)(const char *title, const char *body);
+    int32_t (*notification_post_ex)(const struct VekaNotification *notification);
+    void (*notifications_request_authorization)(VekaAuthorizationFn then, void *user);
+    void (*notifications_on_response)(VekaNotificationResponseFn f, void *user);
 } VekaApi;
 
 /* Whether `api` (a const VekaApi *) has the function `f`: false with an older Veka. */
