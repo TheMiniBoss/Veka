@@ -1994,16 +1994,34 @@ impl Surface {
         }) else {
             return false;
         };
-        // A view that takes clicks while picking (the handle of a window preview).
-        let mut at = self.hit_test(p);
+        // A view that takes clicks while picking (the handle of a window preview), or a view outside the
+        // picker drawn above it (a sheet, an alert, a popover, a menu): the click goes to it.
+        let hit = self.hit_test(p);
+        let mut at = hit;
+        let mut inside = false;
         while let Some(n) = at {
             if self.tree.nodes[n].prim.passes_source_picking() {
                 return false;
             }
             if n == picker {
+                inside = true;
                 break;
             }
             at = self.tree.nodes[n].parent;
+        }
+        // A view around the picker (a tap gesture on its container) does not count: it is below.
+        let around = |h: NodeId| {
+            let mut a = Some(picker);
+            while let Some(n) = a {
+                if n == h {
+                    return true;
+                }
+                a = self.tree.nodes[n].parent;
+            }
+            false
+        };
+        if hit.is_some_and(|h| !inside && !around(h)) {
+            return false;
         }
         let chain = self.source_chain(picker, p);
         if !chain.is_empty() {
