@@ -2,6 +2,13 @@
 
 Le plus récent en premier.
 
+## 0.72.0: New screen from templates in Veka Editor
+### Added
+- Veka Editor 2.0, PR 6 (first step): **New screen…**, above the Outline in Design and Side by side, writes a `.vk`
+  file in `Sources` with one view named after the screen and opens it. Seven templates follow the Veka Guidelines,
+  with placeholder words to replace: Blank, List, Detail, Form, Settings, Empty state and Sign in.
+- Veka Guidelines: VG-DESIGNER-07 (start a new screen from the template closest to its job).
+
 ## 0.71.3: Undo in Design mode and from a plugin panel's field
 ### Changed
 - ⌘Z / Ctrl+Z in Veka Editor's Design mode undoes the canvas's edits (Duplicate, Move, Delete…), as « Undo brings

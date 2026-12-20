@@ -54,6 +54,14 @@ means (`isSubscribed`, not `toggle1`). A control's **Value** in the Inspector pi
 and down and are removed as rows; anything else written in the action stays as it is and shows as **Custom code**.
 Keep an action short: when it needs more than a few steps, it belongs in the code.
 
+### VG-DESIGNER-07 (should) Start a new screen from the template closest to its job.
+
+**New screen…**, above the Outline, writes a `.vk` file in `Sources` with one view named after the screen, from a
+template: **Blank**, **List**, **Detail**, **Form**, **Settings**, **Empty state** or **Sign in**. Each one already
+follows these guidelines (a navigation title, sections with headers, an empty state that says what to do, a button
+disabled until its fields are filled), with placeholder words to replace. Pick the one whose structure matches what
+people will do on the screen, then change its content; don't rebuild a list or a form from a Blank screen.
+
 ## Trying the app
 
 The canvas runs the screen in its window, as the app opens it: the title bar and buttons of Windows or macOS for

@@ -480,3 +480,50 @@ fn data_values_and_button_steps_are_written_as_code() {
     assert!(s.texts().iter().any(|t| t == "Add 1 to count"), "{:?}", s.texts());
     fs::remove_dir_all(project.root()).unwrap();
 }
+
+#[test]
+fn new_screen_writes_each_template_as_a_screen_that_reads() {
+    let src = "view App {\n    Text(\"Home\")\n}\n";
+    let (project, _, mut s) = design_project("screens", src);
+    let templates = [
+        ("Blank", ".font(.title)"),
+        ("List", "List {"),
+        ("Detail", "LabeledContent(\"Created\""),
+        ("Form", "Section(header: \"Contact\")"),
+        ("Settings", "Picker(\"Theme\""),
+        ("Empty state", "ContentUnavailableView("),
+        ("Sign in", "SecureField("),
+    ];
+    for (i, (template, marker)) in templates.iter().enumerate() {
+        click_label(&mut s, "New screen…");
+        // The template's row.
+        click_last(&mut s, template);
+        // The name: Screen0, Screen1…
+        let field = *s
+            .rects_of("TextField")
+            .iter()
+            .rfind(|r| r.size.width > 0.0 && r.origin.x > 300.0)
+            .unwrap();
+        click(&mut s, field);
+        press(&mut s, KeyEquivalent::Character('a'), Modifiers::COMMAND);
+        type_text(&mut s, &format!("Screen{i}"));
+        click_last(&mut s, "Create");
+        let path = project.root().join("Sources").join(format!("Screen{i}.vk"));
+        let written = fs::read_to_string(&path).unwrap_or_else(|e| panic!("{template}: {e} {:?}", s.texts()));
+        assert!(written.starts_with(&format!("view Screen{i} {{")), "{written}");
+        assert!(!written.contains("NAME"), "{written}");
+        assert!(written.contains(marker), "{template}: {written}");
+        // It opens, and reads: Design mode shows no error.
+        let texts = s.texts();
+        assert!(
+            !texts.iter().any(|t| t.starts_with("The code has an error")),
+            "{template}: {texts:?}"
+        );
+        assert!(
+            texts.iter().any(|t| *t == format!("Screen{i}.vk")),
+            "{template}: {texts:?}"
+        );
+        assert!(veka::lang::parse(&written).1.is_empty(), "{template}: {written}");
+    }
+    fs::remove_dir_all(project.root()).unwrap();
+}
