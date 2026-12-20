@@ -102,6 +102,11 @@ qui s'appuie sur `veka-project`.
 - Veka Editor 2.0, PR 3 (0.67.0): in Design and Side by side, the leading panel shows the **Outline** (the views of
   the file, nested, a click selects one), the **Library** (20 views in 5 groups, searchable; a click inserts one with
   a conforming default, and a `@State` for a control) and the files. Declarations give their `view`.
+- Veka Editor 2.0, PR 4 (0.69.0): the **Inspector** (`.inspector`, open by itself in Design, ⌘⌥I) edits the selected
+  view: its own arguments from the schema (`vkComponent(name)`), padding and frame, font, color, background, corner
+  radius, opacity, accessibility label and hint, tokens first with **Custom…**, and lists the other modifiers with
+  **Remove**. Only literals are edited (`vkLiteral(code)`, `vkQuote(text)`); `vkArgument` and `vkSetArgument` take
+  `""` for the first unlabeled argument.
 - Window preview (0.66.0): in every mode the preview shows the app in its window (`VkPreview(window: true,
   platform:, size: $previewSize)`): title bar and buttons of this computer, Windows or macOS (Platform picker), or
   the app's own chrome; the Size picker (Window, Phone, Tablet) and the window's resize handle set its size.
