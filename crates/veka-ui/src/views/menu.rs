@@ -830,6 +830,14 @@ pub struct TabItemPrim {
 }
 
 impl Primitive for TabItemPrim {
+    fn accessibility(
+        &self,
+        _: &dyn std::any::Any,
+        _: &crate::env::Environment,
+    ) -> Option<crate::access::AccessInfo> {
+        Some(crate::access::AccessInfo::new(accesskit::Role::TabPanel).label(self.title.clone()))
+    }
+
     fn name(&self) -> &'static str {
         "tabItem"
     }

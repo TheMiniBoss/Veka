@@ -22,6 +22,9 @@ mod gestures;
 
 #[path = "surface_drag.rs"]
 mod drag;
+
+#[path = "surface_access.rs"]
+mod access;
 pub use drag::ExternalDrag;
 
 /// Bouton de souris.
@@ -347,6 +350,21 @@ impl Surface {
         if self.env.reduce_transparency != reduce {
             self.env = Rc::new(Environment {
                 reduce_transparency: reduce,
+                ..(*self.env).clone()
+            });
+            self.needs_layout = true;
+        }
+    }
+
+    /// The settings « Increase contrast » and « Differentiate without color » of the system, given by the
+    /// host (`Environment::increase_contrast`, `Environment::differentiate_without_color`).
+    pub fn set_accessibility_display(&mut self, increase_contrast: bool, differentiate_without_color: bool) {
+        if self.env.increase_contrast != increase_contrast
+            || self.env.differentiate_without_color != differentiate_without_color
+        {
+            self.env = Rc::new(Environment {
+                increase_contrast,
+                differentiate_without_color,
                 ..(*self.env).clone()
             });
             self.needs_layout = true;
@@ -1223,7 +1241,7 @@ impl Surface {
         out
     }
 
-    /// The views given an accessibility label or hint (`.accessibility_label`, `.accessibility_hint`), in
+    /// The views given accessibility modifiers (`.accessibility_label`, `.accessibility_hint`…), in
     /// the order of the tree. Several of them on one view make one element: the outermost value wins.
     pub fn accessibility_elements(&self) -> Vec<crate::views::AccessibilityElement> {
         use crate::views::AccessibilityPrim;
@@ -1240,11 +1258,13 @@ impl Surface {
                     rect: node.rect,
                     label: None,
                     hint: None,
+                    identifier: None,
                 };
                 // The chain of modifiers on the view, outermost first.
                 while let Some(a) = of(next) {
                     e.label = e.label.or_else(|| a.label.clone());
                     e.hint = e.hint.or_else(|| a.hint.clone());
+                    e.identifier = e.identifier.or_else(|| a.identifier.clone());
                     match self.tree.live_children_iter(next).next() {
                         Some(c) => next = c,
                         None => break,

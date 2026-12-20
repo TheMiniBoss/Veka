@@ -242,6 +242,22 @@ pub trait Primitive: Any {
         None
     }
 
+    /// What this view is for screen readers (VoiceOver, Narrator): a button, a switch and its state, a text…
+    /// `None`: nothing of its own (its children are read in its place).
+    fn accessibility(&self, _state: &dyn Any, _env: &Environment) -> Option<crate::access::AccessInfo> {
+        None
+    }
+
+    /// A change asked by a screen reader (increment a slider, set the text of a field): the action that
+    /// makes it.
+    fn accessibility_request(
+        &self,
+        _state: &dyn Any,
+        _request: &crate::access::AccessRequest,
+    ) -> Option<Action> {
+        None
+    }
+
     /// While it picks declarations (`.source_picker`), what a click on one does.
     fn source_picker(&self) -> Option<crate::views::SourcePickHandler> {
         None

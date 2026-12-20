@@ -198,6 +198,22 @@ pub struct ToggleState {
 const TOGGLE_TRAVEL: f32 = SWITCH.width - SWITCH.height;
 
 impl Primitive for TogglePrim {
+    fn accessibility(
+        &self,
+        _: &dyn std::any::Any,
+        _: &crate::env::Environment,
+    ) -> Option<crate::access::AccessInfo> {
+        let mut info = crate::access::AccessInfo::clickable(accesskit::Role::Switch);
+        info.toggled = Some(if self.mixed {
+            accesskit::Toggled::Mixed
+        } else if (self.is_on.get)() {
+            accesskit::Toggled::True
+        } else {
+            accesskit::Toggled::False
+        });
+        Some(info)
+    }
+
     fn name(&self) -> &'static str {
         "Toggle"
     }
@@ -493,6 +509,32 @@ pub struct SliderState {
 }
 
 impl Primitive for SliderPrim {
+    fn accessibility(
+        &self,
+        _: &dyn std::any::Any,
+        _: &crate::env::Environment,
+    ) -> Option<crate::access::AccessInfo> {
+        let step = crate::access::default_step(self.lo, self.hi, self.step);
+        let mut info = crate::access::AccessInfo::new(accesskit::Role::Slider)
+            .action(accesskit::Action::Increment)
+            .action(accesskit::Action::Decrement)
+            .action(accesskit::Action::SetValue);
+        info.numeric = Some(((self.value.get)(), self.lo, self.hi, step));
+        info.leaf = true;
+        Some(info)
+    }
+
+    fn accessibility_request(
+        &self,
+        _: &dyn std::any::Any,
+        request: &crate::access::AccessRequest,
+    ) -> Option<crate::Action> {
+        let step = crate::access::default_step(self.lo, self.hi, self.step);
+        let v = crate::access::adjusted((self.value.get)(), request, step)?.clamp(self.lo, self.hi);
+        let set = self.value.set.clone();
+        Some(crate::Action::new(move || set(v)))
+    }
+
     fn name(&self) -> &'static str {
         "Slider"
     }
@@ -890,6 +932,30 @@ impl StepperPrim {
 }
 
 impl Primitive for StepperPrim {
+    fn accessibility(
+        &self,
+        _: &dyn std::any::Any,
+        _: &crate::env::Environment,
+    ) -> Option<crate::access::AccessInfo> {
+        let mut info = crate::access::AccessInfo::new(accesskit::Role::SpinButton)
+            .action(accesskit::Action::Increment)
+            .action(accesskit::Action::Decrement)
+            .action(accesskit::Action::SetValue);
+        info.numeric = Some(((self.value.get)(), self.lo, self.hi, self.step));
+        info.leaf = true;
+        Some(info)
+    }
+
+    fn accessibility_request(
+        &self,
+        _: &dyn std::any::Any,
+        request: &crate::access::AccessRequest,
+    ) -> Option<crate::Action> {
+        let v = crate::access::adjusted((self.value.get)(), request, self.step)?.clamp(self.lo, self.hi);
+        let set = self.value.set.clone();
+        Some(crate::Action::new(move || set(v)))
+    }
+
     fn name(&self) -> &'static str {
         "Stepper"
     }
@@ -1250,6 +1316,18 @@ pub(crate) fn hide(cx: &mut LayoutCx<'_>, c: crate::tree::NodeId, at: Point) {
 }
 
 impl Primitive for PickerPrim {
+    fn accessibility(
+        &self,
+        _: &dyn std::any::Any,
+        _: &crate::env::Environment,
+    ) -> Option<crate::access::AccessInfo> {
+        let role = match self.style {
+            PickerStyle::Segmented => accesskit::Role::RadioGroup,
+            _ => accesskit::Role::ComboBox,
+        };
+        Some(crate::access::AccessInfo::new(role))
+    }
+
     fn name(&self) -> &'static str {
         "Picker"
     }
@@ -1794,6 +1872,14 @@ impl MenuState {
 }
 
 impl Primitive for MenuPrim {
+    fn accessibility(
+        &self,
+        _: &dyn std::any::Any,
+        _: &crate::env::Environment,
+    ) -> Option<crate::access::AccessInfo> {
+        Some(crate::access::AccessInfo::new(accesskit::Role::Menu))
+    }
+
     fn name(&self) -> &'static str {
         "Menu"
     }
@@ -1962,6 +2048,17 @@ pub struct MenuItemPrim {
 pub(crate) const ITEM_PADDING: veka_foundation::Insets = veka_foundation::Insets::new(4.0, 8.0, 4.0, 12.0);
 
 impl Primitive for MenuItemPrim {
+    fn accessibility(
+        &self,
+        _: &dyn std::any::Any,
+        _: &crate::env::Environment,
+    ) -> Option<crate::access::AccessInfo> {
+        if self.inert {
+            return None;
+        }
+        Some(crate::access::AccessInfo::clickable(accesskit::Role::MenuItem))
+    }
+
     fn name(&self) -> &'static str {
         "MenuItem"
     }

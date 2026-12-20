@@ -8,6 +8,7 @@
 //! créer des fenêtres, lire l'heure et quitter. Toutes les tailles et positions sont en **points
 //! logiques** (indépendants de l'écran) ; l'échelle (`scale`) donne le nombre de pixels par point.
 
+pub use accesskit;
 use raw_window_handle::{HasDisplayHandle, HasWindowHandle};
 pub use veka_foundation::menu;
 pub use veka_foundation::{
@@ -28,6 +29,10 @@ pub struct Appearance {
     /// « Réduire la transparence » (macOS : Accessibilité > Affichage ; Windows : Personnalisation >
     /// Couleurs > Effets de transparence désactivés).
     pub reduce_transparency: bool,
+    /// « Augmenter le contraste » (macOS : Accessibilité > Affichage ; Windows : un thème à contraste élevé).
+    pub increase_contrast: bool,
+    /// « Différencier sans couleur » (macOS : Accessibilité > Affichage ; Windows n'en a pas).
+    pub differentiate_without_color: bool,
 }
 
 /// Erreur d'une plateforme.
@@ -364,6 +369,12 @@ pub enum PlatformEvent {
     MenuCommand {
         id: u32,
     },
+    /// A screen reader (VoiceOver, Narrator) asks something of a view of the window: click it, focus it,
+    /// increase it… (see [`PlatformWindow::update_accessibility`]).
+    AccessibilityAction {
+        window: WindowId,
+        request: accesskit::ActionRequest,
+    },
 }
 
 /// Réveille la boucle depuis n'importe quel fil : elle reçoit un [`PlatformEvent::Wake`].
@@ -419,6 +430,11 @@ pub trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
     }
     /// L'état actuel (agrandie, plein écran, active).
     fn info(&self) -> WindowInfo;
+    /// Gives the window's tree to the screen reader, if one is listening: `tree` is called only then (it
+    /// gives the whole tree: [`Surface::accessibility_update`] in Veka). Call it after each frame.
+    ///
+    /// [`Surface::accessibility_update`]: https://docs.rs/veka-ui
+    fn update_accessibility(&self, _tree: &mut dyn FnMut() -> accesskit::TreeUpdate) {}
     /// Agit sur la fenêtre. Une action que la plateforme ne sait pas encore faire est ignorée.
     fn perform(&self, action: WindowAction);
 }

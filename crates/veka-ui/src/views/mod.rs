@@ -66,7 +66,10 @@ pub(crate) use waves_controls::{
     window_light_off as waves_window_light_off,
 };
 
-pub use accessibility::{AccessibilityElement, AccessibilityPrim};
+pub use accessibility::{
+    AccessFocusBinding, AccessibilityAdjustmentDirection, AccessibilityChildBehavior, AccessibilityElement,
+    AccessibilityHeadingLevel, AccessibilityPrim, AccessibilityTraits, AdjustFn,
+};
 pub use alert::{ActionRow, AlertAction, ButtonRole, ButtonRoleMark};
 pub use alignment_guide::{AlignmentGuide, GuideFn, ViewDimensions};
 pub use ambient::{AmbientBackground, ambient_amount, ambient_mesh};

@@ -229,6 +229,16 @@ struct RowContext {
 }
 
 impl Primitive for ListRowPrim {
+    fn accessibility(
+        &self,
+        _: &dyn std::any::Any,
+        _: &crate::env::Environment,
+    ) -> Option<crate::access::AccessInfo> {
+        let mut info = crate::access::AccessInfo::new(accesskit::Role::ListItem);
+        info.selected = Some(self.selected);
+        Some(info)
+    }
+
     fn message(&self, _cx: &mut EventCx<'_>, message: &dyn Any) -> EventResult {
         if self.kind != RowKind::Row {
             return EventResult::default();
@@ -580,6 +590,14 @@ impl ListPrim {
 }
 
 impl Primitive for ListPrim {
+    fn accessibility(
+        &self,
+        _: &dyn std::any::Any,
+        _: &crate::env::Environment,
+    ) -> Option<crate::access::AccessInfo> {
+        Some(crate::access::AccessInfo::new(accesskit::Role::List))
+    }
+
     fn name(&self) -> &'static str {
         "List"
     }

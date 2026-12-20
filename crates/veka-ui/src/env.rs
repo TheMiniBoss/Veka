@@ -253,6 +253,10 @@ pub struct Environment {
     /// Le réglage « Réduire la transparence » du système, donné par l'hôte : les effets d'arrière-plan
     /// deviennent des teintes unies.
     pub reduce_transparency: bool,
+    /// « Increase contrast » of the system (SwiftUI's `colorSchemeContrast == .increased`).
+    pub increase_contrast: bool,
+    /// « Differentiate without color »: say a state with a shape or a word, not only a color.
+    pub differentiate_without_color: bool,
     /// Qualité des effets d'arrière-plan (réglée sur l'app).
     pub backdrop_quality: BackdropQuality,
     /// `.control_style`: how the controls of the subtree are drawn (Abstract Waves by default, or the
@@ -433,6 +437,8 @@ impl Default for Environment {
             privacy_sensitive: false,
             ignore_reduce_motion: false,
             reduce_transparency: false,
+            increase_contrast: false,
+            differentiate_without_color: false,
             backdrop_quality: BackdropQuality::High,
             control_style: ControlStyle::AbstractWaves,
             button_style: crate::views::ButtonStyle::Automatic,

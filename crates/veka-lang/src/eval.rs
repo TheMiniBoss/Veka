@@ -1589,6 +1589,37 @@ impl Cx {
         if name == "phaseAnimator" {
             return self.phase_animator(child, args, trailing, span);
         }
+        // `.accessibilityAdjustableAction { direction in … }`: `direction` is `.increment` or `.decrement`.
+        if name == "accessibilityAdjustableAction" {
+            let c = trailing.ok_or_else(|| {
+                err(
+                    span,
+                    "`.accessibilityAdjustableAction { direction in … }` : la fermeture manque",
+                )
+            })?;
+            let cx = self.clone();
+            let c = Rc::new(c.clone());
+            return Ok(child.accessibility_adjustable_action(move |d| {
+                let mut cx = cx.clone();
+                if let Some(p) = c.params.first() {
+                    let name = match d {
+                        veka_ui::views::AccessibilityAdjustmentDirection::Increment => "increment",
+                        veka_ui::views::AccessibilityAdjustmentDirection::Decrement => "decrement",
+                    };
+                    cx.locals.push((
+                        p.clone(),
+                        Val::Sym(Rc::new(Sym {
+                            name: name.into(),
+                            args: None,
+                            chain: Vec::new(),
+                        })),
+                    ));
+                }
+                if let Err(e) = cx.exec(&c.body) {
+                    crate::program::report(e);
+                }
+            }));
+        }
         if let Some(e) = self.gesture_modifier(&child, name, args, trailing, span)? {
             return Ok(e);
         }
@@ -5126,6 +5157,7 @@ fn check_view_expr(e: &Expr, module: &Module, schema: &Schema, out: &mut Vec<Dia
                         | "onChange"
                         | "navigationDestination"
                         | "phaseAnimator"
+                        | "accessibilityAdjustableAction"
                 ) || crate::gestures::MODIFIERS.contains(&name.as_str())
                     || DATA_MODIFIERS.contains(&name.as_str())
                     || crate::gestures::DRAG_MODIFIERS.contains(&name.as_str())

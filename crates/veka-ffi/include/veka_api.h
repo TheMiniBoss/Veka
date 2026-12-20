@@ -547,6 +547,21 @@ typedef struct VekaApi {
     const char *(*undo_action_name)(bool redo);
     void (*undo_set_levels)(size_t levels);
     void (*undo_remove_all)(void);
+    struct VekaElement *(*accessibility_label)(struct VekaElement *element, const char *label);
+    struct VekaElement *(*accessibility_hint)(struct VekaElement *element, const char *hint);
+    struct VekaElement *(*accessibility_value)(struct VekaElement *element, const char *value);
+    struct VekaElement *(*accessibility_add_traits)(struct VekaElement *element, uint32_t traits);
+    struct VekaElement *(*accessibility_remove_traits)(struct VekaElement *element, uint32_t traits);
+    struct VekaElement *(*accessibility_hidden)(struct VekaElement *element, bool hidden);
+    struct VekaElement *(*accessibility_element)(struct VekaElement *element, enum VekaAccessibilityChildren children);
+    struct VekaElement *(*accessibility_action)(struct VekaElement *element, const char *name, VekaActionFn callback, void *user);
+    struct VekaElement *(*accessibility_adjustable_action)(struct VekaElement *element, VekaAdjustFn callback, void *user);
+    struct VekaElement *(*accessibility_sort_priority)(struct VekaElement *element, double priority);
+    struct VekaElement *(*accessibility_heading)(struct VekaElement *element, uint32_t level);
+    struct VekaElement *(*accessibility_identifier)(struct VekaElement *element, const char *identifier);
+    int32_t (*host_set_native_window)(struct VekaHost *host, void *native, float x, float y);
+    bool (*host_handle_wm_getobject)(struct VekaHost *host, size_t wparam, ptrdiff_t lparam, ptrdiff_t *result);
+    size_t (*host_accessibility_nodes)(struct VekaHost *host, struct VekaAccessNode *out, size_t capacity);
 } VekaApi;
 
 /* Whether `api` (a const VekaApi *) has the function `f`: false with an older Veka. */

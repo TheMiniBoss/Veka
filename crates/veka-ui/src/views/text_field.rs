@@ -417,6 +417,45 @@ fn reveal_if(multiline: bool, mut r: EventResult) -> EventResult {
 }
 
 impl Primitive for TextFieldPrim {
+    fn accessibility(
+        &self,
+        _: &dyn std::any::Any,
+        env: &crate::env::Environment,
+    ) -> Option<crate::access::AccessInfo> {
+        let role = if self.secure {
+            accesskit::Role::PasswordInput
+        } else if self.multiline {
+            accesskit::Role::MultilineTextInput
+        } else {
+            accesskit::Role::TextInput
+        };
+        let mut info = crate::access::AccessInfo::new(role);
+        if !self.secure {
+            info.value = Some((self.get)());
+        }
+        if !self.placeholder.is_empty() {
+            info.placeholder = Some(self.placeholder.clone());
+        }
+        info.read_only = env.text_read_only;
+        if !info.read_only {
+            info.actions.push(accesskit::Action::SetValue);
+        }
+        info.leaf = true;
+        Some(info)
+    }
+
+    fn accessibility_request(
+        &self,
+        _: &dyn std::any::Any,
+        request: &crate::access::AccessRequest,
+    ) -> Option<crate::Action> {
+        let crate::access::AccessRequest::SetValue(v) = request else {
+            return None;
+        };
+        let (set, v) = (self.set.clone(), v.clone());
+        Some(crate::Action::new(move || set(v.clone())))
+    }
+
     fn name(&self) -> &'static str {
         if self.multiline {
             "TextEditor"

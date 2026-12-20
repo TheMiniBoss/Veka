@@ -12,6 +12,8 @@
 //! Sur les autres systèmes, la crate est vide.
 
 #[cfg(windows)]
+mod access;
+#[cfg(windows)]
 mod dialog;
 #[cfg(windows)]
 mod drag;
@@ -30,3 +32,6 @@ pub use share::share;
 pub use text::{clipboard_text, open_url, set_clipboard_text};
 #[cfg(windows)]
 pub use win::{Win32Window, WindowsPlatform};
+
+#[cfg(windows)]
+pub use access::NativeAccess;

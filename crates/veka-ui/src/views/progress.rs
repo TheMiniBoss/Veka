@@ -116,6 +116,19 @@ const LABEL_GAP: f32 = 6.0;
 const BAR_WIDTH: f32 = 160.0;
 
 impl Primitive for ProgressPrim {
+    fn accessibility(
+        &self,
+        _: &dyn std::any::Any,
+        _: &crate::env::Environment,
+    ) -> Option<crate::access::AccessInfo> {
+        let mut info = crate::access::AccessInfo::new(accesskit::Role::ProgressIndicator);
+        if let Some(v) = self.value {
+            info.numeric = Some((v, 0.0, self.total, 0.0));
+        }
+        info.leaf = true;
+        Some(info)
+    }
+
     fn name(&self) -> &'static str {
         "ProgressView"
     }

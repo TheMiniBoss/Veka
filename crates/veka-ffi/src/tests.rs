@@ -4741,3 +4741,36 @@ fn annuler_en_c() {
     );
     assert!(!veka_undo_undo());
 }
+
+#[test]
+fn accessibilite_en_c() {
+    use crate::access::*;
+    use veka_ui::access::accesskit::Role;
+    // SAFETY: test.
+    let e = unsafe {
+        let t = crate::veka_text(c"42".as_ptr());
+        let t = veka_accessibility_label(t, c"Unread".as_ptr());
+        let t = veka_accessibility_hint(t, c"New mail".as_ptr());
+        let t = veka_accessibility_identifier(t, c"unread".as_ptr());
+        let t = veka_accessibility_sort_priority(t, 1.0);
+        let h = veka_accessibility_heading(crate::veka_text(c"Inbox".as_ptr()), 1);
+        let d = veka_accessibility_hidden(crate::veka_text(c"deco".as_ptr()), true);
+        let items = [h, t, d];
+        crate::take(crate::veka_vstack(0.0, items.as_ptr(), 3)).unwrap()
+    };
+    let mut s = veka_ui::Surface::new(e);
+    s.resize(veka_ui::Size::new(300.0, 200.0), 1.0);
+    s.frame();
+    let nodes = s.accessibility_update().nodes;
+    assert!(
+        nodes
+            .iter()
+            .any(|(_, n)| n.value() == Some("Unread") && n.author_id() == Some("unread"))
+    );
+    assert!(
+        nodes
+            .iter()
+            .any(|(_, n)| n.role() == Role::Heading && n.level() == Some(1))
+    );
+    assert!(!nodes.iter().any(|(_, n)| n.value() == Some("deco")));
+}

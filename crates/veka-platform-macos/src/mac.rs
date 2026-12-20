@@ -71,6 +71,8 @@ struct WinData {
     hit_area: RefCell<Option<Vec<Rect>>>,
     /// La zone du texte édité (points), pour la fenêtre de l'IME. `None` : rien ne reçoit de texte.
     ime_area: Cell<Option<Rect>>,
+    /// VoiceOver (AccessKit).
+    access: crate::access::Access,
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1006,6 +1008,9 @@ impl WindowDelegate {
         };
         let info = window_info(&window);
         let data = &self.ivars().data;
+        if info.active != data.info.get().active {
+            data.access.focus_changed(info.active);
+        }
         if info != data.info.replace(info) {
             push(PlatformEvent::WindowStateChanged {
                 window: data.id,
@@ -1484,6 +1489,10 @@ impl PlatformWindow for MacWindow {
             .setFrame_display(self.window.frameRectForContentRect(content), true);
     }
 
+    fn update_accessibility(&self, tree: &mut dyn FnMut() -> veka_platform::accesskit::TreeUpdate) {
+        self.data.access.update(tree);
+    }
+
     fn info(&self) -> WindowInfo {
         window_info(&self.window)
     }
@@ -1596,8 +1605,19 @@ impl PlatformContext for Ctx {
             hit_area: RefCell::new(None),
             ime_area: Cell::new(None),
             transparent: desc.chrome.is_transparent(),
+            access: Default::default(),
         });
         let view = VekaView::new(mtm, data.clone(), rect);
+        // VoiceOver: before the view is shown or focused.
+        let requester = view.clone();
+        // SAFETY: the view is alive.
+        unsafe {
+            data.access.install(
+                Retained::as_ptr(&view) as *mut std::ffi::c_void,
+                id,
+                Box::new(move || requester.request_frame()),
+            );
+        }
         crate::vibrancy::set_content(&window, &view, desc.backdrop);
         let delegate = WindowDelegate::new(mtm, data.clone());
         window.setDelegate(Some(ProtocolObject::from_ref(&*delegate)));
@@ -1730,6 +1750,8 @@ fn read_appearance(mtm: MainThreadMarker) -> Appearance {
         accent,
         reduce_motion,
         reduce_transparency,
+        increase_contrast: workspace.accessibilityDisplayShouldIncreaseContrast(),
+        differentiate_without_color: workspace.accessibilityDisplayShouldDifferentiateWithoutColor(),
     }
 }
 
@@ -1766,6 +1788,12 @@ thread_local! {
 
 fn push(event: PlatformEvent) {
     QUEUE.with(|q| q.borrow_mut().push_back(event));
+}
+
+/// Gives `event` to the app now (unless it is handling another one: then right after).
+pub(crate) fn push_and_pump(event: PlatformEvent) {
+    push(event);
+    pump();
 }
 
 /// Donne les événements en attente à l'application, sauf si elle est déjà en train d'en traiter un.

@@ -12,6 +12,27 @@
 #include <stddef.h>
 #include <stdint.h>
 
+// A trait of `veka_accessibility_add_traits` (combine them with `|`).
+#define VEKA_TRAIT_BUTTON 1
+
+#define VEKA_TRAIT_HEADER (1 << 1)
+
+#define VEKA_TRAIT_SELECTED (1 << 2)
+
+#define VEKA_TRAIT_LINK (1 << 3)
+
+#define VEKA_TRAIT_IMAGE (1 << 4)
+
+#define VEKA_TRAIT_STATIC_TEXT (1 << 5)
+
+#define VEKA_TRAIT_TOGGLE (1 << 6)
+
+#define VEKA_TRAIT_MODAL (1 << 7)
+
+#define VEKA_TRAIT_SEARCH_FIELD (1 << 8)
+
+#define VEKA_TRAIT_UPDATES_FREQUENTLY (1 << 9)
+
 // The left mouse button, for `veka_spatial_tap_gesture_buttons`.
 #define VEKA_BUTTON_PRIMARY 1
 
@@ -85,6 +106,16 @@
 
 // Défile horizontalement.
 #define VEKA_SCROLL_HORIZONTAL 2
+
+// What becomes of the views inside one made an element (`veka_accessibility_element`).
+typedef enum VekaAccessibilityChildren {
+  // They are not read: the element says only its own label.
+  VEKA_ACCESSIBILITY_CHILDREN_IGNORE,
+  // Their texts make the element's label.
+  VEKA_ACCESSIBILITY_CHILDREN_COMBINE,
+  // They stay elements of their own, inside this one.
+  VEKA_ACCESSIBILITY_CHILDREN_CONTAIN,
+} VekaAccessibilityChildren;
 
 // What a button does in an alert or a dialog.
 typedef enum VekaButtonRole {
@@ -834,6 +865,29 @@ typedef struct VekaTransition VekaTransition;
 // Un fichier `.vk` chargé. Opaque ; à libérer avec `veka_vk_free`.
 typedef struct VekaVk VekaVk;
 
+// Fonction appelée par une action (clic sur un bouton, toucher…).
+typedef void (*VekaActionFn)(struct VekaContext *cx, void *user);
+
+// A swipe up (`increment` true) or down on an adjustable element.
+typedef void (*VekaAdjustFn)(struct VekaContext *cx, bool increment, void *user);
+
+// A node of the tree given to screen readers (`veka_host_accessibility_nodes`), for hosts that add it to
+// their own. The texts stay valid until the next call.
+typedef struct VekaAccessNode {
+  uint64_t id;
+  // The node it is in (0: the root).
+  uint64_t parent;
+  // What it is: "Button", "Label", "Slider"… (AccessKit's roles).
+  const char *role;
+  const char *label;
+  const char *value;
+  // Where it is in Veka's area, in points.
+  float x;
+  float y;
+  float width;
+  float height;
+} VekaAccessNode;
+
 // Une animation, passée par valeur. Se construit avec `veka_animation_linear`,
 // `veka_animation_spring`… puis `veka_animation_delay`, `veka_animation_repeat`…
 typedef struct VekaAnimation {
@@ -851,9 +905,6 @@ typedef struct VekaAnimation {
 
 // Fonction appelée par `veka_with_animation`.
 typedef void (*VekaWithFn)(struct VekaContext *cx, void *user);
-
-// Fonction appelée par une action (clic sur un bouton, toucher…).
-typedef void (*VekaActionFn)(struct VekaContext *cx, void *user);
 
 // Fonction appelée pour chaque événement franchi, avec son nom.
 typedef void (*VekaEventFn)(struct VekaContext *cx, const char *name, void *user);
@@ -1559,6 +1610,73 @@ void veka_clear_error(void);
 
 // La version de Veka (« 0.1.0 »).
 const char *veka_version(void);
+
+// What a screen reader says for the view instead of its content: name an icon-only button by its action.
+struct VekaElement *veka_accessibility_label(struct VekaElement *element,
+                                             const char *label);
+
+// What using the view does, said after its label ("Moves the file to the Trash").
+struct VekaElement *veka_accessibility_hint(struct VekaElement *element, const char *hint);
+
+// The value said after the label ("50 %"), when the view's own does not say it well.
+struct VekaElement *veka_accessibility_value(struct VekaElement *element, const char *value);
+
+// Adds traits (`VEKA_TRAIT_HEADER | …`) to what the view says it is.
+struct VekaElement *veka_accessibility_add_traits(struct VekaElement *element, uint32_t traits);
+
+// Removes traits from what the view says it is.
+struct VekaElement *veka_accessibility_remove_traits(struct VekaElement *element, uint32_t traits);
+
+// Hides the view and what it holds from screen readers (a decoration).
+struct VekaElement *veka_accessibility_hidden(struct VekaElement *element, bool hidden);
+
+// Makes the view one element for screen readers.
+struct VekaElement *veka_accessibility_element(struct VekaElement *element,
+                                               enum VekaAccessibilityChildren children);
+
+// An action a screen reader offers for the view in its menu ("Delete"). `callback` and `user` stay valid
+// as long as the interface.
+struct VekaElement *veka_accessibility_action(struct VekaElement *element,
+                                              const char *name,
+                                              VekaActionFn callback,
+                                              void *user);
+
+// What a swipe up or down does on the view: it becomes adjustable, as a slider.
+struct VekaElement *veka_accessibility_adjustable_action(struct VekaElement *element,
+                                                         VekaAdjustFn callback,
+                                                         void *user);
+
+// The order in which screen readers go through views of the same container: the higher first.
+struct VekaElement *veka_accessibility_sort_priority(struct VekaElement *element, double priority);
+
+// Makes the view a heading of `level` (1 to 6; 0: unspecified).
+struct VekaElement *veka_accessibility_heading(struct VekaElement *element, uint32_t level);
+
+// A name for tests and automation, never said.
+struct VekaElement *veka_accessibility_identifier(struct VekaElement *element,
+                                                  const char *identifier);
+
+// Plugs screen readers into the host's window: its `HWND` on Windows (forward `WM_GETOBJECT` to
+// `veka_host_handle_wm_getobject`), its `NSView` on macOS. `x`, `y`: where Veka's area is in that window,
+// in points. Call it once, before the window is first focused if possible. Nothing on other systems.
+int32_t veka_host_set_native_window(struct VekaHost *host,
+                                    void *native,
+                                    float x,
+                                    float y);
+
+// Answers `WM_GETOBJECT` of the host's window (Windows): `true` and `*result` to return from the window
+// procedure, `false` to give the message to `DefWindowProc`.
+bool veka_host_handle_wm_getobject(struct VekaHost *host,
+                                   size_t wparam,
+                                   ptrdiff_t lparam,
+                                   ptrdiff_t *result);
+
+// Writes up to `capacity` nodes of Veka's tree for screen readers in `out` (NULL to count them) and
+// returns how many there are. A view the host shows over its own takes a click of the screen reader with
+// `veka_host_event`.
+size_t veka_host_accessibility_nodes(struct VekaHost *host,
+                                     struct VekaAccessNode *out,
+                                     size_t capacity);
 
 // Gives a role to `element` (consumed), usually a `veka_button` for `veka_alert`: a destructive button
 // is drawn in red.

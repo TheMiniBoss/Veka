@@ -24,6 +24,7 @@
 //! Ce module ne dépend d'aucune API système : la fenêtre, la souris et le dessin passent par
 //! [`Surface`], que l'hôte (app native, moteur de jeu…) alimente.
 
+pub mod access;
 mod anim;
 mod clipboard;
 mod control_tuning;
