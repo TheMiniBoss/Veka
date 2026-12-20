@@ -3200,6 +3200,7 @@ impl Cx {
                         | "mergeFont"
                         | "cancelDrag"
                         | "openContextMenu"
+                        | "openURL"
                 ) =>
             {
                 self.eval(e)?;
@@ -3525,6 +3526,7 @@ fn compare(a: &Val, b: &Val) -> std::cmp::Ordering {
 
 /// Les noms de la bibliothèque (pour « vouliez-vous dire »).
 const BUILTINS: &[&str] = &[
+    "openURL",
     "clipboardText",
     "setClipboardText",
     "setClipboard",
@@ -3832,6 +3834,17 @@ fn math(name: &str, args: &[(Option<String>, Val)]) -> Option<Result<Val, String
 }
 
 /// Les fonctions de base.
+/// Opens `url` when its scheme is `http`, `https` or `mailto`: true when something opened it.
+fn open_url_checked(url: &str) -> Result<bool, String> {
+    let scheme = url.split_once(':').map(|(s, _)| s.to_ascii_lowercase());
+    match scheme.as_deref() {
+        Some("http" | "https" | "mailto") => Ok(veka_ui::open_url(url)),
+        _ => Err(format!(
+            "`openURL(\"{url}\")` : seules les adresses http, https et mailto s'ouvrent"
+        )),
+    }
+}
+
 fn builtin(name: &str, args: &[(Option<String>, Val)]) -> Result<Val, String> {
     if let Some(p) = gradient(name, args) {
         return p.map(Val::Paint);
@@ -3993,6 +4006,15 @@ fn builtin(name: &str, args: &[(Option<String>, Val)]) -> Result<Val, String> {
         "setClipboardText" => {
             veka_ui::set_clipboard_text(&text_arg(0)?);
             Val::Unit
+        }
+        // `openURL("https://veka.dev")`: a step of an action that opens a web address, as `openURL` of
+        // SwiftUI. The app opens it in the system's browser, a host with its own function, a test keeps it.
+        "openURL" => {
+            let url = match args {
+                [(None, Val::Str(s))] => s.to_string(),
+                _ => return Err("`openURL(\"https://…\")` : une adresse attendue".into()),
+            };
+            Val::Bool(open_url_checked(&url)?)
         }
         // `setClipboard(text: "Lampe", kind: "krampus/actor", data: "{…}")`.
         "setClipboard" => {

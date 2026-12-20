@@ -2,6 +2,17 @@
 
 Le plus récent en premier.
 
+## 0.69.0: openURL in actions
+### Added
+- `.vk`: `openURL("https://veka.dev")` opens a web address as one step of an action (a `Button` closure,
+  `.onTapGesture`…), as `openURL` of SwiftUI. It goes through the same function as `Link`: the system's browser in a
+  Veka app, the host's own function when it plugs one in, and a recorded address in tests (`take_opened_urls`).
+- Only `http`, `https` and `mailto` addresses open; any other scheme is an error of the action.
+- Veka Guidelines and the controls guide: `Link` for a visible link, `openURL` for a step of an action.
+
+### Known issues
+- On Linux, a Veka app does not open web addresses yet (as for `Link`).
+
 ## 0.68.0: Accessibility labels and hints
 ### Added
 - `.accessibilityLabel("Delete")` and `.accessibilityHint("Moves the file to the Trash")` in `.vk`, and
