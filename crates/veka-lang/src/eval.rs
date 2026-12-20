@@ -136,6 +136,9 @@ fn is_plugin_view_name(recv: &Expr, name: &str) -> bool {
 
 /// The prefix of the environment and preference keys of `.vk` (apart from those of the host).
 pub(crate) const ENV_PREFIX: &str = "vk:";
+/// The value of `@Environment(\.undoManager) var undo`: the history of the window (or of the part of it
+/// under `.undo_manager`), found when it is used.
+pub(crate) const UNDO_MANAGER: &str = "\u{0}UndoManager";
 
 /// The preference of a subtree: the last value given in it (`Void` when none is).
 fn last_value() -> veka_ui::views::Reducer {
@@ -3342,6 +3345,26 @@ impl Cx {
             ));
         };
         match &callee.kind {
+            // `withUndo("Rename") { title = new }`: the changes of the closure are one step of the history.
+            ExprKind::Ident(n) if n == "withUndo" => {
+                let args = self.args(args)?;
+                let name = match args.as_slice() {
+                    [] => String::new(),
+                    [(None, Val::Str(s))] => s.to_string(),
+                    _ => return Err(err(span, "`withUndo(\"Nom\") { … }` : le nom de l'étape attendu")),
+                };
+                let body = trailing
+                    .as_ref()
+                    .ok_or_else(|| err(span, "`withUndo { … }` : la fermeture manque"))?;
+                let before = Snapshot::take(self);
+                let mut cx = self.clone();
+                cx.exec(&body.body)?;
+                let changes = before.changes();
+                if !changes.is_empty() {
+                    register_changes(&veka_ui::UndoManager::current(), Rc::from(name), changes);
+                }
+                Ok(())
+            }
             ExprKind::Ident(n) if n == "withAnimation" => {
                 let spec = match args.first() {
                     Some(a) => to_animation(&self.eval(&a.value)?).map_err(|m| err(a.value.span, m))?,
@@ -3402,6 +3425,9 @@ impl Cx {
                 let ExprKind::Ident(state) = &recv.kind else {
                     return Err(err(span, "une méthode d'état attendue (`liste.append(x)`)"));
                 };
+                if matches!(self.lookup(state), Some(Val::Str(s)) if &*s == UNDO_MANAGER) {
+                    return self.undo_method(name, args, trailing.as_ref(), span);
+                }
                 let args = self.args(args)?;
                 let old = self
                     .lookup(state)
@@ -3421,6 +3447,176 @@ impl Cx {
             )),
         }
     }
+}
+
+impl Cx {
+    /// `undo.register("Rename") { … }`, `undo.group("Move") { … }`, `undo.undo()`, `undo.redo()`,
+    /// `undo.removeAll()`.
+    fn undo_method(&mut self, method: &str, args: &[Arg], trailing: Option<&Closure>, span: Span) -> R<()> {
+        let undo = veka_ui::UndoManager::current();
+        let args = self.args(args)?;
+        let name = || match args.as_slice() {
+            [] => Ok(String::new()),
+            [(None, Val::Str(s))] => Ok(s.to_string()),
+            _ => Err(err(
+                span,
+                format!("`undo.{method}(\"Nom\") {{ … }}` : le nom de l'étape attendu"),
+            )),
+        };
+        let body =
+            || trailing.ok_or_else(|| err(span, format!("`undo.{method}` : la fermeture `{{ … }}` manque")));
+        match method {
+            "register" => {
+                let name = name()?;
+                let action = self.action(body()?);
+                undo.register(name, move || action.call());
+            }
+            "group" => {
+                let name = name()?;
+                let body = body()?;
+                let mut cx = self.clone();
+                undo.group(name, || cx.exec(&body.body))?;
+            }
+            "undo" | "redo" | "removeAll" if args.is_empty() => match method {
+                "undo" => {
+                    undo.undo();
+                }
+                "redo" => {
+                    undo.redo();
+                }
+                _ => undo.remove_all(),
+            },
+            _ => {
+                return Err(err(
+                    span,
+                    format!(
+                        "`undo.{method}` inconnu{} (`register`, `group`, `undo`, `redo`, `removeAll`)",
+                        suggest(
+                            method,
+                            ["register", "group", "undo", "redo", "removeAll"].into_iter()
+                        )
+                    ),
+                ));
+            }
+        }
+        Ok(())
+    }
+}
+
+/// The fields of an `@Observable` object.
+type Fields = Vec<(Rc<str>, Val)>;
+
+/// The values of the view's states and of the `@Observable` objects it sees, before `withUndo` runs.
+struct Snapshot {
+    vars: Option<(State<Vars>, Vars)>,
+    objects: Vec<(crate::Obj, Fields)>,
+}
+
+/// What `withUndo` changed: the old values, to put back.
+struct Changes {
+    vars: Option<State<Vars>>,
+    states: Vec<(String, Val)>,
+    fields: Vec<(crate::Obj, Rc<str>, Val)>,
+}
+
+impl Changes {
+    fn is_empty(&self) -> bool {
+        self.states.is_empty() && self.fields.is_empty()
+    }
+
+    /// Puts the old values back, and gives the ones it replaced.
+    fn apply(&self) -> Changes {
+        let mut back = Changes {
+            vars: self.vars,
+            states: Vec::new(),
+            fields: Vec::new(),
+        };
+        if let Some(vars) = self.vars.filter(|v| v.is_alive()) {
+            vars.update(|m| {
+                for (k, v) in &self.states {
+                    if let Some(now) = m.insert(k.clone(), v.clone()) {
+                        back.states.push((k.clone(), now));
+                    }
+                }
+            });
+        }
+        for (o, k, v) in &self.fields {
+            let now = o
+                .fields_untracked()
+                .into_iter()
+                .find(|(n, _)| n == k)
+                .map(|(_, v)| v);
+            if let Some(now) = now
+                && o.set(k, v.clone()).is_ok()
+            {
+                back.fields.push((o.clone(), k.clone(), now));
+            }
+        }
+        back
+    }
+}
+
+impl Snapshot {
+    fn take(cx: &Cx) -> Snapshot {
+        let mut objects: Vec<(crate::Obj, Fields)> = Vec::new();
+        let mut add = |v: &Val| {
+            if let Val::Object(o) = v
+                && !objects.iter().any(|(x, _)| x.ptr_eq(o))
+            {
+                objects.push((o.clone(), o.fields_untracked()));
+            }
+        };
+        let vars = cx
+            .vars
+            .filter(|v| v.is_alive())
+            .map(|v| (v, v.with(Clone::clone)));
+        for v in vars.iter().flat_map(|(_, m)| m.values()) {
+            add(v);
+        }
+        for v in cx.params.values() {
+            add(v);
+        }
+        for (_, v) in &cx.locals {
+            add(v);
+        }
+        Snapshot { vars, objects }
+    }
+
+    fn changes(self) -> Changes {
+        let mut states = Vec::new();
+        if let Some((vars, before)) = &self.vars {
+            let now = vars.with(Clone::clone);
+            for (k, old) in before {
+                if now.get(k).is_some_and(|v| v != old) {
+                    states.push((k.clone(), old.clone()));
+                }
+            }
+        }
+        let mut fields = Vec::new();
+        for (o, before) in self.objects {
+            let now = o.fields_untracked();
+            for ((k, old), (_, new)) in before.into_iter().zip(now) {
+                if old != new {
+                    fields.push((o.clone(), k, old));
+                }
+            }
+        }
+        Changes {
+            vars: self.vars.map(|(v, _)| v),
+            states,
+            fields,
+        }
+    }
+}
+
+/// Registers the step that puts `changes` back, and whose own undo puts back what it replaced.
+fn register_changes(undo: &veka_ui::UndoManager, name: Rc<str>, changes: Changes) {
+    let manager = undo.clone();
+    let n = name.clone();
+    undo.register(&*name, move || {
+        let back = changes.apply();
+        register_changes(&manager, n.clone(), back);
+    });
 }
 
 /// La valeur de `proxy` dans `ScrollViewReader { proxy in … }`.
@@ -3557,6 +3753,25 @@ fn timeline_method(tl: TimelineState, name: &str, args: &[(Option<String>, Val)]
 /// `recv.name` ou `recv.name(args)`.
 fn member(r: &Val, name: &str, args: Option<Vec<(Option<String>, Val)>>) -> Result<Val, String> {
     match r {
+        Val::Str(s) if &**s == UNDO_MANAGER && args.is_none() => {
+            let m = veka_ui::UndoManager::current();
+            Ok(match name {
+                "canUndo" => Val::Bool(m.can_undo()),
+                "canRedo" => Val::Bool(m.can_redo()),
+                "undoActionName" => Val::Str(Rc::from(m.undo_action_name().unwrap_or_default())),
+                "redoActionName" => Val::Str(Rc::from(m.redo_action_name().unwrap_or_default())),
+                "undoMenuItemTitle" => Val::Str(Rc::from(m.undo_menu_title())),
+                "redoMenuItemTitle" => Val::Str(Rc::from(m.redo_menu_title())),
+                "isUndoing" => Val::Bool(m.is_undoing()),
+                "isRedoing" => Val::Bool(m.is_redoing()),
+                _ => {
+                    return Err(format!(
+                        "`undo.{name}` inconnu (`canUndo`, `canRedo`, `undoActionName`, `redoActionName`, \
+                         `undoMenuItemTitle`, `redoMenuItemTitle`)"
+                    ));
+                }
+            })
+        }
         Val::Object(o) if args.is_none() => o.get(name).ok_or_else(|| {
             format!(
                 "`{}` n'a pas de champ `{name}`{}",
@@ -3690,6 +3905,7 @@ fn compare(a: &Val, b: &Val) -> std::cmp::Ordering {
 /// Les noms de la bibliothèque (pour « vouliez-vous dire »).
 const BUILTINS: &[&str] = &[
     "openURL",
+    "withUndo",
     "clipboardText",
     "setClipboardText",
     "setClipboard",
@@ -4837,6 +5053,7 @@ fn check_view_expr(e: &Expr, module: &Module, schema: &Schema, out: &mut Vec<Dia
             ExprKind::Ident(n)
                 if n == "ForEach"
                     || n == "withAnimation"
+                    || n == "withUndo"
                     || n == "ScrollViewReader"
                     || n == "GeometryReader"
                     || n == "OutlineGroup" =>

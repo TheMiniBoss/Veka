@@ -356,7 +356,13 @@ fn standard_group(p: CommandGroupPlacement, app: &str, mac: bool) -> Vec<Element
         (P::AppTermination, true) => vec![s(&format!("Quit {app}"), S::Quit)],
         (P::AppTermination, false) => vec![s("Exit", S::Quit)],
         (P::SaveItem, true) => vec![s("Close", S::CloseWindow)],
-        (P::Undo, _) => vec![s("Undo", S::Undo), s("Redo", S::Redo)],
+        (P::Undo, _) => {
+            let [(undo, can_undo), (redo, can_redo)] = crate::undo::menu_lines();
+            vec![
+                s(&undo, S::Undo).disabled(!can_undo),
+                s(&redo, S::Redo).disabled(!can_redo),
+            ]
+        }
         (P::Pasteboard, _) => vec![
             s("Cut", S::Cut),
             s("Copy", S::Copy),

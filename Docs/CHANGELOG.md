@@ -2,6 +2,22 @@
 
 Le plus récent en premier.
 
+## 0.77.0: Undo and Redo for the whole app
+### Added
+- `UndoManager`: one history of Undo and Redo per window, as in SwiftUI. `Environment::undo_manager()` in Rust,
+  `@Environment(\.undoManager) var undo` in `.vk`, `veka_undo_*` in C. `register(name, action)` registers the
+  action that undoes a change; what it registers in turn is the Redo step.
+- The changes of one click or key are one step; `group(name, …)` (`undo.group`, `veka_undo_begin_group`) makes or
+  names a bigger one. Also `can_undo`, `can_redo`, the step's name, `set_levels_of_undo` and `remove_all`.
+- Shortcuts: `State::set_undoable`, `Shared::update_undoable`, and `withUndo("Name") { … }` in `.vk`, which puts
+  back every `@State` and `@Observable` field changed in the closure.
+- The Edit menu shows "Undo Rename" and greys out its lines when there is nothing to undo; ⌘Z / ⌘⇧Z and Ctrl+Z /
+  Ctrl+Y undo the window's history when no view with the focus takes them.
+- As on macOS, a text field keeps its own history while it has the focus, then its typing becomes one step,
+  "Typing", when it loses it.
+- `.undo_manager(UndoManager::new())` gives a part of the window its own history (one per document).
+- Site guide: Undo and Redo.
+
 ## 0.76.0: Numeric text transitions, redaction, phase animations and sharing
 ### Added
 - `.contentTransition(.numericText())` on a text: changed digits roll up (or down with `countsDown: true`, or by

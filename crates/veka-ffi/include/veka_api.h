@@ -538,6 +538,15 @@ typedef struct VekaApi {
     struct VekaElement *(*redacted)(struct VekaElement *element, enum VekaRedactionReason reason);
     struct VekaElement *(*unredacted)(struct VekaElement *element);
     struct VekaElement *(*privacy_sensitive)(struct VekaElement *element);
+    void (*undo_register)(const char *name, VekaActionFn callback, void *user, VekaFreeFn free);
+    void (*undo_begin_group)(const char *name);
+    void (*undo_end_group)(void);
+    bool (*undo_undo)(void);
+    bool (*undo_redo)(void);
+    bool (*undo_can_undo)(bool redo);
+    const char *(*undo_action_name)(bool redo);
+    void (*undo_set_levels)(size_t levels);
+    void (*undo_remove_all)(void);
 } VekaApi;
 
 /* Whether `api` (a const VekaApi *) has the function `f`: false with an older Veka. */

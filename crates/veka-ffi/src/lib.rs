@@ -51,6 +51,7 @@ mod shared;
 mod state;
 mod structure;
 mod text;
+mod undo;
 mod value;
 mod vk;
 
@@ -83,6 +84,7 @@ pub use scroll::*;
 pub use shared::*;
 pub use state::*;
 pub use text::*;
+pub use undo::*;
 pub use value::*;
 pub use vk::*;
 

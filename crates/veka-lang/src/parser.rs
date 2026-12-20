@@ -519,17 +519,24 @@ impl Parser {
         })
     }
 
-    /// `@Environment(Document.self) var doc`.
+    /// `@Environment(Document.self) var doc`, `@Environment(\.undoManager) var undo`.
     fn environment(&mut self) -> R<EnvironmentDecl> {
         let span = self.span();
         self.bump();
         self.expect("(")?;
-        let ty = self.ident("le nom d'une classe")?;
-        self.expect(".")?;
-        if !self.is_ident("self") {
-            return Err(self.unexpected("`.self` (`@Environment(Document.self)`)"));
-        }
-        self.bump();
+        // `@Environment(\.undoManager) var undo`: a value of the environment, by its key.
+        let ty = if self.eat("\\") {
+            self.expect(".")?;
+            format!("\\.{}", self.ident("le nom d'une valeur (`\\.undoManager`)")?)
+        } else {
+            let ty = self.ident("le nom d'une classe")?;
+            self.expect(".")?;
+            if !self.is_ident("self") {
+                return Err(self.unexpected("`.self` (`@Environment(Document.self)`)"));
+            }
+            self.bump();
+            ty
+        };
         self.expect(")")?;
         if !self.is_ident("var") {
             return Err(self.unexpected("`var`"));

@@ -3755,4 +3755,31 @@ pub struct VekaApi {
     pub unredacted: unsafe extern "C" fn(element: *mut VekaElement) -> *mut VekaElement,
     #[doc = " Hides `element` when the reason is `VEKA_REDACTION_REASON_PRIVACY` (`.privacySensitive()`)."]
     pub privacy_sensitive: unsafe extern "C" fn(element: *mut VekaElement) -> *mut VekaElement,
+    #[doc = " Registers `callback`, the action that undoes a change, under `name` (\"Rename\", shown in the Edit menu"]
+    #[doc = " as \"Undo Rename\"). What `callback` registers when it runs is the step that redoes the change. Veka calls"]
+    #[doc = " `free(user)` (may be NULL) when it forgets the step. The changes registered during one click or key"]
+    #[doc = " are one step."]
+    pub undo_register: unsafe extern "C" fn(
+        name: *const c_char,
+        callback: VekaActionFn,
+        user: *mut c_void,
+        free: VekaFreeFn,
+    ),
+    #[doc = " Opens a group: what is registered until `veka_undo_end_group` is one step named `name` (may be NULL:"]
+    #[doc = " the name of its first change)."]
+    pub undo_begin_group: unsafe extern "C" fn(name: *const c_char),
+    #[doc = " Closes the group opened by `veka_undo_begin_group`."]
+    pub undo_end_group: unsafe extern "C" fn(),
+    #[doc = " Undoes the last step. `false` when there is none."]
+    pub undo_undo: unsafe extern "C" fn() -> bool,
+    #[doc = " Redoes the last step undone. `false` when there is none."]
+    pub undo_redo: unsafe extern "C" fn() -> bool,
+    #[doc = " There is a step to undo (`redo`: to redo)."]
+    pub undo_can_undo: unsafe extern "C" fn(redo: bool) -> bool,
+    #[doc = " The name of the step Undo (`redo`: Redo) would run, `\"\"` when there is none. Valid until the next call."]
+    pub undo_action_name: unsafe extern "C" fn(redo: bool) -> *const c_char,
+    #[doc = " Keeps at most `levels` steps to undo (0: no limit, the default)."]
+    pub undo_set_levels: unsafe extern "C" fn(levels: usize),
+    #[doc = " Forgets every step."]
+    pub undo_remove_all: unsafe extern "C" fn(),
 }

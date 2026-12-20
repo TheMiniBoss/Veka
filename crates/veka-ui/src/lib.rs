@@ -44,6 +44,7 @@ mod state;
 mod surface;
 mod timeline;
 mod tree;
+mod undo;
 pub mod views;
 mod waves_field;
 pub mod window;
@@ -71,6 +72,7 @@ pub use shared::{ObservationRegistrar, Shared};
 pub use state::{State, with_animation};
 pub use surface::{ExternalDrag, InputEvent, PointerButton, Surface};
 pub use timeline::TimelineState;
+pub use undo::{UndoManager, UndoManagerKey};
 pub use veka_anima as anima;
 pub use veka_anima::{Animation, Curve, Edge, Keyframe, Repeat, Timeline, Transition, TransitionEffect};
 pub use veka_colora as colora;
@@ -103,8 +105,8 @@ pub mod prelude {
         Element, EllipticalGradient, Environment, FillRule, Flex, Font, Gradient, Hierarchy, ImageData, Ink,
         Insets, Key, LineCap, LineJoin, LinearGradient, MeshGradient, Paint, Path, Point, RadialGradient,
         Radius, Rect, Shape, ShareItem, Shared, Size, Spacing, State, Stop, StrokeStyle, Surface, Theme,
-        Thickness, Time, Token, UnitPoint, View, Weekday, Weight, WindowAction, WindowControl, WindowInfo,
-        component,
+        Thickness, Time, Token, UndoManager, UnitPoint, View, Weekday, Weight, WindowAction, WindowControl,
+        WindowInfo, component,
     };
     pub use crate::{Animation, Curve, Edge, Keyframe, Timeline, TimelineState, Transition, with_animation};
     pub use crate::{

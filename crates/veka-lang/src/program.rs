@@ -430,6 +430,19 @@ impl Program {
         }
         // `@Environment(Document.self) var doc`: the object put above by `.environment(doc)`.
         for e in &decl.environments {
+            if let Some(k) = e.ty.strip_prefix("\\.") {
+                match k {
+                    "undoManager" => {
+                        params.insert(e.name.clone(), Val::Str(Rc::from(crate::eval::UNDO_MANAGER)));
+                        continue;
+                    }
+                    _ => {
+                        return error_element(&format!(
+                            "`{name}` : `\\.{k}` inconnu dans `@Environment` (`\\.undoManager`)"
+                        ));
+                    }
+                }
+            }
             let key = format!("{}{}", crate::eval::ENV_PREFIX, e.ty);
             match veka_ui::Environment::named(&key).and_then(|v| v.downcast_ref::<Val>().cloned()) {
                 Some(v) => {

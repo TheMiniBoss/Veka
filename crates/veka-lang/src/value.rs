@@ -117,6 +117,11 @@ impl Obj {
         Ok(())
     }
 
+    /// Its fields, without noting the view being evaluated as a reader.
+    pub fn fields_untracked(&self) -> Vec<(Rc<str>, Val)> {
+        self.0.fields.borrow().clone()
+    }
+
     /// The names of its fields.
     pub fn field_names(&self) -> Vec<Rc<str>> {
         self.0.fields.borrow().iter().map(|(k, _)| k.clone()).collect()

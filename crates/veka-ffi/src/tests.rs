@@ -4689,3 +4689,55 @@ fn design_tokens_use_the_schema_abi() {
         veka_element_free(item);
     }
 }
+
+#[test]
+fn annuler_en_c() {
+    use crate::undo::*;
+    use std::ffi::{CStr, c_void};
+    thread_local! {
+        static VALUE: std::cell::Cell<i32> = const { std::cell::Cell::new(0) };
+        static FREED: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+    }
+    unsafe extern "C" fn back(_cx: *mut crate::VekaContext, user: *mut c_void) {
+        let old = user as usize as i32;
+        let now = VALUE.with(|v| v.replace(old));
+        // SAFETY: test.
+        unsafe {
+            veka_undo_register(
+                c"Change".as_ptr(),
+                Some(back),
+                now as usize as *mut c_void,
+                Some(freed),
+            )
+        };
+    }
+    unsafe extern "C" fn freed(_user: *mut c_void) {
+        FREED.with(|f| f.set(f.get() + 1));
+    }
+    veka_undo_remove_all();
+    VALUE.with(|v| v.set(1));
+    // SAFETY: test.
+    unsafe {
+        veka_undo_begin_group(c"Change".as_ptr());
+        veka_undo_register(c"".as_ptr(), Some(back), std::ptr::null_mut(), Some(freed));
+        veka_undo_end_group();
+        assert!(veka_undo_can_undo(false));
+        assert_eq!(
+            CStr::from_ptr(veka_undo_action_name(false)).to_str(),
+            Ok("Change")
+        );
+    }
+    assert!(veka_undo_undo());
+    assert_eq!(VALUE.with(|v| v.get()), 0);
+    assert!(veka_undo_can_undo(true));
+    assert!(veka_undo_redo());
+    assert_eq!(VALUE.with(|v| v.get()), 1);
+    let before = FREED.with(|f| f.get());
+    veka_undo_remove_all();
+    assert!(
+        FREED.with(|f| f.get()) > before,
+        "{before} {}",
+        FREED.with(|f| f.get())
+    );
+    assert!(!veka_undo_undo());
+}
