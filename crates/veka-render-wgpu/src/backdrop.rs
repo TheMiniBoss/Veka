@@ -163,6 +163,22 @@ struct Pyramid {
     effect_bg: wgpu::BindGroup,
 }
 
+/// The compiled part of [`Backdrop`], shared by the windows of a device.
+#[derive(Clone)]
+pub(crate) struct BackdropPipelines {
+    format: wgpu::TextureFormat,
+    tex_layout: wgpu::BindGroupLayout,
+    pass_layout: wgpu::BindGroupLayout,
+    levels_layout: wgpu::BindGroupLayout,
+    down_pipeline: wgpu::RenderPipeline,
+    gauss_pipeline: wgpu::RenderPipeline,
+    effect_pipeline: wgpu::RenderPipeline,
+    glass_pipeline: wgpu::RenderPipeline,
+    waves_pipeline: wgpu::RenderPipeline,
+    shapes_layout: wgpu::BindGroupLayout,
+    sampler: wgpu::Sampler,
+}
+
 /// Pipelines et textures des effets d'arrière-plan.
 pub(crate) struct Backdrop {
     format: wgpu::TextureFormat,
@@ -186,7 +202,7 @@ pub(crate) struct Backdrop {
     pub instance_buf: Option<wgpu::Buffer>,
 }
 
-impl Backdrop {
+impl BackdropPipelines {
     pub fn new(
         device: &wgpu::Device,
         format: wgpu::TextureFormat,
@@ -327,6 +343,37 @@ impl Backdrop {
             min_filter: wgpu::FilterMode::Linear,
             ..Default::default()
         });
+        Self {
+            format,
+            tex_layout,
+            pass_layout,
+            levels_layout,
+            down_pipeline: down_pipeline.get(),
+            gauss_pipeline: gauss_pipeline.get(),
+            effect_pipeline: effect_pipeline.get(),
+            glass_pipeline: glass_pipeline.get(),
+            waves_pipeline: waves_pipeline.get(),
+            shapes_layout,
+            sampler,
+        }
+    }
+}
+
+impl Backdrop {
+    pub fn new(compiled: BackdropPipelines) -> Self {
+        let BackdropPipelines {
+            format,
+            tex_layout,
+            pass_layout,
+            levels_layout,
+            down_pipeline,
+            gauss_pipeline,
+            effect_pipeline,
+            glass_pipeline,
+            waves_pipeline,
+            shapes_layout,
+            sampler,
+        } = compiled;
         Self {
             format,
             tex_layout,

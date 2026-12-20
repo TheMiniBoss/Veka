@@ -257,6 +257,11 @@ impl Tree {
 
     /// Ré-évalue une vue composée et met à jour son contenu.
     pub fn rebuild(&mut self, id: NodeId) {
+        // A view on its way out keeps its last look: what it reads may be gone already (the view of a
+        // program reloaded without it).
+        if self.in_leaving(id) {
+            return;
+        }
         let Some(comp) = self.nodes.get_mut(id).and_then(|n| n.component.as_mut()) else {
             return;
         };
@@ -278,6 +283,19 @@ impl Tree {
             comp.hooks = hooks;
         }
         self.reconcile_children(id, vec![element]);
+    }
+
+    /// `id` or a view around it is leaving the tree (it plays its removal transition).
+    fn in_leaving(&self, id: NodeId) -> bool {
+        let mut at = Some(id);
+        while let Some(n) = at {
+            let node = &self.nodes[n];
+            if node.leaving {
+                return true;
+            }
+            at = node.parent;
+        }
+        false
     }
 
     /// Le nœud et l'élément sont du même type (le nœud peut être mis à jour).

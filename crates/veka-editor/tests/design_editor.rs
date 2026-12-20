@@ -180,12 +180,51 @@ fn design_project(tag: &str, src: &str) -> (Project, std::path::PathBuf, Surface
     (project, file, s)
 }
 
+/// The code is on screen (Design mode keeps an unseen editor for its undo history).
+fn code_shown(s: &Surface) -> bool {
+    s.rects_of("TextEditorFrame").iter().any(|r| r.width() > 0.0)
+}
+
+#[test]
+fn design_mode_undoes_the_canvas_edits() {
+    let src = "view App {\n    VStack {\n        Text(\"first\")\n        Text(\"second\")\n    }\n}\n";
+    let (project, file, mut s) = design_project("undo", src);
+    click_label(&mut s, "first");
+    press(&mut s, KeyEquivalent::Character('d'), Modifiers::COMMAND);
+    press(&mut s, KeyEquivalent::Character('s'), Modifiers::COMMAND);
+    assert_eq!(
+        fs::read_to_string(&file)
+            .unwrap()
+            .matches("Text(\"first\")")
+            .count(),
+        2
+    );
+    // Command-Z takes the duplicate back, Command-Shift-Z brings it again.
+    press(&mut s, KeyEquivalent::Character('z'), Modifiers::COMMAND);
+    press(&mut s, KeyEquivalent::Character('s'), Modifiers::COMMAND);
+    assert_eq!(fs::read_to_string(&file).unwrap(), src);
+    press(
+        &mut s,
+        KeyEquivalent::Character('z'),
+        Modifiers::COMMAND | Modifiers::SHIFT,
+    );
+    press(&mut s, KeyEquivalent::Character('s'), Modifiers::COMMAND);
+    assert_eq!(
+        fs::read_to_string(&file)
+            .unwrap()
+            .matches("Text(\"first\")")
+            .count(),
+        2
+    );
+    fs::remove_dir_all(project.root()).unwrap();
+}
+
 #[test]
 fn design_mode_edits_the_view_picked_on_the_canvas() {
     let src = "view App {\n    VStack {\n        Text(\"first\")\n        Text(\"second\")\n    }\n}\n";
     let (project, file, mut s) = design_project("edit", src);
     // Design: the canvas without the code.
-    assert!(s.rects_of("TextEditorFrame").is_empty());
+    assert!(!code_shown(&s));
     assert!(s.texts().iter().any(|t| t == "Click a view to select it"));
     // A click on the canvas selects the view; Command-D duplicates it.
     click_label(&mut s, "first");
@@ -211,7 +250,7 @@ fn design_mode_edits_the_view_picked_on_the_canvas() {
     assert!(s.texts().iter().any(|t| t == "VStack"), "{:?}", s.texts());
     // Command-3 shows the code again, and the mode is remembered for the project.
     press(&mut s, KeyEquivalent::Character('3'), Modifiers::COMMAND);
-    assert!(!s.rects_of("TextEditorFrame").is_empty());
+    assert!(code_shown(&s));
     assert_eq!(
         fs::read_to_string(project.root().join(".veka-editor")).unwrap(),
         "code\n"

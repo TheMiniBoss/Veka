@@ -29,12 +29,13 @@ use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::{Duration, SystemTime};
 
 pub mod host;
 pub mod plugins;
 
+use veka_foundation::startup;
 use veka_lang::Diagnostic;
 pub use veka_lang::{Program, Val};
 
@@ -649,6 +650,7 @@ impl App {
 
     /// Comme [`run`](Self::run), avec une plateforme donnée.
     pub fn run_on(self, platform: impl Platform) -> Result<(), AppError> {
+        startup::mark("platform run");
         let exit_after_first_frame =
             std::env::var_os("VEKA_EXIT_AFTER_FIRST_FRAME").is_some_and(|v| v != "0");
         let error = Rc::new(RefCell::new(None));
@@ -1046,7 +1048,9 @@ impl Host {
         };
         let click_through = desc.chrome.is_transparent();
         let title = desc.title.clone();
+        startup::mark("create window");
         let id = ctx.create_window(desc).map_err(AppError::Platform)?;
+        startup::mark("window created");
         let window = ctx.window(id);
         let mut surface = Surface::new(root);
         if transparent {
@@ -1082,6 +1086,7 @@ impl Host {
                 return Err(AppError::Render(e));
             }
         };
+        startup::mark("renderer ready");
         window.request_redraw();
         self.windows.insert(
             id,
@@ -1495,6 +1500,16 @@ impl Host {
                 }
                 match result {
                     Ok(()) => {
+                        // The first frames of the launch, all windows together.
+                        static TRACED: AtomicUsize = AtomicUsize::new(0);
+                        if startup::enabled() && TRACED.fetch_add(1, Ordering::Relaxed) < 12 {
+                            startup::mark(&format!(
+                                "frame of “{}” ({:.1} ms view, {:.1} ms gpu)",
+                                w.title,
+                                (t1 - t0).as_secs_f64() * 1000.0,
+                                t1.elapsed().as_secs_f64() * 1000.0
+                            ));
+                        }
                         if self.exit_after_first_frame {
                             ctx.exit();
                         }
