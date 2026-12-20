@@ -2,6 +2,15 @@
 
 Le plus récent en premier.
 
+## 0.71.2: Preview fixes for sheets and switched views
+### Changed
+- A `.sourcePicker` that picks no longer takes the clicks of a sheet, alert, popover or menu drawn above the
+  preview: the buttons and fields of a sheet work while the preview below picks. A tap gesture on a view around the
+  preview still lets the picker pick.
+- A `VkPreview` whose file or view switches to another view no longer crashes when the two views have a different
+  number of `@State`: a view on its way out of the tree is no longer evaluated again, and another program, view or
+  window starts with fresh states. The same view, edited, keeps its states.
+
 ## 0.71.1: Apps open faster
 ### Added
 - `VEKA_STARTUP_TRACE=1` prints how long each step of a launch takes (window, GPU adapter and device, shader

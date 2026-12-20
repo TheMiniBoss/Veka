@@ -921,3 +921,92 @@ view Hub {
     assert!(s.texts().contains(&"P".to_string()), "{:?}", s.texts());
     assert_eq!(s.rects_of("WindowControls").len(), 1);
 }
+
+#[test]
+fn a_sheet_above_a_picking_preview_keeps_its_clicks() {
+    let src = r#"
+view Hub {
+    @State var code = "view P {\n    Text(\"a\").frame(maxWidth: .infinity, maxHeight: .infinity)\n}\n"
+    @State var shown = true
+    @State var picked = "none"
+    VStack {
+        VkPreview(source: code, view: "P")
+            .sourcePicker(picking: true) { p in picked = "\(p.line)" }
+        Text(picked)
+    }
+    .sheet(isPresented: $shown) {
+        Button("Cancel") { shown = false }
+    }
+}
+"#;
+    let p = ok(src);
+    let mut s = surface(p.view("Hub"));
+    for _ in 0..40 {
+        s.frame();
+    }
+    let click = |s: &mut Surface, at: Point| {
+        s.handle(InputEvent::PointerDown {
+            position: at,
+            button: PointerButton::Primary,
+        });
+        s.handle(InputEvent::PointerUp {
+            position: at,
+            button: PointerButton::Primary,
+        });
+        for _ in 0..40 {
+            s.frame();
+        }
+    };
+    // Beside the sheet, over the preview: the sheet's backdrop takes the click, nothing is picked.
+    click(&mut s, Point::new(10.0, 10.0));
+    assert!(s.texts().contains(&"none".to_string()), "{:?}", s.texts());
+    // The sheet's button works while the preview below picks.
+    let cancel = s.rects_of("Button")[0];
+    click(&mut s, cancel.center());
+    let closed = s.rects_of("Button").iter().all(|r| r.size.width == 0.0);
+    assert!(closed, "the sheet stays open: {:?}", s.rects_of("Button"));
+    // Without the sheet, a click on the preview picks again.
+    let a = s.rects_of("Text")[0];
+    click(&mut s, a.center());
+    assert!(s.texts().contains(&"2".to_string()), "{:?}", s.texts());
+}
+
+#[test]
+fn a_preview_that_switches_to_another_view_starts_it_fresh() {
+    let src = r#"
+view Hub {
+    @State var second = false
+    VStack {
+        Button("switch") { second = true }
+        VkPreview(source: second ? "view B {\n    @State var items = [1]\n    Text(\"b\")\n}\n" : "view A {\n    Text(\"a\")\n}\n", view: "")
+    }
+}
+"#;
+    let p = ok(src);
+    let mut s = surface(p.view("Hub"));
+    assert!(s.texts().contains(&"a".to_string()), "{:?}", s.texts());
+    click_button(&mut s, 0);
+    s.frame();
+    assert!(s.texts().contains(&"b".to_string()), "{:?}", s.texts());
+}
+
+#[test]
+fn a_preview_keeps_its_state_while_its_view_is_edited() {
+    let src = r#"
+view Hub {
+    @State var label = "n"
+    VStack {
+        Button("edit") { label = "count" }
+        VkPreview(source: "view A {\n    @State var n = 0\n    Button(\"\(label) \\(n)\") { n += 1 }\n}\n", view: "")
+    }
+}
+"#;
+    let p = ok(src);
+    let mut s = surface(p.view("Hub"));
+    click_button(&mut s, 1);
+    s.frame();
+    assert!(s.texts().contains(&"n 1".to_string()), "{:?}", s.texts());
+    click_button(&mut s, 0);
+    s.frame();
+    assert!(s.texts().contains(&"count 1".to_string()), "{:?}", s.texts());
+}

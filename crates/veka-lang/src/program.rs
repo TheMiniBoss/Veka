@@ -601,7 +601,12 @@ pub(crate) struct Preview {
     view: Rc<str>,
     folder: Option<Rc<str>>,
     errors: Vec<String>,
+    /// Which program this is: a new one (another view or folder) starts its views fresh.
+    generation: u64,
 }
+
+/// The number of the next [`Preview`] program.
+static PREVIEW_GENERATION: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 /// The functions of the plugins of a host's system (`prefix.name`), for a previewed file.
 struct PluginsOnly(Rc<dyn crate::System>);
@@ -754,6 +759,7 @@ pub(crate) fn preview(
                 view: view.clone(),
                 folder: folder.clone(),
                 errors,
+                generation: PREVIEW_GENERATION.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
             });
         }
     }
@@ -842,6 +848,9 @@ pub(crate) fn preview(
             })
         }
     };
+    // Another program, view or window is another component, with its own states: the same view edited
+    // keeps them.
+    let shown = shown.id(format!("{}:{name}:{window:?}", p.generation));
     let lines: Vec<Element> = p
         .errors
         .iter()
