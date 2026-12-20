@@ -902,7 +902,7 @@ view App {
                                 // The app in its window (its `window` declaration: title bar, buttons or custom chrome,
                                 // size, minimum size), resized by the handle at its corner.
                                 VkPreview(source: code, view: file == entry ? startView : "", folder: parentPath(file), window: true, platform: previewPlatform == "windows" ? .windows : previewPlatform == "macos" ? .macos : .current, size: $previewSize)
-                                    .sourcePicker(picking: !modal && (designing ? !tryApp : picking), selected: selected) { place in
+                                    .sourcePicker(picking: designing ? !tryApp : picking, selected: selected) { place in
                                         let d = vkDeclarationAt(code, place.line, place.column)
                                         if d.name != "" {
                                             selection = [d.start, d.start + d.name.count]
