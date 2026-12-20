@@ -2,6 +2,21 @@
 
 Le plus récent en premier.
 
+## 0.71.0: Data and Actions in Veka Editor's Design mode
+### Added
+- Veka Editor 2.0, PR 5: **Data**, under the Outline, lists the values the screen remembers (its `@State`), with
+  their kind and first value. **Add value…** asks a name, a kind (Text, Number, Yes or no, List) and a first value,
+  and writes `@State var name = value`.
+- The Inspector's **Value** picks which of the screen's values a control shows and changes (a Toggle's `isOn`, a
+  TextField's `text`, a Slider's `value`).
+- The Inspector's **Behavior** shows what a Button does as steps, each one line of `.vk`: set a value, add to a
+  number, switch yes or no, go to a page or go back (a navigation `path`), open a link (`openURL`). **Add step**
+  adds one, checking the value it writes; steps move up and down and are removed. Anything else written in the
+  action stays as it is and shows as **Custom code**.
+- `.vk`: `vkStates(code, view)`, `vkAction(code, id)`, `vkSetAction(code, id, lines)` and `vkStep(line)`; in Rust,
+  `veka_lang::view_states`, `action_steps`, `set_action` and `action_step`. MCP: `design_edit` gains `set_action`.
+- Veka Guidelines: VG-DESIGNER-06 (keep a screen's data in named values, and its actions in plain steps).
+
 ## 0.70.0: openURL in actions
 ### Added
 - `.vk`: `openURL("https://veka.dev")` opens a web address as one step of an action (a `Button` closure,
