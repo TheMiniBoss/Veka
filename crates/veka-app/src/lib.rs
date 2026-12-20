@@ -39,6 +39,7 @@ use veka_foundation::startup;
 
 mod documents;
 mod image_renderer;
+mod status;
 pub use documents::BytesDocument;
 use documents::{DocKind, DocRequest};
 pub use image_renderer::{ImageRenderer, PaperSize, PrintOptions, print};
@@ -102,6 +103,7 @@ pub struct App {
     /// The id of the app (`App::app_id`), which names the folder of its settings.
     app_id: Option<String>,
     locale: Option<String>,
+    extra: Option<status::ExtraSpec>,
     /// The kinds of documents of `document_group`.
     doc_kinds: Vec<Rc<dyn DocKind>>,
 }
@@ -154,6 +156,7 @@ impl Default for App {
             design: design_check_default(),
             app_id: None,
             locale: None,
+            extra: None,
             doc_kinds: Vec::new(),
         }
     }
@@ -701,6 +704,26 @@ impl App {
         self
     }
 
+    /// An icon of the app in the menu bar of macOS or the notification area of Windows, with a menu made
+    /// of `content`'s `Button`, `Toggle`, `Divider` and `Menu`, as SwiftUI's `MenuBarExtra`. `system_image`
+    /// names a symbol (`"bolt"`). An app with only this icon runs without a window until it quits.
+    pub fn menu_bar_extra<F>(
+        mut self,
+        title: impl Into<String>,
+        system_image: impl Into<String>,
+        content: F,
+    ) -> Self
+    where
+        F: Fn() -> Vec<Element> + 'static,
+    {
+        self.extra = Some(status::ExtraSpec {
+            title: title.into(),
+            system_image: system_image.into(),
+            content: Rc::new(content),
+        });
+        self
+    }
+
     /// Shows the app in `identifier` (`"fr-FR"`, `"ar"`) whatever the language of the system, with the
     /// core's formats: to try a translation. `VEKA_LOCALE=fr-FR` does the same without rebuilding.
     pub fn locale(mut self, identifier: impl Into<String>) -> Self {
@@ -808,6 +831,9 @@ impl App {
             _ => {}
         }
         let host = Host {
+            extra_spec: self.extra,
+            extra: None,
+            quitting: false,
             locale: std::env::var("VEKA_LOCALE")
                 .ok()
                 .filter(|l| !l.is_empty())
@@ -1112,6 +1138,11 @@ impl Stats {
 }
 
 struct Host {
+    /// `App::menu_bar_extra`, made into a status item at launch.
+    extra_spec: Option<status::ExtraSpec>,
+    extra: Option<status::Extra>,
+    /// « Quit » of the status item: the app ends with its last window.
+    quitting: bool,
     /// The locale given by `App::locale` or `VEKA_LOCALE`, over the system's.
     locale: Option<String>,
     pending: Vec<(WindowDesc, Element)>,
@@ -1616,7 +1647,7 @@ impl Host {
             documents::remove_backup(&d.backup);
         }
         ctx.close_window(id);
-        if self.windows.is_empty() {
+        if self.windows.is_empty() && (self.extra.is_none() || self.quitting) {
             ctx.exit();
         }
     }
@@ -1795,12 +1826,32 @@ impl Host {
     }
 
     fn event(&mut self, ctx: &mut dyn PlatformContext, event: PlatformEvent) {
+        self.handle_event(ctx, event);
+        self.sync_status_item(ctx, false);
+    }
+
+    /// The status item, when its menu changed (`force`: built again).
+    fn sync_status_item(&mut self, ctx: &mut dyn PlatformContext, force: bool) {
+        let Some(extra) = self.extra.as_mut() else { return };
+        if !force && !extra.needs_update() {
+            return;
+        }
+        if let Some(item) = extra.changed() {
+            ctx.set_status_item(Some(&item));
+        }
+    }
+
+    fn handle_event(&mut self, ctx: &mut dyn PlatformContext, event: PlatformEvent) {
         match event {
             PlatformEvent::Resumed => {
                 if let Some(name) = ctx.app_name() {
                     veka_ui::views::set_app_name(name);
                 }
                 apply_locale(self.locale.as_deref(), ctx.locale());
+                if let Some(spec) = self.extra_spec.take() {
+                    self.extra = Some(status::Extra::new(&spec));
+                    self.sync_status_item(ctx, true);
+                }
                 for (i, (desc, root)) in std::mem::take(&mut self.pending).into_iter().enumerate() {
                     if let Err(e) = self.open(ctx, desc, root, None, &format!("window-{}", i + 1)) {
                         self.error = Some(e);
@@ -1809,7 +1860,7 @@ impl Host {
                     }
                 }
                 self.documents_at_launch(ctx);
-                if self.windows.is_empty() {
+                if self.windows.is_empty() && self.extra.is_none() {
                     ctx.exit();
                 }
                 self.watch.start(ctx);
@@ -1964,6 +2015,32 @@ impl Host {
                 w.surface.perform_accessibility_action(request);
                 self.after_input(ctx, window);
             }
+            PlatformEvent::StatusItemCommand { id } => {
+                let quit = self.extra.as_mut().is_some_and(|e| e.perform(id));
+                if quit {
+                    // As « Quit » of a menu: each window is asked to close, then the app ends.
+                    self.quitting = true;
+                    let ids: Vec<WindowId> = self.windows.keys().copied().collect();
+                    if ids.is_empty() {
+                        ctx.exit();
+                    }
+                    for window in ids {
+                        self.handle_event(ctx, PlatformEvent::CloseRequested { window });
+                    }
+                    return;
+                }
+                // Its actions may open windows or change what they show.
+                self.requests(ctx);
+                let dirty: Vec<WindowId> = self
+                    .windows
+                    .iter()
+                    .filter(|(_, w)| w.surface.needs_frame())
+                    .map(|(id, _)| *id)
+                    .collect();
+                for id in dirty {
+                    ctx.window(id).request_redraw();
+                }
+            }
             PlatformEvent::MenuCommand { id } => {
                 let Some((window, _)) = self.menu else {
                     return;
@@ -1986,6 +2063,10 @@ impl Host {
                 self.sync_menu_bar(ctx, window);
             }
             PlatformEvent::AppearanceChanged { appearance } => {
+                // Windows draws the status icon after the theme of the taskbar.
+                if let Some(extra) = self.extra.as_mut() {
+                    extra.forget_shown();
+                }
                 for (&id, w) in self.windows.iter_mut() {
                     w.surface
                         .set_system_appearance(appearance.scheme, appearance.accent);

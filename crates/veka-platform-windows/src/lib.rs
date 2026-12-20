@@ -28,6 +28,8 @@ mod share;
 #[cfg(windows)]
 mod text;
 #[cfg(windows)]
+mod tray;
+#[cfg(windows)]
 mod win;
 
 #[cfg(windows)]

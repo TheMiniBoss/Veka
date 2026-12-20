@@ -60,6 +60,26 @@ pub struct LocaleInfo {
     pub pm: String,
 }
 
+/// The icon of the app in the menu bar of macOS or the notification area of Windows, with its menu
+/// (SwiftUI's `MenuBarExtra`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct StatusItem {
+    /// Shown when there is no icon (macOS), and as the tooltip.
+    pub title: String,
+    pub icon: Option<StatusIcon>,
+    /// Its lines; a chosen one comes back as [`PlatformEvent::StatusItemCommand`].
+    pub menu: menu::Menu,
+}
+
+/// The picture of a [`StatusItem`]: RGBA pixels, drawn in black with alpha. macOS uses it as a template
+/// (it takes the color of the menu bar); Windows draws it in white or black after the theme.
+#[derive(Debug, Clone, PartialEq)]
+pub struct StatusIcon {
+    pub width: u32,
+    pub height: u32,
+    pub rgba: Vec<u8>,
+}
+
 /// Erreur d'une plateforme.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PlatformError {
@@ -394,6 +414,10 @@ pub enum PlatformEvent {
     MenuCommand {
         id: u32,
     },
+    /// A line of the menu of the [`StatusItem`] was chosen: its `id`.
+    StatusItemCommand {
+        id: u32,
+    },
     /// A screen reader (VoiceOver, Narrator) asks something of a view of the window: click it, focus it,
     /// increase it… (see [`PlatformWindow::update_accessibility`]).
     AccessibilityAction {
@@ -505,6 +529,11 @@ pub trait PlatformContext {
     /// lines of a [`menu::StandardCommand`] the system knows (Hide, Quit, Minimize…) it runs itself.
     fn set_menu_bar(&mut self, bar: &menu::MenuBar) {
         let _ = bar;
+    }
+    /// The icon of the app in the menu bar (macOS) or the notification area (Windows), now; `None`
+    /// removes it.
+    fn set_status_item(&mut self, item: Option<&StatusItem>) {
+        let _ = item;
     }
     /// The name of the app, as the system shows it (`None`: not known).
     fn app_name(&self) -> Option<String> {

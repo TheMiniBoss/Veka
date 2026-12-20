@@ -23,6 +23,8 @@ mod print;
 #[cfg(target_os = "macos")]
 mod share;
 #[cfg(target_os = "macos")]
+mod status;
+#[cfg(target_os = "macos")]
 mod vibrancy;
 
 #[cfg(target_os = "macos")]

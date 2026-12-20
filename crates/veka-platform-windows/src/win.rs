@@ -490,6 +490,10 @@ impl PlatformContext for Ctx {
         Some(crate::locale::read_locale())
     }
 
+    fn set_status_item(&mut self, item: Option<&veka_platform::StatusItem>) {
+        crate::tray::set_status_item(item);
+    }
+
     fn set_drop_accepted(&mut self, accepted: bool) {
         crate::drag::set_accepted(accepted);
     }
@@ -642,7 +646,7 @@ thread_local! {
 }
 
 /// Lit un DWORD de `HKEY_CURRENT_USER`.
-fn read_dword(key: PCWSTR, value: PCWSTR) -> Option<u32> {
+pub(crate) fn read_dword(key: PCWSTR, value: PCWSTR) -> Option<u32> {
     let mut data = 0u32;
     let mut size = std::mem::size_of::<u32>() as u32;
     // SAFETY : tampon local de la bonne taille.
