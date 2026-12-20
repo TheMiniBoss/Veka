@@ -83,6 +83,23 @@ view App {
     @State var libraryQuery = ""
     // Whether clicks on the canvas use the app instead of selecting views.
     @State var tryApp = false
+    // The Inspector (Design and Side by side): open by itself in Design, and the field being typed in.
+    @State var inspectorOpen = false
+    @State var inspectorField = ""
+    @State var inspectorRow = { key: "", target: "", name: "", label: "", edit: "" }
+    @State var inspectorDraft = ""
+    @State var inspectorError = ""
+    @State var inspectorSubmit = false
+    // Data: the form that adds a value to the screen. Actions: the form that adds a step to a Button.
+    @State var addingValue = false
+    @State var valueName = ""
+    @State var valueKind = "text"
+    @State var valueFirst = ""
+    @State var valueError = ""
+    @State var stepKind = ""
+    @State var stepTarget = ""
+    @State var stepValue = ""
+    @State var stepError = ""
 
     let search = query.trimmed().lowercased()
     let matches = search == "" ? [] : sources.filter { path in fileName(path).lowercased().contains(search) }
@@ -96,7 +113,7 @@ view App {
     let leftPanels = panels.filter { p in p.place == "left" }
     let bottomPanels = panels.filter { p in p.place == "bottom" }
     // The view declared where the cursor is, outlined in the preview (the selection of the editor).
-    let selected = isSource && selection.count == 2 ? vkDeclarationAt(code, selection[0]) : { name: "", id: "", parent: "", index: 0, start: 0, end: 0, line: 0, column: 0 }
+    let selected = isSource && selection.count == 2 ? vkDeclarationAt(code, selection[0]) : { name: "", id: "", parent: "", index: 0, view: "", start: 0, end: 0, line: 0, column: 0 }
     // Design mode: the canvas edits the selected view through the edit engine (`vkRemove`, `vkMove`…),
     // and stops while the code has an error.
     let designing = isSource && mode != "code"
@@ -107,6 +124,42 @@ view App {
     let outline = designing ? vkDeclarations(code) : []
     let containers = ["VStack", "HStack", "ZStack", "List", "Form", "Section", "ScrollView", "GroupBox", "Grid", "GridRow", "NavigationStack", "LazyVStack", "LazyHStack"]
     let selectedChildren = designing && selected.name != "" ? outline.filter { d in d.parent == selected.id }.count : 0
+    // The Inspector: the selected view's own arguments (from the schema) and the usual modifiers, tokens first.
+    // Only literal values are edited here; anything else is shown and opens the code.
+    let component = canEdit ? vkComponent(selected.name) : { name: "", kind: "", params: [] }
+    let spacingTokens = ["xxs", "xs", "small", "medium", "large", "xl", "xxl"]
+    let argFound = component.params.filter { prm in prm.type == "string" || prm.type == "number" || prm.type == "bool" || prm.type == "enum" }.map { prm in { prm: prm, labeled: vkArgument(code, selected.id, prm.name), first: prm.index == 0 ? vkArgument(code, selected.id, "") : "" } }
+    let argRows = argFound.map { a in { key: "arg:\(a.prm.name)", section: a.prm.name == "spacing" || a.prm.name == "alignment" ? "Layout" : "Content", title: a.prm.title, target: "arg", name: a.prm.name, label: a.labeled != "" || a.first == "" ? a.prm.name : "", text: a.labeled != "" ? a.labeled : a.first, present: a.labeled != "" || a.first != "", kind: a.prm.type == "string" || (a.prm.type == "number" && a.prm.name != "spacing") ? "field" : "choice", edit: a.prm.type, tokens: a.prm.type == "enum" ? a.prm.values : a.prm.type == "bool" ? ["true", "false"] : spacingTokens, prefix: a.prm.type == "bool" ? "" : ".", custom: a.prm.type == "number" } }
+    let selectedMods = canEdit ? vkModifiers(code, selected.id) : []
+    let modSpecs = [
+        { section: "Layout", name: "padding", title: "Padding", kind: "choice", edit: "raw", tokens: spacingTokens },
+        { section: "Layout", name: "frame", title: "Frame", kind: "field", edit: "raw", tokens: [] },
+        { section: "Style", name: "font", title: "Font", kind: "choice", edit: "raw", tokens: ["largeTitle", "title", "title2", "title3", "headline", "body", "callout", "subheadline", "footnote", "caption", "caption2"] },
+        { section: "Style", name: "foregroundStyle", title: "Color", kind: "choice", edit: "raw", tokens: ["Foreground", "Foreground.secondary", "Tint", "Success", "Warning", "Danger"] },
+        { section: "Style", name: "background", title: "Background", kind: "choice", edit: "raw", tokens: ["Background", "WindowBackground", "Fill", "Tint"] },
+        { section: "Style", name: "cornerRadius", title: "Corner radius", kind: "choice", edit: "raw", tokens: ["small", "medium", "large", "capsule", "concentric"] },
+        { section: "Style", name: "opacity", title: "Opacity", kind: "field", edit: "number", tokens: [] },
+        { section: "Accessibility", name: "accessibilityLabel", title: "Label", kind: "field", edit: "string", tokens: [] },
+        { section: "Accessibility", name: "accessibilityHint", title: "Hint", kind: "field", edit: "string", tokens: [] }
+    ]
+    let modNames = modSpecs.map { m in m.name }
+    let modFound = modSpecs.map { m in { spec: m, found: selectedMods.filter { f in f.name == m.name } } }
+    let modRows = modFound.map { m in { key: "mod:\(m.spec.name)", section: m.spec.section, title: m.spec.title, target: "mod", name: m.spec.name, label: "", text: m.found.count > 0 ? m.found.first.arguments : "", present: m.found.count > 0, kind: m.spec.kind, edit: m.spec.edit, tokens: m.spec.tokens, prefix: ".", custom: true } }
+    let inspectorRows = (argRows + modRows).map { r in { key: r.key, section: r.section, title: r.title, target: r.target, name: r.name, label: r.label, text: r.text, present: r.present, kind: r.kind, edit: r.edit, tokens: r.tokens, prefix: r.prefix, custom: r.custom, literal: vkLiteral(r.text) } }
+    let inspectorSections = ["Content", "Layout", "Style", "Accessibility"].filter { s in inspectorRows.filter { r in r.section == s }.count > 0 }
+    let otherMods = selectedMods.filter { m in !modNames.contains(m.name) }
+    // Data: the `@State` values of the screen the selection is in (or of the file's first view).
+    let dataView = selected.view != "" ? selected.view : outline.count > 0 ? outline.first.view : ""
+    let dataValues = designing && dataView != "" ? vkStates(code, dataView) : []
+    let valueNameValid = valueName.trimmed() != "" && !valueName.contains(" ")
+    // A control's value (`isOn: $on`) is picked among the screen's values.
+    let bindingRows = component.params.filter { prm in prm.type == "binding" }.map { prm in { name: prm.name, title: prm.title, text: vkArgument(code, selected.id, prm.name) } }
+    // Actions: the steps of the selected Button, each one line of `.vk`.
+    let hasAction = component.params.filter { prm in prm.type == "action" }.count > 0
+    let actionInfo = canEdit && hasAction ? vkAction(code, selected.id) : { ok: false, steps: [] }
+    let actionLines = actionInfo.steps.map { st in st.code }
+    let stepTargets = stepKind == "add" ? dataValues.filter { v in v.kind == "number" } : stepKind == "toggle" ? dataValues.filter { v in v.kind == "bool" } : stepKind == "push" || stepKind == "back" ? dataValues.filter { v in v.kind == "list" } : dataValues
+    let stepTargetKind = dataValues.filter { v in v.name == stepTarget }.count > 0 ? dataValues.filter { v in v.name == stepTarget }.first.kind : ""
     let libraryGroups = ["Text and images", "Controls", "Layout", "Containers", "States"]
     let libraryAll = [
         { group: "Text and images", name: "Text", symbol: "textformat", detail: "A line or paragraph of text", code: "Text(\"Text\")", state: "", initial: "" },
@@ -171,6 +224,12 @@ view App {
                 }
                 .pickerStyle(.segmented)
                 .help("Design builds the screen without code; the code always stays in sync")
+                if designing {
+                    Button(inspectorOpen ? "Hide Inspector" : "Show Inspector") { inspectorOpen = !inspectorOpen }
+                        .keyboardShortcut("i", modifiers: [.command, .option])
+                        .help("The properties of the selected view")
+                        .overflowPriority(-1)
+                }
                 Divider().frame(height: 20)
                 if !nativeEditor {
                     Button("New project…") {
@@ -189,6 +248,7 @@ view App {
                             panel = "preview"
                             root = p.root
                             mode = projectMode(p.root)
+                            inspectorOpen = projectMode(p.root) == "design"
                             name = p.name
                             startView = p.startView
                             entry = p.entry
@@ -304,6 +364,76 @@ view App {
                                             .numeric()
                                             .foregroundStyle(.Foreground.secondary)
                                     }
+                                }
+                            }
+                        }
+                        // Data: the values the screen keeps (`@State`), that controls show and actions change.
+                        if dataView != "" {
+                            Divider()
+                            HStack(spacing: .small) {
+                                Text("Data").font(.headline)
+                                Spacer()
+                                Button("Add value…") {
+                                    valueName = ""
+                                    valueKind = "text"
+                                    valueFirst = ""
+                                    valueError = ""
+                                    addingValue = true
+                                }
+                                .disabled(codeErrors.count > 0 || addingValue)
+                            }
+                            if dataValues.count == 0 && !addingValue {
+                                Text("No values yet. A value is something the screen remembers, like a name or a count.")
+                                    .font(.footnote)
+                                    .foregroundStyle(.Foreground.secondary)
+                            }
+                            ForEach(dataValues) { v in
+                                HStack(spacing: .xs) {
+                                    Image(systemName: v.kind == "text" ? "textformat" : v.kind == "number" ? "number" : v.kind == "bool" ? "switch.2" : v.kind == "list" ? "list.bullet" : "curlybraces")
+                                        .foregroundStyle(.Foreground.secondary)
+                                    Text(v.name)
+                                    Spacer()
+                                    Text(v.value)
+                                        .font(.footnote)
+                                        .monospaced()
+                                        .lineLimit(1)
+                                        .foregroundStyle(.Foreground.secondary)
+                                }
+                            }
+                            if addingValue {
+                                TextField("Name", text: $valueName)
+                                Picker("Kind", selection: $valueKind) {
+                                    Text("Text").tag("text")
+                                    Text("Number").tag("number")
+                                    Text("Yes or no").tag("bool")
+                                    Text("List").tag("list")
+                                }
+                                .pickerStyle(.menu)
+                                if valueKind == "text" || valueKind == "number" {
+                                    TextField(valueKind == "text" ? "First value" : "First number", text: $valueFirst)
+                                }
+                                if valueError != "" {
+                                    Text(valueError).font(.footnote).foregroundStyle(.Danger)
+                                }
+                                HStack(spacing: .small) {
+                                    Button("Cancel") { addingValue = false }
+                                    Spacer()
+                                    Button("Add") {
+                                        let first = valueKind == "text" ? vkQuote(valueFirst) : valueKind == "number" ? (valueFirst.trimmed() == "" ? "0" : valueFirst.trimmed()) : valueKind == "bool" ? "false" : "[]"
+                                        if valueKind == "number" && vkLiteral(first).kind != "number" {
+                                            valueError = "Type a number, like 0 or 2.5."
+                                        } else {
+                                            let r = vkAddState(code, dataView, valueName.trimmed(), first)
+                                            if r.ok {
+                                                code = r.code
+                                                addingValue = false
+                                            } else {
+                                                valueError = "Use a name with letters and digits, not used yet on this screen."
+                                            }
+                                        }
+                                    }
+                                    .buttonStyle(.prominent)
+                                    .disabled(!valueNameValid)
                                 }
                             }
                         }
@@ -916,6 +1046,275 @@ view App {
                 .padding(.medium)
                 .frame(minWidth: 270, idealWidth: 420, maxWidth: .infinity, maxHeight: .infinity)
             }
+            // The Inspector: the properties of the selected view, on the trailing side (VG-NAV-01).
+            .inspector(isPresented: $inspectorOpen) {
+                if codeErrors.count > 0 {
+                    ContentUnavailableView(title: "The code has an error", systemImage: "exclamationmark.triangle", description: "Fix it to edit the view's properties again.")
+                } else if tryApp {
+                    ContentUnavailableView(title: "Trying the app", systemImage: "hand.tap", description: "Turn off Try the app to select a view and edit it.")
+                } else if selected.name == "" {
+                    ContentUnavailableView(title: "No selection", systemImage: "cursorarrow.click", description: "Click a view on the canvas or in the Outline to see its properties.")
+                } else {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: .small) {
+                            Text(selected.name).font(.title3)
+                            if component.kind == "" {
+                                Text("Veka Editor doesn't know this view's options. Its modifiers are below, and the code has the rest.")
+                                    .font(.footnote)
+                                    .foregroundStyle(.Foreground.secondary)
+                            }
+                            ForEach(inspectorSections) { section in
+                                Divider()
+                                Text(section).font(.headline)
+                                ForEach(inspectorRows.filter { r in r.section == section }) { r in
+                                    VStack(alignment: .leading, spacing: .xxs) {
+                                        Text(r.title)
+                                            .font(.caption)
+                                            .foregroundStyle(.Foreground.secondary)
+                                        if inspectorField == r.key {
+                                            TextField(r.title, text: $inspectorDraft)
+                                                .onSubmit { inspectorSubmit = true }
+                                            if inspectorError != "" {
+                                                Text(inspectorError).font(.footnote).foregroundStyle(.Danger)
+                                            }
+                                            HStack(spacing: .small) {
+                                                Button("Cancel") {
+                                                    inspectorField = ""
+                                                    inspectorError = ""
+                                                }
+                                                Spacer()
+                                                Button("Apply") { inspectorSubmit = true }
+                                                    .buttonStyle(.prominent)
+                                            }
+                                        } else if r.target == "arg" && r.literal.kind == "expression" {
+                                            // A state or a computation: shown as written, edited in the code.
+                                            Text(r.text).monospaced().lineLimit(2)
+                                            Button("Edit in code") { mode = "split" }
+                                        } else {
+                                            HStack(spacing: .small) {
+                                                if r.kind == "choice" {
+                                                    Menu(!r.present ? "None" : r.text == "" ? "Default" : r.literal.kind == "symbol" ? r.literal.value : r.text) {
+                                                        ForEach(r.tokens) { t in
+                                                            Button(t) {
+                                                                let value = "\(r.prefix)\(t)"
+                                                                let e = r.target == "arg" ? vkSetArgument(code, selected.id, r.label, value) : vkSetModifier(code, selected.id, r.name, value)
+                                                                if e.ok {
+                                                                    code = e.code
+                                                                }
+                                                            }
+                                                        }
+                                                        if r.custom {
+                                                            Divider()
+                                                            Button("Custom…") {
+                                                                inspectorRow = { key: r.key, target: r.target, name: r.name, label: r.label, edit: r.edit }
+                                                                inspectorDraft = r.text
+                                                                inspectorError = ""
+                                                                inspectorField = r.key
+                                                            }
+                                                        }
+                                                    }
+                                                } else {
+                                                    Button(!r.present ? "None" : r.literal.kind == "string" ? (r.literal.value == "" ? "Empty" : r.literal.value) : r.text == "" ? "Default" : r.text) {
+                                                        inspectorRow = { key: r.key, target: r.target, name: r.name, label: r.label, edit: r.edit }
+                                                        inspectorDraft = r.literal.kind == "string" ? r.literal.value : r.text
+                                                        inspectorError = ""
+                                                        inspectorField = r.key
+                                                    }
+                                                    .help("Edit \(r.title)")
+                                                }
+                                                Spacer()
+                                                if r.target == "mod" && r.present {
+                                                    Button("Remove") {
+                                                        let e = vkRemoveModifier(code, selected.id, r.name)
+                                                        if e.ok {
+                                                            code = e.code
+                                                        }
+                                                    }
+                                                    .help("Remove .\(r.name) from the view")
+                                                } else if r.target == "mod" && r.kind == "field" {
+                                                    Button("Add") {
+                                                        inspectorRow = { key: r.key, target: r.target, name: r.name, label: r.label, edit: r.edit }
+                                                        inspectorDraft = r.name == "frame" ? "maxWidth: .infinity" : r.edit == "number" ? "1" : ""
+                                                        inspectorError = ""
+                                                        inspectorField = r.key
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            // The value a control shows and changes: one of the screen's values.
+                            if bindingRows.count > 0 {
+                                Divider()
+                                Text("Value").font(.headline)
+                                ForEach(bindingRows) { b in
+                                    VStack(alignment: .leading, spacing: .xxs) {
+                                        Text(b.title).font(.caption).foregroundStyle(.Foreground.secondary)
+                                        Menu(b.text == "" ? "None" : b.text) {
+                                            ForEach(dataValues) { v in
+                                                Button(v.name) {
+                                                    let e = vkSetArgument(code, selected.id, b.name, "$\(v.name)")
+                                                    if e.ok {
+                                                        code = e.code
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        .help("The screen's value it shows and changes (Data in the Outline)")
+                                    }
+                                }
+                            }
+                            // Behavior: what a Button does, as steps (each one line of code).
+                            if actionInfo.ok {
+                                Divider()
+                                HStack(spacing: .small) {
+                                    Text("Behavior").font(.headline)
+                                    Spacer()
+                                    Menu("Add step") {
+                                        Button("Set a value") {
+                                            let t = dataValues.filter { v in v.kind != "" }
+                                            stepTarget = t.count == 1 ? t.first.name : ""
+                                            stepKind = "set"
+                                        }
+                                        Button("Add to a number") {
+                                            let t = dataValues.filter { v in v.kind == "number" }
+                                            stepTarget = t.count == 1 ? t.first.name : ""
+                                            stepKind = "add"
+                                        }
+                                        Button("Switch yes or no") {
+                                            let t = dataValues.filter { v in v.kind == "bool" }
+                                            stepTarget = t.count == 1 ? t.first.name : ""
+                                            stepKind = "toggle"
+                                        }
+                                        Button("Go to a page") {
+                                            let t = dataValues.filter { v in v.kind == "list" }
+                                            stepTarget = t.count == 1 ? t.first.name : ""
+                                            stepKind = "push"
+                                        }
+                                        Button("Go back") {
+                                            let t = dataValues.filter { v in v.kind == "list" }
+                                            stepTarget = t.count == 1 ? t.first.name : ""
+                                            stepKind = "back"
+                                        }
+                                        Button("Open a link") { stepKind = "link" }
+                                    }
+                                }
+                                if actionInfo.steps.count == 0 && stepKind == "" {
+                                    Text("Clicking does nothing yet. Add a step.")
+                                        .font(.footnote)
+                                        .foregroundStyle(.Foreground.secondary)
+                                }
+                                ForEach(actionInfo.steps) { st in
+                                    VStack(alignment: .leading, spacing: .xxs) {
+                                        Text(st.kind == "set" ? "Set \(st.target) to \(st.value)" : st.kind == "add" ? "Add \(st.value) to \(st.target)" : st.kind == "subtract" ? "Subtract \(st.value) from \(st.target)" : st.kind == "toggle" ? "Switch \(st.target)" : st.kind == "push" ? "Go to \(st.value)" : st.kind == "back" ? "Go back" : st.kind == "link" ? "Open \(st.value)" : "Custom code")
+                                        if st.kind == "custom" {
+                                            Text(st.code).font(.footnote).monospaced().lineLimit(3)
+                                        }
+                                        HStack(spacing: .small) {
+                                            Button("Up") {
+                                                let lines = actionInfo.steps.map { o in o.index == st.index - 1 ? st.code : o.index == st.index ? actionLines[st.index - 1] : o.code }
+                                                let e = vkSetAction(code, selected.id, lines)
+                                                if e.ok {
+                                                    code = e.code
+                                                }
+                                            }
+                                            .disabled(st.index == 0)
+                                            .help("Do this step earlier")
+                                            Button("Down") {
+                                                let lines = actionInfo.steps.map { o in o.index == st.index + 1 ? st.code : o.index == st.index ? actionLines[st.index + 1] : o.code }
+                                                let e = vkSetAction(code, selected.id, lines)
+                                                if e.ok {
+                                                    code = e.code
+                                                }
+                                            }
+                                            .disabled(st.index + 1 >= actionInfo.steps.count)
+                                            .help("Do this step later")
+                                            Spacer()
+                                            Button("Remove") {
+                                                let lines = actionInfo.steps.filter { o in o.index != st.index }.map { o in o.code }
+                                                let e = vkSetAction(code, selected.id, lines)
+                                                if e.ok {
+                                                    code = e.code
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                                // The new step: which value, and what to set or add.
+                                if stepKind != "" {
+                                    if stepKind != "link" {
+                                        if stepTargets.count == 0 {
+                                            Text(stepKind == "push" || stepKind == "back" ? "Add a List value named path, and give it to a NavigationStack (path: $path)." : "Add a value of this kind in Data first.")
+                                                .font(.footnote)
+                                                .foregroundStyle(.Foreground.secondary)
+                                        } else {
+                                            Picker("Value", selection: $stepTarget) {
+                                                Text("Choose…").tag("")
+                                                ForEach(stepTargets) { v in
+                                                    Text(v.name).tag(v.name)
+                                                }
+                                            }
+                                        }
+                                    }
+                                    if stepKind == "set" || stepKind == "add" || stepKind == "push" || stepKind == "link" {
+                                        TextField(stepKind == "push" ? "Page" : stepKind == "link" ? "https://example.com" : stepKind == "add" ? "Amount" : stepTargetKind == "bool" ? "true or false" : "New value", text: $stepValue)
+                                    }
+                                    if stepError != "" {
+                                        Text(stepError).font(.footnote).foregroundStyle(.Danger)
+                                    }
+                                    HStack(spacing: .small) {
+                                        Button("Cancel") {
+                                            stepKind = ""
+                                            stepError = ""
+                                        }
+                                        Spacer()
+                                        Button("Add step") {
+                                            let v = stepValue.trimmed()
+                                            let value = stepKind == "push" || stepKind == "link" || (stepKind == "set" && stepTargetKind == "text") ? vkQuote(v) : v
+                                            let line = stepKind == "set" ? "\(stepTarget) = \(value)" : stepKind == "add" ? "\(stepTarget) += \(value)" : stepKind == "toggle" ? "\(stepTarget) = !\(stepTarget)" : stepKind == "push" ? "\(stepTarget).append(\(value))" : stepKind == "back" ? "\(stepTarget).removeLast()" : "openURL(\(value))"
+                                            let wrong = (stepKind == "add" || (stepKind == "set" && stepTargetKind == "number")) && vkLiteral(v).kind != "number" ? "Type a number." : stepKind == "set" && stepTargetKind == "bool" && v != "true" && v != "false" ? "Type true or false." : stepKind == "link" && !v.hasPrefix("https://") && !v.hasPrefix("http://") && !v.hasPrefix("mailto:") ? "Type a web address that starts with https://." : ""
+                                            if wrong != "" {
+                                                stepError = wrong
+                                            } else {
+                                                let e = vkSetAction(code, selected.id, actionLines + [line])
+                                                if e.ok {
+                                                    code = e.code
+                                                    stepKind = ""
+                                                    stepValue = ""
+                                                    stepError = ""
+                                                } else {
+                                                    stepError = "This step doesn't read as Veka code."
+                                                }
+                                            }
+                                        }
+                                        .buttonStyle(.prominent)
+                                        .disabled(stepKind != "link" && stepTarget == "")
+                                    }
+                                }
+                            }
+                            if otherMods.count > 0 {
+                                Divider()
+                                Text("Other modifiers").font(.headline)
+                                ForEach(otherMods) { m in
+                                    HStack(spacing: .small) {
+                                        Text(".\(m.name)(\(m.arguments))").monospaced().lineLimit(2)
+                                        Spacer()
+                                        Button("Remove") {
+                                            let e = vkRemoveModifier(code, selected.id, m.name)
+                                            if e.ok {
+                                                code = e.code
+                                            }
+                                        }
+                                    }
+                                }
+                                Button("Edit in code") { mode = "split" }
+                            }
+                        }
+                        .padding(.medium)
+                    }
+                }
+            }
         }
         Divider()
         OverflowStack(spacing: .small) {
@@ -1027,6 +1426,44 @@ view App {
         }
         if m == "design" {
             editorFocused = false
+        }
+    }
+    // The Inspector opens by itself in Design (Side by side keeps the room for the code), and closes out of it.
+    .onChange(of: designing && mode == "design") { open in
+        inspectorOpen = open
+    }
+    .onChange(of: designing) { d in
+        if !d {
+            inspectorOpen = false
+        }
+    }
+    .onChange(of: selected.id) { id in
+        inspectorField = ""
+        inspectorError = ""
+        stepKind = ""
+        stepError = ""
+    }
+    .onChange(of: stepKind) { k in
+        stepValue = ""
+    }
+    // Apply the typed value (Return or Apply): a text is quoted, a number checked, anything else written as is;
+    // an empty modifier is removed.
+    .onChange(of: inspectorSubmit) { go in
+        if go {
+            inspectorSubmit = false
+            let value = inspectorRow.edit == "string" ? vkQuote(inspectorDraft) : inspectorDraft.trimmed()
+            if inspectorRow.edit == "number" && value != "" && vkLiteral(value).kind != "number" {
+                inspectorError = "Type a number, like 0.5."
+            } else {
+                let e = inspectorRow.target == "arg" ? vkSetArgument(code, selected.id, inspectorRow.label, value) : inspectorDraft.trimmed() == "" ? vkRemoveModifier(code, selected.id, inspectorRow.name) : vkSetModifier(code, selected.id, inspectorRow.name, value)
+                if e.ok {
+                    code = e.code
+                    inspectorField = ""
+                    inspectorError = ""
+                } else {
+                    inspectorError = "This value doesn't read as Veka code."
+                }
+            }
         }
     }
     .onChange(of: canComplete) { active in
@@ -1236,6 +1673,7 @@ view App {
                             panel = "preview"
                             root = p.root
                             mode = projectMode(p.root)
+                            inspectorOpen = projectMode(p.root) == "design"
                             name = p.name
                             startView = p.startView
                             entry = p.entry
@@ -1329,6 +1767,7 @@ view App {
             panel = "preview"
             root = p.root
             mode = projectMode(p.root)
+            inspectorOpen = projectMode(p.root) == "design"
             name = p.name
             startView = p.startView
             entry = p.entry
@@ -1357,6 +1796,7 @@ view App {
             panel = "preview"
             root = p.root
             mode = projectMode(p.root)
+            inspectorOpen = projectMode(p.root) == "design"
             name = p.name
             startView = p.startView
             entry = p.entry

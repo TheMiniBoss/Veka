@@ -117,4 +117,5 @@ VekaElement *vue_reglages(void) {
 ## Liens et libellés
 
 - `Link("Aide", "https://…")` ouvre l'adresse dans le navigateur du système. `.on_open_url(|url| …)` autour du lien décide à sa place. En C, un hôte qui ouvre les adresses lui-même donne sa fonction avec `veka_set_open_url`.
+- Dans un `.vk`, `openURL("https://…")` ouvre une adresse comme une étape d'une action (la fermeture d'un `Button`, `.onTapGesture`…) : `Link` est le lien visible, `openURL` l'étape. Seules les adresses `http`, `https` et `mailto` s'ouvrent.
 - `.label_style(LabelStyle::IconOnly)` ne montre que l'icône des `Label` d'un sous-arbre (`TitleOnly` que le titre), comme dans une barre d'outils. `LabelWith(titre, icone)` prend deux vues quelconques.

@@ -186,8 +186,9 @@ The operations are exposed:
    Select parent, Move up and down, Duplicate, Delete with their shortcuts; error banner; light/dark and phone, tablet
    or window sizes; Option-click or "Try the app" passes clicks to the app. Guidelines page.
 3. **Outline and Library** (insert by click) (0.67.0).
-4. **Inspector**: Content and Layout, then Style, Modifiers and Accessibility, tokens first, Design Check in fields.
-5. **Data and Actions**.
+4. **Inspector** (0.69.0): Content and Layout, then Style, Modifiers and Accessibility, tokens first. Design Check
+   findings in the Inspector's fields come later.
+5. **Data and Actions** (0.71.0).
 6. **Screens and templates**, navigation; drag and drop from the Library and in the Outline (Veka supports it since
    0.62.0).
 

@@ -97,3 +97,5 @@ VG-DESIGNER-01 = Garder le fichier .vk comme seule source du design.
 VG-DESIGNER-02 = Donner à chaque vue une place qu’un clic peut atteindre.
 VG-DESIGNER-03 = Rendre chaque modification du canevas accessible au clavier et annulable.
 VG-DESIGNER-04 = Ajouter des vues depuis la bibliothèque, puis nommer ce qu’elles montrent.
+VG-DESIGNER-05 = Régler les propriétés dans l’inspecteur, avec les tokens d’abord.
+VG-DESIGNER-06 = Garder les données d’un écran dans des valeurs nommées, et ses actions en étapes simples.

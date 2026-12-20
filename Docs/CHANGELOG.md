@@ -2,7 +2,7 @@
 
 Le plus récent en premier.
 
-## 0.68.1: Apps open faster
+## 0.71.1: Apps open faster
 ### Added
 - `VEKA_STARTUP_TRACE=1` prints how long each step of a launch takes (window, GPU adapter and device, shader
   compilation, first frames), to find what slows an app down.
@@ -15,6 +15,51 @@ Le plus récent en premier.
 - The windows of an app share one GPU device and its compiled shaders: a second window (settings, sheet, panel,
   the editor's main window after its splash on macOS) opens without looking for the graphics card or compiling
   anything. A lost device (driver reset) is replaced by a new one for the next window.
+## 0.71.0: Data and Actions in Veka Editor's Design mode
+### Added
+- Veka Editor 2.0, PR 5: **Data**, under the Outline, lists the values the screen remembers (its `@State`), with
+  their kind and first value. **Add value…** asks a name, a kind (Text, Number, Yes or no, List) and a first value,
+  and writes `@State var name = value`.
+- The Inspector's **Value** picks which of the screen's values a control shows and changes (a Toggle's `isOn`, a
+  TextField's `text`, a Slider's `value`).
+- The Inspector's **Behavior** shows what a Button does as steps, each one line of `.vk`: set a value, add to a
+  number, switch yes or no, go to a page or go back (a navigation `path`), open a link (`openURL`). **Add step**
+  adds one, checking the value it writes; steps move up and down and are removed. Anything else written in the
+  action stays as it is and shows as **Custom code**.
+- `.vk`: `vkStates(code, view)`, `vkAction(code, id)`, `vkSetAction(code, id, lines)` and `vkStep(line)`; in Rust,
+  `veka_lang::view_states`, `action_steps`, `set_action` and `action_step`. MCP: `design_edit` gains `set_action`.
+- Veka Guidelines: VG-DESIGNER-06 (keep a screen's data in named values, and its actions in plain steps).
+
+## 0.70.0: openURL in actions
+### Added
+- `.vk`: `openURL("https://veka.dev")` opens a web address as one step of an action (a `Button` closure,
+  `.onTapGesture`…), as `openURL` of SwiftUI. It goes through the same function as `Link`: the system's browser in a
+  Veka app, the host's own function when it plugs one in, and a recorded address in tests (`take_opened_urls`).
+- Only `http`, `https` and `mailto` addresses open; any other scheme is an error of the action.
+- Veka Guidelines and the controls guide: `Link` for a visible link, `openURL` for a step of an action.
+
+### Known issues
+- On Linux, a Veka app does not open web addresses yet (as for `Link`).
+
+## 0.69.0: Inspector in Veka Editor's Design mode
+### Added
+- Veka Editor 2.0, PR 4: the **Inspector**, on the trailing side, edits the selected view without code. It opens by
+  itself in Design; **Show Inspector** / **Hide Inspector** in the toolbar, or Command Option I (Ctrl Alt I on
+  Windows), shows or hides it, also in Side by side.
+- **Content** shows the view's own options from Veka's schema (the text of a `Text`, the title and role of a
+  `Button`, the symbol of an `Image`…); **Layout** the spacing and alignment of a stack, padding and frame; **Style**
+  font, color, background, corner radius and opacity; **Accessibility** the label and hint. Menus offer the design
+  tokens first (`.medium`, `.headline`, `.Tint`…), and **Custom…** writes any other value. A text is written quoted,
+  and a number is checked. A value that reads a state or computes something is shown as written, with **Edit in
+  code**. The view's other modifiers are listed in order, each with **Remove**.
+- `.vk`: `vkComponent(name)` describes a view or modifier from the schema (`{ name, kind, params }`, each parameter
+  with its `title`, `type` and enum `values`), `vkLiteral(code)` tells what a written value is (`string`, `number`,
+  `bool`, `symbol`, `none` or `expression`) and `vkQuote(text)` writes a string literal. `vkArgument` and
+  `vkSetArgument` take `""` for the first unlabeled argument (`Text("Hi")`).
+- Veka Guidelines: VG-DESIGNER-05 (set properties in the Inspector with tokens first).
+
+### Known issues
+- Design Check findings don't show in the Inspector's fields yet.
 
 ## 0.68.0: Accessibility labels and hints
 ### Added
