@@ -801,8 +801,9 @@ mod tests {
         assert!(s.request_close());
         s.frame();
         assert!(s.take_force_close());
-        // A new project opens in Design mode (no code); Command-3 shows the code.
-        assert!(s.rects_of("TextEditorFrame").is_empty());
+        // A new project opens in Design mode (no code shown: only the unseen editor that keeps the undo
+        // history, with no size); Command-3 shows the code.
+        assert!(s.rects_of("TextEditorFrame").iter().all(|r| r.size.width == 0.0));
         for pressed in [true, false] {
             s.handle(InputEvent::Key {
                 key: veka_ui::prelude::KeyEquivalent::Character('3'),

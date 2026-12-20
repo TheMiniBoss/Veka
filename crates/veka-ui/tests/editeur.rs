@@ -491,3 +491,47 @@ fn the_changes_of_one_edit_group_are_one_undo_step() {
     key(&mut s, KeyEquivalent::Character('z'), Modifiers::COMMAND);
     assert_eq!(code.get(), "a");
 }
+
+#[test]
+fn undo_in_an_inspector_field_goes_on_to_the_document() {
+    // A plugin's inspector: a field next to the editor of the document, whose edits change the code.
+    let etat: Etat = Rc::new(Cell::new(None));
+    let champ: Etat = Rc::new(Cell::new(None));
+    let (e, ch) = (etat.clone(), champ.clone());
+    let mut s = Surface::new(component(move || {
+        let code = State::new("a".to_string());
+        let name = State::new(String::new());
+        e.set(Some(code));
+        ch.set(Some(name));
+        VStack![
+            TextEditor(code).frame(200, 100).window_undo(true),
+            TextField("Name", name).frame_width(200),
+            Spacer()
+        ]
+    }));
+    s.resize(Size::new(300.0, 300.0), 1.0);
+    s.frame();
+    let code = etat.get().unwrap();
+    let name = champ.get().unwrap();
+    let field = s.rects_of("TextField")[0];
+    click(&mut s, field.center());
+    code.set("a!".to_string());
+    s.frame();
+    // The field has nothing of its own to undo: Undo goes to the document.
+    key(&mut s, KeyEquivalent::Character('z'), Modifiers::COMMAND);
+    assert_eq!(code.get(), "a");
+    key(
+        &mut s,
+        KeyEquivalent::Character('z'),
+        Modifiers::COMMAND | Modifiers::SHIFT,
+    );
+    assert_eq!(code.get(), "a!");
+    // Its own typing is undone first, then the document.
+    type_text(&mut s, "x");
+    assert_eq!(name.get(), "x");
+    key(&mut s, KeyEquivalent::Character('z'), Modifiers::COMMAND);
+    assert_eq!(name.get(), "");
+    assert_eq!(code.get(), "a!");
+    key(&mut s, KeyEquivalent::Character('z'), Modifiers::COMMAND);
+    assert_eq!(code.get(), "a");
+}

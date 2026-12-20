@@ -652,9 +652,28 @@ impl Primitive for TextFieldPrim {
 
 impl TextFieldPrim {
     /// Writes the draft of a deferred field to its state (the end of editing), and forgets it.
+    /// Writes the draft of a value field. Its typing is then one change of the bound value, so the field
+    /// forgets its own undo steps: the next Undo goes to the window (the document a plugin's inspector
+    /// edits), like the field editor of AppKit at the end of editing.
     fn commit(&self, cx: &mut EventCx<'_>) -> Option<Action> {
-        let draft = cx.state::<TextFieldState>().draft.take()?;
+        let st = cx.state::<TextFieldState>();
+        let draft = st.draft.take()?;
+        st.undo.clear();
+        st.redo.clear();
         Some(self.write(draft))
+    }
+
+    /// The field has an undo (or redo) step of its own.
+    fn can_undo(&self, cx: &mut EventCx<'_>, redo: bool) -> bool {
+        if cx.env().text_read_only {
+            return false;
+        }
+        let st = cx.state::<TextFieldState>();
+        if redo {
+            !st.redo.is_empty()
+        } else {
+            !st.undo.is_empty()
+        }
     }
 
     /// If the selection moved, writes it to `.text_selection`.
@@ -950,6 +969,8 @@ impl TextFieldPrim {
                         };
                         result(true, self.edit(cx, &[EditOp::Insert(&text)], false))
                     }
+                    // Nothing of its own to undo: Undo goes on to the window (`.window_undo`).
+                    'z' | 'y' if !self.can_undo(cx, shift || c == 'y') => EventResult::default(),
                     'z' => result(true, self.undo(cx, shift)),
                     'y' if !cfg!(target_os = "macos") => result(true, self.undo(cx, true)),
                     // Les autres raccourcis (⌘S…) restent aux boutons.

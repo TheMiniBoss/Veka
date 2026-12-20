@@ -248,7 +248,8 @@ view the plugin registers only when `is_editor(host)` says it runs in the editor
   moves the cursor there (and the preview outlines it). A panel is evaluated again when the selection changes.
 - **Edits**: `edit_set_argument(host, id, "position", "[1, 2, 3]")`, `edit_insert_child(host, id, index, code)`,
   `edit_remove(host, id)`. The editor rewrites the code (the rest of the file stays as it is), the preview
-  follows at once, and the change is one undo step (⌘Z / Ctrl+Z, from the code or the preview). Between
+  follows at once, and the change is one undo step (⌘Z / Ctrl+Z, from the code, the preview or a panel: a field of the panel undoes its own
+  typing first, and its edit once committed). Between
   `edit_begin(host, "Move Model")` and `edit_end(host)`, every edit, even over many frames (a drag), is one
   step. An edit that would make the code unreadable is refused (`false`).
 - **Resources**: `resolve_asset(call, "Ressources/Models/x.glb")` gives the absolute path, relative to the root
