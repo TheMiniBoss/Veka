@@ -32,6 +32,17 @@ control that edits a value gets a `@State` of its own (`@State var isOn = false`
 the words people will read (VG-WRITING-01), and rename its state after what it means. The **Outline** lists every
 view of the file, nested as in the code, to select one the canvas can't reach easily.
 
+### VG-DESIGNER-05 (should) Set properties in the Inspector with tokens first.
+
+The **Inspector**, on the trailing side, shows the selected view's own options (the text of a `Text`, the title and
+role of a `Button`, the spacing of a stack) and its usual modifiers: padding and frame, then font, color, background,
+corner radius and opacity, then its accessibility label and hint. Each menu offers the design tokens first (`.medium`,
+`.headline`, `.Tint`, `.large`), so a screen built from it already follows the spacing, type and color rules;
+**Custom…** writes any other value. A text is written quoted, and only literal values are edited there: a value that
+reads a state or computes something is shown as written, with **Edit in code**. The other modifiers of the view are
+listed in order, each with **Remove**. The Inspector opens by itself in Design; Command Option I shows or hides it
+(Ctrl Alt I on Windows).
+
 ## Trying the app
 
 The canvas runs the screen in its window, as the app opens it: the title bar and buttons of Windows or macOS for

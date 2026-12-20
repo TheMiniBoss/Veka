@@ -675,6 +675,45 @@ view Hub {
 }
 
 #[test]
+fn vk_functions_describe_components_and_values() {
+    let src = r#"
+view Hub {
+    VStack {
+        let button = vkComponent("Button")
+        Text("button \(button.kind) \(button.params[0].name) \(button.params[0].title) \(button.params[0].type)")
+        Text("role \(button.params[1].type) \(button.params[1].values.contains("destructive"))")
+        Text("image \(vkComponent("Image").params[0].title)")
+        Text("padding \(vkComponent("padding").kind)")
+        Text("unknown [\(vkComponent("Nope").kind)]")
+        Text("literal \(vkLiteral("\"Hi\"").kind) \(vkLiteral("\"Hi\"").value)")
+        Text("literal \(vkLiteral("-2.5").kind) \(vkLiteral(".medium").value) \(vkLiteral("true").kind)")
+        Text("literal \(vkLiteral("count + 1").kind) \(vkLiteral("\"n \\(n)\"").kind) \(vkLiteral("").kind)")
+        Text("quote \(vkQuote("Say \"hi\""))")
+        Text("first \(vkArgument("view P {\n    Text(\"a\")\n}\n", "0", ""))")
+    }
+}
+"#;
+    let p = ok(src);
+    let mut s = surface(p.view("Hub"));
+    s.frame();
+    let t = s.texts();
+    for want in [
+        "button view title Title string",
+        "role enum true",
+        "image System name",
+        "padding modifier",
+        "unknown []",
+        "literal string Hi",
+        "literal number medium bool",
+        "literal expression expression none",
+        "quote \"Say \\\"hi\\\"\"",
+        "first \"a\"",
+    ] {
+        assert!(t.contains(&want.to_string()), "{want}: {t:?}");
+    }
+}
+
+#[test]
 fn an_option_click_uses_the_preview_instead_of_picking() {
     let src = r#"
 view Hub {

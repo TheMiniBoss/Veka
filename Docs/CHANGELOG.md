@@ -2,6 +2,26 @@
 
 Le plus récent en premier.
 
+## 0.69.0: Inspector in Veka Editor's Design mode
+### Added
+- Veka Editor 2.0, PR 4: the **Inspector**, on the trailing side, edits the selected view without code. It opens by
+  itself in Design; **Show Inspector** / **Hide Inspector** in the toolbar, or Command Option I (Ctrl Alt I on
+  Windows), shows or hides it, also in Side by side.
+- **Content** shows the view's own options from Veka's schema (the text of a `Text`, the title and role of a
+  `Button`, the symbol of an `Image`…); **Layout** the spacing and alignment of a stack, padding and frame; **Style**
+  font, color, background, corner radius and opacity; **Accessibility** the label and hint. Menus offer the design
+  tokens first (`.medium`, `.headline`, `.Tint`…), and **Custom…** writes any other value. A text is written quoted,
+  and a number is checked. A value that reads a state or computes something is shown as written, with **Edit in
+  code**. The view's other modifiers are listed in order, each with **Remove**.
+- `.vk`: `vkComponent(name)` describes a view or modifier from the schema (`{ name, kind, params }`, each parameter
+  with its `title`, `type` and enum `values`), `vkLiteral(code)` tells what a written value is (`string`, `number`,
+  `bool`, `symbol`, `none` or `expression`) and `vkQuote(text)` writes a string literal. `vkArgument` and
+  `vkSetArgument` take `""` for the first unlabeled argument (`Text("Hi")`).
+- Veka Guidelines: VG-DESIGNER-05 (set properties in the Inspector with tokens first).
+
+### Known issues
+- Design Check findings don't show in the Inspector's fields yet.
+
 ## 0.68.0: Accessibility labels and hints
 ### Added
 - `.accessibilityLabel("Delete")` and `.accessibilityHint("Moves the file to the Trash")` in `.vk`, and

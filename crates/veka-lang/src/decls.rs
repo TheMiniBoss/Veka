@@ -155,23 +155,38 @@ pub fn declaration_at(source: &str, offset: usize) -> Option<Declaration> {
         .min_by_key(|d| d.range.len())
 }
 
-/// The argument `label` of the declaration `id` as written (`"[0, 1, 2]"`), if it has one.
+/// Whether an argument has the label asked: `""` names the first argument written without a label
+/// (`Text("Hi")`).
+fn labelled(l: &Option<String>, label: &str) -> bool {
+    match l {
+        Some(l) => l == label,
+        None => label.is_empty(),
+    }
+}
+
+/// The argument `label` of the declaration `id` as written (`"[0, 1, 2]"`), if it has one (`""`: its first
+/// argument without a label).
 pub fn argument_text(source: &str, id: &str, label: &str) -> Option<String> {
     let (text, found) = analyze(source);
     let f = found.iter().find(|f| f.decl.id == id)?;
     let (_, args) = arguments(&text, f)?;
-    let (_, value) = args.into_iter().find(|(l, _)| l.as_deref() == Some(label))?;
+    let (_, value) = args.into_iter().find(|(l, _)| labelled(l, label))?;
     Some(source[value].to_string())
 }
 
 /// Sets the argument `label` of the declaration `id` to `value` (`.vk` code), adding it at the end of its
-/// arguments when it has none. `None`: no such declaration, or the text would no longer read.
+/// arguments when it has none (`""`: its first argument without a label, added first). `None`: no such
+/// declaration, or the text would no longer read.
 pub fn set_argument(source: &str, id: &str, label: &str, value: &str) -> Option<String> {
     let (text, found) = analyze(source);
     let f = found.iter().find(|f| f.decl.id == id)?;
     let (edit, with) = match arguments(&text, f) {
-        Some((parens, args)) => match args.iter().find(|(l, _)| l.as_deref() == Some(label)) {
+        Some((parens, args)) => match args.iter().find(|(l, _)| labelled(l, label)) {
             Some((_, v)) => (v.clone(), value.to_string()),
+            None if label.is_empty() => match args.is_empty() {
+                false => (parens.start + 1..parens.start + 1, format!("{value}, ")),
+                true => (parens.start + 1..parens.end - 1, value.to_string()),
+            },
             None => match args.last() {
                 Some((_, last)) => (last.end..last.end, format!(", {label}: {value}")),
                 None => (parens.start + 1..parens.end - 1, format!("{label}: {value}")),
@@ -179,7 +194,10 @@ pub fn set_argument(source: &str, id: &str, label: &str, value: &str) -> Option<
         },
         None => {
             let end = text.bytes(f.name_tok)?.end;
-            (end..end, format!("({label}: {value})"))
+            match label {
+                "" => (end..end, format!("({value})")),
+                _ => (end..end, format!("({label}: {value})")),
+            }
         }
     };
     checked(source, edit, &with)
@@ -778,6 +796,13 @@ mod tests {
         assert!(lit.contains("lyoka.Light(intensity: 0.5)"), "{lit}");
         let scene = set_argument(SCENE, "0", "fov", "60").unwrap();
         assert!(scene.contains("lyoka.Scene(fov: 60) {"), "{scene}");
+        // The first argument without a label.
+        let hi = "view A {\n    Text(\"Hi\").padding()\n    Image(systemName: \"star\")\n}\n";
+        assert_eq!(argument_text(hi, "0", "").as_deref(), Some("\"Hi\""));
+        let bye = set_argument(hi, "0", "", "\"Bye\"").unwrap();
+        assert!(bye.contains("Text(\"Bye\").padding()"), "{bye}");
+        let star = set_argument(hi, "1", "", "\"x\"").unwrap();
+        assert!(star.contains("Image(\"x\", systemName: \"star\")"), "{star}");
         // A value that does not read is refused.
         assert_eq!(set_argument(SCENE, "0.0", "position", "[1, 2"), None);
         assert_eq!(set_argument(SCENE, "9", "position", "1"), None);
