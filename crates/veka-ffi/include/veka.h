@@ -3833,6 +3833,40 @@ struct VekaElement *veka_minimum_scale_factor(struct VekaElement *element, float
 // What a click on a link of the texts of `element` does.
 struct VekaElement *veka_on_open_url(struct VekaElement *element, VekaOpenUrlFn open, void *user);
 
+// Registers `callback`, the action that undoes a change, under `name` ("Rename", shown in the Edit menu
+// as "Undo Rename"). What `callback` registers when it runs is the step that redoes the change. Veka calls
+// `free(user)` (may be NULL) when it forgets the step. The changes registered during one click or key
+// are one step.
+void veka_undo_register(const char *name,
+                        VekaActionFn callback,
+                        void *user,
+                        VekaFreeFn free);
+
+// Opens a group: what is registered until `veka_undo_end_group` is one step named `name` (may be NULL:
+// the name of its first change).
+void veka_undo_begin_group(const char *name);
+
+// Closes the group opened by `veka_undo_begin_group`.
+void veka_undo_end_group(void);
+
+// Undoes the last step. `false` when there is none.
+bool veka_undo_undo(void);
+
+// Redoes the last step undone. `false` when there is none.
+bool veka_undo_redo(void);
+
+// There is a step to undo (`redo`: to redo).
+bool veka_undo_can_undo(bool redo);
+
+// The name of the step Undo (`redo`: Redo) would run, `""` when there is none. Valid until the next call.
+const char *veka_undo_action_name(bool redo);
+
+// Keeps at most `levels` steps to undo (0: no limit, the default).
+void veka_undo_set_levels(size_t levels);
+
+// Forgets every step.
+void veka_undo_remove_all(void);
+
 // Couleur opaque.
 struct VekaColor veka_rgb(float r, float g, float b);
 

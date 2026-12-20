@@ -5,7 +5,7 @@
 #[repr(C)]
 pub struct VekaApiTable {
     pub size: usize,
-    pub functions: [*const (); 518usize],
+    pub functions: [*const (); 527usize],
 }
 unsafe impl Sync for VekaApiTable {}
 #[doc = r" The table given to plugins."]
@@ -530,5 +530,14 @@ pub static VEKA_API: VekaApiTable = VekaApiTable {
         crate::text::veka_redacted as *const (),
         crate::text::veka_unredacted as *const (),
         crate::text::veka_privacy_sensitive as *const (),
+        crate::undo::veka_undo_register as *const (),
+        crate::undo::veka_undo_begin_group as *const (),
+        crate::undo::veka_undo_end_group as *const (),
+        crate::undo::veka_undo_undo as *const (),
+        crate::undo::veka_undo_redo as *const (),
+        crate::undo::veka_undo_can_undo as *const (),
+        crate::undo::veka_undo_action_name as *const (),
+        crate::undo::veka_undo_set_levels as *const (),
+        crate::undo::veka_undo_remove_all as *const (),
     ],
 };

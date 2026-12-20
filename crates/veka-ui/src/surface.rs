@@ -506,6 +506,7 @@ impl Surface {
     /// Ré-évalue les vues dont l'état a changé, refait le layout si besoin et produit la liste de dessin.
     /// Les animations restent à l'heure de la dernière image (voir [`frame_at`](Self::frame_at)).
     pub fn frame(&mut self) -> &DrawList {
+        let _active = crate::undo::activate(self.id);
         if crate::fonts::apply(&mut self.text, &mut self.fonts_applied) {
             // New fonts: every text is measured again.
             self.tree.invalidate_text();
@@ -883,9 +884,37 @@ impl Surface {
 
     /// Traite un événement. Renvoie `true` si une nouvelle image est nécessaire.
     pub fn handle(&mut self, event: InputEvent) -> bool {
+        let _active = crate::undo::activate(self.id);
+        // The changes of one event are one step of the window's history.
+        let undo = crate::undo::for_surface(self.id);
+        let moved = matches!(event, InputEvent::PointerMoved { .. });
+        undo.begin_group("");
         let frame = self.handle_event(event);
         self.run_standard_commands();
+        undo.end_group();
+        if !moved {
+            self.note_edit_focus();
+        }
         frame || self.needs_frame()
+    }
+
+    /// The history of Undo and Redo of the window (`Environment::undo_manager()` in its views).
+    pub fn undo_manager(&self) -> crate::UndoManager {
+        crate::undo::for_surface(self.id)
+    }
+
+    /// Notes what has the focus, for the Undo and Redo lines of the Edit menu.
+    fn note_edit_focus(&self) {
+        let text = self
+            .tree
+            .focused
+            .and_then(|f| self.tree.nodes.get(f))
+            .is_some_and(|n| n.prim.accepts_text() && !n.env.disabled);
+        let mut window_undo = false;
+        self.walk(self.root, &mut |n| {
+            window_undo |= n.env.window_undo && n.prim.accepts_text()
+        });
+        crate::undo::set_edit_focus(self.id, crate::undo::EditFocus { text, window_undo });
     }
 
     fn handle_event(&mut self, event: InputEvent) -> bool {
@@ -1399,7 +1428,14 @@ impl Surface {
             self.needs_layout = true;
             self.needs_paint = true;
         }
-        actions.extend(r.action);
+        // The action of a view under `.undo_manager` registers in that history.
+        actions.extend(
+            r.action
+                .map(|a| match self.tree.nodes[id].env.undo_manager.clone() {
+                    Some(m) => crate::undo::within(m, a),
+                    None => a,
+                }),
+        );
         if r.claim {
             self.claimed_by = Some(id);
         }
@@ -1848,10 +1884,18 @@ impl Surface {
                 return;
             }
         }
-        if let Some(redo) = undo_shortcut(&event)
-            && self.window_undo(redo, actions)
-        {
-            return;
+        if let Some(redo) = undo_shortcut(&event) {
+            if self.window_undo(redo, actions) {
+                return;
+            }
+            // The history of the window, or of the part with the focus (`.undo_manager`).
+            let at = self.tree.focused.unwrap_or(self.root);
+            let manager =
+                crate::views::data_flow::with_values_above(&self.tree, at, crate::UndoManager::current);
+            if if redo { manager.redo() } else { manager.undo() } {
+                self.needs_layout = true;
+                return;
+            }
         }
         let plain = event.modifiers.without_shift().is_empty();
         if event.key == veka_foundation::Key::Tab && plain {
@@ -1909,6 +1953,8 @@ impl Surface {
         if commands.is_empty() {
             return None;
         }
+        let _active = crate::undo::activate(self.id);
+        self.note_edit_focus();
         let specs = crate::views::app_menus(&commands, &crate::views::app_name(), cfg!(target_os = "macos"));
         let (bar, actions) = crate::views::menu_bar_model(specs);
         fn find(items: &[MenuItem], key: veka_foundation::Key, m: veka_foundation::Modifiers) -> Option<u32> {
@@ -1963,6 +2009,8 @@ impl Surface {
         if self.needs_layout || state::has_dirty(self.id) {
             self.frame();
         }
+        let _active = crate::undo::activate(self.id);
+        self.note_edit_focus();
         let specs = crate::views::app_menus(&self.commands(), &crate::views::app_name(), mac);
         let (bar, actions) = crate::views::menu_bar_model(specs);
         self.menu_actions = actions;
@@ -1971,6 +2019,7 @@ impl Surface {
 
     /// Runs the line `id` of the last [`Surface::menu_bar`]. Returns `true` if a new frame is needed.
     pub fn perform_menu_item(&mut self, id: u32) -> bool {
+        let _active = crate::undo::activate(self.id);
         let Some(a) = id
             .checked_sub(1)
             .and_then(|i| self.menu_actions.get(i as usize))
@@ -2481,6 +2530,7 @@ impl Drop for Surface {
         self.tree.remove(root);
         state::set_waker(self.id, None);
         crate::timeline::forget(self.id);
+        crate::undo::forget(self.id);
         let _ = state::take_dirty(self.id);
     }
 }

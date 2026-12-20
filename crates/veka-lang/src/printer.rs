@@ -96,7 +96,11 @@ impl Printer {
             self.out.push('\n');
         }
         for e in &v.environments {
-            let _ = writeln!(self.out, "    @Environment({}.self) var {}", e.ty, e.name);
+            if e.ty.starts_with('\\') {
+                let _ = writeln!(self.out, "    @Environment({}) var {}", e.ty, e.name);
+            } else {
+                let _ = writeln!(self.out, "    @Environment({}.self) var {}", e.ty, e.name);
+            }
         }
         for (attr, list) in [("State", &v.states), ("Timeline", &v.timelines)] {
             for s in list {

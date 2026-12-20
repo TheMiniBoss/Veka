@@ -285,6 +285,8 @@ pub struct Environment {
     pub text_read_only: bool,
     /// `.window_undo`: the `TextEditor`s also take Undo and Redo of the window when the focus is elsewhere.
     pub window_undo: bool,
+    /// `.undo_manager`: the history of this part of the window (otherwise, the window's).
+    pub undo_manager: Option<crate::UndoManager>,
     /// Inside a [`WindowPreview`](crate::window::WindowPreview): the title bars, drag areas and window
     /// buttons of the subtree act on nothing (not on the window that shows the preview).
     pub window_preview: bool,
@@ -446,6 +448,7 @@ impl Default for Environment {
             text_field_plain: false,
             text_read_only: false,
             window_undo: false,
+            undo_manager: None,
             window_preview: false,
             code_syntax: None,
             code_warnings: Default::default(),

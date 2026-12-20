@@ -109,6 +109,12 @@ pub struct TextFieldState {
     /// The edit group (`document::begin_edit_group`) of the last change made elsewhere: the next ones of
     /// the same group join its undo step.
     group: Option<u64>,
+    /// The text when the field took the focus: when it loses it, its typing becomes one step of the
+    /// window's history.
+    focus_value: Option<String>,
+    /// The count of the window's Undo and Redo at the last follow (the text they put back is not a
+    /// step of the field's own).
+    seen_undo: u64,
 }
 
 /// Où est le curseur d'un `TextEditor` : la ligne et la colonne (à partir de 1, en caractères), l'octet, et
@@ -192,6 +198,8 @@ impl TextFieldState {
     fn follow(&mut self, style: &TextStyle, secure: bool, value: &str, record: bool) {
         let first = !self.followed;
         self.followed = true;
+        let performed = crate::undo::performed();
+        let from_undo = std::mem::replace(&mut self.seen_undo, performed) != performed;
         let b = self.buffer(style, secure);
         let before = (b.text(), b.selection());
         if before.0 == value {
@@ -201,7 +209,7 @@ impl TextFieldState {
         let group = crate::document::edit_group();
         let joined = group.is_some() && self.group == group;
         self.group = group;
-        if record && !first && !joined {
+        if record && !first && !joined && !from_undo {
             self.undo.push(before);
             if self.undo.len() > UNDO_DEPTH {
                 self.undo.remove(0);
@@ -621,15 +629,41 @@ impl Primitive for TextFieldPrim {
     }
 
     fn focus_changed(&self, cx: &mut EventCx<'_>, focused: bool) -> EventResult {
-        cx.state::<TextFieldState>().has_focus = focused;
+        // As on macOS: the typing of the field becomes one step of the window's history when it loses
+        // the focus (a code editor under `.window_undo` keeps its own).
+        let env = cx.env();
+        let track = !self.secure && !env.text_read_only && !(self.multiline && env.window_undo);
+        let manager = env.undo_manager.clone();
+        let get = self.get.clone();
+        let st = cx.state::<TextFieldState>();
+        let value = st.draft.clone().unwrap_or_else(|| get());
+        let typed = if focused {
+            st.focus_value = track.then_some(value);
+            None
+        } else {
+            st.focus_value
+                .take()
+                .filter(|old| track && *old != value)
+                .map(|old| (old, value))
+        };
+        if typed.is_some() {
+            st.undo.clear();
+            st.redo.clear();
+        }
+        st.has_focus = focused;
         let commit = if focused { None } else { self.commit(cx) };
         let editing = cx.env().on_editing_changed.clone();
-        if commit.is_none() && editing.is_none() {
+        if commit.is_none() && editing.is_none() && typed.is_none() {
             return EventResult::default();
         }
+        let set = self.set.clone();
         let action = Action::new(move || {
             if let Some(c) = &commit {
                 c.call();
+            }
+            if let Some((old, new)) = &typed {
+                let m = manager.clone().unwrap_or_else(crate::UndoManager::current);
+                register_typing(&m, set.clone(), old.clone(), new.clone());
             }
             if let Some(e) = &editing {
                 (e.0)(focused);
@@ -648,6 +682,15 @@ impl Primitive for TextFieldPrim {
         let c = st.view.cursor.or(st.view.selection.last().copied())?;
         Some(c.translate(veka_foundation::Vector::new(st.area.x() - st.scroll, st.area.y())))
     }
+}
+
+/// Registers the step that puts `old` back in a field's text, and whose own undo puts back `new`.
+fn register_typing(m: &crate::UndoManager, set: Rc<dyn Fn(String)>, old: String, new: String) {
+    let manager = m.clone();
+    m.register("Typing", move || {
+        set(old.clone());
+        register_typing(&manager, set.clone(), new.clone(), old.clone());
+    });
 }
 
 impl TextFieldPrim {
