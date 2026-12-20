@@ -23,7 +23,7 @@ pub mod semver;
 
 pub use addon::{AddonManifest, Dependency, Permission};
 pub use library::{AddonLoader, Library, Resolved};
-pub use manifest::{Manifest, Platform, WindowSpec};
+pub use manifest::{DocumentSpec, Manifest, Platform, WindowSpec};
 pub use plugin::{EditorPanel, InstalledPlugin, PanelPlace, PluginKind, PluginLibrary, PluginManifest};
 pub use project::{
     Layout, Problem, Project, ProjectError, RESOURCE_DIRS, RESOURCES_DIR, SOURCES_DIR, SYMBOLS_DIR,

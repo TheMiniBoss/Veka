@@ -48,6 +48,8 @@ use crate::views::EnvironmentKey;
 struct Step {
     name: String,
     actions: Vec<Rc<dyn Fn()>>,
+    /// Kept when the step moves between Undo and Redo: the same change.
+    id: u64,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -69,6 +71,8 @@ struct Inner {
     /// While false, nothing is registered.
     enabled: bool,
     registrar: ObservationRegistrar,
+    /// The id of the next step.
+    next_id: u64,
 }
 
 /// The history of Undo and Redo of a window (or of a document). Cheap to clone: the clones share it.
@@ -205,6 +209,7 @@ impl UndoManager {
             levels: 0,
             enabled: true,
             registrar: ObservationRegistrar::new(),
+            next_id: 1,
         })))
     }
 
@@ -254,6 +259,7 @@ impl UndoManager {
             let step = Step {
                 name,
                 actions: vec![action],
+                id: i.new_id(),
             };
             i.push(step);
         }
@@ -273,9 +279,11 @@ impl UndoManager {
                 }
             }
             None => {
+                let id = i.new_id();
                 i.open = Some(Step {
                     name,
                     actions: Vec::new(),
+                    id,
                 })
             }
         }
@@ -341,6 +349,7 @@ impl UndoManager {
             i.open = Some(Step {
                 name: step.name.clone(),
                 actions: Vec::new(),
+                id: step.id,
             });
             (step, outer)
         };
@@ -358,6 +367,12 @@ impl UndoManager {
         }
         self.changed();
         true
+    }
+
+    /// Names where the history stands: the same mark means the same changes are done (0: none). A
+    /// document keeps the mark of its last save, and is edited while the mark differs.
+    pub fn change_mark(&self) -> u64 {
+        self.read(|i| i.undo.last().map_or(0, |s| s.id))
     }
 
     /// There is a step to undo.
@@ -438,6 +453,11 @@ impl UndoManager {
 }
 
 impl Inner {
+    fn new_id(&mut self) -> u64 {
+        self.next_id += 1;
+        self.next_id
+    }
+
     /// Adds a finished step where it goes: Redo while undoing, Undo otherwise (a new change forgets what
     /// could be redone).
     fn push(&mut self, step: Step) {
@@ -468,7 +488,7 @@ fn menu_title(verb: &str, name: Option<String>) -> String {
 }
 
 /// Something whose value Undo puts back: a shared model or a state.
-trait Restorable: Clone + 'static {
+pub(crate) trait Restorable: Clone + 'static {
     type Value: Clone + 'static;
     fn current(&self) -> Option<Self::Value>;
     fn put(&self, v: Self::Value);
@@ -497,7 +517,7 @@ impl<T: Clone + 'static> Restorable for State<T> {
 }
 
 /// Registers the step that puts `value` back in `target`, and whose own undo puts back what was there.
-fn register_restore<R: Restorable>(undo: &UndoManager, name: Rc<str>, target: R, value: R::Value) {
+pub(crate) fn register_restore<R: Restorable>(undo: &UndoManager, name: Rc<str>, target: R, value: R::Value) {
     let manager = undo.clone();
     let n = name.clone();
     undo.register(&*name, move || {

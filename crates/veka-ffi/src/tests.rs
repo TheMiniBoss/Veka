@@ -4827,3 +4827,46 @@ fn reglages_en_c() {
     assert!(s.texts().contains(&"count 0".to_owned()), "{:?}", s.texts());
     veka_ui::set_standard_defaults(veka_ui::UserDefaults::in_memory());
 }
+
+#[test]
+fn documents_en_c() {
+    use crate::documents::*;
+    use std::ffi::{CStr, c_void};
+    thread_local! {
+        static DOC: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+        static TEXT: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    }
+    let d = veka_app::BytesDocument::new(b"hello".to_vec());
+    let raw = d.as_raw() as *mut VekaDocument;
+    // SAFETY: test.
+    unsafe {
+        assert_eq!(CStr::from_ptr(veka_document_text(raw)).to_str(), Ok("hello"));
+        assert_eq!(veka_document_set_text(raw, c"bonjour".as_ptr()), 0);
+        let mut len = 0;
+        let p = veka_document_bytes(raw, &mut len);
+        assert_eq!(std::slice::from_raw_parts(p, len), b"bonjour");
+    }
+    // A text state tied to the document.
+    unsafe extern "C" fn setup(cx: *mut crate::VekaContext, _user: *mut c_void) {
+        let doc = DOC.with(|d| d.get()) as *mut VekaDocument;
+        TEXT.with(|t| t.set(veka_document_text_state(cx, doc) as usize));
+    }
+    unsafe extern "C" fn body(_cx: *mut crate::VekaContext, _user: *mut c_void) -> *mut crate::VekaElement {
+        let doc = DOC.with(|d| d.get()) as *mut VekaDocument;
+        // SAFETY: test.
+        unsafe { crate::veka_text(veka_document_text(doc)) }
+    }
+    DOC.with(|c| c.set(raw as usize));
+    // SAFETY: test.
+    let e = unsafe { take(veka_view(Some(setup), Some(body), std::ptr::null_mut())).unwrap() };
+    let mut s = veka_ui::Surface::new(e);
+    s.resize(veka_ui::Size::new(300.0, 200.0), 1.0);
+    s.frame();
+    assert!(s.texts().contains(&"bonjour".to_owned()), "{:?}", s.texts());
+    let state = TEXT.with(|t| t.get()) as *mut crate::VekaState;
+    // SAFETY: test.
+    unsafe { crate::veka_state_set_string(std::ptr::null_mut(), state, c"salut".as_ptr()) };
+    s.frame();
+    assert_eq!(d.text(), "salut");
+    assert!(s.texts().contains(&"salut".to_owned()), "{:?}", s.texts());
+}

@@ -822,6 +822,9 @@ typedef struct VekaContext VekaContext;
 // (Côté Rust, un pointeur `VekaData` est un pointeur vers une `Val`.)
 typedef struct VekaData VekaData;
 
+// A document of `veka_app_document_group`. Opaque: valid while its window is open.
+typedef struct VekaDocument VekaDocument;
+
 // Un élément d'interface (texte, forme, pile…). Opaque.
 typedef struct VekaElement VekaElement;
 
@@ -1008,6 +1011,12 @@ typedef struct VekaStop {
   enum VekaHierarchy hierarchy;
   float location;
 } VekaStop;
+
+// Builds the editor of `doc`, called again when a state or the document changes. The element returned
+// is consumed by Veka.
+typedef struct VekaElement *(*VekaDocumentEditorFn)(struct VekaContext *cx,
+                                                    struct VekaDocument *doc,
+                                                    void *user);
 
 // One dropped item, valid during the callback.
 typedef struct VekaDragItem {
@@ -2366,6 +2375,33 @@ struct VekaElement *veka_picker(const char *title,
 
 // Un filet : horizontal dans une `veka_vstack`, vertical dans une `veka_hstack`.
 struct VekaElement *veka_divider(void);
+
+// Makes `app` a document app: its documents are files of the kind `type_name` (« Note »), with the
+// `count` extensions of `extensions` (without dot, the first for new files), shown by `editor`. Veka
+// gives the File menu and the rest. A new document is empty. Returns 0, or -1 on error.
+int32_t veka_app_document_group(struct VekaApp *app,
+                                const char *type_name,
+                                const char *const *extensions,
+                                size_t count,
+                                VekaDocumentEditorFn editor,
+                                void *user);
+
+// The document's text (UTF-8, invalid bytes replaced). Valid until the next call.
+const char *veka_document_text(struct VekaDocument *d);
+
+// Replaces the document's content by `text` (UTF-8, copied): the document is edited.
+int32_t veka_document_set_text(struct VekaDocument *d, const char *text);
+
+// The document's bytes, `*len` of them. Valid until the next call.
+const uint8_t *veka_document_bytes(struct VekaDocument *d, size_t *len);
+
+// Replaces the document's content by the `len` bytes of `data` (copied).
+int32_t veka_document_set_bytes(struct VekaDocument *d, const uint8_t *data, size_t len);
+
+// A text state tied to the document's text, for a `veka_text_editor` or a `veka_text_field`: what is typed
+// edits the document. Called in the editor, in the same order each time, as `veka_state_new_*`.
+struct VekaState *veka_document_text_state(struct VekaContext *_cx,
+                                           struct VekaDocument *d);
 
 // `element` can be dragged with one item of `kind` (NULL: `"text"`) and the `len` bytes at `data`
 // (copied). The view follows the pointer in transparency; a text or file goes out to other apps.

@@ -358,6 +358,80 @@ impl Program {
         )
     }
 
+    /// The `@Observable` classes of the `documentGroup`s of the file (`documentGroup Note(…) { … }`).
+    pub fn document_groups(&self) -> Vec<String> {
+        self.module()
+            .windows()
+            .filter(|w| w.document)
+            .map(|w| w.name.clone())
+            .collect()
+    }
+
+    /// A new object of the class `class`, its fields at their first value.
+    pub fn new_object(&self, class: &str) -> Result<crate::Obj, String> {
+        let shared = self.inner.shared.borrow().clone();
+        let decl = shared
+            .module
+            .class(class)
+            .ok_or_else(|| format!("no `@Observable class {class}`"))?
+            .clone();
+        let views: crate::eval::ViewFn = {
+            let p = self.clone();
+            Rc::new(move |n, inst| p.view_with(n, inst))
+        };
+        let cx = Cx::root(shared.clone(), self.inner.host.clone(), views);
+        match cx.instantiate(&decl, Vec::new(), decl.span) {
+            Ok(Val::Object(o)) => Ok(o),
+            Ok(_) => Err(format!("`{class}()` is not an object")),
+            Err(d) => Err(d.to_string()),
+        }
+    }
+
+    /// The object `class` of a file's bytes: its only text field takes the whole text, or the fields come
+    /// from a JSON object (those missing keep their first value).
+    pub fn object_from_bytes(&self, class: &str, bytes: &[u8]) -> Result<crate::Obj, String> {
+        let obj = self.new_object(class)?;
+        let fields = obj.fields_untracked();
+        if let [(name, Val::Str(_))] = fields.as_slice() {
+            let text =
+                String::from_utf8(bytes.to_vec()).map_err(|_| "the file is not UTF-8 text".to_owned())?;
+            obj.set(name, Val::Str(Rc::from(text)))?;
+            return Ok(obj);
+        }
+        let json: serde_json::Value =
+            serde_json::from_slice(bytes).map_err(|e| format!("the file is not valid JSON: {e}"))?;
+        let map = json.as_object().ok_or("the file is not a JSON object")?;
+        for (name, old) in fields {
+            if let Some(v) = map.get(&*name).and_then(|j| crate::value::from_storage(j, &old)) {
+                obj.set(&name, v)?;
+            }
+        }
+        Ok(obj)
+    }
+
+    /// The bytes of an object, as [`object_from_bytes`](Self::object_from_bytes) reads them.
+    pub fn object_to_bytes(&self, obj: &crate::Obj) -> Result<Vec<u8>, String> {
+        let fields = obj.fields_untracked();
+        if let [(_, Val::Str(t))] = fields.as_slice() {
+            return Ok(t.as_bytes().to_vec());
+        }
+        let mut map = serde_json::Map::new();
+        for (name, v) in fields {
+            let j =
+                crate::value::to_storage(&v).ok_or_else(|| format!("the field `{name}` cannot be saved"))?;
+            map.insert(name.to_string(), j);
+        }
+        serde_json::to_vec_pretty(&serde_json::Value::Object(map)).map_err(|e| e.to_string())
+    }
+
+    /// The window of a document of `documentGroup class`, showing `obj` (given to its views by
+    /// `@Environment(Class.self)`).
+    pub fn document_view(&self, obj: &crate::Obj) -> Element {
+        let key = format!("{}{}", crate::eval::ENV_PREFIX, obj.class());
+        self.window_view(obj.class())
+            .environment_named(&key, Rc::new(Val::Object(obj.clone())))
+    }
+
     /// Le contenu de la fenêtre `name`, comme une vue.
     pub fn window_view(&self, name: &str) -> Element {
         self.view(&format!("{WINDOW_VIEW}{name}"))

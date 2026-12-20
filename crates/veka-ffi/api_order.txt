@@ -556,3 +556,9 @@ veka_app_storage_new_color
 veka_scene_storage_new_color
 veka_app_storage_new_string
 veka_scene_storage_new_string
+veka_app_document_group
+veka_document_text
+veka_document_set_text
+veka_document_bytes
+veka_document_set_bytes
+veka_document_text_state

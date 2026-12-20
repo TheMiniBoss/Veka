@@ -25,7 +25,7 @@
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::Mutex;
@@ -36,6 +36,10 @@ pub mod host;
 pub mod plugins;
 
 use veka_foundation::startup;
+
+mod documents;
+pub use documents::BytesDocument;
+use documents::{DocKind, DocRequest};
 use veka_lang::Diagnostic;
 pub use veka_lang::{Program, Val};
 
@@ -47,8 +51,8 @@ use veka_render::{FrameInfo, RenderError, Renderer};
 use veka_render_wgpu::{SurfaceOptions, WindowRenderer};
 use veka_ui::window::WindowRequest;
 use veka_ui::{
-    Axis, BackdropQuality, Color, Element, Font, InputEvent, PointerButton, State, Surface, TextInput, View,
-    WindowAction, component, views,
+    Axis, BackdropQuality, Color, Document, Element, FileDocument, Font, InputEvent, PointerButton, State,
+    Surface, TextInput, View, WindowAction, component, views,
 };
 use veka_ui::{ExternalDrag, views::DragItem, views::Payload};
 
@@ -95,6 +99,8 @@ pub struct App {
     design: Option<Vec<String>>,
     /// The id of the app (`App::app_id`), which names the folder of its settings.
     app_id: Option<String>,
+    /// The kinds of documents of `document_group`.
+    doc_kinds: Vec<Rc<dyn DocKind>>,
 }
 
 /// Re-evaluates the `.vk` views from any thread: background work (network, computation) changed what
@@ -144,6 +150,7 @@ impl Default for App {
             vibrance: veka_ui::Vibrance::Balanced,
             design: design_check_default(),
             app_id: None,
+            doc_kinds: Vec::new(),
         }
     }
 }
@@ -578,13 +585,102 @@ impl App {
         }));
         let banner = Banner::default();
         banner.set(errors);
-        let root = {
-            let (program, view) = (program.clone(), view.to_string());
-            banner.wrap(move || program.view(&view))
-        };
-        self.windows.push((desc, root));
+        // `documentGroup Note(…) { … }`: a document app. Its main view opens too, if the file has it.
+        let kinds = documents::vk_kinds(program);
+        let has_view = program.view_names().iter().any(|v| v == view);
+        if kinds.is_empty() || has_view {
+            let root = {
+                let (program, view) = (program.clone(), view.to_string());
+                banner.wrap(move || program.view(&view))
+            };
+            self.windows.push((desc, root));
+        }
+        self.doc_kinds.extend(kinds);
         self.programs.push(program.clone());
         banner
+    }
+
+    /// A document app, as SwiftUI's `DocumentGroup`: one window per document of type `D`, made by `new`
+    /// (File > New) or read from a file (File > Open, a double-click in the Finder or the Explorer), and
+    /// shown by `editor`. Veka gives the File menu (New, Open, Open Recent, Save, Save As, Revert to Saved,
+    /// Close), the file's name in the title with the edited mark, the alert when an edited document
+    /// closes, and a copy of each edited document every 30 seconds, brought back after a crash.
+    ///
+    /// ```no_run
+    /// use veka_app::App;
+    /// use veka_ui::prelude::*;
+    /// use veka_ui::{ContentType, FileDocument};
+    ///
+    /// #[derive(Clone, Default)]
+    /// struct TextFile { text: String }
+    ///
+    /// impl FileDocument for TextFile {
+    ///     fn readable_types() -> Vec<ContentType> { vec![ContentType::plain_text()] }
+    ///     fn read(bytes: &[u8]) -> Result<Self, String> {
+    ///         Ok(TextFile { text: String::from_utf8_lossy(bytes).into_owned() })
+    ///     }
+    ///     fn write(&self) -> Result<Vec<u8>, String> { Ok(self.text.clone().into_bytes()) }
+    /// }
+    ///
+    /// App::new()
+    ///     .document_group(TextFile::default, |doc: Document<TextFile>| {
+    ///         TextEditor(doc.bind(|d| d.text.clone(), |d, t| d.text = t))
+    ///     })
+    ///     .run()
+    ///     .unwrap();
+    /// ```
+    pub fn document_group<D, V>(
+        self,
+        new: impl Fn() -> D + 'static,
+        editor: impl Fn(Document<D>) -> V + 'static,
+    ) -> Self
+    where
+        D: FileDocument,
+        V: View,
+    {
+        self.document_group_with(
+            WindowDesc::new("Untitled").size(Size::new(720.0, 520.0)),
+            new,
+            editor,
+        )
+    }
+
+    /// Like [`document_group`](Self::document_group), with the settings of its windows.
+    pub fn document_group_with<D, V>(
+        mut self,
+        desc: WindowDesc,
+        new: impl Fn() -> D + 'static,
+        editor: impl Fn(Document<D>) -> V + 'static,
+    ) -> Self
+    where
+        D: FileDocument,
+        V: View,
+    {
+        self.doc_kinds.push(Rc::new(documents::Typed {
+            new: Rc::new(new),
+            editor: documents::editor(editor),
+            desc,
+        }));
+        self
+    }
+
+    /// A document app whose kinds of files are known at run time (the C API): each document is its
+    /// bytes, made by `new` or read from a file of `types`, and shown by `editor`. See
+    /// [`document_group`](Self::document_group).
+    pub fn document_group_bytes<V: View>(
+        mut self,
+        types: Vec<veka_ui::ContentType>,
+        desc: WindowDesc,
+        new: impl Fn() -> Vec<u8> + 'static,
+        editor: impl Fn(BytesDocument) -> V + 'static,
+    ) -> Self {
+        self.doc_kinds.push(Rc::new(documents::BytesKind {
+            types,
+            new: Rc::new(new),
+            editor: Rc::new(move |d| editor(d).into_element()),
+            desc,
+        }));
+        self
     }
 
     /// Names the app, as a bundle identifier (`"com.example.notes"`): `AppStorage` and `SceneStorage` are
@@ -699,6 +795,9 @@ impl App {
                 on: self.hot_reload,
             },
             menu: None,
+            doc_kinds: self.doc_kinds,
+            docs: HashMap::new(),
+            backup_due: Arc::new(AtomicBool::new(false)),
         };
         let result = platform
             .run(Box::new(Reporter {
@@ -989,6 +1088,22 @@ struct Host {
     watch: Watch,
     /// The menu bar given to the system (macOS), and the window whose `.commands` it shows.
     menu: Option<(WindowId, veka_platform::menu::MenuBar)>,
+    /// The kinds of documents (`App::document_group`).
+    doc_kinds: Vec<Rc<dyn DocKind>>,
+    /// The windows of documents.
+    docs: HashMap<WindowId, DocWindow>,
+    /// Raised every 30 seconds: time to copy the edited documents.
+    backup_due: Arc<AtomicBool>,
+}
+
+/// A document's window.
+struct DocWindow {
+    doc: Rc<dyn documents::AnyDoc>,
+    kind: usize,
+    /// The name of its copy (`Autosave/<backup>.bak`).
+    backup: Rc<str>,
+    /// The title and edited mark given to the window last.
+    shown: Option<(String, bool, Option<PathBuf>)>,
 }
 
 /// Le rechargement à chaud : un fil surveille la date des fichiers et réveille la boucle.
@@ -1273,6 +1388,174 @@ impl Host {
         }
     }
 
+    /// Opens a window for `doc`, of the kind `kind`.
+    fn open_document_window(
+        &mut self,
+        ctx: &mut dyn PlatformContext,
+        kind: usize,
+        doc: Rc<dyn documents::AnyDoc>,
+    ) -> Option<WindowId> {
+        let k = self.doc_kinds.get(kind)?.clone();
+        let backup: Rc<str> = Rc::from(documents::new_backup_id());
+        let root = documents::document_root(&k, doc.clone(), backup.clone());
+        let mut desc = k.desc();
+        desc.title = documents::window_title(&doc.display_name(), doc.is_edited());
+        match self.open(ctx, desc, root, None, "document") {
+            Ok(id) => {
+                self.docs.insert(
+                    id,
+                    DocWindow {
+                        doc,
+                        kind,
+                        backup,
+                        shown: None,
+                    },
+                );
+                self.start_backups(ctx);
+                Some(id)
+            }
+            Err(e) => {
+                eprintln!("Veka: the document's window did not open: {e}");
+                None
+            }
+        }
+    }
+
+    /// File > New: an untitled document of the kind `kind`.
+    fn new_document(&mut self, ctx: &mut dyn PlatformContext, kind: usize) {
+        let Some(k) = self.doc_kinds.get(kind).cloned() else {
+            return;
+        };
+        self.open_document_window(ctx, kind, k.new_document());
+    }
+
+    /// Opens the file `path` as a document (or brings its window to the front if it is open).
+    fn open_document(&mut self, ctx: &mut dyn PlatformContext, path: &Path) {
+        let same = |p: &Path| std::fs::canonicalize(p).ok() == std::fs::canonicalize(path).ok();
+        if let Some((&id, _)) = self
+            .docs
+            .iter()
+            .find(|(_, d)| d.doc.path().is_some_and(|p| same(&p)))
+        {
+            ctx.window(id).perform(WindowAction::Activate);
+            return;
+        }
+        let kind = self
+            .doc_kinds
+            .iter()
+            .position(|k| k.readable().iter().any(|t| t.matches(path)))
+            .unwrap_or(0);
+        let Some(k) = self.doc_kinds.get(kind).cloned() else {
+            return;
+        };
+        let doc = std::fs::read(path)
+            .map_err(|e| e.to_string())
+            .and_then(|bytes| k.read_bytes(&bytes));
+        match doc {
+            Ok(doc) => {
+                doc.set_path(Some(path.to_path_buf()));
+                documents::add_recent(path);
+                self.open_document_window(ctx, kind, doc);
+            }
+            Err(e) => eprintln!("Veka: “{}” could not be opened: {e}", path.display()),
+        }
+    }
+
+    /// At launch: the copies left by a crash, the files the system asks to open, or a new document.
+    fn documents_at_launch(&mut self, ctx: &mut dyn PlatformContext) {
+        if self.doc_kinds.is_empty() {
+            return;
+        }
+        // A double-click in the Explorer opens the documents with the app (an installed build).
+        #[cfg(windows)]
+        if !cfg!(debug_assertions)
+            && let (Some(id), Ok(exe)) = (veka_ui::app_id(), std::env::current_exe())
+        {
+            let types: Vec<(String, Vec<String>)> = self
+                .doc_kinds
+                .iter()
+                .flat_map(|k| k.readable())
+                .map(|t| (t.name, t.extensions))
+                .collect();
+            veka_platform_windows::register_document_types(&id, &exe, &types);
+        }
+        documents::set_open_types(
+            self.doc_kinds
+                .iter()
+                .flat_map(|k| k.readable())
+                .flat_map(|t| t.extensions)
+                .collect(),
+        );
+        for b in documents::take_backups() {
+            let Some(k) = self.doc_kinds.get(b.kind).cloned() else {
+                continue;
+            };
+            match k.read_bytes(&b.bytes) {
+                Ok(doc) => {
+                    doc.set_path(b.path);
+                    doc.mark_edited();
+                    self.open_document_window(ctx, b.kind, doc);
+                }
+                Err(e) => eprintln!("Veka: a copy of a document could not be read: {e}"),
+            }
+        }
+        let mut files: Vec<PathBuf> = self.launch_files.borrow().iter().map(PathBuf::from).collect();
+        // On Windows, a double-click passes the file as an argument.
+        if cfg!(windows) {
+            files.extend(
+                std::env::args_os()
+                    .skip(1)
+                    .map(PathBuf::from)
+                    .filter(|p| p.is_file()),
+            );
+        }
+        files.dedup();
+        for f in files {
+            if self
+                .doc_kinds
+                .iter()
+                .any(|k| k.readable().iter().any(|t| t.matches(&f)))
+            {
+                self.open_document(ctx, &f);
+            }
+        }
+        if self.docs.is_empty() {
+            self.new_document(ctx, 0);
+        }
+    }
+
+    /// Starts the clock of the copies (once): every 30 seconds, it wakes the loop.
+    fn start_backups(&mut self, ctx: &mut dyn PlatformContext) {
+        static STARTED: AtomicBool = AtomicBool::new(false);
+        if STARTED.swap(true, Ordering::AcqRel) {
+            return;
+        }
+        let Some(waker) = ctx.waker() else { return };
+        let due = self.backup_due.clone();
+        let _ = std::thread::Builder::new()
+            .name("veka-autosave".into())
+            .spawn(move || {
+                loop {
+                    std::thread::sleep(Duration::from_secs(30));
+                    due.store(true, Ordering::Release);
+                    waker();
+                }
+            });
+    }
+
+    /// Copies each edited document (and forgets the copies of the others).
+    fn write_backups(&self) {
+        for d in self.docs.values() {
+            if d.doc.is_edited() {
+                if let Err(e) = documents::write_backup(&d.backup, d.kind, &*d.doc) {
+                    eprintln!("Veka: no copy of “{}”: {e}", d.doc.display_name());
+                }
+            } else {
+                documents::remove_backup(&d.backup);
+            }
+        }
+    }
+
     fn close(&mut self, ctx: &mut dyn PlatformContext, id: WindowId) {
         // Its floating windows first.
         let children: Vec<WindowId> = self
@@ -1287,6 +1570,9 @@ impl Host {
         }
         // Le renderer d'abord, la fenêtre ensuite.
         self.windows.remove(&id);
+        if let Some(d) = self.docs.remove(&id) {
+            documents::remove_backup(&d.backup);
+        }
         ctx.close_window(id);
         if self.windows.is_empty() {
             ctx.exit();
@@ -1372,6 +1658,17 @@ impl Host {
 
     /// `open_window` et `dismiss_window_id` demandés par les vues.
     fn requests(&mut self, ctx: &mut dyn PlatformContext) {
+        for r in documents::take_requests() {
+            match r {
+                DocRequest::New => self.new_document(ctx, 0),
+                DocRequest::Open => {
+                    if let Some(path) = documents::open_dialog() {
+                        self.open_document(ctx, &path);
+                    }
+                }
+                DocRequest::OpenPath(path) => self.open_document(ctx, &path),
+            }
+        }
         for request in veka_ui::window::take_window_requests() {
             match request {
                 WindowRequest::Open(id) => {
@@ -1468,6 +1765,7 @@ impl Host {
                         return;
                     }
                 }
+                self.documents_at_launch(ctx);
                 if self.windows.is_empty() {
                     ctx.exit();
                 }
@@ -1485,6 +1783,11 @@ impl Host {
                 }
             }
             PlatformEvent::OpenFiles { paths } => {
+                if !self.doc_kinds.is_empty() {
+                    for p in &paths {
+                        self.open_document(ctx, p);
+                    }
+                }
                 self.launch_files
                     .borrow_mut()
                     .extend(paths.iter().map(|p| slash(p)));
@@ -1499,6 +1802,9 @@ impl Host {
                 }
             }
             PlatformEvent::Wake => {
+                if self.backup_due.swap(false, Ordering::AcqRel) {
+                    self.write_backups();
+                }
                 self.watch.reload();
                 if self.refresher.take() {
                     for p in &self.programs {
@@ -1559,6 +1865,15 @@ impl Host {
                 }
                 if let Some(scheme) = w.surface.take_preferred_color_scheme_if_changed() {
                     ctx.window(window).set_color_scheme(scheme);
+                }
+                if let Some(d) = self.docs.get_mut(&window) {
+                    let now = (d.doc.display_name(), d.doc.is_edited(), d.doc.path());
+                    if d.shown.as_ref() != Some(&now) {
+                        let pw = ctx.window(window);
+                        pw.set_title(&documents::window_title(&now.0, now.1));
+                        pw.set_document(now.1, now.2.as_deref());
+                        d.shown = Some(now);
+                    }
                 }
                 // Screen readers: the tree of the frame (built only while one listens).
                 let surface = &w.surface;
@@ -1665,6 +1980,9 @@ impl Host {
             }
             PlatformEvent::WindowClosed { window } => {
                 self.windows.remove(&window);
+                if let Some(d) = self.docs.remove(&window) {
+                    documents::remove_backup(&d.backup);
+                }
             }
             PlatformEvent::PointerMoved { window, position } => {
                 self.input(ctx, window, InputEvent::PointerMoved { position })

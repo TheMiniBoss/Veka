@@ -443,6 +443,16 @@ mod tests {
         m.icone = Some("Ressources/Icone.png".into());
         m.plateformes = vec![Platform::Web, Platform::Windows];
         assert_eq!(Manifest::parse(&m.to_source()).unwrap(), m);
+        m.documents = vec![crate::DocumentSpec {
+            nom: "Note".into(),
+            extensions: vec!["note".into(), "txt".into()],
+        }];
+        let source = m.to_source();
+        assert!(
+            source.contains(r#"documents: [{ nom: "Note", extensions: ["note", "txt"] }]"#),
+            "{source}"
+        );
+        assert_eq!(Manifest::parse(&source).unwrap(), m);
     }
 
     #[test]

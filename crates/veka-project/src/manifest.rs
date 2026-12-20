@@ -14,6 +14,7 @@
 //!     couleurs: "Ressources/Couleurs.vk",
 //!     addons: [{ id: "theminiboss/fireworks", version: "^1.2" }],
 //!     plugins: [{ id: "veka/sfml", version: "^1.0" }],
+//!     documents: [{ nom: "Note", extensions: ["note"] }],
 //! }
 //! ```
 
@@ -71,6 +72,16 @@ pub struct Manifest {
     pub addons: Vec<Dependency>,
     /// The plugins this project activates.
     pub plugins: Vec<Dependency>,
+    /// The kinds of documents the app opens (a `DocumentGroup` app): a double-click on their files opens
+    /// it (`CFBundleDocumentTypes` on macOS).
+    pub documents: Vec<DocumentSpec>,
+}
+
+/// A kind of document of the app: its name and its extensions (without dot).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DocumentSpec {
+    pub nom: String,
+    pub extensions: Vec<String>,
 }
 
 impl Manifest {
@@ -97,6 +108,7 @@ impl Manifest {
             couleurs: None,
             addons: Vec::new(),
             plugins: Vec::new(),
+            documents: Vec::new(),
         }
     }
 
@@ -176,8 +188,10 @@ impl Manifest {
         let couleurs = optional("couleurs", &mut errs);
         let addons = get("addons").map_or_else(Vec::new, |e| dependencies(e, "addons", &mut errs));
         let plugins = get("plugins").map_or_else(Vec::new, |e| dependencies(e, "plugins", &mut errs));
+        let documents = get("documents").map_or_else(Vec::new, |e| documents(e, &mut errs));
         for (k, v) in fields {
-            const KNOWN: [&str; 11] = [
+            const KNOWN: [&str; 12] = [
+                "documents",
                 "addons",
                 "plugins",
                 "nom",
@@ -209,6 +223,7 @@ impl Manifest {
             couleurs,
             addons,
             plugins,
+            documents,
         })
     }
 
@@ -243,6 +258,17 @@ impl Manifest {
         if !self.plugins.is_empty() {
             s += &format!("    plugins: {},\n", dependencies_source(&self.plugins));
         }
+        if !self.documents.is_empty() {
+            let d: Vec<String> = self
+                .documents
+                .iter()
+                .map(|d| {
+                    let e: Vec<String> = d.extensions.iter().map(|x| q(x)).collect();
+                    format!("{{ nom: {}, extensions: [{}] }}", q(&d.nom), e.join(", "))
+                })
+                .collect();
+            s += &format!("    documents: [{}],\n", d.join(", "));
+        }
         s + "}\n"
     }
 }
@@ -260,6 +286,44 @@ pub(crate) fn string(e: &Expr) -> Option<String> {
         }
     }
     Some(out)
+}
+
+/// `documents: [{ nom: "Note", extensions: ["note"] }]`.
+fn documents(e: &Expr, errs: &mut Vec<Diagnostic>) -> Vec<DocumentSpec> {
+    let ExprKind::Array(items) = &e.kind else {
+        errs.push(Diagnostic::error(
+            e.span,
+            "`documents` est un tableau : `[{ nom: \"Note\", extensions: [\"note\"] }]`",
+        ));
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for it in items {
+        let ExprKind::Record(f) = &it.kind else {
+            errs.push(Diagnostic::error(it.span, "un document : `{ nom, extensions }`"));
+            continue;
+        };
+        let get = |n: &str| f.iter().find(|(k, _)| k == n).map(|(_, v)| v);
+        let nom = get("nom").and_then(string);
+        let extensions = match get("extensions").map(|e| &e.kind) {
+            Some(ExprKind::Array(xs)) => xs.iter().map(string).collect::<Option<Vec<_>>>(),
+            _ => None,
+        };
+        match (nom, extensions) {
+            (Some(nom), Some(extensions)) if !extensions.is_empty() => out.push(DocumentSpec {
+                nom,
+                extensions: extensions
+                    .into_iter()
+                    .map(|x| x.trim_start_matches('.').to_lowercase())
+                    .collect(),
+            }),
+            _ => errs.push(Diagnostic::error(
+                it.span,
+                "un document a un `nom` (texte) et des `extensions` (tableau de textes)",
+            )),
+        }
+    }
+    out
 }
 
 fn int(e: &Expr) -> Option<u32> {

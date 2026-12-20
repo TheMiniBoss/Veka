@@ -14,6 +14,8 @@
 #[cfg(windows)]
 mod access;
 #[cfg(windows)]
+mod assoc;
+#[cfg(windows)]
 mod dialog;
 #[cfg(windows)]
 mod drag;
@@ -24,6 +26,8 @@ mod text;
 #[cfg(windows)]
 mod win;
 
+#[cfg(windows)]
+pub use assoc::register_document_types;
 #[cfg(windows)]
 pub use dialog::{choose_folder_dialog, open_file_dialog, save_file_dialog};
 #[cfg(windows)]

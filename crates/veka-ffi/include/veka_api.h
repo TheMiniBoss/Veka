@@ -577,6 +577,12 @@ typedef struct VekaApi {
     struct VekaState *(*scene_storage_new_color)(struct VekaContext *_cx, const char *key, struct VekaColor initial);
     struct VekaState *(*app_storage_new_string)(struct VekaContext *_cx, const char *key, const char *initial);
     struct VekaState *(*scene_storage_new_string)(struct VekaContext *_cx, const char *key, const char *initial);
+    int32_t (*app_document_group)(struct VekaApp *app, const char *type_name, const char *const *extensions, size_t count, VekaDocumentEditorFn editor, void *user);
+    const char *(*document_text)(struct VekaDocument *d);
+    int32_t (*document_set_text)(struct VekaDocument *d, const char *text);
+    const uint8_t *(*document_bytes)(struct VekaDocument *d, size_t *len);
+    int32_t (*document_set_bytes)(struct VekaDocument *d, const uint8_t *data, size_t len);
+    struct VekaState *(*document_text_state)(struct VekaContext *_cx, struct VekaDocument *d);
 } VekaApi;
 
 /* Whether `api` (a const VekaApi *) has the function `f`: false with an older Veka. */
