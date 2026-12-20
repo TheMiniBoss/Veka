@@ -7,7 +7,7 @@ use veka_editor::{AURORA_VK, STARTUP_VK};
 const SETUP: &str = include_str!("../../../installer/windows/setup.vk");
 
 #[derive(Default)]
-struct Host(Cell<&'static str>);
+struct Host(Cell<&'static str>, Cell<&'static str>);
 
 impl System for Host {
     fn call(&self, name: &str, args: &[Val]) -> Option<Result<Val, String>> {
@@ -16,6 +16,7 @@ impl System for Host {
             "updateStatus" => Some(Ok(Val::record([
                 ("state", Val::from(self.0.get())),
                 ("message", Val::from("Check the installation folder.")),
+                ("mode", Val::from(self.1.get())),
             ]))),
             _ => {
                 veka_editor::launch_art(name, args).or_else(|| veka_system::FsSystem::new().call(name, args))
@@ -25,9 +26,19 @@ impl System for Host {
 }
 
 fn surface(source: &str, view: &str, size: Size) -> (Program, Surface, Rc<Host>) {
+    surface_in(source, view, size, "install", "ready")
+}
+
+fn surface_in(
+    source: &str,
+    view: &str,
+    size: Size,
+    mode: &'static str,
+    state: &'static str,
+) -> (Program, Surface, Rc<Host>) {
     let p = Program::new(source);
     assert!(p.errors().is_empty(), "{:?}", p.errors());
-    let host = Rc::new(Host(Cell::new("ready")));
+    let host = Rc::new(Host(Cell::new(state), Cell::new(mode)));
     p.set_system(host.clone());
     p.set_model(launch_model(8., false, false));
     let mut s = Surface::new(p.view(view));
@@ -199,4 +210,35 @@ fn setup_states_and_localization() {
     click(&mut s, "Ouvrir Veka Editor");
     click(&mut s, "Terminer");
     assert_eq!(finished.get(), Some(false));
+}
+
+#[test]
+fn update_from_the_editor_shows_progress_without_choices() {
+    let source = [AURORA_VK, SETUP].join("\n");
+    let (p, mut s, host) = surface_in(&source, "Setup", Size::new(896., 600.), "update", "working");
+    snapshot(&s, "setup-update", 896, 600);
+    let texts = s.texts();
+    assert!(texts.iter().any(|t| t == "Updating Veka…"), "{texts:?}");
+    assert!(
+        !texts.iter().any(|t| t == "Install" || t == "Install location"),
+        "{texts:?}"
+    );
+    let retried = Rc::new(Cell::new(false));
+    let signal = retried.clone();
+    p.on_event(move |_, event, _| {
+        assert_eq!(event, "install");
+        signal.set(true);
+    });
+    host.0.set("failed");
+    p.set_model(p.model());
+    s.frame();
+    s.frame();
+    assert_eq!(Program::take_runtime_error(), None);
+    assert!(
+        s.texts().iter().any(|t| t == "Update not installed"),
+        "{:?}",
+        s.texts()
+    );
+    click(&mut s, "Retry");
+    assert!(retried.get());
 }

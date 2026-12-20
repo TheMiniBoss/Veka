@@ -2,11 +2,30 @@
 
 Le plus récent en premier.
 
-## 0.66.1: Undo from a plugin panel's field
-### Fixed
+## 0.67.1: Undo from a plugin panel's field
+### Changed
 - ⌘Z / Ctrl+Z with the focus in a text field of a plugin panel (an inspector) now undoes the panel's edit in the
   document: a field with nothing of its own to undo passes Undo and Redo on to the editor of the document
   (`.windowUndo`), and a value field forgets its typing once it commits its value.
+## 0.67.0: Outline and Library in Veka Editor's Design mode
+### Added
+- Veka Editor 2.0, PR 3: in Design and Side by side, the leading panel shows the **Outline**, the **Library** and the
+  files. The Outline lists the views of the file, nested as in the code; a click selects one on the canvas and in
+  the code.
+- The Library holds 20 views in 5 groups (Text and images, Controls, Layout, Containers, States), with a symbol and a
+  line each, and a search. A click inserts the view after the selected one, or inside the selected container when it
+  is empty, with a default that follows the Guidelines, and selects it. A Toggle, Slider, Stepper or Text field gets
+  a `@State` of its own.
+- `.vk`: the declarations of `vkDeclarations` give the `view` (or `window`) they are written in; in Rust,
+  `Declaration::view`.
+- Veka Guidelines: VG-DESIGNER-04 (add views from the Library, then name what they show).
+
+## 0.66.1: Updates from Veka Editor use the Veka Setup design
+### Changed
+- Updating from Veka Editor on Windows now shows Veka Setup's own window, with its splash and progress, instead of
+  the classic Inno Setup window. There is nothing to choose: Veka Editor reopens when the update is done. If the
+  update fails or administrator approval is refused, the window says so and offers Retry or Close.
+- Other unattended arguments (`/SILENT`, `/VERYSILENT` without `/relaunch=yes`) still go straight to Inno Setup.
 
 ## 0.66.0: Veka Editor previews the app in its window
 ### Added

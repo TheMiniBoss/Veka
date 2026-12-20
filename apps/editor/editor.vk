@@ -78,6 +78,9 @@ view App {
     @State var canvasSize = "fill"
     @State var previewSize = []
     @State var previewPlatform = "current"
+    // The leading panel in Design and Side by side: "outline", "library" or "files"; and the Library's search.
+    @State var sidePanel = "outline"
+    @State var libraryQuery = ""
     // Whether clicks on the canvas use the app instead of selecting views.
     @State var tryApp = false
 
@@ -100,6 +103,36 @@ view App {
     let codeErrors = designing ? vkErrors(code) : []
     let siblings = designing && selected.name != "" ? vkDeclarations(code).filter { d in d.parent == selected.parent }.count : 0
     let canEdit = designing && selected.name != "" && codeErrors.count == 0 && !tryApp
+    // The Outline: the views written in the file. The Library: the views people can add, with their defaults.
+    let outline = designing ? vkDeclarations(code) : []
+    let containers = ["VStack", "HStack", "ZStack", "List", "Form", "Section", "ScrollView", "GroupBox", "Grid", "GridRow", "NavigationStack", "LazyVStack", "LazyHStack"]
+    let selectedChildren = designing && selected.name != "" ? outline.filter { d in d.parent == selected.id }.count : 0
+    let libraryGroups = ["Text and images", "Controls", "Layout", "Containers", "States"]
+    let libraryAll = [
+        { group: "Text and images", name: "Text", symbol: "textformat", detail: "A line or paragraph of text", code: "Text(\"Text\")", state: "", initial: "" },
+        { group: "Text and images", name: "Label", symbol: "tag", detail: "A symbol and a title", code: "Label(\"Label\", systemImage: \"star\")", state: "", initial: "" },
+        { group: "Text and images", name: "Image", symbol: "photo", detail: "A symbol or a picture", code: "Image(systemName: \"photo\")", state: "", initial: "" },
+        { group: "Controls", name: "Button", symbol: "hand.tap", detail: "Runs an action when clicked", code: "Button(\"Button\") {\n}", state: "", initial: "" },
+        { group: "Controls", name: "Toggle", symbol: "switch.2", detail: "Turns a setting on or off", code: "Toggle(\"Toggle\", isOn: $value)", state: "isOn", initial: "false" },
+        { group: "Controls", name: "Slider", symbol: "slider.horizontal.3", detail: "Picks a value in a range", code: "Slider(value: $value, in: 0...1)", state: "amount", initial: "0.5" },
+        { group: "Controls", name: "Stepper", symbol: "plusminus", detail: "Adds or removes one at a time", code: "Stepper(\"Count\", value: $value, in: 0...10)", state: "count", initial: "0" },
+        { group: "Controls", name: "Text field", symbol: "character.cursor.ibeam", detail: "One line of text to type", code: "TextField(\"Name\", text: $value)", state: "text", initial: "\"\"" },
+        { group: "Controls", name: "Link", symbol: "arrow.up.right.square", detail: "Opens a web address", code: "Link(\"Website\", destination: \"https://example.com\")", state: "", initial: "" },
+        { group: "Layout", name: "Vertical stack", symbol: "rectangle.grid.1x2", detail: "Views one under the other", code: "VStack(spacing: .medium) {\n}", state: "", initial: "" },
+        { group: "Layout", name: "Horizontal stack", symbol: "rectangle.split.2x1", detail: "Views side by side", code: "HStack(spacing: .medium) {\n}", state: "", initial: "" },
+        { group: "Layout", name: "Overlay stack", symbol: "square.3.layers.3d", detail: "Views on top of each other", code: "ZStack {\n}", state: "", initial: "" },
+        { group: "Layout", name: "Spacer", symbol: "arrow.left.arrow.right", detail: "Takes the free space", code: "Spacer()", state: "", initial: "" },
+        { group: "Layout", name: "Divider", symbol: "minus", detail: "A thin line between views", code: "Divider()", state: "", initial: "" },
+        { group: "Containers", name: "List", symbol: "list.bullet", detail: "Rows people scroll and select", code: "List {\n}", state: "", initial: "" },
+        { group: "Containers", name: "Form", symbol: "square.and.pencil", detail: "Settings and fields in sections", code: "Form {\n}", state: "", initial: "" },
+        { group: "Containers", name: "Section", symbol: "rectangle.stack", detail: "A titled group in a list or form", code: "Section(header: \"Section\") {\n}", state: "", initial: "" },
+        { group: "Containers", name: "Scroll view", symbol: "arrow.up.arrow.down", detail: "Scrolls content that doesn't fit", code: "ScrollView {\n}", state: "", initial: "" },
+        { group: "States", name: "Empty state", symbol: "tray", detail: "Says what's missing and what to do", code: "ContentUnavailableView(title: \"Nothing here yet\", systemImage: \"tray\", description: \"Add an item to get started.\")", state: "", initial: "" },
+        { group: "States", name: "Progress", symbol: "hourglass", detail: "Shows that something is running", code: "ProgressView()", state: "", initial: "" }
+    ]
+    let librarySearch = libraryQuery.trimmed().lowercased()
+    let libraryItems = librarySearch == "" ? libraryAll : libraryAll.filter { item in item.name.lowercased().contains(librarySearch) || item.detail.lowercased().contains(librarySearch) }
+    let libraryShown = libraryGroups.filter { group in libraryItems.contains { item in item.group == group } }
     let previewSizeText = previewSize.count == 2 ? "\(previewSize[0]) × \(previewSize[1])" : ""
     let design = isSource ? designCheck(file, code, autocomplete ? selection : [], wrapLines ? viewportWidth : 0, scrollY, viewportHeight) : { issues: [], ranges: [], error: "" }
     let contentWidth = nativeEditor && isSource && !wrapLines ? design.width : 0
@@ -235,148 +268,242 @@ view App {
             HSplitView {
                 // The explorer.
                 VStack(alignment: .leading, spacing: .xs) {
-                    Label("Sources", systemImage: "folder").font(.headline)
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: .small) {
-                            if search != "" {
-                                if matches.count == 0 {
-                                    ContentUnavailableView(search: query.trimmed()) {
+                    // Design and Side by side: the Outline of the screen and the Library of views, beside the files.
+                    if designing {
+                        Picker("Panel", selection: $sidePanel) {
+                            Text("Outline").tag("outline")
+                            Text("Library").tag("library")
+                            Text("Files").tag("files")
+                        }
+                        .pickerStyle(.segmented)
+                    }
+                    if designing && sidePanel == "outline" {
+                        // Every view written in the file, nested; a click selects it on the canvas and in the code.
+                        ScrollView {
+                            VStack(alignment: .leading, spacing: .xxs) {
+                                if outline.count == 0 {
+                                    ContentUnavailableView(title: "No views yet", systemImage: "square.stack", description: "Add one from the Library.") {
+                                        Button("Show Library") { sidePanel = "library" }
+                                    }
+                                }
+                                ForEach(outline) { d in
+                                    HStack(spacing: .xs) {
+                                        // Its depth in the tree.
+                                        Spacer().frame(width: 16 * (d.id.count - d.id.replacing(".", with: "").count))
+                                        Image(systemName: containers.contains(d.name) ? "square.stack" : "rectangle")
+                                            .foregroundStyle(d.id == selected.id ? .Tint : .Foreground.secondary)
+                                        Button(d.name) {
+                                            selection = [d.start, d.start + d.name.count]
+                                        }
+                                        .buttonStyle(.plain)
+                                        .foregroundStyle(d.id == selected.id ? .Tint : .Foreground)
+                                        .help("Line \(d.line) of the code")
+                                        Spacer()
+                                        Text("\(d.line)")
+                                            .font(.footnote)
+                                            .numeric()
+                                            .foregroundStyle(.Foreground.secondary)
+                                    }
+                                }
+                            }
+                        }
+                    } else if designing && sidePanel == "library" {
+                        // The views people can add: a click inserts one after the selected view, or inside an empty
+                        // container, and selects it.
+                        TextField("Search views", text: $libraryQuery)
+                        ScrollView {
+                            VStack(alignment: .leading, spacing: .small) {
+                                if libraryItems.count == 0 {
+                                    ContentUnavailableView(search: libraryQuery.trimmed()) {
+                                        Button("Clear search") { libraryQuery = "" }
+                                    }
+                                }
+                                ForEach(libraryShown) { group in
+                                    Text(group).font(.footnote).foregroundStyle(.Foreground.secondary)
+                                    ForEach(libraryItems.filter { item in item.group == group }) { item in
+                                        HStack(spacing: .small) {
+                                            Image(systemName: item.symbol)
+                                                .foregroundStyle(.Tint)
+                                                .frame(width: 20)
+                                            VStack(alignment: .leading, spacing: .xxs) {
+                                                Button(item.name) {
+                                                    // The place: inside an empty container (or the selected root one), else after the selection,
+                                                    // else at the end of the screen's first container.
+                                                    let inside = selected.name != "" && containers.contains(selected.name) && (selectedChildren == 0 || selected.parent == "")
+                                                    let parent = selected.name == "" ? (outline.count > 0 && containers.contains(outline.first.name) ? outline.first.id : "") : inside ? selected.id : selected.parent
+                                                    let index = selected.name == "" || inside ? 999 : selected.index + 1
+                                                    let owner = selected.name == "" ? (outline.count > 0 ? outline.first.view : "") : selected.view
+                                                    // A control gets a state of its own (`@State var isOn = false`).
+                                                    let stateName = item.state == "" ? "" : vkAddState(code, owner, item.state, item.initial).ok ? item.state : "\(item.state)\(code.count % 1000)"
+                                                    let withState = item.state == "" ? { ok: true, code: code, id: "" } : vkAddState(code, owner, stateName, item.initial)
+                                                    let snippet = item.code.replacing("$value", with: "$\(stateName)")
+                                                    let r = parent == "" || !withState.ok ? { ok: false, code: code, id: "" } : vkInsertChild(withState.code, parent, index, snippet)
+                                                    let added = vkDeclarations(r.code).filter { d in d.id == r.id }
+                                                    if r.ok && added.count > 0 {
+                                                        code = r.code
+                                                        selection = [added.first.start, added.first.start + added.first.name.count]
+                                                        message = "Added \(item.name)"
+                                                    } else {
+                                                        message = codeErrors.count > 0 ? "Fix the error in the code first." : "Select a container (a stack, a list…) or a view inside one to add \(item.name)."
+                                                    }
+                                                }
+                                                .buttonStyle(.plain)
+                                                .disabled(codeErrors.count > 0 || tryApp)
+                                                .help("Insert \(item.name)")
+                                                Text(item.detail)
+                                                    .font(.footnote)
+                                                    .foregroundStyle(.Foreground.secondary)
+                                            }
+                                            Spacer()
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        Label("Sources", systemImage: "folder").font(.headline)
+                        ScrollView {
+                            VStack(alignment: .leading, spacing: .small) {
+                                if search != "" {
+                                    if matches.count == 0 {
+                                        ContentUnavailableView(search: query.trimmed()) {
+                                            Button("Clear search") { query = "" }
+                                        }
+                                    } else {
                                         Button("Clear search") { query = "" }
                                     }
+                                    ForEach(matches) { path in
+                                        Button(fileName(path)) {
+                                            if modified {
+                                                let ok = writeFile(file, code)
+                                            }
+                                            file = path
+                                            code = readFile(path)
+                                            saved = code
+                                            message = "Opened \(fileName(path))"
+                                        }
+                                        Text(parentPath(path).replacing(root, with: "")).font(.footnote)
+                                    }
                                 } else {
-                                    Button("Clear search") { query = "" }
-                                }
-                                ForEach(matches) { path in
-                                    Button(fileName(path)) {
-                                        if modified {
-                                            let ok = writeFile(file, code)
-                                        }
-                                        file = path
-                                        code = readFile(path)
-                                        saved = code
-                                        message = "Opened \(fileName(path))"
-                                    }
-                                    Text(parentPath(path).replacing(root, with: "")).font(.footnote)
-                                }
-                            } else {
-                                ForEach(problems) { p in
-                                    Label(p, systemImage: "exclamationmark.triangle")
-                                        .font(.footnote)
-                                        .foregroundStyle(.warning)
-                                }
-                                OutlineGroup(tree, children: .children) { f in
-                                    HStack(spacing: .xs) {
-                                        Image(systemName: f.isDir ? "folder" : f.path == file ? "checkmark.circle" : "doc.text")
-                                            .foregroundStyle(f.path == file ? .Tint : .Foreground.secondary)
-                                        if !f.isDir && fileExtension(f.path) == "vk" {
-                                            Button(f.name) {
-                                                if modified {
-                                                    let ok = writeFile(file, code)
-                                                }
-                                                message = "Opened \(f.name)"
-                                                file = f.path
-                                                code = readFile(f.path)
-                                                saved = code
-                                            }
-                                            .buttonStyle(.plain)
-                                            .foregroundStyle(f.path == file ? .Tint : .Foreground)
-                                        } else {
-                                            Text(f.name)
-                                        }
-                                        Spacer()
-                                    }
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    .contextMenu {
-                                        Button("Duplicate") {
-                                            if !f.isDir {
-                                                // `Screen.vk` → `ScreenCopy.vk`, and its view `Screen` becomes `ScreenCopy`.
-                                                let copy = joinPath(parentPath(f.path), "\(fileStem(f.path))Copy.\(fileExtension(f.path))")
-                                                if fileExists(copy) {
-                                                    message = "\(fileName(copy)) already exists."
-                                                } else {
-                                                    if modified {
-                                                        let saved2 = writeFile(file, code)
-                                                    }
-                                                    let ok = writeFile(copy, readFile(f.path).replacing("view \(fileStem(f.path)) ", with: "view \(fileStem(f.path))Copy "))
-                                                    tree = fileTree(joinPath(root, "Sources"))
-                                                    sources = openProject(root).sources
-                                                    file = copy
-                                                    code = readFile(copy)
-                                                    saved = code
-                                                    message = "Created copy: \(fileName(copy))"
-                                                }
-                                            }
-                                        }
-                                        Divider()
-                                        Button("Delete…") {
-                                            if !f.isDir && f.path != entry {
-                                                pendingDelete = f.path
-                                                showDelete = true
-                                            } else {
-                                                message = f.isDir ? "Only files can be deleted here." : "The entry file cannot be deleted."
-                                            }
-                                        }
-                                    }
-                                }
-                                Divider()
-                                Label("Resources", systemImage: "square.stack.3d.up").font(.headline)
-                                if resources.count == 0 {
-                                    Text("No resources").font(.footnote).foregroundStyle(.Foreground.secondary)
-                                }
-                                OutlineGroup(resources, children: .children) { r in
-                                    HStack(spacing: .xs) {
-                                        Image(systemName: r.isDir ? "folder" : "doc")
-                                        Text(r.name)
+                                    ForEach(problems) { p in
+                                        Label(p, systemImage: "exclamationmark.triangle")
                                             .font(.footnote)
-                                        Spacer()
+                                            .foregroundStyle(.warning)
                                     }
-                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    OutlineGroup(tree, children: .children) { f in
+                                        HStack(spacing: .xs) {
+                                            Image(systemName: f.isDir ? "folder" : f.path == file ? "checkmark.circle" : "doc.text")
+                                                .foregroundStyle(f.path == file ? .Tint : .Foreground.secondary)
+                                            if !f.isDir && fileExtension(f.path) == "vk" {
+                                                Button(f.name) {
+                                                    if modified {
+                                                        let ok = writeFile(file, code)
+                                                    }
+                                                    message = "Opened \(f.name)"
+                                                    file = f.path
+                                                    code = readFile(f.path)
+                                                    saved = code
+                                                }
+                                                .buttonStyle(.plain)
+                                                .foregroundStyle(f.path == file ? .Tint : .Foreground)
+                                            } else {
+                                                Text(f.name)
+                                            }
+                                            Spacer()
+                                        }
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                        .contextMenu {
+                                            Button("Duplicate") {
+                                                if !f.isDir {
+                                                    // `Screen.vk` → `ScreenCopy.vk`, and its view `Screen` becomes `ScreenCopy`.
+                                                    let copy = joinPath(parentPath(f.path), "\(fileStem(f.path))Copy.\(fileExtension(f.path))")
+                                                    if fileExists(copy) {
+                                                        message = "\(fileName(copy)) already exists."
+                                                    } else {
+                                                        if modified {
+                                                            let saved2 = writeFile(file, code)
+                                                        }
+                                                        let ok = writeFile(copy, readFile(f.path).replacing("view \(fileStem(f.path)) ", with: "view \(fileStem(f.path))Copy "))
+                                                        tree = fileTree(joinPath(root, "Sources"))
+                                                        sources = openProject(root).sources
+                                                        file = copy
+                                                        code = readFile(copy)
+                                                        saved = code
+                                                        message = "Created copy: \(fileName(copy))"
+                                                    }
+                                                }
+                                            }
+                                            Divider()
+                                            Button("Delete…") {
+                                                if !f.isDir && f.path != entry {
+                                                    pendingDelete = f.path
+                                                    showDelete = true
+                                                } else {
+                                                    message = f.isDir ? "Only files can be deleted here." : "The entry file cannot be deleted."
+                                                }
+                                            }
+                                        }
+                                    }
+                                    Divider()
+                                    Label("Resources", systemImage: "square.stack.3d.up").font(.headline)
+                                    if resources.count == 0 {
+                                        Text("No resources").font(.footnote).foregroundStyle(.Foreground.secondary)
+                                    }
+                                    OutlineGroup(resources, children: .children) { r in
+                                        HStack(spacing: .xs) {
+                                            Image(systemName: r.isDir ? "folder" : "doc")
+                                            Text(r.name)
+                                                .font(.footnote)
+                                            Spacer()
+                                        }
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                    }
                                 }
                             }
                         }
-                    }
-                    .searchable(text: $query, prompt: "Find a source file")
-                    Divider()
-                    Text("New file or folder").font(.footnote)
-                    TextField("Name", text: $newItemName)
-                    if newItemName != "" && !itemValid {
-                        Text("Enter a name without a path.").font(.footnote).foregroundStyle(.warning)
-                    }
-                    HStack(spacing: .small) {
-                        Button("Add file") {
-                            let n = fileExtension(newItemName) == "vk" ? newItemName : "\(newItemName).vk"
-                            let newPath = joinPath(root, "Sources", n)
-                            if fileExists(newPath) {
-                                message = "\(n) already exists."
-                            } else {
-                                if modified {
-                                    let ok = writeFile(file, code)
+                        .searchable(text: $query, prompt: "Find a source file")
+                        Divider()
+                        Text("New file or folder").font(.footnote)
+                        TextField("Name", text: $newItemName)
+                        if newItemName != "" && !itemValid {
+                            Text("Enter a name without a path.").font(.footnote).foregroundStyle(.warning)
+                        }
+                        HStack(spacing: .small) {
+                            Button("Add file") {
+                                let n = fileExtension(newItemName) == "vk" ? newItemName : "\(newItemName).vk"
+                                let newPath = joinPath(root, "Sources", n)
+                                if fileExists(newPath) {
+                                    message = "\(n) already exists."
+                                } else {
+                                    if modified {
+                                        let ok = writeFile(file, code)
+                                    }
+                                    let ok = writeFile(newPath, "view \(fileStem(n)) {\n    Text(\"\(fileStem(n))\")\n}\n")
+                                    sources = openProject(root).sources
+                                    tree = fileTree(joinPath(root, "Sources"))
+                                    file = newPath
+                                    code = readFile(newPath)
+                                    saved = code
+                                    message = "Created file: \(n)"
+                                    newItemName = ""
+                                    query = ""
                                 }
-                                let ok = writeFile(newPath, "view \(fileStem(n)) {\n    Text(\"\(fileStem(n))\")\n}\n")
-                                sources = openProject(root).sources
-                                tree = fileTree(joinPath(root, "Sources"))
-                                file = newPath
-                                code = readFile(newPath)
-                                saved = code
-                                message = "Created file: \(n)"
-                                newItemName = ""
-                                query = ""
+                            }
+                            Button("Add folder") {
+                                let path = joinPath(root, "Sources", newItemName)
+                                if fileExists(path) {
+                                    message = "\(newItemName) already exists."
+                                } else {
+                                    let ok = createDir(path)
+                                    tree = fileTree(joinPath(root, "Sources"))
+                                    message = "Created folder: \(newItemName)"
+                                    newItemName = ""
+                                    query = ""
+                                }
                             }
                         }
-                        Button("Add folder") {
-                            let path = joinPath(root, "Sources", newItemName)
-                            if fileExists(path) {
-                                message = "\(newItemName) already exists."
-                            } else {
-                                let ok = createDir(path)
-                                tree = fileTree(joinPath(root, "Sources"))
-                                message = "Created folder: \(newItemName)"
-                                newItemName = ""
-                                query = ""
-                            }
-                        }
+                        .disabled(!itemValid)
                     }
-                    .disabled(!itemValid)
                     ForEach(leftPanels) { p in
                         Divider()
                         Text(p.title).font(.headline)

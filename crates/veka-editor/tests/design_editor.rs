@@ -247,3 +247,38 @@ fn the_preview_shows_the_app_in_its_window() {
     assert!(texts.iter().any(|t| t == "Platform"), "{texts:?}");
     fs::remove_dir_all(project.root()).unwrap();
 }
+
+#[test]
+fn the_library_inserts_views_and_the_outline_selects_them() {
+    let src = "view App {\n    VStack {\n        Text(\"first\")\n    }\n}\n";
+    let (project, file, mut s) = design_project("library", src);
+    // The Outline lists the views of the file; a click selects one.
+    assert!(s.texts().iter().any(|t| t == "Outline"), "{:?}", s.texts());
+    click_label(&mut s, "VStack");
+    assert!(
+        s.texts().iter().filter(|t| *t == "VStack").count() >= 2,
+        "{:?}",
+        s.texts()
+    );
+    // The Library inserts a button inside the selected container, and a toggle with its own state after it.
+    click_label(&mut s, "Library");
+    click_label(&mut s, "Button");
+    click_label(&mut s, "Toggle");
+    press(&mut s, KeyEquivalent::Character('s'), Modifiers::COMMAND);
+    let saved = fs::read_to_string(&file).unwrap();
+    assert!(saved.contains("@State var isOn = false"), "{saved}");
+    assert!(
+        saved.contains("        Text(\"first\")\n        Button(\"Button\") {\n        }\n        Toggle(\"Toggle\", isOn: $isOn)\n    }"),
+        "{saved}"
+    );
+    // A search narrows the Library.
+    let search = s.rects_of("TextField")[0];
+    click(&mut s, search);
+    for c in "slid".chars() {
+        s.handle(InputEvent::Char(c));
+        s.frame();
+    }
+    assert!(s.texts().iter().any(|t| t == "Slider"));
+    assert!(!s.texts().iter().any(|t| t == "Divider"));
+    fs::remove_dir_all(project.root()).unwrap();
+}
