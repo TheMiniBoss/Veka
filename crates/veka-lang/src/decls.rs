@@ -471,6 +471,211 @@ pub fn add_state(source: &str, view: &str, name: &str, value: &str) -> Option<St
     }
 }
 
+/// A `@State` of a view: its name, its first value as written, and what kind of value it holds ("text",
+/// "number", "bool", "list", "record" or "other").
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct StateInfo {
+    pub name: String,
+    pub value: String,
+    pub kind: &'static str,
+}
+
+/// The `@State` values of the view `view`, in the order of the text. `None`: no such view.
+pub fn states(source: &str, view: &str) -> Option<Vec<StateInfo>> {
+    let (module, _) = crate::parser::parse(source);
+    let v = module.items.iter().find_map(|i| match i {
+        Item::View(v) if v.name == view => Some(v),
+        _ => None,
+    })?;
+    let lines: Vec<&str> = source.split('\n').collect();
+    Some(
+        v.states
+            .iter()
+            .map(|st| {
+                let line = lines
+                    .get(st.span.line.saturating_sub(1) as usize)
+                    .copied()
+                    .unwrap_or("");
+                let after = line
+                    .find(&format!("var {}", st.name))
+                    .map(|at| &line[at..])
+                    .and_then(|l| l.find('=').map(|e| l[e + 1..].trim().to_string()))
+                    .unwrap_or_default();
+                let kind = match &st.init.kind {
+                    ExprKind::Str(_) => "text",
+                    ExprKind::Int(_) | ExprKind::Float(_) => "number",
+                    ExprKind::Bool(_) => "bool",
+                    ExprKind::Array(_) => "list",
+                    ExprKind::Record(_) => "record",
+                    _ => "other",
+                };
+                StateInfo {
+                    name: st.name.clone(),
+                    value: after,
+                    kind,
+                }
+            })
+            .collect(),
+    )
+}
+
+/// A step of an action (a statement of a Button's closure), as Veka Editor shows it: `kind` is "set"
+/// (`target = value`), "add" (`target += value`), "subtract" (`target -= value`), "toggle"
+/// (`target = !target`), "push" (`target.append(value)`, a page of a navigation path), "back"
+/// (`target.removeLast()`), "link" (`openURL(value)`) or "custom" (anything else, kept as written in
+/// `code`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Step {
+    pub kind: &'static str,
+    pub target: String,
+    pub value: String,
+    pub code: String,
+}
+
+/// What the statement `code` does, as a [`Step`].
+pub fn step(code: &str) -> Step {
+    let custom = Step {
+        kind: "custom",
+        target: String::new(),
+        value: String::new(),
+        code: code.to_string(),
+    };
+    if code.contains('\n') {
+        return custom;
+    }
+    let (tokens, errors) = crate::lexer::scan(code, Span::START, None);
+    if !errors.is_empty() {
+        return custom;
+    }
+    let t: Vec<&Tok> = tokens
+        .iter()
+        .map(|t| &t.tok)
+        .filter(|t| !matches!(t, Tok::Newline | Tok::Eof))
+        .collect();
+    let ident = |i: usize| match t.get(i) {
+        Some(Tok::Ident(n)) => Some(n.as_str()),
+        _ => None,
+    };
+    let punct = |i: usize, p: &str| matches!(t.get(i), Some(Tok::Punct(q)) if *q == p);
+    let make = |kind: &'static str, target: &str, value: &str| Step {
+        kind,
+        target: target.to_string(),
+        value: value.trim().to_string(),
+        code: code.to_string(),
+    };
+    // Between the first `(` and the last `)`.
+    let inner = || {
+        let (a, b) = (code.find('(')?, code.rfind(')')?);
+        (a < b).then(|| &code[a + 1..b])
+    };
+    let Some(first) = ident(0) else {
+        return custom;
+    };
+    if first == "openURL" && punct(1, "(") && punct(t.len() - 1, ")") {
+        return inner().map_or(custom.clone(), |v| make("link", "", v));
+    }
+    if punct(1, ".") && t.len() >= 5 && punct(3, "(") && punct(t.len() - 1, ")") {
+        return match ident(2) {
+            Some("append") => inner().map_or(custom.clone(), |v| make("push", first, v)),
+            Some("removeLast") if t.len() == 5 => make("back", first, ""),
+            _ => custom,
+        };
+    }
+    if t.len() >= 3 {
+        for (op, kind) in [("=", "set"), ("+=", "add"), ("-=", "subtract")] {
+            if punct(1, op) {
+                let at = code.find(op).unwrap_or(0) + op.len();
+                if kind == "set" && t.len() == 4 && punct(2, "!") && ident(3) == Some(first) {
+                    return make("toggle", first, "");
+                }
+                return make(kind, first, &code[at..]);
+            }
+        }
+    }
+    custom
+}
+
+/// The statements of the action of the declaration `id` (the closure written after it, as a Button's), each
+/// as a [`Step`], with comments and statements over several lines kept as "custom" steps. `None`: no such
+/// declaration, or it has no closure.
+pub fn action(source: &str, id: &str) -> Option<Vec<Step>> {
+    let (text, found) = analyze(source);
+    let f = found.iter().find(|f| f.decl.id == id)?;
+    let braces = content_braces(&text, f)?;
+    let body = &source[braces.start + 1..braces.end - 1];
+    let (tokens, _) = crate::lexer::scan(body, Span::START, None);
+    let mut delta: HashMap<u32, i32> = HashMap::new();
+    for t in &tokens {
+        let d = match t.tok {
+            Tok::Punct("(" | "[" | "{") => 1,
+            Tok::Punct(")" | "]" | "}") => -1,
+            _ => 0,
+        };
+        *delta.entry(t.span.line).or_default() += d;
+    }
+    let mut steps = Vec::new();
+    let mut group: Vec<&str> = Vec::new();
+    let mut depth = 0;
+    for (i, line) in body.split('\n').enumerate() {
+        if group.is_empty() && line.trim().is_empty() {
+            continue;
+        }
+        group.push(line);
+        depth += delta.get(&(i as u32 + 1)).copied().unwrap_or(0);
+        if depth <= 0 {
+            steps.push(step(&dedent(&group)));
+            group.clear();
+            depth = 0;
+        }
+    }
+    if !group.is_empty() {
+        steps.push(step(&dedent(&group)));
+    }
+    Some(steps)
+}
+
+/// Replaces the statements of the action of the declaration `id` with `lines` (`.vk` statements, each on
+/// its own lines, indented one step inside the closure). `None`: no such declaration, no closure, or the
+/// text would no longer read.
+pub fn set_action(source: &str, id: &str, lines: &[String]) -> Option<String> {
+    let (text, found) = analyze(source);
+    let f = found.iter().find(|f| f.decl.id == id)?;
+    let braces = content_braces(&text, f)?;
+    let pad = indent(source, f.decl.range.start);
+    let inner = format!("{pad}    ");
+    let mut body = String::from("\n");
+    for l in lines.iter().filter(|l| !l.trim().is_empty()) {
+        body.push_str(&inner);
+        body.push_str(&reindent(l.trim_end(), &inner));
+        body.push('\n');
+    }
+    body.push_str(&pad);
+    checked(source, braces.start + 1..braces.end - 1, &body)
+}
+
+/// `lines` joined, without the indentation they all share.
+fn dedent(lines: &[&str]) -> String {
+    let common = lines
+        .iter()
+        .filter(|l| !l.trim().is_empty())
+        .map(|l| l.len() - l.trim_start().len())
+        .min()
+        .unwrap_or(0);
+    lines
+        .iter()
+        .map(|l| {
+            if l.len() >= common {
+                &l[common..]
+            } else {
+                l.trim_start()
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+        .trim_end()
+        .to_string()
+}
+
 /// `code` with `pad` before each of its lines after the first one (empty lines stay empty).
 fn reindent(code: &str, pad: &str) -> String {
     code.split('\n')
@@ -940,5 +1145,46 @@ mod tests {
         assert_eq!(after_removal("0.1.3", "0.1.0").as_deref(), Some("0.1.2"));
         assert_eq!(after_removal("0.1.0", "0.1"), None);
         assert_eq!(next_sibling("0.4").as_deref(), Some("0.5"));
+    }
+
+    #[test]
+    fn actions_read_and_write_as_steps() {
+        let src = "view App {\n    @State var count = 0\n    @State var name = \"Ada\"\n    @State var on = false\n    @State var path = []\n    VStack {\n        Button(\"Go\") {\n            count += 1\n            on = !on\n            // keep me\n            path.append(\"Detail\")\n            if on {\n                name = \"B\"\n            }\n        }\n    }\n}\n";
+        let st = states(src, "App").unwrap();
+        let kinds: Vec<(&str, &str, &str)> = st
+            .iter()
+            .map(|s| (s.name.as_str(), s.value.as_str(), s.kind))
+            .collect();
+        assert_eq!(
+            kinds,
+            [
+                ("count", "0", "number"),
+                ("name", "\"Ada\"", "text"),
+                ("on", "false", "bool"),
+                ("path", "[]", "list")
+            ]
+        );
+        let steps = action(src, "0.0").unwrap();
+        let k: Vec<&str> = steps.iter().map(|s| s.kind).collect();
+        assert_eq!(k, ["add", "toggle", "custom", "push", "custom"]);
+        assert_eq!(
+            (steps[0].target.as_str(), steps[0].value.as_str()),
+            ("count", "1")
+        );
+        assert_eq!(steps[3].value, "\"Detail\"");
+        assert_eq!(steps[4].code, "if on {\n    name = \"B\"\n}");
+        assert_eq!(step("openURL(\"https://a.b\")").kind, "link");
+        assert_eq!(step("path.removeLast()").kind, "back");
+        assert_eq!(step("name = \"x\"").value, "\"x\"");
+        // Rewritten: each step on its lines, inside the closure, the rest of the file as it was.
+        let lines: Vec<String> = vec!["count = 0".into(), steps[4].code.clone()];
+        let out = set_action(src, "0.0", &lines).unwrap();
+        assert!(
+            out.contains("        Button(\"Go\") {\n            count = 0\n            if on {\n                name = \"B\"\n            }\n        }\n    }\n}"),
+            "{out}"
+        );
+        assert_eq!(action(&out, "0.0").unwrap().len(), 2);
+        let empty = set_action(src, "0.0", &[]).unwrap();
+        assert!(empty.contains("Button(\"Go\") {\n        }"), "{empty}");
     }
 }

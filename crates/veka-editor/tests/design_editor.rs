@@ -372,3 +372,72 @@ fn the_inspector_edits_the_selected_view() {
     assert!(saved.contains(".accessibilityLabel(\"Greeting\")"), "{saved}");
     fs::remove_dir_all(project.root()).unwrap();
 }
+
+#[test]
+fn data_values_and_button_steps_are_written_as_code() {
+    let src = "view App {\n    VStack {\n        Button(\"Count\") {\n        }\n    }\n}\n";
+    let (project, file, mut s) = design_project("actions", src);
+    s.resize(Size::new(1280., 1400.), 1.);
+    s.frame();
+    s.frame();
+    // Data: a number named count, from the Outline.
+    click_label(&mut s, "Add value…");
+    let name = *s
+        .rects_of("TextField")
+        .iter()
+        .find(|r| r.origin.x < 300.0 && r.size.width > 0.0)
+        .unwrap_or_else(|| panic!("{:?}", s.texts()));
+    click(&mut s, name);
+    type_text(&mut s, "count");
+    // Number: the kind menu's second choice.
+    let picker = *s
+        .rects_of("Picker")
+        .iter()
+        .rfind(|r| r.origin.x < 300.0 && r.origin.y > 1000.0 && r.size.width > 0.0)
+        .unwrap();
+    let at = Point::new(picker.origin.x + picker.size.width - 20.0, picker.center().y);
+    s.handle(InputEvent::PointerMoved { position: at });
+    click(&mut s, Rect::new(at.x, at.y, 0.0, 0.0));
+    let rows: Vec<Rect> = s
+        .rects_of("MenuItem")
+        .into_iter()
+        .filter(|r| r.size.width > 0.0)
+        .collect();
+    assert_eq!(rows.len(), 4, "{rows:?}");
+    click(&mut s, rows[1]);
+    click_last(&mut s, "Add");
+    press(&mut s, KeyEquivalent::Character('s'), Modifiers::COMMAND);
+    let saved = fs::read_to_string(&file).unwrap();
+    assert!(saved.contains("@State var count = 0"), "{saved}");
+    // Behavior: the button adds 1 to count.
+    click_label(&mut s, "Count");
+    let texts = s.texts();
+    let add = texts.iter().rposition(|t| t == "Add step").unwrap();
+    let rect = s.rects_of("Text")[add];
+    s.handle(InputEvent::PointerMoved {
+        position: rect.center(),
+    });
+    click(&mut s, rect);
+    let rows: Vec<Rect> = s
+        .rects_of("MenuItem")
+        .into_iter()
+        .filter(|r| r.size.width > 0.0)
+        .collect();
+    click(&mut s, rows[1]);
+    let amount = *s
+        .rects_of("TextField")
+        .iter()
+        .find(|r| r.origin.x > 1000.0 && r.size.width > 0.0)
+        .unwrap_or_else(|| panic!("{:?}", s.texts()));
+    click(&mut s, amount);
+    type_text(&mut s, "1");
+    click_last(&mut s, "Add step");
+    press(&mut s, KeyEquivalent::Character('s'), Modifiers::COMMAND);
+    let saved = fs::read_to_string(&file).unwrap();
+    assert!(
+        saved.contains("        Button(\"Count\") {\n            count += 1\n        }"),
+        "{saved}"
+    );
+    assert!(s.texts().iter().any(|t| t == "Add 1 to count"), "{:?}", s.texts());
+    fs::remove_dir_all(project.root()).unwrap();
+}

@@ -107,6 +107,11 @@ qui s'appuie sur `veka-project`.
   radius, opacity, accessibility label and hint, tokens first with **Custom…**, and lists the other modifiers with
   **Remove**. Only literals are edited (`vkLiteral(code)`, `vkQuote(text)`); `vkArgument` and `vkSetArgument` take
   `""` for the first unlabeled argument.
+- Veka Editor 2.0, PR 5 (0.71.0): **Data** under the Outline lists the screen's `@State` values (`vkStates(code,
+  view)`) and **Add value…** writes one; the Inspector's **Value** binds a control to one (`$name`) and its
+  **Behavior** edits a Button's action as steps (`vkAction(code, id)`, `vkSetAction(code, id, lines)`,
+  `vkStep(line)`): set, add, switch, go to a page, go back, open a link, and custom code kept as written. MCP:
+  `design_edit` `set_action`.
 - Window preview (0.66.0): in every mode the preview shows the app in its window (`VkPreview(window: true,
   platform:, size: $previewSize)`): title bar and buttons of this computer, Windows or macOS (Platform picker), or
   the app's own chrome; the Size picker (Window, Phone, Tablet) and the window's resize handle set its size.

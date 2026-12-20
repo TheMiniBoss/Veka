@@ -47,6 +47,8 @@ pub enum DesignEdit {
         name: String,
         value: String,
     },
+    /// Replaces the statements of a declaration's action (a Button's closure) with `code`.
+    SetAction { id: String, code: String },
 }
 
 impl DesignEdit {
@@ -91,6 +93,10 @@ impl DesignEdit {
                 name: need("name")?,
                 value: need("value")?,
             },
+            "set_action" => Self::SetAction {
+                id: need("id")?,
+                code: get("code").unwrap_or_default(),
+            },
             _ => return Err(format!("unknown operation `{op}`")),
         })
     }
@@ -127,6 +133,10 @@ pub fn apply(source: &str, edit: &DesignEdit) -> Result<(String, String), String
         DesignEdit::RemoveModifier { id, name } => keep(veka_lang::remove_modifier(source, id, name), id),
         DesignEdit::AddState { view, name, value } => {
             keep(veka_lang::add_state(source, view, name, value), "")
+        }
+        DesignEdit::SetAction { id, code } => {
+            let lines: Vec<String> = code.lines().map(str::to_string).collect();
+            keep(veka_lang::set_action(source, id, &lines), id)
         }
     }
 }

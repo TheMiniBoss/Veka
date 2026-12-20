@@ -188,7 +188,7 @@ The operations are exposed:
 3. **Outline and Library** (insert by click) (0.67.0).
 4. **Inspector** (0.69.0): Content and Layout, then Style, Modifiers and Accessibility, tokens first. Design Check
    findings in the Inspector's fields come later.
-5. **Data and Actions**.
+5. **Data and Actions** (0.71.0).
 6. **Screens and templates**, navigation; drag and drop from the Library and in the Outline (Veka supports it since
    0.62.0).
 
