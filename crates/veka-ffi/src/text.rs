@@ -41,6 +41,18 @@ pub enum VekaTruncation {
     Tail,
 }
 
+/// Why content is hidden (`.redacted(reason:)`).
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VekaRedactionReason {
+    /// Nothing hidden.
+    None,
+    /// Every text and image shows a placeholder (`.placeholder`).
+    Placeholder,
+    /// Only the views marked `veka_privacy_sensitive` show a placeholder (`.privacy`).
+    Privacy,
+}
+
 /// How the lines of a text are aligned with each other.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -96,6 +108,34 @@ pub unsafe extern "C" fn veka_bold(element: *mut VekaElement) -> *mut VekaElemen
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_italic(element: *mut VekaElement) -> *mut VekaElement {
     modify(element, Element::italic)
+}
+
+/// Shows the texts and images of `element` as placeholders (`.redacted(reason:)`); the views keep their
+/// size and still react.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_redacted(
+    element: *mut VekaElement,
+    reason: VekaRedactionReason,
+) -> *mut VekaElement {
+    use veka_ui::views::RedactionReasons;
+    let reason = match reason {
+        VekaRedactionReason::None => RedactionReasons::NONE,
+        VekaRedactionReason::Placeholder => RedactionReasons::PLACEHOLDER,
+        VekaRedactionReason::Privacy => RedactionReasons::PRIVACY,
+    };
+    modify(element, move |e| e.redacted(reason))
+}
+
+/// Shows `element` as it is, even inside `veka_redacted` (`.unredacted()`).
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_unredacted(element: *mut VekaElement) -> *mut VekaElement {
+    modify(element, Element::unredacted)
+}
+
+/// Hides `element` when the reason is `VEKA_REDACTION_REASON_PRIVACY` (`.privacySensitive()`).
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_privacy_sensitive(element: *mut VekaElement) -> *mut VekaElement {
+    modify(element, Element::privacy_sensitive)
 }
 
 /// Text in the monospaced family.

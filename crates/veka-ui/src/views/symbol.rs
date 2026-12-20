@@ -372,6 +372,10 @@ impl Primitive for SymbolPrim {
     }
 
     fn paint(&self, cx: &mut PaintCx<'_>, rect: Rect) {
+        if super::is_redacted(cx.env()) {
+            let side = rect.width().min(rect.height());
+            return super::paint_placeholder(cx, rect.centered(veka_foundation::Size::new(side, side)));
+        }
         let env = cx.env();
         let Some(glyph) = self.glyph(env) else { return };
         let side = rect.width().min(rect.height());

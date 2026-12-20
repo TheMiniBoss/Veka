@@ -244,6 +244,10 @@ pub struct Environment {
     pub window: WindowInfo,
     /// Le réglage « Réduire les animations » du système, donné par l'hôte.
     pub reduce_motion: bool,
+    /// `.redacted(reason:)`: why the content below is hidden (as SwiftUI's `redactionReasons`).
+    pub redaction_reasons: crate::views::RedactionReasons,
+    /// `.privacy_sensitive()`: hidden when the reason is `.privacy`.
+    pub privacy_sensitive: bool,
     /// `.ignore_reduce_motion()` : ce sous-arbre s'anime quand même.
     pub ignore_reduce_motion: bool,
     /// Le réglage « Réduire la transparence » du système, donné par l'hôte : les effets d'arrière-plan
@@ -423,6 +427,8 @@ impl Default for Environment {
             system_accent: None,
             window: WindowInfo::default(),
             reduce_motion: false,
+            redaction_reasons: crate::views::RedactionReasons::NONE,
+            privacy_sensitive: false,
             ignore_reduce_motion: false,
             reduce_transparency: false,
             backdrop_quality: BackdropQuality::High,

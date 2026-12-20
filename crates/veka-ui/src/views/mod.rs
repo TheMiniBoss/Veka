@@ -41,12 +41,15 @@ pub(crate) mod morph;
 pub(crate) mod navigation;
 mod outline;
 mod overflow;
+mod phase_animator;
 mod present;
 mod progress;
 mod recorder;
+mod redacted;
 mod rich_text;
 mod scroll;
 mod shape;
+mod share_link;
 mod source_drop;
 mod source_pick;
 mod split;
@@ -170,6 +173,7 @@ pub use overflow::{
     OverflowStack, OverflowStackPrim, OverflowStackState, ViewThatFits, ViewThatFitsPrim, ViewThatFitsState,
     overflow_stack,
 };
+pub use phase_animator::{PhaseTimerPrim, animation_length};
 pub use present::{
     DismissPresentation, InteractiveDismissDisabled, LayerState, PresentPrim, Presentation, PresentationLayer,
 };
@@ -177,9 +181,11 @@ pub use progress::{
     Gauge, GaugePrim, GaugeWith, ProgressPrim, ProgressView, ProgressViewValue, ProgressViewWith,
 };
 pub use recorder::{Shortcut, ShortcutRecorder};
+pub use redacted::{RedactionPrim, RedactionReasons};
+pub(crate) use redacted::{is_redacted, paint_placeholder, placeholder_color, text_bars};
 pub use rich_text::{
-    AttributedString, LineLimit, LinePattern, OpenUrlHandler, TextAlignment, TextAttributes, TextContent,
-    TextEnv, TextLine, TextModifier, Truncation,
+    AttributedString, ContentTransition, LineLimit, LinePattern, NumericDirection, OpenUrlHandler,
+    TextAlignment, TextAttributes, TextContent, TextEnv, TextLine, TextModifier, TextTransition, Truncation,
 };
 pub use scroll::{
     ScrollAxes, ScrollBounce, ScrollEnv, ScrollGeometry, ScrollIndicators, ScrollState, ScrollViewPrim,
@@ -187,6 +193,7 @@ pub use scroll::{
 };
 pub(crate) use scroll::{has_scroll_requests, reveal_offset, take_scroll_requests};
 pub use shape::ShapePrim;
+pub use share_link::{ShareLink, ShareLinkItems, ShareLinkView};
 pub use source_drop::{DropEdge, SourceDrop, SourceDropPrim};
 pub(crate) use source_drop::{SourceDropState, SourceDropTarget};
 pub(crate) use source_pick::PackedSource;

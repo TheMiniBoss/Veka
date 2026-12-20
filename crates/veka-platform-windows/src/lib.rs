@@ -16,12 +16,16 @@ mod dialog;
 #[cfg(windows)]
 mod drag;
 #[cfg(windows)]
+mod share;
+#[cfg(windows)]
 mod text;
 #[cfg(windows)]
 mod win;
 
 #[cfg(windows)]
 pub use dialog::{choose_folder_dialog, open_file_dialog, save_file_dialog};
+#[cfg(windows)]
+pub use share::share;
 #[cfg(windows)]
 pub use text::{clipboard_text, open_url, set_clipboard_text};
 #[cfg(windows)]

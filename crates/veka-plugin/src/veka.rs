@@ -70,6 +70,11 @@ pub struct VekaTimeline {
 #[doc = " Fonction appelée pour chaque événement franchi, avec son nom."]
 pub type VekaEventFn =
     Option<unsafe extern "C" fn(cx: *mut VekaContext, name: *const c_char, user: *mut c_void)>;
+#[doc = " Draws the view for a phase of `veka_phase_animator`: `content` is a copy of the view (consumed), `phase`"]
+#[doc = " the index of the phase. Returns the view to show (`content` with its modifiers)."]
+pub type VekaPhaseContentFn = Option<
+    unsafe extern "C" fn(content: *mut VekaElement, phase: usize, user: *mut c_void) -> *mut VekaElement,
+>;
 #[doc = " Une application. Opaque."]
 pub struct VekaApp {
     _private: [u8; 0],
@@ -1442,6 +1447,17 @@ pub enum VekaTruncation {
     Head,
     Middle,
     Tail,
+}
+#[doc = " Why content is hidden (`.redacted(reason:)`)."]
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VekaRedactionReason {
+    #[doc = " Nothing hidden."]
+    None,
+    #[doc = " Every text and image shows a placeholder (`.placeholder`)."]
+    Placeholder,
+    #[doc = " Only the views marked `veka_privacy_sensitive` show a placeholder (`.privacy`)."]
+    Privacy,
 }
 #[doc = " How the lines of a text are aligned with each other."]
 #[repr(C)]
@@ -3699,4 +3715,44 @@ pub struct VekaApi {
     #[doc = " Skips a rule of the Veka Guidelines (`\"VG-SPACING-01\"`, UTF-8, copied) in Veka Design Check, which"]
     #[doc = " runs in debug builds of Veka and prints its warnings in the console. Returns 0, or -1 on error."]
     pub app_design_allow: unsafe extern "C" fn(app: *mut VekaApp, rule: *const c_char) -> i32,
+    #[doc = " Goes through `phase_count` phases, as `.phaseAnimator(_:trigger:)`: `content` draws `element` (consumed)"]
+    #[doc = " for each phase, and Veka animates from one to the next with `animation` (NULL: `smooth`). With"]
+    #[doc = " `has_trigger`, each change of `trigger` plays the phases once, from the first back to it; without, they"]
+    #[doc = " loop as long as the view is shown. `user` must stay valid while the view exists."]
+    pub phase_animator: unsafe extern "C" fn(
+        element: *mut VekaElement,
+        phase_count: usize,
+        has_trigger: bool,
+        trigger: i64,
+        animation: *const VekaAnimation,
+        content: VekaPhaseContentFn,
+        user: *mut c_void,
+    ) -> *mut VekaElement,
+    #[doc = " How the content of `element` (consumed) shows a change, as `.contentTransition(_:)`: `\"numericText\"`,"]
+    #[doc = " `\"numericText.countsDown\"`, `\"opacity\"`, `\"interpolate\"`, `\"identity\"`, or a symbol replacement"]
+    #[doc = " (`\"replace.magic\"`…). For `.numericText(value:)`, see [`veka_content_transition_numeric_value`]."]
+    pub content_transition:
+        unsafe extern "C" fn(element: *mut VekaElement, transition: *const c_char) -> *mut VekaElement,
+    #[doc = " Digits of `element` (consumed) that roll up when `value` grows and down when it shrinks, as"]
+    #[doc = " `.contentTransition(.numericText(value:))`: pass the number the text shows."]
+    pub content_transition_numeric_value:
+        unsafe extern "C" fn(element: *mut VekaElement, value: f64) -> *mut VekaElement,
+    #[doc = " A button that opens the system's share sheet (`ShareLink`) for `count` items: an address"]
+    #[doc = " (`https://…`) is shared as a link, `file:///…` as a file, anything else as text. `title` (NULL: « Share »),"]
+    #[doc = " `subject` and `message` (NULL: none) are optional."]
+    pub share_link: unsafe extern "C" fn(
+        items: *const *const c_char,
+        count: usize,
+        title: *const c_char,
+        subject: *const c_char,
+        message: *const c_char,
+    ) -> *mut VekaElement,
+    #[doc = " Shows the texts and images of `element` as placeholders (`.redacted(reason:)`); the views keep their"]
+    #[doc = " size and still react."]
+    pub redacted:
+        unsafe extern "C" fn(element: *mut VekaElement, reason: VekaRedactionReason) -> *mut VekaElement,
+    #[doc = " Shows `element` as it is, even inside `veka_redacted` (`.unredacted()`)."]
+    pub unredacted: unsafe extern "C" fn(element: *mut VekaElement) -> *mut VekaElement,
+    #[doc = " Hides `element` when the reason is `VEKA_REDACTION_REASON_PRIVACY` (`.privacySensitive()`)."]
+    pub privacy_sensitive: unsafe extern "C" fn(element: *mut VekaElement) -> *mut VekaElement,
 }

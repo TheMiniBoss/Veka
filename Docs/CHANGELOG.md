@@ -2,6 +2,24 @@
 
 Le plus récent en premier.
 
+## 0.76.0: Numeric text transitions, redaction, phase animations and sharing
+### Added
+- `.contentTransition(.numericText())` on a text: changed digits roll up (or down with `countsDown: true`, or by
+  comparing with `value:`) and the other glyphs slide into place, in 0.4 s. With Reduce Motion, a cross-fade.
+  Also `.opacity`, `.identity` and `.interpolate`. Rust `ContentTransition::numeric_text()`, C
+  `veka_content_transition` and `veka_content_transition_numeric_value`.
+- `.redacted(reason: .placeholder)` draws texts as rounded bars and images and symbols as rounded blocks;
+  `.unredacted()` keeps a part visible; `.privacySensitive()` hides a part only with `.redacted(reason: .privacy)`.
+  C `veka_redacted`, `veka_unredacted`, `veka_privacy_sensitive`.
+- `.phaseAnimator([phases], trigger:, animation:) { content, phase in … }`: steps through the phases, in a loop or
+  once each time the trigger changes. Rust `Element::phase_animator`, C `veka_phase_animator`.
+- `ShareLink(item:)` and `ShareLink(items:)`, with `subject:` and `message:`: opens the system share sheet
+  (NSSharingServicePicker on macOS, the share sheet of Windows). Texts, links and files. Rust `veka_ui::share`,
+  C `veka_share_link`.
+- Site guide: Content transitions, redaction and sharing.
+### Known issues
+- On macOS, the share sheet has no subject: the message is shared as one more text.
+
 ## 0.75.0: Navigation between screens in Veka Editor's Design mode
 ### Added
 - Veka Editor 2.0, PR 8: **Screen link** in the Library adds a link to another screen; **Opens**, in the Inspector,

@@ -458,7 +458,10 @@ fn type_matches(ty: ValueType, v: &Value) -> bool {
             | Value::Color(_)
             | Value::Array(_),
         ) => true,
-        (ValueType::Enum(names), Value::Enum(s) | Value::String(s)) => names.contains(&&**s),
+        // A name ending with `:` takes a value after it (`numericText.value:12`).
+        (ValueType::Enum(names), Value::Enum(s) | Value::String(s)) => names
+            .iter()
+            .any(|n| *n == &**s || (n.ends_with(':') && s.starts_with(n) && s.len() > n.len())),
         (ValueType::Weight, Value::Int(_) | Value::Float(_)) => true,
         (ValueType::Weight, Value::Enum(s) | Value::String(s)) => WEIGHTS.contains(&&**s),
         _ => false,
@@ -672,6 +675,8 @@ const fn p(name: &'static str, ty: ValueType, required: bool, doc: &'static str)
     }
 }
 
+const REDACTION_REASONS: &[&str] = &["placeholder", "privacy", "none"];
+
 const ALIGNMENTS: &[&str] = &[
     "leading",
     "center",
@@ -724,6 +729,11 @@ const DYNAMIC_TYPE_SIZES: &[&str] = &[
 ];
 /// The replace transitions of symbols, and `identity` (none).
 const CONTENT_TRANSITIONS: &[&str] = &[
+    "numericText",
+    "numericText.countsDown",
+    "numericText.value:",
+    "opacity",
+    "interpolate",
     "replace",
     "replace.downUp",
     "replace.upUp",
@@ -1445,6 +1455,64 @@ fn builtin_entries() -> Vec<Entry> {
                     p.string("title").unwrap_or_default(),
                     p.string("destination").unwrap_or_default(),
                 )
+            },
+        },
+        Entry {
+            name: "ShareLink",
+            kind: Primitive,
+            children: Many,
+            doc: "a button that opens the system's share sheet: `ShareLink(item: \"https://veka.dev\")`, `ShareLink(\"Partager\", item: texte, subject: \"Veka\", message: \"Regarde\")`, `ShareLink(items: [a, b]) { Label(…) }`; an address is shared as a link, `file:///…` as a file, anything else as text",
+            params: const {
+                &[
+                    p(
+                        "title",
+                        ValueType::String,
+                        false,
+                        "the label, with the share symbol (« Share » by default)",
+                    ),
+                    p("item", ValueType::Any, false, "what to share"),
+                    p("items", ValueType::Any, false, "several things to share"),
+                    p(
+                        "subject",
+                        ValueType::String,
+                        false,
+                        "a title for mail and messages",
+                    ),
+                    p(
+                        "message",
+                        ValueType::String,
+                        false,
+                        "a message that goes with the items",
+                    ),
+                ]
+            },
+            build: |p, c| {
+                let mut items = Vec::new();
+                for v in [p.get("item"), p.get("items")].into_iter().flatten() {
+                    match v {
+                        Value::Array(a) => {
+                            items.extend(a.iter().map(|v| crate::ShareItem::from(value_text(v))))
+                        }
+                        v => items.push(crate::ShareItem::from(value_text(v))),
+                    }
+                }
+                let mut link = views::ShareLinkItems(items);
+                if let Some(s) = p.string("subject") {
+                    link = link.subject(s);
+                }
+                if let Some(m) = p.string("message") {
+                    link = link.message(m);
+                }
+                if let Some(t) = p.string("title") {
+                    link = link.title(t);
+                }
+                let mut c = c;
+                match c.len() {
+                    0 => {}
+                    1 => link = link.label(c.pop().expect("a label")),
+                    _ => link = link.label(views::stack(Axis::Horizontal, Option::None, c)),
+                }
+                crate::element::View::into_element(link)
             },
         },
         Entry {
@@ -3009,7 +3077,7 @@ fn builtin_entries() -> Vec<Entry> {
             name: "contentTransition",
             kind: Modifier,
             children: One,
-            doc: "how a symbol whose name changes replaces the old one (`.contentTransition(.symbolEffect(.replace))`, `.replace.magic`: the layers both share stay)",
+            doc: "how the content shows a change: digits that roll (`.contentTransition(.numericText())`, `.numericText(countsDown: true)`, `.numericText(value: n)`), a cross-fade of the text (`.opacity`), or how a symbol whose name changes replaces the old one (`.symbolEffect(.replace)`, `.replace.magic`: the layers both share stay)",
             params: const {
                 &[p(
                     "transition",
@@ -3018,11 +3086,12 @@ fn builtin_entries() -> Vec<Entry> {
                     "transition",
                 )]
             },
-            build: |p, c| {
-                let t = p
-                    .enumeration("transition")
-                    .and_then(views::ReplaceEffect::from_name);
-                one(c).wrap(views::SymbolEnv::ContentTransition(t))
+            build: |p, c| match p
+                .enumeration("transition")
+                .and_then(views::ContentTransition::from_name)
+            {
+                Some(t) => one(c).content_transition(t),
+                Option::None => one(c).wrap(views::SymbolEnv::ContentTransition(Option::None)),
             },
         },
         Entry {
@@ -3108,6 +3177,43 @@ fn builtin_entries() -> Vec<Entry> {
             doc: "bold text (`.fontWeight(.bold)`)",
             params: &[],
             build: |_, c| one(c).bold(),
+        },
+        Entry {
+            name: "redacted",
+            kind: Modifier,
+            children: One,
+            doc: "shows the texts and images as placeholders (`.redacted(reason: .placeholder)`), or only the views marked `.privacySensitive()` (`.privacy`); the views keep their size and still react",
+            params: const {
+                &[p(
+                    "reason",
+                    ValueType::Enum(REDACTION_REASONS),
+                    true,
+                    "`.placeholder` or `.privacy`",
+                )]
+            },
+            build: |p, c| {
+                let reason = p
+                    .enumeration("reason")
+                    .and_then(views::RedactionReasons::from_name)
+                    .unwrap_or(views::RedactionReasons::NONE);
+                one(c).redacted(reason)
+            },
+        },
+        Entry {
+            name: "unredacted",
+            kind: Modifier,
+            children: One,
+            doc: "shows the view as it is, even inside `.redacted(…)`",
+            params: &[],
+            build: |_, c| one(c).unredacted(),
+        },
+        Entry {
+            name: "privacySensitive",
+            kind: Modifier,
+            children: One,
+            doc: "hides the view as a placeholder when the reason is `.redacted(reason: .privacy)`",
+            params: &[],
+            build: |_, c| one(c).privacy_sensitive(),
         },
         Entry {
             name: "italic",

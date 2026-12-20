@@ -116,6 +116,9 @@ impl Primitive for ImagePrim {
     }
 
     fn paint(&self, cx: &mut PaintCx<'_>, rect: Rect) {
+        if super::is_redacted(cx.env()) {
+            return super::paint_placeholder(cx, rect);
+        }
         let whole = Rect::new(0.0, 0.0, 1.0, 1.0);
         let (dest, source) = match (self.resizable, self.mode) {
             (false, _) => (rect.centered(self.intrinsic()), whole),

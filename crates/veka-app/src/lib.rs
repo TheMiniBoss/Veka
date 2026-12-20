@@ -728,12 +728,51 @@ impl veka_ui::Clipboard for SystemClipboard {
     }
 }
 
-/// `Link` and the links of a `Text` open their address in the system's browser.
+/// `Link` and the links of a `Text` open their address in the system's browser, and `ShareLink` opens
+/// the system's share sheet ([`install_share`]).
 pub fn install_open_url() {
     #[cfg(windows)]
     veka_ui::set_open_url(Some(Rc::new(veka_platform_windows::open_url)));
     #[cfg(target_os = "macos")]
     veka_ui::set_open_url(Some(Rc::new(veka_platform_macos::open_url)));
+    install_share();
+}
+
+/// `ShareLink` opens the system's share sheet, pointing at the button.
+pub fn install_share() {
+    #[cfg(any(windows, target_os = "macos"))]
+    veka_ui::set_share(Some(Rc::new(|r: &veka_ui::ShareRequest| {
+        let (mut texts, mut urls, mut files) = (Vec::new(), Vec::new(), Vec::new());
+        for item in &r.items {
+            match item {
+                veka_ui::ShareItem::Text(t) => texts.push(t.clone()),
+                veka_ui::ShareItem::Url(u) => urls.push(u.clone()),
+                veka_ui::ShareItem::File(f) => files.push(f.to_string_lossy().into_owned()),
+            }
+        }
+        #[cfg(windows)]
+        return veka_platform_windows::share(
+            &texts,
+            &urls,
+            &files,
+            r.subject.as_deref(),
+            r.message.as_deref(),
+        );
+        #[cfg(target_os = "macos")]
+        {
+            // The sheet shares the message as one more text.
+            if let Some(m) = &r.message {
+                texts.insert(0, m.clone());
+            }
+            let a = r.anchor;
+            veka_platform_macos::share(
+                &texts,
+                &urls,
+                &files,
+                [a.x() as f64, a.y() as f64, a.width() as f64, a.height() as f64],
+            )
+        }
+    })));
 }
 
 /// Seconds since the first frame drawn: the clock of the GPU views.

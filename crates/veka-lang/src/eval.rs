@@ -356,6 +356,8 @@ pub(crate) struct Cx {
     pub tl_handlers: TimelineHandlers,
     /// Profondeur des appels de fonctions (contre la récursion sans fin).
     pub depth: u32,
+    /// `.phaseAnimator(…) { content, phase in content.… }`: the view named by the closure's first parameter.
+    pub content_view: Option<(Rc<str>, Element)>,
 }
 
 impl Cx {
@@ -402,6 +404,7 @@ impl Cx {
             handlers,
             tl_handlers,
             depth: 0,
+            content_view: None,
         }
     }
 }
@@ -1243,6 +1246,13 @@ impl Cx {
     fn element_h(&mut self, e: &Expr, handlers: &mut Vec<(String, Span, Handler)>) -> R<Element> {
         let span = e.span;
         match &e.kind {
+            ExprKind::Ident(n) if self.content_view.as_ref().is_some_and(|(c, _)| c.as_ref() == n) => {
+                Ok(self
+                    .content_view
+                    .as_ref()
+                    .map(|(_, v)| v.clone())
+                    .expect("the content view"))
+            }
             ExprKind::Ident(n) => {
                 let v = self.entry_or_view(n, &[], None, handlers, span, &e.cache)?;
                 Ok(self.marked(v, span))
@@ -1572,6 +1582,9 @@ impl Cx {
         }
         if name == "navigationDestination" {
             return self.navigation_destination(child, args, trailing, span);
+        }
+        if name == "phaseAnimator" {
+            return self.phase_animator(child, args, trailing, span);
         }
         if let Some(e) = self.gesture_modifier(&child, name, args, trailing, span)? {
             return Ok(e);
@@ -2992,6 +3005,70 @@ impl Cx {
         } else {
             child.background_view(reader)
         })
+    }
+
+    /// `.phaseAnimator([1.0, 1.4, 1.0], trigger: n, animation: .snappy) { content, phase in
+    /// content.scaleEffect(phase) }`: the phases played once per change of `trigger`, or in a loop without
+    /// it. One animation for every phase (`.smooth` by default).
+    fn phase_animator(
+        &mut self,
+        child: Element,
+        args: &[Arg],
+        trailing: Option<&Closure>,
+        span: Span,
+    ) -> R<Element> {
+        let usage =
+            "`.phaseAnimator([…], trigger: valeur, animation: .snappy) { content, phase in content.… }`";
+        let c = trailing.ok_or_else(|| err(span, format!("{usage} : la fermeture manque")))?;
+        let mut phases = None;
+        let mut trigger = None;
+        let mut animation = veka_ui::Animation::default();
+        for a in args {
+            match a.label.as_deref() {
+                None | Some("phases") => match self.eval(&a.value)? {
+                    Val::Array(items) => phases = Some(items.iter().cloned().collect::<Vec<Val>>()),
+                    v => {
+                        return Err(err(
+                            a.value.span,
+                            format!("{usage} : une liste de phases attendue, trouvé {}", v.type_name()),
+                        ));
+                    }
+                },
+                Some("trigger") => trigger = Some(self.eval(&a.value)?.to_string()),
+                Some("animation") => {
+                    let v = self.eval(&a.value)?;
+                    animation = crate::value::to_animation(&v).map_err(|m| err(a.value.span, m))?;
+                }
+                Some(l) => return Err(err(a.value.span, format!("{usage} : `{l}:` inconnu"))),
+            }
+        }
+        let phases = phases.ok_or_else(|| err(span, format!("{usage} : la liste des phases manque")))?;
+        let cx = self.clone();
+        let c = Rc::new(c.clone());
+        Ok(child.phase_animator(
+            phases,
+            trigger,
+            move |content, phase: &Val| {
+                let mut cx = cx.clone();
+                let mut params = c.params.iter();
+                if let Some(p) = params.next() {
+                    cx.content_view = Some((p.clone(), content));
+                }
+                if let Some(p) = params.next() {
+                    cx.locals.push((p.clone(), phase.clone()));
+                }
+                match cx.body(&c.body) {
+                    Ok(mut out) if out.len() == 1 => out.pop().expect("une vue"),
+                    Ok(out) => veka_ui::views::stack(veka_ui::Axis::Depth, None, out),
+                    Err(d) => {
+                        let text = d.to_string();
+                        crate::program::report(d);
+                        veka_ui::views::Text(text)
+                    }
+                }
+            },
+            move |_| animation,
+        ))
     }
 
     fn canvas(&self, c: &Closure) -> Element {
@@ -4831,6 +4908,7 @@ fn check_view_expr(e: &Expr, module: &Module, schema: &Schema, out: &mut Vec<Dia
                         | "onSourceDrop"
                         | "onChange"
                         | "navigationDestination"
+                        | "phaseAnimator"
                 ) || crate::gestures::MODIFIERS.contains(&name.as_str())
                     || DATA_MODIFIERS.contains(&name.as_str())
                     || crate::gestures::DRAG_MODIFIERS.contains(&name.as_str())

@@ -4,7 +4,7 @@ members = ["crates/*", "xtask", "examples/plugin-rust", "plugins/dock", "site/we
 default-members = ["crates/*"]
 
 [workspace.package]
-version = "0.75.0"
+version = "0.76.0"
 edition = "2024"
 rust-version = "1.90"
 authors = ["TheMiniBoss"]
@@ -91,6 +91,7 @@ objc2-app-kit = { version = "0.3", default-features = false, features = [
     "NSResponder",
     "NSSavePanel",
     "NSRunningApplication",
+    "NSSharingService",
     "NSScreen",
     "NSTextInputClient",
     "NSTextInputContext",
@@ -102,7 +103,13 @@ objc2-app-kit = { version = "0.3", default-features = false, features = [
 ] }
 # `#[implement]` of COM interfaces names `windows_core`.
 windows-core = "0.62"
+# `IIterable` of the files given to the share sheet of Windows.
+windows-collections = "0.3"
 windows = { version = "0.62", features = [
+    "ApplicationModel_DataTransfer",
+    "Foundation",
+    "Storage",
+    "Storage_Streams",
     "Win32_Foundation",
     "Win32_Graphics_Gdi",
     "Win32_Graphics_Dwm",
