@@ -114,6 +114,9 @@ qui s'appuie sur `veka-project`.
   `design_edit` `set_action`.
 - Veka Editor 2.0, PR 6 (0.72.0): **New screen…** above the Outline writes `Sources/<Name>.vk` from one of 7
   templates (Blank, List, Detail, Form, Settings, Empty state, Sign in) that follow the Guidelines, and opens it.
+- Veka Editor 2.0, PR 7 (0.74.0): drag and drop. Library rows drag onto the canvas (`.onSourceDrop`, before, after or
+  inside the view under the pointer); Outline rows drag onto another row (inside a container, else after it) or
+  onto the canvas (`vkMove`). A click on a Library item and a drop share one insertion (`libraryRequest`).
 - Window preview (0.66.0): in every mode the preview shows the app in its window (`VkPreview(window: true,
   platform:, size: $previewSize)`): title bar and buttons of this computer, Windows or macOS (Platform picker), or
   the app's own chrome; the Size picker (Window, Phone, Tablet) and the window's resize handle set its size.
