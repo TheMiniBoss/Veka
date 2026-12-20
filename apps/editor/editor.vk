@@ -175,7 +175,8 @@ view App {
         { id: "signin", title: "Sign in", symbol: "person.crop.circle", detail: "An email, a password and a button", code: "view NAME {\n    @State var email = \"\"\n    @State var password = \"\"\n    VStack(spacing: .medium) {\n        Image(systemName: \"person.crop.circle\")\n            .font(.largeTitle)\n            .foregroundStyle(.Tint)\n        Text(\"Sign in\")\n            .font(.title)\n        TextField(\"Email\", text: $email)\n        SecureField(\"Password\", text: $password)\n        Button(\"Sign in\") {\n        }\n        .disabled(email == \"\" || password == \"\")\n    }\n    .padding(.xl)\n    .frame(maxWidth: 360)\n}\n" }
     ]
     let newScreenPath = root == "" ? "" : joinPath(root, "Sources", "\(newScreenName.trimmed()).vk")
-    let newScreenValid = validName(newScreenName) && !newScreenName.contains(" ") && !newScreenName.contains(".") && !fileExists(newScreenPath)
+    let newScreenTaken = showNewScreen && root != "" ? fileExists(newScreenPath) : false
+    let newScreenValid = validName(newScreenName) && !newScreenName.contains(" ") && !newScreenName.contains(".") && !newScreenTaken
     let libraryGroups = ["Text and images", "Controls", "Layout", "Containers", "States"]
     let libraryAll = [
         { group: "Text and images", name: "Text", symbol: "textformat", detail: "A line or paragraph of text", code: "Text(\"Text\")", state: "", initial: "" },
@@ -1742,7 +1743,7 @@ view App {
             Text("New screen")
                 .font(.headline)
             TextField("Screen name", text: $newScreenName)
-            Text(newScreenValid ? "Creates \(newScreenName.trimmed()).vk in Sources." : fileExists(newScreenPath) ? "A file with this name already exists." : "Enter a name without spaces or a path, like Detail.")
+            Text(newScreenValid ? "Creates \(newScreenName.trimmed()).vk in Sources." : newScreenTaken ? "A file with this name already exists." : "Enter a name without spaces or a path, like Detail.")
                 .font(.footnote)
                 .foregroundStyle(newScreenValid ? .Foreground.secondary : .Warning)
             Text("Template").font(.subheadline)
