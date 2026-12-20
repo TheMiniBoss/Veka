@@ -189,27 +189,33 @@ pub(crate) struct Later<T> {
     value: T,
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 impl<T: Send + 'static> Later<T> {
     pub fn spawn(f: impl FnOnce() -> T + Send + 'static) -> Self {
-        #[cfg(not(target_arch = "wasm32"))]
-        return Self {
+        Self {
             thread: std::thread::Builder::new()
                 .name("Veka shaders".into())
                 .spawn(f)
                 .expect("thread to compile shaders"),
-        };
-        #[cfg(target_arch = "wasm32")]
-        Self { value: f() }
+        }
     }
 
     /// Waits for the value (a panic of its thread goes on here).
     pub fn get(self) -> T {
-        #[cfg(not(target_arch = "wasm32"))]
-        return self
-            .thread
+        self.thread
             .join()
-            .unwrap_or_else(|panic| std::panic::resume_unwind(panic));
-        #[cfg(target_arch = "wasm32")]
+            .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
+    }
+}
+
+/// On the web, GPU objects are not `Send` and there are no threads.
+#[cfg(target_arch = "wasm32")]
+impl<T> Later<T> {
+    pub fn spawn(f: impl FnOnce() -> T) -> Self {
+        Self { value: f() }
+    }
+
+    pub fn get(self) -> T {
         self.value
     }
 }
