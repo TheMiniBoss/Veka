@@ -264,6 +264,7 @@ impl Cx<'_> {
                                     | "onDelete"
                                     | "onCursorChange"
                                     | "sourcePicker"
+                                    | "onSourceDrop"
                                     | "onChange"
                             )
                             && let Some(entry) = self.schema.get(name)

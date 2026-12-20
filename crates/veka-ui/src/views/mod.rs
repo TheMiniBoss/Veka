@@ -47,6 +47,7 @@ mod recorder;
 mod rich_text;
 mod scroll;
 mod shape;
+mod source_drop;
 mod source_pick;
 mod split;
 mod symbol;
@@ -186,6 +187,8 @@ pub use scroll::{
 };
 pub(crate) use scroll::{has_scroll_requests, reveal_offset, take_scroll_requests};
 pub use shape::ShapePrim;
+pub use source_drop::{DropEdge, SourceDrop, SourceDropPrim};
+pub(crate) use source_drop::{SourceDropState, SourceDropTarget};
 pub(crate) use source_pick::PackedSource;
 pub use source_pick::{SourcePickHandler, SourcePicker, SourcePos};
 pub use split::{

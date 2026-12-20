@@ -201,6 +201,24 @@ impl std::fmt::Debug for Surface {
     }
 }
 
+/// The views that hold others: a drop on an empty one goes inside it.
+const CONTAINERS: &[&str] = &[
+    "VStack",
+    "HStack",
+    "ZStack",
+    "LazyVStack",
+    "LazyHStack",
+    "List",
+    "Form",
+    "Section",
+    "Group",
+    "ScrollView",
+    "Grid",
+    "LazyVGrid",
+    "LazyHGrid",
+    "NavigationStack",
+];
+
 impl Surface {
     /// Avec les polices par défaut.
     pub fn new(root: impl View) -> Self {
@@ -2035,6 +2053,12 @@ impl Surface {
     /// with no room, an empty stack) is picked within `REACH` points of its place, inside the declaration
     /// that contains the view under the pointer.
     fn source_chain(&self, picker: NodeId, p: Point) -> Vec<crate::views::SourcePos> {
+        self.source_chain_from(self.source_hit(picker, p), picker)
+    }
+
+    /// The innermost declaration (marked node) under `p` in `picker`: the one hit, or a view with no area
+    /// within a few points.
+    fn source_hit(&self, picker: NodeId, p: Point) -> Option<NodeId> {
         const REACH: f32 = 4.0;
         let tree = &self.tree;
         let marked = |n: NodeId| tree.nodes[n].source.is_some();
@@ -2065,10 +2089,15 @@ impl Surface {
                 let size = |n: NodeId| tree.nodes[n].rect.width() + tree.nodes[n].rect.height();
                 size(a).total_cmp(&size(b))
             });
+        flat.or(hit)
+    }
+
+    /// The declarations from `from` up to `picker`: it first, then each one that contains it.
+    fn source_chain_from(&self, from: Option<NodeId>, picker: NodeId) -> Vec<crate::views::SourcePos> {
         let mut chain = Vec::new();
-        let mut at = flat.or(hit);
+        let mut at = from;
         while let Some(n) = at {
-            if let Some(pos) = tree.nodes[n].source.map(crate::views::PackedSource::pos)
+            if let Some(pos) = self.tree.nodes[n].source.map(crate::views::PackedSource::pos)
                 && !chain.contains(&pos)
             {
                 chain.push(pos);
@@ -2076,9 +2105,81 @@ impl Surface {
             if n == picker {
                 break;
             }
-            at = tree.nodes[n].parent;
+            at = self.tree.nodes[n].parent;
         }
         chain
+    }
+
+    /// Where a drop at `p` on the `on_source_drop` view `target` goes: the declaration under it, and the
+    /// edge along its parent stack's axis (inside an empty container).
+    pub(crate) fn source_drop_target(&self, target: NodeId, p: Point) -> crate::views::SourceDropTarget {
+        use crate::views::{DropEdge, SourceDrop, SourceDropTarget};
+        let tree = &self.tree;
+        let Some(hit) = self.source_hit(target, p) else {
+            return SourceDropTarget {
+                place: SourceDrop {
+                    chain: Vec::new(),
+                    edge: DropEdge::Inside,
+                },
+                rect: None,
+                horizontal: false,
+            };
+        };
+        let marked = |n: NodeId| tree.nodes[n].source.is_some();
+        // The nodes of the declaration itself: down from it until the next declaration.
+        let mut own = vec![hit];
+        let mut i = 0;
+        let mut children_marked = false;
+        while i < own.len() {
+            for c in tree.live_children(own[i]) {
+                if marked(c) {
+                    children_marked = true;
+                } else {
+                    own.push(c);
+                }
+            }
+            i += 1;
+        }
+        let container = own
+            .iter()
+            .any(|&n| CONTAINERS.contains(&tree.nodes[n].prim.name()));
+        // The stack it sits in: the nearest stack above it, up to the declaration that contains it.
+        let mut horizontal = false;
+        let mut at = tree.nodes[hit].parent;
+        while let Some(n) = at {
+            let name = tree.nodes[n].prim.name();
+            if matches!(name, "HStack" | "LazyHStack") {
+                horizontal = true;
+                break;
+            }
+            if CONTAINERS.contains(&name) || n == target {
+                break;
+            }
+            at = tree.nodes[n].parent;
+        }
+        let rect = tree.nodes[hit].rect;
+        let edge = if container && !children_marked {
+            DropEdge::Inside
+        } else {
+            let (at, mid) = if horizontal {
+                (p.x, rect.x() + rect.width() / 2.0)
+            } else {
+                (p.y, rect.y() + rect.height() / 2.0)
+            };
+            if at < mid {
+                DropEdge::Before
+            } else {
+                DropEdge::After
+            }
+        };
+        SourceDropTarget {
+            place: SourceDrop {
+                chain: self.source_chain_from(Some(hit), target),
+                edge,
+            },
+            rect: Some(rect),
+            horizontal,
+        }
     }
 
     /// Undo or Redo that no view with the focus took, to a `TextEditor` under `.window_undo` (the deepest

@@ -6,7 +6,10 @@ use veka_graphics::{CornerRadii, DrawCommand, Shape};
 use super::Surface;
 use crate::primitive::EventCx;
 use crate::tree::{NodeId, Tree};
-use crate::views::{DropEvent, DropHint, HELP_DELAY, HelpContent, HelpPrim, NoHitTestingPrim, Payload};
+use crate::views::{
+    DropEvent, DropHint, HELP_DELAY, HelpContent, HelpPrim, NoHitTestingPrim, Payload, SourceDropPrim,
+    SourceDropState,
+};
 
 /// A drag in progress.
 pub(crate) struct DragSession {
@@ -101,7 +104,18 @@ impl Surface {
     /// The drop destination under `p` that takes `payload`, and the label next to the pointer: the
     /// target's, or the reason of a destination above it that refuses the drag.
     fn drop_target_hint(&mut self, p: Point, payload: &Payload) -> (Option<NodeId>, Option<DropHint>) {
-        for id in self.under(p) {
+        let under = self.under(p);
+        // A drop on the declarations of a preview (`on_source_drop`) comes before the previewed views:
+        // the outermost one that takes the drag wins.
+        for &id in under.iter().rev() {
+            if downcast::<SourceDropPrim>(&self.tree, id).is_some()
+                && !self.tree.nodes[id].env.disabled
+                && self.event_cx(id, |prim, cx| prim.accepts_drop(cx, payload, p))
+            {
+                return (Some(id), None);
+            }
+        }
+        for id in under {
             if self.tree.nodes[id].env.disabled {
                 continue;
             }
@@ -127,6 +141,15 @@ impl Surface {
     ) {
         if !self.tree.nodes.contains_key(id) {
             return;
+        }
+        // The surface sees the declarations: it tells an `on_source_drop` where the drag is.
+        if downcast::<SourceDropPrim>(&self.tree, id).is_some()
+            && let DropEvent::Over(p) | DropEvent::Dropped(p) = event
+        {
+            let target = self.source_drop_target(id, p);
+            if let Some(st) = self.tree.nodes[id].state.downcast_mut::<SourceDropState>() {
+                st.target = Some(target);
+            }
         }
         let r = self.event_cx(id, |prim, cx| prim.drop_event(cx, event, payload));
         self.apply(id, r, actions);
