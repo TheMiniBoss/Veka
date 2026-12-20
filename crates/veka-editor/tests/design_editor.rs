@@ -583,3 +583,47 @@ fn outline_rows_are_moved_by_dragging() {
     );
     fs::remove_dir_all(project.root()).unwrap();
 }
+
+#[test]
+fn library_views_are_dropped_on_the_canvas() {
+    let src = "view App {\n    VStack {\n        Text(\"first\")\n        Text(\"second\")\n    }\n}\n";
+    let (project, file, mut s) = design_project("drop", src);
+    click_label(&mut s, "Library");
+    let texts = s.texts();
+    let i = texts.iter().position(|t| t == "Label").unwrap();
+    // From the row's symbol (its title is a button).
+    let label = s.rects_of("Text")[i].center();
+    let row = *s
+        .rects_of("draggable")
+        .iter()
+        .find(|r| r.contains(label))
+        .unwrap();
+    let from = Point::new(row.origin.x + 8.0, label.y);
+    let j = texts.iter().position(|t| t == "first").unwrap();
+    let first = s.rects_of("Text")[j];
+    // The lower half of "first": after it.
+    let to = Point::new(first.center().x, first.origin.y + first.size.height * 0.8);
+    for (kind, p) in [
+        ("down", from),
+        ("move", Point::new(from.x + 10.0, from.y)),
+        ("move", to),
+        ("up", to),
+    ] {
+        let button = PointerButton::Primary;
+        s.handle(match kind {
+            "down" => InputEvent::PointerDown { position: p, button },
+            "up" => InputEvent::PointerUp { position: p, button },
+            _ => InputEvent::PointerMoved { position: p },
+        });
+        s.frame();
+    }
+    s.frame();
+    assert_eq!(Program::take_runtime_error(), None);
+    press(&mut s, KeyEquivalent::Character('s'), Modifiers::COMMAND);
+    let saved = fs::read_to_string(&file).unwrap();
+    assert!(
+        saved.contains("        Text(\"first\")\n        Label(\"Label\", systemImage: \"star\")\n        Text(\"second\")"),
+        "{saved}"
+    );
+    fs::remove_dir_all(project.root()).unwrap();
+}

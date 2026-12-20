@@ -102,6 +102,8 @@ view App {
     @State var stepError = ""
     // New screen: its name and template.
     @State var showNewScreen = false
+    // A view to add from the Library (a click or a drop on the canvas): its name and place.
+    @State var libraryRequest = { name: "", parent: "", index: 0, owner: "", serial: 0 }
     @State var newScreenName = "Detail"
     @State var newScreenTemplate = "blank"
 
@@ -512,28 +514,19 @@ view App {
                                                     let parent = selected.name == "" ? (outline.count > 0 && containers.contains(outline.first.name) ? outline.first.id : "") : inside ? selected.id : selected.parent
                                                     let index = selected.name == "" || inside ? 999 : selected.index + 1
                                                     let owner = selected.name == "" ? (outline.count > 0 ? outline.first.view : "") : selected.view
-                                                    // A control gets a state of its own (`@State var isOn = false`).
-                                                    let stateName = item.state == "" ? "" : vkAddState(code, owner, item.state, item.initial).ok ? item.state : "\(item.state)\(code.count % 1000)"
-                                                    let withState = item.state == "" ? { ok: true, code: code, id: "" } : vkAddState(code, owner, stateName, item.initial)
-                                                    let snippet = item.code.replacing("$value", with: "$\(stateName)")
-                                                    let r = parent == "" || !withState.ok ? { ok: false, code: code, id: "" } : vkInsertChild(withState.code, parent, index, snippet)
-                                                    let added = vkDeclarations(r.code).filter { d in d.id == r.id }
-                                                    if r.ok && added.count > 0 {
-                                                        code = r.code
-                                                        selection = [added.first.start, added.first.start + added.first.name.count]
-                                                        message = "Added \(item.name)"
-                                                    } else {
-                                                        message = codeErrors.count > 0 ? "Fix the error in the code first." : "Select a container (a stack, a list…) or a view inside one to add \(item.name)."
-                                                    }
+                                                    libraryRequest = { name: item.name, parent: parent, index: index, owner: owner, serial: libraryRequest.serial + 1 }
                                                 }
                                                 .buttonStyle(.plain)
                                                 .disabled(codeErrors.count > 0 || tryApp)
-                                                .help("Insert \(item.name)")
+                                                .help("Insert \(item.name), or drag it onto the canvas")
                                                 Text(item.detail)
                                                     .font(.footnote)
                                                     .foregroundStyle(.Foreground.secondary)
                                             }
                                             Spacer()
+                                        }
+                                        .draggable("lib:\(item.name)", kind: "veka.view") {
+                                            Label(item.name, systemImage: item.symbol)
                                         }
                                     }
                                 }
@@ -942,6 +935,29 @@ view App {
                                         if d.name != "" {
                                             selection = [d.start, d.start + d.name.count]
                                             editorFocused = !designing
+                                        }
+                                    }
+                                    // A view dragged from the Library lands before or after the view under the pointer, or inside an
+                                    // empty container.
+                                    .onSourceDrop(for: ["veka.view"]) { items, place in
+                                        let name = items[0].replacing("lib:", with: "")
+                                        let target = place.line == 0 ? { name: "", id: "", parent: "", index: 0, view: "" } : vkDeclarationAt(code, place.line, place.column)
+                                        let first = outline.count > 0 && containers.contains(outline.first.name) ? outline.first : { name: "", id: "", parent: "", index: 0, view: "" }
+                                        let into = target.name == "" || place.edge == "inside" || target.parent == ""
+                                        let parent = target.name == "" ? first.id : into ? (containers.contains(target.name) ? target.id : "") : target.parent
+                                        let index = into ? 999 : place.edge == "after" ? target.index + 1 : target.index
+                                        let moving = outline.filter { o in "decl:\(o.id)" == items[0] }
+                                        if items[0].hasPrefix("lib:") && designing && !tryApp && codeErrors.count == 0 {
+                                            libraryRequest = { name: name, parent: parent, index: index, owner: target.name == "" ? first.view : target.view, serial: libraryRequest.serial + 1 }
+                                        } else if moving.count > 0 && parent != "" && moving.first.id != target.id && codeErrors.count == 0 {
+                                            // A row of the Outline dropped on the canvas: the same move as between rows.
+                                            let a = moving.first
+                                            let r = vkMove(code, a.id, parent, a.parent == parent && a.index < index ? index - 1 : index)
+                                            let moved = vkDeclarations(r.code).filter { m in m.id == r.id }
+                                            if r.ok && moved.count > 0 {
+                                                code = r.code
+                                                selection = [moved.first.start, moved.first.start + moved.first.name.count]
+                                            }
                                         }
                                     }
                                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -1524,6 +1540,25 @@ view App {
                 } else {
                     inspectorError = "This value doesn't read as Veka code."
                 }
+            }
+        }
+    }
+    // Add the Library's view where it was asked for; a control gets a state of its own (`@State var isOn = false`).
+    .onChange(of: libraryRequest.serial) { n in
+        let found = libraryAll.filter { i in i.name == libraryRequest.name }
+        if found.count > 0 {
+            let item = found.first
+            let stateName = item.state == "" ? "" : vkAddState(code, libraryRequest.owner, item.state, item.initial).ok ? item.state : "\(item.state)\(code.count % 1000)"
+            let withState = item.state == "" ? { ok: true, code: code, id: "" } : vkAddState(code, libraryRequest.owner, stateName, item.initial)
+            let snippet = item.code.replacing("$value", with: "$\(stateName)")
+            let r = libraryRequest.parent == "" || !withState.ok ? { ok: false, code: code, id: "" } : vkInsertChild(withState.code, libraryRequest.parent, libraryRequest.index, snippet)
+            let added = vkDeclarations(r.code).filter { d in d.id == r.id }
+            if r.ok && added.count > 0 {
+                code = r.code
+                selection = [added.first.start, added.first.start + added.first.name.count]
+                message = "Added \(item.name)"
+            } else {
+                message = codeErrors.count > 0 ? "Fix the error in the code first." : "Select a container (a stack, a list…) or a view inside one to add \(item.name)."
             }
         }
     }
