@@ -6,7 +6,7 @@ Start with what the person expects to happen. Selecting “Week” changes the r
 
 Use `Button` for an immediate action. Choose `.prominent` for the step that advances the task, `.automatic` for supporting commands and `.plain` for a quiet action in an already clear context. A reading screen can have no prominent action. If a sheet opens, the sheet owns the active decision.
 
-Use `Link` for a destination and `NavigationLink` for a step in the current navigation path. A button can open a chooser when its label makes the pending decision clear.
+Use `Link` for a destination and `NavigationLink` for a step in the current navigation path. When opening a web address is one step of an action, write `openURL("https://…")` in the action instead: `Link` is the visible link, `openURL` the step. It opens only `http`, `https` and `mailto` addresses. A button can open a chooser when its label makes the pending decision clear.
 
 ### VG-BUTTON-02 (must) Give every icon-only action a meaningful name.
 
