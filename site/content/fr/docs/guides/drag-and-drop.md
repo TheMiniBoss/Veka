@@ -110,4 +110,18 @@ Label("Bouton", systemImage: "rectangle.fill")
 
 En Rust, `draggable_preview(payload, apercu)` fait de même. L'aperçu garde sa taille idéale et se centre sur le pointeur pendant le glisser.
 
+## Déposez sur un aperçu
+
+Un éditeur qui montre un fichier `.vk` dans un `VkPreview` peut recevoir un dépôt sur les vues de ce fichier avec `.onSourceDrop`. Pendant le glisser, la vue visée est entourée et une ligne d'insertion montre où le dépôt arrivera. L'app prévisualisée ne reçoit jamais le glisser :
+
+```vk
+VkPreview(source: code, view: "Accueil")
+    .onSourceDrop(for: ["composant"]) { items, place in
+        // place : { line, column, chain, edge }
+        inserer(items[0], place)
+    }
+```
+
+`place` donne la déclaration sous le pointeur, comme `.sourcePicker` : `line`, `column` et `chain`, la liste qui commence par cette déclaration et continue avec celles qui la contiennent. `edge` vaut `"before"` ou `"after"` selon la moitié de la vue visée, dans le sens de sa pile parente (haut et bas dans un `VStack`, gauche et droite dans un `HStack`). Il vaut `"inside"` sur un conteneur vide. En Rust, `on_source_drop(kinds, |items, place| …)` donne un `SourceDrop`.
+
 Si votre interface doit [afficher une image ou tracer une forme](@/docs/guides/images-and-canvas.md), utilisez les vues du guide suivant.

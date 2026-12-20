@@ -25,7 +25,7 @@ After “Save address”, show “Address saved” beside the form or return to 
 
 ### VG-DRAG-01 (should) Show what a drag carries and where it can land.
 
-When the dragged view does not say what will be dropped, give it a preview (`.draggable(value) { preview }`): a Library row that inserts a Button drags a small "Button" chip, not the whole row. Highlight a destination only while it would accept the drop (`isTargeted:`), and use `.dropHint` to name the result ("Insert in VStack") or the reason for a refusal. Keep every drag task available from the keyboard or a menu as well (see [Accessibility](accessibility.md)).
+When the dragged view does not say what will be dropped, give it a preview (`.draggable(value) { preview }`): a Library row that inserts a Button drags a small "Button" chip, not the whole row. Highlight a destination only while it would accept the drop (`isTargeted:`), and use `.dropHint` to name the result ("Insert in VStack") or the reason for a refusal. On a canvas that places views (a `VkPreview` with `.onSourceDrop`), outline the view the drop goes next to and draw an insertion line at the edge where it lands, or outline an empty container it goes into; the previewed app never receives the drag. Keep every drag task available from the keyboard or a menu as well (see [Accessibility](accessibility.md)).
 
 ### VG-DRAG-02 (must) Let people cancel a drag without a change.
 

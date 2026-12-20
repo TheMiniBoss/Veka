@@ -1582,6 +1582,9 @@ impl Cx {
         if name == "sourcePicker" {
             return self.source_picker(child, args, trailing, span);
         }
+        if name == "onSourceDrop" {
+            return self.source_drop(child, args, trailing, span);
+        }
         if name == "onCursorChange" {
             let c =
                 trailing.ok_or_else(|| err(span, "`.onCursorChange { c in … }` : la fermeture manque"))?;
@@ -1667,6 +1670,7 @@ impl Cx {
                                 "onDelete",
                                 "onCursorChange",
                                 "sourcePicker",
+                                "onSourceDrop",
                                 "onChange",
                                 "navigationDestination",
                             ])
@@ -1739,6 +1743,88 @@ impl Cx {
             if let Err(d) = cx.exec(&body.body) {
                 crate::program::report(d);
             }
+        }))
+    }
+
+    /// `.onSourceDrop(for: ["veka.view"]) { items, place in … }`: drops on the declarations of a previewed
+    /// file (`VkPreview`). The declaration under the pointer is outlined with an insertion line, and a drop
+    /// gives the items (as texts) and its place: `{ line, column, chain, edge }`, as `.sourcePicker` gives,
+    /// with `edge` `"before"`, `"after"` (along its parent stack) or `"inside"` (an empty container). No
+    /// declaration there: `line` and `column` are 0, `chain` is empty and `edge` is `"inside"`.
+    fn source_drop(
+        &mut self,
+        child: Element,
+        args: &[Arg],
+        trailing: Option<&Closure>,
+        span: Span,
+    ) -> R<Element> {
+        let mut kinds: Vec<Rc<str>> = Vec::new();
+        for a in args {
+            match a.label.as_deref() {
+                Some("for") => {
+                    kinds = match self.eval(&a.value)? {
+                        Val::Array(xs) => xs
+                            .iter()
+                            .map(|v| match v {
+                                Val::Str(s) => s.clone(),
+                                v => Rc::from(v.to_string()),
+                            })
+                            .collect(),
+                        Val::Str(s) => vec![s],
+                        v => {
+                            return Err(err(
+                                a.value.span,
+                                format!(
+                                    "`.onSourceDrop(for:)` : une sorte ou une liste de sortes attendue, pas {}",
+                                    v.type_name()
+                                ),
+                            ));
+                        }
+                    };
+                }
+                l => {
+                    return Err(err(
+                        a.value.span,
+                        format!(
+                            "`.onSourceDrop` n'a pas de paramètre `{}` (for)",
+                            l.unwrap_or("_")
+                        ),
+                    ));
+                }
+            }
+        }
+        let c = trailing.ok_or_else(|| {
+            err(
+                span,
+                "`.onSourceDrop(for: …) { items, place in … }` : la fermeture manque",
+            )
+        })?;
+        let h = self.handler_n(c);
+        let kinds: Vec<&str> = kinds.iter().map(|k| &**k).collect();
+        let pos = |p: &veka_ui::views::SourcePos| {
+            [
+                ("line", Val::Int(i64::from(p.line))),
+                ("column", Val::Int(i64::from(p.col))),
+            ]
+        };
+        Ok(child.on_source_drop(&kinds, move |items, place| {
+            let items = items
+                .iter()
+                .map(|i| Val::Str(Rc::from(i.as_text().unwrap_or_default())))
+                .collect();
+            let [line, column] = place
+                .chain
+                .first()
+                .map(pos)
+                .unwrap_or([("line", Val::Int(0)), ("column", Val::Int(0))]);
+            let chain = place.chain.iter().map(|p| Val::record(pos(p))).collect();
+            let place = Val::record([
+                line,
+                column,
+                ("chain", Val::Array(Rc::new(chain))),
+                ("edge", Val::Str(Rc::from(place.edge.as_str()))),
+            ]);
+            h(vec![Val::Array(Rc::new(items)), place]);
         }))
     }
 
@@ -4732,6 +4818,7 @@ fn check_view_expr(e: &Expr, module: &Module, schema: &Schema, out: &mut Vec<Dia
                         | "onDelete"
                         | "onCursorChange"
                         | "sourcePicker"
+                        | "onSourceDrop"
                         | "onChange"
                         | "navigationDestination"
                 ) || crate::gestures::MODIFIERS.contains(&name.as_str())
