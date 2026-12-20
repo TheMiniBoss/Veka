@@ -110,6 +110,7 @@ pub fn run(files: Vec<PathBuf>) -> Result<(), veka::app::AppError> {
     veka::app::plugins::set_editor(true);
     let library = library::Library::new();
     library.load_launch_project(&files);
+    veka::foundation::startup::mark("project and plugins loaded");
     let app = App::new().hot_reload(false).launch_files(files);
     let refresher = app.refresher();
     let updater = update::Updater::new(move || refresher.refresh());
@@ -119,10 +120,12 @@ pub fn run(files: Vec<PathBuf>) -> Result<(), veka::app::AppError> {
         library,
     }));
     updater.check();
+    veka::foundation::startup::mark("update check started");
     let window = Window::new(TITLE)
         .size(Size::new(SIZE.0, SIZE.1))
         .min_size(Size::new(MIN_SIZE.0, MIN_SIZE.1));
     let program = app.window_vk_source(window, EDITOR_VK, EDITOR_VIEW);
+    veka::foundation::startup::mark("editor.vk read");
     program.set_model(veka::lang::Val::from(std::env::consts::OS));
     #[cfg(any(windows, target_os = "macos"))]
     return launch.run(app, Some(&program));

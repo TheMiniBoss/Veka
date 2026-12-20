@@ -788,6 +788,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e2db585e1d738fc771bf08a151420d3ed193d9d895a36df7f6f8a9456b911ddc"
 
 [[package]]
+name = "lhash"
+version = "1.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ab873da07ef84ecfcd1b180c080ed2481bcc4c1c8a6c006e4829ec080e38b1fc"
+
+[[package]]
 name = "libc"
 version = "0.2.191"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -878,6 +884,15 @@ dependencies = [
  "float_next_after",
  "lyon_path",
  "num-traits",
+]
+
+[[package]]
+name = "mach-dxcompiler-rs"
+version = "0.1.8+2026.10.26-141dd7f.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0f6996b121553386b3e8746283f6d3b0032ee892c66237ec0bb445863cc77917"
+dependencies = [
+ "lhash",
 ]
 
 [[package]]
@@ -1720,7 +1735,7 @@ checksum = "3a3b425286980a367278453f3b6d28cdcb134b574e5a35824a6ff5eebad50bb6"
 
 [[package]]
 name = "veka"
-version = "0.71.1"
+version = "0.71.2"
 dependencies = [
  "serde_json",
  "veka-app",
@@ -1734,7 +1749,7 @@ dependencies = [
 
 [[package]]
 name = "veka-anima"
-version = "0.71.1"
+version = "0.71.2"
 dependencies = [
  "veka-colora",
  "veka-foundation",
@@ -1742,7 +1757,7 @@ dependencies = [
 
 [[package]]
 name = "veka-app"
-version = "0.71.1"
+version = "0.71.2"
 dependencies = [
  "glow",
  "khronos-egl",
@@ -1765,14 +1780,14 @@ dependencies = [
 
 [[package]]
 name = "veka-colora"
-version = "0.71.1"
+version = "0.71.2"
 dependencies = [
  "veka-foundation",
 ]
 
 [[package]]
 name = "veka-editor"
-version = "0.71.1"
+version = "0.71.2"
 dependencies = [
  "objc2-app-kit",
  "png",
@@ -1795,7 +1810,7 @@ dependencies = [
 
 [[package]]
 name = "veka-ffi"
-version = "0.71.1"
+version = "0.71.2"
 dependencies = [
  "ash",
  "veka-app",
@@ -1811,11 +1826,11 @@ dependencies = [
 
 [[package]]
 name = "veka-foundation"
-version = "0.71.1"
+version = "0.71.2"
 
 [[package]]
 name = "veka-graphics"
-version = "0.71.1"
+version = "0.71.2"
 dependencies = [
  "lyon_tessellation",
  "png",
@@ -1826,7 +1841,7 @@ dependencies = [
 
 [[package]]
 name = "veka-lang"
-version = "0.71.1"
+version = "0.71.2"
 dependencies = [
  "smallvec",
  "veka-anima",
@@ -1839,7 +1854,7 @@ dependencies = [
 
 [[package]]
 name = "veka-mcp"
-version = "0.71.1"
+version = "0.71.2"
 dependencies = [
  "serde_json",
  "veka-lang",
@@ -1849,7 +1864,7 @@ dependencies = [
 
 [[package]]
 name = "veka-platform"
-version = "0.71.1"
+version = "0.71.2"
 dependencies = [
  "raw-window-handle",
  "veka-foundation",
@@ -1857,7 +1872,7 @@ dependencies = [
 
 [[package]]
 name = "veka-platform-macos"
-version = "0.71.1"
+version = "0.71.2"
 dependencies = [
  "objc2",
  "objc2-app-kit",
@@ -1868,7 +1883,7 @@ dependencies = [
 
 [[package]]
 name = "veka-platform-windows"
-version = "0.71.1"
+version = "0.71.2"
 dependencies = [
  "raw-window-handle",
  "veka-platform",
@@ -1878,7 +1893,7 @@ dependencies = [
 
 [[package]]
 name = "veka-plugin"
-version = "0.71.1"
+version = "0.71.2"
 
 [[package]]
 name = "veka-plugin-dock"
@@ -1896,7 +1911,7 @@ dependencies = [
 
 [[package]]
 name = "veka-project"
-version = "0.71.1"
+version = "0.71.2"
 dependencies = [
  "sha2",
  "toml 0.9.12+spec-1.1.0",
@@ -1907,14 +1922,14 @@ dependencies = [
 
 [[package]]
 name = "veka-render"
-version = "0.71.1"
+version = "0.71.2"
 dependencies = [
  "veka-graphics",
 ]
 
 [[package]]
 name = "veka-render-wgpu"
-version = "0.71.1"
+version = "0.71.2"
 dependencies = [
  "ash",
  "bytemuck",
@@ -1936,7 +1951,7 @@ dependencies = [
 
 [[package]]
 name = "veka-run"
-version = "0.71.1"
+version = "0.71.2"
 dependencies = [
  "veka",
  "veka-editor",
@@ -1961,7 +1976,7 @@ dependencies = [
 
 [[package]]
 name = "veka-symbols"
-version = "0.71.1"
+version = "0.71.2"
 dependencies = [
  "veka-foundation",
  "veka-graphics",
@@ -1969,7 +1984,7 @@ dependencies = [
 
 [[package]]
 name = "veka-system"
-version = "0.71.1"
+version = "0.71.2"
 dependencies = [
  "png",
  "veka-graphics",
@@ -1980,7 +1995,7 @@ dependencies = [
 
 [[package]]
 name = "veka-text"
-version = "0.71.1"
+version = "0.71.2"
 dependencies = [
  "parley",
  "veka-foundation",
@@ -1989,7 +2004,7 @@ dependencies = [
 
 [[package]]
 name = "veka-tooling"
-version = "0.71.1"
+version = "0.71.2"
 dependencies = [
  "png",
  "veka-foundation",
@@ -2002,7 +2017,7 @@ dependencies = [
 
 [[package]]
 name = "veka-ui"
-version = "0.71.1"
+version = "0.71.2"
 dependencies = [
  "chrono",
  "insta",
@@ -2215,6 +2230,7 @@ dependencies = [
  "libc",
  "libloading",
  "log",
+ "mach-dxcompiler-rs",
  "naga",
  "naga-types",
  "ndk-sys",

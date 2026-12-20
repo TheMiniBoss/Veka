@@ -9,6 +9,7 @@ mod cursor;
 mod geometry;
 mod key;
 pub mod menu;
+pub mod startup;
 mod time;
 mod window;
 

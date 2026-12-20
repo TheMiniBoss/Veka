@@ -92,7 +92,7 @@ et [`apps/editor/editor.vk`](apps/editor/editor.vk) (Veka Editor est lui-même �
 ## Prérequis
 
 - Rust : la version est fixée par `rust-toolchain.toml` (rustup l’installe tout seul).
-- Windows : outils C++ de Visual Studio. macOS : Xcode Command Line Tools.
+- Windows : outils C++ de Visual Studio (17.11 ou plus récent), avec le composant « C++ ATL ». macOS : Xcode Command Line Tools.
 - Pour l’exemple C : CMake 3.20 ou plus.
 
 ## Organisation

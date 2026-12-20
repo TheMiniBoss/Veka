@@ -2,7 +2,7 @@
 
 Le plus récent en premier.
 
-## 0.71.1: Preview fixes for sheets and switched views
+## 0.71.2: Preview fixes for sheets and switched views
 ### Changed
 - A `.sourcePicker` that picks no longer takes the clicks of a sheet, alert, popover or menu drawn above the
   preview: the buttons and fields of a sheet work while the preview below picks. A tap gesture on a view around the
@@ -11,6 +11,20 @@ Le plus récent en premier.
   number of `@State`: a view on its way out of the tree is no longer evaluated again, and another program, view or
   window starts with fresh states. The same view, edited, keeps its states.
 
+## 0.71.1: Apps open faster
+### Added
+- `VEKA_STARTUP_TRACE=1` prints how long each step of a launch takes (window, GPU adapter and device, shader
+  compilation, first frames), to find what slows an app down.
+### Changed
+- On Windows, shaders are compiled by DXC, linked into Veka, instead of the old FXC compiler: opening a window no
+  longer spends over a second compiling them. Building Veka on Windows needs MSVC 17.11 or later and the
+  "C++ ATL" component of Visual Studio.
+- The shader pipelines of a window compile in parallel, each on its own thread.
+- On Windows, the graphics card is looked for once instead of twice: DX12 opens directly, Vulkan is still only
+  tried when DX12 fails.
+- The windows of an app share one GPU device and its compiled shaders: a second window (settings, sheet, panel,
+  the editor's main window after its splash on macOS) opens without looking for the graphics card or compiling
+  anything. A lost device (driver reset) is replaced by a new one for the next window.
 ## 0.71.0: Data and Actions in Veka Editor's Design mode
 ### Added
 - Veka Editor 2.0, PR 5: **Data**, under the Outline, lists the values the screen remembers (its `@State`), with
