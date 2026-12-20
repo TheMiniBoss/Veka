@@ -192,6 +192,15 @@ impl Project {
         veka_symbols::register_dir(&self.symbols_dir()).1
     }
 
+    /// Its translation catalogs: the `.vktrad` (and `.xcstrings`) files of `Ressources/`, sorted.
+    pub fn string_catalogs(&self) -> Vec<PathBuf> {
+        let mut out = Vec::new();
+        walk(&self.root.join(RESOURCES_DIR), &self.root, &mut out);
+        out.retain(|p| p.ends_with(".vktrad") || p.ends_with(".xcstrings"));
+        out.sort();
+        out.iter().map(|p| self.resolve(p)).collect()
+    }
+
     /// Tous les `.vk` de `Sources/`, triés, en chemins relatifs à la racine.
     pub fn sources(&self) -> Vec<String> {
         let mut out = Vec::new();
@@ -350,6 +359,14 @@ pub fn load_symbols_for_file(file: &Path) -> Vec<String> {
     file.parent()
         .and_then(Project::find_for)
         .map(|p| p.load_symbols())
+        .unwrap_or_default()
+}
+
+/// The translation catalogs of the project that contains `file` (none outside a project).
+pub fn string_catalogs_for_file(file: &Path) -> Vec<PathBuf> {
+    file.parent()
+        .and_then(Project::find_for)
+        .map(|p| p.string_catalogs())
         .unwrap_or_default()
 }
 

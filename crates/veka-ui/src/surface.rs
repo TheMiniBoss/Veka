@@ -358,6 +358,21 @@ impl Surface {
 
     /// The settings « Increase contrast » and « Differentiate without color » of the system, given by the
     /// host (`Environment::increase_contrast`, `Environment::differentiate_without_color`).
+    /// The locale of the system: translations, formats, and the direction of the views (right to left for
+    /// Arabic or Hebrew). Views evaluated after this are built again with it.
+    pub fn set_locale(&mut self, locale: crate::Locale) {
+        if self.env.locale != locale {
+            crate::locale::set_system_locale(locale.clone());
+            self.env = Rc::new(Environment {
+                layout_direction: locale.layout_direction(),
+                locale,
+                ..(*self.env).clone()
+            });
+            state::mark_surface_dirty(self.id);
+            self.refresh();
+        }
+    }
+
     pub fn set_accessibility_display(&mut self, increase_contrast: bool, differentiate_without_color: bool) {
         if self.env.increase_contrast != increase_contrast
             || self.env.differentiate_without_color != differentiate_without_color

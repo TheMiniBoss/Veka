@@ -584,6 +584,11 @@ impl ScrollViewPrim {
 }
 
 impl Primitive for ScrollViewPrim {
+    /// Its content keeps its offset as it is: a horizontal scroll starts on the left in both directions.
+    fn mirrors_children(&self) -> bool {
+        false
+    }
+
     fn accessibility(
         &self,
         _: &dyn std::any::Any,

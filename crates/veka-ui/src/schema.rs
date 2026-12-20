@@ -2656,8 +2656,10 @@ fn builtin_entries() -> Vec<Entry> {
                 ]
             },
             build: |p, _| match (p.string("content"), p.string("verbatim")) {
-                (Some(md), _) => views::Text(views::AttributedString::markdown(md)),
-                (Option::None, v) => views::Text(v.unwrap_or_default()),
+                (Some(md), _) => views::Text(views::AttributedString::markdown(
+                    &crate::localization::localized(md.to_string()),
+                )),
+                (Option::None, v) => views::Text(crate::Verbatim(v.unwrap_or_default())),
             },
         },
         Entry {

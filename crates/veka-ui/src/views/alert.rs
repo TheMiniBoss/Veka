@@ -108,7 +108,7 @@ impl AlertAction {
 
     pub fn with_role(title: impl Into<String>, role: ButtonRole, action: Option<Rc<dyn Fn()>>) -> Self {
         AlertAction {
-            title: title.into(),
+            title: crate::localization::localized(title.into()),
             role,
             action,
         }
@@ -295,7 +295,7 @@ impl Element {
     ) -> Element {
         self.dialog(
             Kind::Alert,
-            Some(title.into()),
+            Some(crate::localization::localized(title.into())),
             presented.into(),
             actions,
             message.map(str::to_owned),
@@ -313,7 +313,7 @@ impl Element {
         actions: Vec<AlertAction>,
         message: Option<&str>,
     ) -> Element {
-        let title = title.into();
+        let title = crate::localization::localized(title.into());
         self.dialog(
             Kind::Confirmation,
             title_visible.then_some(title),

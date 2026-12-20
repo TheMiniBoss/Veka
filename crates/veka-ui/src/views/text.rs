@@ -3,7 +3,7 @@ use std::rc::Rc;
 
 use veka_foundation::{Cursor, Point, Rect, Size};
 use veka_graphics::Shape;
-use veka_text::{OBJECT, Paragraph, SpanStyle, TextFit, TextLayout, TextStyle};
+use veka_text::{OBJECT, Paragraph, SpanStyle, TextAlignment, TextFit, TextLayout, TextStyle};
 
 use crate::env::Environment;
 use crate::primitive::{
@@ -60,6 +60,12 @@ impl TextPrim {
             spans,
             paragraph: Paragraph {
                 char_boxes: env.text.paragraph().char_boxes || super::is_redacted(env),
+                // Leading is on the right in a right-to-left interface.
+                alignment: match (env.layout_direction, env.text.alignment) {
+                    (crate::LayoutDirection::RightToLeft, TextAlignment::Leading) => TextAlignment::Trailing,
+                    (crate::LayoutDirection::RightToLeft, TextAlignment::Trailing) => TextAlignment::Leading,
+                    (_, a) => a,
+                },
                 ..env.text.paragraph()
             },
             fit: env.text.fit(),

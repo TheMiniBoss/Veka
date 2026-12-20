@@ -43,6 +43,7 @@ mod host_windows;
 mod keyboard;
 mod layout;
 mod lazy;
+mod localization;
 mod material;
 mod menus;
 mod navigation;

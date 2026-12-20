@@ -583,6 +583,13 @@ typedef struct VekaApi {
     const uint8_t *(*document_bytes)(struct VekaDocument *d, size_t *len);
     int32_t (*document_set_bytes)(struct VekaDocument *d, const uint8_t *data, size_t len);
     struct VekaState *(*document_text_state)(struct VekaContext *_cx, struct VekaDocument *d);
+    int32_t (*strings_load)(const char *path);
+    int32_t (*strings_load_source)(const char *json);
+    void (*strings_clear)(void);
+    const char *(*localized)(const char *key);
+    struct VekaElement *(*text_verbatim)(const char *content);
+    struct VekaElement *(*locale)(struct VekaElement *element, const char *identifier);
+    int32_t (*host_set_locale)(struct VekaHost *host, const char *identifier);
 } VekaApi;
 
 /* Whether `api` (a const VekaApi *) has the function `f`: false with an older Veka. */

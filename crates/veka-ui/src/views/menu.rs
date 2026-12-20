@@ -501,7 +501,7 @@ impl Primitive for MenuButtonPrim {
 /// sous-menu de ses choix, une `Section` un groupe avec son titre.
 #[allow(non_snake_case)]
 pub fn Menu(title: impl Into<String>, items: Vec<Element>) -> Element {
-    menu_button(title.into(), items, true)
+    menu_button(crate::localization::localized(title.into()), items, true)
 }
 
 /// A `Menu`, with or without the chevron after its title.
@@ -846,7 +846,9 @@ impl Primitive for TabItemPrim {
 impl Element {
     /// Le titre de l'onglet que cette vue remplit dans un `TabView`, comme `.tabItem` de SwiftUI.
     pub fn tab_item(self, title: impl Into<String>) -> Element {
-        self.wrap(TabItemPrim { title: title.into() })
+        self.wrap(TabItemPrim {
+            title: crate::localization::localized(title.into()),
+        })
     }
 }
 

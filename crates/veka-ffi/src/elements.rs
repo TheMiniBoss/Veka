@@ -75,17 +75,14 @@ pub unsafe extern "C" fn veka_element_free(element: *mut VekaElement) {
 
 // --- Primitives ------------------------------------------------------------------------------
 
-/// Du texte (UTF-8, copié).
+/// Du texte (UTF-8, copié), traduit par les catalogues chargés (`veka_strings_load`) quand ils l'ont ;
+/// `veka_text_verbatim` ne l'est jamais.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_text(content: *const c_char) -> *mut VekaElement {
     guard(std::ptr::null_mut(), || {
         // SAFETY : contrat de l'API.
         let content = unsafe { string(content, "veka_text") }?;
-        build_boxed(
-            "Text",
-            Params::new().with("verbatim", Value::String(Rc::from(content))),
-            vec![],
-        )
+        Ok(boxed(veka_ui::views::Text(content)))
     })
 }
 

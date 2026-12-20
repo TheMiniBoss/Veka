@@ -1670,6 +1670,10 @@ impl PlatformContext for Ctx {
         APPEARANCE.with(|a| a.get())
     }
 
+    fn locale(&self) -> Option<veka_platform::LocaleInfo> {
+        Some(crate::locale::read_locale())
+    }
+
     fn set_drop_accepted(&mut self, accepted: bool) {
         DROP_ACCEPTED.with(|a| a.set(accepted));
     }

@@ -4870,3 +4870,32 @@ fn documents_en_c() {
     assert_eq!(d.text(), "salut");
     assert!(s.texts().contains(&"salut".to_owned()), "{:?}", s.texts());
 }
+
+#[test]
+fn traduction_en_c() {
+    use crate::localization::*;
+    use std::ffi::CStr;
+    let json = c"{\"sourceLanguage\":\"en\",\"strings\":{\"Hello\":{\"localizations\":{\"fr\":{\"stringUnit\":{\"state\":\"translated\",\"value\":\"Bonjour\"}}}}}}";
+    veka_ui::set_system_locale(veka_ui::Locale::new("fr-FR"));
+    // SAFETY: test.
+    unsafe {
+        assert_eq!(veka_strings_load_source(json.as_ptr()), 0);
+        assert_eq!(veka_strings_load_source(c"not json".as_ptr()), -1);
+        assert_eq!(
+            CStr::from_ptr(veka_localized(c"Hello".as_ptr())).to_str(),
+            Ok("Bonjour")
+        );
+        assert_eq!(
+            CStr::from_ptr(veka_localized(c"Other".as_ptr())).to_str(),
+            Ok("Other")
+        );
+        let a = take(crate::veka_text(c"Hello".as_ptr())).unwrap();
+        let b = take(veka_text_verbatim(c"Hello".as_ptr())).unwrap();
+        let mut s = veka_ui::Surface::new(veka_ui::views::stack(veka_ui::Axis::Vertical, None, vec![a, b]));
+        s.resize(veka_ui::Size::new(300.0, 200.0), 1.0);
+        s.frame();
+        assert_eq!(s.texts(), vec!["Bonjour", "Hello"]);
+    }
+    veka_strings_clear();
+    veka_ui::set_system_locale(veka_ui::Locale::new("en-US"));
+}

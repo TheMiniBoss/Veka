@@ -29,6 +29,13 @@ fn main() {
             }
         },
         Command::Run(options) => run(&options),
+        Command::Strings(options) => match veka_run::strings(&options) {
+            Ok(report) => println!("{report}"),
+            Err(e) => {
+                eprintln!("{e}");
+                std::process::exit(1);
+            }
+        },
         Command::Editor(files) => editor(&files),
         Command::Mcp(args) => match veka_mcp::parse_args(args) {
             Ok(Some(config)) => veka_mcp::serve(&config),

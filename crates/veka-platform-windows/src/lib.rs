@@ -20,6 +20,8 @@ mod dialog;
 #[cfg(windows)]
 mod drag;
 #[cfg(windows)]
+mod locale;
+#[cfg(windows)]
 mod share;
 #[cfg(windows)]
 mod text;

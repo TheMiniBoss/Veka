@@ -6,6 +6,7 @@
 //! - [`check_project`] : un projet `.veka` (structure, ressources citées, chaque `.vk` de `Sources/`).
 //! - [`DesignEdit`] / [`design_edit_file`]: the edits of Veka Editor's Design mode (insert, move, set an
 //!   argument or a modifier, add a state…), made on the text without rewriting the rest.
+//! - [`strings`]: `veka strings`, the texts of a project in its `.vktrad` catalog.
 //! - [`check`] / [`check_file`] : les erreurs d'un fichier `.vk`, avec ligne et colonne, imports compris.
 
 mod check;
@@ -16,6 +17,7 @@ mod edit;
 pub mod guidelines;
 mod project;
 mod render;
+pub mod strings;
 
 pub use check::{Problem, Severity, check, check_file};
 pub use complete::{Completion, CompletionKind, CompletionList, Hover, complete, hover};

@@ -249,9 +249,9 @@ fn le_calendrier_dans_un_popover() {
     click(&mut s, center(b));
     let texts = s.texts();
     assert!(texts.contains(&"December 2026".to_owned()), "{texts:?}");
-    // Monday first: the header starts with Mo.
-    let mo = texts.iter().position(|t| t == "Mo").unwrap();
-    assert_eq!(texts[mo + 6], "Su");
+    // The first day of the week of the locale (en-US: Sunday): the header starts with Su.
+    let su = texts.iter().position(|t| t == "Su").unwrap();
+    assert_eq!(texts[su + 6], "Sa");
     // A click on the 24th picks it and closes the popover.
     let i = texts.iter().position(|t| t == "24").unwrap();
     let at = center(s.rects_of("Text")[i]);

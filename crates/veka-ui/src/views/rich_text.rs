@@ -337,10 +337,31 @@ impl From<&String> for TextContent {
     }
 }
 
+/// Translated by the string catalogs, in the language of the view, when one has `text` (as SwiftUI
+/// translates `Text("…")`); `Verbatim(text)` never is.
 impl From<String> for TextContent {
     fn from(text: String) -> Self {
+        let text = crate::localization::translation(&text).unwrap_or(text);
         Self {
             text,
+            ..Default::default()
+        }
+    }
+}
+
+impl<S: Into<String>> From<crate::localization::Verbatim<S>> for TextContent {
+    fn from(v: crate::localization::Verbatim<S>) -> Self {
+        Self {
+            text: v.0.into(),
+            ..Default::default()
+        }
+    }
+}
+
+impl From<crate::localization::LocalizedStringKey> for TextContent {
+    fn from(key: crate::localization::LocalizedStringKey) -> Self {
+        Self {
+            text: key.resolve(),
             ..Default::default()
         }
     }

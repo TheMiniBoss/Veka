@@ -197,7 +197,7 @@ impl Primitive for CommandGroupPrim {
 pub fn CommandMenu(title: impl Into<String>, items: Vec<Element>) -> Element {
     Element::new(
         CommandMenuPrim {
-            title: title.into(),
+            title: crate::localization::localized(title.into()),
             items,
         },
         vec![],
