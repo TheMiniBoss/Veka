@@ -3576,6 +3576,9 @@ const BUILTINS: &[&str] = &[
     "vkComponent",
     "vkLiteral",
     "vkQuote",
+    "vkStates",
+    "vkAction",
+    "vkStep",
     "vkArgument",
     "vkSetArgument",
     "vkInsertChild",
@@ -4068,6 +4071,53 @@ fn builtin(name: &str, args: &[(Option<String>, Val)]) -> Result<Val, String> {
             out.push('"');
             Val::from(out.as_str())
         }
+        // `vkStates(code, view)`: the `@State` values of a view, `{ name, value, kind }` (kind: "text",
+        // "number", "bool", "list", "record" or "other").
+        "vkStates" => Val::from(
+            crate::decls::states(&text_arg(0)?, &text_arg(1)?)
+                .unwrap_or_default()
+                .into_iter()
+                .map(|st| {
+                    Val::record([
+                        ("name", Val::from(st.name.as_str())),
+                        ("value", Val::from(st.value.as_str())),
+                        ("kind", Val::from(st.kind)),
+                    ])
+                })
+                .collect::<Vec<_>>(),
+        ),
+        // `vkAction(code, id)`: the steps of a declaration's action, `{ ok, steps }`, each step
+        // `{ index, kind, target, value, code }`; `vkStep(line)`: what one statement does.
+        "vkAction" | "vkStep" => {
+            let step = |(i, s): (usize, crate::decls::Step)| {
+                Val::record([
+                    ("index", Val::Int(i as i64)),
+                    ("kind", Val::from(s.kind)),
+                    ("target", Val::from(s.target.as_str())),
+                    ("value", Val::from(s.value.as_str())),
+                    ("code", Val::from(s.code.as_str())),
+                ])
+            };
+            if name == "vkStep" {
+                step((0, crate::decls::step(&text_arg(0)?)))
+            } else {
+                let found = crate::decls::action(&text_arg(0)?, &text_arg(1)?);
+                Val::record([
+                    ("ok", Val::Bool(found.is_some())),
+                    (
+                        "steps",
+                        Val::from(
+                            found
+                                .unwrap_or_default()
+                                .into_iter()
+                                .enumerate()
+                                .map(step)
+                                .collect::<Vec<_>>(),
+                        ),
+                    ),
+                ])
+            }
+        }
         "vkArgument" => Val::from(
             crate::decls::argument_text(&text_arg(0)?, &text_arg(1)?, &text_arg(2)?).unwrap_or_default(),
         ),
@@ -4086,7 +4136,7 @@ fn builtin(name: &str, args: &[(Option<String>, Val)]) -> Result<Val, String> {
                 .collect::<Vec<_>>(),
         ),
         "vkSetArgument" | "vkInsertChild" | "vkRemove" | "vkDuplicate" | "vkMove" | "vkSetModifier"
-        | "vkRemoveModifier" | "vkAddState" => {
+        | "vkRemoveModifier" | "vkAddState" | "vkSetAction" => {
             let source = text_arg(0)?;
             let index = |i: usize| n(i).map(|v| usize::try_from(v as i64).unwrap_or(0));
             let same = |out: Option<String>, id: String| out.map(|o| (o, id));
@@ -4120,6 +4170,20 @@ fn builtin(name: &str, args: &[(Option<String>, Val)]) -> Result<Val, String> {
                 "vkRemoveModifier" => {
                     let id = text_arg(1)?;
                     same(crate::decls::remove_modifier(&source, &id, &text_arg(2)?), id)
+                }
+                "vkSetAction" => {
+                    let id = text_arg(1)?;
+                    let lines: Vec<String> = match args.get(2) {
+                        Some((_, Val::Array(a))) => a
+                            .iter()
+                            .map(|v| match v {
+                                Val::Str(t) => t.to_string(),
+                                v => v.to_string(),
+                            })
+                            .collect(),
+                        _ => return Err("`vkSetAction` : une liste de lignes attendue en argument 3".into()),
+                    };
+                    same(crate::decls::set_action(&source, &id, &lines), id)
                 }
                 _ => same(
                     crate::decls::add_state(&source, &text_arg(1)?, &text_arg(2)?, &text_arg(3)?),
