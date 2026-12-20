@@ -41,7 +41,8 @@ smallvec = "1"
 # Paths of `Canvas`: triangles for the GPU.
 lyon_tessellation = "1.0"
 # `static-dxc`: on Windows (x64, MSVC 17.11 or later), shaders are compiled by DXC, linked in, instead of
-# the old FXC, which took over a second for each window to open.
+# the old FXC, which took over a second for each window to open. It links `atls.lib`: install the "C++ ATL"
+# component of Visual Studio (Build Tools > Individual components).
 wgpu = { version = "30", default-features = false, features = ["std", "parking_lot", "wgsl", "dx12", "metal", "vulkan", "gles", "static-dxc"] }
 swash = "0.2"
 bytemuck = { version = "1.25", features = ["derive"] }

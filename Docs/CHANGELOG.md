@@ -8,7 +8,8 @@ Le plus récent en premier.
   compilation, first frames), to find what slows an app down.
 ### Changed
 - On Windows, shaders are compiled by DXC, linked into Veka, instead of the old FXC compiler: opening a window no
-  longer spends over a second compiling them (building Veka on Windows needs MSVC 17.11 or later).
+  longer spends over a second compiling them. Building Veka on Windows needs MSVC 17.11 or later and the
+  "C++ ATL" component of Visual Studio.
 - On Windows, the graphics card is looked for once instead of twice: DX12 opens directly, Vulkan is still only
   tried when DX12 fails.
 - The windows of an app share one GPU device and its compiled shaders: a second window (settings, sheet, panel,
