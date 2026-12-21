@@ -1026,6 +1026,20 @@ pub fn open_file_dialog(extensions: &[String], title: &str) -> Option<String> {
     }
 }
 
+/// The system's Open dialog for one or more files (`multiple`) with one of `extensions`. Returns the
+/// chosen paths, empty if it was cancelled or the system has no such dialog (Linux).
+pub fn open_files_dialog(extensions: &[String], title: &str, multiple: bool) -> Vec<String> {
+    #[cfg(windows)]
+    return veka_platform_windows::open_files_dialog(extensions, title, multiple);
+    #[cfg(target_os = "macos")]
+    return veka_platform_macos::open_files_dialog(extensions, title, multiple);
+    #[cfg(not(any(windows, target_os = "macos")))]
+    {
+        let _ = (extensions, title, multiple);
+        Vec::new()
+    }
+}
+
 /// The system's Save dialog, proposing `default_name`, for files with one of `extensions`. Returns the
 /// chosen path, or `None` if it was cancelled or the system has no such dialog (Linux).
 pub fn save_file_dialog(default_name: &str, extensions: &[String], title: &str) -> Option<String> {
@@ -1826,12 +1840,40 @@ impl Host {
     }
 
     fn event(&mut self, ctx: &mut dyn PlatformContext, event: PlatformEvent) {
+        let redraw = matches!(event, PlatformEvent::RedrawRequested { .. });
         self.handle_event(ctx, event);
         self.notifications(ctx);
+        self.file_dialogs(ctx, redraw);
         self.sync_status_item(ctx, false);
     }
 
     /// The status item, when its menu changed (`force`: built again).
+    /// Shows the Open and Save dialogs the views asked for (`.file_importer`, `.file_exporter`). Not while
+    /// a frame is drawn: the loop is woken, and they open at the next event.
+    fn file_dialogs(&mut self, ctx: &mut dyn PlatformContext, drawing: bool) {
+        if !veka_ui::has_file_dialog_requests() {
+            return;
+        }
+        if drawing && let Some(wake) = ctx.waker() {
+            wake();
+            return;
+        }
+        for request in veka_ui::take_file_dialog_requests() {
+            match request {
+                veka_ui::FileDialogRequest::Import(r) => {
+                    let paths = open_files_dialog(&r.extensions(), "", r.multiple);
+                    r.complete(paths.into_iter().map(PathBuf::from).collect());
+                }
+                veka_ui::FileDialogRequest::Export(r) => {
+                    let path = save_file_dialog(&r.default_name, &r.content_type.extensions, "");
+                    r.complete(path.map(PathBuf::from));
+                }
+            }
+        }
+        self.requests(ctx);
+        self.redraw_dirty(ctx);
+    }
+
     /// Shows the notifications the views asked for. Run by `cargo run`, or where the system cannot (an
     /// app not packaged on macOS), they are written to the log instead, and allowed.
     fn notifications(&mut self, ctx: &mut dyn PlatformContext) {

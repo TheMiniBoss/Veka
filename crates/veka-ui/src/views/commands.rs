@@ -573,6 +573,11 @@ fn model_items(items: Vec<Element>, actions: &mut Vec<MenuAction>) -> Vec<MenuIt
                 None => break,
             }
         }
+        // A menu of the system has no row of buttons: those of a `ControlGroup` become lines.
+        if item.primitive::<crate::views::ControlGroupPrim>().is_some() {
+            out.extend(model_items(item.children().to_vec(), actions));
+            continue;
+        }
         let mut action = |a: MenuAction, title: String, checked: Option<bool>| {
             actions.push(a);
             MenuItem::Action {

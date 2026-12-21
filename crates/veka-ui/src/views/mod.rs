@@ -13,6 +13,7 @@ mod chart;
 mod code;
 mod color_picker;
 mod commands;
+mod control_group;
 mod control_styles;
 mod controls;
 mod cursor;
@@ -91,6 +92,7 @@ pub use commands::{
     MenuShortcutHint, MenuSpec, StandardCommandMark, app_menus, app_name, menu_bar_model,
     perform_standard_command, quit_app, set_app_name, standard_shortcut,
 };
+pub use control_group::{ControlGroup, ControlGroupPrim, ControlGroupStyle, ControlGroupStylePrim};
 pub use control_styles::{
     ControlStyles, DatePickerStyle, DatePickerStyleKey, FormStyle, GaugeStyle, LabelStyle, ProgressViewStyle,
     StyleModifier,

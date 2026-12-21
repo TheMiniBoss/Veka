@@ -2225,6 +2225,103 @@ impl Cx {
                 let h = self.handler_n(c);
                 child.on_editing_changed(move |editing| h(vec![Val::Bool(editing)]))
             }
+            // `.fileImporter(isPresented: $show, allowedContentTypes: ["png", "jpg"],
+            // allowsMultipleSelection: true) { paths in … }`: the Open dialog of the system.
+            // `.fileExporter(isPresented: $show, text: notes, defaultFilename: "notes.txt") { path in … }`:
+            // the Save dialog, then the text written there.
+            "fileImporter" | "fileExporter" => {
+                let presented = match labelled("isPresented") {
+                    Some(a) => match self.eval(&a.value)? {
+                        Val::Binding(b) => b,
+                        v => {
+                            return Err(err(
+                                a.value.span,
+                                format!(
+                                    "`.{name}(isPresented:)` : un état attendu (`$nom`), pas {}",
+                                    v.type_name()
+                                ),
+                            ));
+                        }
+                    },
+                    None => {
+                        return Err(err(
+                            span,
+                            format!("`.{name}(isPresented: $show)` : l'état manque"),
+                        ));
+                    }
+                };
+                let (get, set) = (presented.get.clone(), presented.set.clone());
+                let shown = veka_ui::views::Bind::new(
+                    move || matches!(get(), veka_ui::schema::Value::Bool(true)),
+                    move |v| set(veka_ui::schema::Value::Bool(v)),
+                );
+                let c = trailing.ok_or_else(|| {
+                    err(
+                        span,
+                        format!("`.{name}(…) {{ path in … }}` : la fermeture manque"),
+                    )
+                })?;
+                let h = self.handler_n(c);
+                let path_val =
+                    |p: &std::path::Path| Val::Str(Rc::from(p.to_string_lossy().replace('\\', "/")));
+                if name == "fileImporter" {
+                    let mut exts: Vec<String> = Vec::new();
+                    if let Some(a) = labelled("allowedContentTypes") {
+                        match self.eval(&a.value)? {
+                            Val::Array(items) => exts.extend(items.iter().map(|v| match v {
+                                Val::Str(s) => s.to_string(),
+                                v => v.to_string(),
+                            })),
+                            Val::Str(s) => exts.push(s.to_string()),
+                            _ => {}
+                        }
+                    }
+                    let allowed = exts
+                        .iter()
+                        .map(|e| veka_ui::ContentType::new(e.to_uppercase(), &[e.as_str()]))
+                        .collect();
+                    let multiple = match labelled("allowsMultipleSelection") {
+                        Some(a) => self.eval(&a.value)?.as_bool().unwrap_or(false),
+                        None => false,
+                    };
+                    child.file_importer(shown, allowed, multiple, move |r| {
+                        if let Ok(paths) = r {
+                            h(vec![Val::Array(Rc::new(
+                                paths.iter().map(|p| path_val(p)).collect(),
+                            ))]);
+                        }
+                    })
+                } else {
+                    let content = match labelled("text") {
+                        Some(a) => text(self, a)?,
+                        None => {
+                            return Err(err(
+                                span,
+                                "`.fileExporter(text: …)` : le texte à enregistrer manque",
+                            ));
+                        }
+                    };
+                    let name_arg = match labelled("defaultFilename") {
+                        Some(a) => text(self, a)?.to_string(),
+                        None => "Untitled.txt".to_owned(),
+                    };
+                    let ext = std::path::Path::new(&name_arg)
+                        .extension()
+                        .map(|e| e.to_string_lossy().into_owned())
+                        .unwrap_or_else(|| "txt".to_owned());
+                    let kind = veka_ui::ContentType::new(ext.to_uppercase(), &[ext.as_str()]);
+                    child.file_exporter_bytes(
+                        shown,
+                        move || Ok(content.as_bytes().to_vec()),
+                        kind,
+                        name_arg,
+                        move |r| match r {
+                            Ok(p) => h(vec![path_val(&p)]),
+                            Err(e) => eprintln!("Veka: `.fileExporter`: {e}"),
+                        },
+                    )
+                }
+            }
             // `.onDropMove { items, location in … }`: each move of a drag the destinations take.
             "onDropMove" => {
                 let c = trailing.ok_or_else(|| {

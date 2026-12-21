@@ -229,6 +229,8 @@ pub(crate) const DRAG_MODIFIERS: &[&str] = &[
     "onMove",
     "onEditingChanged",
     "onScrollGeometryChange",
+    "fileImporter",
+    "fileExporter",
 ];
 
 /// A list key as a value.
