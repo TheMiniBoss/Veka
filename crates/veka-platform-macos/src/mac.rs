@@ -1079,6 +1079,15 @@ define_class!(
             pump();
         }
 
+        /// A line of the menu of the status item (`set_status_item`): its tag is its id.
+        #[unsafe(method(vekaStatusItem:))]
+        fn status_item(&self, sender: &NSMenuItem) {
+            push(PlatformEvent::StatusItemCommand {
+                id: sender.tag() as u32,
+            });
+            pump();
+        }
+
         /// « Réduire les animations », contraste… (Réglages > Accessibilité) ou couleur d'accent
         /// changés pendant que l'application tourne.
         #[unsafe(method(vekaSystemSettingsChanged:))]
@@ -1205,9 +1214,78 @@ fn native_action(command: veka_platform::menu::StandardCommand) -> Option<Sel> {
 /// Makes a line of a menu: its title, its action and its key equivalent.
 type NewItem = dyn Fn(&str, Option<Sel>, &str) -> Retained<NSMenuItem>;
 
+/// Puts `items` in `menu`; a chosen line sends `action` (with its id as tag) unless the system runs it.
+pub(crate) fn fill_menu(
+    mtm: MainThreadMarker,
+    app: &NSApplication,
+    menu: &NSMenu,
+    items: &[veka_platform::menu::MenuItem],
+    new_item: &NewItem,
+    action: Sel,
+) {
+    use veka_platform::menu::{MenuItem, StandardCommand};
+    // The lines say themselves whether they can be chosen.
+    menu.setAutoenablesItems(false);
+    for item in items {
+        match item {
+            MenuItem::Separator => menu.addItem(&NSMenuItem::separatorItem(mtm)),
+            MenuItem::Header(title) => {
+                let i = new_item(title, None, "");
+                i.setEnabled(false);
+                menu.addItem(&i);
+            }
+            MenuItem::Submenu {
+                title,
+                enabled,
+                items,
+            } => {
+                let sub = NSMenu::initWithTitle(NSMenu::alloc(mtm), &NSString::from_str(title));
+                fill_menu(mtm, app, &sub, items, new_item, action);
+                let i = new_item(title, None, "");
+                i.setSubmenu(Some(&sub));
+                i.setEnabled(*enabled);
+                menu.addItem(&i);
+            }
+            MenuItem::Action {
+                id,
+                title,
+                shortcut,
+                enabled,
+                checked,
+                standard,
+            } => {
+                if *standard == Some(StandardCommand::Services) {
+                    let sub = NSMenu::initWithTitle(NSMenu::alloc(mtm), &NSString::from_str(title));
+                    let i = new_item(title, None, "");
+                    i.setSubmenu(Some(&sub));
+                    app.setServicesMenu(Some(&sub));
+                    menu.addItem(&i);
+                    continue;
+                }
+                let action = standard.and_then(native_action).unwrap_or(action);
+                let key = shortcut.and_then(|(k, m)| key_equivalent(k, m));
+                let i = new_item(title, Some(action), key.as_ref().map_or("", |(k, _)| k));
+                if let Some((_, mask)) = key {
+                    i.setKeyEquivalentModifierMask(mask);
+                }
+                i.setTag(*id as isize);
+                i.setEnabled(*enabled);
+                if let Some(on) = checked {
+                    i.setState(if *on {
+                        objc2_app_kit::NSControlStateValueOn
+                    } else {
+                        objc2_app_kit::NSControlStateValueOff
+                    });
+                }
+                menu.addItem(&i);
+            }
+        }
+    }
+}
+
 /// The menu bar of the app, from its menus: replaces the one of `install_menu`.
 fn set_menu_bar(mtm: MainThreadMarker, bar: &veka_platform::menu::MenuBar) {
-    use veka_platform::menu::{MenuItem, MenuRole, StandardCommand};
+    use veka_platform::menu::MenuRole;
     let app = NSApplication::sharedApplication(mtm);
     let new_item = move |title: &str, action: Option<Sel>, key: &str| {
         // SAFETY : initialiseur désigné ; l'action va à la chaîne de répondeurs (le délégué de l'app
@@ -1221,75 +1299,10 @@ fn set_menu_bar(mtm: MainThreadMarker, bar: &veka_platform::menu::MenuBar) {
             )
         }
     };
-    fn fill(
-        mtm: MainThreadMarker,
-        app: &NSApplication,
-        menu: &NSMenu,
-        items: &[MenuItem],
-        new_item: &NewItem,
-    ) {
-        // The lines say themselves whether they can be chosen.
-        menu.setAutoenablesItems(false);
-        for item in items {
-            match item {
-                MenuItem::Separator => menu.addItem(&NSMenuItem::separatorItem(mtm)),
-                MenuItem::Header(title) => {
-                    let i = new_item(title, None, "");
-                    i.setEnabled(false);
-                    menu.addItem(&i);
-                }
-                MenuItem::Submenu {
-                    title,
-                    enabled,
-                    items,
-                } => {
-                    let sub = NSMenu::initWithTitle(NSMenu::alloc(mtm), &NSString::from_str(title));
-                    fill(mtm, app, &sub, items, new_item);
-                    let i = new_item(title, None, "");
-                    i.setSubmenu(Some(&sub));
-                    i.setEnabled(*enabled);
-                    menu.addItem(&i);
-                }
-                MenuItem::Action {
-                    id,
-                    title,
-                    shortcut,
-                    enabled,
-                    checked,
-                    standard,
-                } => {
-                    if *standard == Some(StandardCommand::Services) {
-                        let sub = NSMenu::initWithTitle(NSMenu::alloc(mtm), &NSString::from_str(title));
-                        let i = new_item(title, None, "");
-                        i.setSubmenu(Some(&sub));
-                        app.setServicesMenu(Some(&sub));
-                        menu.addItem(&i);
-                        continue;
-                    }
-                    let action = standard.and_then(native_action).unwrap_or(sel!(vekaMenuItem:));
-                    let key = shortcut.and_then(|(k, m)| key_equivalent(k, m));
-                    let i = new_item(title, Some(action), key.as_ref().map_or("", |(k, _)| k));
-                    if let Some((_, mask)) = key {
-                        i.setKeyEquivalentModifierMask(mask);
-                    }
-                    i.setTag(*id as isize);
-                    i.setEnabled(*enabled);
-                    if let Some(on) = checked {
-                        i.setState(if *on {
-                            objc2_app_kit::NSControlStateValueOn
-                        } else {
-                            objc2_app_kit::NSControlStateValueOff
-                        });
-                    }
-                    menu.addItem(&i);
-                }
-            }
-        }
-    }
     let main = NSMenu::new(mtm);
     for m in &bar.menus {
         let menu = NSMenu::initWithTitle(NSMenu::alloc(mtm), &NSString::from_str(&m.title));
-        fill(mtm, &app, &menu, &m.items, &new_item);
+        fill_menu(mtm, &app, &menu, &m.items, &new_item, sel!(vekaMenuItem:));
         let top = new_item(&m.title, None, "");
         top.setSubmenu(Some(&menu));
         main.addItem(&top);
@@ -1684,6 +1697,18 @@ impl PlatformContext for Ctx {
 
     fn set_menu_bar(&mut self, bar: &veka_platform::menu::MenuBar) {
         set_menu_bar(self.mtm, bar);
+    }
+
+    fn set_status_item(&mut self, item: Option<&veka_platform::StatusItem>) {
+        crate::status::set_status_item(self.mtm, item);
+    }
+
+    fn request_notification_authorization(&mut self, _app_id: &str) -> bool {
+        crate::notify::request_authorization()
+    }
+
+    fn post_notification(&mut self, _app_id: &str, notification: &veka_platform::Notification) -> bool {
+        crate::notify::post(notification)
     }
 
     fn app_name(&self) -> Option<String> {

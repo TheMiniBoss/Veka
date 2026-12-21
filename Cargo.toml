@@ -4,7 +4,7 @@ members = ["crates/*", "xtask", "examples/plugin-rust", "plugins/dock", "site/we
 default-members = ["crates/*"]
 
 [workspace.package]
-version = "0.81.0"
+version = "0.82.0"
 edition = "2024"
 rust-version = "1.90"
 authors = ["TheMiniBoss"]
@@ -23,6 +23,7 @@ veka-project = { path = "crates/veka-project" }
 veka-system = { path = "crates/veka-system" }
 veka-platform = { path = "crates/veka-platform" }
 veka-render = { path = "crates/veka-render" }
+veka-pdf = { path = "crates/veka-pdf" }
 veka-render-wgpu = { path = "crates/veka-render-wgpu" }
 veka-platform-windows = { path = "crates/veka-platform-windows" }
 veka-platform-macos = { path = "crates/veka-platform-macos" }
@@ -51,8 +52,10 @@ png = "0.18"
 zune-jpeg = "0.4"
 raw-window-handle = "0.6"
 objc2 = "0.6"
+block2 = "0.6"
 objc2-foundation = { version = "0.3", default-features = false, features = [
     "std",
+    "NSError",
     "NSArray",
     "NSAttributedString",
     "NSCalendar",
@@ -97,6 +100,9 @@ objc2-app-kit = { version = "0.3", default-features = false, features = [
     "NSRunningApplication",
     "NSSharingService",
     "NSScreen",
+    "NSStatusBar",
+    "NSStatusBarButton",
+    "NSStatusItem",
     "NSTextInputClient",
     "NSTextInputContext",
     "NSTrackingArea",
@@ -116,9 +122,11 @@ windows-core = "0.62"
 windows-collections = "0.3"
 windows = { version = "0.62", features = [
     "ApplicationModel_DataTransfer",
+    "Data_Xml_Dom",
     "Foundation",
     "Storage",
     "Storage_Streams",
+    "UI_Notifications",
     "Win32_Foundation",
     "Win32_Globalization",
     "Win32_Graphics_Gdi",
@@ -132,9 +140,11 @@ windows = { version = "0.62", features = [
     "Win32_System_Performance",
     "Win32_System_Registry",
     "Win32_System_SystemServices",
+    "Win32_Storage_Xps",
     "Win32_System_Threading",
     "Win32_UI_Accessibility",
     "Win32_UI_Controls",
+    "Win32_UI_Controls_Dialogs",
     "Win32_UI_HiDpi",
     "Win32_UI_Shell",
     "Win32_UI_Shell_Common",

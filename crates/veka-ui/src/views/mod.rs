@@ -89,7 +89,7 @@ pub use commands::{
     CommandGroup, CommandGroupPlacement, CommandGroupPosition, CommandGroupPrim, CommandMenu,
     CommandMenuPrim, CommandsKey, CommandsPrim, MenuAction, MenuBar, MenuBarPrim, MenuBarState, MenuBarWith,
     MenuShortcutHint, MenuSpec, StandardCommandMark, app_menus, app_name, menu_bar_model,
-    perform_standard_command, set_app_name, standard_shortcut,
+    perform_standard_command, quit_app, set_app_name, standard_shortcut,
 };
 pub use control_styles::{
     ControlStyles, DatePickerStyle, DatePickerStyleKey, FormStyle, GaugeStyle, LabelStyle, ProgressViewStyle,

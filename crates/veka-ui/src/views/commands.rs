@@ -275,6 +275,12 @@ pub fn perform_standard_command(command: StandardCommand) {
     STANDARD.with(|s| s.borrow_mut().push(command));
 }
 
+/// Quits the app, as « Quit » of its menu: each window is asked to close first (a document asks to be
+/// saved). For a `Button` of a `MenuBarExtra`: `Button("Quit", quit_app)`.
+pub fn quit_app() {
+    perform_standard_command(StandardCommand::Quit);
+}
+
 pub(crate) fn take_standard_commands() -> Vec<StandardCommand> {
     STANDARD.with(|s| std::mem::take(&mut *s.borrow_mut()))
 }

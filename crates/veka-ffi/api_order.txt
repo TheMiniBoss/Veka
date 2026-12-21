@@ -569,3 +569,13 @@ veka_localized
 veka_text_verbatim
 veka_locale
 veka_host_set_locale
+veka_pdf
+veka_pdf_pages
+veka_print
+veka_spell_checking
+veka_app_menu_bar_extra
+veka_quit_app
+veka_notification_post
+veka_notification_post_ex
+veka_notifications_request_authorization
+veka_notifications_on_response

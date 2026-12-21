@@ -78,6 +78,9 @@ pub struct TextFieldState {
     buffer: Option<EditBuffer>,
     view: EditView,
     warnings: Rc<[Range<usize>]>,
+    /// The misspelled words (`.spell_checking`), and the text they were found in.
+    spell: Vec<Range<usize>>,
+    spell_text: Option<(String, u64)>,
     placeholder: Option<Rc<TextLayout>>,
     /// Décalage du texte vers la gauche, pour garder le curseur visible.
     scroll: f32,
@@ -245,7 +248,11 @@ impl TextFieldState {
             );
             self.colored = Some((current, self.syntax));
         }
-        self.view = b.view_with_warnings(text, &self.warnings);
+        // The word being typed is not underlined yet.
+        let cursor = b.selection();
+        let typing = |r: &Range<usize>| self.has_focus && cursor.is_empty() && r.end == cursor.start;
+        let spell: Vec<Range<usize>> = self.spell.iter().filter(|r| !typing(r)).cloned().collect();
+        self.view = b.view_with_marks(text, &self.warnings, &spell);
         if self.wrap.is_some() {
             // Plusieurs lignes : rien ne dépasse de côté, c'est la `ScrollView` qui suit le curseur.
             self.scroll = 0.0;
@@ -400,6 +407,21 @@ impl TextFieldPrim {
     }
 }
 
+/// A wavy line from `x0` to `x1` around `y`: a misspelled word.
+fn squiggle(x0: f32, x1: f32, y: f32) -> veka_graphics::Path {
+    let mut path = veka_graphics::Path::new();
+    path.move_to(Point::new(x0, y));
+    let (step, amp) = (2.0, 1.0);
+    let mut x = x0;
+    let mut up = true;
+    while x < x1 {
+        x = (x + step).min(x1);
+        path.line_to(Point::new(x, if up { y - amp } else { y + amp }));
+        up = !up;
+    }
+    path
+}
+
 fn result(handled: bool, action: Option<Action>) -> EventResult {
     EventResult {
         handled,
@@ -533,6 +555,20 @@ impl Primitive for TextFieldPrim {
             let style = self.style(env);
             st.area = rect.inset(insets);
             st.warnings = env.code_warnings.clone();
+            if env.spell_checking && !self.secure {
+                let generation = crate::spell::generation();
+                if st
+                    .spell_text
+                    .as_ref()
+                    .is_none_or(|(t, g)| *t != value || *g != generation)
+                {
+                    st.spell = crate::spell::misspelled(&value);
+                    st.spell_text = Some((value.clone(), generation));
+                }
+            } else {
+                st.spell.clear();
+                st.spell_text = None;
+            }
             st.syntax = env
                 .code_syntax
                 .filter(|_| !self.secure)
@@ -614,6 +650,17 @@ impl Primitive for TextFieldPrim {
             let line = Rect::new(origin.x + r.x(), origin.y + r.max_y() - 2.0, r.width(), 2.);
             list.fill(Shape::Rectangle, line, env.color(&Token::Yellow.into()));
         }
+        if !view.misspelled.is_empty() {
+            let red = env.color(&Token::Red.into());
+            for r in &view.misspelled {
+                let path = squiggle(origin.x + r.x(), origin.x + r.max_x(), origin.y + r.max_y() - 1.5);
+                list.stroke_path(
+                    std::sync::Arc::new(path),
+                    red,
+                    veka_graphics::StrokeStyle::new(1.0),
+                );
+            }
+        }
         if let Some(c) = view.compose {
             let line = Rect::new(c.x(), c.max_y() - 1.5, c.width(), 1.0)
                 .translate(veka_foundation::Vector::new(origin.x, origin.y));
@@ -650,6 +697,43 @@ impl Primitive for TextFieldPrim {
         let r = reveal_if(self.multiline, r);
         let r = self.report_selection(cx, r);
         self.report_cursor(cx, r)
+    }
+
+    fn message(&self, cx: &mut EventCx<'_>, message: &dyn std::any::Any) -> EventResult {
+        let Some(c) = message.downcast_ref::<crate::views::ContextRequest>() else {
+            return EventResult::default();
+        };
+        let Some(menu) = cx.env().spell_menu.clone() else {
+            return EventResult::default();
+        };
+        let p = Self::text_point(cx.state::<TextFieldState>(), c.position);
+        let (state, text) = cx.state_and_text::<TextFieldState>();
+        let at = state.buffer.as_mut().map(|b| b.offset_at(text, p));
+        let range = at.and_then(|at| state.spell.iter().find(|r| r.start <= at && at <= r.end).cloned());
+        let value = state.spell_text.clone().map(|(t, _)| t).unwrap_or_default();
+        let target = range.and_then(|r| {
+            let word = value.get(r.clone())?.to_owned();
+            let (get, set) = (self.get.clone(), self.set.clone());
+            let replace = Rc::new(move |with: &str| {
+                let now = get();
+                if now.get(r.clone()).is_some() {
+                    set(format!("{}{}{}", &now[..r.start], with, &now[r.end..]));
+                }
+            });
+            Some(crate::spell::SpellTarget {
+                suggestions: crate::spell::suggestions(&word),
+                word,
+                replace,
+            })
+        });
+        menu.hit.set(target.is_some());
+        EventResult {
+            handled: true,
+            action: Some(Action::new(move || (menu.target)(target.clone()))),
+            // The request goes on to the menu around.
+            message: Some(Rc::new(*c)),
+            ..Default::default()
+        }
     }
 
     fn window_undo(&self, cx: &mut EventCx<'_>, redo: bool) -> Option<EventResult> {
@@ -1243,6 +1327,8 @@ pub enum FieldEnv {
     OnCursor(CursorHandler),
     OnEditing(EditingHandler),
     Selection(SelectionBinding),
+    SpellChecking(bool),
+    SpellMenu(crate::spell::SpellMenu),
 }
 
 impl Primitive for FieldEnv {
@@ -1258,6 +1344,8 @@ impl Primitive for FieldEnv {
             FieldEnv::OnCursor(_) => "onCursorChange",
             FieldEnv::OnEditing(_) => "onEditingChanged",
             FieldEnv::Selection(_) => "textSelection",
+            FieldEnv::SpellChecking(_) => "spellChecking",
+            FieldEnv::SpellMenu(_) => "spellMenu",
         }
     }
 
@@ -1273,6 +1361,8 @@ impl Primitive for FieldEnv {
             FieldEnv::OnCursor(h) => env.on_cursor = Some(h.clone()),
             FieldEnv::OnEditing(h) => env.on_editing_changed = Some(h.clone()),
             FieldEnv::Selection(b) => env.text_selection = Some(b.clone()),
+            FieldEnv::SpellChecking(on) => env.spell_checking = *on,
+            FieldEnv::SpellMenu(m) => env.spell_menu = Some(m.clone()),
         }
         true
     }
@@ -1321,6 +1411,41 @@ impl Element {
         self.wrap(FieldEnv::Selection(SelectionBinding(selection.into())))
     }
 
+    /// The text fields of the subtree check their spelling in the language of the app (`true`), as
+    /// SwiftUI's `.autocorrectionDisabled(false)` on macOS: the words the checker of the system does not
+    /// know are underlined in red, and a right click on one offers its corrections, « Learn Spelling »
+    /// and « Ignore Spelling ». Secure fields are never checked.
+    pub fn spell_checking(self, on: bool) -> Element {
+        let inner = self.wrap(FieldEnv::SpellChecking(on));
+        if !on {
+            return inner;
+        }
+        let key = inner.key.clone();
+        let mut e = crate::component(move || {
+            let target: crate::State<Option<crate::spell::SpellTarget>> = crate::State::new(None);
+            // Read at once by `.context_menu_accepts`: the state changes only after the event.
+            let hit: crate::State<Rc<std::cell::Cell<bool>>> = crate::State::new(Rc::default());
+            let hit = hit.get();
+            let seen = hit.clone();
+            let menu = crate::spell::SpellMenu {
+                hit,
+                target: Rc::new(move |t: Option<crate::spell::SpellTarget>| target.set(t)),
+            };
+            let done: Rc<dyn Fn()> = Rc::new(move || target.set(None));
+            let items = target
+                .get()
+                .map(|t| spell_menu_items(t, done))
+                .unwrap_or_default();
+            inner
+                .clone()
+                .wrap(FieldEnv::SpellMenu(menu))
+                .context_menu_accepts(move |_| seen.get())
+                .context_menu(items)
+        });
+        e.key = key;
+        e
+    }
+
     /// Les champs de texte du sous-arbre en lecture seule (`true`) : le texte se sélectionne et se copie
     /// (clic, glisser, Maj + flèches, ⌘A, ⌘C), mais la frappe, le collage et les annulations ne le changent pas.
     pub fn read_only(self, read_only: bool) -> Element {
@@ -1333,6 +1458,33 @@ impl Element {
     pub fn window_undo(self, window_undo: bool) -> Element {
         self.wrap(FieldEnv::WindowUndo(window_undo))
     }
+}
+
+/// The lines of the menu of a misspelled word: its corrections, then Learn and Ignore.
+fn spell_menu_items(t: crate::spell::SpellTarget, done: Rc<dyn Fn()>) -> Vec<Element> {
+    let mut items: Vec<Element> = Vec::new();
+    if t.suggestions.is_empty() {
+        items.push(super::Button("No Guesses Found", || {}).disabled(true));
+    }
+    for s in t.suggestions.iter().take(6) {
+        let (replace, s, done) = (t.replace.clone(), s.clone(), done.clone());
+        items.push(super::Button(s.clone(), move || {
+            replace(&s);
+            done();
+        }));
+    }
+    items.push(super::Divider());
+    let (word, d) = (t.word.clone(), done.clone());
+    items.push(super::Button("Learn Spelling", move || {
+        crate::spell::learn_spelling(&word);
+        d();
+    }));
+    let word = t.word;
+    items.push(super::Button("Ignore Spelling", move || {
+        crate::spell::ignore_spelling(&word);
+        done();
+    }));
+    items
 }
 
 // --- Value fields (`TextField(value:format:)`) ---------------------------------------------------------

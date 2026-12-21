@@ -12,8 +12,9 @@ pub use accesskit;
 use raw_window_handle::{HasDisplayHandle, HasWindowHandle};
 pub use veka_foundation::menu;
 pub use veka_foundation::{
-    Color, ColorScheme, Instant, Key, Modifiers, Point, Rect, RegionKind, ScrollPhase, Size, Vector,
-    WindowAction, WindowControl, WindowInfo, WindowRegion,
+    Color, ColorScheme, Instant, Key, Modifiers, Notification, NotificationAction, NotificationResponse,
+    Point, Rect, RegionKind, ScrollPhase, Size, Vector, WindowAction, WindowControl, WindowInfo,
+    WindowRegion,
 };
 
 /// L'apparence choisie dans les réglages du système.
@@ -58,6 +59,26 @@ pub struct LocaleInfo {
     pub time_patterns: [String; 2],
     pub am: String,
     pub pm: String,
+}
+
+/// The icon of the app in the menu bar of macOS or the notification area of Windows, with its menu
+/// (SwiftUI's `MenuBarExtra`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct StatusItem {
+    /// Shown when there is no icon (macOS), and as the tooltip.
+    pub title: String,
+    pub icon: Option<StatusIcon>,
+    /// Its lines; a chosen one comes back as [`PlatformEvent::StatusItemCommand`].
+    pub menu: menu::Menu,
+}
+
+/// The picture of a [`StatusItem`]: RGBA pixels, drawn in black with alpha. macOS uses it as a template
+/// (it takes the color of the menu bar); Windows draws it in white or black after the theme.
+#[derive(Debug, Clone, PartialEq)]
+pub struct StatusIcon {
+    pub width: u32,
+    pub height: u32,
+    pub rgba: Vec<u8>,
 }
 
 /// Erreur d'une plateforme.
@@ -394,6 +415,18 @@ pub enum PlatformEvent {
     MenuCommand {
         id: u32,
     },
+    /// A line of the menu of the [`StatusItem`] was chosen: its `id`.
+    StatusItemCommand {
+        id: u32,
+    },
+    /// The answer to [`PlatformContext::request_notification_authorization`].
+    NotificationAuthorization {
+        granted: bool,
+    },
+    /// The user clicked a notification of the app, or one of its buttons.
+    NotificationResponse {
+        response: NotificationResponse,
+    },
     /// A screen reader (VoiceOver, Narrator) asks something of a view of the window: click it, focus it,
     /// increase it… (see [`PlatformWindow::update_accessibility`]).
     AccessibilityAction {
@@ -505,6 +538,24 @@ pub trait PlatformContext {
     /// lines of a [`menu::StandardCommand`] the system knows (Hide, Quit, Minimize…) it runs itself.
     fn set_menu_bar(&mut self, bar: &menu::MenuBar) {
         let _ = bar;
+    }
+    /// The icon of the app in the menu bar (macOS) or the notification area (Windows), now; `None`
+    /// removes it.
+    fn set_status_item(&mut self, item: Option<&StatusItem>) {
+        let _ = item;
+    }
+    /// Asks the user whether the app `app_id` may post notifications; the answer comes back as
+    /// [`PlatformEvent::NotificationAuthorization`]. False when this platform cannot post them (an app not
+    /// packaged, for example): nothing comes back.
+    fn request_notification_authorization(&mut self, app_id: &str) -> bool {
+        let _ = app_id;
+        false
+    }
+    /// Shows `notification` of the app `app_id`; a click comes back as
+    /// [`PlatformEvent::NotificationResponse`]. False when this platform cannot post it.
+    fn post_notification(&mut self, app_id: &str, notification: &Notification) -> bool {
+        let _ = (app_id, notification);
+        false
     }
     /// The name of the app, as the system shows it (`None`: not known).
     fn app_name(&self) -> Option<String> {

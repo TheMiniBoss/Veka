@@ -490,6 +490,18 @@ impl PlatformContext for Ctx {
         Some(crate::locale::read_locale())
     }
 
+    fn set_status_item(&mut self, item: Option<&veka_platform::StatusItem>) {
+        crate::tray::set_status_item(item);
+    }
+
+    fn request_notification_authorization(&mut self, app_id: &str) -> bool {
+        crate::notify::request_authorization(app_id)
+    }
+
+    fn post_notification(&mut self, app_id: &str, notification: &veka_platform::Notification) -> bool {
+        crate::notify::post(app_id, notification, self.thread)
+    }
+
     fn set_drop_accepted(&mut self, accepted: bool) {
         crate::drag::set_accepted(accepted);
     }
@@ -642,7 +654,7 @@ thread_local! {
 }
 
 /// Lit un DWORD de `HKEY_CURRENT_USER`.
-fn read_dword(key: PCWSTR, value: PCWSTR) -> Option<u32> {
+pub(crate) fn read_dword(key: PCWSTR, value: PCWSTR) -> Option<u32> {
     let mut data = 0u32;
     let mut size = std::mem::size_of::<u32>() as u32;
     // SAFETY : tampon local de la bonne taille.
@@ -874,6 +886,10 @@ impl Platform for WindowsPlatform {
                 }
                 if msg.hwnd.is_invalid() && msg.message == WM_VEKA_WAKE {
                     push(PlatformEvent::Wake);
+                } else if msg.hwnd.is_invalid() && msg.message == crate::notify::WM_VEKA_NOTIFY {
+                    for event in crate::notify::take_clicks() {
+                        push(event);
+                    }
                 } else if msg.hwnd.is_invalid() && msg.message == crate::access::WM_VEKA_ACCESS {
                     for (window, request) in crate::access::take_requests() {
                         push(PlatformEvent::AccessibilityAction { window, request });

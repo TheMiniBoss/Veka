@@ -2,6 +2,42 @@
 
 Le plus récent en premier.
 
+## 0.82.0: System services: menu bar icon, notifications, printing and spell checking
+### Added
+- `App::menu_bar_extra(title, system_image, content)`, as SwiftUI's `MenuBarExtra`: an icon of the app in
+  the menu bar of macOS (`NSStatusItem`) or the notification area of Windows (`Shell_NotifyIconW`), with a
+  menu made of `Button`, `Toggle`, `Divider` and `Menu`, rebuilt when its states change. An app with only
+  this icon runs without a window. `quit_app()` quits the app as the Quit command does.
+- `Notifications`: `request_authorization`, `post(Notification::new(title, body))` with a subtitle, buttons,
+  an id and `silent()`, and `on_response` for the clicks. macOS Notification Center (a packaged `.app`),
+  Windows toasts (the app registers its id the first time); run by `cargo run`, written to the log.
+- `.spell_checking(true)` on text fields and editors: the words the system's checker (`NSSpellChecker`,
+  `ISpellChecker`) does not know in the language of the app are underlined with a red wave, and a right
+  click on one offers its corrections, Learn Spelling and Ignore Spelling. `set_spell_checker` plugs in
+  another checker (`WordListChecker` for tests).
+- `ImageRenderer::new(view)`, as SwiftUI's: `pdf()` gives a one-page vector PDF of the view's ideal size,
+  `pdf_pages(PaperSize::A4, margin)` lays it out at a page's width and cuts it into pages, `pages(…)` gives
+  their draw lists, `rgba()` its pixels (`scale`, `proposed_size`, `color_scheme`).
+- `veka::print(view, PrintOptions)` prints with the print dialog of the system: a vector PDF through PDFKit
+  on macOS, pages drawn at the printer's resolution (600 dpi at most) on Windows.
+- The `veka-pdf` crate writes a draw list as a PDF: shapes, paths, strokes and dashes, linear and radial
+  gradients as shadings, text as glyph outlines, images with their alpha, clips, transforms, opacity and
+  blend modes.
+- `Surface::size_that_fits(proposal)`, the size the content takes.
+- C: `veka_pdf`, `veka_pdf_pages`, `veka_print`, `veka_app_menu_bar_extra`, `veka_quit_app`,
+  `veka_notification_post`, `veka_notification_post_ex`, `veka_notifications_request_authorization`,
+  `veka_notifications_on_response`, `veka_spell_checking`.
+- `.vk`: `postNotification(title:body:subtitle:id:)`, `requestNotificationAuthorization()` and
+  `.spellChecking()`.
+- Site guides: PDF and printing; menu bar, notifications and spelling.
+
+### Known issues
+- Text in a PDF is drawn as outlines: sharp, but it can't be selected or searched.
+- Blur and glass become their tint in a PDF; angular, elliptical and mesh gradients their average color.
+- A page break can cut a line of text in two.
+- A Mac app with only a menu bar icon still shows in the Dock (it needs `LSUIElement` in its `Info.plist`).
+- A click on a Windows toast reaches the app only while it runs.
+
 ## 0.81.0: Translations, local formats and right-to-left layout
 ### Added
 - Translations in `.vktrad` catalogs, the JSON of Apple's `.xcstrings`: `Text("Hello")`, `Button`, `Label`,

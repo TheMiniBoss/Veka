@@ -890,6 +890,24 @@ impl Surface {
     }
 
     /// La dernière liste produite par [`frame`](Self::frame).
+    /// The size the content takes for `proposal` (`Proposal::IDEAL`: its ideal size), as
+    /// SwiftUI's `sizeThatFits`, after a frame: what `ImageRenderer` sizes its image by.
+    pub fn size_that_fits(&mut self, proposal: Proposal) -> Size {
+        if !self.laid_out {
+            self.frame();
+        }
+        self.tree.resolve_env(self.root, &self.env);
+        // The root takes the whole window: its content is measured.
+        let children: Vec<_> = self.tree.live_children_iter(self.root).collect();
+        let mut size = Size::ZERO;
+        for child in children {
+            let s = tree::measure(&mut self.tree, &mut self.text, child, proposal);
+            size = Size::new(size.width.max(s.width), size.height.max(s.height));
+        }
+        self.needs_layout = true;
+        size
+    }
+
     pub fn draw_list(&self) -> &DrawList {
         &self.list
     }
