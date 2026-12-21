@@ -171,6 +171,14 @@ typedef enum VekaSystemBackdrop {
   VEKA_SYSTEM_BACKDROP_ACRYLIC,
 } VekaSystemBackdrop;
 
+// Whether the app shows in the Dock (macOS).
+typedef enum VekaActivationPolicy {
+  // An ordinary app, in the Dock and the app switcher.
+  VEKA_ACTIVATION_POLICY_REGULAR = 0,
+  // An app of the menu bar: no icon in the Dock, no menu bar of its own. Its windows still open.
+  VEKA_ACTIVATION_POLICY_ACCESSORY = 1,
+} VekaActivationPolicy;
+
 // The ends of an open stroke.
 typedef enum VekaLineCap {
   VEKA_LINE_CAP_BUTT,
@@ -432,6 +440,16 @@ typedef enum VekaSymbolRenderingMode {
   VEKA_SYMBOL_RENDERING_MODE_PALETTE,
   VEKA_SYMBOL_RENDERING_MODE_MULTICOLOR,
 } VekaSymbolRenderingMode;
+
+// The look of a `veka_control_group`.
+typedef enum VekaControlGroupStyle {
+  // Joined buttons in one frame.
+  VEKA_CONTROL_GROUP_STYLE_AUTOMATIC = 0,
+  // Joined, as the back and forward buttons of a toolbar.
+  VEKA_CONTROL_GROUP_STYLE_NAVIGATION = 1,
+  // Buttons apart, each in its own frame.
+  VEKA_CONTROL_GROUP_STYLE_PALETTE = 2,
+} VekaControlGroupStyle;
 
 // The size of text a person chose (SwiftUI's `DynamicTypeSize`).
 typedef enum VekaDynamicTypeSize {
@@ -1156,6 +1174,19 @@ typedef struct VekaParam {
   const char *name;
   struct VekaValue value;
 } VekaParam;
+
+// The paths chosen in the Open dialog (`count`, UTF-8, valid during the call).
+typedef void (*VekaFilesFn)(struct VekaContext *cx,
+                            const char *const *paths,
+                            size_t count,
+                            void *user);
+
+// The bytes to save: write their length in `len` and return them (they must stay valid until the next
+// call); NULL to give up with an error.
+typedef const uint8_t *(*VekaBytesFn)(size_t *len, void *user);
+
+// The path written by the Save dialog (UTF-8, valid during the call), or NULL and `error` on failure.
+typedef void (*VekaSavedFn)(struct VekaContext *cx, const char *path, const char *error, void *user);
 
 // A date and a time of day in local time (no time zone). `month` and `day` start at 1.
 typedef struct VekaDateTime {
@@ -2015,6 +2046,11 @@ int32_t veka_app_run(struct VekaApp *app);
 // Libère une application qui n'a pas été lancée.
 void veka_app_free(struct VekaApp *app);
 
+// Sets whether the app shows in the Dock, as `NSApplication.ActivationPolicy`. No effect outside macOS.
+// Returns 0, or -1 on error.
+int32_t veka_app_activation_policy(struct VekaApp *app,
+                                   enum VekaActivationPolicy policy);
+
 // A solid stroke `width` points wide, with butt ends and miter corners.
 struct VekaStrokeStyle veka_stroke_style(float width);
 
@@ -2808,6 +2844,35 @@ struct VekaElement *veka_content_unavailable(const char *title,
 
 // No results for `text` (UTF-8, copied; may be empty), as `ContentUnavailableView.search(text:)`.
 struct VekaElement *veka_content_unavailable_search(const char *text);
+
+// A group of related controls, as SwiftUI's `ControlGroup`: the `count` `items` (consumed), usually
+// buttons, side by side in one frame. In a menu of the system, its buttons become lines.
+struct VekaElement *veka_control_group(struct VekaElement *const *items,
+                                       size_t count,
+                                       enum VekaControlGroupStyle style);
+
+// Shows the Open dialog of the system when `is_presented` (a boolean state) becomes true, as SwiftUI's
+// `.fileImporter`: for files with one of the `count` `extensions` (`"png"`; 0: any file), one or more
+// (`multiple`). `done` gets the chosen paths; it is not called when the user cancels.
+struct VekaElement *veka_file_importer(struct VekaElement *element,
+                                       struct VekaState *is_presented,
+                                       const char *const *extensions,
+                                       size_t count,
+                                       bool multiple,
+                                       VekaFilesFn done,
+                                       void *user);
+
+// Shows the Save dialog of the system when `is_presented` (a boolean state) becomes true, as SwiftUI's
+// `.fileExporter`, proposing `default_name` with the `extension` (`"txt"`), then writes there the bytes
+// that `contents` gives. `done` (may be NULL) gets the path written, or the error; it is not called
+// when the user cancels.
+struct VekaElement *veka_file_exporter(struct VekaElement *element,
+                                       struct VekaState *is_presented,
+                                       const char *extension,
+                                       const char *default_name,
+                                       VekaBytesFn contents,
+                                       VekaSavedFn done,
+                                       void *user);
 
 // Registers the font file at `path` (TTF, OTF or a collection). Returns its first family, for
 // `veka_font_custom`, or `""` when the file can't be read or isn't a font. Valid until the next call.

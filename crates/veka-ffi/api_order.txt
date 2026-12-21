@@ -579,3 +579,7 @@ veka_notification_post
 veka_notification_post_ex
 veka_notifications_request_authorization
 veka_notifications_on_response
+veka_app_activation_policy
+veka_control_group
+veka_file_importer
+veka_file_exporter

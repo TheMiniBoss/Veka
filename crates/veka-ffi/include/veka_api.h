@@ -600,6 +600,10 @@ typedef struct VekaApi {
     int32_t (*notification_post_ex)(const struct VekaNotification *notification);
     void (*notifications_request_authorization)(VekaAuthorizationFn then, void *user);
     void (*notifications_on_response)(VekaNotificationResponseFn f, void *user);
+    int32_t (*app_activation_policy)(struct VekaApp *app, enum VekaActivationPolicy policy);
+    struct VekaElement *(*control_group)(struct VekaElement *const *items, size_t count, enum VekaControlGroupStyle style);
+    struct VekaElement *(*file_importer)(struct VekaElement *element, struct VekaState *is_presented, const char *const *extensions, size_t count, bool multiple, VekaFilesFn done, void *user);
+    struct VekaElement *(*file_exporter)(struct VekaElement *element, struct VekaState *is_presented, const char *extension, const char *default_name, VekaBytesFn contents, VekaSavedFn done, void *user);
 } VekaApi;
 
 /* Whether `api` (a const VekaApi *) has the function `f`: false with an older Veka. */

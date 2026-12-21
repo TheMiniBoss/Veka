@@ -2,6 +2,31 @@
 
 Le plus récent en premier.
 
+## 0.83.0: Control groups, file dialogs, a menu bar app without a Dock icon, and right to left controls
+### Added
+- `ControlGroup(items)`, as SwiftUI's: related buttons side by side in one rounded frame, split by thin
+  lines; `.control_group_style(ControlGroupStyle::Navigation | Palette)` (palette: each button in its own
+  frame). In a menu of the system, its buttons become lines. Drawn in the classic look and Abstract Waves.
+- `.file_importer(is_presented, types, multiple, on_completion)` and `.file_exporter(is_presented, document,
+  type, default_name, on_completion)` (and `.file_exporter_bytes`), as SwiftUI's `.fileImporter` and
+  `.fileExporter`: the Open and Save dialogs of the system (`NSOpenPanel`/`NSSavePanel`,
+  `IFileOpenDialog`/`IFileSaveDialog`) when a state becomes true, with several files at once.
+  `take_file_dialog_requests` gives them to another host.
+- `App::activation_policy(ActivationPolicy::Accessory)`, as `NSApplication.ActivationPolicy`: an app of the
+  menu bar without an icon in the Dock (no effect on Windows).
+- C: `veka_control_group`, `veka_file_importer`, `veka_file_exporter`, `veka_app_activation_policy`.
+- `.vk`: `ControlGroup { … }`, `.controlGroupStyle(.palette)`, `.fileImporter(isPresented:
+  allowedContentTypes: allowsMultipleSelection:) { paths in … }` and `.fileExporter(isPresented: text:
+  defaultFilename:) { path in … }`.
+- Guide "Groupes de contrôles et fichiers".
+
+### Changed
+- Right to left, sliders, toggles, steppers, linear progress bars and gauges are mirrored (they fill from
+  the right, and a click is read the same way), and a horizontal `ScrollView` starts at its right end.
+
+### Known issues
+- In a Veka view hosted by another app through the C host API, the file dialogs are not shown yet.
+
 ## 0.82.0: System services: menu bar icon, notifications, printing and spell checking
 ### Added
 - `App::menu_bar_extra(title, system_image, content)`, as SwiftUI's `MenuBarExtra`: an icon of the app in

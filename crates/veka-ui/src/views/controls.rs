@@ -197,6 +197,54 @@ pub struct ToggleState {
 /// How far a toggle's knob travels from off to on (points).
 const TOGGLE_TRAVEL: f32 = SWITCH.width - SWITCH.height;
 
+/// In a right-to-left interface, what a control draws itself (a track, a knob) is mirrored around
+/// `rect`: pushes the mirror and returns `true` (give it to [`rtl_unmirror`]). Its texts are placed by
+/// the layout, never mirrored.
+pub(crate) fn rtl_mirror(cx: &mut PaintCx<'_>, rect: Rect) -> bool {
+    if cx.env().layout_direction != crate::LayoutDirection::RightToLeft {
+        return false;
+    }
+    let t = veka_foundation::Transform2D {
+        a: -1.0,
+        b: 0.0,
+        c: 0.0,
+        d: 1.0,
+        tx: 2.0 * rect.center().x,
+        ty: 0.0,
+    };
+    cx.list().push(veka_graphics::DrawCommand::PushTransform(t));
+    true
+}
+
+/// Ends [`rtl_mirror`].
+pub(crate) fn rtl_unmirror(cx: &mut PaintCx<'_>, mirrored: bool) {
+    if mirrored {
+        cx.list().push(veka_graphics::DrawCommand::PopTransform);
+    }
+}
+
+/// A pointer event as the control sees it when it draws itself mirrored (right to left).
+pub(crate) fn rtl_event(env: &crate::env::Environment, rect: Rect, event: PointerEvent) -> PointerEvent {
+    if env.layout_direction != crate::LayoutDirection::RightToLeft {
+        return event;
+    }
+    let flip = |p: Point| Point::new(2.0 * rect.center().x - p.x, p.y);
+    match event {
+        PointerEvent::Move { position, inside } => PointerEvent::Move {
+            position: flip(position),
+            inside,
+        },
+        PointerEvent::Down { position } => PointerEvent::Down {
+            position: flip(position),
+        },
+        PointerEvent::Up { position, inside } => PointerEvent::Up {
+            position: flip(position),
+            inside,
+        },
+        other => other,
+    }
+}
+
 impl Primitive for TogglePrim {
     fn accessibility(
         &self,
@@ -242,6 +290,7 @@ impl Primitive for TogglePrim {
     }
 
     fn paint(&self, cx: &mut PaintCx<'_>, rect: Rect) {
+        let mirrored = rtl_mirror(cx, rect);
         let on = (self.is_on.get)();
         let mixed = self.mixed;
         let st = cx.state::<ToggleState>();
@@ -282,6 +331,7 @@ impl Primitive for TogglePrim {
             };
             super::waves_controls::toggle(cx, track, t, stretch, scale, pivot);
             dash(cx);
+            rtl_unmirror(cx, mirrored);
             cx.paint_children();
             return;
         }
@@ -316,10 +366,12 @@ impl Primitive for TogglePrim {
         );
         cx.list().fill(Shape::Circle, knob, Color::White);
         dash(cx);
+        rtl_unmirror(cx, mirrored);
         cx.paint_children();
     }
 
     fn pointer(&self, cx: &mut EventCx<'_>, event: PointerEvent) -> EventResult {
+        let event = rtl_event(cx.env(), cx.rect(), event);
         let reduce = cx.env().reduce_motion && !cx.env().ignore_reduce_motion;
         let disabled = cx.env().disabled;
         let st = cx.state::<ToggleState>();
@@ -556,6 +608,7 @@ impl Primitive for SliderPrim {
     }
 
     fn paint(&self, cx: &mut PaintCx<'_>, rect: Rect) {
+        let mirrored = rtl_mirror(cx, rect);
         let env = cx.env().clone();
         let st = cx.state::<SliderState>();
         let (dragging, hovered) = (st.dragging, st.hovered);
@@ -588,6 +641,7 @@ impl Primitive for SliderPrim {
                 (at, 0.0, (1.0, 1.0), 0.0)
             };
             super::waves_controls::slider(cx, track, x, grow, scale, pivot);
+            rtl_unmirror(cx, mirrored);
             return;
         }
         let state = super::button::control_state(env.disabled, dragging, hovered, false);
@@ -635,6 +689,7 @@ impl Primitive for SliderPrim {
             }
         };
         cx.list().fill(Shape::Circle, knob, k);
+        rtl_unmirror(cx, mirrored);
     }
 
     fn tick(&self, cx: &mut EventCx<'_>) -> TickResult {
@@ -668,6 +723,7 @@ impl Primitive for SliderPrim {
     }
 
     fn pointer(&self, cx: &mut EventCx<'_>, event: PointerEvent) -> EventResult {
+        let event = rtl_event(cx.env(), cx.rect(), event);
         let rect = cx.rect();
         let animate = cx.env().waves_controls() && !cx.env().reduces_motion();
         let rest_x = rect.x() + KNOB * 0.5 + (rect.width() - KNOB).max(0.0) * self.fraction();
@@ -981,6 +1037,7 @@ impl Primitive for StepperPrim {
     }
 
     fn paint(&self, cx: &mut PaintCx<'_>, rect: Rect) {
+        let mirrored = rtl_mirror(cx, rect);
         let env = cx.env().clone();
         let st = cx.state::<StepperState>();
         let (held, hovered) = (st.held, st.hovered);
@@ -992,6 +1049,7 @@ impl Primitive for StepperPrim {
             };
             super::waves_controls::stepper(cx, b, held, hovered, &drop, side);
             self.paint_signs(cx, &env, b);
+            rtl_unmirror(cx, mirrored);
             cx.paint_children();
             return;
         }
@@ -1047,10 +1105,12 @@ impl Primitive for StepperPrim {
             Rect::new(b.x() + half - 0.5, b.y() + 4.0, 1.0, b.height() - 8.0),
             sep,
         );
+        rtl_unmirror(cx, mirrored);
         cx.paint_children();
     }
 
     fn pointer(&self, cx: &mut EventCx<'_>, event: PointerEvent) -> EventResult {
+        let event = rtl_event(cx.env(), cx.rect(), event);
         let rect = cx.rect();
         let now = cx.now();
         let st = cx.state::<StepperState>();
