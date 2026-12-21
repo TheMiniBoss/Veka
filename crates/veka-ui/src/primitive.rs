@@ -301,6 +301,13 @@ pub trait Primitive: Any {
         false
     }
 
+    /// In a right-to-left interface, its children are placed mirrored (leading on the right). False for
+    /// a view that places them by itself in both directions, or whose children are drawn as they are
+    /// (a canvas, a scroll offset).
+    fn mirrors_children(&self) -> bool {
+        true
+    }
+
     /// Une image, tant que le primitive bouge tout seul (voir [`EventResult::animate`]).
     fn tick(&self, _cx: &mut EventCx<'_>) -> TickResult {
         TickResult::default()
@@ -432,7 +439,24 @@ impl LayoutCx<'_> {
         crate::tree::measure(self.tree, self.text, child, proposal)
     }
 
+    /// Places `child` at `rect`. In a right-to-left interface, the rect is mirrored in this view's
+    /// (leading is on the right), unless the view keeps its children as they are
+    /// ([`Primitive::mirrors_children`]) or the child is a layer above everything (a menu).
     pub fn place(&mut self, child: NodeId, rect: Rect) {
+        let node = &self.tree.nodes[self.node];
+        let rect = if node.env.layout_direction == crate::LayoutDirection::RightToLeft
+            && node.prim.mirrors_children()
+            && !self.tree.nodes[child].prim.is_overlay()
+        {
+            let p = node.layout_rect;
+            let x = p.origin.x + (p.origin.x + p.size.width - (rect.origin.x + rect.size.width));
+            Rect {
+                origin: Point::new(x, rect.origin.y),
+                size: rect.size,
+            }
+        } else {
+            rect
+        };
         crate::tree::place(self.tree, self.text, child, rect);
     }
 

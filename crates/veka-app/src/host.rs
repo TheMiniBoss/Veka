@@ -442,6 +442,11 @@ impl Host {
         self.surface.set_scene_id(id);
     }
 
+    /// The language of the system (`"fr-FR"`): texts are translated and formatted for it.
+    pub fn set_locale(&mut self, identifier: &str) {
+        self.surface.set_locale(veka_ui::Locale::new(identifier));
+    }
+
     /// The host window gained or lost the focus. On loss, a drag stops and the pointer leaves.
     pub fn set_window_focus(&mut self, focused: bool) {
         #[cfg(any(windows, target_os = "macos"))]

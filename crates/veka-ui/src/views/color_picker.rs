@@ -49,7 +49,7 @@ const PRESETS: [Color; 12] = [
 #[allow(non_snake_case)]
 pub fn ColorPicker(title: impl Into<String>, selection: impl Into<Bind<Color>>) -> ColorPickerView {
     ColorPickerView {
-        title: title.into(),
+        title: crate::localization::localized(title.into()),
         selection: selection.into(),
         opacity: true,
         range: ChannelRange::Byte,

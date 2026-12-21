@@ -1122,12 +1122,20 @@ impl TextFieldPrim {
 /// Un champ de texte d'une ligne, relié à un état : `TextField("Nom", nom)`, comme
 /// `TextField("Nom", text: $nom)` de SwiftUI.
 pub fn TextField(placeholder: impl Into<String>, text: impl Into<Bind<String>>) -> Element {
-    field(placeholder.into(), text.into(), false)
+    field(
+        crate::localization::localized(placeholder.into()),
+        text.into(),
+        false,
+    )
 }
 
 /// Un champ dont le texte est caché par des points, comme `SecureField` de SwiftUI. Son texte ne se copie pas.
 pub fn SecureField(placeholder: impl Into<String>, text: impl Into<Bind<String>>) -> Element {
-    field(placeholder.into(), text.into(), true)
+    field(
+        crate::localization::localized(placeholder.into()),
+        text.into(),
+        true,
+    )
 }
 
 fn field(placeholder: String, text: Bind<String>, secure: bool) -> Element {
@@ -1471,7 +1479,7 @@ pub fn TextFieldValue<T: FieldValue>(
     format: NumberFormat,
 ) -> Element {
     value_field(
-        placeholder.into(),
+        crate::localization::localized(placeholder.into()),
         super::Bind::new(
             move || value.try_with(|v| v.to_f64()).unwrap_or(0.0),
             move |v: f64| {

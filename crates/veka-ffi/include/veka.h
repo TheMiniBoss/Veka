@@ -2599,7 +2599,8 @@ struct VekaElement *veka_modifier(struct VekaElement *element,
 // Libère un élément qui n'a été donné à personne.
 void veka_element_free(struct VekaElement *element);
 
-// Du texte (UTF-8, copié).
+// Du texte (UTF-8, copié), traduit par les catalogues chargés (`veka_strings_load`) quand ils l'ont ;
+// `veka_text_verbatim` ne l'est jamais.
 struct VekaElement *veka_text(const char *content);
 
 struct VekaElement *veka_rectangle(void);
@@ -3484,6 +3485,32 @@ struct VekaElement *veka_lazy_vgrid(const struct VekaGridItem *columns,
                                     float column_spacing,
                                     struct VekaElement *const *items,
                                     size_t count);
+
+// Adds the translations of the `.vktrad` (or `.xcstrings`) file at `path` (UTF-8). 0, or -1 with
+// `veka_last_error` when the file can't be read.
+int32_t veka_strings_load(const char *path);
+
+// Adds the translations of `json`, the text of a `.vktrad` file (UTF-8, copied). 0, or -1.
+int32_t veka_strings_load_source(const char *json);
+
+// Forgets every catalog.
+void veka_strings_clear(void);
+
+// The translation of `key` (UTF-8) in the language of the system, or `key` itself. Valid until the next
+// call.
+const char *veka_localized(const char *key);
+
+// A text shown as it is, never translated (a name, a value), as SwiftUI's `Text(verbatim:)`.
+struct VekaElement *veka_text_verbatim(const char *content);
+
+// The views inside `element` (consumed) speak `identifier` (`"fr-FR"`, `"ar"`): their texts are
+// translated and they read right to left for Arabic or Hebrew. Texts are translated when they are made,
+// so only those of the components below it change.
+struct VekaElement *veka_locale(struct VekaElement *element,
+                                const char *identifier);
+
+// The language of the system for a host app (`"fr-FR"`): its texts and formats follow it. 0, or -1.
+int32_t veka_host_set_locale(struct VekaHost *host, const char *identifier);
 
 // Abstract Waves with Veka's settings: amplitude 2, waves of 81 points, refraction 26.7, dispersion 8,
 // the Veka palette, always colored, interactive, corners of 16 (the Flow 6.0 prototype had amplitude 0.65,

@@ -15,6 +15,8 @@ mod access;
 #[cfg(target_os = "macos")]
 mod dialog;
 #[cfg(target_os = "macos")]
+mod locale;
+#[cfg(target_os = "macos")]
 mod mac;
 #[cfg(target_os = "macos")]
 mod share;

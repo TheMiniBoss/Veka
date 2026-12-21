@@ -99,6 +99,7 @@ pub struct App {
     design: Option<Vec<String>>,
     /// The id of the app (`App::app_id`), which names the folder of its settings.
     app_id: Option<String>,
+    locale: Option<String>,
     /// The kinds of documents of `document_group`.
     doc_kinds: Vec<Rc<dyn DocKind>>,
 }
@@ -150,6 +151,7 @@ impl Default for App {
             vibrance: veka_ui::Vibrance::Balanced,
             design: design_check_default(),
             app_id: None,
+            locale: None,
             doc_kinds: Vec::new(),
         }
     }
@@ -492,6 +494,12 @@ impl App {
             .unwrap_or_default();
         // Its custom symbols (`Ressources/Symbols/*.vkglyph`), for `Image(symbol:)`.
         plugin_errors.extend(veka_project::load_symbols_for_file(&path));
+        // Its translations (`Ressources/*.vktrad`).
+        for catalog in veka_project::string_catalogs_for_file(&path) {
+            if let Err(e) = load_strings_once(&catalog) {
+                plugin_errors.push(e);
+            }
+        }
         let files = imports.clone();
         let loader = move |p: &str| imports.load(p);
         let (program, mut errors) = match std::fs::read_to_string(&path) {
@@ -691,6 +699,32 @@ impl App {
         self
     }
 
+    /// Shows the app in `identifier` (`"fr-FR"`, `"ar"`) whatever the language of the system, with the
+    /// core's formats: to try a translation. `VEKA_LOCALE=fr-FR` does the same without rebuilding.
+    pub fn locale(mut self, identifier: impl Into<String>) -> Self {
+        self.locale = Some(identifier.into());
+        self
+    }
+
+    /// Adds the translations of a `.vktrad` file (the JSON of Apple's `.xcstrings`): the texts of the
+    /// app are shown in the language of the system when it has them. The `.vktrad` files in the
+    /// `Ressources/` of a project are read by themselves.
+    pub fn strings(self, path: impl AsRef<std::path::Path>) -> Self {
+        if let Err(e) = load_strings_once(path.as_ref()) {
+            eprintln!("veka: {e}");
+        }
+        self
+    }
+
+    /// The same, from the text of the file (`include_str!("fr.vktrad")`).
+    pub fn strings_source(self, json: &str) -> Self {
+        match veka_ui::StringCatalog::parse(json) {
+            Ok(c) => veka_ui::add_string_catalog(c),
+            Err(e) => eprintln!("veka: {e}"),
+        }
+        self
+    }
+
     /// Relit les fichiers `.vk` quand ils changent. Par défaut : oui en debug, non en release.
     pub fn hot_reload(mut self, on: bool) -> Self {
         self.hot_reload = on;
@@ -772,6 +806,10 @@ impl App {
             _ => {}
         }
         let host = Host {
+            locale: std::env::var("VEKA_LOCALE")
+                .ok()
+                .filter(|l| !l.is_empty())
+                .or(self.locale),
             pending: self.windows,
             groups: self.groups,
             windows: HashMap::new(),
@@ -1072,6 +1110,8 @@ impl Stats {
 }
 
 struct Host {
+    /// The locale given by `App::locale` or `VEKA_LOCALE`, over the system's.
+    locale: Option<String>,
     pending: Vec<(WindowDesc, Element)>,
     groups: Vec<Group>,
     windows: HashMap<WindowId, HostWindow>,
@@ -1758,6 +1798,7 @@ impl Host {
                 if let Some(name) = ctx.app_name() {
                     veka_ui::views::set_app_name(name);
                 }
+                apply_locale(self.locale.as_deref(), ctx.locale());
                 for (i, (desc, root)) in std::mem::take(&mut self.pending).into_iter().enumerate() {
                     if let Err(e) = self.open(ctx, desc, root, None, &format!("window-{}", i + 1)) {
                         self.error = Some(e);
@@ -2159,4 +2200,55 @@ mod settings_tests {
         let desc = vk_declared_desc("Panel", &args(source, "Panel")).unwrap();
         assert_ne!(desc.size, SETTINGS_SIZE);
     }
+}
+
+thread_local! {
+    static LOADED_CATALOGS: RefCell<Vec<std::path::PathBuf>> = const { RefCell::new(Vec::new()) };
+}
+
+/// Adds the catalog of `path`, once.
+fn load_strings_once(path: &std::path::Path) -> Result<(), String> {
+    let key = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
+    if LOADED_CATALOGS.with(|l| l.borrow().contains(&key)) {
+        return Ok(());
+    }
+    let catalog = veka_ui::StringCatalog::load(path)?;
+    veka_ui::add_string_catalog(catalog);
+    LOADED_CATALOGS.with(|l| l.borrow_mut().push(key));
+    Ok(())
+}
+
+/// Puts the language and formats of the system (or `forced`, with the core's formats) in the core.
+fn apply_locale(forced: Option<&str>, system: Option<veka_platform::LocaleInfo>) {
+    if let Some(id) = forced {
+        veka_ui::set_locale_formatter(None);
+        veka_ui::set_system_locale(veka_ui::Locale::new(id));
+        return;
+    }
+    let Some(info) = system.filter(|i| !i.identifier.is_empty()) else {
+        return;
+    };
+    let locale = veka_ui::Locale::new(&info.identifier);
+    veka_ui::set_system_locale(locale.clone());
+    let complete = info.month_names.len() == 12
+        && info.month_short_names.len() == 12
+        && info.weekday_names.len() == 7
+        && info.weekday_short_names.len() == 7;
+    if !complete {
+        return;
+    }
+    veka_ui::set_locale_formatter(Some(Rc::new(veka_ui::SystemFormats {
+        locale,
+        decimal_separator: info.decimal_separator,
+        group_separator: info.group_separator,
+        month_names: info.month_names,
+        month_short_names: info.month_short_names,
+        weekday_names: info.weekday_names,
+        weekday_short_names: info.weekday_short_names,
+        first_weekday: veka_ui::Weekday::from_index(info.first_weekday.into()),
+        date_patterns: info.date_patterns,
+        time_patterns: info.time_patterns,
+        am: info.am,
+        pm: info.pm,
+    })));
 }

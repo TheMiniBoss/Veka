@@ -15,6 +15,7 @@ veka-foundation.workspace = true
 veka-render.workspace = true
 veka-render-wgpu.workspace = true
 png = "0.18"
+serde_json = "1"
 
 [lints]
 workspace = true

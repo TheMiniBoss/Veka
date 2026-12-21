@@ -2,6 +2,41 @@
 
 Le plus récent en premier.
 
+## 0.81.0: Translations, local formats and right-to-left layout
+### Added
+- Translations in `.vktrad` catalogs, the JSON of Apple's `.xcstrings`: `Text("Hello")`, `Button`, `Label`,
+  `Toggle`, titles, menus, alerts and placeholders show the translation in the language of the system.
+  `Text(Verbatim(name))` is never translated. The `.vktrad` files of a project's `Ressources/` are read by
+  themselves; `App::strings(path)` and `App::strings_source(json)` add others; `veka_strings_load` in C.
+- Values and plurals: `LocalizedStringKey::new("%lld files").arg(n)`, `%@`, `%lld`, `%lf`, `%1$@`, with the
+  CLDR plural rules of each language. In `.vk`, `"\(n) files"` is translated by `"%lld files"` or `"%@ files"`.
+- `Locale` (`identifier`, `language_code`, `region_code`, `layout_direction`, `plural_category`),
+  `.locale(…)` for the views below, `App::locale("fr-FR")` and `VEKA_LOCALE` to try a language.
+- Local formats: `Formatted::decimal`, `percent`, `currency`, `date`, `time`, `date_time`, `list`, and the
+  `format_*` functions for a given locale. On macOS and Windows, the app reads the user's separators, date
+  and time patterns, month names and first day of the week (`LocaleInfo`, `SystemFormats`); elsewhere the core
+  knows English, French and the separators of common languages.
+- Right-to-left layout for Arabic, Hebrew, Persian and Urdu (`.layout_direction(…)`): children are placed as
+  in a mirror, text aligns to the leading edge, `chevron.forward`/`backward` and `arrow.forward`/`backward`
+  follow the reading direction.
+- `veka strings [path] [--languages fr,de] [--import F.xcstrings] [--export F.xcstrings]` fills the
+  project's catalog with the texts of its `.vk` and `.rs` files, keeps existing translations and marks
+  removed texts `stale`.
+- C: `veka_strings_load_source`, `veka_strings_clear`, `veka_localized`, `veka_text_verbatim`, `veka_locale`,
+  `veka_host_set_locale`.
+- Site guide: Translating an app.
+
+### Changed
+- The `DatePicker` shows the dates, month names and first day of the week of the locale (Sunday in the
+  United States, Monday in France); it was always Monday and English before.
+- `veka_text` and `.vk` `Text("…")` are looked up in the catalogs; an interpolated `Text` is not.
+
+### Known issues
+- `.locale(…)` translates the texts of components below it only: texts are translated when they are made.
+- In right-to-left layout, the controls drawn by Veka (slider, toggle, progress bar) still fill from the left,
+  and a horizontal `ScrollView` starts on the left.
+- Catalogs are not reloaded when the file changes; restart the app.
+
 ## 0.80.0: Document apps
 ### Added
 - `App::document_group(new, editor)`, as SwiftUI's `DocumentGroup`: one window per document, with a

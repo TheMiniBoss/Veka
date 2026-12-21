@@ -255,6 +255,10 @@ pub struct Environment {
     pub reduce_transparency: bool,
     /// « Increase contrast » of the system (SwiftUI's `colorSchemeContrast == .increased`).
     pub increase_contrast: bool,
+    /// The language and region (`.locale(…)`, otherwise the system's): translations, numbers, dates.
+    pub locale: crate::Locale,
+    /// Which way the views read: right to left for Arabic or Hebrew (`.layout_direction(…)`).
+    pub layout_direction: crate::LayoutDirection,
     /// « Differentiate without color »: say a state with a shape or a word, not only a color.
     pub differentiate_without_color: bool,
     /// Qualité des effets d'arrière-plan (réglée sur l'app).
@@ -438,6 +442,8 @@ impl Default for Environment {
             ignore_reduce_motion: false,
             reduce_transparency: false,
             increase_contrast: false,
+            locale: crate::Locale::current(),
+            layout_direction: crate::Locale::current().layout_direction(),
             differentiate_without_color: false,
             backdrop_quality: BackdropQuality::High,
             control_style: ControlStyle::AbstractWaves,

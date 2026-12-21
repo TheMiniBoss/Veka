@@ -250,7 +250,7 @@ impl Element {
     /// SwiftUI: name an icon-only button by its action ("Delete"), not by its symbol.
     pub fn accessibility_label(self, label: impl Into<String>) -> Element {
         self.access(AccessibilityPrim {
-            label: Some(label.into()),
+            label: Some(crate::localization::localized(label.into())),
             ..Default::default()
         })
     }

@@ -4,7 +4,7 @@ members = ["crates/*", "xtask", "examples/plugin-rust", "plugins/dock", "site/we
 default-members = ["crates/*"]
 
 [workspace.package]
-version = "0.80.0"
+version = "0.81.0"
 edition = "2024"
 rust-version = "1.90"
 authors = ["TheMiniBoss"]
@@ -55,6 +55,10 @@ objc2-foundation = { version = "0.3", default-features = false, features = [
     "std",
     "NSArray",
     "NSAttributedString",
+    "NSCalendar",
+    "NSDateFormatter",
+    "NSFormatter",
+    "NSLocale",
     "NSString",
     "NSGeometry",
     "NSRange",
@@ -116,6 +120,7 @@ windows = { version = "0.62", features = [
     "Storage",
     "Storage_Streams",
     "Win32_Foundation",
+    "Win32_Globalization",
     "Win32_Graphics_Gdi",
     "Win32_Graphics_Dwm",
     "Win32_System_Com",

@@ -599,6 +599,41 @@ impl Cx {
             ExprKind::Color(c) => Val::Color(*c),
             ExprKind::Str(parts) => {
                 let mut s = String::new();
+                let interpolated = parts.iter().any(|p| matches!(p, StrPart::Expr(_)));
+                if interpolated && veka_ui::has_string_catalogs() {
+                    // `"\(n) files"` is translated by the key `"%lld files"`, as in SwiftUI, or `"%@ files"`
+                    // (what `veka strings` writes, not knowing the types).
+                    let mut key = String::new();
+                    let mut generic = String::new();
+                    let mut args = Vec::new();
+                    for p in parts {
+                        match p {
+                            StrPart::Text(t) => {
+                                s.push_str(t);
+                                key.push_str(&t.replace('%', "%%"));
+                                generic.push_str(&t.replace('%', "%%"));
+                            }
+                            StrPart::Expr(e) => {
+                                let v = self.eval(e)?;
+                                s.push_str(&v.to_string());
+                                let arg = match v {
+                                    Val::Int(i) => veka_ui::FormatArg::Int(i),
+                                    Val::Float(f) => veka_ui::FormatArg::Float(f),
+                                    other => veka_ui::FormatArg::Text(other.to_string()),
+                                };
+                                key.push_str(arg.specifier());
+                                generic.push_str("%@");
+                                args.push(arg);
+                            }
+                        }
+                    }
+                    if veka_ui::translation(&key).is_some() {
+                        s = veka_ui::localized_format(&key, &args);
+                    } else if generic != key && veka_ui::translation(&generic).is_some() {
+                        s = veka_ui::localized_format(&generic, &args);
+                    }
+                    return Ok(Val::Str(Rc::from(s)));
+                }
                 for p in parts {
                     match p {
                         StrPart::Text(t) => s.push_str(t),

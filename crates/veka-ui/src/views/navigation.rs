@@ -443,7 +443,7 @@ impl Element {
     /// The title of the view in the toolbar around it, as SwiftUI's `.navigationTitle`. In a
     /// `NavigationStack`, the title of the page on top.
     pub fn navigation_title(self, title: impl Into<String>) -> Element {
-        self.wrap(NavigationTitlePrim(title.into()))
+        self.wrap(NavigationTitlePrim(crate::localization::localized(title.into())))
     }
 }
 
@@ -684,7 +684,7 @@ pub fn navigation_stack(access: PathAccess, root: Element) -> Element {
 fn back_button(nav: Navigator) -> Element {
     let (a, b) = (nav.clone(), nav);
     let (b2, b3) = (b.clone(), b.clone());
-    crate::views::ButtonWith(SystemImage("chevron.left"), move || a.pop())
+    crate::views::ButtonWith(SystemImage("chevron.backward"), move || a.pop())
         .button_style(ButtonStyle::Plain)
         .keyboard_shortcut(Key::Character('['), Modifiers::COMMAND)
         .overlay(shortcut(Key::ArrowLeft, Modifiers::ALT, move || b2.pop()))
@@ -759,7 +759,7 @@ fn destinations(tree: &Tree, id: NodeId, out: &mut Vec<DestinationPrim>) {
 /// `NavigationLink(_:value:)`.
 #[allow(non_snake_case)]
 pub fn NavigationLink<T: Clone + 'static>(title: impl Into<String>, value: T) -> Element {
-    NavigationLinkWith(Text(title.into()), value)
+    NavigationLinkWith(Text(Into::<String>::into(title)), value)
 }
 
 /// A [`NavigationLink`] with any label.
@@ -1225,7 +1225,7 @@ impl Element {
     ) -> Element {
         let marked = self.wrap(SearchablePrim {
             text: text.into(),
-            prompt: prompt.into(),
+            prompt: crate::localization::localized(prompt.into()),
             placement,
         });
         let kind = match placement {

@@ -34,6 +34,8 @@ pub const HELP: &str = "veka : Veka en ligne de commande
   veka editor [MonApp.veka]     ouvre Veka Editor (et le projet donné)
   veka mcp [--root DOSSIER]     serveur MCP pour Claude et les autres agents
   veka check [path] [--design] [--deny-design]   check a .vk file or project (default .)
+  veka strings [path] [--languages fr,de] [--import F.xcstrings] [--export F.xcstrings]
+                                fill the project's .vktrad with the texts of its code
   veka --version                version
   veka help                     cette aide";
 
@@ -47,10 +49,20 @@ pub enum Command {
         deny: bool,
     },
     Editor(Vec<PathBuf>),
+    Strings(StringsOptions),
     /// Les arguments après `mcp`, lus par `veka_mcp::parse_args`.
     Mcp(Vec<String>),
     Help,
     Version,
+}
+
+/// What `veka strings` is asked.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct StringsOptions {
+    pub path: PathBuf,
+    pub languages: Vec<String>,
+    pub import: Option<PathBuf>,
+    pub export: Option<PathBuf>,
 }
 
 /// Lit la ligne de commande de `veka` (sans le nom du programme).
@@ -85,6 +97,33 @@ pub fn parse_command(args: impl IntoIterator<Item = String>) -> Result<Command, 
             })
         }
         "run" => parse_args(args).map(Command::Run),
+        "strings" => {
+            let usage = "Usage: veka strings [path] [--languages fr,de] [--import F.xcstrings] [--export F.xcstrings]";
+            let mut o = StringsOptions::default();
+            let mut path = None;
+            let mut it = args.into_iter();
+            while let Some(arg) = it.next() {
+                match arg.as_str() {
+                    "--languages" | "--import" | "--export" => {
+                        let v = it.next().ok_or_else(|| format!("{arg} needs a value. {usage}"))?;
+                        match arg.as_str() {
+                            "--languages" => {
+                                o.languages = v.split(',').map(|l| l.trim().to_owned()).collect()
+                            }
+                            "--import" => o.import = Some(PathBuf::from(v)),
+                            _ => o.export = Some(PathBuf::from(v)),
+                        }
+                    }
+                    "-h" | "--help" => return Ok(Command::Help),
+                    _ if arg.starts_with('-') || path.is_some() => {
+                        return Err(format!("Unexpected argument {arg}. {usage}"));
+                    }
+                    _ => path = Some(PathBuf::from(arg)),
+                }
+            }
+            o.path = path.unwrap_or_else(|| PathBuf::from("."));
+            Ok(Command::Strings(o))
+        }
         "editor" | "edit" => Ok(Command::Editor(
             args.into_iter()
                 .filter(|a| !a.starts_with('-'))
@@ -174,6 +213,48 @@ fn report(
 }
 
 /// Check syntax, imports and types before running optional file-local design rules.
+/// `veka strings`: the catalog of the project at `o.path` (its first `.vktrad` in `Ressources/`, or
+/// `Ressources/Localizable.vktrad`; `Localizable.vktrad` in a folder that is not a project) gets the texts
+/// of its code, then the import and the export asked. Returns what to print.
+pub fn strings(o: &StringsOptions) -> Result<String, String> {
+    use veka_tooling::strings as s;
+    let absolute = std::path::absolute(&o.path).map_err(|e| e.to_string())?;
+    let (root, catalog) = match veka_project::Project::find_for(&absolute) {
+        Some(p) => {
+            let catalog = p
+                .string_catalogs()
+                .into_iter()
+                .find(|c| c.extension().is_some_and(|e| e == "vktrad"))
+                .unwrap_or_else(|| {
+                    p.root()
+                        .join(veka_project::RESOURCES_DIR)
+                        .join("Localizable.vktrad")
+                });
+            (p.root().to_path_buf(), catalog)
+        }
+        None => (absolute.clone(), absolute.join("Localizable.vktrad")),
+    };
+    let mut out = Vec::new();
+    if let Some(from) = &o.import {
+        let n = s::import_catalog(&catalog, from)?;
+        out.push(format!("✓ {n} translations imported from {}", from.display()));
+    }
+    let keys = s::extract(&root);
+    let r = s::update_catalog(&catalog, &keys, &o.languages)?;
+    out.push(format!(
+        "✓ {}: {} texts, {} new, {} no longer in the code",
+        r.catalog.display(),
+        r.found,
+        r.added,
+        r.stale
+    ));
+    if let Some(to) = &o.export {
+        s::export_catalog(&catalog, to)?;
+        out.push(format!("✓ exported to {}", to.display()));
+    }
+    Ok(out.join("\n"))
+}
+
 pub fn check(path: &std::path::Path, design: bool, deny: bool) -> Result<bool, String> {
     // Project discovery uses the folder name to locate its .veka manifest.
     let absolute = std::path::absolute(path).map_err(|e| e.to_string())?;

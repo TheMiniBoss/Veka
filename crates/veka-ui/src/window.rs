@@ -1034,7 +1034,7 @@ pub fn TitleBar(title: impl Into<String>) -> Element {
 
 /// Comme [`TitleBar`], avec un style imposé.
 pub fn TitleBarWith(title: impl Into<String>, style: TitleBarStyle) -> Element {
-    let title = title.into();
+    let title: String = title.into();
     let content = match style {
         TitleBarStyle::Windows => stack(
             Axis::Horizontal,
@@ -1114,7 +1114,7 @@ impl PreviewWindow {
     /// defaults of a `.vk` window).
     pub fn new(title: impl Into<String>) -> Self {
         Self {
-            title: title.into(),
+            title: crate::localization::localized(title.into()),
             size: Size::new(480.0, 320.0),
             min_size: Size::ZERO,
             resizable: true,

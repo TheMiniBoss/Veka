@@ -29,13 +29,14 @@ use super::control_styles::DatePickerStyle;
 use super::controls::{labeled_place, labeled_size};
 use super::{Bind, ButtonWith, EnvironmentKey, Text, stack};
 
-/// The first day of the week of a calendar (`.environment::<FirstWeekday>(Weekday::Sunday)`).
+/// The first day of the week of a calendar (`.environment::<FirstWeekday>(Weekday::Sunday)`). By default,
+/// the one of the locale: Sunday in the United States, Monday in France.
 pub struct FirstWeekday;
 
 impl EnvironmentKey for FirstWeekday {
     type Value = Weekday;
     fn default_value() -> Weekday {
-        Weekday::Monday
+        crate::format::first_weekday(&crate::locale::current_locale())
     }
 }
 
@@ -119,7 +120,7 @@ pub fn DatePicker<T: DatePickerValue>(
     let b: Bind<T> = selection.into();
     let (get, set) = (b.get, b.set);
     DatePickerView {
-        label: label.into(),
+        label: crate::localization::localized(label.into()),
         selection: Bind::new(move || get().to_date_time(), move |d| set(T::from_date_time(d))),
         components: T::COMPONENTS,
         range: None,
@@ -196,9 +197,13 @@ fn clamp(value: DateTime, range: Option<(DateTime, DateTime)>) -> DateTime {
     }
 }
 
-/// `Sep 3, 2026`.
+/// `Sep 3, 2026`, `3 sept. 2026`: in the locale of the view being evaluated.
 pub fn format_date(d: Date) -> String {
-    format!("{} {}, {}", &d.month_name()[..3], d.day, d.year)
+    crate::format::format_date(
+        d,
+        crate::format::DateStyle::Abbreviated,
+        &crate::locale::current_locale(),
+    )
 }
 
 impl View for DatePickerView {
@@ -716,17 +721,30 @@ impl Primitive for DateFieldPrim {
 
 /// The children of the calendar of `month`: its title, the two arrows, the days of the week, then the days.
 fn calendar_children(month: Date, selected: Option<Date>, today: Date, first: Weekday) -> Vec<Element> {
+    let locale = crate::locale::current_locale();
+    let months = crate::format::month_names(false, &locale);
+    let days = crate::format::weekday_names(true, &locale);
+    let mut name = months[(month.month.clamp(1, 12) - 1) as usize].clone();
+    if let Some(first) = name.chars().next() {
+        name = first.to_uppercase().chain(name.chars().skip(1)).collect();
+    }
     let mut kids = vec![
-        Text(format!("{} {}", month.month_name(), month.year)).bold(),
-        super::SystemImage("chevron.left").foreground(Token::Accent),
-        super::SystemImage("chevron.right").foreground(Token::Accent),
+        Text(crate::Verbatim(format!("{name} {}", month.year))).bold(),
+        super::SystemImage("chevron.backward").foreground(Token::Accent),
+        super::SystemImage("chevron.forward").foreground(Token::Accent),
     ];
     let mut d = first;
     for _ in 0..7 {
         kids.push(
-            Text(d.short_name())
-                .font(crate::env::Font::Caption)
-                .foreground(Token::Placeholder),
+            Text(crate::Verbatim(
+                days[d.index() as usize]
+                    .trim_end_matches('.')
+                    .chars()
+                    .take(2)
+                    .collect::<String>(),
+            ))
+            .font(crate::env::Font::Caption)
+            .foreground(Token::Placeholder),
         );
         d = d.next();
     }

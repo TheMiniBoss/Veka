@@ -562,3 +562,10 @@ veka_document_set_text
 veka_document_bytes
 veka_document_set_bytes
 veka_document_text_state
+veka_strings_load
+veka_strings_load_source
+veka_strings_clear
+veka_localized
+veka_text_verbatim
+veka_locale
+veka_host_set_locale

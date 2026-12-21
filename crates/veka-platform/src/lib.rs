@@ -35,6 +35,31 @@ pub struct Appearance {
     pub differentiate_without_color: bool,
 }
 
+/// The language and formats the user chose in the settings of the system (macOS: Language & Region;
+/// Windows: Time & language > Region).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct LocaleInfo {
+    /// BCP 47 (`"fr-FR"`).
+    pub identifier: String,
+    pub decimal_separator: String,
+    pub group_separator: String,
+    /// The 12 months, from January, and their short names.
+    pub month_names: Vec<String>,
+    pub month_short_names: Vec<String>,
+    /// The 7 days, from Monday, and their short names.
+    pub weekday_names: Vec<String>,
+    pub weekday_short_names: Vec<String>,
+    /// 0 (Monday) to 6 (Sunday).
+    pub first_weekday: u8,
+    /// Patterns of dates (`d`, `dd`, `M`, `MM`, `MMM`, `MMMM`, `y`, `yy`, `yyyy`, `EEE`, `EEEE`, text
+    /// between `'`): numeric, abbreviated, long, complete.
+    pub date_patterns: [String; 4],
+    /// Patterns of times (`H`, `HH`, `h`, `hh`, `mm`, `ss`, `a`): without and with seconds.
+    pub time_patterns: [String; 2],
+    pub am: String,
+    pub pm: String,
+}
+
 /// Erreur d'une plateforme.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PlatformError {
@@ -457,6 +482,10 @@ pub trait PlatformContext {
     /// Mode clair / sombre et couleur d'accent du système.
     fn appearance(&self) -> Appearance {
         Appearance::default()
+    }
+    /// The language and formats of the system, when the platform reads them.
+    fn locale(&self) -> Option<LocaleInfo> {
+        None
     }
     /// During a [`PlatformEvent::DragOver`] or [`PlatformEvent::Dropped`]: whether a view takes the drag
     /// there (the system shows a copy cursor, and the drop goes through).

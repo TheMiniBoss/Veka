@@ -35,7 +35,10 @@ mod element;
 mod env;
 mod file_document;
 mod fonts;
+mod format;
 mod layout;
+mod locale;
+mod localization;
 pub mod macros;
 mod open_url;
 mod primitive;
@@ -65,7 +68,21 @@ pub use element::{Action, Element, Key, View, component, component_tagged, compo
 pub use env::{BackdropQuality, ControlStyle, DynamicTypeSize, Environment, Font, ThemeRef, Vibrance};
 pub use file_document::{ContentType, Document, FileDocument};
 pub use fonts::{merge_font, register_font, register_font_file};
+pub use format::{
+    DateStyle, Formatted, LocaleFormatter, SystemFormats, first_weekday, format_currency, format_date,
+    format_date_time, format_decimal, format_duration, format_integer, format_list, format_percent,
+    format_time, month_names, separators, set_locale_formatter, uses_12_hour_clock, weekday_names,
+};
 pub use layout::{Alignment, Axis, Flex, Gap};
+pub use locale::{
+    LayoutDirection, Locale, LocaleKey, LocalePrim, PluralCategory, current_locale, plural_category,
+    set_system_locale,
+};
+pub use localization::{
+    FormatArg, LocalizedStringKey, StringCatalog, Translation, Verbatim, add_string_catalog,
+    clear_string_catalogs, format_pattern, has_string_catalogs, localized_format, localized_format_in,
+    translation,
+};
 pub use open_url::{OpenUrlFn, open_url, set_open_url, take_opened_urls};
 pub use primitive::{
     EventCx, EventResult, KeyEvent, LayoutCx, PaintCx, PointerEvent, Primitive, Proposal, ScrollEvent,
@@ -111,12 +128,13 @@ pub mod prelude {
     };
     pub use crate::{
         Alignment, AngularGradient, AppStorage, Axis, BackdropQuality, BlendMode, Color, ColorScheme,
-        ColorSpace, ControlKind, ControlLook, ControlStyle, ControlTuning, CornerRadii, Date, DateTime,
-        Document, DurationToken, Element, EllipticalGradient, Environment, FillRule, Flex, Font, Gradient,
-        Hierarchy, ImageData, Ink, Insets, Key, LineCap, LineJoin, LinearGradient, MeshGradient, Paint, Path,
-        Point, RadialGradient, Radius, Rect, SceneStorage, Shape, ShareItem, Shared, Size, Spacing, State,
-        Stop, StrokeStyle, Surface, Theme, Thickness, Time, Token, UndoManager, UnitPoint, UserDefaults,
-        View, Weekday, Weight, WindowAction, WindowControl, WindowInfo, component,
+        ColorSpace, ControlKind, ControlLook, ControlStyle, ControlTuning, CornerRadii, Date, DateStyle,
+        DateTime, Document, DurationToken, Element, EllipticalGradient, Environment, FillRule, Flex, Font,
+        Formatted, Gradient, Hierarchy, ImageData, Ink, Insets, Key, LayoutDirection, LineCap, LineJoin,
+        LinearGradient, Locale, LocalizedStringKey, MeshGradient, Paint, Path, Point, RadialGradient, Radius,
+        Rect, SceneStorage, Shape, ShareItem, Shared, Size, Spacing, State, Stop, StrokeStyle, Surface,
+        Theme, Thickness, Time, Token, UndoManager, UnitPoint, UserDefaults, Verbatim, View, Weekday, Weight,
+        WindowAction, WindowControl, WindowInfo, component,
     };
     pub use crate::{Animation, Curve, Edge, Keyframe, Timeline, TimelineState, Transition, with_animation};
     pub use crate::{

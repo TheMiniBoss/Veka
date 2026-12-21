@@ -316,7 +316,9 @@ struct Key {
 
 impl SymbolPrim {
     fn glyph(&self, env: &Environment) -> Option<Arc<Glyph>> {
-        veka_symbols::glyph(&self.name, env.symbol_variants)
+        let name = directional(&self.name, env.layout_direction);
+        veka_symbols::glyph(&name, env.symbol_variants)
+            .or_else(|| veka_symbols::glyph(&self.name, env.symbol_variants))
     }
 
     fn natural_side(env: &Environment) -> f32 {
@@ -823,4 +825,24 @@ impl Primitive for SymbolEnv {
         }
         true
     }
+}
+
+/// `forward` and `backward` in a name (`chevron.forward`, `arrow.backward`), as in SF Symbols: right and
+/// left, the other way round in a right-to-left interface.
+fn directional(name: &str, direction: crate::LayoutDirection) -> std::borrow::Cow<'_, str> {
+    if !name.contains("forward") && !name.contains("backward") {
+        return std::borrow::Cow::Borrowed(name);
+    }
+    let rtl = direction == crate::LayoutDirection::RightToLeft;
+    let (fwd, back) = if rtl { ("left", "right") } else { ("right", "left") };
+    let name = name
+        .split('.')
+        .map(|p| match p {
+            "forward" => fwd,
+            "backward" => back,
+            p => p,
+        })
+        .collect::<Vec<_>>()
+        .join(".");
+    std::borrow::Cow::Owned(name)
 }

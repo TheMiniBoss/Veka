@@ -2349,7 +2349,8 @@ pub struct VekaApi {
     ) -> *mut VekaElement,
     #[doc = " Libère un élément qui n'a été donné à personne."]
     pub element_free: unsafe extern "C" fn(element: *mut VekaElement),
-    #[doc = " Du texte (UTF-8, copié)."]
+    #[doc = " Du texte (UTF-8, copié), traduit par les catalogues chargés (`veka_strings_load`) quand ils l'ont ;"]
+    #[doc = " `veka_text_verbatim` ne l'est jamais."]
     pub text: unsafe extern "C" fn(content: *const c_char) -> *mut VekaElement,
     pub rectangle: unsafe extern "C" fn() -> *mut VekaElement,
     pub rounded_rect: unsafe extern "C" fn(corner_radius: f32) -> *mut VekaElement,
@@ -3984,4 +3985,23 @@ pub struct VekaApi {
     #[doc = " edits the document. Called in the editor, in the same order each time, as `veka_state_new_*`."]
     pub document_text_state:
         unsafe extern "C" fn(cx: *mut VekaContext, d: *mut VekaDocument) -> *mut VekaState,
+    #[doc = " Adds the translations of the `.vktrad` (or `.xcstrings`) file at `path` (UTF-8). 0, or -1 with"]
+    #[doc = " `veka_last_error` when the file can't be read."]
+    pub strings_load: unsafe extern "C" fn(path: *const c_char) -> i32,
+    #[doc = " Adds the translations of `json`, the text of a `.vktrad` file (UTF-8, copied). 0, or -1."]
+    pub strings_load_source: unsafe extern "C" fn(json: *const c_char) -> i32,
+    #[doc = " Forgets every catalog."]
+    pub strings_clear: unsafe extern "C" fn(),
+    #[doc = " The translation of `key` (UTF-8) in the language of the system, or `key` itself. Valid until the next"]
+    #[doc = " call."]
+    pub localized: unsafe extern "C" fn(key: *const c_char) -> *const c_char,
+    #[doc = " A text shown as it is, never translated (a name, a value), as SwiftUI's `Text(verbatim:)`."]
+    pub text_verbatim: unsafe extern "C" fn(content: *const c_char) -> *mut VekaElement,
+    #[doc = " The views inside `element` (consumed) speak `identifier` (`\"fr-FR\"`, `\"ar\"`): their texts are"]
+    #[doc = " translated and they read right to left for Arabic or Hebrew. Texts are translated when they are made,"]
+    #[doc = " so only those of the components below it change."]
+    pub locale:
+        unsafe extern "C" fn(element: *mut VekaElement, identifier: *const c_char) -> *mut VekaElement,
+    #[doc = " The language of the system for a host app (`\"fr-FR\"`): its texts and formats follow it. 0, or -1."]
+    pub host_set_locale: unsafe extern "C" fn(host: *mut VekaHost, identifier: *const c_char) -> i32,
 }
