@@ -59,7 +59,7 @@ use veka_ui::{
 };
 use veka_ui::{ExternalDrag, views::DragItem, views::Payload};
 
-pub use veka_platform::{Chrome, Size, SystemBackdrop, WindowDesc};
+pub use veka_platform::{ActivationPolicy, Chrome, Size, SystemBackdrop, WindowDesc};
 
 /// Les réglages d'une fenêtre : `Window::new("Titre").size(…).chrome(Chrome::custom())`.
 pub type Window = WindowDesc;
@@ -104,6 +104,8 @@ pub struct App {
     app_id: Option<String>,
     locale: Option<String>,
     extra: Option<status::ExtraSpec>,
+    /// `App::activation_policy`.
+    activation: ActivationPolicy,
     /// The kinds of documents of `document_group`.
     doc_kinds: Vec<Rc<dyn DocKind>>,
 }
@@ -157,6 +159,7 @@ impl Default for App {
             app_id: None,
             locale: None,
             extra: None,
+            activation: ActivationPolicy::Regular,
             doc_kinds: Vec::new(),
         }
     }
@@ -724,6 +727,13 @@ impl App {
         self
     }
 
+    /// Whether the app shows in the Dock of macOS: `ActivationPolicy::Accessory` for an app that lives in
+    /// the menu bar (`menu_bar_extra`), without changing its `Info.plist`. Nothing changes on Windows.
+    pub fn activation_policy(mut self, policy: ActivationPolicy) -> Self {
+        self.activation = policy;
+        self
+    }
+
     /// Shows the app in `identifier` (`"fr-FR"`, `"ar"`) whatever the language of the system, with the
     /// core's formats: to try a translation. `VEKA_LOCALE=fr-FR` does the same without rebuilding.
     pub fn locale(mut self, identifier: impl Into<String>) -> Self {
@@ -833,6 +843,7 @@ impl App {
         let host = Host {
             extra_spec: self.extra,
             extra: None,
+            activation: self.activation,
             quitting: false,
             locale: std::env::var("VEKA_LOCALE")
                 .ok()
@@ -1154,6 +1165,7 @@ impl Stats {
 struct Host {
     /// `App::menu_bar_extra`, made into a status item at launch.
     extra_spec: Option<status::ExtraSpec>,
+    activation: ActivationPolicy,
     extra: Option<status::Extra>,
     /// « Quit » of the status item: the app ends with its last window.
     quitting: bool,
@@ -1930,6 +1942,9 @@ impl Host {
                     veka_ui::views::set_app_name(name);
                 }
                 apply_locale(self.locale.as_deref(), ctx.locale());
+                if self.activation != ActivationPolicy::Regular {
+                    ctx.set_activation_policy(self.activation);
+                }
                 if let Some(spec) = self.extra_spec.take() {
                     self.extra = Some(status::Extra::new(&spec));
                     self.sync_status_item(ctx, true);
