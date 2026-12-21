@@ -248,7 +248,7 @@ impl Splash {
 }
 
 struct LaunchPlatform {
-    active: Rc<Cell<bool>>,
+    active: Rc<Cell<crate::input::Completion>>,
     ready: Arc<Gate>,
     splash: Option<Splash>,
     #[cfg(windows)]

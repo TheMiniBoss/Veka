@@ -2,6 +2,17 @@
 
 Le plus récent en premier.
 
+## 0.84.0: Snippets in Veka Editor
+### Added
+- Veka Editor: snippets in the suggestion list, as in Visual Studio. Where a view or a statement starts: `button`,
+  `text`, `vstack`, `hstack`, `zstack`, `list`, `foreach`, `if`, `ifelse`, `nav`, `toggle`, `textfield`, `state`; at
+  the top of a file: `view`, `func`, `import`, `window`. Typing a snippet's whole name puts it first; Tab or Return
+  writes it at the line's indentation, its first field selected.
+- Tab goes to the snippet's next field, the last one being where the caret ends; Escape leaves the fields. The
+  command is Tools > Next field.
+- `veka_tooling::expand_snippet` and `CompletionKind::Snippet`.
+- Veka Guidelines: VG-SEARCH-04 covers snippets and their fields.
+
 ## 0.83.0: Suggestions at the caret in Veka Editor
 ### Added
 - Veka Editor: the suggestions open in a list right under the caret, as in Visual Studio (above it when there's no
