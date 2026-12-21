@@ -46,6 +46,13 @@ view App {
     @State var selection = []
     @State var editorFocused = false
     @State var autocomplete = true
+    // The suggestion list at the caret: the chosen row, closed by Escape until the code changes, asked for
+    // with Ctrl+Space before a word is typed; the caret and the editor's frame place it.
+    @State var suggestionIndex = 0
+    @State var suggestionsClosed = false
+    @State var suggestForce = false
+    @State var caret = [0, 0, 0]
+    @State var editorFrame = [0, 0]
     @State var chosenPath = ""
     @State var lastLaunch = ""
     @State var panel = "preview"
@@ -213,11 +220,19 @@ view App {
     let libraryItems = librarySearch == "" ? libraryAll : libraryAll.filter { item in item.name.lowercased().contains(librarySearch) || item.detail.lowercased().contains(librarySearch) }
     let libraryShown = libraryGroups.filter { group in libraryItems.contains { item in item.group == group } }
     let previewSizeText = previewSize.count == 2 ? "\(previewSize[0]) × \(previewSize[1])" : ""
-    let design = isSource ? designCheck(file, code, autocomplete ? selection : [], wrapLines ? viewportWidth : 0, scrollY, viewportHeight) : { issues: [], ranges: [], error: "" }
+    let design = isSource ? designCheck(file, code, autocomplete ? selection : [], wrapLines ? viewportWidth : 0, scrollY, viewportHeight, suggestForce) : { issues: [], ranges: [], error: "" }
     let contentWidth = nativeEditor && isSource && !wrapLines ? design.width : 0
     let contentHeight = nativeEditor && isSource ? design.height : 0
-    let suggestions = nativeEditor && isSource && autocomplete ? design.suggestions : []
+    let suggestions = nativeEditor && isSource && autocomplete && !suggestionsClosed ? design.suggestions : []
     let canComplete = editorFocused && !modal && suggestions.count > 0
+    let suggestion = suggestions.count > 0 ? suggestions[suggestionIndex < suggestions.count ? suggestionIndex : 0] : { label: "", kind: "", detail: "", doc: "", text: "", selection: [], column: 1 }
+    // Where the list goes, in the editor: under the caret's line, or above it when there's no room below.
+    let suggestionRow = 26
+    let suggestionHeight = suggestionRow * (suggestions.count < 8 ? suggestions.count : 8) + (suggestion.doc != "" ? 48 : 8)
+    let caretX = caret[0] - editorFrame[0]
+    let caretY = caret[1] - editorFrame[1]
+    let suggestionAbove = caretY + caret[2] + suggestionHeight > scrollY + viewportHeight && caretY - scrollY > suggestionHeight
+    let suggestionTop = suggestionAbove ? caretY - suggestionHeight - 2 : caretY + caret[2] + 2
     let modified = file != "" && code != saved
     // The last project the system asks to open (double-click on a `.veka`, drop on the icon…).
     let launched = launchFiles()
@@ -757,9 +772,60 @@ view App {
                                     .onCursorChange { c in
                                         line = c.line
                                         column = c.column
+                                        caret = [c.x, c.y, c.height]
+                                    }
+                                    .onGeometryChange { r in
+                                        editorFrame = [r.x, r.y]
                                     }
                                     .scrollDisabled(nativeEditor && isSource)
                                     .frame(width: contentWidth > area.size.width ? contentWidth : area.size.width, height: contentHeight > area.size.height ? contentHeight : area.size.height)
+                                    // The suggestions, at the caret: ↑ ↓ choose, Tab or Return accept,
+                                    // Escape closes.
+                                    .overlay(alignment: .topLeading) {
+                                        // Always there, so that the editor keeps its state when the list opens.
+                                        ZStack {
+                                            if canComplete {
+                                                VStack(alignment: .leading, spacing: 0) {
+                                                    ScrollView {
+                                                        VStack(alignment: .leading, spacing: 0) {
+                                                            ForEach(suggestions) { item in
+                                                                HStack(spacing: .small) {
+                                                                    Image(systemName: item.kind == "view" ? "square.on.square" : item.kind == "modifier" ? "wand.and.stars" : item.kind == "param" ? "tag" : item.kind == "enumvalue" ? "list.bullet" : item.kind == "variable" ? "x.squareroot" : item.kind == "function" ? "function" : item.kind == "attribute" ? "at" : "textformat")
+                                                                        .foregroundStyle(.Tint)
+                                                                    Text(item.label).monospaced().lineLimit(1)
+                                                                    Spacer()
+                                                                    Text(item.detail).font(.footnote).foregroundStyle(.Foreground.secondary).lineLimit(1)
+                                                                }
+                                                                .padding(.xs)
+                                                                .frame(height: suggestionRow)
+                                                                .background(item.label == suggestion.label ? .Fill : .WindowBackground)
+                                                                .cornerRadius(.small)
+                                                                .onTapGesture {
+                                                                    code = item.text
+                                                                    selection = item.selection
+                                                                    column = item.column
+                                                                    suggestForce = false
+                                                                    editorFocused = true
+                                                                }
+                                                                .help(item.doc)
+                                                            }
+                                                        }
+                                                    }
+                                                    .frame(height: suggestionRow * (suggestions.count < 8 ? suggestions.count : 8))
+                                                    if suggestion.doc != "" {
+                                                        Divider()
+                                                        Text(suggestion.doc).font(.footnote).foregroundStyle(.Foreground.secondary).lineLimit(2)
+                                                            .padding(.xs)
+                                                    }
+                                                }
+                                                .padding(.xxs)
+                                                .frame(width: 380)
+                                                .background(.WindowBackground)
+                                                .cornerRadius(.medium)
+                                                .position(x: (caretX > 0 ? caretX : 0) + 190, y: suggestionTop + suggestionHeight / 2)
+                                            }
+                                        }
+                                    }
                             }
                             .onScrollGeometryChange { g in
                                 viewportWidth = g.width
@@ -769,22 +835,6 @@ view App {
                             .scrollIndicators(.visible)
                             .scrollBounceBehavior(.never)
                             .frame(width: area.size.width, height: area.size.height)
-                        }
-                    }
-                    if suggestions.count > 0 {
-                        OverflowStack(spacing: .xs) {
-                            ForEach(suggestions) { item in
-                                Button(item.label) {
-                                    code = item.text
-                                    selection = item.selection
-                                    column = item.column
-                                    editorFocused = true
-                                }
-                                .help(item.doc)
-                            }
-                        }
-                        if suggestions.first.detail != "" {
-                            Text(suggestions.first.detail).font(.footnote).lineLimit(2)
                         }
                     }
                     if design.error != "" {
@@ -1506,16 +1556,40 @@ view App {
             }
             if nativeEditor {
                 Toggle("Autocomplete", isOn: $autocomplete)
-                Button("Accept first suggestion") {
+                Button("Show suggestions") {
+                    suggestionsClosed = false
+                    suggestForce = true
+                    editorFocused = true
+                }
+                .keyboardShortcut(.space, modifiers: [.control])
+                .disabled(!isSource)
+                // Tab and Return, while the list is open, come here (veka-editor's input.rs), as do ↑ ↓ and Escape.
+                Button("Accept suggestion") {
                     if canComplete {
-                        let item = suggestions.first
-                        code = item.text
-                        selection = item.selection
-                        column = item.column
+                        code = suggestion.text
+                        selection = suggestion.selection
+                        column = suggestion.column
+                        suggestForce = false
                         editorFocused = true
                     }
                 }
                 .keyboardShortcut("j")
+                .disabled(!canComplete)
+                Button("Next suggestion") {
+                    suggestionIndex = suggestionIndex + 1 < suggestions.count ? suggestionIndex + 1 : 0
+                }
+                .keyboardShortcut("n", modifiers: [.command, .option, .shift])
+                .disabled(!canComplete)
+                Button("Previous suggestion") {
+                    suggestionIndex = suggestionIndex > 0 ? suggestionIndex - 1 : suggestions.count - 1
+                }
+                .keyboardShortcut("p", modifiers: [.command, .option, .shift])
+                .disabled(!canComplete)
+                Button("Close suggestions") {
+                    suggestionsClosed = true
+                    suggestForce = false
+                }
+                .keyboardShortcut("k", modifiers: [.command, .option, .shift])
                 .disabled(!canComplete)
             }
         }
@@ -1635,6 +1709,15 @@ view App {
             }
             message = r.ok ? "\(startView) opens \(rq.name)" : "\(startView) can't open \(rq.name): its path is already something else than a list."
         }
+    }
+    // Each change of the text or the caret shows the list again from its first row.
+    .onChange(of: code) { c in
+        suggestionsClosed = false
+        suggestForce = false
+        suggestionIndex = 0
+    }
+    .onChange(of: selection) { sel in
+        suggestionIndex = 0
     }
     .onChange(of: canComplete) { active in
         emit completionActive(active)

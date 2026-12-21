@@ -123,6 +123,13 @@ qui s'appuie sur `veka-project`.
   through `screenRequest`, then `vkRouteScreen(code, view, screen, file, id)` prepares the entry view (written to its
   file when another file is open): `import`, `@State var path: [String] = []`, `NavigationStack(path: $path)` and a
   branch in `.navigationDestination(for: String.self)`. MCP: `design_edit` `route_screen`.
+- Suggestion list at the caret (0.83.0): `design.suggestions` (veka-editor's `assistance.rs`, up to 12, each with
+  its `kind`) shows in an `.overlay` of the TextEditor, placed with `.position` from `.onCursorChange` (`caret`)
+  minus the editor's frame (`.onGeometryChange`), above the caret when there's no room below. While it is open
+  (`completionActive`), `input.rs` turns Tab and Return into Ctrl/⌘+J (Accept suggestion), ↓ ↑ into ⌘⌥⇧N / ⌘⌥⇧P
+  (Next, Previous) and Escape into ⌘⌥⇧K (Close), letters TextEditor leaves to the menus. Ctrl+Space (Show
+  suggestions) passes `force` to `designCheck`. `veka_tooling::complete` reads the file once per line being typed
+  (the line left empty, cached by hash).
 - Window preview (0.66.0): in every mode the preview shows the app in its window (`VkPreview(window: true,
   platform:, size: $previewSize)`): title bar and buttons of this computer, Windows or macOS (Platform picker), or
   the app's own chrome; the Size picker (Window, Phone, Tablet) and the window's resize handle set its size.

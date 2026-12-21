@@ -193,8 +193,43 @@ struct Names {
     funcs: Vec<String>,
 }
 
+thread_local! {
+    /// The last file read for its names, without the line being typed: typing on one line reads it once.
+    static PARSED: std::cell::RefCell<Option<(u64, std::rc::Rc<veka_lang::ast::Module>)>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// `source` read as a module, its line `line` left empty (the line being typed, often half written; its
+/// line breaks stay, so the other lines keep their numbers).
+fn parsed(source: &str, line: u32) -> std::rc::Rc<veka_lang::ast::Module> {
+    use std::hash::{Hash, Hasher};
+    let mut text = String::with_capacity(source.len());
+    for (n, l) in (1..).zip(source.split('\n')) {
+        if n > 1 {
+            text.push('\n');
+        }
+        if n != line {
+            text.push_str(l);
+        }
+    }
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    text.hash(&mut h);
+    let key = h.finish();
+    PARSED.with(|p| {
+        let mut p = p.borrow_mut();
+        if let Some((k, m)) = p.as_ref()
+            && *k == key
+        {
+            return m.clone();
+        }
+        let m = std::rc::Rc::new(veka_lang::parse(&text).0);
+        *p = Some((key, m.clone()));
+        m
+    })
+}
+
 fn names(source: &str, line: u32, loader: &dyn Fn(&str) -> Result<String, String>) -> Names {
-    let (module, _) = veka_lang::parse(source);
+    let module = parsed(source, line);
     let mut views: Vec<String> = module.views().map(|v| v.name.clone()).collect();
     for imp in module.imports() {
         if let Ok(text) = loader(&imp.path) {

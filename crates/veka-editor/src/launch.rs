@@ -1,6 +1,6 @@
 //! Launch windows have independent lifetimes. On Windows the splash owns a
 //! separate message loop so opening a large project cannot stall its animation.
-use crate::input::{completion_state, route_tab};
+use crate::input::{completion_state, repeats, route_tab};
 use std::{cell::Cell, rc::Rc};
 use veka::lang::Program;
 use veka_platform::{Key, Platform, PlatformApp, PlatformContext, PlatformEvent};
@@ -494,9 +494,10 @@ impl PlatformApp for LaunchEvents {
             key,
             modifiers,
             pressed: true,
-            repeat: false,
+            repeat,
             ..
         } = &mut event
+            && (!*repeat || repeats(*key))
         {
             if *key == Key::Escape
                 && let Some(splash) = &self.launch.splash
