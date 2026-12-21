@@ -1424,6 +1424,12 @@ impl PlatformWindow for MacWindow {
         self.window.setTitle(&NSString::from_str(title));
     }
 
+    fn set_document(&self, edited: bool, path: Option<&std::path::Path>) {
+        self.window.setDocumentEdited(edited);
+        let file = path.map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
+        self.window.setRepresentedFilename(&NSString::from_str(&file));
+    }
+
     fn request_redraw(&self) {
         self.view.request_frame();
     }

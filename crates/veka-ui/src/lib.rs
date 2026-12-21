@@ -33,6 +33,7 @@ mod design_check;
 pub mod document;
 mod element;
 mod env;
+mod file_document;
 mod fonts;
 mod layout;
 pub mod macros;
@@ -62,6 +63,7 @@ pub use date::{
 pub use design_check::DesignWarning;
 pub use element::{Action, Element, Key, View, component, component_tagged, component_with_data};
 pub use env::{BackdropQuality, ControlStyle, DynamicTypeSize, Environment, Font, ThemeRef, Vibrance};
+pub use file_document::{ContentType, Document, FileDocument};
 pub use fonts::{merge_font, register_font, register_font_file};
 pub use layout::{Alignment, Axis, Flex, Gap};
 pub use open_url::{OpenUrlFn, open_url, set_open_url, take_opened_urls};
@@ -110,11 +112,11 @@ pub mod prelude {
     pub use crate::{
         Alignment, AngularGradient, AppStorage, Axis, BackdropQuality, BlendMode, Color, ColorScheme,
         ColorSpace, ControlKind, ControlLook, ControlStyle, ControlTuning, CornerRadii, Date, DateTime,
-        DurationToken, Element, EllipticalGradient, Environment, FillRule, Flex, Font, Gradient, Hierarchy,
-        ImageData, Ink, Insets, Key, LineCap, LineJoin, LinearGradient, MeshGradient, Paint, Path, Point,
-        RadialGradient, Radius, Rect, SceneStorage, Shape, ShareItem, Shared, Size, Spacing, State, Stop,
-        StrokeStyle, Surface, Theme, Thickness, Time, Token, UndoManager, UnitPoint, UserDefaults, View,
-        Weekday, Weight, WindowAction, WindowControl, WindowInfo, component,
+        Document, DurationToken, Element, EllipticalGradient, Environment, FillRule, Flex, Font, Gradient,
+        Hierarchy, ImageData, Ink, Insets, Key, LineCap, LineJoin, LinearGradient, MeshGradient, Paint, Path,
+        Point, RadialGradient, Radius, Rect, SceneStorage, Shape, ShareItem, Shared, Size, Spacing, State,
+        Stop, StrokeStyle, Surface, Theme, Thickness, Time, Token, UndoManager, UnitPoint, UserDefaults,
+        View, Weekday, Weight, WindowAction, WindowControl, WindowInfo, component,
     };
     pub use crate::{Animation, Curve, Edge, Keyframe, Timeline, TimelineState, Transition, with_animation};
     pub use crate::{

@@ -1,6 +1,7 @@
 //! Champs de texte (étapes 9 et 10) : `TextField`, `SecureField` et `TextEditor`, avec l'éditeur de
 //! `veka-text`.
 
+use super::Bind;
 use std::ops::Range;
 use std::rc::Rc;
 
@@ -146,7 +147,7 @@ impl PartialEq for EditingHandler {
 /// The state of `.text_selection`: the selection of the field, in bytes of its text (empty: the cursor),
 /// `None` while nothing is known.
 #[derive(Clone)]
-pub struct SelectionBinding(pub super::Bind<Option<Range<usize>>>);
+pub struct SelectionBinding(pub Bind<Option<Range<usize>>>);
 
 impl std::fmt::Debug for SelectionBinding {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -1120,28 +1121,24 @@ impl TextFieldPrim {
 
 /// Un champ de texte d'une ligne, relié à un état : `TextField("Nom", nom)`, comme
 /// `TextField("Nom", text: $nom)` de SwiftUI.
-pub fn TextField(placeholder: impl Into<String>, text: State<String>) -> Element {
-    field(placeholder.into(), text, false)
+pub fn TextField(placeholder: impl Into<String>, text: impl Into<Bind<String>>) -> Element {
+    field(placeholder.into(), text.into(), false)
 }
 
 /// Un champ dont le texte est caché par des points, comme `SecureField` de SwiftUI. Son texte ne se copie pas.
-pub fn SecureField(placeholder: impl Into<String>, text: State<String>) -> Element {
-    field(placeholder.into(), text, true)
+pub fn SecureField(placeholder: impl Into<String>, text: impl Into<Bind<String>>) -> Element {
+    field(placeholder.into(), text.into(), true)
 }
 
-fn field(placeholder: String, text: State<String>, secure: bool) -> Element {
+fn field(placeholder: String, text: Bind<String>, secure: bool) -> Element {
     Element::new(prim(placeholder, text, secure, false), Vec::new())
 }
 
-fn prim(placeholder: String, text: State<String>, secure: bool, multiline: bool) -> TextFieldPrim {
+fn prim(placeholder: String, text: Bind<String>, secure: bool, multiline: bool) -> TextFieldPrim {
     TextFieldPrim {
         placeholder,
-        get: Rc::new(move || text.try_with(String::clone).unwrap_or_default()),
-        set: Rc::new(move |v| {
-            if text.is_alive() && text.try_with(|t| *t != v).unwrap_or(false) {
-                text.set(v);
-            }
-        }),
+        get: text.get,
+        set: text.set,
         secure,
         multiline,
         deferred: false,
@@ -1152,8 +1149,8 @@ fn prim(placeholder: String, text: State<String>, secure: bool, multiline: bool)
 /// Un texte sur plusieurs lignes, relié à un état : `TextEditor(notes)`, comme `TextEditor(text: $notes)`
 /// de SwiftUI. Entrée va à la ligne, les lignes se coupent à la largeur, et sa `ScrollView` suit le
 /// curseur. Il prend la place proposée (240 × 120 sans proposition) : `.frame(…)` règle sa taille.
-pub fn TextEditor(text: State<String>) -> Element {
-    text_editor_element(prim(String::new(), text, false, true))
+pub fn TextEditor(text: impl Into<Bind<String>>) -> Element {
+    text_editor_element(prim(String::new(), text.into(), false, true))
 }
 
 /// Un `TextEditor` autour de son primitive (sert aussi au `.vk` et au C).

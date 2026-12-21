@@ -199,6 +199,11 @@ impl Parser {
                     .map(|prefix| Item::Use(UseDecl { prefix, span }))
             } else if self.is_ident("window") {
                 self.window().map(Item::Window)
+            } else if self.is_ident("documentGroup") {
+                self.window().map(|mut w| {
+                    w.document = true;
+                    Item::Window(w)
+                })
             } else if matches!(self.peek(), Tok::Attr(a) if a == "Observable") {
                 self.class().map(Item::Class)
             } else if self.is_ident("class") {
@@ -306,6 +311,7 @@ impl Parser {
             args,
             body,
             span,
+            document: false,
         })
     }
 

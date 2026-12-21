@@ -2,6 +2,27 @@
 
 Le plus récent en premier.
 
+## 0.80.0: Document apps
+### Added
+- `App::document_group(new, editor)`, as SwiftUI's `DocumentGroup`: one window per document, with a
+  `FileDocument` type (`readable_types`, `read`, `write`) held by a `Document<D>` (`with`, `update`,
+  `update_undoable`, `bind`, `path`, `is_edited`, `save_as`, `revert`). `documentGroup Note(types: […]) { … }`
+  over an `@Observable class` in `.vk`; `veka_app_document_group` and `veka_document_*` in C.
+- The File menu: New, Open…, Open Recent (kept in the app's settings), Close, Save, Save As… and Revert to
+  Saved, with their shortcuts.
+- The title shows the file's name and the edited mark (the dot in the close button on macOS, `*` on Windows).
+  The edited state follows the document's own `UndoManager`: undoing back to the saved state clears it.
+- Closing an edited document asks "Save / Don't Save / Cancel". Files are saved through a temporary file.
+- Every 30 seconds, a copy of each edited document is written; after a crash, the copies open again at launch.
+- Double-click: `documents: [{ nom, extensions }]` in the project's manifest writes `CFBundleDocumentTypes`
+  in the exported `Info.plist`; a release build registers its types for the user on Windows.
+- `.vk`: `$object.field` binds a field of an `@Observable` object to a control.
+- Site guide: Document apps.
+
+### Changed
+- `TextField`, `SecureField` and `TextEditor` take any `Bind<String>` (a `State` still works).
+- `UndoManager::change_mark()` names where the history stands.
+
 ## 0.79.0: Settings kept between launches
 ### Added
 - `AppStorage::new("key", default)` gives a `State` read from the app's settings and written back on each

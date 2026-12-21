@@ -391,6 +391,11 @@ pub trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
     /// Pixels par point (1.0 à 100 %, 1.5 à 150 %, 2.0 sur un écran Retina).
     fn scale(&self) -> f32;
     fn set_title(&self, title: &str);
+    /// The window shows a document: `edited` (the dot in the close button on macOS) and its file (the
+    /// icon in the title bar on macOS). Windows shows nothing more: the app marks the title itself.
+    fn set_document(&self, edited: bool, path: Option<&std::path::Path>) {
+        let _ = (edited, path);
+    }
     /// Demande un `RedrawRequested` (regroupé avec les autres demandes).
     fn request_redraw(&self);
     /// Une fonction qui demande un redessin, à garder ailleurs (par exemple dans une `Surface`).

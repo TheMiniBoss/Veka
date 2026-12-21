@@ -174,9 +174,20 @@ impl Lexer<'_> {
                 }
                 b'$' => {
                     self.bump();
-                    let name = self.ident_text();
+                    let mut name = self.ident_text();
                     if name.is_empty() {
                         self.error(start, "`$` doit être suivi du nom d'un `@State` (`$nom`)");
+                    }
+                    // `$doc.text`: a field of an `@Observable` object.
+                    while self.text[self.pos..].starts_with('.')
+                        && self.text[self.pos + 1..]
+                            .chars()
+                            .next()
+                            .is_some_and(|c| c == '_' || c.is_alphabetic())
+                    {
+                        self.bump();
+                        name.push('.');
+                        name.push_str(&self.ident_text());
                     }
                     self.push(Tok::Binding(name), start);
                 }

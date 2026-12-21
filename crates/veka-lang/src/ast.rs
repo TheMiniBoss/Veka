@@ -159,6 +159,9 @@ pub struct WindowDecl {
     pub args: Vec<Arg>,
     pub body: Vec<Stmt>,
     pub span: Span,
+    /// `documentGroup Note(types: ["note"]) { … }`: the windows of the documents of the `@Observable class
+    /// Note`, as SwiftUI's `DocumentGroup`.
+    pub document: bool,
 }
 
 /// `func nom(a: Int, b: Float) -> Float { … ; expression }` : une fonction pure.

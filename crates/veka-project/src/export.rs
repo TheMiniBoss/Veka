@@ -280,6 +280,27 @@ pub fn app_plugin_dir(exe: &Path) -> Option<PathBuf> {
     Some(dir.join("plugins"))
 }
 
+/// `CFBundleDocumentTypes`: the kinds of documents the app opens (empty without any).
+fn document_types(m: &crate::Manifest) -> String {
+    if m.documents.is_empty() {
+        return String::new();
+    }
+    let esc = |s: &str| s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
+    let mut s = String::from("\t<key>CFBundleDocumentTypes</key>\n\t<array>\n");
+    for d in &m.documents {
+        s += "\t\t<dict>\n\t\t\t<key>CFBundleTypeName</key>\n";
+        s += &format!("\t\t\t<string>{}</string>\n", esc(&d.nom));
+        s += "\t\t\t<key>CFBundleTypeRole</key>\n\t\t\t<string>Editor</string>\n";
+        s += "\t\t\t<key>LSHandlerRank</key>\n\t\t\t<string>Owner</string>\n";
+        s += "\t\t\t<key>CFBundleTypeExtensions</key>\n\t\t\t<array>\n";
+        for x in &d.extensions {
+            s += &format!("\t\t\t\t<string>{}</string>\n", esc(x));
+        }
+        s += "\t\t\t</array>\n\t\t</dict>\n";
+    }
+    s + "\t</array>\n"
+}
+
 fn info_plist(project: &Project, name: &str, icon: bool) -> String {
     let esc = |s: &str| s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
     let m = &project.manifest;
@@ -312,12 +333,13 @@ fn info_plist(project: &Project, name: &str, icon: bool) -> String {
 	<string>11.0</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
-</dict>
+{docs}</dict>
 </plist>
 "#,
         n = esc(&m.nom),
         id = esc(&m.id),
         exe = esc(name),
+        docs = document_types(m),
         v = esc(version),
     )
 }
@@ -474,6 +496,22 @@ mod tests {
         ];
         p.save().unwrap();
         p
+    }
+
+    #[test]
+    fn the_plist_declares_the_documents() {
+        let mut m = crate::Manifest::new("Notes");
+        assert_eq!(document_types(&m), "");
+        m.documents = vec![crate::DocumentSpec {
+            nom: "Note".into(),
+            extensions: vec!["note".into()],
+        }];
+        let d = document_types(&m);
+        assert!(d.contains("<key>CFBundleDocumentTypes</key>"), "{d}");
+        assert!(
+            d.contains("<string>Note</string>") && d.contains("<string>note</string>"),
+            "{d}"
+        );
     }
 
     #[test]

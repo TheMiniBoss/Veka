@@ -8,6 +8,7 @@ publish.workspace = true
 description = "Le langage .vk de Veka : parseur, analyse et interpréteur (cœur, sans appel système)."
 
 [dependencies]
+serde_json = "1"
 veka-foundation.workspace = true
 veka-colora.workspace = true
 veka-anima.workspace = true

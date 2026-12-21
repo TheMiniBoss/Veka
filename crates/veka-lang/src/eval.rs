@@ -491,6 +491,43 @@ impl Cx {
 
     /// `$nom` : le `@State` lu et écrit par une vue, en valeurs simples du schéma.
     fn binding(&self, name: &str, span: Span) -> R<Val> {
+        // `$doc.text`: a field of an `@Observable` object, read and written by the control.
+        if let Some((base, field)) = name.split_once('.') {
+            let Some(Val::Object(obj)) = self.lookup(base) else {
+                return Err(err(
+                    span,
+                    format!("`${name}` : `{base}` n'est pas un objet `@Observable`"),
+                ));
+            };
+            if field.contains('.') || obj.get(field).is_none() {
+                return Err(err(
+                    span,
+                    format!("`${name}` : `{}` n'a pas de champ `{field}`", obj.class()),
+                ));
+            }
+            let (o1, o2) = (obj.clone(), obj);
+            let (f1, f2): (Rc<str>, Rc<str>) = (Rc::from(field), Rc::from(field));
+            return Ok(Val::Binding(veka_ui::schema::Binding {
+                get: Rc::new(move || {
+                    o1.get(&f1)
+                        .map(|v| crate::value::to_simple(&v))
+                        .unwrap_or(veka_ui::schema::Value::Bool(false))
+                }),
+                set: Rc::new(move |v| {
+                    let Some(old) = o2
+                        .fields_untracked()
+                        .into_iter()
+                        .find(|(k, _)| *k == f2)
+                        .map(|(_, v)| v)
+                    else {
+                        return;
+                    };
+                    if let Some(new) = crate::value::from_simple(&v, &old) {
+                        let _ = o2.set(&f2, new);
+                    }
+                }),
+            }));
+        }
         if !self.is_state(name) {
             return Err(err(
                 span,
@@ -2901,7 +2938,12 @@ impl Cx {
     }
 
     /// `Document(title: "Plan")`: a new object, its fields at their value or the one given.
-    fn instantiate(&self, class: &ClassDecl, args: Vec<(Option<String>, Val)>, span: Span) -> R<Val> {
+    pub(crate) fn instantiate(
+        &self,
+        class: &ClassDecl,
+        args: Vec<(Option<String>, Val)>,
+        span: Span,
+    ) -> R<Val> {
         let mut fields: Vec<(Rc<str>, Val)> = Vec::with_capacity(class.fields.len());
         for f in &class.fields {
             let v = self.eval(&f.init)?;

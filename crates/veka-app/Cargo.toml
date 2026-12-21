@@ -7,6 +7,7 @@ authors.workspace = true
 publish.workspace = true
 
 [dependencies]
+serde_json = "1"
 veka-project.workspace = true
 veka-plugin.workspace = true
 libloading = "0.8"

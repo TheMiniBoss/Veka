@@ -351,6 +351,15 @@ pub enum VekaPickerStyle {
     #[doc = " Un bouton qui ouvre un menu."]
     Menu,
 }
+#[doc = " A document of `veka_app_document_group`. Opaque: valid while its window is open."]
+pub struct VekaDocument {
+    _private: [u8; 0],
+}
+#[doc = " Builds the editor of `doc`, called again when a state or the document changes. The element returned"]
+#[doc = " is consumed by Veka."]
+pub type VekaDocumentEditorFn = Option<
+    unsafe extern "C" fn(cx: *mut VekaContext, doc: *mut VekaDocument, user: *mut c_void) -> *mut VekaElement,
+>;
 #[doc = " One dropped item, valid during the callback."]
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
@@ -3952,4 +3961,27 @@ pub struct VekaApi {
         key: *const c_char,
         initial: *const c_char,
     ) -> *mut VekaState,
+    #[doc = " Makes `app` a document app: its documents are files of the kind `type_name` (« Note »), with the"]
+    #[doc = " `count` extensions of `extensions` (without dot, the first for new files), shown by `editor`. Veka"]
+    #[doc = " gives the File menu and the rest. A new document is empty. Returns 0, or -1 on error."]
+    pub app_document_group: unsafe extern "C" fn(
+        app: *mut VekaApp,
+        type_name: *const c_char,
+        extensions: *const *const c_char,
+        count: usize,
+        editor: VekaDocumentEditorFn,
+        user: *mut c_void,
+    ) -> i32,
+    #[doc = " The document's text (UTF-8, invalid bytes replaced). Valid until the next call."]
+    pub document_text: unsafe extern "C" fn(d: *mut VekaDocument) -> *const c_char,
+    #[doc = " Replaces the document's content by `text` (UTF-8, copied): the document is edited."]
+    pub document_set_text: unsafe extern "C" fn(d: *mut VekaDocument, text: *const c_char) -> i32,
+    #[doc = " The document's bytes, `*len` of them. Valid until the next call."]
+    pub document_bytes: unsafe extern "C" fn(d: *mut VekaDocument, len: *mut usize) -> *const u8,
+    #[doc = " Replaces the document's content by the `len` bytes of `data` (copied)."]
+    pub document_set_bytes: unsafe extern "C" fn(d: *mut VekaDocument, data: *const u8, len: usize) -> i32,
+    #[doc = " A text state tied to the document's text, for a `veka_text_editor` or a `veka_text_field`: what is typed"]
+    #[doc = " edits the document. Called in the editor, in the same order each time, as `veka_state_new_*`."]
+    pub document_text_state:
+        unsafe extern "C" fn(cx: *mut VekaContext, d: *mut VekaDocument) -> *mut VekaState,
 }

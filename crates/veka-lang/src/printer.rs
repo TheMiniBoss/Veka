@@ -20,7 +20,8 @@ pub fn print(module: &Module) -> String {
             Item::Func(f) => p.func(f),
             Item::Timeline(t) => p.timeline(t),
             Item::Window(w) => {
-                let _ = write!(p.out, "window {}", w.name);
+                let keyword = if w.document { "documentGroup" } else { "window" };
+                let _ = write!(p.out, "{keyword} {}", w.name);
                 if !w.args.is_empty() {
                     p.call_rest(&w.args, None, 0);
                 }
