@@ -513,6 +513,27 @@ impl LayoutCx<'_> {
         None
     }
 
+    /// The part of the window that the scroll views above this node show (their visible areas, crossed), at
+    /// their last placement: `None` when no scroll view is above it.
+    pub(crate) fn scroll_visible_rect(&self) -> Option<Rect> {
+        let mut visible: Option<Rect> = None;
+        let mut n = self.tree.nodes[self.node].parent;
+        while let Some(id) = n {
+            n = self.tree.nodes[id].parent;
+            if let Some(st) = self.tree.nodes[id]
+                .state
+                .downcast_ref::<crate::views::ScrollState>()
+            {
+                let v = st.viewport();
+                visible = Some(match visible {
+                    Some(r) => r.intersection(&v).unwrap_or(Rect::new(v.x(), v.y(), 0.0, 0.0)),
+                    None => v,
+                });
+            }
+        }
+        visible
+    }
+
     /// Demande un autre passage de layout (une mesure a changé ce que le parent avait prévu).
     pub(crate) fn request_relayout(&mut self) {
         self.tree.relayout = true;

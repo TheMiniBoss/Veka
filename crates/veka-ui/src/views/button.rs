@@ -185,6 +185,13 @@ impl Primitive for ButtonPrim {
         }
     }
 
+    /// A view around it started a drag from the press: no click when the pointer is released.
+    fn cancel_pointer(&self, cx: &mut EventCx<'_>) {
+        let st = cx.state::<ButtonState>();
+        st.tracking = false;
+        st.pressed = false;
+    }
+
     fn pointer(&self, cx: &mut EventCx<'_>, event: PointerEvent) -> EventResult {
         let waves = cx.env().waves_controls() && !cx.env().reduces_motion();
         let before = *cx.state::<ButtonState>();

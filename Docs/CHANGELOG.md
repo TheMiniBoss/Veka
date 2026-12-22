@@ -2,7 +2,7 @@
 
 Le plus récent en premier.
 
-## 0.89.3: Animated .vk apps draw faster
+## 0.90.2: Animated .vk apps draw faster
 ### Changed
 - A view passes its environment to its children without copying it, unless it changes it. Before, every view copied
   the whole environment in every layout, and an animated `.vk` app rebuilds all its views in each frame.
@@ -11,6 +11,45 @@ Le plus récent en premier.
   makes thousands of small values in each frame.
 - feux.vk (about 1,100 views rebuilt per frame): 11% fewer instructions per frame, and the median frame went from
   about 4.6 ms to 3.2 ms (measured on a slow 4-core machine).
+
+## 0.90.1: Typing stays fast in long files
+### Changed
+- Text editors lay their text out only when it changes: moving the caret, selecting or a new frame reuse the last
+  layout. Before, every frame laid the whole text out again several times. In Veka Editor, with a 2,000-line file,
+  moving the caret went from about 450 ms to 8 ms, and a keystroke from about 415 ms to 55 ms (measured on a slow
+  4-core machine without a GPU).
+- Code coloring paints the editor's own glyphs instead of shaping the whole text a second time.
+- A long text in a scroll view prepares glyphs only for the lines in view (and a margin around them).
+- In `.vk`, setting a `@State` to the value it already has changes nothing: the views that read it are not
+  evaluated again. In Veka Editor, a keystroke evaluates the editor once instead of twice.
+- `vkDeclarationAt` and the other code tools reuse the analysis of the same source (the editor asks it several
+  times for each change).
+### Known issues
+- A keystroke still lays out the whole file once (the text editor has one layout for all its lines): very long files
+  are slower to type in than short ones.
+
+## 0.90.0: Veka Editor's Inspector picks a custom color and adds any modifier
+### Added
+- **Custom color…** on Color and Background opens a color picker; the color is written as it changes
+  (`.foregroundStyle(rgb(1, 0, 0))`).
+- **Add modifier…** finds any modifier Veka knows by a part of its name, then asks its arguments.
+- `vkModifierNames(query, limit)`, `vkColorCode(color)` and `vkColorOf(code)`.
+
+## 0.89.2: A drag starts from a button in a draggable view, such as a Library item's name
+### Changed
+- A press on a button inside a `.draggable` view starts the drag once the pointer moves (the button then
+  doesn't click); a click without moving still clicks. In Veka Editor, a Library item and an Outline row are
+  dragged from their name too.
+
+## 0.89.1: Windows at rest stop drawing
+### Changed
+- The ambient background of the active window drifted by asking for a new picture at the display's rate, forever,
+  even when nothing else moved (and the drift itself only moved when something else was painted). It now paints
+  its drift ten times a second, from a timer: a window at rest draws a sixth of the pictures, and Veka Editor no
+  longer redraws its seven backdrop effects sixty times a second while idle.
+- `Surface::next_frame_delay(now)` tells a host how long it can wait before the next frame when only a slow drift
+  runs (`DRIFT_STEP`, 100 ms); `needs_frame` stays false for it.
+- Veka Guidelines: Color says how often the ambient background drifts.
 
 ## 0.89.0: Veka Editor opens a screen in a sheet and closes it, as Behavior steps
 ### Added

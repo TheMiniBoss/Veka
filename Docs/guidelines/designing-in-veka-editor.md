@@ -38,10 +38,12 @@ The **Inspector**, on the trailing side, shows the selected view's own options (
 role of a `Button`, the spacing of a stack) and its usual modifiers: padding and frame, then font, color, background,
 corner radius and opacity, then its accessibility label and hint. Each menu offers the design tokens first (`.medium`,
 `.headline`, `.Tint`, `.large`), so a screen built from it already follows the spacing, type and color rules;
-**Custom…** writes any other value. A text is written quoted, and can show the screen's values: type `{count}`, or
+**Custom…** writes any other value, and **Custom color…** (Color, Background) a color picked by eye
+(`rgb(0.2, 0.5, 1)`): prefer a semantic color, which follows light and dark. A text is written quoted, and can show the screen's values: type `{count}`, or
 pick it under **Insert value**, and it is written `"\(count) clicks"`. Only literal values are edited there: a value that
 reads a state or computes something is shown as written, with **Edit in code**. The other modifiers of the view are
-listed in order, each with **Remove**. The Inspector opens by itself in Design; Command Option I shows or hides it
+listed in order, each with **Remove**; **Add modifier…** finds any other one by a part of its name
+(`linel` finds `lineLimit`) and asks its arguments as code. The Inspector opens by itself in Design; Command Option I shows or hides it
 (Ctrl Alt I on Windows).
 
 ### VG-DESIGNER-06 (should) Keep a screen's data in named values, and its actions in plain steps.
@@ -69,7 +71,7 @@ people will do on the screen, then change its content; don't rebuild a list or a
 
 ### VG-DESIGNER-08 (should) Place views by dragging them where they go.
 
-Drag a view from the **Library** (by its symbol or its line, since a click on its name inserts it) onto the canvas:
+Drag a view from the **Library** onto the canvas (a click on its name inserts it, a drag from anywhere on its line moves it):
 it lands before or after the view under the pointer, or inside an empty container, and the canvas shows the
 insertion line before you let go (VG-DRAG-01). Drag a row of the **Outline** onto another row to move that view
 inside a container or right after a view, or onto the canvas. Escape, or letting go outside, changes nothing
