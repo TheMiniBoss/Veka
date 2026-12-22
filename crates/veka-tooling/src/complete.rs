@@ -567,7 +567,7 @@ pub fn complete(
     col: u32,
     loader: impl Fn(&str) -> Result<String, String>,
 ) -> CompletionList {
-    let schema = Schema::builtin();
+    let schema = veka_charts::schema::schema();
     let Some((before, _)) = split_at(source, line, col) else {
         return CompletionList::default();
     };
@@ -881,7 +881,7 @@ pub fn hover(
         return None;
     }
     let word: String = text[s..e].iter().collect();
-    let schema = Schema::builtin();
+    let schema = veka_charts::schema::schema();
     let prev = s.checked_sub(1).map(|i| text[i]);
     let next_non_space = text[e..].iter().find(|c| !c.is_whitespace()).copied();
     let md = if next_non_space == Some(':') && prev != Some('.') {

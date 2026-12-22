@@ -305,7 +305,8 @@ impl fmt::Display for SchemaError {
 
 impl std::error::Error for SchemaError {}
 
-type BuildFn = fn(&Params, Vec<Element>) -> Element;
+/// How an entry builds its element from its parameters and its children.
+pub type BuildFn = fn(&Params, Vec<Element>) -> Element;
 
 /// Une entrée du schéma.
 #[derive(Clone)]

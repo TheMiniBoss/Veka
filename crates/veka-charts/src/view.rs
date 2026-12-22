@@ -70,6 +70,15 @@ impl ChartItem for f32 {
     }
 }
 
+/// The same for borrowed numbers (`Chart(&times)`).
+impl ChartItem for &f32 {
+    type View = veka_ui::views::ChartView;
+
+    fn chart(values: Vec<&f32>) -> veka_ui::views::ChartView {
+        veka_ui::views::Chart(values.into_iter().copied().collect::<Vec<_>>())
+    }
+}
+
 /// A chart of marks, as SwiftUI's `Chart`:
 ///
 /// ```

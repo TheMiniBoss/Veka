@@ -1,6 +1,5 @@
 use std::path::Path;
 use veka_lang::Program;
-use veka_ui::schema::Schema;
 
 /// Gravité d'un problème.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -35,7 +34,7 @@ fn convert(d: veka_lang::Diagnostic) -> Problem {
 /// `loader` lit les `import "…"` (chemin → texte) ; le cœur ne lit aucun fichier lui-même.
 /// Liste vide = fichier correct.
 pub fn check(source: &str, loader: impl Fn(&str) -> Result<String, String> + 'static) -> Vec<Problem> {
-    Program::with_loader(source, Schema::builtin(), loader)
+    Program::with_loader(source, veka_charts::schema::schema(), loader)
         .errors()
         .into_iter()
         .map(convert)

@@ -512,12 +512,12 @@ impl App {
         let loader = move |p: &str| imports.load(p);
         let (program, mut errors) = match std::fs::read_to_string(&path) {
             Ok(source) => {
-                let p = Program::with_loader(&source, veka_ui::schema::Schema::builtin(), loader);
+                let p = Program::with_loader(&source, veka_charts::schema::schema(), loader);
                 let e = messages(&p.errors());
                 (p, e)
             }
             Err(e) => (
-                Program::with_loader("", veka_ui::schema::Schema::builtin(), loader),
+                Program::with_loader("", veka_charts::schema::schema(), loader),
                 vec![format!("{} : {e}", path.display())],
             ),
         };
@@ -556,7 +556,7 @@ impl App {
                 None => veka_project::loader_for_file(path).load(p),
             }
         };
-        let program = Program::with_loader(source, veka_ui::schema::Schema::builtin(), loader);
+        let program = Program::with_loader(source, veka_charts::schema::schema(), loader);
         let errors = messages(&program.errors());
         self.add_vk_window(desc, &program, errors, view);
         program

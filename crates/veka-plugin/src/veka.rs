@@ -290,6 +290,63 @@ pub struct VekaChartStyle {
     pub labels: bool,
     pub line_width: f32,
 }
+#[doc = " The shape of a mark."]
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VekaMarkKind {
+    Line = 0,
+    Area = 1,
+    Bar = 2,
+    Point = 3,
+    #[doc = " A cell at a pair of values."]
+    Rectangle = 4,
+    #[doc = " A horizontal line at `y`."]
+    RuleY = 5,
+    #[doc = " A vertical line at `x`."]
+    RuleX = 6,
+    #[doc = " A slice of a pie, `y` large."]
+    Sector = 7,
+}
+#[doc = " One mark. Set the fields you need and leave the others at zero (`VekaMark mark = {0};`). The strings are"]
+#[doc = " copied."]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct VekaMark {
+    pub kind: VekaMarkKind,
+    #[doc = " The x category; NULL: the number `x`."]
+    pub x_name: *const c_char,
+    pub x: f64,
+    #[doc = " The y category; NULL: the number `y`."]
+    pub y_name: *const c_char,
+    pub y: f64,
+    #[doc = " Colors the marks by series, listed in the legend; NULL: none."]
+    pub series: *const c_char,
+    #[doc = " The mark's own color; an alpha of 0: that of its series."]
+    pub color: VekaColor,
+    #[doc = " A text on the mark; NULL: none."]
+    pub annotation: *const c_char,
+    #[doc = " Series side by side instead of stacked."]
+    pub grouped: bool,
+    #[doc = " A point's diameter, a line's width; 0: the default."]
+    pub size: f32,
+    #[doc = " Sectors: the hole, from 0 (a pie) to 1."]
+    pub inner_radius: f32,
+}
+#[doc = " How a chart of marks looks. Start from `veka_marks_chart_options()`."]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct VekaMarksChartOptions {
+    pub x_axis: bool,
+    pub y_axis: bool,
+    pub grid: bool,
+    pub legend: bool,
+    #[doc = " The values at the bottom and the top; otherwise from the marks."]
+    pub has_y_range: bool,
+    pub y_min: f64,
+    pub y_max: f64,
+    #[doc = " A string state: the x value under the pointer, \"\" for none; NULL: kept by the chart."]
+    pub x_selection: *mut VekaState,
+}
 #[doc = " Une peinture : couleur, jeton du thème ou dégradé. Opaque."]
 pub struct VekaPaint {
     _private: [u8; 0],
@@ -4375,4 +4432,16 @@ pub struct VekaApi {
     pub tips_reset: unsafe extern "C" fn(),
     #[doc = " Shows every tip, whatever its rules and history."]
     pub tips_show_all_for_testing: unsafe extern "C" fn(),
+    #[doc = " The default options: both axes, grid, legend, automatic range."]
+    pub marks_chart_options: unsafe extern "C" fn() -> VekaMarksChartOptions,
+    #[doc = " A chart of `count` marks (copied), drawn with `options` (NULL: the default)."]
+    #[doc = ""]
+    #[doc = " # Safety"]
+    #[doc = " `marks` points to `count` marks with NULL or valid strings; `options` is NULL or valid, its"]
+    #[doc = " `x_selection` NULL or a string state."]
+    pub marks_chart: unsafe extern "C" fn(
+        marks: *const VekaMark,
+        count: usize,
+        options: *const VekaMarksChartOptions,
+    ) -> *mut VekaElement,
 }

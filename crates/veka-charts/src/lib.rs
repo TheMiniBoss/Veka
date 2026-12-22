@@ -12,6 +12,7 @@
 mod layout;
 mod mark;
 mod scale;
+pub mod schema;
 mod value;
 mod view;
 

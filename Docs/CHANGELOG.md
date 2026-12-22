@@ -2,6 +2,20 @@
 
 Le plus récent en premier.
 
+## 0.96.0: Charts of marks, as Swift Charts
+### Added
+- `veka-charts`: `Chart` with `BarMark` (stacked, grouped, lying down), `LineMark`, `AreaMark`, `PointMark`,
+  `RectangleMark`, `RuleMarkX` / `RuleMarkY` and `SectorMark` (pie and donut).
+- Scales and graduations for numbers, dates and categories; series colors with a legend; annotations;
+  `.chart_x_selection` with the values in a bubble; values animate inside an animation; VoiceOver and
+  Narrator hear the series.
+- `.vk`: `Chart { BarMark(x:, y:, series:) … }`, with `ForEach` and `xSelection:`.
+- C: `veka_marks_chart`.
+- Guide "Graphiques".
+
+### Changed
+- In the `veka` crate, `Chart` takes marks or numbers: `Chart([16.1, 16.9])` is the simple curve as before.
+
 ## 0.95.0: Tips, as TipKit: show a feature once, by your rules
 ### Added
 - `Tip`, `TipView(tip)` and `.popover_tip(tip)`: a title, a message, a symbol and buttons; rules on a donated

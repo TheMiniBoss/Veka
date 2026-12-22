@@ -629,6 +629,8 @@ typedef struct VekaApi {
     void (*tips_frequency)(enum VekaTipFrequency frequency);
     void (*tips_reset)(void);
     void (*tips_show_all_for_testing)(void);
+    struct VekaMarksChartOptions (*marks_chart_options)(void);
+    struct VekaElement *(*marks_chart)(const struct VekaMark *marks, size_t count, const struct VekaMarksChartOptions *options);
 } VekaApi;
 
 /* Whether `api` (a const VekaApi *) has the function `f`: false with an older Veka. */

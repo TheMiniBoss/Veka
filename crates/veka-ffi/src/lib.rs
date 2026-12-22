@@ -26,6 +26,7 @@ mod api_table;
 mod app;
 mod async_image;
 mod canvas;
+mod charts;
 mod clipboard;
 mod colora;
 mod commands;
@@ -71,6 +72,7 @@ pub use anima::*;
 pub use app::*;
 pub use async_image::*;
 pub use canvas::*;
+pub use charts::*;
 pub use colora::*;
 pub use commands::*;
 pub use controls::*;
@@ -131,7 +133,7 @@ fn context() -> *mut VekaContext {
 
 thread_local! {
     static LAST_ERROR: RefCell<Option<CString>> = const { RefCell::new(None) };
-    static SCHEMA: Schema = Schema::builtin();
+    static SCHEMA: Schema = veka_charts::schema::schema();
 }
 
 fn set_error(message: impl Into<String>) {
