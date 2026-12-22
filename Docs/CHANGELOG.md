@@ -2,7 +2,7 @@
 
 Le plus récent en premier.
 
-## 0.83.1: Windows at rest stop drawing
+## 0.84.1: Windows at rest stop drawing
 ### Changed
 - The ambient background of the active window drifted by asking for a new picture at the display's rate, forever,
   even when nothing else moved (and the drift itself only moved when something else was painted). It now paints
@@ -11,6 +11,17 @@ Le plus récent en premier.
 - `Surface::next_frame_delay(now)` tells a host how long it can wait before the next frame when only a slow drift
   runs (`DRIFT_STEP`, 100 ms); `needs_frame` stays false for it.
 - Veka Guidelines: Color says how often the ambient background drifts.
+
+## 0.84.0: Snippets in Veka Editor
+### Added
+- Veka Editor: snippets in the suggestion list, as in Visual Studio. Where a view or a statement starts: `button`,
+  `text`, `vstack`, `hstack`, `zstack`, `list`, `foreach`, `if`, `ifelse`, `nav`, `toggle`, `textfield`, `state`; at
+  the top of a file: `view`, `func`, `import`, `window`. Typing a snippet's whole name puts it first; Tab or Return
+  writes it at the line's indentation, its first field selected.
+- Tab goes to the snippet's next field, the last one being where the caret ends; Escape leaves the fields. The
+  command is Tools > Next field.
+- `veka_tooling::expand_snippet` and `CompletionKind::Snippet`.
+- Veka Guidelines: VG-SEARCH-04 covers snippets and their fields.
 
 ## 0.83.0: Suggestions at the caret in Veka Editor
 ### Added
