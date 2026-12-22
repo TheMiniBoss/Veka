@@ -1,21 +1,33 @@
-//! `cargo xtask package [--universal]` : l'installateur de la plateforme courante, dans `target/package/`.
+//! `cargo xtask package [--universal]`: what a Release holds for the current platform, in `target/package/`.
 //!
-//! - Windows : `VekaSetup-<version>-x64.exe` (Inno Setup 6, `installer/windows/Veka.iss`).
-//! - macOS : `Veka-<version>-macOS.dmg`, avec `VekaEditor.app` (qui contient tout) et un lien vers
-//!   `Applications`. `--universal` : Apple Silicon et Intel.
+//! - Windows: `VekaSetup-<version>-x64.exe`, which installs Veka, the hub (Inno Setup 6,
+//!   `installer/windows/Veka.iss`), and `VekaEditor-<version>-windows-x64.zip`, the editor that Veka
+//!   installs.
+//! - macOS: `Veka-<version>-macOS.dmg`, with `Veka.app` (the hub) and a link to `Applications`, and
+//!   `VekaEditor-<version>-macOS.zip` (`VekaEditor.app`, which holds everything). `--universal`: Apple
+//!   Silicon and Intel.
 //!
-//! Contenu : Veka Editor, la commande `veka` (compilée sous le nom `veka-run`), et le SDK (`veka.h`, `veka_plugin.h`, bibliothèques dynamique et
-//! statique, `VekaConfig.cmake`, un exemple), and the plugins shipped with Veka (`veka/dock`), in `plugins/`
-//! (Windows) or `Contents/Resources/plugins` (macOS: `Contents/PlugIns` may only hold code).
+//! The editor comes with the `veka` command (built as `veka-run`), the SDK (`veka.h`, `veka_plugin.h`, the
+//! dynamic and static libraries, `VekaConfig.cmake`, an example) and the plugins shipped with Veka
+//! (`veka/dock`), in `plugins/` (Windows) or `Contents/Resources/plugins` (macOS: `Contents/PlugIns` may only
+//! hold code).
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
-use crate::bundle::{copy, file_version, info_plist, release_build, release_name, report, run, version};
+use crate::bundle::{
+    copy, file_version, hub_plist, info_plist, release_build, release_name, report, run, version,
+};
 use crate::{cargo, root};
 
 /// Les binaires à construire.
-const PACKAGES: [&str; 4] = ["veka-editor", "veka-run", "veka-ffi", "veka-plugin-dock"];
+const PACKAGES: [&str; 5] = [
+    "veka-editor",
+    "veka-run",
+    "veka-ffi",
+    "veka-plugin-dock",
+    "veka-hub",
+];
 
 /// The plugins shipped with Veka: (folder in `plugins/`, its crate's folder, the library's file name on
 /// Windows and macOS).
@@ -146,6 +158,44 @@ fn fresh_dir(d: &Path) -> Result<(), String> {
     std::fs::create_dir_all(d).map_err(|e| format!("{} : {e}", d.display()))
 }
 
+/// Zips what `dir` holds into `zip`, under the folder `prefix` of the archive ("" for its root). Unix
+/// permissions are kept (macOS programs).
+pub fn zip_dir(dir: &Path, zip: &Path, prefix: &str) -> Result<(), String> {
+    let err = |e: &dyn std::fmt::Display| format!("{} : {e}", zip.display());
+    let file = std::fs::File::create(zip).map_err(|e| err(&e))?;
+    let mut archive = zip::ZipWriter::new(file);
+    let mut folders = vec![dir.to_path_buf()];
+    while let Some(folder) = folders.pop() {
+        for entry in std::fs::read_dir(&folder).map_err(|e| err(&e))? {
+            let path = entry.map_err(|e| err(&e))?.path();
+            if path.is_dir() {
+                folders.push(path);
+                continue;
+            }
+            let relative = path.strip_prefix(dir).map_err(|e| err(&e))?;
+            let name = Path::new(prefix)
+                .join(relative)
+                .to_string_lossy()
+                .replace('\\', "/");
+            let options = zip::write::SimpleFileOptions::default().large_file(true);
+            #[cfg(unix)]
+            let options = {
+                use std::os::unix::fs::PermissionsExt;
+                let mode = std::fs::metadata(&path)
+                    .map_err(|e| err(&e))?
+                    .permissions()
+                    .mode();
+                options.unix_permissions(mode)
+            };
+            archive.start_file(name, options).map_err(|e| err(&e))?;
+            let mut content = std::fs::File::open(&path).map_err(|e| err(&e))?;
+            std::io::copy(&mut content, &mut archive).map_err(|e| err(&e))?;
+        }
+    }
+    archive.finish().map_err(|e| err(&e))?;
+    Ok(())
+}
+
 // ---------------------------------------------------------------------------------------------
 // Windows
 
@@ -154,27 +204,36 @@ fn windows_setup() -> Result<PathBuf, String> {
     let products = build(None)?;
     let static_libs = native_static_libs(None)?;
     let out = root.join("target/package");
-    let stage = out.join("stage");
-    fresh_dir(&stage)?;
-    std::fs::create_dir_all(stage.join("bin")).map_err(|e| e.to_string())?;
-    copy(&products.join("VekaEditor.exe"), &stage.join("VekaEditor.exe"))?;
+    let editor = out.join("editor");
+    fresh_dir(&editor)?;
+    std::fs::create_dir_all(editor.join("bin")).map_err(|e| e.to_string())?;
+    copy(&products.join("VekaEditor.exe"), &editor.join("VekaEditor.exe"))?;
     // The player of exported apps (`veka_project::export`), next to the editor.
-    copy(&products.join("VekaPlayer.exe"), &stage.join("VekaPlayer.exe"))?;
+    copy(&products.join("VekaPlayer.exe"), &editor.join("VekaPlayer.exe"))?;
     // The library of symbols (the editor's "Symbols" button, and its own Start menu entry).
-    copy(&products.join("VekaSymbols.exe"), &stage.join("VekaSymbols.exe"))?;
+    copy(&products.join("VekaSymbols.exe"), &editor.join("VekaSymbols.exe"))?;
     // `veka-run` s'installe sous le nom `veka` (voir `crates/veka-run/src/main.rs`).
-    copy(&products.join("veka-run.exe"), &stage.join("bin/veka.exe"))?;
-    let assets = root.join("crates/veka-editor/assets");
-    for icon in ["VekaEditor.ico", "VekaProject.ico"] {
-        copy(&assets.join(icon), &stage.join(icon))?;
-    }
+    copy(&products.join("veka-run.exe"), &editor.join("bin/veka.exe"))?;
     sdk(
-        &stage.join("sdk"),
+        &editor.join("sdk"),
         &products,
         &["veka.dll", "veka.dll.lib", "veka.lib"],
         &static_libs,
     )?;
-    bundled_plugins(&stage.join("plugins"), &products)?;
+    bundled_plugins(&editor.join("plugins"), &products)?;
+    zip_dir(
+        &editor,
+        &out.join(format!("VekaEditor-{}-windows-x64.zip", file_version())),
+        "",
+    )?;
+    // What the setup installs: Veka, and the icons of the setup and of projects.
+    let stage = out.join("stage");
+    fresh_dir(&stage)?;
+    copy(&products.join("VekaHub.exe"), &stage.join("Veka.exe"))?;
+    let assets = root.join("crates/veka-editor/assets");
+    for icon in ["VekaEditor.ico", "VekaProject.ico"] {
+        copy(&assets.join(icon), &stage.join(icon))?;
+    }
     let version = version();
     let file_version = file_version();
     let ver_name = release_name();
@@ -239,6 +298,7 @@ fn mac_products(universal: bool) -> Result<(PathBuf, String), String> {
         "VekaEditor",
         "VekaPlayer",
         "VekaSymbols",
+        "VekaHub",
         "veka-run",
         "libveka.dylib",
         "libveka.a",
@@ -320,12 +380,49 @@ pub fn mac_app(universal: bool) -> Result<PathBuf, String> {
     Ok(app)
 }
 
+/// `target/package/Veka.app`, the hub, from the programs `mac_app` built.
+fn mac_hub(universal: bool) -> Result<PathBuf, String> {
+    let root = root();
+    let products = if universal {
+        root.join("target/package/universal")
+    } else {
+        root.join("target/release")
+    };
+    let app = root.join("target/package/Veka.app");
+    let contents = app.join("Contents");
+    fresh_dir(&app)?;
+    for d in [contents.join("MacOS"), contents.join("Resources")] {
+        std::fs::create_dir_all(&d).map_err(|e| format!("{} : {e}", d.display()))?;
+    }
+    copy(&products.join("VekaHub"), &contents.join("MacOS/Veka"))?;
+    let assets = root.join("crates/veka-editor/assets");
+    for icon in ["VekaEditor.icns", "VekaProject.icns"] {
+        copy(&assets.join(icon), &contents.join("Resources").join(icon))?;
+    }
+    std::fs::write(
+        contents.join("Info.plist"),
+        hub_plist(&version(), &release_build().unwrap_or_else(version)),
+    )
+    .map_err(|e| e.to_string())?;
+    std::fs::write(contents.join("PkgInfo"), "APPL????").map_err(|e| e.to_string())?;
+    run(Command::new("codesign")
+        .args(["--force", "--sign", "-"])
+        .arg(&app))?;
+    Ok(app)
+}
+
 fn mac_dmg(universal: bool) -> Result<PathBuf, String> {
-    let app = mac_app(universal)?;
+    let editor = mac_app(universal)?;
+    let hub = mac_hub(universal)?;
     let out = root().join("target/package");
+    zip_dir(
+        &editor,
+        &out.join(format!("VekaEditor-{}-macOS.zip", file_version())),
+        "VekaEditor.app",
+    )?;
     let stage = out.join("dmg");
     fresh_dir(&stage)?;
-    run(Command::new("ditto").arg(&app).arg(stage.join("VekaEditor.app")))?;
+    run(Command::new("ditto").arg(&hub).arg(stage.join("Veka.app")))?;
     #[cfg(unix)]
     std::os::unix::fs::symlink("/Applications", stage.join("Applications"))
         .map_err(|e| format!("lien Applications : {e}"))?;
@@ -349,6 +446,48 @@ fn mac_dmg(universal: bool) -> Result<PathBuf, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn veka_installs_the_editor_archive() {
+        use veka_install::editors::{Store, editor_exe};
+        use veka_install::releases::Version;
+
+        let root = std::env::temp_dir().join(format!("veka-xtask-zip-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        // The layout of a staged editor: the program (inside an app on macOS) and a file beside it.
+        let stage = root.join("stage");
+        let exe = editor_exe(&stage);
+        std::fs::create_dir_all(exe.parent().unwrap()).unwrap();
+        std::fs::write(&exe, "editor").unwrap();
+        std::fs::create_dir_all(stage.join("sdk/include")).unwrap();
+        std::fs::write(stage.join("sdk/include/veka.h"), "header").unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&exe, std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        let zip = root.join("editor.zip");
+        zip_dir(&stage, &zip, "").unwrap();
+        let version = Version::from_id("0.96.0-261223.1").unwrap();
+        let editor = Store::new(&root.join("data"))
+            .install(&zip, version, None)
+            .unwrap();
+        assert_eq!(
+            std::fs::read_to_string(editor.dir.join("sdk/include/veka.h")).unwrap(),
+            "header"
+        );
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = std::fs::metadata(editor.exe()).unwrap().permissions().mode();
+            assert_eq!(mode & 0o111, 0o111);
+        }
+        // Under a folder of its own, as `VekaEditor.app` is zipped.
+        zip_dir(&stage, &zip, "VekaEditor.app").unwrap();
+        let archive = zip::ZipArchive::new(std::fs::File::open(&zip).unwrap()).unwrap();
+        assert!(archive.file_names().all(|n| n.starts_with("VekaEditor.app/")));
+        let _ = std::fs::remove_dir_all(root);
+    }
 
     #[test]
     fn les_bibliotheques_natives_sont_lues() {
