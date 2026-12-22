@@ -1979,6 +1979,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "veka-charts"
+version = "0.95.0"
+dependencies = [
+ "veka-anima",
+ "veka-colora",
+ "veka-foundation",
+ "veka-graphics",
+ "veka-render-wgpu",
+ "veka-text",
+ "veka-ui",
+]
+
+[[package]]
 name = "veka-colora"
 version = "0.95.0"
 dependencies = [

@@ -1,0 +1,19 @@
+[package]
+name = "veka-charts"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+publish.workspace = true
+description = "Charts for Veka, as SwiftUI's Swift Charts: marks, axes, scales, legend and selection."
+
+[dependencies]
+veka-ui.workspace = true
+veka-foundation.workspace = true
+veka-graphics.workspace = true
+veka-colora.workspace = true
+veka-text.workspace = true
+veka-anima.workspace = true
+
+[lints]
+workspace = true
