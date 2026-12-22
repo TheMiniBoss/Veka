@@ -4462,6 +4462,15 @@ const BUILTINS: &[&str] = &[
     "designCheck",
     "designFix",
     "pluginPanels",
+    "hubState",
+    "hubOpen",
+    "hubNew",
+    "hubAdd",
+    "hubForget",
+    "hubReveal",
+    "hubRemove",
+    "hubCheck",
+    "hubInstall",
 ];
 
 /// Les fonctions qui touchent au système : l'hôte les fournit (`System`).
@@ -4499,6 +4508,15 @@ pub(crate) const SYSTEM_FNS: &[&str] = &[
     "designCheck",
     "designFix",
     "pluginPanels",
+    "hubState",
+    "hubOpen",
+    "hubNew",
+    "hubAdd",
+    "hubForget",
+    "hubReveal",
+    "hubRemove",
+    "hubCheck",
+    "hubInstall",
 ];
 
 /// Chemins : purs (du texte), donc dans le cœur. Le séparateur reste `/` ; `\\` est lu comme `/`.

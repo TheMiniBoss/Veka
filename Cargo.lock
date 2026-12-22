@@ -2041,6 +2041,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "veka-hub"
+version = "0.94.0"
+dependencies = [
+ "mimalloc",
+ "png",
+ "veka",
+ "veka-install",
+ "veka-project",
+ "veka-render-wgpu",
+ "veka-system",
+ "winresource",
+ "zip",
+]
+
+[[package]]
 name = "veka-install"
 version = "0.94.0"
 dependencies = [
