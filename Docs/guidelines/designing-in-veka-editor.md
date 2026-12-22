@@ -38,7 +38,8 @@ The **Inspector**, on the trailing side, shows the selected view's own options (
 role of a `Button`, the spacing of a stack) and its usual modifiers: padding and frame, then font, color, background,
 corner radius and opacity, then its accessibility label and hint. Each menu offers the design tokens first (`.medium`,
 `.headline`, `.Tint`, `.large`), so a screen built from it already follows the spacing, type and color rules;
-**Custom…** writes any other value. A text is written quoted, and only literal values are edited there: a value that
+**Custom…** writes any other value. A text is written quoted, and can show the screen's values: type `{count}`, or
+pick it under **Insert value**, and it is written `"\(count) clicks"`. Only literal values are edited there: a value that
 reads a state or computes something is shown as written, with **Edit in code**. The other modifiers of the view are
 listed in order, each with **Remove**. The Inspector opens by itself in Design; Command Option I shows or hides it
 (Ctrl Alt I on Windows).
@@ -50,7 +51,11 @@ listed in order, each with **Remove**. The Inspector opens by itself in Design; 
 means (`isSubscribed`, not `toggle1`). A control's **Value** in the Inspector picks which one it shows and changes
 (`Toggle("Notifications", isOn: $notifications)`). A Button's **Behavior** is a list of steps, each one line of
 `.vk`: set a value, add to a number, switch yes or no, go to a page or go back (`path.append("Detail")`,
-`path.removeLast()` with a `NavigationStack(path: $path)`), or open a link (`openURL("https://…")`). Steps move up
+`path.removeLast()` with a `NavigationStack(path: $path)`), or open a link (`openURL("https://…")`). **Open a screen
+in a sheet** shows another screen over this one: it writes `@State var showAbout = false`, `.sheet(isPresented:
+$showAbout) { About().on(close) { showAbout = false } }` and the step `showAbout = true`, and gives the screen
+`@Event close`. In that screen, **Close the sheet** writes `emit close`: give every sheet a visible button that
+closes it (VG-SHEET-01), not only Escape. Steps move up
 and down and are removed as rows; anything else written in the action stays as it is and shows as **Custom code**.
 Keep an action short: when it needs more than a few steps, it belongs in the code.
 

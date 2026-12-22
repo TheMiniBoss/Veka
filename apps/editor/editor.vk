@@ -194,7 +194,7 @@ view App {
     let newScreenTaken = showNewScreen && root != "" ? fileExists(newScreenPath) : false
     let newScreenValid = validName(newScreenName) && !newScreenName.contains(" ") && !newScreenName.contains(".") && !newScreenTaken
     // The other screens of the app: the `.vk` files at the top of Sources, each named after its view.
-    let screens = designing ? tree.filter { f in !f.isDir && fileExtension(f.path) == "vk" && f.name != fileName(entry) && f.name != fileName(file) && !fileStem(f.path).contains(" ") }.map { f in { id: fileStem(f.path), name: fileStem(f.path), file: f.name } } : []
+    let screens = designing ? tree.filter { f in !f.isDir && fileExtension(f.path) == "vk" && f.name != fileName(entry) && f.name != fileName(file) && !fileStem(f.path).contains(" ") }.map { f in { id: fileStem(f.path), name: fileStem(f.path), file: f.name, path: f.path } } : []
     let linkScreen = canEdit && selected.name == "NavigationLink" ? vkArgument(code, selected.id, "value").replacing("\"", with: "") : ""
     let libraryGroups = ["Text and images", "Controls", "Layout", "Containers", "States"]
     let libraryAll = [
@@ -1214,6 +1214,21 @@ view App {
                                         if inspectorField == r.key {
                                             TextField(r.title, text: $inspectorDraft)
                                                 .onSubmit { inspectorSubmit = true }
+                                            // A text can show the screen's values: `{count}` is written `\\(count)`.
+                                            if r.edit == "string" && dataValues.count > 0 {
+                                                HStack(spacing: .small) {
+                                                    Text("Type {name} to show a value.")
+                                                        .font(.footnote)
+                                                        .foregroundStyle(.Foreground.secondary)
+                                                    Spacer()
+                                                    Menu("Insert value") {
+                                                        ForEach(dataValues) { v in
+                                                            Button(v.name) { inspectorDraft = inspectorDraft + "{\(v.name)}" }
+                                                        }
+                                                    }
+                                                    .help("Show one of the screen's values in this text")
+                                                }
+                                            }
                                             if inspectorError != "" {
                                                 Text(inspectorError).font(.footnote).foregroundStyle(.Danger)
                                             }
@@ -1356,6 +1371,25 @@ view App {
                                             stepKind = "back"
                                         }
                                         Button("Open a link") { stepKind = "link" }
+                                        Divider()
+                                        Button("Open a screen in a sheet") {
+                                            stepTarget = screens.count == 1 ? screens.first.name : ""
+                                            stepKind = "sheet"
+                                        }
+                                        // In a screen shown in a sheet: `emit close` tells the screen under it to close it.
+                                        Button("Close the sheet") {
+                                            let ev = vkAddEvent(code, dataView, "close")
+                                            let e = ev.ok ? vkSetAction(ev.code, selected.id, actionLines + ["emit close"]) : ev
+                                            let moved = e.ok ? vkDeclarations(e.code).filter { m in m.id == selected.id } : []
+                                            if e.ok {
+                                                code = e.code
+                                                if moved.count > 0 {
+                                                    selection = [moved.first.start, moved.first.start + moved.first.name.count]
+                                                }
+                                            } else {
+                                                message = "This change doesn't read as Veka code."
+                                            }
+                                        }
                                     }
                                 }
                                 if actionInfo.steps.count == 0 && stepKind == "" {
@@ -1365,7 +1399,8 @@ view App {
                                 }
                                 ForEach(actionInfo.steps) { st in
                                     VStack(alignment: .leading, spacing: .xxs) {
-                                        Text(st.kind == "set" ? "Set \(st.target) to \(st.value)" : st.kind == "add" ? "Add \(st.value) to \(st.target)" : st.kind == "subtract" ? "Subtract \(st.value) from \(st.target)" : st.kind == "toggle" ? "Switch \(st.target)" : st.kind == "push" ? "Go to \(st.value.replacing("\"", with: ""))" : st.kind == "back" ? "Go back" : st.kind == "link" ? "Open \(st.value)" : "Custom code")
+                                        let sheet = st.kind == "set" && st.value == "true" ? screens.filter { sc in "show\(sc.name)" == st.target && code.contains("isPresented: $\(st.target))") } : []
+                                        Text(sheet.count > 0 ? "Open \(sheet.first.name) in a sheet" : st.kind == "set" ? "Set \(st.target) to \(st.value)" : st.kind == "add" ? "Add \(st.value) to \(st.target)" : st.kind == "subtract" ? "Subtract \(st.value) from \(st.target)" : st.kind == "toggle" ? "Switch \(st.target)" : st.kind == "push" ? "Go to \(st.value.replacing("\"", with: ""))" : st.kind == "back" ? "Go back" : st.kind == "link" ? "Open \(st.value)" : st.kind == "close" ? "Close the sheet" : "Custom code")
                                         if st.kind == "custom" {
                                             Text(st.code).font(.footnote).monospaced().lineLimit(3)
                                         }
@@ -1401,8 +1436,8 @@ view App {
                                 }
                                 // The new step: which value, and what to set or add.
                                 if stepKind != "" {
-                                    if stepKind == "screen" {
-                                        if file != entry {
+                                    if stepKind == "screen" || stepKind == "sheet" {
+                                        if stepKind == "screen" && file != entry {
                                             Text("A step goes to a screen only on the app's first screen, \(fileName(entry)). Here, add a Screen link from the Library.")
                                                 .font(.footnote)
                                                 .foregroundStyle(.Foreground.secondary)
@@ -1450,7 +1485,27 @@ view App {
                                             let line = stepKind == "set" ? "\(stepTarget) = \(value)" : stepKind == "add" ? "\(stepTarget) += \(value)" : stepKind == "toggle" ? "\(stepTarget) = !\(stepTarget)" : stepKind == "push" ? "\(stepTarget).append(\(value))" : stepKind == "back" ? "\(stepTarget).removeLast()" : "openURL(\(value))"
                                             let wrong = (stepKind == "add" || (stepKind == "set" && stepTargetKind == "number")) && vkLiteral(v).kind != "number" ? "Type a number." : stepKind == "set" && stepTargetKind == "bool" && v != "true" && v != "false" ? "Type true or false." : stepKind == "link" && !v.hasPrefix("https://") && !v.hasPrefix("http://") && !v.hasPrefix("mailto:") ? "Type a web address that starts with https://." : ""
                                             let target = screens.filter { sc in sc.name == stepTarget }
-                                            if stepKind == "screen" && target.count > 0 {
+                                            if stepKind == "sheet" && target.count > 0 {
+                                                // The screen gets `@Event close`, so that a step can close it.
+                                                let other = readFile(target.first.path)
+                                                let ev = vkAddEvent(other, target.first.name, "close")
+                                                if ev.ok && ev.code != other {
+                                                    let written = writeFile(target.first.path, ev.code)
+                                                }
+                                                let r = vkSheetScreen(code, dataView, target.first.name, target.first.file)
+                                                let e = r.ok ? vkSetAction(r.code, selected.id, actionLines + ["\(r.id) = true"]) : r
+                                                let moved = e.ok ? vkDeclarations(e.code).filter { m in m.id == selected.id } : []
+                                                if e.ok {
+                                                    code = e.code
+                                                    if moved.count > 0 {
+                                                        selection = [moved.first.start, moved.first.start + moved.first.name.count]
+                                                    }
+                                                    stepKind = ""
+                                                    stepError = ""
+                                                } else {
+                                                    stepError = "\(dataView) already has a value named show\(target.first.name) that isn't yes or no."
+                                                }
+                                            } else if stepKind == "screen" && target.count > 0 {
                                                 screenRequest = { kind: "step", name: target.first.name, file: target.first.file, id: selected.id, lines: actionLines, serial: screenRequest.serial + 1 }
                                                 stepKind = ""
                                                 stepError = ""
@@ -1669,7 +1724,7 @@ view App {
     .onChange(of: inspectorSubmit) { go in
         if go {
             inspectorSubmit = false
-            let value = inspectorRow.edit == "string" ? vkQuote(inspectorDraft) : inspectorDraft.trimmed()
+            let value = inspectorRow.edit == "string" ? vkTemplate(inspectorDraft, dataValues.map { v in v.name }) : inspectorDraft.trimmed()
             if inspectorRow.edit == "number" && value != "" && vkLiteral(value).kind != "number" {
                 inspectorError = "Type a number, like 0.5."
             } else {

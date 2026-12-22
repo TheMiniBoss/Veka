@@ -4245,6 +4245,7 @@ const BUILTINS: &[&str] = &[
     "vkComponent",
     "vkLiteral",
     "vkQuote",
+    "vkTemplate",
     "vkStates",
     "vkAction",
     "vkStep",
@@ -4259,6 +4260,8 @@ const BUILTINS: &[&str] = &[
     "vkRemoveModifier",
     "vkAddState",
     "vkRouteScreen",
+    "vkSheetScreen",
+    "vkAddEvent",
     "readFile",
     "writeFile",
     "listDir",
@@ -4699,16 +4702,23 @@ fn builtin(name: &str, args: &[(Option<String>, Val)]) -> Result<Val, String> {
             let code = code.trim();
             let (kind, value) = match crate::parser::parse_expr(code).map(|e| e.kind) {
                 _ if code.is_empty() => ("none", String::new()),
+                // A text, with the values it shows (`"\\(count) clicks"`) written `{count}`.
                 Ok(ExprKind::Str(parts))
-                    if parts.iter().all(|p| matches!(p, crate::ast::StrPart::Text(_))) =>
+                    if parts.iter().all(|p| match p {
+                        crate::ast::StrPart::Text(_) => true,
+                        crate::ast::StrPart::Expr(e) => matches!(e.kind, ExprKind::Ident(_)),
+                    }) =>
                 {
                     (
                         "string",
                         parts
                             .iter()
                             .map(|p| match p {
-                                crate::ast::StrPart::Text(t) => t.as_str(),
-                                crate::ast::StrPart::Expr(_) => "",
+                                crate::ast::StrPart::Text(t) => t.clone(),
+                                crate::ast::StrPart::Expr(e) => match &e.kind {
+                                    ExprKind::Ident(n) => format!("{{{n}}}"),
+                                    _ => String::new(),
+                                },
                             })
                             .collect(),
                     )
@@ -4724,6 +4734,37 @@ fn builtin(name: &str, args: &[(Option<String>, Val)]) -> Result<Val, String> {
                 _ => ("expression", code.to_string()),
             };
             Val::record([("kind", Val::from(kind)), ("value", Val::from(value.as_str()))])
+        }
+        // `vkTemplate(text, names)`: as `vkQuote`, with `{name}` showing the value `name` when it is one of
+        // `names` (`"{count} clicks"` gives `"\\(count) clicks"`); other braces stay as written.
+        "vkTemplate" => {
+            let t = text_arg(0)?;
+            let names: Vec<String> = match args.get(1) {
+                Some((_, Val::Array(a))) => a.iter().map(|v| v.to_string()).collect(),
+                _ => Vec::new(),
+            };
+            let mut out = String::from("\"");
+            let mut rest: &str = &t;
+            while let Some(c) = rest.chars().next() {
+                if c == '{'
+                    && let Some(close) = rest.find('}')
+                    && names.iter().any(|n| *n == rest[1..close])
+                {
+                    out.push_str(&format!("\\({})", &rest[1..close]));
+                    rest = &rest[close + 1..];
+                    continue;
+                }
+                match c {
+                    '"' => out.push_str("\\\""),
+                    '\\' => out.push_str("\\\\"),
+                    '\n' => out.push_str("\\n"),
+                    '\t' => out.push_str("\\t"),
+                    _ => out.push(c),
+                }
+                rest = &rest[c.len_utf8()..];
+            }
+            out.push('"');
+            Val::from(out.as_str())
         }
         // `vkQuote(text)`: a `.vk` string literal that reads as `text` (`"Say \"hi\""`).
         "vkQuote" => {
@@ -4806,7 +4847,8 @@ fn builtin(name: &str, args: &[(Option<String>, Val)]) -> Result<Val, String> {
                 .collect::<Vec<_>>(),
         ),
         "vkSetArgument" | "vkInsertChild" | "vkRemove" | "vkDuplicate" | "vkMove" | "vkSetModifier"
-        | "vkRemoveModifier" | "vkAddState" | "vkSetAction" | "vkRouteScreen" => {
+        | "vkRemoveModifier" | "vkAddState" | "vkSetAction" | "vkRouteScreen" | "vkSheetScreen"
+        | "vkAddEvent" => {
             let source = text_arg(0)?;
             let index = |i: usize| n(i).map(|v| usize::try_from(v as i64).unwrap_or(0));
             let same = |out: Option<String>, id: String| out.map(|o| (o, id));
@@ -4849,6 +4891,16 @@ fn builtin(name: &str, args: &[(Option<String>, Val)]) -> Result<Val, String> {
                     &text_arg(2)?,
                     &text_arg(3)?,
                     &text_arg(4)?,
+                ),
+                // `vkSheetScreen(code, view, screen, file)`: `view` shows `screen` in a sheet; `id` is the
+                // value to set to `true` to open it.
+                "vkSheetScreen" => {
+                    crate::decls::sheet_screen(&source, &text_arg(1)?, &text_arg(2)?, &text_arg(3)?)
+                }
+                // `vkAddEvent(code, view, name)`: `view` declares `@Event name`.
+                "vkAddEvent" => same(
+                    crate::decls::add_event(&source, &text_arg(1)?, &text_arg(2)?),
+                    String::new(),
                 ),
                 "vkSetAction" => {
                     let id = text_arg(1)?;

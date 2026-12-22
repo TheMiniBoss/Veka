@@ -2,7 +2,7 @@
 
 Le plus récent en premier.
 
-## 0.87.3: Animated .vk apps draw faster
+## 0.89.3: Animated .vk apps draw faster
 ### Changed
 - A view passes its environment to its children without copying it, unless it changes it. Before, every view copied
   the whole environment in every layout, and an animated `.vk` app rebuilds all its views in each frame.
@@ -11,6 +11,20 @@ Le plus récent en premier.
   makes thousands of small values in each frame.
 - feux.vk (about 1,100 views rebuilt per frame): 11% fewer instructions per frame, and the median frame went from
   about 4.6 ms to 3.2 ms (measured on a slow 4-core machine).
+
+## 0.89.0: Veka Editor opens a screen in a sheet and closes it, as Behavior steps
+### Added
+- Behavior's **Open a screen in a sheet** writes `@State var showAbout = false`, the `.sheet(isPresented:)`
+  that shows the screen with `.on(close)`, and the step `showAbout = true`; the screen gets `@Event close`.
+- **Close the sheet** writes `emit close` (and `@Event close` when the screen lacks it).
+- `sheet_screen` and `add_event` in `veka-lang`, `vkSheetScreen` and `vkAddEvent`, and the MCP design edit
+  `sheet_screen`.
+
+## 0.88.0: Veka Editor shows a screen's values in a text without code
+### Added
+- The Inspector's text field writes `{count}` as `"\(count)"` when `count` is one of the screen's values, and
+  **Insert value** adds one; other braces stay as written. A text that shows values reads back with them in braces.
+- `vkTemplate(text, names)`, and `vkLiteral` reads a text that shows values as a string.
 
 ## 0.87.0: Advanced scrolling: pages, view-aligned stops, scroll position and scroll effects
 ### Added
