@@ -448,3 +448,26 @@ fn un_clic_droit_selectionne_puis_ouvre_le_menu() {
         .find(|(_, t)| t == "Supprimer Caméra");
     assert!(shown.is_some_and(|(r, _)| r.width() > 0.0));
 }
+
+#[test]
+fn a_button_in_a_draggable_view_starts_the_drag_once_the_pointer_moves() {
+    let l = log();
+    let a = l.clone();
+    let mut s = surface(
+        HStack![
+            Button("Name", move || a.borrow_mut().push("clicked".into())).button_style(ButtonStyle::Plain),
+            Text("detail"),
+        ]
+        .draggable(Payload::new("demo/item", "hello")),
+    );
+    let b = s.rects_of("Button")[0].center();
+    ev(&mut s, "down", b.x, b.y);
+    ev(&mut s, "move", b.x + 12.0, b.y);
+    assert!(s.is_dragging());
+    ev(&mut s, "up", b.x + 40.0, b.y);
+    assert!(l.borrow().is_empty(), "{:?}", l.borrow());
+    // A click without moving is still a click.
+    ev(&mut s, "down", b.x, b.y);
+    ev(&mut s, "up", b.x, b.y);
+    assert_eq!(*l.borrow(), ["clicked"]);
+}

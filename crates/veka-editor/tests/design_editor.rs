@@ -635,14 +635,9 @@ fn library_views_are_dropped_on_the_canvas() {
     click_label(&mut s, "Library");
     let texts = s.texts();
     let i = texts.iter().position(|t| t == "Label").unwrap();
-    // From the row's symbol (its title is a button).
-    let label = s.rects_of("Text")[i].center();
-    let row = *s
-        .rects_of("draggable")
-        .iter()
-        .find(|r| r.contains(label))
-        .unwrap();
-    let from = Point::new(row.origin.x + 8.0, label.y);
+    // From the row's name: a button, whose click inserts the view, but whose press starts the drag once the
+    // pointer moves.
+    let from = s.rects_of("Text")[i].center();
     let j = texts.iter().position(|t| t == "first").unwrap();
     let first = s.rects_of("Text")[j];
     // The lower half of "first": after it.
@@ -669,6 +664,7 @@ fn library_views_are_dropped_on_the_canvas() {
         saved.contains("        Text(\"first\")\n        Label(\"Label\", systemImage: \"star\")\n        Text(\"second\")"),
         "{saved}"
     );
+    assert_eq!(saved.matches("Label(").count(), 1, "{saved}");
     fs::remove_dir_all(project.root()).unwrap();
 }
 
