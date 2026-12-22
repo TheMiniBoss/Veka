@@ -621,6 +621,13 @@ pub fn step(code: &str) -> Step {
     if first == "emit" && ident(1) == Some("close") && t.len() == 2 {
         return make("close", "", "");
     }
+    // A screen shown as a page goes to another one, or back (see `listen_screen`).
+    if first == "emit" && ident(1) == Some("back") && t.len() == 2 {
+        return make("back", "", "");
+    }
+    if first == "emit" && ident(1) == Some("go") && punct(2, "(") && punct(t.len() - 1, ")") {
+        return inner().map_or(custom.clone(), |v| make("push", "", v));
+    }
     if first == "openURL" && punct(1, "(") && punct(t.len() - 1, ")") {
         return inner().map_or(custom.clone(), |v| make("link", "", v));
     }
@@ -848,9 +855,10 @@ fn add_import(source: &str, file: &str) -> Option<String> {
     }
 }
 
-/// `source` where the view `view` declares the event `name` (`@Event close`), as it is when it does
-/// already.
-pub fn add_event(source: &str, view: &str, name: &str) -> Option<String> {
+/// `source` where the view `view` declares the event `name` (`@Event close`, or with the type of its value,
+/// `go(String)`), as it is when it does already.
+pub fn add_event(source: &str, view: &str, event: &str) -> Option<String> {
+    let name = event.split('(').next().unwrap_or_default().trim();
     let (module, _) = crate::parser::parse(source);
     let v = module.items.iter().find_map(|i| match i {
         Item::View(v) if v.name == view => Some(v),
@@ -859,7 +867,63 @@ pub fn add_event(source: &str, view: &str, name: &str) -> Option<String> {
     if v.events.iter().any(|e| e.name == name) {
         return Some(source.to_string());
     }
-    add_state_line(source, view, name, &format!("@Event {name}"))
+    add_state_line(source, view, name, &format!("@Event {event}"))
+}
+
+/// In the destination of the pages of the entry view (see [`route_screen`]), the screen `screen` is
+/// listened to: `go` pushes the page it names (`.on(go) { page in path.append(page) }`) and `back` takes
+/// the last one away (`.on(back) { path.removeLast() }`), for each of `events` it isn't listened to for
+/// yet. So a screen shown as a page goes to another one, or back, with `emit go("Detail")` and
+/// `emit back`. `None` when the screen has no branch there.
+pub fn listen_screen(source: &str, screen: &str, events: &[&str]) -> Option<String> {
+    if !identifier(screen) {
+        return None;
+    }
+    let call = format!("{screen}()");
+    let mut pos = 0;
+    let mut previous: Option<&str> = None;
+    let mut found = None;
+    for l in source.split_inclusive('\n') {
+        if l.trim() == call
+            && previous.is_some_and(|p| p.trim_end().ends_with(&format!("== \"{screen}\" {{")))
+        {
+            found = Some(pos);
+            break;
+        }
+        previous = Some(l);
+        pos += l.len();
+    }
+    let start = found?;
+    let pad = indent(source, start);
+    let after = source[start..].find('\n').map(|i| start + i + 1)?;
+    // The modifiers already under the call: the lines indented more than it.
+    let mut end = after;
+    for l in source[after..].split_inclusive('\n') {
+        if !l.trim().is_empty() && l.chars().take_while(|c| *c == ' ').count() <= pad.len() {
+            break;
+        }
+        end += l.len();
+    }
+    let written = &source[after..end];
+    let mut add = String::new();
+    for e in events {
+        if written.contains(&format!(".on({e})")) {
+            continue;
+        }
+        match *e {
+            "go" => add.push_str(&format!(
+                "{pad}    .on(go) {{ page in\n{pad}        path.append(page)\n{pad}    }}\n"
+            )),
+            "back" => add.push_str(&format!(
+                "{pad}    .on(back) {{\n{pad}        path.removeLast()\n{pad}    }}\n"
+            )),
+            _ => return None,
+        }
+    }
+    if add.is_empty() {
+        return Some(source.to_string());
+    }
+    checked(source, end..end, &add)
 }
 
 /// The view `view` shows the screen `screen` (written in `file`, or in the same file when `file` is
@@ -1538,5 +1602,39 @@ mod tests {
             None
         );
         assert_eq!(sheet_screen(home, "App", "my info", ""), None);
+    }
+
+    #[test]
+    fn a_page_goes_to_another_page_and_back_with_events() {
+        let home = "view App {\n    VStack {\n        Text(\"Hi\")\n    }\n}\n";
+        let (routed, _) = route_screen(home, "App", "Detail", "Detail.vk", "").unwrap();
+        let (routed, _) = route_screen(&routed, "App", "More", "More.vk", "").unwrap();
+        let once = listen_screen(&routed, "Detail", &["go"]).unwrap();
+        assert!(
+            once.contains("            if screen == \"Detail\" {\n                Detail()\n                    .on(go) { page in\n                        path.append(page)\n                    }\n            }\n            if screen == \"More\" {"),
+            "{once}"
+        );
+        // Back is added under go; asking again changes nothing.
+        let twice = listen_screen(&once, "Detail", &["go", "back"]).unwrap();
+        assert!(
+            twice.contains("                    .on(go) { page in\n                        path.append(page)\n                    }\n                    .on(back) {\n                        path.removeLast()\n                    }\n            }\n"),
+            "{twice}"
+        );
+        assert_eq!(listen_screen(&twice, "Detail", &["back", "go"]).unwrap(), twice);
+        assert_eq!(listen_screen(&twice, "Nowhere", &["go"]), None);
+        let detail = add_event("view Detail {\n    Text(\"D\")\n}\n", "Detail", "go(String)").unwrap();
+        let detail = add_event(&detail, "Detail", "back").unwrap();
+        assert_eq!(
+            detail,
+            "view Detail {\n    @Event go(String)\n    @Event back\n    Text(\"D\")\n}\n"
+        );
+        let whole = format!(
+            "{}{detail}view More {{\n    Text(\"M\")\n}}\n",
+            twice.replace("import \"Detail.vk\"\nimport \"More.vk\"\n\n", "")
+        );
+        assert!(crate::Program::new(&whole).errors().is_empty(), "{whole}");
+        assert_eq!(step("emit go(\"More\")").kind, "push");
+        assert_eq!(step("emit go(\"More\")").value, "\"More\"");
+        assert_eq!(step("emit back").kind, "back");
     }
 }

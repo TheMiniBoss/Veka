@@ -1842,15 +1842,22 @@ impl Cx {
         })?;
         let mut picking = true;
         let mut selected = None;
+        let mut flagged = Vec::new();
         for a in args {
             match a.label.as_deref() {
                 Some("picking") => picking = self.bool(&a.value)?,
                 Some("selected") => selected = source_pos(&self.eval(&a.value)?),
+                // `flagged: [place]`: declarations outlined in the warning color (design check findings).
+                Some("flagged") => {
+                    if let Val::Array(items) = self.eval(&a.value)? {
+                        flagged = items.iter().filter_map(source_pos).collect();
+                    }
+                }
                 l => {
                     return Err(err(
                         a.value.span,
                         format!(
-                            "`.sourcePicker` n'a pas de paramètre `{}` (picking, selected)",
+                            "`.sourcePicker` n'a pas de paramètre `{}` (picking, selected, flagged)",
                             l.unwrap_or("_")
                         ),
                     ));
@@ -1865,23 +1872,25 @@ impl Cx {
                 ("column", Val::Int(i64::from(pos.col))),
             ])
         };
-        Ok(child.source_picker_chain(picking, selected, move |chain| {
-            let Some(pos) = chain.first() else { return };
-            let mut cx = cx.clone();
-            if let Some(p) = body.params.first() {
-                // `{ line, column, chain }`: `chain` lists the picked declaration then the ones that
-                // contain it (`chain[1]` is its parent), each as `{ line, column }`.
-                let picked = Val::record([
-                    ("line", Val::Int(i64::from(pos.line))),
-                    ("column", Val::Int(i64::from(pos.col))),
-                    ("chain", Val::Array(Rc::new(chain.iter().map(place).collect()))),
-                ]);
-                cx.locals.push((p.clone(), picked));
-            }
-            if let Err(d) = cx.exec(&body.body) {
-                crate::program::report(d);
-            }
-        }))
+        Ok(
+            child.source_picker_flagged(picking, selected, flagged, move |chain| {
+                let Some(pos) = chain.first() else { return };
+                let mut cx = cx.clone();
+                if let Some(p) = body.params.first() {
+                    // `{ line, column, chain }`: `chain` lists the picked declaration then the ones that
+                    // contain it (`chain[1]` is its parent), each as `{ line, column }`.
+                    let picked = Val::record([
+                        ("line", Val::Int(i64::from(pos.line))),
+                        ("column", Val::Int(i64::from(pos.col))),
+                        ("chain", Val::Array(Rc::new(chain.iter().map(place).collect()))),
+                    ]);
+                    cx.locals.push((p.clone(), picked));
+                }
+                if let Err(d) = cx.exec(&body.body) {
+                    crate::program::report(d);
+                }
+            }),
+        )
     }
 
     /// `.onSourceDrop(for: ["veka.view"]) { items, place in … }`: drops on the declarations of a previewed
@@ -2711,7 +2720,10 @@ impl Cx {
             let vals = self.args(args)?;
             let system = self.host.system.borrow().clone();
             let dir = self.host.source_dir.borrow().clone();
-            return crate::program::preview(&shared, system, dir, &vals, cache).map_err(|m| err(span, m));
+            // The previewed app reads its own translations, not those of the app showing it.
+            return crate::program::preview(&shared, system, dir, &vals, cache)
+                .map(|e| e.string_table(None))
+                .map_err(|m| err(span, m));
         }
         if name == "Image" {
             return self.image_view(args, span);
@@ -3077,6 +3089,7 @@ impl Cx {
         // Les paramètres déjà donnés, par nom (une petite liste sur la pile).
         let mut given: smallvec::SmallVec<[&str; 8]> = smallvec::SmallVec::new();
         let mut positional = entry.params.iter().filter(|p| p.ty != ValueType::Action);
+        let mut verbatim = false;
         for a in args {
             let spec = match &a.label {
                 Some(l) => entry.params.iter().find(|p| p.name == l).ok_or_else(|| {
@@ -3116,6 +3129,18 @@ impl Cx {
                 ));
             }
             given.push(spec.name);
+            // As in SwiftUI, a title written as it is is translated, a value (a variable, an interpolation)
+            // is shown as it is: `Button(item.name)` never becomes a translation of the item's name.
+            if spec.ty == ValueType::String
+                && entry
+                    .params
+                    .iter()
+                    .find(|p| p.ty == ValueType::String)
+                    .is_some_and(|p| p.name == spec.name)
+                && !is_plain_string(&a.value)
+            {
+                verbatim = true;
+            }
             let v = self.eval(&a.value)?;
             let value =
                 to_param(&v, entry, spec).map_err(|m| err(a.value.span, format!("`{}` : {m}", spec.name)))?;
@@ -3147,7 +3172,12 @@ impl Cx {
                 None => return Err(err(span, format!("`{}` ne prend pas de `{{ … }}`", entry.name))),
             }
         }
-        Schema::build_entry(entry, params, children).map_err(|e| err(span, e.to_string()))
+        let build = || Schema::build_entry(entry, params, children).map_err(|e| err(span, e.to_string()));
+        if verbatim {
+            veka_ui::untranslated(build)
+        } else {
+            build()
+        }
     }
 
     // --- Actions -------------------------------------------------------------------------------
@@ -4374,6 +4404,7 @@ const BUILTINS: &[&str] = &[
     "vkRouteScreen",
     "vkSheetScreen",
     "vkAddEvent",
+    "vkListenScreen",
     "readFile",
     "writeFile",
     "listDir",
@@ -5035,7 +5066,7 @@ fn builtin(name: &str, args: &[(Option<String>, Val)]) -> Result<Val, String> {
         ),
         "vkSetArgument" | "vkInsertChild" | "vkRemove" | "vkDuplicate" | "vkMove" | "vkSetModifier"
         | "vkRemoveModifier" | "vkAddState" | "vkSetAction" | "vkRouteScreen" | "vkSheetScreen"
-        | "vkAddEvent" => {
+        | "vkAddEvent" | "vkListenScreen" => {
             let source = text_arg(0)?;
             let index = |i: usize| n(i).map(|v| usize::try_from(v as i64).unwrap_or(0));
             let same = |out: Option<String>, id: String| out.map(|o| (o, id));
@@ -5084,7 +5115,20 @@ fn builtin(name: &str, args: &[(Option<String>, Val)]) -> Result<Val, String> {
                 "vkSheetScreen" => {
                     crate::decls::sheet_screen(&source, &text_arg(1)?, &text_arg(2)?, &text_arg(3)?)
                 }
-                // `vkAddEvent(code, view, name)`: `view` declares `@Event name`.
+                // `vkListenScreen(code, screen, events)`: the entry view's page `screen` is listened to
+                // for `go` and `back` (see `listen_screen`).
+                "vkListenScreen" => {
+                    let events: Vec<String> = match args.get(2) {
+                        Some((_, Val::Array(a))) => a.iter().map(|v| v.to_string()).collect(),
+                        _ => Vec::new(),
+                    };
+                    let events: Vec<&str> = events.iter().map(String::as_str).collect();
+                    same(
+                        crate::decls::listen_screen(&source, &text_arg(1)?, &events),
+                        String::new(),
+                    )
+                }
+                // `vkAddEvent(code, view, event)`: `view` declares `@Event event` (`close`, `go(String)`).
                 "vkAddEvent" => same(
                     crate::decls::add_event(&source, &text_arg(1)?, &text_arg(2)?),
                     String::new(),
@@ -5242,6 +5286,12 @@ fn builtin(name: &str, args: &[(Option<String>, Val)]) -> Result<Val, String> {
             Some(Val::Int(i)) => Val::Int(i.abs()),
             _ => Val::Float(n(0)?.abs()),
         },
+        // `String(localized: "Padding")`: the text in the language of the view, from the string catalogs, as
+        // SwiftUI's; a text worked out by the code (`Text(row.title)`) is not translated otherwise.
+        "String" if args.first().is_some_and(|x| x.0.as_deref() == Some("localized")) => {
+            let text = args[0].1.to_string();
+            Val::Str(Rc::from(veka_ui::translation(&text).unwrap_or(text)))
+        }
         "String" => Val::Str(Rc::from(
             args.first().map(|x| x.1.to_string()).unwrap_or_default(),
         )),
