@@ -2,6 +2,30 @@
 
 Le plus récent en premier.
 
+## 0.98.0: Veka Documentation inside the editor, with a wiki per project
+### Added
+- **Help > Veka Documentation** (Shift Command 0, Ctrl Shift 0 on Windows) in Veka Editor: a window with the
+  Veka Guidelines and the reference of every view and modifier of `.vk`, with search, links between pages and
+  Back and Forward. It is the new crate `veka-docs`, which any Veka app can add with `veka_docs::install(app)`.
+- **Project Wiki** in that window: the Markdown files of the open project's `Wiki` folder, one per page. **New
+  Page**, **Edit** (Command E, the text beside its preview, saved as you type) and **Delete Page**, which asks
+  first. Pages link to each other and are searched with the rest.
+- `MarkdownView`: a page of Markdown with headings, lists, callouts, tables and code blocks with tabs and a
+  **Copy** button. In Rust, `.vk` and C (`veka_markdown_view`).
+- `.onOpenURL { url in … }` in `.vk`, to decide what the links of a view do.
+- `Button("Back", systemImage: "chevron.left")` in `.vk`.
+
+### Changed
+- The descriptions of views, modifiers and their parameters are in English (completion, the Inspector and the MCP
+  server show them).
+- `.codeHighlighting` also colors a `Text`.
+- A text given the width of its longest line no longer wraps one word more.
+- A grid wider than its room shrinks its widest columns first, so short columns no longer overlap.
+- A search field placed in a sidebar (`placement: .sidebar`) no longer shows a second time in the toolbar.
+- `.inspector(isPresented:)`: showing or hiding the panel no longer rebuilds the content beside it, which keeps its
+  state, such as the undo history of a text editor. In Veka Editor, Cmd+Z (Ctrl+Z) works again after
+  **Hide Inspector** or **Show Inspector**.
+
 ## 0.97.0: Shaders on a view, and charts of marks
 ### Added
 - `.color_effect(shader)`, `.distortion_effect(shader, max_sample_offset)` and

@@ -565,3 +565,33 @@ fn a_long_text_draws_only_the_lines_in_view() {
     assert!(after > 0 && after < 600, "{after} glyphs after scrolling");
     assert_ne!(ids(&mut s), first, "other lines are drawn");
 }
+
+#[test]
+fn showing_and_hiding_the_inspector_keeps_the_editor_undo_history() {
+    let etat: Etat = Rc::new(Cell::new(None));
+    let shown: Rc<Cell<Option<State<bool>>>> = Rc::default();
+    let (e, o) = (etat.clone(), shown.clone());
+    let mut s = Surface::new(component(move || {
+        let notes = State::new("one".to_string());
+        let presented = State::new(false);
+        e.set(Some(notes));
+        o.set(Some(presented));
+        VStack![TextEditor(notes).frame(200, 100), Spacer()].inspector(presented, Text("Details"))
+    }));
+    s.resize(Size::new(600.0, 300.0), 1.0);
+    s.frame();
+    let p = cadre(&s).center();
+    click(&mut s, p);
+    type_text(&mut s, "x");
+    let typed = etat.get().unwrap().get();
+    assert_ne!(typed, "one");
+    for presented in [true, false] {
+        shown.get().unwrap().set(presented);
+        s.frame();
+        assert_eq!(etat.get().unwrap().get(), typed);
+    }
+    let p = cadre(&s).center();
+    click(&mut s, p);
+    key(&mut s, KeyEquivalent::Character('z'), Modifiers::COMMAND);
+    assert_eq!(etat.get().unwrap().get(), "one");
+}

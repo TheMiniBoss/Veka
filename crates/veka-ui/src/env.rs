@@ -302,7 +302,7 @@ pub struct Environment {
     /// Inside a [`WindowPreview`](crate::window::WindowPreview): the title bars, drag areas and window
     /// buttons of the subtree act on nothing (not on the window that shows the preview).
     pub window_preview: bool,
-    /// `.code_highlighting` : le code des `TextEditor` du sous-arbre est coloré.
+    /// `.code_highlighting` : le code des `Text` et `TextEditor` du sous-arbre est coloré.
     pub code_syntax: Option<crate::views::CodeSyntax>,
     pub code_warnings: std::rc::Rc<[std::ops::Range<usize>]>,
     /// `.spell_checking`: the text fields of the subtree underline the words the checker does not know.

@@ -118,17 +118,20 @@ impl Element {
             let main = self
                 .clone()
                 .frame_flex(Flex::new().max(f32::INFINITY), Flex::new().max(f32::INFINITY));
-            if !(is_presented.get)() {
-                return main;
+            // The content stays the first view of the same stack, so it keeps its state (text being
+            // typed, undo history, scroll position) when the panel comes and goes.
+            let mut row = vec![main];
+            if (is_presented.get)() {
+                let panel = content
+                    .clone()
+                    .frame_flex(
+                        Flex::new().min(INSPECTOR_WIDTH).max(INSPECTOR_WIDTH),
+                        Flex::new().max(f32::INFINITY),
+                    )
+                    .background(Token::Background);
+                row.extend([Divider(), panel]);
             }
-            let panel = content
-                .clone()
-                .frame_flex(
-                    Flex::new().min(INSPECTOR_WIDTH).max(INSPECTOR_WIDTH),
-                    Flex::new().max(f32::INFINITY),
-                )
-                .background(Token::Background);
-            stack(Axis::Horizontal, Some(0.0), vec![main, Divider(), panel])
+            stack(Axis::Horizontal, Some(0.0), row)
         })
     }
 }
