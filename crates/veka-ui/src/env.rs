@@ -268,6 +268,10 @@ pub struct Environment {
     pub control_style: ControlStyle,
     /// `.button_style`: the style of the buttons of the subtree.
     pub button_style: crate::views::ButtonStyle,
+    /// Inside a `ControlGroup`: its buttons are parts of its frame.
+    pub in_control_group: bool,
+    /// `.control_group_style`.
+    pub control_group_style: crate::views::ControlGroupStyle,
     /// `.role(ButtonRole::Destructive)`: the buttons of the subtree are red.
     pub destructive: bool,
     /// How many views with a toolbar are above (the outermost one draws the bar).
@@ -323,6 +327,12 @@ pub struct Environment {
     pub scroll_bounce: crate::views::ScrollBounce,
     /// `.default_scroll_anchor`: where a scroll view starts, and the end it keeps to when its content grows.
     pub scroll_anchor: Option<veka_colora::UnitPoint>,
+    /// `.scroll_target_behavior`: where a scroll view stops (a page, the edge of a view).
+    pub scroll_target_behavior: Option<crate::views::ScrollTargetBehavior>,
+    /// `.scroll_clip_disabled`: the scroll views draw their content past their edges.
+    pub scroll_clip_disabled: bool,
+    /// `.content_margins`: the space around the content of the scroll views, inside their edges.
+    pub content_margins: veka_foundation::Insets,
     /// `.list_style` : l'apparence des listes.
     pub list_style: crate::views::ListStyle,
     /// `.alternating_row_backgrounds`: every other row of a list is shaded.
@@ -452,6 +462,8 @@ impl Default for Environment {
             backdrop_quality: BackdropQuality::High,
             control_style: ControlStyle::AbstractWaves,
             button_style: crate::views::ButtonStyle::Automatic,
+            in_control_group: false,
+            control_group_style: crate::views::ControlGroupStyle::Automatic,
             destructive: false,
             toolbar_depth: 0,
             control_tuning: Default::default(),
@@ -478,6 +490,9 @@ impl Default for Environment {
             interactive_dismiss_disabled: false,
             scroll_bounce: crate::views::ScrollBounce::Always,
             scroll_anchor: None,
+            scroll_target_behavior: None,
+            scroll_clip_disabled: false,
+            content_margins: veka_foundation::Insets::all(0.0),
             list_style: crate::views::ListStyle::Plain,
             list_alternating: false,
             context_on_release: false,

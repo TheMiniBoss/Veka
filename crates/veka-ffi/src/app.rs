@@ -324,3 +324,32 @@ pub unsafe extern "C" fn veka_app_free(app: *mut VekaApp) {
         drop(unsafe { Box::from_raw(app) });
     }
 }
+
+/// Whether the app shows in the Dock (macOS).
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VekaActivationPolicy {
+    /// An ordinary app, in the Dock and the app switcher.
+    Regular = 0,
+    /// An app of the menu bar: no icon in the Dock, no menu bar of its own. Its windows still open.
+    Accessory = 1,
+}
+
+/// Sets whether the app shows in the Dock, as `NSApplication.ActivationPolicy`. No effect outside macOS.
+/// Returns 0, or -1 on error.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_app_activation_policy(app: *mut VekaApp, policy: VekaActivationPolicy) -> i32 {
+    guard(-1, || {
+        if app.is_null() {
+            return Err("veka_app_activation_policy : application NULL".into());
+        }
+        // SAFETY: the API's contract.
+        let app = unsafe { &mut *app };
+        let policy = match policy {
+            VekaActivationPolicy::Regular => veka_app::ActivationPolicy::Regular,
+            VekaActivationPolicy::Accessory => veka_app::ActivationPolicy::Accessory,
+        };
+        app.app = std::mem::take(&mut app.app).activation_policy(policy);
+        Ok(0)
+    })
+}

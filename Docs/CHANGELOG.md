@@ -2,7 +2,7 @@
 
 Le plus récent en premier.
 
-## 0.85.1: Windows at rest stop drawing
+## 0.87.1: Windows at rest stop drawing
 ### Changed
 - The ambient background of the active window drifted by asking for a new picture at the display's rate, forever,
   even when nothing else moved (and the drift itself only moved when something else was painted). It now paints
@@ -11,6 +11,70 @@ Le plus récent en premier.
 - `Surface::next_frame_delay(now)` tells a host how long it can wait before the next frame when only a slow drift
   runs (`DRIFT_STEP`, 100 ms); `needs_frame` stays false for it.
 - Veka Guidelines: Color says how often the ambient background drifts.
+
+## 0.87.0: Advanced scrolling: pages, view-aligned stops, scroll position and scroll effects
+### Added
+- `.scroll_target_behavior(ScrollTargetBehavior::Paging | ViewAligned)`, as SwiftUI's: a scroll view stops a
+  page at a time, or on the edge of a view of `.scroll_target_layout()`, after a trackpad gesture (its
+  momentum ends there), the wheel, Page Up and Page Down, or its thumb let go.
+- `.scroll_position(state)`, as `.scrollPosition(id:)`: the id of the view at the start of a scroll view (or
+  a `List`), tied to a state both ways (`i64`, `i32`, `usize`, `String` or `Key` ids).
+- `.scroll_transition(|effect, phase| …)`: a view changes (opacity, scale, rotation, offset) as it enters and
+  leaves its scroll view, following the scroll (`phase.value` from -1 to 1).
+- `.visual_effect(|effect, proxy| …)`: an effect computed from the view's frame, with
+  `CoordinateSpace::ScrollView` (also in `GeometryReader`); `VisualEffect` holds what these effects change.
+- `.container_relative_frame(axes, count, span, spacing)`: a size taken from the nearest scroll view, the
+  window otherwise.
+- `.on_scroll_visibility_change(threshold, action)`, `.scroll_clip_disabled()` and `.content_margins(insets)`.
+- C: `veka_scroll_target_behavior`, `veka_scroll_target_layout`, `veka_scroll_position`,
+  `veka_scroll_transition`, `veka_visual_effect`, `veka_container_relative_frame`,
+  `veka_on_scroll_visibility_change`, `veka_scroll_clip_disabled`, `veka_content_margins`.
+- `.vk`: `.scrollTargetBehavior(.paging | .viewAligned)`, `.scrollTargetLayout()`, `.scrollPosition(id: $id)`,
+  `.scrollTransition { content, phase in … }`, `.visualEffect { content, proxy in … }` (with
+  `proxy.scrollView`), `.containerRelativeFrame(.horizontal, count:, span:, spacing:)`,
+  `.onScrollVisibilityChange(threshold:) { visible in … }`, `.scrollClipDisabled()`, `.contentMargins(…)`.
+- Guide "Défilement avancé".
+
+### Changed
+- `.on_scroll_offset_change`, `.on_scroll_geometry_change` and `.scroll_position` reach the `ScrollView`
+  through the modifiers put on it before them.
+
+### Known issues
+- `VisualEffect` changes opacity, scale, rotation and offset; blur and color effects are not available in it
+  yet.
+
+## 0.86.0: Control groups, file dialogs, a menu bar app without a Dock icon, and right to left controls
+### Added
+- `ControlGroup(items)`, as SwiftUI's: related buttons side by side in one rounded frame, split by thin
+  lines; `.control_group_style(ControlGroupStyle::Navigation | Palette)` (palette: each button in its own
+  frame). In a menu of the system, its buttons become lines. Drawn in the classic look and Abstract Waves.
+- `.file_importer(is_presented, types, multiple, on_completion)` and `.file_exporter(is_presented, document,
+  type, default_name, on_completion)` (and `.file_exporter_bytes`), as SwiftUI's `.fileImporter` and
+  `.fileExporter`: the Open and Save dialogs of the system (`NSOpenPanel`/`NSSavePanel`,
+  `IFileOpenDialog`/`IFileSaveDialog`) when a state becomes true, with several files at once.
+  `take_file_dialog_requests` gives them to another host.
+- `App::activation_policy(ActivationPolicy::Accessory)`, as `NSApplication.ActivationPolicy`: an app of the
+  menu bar without an icon in the Dock (no effect on Windows).
+- C: `veka_control_group`, `veka_file_importer`, `veka_file_exporter`, `veka_app_activation_policy`.
+- `.vk`: `ControlGroup { … }`, `.controlGroupStyle(.palette)`, `.fileImporter(isPresented:
+  allowedContentTypes: allowsMultipleSelection:) { paths in … }` and `.fileExporter(isPresented: text:
+  defaultFilename:) { path in … }`.
+- Guide "Groupes de contrôles et fichiers".
+
+### Changed
+- Right to left, sliders, toggles, steppers, linear progress bars and gauges are mirrored (they fill from
+  the right, and a click is read the same way), and a horizontal `ScrollView` starts at its right end.
+
+### Known issues
+- In a Veka view hosted by another app through the C host API, the file dialogs are not shown yet.
+
+## 0.85.1: Windows apps no longer hang when they quit
+### Changed
+- On Windows, an app no longer hangs when it quits (since `AppStorage`, 0.79.0): the end of the process
+  stopped the thread that writes `settings.json`, then the store waited for it forever. The store is now
+  written out and dropped before the end, and never waits more than five seconds for its thread. The
+  Windows examples and installer jobs of the CI, stuck until GitHub's six-hour limit, pass again, and stop
+  after 40 and 60 minutes if a program ever hangs.
 
 ## 0.85.0: Suggestions that know the context, with fuzzy matching
 ### Added

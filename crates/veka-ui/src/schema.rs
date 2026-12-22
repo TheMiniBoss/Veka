@@ -1556,6 +1556,35 @@ fn builtin_entries() -> Vec<Entry> {
             build: |_, c| views::Form(views::form_rows_from_children(c)),
         },
         Entry {
+            name: "ControlGroup",
+            kind: Primitive,
+            children: Many,
+            doc: "buttons that act on the same thing, side by side in one frame: `ControlGroup { Button(\"Back\") {…} Button(\"Forward\") {…} }`; in a menu of the system, its buttons become lines",
+            params: &[],
+            build: |_, c| views::ControlGroup(c),
+        },
+        Entry {
+            name: "controlGroupStyle",
+            kind: Modifier,
+            children: One,
+            doc: "how the control groups of the subtree show their buttons: automatic (one frame), navigation, or palette (apart, without a frame)",
+            params: const {
+                &[p(
+                    "style",
+                    ValueType::Enum(&crate::views::ControlGroupStyle::NAMES),
+                    true,
+                    "`.automatic`, `.navigation` or `.palette`",
+                )]
+            },
+            build: |p, c| {
+                let style = p
+                    .enumeration("style")
+                    .and_then(crate::views::ControlGroupStyle::from_name)
+                    .unwrap_or_default();
+                one(c).control_group_style(style)
+            },
+        },
+        Entry {
             name: "LabeledContent",
             kind: Primitive,
             children: Many,
@@ -4567,6 +4596,115 @@ fn builtin_entries() -> Vec<Entry> {
             doc: "les vues qui défilent ne bougent plus",
             params: const { &[p("disabled", ValueType::Bool, false, "vrai par défaut")] },
             build: |p, c| one(c).scroll_disabled(p.bool("disabled").unwrap_or(true)),
+        },
+        Entry {
+            name: "scrollTargetBehavior",
+            kind: Modifier,
+            children: One,
+            doc: "where the scroll views of the subtree stop after a gesture, the wheel or Page Down: `.paging` (a page at a time) or `.viewAligned` (on the edge of a view of `.scrollTargetLayout()`)",
+            params: const {
+                &[p(
+                    "behavior",
+                    ValueType::Enum(views::ScrollTargetBehavior::NAMES),
+                    true,
+                    "`.paging` or `.viewAligned`",
+                )]
+            },
+            build: |p, c| match p
+                .enumeration("behavior")
+                .and_then(views::ScrollTargetBehavior::from_name)
+            {
+                Some(b) => one(c).scroll_target_behavior(b),
+                Option::None => one(c),
+            },
+        },
+        Entry {
+            name: "scrollTargetLayout",
+            kind: Modifier,
+            children: One,
+            doc: "the views of this container are where a `.viewAligned` scroll view stops, and the ids `.scrollPosition(id:)` names",
+            params: &[],
+            build: |_, c| one(c).scroll_target_layout(),
+        },
+        Entry {
+            name: "scrollClipDisabled",
+            kind: Modifier,
+            children: One,
+            doc: "the scroll views of the subtree draw their content past their edges (a shadow, a card that grows)",
+            params: const { &[p("disabled", ValueType::Bool, false, "true by default")] },
+            build: |p, c| {
+                if p.bool("disabled").unwrap_or(true) {
+                    one(c).scroll_clip_disabled()
+                } else {
+                    one(c)
+                }
+            },
+        },
+        Entry {
+            name: "contentMargins",
+            kind: Modifier,
+            children: One,
+            doc: "space around the content of the scroll views of the subtree, inside their edges: the content scrolls under it",
+            params: const {
+                &[
+                    p("all", ValueType::Number, false, "the four sides"),
+                    p("horizontal", ValueType::Number, false, "leading and trailing"),
+                    p("vertical", ValueType::Number, false, "top and bottom"),
+                    p("top", ValueType::Number, false, "top"),
+                    p("leading", ValueType::Number, false, "leading"),
+                    p("bottom", ValueType::Number, false, "bottom"),
+                    p("trailing", ValueType::Number, false, "trailing"),
+                ]
+            },
+            build: |p, c| {
+                let all = p.number("all").unwrap_or(0.0);
+                let h = p.number("horizontal").unwrap_or(all);
+                let v = p.number("vertical").unwrap_or(all);
+                one(c).content_margins(crate::Insets {
+                    top: p.number("top").unwrap_or(v),
+                    leading: p.number("leading").unwrap_or(h),
+                    bottom: p.number("bottom").unwrap_or(v),
+                    trailing: p.number("trailing").unwrap_or(h),
+                })
+            },
+        },
+        Entry {
+            name: "containerRelativeFrame",
+            kind: Modifier,
+            children: One,
+            doc: "a size taken from the nearest scroll view (the window otherwise): on `axes`, `span` of `count` equal parts with `spacing` between them",
+            params: const {
+                &[
+                    p(
+                        "axes",
+                        ValueType::Any,
+                        true,
+                        "`.horizontal`, `.vertical` or `[.horizontal, .vertical]`",
+                    ),
+                    p("count", ValueType::Number, false, "equal parts (1 by default)"),
+                    p(
+                        "span",
+                        ValueType::Number,
+                        false,
+                        "parts the view takes (1 by default)",
+                    ),
+                    p(
+                        "spacing",
+                        ValueType::Number,
+                        false,
+                        "space between the parts (0 by default)",
+                    ),
+                ]
+            },
+            build: |p, c| {
+                let axes = axes_param(p, "axes", views::ScrollAxes::BOTH);
+                one(c).container_relative_frame(
+                    axes,
+                    p.number("count").unwrap_or(1.0).max(1.0) as u32,
+                    p.number("span").unwrap_or(1.0).max(1.0) as u32,
+                    p.number("spacing").unwrap_or(0.0),
+                )
+            },
         },
         Entry {
             name: "scrollBounceBehavior",

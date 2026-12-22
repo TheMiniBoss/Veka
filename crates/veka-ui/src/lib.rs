@@ -33,6 +33,7 @@ mod design_check;
 pub mod document;
 mod element;
 mod env;
+mod file_dialogs;
 mod file_document;
 mod fonts;
 mod format;
@@ -68,6 +69,9 @@ pub use date::{
 pub use design_check::DesignWarning;
 pub use element::{Action, Element, Key, View, component, component_tagged, component_with_data};
 pub use env::{BackdropQuality, ControlStyle, DynamicTypeSize, Environment, Font, ThemeRef, Vibrance};
+pub use file_dialogs::{
+    ExportRequest, FileDialogRequest, ImportRequest, has_file_dialog_requests, take_file_dialog_requests,
+};
 pub use file_document::{ContentType, Document, FileDocument};
 pub use fonts::{merge_font, register_font, register_font_file};
 pub use format::{

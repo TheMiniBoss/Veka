@@ -81,6 +81,16 @@ pub struct StatusIcon {
     pub rgba: Vec<u8>,
 }
 
+/// Whether the app shows in the Dock of macOS and its app switcher.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum ActivationPolicy {
+    /// In the Dock, with a menu bar: an ordinary app.
+    #[default]
+    Regular,
+    /// Not in the Dock: an app of the menu bar (`menu_bar_extra`), whose windows still open in front.
+    Accessory,
+}
+
 /// Erreur d'une plateforme.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PlatformError {
@@ -556,6 +566,11 @@ pub trait PlatformContext {
     fn post_notification(&mut self, app_id: &str, notification: &Notification) -> bool {
         let _ = (app_id, notification);
         false
+    }
+    /// Whether the app shows in the Dock (macOS). Elsewhere, nothing to do: a Windows app without a window
+    /// has no button in the taskbar.
+    fn set_activation_policy(&mut self, policy: ActivationPolicy) {
+        let _ = policy;
     }
     /// The name of the app, as the system shows it (`None`: not known).
     fn app_name(&self) -> Option<String> {

@@ -22,6 +22,27 @@ pub fn open_file_dialog(extensions: &[String], title: &str) -> Option<String> {
     run(&panel)
 }
 
+/// Chooses one or more existing files (`multiple`); empty when cancelled.
+pub fn open_files_dialog(extensions: &[String], title: &str, multiple: bool) -> Vec<String> {
+    let Some(mtm) = MainThreadMarker::new() else {
+        return Vec::new();
+    };
+    let panel = NSOpenPanel::openPanel(mtm);
+    message(&panel, title);
+    panel.setCanChooseFiles(true);
+    panel.setCanChooseDirectories(false);
+    panel.setAllowsMultipleSelection(multiple);
+    panel.setTreatsFilePackagesAsDirectories(false);
+    allow(&panel, extensions);
+    if panel.runModal() != NSModalResponseOK {
+        return Vec::new();
+    }
+    let urls = panel.URLs();
+    (0..urls.count())
+        .filter_map(|i| urls.objectAtIndex(i).path().map(|p| p.to_string()))
+        .collect()
+}
+
 /// Choisit où enregistrer, avec `default_name` proposé. macOS demande avant d'écraser un fichier.
 pub fn save_file_dialog(default_name: &str, extensions: &[String], title: &str) -> Option<String> {
     let mtm = MainThreadMarker::new()?;

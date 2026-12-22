@@ -573,6 +573,11 @@ impl PaintCx<'_> {
         self.tree.nodes[self.node].children.iter().copied().collect()
     }
 
+    /// Where the child `child` was placed.
+    pub fn rect_of(&self, child: NodeId) -> Rect {
+        self.tree.nodes[child].rect
+    }
+
     /// The rectangle of the first view of the subtree built from the declaration at `pos` (`.source_mark`).
     pub fn source_rect(&self, pos: crate::views::SourcePos) -> Option<Rect> {
         let pos = crate::views::PackedSource::new(pos)?;
