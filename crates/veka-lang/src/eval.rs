@@ -4243,6 +4243,9 @@ const BUILTINS: &[&str] = &[
     "vkDeclarationAt",
     "vkErrors",
     "vkComponent",
+    "vkModifierNames",
+    "vkColorCode",
+    "vkColorOf",
     "vkLiteral",
     "vkQuote",
     "vkTemplate",
@@ -4636,6 +4639,81 @@ fn builtin(name: &str, args: &[(Option<String>, Val)]) -> Result<Val, String> {
         }
         // `vkComponent(name)`: a view or a modifier of Veka, from the schema: `{ name, kind, params }`, each
         // parameter `{ name, type, values, required, index }` (`kind` is `""` for an unknown name).
+        // `vkModifierNames(query, limit)`: the names of the modifiers a view can take that contain `query`
+        // (any case), those that start with it first, then in alphabetical order; at most `limit` (0: all).
+        "vkModifierNames" => {
+            let query = match args.first() {
+                Some((_, Val::Str(q))) => q.trim().to_lowercase(),
+                _ => String::new(),
+            };
+            let limit = n(1).map_or(0, |v| v.max(0.0) as usize);
+            SCHEMA.with(|schema| {
+                let mut names: Vec<&str> = schema
+                    .entries()
+                    .filter(|e| e.kind == EntryKind::Modifier && e.name.to_lowercase().contains(&query))
+                    .map(|e| e.name)
+                    .collect();
+                names.sort_unstable_by_key(|n| (!n.to_lowercase().starts_with(&query), n.to_lowercase()));
+                names.dedup();
+                if limit > 0 {
+                    names.truncate(limit);
+                }
+                Val::Array(Rc::new(names.into_iter().map(Val::from).collect()))
+            })
+        }
+        // `vkColorCode(color)`: the code of a color, `rgb(0.2, 0.5, 1)` (`rgba(…)` when it is see-through).
+        "vkColorCode" => {
+            let Some((_, Val::Color(c))) = args.first() else {
+                return Err("`vkColorCode(color)`: a color".into());
+            };
+            let n = |x: f32| {
+                let t = format!("{:.3}", x.clamp(0.0, 1.0));
+                let t = t.trim_end_matches('0').trim_end_matches('.');
+                if t.is_empty() {
+                    "0".to_string()
+                } else {
+                    t.to_string()
+                }
+            };
+            let code = if c.a < 0.999 {
+                format!("rgba({}, {}, {}, {})", n(c.r), n(c.g), n(c.b), n(c.a))
+            } else {
+                format!("rgb({}, {}, {})", n(c.r), n(c.g), n(c.b))
+            };
+            Val::from(code.as_str())
+        }
+        // `vkColorOf(code)`: the color that `rgb(…)` or `rgba(…)` with numbers writes; black otherwise.
+        "vkColorOf" => {
+            let code = text_arg(0)?;
+            let number = |e: &Expr| match &e.kind {
+                ExprKind::Int(i) => Some(*i as f32),
+                ExprKind::Float(x) => Some(*x as f32),
+                _ => None,
+            };
+            let color = match crate::parser::parse_expr(code.trim()).map(|e| e.kind) {
+                Ok(ExprKind::Call {
+                    callee,
+                    args,
+                    trailing: None,
+                }) => {
+                    let values: Option<Vec<f32>> = args
+                        .iter()
+                        .map(|a| if a.label.is_none() { number(&a.value) } else { None })
+                        .collect();
+                    match (&callee.kind, values.as_deref()) {
+                        (ExprKind::Ident(f), Some(&[r, g, b])) if f == "rgb" => {
+                            Some(veka_foundation::Color::rgb(r, g, b))
+                        }
+                        (ExprKind::Ident(f), Some(&[r, g, b, a])) if f == "rgba" => {
+                            Some(veka_foundation::Color::rgba(r, g, b, a))
+                        }
+                        _ => None,
+                    }
+                }
+                _ => None,
+            };
+            Val::Color(color.unwrap_or(veka_foundation::Color::Black))
+        }
         "vkComponent" => {
             let name = text_arg(0)?;
             // `Image` is built by the language (a symbol or a picture), not by the schema.

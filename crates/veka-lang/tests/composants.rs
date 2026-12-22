@@ -690,6 +690,8 @@ view Hub {
         Text("literal \(vkLiteral("count + 1").kind) \(vkLiteral("\"n \\(n)\"").kind) \(vkLiteral("\"n \\(n)\"").value) \(vkLiteral("").kind)")
         Text("template \(vkTemplate("{n} {m} \"x\"", ["n"]))")
         Text("quote \(vkQuote("Say \"hi\""))")
+        Text("color \(vkColorCode(rgb(1, 0.5, 0))) \(vkColorCode(rgba(0, 0, 1, 0.25))) \(vkColorCode(vkColorOf("rgb(0.2, 0.4, 1)"))) \(vkColorCode(vkColorOf(".Tint")))")
+        Text("modifiers \(vkModifierNames("linel", 0)) \(vkModifierNames("", 2).count) \(vkModifierNames("", 0).count > 50)")
         Text("first \(vkArgument("view P {\n    Text(\"a\")\n}\n", "0", ""))")
     }
 }
@@ -709,6 +711,8 @@ view Hub {
         "literal expression string n {n} none",
         "template \"\\(n) {m} \\\"x\\\"\"",
         "quote \"Say \\\"hi\\\"\"",
+        "color rgb(1, 0.5, 0) rgba(0, 0, 1, 0.25) rgb(0.2, 0.4, 1) rgb(0, 0, 0)",
+        "modifiers [lineLimit] 2 true",
         "first \"a\"",
     ] {
         assert!(t.contains(&want.to_string()), "{want}: {t:?}");
