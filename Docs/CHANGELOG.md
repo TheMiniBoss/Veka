@@ -2,7 +2,7 @@
 
 Le plus récent en premier.
 
-## 0.84.1: Typing stays fast in long files
+## 0.85.1: Typing stays fast in long files
 ### Changed
 - Text editors lay their text out only when it changes: moving the caret, selecting or a new frame reuse the last
   layout. Before, every frame laid the whole text out again several times. In Veka Editor, with a 2,000-line file,
@@ -17,6 +17,17 @@ Le plus récent en premier.
 ### Known issues
 - A keystroke still lays out the whole file once (the text editor has one layout for all its lines): very long files
   are slower to type in than short ones.
+
+## 0.85.0: Suggestions that know the context, with fuzzy matching
+### Added
+- Veka Editor: fuzzy matching in the suggestions. The initials find a name (`fs` for `foregroundStyle`, `ns` for
+  `NavigationStack`), and letters in order are enough; what starts with the typed text comes first.
+- The suggestions accepted most often come first among equal matches.
+- Context: the fields of a record value after its name and a dot (`user.` gives `name`, `age`), the fields of a
+  `ForEach` item, the parameters of a closure (`{ item in`), the views of imported files (read again only when they
+  change), and only colors where a color goes, the semantic ones first (`Foreground`, `Tint`, `Danger`…).
+- `veka_tooling::fuzzy_score`.
+- Veka Guidelines: VG-SEARCH-04 covers loose matching, ranking and context.
 
 ## 0.84.0: Snippets in Veka Editor
 ### Added
