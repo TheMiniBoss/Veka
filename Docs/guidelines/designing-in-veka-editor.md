@@ -51,7 +51,11 @@ listed in order, each with **Remove**. The Inspector opens by itself in Design; 
 means (`isSubscribed`, not `toggle1`). A control's **Value** in the Inspector picks which one it shows and changes
 (`Toggle("Notifications", isOn: $notifications)`). A Button's **Behavior** is a list of steps, each one line of
 `.vk`: set a value, add to a number, switch yes or no, go to a page or go back (`path.append("Detail")`,
-`path.removeLast()` with a `NavigationStack(path: $path)`), or open a link (`openURL("https://…")`). Steps move up
+`path.removeLast()` with a `NavigationStack(path: $path)`), or open a link (`openURL("https://…")`). **Open a screen
+in a sheet** shows another screen over this one: it writes `@State var showAbout = false`, `.sheet(isPresented:
+$showAbout) { About().on(close) { showAbout = false } }` and the step `showAbout = true`, and gives the screen
+`@Event close`. In that screen, **Close the sheet** writes `emit close`: give every sheet a visible button that
+closes it (VG-SHEET-01), not only Escape. Steps move up
 and down and are removed as rows; anything else written in the action stays as it is and shows as **Custom code**.
 Keep an action short: when it needs more than a few steps, it belongs in the code.
 

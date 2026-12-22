@@ -2,6 +2,14 @@
 
 Le plus récent en premier.
 
+## 0.89.0: Veka Editor opens a screen in a sheet and closes it, as Behavior steps
+### Added
+- Behavior's **Open a screen in a sheet** writes `@State var showAbout = false`, the `.sheet(isPresented:)`
+  that shows the screen with `.on(close)`, and the step `showAbout = true`; the screen gets `@Event close`.
+- **Close the sheet** writes `emit close` (and `@Event close` when the screen lacks it).
+- `sheet_screen` and `add_event` in `veka-lang`, `vkSheetScreen` and `vkAddEvent`, and the MCP design edit
+  `sheet_screen`.
+
 ## 0.88.0: Veka Editor shows a screen's values in a text without code
 ### Added
 - The Inspector's text field writes `{count}` as `"\(count)"` when `count` is one of the screen's values, and
