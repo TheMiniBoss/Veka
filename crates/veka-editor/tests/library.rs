@@ -142,11 +142,12 @@ fn library_tab() {
     s.resize(Size::new(1280.0, 780.0), 1.0);
     s.frame();
     s.frame();
-    let library_tab = tab(&s, "Library");
-    click(&mut s, library_tab);
+    // The add-ons and plugins, pinned at the bottom of the navigator.
+    let library_row = tab(&s, "Add-ons and plugins");
+    click(&mut s, library_row);
     let texts = s.texts();
     assert_eq!(Program::take_runtime_error(), None);
-    for t in ["Library", "Fireworks 1.2.0", "Hello 1.0.0", "Install…"] {
+    for t in ["Add-ons and plugins", "Fireworks 1.2.0", "Hello 1.0.0", "Install…"] {
         assert!(texts.iter().any(|x| x == t), "{t} in {texts:?}");
     }
     let uninstall = tab(&s, "Uninstall…");
@@ -192,11 +193,19 @@ fn library_tab() {
         .unwrap()
         .unwrap();
     assert_eq!(get(&lib, "restartNeeded"), Val::Bool(true));
-    // The tab reads the Library again when it is shown.
-    let preview_tab = tab(&s, "Preview");
-    click(&mut s, preview_tab);
-    let library_tab = tab(&s, "Library");
-    click(&mut s, library_tab);
+    // The page reads the Library again when it is shown: back to the file (⌘2), then the page.
+    for pressed in [true, false] {
+        s.handle(InputEvent::Key {
+            key: KeyEquivalent::Character('2'),
+            modifiers: Modifiers::COMMAND,
+            pressed,
+            repeat: false,
+        });
+    }
+    s.frame();
+    s.frame();
+    let library_row = tab(&s, "Add-ons and plugins");
+    click(&mut s, library_row);
     let texts = s.texts();
     assert!(
         texts.iter().any(|x| x.contains("Restart the editor")),
@@ -232,8 +241,15 @@ fn library_tab() {
         .unwrap();
     assert_eq!(get(&plan, "name"), Val::from("App"));
     assert_eq!(get(&plan, "errors"), Val::from(Vec::<Val>::new()));
-    let project_tab = tab(&s, "Project");
-    click(&mut s, project_tab);
+    // The project's page: its row at the top of the navigator.
+    let row = s
+        .texts()
+        .iter()
+        .zip(s.rects_of("Text"))
+        .find(|(t, r)| *t == "App" && r.x() < 264.0 && r.x() >= 0.0 && r.width() > 0.0 && r.y() > 0.0)
+        .map(|(_, r)| r)
+        .unwrap_or_else(|| panic!("{:?}", s.texts()));
+    click(&mut s, row);
     let export_button = tab(&s, "Export App…");
     click(&mut s, export_button);
     let texts = s.texts();

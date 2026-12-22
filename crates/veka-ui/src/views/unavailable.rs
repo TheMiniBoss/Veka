@@ -97,7 +97,8 @@ impl ContentUnavailableView {
             Some(crate::Spacing::Small.fallback()),
             items,
         )
-        .frame_width(360)
+        // At most 360 points: in a narrow pane, such as an inspector, the text wraps instead of being cut.
+        .frame_flex(Flex::new().max(360.0), Flex::new())
         .padding(crate::Spacing::Xl)
         .frame_flex(Flex::new().max(f32::INFINITY), Flex::new().max(f32::INFINITY))
     }

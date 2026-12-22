@@ -140,6 +140,11 @@ pub fn run(files: Vec<PathBuf>) -> Result<(), veka::app::AppError> {
     let window = Window::new(TITLE)
         .size(Size::new(SIZE.0, SIZE.1))
         .min_size(Size::new(MIN_SIZE.0, MIN_SIZE.1));
+    // The editor draws its own title area, as Xcode does: the sidebar runs to the top of the window.
+    #[cfg(any(windows, target_os = "macos"))]
+    let window = window
+        .chrome(veka::app::Chrome::Hidden)
+        .window_buttons(Point::new(20.0, 21.0));
     let program = app.window_vk_source(window, EDITOR_VK, EDITOR_VIEW);
     veka::foundation::startup::mark("editor.vk read");
     program.set_model(veka::lang::Val::from(std::env::consts::OS));

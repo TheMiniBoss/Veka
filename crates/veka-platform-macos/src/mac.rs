@@ -65,6 +65,8 @@ struct WinData {
     custom: bool,
     /// `Chrome::Custom { transparent: true }`.
     transparent: bool,
+    /// `WindowDesc::window_buttons`.
+    buttons: Option<Point>,
     /// Dernier état envoyé à l'application.
     info: Cell<WindowInfo>,
     /// Fenêtre transparente : les zones dessinées (points), hors desquelles les clics passent.
@@ -920,6 +922,7 @@ define_class!(
 
         #[unsafe(method(windowDidResize:))]
         fn did_resize(&self, notification: &NSNotification) {
+            self.place_buttons(notification);
             self.state_changed(notification);
         }
 
@@ -954,10 +957,44 @@ define_class!(
 
         #[unsafe(method(windowDidExitFullScreen:))]
         fn did_exit_full_screen(&self, notification: &NSNotification) {
+            self.place_buttons(notification);
             self.state_changed(notification);
         }
     }
 );
+
+/// Puts the close, minimize and zoom buttons at `at` (`WindowDesc::window_buttons`), in a title bar made
+/// tall enough to center them. AppKit puts them back when the window is resized or leaves full screen, so
+/// this runs again then. In full screen the system places them.
+fn place_window_buttons(window: &NSWindow, at: Point) {
+    if window.styleMask().contains(NSWindowStyleMask::FullScreen) {
+        return;
+    }
+    let [Some(close), Some(mini), Some(zoom)] = [
+        NSWindowButton::CloseButton,
+        NSWindowButton::MiniaturizeButton,
+        NSWindowButton::ZoomButton,
+    ]
+    .map(|b| window.standardWindowButton(b)) else {
+        return;
+    };
+    // The buttons sit in the title bar view, itself in the title bar's container.
+    // SAFETY: the window retains these views while we use them.
+    let Some(container) = (unsafe { close.superview().and_then(|bar| bar.superview()) }) else {
+        return;
+    };
+    let button = close.frame().size;
+    let height = button.height + 2.0 * f64::from(at.y);
+    let mut frame = container.frame();
+    frame.size.height = height;
+    frame.origin.y = window.frame().size.height - height;
+    container.setFrame(frame);
+    let step = mini.frame().origin.x - close.frame().origin.x;
+    for (i, b) in [close, mini, zoom].into_iter().enumerate() {
+        let x = f64::from(at.x) + i as f64 * step;
+        b.setFrameOrigin(NSPoint::new(x, (height - button.height) / 2.0));
+    }
+}
 
 /// The height of the main screen: AppKit counts up from its bottom, Veka down from its top.
 fn screen_height(mtm: MainThreadMarker) -> f64 {
@@ -996,6 +1033,15 @@ impl WindowDelegate {
         let this = Self::alloc(mtm).set_ivars(DelegateIvars { data });
         // SAFETY : `init` de NSObject.
         unsafe { msg_send![super(this), init] }
+    }
+
+    fn place_buttons(&self, notification: &NSNotification) {
+        let Some(at) = self.ivars().data.buttons else {
+            return;
+        };
+        if let Some(window) = notification.object().and_then(|o| o.downcast::<NSWindow>().ok()) {
+            place_window_buttons(&window, at);
+        }
     }
 
     /// Envoie le nouvel état de la fenêtre s'il a changé.
@@ -1624,6 +1670,7 @@ impl PlatformContext for Ctx {
             hit_area: RefCell::new(None),
             ime_area: Cell::new(None),
             transparent: desc.chrome.is_transparent(),
+            buttons: desc.window_buttons,
             access: Default::default(),
         });
         let view = VekaView::new(mtm, data.clone(), rect);
@@ -1650,6 +1697,10 @@ impl PlatformContext for Ctx {
         // La vue reçoit les touches.
         window.makeFirstResponder(Some(&view));
         window.makeKeyAndOrderFront(None);
+        // Once shown: AppKit lays the title bar out again then.
+        if let Some(at) = desc.window_buttons {
+            place_window_buttons(&window, at);
+        }
 
         self.windows.insert(
             id,

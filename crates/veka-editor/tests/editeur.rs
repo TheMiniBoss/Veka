@@ -126,16 +126,43 @@ fn the_smallest_window_cuts_nothing() {
             let rects = s.rects_of("Text");
             let mut required = vec!["New project…", "Open…"];
             if open {
-                required.extend([
-                    "Save",
-                    "Sources",
-                    "App.vk",
-                    "Preview",
-                    "Project",
+                // The open file in its tab, and the buttons of the toolbar and of the navigator (icons, named
+                // to screen readers).
+                required = vec!["App.vk"];
+                let elements = s.accessibility_elements();
+                for label in [
+                    "Navigator",
+                    "Run",
+                    "Stop",
+                    "Files",
+                    "Outline",
+                    "Symbols",
+                    "Search",
+                    "Issues",
+                    "Add",
                     "Library",
-                    "Add file",
-                    "Add folder",
-                ]);
+                    "Design",
+                    "Side by side",
+                    "Code",
+                    "Inspector",
+                ] {
+                    let visible = elements.iter().any(|e| {
+                        e.label.as_deref() == Some(label)
+                            && e.rect.width() > 0.
+                            && e.rect.x() >= 0.
+                            && e.rect.max_x() <= width
+                            && e.rect.y() >= 0.
+                            && e.rect.max_y() <= MIN_SIZE.1
+                    });
+                    assert!(
+                        visible,
+                        "{label} at {width}: {:?}",
+                        elements
+                            .iter()
+                            .filter_map(|e| e.label.as_ref().map(|l| (l, e.rect)))
+                            .collect::<Vec<_>>()
+                    );
+                }
             } else {
                 required.push("No project open");
                 assert!(s.rects_of("TextEditorFrame").is_empty());

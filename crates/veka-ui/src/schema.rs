@@ -2965,13 +2965,20 @@ fn builtin_entries() -> Vec<Entry> {
                         "`.cancel`, `.destructive` (red) or `.primary` (the main action, prominent), read by `.alert`, `.confirmationDialog` and `ActionRow`",
                     ),
                     p("action", ValueType::Action, true, "action au clic"),
+                    p(
+                        "systemImage",
+                        ValueType::String,
+                        false,
+                        "a symbol before the title, as `Button(_:systemImage:)`; with `.labelStyle(.iconOnly)` only the symbol shows",
+                    ),
                 ]
             },
             build: |p, c| {
                 let action = p.action("action").expect("vérifié par le schéma");
-                let label = match p.string("title") {
-                    Some(t) => views::Text(t),
-                    Option::None => c.into_iter().next().unwrap_or_else(|| views::Text("")),
+                let label = match (p.string("title"), p.string("systemImage")) {
+                    (Some(t), Some(s)) => views::Label(t, s),
+                    (Some(t), Option::None) => views::Text(t),
+                    (Option::None, _) => c.into_iter().next().unwrap_or_else(|| views::Text("")),
                 };
                 let b = Element::new(views::ButtonPrim { action }, vec![label]);
                 match p.enumeration("role").and_then(views::ButtonRole::from_name) {
@@ -4374,13 +4381,13 @@ fn builtin_entries() -> Vec<Entry> {
             name: "buttonStyle",
             kind: Modifier,
             children: One,
-            doc: "style of the buttons of the subtree: automatic (calm), prominent (the main action) or plain",
+            doc: "style of the buttons of the subtree: automatic (calm), prominent (the main action), plain or borderless",
             params: const {
                 &[p(
                     "style",
                     ValueType::Enum(&crate::views::ButtonStyle::NAMES),
                     true,
-                    "`.automatic`, `.prominent` (one per screen: the main action) or `.plain` (no background)",
+                    "`.automatic`, `.prominent` (one per screen: the main action), `.plain` (no background) or `.borderless` (a toolbar's button: tight, a background only under the pointer)",
                 )]
             },
             build: |p, c| {
