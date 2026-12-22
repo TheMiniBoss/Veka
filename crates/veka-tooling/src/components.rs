@@ -1,4 +1,4 @@
-use veka_ui::schema::{Children, EntryKind, Schema, ValueType};
+use veka_ui::schema::{Children, EntryKind, ValueType};
 
 /// Primitive (vue) ou modificateur (`.padding(…)`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -62,7 +62,7 @@ fn param_type(ty: ValueType) -> (&'static str, Vec<String>) {
 
 /// Tous les composants et modificateurs de Veka, triés par nom.
 pub fn components() -> Vec<ComponentInfo> {
-    let schema = Schema::builtin();
+    let schema = veka_charts::schema::schema();
     let mut all: Vec<ComponentInfo> = schema
         .entries()
         .map(|e| ComponentInfo {

@@ -1930,10 +1930,11 @@ checksum = "3c14b15dffa2f4bd712103e857140aa04a4f2ff6e955c77d7eb8e53ee02a3b64"
 
 [[package]]
 name = "veka"
-version = "0.96.0"
+version = "0.98.0"
 dependencies = [
  "serde_json",
  "veka-app",
+ "veka-charts",
  "veka-foundation",
  "veka-graphics",
  "veka-lang",
@@ -1944,7 +1945,7 @@ dependencies = [
 
 [[package]]
 name = "veka-anima"
-version = "0.96.0"
+version = "0.98.0"
 dependencies = [
  "veka-colora",
  "veka-foundation",
@@ -1952,7 +1953,7 @@ dependencies = [
 
 [[package]]
 name = "veka-app"
-version = "0.96.0"
+version = "0.98.0"
 dependencies = [
  "glow",
  "khronos-egl",
@@ -1960,6 +1961,7 @@ dependencies = [
  "pollster",
  "serde_json",
  "swash",
+ "veka-charts",
  "veka-foundation",
  "veka-graphics",
  "veka-lang",
@@ -1979,15 +1981,36 @@ dependencies = [
 ]
 
 [[package]]
+name = "veka-charts"
+version = "0.98.0"
+dependencies = [
+ "veka-anima",
+ "veka-colora",
+ "veka-foundation",
+ "veka-graphics",
+ "veka-text",
+ "veka-ui",
+]
+
+[[package]]
 name = "veka-colora"
-version = "0.96.0"
+version = "0.98.0"
 dependencies = [
  "veka-foundation",
 ]
 
 [[package]]
+name = "veka-docs"
+version = "0.98.0"
+dependencies = [
+ "pulldown-cmark",
+ "veka",
+ "veka-tooling",
+]
+
+[[package]]
 name = "veka-editor"
-version = "0.96.0"
+version = "0.98.0"
 dependencies = [
  "mimalloc",
  "objc2-app-kit 0.3.2",
@@ -1996,6 +2019,7 @@ dependencies = [
  "serde_json",
  "tempfile",
  "veka",
+ "veka-docs",
  "veka-ffi",
  "veka-install",
  "veka-platform",
@@ -2011,10 +2035,11 @@ dependencies = [
 
 [[package]]
 name = "veka-ffi"
-version = "0.96.0"
+version = "0.98.0"
 dependencies = [
  "ash",
  "veka-app",
+ "veka-charts",
  "veka-colora",
  "veka-foundation",
  "veka-graphics",
@@ -2027,11 +2052,11 @@ dependencies = [
 
 [[package]]
 name = "veka-foundation"
-version = "0.96.0"
+version = "0.98.0"
 
 [[package]]
 name = "veka-graphics"
-version = "0.96.0"
+version = "0.98.0"
 dependencies = [
  "lyon_tessellation",
  "png",
@@ -2068,11 +2093,12 @@ dependencies = [
 
 [[package]]
 name = "veka-lang"
-version = "0.96.0"
+version = "0.98.0"
 dependencies = [
  "serde_json",
  "smallvec",
  "veka-anima",
+ "veka-charts",
  "veka-colora",
  "veka-foundation",
  "veka-graphics",
@@ -2082,7 +2108,7 @@ dependencies = [
 
 [[package]]
 name = "veka-mcp"
-version = "0.96.0"
+version = "0.98.0"
 dependencies = [
  "serde_json",
  "veka-lang",
@@ -2092,7 +2118,7 @@ dependencies = [
 
 [[package]]
 name = "veka-pdf"
-version = "0.96.0"
+version = "0.98.0"
 dependencies = [
  "miniz_oxide 0.8.9",
  "swash",
@@ -2103,7 +2129,7 @@ dependencies = [
 
 [[package]]
 name = "veka-platform"
-version = "0.96.0"
+version = "0.98.0"
 dependencies = [
  "accesskit",
  "raw-window-handle",
@@ -2112,7 +2138,7 @@ dependencies = [
 
 [[package]]
 name = "veka-platform-macos"
-version = "0.96.0"
+version = "0.98.0"
 dependencies = [
  "accesskit",
  "accesskit_macos",
@@ -2126,7 +2152,7 @@ dependencies = [
 
 [[package]]
 name = "veka-platform-windows"
-version = "0.96.0"
+version = "0.98.0"
 dependencies = [
  "accesskit",
  "accesskit_windows",
@@ -2139,7 +2165,7 @@ dependencies = [
 
 [[package]]
 name = "veka-plugin"
-version = "0.96.0"
+version = "0.98.0"
 
 [[package]]
 name = "veka-plugin-dock"
@@ -2157,7 +2183,7 @@ dependencies = [
 
 [[package]]
 name = "veka-project"
-version = "0.96.0"
+version = "0.98.0"
 dependencies = [
  "sha2",
  "toml 0.9.12+spec-1.1.0",
@@ -2168,18 +2194,19 @@ dependencies = [
 
 [[package]]
 name = "veka-render"
-version = "0.96.0"
+version = "0.98.0"
 dependencies = [
  "veka-graphics",
 ]
 
 [[package]]
 name = "veka-render-wgpu"
-version = "0.96.0"
+version = "0.98.0"
 dependencies = [
  "ash",
  "bytemuck",
  "glow",
+ "naga",
  "objc2 0.6.5",
  "objc2-metal 0.3.2",
  "pollster",
@@ -2197,7 +2224,7 @@ dependencies = [
 
 [[package]]
 name = "veka-run"
-version = "0.96.0"
+version = "0.98.0"
 dependencies = [
  "mimalloc",
  "veka",
@@ -2223,7 +2250,7 @@ dependencies = [
 
 [[package]]
 name = "veka-symbols"
-version = "0.96.0"
+version = "0.98.0"
 dependencies = [
  "veka-foundation",
  "veka-graphics",
@@ -2231,7 +2258,7 @@ dependencies = [
 
 [[package]]
 name = "veka-system"
-version = "0.96.0"
+version = "0.98.0"
 dependencies = [
  "png",
  "veka-graphics",
@@ -2242,7 +2269,7 @@ dependencies = [
 
 [[package]]
 name = "veka-text"
-version = "0.96.0"
+version = "0.98.0"
 dependencies = [
  "parley",
  "veka-foundation",
@@ -2251,10 +2278,11 @@ dependencies = [
 
 [[package]]
 name = "veka-tooling"
-version = "0.96.0"
+version = "0.98.0"
 dependencies = [
  "png",
  "serde_json",
+ "veka-charts",
  "veka-foundation",
  "veka-lang",
  "veka-project",
@@ -2265,7 +2293,7 @@ dependencies = [
 
 [[package]]
 name = "veka-ui"
-version = "0.96.0"
+version = "0.98.0"
 dependencies = [
  "accesskit",
  "accesskit_consumer",
@@ -2273,6 +2301,7 @@ dependencies = [
  "insta",
  "jiff",
  "png",
+ "pulldown-cmark",
  "serde_json",
  "slotmap",
  "smallvec",

@@ -232,11 +232,15 @@ impl GridPrim {
                     }
                 }
             } else if w < total {
-                let content: f32 = columns.iter().sum();
-                let room =
+                // Too narrow: a column that fits in its share keeps its width, the widest ones shrink (a
+                // short name keeps its line, a long description wraps), as the views of an `HStack`.
+                let mut room =
                     (w - self.horizontal_spacing.resolve(cx) * count.saturating_sub(1) as f32).max(0.0);
-                if content > 0.0 {
-                    columns.iter_mut().for_each(|c| *c *= room / content);
+                let mut order: Vec<usize> = (0..count).collect();
+                order.sort_by(|&a, &b| columns[a].total_cmp(&columns[b]));
+                for (k, &i) in order.iter().enumerate() {
+                    columns[i] = columns[i].min(room / (count - k) as f32);
+                    room -= columns[i];
                 }
             }
         }

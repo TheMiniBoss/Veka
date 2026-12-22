@@ -4,7 +4,7 @@ members = ["crates/*", "xtask", "examples/plugin-rust", "plugins/dock", "site/we
 default-members = ["crates/*"]
 
 [workspace.package]
-version = "0.96.0"
+version = "0.98.0"
 edition = "2024"
 rust-version = "1.90"
 authors = ["TheMiniBoss"]
@@ -27,12 +27,14 @@ veka-system = { path = "crates/veka-system" }
 veka-platform = { path = "crates/veka-platform" }
 veka-render = { path = "crates/veka-render" }
 veka-pdf = { path = "crates/veka-pdf" }
+veka-charts = { path = "crates/veka-charts" }
 veka-render-wgpu = { path = "crates/veka-render-wgpu" }
 veka-platform-windows = { path = "crates/veka-platform-windows" }
 veka-platform-macos = { path = "crates/veka-platform-macos" }
 veka-app = { path = "crates/veka-app" }
 veka-run = { path = "crates/veka-run" }
 veka-tooling = { path = "crates/veka-tooling" }
+veka-docs = { path = "crates/veka-docs" }
 veka-mcp = { path = "crates/veka-mcp" }
 veka-editor = { path = "crates/veka-editor" }
 veka-install = { path = "crates/veka-install" }
@@ -43,6 +45,8 @@ veka-symbols = { path = "crates/veka-symbols" }
 parley = { version = "0.13", default-features = false, features = ["libm"] }
 slotmap = "1.1"
 smallvec = "1"
+# Markdown pages (`MarkdownView`, the website).
+pulldown-cmark = { version = "0.13", default-features = false }
 # Paths of `Canvas`: triangles for the GPU.
 lyon_tessellation = "1.0"
 # `static-dxc`: on Windows (x64, MSVC 17.11 or later), shaders are compiled by DXC, linked in, instead of

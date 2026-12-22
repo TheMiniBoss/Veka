@@ -143,7 +143,9 @@ pub fn run(files: Vec<PathBuf>) -> Result<(), veka::app::AppError> {
     library.load_launch_project(&files);
     veka::foundation::startup::mark("project and plugins loaded");
     load_strings();
-    let app = App::new().hot_reload(false).launch_files(files);
+    // Help > Veka Documentation opens the window that `veka-docs` declares.
+    let documentation = veka_docs::Documentation::new();
+    let app = documentation.install(App::new().hot_reload(false).launch_files(files));
     let refresher = app.refresher();
     let mut updater = update::Updater::new(move || refresher.refresh());
     if let Some(data) = data.clone().filter(|_| managed) {
@@ -158,6 +160,7 @@ pub fn run(files: Vec<PathBuf>) -> Result<(), veka::app::AppError> {
         updater: updater.clone(),
         library,
         data,
+        documentation,
     }));
     updater.check();
     veka::foundation::startup::mark("update check started");
@@ -180,6 +183,7 @@ struct EditorSystem {
     library: library::Library,
     /// Veka's data folder.
     data: Option<PathBuf>,
+    documentation: veka_docs::Documentation,
 }
 
 impl veka::lang::System for EditorSystem {
@@ -189,6 +193,15 @@ impl veka::lang::System for EditorSystem {
         }
         if name == "designCheck" {
             return Some(self.assistance.check(args));
+        }
+        if name == "documentationProject" {
+            // `documentationProject(root)`: the documentation shows the wiki of that project ("": none).
+            let root = match args {
+                [veka::lang::Val::Str(root)] if !root.is_empty() => Some(PathBuf::from(&**root)),
+                _ => None,
+            };
+            self.documentation.set_project(root.as_deref());
+            return Some(Ok(veka::lang::Val::Unit));
         }
         if let Some(result) = symbols::editor_call(name, args) {
             return Some(result);

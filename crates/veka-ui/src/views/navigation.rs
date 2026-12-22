@@ -229,8 +229,17 @@ fn gather(tree: &Tree, id: NodeId, search_only: bool, out: &mut Gathered) {
     if let Some(t) = prim::<ToolbarPrim>(tree, id) {
         if t.kind == BarKind::Search {
             // A search field of its own: what is inside goes to the toolbar, not its field.
-            if !search_only && let Some(&v) = children.get(1) {
-                gather(tree, v, search_only, out);
+            if !search_only && let Some(&marked) = children.get(1) {
+                // Below the marks of its field and of its suggestions.
+                let mut below: Vec<NodeId> = tree.live_children_iter(marked).collect();
+                while let [only] = below[..]
+                    && prim::<SearchSuggestionsPrim>(tree, only).is_some()
+                {
+                    below = tree.live_children_iter(only).collect();
+                }
+                for c in below {
+                    gather(tree, c, search_only, out);
+                }
             }
             return;
         }

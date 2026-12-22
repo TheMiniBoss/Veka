@@ -37,6 +37,7 @@ veka-project.workspace = true
 # Releases, installed versions and recent projects, shared with Veka.
 veka-install.workspace = true
 veka-tooling.workspace = true
+veka-docs.workspace = true
 veka-platform.workspace = true
 veka-system.workspace = true
 raw-window-handle.workspace = true

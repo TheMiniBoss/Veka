@@ -1,0 +1,304 @@
+use std::collections::HashSet;
+
+use veka::lang::Program;
+use veka::ui::prelude::*;
+use veka::ui::{InputEvent, PointerButton};
+use veka_docs::{
+    Link, Section, WELCOME, delete_wiki_page, new_wiki_page, page, pages, resolve, save_wiki_page, search,
+    wiki_pages,
+};
+
+#[test]
+fn every_page_has_its_own_id_and_a_title() {
+    let mut ids = HashSet::new();
+    for p in pages() {
+        assert!(ids.insert(&p.id), "{} twice", p.id);
+        assert!(!p.title.is_empty(), "{}", p.id);
+        assert!(p.markdown.starts_with("# "), "{}", p.id);
+    }
+    for section in Section::ALL {
+        assert!(pages().iter().any(|p| p.section == section), "{section:?}");
+    }
+    assert_eq!(pages()[0].id, WELCOME);
+}
+
+/// The reference comes from the doc strings of the schema, shown as they are.
+#[test]
+fn the_reference_has_the_parameters_of_each_view() {
+    let button = &page("view/Button").expect("Button").markdown;
+    assert!(button.contains("## Parameters"), "{button}");
+    assert!(button.contains("| `title` |"), "{button}");
+    assert!(
+        page("modifier/padding")
+            .expect("padding")
+            .markdown
+            .contains("**Modifier**")
+    );
+}
+
+/// The reference is in English (the schema's doc strings).
+#[test]
+fn the_reference_has_no_french() {
+    for p in pages()
+        .iter()
+        .filter(|p| matches!(p.section, Section::Views | Section::Modifiers))
+    {
+        let accented = p.markdown.chars().find(|c| "éèêàçùûîïô".contains(*c));
+        assert_eq!(accented, None, "{}: {}", p.id, p.markdown);
+    }
+}
+
+/// Every link written in a page leads to a page or to the web.
+#[test]
+fn no_link_leads_nowhere() {
+    use pulldown_cmark::{Event, Parser, Tag};
+    for p in pages() {
+        for event in Parser::new(&p.markdown) {
+            if let Event::Start(Tag::Link { dest_url, .. } | Tag::Image { dest_url, .. }) = event
+                && !dest_url.starts_with('#')
+            {
+                assert_ne!(resolve(&p.id, &dest_url), Link::Nowhere, "{}: {dest_url}", p.id);
+            }
+        }
+    }
+}
+
+/// No page has raw HTML, which `MarkdownView` leaves out.
+#[test]
+fn no_text_is_lost_as_html() {
+    use pulldown_cmark::{Event, Options, Parser};
+    for p in pages() {
+        for event in Parser::new_ext(&p.markdown, Options::ENABLE_TABLES) {
+            assert!(
+                !matches!(event, Event::Html(_) | Event::InlineHtml(_)),
+                "{}: {event:?}",
+                p.id
+            );
+        }
+    }
+}
+
+#[test]
+fn links_are_followed_from_the_file_of_the_page() {
+    assert_eq!(
+        resolve("guide/README", "layout.md"),
+        Link::Page("guide/layout".into())
+    );
+    assert_eq!(
+        resolve("guide/layout", "components.md#buttons"),
+        Link::Page("guide/components".into())
+    );
+    assert_eq!(
+        resolve("guide/README", "../DESIGN_CHECK.md"),
+        Link::Page("guide/design-check".into())
+    );
+    assert_eq!(
+        resolve("guide/design-check", "guidelines/README.md"),
+        Link::Page("guide/README".into())
+    );
+    assert_eq!(resolve(WELCOME, "view/Button"), Link::Page("view/Button".into()));
+    assert_eq!(resolve(WELCOME, "wiki"), Link::Page("wiki".into()));
+    assert_eq!(
+        resolve("guide/README", "../../site/assets/img/mark-color.png"),
+        Link::Web("https://github.com/TheMiniBoss/Veka/blob/main/site/assets/img/mark-color.png".into())
+    );
+    assert_eq!(
+        resolve("guide/layout", "https://veka.dev/a#b"),
+        Link::Web("https://veka.dev/a#b".into())
+    );
+    assert_eq!(resolve("guide/layout", "#spacing"), Link::Nowhere);
+}
+
+#[test]
+fn search_finds_names_first_then_text() {
+    let ids = |q| search(q).iter().map(|p| p.id.as_str()).collect::<Vec<_>>();
+    assert_eq!(ids("button")[0], "view/Button");
+    assert_eq!(ids("navsplit")[0], "view/NavigationSplitView");
+    assert!(ids("VG-ALERT-02").iter().any(|id| id.starts_with("guide/")));
+    assert!(ids("  ").is_empty());
+    assert!(ids("zzzzqqq").is_empty());
+}
+
+fn window(program: &Program) -> Surface {
+    let mut surface = Surface::new(program.view("Documentation"));
+    surface.resize(Size::new(1040.0, 720.0), 1.0);
+    frames(&mut surface);
+    surface
+}
+
+fn frames(surface: &mut Surface) {
+    surface.frame();
+    surface.frame();
+    assert_eq!(Program::take_runtime_error(), None);
+}
+
+/// Clicks the first text `label` of the window.
+fn click(surface: &mut Surface, label: &str) {
+    let texts = surface.texts();
+    let i = texts
+        .iter()
+        .position(|t| t == label)
+        .unwrap_or_else(|| panic!("{label} in {texts:?}"));
+    let position = surface.rects_of("Text")[i].center();
+    for event in [
+        InputEvent::PointerDown {
+            position,
+            button: PointerButton::Primary,
+        },
+        InputEvent::PointerUp {
+            position,
+            button: PointerButton::Primary,
+        },
+    ] {
+        surface.handle(event);
+    }
+    frames(surface);
+}
+
+fn shows(surface: &Surface, text: &str) -> bool {
+    surface.texts().iter().any(|t| t.contains(text))
+}
+
+#[test]
+fn the_window_shows_the_page_picked_and_goes_back() {
+    let program = veka_docs::Documentation::new().program().clone();
+    assert!(program.errors().is_empty(), "{:?}", program.errors());
+    let mut s = window(&program);
+    assert!(
+        shows(&s, "Everything you need to build a Veka app"),
+        "{:?}",
+        s.texts()
+    );
+    click(&mut s, "Overview");
+    assert!(shows(&s, "Use these guidelines"), "{:?}", s.texts());
+    let command_bracket = |s: &mut Surface, key| {
+        for pressed in [true, false] {
+            s.handle(InputEvent::Key {
+                key: KeyEquivalent::Character(key),
+                modifiers: Modifiers::COMMAND,
+                pressed,
+                repeat: false,
+            });
+        }
+        frames(s);
+    };
+    command_bracket(&mut s, '[');
+    assert!(
+        shows(&s, "Everything you need to build a Veka app"),
+        "{:?}",
+        s.texts()
+    );
+    command_bracket(&mut s, ']');
+    assert!(shows(&s, "Use these guidelines"), "{:?}", s.texts());
+}
+
+/// A project folder of its own, removed at the end.
+struct Folder(std::path::PathBuf);
+
+impl Folder {
+    fn new(name: &str) -> Self {
+        let path = std::env::temp_dir().join(format!("veka-docs-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&path);
+        std::fs::create_dir_all(&path).expect("a folder");
+        Folder(path)
+    }
+}
+
+impl Drop for Folder {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+#[test]
+fn wiki_pages_are_the_markdown_files_of_the_project() {
+    let project = Folder::new("files");
+    assert!(wiki_pages(&project.0).is_empty());
+    let levels = new_wiki_page(&project.0, "  Levels:  one / two ").expect("made");
+    assert_eq!(levels.id, "wiki/Levels-one-two");
+    assert_eq!(levels.title, "Levels: one / two");
+    assert_eq!(levels.path, project.0.join("Wiki").join("Levels-one-two.md"));
+    let home = new_wiki_page(&project.0, "Home").expect("made");
+    assert_eq!(
+        new_wiki_page(&project.0, "Home"),
+        Err("A page with this name already exists.".into())
+    );
+    assert!(new_wiki_page(&project.0, " ../ ").is_err());
+    assert_eq!(
+        new_wiki_page(&project.0, "con").expect("made").id,
+        "wiki/Page-con"
+    );
+    save_wiki_page(&home.path, "# Start here\n").expect("saved");
+    std::fs::write(project.0.join("Wiki/notes.txt"), "not a page").expect("written");
+    let titles: Vec<String> = wiki_pages(&project.0).into_iter().map(|p| p.title).collect();
+    assert_eq!(titles, ["Start here", "con", "Levels: one / two"]);
+    delete_wiki_page(&levels.path).expect("deleted");
+    assert_eq!(wiki_pages(&project.0).len(), 2);
+    // A page deleted meanwhile is not made again, and nothing outside the wiki is touched.
+    assert!(save_wiki_page(&levels.path, "back").is_err());
+    let manifest = project.0.join("Game.veka");
+    std::fs::write(&manifest, "manifest").expect("written");
+    assert!(save_wiki_page(&manifest, "overwritten").is_err());
+    assert!(delete_wiki_page(&manifest).is_err());
+    assert_eq!(std::fs::read_to_string(&manifest).expect("kept"), "manifest");
+}
+
+#[test]
+fn the_window_writes_the_wiki_of_the_project() {
+    let project = Folder::new("window");
+    let documentation = veka_docs::Documentation::new();
+    let program = documentation.program().clone();
+    assert!(program.errors().is_empty(), "{:?}", program.errors());
+    let mut s = window(&program);
+    assert!(!s.texts().iter().any(|t| t == "Start a wiki"));
+    documentation.set_project(Some(&project.0));
+    frames(&mut s);
+    click(&mut s, "Start a wiki");
+    assert!(
+        shows(&s, "Keep the notes of this project here"),
+        "{:?}",
+        s.texts()
+    );
+    new_wiki_page(&project.0, "Home").expect("made");
+    documentation.set_project(None);
+    documentation.set_project(Some(&project.0));
+    frames(&mut s);
+    click(&mut s, "Home");
+    // ⌘E edits the page; what one types is saved.
+    for pressed in [true, false] {
+        s.handle(InputEvent::Key {
+            key: KeyEquivalent::Character('e'),
+            modifiers: Modifiers::COMMAND,
+            pressed,
+            repeat: false,
+        });
+    }
+    frames(&mut s);
+    let editor = s.rects_of("TextEditorFrame")[0].center();
+    for event in [
+        InputEvent::PointerDown {
+            position: editor,
+            button: PointerButton::Primary,
+        },
+        InputEvent::PointerUp {
+            position: editor,
+            button: PointerButton::Primary,
+        },
+    ] {
+        s.handle(event);
+    }
+    frames(&mut s);
+    for c in "Zz".chars() {
+        s.handle(InputEvent::Char(c));
+        frames(&mut s);
+    }
+    let saved = std::fs::read_to_string(project.0.join("Wiki/Home.md")).expect("the page");
+    assert!(saved.contains("Zz") && saved.contains("# Home"), "{saved:?}");
+    // Leaving the page ends the edit: nothing more is written to it.
+    click(&mut s, "Welcome");
+    assert!(s.rects_of("TextEditorFrame").is_empty());
+    assert_eq!(
+        std::fs::read_to_string(project.0.join("Wiki/Home.md")).expect("the page"),
+        saved
+    );
+}
