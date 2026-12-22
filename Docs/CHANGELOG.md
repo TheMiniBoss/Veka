@@ -2,6 +2,22 @@
 
 Le plus récent en premier.
 
+## 0.84.1: Typing stays fast in long files
+### Changed
+- Text editors lay their text out only when it changes: moving the caret, selecting or a new frame reuse the last
+  layout. Before, every frame laid the whole text out again several times. In Veka Editor, with a 2,000-line file,
+  moving the caret went from about 450 ms to 8 ms, and a keystroke from about 415 ms to 55 ms (measured on a slow
+  4-core machine without a GPU).
+- Code coloring paints the editor's own glyphs instead of shaping the whole text a second time.
+- A long text in a scroll view prepares glyphs only for the lines in view (and a margin around them).
+- In `.vk`, setting a `@State` to the value it already has changes nothing: the views that read it are not
+  evaluated again. In Veka Editor, a keystroke evaluates the editor once instead of twice.
+- `vkDeclarationAt` and the other code tools reuse the analysis of the same source (the editor asks it several
+  times for each change).
+### Known issues
+- A keystroke still lays out the whole file once (the text editor has one layout for all its lines): very long files
+  are slower to type in than short ones.
+
 ## 0.84.0: Snippets in Veka Editor
 ### Added
 - Veka Editor: snippets in the suggestion list, as in Visual Studio. Where a view or a statement starts: `button`,

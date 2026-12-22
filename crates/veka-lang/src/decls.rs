@@ -2,8 +2,10 @@
 //! view or a window (`Text("a").padding()`, `VStack { … }`, `lyoka.Scene { … }`), from its name to the end
 //! of its modifiers. Veka Editor uses them to link the code, the preview and the panels of plugins.
 
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::ops::Range;
+use std::rc::Rc;
 
 use crate::Span;
 use crate::ast::{Expr, ExprKind, Item, Stmt};
@@ -53,10 +55,39 @@ impl Text {
 
 /// The declarations of `source`, in the order of the text (a parent before its children).
 pub fn declarations(source: &str) -> Vec<Declaration> {
-    analyze(source).1.into_iter().map(|f| f.decl).collect()
+    analyze(source).1.iter().map(|f| f.decl.clone()).collect()
 }
 
-fn analyze(source: &str) -> (Text, Vec<Found>) {
+/// The tokens of a source and its declarations.
+type Analysis = (Text, Vec<Found>);
+
+/// [`analyze_source`], remembered for the last few sources: an editor asks about the same code many
+/// times for each change (the declaration at the caret, its arguments, its modifiers…).
+fn analyze(source: &str) -> Rc<Analysis> {
+    const KEPT: usize = 4;
+    thread_local! {
+        static LAST: RefCell<Vec<(Rc<str>, Rc<Analysis>)>> = const { RefCell::new(Vec::new()) };
+    }
+    if let Some(found) = LAST.with_borrow_mut(|last| {
+        let i = last.iter().position(|(s, _)| **s == *source)?;
+        let hit = last.remove(i);
+        let found = hit.1.clone();
+        last.push(hit);
+        Some(found)
+    }) {
+        return found;
+    }
+    let found = Rc::new(analyze_source(source));
+    LAST.with_borrow_mut(|last| {
+        if last.len() == KEPT {
+            last.remove(0);
+        }
+        last.push((source.into(), found.clone()));
+    });
+    found
+}
+
+fn analyze_source(source: &str) -> (Text, Vec<Found>) {
     let mut loc = Locations::default();
     let (tokens, errors) = crate::lexer::scan(source, Span::START, Some(&mut loc));
     let (module, _) = crate::parser::parse_tokens((tokens.clone(), errors));
@@ -167,9 +198,10 @@ fn labelled(l: &Option<String>, label: &str) -> bool {
 /// The argument `label` of the declaration `id` as written (`"[0, 1, 2]"`), if it has one (`""`: its first
 /// argument without a label).
 pub fn argument_text(source: &str, id: &str, label: &str) -> Option<String> {
-    let (text, found) = analyze(source);
+    let analysis = analyze(source);
+    let (text, found) = (&analysis.0, &analysis.1);
     let f = found.iter().find(|f| f.decl.id == id)?;
-    let (_, args) = arguments(&text, f)?;
+    let (_, args) = arguments(text, f)?;
     let (_, value) = args.into_iter().find(|(l, _)| labelled(l, label))?;
     Some(source[value].to_string())
 }
@@ -178,9 +210,10 @@ pub fn argument_text(source: &str, id: &str, label: &str) -> Option<String> {
 /// arguments when it has none (`""`: its first argument without a label, added first). `None`: no such
 /// declaration, or the text would no longer read.
 pub fn set_argument(source: &str, id: &str, label: &str, value: &str) -> Option<String> {
-    let (text, found) = analyze(source);
+    let analysis = analyze(source);
+    let (text, found) = (&analysis.0, &analysis.1);
     let f = found.iter().find(|f| f.decl.id == id)?;
-    let (edit, with) = match arguments(&text, f) {
+    let (edit, with) = match arguments(text, f) {
         Some((parens, args)) => match args.iter().find(|(l, _)| labelled(l, label)) {
             Some((_, v)) => (v.clone(), value.to_string()),
             None if label.is_empty() => match args.is_empty() {
@@ -206,7 +239,8 @@ pub fn set_argument(source: &str, id: &str, label: &str, value: &str) -> Option<
 /// Writes `code` (one view, `.vk`) as the child `index` of the declaration `id`, on its own line (at the
 /// end when `index` is past its children); the next lines of `code` get the indentation of the child. `None`: no such declaration, or the text would no longer read.
 pub fn insert_child(source: &str, id: &str, index: usize, code: &str) -> Option<String> {
-    let (text, found) = analyze(source);
+    let analysis = analyze(source);
+    let (text, found) = (&analysis.0, &analysis.1);
     let at = found.iter().position(|f| f.decl.id == id)?;
     let f = &found[at];
     let children: Vec<&Found> = found.iter().filter(|c| c.decl.parent == Some(at)).collect();
@@ -226,14 +260,14 @@ pub fn insert_child(source: &str, id: &str, index: usize, code: &str) -> Option<
     }
     let code = reindent(code, &inner);
     // No child yet: inside its braces, or in new ones after its arguments.
-    match content_braces(&text, f) {
+    match content_braces(text, f) {
         Some(braces) => checked(
             source,
             braces.start + 1..braces.end - 1,
             &format!("\n{inner}{code}\n{pad}"),
         ),
         None => {
-            let end = match arguments(&text, f) {
+            let end = match arguments(text, f) {
                 Some((parens, _)) => parens.end,
                 None => text.bytes(f.name_tok)?.end,
             };
@@ -245,7 +279,8 @@ pub fn insert_child(source: &str, id: &str, index: usize, code: &str) -> Option<
 /// Removes the declaration `id` (with its line, when nothing else is written on it). `None`: no such
 /// declaration, or the text would no longer read.
 pub fn remove(source: &str, id: &str) -> Option<String> {
-    let (_, found) = analyze(source);
+    let analysis = analyze(source);
+    let (_, found) = (&analysis.0, &analysis.1);
     let f = found.iter().find(|f| f.decl.id == id)?;
     checked(source, whole_lines(source, f.decl.range.clone()), "")
 }
@@ -323,10 +358,11 @@ fn modifiers_at(source: &str, text: &Text, f: &Found) -> Option<Vec<ModifierAt>>
 
 /// The modifiers of the declaration `id`, in the order of the text. `None`: no such declaration.
 pub fn modifiers(source: &str, id: &str) -> Option<Vec<Modifier>> {
-    let (text, found) = analyze(source);
+    let analysis = analyze(source);
+    let (text, found) = (&analysis.0, &analysis.1);
     let f = found.iter().find(|f| f.decl.id == id)?;
     Some(
-        modifiers_at(source, &text, f)?
+        modifiers_at(source, text, f)?
             .into_iter()
             .map(|m| m.modifier)
             .collect(),
@@ -340,9 +376,10 @@ pub fn set_modifier(source: &str, id: &str, name: &str, arguments: &str) -> Opti
     if !identifier(name) {
         return None;
     }
-    let (text, found) = analyze(source);
+    let analysis = analyze(source);
+    let (text, found) = (&analysis.0, &analysis.1);
     let f = found.iter().find(|f| f.decl.id == id)?;
-    let mods = modifiers_at(source, &text, f)?;
+    let mods = modifiers_at(source, text, f)?;
     if let Some(m) = mods.iter().find(|m| m.modifier.name == name) {
         return match &m.parens {
             Some(p) => checked(source, p.start + 1..p.end - 1, arguments),
@@ -357,9 +394,10 @@ pub fn set_modifier(source: &str, id: &str, name: &str, arguments: &str) -> Opti
 /// Removes the modifier `name` of the declaration `id` (with its line, when nothing else is written on
 /// it). `None`: no such declaration or modifier, or the text would no longer read.
 pub fn remove_modifier(source: &str, id: &str, name: &str) -> Option<String> {
-    let (text, found) = analyze(source);
+    let analysis = analyze(source);
+    let (text, found) = (&analysis.0, &analysis.1);
     let f = found.iter().find(|f| f.decl.id == id)?;
-    let mods = modifiers_at(source, &text, f)?;
+    let mods = modifiers_at(source, text, f)?;
     let m = mods.iter().find(|m| m.modifier.name == name)?;
     checked(source, whole_lines(source, m.modifier.range.clone()), "")
 }
@@ -367,7 +405,8 @@ pub fn remove_modifier(source: &str, id: &str, name: &str) -> Option<String> {
 /// Writes a copy of the declaration `id` right after it. The new text and the id of the copy. `None`: no
 /// such declaration, or the text would no longer read.
 pub fn duplicate(source: &str, id: &str) -> Option<(String, String)> {
-    let (_, found) = analyze(source);
+    let analysis = analyze(source);
+    let (_, found) = (&analysis.0, &analysis.1);
     let f = found.iter().find(|f| f.decl.id == id)?;
     let r = f.decl.range.clone();
     let pad = indent(source, r.start);
@@ -382,7 +421,8 @@ pub fn move_to(source: &str, id: &str, parent: &str, index: usize) -> Option<(St
     if parent == id || parent.starts_with(&format!("{id}.")) {
         return None;
     }
-    let (_, found) = analyze(source);
+    let analysis = analyze(source);
+    let (_, found) = (&analysis.0, &analysis.1);
     let f = found.iter().find(|f| f.decl.id == id)?;
     if !found.iter().any(|f| f.decl.id == parent) {
         return None;
@@ -397,7 +437,8 @@ pub fn move_to(source: &str, id: &str, parent: &str, index: usize) -> Option<(St
         .join("\n");
     let without = remove(source, id)?;
     let parent = after_removal(parent, id)?;
-    let (_, found) = analyze(&without);
+    let analysis = analyze(&without);
+    let (_, found) = (&analysis.0, &analysis.1);
     let p = found.iter().position(|f| f.decl.id == parent)?;
     let count = found.iter().filter(|c| c.decl.parent == Some(p)).count();
     let out = insert_child(&without, &parent, index, &code)?;
@@ -432,7 +473,8 @@ fn add_state_line(source: &str, view: &str, name: &str, line: &str) -> Option<St
     if used.into_iter().any(|n| n == name) {
         return None;
     }
-    let (text, _) = analyze(source);
+    let analysis = analyze(source);
+    let (text, _) = (&analysis.0, &analysis.1);
     let t = &text.tokens;
     let is = |i: usize, s: &str| matches!(t.get(i).map(|t| &t.tok), Some(Tok::Ident(n)) if n == s);
     let head = (0..t.len()).find(|&i| is(i, "view") && is(i + 1, view) && text.punct(i + 2, "{"))?;
@@ -603,9 +645,10 @@ pub fn step(code: &str) -> Step {
 /// as a [`Step`], with comments and statements over several lines kept as "custom" steps. `None`: no such
 /// declaration, or it has no closure.
 pub fn action(source: &str, id: &str) -> Option<Vec<Step>> {
-    let (text, found) = analyze(source);
+    let analysis = analyze(source);
+    let (text, found) = (&analysis.0, &analysis.1);
     let f = found.iter().find(|f| f.decl.id == id)?;
-    let braces = content_braces(&text, f)?;
+    let braces = content_braces(text, f)?;
     let body = &source[braces.start + 1..braces.end - 1];
     let (tokens, _) = crate::lexer::scan(body, Span::START, None);
     let mut delta: HashMap<u32, i32> = HashMap::new();
@@ -642,9 +685,10 @@ pub fn action(source: &str, id: &str) -> Option<Vec<Step>> {
 /// its own lines, indented one step inside the closure). `None`: no such declaration, no closure, or the
 /// text would no longer read.
 pub fn set_action(source: &str, id: &str, lines: &[String]) -> Option<String> {
-    let (text, found) = analyze(source);
+    let analysis = analyze(source);
+    let (text, found) = (&analysis.0, &analysis.1);
     let f = found.iter().find(|f| f.decl.id == id)?;
-    let braces = content_braces(&text, f)?;
+    let braces = content_braces(text, f)?;
     let pad = indent(source, f.decl.range.start);
     let inner = format!("{pad}    ");
     let mut body = String::from("\n");
@@ -701,14 +745,15 @@ pub fn route_screen(
         None => out = add_state_line(&out, view, "path", "@State var path: [String] = []")?,
     }
     // The NavigationStack around the body.
-    let (text, found) = analyze(&out);
+    let analysis = analyze(&out);
+    let (text, found) = (&analysis.0, &analysis.1);
     let roots: Vec<usize> = (0..found.len())
         .filter(|&i| found[i].decl.parent.is_none() && found[i].decl.view == view)
         .collect();
     let first = *roots.first()?;
     let stack = if roots.len() == 1 && found[first].decl.name == "NavigationStack" {
         let f = &found[first];
-        let bound = arguments(&text, f).is_some_and(|(_, a)| a.iter().any(|(l, _)| labelled(l, "path")));
+        let bound = arguments(text, f).is_some_and(|(_, a)| a.iter().any(|(l, _)| labelled(l, "path")));
         if !bound {
             out = set_argument(&out, &f.decl.id, "path", "$path")?;
         }
@@ -741,7 +786,8 @@ pub fn route_screen(
         k.to_string()
     };
     // The branch of the screen in the destination of the pages.
-    let (text, found) = analyze(&out);
+    let analysis = analyze(&out);
+    let (text, found) = (&analysis.0, &analysis.1);
     let s = found.iter().position(|f| f.decl.id == stack)?;
     let range = found[s].decl.range.clone();
     let t = &text.tokens;
@@ -750,7 +796,7 @@ pub fn route_screen(
             && text.punct(i - 1, ".")
             && text.bytes(i).is_some_and(|b| range.contains(&b.start))
             && text.punct(i + 1, "(")
-            && matching(&text, i + 1)
+            && matching(text, i + 1)
                 .and_then(|c| Some(text.bytes(i + 1)?.start..text.bytes(c)?.end))
                 .is_some_and(|a| out[a].contains("String.self"))
     });
@@ -758,11 +804,11 @@ pub fn route_screen(
         |pad: &str, param: &str| format!("{pad}if {param} == \"{screen}\" {{\n{pad}    {screen}()\n{pad}}}");
     match destination {
         Some(i) => {
-            let open = matching(&text, i + 1)? + 1;
+            let open = matching(text, i + 1)? + 1;
             if !text.punct(open, "{") {
                 return None;
             }
-            let close = matching(&text, open)?;
+            let close = matching(text, open)?;
             let param = match (&t.get(open + 1)?.tok, &t.get(open + 2)?.tok) {
                 (Tok::Ident(p), Tok::Ident(k)) if k == "in" => p.clone(),
                 _ => return None,
