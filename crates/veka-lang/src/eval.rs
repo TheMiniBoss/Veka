@@ -3610,6 +3610,10 @@ impl Cx {
                 ),
             ));
         }
+        // The same value: nothing changes, the views that read it are not evaluated again.
+        if v == old {
+            return Ok(());
+        }
         vars.update(|m| {
             m.insert(name.to_owned(), v);
         });

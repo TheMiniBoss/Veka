@@ -535,3 +535,33 @@ fn undo_in_an_inspector_field_goes_on_to_the_document() {
     key(&mut s, KeyEquivalent::Character('z'), Modifiers::COMMAND);
     assert_eq!(code.get(), "a");
 }
+
+#[test]
+fn a_long_text_draws_only_the_lines_in_view() {
+    let long: &'static str = Box::leak(
+        (0..400)
+            .map(|i| format!("line {i}\n"))
+            .collect::<String>()
+            .into_boxed_str(),
+    );
+    let (mut s, _) = editeur(long);
+    let glyphs = |s: &mut Surface| s.frame().glyphs.len();
+    let ids = |s: &mut Surface| s.frame().glyphs.iter().map(|g| g.id).collect::<Vec<_>>();
+    let shown = glyphs(&mut s);
+    let first = ids(&mut s);
+    // 100 points tall: a few lines of 400 (about 2500 letters), not all of them.
+    assert!(shown > 0 && shown < 600, "{shown} glyphs");
+    // At the end of the text, the view follows the caret: the last lines have their glyphs.
+    let c = cadre(&s);
+    click(&mut s, c.center());
+    let end = if cfg!(target_os = "macos") {
+        (KeyEquivalent::ArrowDown, Modifiers::META)
+    } else {
+        (KeyEquivalent::End, Modifiers::CONTROL)
+    };
+    key(&mut s, end.0, end.1);
+    s.frame();
+    let after = glyphs(&mut s);
+    assert!(after > 0 && after < 600, "{after} glyphs after scrolling");
+    assert_ne!(ids(&mut s), first, "other lines are drawn");
+}
