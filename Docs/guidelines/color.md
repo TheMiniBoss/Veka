@@ -59,6 +59,6 @@ view Welcome {
 }
 ```
 
-The ambient background drifts only in the active window. In an inactive window it stays still, its color falls and every material shows a quarter of its color, so the window people are using stands out. With reduced motion it stays still. With reduced transparency, and in a calm subtree, there is none.
+The ambient background drifts only in the active window, ten pictures a second: the drift is too slow to need more, and a window at rest draws almost nothing. In an inactive window it stays still, its color falls and every material shows a quarter of its color, so the window people are using stands out. With reduced motion it stays still. With reduced transparency, and in a calm subtree, there is none.
 
 Keep ambient motion outside the reading area. Keep status messages legible over it, in both appearances.
