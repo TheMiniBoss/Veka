@@ -242,3 +242,24 @@ fn the_symbols_page_speaks_french_with_the_editor() {
         assert!(shows(&s, expected), "{expected} in {:?}", s.texts());
     }
 }
+
+#[test]
+fn keys_on_the_symbols_page_leave_the_selected_view_alone() {
+    let (project, file, mut s) = design_project("keys", SCREEN);
+    click_label(&mut s, "first");
+    click_label(&mut s, "Symbols");
+    // Delete first: Command-D then Delete would leave the file as it was.
+    for pressed in [true, false] {
+        s.handle(InputEvent::Key {
+            key: KeyEquivalent::Backspace,
+            modifiers: Modifiers::NONE,
+            pressed,
+            repeat: false,
+        });
+    }
+    command(&mut s, 'd');
+    click_label(&mut s, "Close Symbols");
+    command(&mut s, 's');
+    assert_eq!(fs::read_to_string(&file).unwrap(), SCREEN);
+    fs::remove_dir_all(project.root()).unwrap();
+}
