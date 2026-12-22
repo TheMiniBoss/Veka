@@ -149,14 +149,15 @@ fn the_ambient_background_follows_the_vibrance_and_the_window() {
         for (scheme, sname) in [(ColorScheme::Light, "light"), (ColorScheme::Dark, "dark")] {
             let mut s = open(vibrance, scheme, true);
             let list = s.frame().clone();
-            // Calm: no ambient background; balanced and vivid: one, which keeps drifting.
+            // Calm: no ambient background; balanced and vivid: one, which keeps drifting (a few frames
+            // a second, not every frame).
             assert_eq!(
                 meshes(&list),
                 usize::from(vibrance != Vibrance::Calm),
                 "{name} {sname}"
             );
             if vibrance != Vibrance::Calm {
-                assert!(list.waves.animated, "{name} {sname}");
+                assert!(list.waves.drifting, "{name} {sname}");
             }
             dump(&mut s, &format!("life-{name}-{sname}"));
         }
@@ -166,6 +167,52 @@ fn the_ambient_background_follows_the_vibrance_and_the_window() {
     let list = s.frame().clone();
     assert_eq!(meshes(&list), 1);
     dump(&mut s, "life-balanced-light-inactive");
+}
+
+#[test]
+fn the_ambient_drift_draws_ten_frames_a_second_not_every_frame() {
+    use veka::foundation::Instant;
+    let at = |s: f64| Instant::from_nanos((s * 1e9) as u64);
+    let middle = |list: &veka::graphics::DrawList| {
+        list.commands.iter().find_map(|c| match c {
+            DrawCommand::FillShape {
+                paint: Paint::Mesh(m),
+                ..
+            } => Some(m.at(1, 1).position),
+            _ => None,
+        })
+    };
+    let quiet = |active| {
+        let mut s = Surface::new(veka::ui::component(|| {
+            Text("Quiet").ambient_background().vibrance(Vibrance::Balanced)
+        }));
+        s.resize(Size::new(W, H), 1.0);
+        s.set_window_info(veka::foundation::WindowInfo {
+            active,
+            ..Default::default()
+        });
+        for i in 0..120 {
+            s.frame_at(at(8.0 + f64::from(i) / 60.0));
+        }
+        s
+    };
+    let mut s = quiet(true);
+    let first = middle(&s.frame_at(at(10.0)).clone()).unwrap();
+    // Nothing to draw at the display's rate: the host waits for the next step of the drift.
+    assert!(!s.needs_frame());
+    let wait = s.next_frame_delay(at(10.0)).unwrap();
+    assert!(!wait.is_zero() && wait <= veka::ui::DRIFT_STEP, "{wait:?}");
+    // Before the step, the same picture; at the step, the drift moved on, and the next step is a
+    // whole step away.
+    let step = 10.0 + wait.as_secs_f64();
+    assert_eq!(middle(&s.frame_at(at(step - 0.01)).clone()), Some(first));
+    assert_ne!(middle(&s.frame_at(at(step)).clone()), Some(first));
+    assert_eq!(s.next_frame_delay(at(step)), Some(veka::ui::DRIFT_STEP));
+    // An inactive window does not drift at all.
+    let mut still = quiet(false);
+    still.frame_at(at(10.0));
+    assert!(!still.needs_frame());
+    assert_eq!(still.next_frame_delay(at(10.0)), None);
 }
 
 #[test]

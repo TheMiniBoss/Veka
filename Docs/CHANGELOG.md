@@ -2,6 +2,16 @@
 
 Le plus récent en premier.
 
+## 0.83.1: Windows at rest stop drawing
+### Changed
+- The ambient background of the active window drifted by asking for a new picture at the display's rate, forever,
+  even when nothing else moved (and the drift itself only moved when something else was painted). It now paints
+  its drift ten times a second, from a timer: a window at rest draws a sixth of the pictures, and Veka Editor no
+  longer redraws its seven backdrop effects sixty times a second while idle.
+- `Surface::next_frame_delay(now)` tells a host how long it can wait before the next frame when only a slow drift
+  runs (`DRIFT_STEP`, 100 ms); `needs_frame` stays false for it.
+- Veka Guidelines: Color says how often the ambient background drifts.
+
 ## 0.83.0: Suggestions at the caret in Veka Editor
 ### Added
 - Veka Editor: the suggestions open in a list right under the caret, as in Visual Studio (above it when there's no
