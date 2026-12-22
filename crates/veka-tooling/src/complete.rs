@@ -216,6 +216,9 @@ struct Frame {
     current_label: Option<String>,
     /// Le dernier mot lu à ce niveau.
     last_word: String,
+    /// The parameters of a closure (`{ item in`), and for `ForEach(items) { item in`, `items`.
+    params: Vec<String>,
+    each_of: Option<String>,
 }
 
 struct Scan {
@@ -254,6 +257,10 @@ fn scan(before: &str) -> Scan {
                         open: c,
                         ..Frame::default()
                     };
+                    if c == '{' {
+                        f.params = closure_params(&chars[i + 1..]);
+                        f.each_of = for_each_source(&chars[..i]);
+                    }
                     if c == '(' {
                         let mut j = i;
                         while j > 0 && is_word(chars[j - 1]) {
@@ -306,6 +313,65 @@ fn scan(before: &str) -> Scan {
         stack,
         in_string: in_str,
     }
+}
+
+/// The parameters written at the start of a closure: `item in`, `a, b in`.
+fn closure_params(after: &[char]) -> Vec<String> {
+    let text: String = after.iter().take(120).collect();
+    let Some(end) = text.find(" in") else {
+        return Vec::new();
+    };
+    let head = &text[..end];
+    let after_in = text[end + 3..].chars().next();
+    if after_in.is_some_and(is_word) || head.contains(['{', '}', '(', '"', '\n']) {
+        return Vec::new();
+    }
+    let names: Vec<String> = head.split(',').map(|n| n.trim().to_string()).collect();
+    if names.iter().all(|n| !n.is_empty() && n.chars().all(is_word)) {
+        names
+    } else {
+        Vec::new()
+    }
+}
+
+/// `items` when the text before a `{` ends with `ForEach(items)`.
+fn for_each_source(before: &[char]) -> Option<String> {
+    let text: String = before
+        .iter()
+        .rev()
+        .take(200)
+        .collect::<Vec<_>>()
+        .into_iter()
+        .rev()
+        .collect();
+    let text = text.trim_end();
+    let inner = text.strip_suffix(')')?;
+    let open = inner.rfind("ForEach(")?;
+    let arg = inner[open + "ForEach(".len()..].trim();
+    (!arg.is_empty() && arg.chars().all(is_word)).then(|| arg.to_string())
+}
+
+/// The fields of the record a state holds (`{ name: "", age: 0 }`), or of the first record of the list it
+/// holds (`[{ name: "" }]`).
+fn state_fields(module: &veka_lang::ast::Module, line: u32, name: &str, each: bool) -> Vec<String> {
+    use veka_lang::ast::ExprKind;
+    let Some(v) = module.views().filter(|v| v.span.line <= line).last() else {
+        return Vec::new();
+    };
+    let Some(st) = v.states.iter().find(|s| s.name == name) else {
+        return Vec::new();
+    };
+    let record = match (&st.init.kind, each) {
+        (ExprKind::Record(f), false) => Some(f),
+        (ExprKind::Array(items), true) => match items.first().map(|e| &e.kind) {
+            Some(ExprKind::Record(f)) => Some(f),
+            _ => None,
+        },
+        _ => None,
+    };
+    record
+        .map(|f| f.iter().map(|(n, _)| n.clone()).collect())
+        .unwrap_or_default()
 }
 
 /// Les noms visibles à la position : vues du fichier et de ses imports, variables de la vue en cours.
@@ -419,9 +485,37 @@ fn enum_values(ty: ValueType) -> Option<&'static [&'static str]> {
     match ty {
         ValueType::Enum(v) => Some(v),
         ValueType::Weight => Some(veka_ui::schema::WEIGHTS),
+        ValueType::Color | ValueType::Paint => Some(COLORS),
         _ => None,
     }
 }
+
+/// The colors proposed for a color or a paint: the semantic ones first (Veka Guidelines), then the system's.
+const COLORS: &[&str] = &[
+    "Foreground",
+    "Foreground.secondary",
+    "Tint",
+    "Background",
+    "WindowBackground",
+    "Fill",
+    "Separator",
+    "Link",
+    "Success",
+    "Warning",
+    "Danger",
+    "Blue",
+    "Green",
+    "Orange",
+    "Red",
+    "Yellow",
+    "Purple",
+    "Pink",
+    "Teal",
+    "Gray",
+    "White",
+    "Black",
+    "Clear",
+];
 
 fn item(label: &str, kind: CompletionKind, insert: &str, detail: &str, doc: &str) -> Completion {
     Completion {
@@ -496,12 +590,18 @@ pub fn complete(
     let top = sc.stack.last();
     let nm = names(source, line, &loader);
 
+    let params: Vec<String> = sc.stack.iter().flat_map(|f| f.params.clone()).collect();
     let variables = |nm: &Names| -> Vec<Completion> {
         let mut v: Vec<Completion> = nm
             .vars
             .iter()
             .map(|n| item(n, CompletionKind::Variable, n, "", ""))
             .collect();
+        v.extend(
+            params
+                .iter()
+                .map(|n| item(n, CompletionKind::Variable, n, "paramètre", "")),
+        );
         v.extend(
             nm.funcs
                 .iter()
@@ -547,8 +647,44 @@ pub fn complete(
             }
             _ => false,
         };
+        // The word before the dot: a state that holds a record, or a `ForEach` item.
+        let word: String = {
+            let mut w = q;
+            while w > 0 && is_word(chars[w - 1]) {
+                w -= 1;
+            }
+            chars[w..q].iter().collect()
+        };
+        let fields = if member || word.is_empty() {
+            Vec::new()
+        } else {
+            let module = parsed(source, line);
+            let each = sc
+                .stack
+                .iter()
+                .rev()
+                .find(|f| f.params.first() == Some(&word))
+                .and_then(|f| f.each_of.clone());
+            match each {
+                Some(list) => state_fields(&module, line, &list, true),
+                None => state_fields(&module, line, &word, false),
+            }
+        };
         if member {
             list.items = entries(&schema, EntryKind::Modifier);
+        } else if !fields.is_empty() {
+            list.items = fields
+                .iter()
+                .map(|n| {
+                    item(
+                        n,
+                        CompletionKind::Variable,
+                        n,
+                        "champ",
+                        &format!("le champ `{n}` de `{word}`"),
+                    )
+                })
+                .collect();
         } else if let Some(f) = top
             && f.open == '('
             && let Some(name) = &f.callee
@@ -671,15 +807,49 @@ fn in_comment(before: &str) -> bool {
     false
 }
 
+/// How well `label` matches what is typed (`typed`, in lower case): 4 starts with it, 3 its initials do
+/// (`fgs` for `foregroundStyle`, `ns` for `NavigationStack`), 2 holds it, 1 holds its letters in order, 0 not
+/// at all.
+pub fn fuzzy_score(label: &str, typed: &str) -> u8 {
+    let label = label.trim_start_matches('.');
+    if typed.is_empty() {
+        return 4;
+    }
+    let lower = label.to_lowercase();
+    if lower.starts_with(typed) {
+        return 4;
+    }
+    // The initials: the first letter, each capital, and each letter after `_` or `.`.
+    let mut initials = String::new();
+    let mut prev: Option<char> = None;
+    for c in label.chars() {
+        if prev.is_none() || c.is_uppercase() || matches!(prev, Some('_' | '.')) {
+            initials.extend(c.to_lowercase());
+        }
+        prev = Some(c);
+    }
+    if initials.starts_with(typed) {
+        return 3;
+    }
+    if lower.contains(typed) {
+        return 2;
+    }
+    let mut rest = lower.chars();
+    if typed.chars().all(|t| rest.any(|c| c == t)) {
+        return 1;
+    }
+    0
+}
+
 fn filter(items: &mut Vec<Completion>, prefix: &str) {
     let p = prefix.to_lowercase();
-    items.retain(|i| p.is_empty() || i.label.trim_start_matches('.').to_lowercase().contains(&p));
+    items.retain(|i| fuzzy_score(&i.label, &p) > 0);
     items.sort_by(|a, b| {
-        let starts = |i: &Completion| i.label.trim_start_matches('.').to_lowercase().starts_with(&p);
+        let score = |i: &Completion| fuzzy_score(&i.label, &p);
         let exact = |i: &Completion| i.kind == CompletionKind::Snippet && i.label.to_lowercase() == p;
         exact(b)
             .cmp(&exact(a))
-            .then_with(|| starts(b).cmp(&starts(a)))
+            .then_with(|| score(b).cmp(&score(a)))
             .then_with(|| a.label.cmp(&b.label))
             .then_with(|| (b.kind == CompletionKind::Snippet).cmp(&(a.kind == CompletionKind::Snippet)))
     });
@@ -791,6 +961,56 @@ mod snippet_tests {
         assert_eq!(
             (list.items[0].label.as_str(), list.items[0].kind),
             ("if", CompletionKind::Snippet)
+        );
+    }
+}
+
+#[cfg(test)]
+mod context_tests {
+    use super::*;
+
+    fn labels(src: &str) -> Vec<String> {
+        let before = &src[..src.find('|').unwrap()];
+        let source = src.replace('|', "");
+        let line = before.matches('\n').count() as u32 + 1;
+        let col = before.rsplit('\n').next().unwrap().chars().count() as u32 + 1;
+        complete(&source, line, col, |_| Err(String::new()))
+            .items
+            .into_iter()
+            .map(|i| i.label)
+            .collect()
+    }
+
+    #[test]
+    fn typed_letters_match_initials_and_letters_in_order() {
+        assert_eq!(fuzzy_score("foregroundStyle", "fore"), 4);
+        assert_eq!(fuzzy_score("foregroundStyle", "fs"), 3);
+        assert_eq!(fuzzy_score("NavigationStack", "ns"), 3);
+        assert_eq!(fuzzy_score("padding", "dd"), 2);
+        assert_eq!(fuzzy_score("foregroundStyle", "fgs"), 1);
+        assert_eq!(fuzzy_score("padding", "x"), 0);
+        let v = labels("view A {\n    Text(\"a\").fs|\n}\n");
+        assert!(v[..3].contains(&"foregroundStyle".to_string()), "{v:?}");
+    }
+
+    #[test]
+    fn fields_of_records_and_of_for_each_items() {
+        let src = "view A {\n    @State var user = { name: \"Ada\", age: 36 }\n    @State var people = [{ first: \"Ada\", last: \"L\" }]\n    Text(user.|)\n}\n";
+        assert_eq!(labels(src), ["age", "name"]);
+        let src = "view A {\n    @State var people = [{ first: \"Ada\", last: \"L\" }]\n    ForEach(people) { person in\n        Text(person.|)\n    }\n}\n";
+        assert_eq!(labels(src), ["first", "last"]);
+        // The item itself is a name of the closure.
+        let src = "view A {\n    @State var people = [\"Ada\"]\n    ForEach(people) { person in\n        Text(pe|)\n    }\n}\n";
+        assert!(labels(src).contains(&"person".to_string()), "{:?}", labels(src));
+    }
+
+    #[test]
+    fn colors_start_with_the_semantic_ones() {
+        let v = labels("view A {\n    Text(\"a\").foregroundStyle(.|)\n}\n");
+        assert_eq!(v.first().map(String::as_str), Some("Background"), "{v:?}");
+        assert!(
+            v.contains(&"Tint".to_string()) && v.contains(&"Danger".to_string()),
+            "{v:?}"
         );
     }
 }

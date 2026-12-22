@@ -20,7 +20,9 @@ mod render;
 pub mod strings;
 
 pub use check::{Problem, Severity, check, check_file};
-pub use complete::{Completion, CompletionKind, CompletionList, Hover, complete, expand_snippet, hover};
+pub use complete::{
+    Completion, CompletionKind, CompletionList, Hover, complete, expand_snippet, fuzzy_score, hover,
+};
 pub use components::{ChildrenInfo, ComponentInfo, ComponentKind, ParamInfo, component, components};
 pub use design::{DesignEdit, apply as apply_design_edit, design_edit_file};
 pub use edit::{EditReport, confine, create_project_file, edit_file, write_file};

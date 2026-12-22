@@ -9,6 +9,10 @@ pub(super) struct Assistance {
     last: RefCell<Option<Analysis>>,
     layout: RefCell<SourceLayout>,
     text: RefCell<TextSystem>,
+    /// How often each suggestion was accepted: the ones picked often come first.
+    recent: RefCell<HashMap<String, u32>>,
+    /// The files imported by the file being edited, read again only when they change on disk.
+    imports: RefCell<HashMap<std::path::PathBuf, (Option<std::time::SystemTime>, String)>>,
 }
 
 struct Analysis {
@@ -43,6 +47,17 @@ impl Assistance {
             .as_ref()
             .is_none_or(|a| a.file != *file || a.source != args[1]);
         if changed {
+            // The new text is one the list offered: that suggestion was accepted.
+            if let Some(a) = last.as_ref()
+                && a.file == *file
+                && let Some(items) = a.suggestions.items()
+                && let Some(label) = items
+                    .iter()
+                    .find(|i| i.get("text").as_ref() == Some(&args[1]))
+                    .and_then(|i| i.get("label"))
+            {
+                *self.recent.borrow_mut().entry(label.to_string()).or_default() += 1;
+            }
             *last = Some(Analysis {
                 file: file.clone(),
                 source: args[1].clone(),
@@ -56,7 +71,20 @@ impl Assistance {
         if changed || analysis.selection != *selection || analysis.force != force {
             analysis.selection = selection.clone();
             analysis.force = force;
-            analysis.suggestions = Val::from(suggestions(source, selection, force));
+            let dir = match file {
+                Val::Str(f) => std::path::Path::new(f.as_ref())
+                    .parent()
+                    .map(std::path::Path::to_path_buf),
+                _ => None,
+            };
+            let load = |path: &str| self.import(dir.as_deref(), path);
+            analysis.suggestions = Val::from(suggestions(
+                source,
+                selection,
+                force,
+                &self.recent.borrow(),
+                &load,
+            ));
         }
         let Val::Record(fields) = &analysis.design else {
             return Err("Missing design results".into());
@@ -83,6 +111,24 @@ impl Assistance {
             ("rows".into(), layout.visible_rows(y, h)),
         ]);
         Ok(Val::Record(Rc::new(fields)))
+    }
+}
+
+impl Assistance {
+    /// The text of an imported file (`path` from the folder of the file being edited), kept until it
+    /// changes on disk: one look at its date per key.
+    fn import(&self, dir: Option<&std::path::Path>, path: &str) -> Result<String, String> {
+        let full = dir.ok_or("no folder")?.join(path);
+        let modified = std::fs::metadata(&full).and_then(|m| m.modified()).ok();
+        let mut imports = self.imports.borrow_mut();
+        if let Some((when, text)) = imports.get(&full)
+            && *when == modified
+        {
+            return Ok(text.clone());
+        }
+        let text = std::fs::read_to_string(&full).map_err(|e| e.to_string())?;
+        imports.insert(full, (modified, text.clone()));
+        Ok(text)
     }
 }
 
@@ -174,7 +220,13 @@ const SHOWN: usize = 12;
 
 /// The suggestions at the caret, best first: each `{ label, kind, detail, doc, text, selection, column }`,
 /// `text` being the whole source once it is accepted. Empty while nothing is typed, unless `force`.
-fn suggestions(source: &str, selection: &Val, force: bool) -> Vec<Val> {
+fn suggestions(
+    source: &str,
+    selection: &Val,
+    force: bool,
+    recent: &HashMap<String, u32>,
+    load: &dyn Fn(&str) -> Result<String, String>,
+) -> Vec<Val> {
     let Some(range) = selection.items() else {
         return vec![];
     };
@@ -195,8 +247,18 @@ fn suggestions(source: &str, selection: &Val, force: bool) -> Vec<Val> {
     }
     let line = before.bytes().filter(|&b| b == b'\n').count() as u32 + 1;
     let col = before.rsplit('\n').next().unwrap_or_default().chars().count() as u32 + 1;
-    // Keep auto-completion in memory. Loading imports here would perform I/O per keystroke.
-    let list = veka_tooling::complete(source, line, col, |_| Err(String::new()));
+    let mut list = veka_tooling::complete(source, line, col, load);
+    // Among equally good matches, the suggestions accepted most often first (a snippet named as typed stays
+    // first).
+    let typed = prefix.to_lowercase();
+    list.items.sort_by_key(|item| {
+        let exact = item.kind == veka_tooling::CompletionKind::Snippet && item.label.to_lowercase() == typed;
+        (
+            std::cmp::Reverse(exact),
+            std::cmp::Reverse(veka_tooling::fuzzy_score(&item.label, &typed)),
+            std::cmp::Reverse(recent.get(&item.label).copied().unwrap_or(0)),
+        )
+    });
     let from = cursor - prefix.len();
     let tail = source[cursor..].trim_start_matches(word);
     let current = &source[from..source.len() - tail.len()];
@@ -274,12 +336,17 @@ mod tests {
     fn completion_respects_unicode_and_comments() {
         let at = |s: &str| Val::from(vec![Val::Int(s.len() as i64); 2]);
         let src = "view App {\n    Text(\"café\").padd";
-        let items = suggestions(src, &at(src), false);
+        let items = suggestions(src, &at(src), false, &HashMap::new(), &|_| Err(String::new()));
         let completed = format!("{src}ing");
         assert_eq!(items[0].get("text"), Some(Val::from(completed.clone())));
         assert_eq!(items[0].get("selection"), Some(at(&completed)));
-        assert!(suggestions("// Text", &at("// Text"), false).is_empty());
-        assert!(suggestions("é", &at("x"), false).is_empty());
+        assert!(
+            suggestions("// Text", &at("// Text"), false, &HashMap::new(), &|_| Err(
+                String::new()
+            ))
+            .is_empty()
+        );
+        assert!(suggestions("é", &at("x"), false, &HashMap::new(), &|_| Err(String::new())).is_empty());
     }
 
     #[test]
@@ -361,16 +428,62 @@ mod tests {
     }
 
     #[test]
+    fn accepted_suggestions_come_first_and_imports_are_read() {
+        let dir = std::env::temp_dir().join(format!("veka-completion-context-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("Banner.vk"), "view Banner {\n    Text(\"b\")\n}\n").unwrap();
+        let file = Val::from(dir.join("App.vk").to_string_lossy().as_ref());
+        let a = Assistance::default();
+        let check = |src: &str| {
+            let caret = Val::from(vec![Val::Int(src.len() as i64); 2]);
+            let r = a
+                .check(&[
+                    file.clone(),
+                    Val::from(src),
+                    caret,
+                    Val::Int(0),
+                    Val::Int(0),
+                    Val::Int(600),
+                ])
+                .unwrap();
+            r.get("suggestions").unwrap().items().unwrap()
+        };
+        let label = |i: &Val| i.get("label").unwrap().to_string();
+        // `fs`: fixedSize, foregroundStyle and formStyle match as well; once formStyle is accepted, it leads.
+        let src = "view App {\n    Divider().fs";
+        let first = check(src);
+        assert_eq!(label(&first[0]), "fixedSize");
+        let form = first.iter().find(|i| label(i) == "formStyle").unwrap();
+        let accepted = form.get("text").unwrap().to_string();
+        check(&accepted);
+        let again = check(&format!("{accepted}()\n    Divider().fs"));
+        assert_eq!(
+            label(&again[0]),
+            "formStyle",
+            "{:?}",
+            again.iter().map(label).collect::<Vec<_>>()
+        );
+        // The views of an imported file.
+        let views = check("import \"Banner.vk\"\nview App {\n    Ban");
+        assert!(
+            views.iter().any(|i| label(i) == "Banner"),
+            "{:?}",
+            views.iter().map(label).collect::<Vec<_>>()
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
     fn suggestions_stay_fast_on_a_long_file() {
         // The editor's own source, about 2,000 lines, with a modifier being typed in its middle.
         let at = crate::EDITOR_VK.find("            .font(.headline)").unwrap()
             + "            .font(.headline)".len();
         let src = format!("{}.pa{}", &crate::EDITOR_VK[..at], &crate::EDITOR_VK[at..]);
         let caret = Val::from(vec![Val::Int(at as i64 + 3); 2]);
-        assert!(!suggestions(&src, &caret, false).is_empty());
+        assert!(!suggestions(&src, &caret, false, &HashMap::new(), &|_| Err(String::new())).is_empty());
         let start = std::time::Instant::now();
         for _ in 0..10 {
-            suggestions(&src, &caret, false);
+            suggestions(&src, &caret, false, &HashMap::new(), &|_| Err(String::new()));
         }
         let each = start.elapsed() / 10;
         eprintln!("suggestions: {each:?} each");
