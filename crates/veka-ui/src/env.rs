@@ -291,6 +291,8 @@ pub struct Environment {
     pub text: crate::views::TextEnv,
     /// `.on_cursor_change` : appelé quand le curseur d'un `TextEditor` bouge.
     pub on_cursor: Option<crate::views::CursorHandler>,
+    /// `.on_option_click`: called by an Option (Alt) click in a text field.
+    pub on_option_click: Option<crate::views::CursorHandler>,
     /// `.text_field_style(.plain)` : champs de texte sans cadre.
     pub text_field_plain: bool,
     /// `.read_only` : les champs de texte se lisent, se sélectionnent et se copient, sans se modifier.
@@ -473,6 +475,7 @@ impl Default for Environment {
             on_cancel: None,
             text: Default::default(),
             on_cursor: None,
+            on_option_click: None,
             text_field_plain: false,
             text_read_only: false,
             window_undo: false,

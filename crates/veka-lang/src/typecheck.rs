@@ -264,6 +264,7 @@ impl Cx<'_> {
                                     | "onDelete"
                                     | "onOpenURL"
                                     | "onCursorChange"
+                                    | "onOptionClick"
                                     | "sourcePicker"
                                     | "onSourceDrop"
                                     | "onChange"

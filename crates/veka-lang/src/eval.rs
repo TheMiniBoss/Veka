@@ -1744,12 +1744,13 @@ impl Cx {
         if name == "onSourceDrop" {
             return self.source_drop(child, args, trailing, span);
         }
-        if name == "onCursorChange" {
+        if name == "onCursorChange" || name == "onOptionClick" {
+            // `.onCursorChange { c in … }`, and `.onOptionClick { c in … }` with the place clicked.
             let c =
                 trailing.ok_or_else(|| err(span, "`.onCursorChange { c in … }` : la fermeture manque"))?;
             let cx = self.clone();
             let body = Rc::new(c.clone());
-            return Ok(child.on_cursor_change(move |info| {
+            let run = move |info: veka_ui::views::CursorInfo| {
                 let mut cx = cx.clone();
                 if let Some(p) = body.params.first() {
                     let n = |v: usize| Val::Int(v as i64);
@@ -1770,7 +1771,12 @@ impl Cx {
                 if let Err(d) = cx.exec(&body.body) {
                     crate::program::report(d);
                 }
-            }));
+            };
+            return Ok(if name == "onOptionClick" {
+                child.on_option_click(run)
+            } else {
+                child.on_cursor_change(run)
+            });
         }
         if name == "onDelete" {
             let c = trailing.ok_or_else(|| err(span, "`.onDelete { ids in … }` : la fermeture manque"))?;
@@ -1829,6 +1835,7 @@ impl Cx {
                                 "onDelete",
                                 "onOpenURL",
                                 "onCursorChange",
+                                "onOptionClick",
                                 "sourcePicker",
                                 "onSourceDrop",
                                 "onChange",
@@ -4478,6 +4485,10 @@ const BUILTINS: &[&str] = &[
     "docsSave",
     "docsDelete",
     "documentationProject",
+    "showDocumentation",
+    "docsQuickHelp",
+    "docsRequestSerial",
+    "docsTakeRequest",
 ];
 
 /// Les fonctions qui touchent au système : l'hôte les fournit (`System`).
@@ -4524,6 +4535,10 @@ pub(crate) const SYSTEM_FNS: &[&str] = &[
     "docsSave",
     "docsDelete",
     "documentationProject",
+    "showDocumentation",
+    "docsQuickHelp",
+    "docsRequestSerial",
+    "docsTakeRequest",
 ];
 
 /// Chemins : purs (du texte), donc dans le cœur. Le séparateur reste `/` ; `\\` est lu comme `/`.
@@ -5811,6 +5826,7 @@ fn check_view_expr(e: &Expr, module: &Module, schema: &Schema, out: &mut Vec<Dia
                         | "onDelete"
                         | "onOpenURL"
                         | "onCursorChange"
+                        | "onOptionClick"
                         | "sourcePicker"
                         | "onSourceDrop"
                         | "onChange"

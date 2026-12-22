@@ -183,7 +183,7 @@ fn kind_of(p: &ParamInfo) -> String {
 }
 
 /// A doc string of the schema as a sentence: a capital letter and a period.
-fn sentence(doc: &str) -> String {
+pub(crate) fn sentence(doc: &str) -> String {
     let doc = doc.trim();
     let mut chars = doc.chars();
     let Some(first) = chars.next() else {

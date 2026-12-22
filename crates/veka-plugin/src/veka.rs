@@ -4505,4 +4505,12 @@ pub struct VekaApi {
     #[doc = " A page of Markdown: headings, lists, code blocks with Copy (` ```c tab ` blocks as tabs), tables and"]
     #[doc = " callouts. `veka_on_open_url` around it decides what its links do. Put it in a scroll view."]
     pub markdown_view: unsafe extern "C" fn(markdown: *const c_char) -> *mut VekaElement,
+    #[doc = " Calls `callback` on an Option click (Alt click on Windows) in a `TextEditor` of `element` (consumed),"]
+    #[doc = " with the place clicked as for [`veka_on_cursor_change`], the pointer as the rectangle. The cursor does not"]
+    #[doc = " move. `user` must stay valid as long as the view exists."]
+    pub on_option_click: unsafe extern "C" fn(
+        element: *mut VekaElement,
+        callback: VekaCursorFn,
+        user: *mut c_void,
+    ) -> *mut VekaElement,
 }

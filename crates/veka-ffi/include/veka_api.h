@@ -635,6 +635,7 @@ typedef struct VekaApi {
     struct VekaElement *(*distortion_effect)(struct VekaElement *element, const struct VekaShader *shader, float max_x, float max_y);
     struct VekaElement *(*layer_effect)(struct VekaElement *element, const struct VekaShader *shader, float max_x, float max_y);
     struct VekaElement *(*markdown_view)(const char *markdown);
+    struct VekaElement *(*on_option_click)(struct VekaElement *element, VekaCursorFn callback, void *user);
 } VekaApi;
 
 /* Whether `api` (a const VekaApi *) has the function `f`: false with an older Veka. */

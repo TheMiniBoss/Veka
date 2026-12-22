@@ -16,6 +16,8 @@ view Documentation {
     @State var deleting = false
     @State var problem = ""
     let project = docsProject()
+    // Counts the pages the app asks to show (`showDocumentation` from its code editor).
+    let request = docsRequestSerial()
     let doc = docsPage(page)
     let groups = query.trimmed() == "" ? docsSections() : docsSearch(query)
     let writing = editing != "" && editing == doc.path
@@ -184,6 +186,20 @@ view Documentation {
     .onChange(of: draft) { text in
         if editing != "" {
             problem = docsSave(editing, text)
+        }
+    }
+    .onAppear {
+        let wanted = docsTakeRequest()
+        if wanted != "" {
+            query = ""
+            page = wanted
+        }
+    }
+    .onChange(of: request) { serial in
+        let wanted = docsTakeRequest()
+        if wanted != "" {
+            query = ""
+            page = wanted
         }
     }
     .onChange(of: page) { shown in
