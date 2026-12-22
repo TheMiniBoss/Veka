@@ -2,6 +2,37 @@
 
 Le plus récent en premier.
 
+## 0.87.0: Advanced scrolling: pages, view-aligned stops, scroll position and scroll effects
+### Added
+- `.scroll_target_behavior(ScrollTargetBehavior::Paging | ViewAligned)`, as SwiftUI's: a scroll view stops a
+  page at a time, or on the edge of a view of `.scroll_target_layout()`, after a trackpad gesture (its
+  momentum ends there), the wheel, Page Up and Page Down, or its thumb let go.
+- `.scroll_position(state)`, as `.scrollPosition(id:)`: the id of the view at the start of a scroll view (or
+  a `List`), tied to a state both ways (`i64`, `i32`, `usize`, `String` or `Key` ids).
+- `.scroll_transition(|effect, phase| …)`: a view changes (opacity, scale, rotation, offset) as it enters and
+  leaves its scroll view, following the scroll (`phase.value` from -1 to 1).
+- `.visual_effect(|effect, proxy| …)`: an effect computed from the view's frame, with
+  `CoordinateSpace::ScrollView` (also in `GeometryReader`); `VisualEffect` holds what these effects change.
+- `.container_relative_frame(axes, count, span, spacing)`: a size taken from the nearest scroll view, the
+  window otherwise.
+- `.on_scroll_visibility_change(threshold, action)`, `.scroll_clip_disabled()` and `.content_margins(insets)`.
+- C: `veka_scroll_target_behavior`, `veka_scroll_target_layout`, `veka_scroll_position`,
+  `veka_scroll_transition`, `veka_visual_effect`, `veka_container_relative_frame`,
+  `veka_on_scroll_visibility_change`, `veka_scroll_clip_disabled`, `veka_content_margins`.
+- `.vk`: `.scrollTargetBehavior(.paging | .viewAligned)`, `.scrollTargetLayout()`, `.scrollPosition(id: $id)`,
+  `.scrollTransition { content, phase in … }`, `.visualEffect { content, proxy in … }` (with
+  `proxy.scrollView`), `.containerRelativeFrame(.horizontal, count:, span:, spacing:)`,
+  `.onScrollVisibilityChange(threshold:) { visible in … }`, `.scrollClipDisabled()`, `.contentMargins(…)`.
+- Guide "Défilement avancé".
+
+### Changed
+- `.on_scroll_offset_change`, `.on_scroll_geometry_change` and `.scroll_position` reach the `ScrollView`
+  through the modifiers put on it before them.
+
+### Known issues
+- `VisualEffect` changes opacity, scale, rotation and offset; blur and color effects are not available in it
+  yet.
+
 ## 0.86.0: Control groups, file dialogs, a menu bar app without a Dock icon, and right to left controls
 ### Added
 - `ControlGroup(items)`, as SwiftUI's: related buttons side by side in one rounded frame, split by thin

@@ -895,6 +895,7 @@ pub fn list(selection: ListSelection, parts: Vec<ListPart>) -> Element {
             on_offset: None,
             on_geometry: None,
             fill_viewport: false,
+            position: None,
         },
         vec![stack],
     );

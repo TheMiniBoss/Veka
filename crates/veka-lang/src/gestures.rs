@@ -230,6 +230,10 @@ pub(crate) const DRAG_MODIFIERS: &[&str] = &[
     "onEditingChanged",
     "onScrollGeometryChange",
     "fileImporter",
+    "scrollTransition",
+    "visualEffect",
+    "onScrollVisibilityChange",
+    "scrollPosition",
     "fileExporter",
 ];
 

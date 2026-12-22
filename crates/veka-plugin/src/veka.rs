@@ -1426,6 +1426,54 @@ pub enum VekaScrollBounce {
     #[doc = " Jamais : le défilement s'arrête net aux bords."]
     Never,
 }
+#[doc = " Where a scroll view stops after a gesture, the wheel or Page Down."]
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VekaScrollTargetBehavior {
+    #[doc = " A page (the size of the view) at a time."]
+    Paging = 0,
+    #[doc = " On the edge of a view of `veka_scroll_target_layout`."]
+    ViewAligned = 1,
+}
+#[doc = " How a view is drawn by `veka_scroll_transition` and `veka_visual_effect`. The callback gets it at"]
+#[doc = " its identity (opacity and scale 1, no rotation or offset, anchor at the center) and changes it."]
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct VekaVisualEffect {
+    pub opacity: f32,
+    pub scale_x: f32,
+    pub scale_y: f32,
+    #[doc = " Degrees, clockwise."]
+    pub rotation: f32,
+    pub offset_x: f32,
+    pub offset_y: f32,
+    #[doc = " The point the scale and the rotation turn around, 0 to 1 in the view (0.5, 0.5: its center)."]
+    pub anchor_x: f32,
+    pub anchor_y: f32,
+}
+#[doc = " The frame of a view for `veka_visual_effect`: in the window, and in its nearest scroll view (the window"]
+#[doc = " when there is none)."]
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct VekaViewFrame {
+    pub x: f32,
+    pub y: f32,
+    pub width: f32,
+    pub height: f32,
+    pub scroll_x: f32,
+    pub scroll_y: f32,
+}
+#[doc = " The effect for `phase` (-1: out of view at the top or leading edge, 0: entirely in view, 1: out at the"]
+#[doc = " bottom or trailing edge). Change `effect`."]
+pub type VekaScrollTransitionFn =
+    Option<unsafe extern "C" fn(phase: f32, effect: *mut VekaVisualEffect, user: *mut c_void)>;
+#[doc = " The effect for a view at `frame`. Change `effect`."]
+pub type VekaVisualEffectFn = Option<
+    unsafe extern "C" fn(frame: *const VekaViewFrame, effect: *mut VekaVisualEffect, user: *mut c_void),
+>;
+#[doc = " The view came into its scroll view (`visible` true) or went out."]
+pub type VekaVisibilityFn =
+    Option<unsafe extern "C" fn(cx: *mut VekaContext, visible: bool, user: *mut c_void)>;
 #[doc = " The readers of a model kept by the C (a struct of the game, of the app): the views that read it are"]
 #[doc = " evaluated again when the C says it changed, and only them."]
 pub struct VekaShared {
@@ -4149,6 +4197,62 @@ pub struct VekaApi {
         default_name: *const c_char,
         contents: VekaBytesFn,
         done: VekaSavedFn,
+        user: *mut c_void,
+    ) -> *mut VekaElement,
+    #[doc = " Where the scroll views inside `element` stop: a page at a time, or on the edge of a view."]
+    pub scroll_target_behavior: unsafe extern "C" fn(
+        element: *mut VekaElement,
+        behavior: VekaScrollTargetBehavior,
+    ) -> *mut VekaElement,
+    #[doc = " The views of the container `element` (a stack) are where a view-aligned scroll view stops, and the"]
+    #[doc = " ids `veka_scroll_position` names (their `veka_id`)."]
+    pub scroll_target_layout: unsafe extern "C" fn(element: *mut VekaElement) -> *mut VekaElement,
+    #[doc = " The scroll views inside `element` draw their content past their edges."]
+    pub scroll_clip_disabled: unsafe extern "C" fn(element: *mut VekaElement) -> *mut VekaElement,
+    #[doc = " Space around the content of the scroll views inside `element`, inside their edges."]
+    pub content_margins: unsafe extern "C" fn(
+        element: *mut VekaElement,
+        top: f32,
+        leading: f32,
+        bottom: f32,
+        trailing: f32,
+    ) -> *mut VekaElement,
+    #[doc = " A size taken from the nearest scroll view (the window otherwise): on the axes of `axes`"]
+    #[doc = " (`VEKA_SCROLL_HORIZONTAL`, `VEKA_SCROLL_VERTICAL` or both), `span` of `count` equal parts with `spacing`"]
+    #[doc = " between them."]
+    pub container_relative_frame: unsafe extern "C" fn(
+        element: *mut VekaElement,
+        axes: u32,
+        count: u32,
+        span: u32,
+        spacing: f32,
+    ) -> *mut VekaElement,
+    #[doc = " Ties the view at the start of the scroll view `element` to `id` (an integer state): the `veka_id` of"]
+    #[doc = " the views of its `veka_scroll_target_layout`. Scrolling changes the state; changing it scrolls there."]
+    pub scroll_position:
+        unsafe extern "C" fn(element: *mut VekaElement, id: *mut VekaState) -> *mut VekaElement,
+    #[doc = " `visible(cx, visible, user)` when at least `threshold` (0 to 1) of `element` comes into its scroll"]
+    #[doc = " view, then when it goes below."]
+    pub on_scroll_visibility_change: unsafe extern "C" fn(
+        element: *mut VekaElement,
+        threshold: f32,
+        visible: VekaVisibilityFn,
+        user: *mut c_void,
+    ) -> *mut VekaElement,
+    #[doc = " Changes how `element` is drawn as it enters and leaves its scroll view: `transition(phase, effect,"]
+    #[doc = " user)` on each frame it moves. `axis`: 0 the one its scroll view scrolls on, `VEKA_SCROLL_HORIZONTAL` or"]
+    #[doc = " `VEKA_SCROLL_VERTICAL`."]
+    pub scroll_transition: unsafe extern "C" fn(
+        element: *mut VekaElement,
+        axis: u32,
+        transition: VekaScrollTransitionFn,
+        user: *mut c_void,
+    ) -> *mut VekaElement,
+    #[doc = " An effect computed from the frame of `element`: `effect(frame, effect, user)` on each frame it moves."]
+    #[doc = " The layout does not change."]
+    pub visual_effect: unsafe extern "C" fn(
+        element: *mut VekaElement,
+        effect: VekaVisualEffectFn,
         user: *mut c_void,
     ) -> *mut VekaElement,
 }

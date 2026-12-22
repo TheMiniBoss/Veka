@@ -18,6 +18,9 @@ pub enum CoordinateSpace {
     /// The nearest view around the reader marked with `.coordinate_space(name)` (the window's when there
     /// is none).
     Named(String),
+    /// The nearest `ScrollView` around the view, its visible part (the window's when there is none), as
+    /// SwiftUI's `.scrollView`.
+    ScrollView,
 }
 
 impl CoordinateSpace {
@@ -33,6 +36,8 @@ pub struct GeometryProxy {
     global: Rect,
     /// The named spaces around the reader, the nearest first, with their frame in the window.
     spaces: Vec<(String, Rect)>,
+    /// The visible part of the nearest `ScrollView` around, in the window.
+    scroll_view: Option<Rect>,
 }
 
 impl GeometryProxy {
@@ -42,7 +47,21 @@ impl GeometryProxy {
             size: global.size,
             global,
             spaces,
+            scroll_view: None,
         }
+    }
+
+    /// The same proxy, inside a `ScrollView` whose visible part is `viewport` in the window.
+    pub fn in_scroll_view(mut self, viewport: Rect) -> Self {
+        self.scroll_view = Some(viewport);
+        self
+    }
+
+    /// The visible part of the nearest `ScrollView` around, in its own coordinates (as SwiftUI's
+    /// `proxy.bounds(of: .scrollView)`), `None` outside one.
+    pub fn scroll_view_bounds(&self) -> Option<Rect> {
+        self.scroll_view
+            .map(|r| Rect::new(0.0, 0.0, r.width(), r.height()))
     }
 
     /// The names of the coordinate spaces around the reader, the nearest first.
@@ -68,6 +87,15 @@ impl GeometryProxy {
             CoordinateSpace::Global => self.global,
             CoordinateSpace::Named(name) => match self.spaces.iter().find(|(n, _)| *n == name) {
                 Some((_, r)) => Rect::new(
+                    self.global.x() - r.x(),
+                    self.global.y() - r.y(),
+                    self.size.width,
+                    self.size.height,
+                ),
+                None => self.global,
+            },
+            CoordinateSpace::ScrollView => match self.scroll_view {
+                Some(r) => Rect::new(
                     self.global.x() - r.x(),
                     self.global.y() - r.y(),
                     self.size.width,
@@ -125,7 +153,10 @@ impl Primitive for GeometryReaderPrim {
             }
             n = node.parent;
         }
-        let proxy = GeometryProxy::new(rect, spaces);
+        let mut proxy = GeometryProxy::new(rect, spaces);
+        if let Some(st) = cx.scroll_ancestor() {
+            proxy = proxy.in_scroll_view(st.viewport());
+        }
         // Built now, at its size: right from the first frame.
         let element = super::data_flow::with_values_above(cx.tree, cx.node, || (self.content)(&proxy));
         let child = match cx.children().first() {

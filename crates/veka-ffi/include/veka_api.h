@@ -604,6 +604,15 @@ typedef struct VekaApi {
     struct VekaElement *(*control_group)(struct VekaElement *const *items, size_t count, enum VekaControlGroupStyle style);
     struct VekaElement *(*file_importer)(struct VekaElement *element, struct VekaState *is_presented, const char *const *extensions, size_t count, bool multiple, VekaFilesFn done, void *user);
     struct VekaElement *(*file_exporter)(struct VekaElement *element, struct VekaState *is_presented, const char *extension, const char *default_name, VekaBytesFn contents, VekaSavedFn done, void *user);
+    struct VekaElement *(*scroll_target_behavior)(struct VekaElement *element, enum VekaScrollTargetBehavior behavior);
+    struct VekaElement *(*scroll_target_layout)(struct VekaElement *element);
+    struct VekaElement *(*scroll_clip_disabled)(struct VekaElement *element);
+    struct VekaElement *(*content_margins)(struct VekaElement *element, float top, float leading, float bottom, float trailing);
+    struct VekaElement *(*container_relative_frame)(struct VekaElement *element, uint32_t axes, uint32_t count, uint32_t span, float spacing);
+    struct VekaElement *(*scroll_position)(struct VekaElement *element, struct VekaState *id);
+    struct VekaElement *(*on_scroll_visibility_change)(struct VekaElement *element, float threshold, VekaVisibilityFn visible, void *user);
+    struct VekaElement *(*scroll_transition)(struct VekaElement *element, uint32_t axis, VekaScrollTransitionFn transition, void *user);
+    struct VekaElement *(*visual_effect)(struct VekaElement *element, VekaVisualEffectFn effect, void *user);
 } VekaApi;
 
 /* Whether `api` (a const VekaApi *) has the function `f`: false with an older Veka. */
