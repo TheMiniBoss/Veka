@@ -2,7 +2,7 @@
 
 Le plus récent en premier.
 
-## 0.89.0: AsyncImage: images downloaded by the system, kept in memory and shared
+## 0.90.0: AsyncImage: images downloaded by the system, kept in memory and shared
 ### Added
 - `AsyncImage(url)`, as SwiftUI's: a spinning wheel until the image is there, then the image at its size;
   `.scale(2.0)` for a Retina picture, `.animation(…)` fades it in, `.content(|image| …)` and
@@ -24,6 +24,14 @@ Le plus récent en premier.
 
 ### Known issues
 - The downloads have not been tried on a Mac or a Windows PC yet (the tests answer the requests by hand).
+
+## 0.89.0: Veka Editor opens a screen in a sheet and closes it, as Behavior steps
+### Added
+- Behavior's **Open a screen in a sheet** writes `@State var showAbout = false`, the `.sheet(isPresented:)`
+  that shows the screen with `.on(close)`, and the step `showAbout = true`; the screen gets `@Event close`.
+- **Close the sheet** writes `emit close` (and `@Event close` when the screen lacks it).
+- `sheet_screen` and `add_event` in `veka-lang`, `vkSheetScreen` and `vkAddEvent`, and the MCP design edit
+  `sheet_screen`.
 
 ## 0.88.0: Veka Editor shows a screen's values in a text without code
 ### Added

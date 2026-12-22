@@ -4356,6 +4356,8 @@ const BUILTINS: &[&str] = &[
     "vkRemoveModifier",
     "vkAddState",
     "vkRouteScreen",
+    "vkSheetScreen",
+    "vkAddEvent",
     "readFile",
     "writeFile",
     "listDir",
@@ -4941,7 +4943,8 @@ fn builtin(name: &str, args: &[(Option<String>, Val)]) -> Result<Val, String> {
                 .collect::<Vec<_>>(),
         ),
         "vkSetArgument" | "vkInsertChild" | "vkRemove" | "vkDuplicate" | "vkMove" | "vkSetModifier"
-        | "vkRemoveModifier" | "vkAddState" | "vkSetAction" | "vkRouteScreen" => {
+        | "vkRemoveModifier" | "vkAddState" | "vkSetAction" | "vkRouteScreen" | "vkSheetScreen"
+        | "vkAddEvent" => {
             let source = text_arg(0)?;
             let index = |i: usize| n(i).map(|v| usize::try_from(v as i64).unwrap_or(0));
             let same = |out: Option<String>, id: String| out.map(|o| (o, id));
@@ -4984,6 +4987,16 @@ fn builtin(name: &str, args: &[(Option<String>, Val)]) -> Result<Val, String> {
                     &text_arg(2)?,
                     &text_arg(3)?,
                     &text_arg(4)?,
+                ),
+                // `vkSheetScreen(code, view, screen, file)`: `view` shows `screen` in a sheet; `id` is the
+                // value to set to `true` to open it.
+                "vkSheetScreen" => {
+                    crate::decls::sheet_screen(&source, &text_arg(1)?, &text_arg(2)?, &text_arg(3)?)
+                }
+                // `vkAddEvent(code, view, name)`: `view` declares `@Event name`.
+                "vkAddEvent" => same(
+                    crate::decls::add_event(&source, &text_arg(1)?, &text_arg(2)?),
+                    String::new(),
                 ),
                 "vkSetAction" => {
                     let id = text_arg(1)?;

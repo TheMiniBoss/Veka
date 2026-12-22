@@ -119,20 +119,20 @@ pub fn definitions() -> Value {
         },
         {
             "name": "design_edit",
-            "description": "Edits a .vk file the way Veka Editor's Design mode does, on one declaration (a view written in a body, named by its id in the tree, such as \"0.2.1\", as list_declarations gives it). Operations: set_argument (id, label, value), insert_child (parent, index, code), remove (id), duplicate (id), move (id, parent, index), set_modifier (id, name, arguments), remove_modifier (id, name), add_state (view, name, value), set_action (id, code: the statements of a Button's action, one per line), route_screen (view: the entry view, name: a screen, file: its file from the entry file; writes the import, the path, the NavigationStack and the destination it needs so that NavigationLink(\"…\", value: \"Name\") and path.append(\"Name\") show it). Only the bytes needed change; the edit is refused if the code would no longer read or would have more problems. Confined to the server's root folder.",
+            "description": "Edits a .vk file the way Veka Editor's Design mode does, on one declaration (a view written in a body, named by its id in the tree, such as \"0.2.1\", as list_declarations gives it). Operations: set_argument (id, label, value), insert_child (parent, index, code), remove (id), duplicate (id), move (id, parent, index), set_modifier (id, name, arguments), remove_modifier (id, name), add_state (view, name, value), set_action (id, code: the statements of a Button's action, one per line), route_screen (view: the entry view, name: a screen, file: its file from the entry file; writes the import, the path, the NavigationStack and the destination it needs so that NavigationLink(\"…\", value: \"Name\") and path.append(\"Name\") show it), sheet_screen (view, name: a screen, file: its file, empty when it is in the same file; writes showName, the .sheet and its .on(close), so that showName = true opens it; the screen needs @Event close, and emit close closes it). Only the bytes needed change; the edit is refused if the code would no longer read or would have more problems. Confined to the server's root folder.",
             "inputSchema": { "type": "object", "properties": {
                 "path": { "type": "string" },
-                "operation": { "type": "string", "enum": ["set_argument", "insert_child", "remove", "duplicate", "move", "set_modifier", "remove_modifier", "add_state", "set_action", "route_screen"] },
+                "operation": { "type": "string", "enum": ["set_argument", "insert_child", "remove", "duplicate", "move", "set_modifier", "remove_modifier", "add_state", "set_action", "route_screen", "sheet_screen"] },
                 "id": { "type": "string", "description": "The declaration to change." },
                 "parent": { "type": "string", "description": "insert_child, move: the container." },
                 "index": { "type": "integer", "description": "insert_child, move: its place among the children of parent (the end when left out)." },
                 "label": { "type": "string" },
                 "value": { "type": "string", "description": ".vk code: the argument's or the state's value." },
                 "code": { "type": "string", "description": "insert_child: the view to write, in .vk; set_action: the action's statements." },
-                "name": { "type": "string", "description": "The modifier, the new state, or route_screen's screen." },
-                "file": { "type": "string", "description": "route_screen: the screen's file, from the entry file (Detail.vk)." },
+                "name": { "type": "string", "description": "The modifier, the new state, or route_screen's and sheet_screen's screen." },
+                "file": { "type": "string", "description": "route_screen, sheet_screen: the screen's file, from the edited file (Detail.vk)." },
                 "arguments": { "type": "string", "description": "set_modifier: its arguments in .vk, without parentheses." },
-                "view": { "type": "string", "description": "add_state, route_screen: the view; also the view to capture with preview." },
+                "view": { "type": "string", "description": "add_state, route_screen, sheet_screen: the view; also the view to capture with preview." },
                 "preview": { "type": "boolean" }
             }, "required": ["path", "operation"] }
         },

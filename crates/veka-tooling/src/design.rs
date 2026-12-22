@@ -56,6 +56,14 @@ pub enum DesignEdit {
         name: String,
         file: String,
     },
+    /// Shows the screen `name`, written in `file` (empty: the same file), in a sheet of `view`:
+    /// `@State var showName = false` and `.sheet(isPresented: $showName) { Name().on(close) { … } }`.
+    /// The screen declares `@Event close` (`emit close` closes it).
+    SheetScreen {
+        view: String,
+        name: String,
+        file: String,
+    },
 }
 
 impl DesignEdit {
@@ -109,6 +117,11 @@ impl DesignEdit {
                 name: need("name")?,
                 file: need("file")?,
             },
+            "sheet_screen" => Self::SheetScreen {
+                view: need("view")?,
+                name: need("name")?,
+                file: get("file").unwrap_or_default(),
+            },
             _ => return Err(format!("unknown operation `{op}`")),
         })
     }
@@ -153,6 +166,10 @@ pub fn apply(source: &str, edit: &DesignEdit) -> Result<(String, String), String
         DesignEdit::RouteScreen { view, name, file } => {
             veka_lang::route_screen(source, view, name, file, "").ok_or_else(refused)
         }
+        DesignEdit::SheetScreen { view, name, file } => keep(
+            veka_lang::sheet_screen(source, view, name, file).map(|(code, _)| code),
+            "",
+        ),
     }
 }
 
