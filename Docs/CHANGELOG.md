@@ -25,6 +25,12 @@ Le plus récent en premier.
 ### Known issues
 - The downloads have not been tried on a Mac or a Windows PC yet (the tests answer the requests by hand).
 
+## 0.89.2: A drag starts from a button in a draggable view, such as a Library item's name
+### Changed
+- A press on a button inside a `.draggable` view starts the drag once the pointer moves (the button then
+  doesn't click); a click without moving still clicks. In Veka Editor, a Library item and an Outline row are
+  dragged from their name too.
+
 ## 0.89.1: Windows at rest stop drawing
 ### Changed
 - The ambient background of the active window drifted by asking for a new picture at the display's rate, forever,

@@ -62,15 +62,22 @@ impl Surface {
         if taken {
             chain.push(hit);
         }
-        // A control (button, slider…) keeps its press for itself; a gesture shares it with those around.
-        if !taken || self.priority(hit).is_some() {
-            let mut at = self.tree.nodes[hit].parent;
-            while let Some(id) = at {
-                if self.priority(id).is_some() && self.send(id, PointerEvent::Down { position }, actions) {
-                    chain.push(id);
-                }
-                at = self.tree.nodes[id].parent;
+        // A control (button, slider…) keeps its press for itself, except a button from a view that drags it
+        // when the pointer moves (`.draggable`, as a row with a button in it); a gesture shares it with those
+        // around.
+        let shared = !taken || self.priority(hit).is_some();
+        let button = downcast::<crate::views::ButtonPrim>(&self.tree, hit).is_some();
+        let mut at = self.tree.nodes[hit].parent;
+        while let Some(id) = at {
+            let follows =
+                shared || (button && downcast::<crate::views::DraggablePrim>(&self.tree, id).is_some());
+            if follows
+                && self.priority(id).is_some()
+                && self.send(id, PointerEvent::Down { position }, actions)
+            {
+                chain.push(id);
             }
+            at = self.tree.nodes[id].parent;
         }
         // High priority gestures are asked before those inside them.
         chain.sort_by_key(|&id| u8::from(self.priority(id) != Some(GesturePriority::High)));
