@@ -1,0 +1,211 @@
+//! Veka Symbols inside the editor: the symbols of the Library and the Symbols page.
+
+use std::{cell::RefCell, fs, path::PathBuf, rc::Rc};
+use veka::lang::{Program, System, Val};
+use veka::ui::{Element, InputEvent, PointerButton, prelude::*};
+use veka_editor::{EDITOR_VIEW, EDITOR_VK, symbols};
+use veka_project::{Layout, Project};
+
+/// The file functions, then the editor's symbols, as `VekaEditor` chains them.
+struct Editor {
+    files: veka_system::FsSystem,
+}
+
+impl System for Editor {
+    fn call(&self, name: &str, args: &[Val]) -> Option<Result<Val, String>> {
+        symbols::editor_call(name, args).or_else(|| self.files.call(name, args))
+    }
+
+    fn view_in(
+        &self,
+        name: &str,
+        _args: &[(Option<String>, Val)],
+        _children: Vec<Element>,
+        _source_dir: Option<&std::path::Path>,
+    ) -> Option<Result<Element, String>> {
+        symbols::editor_view(name)
+    }
+}
+
+fn editor(launch: Vec<String>) -> Surface {
+    let program = Program::new(EDITOR_VK);
+    program.set_system(Rc::new(Editor {
+        files: veka_system::FsSystem::new().with_launch_files(Rc::new(RefCell::new(launch))),
+    }));
+    let mut s = Surface::new(program.view(EDITOR_VIEW));
+    s.resize(Size::new(1280., 780.), 1.);
+    frames(&mut s);
+    s
+}
+
+/// A project that opens in Design mode on `src`.
+fn design_project(tag: &str, src: &str) -> (Project, PathBuf, Surface) {
+    let name = format!("veka-editor-symbols-{tag}-{}", std::process::id());
+    let project = Project::create(&std::env::temp_dir(), &name, Layout::Folder).unwrap();
+    let file = project.resolve(&project.manifest.entree);
+    fs::write(&file, src).unwrap();
+    fs::write(project.root().join(".veka-editor"), "design\n").unwrap();
+    let s = editor(vec![project.manifest_path().to_string_lossy().into_owned()]);
+    (project, file, s)
+}
+
+const SCREEN: &str = "view App {\n    VStack {\n        Text(\"first\")\n    }\n}\n";
+
+fn frames(s: &mut Surface) {
+    s.frame();
+    s.frame();
+    assert_eq!(Program::take_runtime_error(), None);
+}
+
+fn click(s: &mut Surface, rect: Rect) {
+    let position = rect.center();
+    s.handle(InputEvent::PointerMoved { position });
+    s.handle(InputEvent::PointerDown {
+        position,
+        button: PointerButton::Primary,
+    });
+    s.handle(InputEvent::PointerUp {
+        position,
+        button: PointerButton::Primary,
+    });
+    frames(s);
+}
+
+/// Where `label` is on screen, the first time it is drawn after the text `after` (the closed menus have
+/// their texts too, with no size or above the window).
+fn text_rect(s: &Surface, label: &str, after: Option<&str>) -> Rect {
+    let texts = s.texts();
+    let from = after.map_or(0, |a| {
+        texts
+            .iter()
+            .position(|t| t == a)
+            .unwrap_or_else(|| panic!("{a} in {texts:?}"))
+    });
+    texts
+        .iter()
+        .zip(s.rects_of("Text"))
+        .skip(from)
+        .find(|(t, r)| *t == label && r.width() > 0.0 && r.origin.y >= 0.0)
+        .map(|(_, r)| r)
+        .unwrap_or_else(|| panic!("{label} in {texts:?}"))
+}
+
+fn click_label(s: &mut Surface, label: &str) {
+    let rect = text_rect(s, label, None);
+    click(s, rect);
+}
+
+fn shows(s: &Surface, label: &str) -> bool {
+    s.texts().iter().any(|t| t == label)
+}
+
+fn type_text(s: &mut Surface, text: &str) {
+    for c in text.chars() {
+        s.handle(InputEvent::Char(c));
+        s.frame();
+    }
+    frames(s);
+}
+
+fn command(s: &mut Surface, key: char) {
+    for pressed in [true, false] {
+        s.handle(InputEvent::Key {
+            key: KeyEquivalent::Character(key),
+            modifiers: Modifiers::COMMAND,
+            pressed,
+            repeat: false,
+        });
+    }
+    frames(s);
+}
+
+#[test]
+fn the_library_inserts_a_symbol() {
+    let (project, file, mut s) = design_project("insert", SCREEN);
+    click_label(&mut s, "Library");
+    // The toolbar has a Symbols button too: the Library's segment comes after its "Show" label.
+    let segment = text_rect(&s, "Symbols", Some("Show"));
+    click(&mut s, segment);
+    let search = s.rects_of("TextField")[0];
+    click(&mut s, search);
+    type_text(&mut s, "bell");
+    click_label(&mut s, "bell");
+    command(&mut s, 's');
+    let saved = fs::read_to_string(&file).unwrap();
+    assert!(
+        saved.contains("        Text(\"first\")\n        Image(systemName: \"bell\")\n    }"),
+        "{saved}"
+    );
+    fs::remove_dir_all(project.root()).unwrap();
+}
+
+#[test]
+fn the_symbols_page_opens_in_the_window_and_keeps_its_search() {
+    let (project, file, mut s) = design_project("page", SCREEN);
+    click_label(&mut s, "Symbols");
+    assert!(
+        shows(&s, "My Symbols") && shows(&s, "Import SVG…"),
+        "{:?}",
+        s.texts()
+    );
+    // The page covers the canvas and its panels, which don't answer until it closes.
+    let outline = text_rect(&s, "Library", None);
+    click(&mut s, outline);
+    assert!(!shows(&s, "Search views"), "{:?}", s.texts());
+    let search = s.rects_of("TextField")[0];
+    click(&mut s, search);
+    type_text(&mut s, "wifi");
+    let count = s.texts().into_iter().find(|t| t.ends_with(" symbols")).unwrap();
+    click_label(&mut s, "Close Symbols");
+    assert!(shows(&s, "Outline"), "{:?}", s.texts());
+    click_label(&mut s, "Symbols");
+    assert!(shows(&s, &count), "{count} in {:?}", s.texts());
+    click_label(&mut s, "Close Symbols");
+    command(&mut s, 's');
+    assert_eq!(fs::read_to_string(&file).unwrap(), SCREEN);
+    fs::remove_dir_all(project.root()).unwrap();
+}
+
+#[test]
+fn the_symbols_page_opens_without_a_project() {
+    let mut s = editor(Vec::new());
+    let title = text_rect(&s, "Tools", None);
+    click(&mut s, title);
+    click_label(&mut s, "Symbols");
+    assert!(shows(&s, "My Symbols"), "{:?}", s.texts());
+    assert!(!shows(&s, "No project open"));
+    click_label(&mut s, "Close Symbols");
+    assert!(shows(&s, "No project open"), "{:?}", s.texts());
+}
+
+#[test]
+fn an_edit_can_still_be_undone_after_the_symbols_page() {
+    let (project, file, mut s) = design_project("undo", SCREEN);
+    click_label(&mut s, "first");
+    command(&mut s, 'd');
+    command(&mut s, 's');
+    assert_ne!(fs::read_to_string(&file).unwrap(), SCREEN);
+    click_label(&mut s, "Symbols");
+    click_label(&mut s, "Close Symbols");
+    // Back on the canvas, where Undo is the document's.
+    click_label(&mut s, "first");
+    command(&mut s, 'z');
+    command(&mut s, 's');
+    assert_eq!(fs::read_to_string(&file).unwrap(), SCREEN);
+    fs::remove_dir_all(project.root()).unwrap();
+}
+
+#[test]
+fn typing_on_the_symbols_page_leaves_the_code_alone() {
+    let (project, file, mut s) = design_project("typing", SCREEN);
+    click_label(&mut s, "Code");
+    let code = s.rects_of("TextEditorFrame")[0];
+    click(&mut s, code);
+    click_label(&mut s, "Symbols");
+    type_text(&mut s, "Z");
+    command(&mut s, 'z');
+    click_label(&mut s, "Close Symbols");
+    command(&mut s, 's');
+    assert_eq!(fs::read_to_string(&file).unwrap(), SCREEN);
+    fs::remove_dir_all(project.root()).unwrap();
+}
