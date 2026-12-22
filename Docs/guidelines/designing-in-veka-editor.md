@@ -92,6 +92,15 @@ it imports the screen's file, adds `@State var path: [String] = []`, puts the bo
 $path)` and shows each screen in its `.navigationDestination`. Name a link after the screen it opens, and give each
 screen a navigation title, so people always know where they are and how to go back.
 
+### VG-DESIGNER-10 (should) Choose symbols in the Library, and draw your own without leaving the editor.
+
+The **Library**'s **Symbols** tab searches Veka's symbols and yours by name: click one or drag it onto the canvas. It
+writes `Image(systemName: "…")` for a Veka symbol and `Image(symbol: "…")` for one of yours. **Symbols** in the toolbar
+(Tools > Symbols, Cmd+4 on macOS, Ctrl+4 on Windows) shows the whole page in the editor's window: browse the
+categories, try rendering modes, variants and effects, and draw your own symbols; **Close Symbols** returns to the
+screen as you left it. When you save a screen, each symbol of yours that its code names is copied into the project's
+`Ressources/Symbols`, so the app and everyone working on it have it. Keep one symbol per action (VG-SYMBOL-01).
+
 ## Trying the app
 
 The canvas runs the screen in its window, as the app opens it: the title bar and buttons of Windows or macOS for

@@ -210,7 +210,7 @@ fn windows_setup() -> Result<PathBuf, String> {
     copy(&products.join("VekaEditor.exe"), &editor.join("VekaEditor.exe"))?;
     // The player of exported apps (`veka_project::export`), next to the editor.
     copy(&products.join("VekaPlayer.exe"), &editor.join("VekaPlayer.exe"))?;
-    // The library of symbols (the editor's "Symbols" button, and its own Start menu entry).
+    // The library of symbols as its own app, in the Start menu (the editor shows the same page in its window).
     copy(&products.join("VekaSymbols.exe"), &editor.join("VekaSymbols.exe"))?;
     // `veka-run` s'installe sous le nom `veka` (voir `crates/veka-run/src/main.rs`).
     copy(&products.join("veka-run.exe"), &editor.join("bin/veka.exe"))?;
@@ -333,7 +333,7 @@ pub fn mac_app(universal: bool) -> Result<PathBuf, String> {
     copy(&products.join("VekaEditor"), &macos.join("VekaEditor"))?;
     // The player of exported apps (`veka_project::export`), next to the editor.
     copy(&products.join("VekaPlayer"), &macos.join("VekaPlayer"))?;
-    // The library of symbols, opened by the editor's "Symbols" button.
+    // The library of symbols as its own app (the editor shows the same page in its window).
     copy(&products.join("VekaSymbols"), &macos.join("VekaSymbols"))?;
     copy(&products.join("veka-run"), &bin.join("veka"))?;
     let assets = root.join("crates/veka-editor/assets");

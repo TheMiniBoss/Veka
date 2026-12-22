@@ -11,6 +11,23 @@ func validName(value: String) -> Bool {
     value.trimmed() != "" && value == value.trimmed() && value != "." && value != ".." && !value.contains("/") && !value.contains("\\") && !value.contains(":")
 }
 
+// The Symbols page (the editor's own view, `veka_editor::symbols`), with its way back.
+view SymbolsPage {
+    @Event close
+
+    VStack(spacing: .xxs) {
+        HStack(spacing: .small) {
+            Text("Symbols").font(.headline)
+            Spacer()
+            Button("Close Symbols") { emit close }
+        }
+        .padding(.small)
+        Divider()
+        PluginView(name: "editor.Symbols")
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
 // The editor's own texts (Localizable.vktrad, in the table "editor", apart from the previewed app's), in the
 // language picked under View > Language, or the system's. They apply to the views inside, so the editor is one.
 view App {
@@ -103,6 +120,11 @@ view Editor {
     // The leading panel in Design and Side by side: "outline", "library" or "files"; and the Library's search.
     @State var sidePanel = "outline"
     @State var libraryQuery = ""
+    // The Library lists views or symbols, and the symbols' search.
+    @State var libraryKind = "views"
+    @State var symbolQuery = ""
+    // The Symbols page takes the place of the project's panels.
+    @State var showSymbols = false
     // Whether clicks on the canvas use the app instead of selecting views.
     @State var tryApp = false
     // The Inspector (Design and Side by side): open by itself in Design, and the field being typed in.
@@ -250,6 +272,14 @@ view Editor {
     let librarySearch = libraryQuery.trimmed().lowercased()
     let libraryItems = librarySearch == "" ? libraryAll : libraryAll.filter { item in item.name.lowercased().contains(librarySearch) || item.detail.lowercased().contains(librarySearch) }
     let libraryShown = libraryGroups.filter { group in libraryItems.contains { item in item.group == group } }
+    // The symbols of the Library, searched only while they show.
+    let symbolHits = designing && sidePanel == "library" && libraryKind == "symbols" ? editorSymbols(symbolQuery) : { items: [], more: 0 }
+    // Where the Library inserts: inside an empty container (or the selected root one), else after the selection,
+    // else at the end of the screen's first container.
+    let insertInside = selected.name != "" && containers.contains(selected.name) && (selectedChildren == 0 || selected.parent == "")
+    let insertParent = selected.name == "" ? (outline.count > 0 && containers.contains(outline.first.name) ? outline.first.id : "") : insertInside ? selected.id : selected.parent
+    let insertIndex = selected.name == "" || insertInside ? 999 : selected.index + 1
+    let insertOwner = selected.name == "" ? (outline.count > 0 ? outline.first.view : "") : selected.view
     let previewSizeText = previewSize.count == 2 ? "\(previewSize[0]) × \(previewSize[1])" : ""
     let design = isSource ? designCheck(file, code, autocomplete ? selection : [], wrapLines ? viewportWidth : 0, scrollY, viewportHeight, suggestForce) : { issues: [], ranges: [], error: "" }
     // The Design Check's findings in Design: each on the view it is about, outlined on the canvas and listed
@@ -260,8 +290,8 @@ view Editor {
     let contentWidth = nativeEditor && isSource && !wrapLines ? design.width : 0
     let contentHeight = nativeEditor && isSource ? design.height : 0
     let suggestions = nativeEditor && isSource && autocomplete && !suggestionsClosed ? design.suggestions : []
-    let canComplete = editorFocused && !modal && suggestions.count > 0
-    let inSnippet = editorFocused && !modal && !canComplete && snippetStops.count > 0
+    let canComplete = editorFocused && !modal && !showSymbols && suggestions.count > 0
+    let inSnippet = editorFocused && !modal && !showSymbols && !canComplete && snippetStops.count > 0
     let suggestion = suggestions.count > 0 ? suggestions[suggestionIndex < suggestions.count ? suggestionIndex : 0] : { label: "", kind: "", detail: "", doc: "", text: "", selection: [], column: 1 }
     // Where the list goes, in the editor: under the caret's line, or above it when there's no room below.
     let suggestionRow = 26
@@ -285,12 +315,14 @@ view Editor {
         }
         // First use: the empty state carries the two ways in (VG-STATE-01).
         if root == "" {
-            Spacer()
-            ContentUnavailableView(title: "No project open", systemImage: "square.stack.3d.up", description: "Create an app or open a .veka project.") {
-                Button("New project…", role: .primary) { showNewProject = true }
-                Button("Open…") { chosenPath = openFileDialog(["veka"], "Open a Veka project") }
+            if !showSymbols {
+                Spacer()
+                ContentUnavailableView(title: "No project open", systemImage: "square.stack.3d.up", description: "Create an app or open a .veka project.") {
+                    Button("New project…", role: .primary) { showNewProject = true }
+                    Button("Open…") { chosenPath = openFileDialog(["veka"], "Open a Veka project") }
+                }
+                .padding(.large)
             }
-            .padding(.large)
         } else {
             OverflowStack(spacing: .small) {
                 Text(name).font(.headline).overflowPriority(-1)
@@ -308,6 +340,12 @@ view Editor {
                         .help("The properties of the selected view")
                         .overflowPriority(-1)
                 }
+                Button("Symbols") {
+                    showSymbols = !showSymbols
+                    editorFocused = false
+                }
+                    .help("Browse and edit the symbols")
+                    .overflowPriority(-1)
                 Divider().frame(height: 20)
                 if !nativeEditor {
                     Button("New project…") {
@@ -401,7 +439,12 @@ view Editor {
             Divider()
         }
         if root == "" {
-            Spacer()
+            if showSymbols {
+                SymbolsPage()
+                    .on(close) { showSymbols = false }
+            } else {
+                Spacer()
+            }
         } else {
             HSplitView {
                 // The explorer.
@@ -548,44 +591,81 @@ view Editor {
                             }
                         }
                     } else if designing && sidePanel == "library" {
-                        // The views people can add: a click inserts one after the selected view, or inside an empty
-                        // container, and selects it.
-                        TextField("Search views", text: $libraryQuery)
-                        ScrollView {
-                            VStack(alignment: .leading, spacing: .small) {
-                                if libraryItems.count == 0 {
-                                    ContentUnavailableView(search: libraryQuery.trimmed()) {
-                                        Button("Clear search") { libraryQuery = "" }
+                        Picker("Show", selection: $libraryKind) {
+                            Text("Views").tag("views")
+                            Text("Symbols").tag("symbols")
+                        }
+                        .pickerStyle(.segmented)
+                        if libraryKind == "symbols" {
+                            // A click inserts the symbol as an Image, where a view would go.
+                            TextField("Search symbols", text: $symbolQuery)
+                            ScrollView {
+                                VStack(alignment: .leading, spacing: .small) {
+                                    if symbolHits.items.count == 0 {
+                                        ContentUnavailableView(search: symbolQuery.trimmed()) {
+                                            Button("Clear search") { symbolQuery = "" }
+                                        }
                                     }
-                                }
-                                ForEach(libraryShown) { group in
-                                    Text(String(localized: group)).font(.footnote).foregroundStyle(.Foreground.secondary)
-                                    ForEach(libraryItems.filter { item in item.group == group }) { item in
+                                    ForEach(symbolHits.items) { s in
                                         HStack(spacing: .small) {
-                                            Image(systemName: item.symbol)
-                                                .foregroundStyle(.Tint)
-                                                .frame(width: 20)
-                                            VStack(alignment: .leading, spacing: .xxs) {
-                                                Button(item.name) {
-                                                    // The place: inside an empty container (or the selected root one), else after the selection,
-                                                    // else at the end of the screen's first container.
-                                                    let inside = selected.name != "" && containers.contains(selected.name) && (selectedChildren == 0 || selected.parent == "")
-                                                    let parent = selected.name == "" ? (outline.count > 0 && containers.contains(outline.first.name) ? outline.first.id : "") : inside ? selected.id : selected.parent
-                                                    let index = selected.name == "" || inside ? 999 : selected.index + 1
-                                                    let owner = selected.name == "" ? (outline.count > 0 ? outline.first.view : "") : selected.view
-                                                    libraryRequest = { name: item.name, parent: parent, index: index, owner: owner, serial: libraryRequest.serial + 1 }
-                                                }
-                                                .buttonStyle(.plain)
-                                                .disabled(codeErrors.count > 0 || tryApp)
-                                                .help("Insert \(item.name), or drag it onto the canvas")
-                                                Text(String(localized: item.detail))
-                                                    .font(.footnote)
-                                                    .foregroundStyle(.Foreground.secondary)
+                                            if s.custom {
+                                                Image(symbol: s.name).frame(width: 20)
+                                            } else {
+                                                Image(systemName: s.name).frame(width: 20)
                                             }
+                                            Button(s.name) {
+                                                libraryRequest = { name: s.id, parent: insertParent, index: insertIndex, owner: insertOwner, serial: libraryRequest.serial + 1 }
+                                            }
+                                            .buttonStyle(.plain)
+                                            .disabled(codeErrors.count > 0 || tryApp)
+                                            .help("Insert \(s.name), or drag it onto the canvas")
                                             Spacer()
                                         }
-                                        .draggable("lib:\(item.name)", kind: "veka.view") {
-                                            Label(item.name, systemImage: item.symbol)
+                                        .draggable("lib:\(s.id)", kind: "veka.view") {
+                                            Text(s.name)
+                                        }
+                                    }
+                                    if symbolHits.more > 0 {
+                                        Text("\(symbolHits.more) more: type more of the name.")
+                                            .font(.footnote)
+                                            .foregroundStyle(.Foreground.secondary)
+                                    }
+                                }
+                            }
+                        } else {
+                            // The views people can add: a click inserts one after the selected view, or inside an empty
+                            // container, and selects it.
+                            TextField("Search views", text: $libraryQuery)
+                            ScrollView {
+                                VStack(alignment: .leading, spacing: .small) {
+                                    if libraryItems.count == 0 {
+                                        ContentUnavailableView(search: libraryQuery.trimmed()) {
+                                            Button("Clear search") { libraryQuery = "" }
+                                        }
+                                    }
+                                    ForEach(libraryShown) { group in
+                                        Text(String(localized: group)).font(.footnote).foregroundStyle(.Foreground.secondary)
+                                        ForEach(libraryItems.filter { item in item.group == group }) { item in
+                                            HStack(spacing: .small) {
+                                                Image(systemName: item.symbol)
+                                                    .foregroundStyle(.Tint)
+                                                    .frame(width: 20)
+                                                VStack(alignment: .leading, spacing: .xxs) {
+                                                    Button(item.name) {
+                                                        libraryRequest = { name: item.name, parent: insertParent, index: insertIndex, owner: insertOwner, serial: libraryRequest.serial + 1 }
+                                                    }
+                                                    .buttonStyle(.plain)
+                                                    .disabled(codeErrors.count > 0 || tryApp)
+                                                    .help("Insert \(item.name), or drag it onto the canvas")
+                                                    Text(String(localized: item.detail))
+                                                        .font(.footnote)
+                                                        .foregroundStyle(.Foreground.secondary)
+                                                }
+                                                Spacer()
+                                            }
+                                            .draggable("lib:\(item.name)", kind: "veka.view") {
+                                                Label(item.name, systemImage: item.symbol)
+                                            }
                                         }
                                     }
                                 }
@@ -1675,6 +1755,18 @@ view Editor {
                     }
                 }
             }
+            // The Symbols page covers the panels, which stay as they are: the code keeps its undo history.
+            .disabled(showSymbols)
+            .opacity(showSymbols ? 0 : 1)
+            // A stack that is always there: an overlay that comes and goes would rebuild what it covers.
+            .overlay {
+                ZStack {
+                    if showSymbols {
+                        SymbolsPage()
+                            .on(close) { showSymbols = false }
+                    }
+                }
+            }
         }
         Divider()
         OverflowStack(spacing: .small) {
@@ -1717,13 +1809,22 @@ view Editor {
             .disabled(file == "" || modal)
         }
         CommandGroup(after: .toolbar) {
-            Button("Design") { mode = "design" }
+            Button("Design") {
+                mode = "design"
+                showSymbols = false
+            }
                 .keyboardShortcut("1")
                 .disabled(root == "" || modal)
-            Button("Side by side") { mode = "split" }
+            Button("Side by side") {
+                mode = "split"
+                showSymbols = false
+            }
                 .keyboardShortcut("2")
                 .disabled(root == "" || modal)
-            Button("Code") { mode = "code" }
+            Button("Code") {
+                mode = "code"
+                showSymbols = false
+            }
                 .keyboardShortcut("3")
                 .disabled(root == "" || modal)
             Divider()
@@ -1744,12 +1845,12 @@ view Editor {
             }
         }
         CommandMenu("Tools") {
-            Button("Open Veka Symbols") {
-                let error = openSymbols()
-                if error != "" {
-                    message = error
-                }
+            Button("Symbols") {
+                showSymbols = true
+                editorFocused = false
             }
+                .keyboardShortcut("4")
+                .disabled(modal)
             if nativeEditor {
                 Toggle("Autocomplete", isOn: $autocomplete)
                 Button("Show suggestions") {
@@ -1902,7 +2003,11 @@ view Editor {
     }
     // Add the Library's view where it was asked for; a control gets a state of its own (`@State var isOn = false`).
     .onChange(of: libraryRequest.serial) { n in
-        let found = libraryAll.filter { i in i.name == libraryRequest.name }
+        // A symbol of the Library is asked for by `symbol:name` (or `custom:name`), a view by its name.
+        let asked = libraryRequest.name
+        let symbolName = asked.hasPrefix("symbol:") ? asked.replacing("symbol:", with: "") : asked.hasPrefix("custom:") ? asked.replacing("custom:", with: "") : ""
+        let symbolCode = asked.hasPrefix("custom:") ? "Image(symbol: \(vkQuote(symbolName)))" : "Image(systemName: \(vkQuote(symbolName)))"
+        let found = symbolName != "" ? [{ name: symbolName, code: symbolCode, state: "", initial: "" }] : libraryAll.filter { i in i.name == asked }.map { i in { name: i.name, code: i.code, state: i.state, initial: i.initial } }
         if found.count > 0 {
             let item = found.first
             let stateName = item.state == "" ? "" : vkAddState(code, libraryRequest.owner, item.state, item.initial).ok ? item.state : "\(item.state)\(code.count % 1000)"
@@ -2155,6 +2260,8 @@ view Editor {
     }
     // The Library follows the open project (read when its tab is shown).
     .onChange(of: root) { r in
+        // Another project: its panels, not the Symbols page.
+        showSymbols = false
         library = root != "" && panel == "library" ? libraryPackages(root) : { packages: [], restartNeeded: false, errors: [] }
     }
     .onChange(of: panel) { t in
