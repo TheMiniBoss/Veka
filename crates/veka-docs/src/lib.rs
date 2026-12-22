@@ -1,5 +1,5 @@
-//! Veka Documentation: the Veka Guidelines and the reference of the views and modifiers, searchable, in a
-//! window of the app. Veka Editor shows it from its Help menu; any app can.
+//! Veka Documentation: the Veka Guidelines, the reference of the views and modifiers and the wiki of the open
+//! project, searchable, in a window of the app. Veka Editor shows it from its Help menu; any app can.
 //!
 //! ```no_run
 //! use veka::prelude::*;
@@ -14,11 +14,15 @@
 mod pages;
 mod search;
 mod system;
+mod wiki;
 
+use std::cell::RefCell;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
-pub use pages::{Link, Page, Section, WELCOME, page, pages, resolve};
+pub use pages::{Link, Page, Section, WELCOME, WIKI, page, pages, resolve};
 pub use search::search;
+pub use wiki::{WIKI_DIR, WikiPage, delete_wiki_page, new_wiki_page, save_wiki_page, wiki_pages};
 
 /// The id of the documentation window: `openWindow(id: "documentation")` in a `.vk`.
 pub const WINDOW: &str = "documentation";
@@ -26,22 +30,61 @@ pub const WINDOW: &str = "documentation";
 /// The interface of the window.
 const DOCUMENTATION_VK: &str = include_str!("documentation.vk");
 
-/// Declares the documentation window in `app`, without opening it: it opens with
-/// `openWindow(id: "documentation")`.
-pub fn install(app: veka::App) -> veka::App {
-    let program = program();
-    app.window_group(
-        WINDOW,
-        veka::Window::new("Veka Documentation")
-            .size(veka::app::Size::new(1040.0, 720.0))
-            .min_size(veka::app::Size::new(640.0, 420.0)),
-        move || program.view("Documentation"),
-    )
+/// The documentation window of an app. Cheap to clone: the clones are the same window.
+#[derive(Clone)]
+pub struct Documentation {
+    program: veka::lang::Program,
+    project: Rc<RefCell<Option<PathBuf>>>,
 }
 
-/// The `.vk` program of the window, with its functions.
-pub fn program() -> veka::lang::Program {
-    let program = veka::lang::Program::new(DOCUMENTATION_VK);
-    program.set_system(Rc::new(system::DocsSystem));
-    program
+impl Default for Documentation {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Documentation {
+    /// The documentation, without a project.
+    pub fn new() -> Self {
+        let program = veka::lang::Program::new(DOCUMENTATION_VK);
+        let project = Rc::new(RefCell::new(None));
+        program.set_system(Rc::new(system::DocsSystem {
+            project: project.clone(),
+        }));
+        Self { program, project }
+    }
+
+    /// Shows the wiki of the project whose root is `root` (`None`: no project).
+    pub fn set_project(&self, root: Option<&Path>) {
+        let root = root.map(Path::to_path_buf);
+        if *self.project.borrow() == root {
+            return;
+        }
+        *self.project.borrow_mut() = root.clone();
+        // The window is evaluated again.
+        let shown = root.map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
+        self.program.set_model(veka::lang::Val::from(shown));
+    }
+
+    /// The `.vk` program of the window.
+    pub fn program(&self) -> &veka::lang::Program {
+        &self.program
+    }
+
+    /// Declares the window in `app`, without opening it: it opens with `openWindow(id: "documentation")`.
+    pub fn install(&self, app: veka::App) -> veka::App {
+        let program = self.program.clone();
+        app.window_group(
+            WINDOW,
+            veka::Window::new("Veka Documentation")
+                .size(veka::app::Size::new(1040.0, 720.0))
+                .min_size(veka::app::Size::new(640.0, 420.0)),
+            move || program.view("Documentation"),
+        )
+    }
+}
+
+/// Declares a documentation window without a project in `app`: [`Documentation::install`].
+pub fn install(app: veka::App) -> veka::App {
+    Documentation::new().install(app)
 }

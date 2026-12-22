@@ -4473,6 +4473,11 @@ const BUILTINS: &[&str] = &[
     "docsPage",
     "docsSearch",
     "docsResolve",
+    "docsProject",
+    "docsNewPage",
+    "docsSave",
+    "docsDelete",
+    "documentationProject",
 ];
 
 /// Les fonctions qui touchent au système : l'hôte les fournit (`System`).
@@ -4514,6 +4519,11 @@ pub(crate) const SYSTEM_FNS: &[&str] = &[
     "docsPage",
     "docsSearch",
     "docsResolve",
+    "docsProject",
+    "docsNewPage",
+    "docsSave",
+    "docsDelete",
+    "documentationProject",
 ];
 
 /// Chemins : purs (du texte), donc dans le cœur. Le séparateur reste `/` ; `\\` est lu comme `/`.

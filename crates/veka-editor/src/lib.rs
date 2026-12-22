@@ -128,13 +128,15 @@ pub fn run(files: Vec<PathBuf>) -> Result<(), veka::app::AppError> {
     veka::foundation::startup::mark("project and plugins loaded");
     load_strings();
     // Help > Veka Documentation opens the window that `veka-docs` declares.
-    let app = veka_docs::install(App::new().hot_reload(false).launch_files(files));
+    let documentation = veka_docs::Documentation::new();
+    let app = documentation.install(App::new().hot_reload(false).launch_files(files));
     let refresher = app.refresher();
     let updater = update::Updater::new(move || refresher.refresh());
     let mut app = app.host_system(std::rc::Rc::new(EditorSystem {
         assistance: Default::default(),
         updater: updater.clone(),
         library,
+        documentation,
     }));
     updater.check();
     veka::foundation::startup::mark("update check started");
@@ -155,6 +157,7 @@ struct EditorSystem {
     assistance: assistance::Assistance,
     updater: update::Updater,
     library: library::Library,
+    documentation: veka_docs::Documentation,
 }
 
 impl veka::lang::System for EditorSystem {
@@ -164,6 +167,15 @@ impl veka::lang::System for EditorSystem {
         }
         if name == "designCheck" {
             return Some(self.assistance.check(args));
+        }
+        if name == "documentationProject" {
+            // `documentationProject(root)`: the documentation shows the wiki of that project ("": none).
+            let root = match args {
+                [veka::lang::Val::Str(root)] if !root.is_empty() => Some(PathBuf::from(&**root)),
+                _ => None,
+            };
+            self.documentation.set_project(root.as_deref());
+            return Some(Ok(veka::lang::Val::Unit));
         }
         if name == "openSymbols" {
             // `openSymbols()`: opens Veka Symbols; "" or why it could not.

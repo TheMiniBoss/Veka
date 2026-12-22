@@ -5,13 +5,17 @@ use crate::pages::{Page, pages};
 
 /// The pages that answer `query`, the best first. Nothing for an empty query.
 pub fn search(query: &str) -> Vec<&'static Page> {
+    search_in(pages().iter(), query)
+}
+
+/// [`search`] among `all`: the built-in pages and those of the project's wiki.
+pub(crate) fn search_in<'a>(all: impl Iterator<Item = &'a Page>, query: &str) -> Vec<&'a Page> {
     let query = query.trim().to_lowercase();
     if query.is_empty() {
         return Vec::new();
     }
     let words: Vec<&str> = query.split_whitespace().collect();
-    let mut hits: Vec<(u8, usize, &'static Page)> = pages()
-        .iter()
+    let mut hits: Vec<(u8, usize, &Page)> = all
         .filter_map(|p| score(p, &query, &words).map(|s| (s, p.title.len(), p)))
         .collect();
     hits.sort_by_key(|&(score, len, p)| (score, len, p.section));

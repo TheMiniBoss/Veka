@@ -1,5 +1,6 @@
 //! The pages of the documentation: the welcome page, the Veka Guidelines and the reference made from the
-//! schema of the `.vk` language. All of it is built into the binary.
+//! schema of the `.vk` language. All of it is built into the binary; the wiki of the open project is in
+//! `wiki.rs`.
 
 use std::sync::OnceLock;
 
@@ -9,12 +10,15 @@ use veka_tooling::{ChildrenInfo, ComponentInfo, ComponentKind, ParamInfo};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Section {
     Start,
+    /// The wiki of the open project (not part of [`pages`]).
+    Wiki,
     Guidelines,
     Views,
     Modifiers,
 }
 
 impl Section {
+    /// The sections of the pages built into the binary.
     pub const ALL: [Section; 4] = [
         Section::Start,
         Section::Guidelines,
@@ -25,6 +29,7 @@ impl Section {
     pub fn title(self) -> &'static str {
         match self {
             Section::Start => "Documentation",
+            Section::Wiki => "Project Wiki",
             Section::Guidelines => "Veka Guidelines",
             Section::Views => "Views",
             Section::Modifiers => "Modifiers",
@@ -47,6 +52,9 @@ pub struct Page {
 /// The page the window opens on.
 pub const WELCOME: &str = "welcome";
 
+/// The first page of a project's wiki: how to start one, or the list of its pages.
+pub const WIKI: &str = "wiki";
+
 /// Where the links that lead outside the documentation go.
 const REPOSITORY: &str = "https://github.com/TheMiniBoss/Veka/blob/main/";
 
@@ -58,6 +66,7 @@ Everything you need to build a Veka app, without leaving your work.
 
 | Section | What you find |
 | --- | --- |
+| [Project Wiki](wiki) | The notes of your project, saved with its code |
 | [Veka Guidelines](guide/README) | How an app should look and behave on Windows and macOS |
 | [Views](view/Button) | Every view of the `.vk` language, with its parameters |
 | [Modifiers](modifier/padding) | Every modifier, with its values |
@@ -195,7 +204,7 @@ fn cell(text: &str) -> String {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Link {
     /// Another page of the documentation, by its id.
-    Page(&'static str),
+    Page(String),
     /// An address for the browser.
     Web(String),
     /// A place in the same page: nothing to do.
@@ -211,8 +220,8 @@ pub fn resolve(from: &str, url: &str) -> Link {
     if target.contains("://") || target.starts_with("mailto:") {
         return Link::Web(url.into());
     }
-    if let Some(p) = page(target) {
-        return Link::Page(&p.id);
+    if target == WIKI || page(target).is_some() {
+        return Link::Page(target.into());
     }
     let Some(source) = page(from).and_then(|p| p.source.as_deref()) else {
         return Link::Nowhere;
@@ -233,7 +242,7 @@ pub fn resolve(from: &str, url: &str) -> Link {
         .iter()
         .find(|p| p.source.as_deref() == Some(path.as_str()))
     {
-        Some(p) => Link::Page(&p.id),
+        Some(p) => Link::Page(p.id.clone()),
         None => Link::Web(format!("{REPOSITORY}{path}")),
     }
 }

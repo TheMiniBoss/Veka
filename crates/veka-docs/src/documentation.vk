@@ -1,5 +1,5 @@
-// Veka Documentation: the Guidelines and the reference, in a window of the app that installs it
-// (`veka_docs::install`). The pages come from the `docs…` functions of this crate.
+// Veka Documentation: the Guidelines, the reference and the project's wiki, in a window of the app that
+// installs it (`veka_docs::install`). The pages come from the `docs…` functions of this crate.
 
 view Documentation {
     // The page shown, and the last one the history knows.
@@ -8,8 +8,17 @@ view Documentation {
     @State var back = []
     @State var forward = []
     @State var query = ""
+    // The wiki page being written (its file, empty when reading) and its text.
+    @State var editing = ""
+    @State var draft = ""
+    @State var newPage = false
+    @State var newTitle = ""
+    @State var deleting = false
+    @State var problem = ""
+    let project = docsProject()
     let doc = docsPage(page)
     let groups = query.trimmed() == "" ? docsSections() : docsSearch(query)
+    let writing = editing != "" && editing == doc.path
 
     NavigationSplitView {
         List(selection: $page) {
@@ -23,24 +32,43 @@ view Documentation {
         }
         .searchable(text: $query, placement: .sidebar, prompt: "Search")
         .navigationSplitViewColumnWidth(min: 190, ideal: 240, max: 360)
-        // A new page starts at its top.
-        ScrollView {
-            HStack(spacing: 0) {
-                MarkdownView(doc.markdown)
-                    .frame(maxWidth: 760)
-                    .onOpenURL { url in
-                        let link = docsResolve(page, url)
-                        if link.page != "" {
-                            page = link.page
-                        } else if link.url != "" {
-                            let opened = openURL(link.url)
-                        }
-                    }
-                Spacer()
+        VStack(spacing: 0) {
+            if problem != "" && !newPage {
+                Label(problem, systemImage: "exclamationmark.triangle")
+                    .foregroundStyle(.danger)
+                    .padding(.small)
             }
-            .padding(28)
+            if writing {
+                HSplitView {
+                    TextEditor(text: $draft)
+                        .frame(minWidth: 220)
+                    ScrollView {
+                        MarkdownView(draft)
+                            .padding(20)
+                    }
+                    .frame(minWidth: 220)
+                }
+            } else {
+                // A new page starts at its top.
+                ScrollView {
+                    HStack(spacing: 0) {
+                        MarkdownView(doc.markdown)
+                            .frame(maxWidth: 760)
+                            .onOpenURL { url in
+                                let link = docsResolve(page, url)
+                                if link.page != "" {
+                                    page = link.page
+                                } else if link.url != "" {
+                                    let opened = openURL(link.url)
+                                }
+                            }
+                        Spacer()
+                    }
+                    .padding(28)
+                }
+                .id(page)
+            }
         }
-        .id(page)
         .navigationTitle(doc.title)
     }
     .toolbar {
@@ -69,8 +97,101 @@ view Documentation {
             }
             .labelStyle(.iconOnly)
         }
+        if project != "" {
+            ToolbarItem(placement: .primaryAction) {
+                Button("New Page", systemImage: "plus") {
+                    newTitle = ""
+                    problem = ""
+                    newPage = true
+                }
+                .help("New page of the wiki")
+                .labelStyle(.iconOnly)
+            }
+        }
+        if doc.path != "" {
+            ToolbarItem(placement: .primaryAction) {
+                Button(writing ? "Done" : "Edit", systemImage: writing ? "checkmark" : "pencil") {
+                    if writing {
+                        editing = ""
+                    } else {
+                        draft = doc.markdown
+                        editing = doc.path
+                    }
+                }
+                .help(writing ? "Done" : "Edit this page")
+                .labelStyle(.iconOnly)
+                .keyboardShortcut("e")
+            }
+            ToolbarItem(placement: .primaryAction) {
+                Button("Delete Page", systemImage: "trash") {
+                    deleting = true
+                }
+                .help("Delete this page")
+                .labelStyle(.iconOnly)
+            }
+        }
+    }
+    .sheet(isPresented: $newPage) {
+        VStack(alignment: .leading, spacing: .medium) {
+            Text("New Page")
+                .font(.headline)
+            TextField("Title", text: $newTitle)
+            if problem != "" {
+                Text(problem)
+                    .foregroundStyle(.danger)
+            }
+            ActionRow {
+                Button("Cancel", role: .cancel) {
+                    newPage = false
+                    problem = ""
+                }
+                .keyboardShortcut(.cancelAction)
+                Button("Create", role: .primary) {
+                    let made = docsNewPage(newTitle)
+                    if made.error == "" {
+                        newPage = false
+                        problem = ""
+                        query = ""
+                        draft = made.markdown
+                        editing = made.path
+                        page = made.id
+                    } else {
+                        problem = made.error
+                    }
+                }
+                .keyboardShortcut(.defaultAction)
+                .disabled(newTitle.trimmed() == "")
+            }
+        }
+        .padding(.xl)
+        .frame(width: 420)
+    }
+    .alert("Delete this page?", isPresented: $deleting, message: "Its file in the project's Wiki folder is removed.") {
+        Button("Delete", role: .destructive) {
+            let removed = page
+            problem = docsDelete(doc.path)
+            if problem == "" {
+                editing = ""
+                back = back.filter { entry in entry != removed }
+                forward = forward.filter { entry in entry != removed }
+                current = "wiki"
+                page = "wiki"
+            }
+        }
+        Button("Cancel", role: .cancel) {}
+    }
+    // Each change of the text is saved.
+    .onChange(of: draft) { text in
+        if editing != "" {
+            problem = docsSave(editing, text)
+        }
     }
     .onChange(of: page) { shown in
+        // Leaving the page being written ends the edit.
+        if editing != "" && docsPage(shown).path != editing {
+            editing = ""
+        }
+        problem = ""
         if shown != current {
             back.append(current)
             forward = []

@@ -2156,8 +2156,9 @@ view Editor {
         .frame(width: 480)
         .disabled(!showExport)
     }
-    // The Library follows the open project (read when its tab is shown).
+    // The Library follows the open project (read when its tab is shown), and the documentation shows its wiki.
     .onChange(of: root) { r in
+        let wiki = documentationProject(r)
         library = root != "" && panel == "library" ? libraryPackages(root) : { packages: [], restartNeeded: false, errors: [] }
     }
     .onChange(of: panel) { t in
