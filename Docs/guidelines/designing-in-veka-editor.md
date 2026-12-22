@@ -82,8 +82,10 @@ inside a container or right after a view, or onto the canvas. Escape, or letting
 
 To open another screen, add a **Screen link** from the Library and pick the screen under **Opens** in the Inspector:
 clicking it shows that screen with a back button (VG-NAV-02), from any screen of the app. When a button must do
-something first (set a value, then show the result), add the step **Go to a screen** after the other steps; it works
-on the app's first screen, which keeps the navigation path. Either way, the editor prepares the first screen once:
+something first (set a value, then show the result), add the step **Go to a screen** after the other steps, from any
+screen. On the app's first screen, which keeps the navigation path, it writes `path.append("Detail")`. On a screen shown
+as a page, it writes `emit go("Detail")` with `@Event go(String)`, and **Go back** writes `emit back`: the first
+screen listens to that page (`.on(go) { page in path.append(page) }`, `.on(back) { path.removeLast() }`). Either way, the editor prepares the first screen once:
 it imports the screen's file, adds `@State var path: [String] = []`, puts the body in a `NavigationStack(path:
 $path)` and shows each screen in its `.navigationDestination`. Name a link after the screen it opens, and give each
 screen a navigation title, so people always know where they are and how to go back.

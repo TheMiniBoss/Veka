@@ -129,6 +129,9 @@ view App {
     // A screen to open from a Screen link ("link") or a step of a button ("step"): its name, its file, the
     // declaration, and the button's steps.
     @State var screenRequest = { kind: "", name: "", file: "", id: "", lines: [], serial: 0 }
+    // A step of a screen shown as a page, that goes to another page (`emit go("Detail")`) or back
+    // (`emit back`): the event it declares, the line, the page it goes to, and what the first screen listens to.
+    @State var pageRequest = { event: "", line: "", name: "", file: "", serial: 0 }
     @State var newScreenName = "Detail"
     @State var newScreenTemplate = "blank"
 
@@ -1427,8 +1430,13 @@ view App {
                                         }
                                         Button("Go back") {
                                             let t = dataValues.filter { v in v.kind == "list" }
-                                            stepTarget = t.count == 1 ? t.first.name : ""
-                                            stepKind = "back"
+                                            if file != entry && t.count == 0 {
+                                                // A page: the first screen takes it away from the path.
+                                                pageRequest = { event: "back", line: "emit back", name: "", file: "", serial: pageRequest.serial + 1 }
+                                            } else {
+                                                stepTarget = t.count == 1 ? t.first.name : ""
+                                                stepKind = "back"
+                                            }
                                         }
                                         Button("Open a link") { stepKind = "link" }
                                         Divider()
@@ -1497,11 +1505,7 @@ view App {
                                 // The new step: which value, and what to set or add.
                                 if stepKind != "" {
                                     if stepKind == "screen" || stepKind == "sheet" {
-                                        if stepKind == "screen" && file != entry {
-                                            Text("A step goes to a screen only on the app's first screen, \(fileName(entry)). Here, add a Screen link from the Library.")
-                                                .font(.footnote)
-                                                .foregroundStyle(.Foreground.secondary)
-                                        } else if screens.count == 0 {
+                                        if screens.count == 0 {
                                             Text("Make another screen first with New screen.")
                                                 .font(.footnote)
                                                 .foregroundStyle(.Foreground.secondary)
@@ -1565,6 +1569,10 @@ view App {
                                                 } else {
                                                     stepError = "\(dataView) already has a value named show\(target.first.name) that isn't yes or no."
                                                 }
+                                            } else if stepKind == "screen" && target.count > 0 && file != entry {
+                                                pageRequest = { event: "go(String)", line: "emit go(\(vkQuote(target.first.name)))", name: target.first.name, file: target.first.file, serial: pageRequest.serial + 1 }
+                                                stepKind = ""
+                                                stepError = ""
                                             } else if stepKind == "screen" && target.count > 0 {
                                                 screenRequest = { kind: "step", name: target.first.name, file: target.first.file, id: selected.id, lines: actionLines, serial: screenRequest.serial + 1 }
                                                 stepKind = ""
@@ -1584,7 +1592,7 @@ view App {
                                             }
                                         }
                                         .buttonStyle(.prominent)
-                                        .disabled((stepKind != "link" && stepTarget == "") || (stepKind == "screen" && file != entry))
+                                        .disabled(stepKind != "link" && stepTarget == "")
                                     }
                                 }
                             }
@@ -1915,6 +1923,30 @@ view App {
                 let written = writeFile(entry, r.code)
             }
             message = r.ok ? "\(startView) opens \(rq.name)" : "\(startView) can't open \(rq.name): its path is already something else than a list."
+        }
+    }
+    // A page's step: its screen declares the event and the step emits it; the first screen shows both pages
+    // and listens to this one (`.on(go) { page in path.append(page) }`, `.on(back) { path.removeLast() }`).
+    .onChange(of: pageRequest.serial) { n in
+        let rq = pageRequest
+        let ev = vkAddEvent(code, dataView, rq.event)
+        let e = ev.ok ? vkSetAction(ev.code, selected.id, actionLines + [rq.line]) : ev
+        let moved = e.ok ? vkDeclarations(e.code).filter { m in m.id == selected.id } : []
+        if !e.ok {
+            message = "This change doesn't read as Veka code."
+        } else {
+            code = e.code
+            if moved.count > 0 {
+                selection = [moved.first.start, moved.first.start + moved.first.name.count]
+            }
+            let main = readFile(entry)
+            let to = rq.name == "" ? { ok: true, code: main, id: "" } : vkRouteScreen(main, startView, rq.name, rq.file, "")
+            let here = to.ok ? vkRouteScreen(to.code, startView, dataView, fileName(file), "") : to
+            let heard = here.ok ? vkListenScreen(here.code, dataView, [rq.event == "back" ? "back" : "go"]) : here
+            if heard.ok && heard.code != main {
+                let written = writeFile(entry, heard.code)
+            }
+            message = heard.ok ? "\(startView) shows \(dataView) as a page, and listens to it" : "\(startView) can't show \(dataView) as a page: its path is already something else than a list."
         }
     }
     // Each change of the text or the caret shows the list again from its first row.

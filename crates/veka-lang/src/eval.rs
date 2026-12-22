@@ -4274,6 +4274,7 @@ const BUILTINS: &[&str] = &[
     "vkRouteScreen",
     "vkSheetScreen",
     "vkAddEvent",
+    "vkListenScreen",
     "readFile",
     "writeFile",
     "listDir",
@@ -4935,7 +4936,7 @@ fn builtin(name: &str, args: &[(Option<String>, Val)]) -> Result<Val, String> {
         ),
         "vkSetArgument" | "vkInsertChild" | "vkRemove" | "vkDuplicate" | "vkMove" | "vkSetModifier"
         | "vkRemoveModifier" | "vkAddState" | "vkSetAction" | "vkRouteScreen" | "vkSheetScreen"
-        | "vkAddEvent" => {
+        | "vkAddEvent" | "vkListenScreen" => {
             let source = text_arg(0)?;
             let index = |i: usize| n(i).map(|v| usize::try_from(v as i64).unwrap_or(0));
             let same = |out: Option<String>, id: String| out.map(|o| (o, id));
@@ -4984,7 +4985,20 @@ fn builtin(name: &str, args: &[(Option<String>, Val)]) -> Result<Val, String> {
                 "vkSheetScreen" => {
                     crate::decls::sheet_screen(&source, &text_arg(1)?, &text_arg(2)?, &text_arg(3)?)
                 }
-                // `vkAddEvent(code, view, name)`: `view` declares `@Event name`.
+                // `vkListenScreen(code, screen, events)`: the entry view's page `screen` is listened to
+                // for `go` and `back` (see `listen_screen`).
+                "vkListenScreen" => {
+                    let events: Vec<String> = match args.get(2) {
+                        Some((_, Val::Array(a))) => a.iter().map(|v| v.to_string()).collect(),
+                        _ => Vec::new(),
+                    };
+                    let events: Vec<&str> = events.iter().map(String::as_str).collect();
+                    same(
+                        crate::decls::listen_screen(&source, &text_arg(1)?, &events),
+                        String::new(),
+                    )
+                }
+                // `vkAddEvent(code, view, event)`: `view` declares `@Event event` (`close`, `go(String)`).
                 "vkAddEvent" => same(
                     crate::decls::add_event(&source, &text_arg(1)?, &text_arg(2)?),
                     String::new(),

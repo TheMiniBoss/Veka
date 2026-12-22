@@ -2,6 +2,14 @@
 
 Le plus récent en premier.
 
+## 0.92.0: Veka Editor goes to a screen and back from any screen
+### Added
+- On a screen shown as a page, Behavior's **Go to a screen** writes `emit go("More")` (with `@Event go(String)`)
+  and **Go back** writes `emit back` (with `@Event back`); the first screen shows both pages and listens to this
+  one: `.on(go) { page in path.append(page) }` and `.on(back) { path.removeLast() }`.
+- `listen_screen` in `veka-lang`, `vkListenScreen`, the MCP design edit `listen_screen`; `add_event` takes the
+  type of the event's value (`go(String)`); `emit go(…)` and `emit back` read as the steps Go to and Go back.
+
 ## 0.91.0: Veka Editor shows the Design Check's findings on the canvas and in the Inspector
 ### Added
 - In Design, each view with a Design Check finding is outlined in the warning color on the canvas, with a dot

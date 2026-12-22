@@ -965,3 +965,110 @@ fn close_the_sheet_is_a_step_of_the_screen() {
     );
     fs::remove_dir_all(project.root()).unwrap();
 }
+
+#[test]
+fn a_page_goes_to_another_page_and_back_from_its_steps() {
+    let src = "view App {\n    VStack {\n        NavigationLink(\"Detail\", value: \"Detail\")\n    }\n}\n";
+    let name = format!("veka-design-mode-pages-{}", std::process::id());
+    let project = Project::create(&std::env::temp_dir(), &name, Layout::Folder).unwrap();
+    let file = project.resolve(&project.manifest.entree);
+    fs::write(&file, src).unwrap();
+    let detail = file.with_file_name("Detail.vk");
+    fs::write(&detail, "view Detail {\n    VStack {\n        Text(\"The detail page\")\n        Button(\"More\") {\n        }\n        Button(\"Back\") {\n        }\n    }\n}\n").unwrap();
+    let more = file.with_file_name("More.vk");
+    fs::write(&more, "view More {\n    Text(\"The more page\")\n}\n").unwrap();
+    fs::write(project.root().join(".veka-editor"), "design\n").unwrap();
+    let files = Rc::new(RefCell::new(vec![
+        project.manifest_path().to_string_lossy().into_owned(),
+    ]));
+    let program = Program::new(EDITOR_VK);
+    program.set_system(Rc::new(veka_system::FsSystem::new().with_launch_files(files)));
+    let mut s = Surface::new(program.view(EDITOR_VIEW));
+    s.resize(Size::new(1280., 1400.), 1.);
+    s.frame();
+    s.frame();
+    assert_eq!(Program::take_runtime_error(), None);
+    // The Detail screen, from the Files panel.
+    click_label(&mut s, "Files");
+    click_label(&mut s, "Detail.vk");
+    assert_eq!(Program::take_runtime_error(), None);
+    // More: Go to a screen, More (the only screen besides this one and the first one).
+    click_label(&mut s, "More");
+    open_menu(&mut s, "Add step");
+    let rows = menu_rows(&s);
+    click(&mut s, rows[3]);
+    click_last(&mut s, "Add step");
+    assert!(s.texts().iter().any(|t| t == "Go to More"), "{:?}", s.texts());
+    // Back: Go back, at once.
+    click_label(&mut s, "Back");
+    open_menu(&mut s, "Add step");
+    let rows = menu_rows(&s);
+    click(&mut s, rows[4]);
+    press(&mut s, KeyEquivalent::Character('s'), Modifiers::COMMAND);
+    let saved = fs::read_to_string(&detail).unwrap();
+    assert!(
+        saved.starts_with("view Detail {\n    @Event go(String)\n    @Event back\n"),
+        "{saved}"
+    );
+    assert!(saved.contains("emit go(\"More\")"), "{saved}");
+    assert!(saved.contains("emit back"), "{saved}");
+    let main = fs::read_to_string(&file).unwrap();
+    assert!(main.contains(".on(go) { page in"), "{main}");
+    assert!(main.contains(".on(back) {"), "{main}");
+    // The app: Detail, then More, then back to Detail.
+    let folder = file.parent().unwrap().to_path_buf();
+    let app = Program::with_loader(&main, veka::ui::schema::Schema::builtin(), move |p| {
+        fs::read_to_string(folder.join(p)).map_err(|e| e.to_string())
+    });
+    assert!(app.errors().is_empty(), "{:?}", app.errors());
+    let mut run = Surface::new(app.view("App"));
+    run.resize(Size::new(600., 400.), 1.);
+    // The pages slide in: the clock moves on by steps of a tenth of a second.
+    let mut t = 0u64;
+    let mut settle = |run: &mut Surface| {
+        for _ in 0..20 {
+            t += 100_000_000;
+            run.frame_at(veka::foundation::Instant::from_nanos(t));
+        }
+    };
+    settle(&mut run);
+    // The view with this text that is in the window (pages that slid away are outside it).
+    let tap = |run: &mut Surface, text: &str| {
+        let texts = run.texts();
+        let rects = run.rects_of("Text");
+        let r = texts
+            .iter()
+            .enumerate()
+            .filter(|(i, t)| {
+                *t == text
+                    && rects[*i].size.width > 0.0
+                    && rects[*i].center().x > 0.0
+                    && rects[*i].center().x < 600.0
+            })
+            .map(|(i, _)| rects[i])
+            .next_back()
+            .unwrap_or_else(|| panic!("{text} in {texts:?} {rects:?}"));
+        click(run, r);
+    };
+    let shown = |run: &Surface, text: &str| {
+        let texts = run.texts();
+        let rects = run.rects_of("Text");
+        texts.iter().enumerate().any(|(i, t)| {
+            t == text && rects[i].size.width > 0.0 && rects[i].center().x > 0.0 && rects[i].center().x < 600.0
+        })
+    };
+    tap(&mut run, "Detail");
+    settle(&mut run);
+    assert!(shown(&run, "The detail page"), "{:?}", run.texts());
+    // Its Back button takes the page away; then the Detail page again, and More.
+    tap(&mut run, "Back");
+    settle(&mut run);
+    assert!(!shown(&run, "The detail page"), "{:?}", run.texts());
+    tap(&mut run, "Detail");
+    settle(&mut run);
+    tap(&mut run, "More");
+    settle(&mut run);
+    assert!(shown(&run, "The more page"), "{:?}", run.texts());
+    assert!(!shown(&run, "The detail page"), "{:?}", run.texts());
+    fs::remove_dir_all(project.root()).unwrap();
+}
