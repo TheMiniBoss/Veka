@@ -4698,7 +4698,7 @@ fn title_of(name: &str) -> String {
 
 thread_local! {
     /// The schema of the views and modifiers, for `vkComponent`.
-    static SCHEMA: veka_ui::schema::Schema = veka_ui::schema::Schema::builtin();
+    static SCHEMA: veka_ui::schema::Schema = veka_charts::schema::schema();
 }
 
 /// Les fonctions de base.

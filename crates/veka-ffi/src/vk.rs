@@ -6,7 +6,6 @@ use std::path::PathBuf;
 use std::rc::Rc;
 
 use veka_lang::{Program, Val};
-use veka_ui::schema::Schema;
 
 use crate::app::{VekaApp, VekaWindowDesc, window_desc};
 use crate::{VekaElement, boxed, guard, set_error, string};
@@ -110,7 +109,7 @@ pub unsafe extern "C" fn veka_vk_load_file(path: *const c_char) -> *mut VekaVk {
         let imports = veka_project::loader_for_file(&path);
         // A wrong `.vkglyph` only loses its own symbols.
         let _ = veka_project::load_symbols_for_file(&path);
-        let program = Program::with_loader(&source, Schema::builtin(), move |p| imports.load(p));
+        let program = Program::with_loader(&source, veka_charts::schema::schema(), move |p| imports.load(p));
         // The views of plugins resolve their resources from the file's folder (`source_dir`).
         program.set_source_dir(path.parent().map(std::path::Path::to_path_buf));
         match errors_text(&program) {

@@ -4,7 +4,6 @@ use veka_lang::{Program, Val};
 use veka_render::FrameInfo;
 use veka_render_wgpu::{Gpu, render_to_rgba};
 use veka_ui::Surface;
-use veka_ui::schema::Schema;
 
 /// La valeur d'un `@Param` donné à la vue.
 #[derive(Clone, Debug, PartialEq)]
@@ -118,7 +117,7 @@ pub fn render_rgba(
             "taille attendue entre 1 et 8192 pixels, échelle positive".into(),
         ));
     }
-    let program = Program::with_loader(source, Schema::builtin(), loader);
+    let program = Program::with_loader(source, veka_charts::schema::schema(), loader);
     let problems: Vec<_> = program
         .errors()
         .into_iter()

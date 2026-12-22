@@ -11,6 +11,7 @@ use crate::backdrop::{
 };
 use crate::group::{self, GroupInstance, GroupPipelines, Groups};
 use crate::ramps::{self, Ramps, RampsFull};
+use crate::shader::{ShaderDraw, ShaderUniforms, Shaders, arg_values};
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
@@ -74,6 +75,8 @@ enum Kind {
     Clear,
     /// Compose un calque sur ce qui est derrière.
     Group,
+    /// Draws a layer through a shader of the app (the range is its index).
+    Shader,
 }
 
 /// Une suite d'instances du même pipeline, avec le même découpage.
@@ -167,6 +170,8 @@ pub struct Painter {
     waves_capture: Vec<usize>,
     captures: Vec<Capture>,
     groups: Groups,
+    shaders: Shaders,
+    shader_draws: Vec<ShaderDraw>,
     group_instances: Vec<GroupInstance>,
     /// Profondeur du calque de chaque instance de `group_instances`.
     group_layer: Vec<usize>,
@@ -631,6 +636,8 @@ impl Painter {
             waves_capture: Vec::new(),
             captures: Vec::new(),
             groups,
+            shaders: Shaders::new(device, format),
+            shader_draws: Vec::new(),
             group_instances: Vec::new(),
             group_layer: Vec::new(),
             group_depth: 0,
@@ -782,11 +789,18 @@ impl Painter {
             "veka materials",
         );
         self.backdrop.upload_shapes(device, queue, &self.glass_shapes);
-        if self.group_depth > 0
-            && let Some(level0) = self.backdrop.level0_view()
-        {
+        if self.group_depth > 0 {
+            let level0 = self.backdrop.level0_view();
             self.groups.ensure(device, w, h, self.group_depth, level0);
         }
+        let shader_bgs: Vec<wgpu::BindGroup> = self
+            .shader_draws
+            .iter()
+            .filter_map(|d| {
+                let (_, view) = self.groups.layer(d.layer)?;
+                Some(self.shaders.bind_group(device, view, &d.uniforms))
+            })
+            .collect();
         let group_buf = upload(
             device,
             queue,
@@ -977,6 +991,18 @@ impl Painter {
                         pass.set_bind_group(1, bg, &[]);
                         pass.set_vertex_buffer(0, group_buf.as_ref().expect("calques").slice(..));
                     }
+                    Kind::Shader => {
+                        let k = b.range.start as usize;
+                        let (Some(d), Some(bg)) = (self.shader_draws.get(k), shader_bgs.get(k)) else {
+                            continue;
+                        };
+                        pass.set_pipeline(&d.pipeline);
+                        pass.set_bind_group(0, bg, &[]);
+                        pass.draw(0..6, 0..1);
+                        // The other pipelines expect the globals there.
+                        pass.set_bind_group(0, &self.globals_bg, &[]);
+                        continue;
+                    }
                     Kind::Clear => unreachable!("sauté plus haut"),
                 }
                 pass.draw(0..6, b.range.clone());
@@ -1084,6 +1110,7 @@ impl Painter {
         self.group_instances.clear();
         self.group_layer.clear();
         self.group_depth = 0;
+        self.shader_draws.clear();
         let (fw, fh) = (frame.width.max(1) as f32, frame.height.max(1) as f32);
         // Ce qui a été dessiné depuis la dernière capture (pixels), pour savoir si un effet peut la
         // partager.
@@ -1330,10 +1357,65 @@ impl Painter {
                         bounds: None,
                         target: depth,
                         parent: target,
+                        shader: None,
                     }));
                     target = depth;
                     opacity.push(1.0);
                     // Une capture lue dans le calque ne peut pas resservir dehors, ni l'inverse.
+                    current = None;
+                    dirty.clear();
+                }
+                DrawCommand::PushShader { effect, rect } => {
+                    let depth = groups.iter().flatten().count() + 1;
+                    let pipeline = if depth > group::MAX_DEPTH {
+                        None
+                    } else {
+                        self.shaders.pipeline(device, effect)
+                    };
+                    let Some(pipeline) = pipeline else {
+                        // It does not compile: the view as it is.
+                        groups.push(None);
+                        opacity.push(alpha);
+                        continue;
+                    };
+                    let view = transform_bounds(&t, rect, 0.0, s);
+                    let scale = if rect.width() > 0.0 {
+                        (view[2] - view[0]) / rect.width()
+                    } else {
+                        s
+                    };
+                    let offset = effect.max_sample_offset;
+                    self.group_depth = self.group_depth.max(depth);
+                    self.batches.push(Batch {
+                        kind: Kind::Clear,
+                        range: 0..0,
+                        scissor: full,
+                        capture: None,
+                        target: depth,
+                    });
+                    groups.push(Some(OpenGroup {
+                        blend: BlendMode::Normal,
+                        alpha: alpha.clamp(0.0, 1.0),
+                        bounds: None,
+                        target: depth,
+                        parent: target,
+                        shader: Some(OpenShader {
+                            pipeline,
+                            uniforms: ShaderUniforms {
+                                viewport: [fw, fh],
+                                origin: [view[0], view[1]],
+                                rect: [0.0; 4],
+                                size: [rect.width(), rect.height()],
+                                scale,
+                                opacity: alpha.clamp(0.0, 1.0),
+                                args: arg_values(&effect.shader.args),
+                            },
+                            view,
+                            margin: [offset.width.max(0.0) * scale, offset.height.max(0.0) * scale],
+                        }),
+                    }));
+                    target = depth;
+                    opacity.push(1.0);
                     current = None;
                     dirty.clear();
                 }
@@ -1347,6 +1429,35 @@ impl Painter {
                     target = g.parent;
                     current = None;
                     dirty.clear();
+                    if let Some(sh) = g.shader {
+                        let area = g.bounds.map_or(sh.view, |b| union(&b, &sh.view));
+                        let region = [
+                            (area[0] - sh.margin[0]).max(0.0).floor(),
+                            (area[1] - sh.margin[1]).max(0.0).floor(),
+                            (area[2] + sh.margin[0]).min(fw).ceil(),
+                            (area[3] + sh.margin[1]).min(fh).ceil(),
+                        ];
+                        if region[2] <= region[0] || region[3] <= region[1] || g.alpha <= 0.0 {
+                            continue;
+                        }
+                        let mut uniforms = sh.uniforms;
+                        uniforms.rect = region;
+                        self.shader_draws.push(ShaderDraw {
+                            pipeline: sh.pipeline,
+                            uniforms,
+                            layer: g.target,
+                        });
+                        let n = self.shader_draws.len() as u32;
+                        self.batches.push(Batch {
+                            kind: Kind::Shader,
+                            range: n - 1..n,
+                            scissor,
+                            capture: None,
+                            target,
+                        });
+                        grow(&mut groups, region, scissor);
+                        continue;
+                    }
                     // A mask covers all its parent drew: outside the mask, the parent is erased.
                     let bounds = if g.blend == BlendMode::DestinationIn {
                         match groups.iter().rev().find_map(|p| p.as_ref()) {
@@ -1869,6 +1980,7 @@ fn isolates(rest: &[DrawCommand]) -> bool {
                 }
                 depth += 1;
             }
+            DrawCommand::PushShader { .. } => depth += 1,
             DrawCommand::PopGroup => {
                 if depth == 0 {
                     return false;
@@ -1892,6 +2004,17 @@ struct OpenGroup {
     /// Texture du groupe et de son parent.
     target: usize,
     parent: usize,
+    /// Drawn through a shader of the app instead of blended.
+    shader: Option<OpenShader>,
+}
+
+struct OpenShader {
+    pipeline: wgpu::RenderPipeline,
+    /// The uniforms, the area drawn still to be set.
+    uniforms: ShaderUniforms,
+    /// The view, and how far around it the effect draws, in pixels.
+    view: [f32; 4],
+    margin: [f32; 2],
 }
 
 /// Ajoute `r` (pixels, coupé à `scissor`) à la zone du groupe ouvert le plus proche.

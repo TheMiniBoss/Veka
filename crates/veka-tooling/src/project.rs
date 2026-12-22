@@ -88,7 +88,7 @@ pub fn check_project(path: &Path) -> Result<ProjectReport, String> {
                 message: e.clone(),
             }));
         }
-        let program = veka_lang::Program::with_loader(&src, veka_ui::schema::Schema::builtin(), move |rel| {
+        let program = veka_lang::Program::with_loader(&src, veka_charts::schema::schema(), move |rel| {
             imports.load(rel)
         });
         if !program.view_names().contains(&project.manifest.vue) {

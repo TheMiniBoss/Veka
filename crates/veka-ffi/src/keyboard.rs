@@ -78,7 +78,7 @@ pub unsafe extern "C" fn veka_state_set_string(
 }
 
 /// Relie un état texte (`veka_state_new_string`) au schéma.
-fn string_binding(s: *mut VekaState) -> Result<Binding, String> {
+pub(crate) fn string_binding(s: *mut VekaState) -> Result<Binding, String> {
     let state = State::<String>::from_bits(handle(s)?);
     Ok(Binding {
         get: Rc::new(move || {

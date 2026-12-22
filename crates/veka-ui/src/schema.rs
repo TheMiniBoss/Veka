@@ -12,8 +12,8 @@ use std::sync::Arc;
 
 use veka_anima::{Animation, Transition};
 use veka_colora::{ColorScheme, Paint, Theme};
-use veka_foundation::{Color, WindowControl};
-use veka_graphics::{CornerRadii, Shape};
+use veka_foundation::{Color, Size, WindowControl};
+use veka_graphics::{CornerRadii, Shader, Shape, report_shader_error};
 use veka_text::Weight;
 
 use crate::element::{Action, Element};
@@ -305,7 +305,8 @@ impl fmt::Display for SchemaError {
 
 impl std::error::Error for SchemaError {}
 
-type BuildFn = fn(&Params, Vec<Element>) -> Element;
+/// How an entry builds its element from its parameters and its children.
+pub type BuildFn = fn(&Params, Vec<Element>) -> Element;
 
 /// Une entrée du schéma.
 #[derive(Clone)]
@@ -1061,6 +1062,71 @@ fn tab_view(p: &Params, children: Vec<Element>) -> Element {
         },
     );
     views::tab_view_element(titles, children, index)
+}
+
+const SHADER: ParamSpec = p(
+    "shader",
+    ValueType::String,
+    true,
+    "the WGSL source, often `source(\"file.wgsl\")`",
+);
+const SHADER_FUNCTION: ParamSpec = p("function", ValueType::String, false, "`effect` by default");
+const SHADER_ARGS: ParamSpec = p(
+    "args",
+    ValueType::Any,
+    false,
+    "the function's other parameters: numbers (`f32`), `[x, y]` (`vec2f`), colors (`vec4f`)",
+);
+const SHADER_PARAMS: &[ParamSpec] = &[SHADER, SHADER_FUNCTION, SHADER_ARGS];
+const SHADER_PARAMS_OFFSET: &[ParamSpec] = &[
+    SHADER,
+    SHADER_FUNCTION,
+    SHADER_ARGS,
+    p(
+        "maxSampleOffset",
+        ValueType::Number,
+        false,
+        "how far around the view the effect draws, in points",
+    ),
+];
+
+fn sample_offset(p: &Params) -> Size {
+    let d = p.number("maxSampleOffset").unwrap_or(0.0);
+    Size::new(d, d)
+}
+
+fn shader_from(p: &Params) -> Shader {
+    let mut shader = Shader::new(p.string("shader").unwrap_or_default());
+    if let Some(name) = p.string("function") {
+        shader = shader.function(name);
+    }
+    let args = match p.get("args") {
+        Some(Value::Array(a)) => a.to_vec(),
+        Some(v) => vec![v.clone()],
+        None => Vec::new(),
+    };
+    let number = |v: &Value| match v {
+        Value::Int(i) => Some(*i as f32),
+        Value::Float(f) => Some(*f as f32),
+        _ => None,
+    };
+    for arg in &args {
+        shader = match arg {
+            Value::Color(c) => shader.color(*c),
+            Value::Array(a) if a.len() == 2 && a.iter().all(|v| number(v).is_some()) => shader.float2(
+                number(&a[0]).unwrap_or_default(),
+                number(&a[1]).unwrap_or_default(),
+            ),
+            v => match number(v) {
+                Some(n) => shader.float(n),
+                None => {
+                    report_shader_error("`args:` takes numbers, `[x, y]` pairs and colors (`#RRGGBB`)");
+                    shader
+                }
+            },
+        };
+    }
+    shader
 }
 
 /// What `TipView` and `.popoverTip` take.
@@ -2514,6 +2580,30 @@ fn builtin_entries() -> Vec<Entry> {
             doc: "a tip in a popover on the view: `.popoverTip(id: \"share\", title: \"Share it\")`",
             params: TIP_PARAMS,
             build: |p, c| one(c).popover_tip(tip_from(p)),
+        },
+        Entry {
+            name: "colorEffect",
+            kind: Modifier,
+            children: One,
+            doc: "a WGSL shader that changes the color of each pixel: `.colorEffect(source(\"tint.wgsl\"), args: [0.5, #FF0000])`, the file holding `fn effect(position: vec2f, color: vec4f, …) -> vec4f`",
+            params: SHADER_PARAMS,
+            build: |p, c| one(c).color_effect(shader_from(p)),
+        },
+        Entry {
+            name: "distortionEffect",
+            kind: Modifier,
+            children: One,
+            doc: "a WGSL shader that moves the pixels: `.distortionEffect(source(\"wave.wgsl\"), args: [time], maxSampleOffset: 8)`, the file holding `fn effect(position: vec2f, …) -> vec2f`",
+            params: SHADER_PARAMS_OFFSET,
+            build: |p, c| one(c).distortion_effect(shader_from(p), sample_offset(p)),
+        },
+        Entry {
+            name: "layerEffect",
+            kind: Modifier,
+            children: One,
+            doc: "like `colorEffect`, where the shader also reads the view around the pixel with `layer(position)`",
+            params: SHADER_PARAMS_OFFSET,
+            build: |p, c| one(c).layer_effect(shader_from(p), sample_offset(p)),
         },
         Entry {
             name: "popover",

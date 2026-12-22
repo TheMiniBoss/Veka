@@ -290,6 +290,63 @@ pub struct VekaChartStyle {
     pub labels: bool,
     pub line_width: f32,
 }
+#[doc = " The shape of a mark."]
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VekaMarkKind {
+    Line = 0,
+    Area = 1,
+    Bar = 2,
+    Point = 3,
+    #[doc = " A cell at a pair of values."]
+    Rectangle = 4,
+    #[doc = " A horizontal line at `y`."]
+    RuleY = 5,
+    #[doc = " A vertical line at `x`."]
+    RuleX = 6,
+    #[doc = " A slice of a pie, `y` large."]
+    Sector = 7,
+}
+#[doc = " One mark. Set the fields you need and leave the others at zero (`VekaMark mark = {0};`). The strings are"]
+#[doc = " copied."]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct VekaMark {
+    pub kind: VekaMarkKind,
+    #[doc = " The x category; NULL: the number `x`."]
+    pub x_name: *const c_char,
+    pub x: f64,
+    #[doc = " The y category; NULL: the number `y`."]
+    pub y_name: *const c_char,
+    pub y: f64,
+    #[doc = " Colors the marks by series, listed in the legend; NULL: none."]
+    pub series: *const c_char,
+    #[doc = " The mark's own color; an alpha of 0: that of its series."]
+    pub color: VekaColor,
+    #[doc = " A text on the mark; NULL: none."]
+    pub annotation: *const c_char,
+    #[doc = " Series side by side instead of stacked."]
+    pub grouped: bool,
+    #[doc = " A point's diameter, a line's width; 0: the default."]
+    pub size: f32,
+    #[doc = " Sectors: the hole, from 0 (a pie) to 1."]
+    pub inner_radius: f32,
+}
+#[doc = " How a chart of marks looks. Start from `veka_marks_chart_options()`."]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct VekaMarksChartOptions {
+    pub x_axis: bool,
+    pub y_axis: bool,
+    pub grid: bool,
+    pub legend: bool,
+    #[doc = " The values at the bottom and the top; otherwise from the marks."]
+    pub has_y_range: bool,
+    pub y_min: f64,
+    pub y_max: f64,
+    #[doc = " A string state: the x value under the pointer, \"\" for none; NULL: kept by the chart."]
+    pub x_selection: *mut VekaState,
+}
 #[doc = " Une peinture : couleur, jeton du thème ou dégradé. Opaque."]
 pub struct VekaPaint {
     _private: [u8; 0],
@@ -1505,6 +1562,35 @@ pub type VekaVisualEffectFn = Option<
 #[doc = " The view came into its scroll view (`visible` true) or went out."]
 pub type VekaVisibilityFn =
     Option<unsafe extern "C" fn(cx: *mut VekaContext, visible: bool, user: *mut c_void)>;
+#[doc = " The type of a shader argument."]
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VekaShaderArgKind {
+    #[doc = " `f32`: `value[0]`."]
+    Float = 0,
+    #[doc = " `vec2f`: `value[0]` and `value[1]`."]
+    Float2 = 1,
+    #[doc = " `vec4f`: the color `value` (sRGB red, green, blue, alpha), received premultiplied, in linear light."]
+    Color = 2,
+}
+#[doc = " One argument of a shader function."]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct VekaShaderArg {
+    pub kind: VekaShaderArgKind,
+    pub value: [f32; 4],
+}
+#[doc = " A WGSL function and its arguments. Everything is copied."]
+#[repr(C)]
+pub struct VekaShader {
+    #[doc = " The WGSL source (UTF-8)."]
+    pub source: *const c_char,
+    #[doc = " The function called; NULL: `effect`."]
+    pub function: *const c_char,
+    #[doc = " The arguments after the fixed parameters, at most 8; may be NULL when `arg_count` is 0."]
+    pub args: *const VekaShaderArg,
+    pub arg_count: usize,
+}
 #[doc = " The readers of a model kept by the C (a struct of the game, of the app): the views that read it are"]
 #[doc = " evaluated again when the C says it changed, and only them."]
 pub struct VekaShared {
@@ -4375,4 +4461,45 @@ pub struct VekaApi {
     pub tips_reset: unsafe extern "C" fn(),
     #[doc = " Shows every tip, whatever its rules and history."]
     pub tips_show_all_for_testing: unsafe extern "C" fn(),
+    #[doc = " The default options: both axes, grid, legend, automatic range."]
+    pub marks_chart_options: unsafe extern "C" fn() -> VekaMarksChartOptions,
+    #[doc = " A chart of `count` marks (copied), drawn with `options` (NULL: the default)."]
+    #[doc = ""]
+    #[doc = " # Safety"]
+    #[doc = " `marks` points to `count` marks with NULL or valid strings; `options` is NULL or valid, its"]
+    #[doc = " `x_selection` NULL or a string state."]
+    pub marks_chart: unsafe extern "C" fn(
+        marks: *const VekaMark,
+        count: usize,
+        options: *const VekaMarksChartOptions,
+    ) -> *mut VekaElement,
+    #[doc = " Changes the color of each pixel of `element` with"]
+    #[doc = " `fn effect(position: vec2f, color: vec4f, …) -> vec4f`. Takes `element`."]
+    #[doc = ""]
+    #[doc = " # Safety"]
+    #[doc = " `element` comes from this API and was not consumed; `shader` as in `VekaShader`."]
+    pub color_effect:
+        unsafe extern "C" fn(element: *mut VekaElement, shader: *const VekaShader) -> *mut VekaElement,
+    #[doc = " Moves the pixels of `element` with `fn effect(position: vec2f, …) -> vec2f`, which returns where each"]
+    #[doc = " pixel is read from, no farther than `max_x`, `max_y` points. Takes `element`."]
+    #[doc = ""]
+    #[doc = " # Safety"]
+    #[doc = " As `veka_color_effect`."]
+    pub distortion_effect: unsafe extern "C" fn(
+        element: *mut VekaElement,
+        shader: *const VekaShader,
+        max_x: f32,
+        max_y: f32,
+    ) -> *mut VekaElement,
+    #[doc = " Like `veka_color_effect`, where the function also reads the view around the pixel with"]
+    #[doc = " `layer(position)`, no farther than `max_x`, `max_y` points. Takes `element`."]
+    #[doc = ""]
+    #[doc = " # Safety"]
+    #[doc = " As `veka_color_effect`."]
+    pub layer_effect: unsafe extern "C" fn(
+        element: *mut VekaElement,
+        shader: *const VekaShader,
+        max_x: f32,
+        max_y: f32,
+    ) -> *mut VekaElement,
 }

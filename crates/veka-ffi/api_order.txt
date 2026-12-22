@@ -608,3 +608,8 @@ veka_tip_invalidate
 veka_tips_frequency
 veka_tips_reset
 veka_tips_show_all_for_testing
+veka_marks_chart_options
+veka_marks_chart
+veka_color_effect
+veka_distortion_effect
+veka_layer_effect

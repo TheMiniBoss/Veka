@@ -184,7 +184,7 @@ impl Program {
     /// Charge un fichier avec le schéma de Veka. Les erreurs sont dans [`errors`](Self::errors) :
     /// les vues d'un fichier faux affichent leur erreur.
     pub fn new(source: &str) -> Self {
-        Self::build(source, Schema::builtin(), None)
+        Self::build(source, veka_charts::schema::schema(), None)
     }
 
     /// Comme [`new`](Self::new), avec un schéma augmenté (vues de l'hôte).
