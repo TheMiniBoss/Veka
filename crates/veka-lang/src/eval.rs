@@ -1662,6 +1662,14 @@ impl Cx {
                 }
             }));
         }
+        // `.onOpenURL { url in … }`: what a click on a link of the views inside does, instead of the browser.
+        if name == "onOpenURL" {
+            let c = trailing.ok_or_else(|| {
+                err(span, "`.onOpenURL { url in … }` : la fermeture manque")
+            })?;
+            let h = self.handler_n(c);
+            return Ok(child.on_open_url(move |url| h(vec![Val::Str(Rc::from(url))])));
+        }
         if DATA_MODIFIERS.contains(&name) {
             return self.data_modifier(child, name, args, trailing, span);
         }
@@ -1797,6 +1805,7 @@ impl Cx {
                                 "id",
                                 "tag",
                                 "onDelete",
+                                "onOpenURL",
                                 "onCursorChange",
                                 "sourcePicker",
                                 "onSourceDrop",
@@ -5668,6 +5677,7 @@ fn check_view_expr(e: &Expr, module: &Module, schema: &Schema, out: &mut Vec<Dia
                         | "on"
                         | "onTimelineEvent"
                         | "onDelete"
+                        | "onOpenURL"
                         | "onCursorChange"
                         | "sourcePicker"
                         | "onSourceDrop"

@@ -1490,6 +1490,14 @@ fn builtin_entries() -> Vec<Entry> {
             },
         },
         Entry {
+            name: "MarkdownView",
+            kind: Primitive,
+            children: None,
+            doc: "a page of Markdown: headings, lists, code blocks with Copy (`tab` blocks as tabs), tables and callouts; `.onOpenURL { url in … }` decides what its links do (`ScrollView { MarkdownView(readFile(path)) }`)",
+            params: const { &[p("text", ValueType::String, true, "the Markdown")] },
+            build: |p, _| views::MarkdownView(p.string("text").unwrap_or_default()),
+        },
+        Entry {
             name: "AsyncImage",
             kind: Primitive,
             children: None,
@@ -4792,7 +4800,7 @@ fn builtin_entries() -> Vec<Entry> {
             name: "codeHighlighting",
             kind: Modifier,
             children: One,
-            doc: "colore le code des `TextEditor` du sous-arbre : `.vk` (mots-clés, chaînes, nombres, commentaires…) ou `.none`",
+            doc: "colore le code des `Text` et `TextEditor` du sous-arbre : `.vk` (mots-clés, chaînes, nombres, commentaires…) ou `.none`",
             params: const {
                 &[
                     p("syntax", ValueType::Enum(CODE_SYNTAXES), true, "langage"),

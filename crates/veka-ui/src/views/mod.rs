@@ -35,6 +35,7 @@ mod keyboard;
 mod layout_modifiers;
 mod lazy;
 mod link;
+mod markdown;
 mod list;
 mod material;
 pub(crate) mod menu;
@@ -150,6 +151,7 @@ pub use lazy::{
     grid_column_widths, lazy_stack,
 };
 pub use link::{Link, LinkPrim, LinkState, LinkWith};
+pub use markdown::MarkdownView;
 pub use list::{
     IntoListPart, ListEnv, ListPart, ListPrim, ListRowPrim, ListSelection, ListState, ListStyle, OnDelete,
     OnMove, Section, SectionRows, list, list_parts_from_children,

@@ -42,6 +42,8 @@ veka-symbols = { path = "crates/veka-symbols" }
 parley = { version = "0.13", default-features = false, features = ["libm"] }
 slotmap = "1.1"
 smallvec = "1"
+# Markdown pages (`MarkdownView`, the website).
+pulldown-cmark = { version = "0.13", default-features = false }
 # Paths of `Canvas`: triangles for the GPU.
 lyon_tessellation = "1.0"
 # `static-dxc`: on Windows (x64, MSVC 17.11 or later), shaders are compiled by DXC, linked in, instead of
