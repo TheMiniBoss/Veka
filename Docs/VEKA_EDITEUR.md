@@ -136,6 +136,11 @@ qui s'appuie sur `veka-project`.
   carries its first field as `selection` and the others as `stops`, distances in bytes from the end of the code
   (`design.length`), which typing in a field doesn't change. While `snippetStops` holds fields and the list is
   closed (`snippetActive`), `input.rs` turns Tab into ⌘⌥⇧L (Next field) and Escape into ⌘⌥⇧K.
+- Context and fuzzy matching (0.85.0): `veka_tooling::fuzzy_score` (starts with 4, initials 3, holds 2, letters in
+  order 1) ranks the list; `assistance.rs` counts the suggestions accepted (the next text equals one item's `text`)
+  and puts them first among equal matches. `complete` knows closure parameters (`{ item in`), the fields of a
+  `@State` record after `name.`, those of a `ForEach(items) { item in` item, the views of imported files (read by
+  `Assistance::import`, cached until their date changes) and the colors for a color or paint parameter.
 - Window preview (0.66.0): in every mode the preview shows the app in its window (`VkPreview(window: true,
   platform:, size: $previewSize)`): title bar and buttons of this computer, Windows or macOS (Platform picker), or
   the app's own chrome; the Size picker (Window, Phone, Tablet) and the window's resize handle set its size.

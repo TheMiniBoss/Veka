@@ -2,6 +2,17 @@
 
 Le plus récent en premier.
 
+## 0.85.0: Suggestions that know the context, with fuzzy matching
+### Added
+- Veka Editor: fuzzy matching in the suggestions. The initials find a name (`fs` for `foregroundStyle`, `ns` for
+  `NavigationStack`), and letters in order are enough; what starts with the typed text comes first.
+- The suggestions accepted most often come first among equal matches.
+- Context: the fields of a record value after its name and a dot (`user.` gives `name`, `age`), the fields of a
+  `ForEach` item, the parameters of a closure (`{ item in`), the views of imported files (read again only when they
+  change), and only colors where a color goes, the semantic ones first (`Foreground`, `Tint`, `Danger`…).
+- `veka_tooling::fuzzy_score`.
+- Veka Guidelines: VG-SEARCH-04 covers loose matching, ranking and context.
+
 ## 0.84.0: Snippets in Veka Editor
 ### Added
 - Veka Editor: snippets in the suggestion list, as in Visual Studio. Where a view or a statement starts: `button`,
