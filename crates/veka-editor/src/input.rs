@@ -15,12 +15,28 @@ pub(crate) fn completion_state(program: &Program) -> Rc<Cell<bool>> {
     active
 }
 
+/// While the suggestion list is open, the keys that drive it become its menu commands (Tools), before
+/// TextEditor sees them: Tab and Return accept (Ctrl/Command+J), ↑ and ↓ choose, Escape closes.
 pub(super) fn route_tab(key: &mut Key, modifiers: &mut Modifiers, active: bool) {
-    if active && *key == Key::Tab && modifiers.is_empty() {
-        // Use the very same menu command as Ctrl/Command+J.
-        *key = Key::Character('j');
-        *modifiers = Modifiers::COMMAND;
+    if !active || !modifiers.is_empty() {
+        return;
     }
+    let list = Modifiers::COMMAND | Modifiers::ALT | Modifiers::SHIFT;
+    let (to, with) = match *key {
+        Key::Tab | Key::Enter => (Key::Character('j'), Modifiers::COMMAND),
+        // Letters, which TextEditor leaves to the menus (it takes the arrows and Escape with any modifier).
+        Key::ArrowDown => (Key::Character('n'), list),
+        Key::ArrowUp => (Key::Character('p'), list),
+        Key::Escape => (Key::Character('k'), list),
+        _ => return,
+    };
+    *key = to;
+    *modifiers = with;
+}
+
+/// The keys that may repeat while held (↑ and ↓ through the list).
+pub(super) fn repeats(key: Key) -> bool {
+    matches!(key, Key::ArrowUp | Key::ArrowDown)
 }
 
 #[test]
@@ -30,4 +46,24 @@ fn indentation_keys_are_preserved_outside_completion() {
         route_tab(&mut key, &mut modifiers, active);
         assert_eq!((key, modifiers), (Key::Tab, original));
     }
+}
+
+#[test]
+fn list_keys_become_its_commands() {
+    let list = Modifiers::COMMAND | Modifiers::ALT | Modifiers::SHIFT;
+    for (from, to, with) in [
+        (Key::Tab, Key::Character('j'), Modifiers::COMMAND),
+        (Key::Enter, Key::Character('j'), Modifiers::COMMAND),
+        (Key::ArrowDown, Key::Character('n'), list),
+        (Key::ArrowUp, Key::Character('p'), list),
+        (Key::Escape, Key::Character('k'), list),
+    ] {
+        let (mut key, mut modifiers) = (from, Modifiers::NONE);
+        route_tab(&mut key, &mut modifiers, true);
+        assert_eq!((key, modifiers), (to, with));
+        let (mut key, mut modifiers) = (from, Modifiers::NONE);
+        route_tab(&mut key, &mut modifiers, false);
+        assert_eq!((key, modifiers), (from, Modifiers::NONE));
+    }
+    assert!(repeats(Key::ArrowUp) && !repeats(Key::Tab));
 }

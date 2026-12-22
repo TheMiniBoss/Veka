@@ -80,6 +80,7 @@ VG-SETTINGS-03 = Permettre de revenir aux valeurs par défaut à une portée pr�
 VG-SEARCH-01 = Indiquer où porte la recherche.
 VG-SEARCH-02 = Garder la requête et le chemin de retour vers les résultats.
 VG-SEARCH-03 = Proposer une issue précise à une recherche sans résultat.
+VG-SEARCH-04 = Montrer les complétions au curseur, et laisser le clavier les piloter.
 VG-STATE-01 = Distinguer une collection vide d’une requête échouée.
 VG-LOADING-01 = Montrer la progression à l’échelle du travail.
 VG-ERROR-01 = Expliquer ce qui s’est passé et garder un chemin pour s’en remettre.

@@ -16,13 +16,27 @@ struct Analysis {
     source: Val,
     design: Val,
     selection: Val,
+    force: bool,
     suggestions: Val,
 }
 
 impl Assistance {
     pub(super) fn check(&self, args: &[Val]) -> Result<Val, String> {
-        let [file, Val::Str(source), selection, width, offset, height] = args else {
-            return check_design(args);
+        // A seventh argument, `true`, asks for the suggestions even before a word is typed (Ctrl+Space).
+        let (file, source, selection, width, offset, height, force) = match args {
+            [file, Val::Str(source), selection, width, offset, height] => {
+                (file, source, selection, width, offset, height, false)
+            }
+            [file, Val::Str(source), selection, width, offset, height, force] => (
+                file,
+                source,
+                selection,
+                width,
+                offset,
+                height,
+                force.as_bool() == Some(true),
+            ),
+            _ => return check_design(args),
         };
         let mut last = self.last.borrow_mut();
         let changed = last
@@ -34,13 +48,15 @@ impl Assistance {
                 source: args[1].clone(),
                 design: check_design(&args[..2])?,
                 selection: Val::Unit,
+                force: false,
                 suggestions: Val::from(Vec::<Val>::new()),
             });
         }
         let analysis = last.as_mut().expect("initialized above");
-        if analysis.selection != *selection {
+        if changed || analysis.selection != *selection || analysis.force != force {
             analysis.selection = selection.clone();
-            analysis.suggestions = Val::from(suggestions(source, selection));
+            analysis.force = force;
+            analysis.suggestions = Val::from(suggestions(source, selection, force));
         }
         let Val::Record(fields) = &analysis.design else {
             return Err("Missing design results".into());
@@ -151,7 +167,12 @@ fn check_design(args: &[Val]) -> Result<Val, String> {
         .expect("FsSystem provides designCheck")
 }
 
-fn suggestions(source: &str, selection: &Val) -> Vec<Val> {
+/// The most suggestions the list shows.
+const SHOWN: usize = 12;
+
+/// The suggestions at the caret, best first: each `{ label, kind, detail, doc, text, selection, column }`,
+/// `text` being the whole source once it is accepted. Empty while nothing is typed, unless `force`.
+fn suggestions(source: &str, selection: &Val, force: bool) -> Vec<Val> {
     let Some(range) = selection.items() else {
         return vec![];
     };
@@ -167,7 +188,7 @@ fn suggestions(source: &str, selection: &Val) -> Vec<Val> {
     };
     let word = |c: char| c.is_alphanumeric() || c == '_';
     let prefix = before.rsplit(|c| !word(c)).next().unwrap_or_default();
-    if prefix.is_empty() && !before.ends_with(['.', '@']) {
+    if prefix.is_empty() && !before.ends_with(['.', '@']) && !force {
         return vec![];
     }
     let line = before.bytes().filter(|&b| b == b'\n').count() as u32 + 1;
@@ -177,18 +198,19 @@ fn suggestions(source: &str, selection: &Val) -> Vec<Val> {
     let from = cursor - prefix.len();
     let tail = source[cursor..].trim_start_matches(word);
     let current = &source[from..source.len() - tail.len()];
-    if list.items.iter().any(|item| item.insert == current) {
+    if !force && list.items.iter().any(|item| item.insert == current) {
         return vec![];
     }
     list.items
         .into_iter()
-        .take(4)
+        .take(SHOWN)
         .map(|item| {
             let caret = Val::Int((from + item.insert.len()) as i64);
             let column = list.start_col as i64 + item.insert.chars().count() as i64;
             Val::record([
                 ("column", Val::Int(column)),
                 ("label", Val::from(item.label)),
+                ("kind", Val::from(format!("{:?}", item.kind).to_lowercase())),
                 ("detail", Val::from(item.detail)),
                 ("doc", Val::from(item.doc)),
                 (
@@ -212,12 +234,33 @@ mod tests {
     fn completion_respects_unicode_and_comments() {
         let at = |s: &str| Val::from(vec![Val::Int(s.len() as i64); 2]);
         let src = "view App {\n    Text(\"café\").padd";
-        let items = suggestions(src, &at(src));
+        let items = suggestions(src, &at(src), false);
         let completed = format!("{src}ing");
         assert_eq!(items[0].get("text"), Some(Val::from(completed.clone())));
         assert_eq!(items[0].get("selection"), Some(at(&completed)));
-        assert!(suggestions("// Text", &at("// Text")).is_empty());
-        assert!(suggestions("é", &at("x")).is_empty());
+        assert!(suggestions("// Text", &at("// Text"), false).is_empty());
+        assert!(suggestions("é", &at("x"), false).is_empty());
+    }
+
+    #[test]
+    fn suggestions_stay_fast_on_a_long_file() {
+        // The editor's own source, about 2,000 lines, with a modifier being typed in its middle.
+        let at = crate::EDITOR_VK.find("            .font(.headline)").unwrap()
+            + "            .font(.headline)".len();
+        let src = format!("{}.pa{}", &crate::EDITOR_VK[..at], &crate::EDITOR_VK[at..]);
+        let caret = Val::from(vec![Val::Int(at as i64 + 3); 2]);
+        assert!(!suggestions(&src, &caret, false).is_empty());
+        let start = std::time::Instant::now();
+        for _ in 0..10 {
+            suggestions(&src, &caret, false);
+        }
+        let each = start.elapsed() / 10;
+        eprintln!("suggestions: {each:?} each");
+        // Unoptimized test builds are several times slower than the app: a keystroke stays well under a frame there.
+        assert!(
+            each < std::time::Duration::from_millis(if cfg!(debug_assertions) { 25 } else { 3 }),
+            "{each:?}"
+        );
     }
 
     struct Host(Assistance, veka_system::FsSystem);
@@ -358,6 +401,133 @@ mod tests {
         assert_eq!(s.rects_of("TextEditorFrame")[0].width(), initial.width());
         assert!(!s.texts().contains(&"w".repeat(120)));
         assert!(s.texts().iter().any(|t| t == "Preview paused"));
+        std::fs::remove_dir_all(project.root()).unwrap();
+    }
+
+    #[test]
+    fn the_suggestion_list_opens_at_the_caret_and_follows_the_keys() {
+        let name = format!("CompletionList{}", std::process::id());
+        let project = Project::create(&std::env::temp_dir(), &name, Layout::Folder).unwrap();
+        let file = project.resolve(&project.manifest.entree);
+        std::fs::write(&file, "").unwrap();
+        let files = Rc::new(RefCell::new(vec![
+            project.manifest_path().to_string_lossy().into_owned(),
+        ]));
+        let p = Program::new(crate::EDITOR_VK);
+        p.set_system(Rc::new(Host(
+            Default::default(),
+            veka_system::FsSystem::new().with_launch_files(files),
+        )));
+        p.set_model(Val::from("windows"));
+        let active = crate::input::completion_state(&p);
+        let mut s = Surface::new(p.view(crate::EDITOR_VIEW));
+        s.resize(Size::new(1280., 780.), 1.);
+        let settle = |s: &mut Surface| {
+            s.frame();
+            s.frame();
+            assert_eq!(Program::take_runtime_error(), None);
+        };
+        settle(&mut s);
+        let editor = s.rects_of("TextEditorFrame")[0];
+        let position = editor.center();
+        s.handle(InputEvent::PointerDown {
+            position,
+            button: PointerButton::Primary,
+        });
+        s.handle(InputEvent::PointerUp {
+            position,
+            button: PointerButton::Primary,
+        });
+        for c in "view App { Divider().pa".chars() {
+            s.handle(InputEvent::Char(c));
+        }
+        settle(&mut s);
+        assert!(active.get(), "the list is open");
+        // The rows, under the caret's line, inside the editor.
+        let texts = s.texts();
+        let rects = s.rects_of("Text");
+        let first = texts
+            .iter()
+            .position(|t| t == "padding")
+            .unwrap_or_else(|| panic!("{texts:?}"));
+        let top = rects[first];
+        let near: Vec<_> = texts
+            .iter()
+            .zip(&rects)
+            .filter(|(_, r)| r.x() > 300. && r.x() < 760. && r.width() > 0.)
+            .map(|(t, r)| (t.clone(), r.y()))
+            .collect();
+        assert!(
+            top.y() > editor.y() + 20. && top.y() < editor.y() + 120.,
+            "{top:?} {editor:?} {near:?}"
+        );
+        assert!(top.x() > editor.x() + 60., "{top:?} {editor:?}");
+        // The labels of the rows: the texts in the same column, under the first one.
+        let labels: Vec<String> = texts
+            .iter()
+            .zip(&rects)
+            .filter(|(_, r)| (r.x() - top.x()).abs() < 1. && r.y() >= top.y() && r.width() > 0.)
+            .map(|(t, _)| t.clone())
+            .collect();
+        assert!(labels.len() >= 2, "{labels:?}");
+        // ↓ then Return: the second row, the way the window routes the keys.
+        let key = |s: &mut Surface, k: KeyEquivalent| {
+            let (mut key, mut modifiers) = (k, Modifiers::NONE);
+            crate::input::route_tab(&mut key, &mut modifiers, active.get());
+            for pressed in [true, false] {
+                s.handle(InputEvent::Key {
+                    key,
+                    modifiers,
+                    pressed,
+                    repeat: false,
+                });
+            }
+            settle(s);
+        };
+        key(&mut s, KeyEquivalent::ArrowDown);
+        key(&mut s, KeyEquivalent::Enter);
+        key(&mut s, KeyEquivalent::Character('s'));
+        let saved = || std::fs::read_to_string(&file).unwrap();
+        // Command+S (the key helper sends no modifier outside the list).
+        for pressed in [true, false] {
+            s.handle(InputEvent::Key {
+                key: KeyEquivalent::Character('s'),
+                modifiers: Modifiers::COMMAND,
+                pressed,
+                repeat: false,
+            });
+        }
+        settle(&mut s);
+        assert!(
+            saved().contains(&format!("Divider().{}", labels[1])),
+            "{} {labels:?}",
+            saved()
+        );
+        assert!(!active.get());
+        // Escape closes it until the text changes; Ctrl+Space opens it before a word is typed.
+        for c in "().pa".chars() {
+            s.handle(InputEvent::Char(c));
+        }
+        settle(&mut s);
+        assert!(active.get(), "{}", s.texts().join("|"));
+        key(&mut s, KeyEquivalent::Escape);
+        assert!(!active.get(), "Escape closes the list");
+        s.handle(InputEvent::Char('d'));
+        settle(&mut s);
+        assert!(active.get(), "typing opens it again");
+        key(&mut s, KeyEquivalent::Escape);
+        key(&mut s, KeyEquivalent::Enter);
+        assert!(!active.get());
+        for pressed in [true, false] {
+            s.handle(InputEvent::Key {
+                key: KeyEquivalent::SPACE,
+                modifiers: Modifiers::CONTROL,
+                pressed,
+                repeat: false,
+            });
+        }
+        settle(&mut s);
+        assert!(active.get(), "Ctrl+Space shows the suggestions");
         std::fs::remove_dir_all(project.root()).unwrap();
     }
 

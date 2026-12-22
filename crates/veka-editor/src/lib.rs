@@ -9,7 +9,7 @@
 //! rechargement à chaud.
 
 mod assistance;
-#[cfg(any(windows, target_os = "macos"))]
+#[cfg(any(windows, target_os = "macos", test))]
 mod input;
 #[cfg(any(windows, target_os = "macos"))]
 mod launch;
