@@ -5054,6 +5054,16 @@
           }
         }
       }
+    },
+    "Switch the canvas to Selectable to pick a view and edit it.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remets le canevas sur Sélection pour choisir une vue et la modifier."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

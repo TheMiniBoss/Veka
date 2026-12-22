@@ -147,7 +147,12 @@ fn library_tab() {
     click(&mut s, library_row);
     let texts = s.texts();
     assert_eq!(Program::take_runtime_error(), None);
-    for t in ["Add-ons and plugins", "Fireworks 1.2.0", "Hello 1.0.0", "Install…"] {
+    for t in [
+        "Add-ons and plugins",
+        "Fireworks 1.2.0",
+        "Hello 1.0.0",
+        "Install…",
+    ] {
         assert!(texts.iter().any(|x| x == t), "{t} in {texts:?}");
     }
     let uninstall = tab(&s, "Uninstall…");

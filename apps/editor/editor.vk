@@ -1718,7 +1718,7 @@ ScrollView {
 if codeErrors.count > 0 {
     ContentUnavailableView(title: "The code has an error", systemImage: "exclamationmark.triangle", description: "Fix it to edit the view's properties again.")
 } else if tryApp {
-    ContentUnavailableView(title: "Trying the app", systemImage: "hand.tap", description: "Turn off Try the app to select a view and edit it.")
+    ContentUnavailableView(title: "Trying the app", systemImage: "hand.tap", description: "Switch the canvas to Selectable to pick a view and edit it.")
 } else if selected.name == "" {
     ContentUnavailableView(title: "No selection", systemImage: "cursorarrow.click", description: "Click a view on the canvas or in the Outline to see its properties.")
 } else {

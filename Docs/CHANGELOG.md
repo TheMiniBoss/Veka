@@ -2,6 +2,27 @@
 
 Le plus récent en premier.
 
+## 0.98.0: Veka Editor's window, redesigned like Xcode with a few touches of Unity
+### Added
+- A navigator sidebar that runs to the top of the window, with the files, the Outline, Symbols, the search and the
+  issues, a filter and a **+** button.
+- A toolbar with the project and what it is doing, a destination menu (platform, size, appearance), the **Library**,
+  the three modes and the **Inspector**; tabs for the open files and a bar that says which view is selected.
+- A **debug area** with the project's screens and pictures (**Assets**), a **Console** and the Design Check's
+  **Issues**. The bottom panels of plugins join it as tabs, their center panels sit on the canvas.
+- **Run** (Cmd+R, Ctrl+R) tries the app on the canvas, **Stop** (Cmd+.) puts its values back.
+- The Inspector's **File** and **Quick Help** tabs, next to the attributes.
+- The **borderless** button style (`.buttonStyle(.borderless)`): a tight button for toolbars.
+- `WindowDesc::window_buttons`: where macOS puts the window's buttons when the title bar is hidden.
+- Veka Guidelines: the editor's window, in Designing in Veka Editor.
+
+### Changed
+- The editor's window has no system title bar on macOS and Windows. On Windows and Linux its menus have the top row.
+- The **Library** floats over the canvas, and steps aside when a view is dragged out of it.
+- The add-ons and plugins of the project open from the bottom of the navigator.
+- A project with no remembered mode opens Side by side instead of Code.
+- An empty state (`ContentUnavailableView`) wraps its text in a narrow panel instead of being cut.
+
 ## 0.97.0: Shaders on a view, and charts of marks
 ### Added
 - `.color_effect(shader)`, `.distortion_effect(shader, max_sample_offset)` and
