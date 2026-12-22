@@ -49,6 +49,7 @@ mod recorder;
 mod redacted;
 mod rich_text;
 mod scroll;
+mod scroll_effects;
 mod shape;
 mod share_link;
 mod source_drop;
@@ -193,10 +194,15 @@ pub use rich_text::{
     TextAlignment, TextAttributes, TextContent, TextEnv, TextLine, TextModifier, TextTransition, Truncation,
 };
 pub use scroll::{
-    ScrollAxes, ScrollBounce, ScrollEnv, ScrollGeometry, ScrollIndicators, ScrollState, ScrollViewPrim,
-    ScrollViewProxy, ScrollViewReader, scroll_view,
+    ScrollAxes, ScrollBounce, ScrollEnv, ScrollGeometry, ScrollId, ScrollIndicators, ScrollPositionBinding,
+    ScrollState, ScrollTargetBehavior, ScrollTargetLayoutPrim, ScrollViewPrim, ScrollViewProxy,
+    ScrollViewReader, scroll_view,
 };
 pub(crate) use scroll::{has_scroll_requests, reveal_offset, take_scroll_requests};
+pub use scroll_effects::{
+    ContainerRelativeFramePrim, ScrollTransitionPhase, ScrollTransitionPrim, ScrollVisibilityPrim,
+    VisualEffect, VisualEffectPrim, scroll_transition_phase,
+};
 pub use shape::ShapePrim;
 pub use share_link::{ShareLink, ShareLinkItems, ShareLinkView};
 pub use source_drop::{DropEdge, SourceDrop, SourceDropPrim};

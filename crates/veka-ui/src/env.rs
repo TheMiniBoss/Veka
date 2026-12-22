@@ -327,6 +327,12 @@ pub struct Environment {
     pub scroll_bounce: crate::views::ScrollBounce,
     /// `.default_scroll_anchor`: where a scroll view starts, and the end it keeps to when its content grows.
     pub scroll_anchor: Option<veka_colora::UnitPoint>,
+    /// `.scroll_target_behavior`: where a scroll view stops (a page, the edge of a view).
+    pub scroll_target_behavior: Option<crate::views::ScrollTargetBehavior>,
+    /// `.scroll_clip_disabled`: the scroll views draw their content past their edges.
+    pub scroll_clip_disabled: bool,
+    /// `.content_margins`: the space around the content of the scroll views, inside their edges.
+    pub content_margins: veka_foundation::Insets,
     /// `.list_style` : l'apparence des listes.
     pub list_style: crate::views::ListStyle,
     /// `.alternating_row_backgrounds`: every other row of a list is shaded.
@@ -484,6 +490,9 @@ impl Default for Environment {
             interactive_dismiss_disabled: false,
             scroll_bounce: crate::views::ScrollBounce::Always,
             scroll_anchor: None,
+            scroll_target_behavior: None,
+            scroll_clip_disabled: false,
+            content_margins: veka_foundation::Insets::all(0.0),
             list_style: crate::views::ListStyle::Plain,
             list_alternating: false,
             context_on_release: false,

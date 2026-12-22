@@ -23,6 +23,7 @@ use crate::primitive::{
     EventCx, EventResult, KeyEvent, LayoutCx, PaintCx, PointerEvent, Primitive, Proposal, ScrollEvent,
     ScrollResult, TickResult,
 };
+use crate::tree::NodeId;
 
 /// Constante de temps de la molette : un cran fait 95 % du chemin en environ 150 ms.
 const WHEEL_TAU: f32 = 0.05;
@@ -118,6 +119,84 @@ pub struct ScrollViewPrim {
     /// Un contenu plus petit que la vue est étiré jusqu'à elle (le texte d'un `TextEditor`, qu'on
     /// peut cliquer sous la dernière ligne).
     pub fill_viewport: bool,
+    /// `.scroll_position(id:)`: the id of the view at the start, shared with a state.
+    pub position: Option<ScrollPositionBinding>,
+}
+
+/// The state of `.scroll_position(id:)`: its value when the view was built, and how to change it.
+#[derive(Clone)]
+pub struct ScrollPositionBinding {
+    pub requested: Option<Key>,
+    pub set: Rc<dyn Fn(Option<Key>)>,
+}
+
+/// Where a scroll view stops after a gesture, as SwiftUI's `ScrollTargetBehavior`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ScrollTargetBehavior {
+    /// A page (the size of the view) at a time.
+    Paging,
+    /// On the edge of a view of `.scroll_target_layout()`.
+    ViewAligned,
+}
+
+impl ScrollTargetBehavior {
+    pub const NAMES: &'static [&'static str] = &["paging", "viewAligned"];
+
+    pub fn from_name(name: &str) -> Option<Self> {
+        match name {
+            "paging" => Some(Self::Paging),
+            "viewAligned" | "view_aligned" => Some(Self::ViewAligned),
+            _ => None,
+        }
+    }
+}
+
+/// The primitive of `.scroll_target_layout()`: the views of the container it wraps are where a
+/// `.view_aligned` scroll view stops, and what `.scroll_position(id:)` names.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ScrollTargetLayoutPrim;
+
+impl Primitive for ScrollTargetLayoutPrim {
+    fn name(&self) -> &'static str {
+        "scrollTargetLayout"
+    }
+}
+
+/// The views of the `.scroll_target_layout()` under `id` (not those of a scroll view inside), with their
+/// rectangle in the window and their id.
+fn collect_targets(tree: &crate::tree::Tree, id: NodeId, inside: bool, out: &mut Vec<(Rect, Option<Key>)>) {
+    for c in tree.live_children_iter(id) {
+        let node = &tree.nodes[c];
+        if node.state.is::<ScrollState>() {
+            continue;
+        }
+        if inside {
+            // A `ForEach` of a lazy stack holds the rows.
+            if node.prim.name() == "ForEach" {
+                collect_targets(tree, c, true, out);
+            } else {
+                out.push((node.layout_rect, node.key.clone()));
+            }
+            continue;
+        }
+        if (node.prim.as_ref() as &dyn Any).is::<ScrollTargetLayoutPrim>() {
+            // Its container: the views it holds.
+            if let Some(container) = tree.live_children_iter(c).next() {
+                collect_targets(tree, container, true, out);
+            }
+            continue;
+        }
+        collect_targets(tree, c, false, out);
+    }
+}
+
+/// Forgets the sizes measured under `id`: the container they may depend on changed.
+fn clear_measures(tree: &mut crate::tree::Tree, id: NodeId) {
+    tree.nodes[id].cache.clear();
+    let kids: Vec<NodeId> = tree.live_children_iter(id).collect();
+    for c in kids {
+        clear_measures(tree, c);
+    }
 }
 
 impl std::fmt::Debug for ScrollViewPrim {
@@ -157,6 +236,8 @@ struct AxisState {
     content: f32,
     /// Fin : le glissement suit le bout du contenu, même s'il s'allonge en route (`LazyVStack`).
     to_end: bool,
+    /// Where the last gesture started (for a page at a time).
+    from: f32,
 }
 
 impl AxisState {
@@ -342,6 +423,18 @@ pub struct ScrollState {
     /// Abstract Waves: each axis's thumb as a drop of matter while it is held (its start, in points),
     /// stretched by its speed.
     jelly: [super::jelly::Jelly; 2],
+    /// The views of `.scroll_target_layout()`, in the scroll's coordinates, with their id.
+    targets: Vec<(Rect, Option<Key>)>,
+    /// The size of the view, for `.container_relative_frame` inside.
+    container: Size,
+    /// `.content_margins`.
+    margins: veka_foundation::Insets,
+    /// `.scroll_position(id:)`: the id last shown or asked for.
+    position_seen: Option<Key>,
+    /// Moving to the id asked for: the ids passed on the way are not reported.
+    position_driving: bool,
+    /// Laid out once: a new id is reached with an animation.
+    position_animates: bool,
 }
 
 /// What a scroll view shows of its content, as SwiftUI's `ScrollGeometry`.
@@ -417,6 +510,121 @@ impl ScrollState {
         self.axes.iter().any(AxisState::moving) || self.gesture.is_some()
     }
 
+    /// Where the axis `i` may stop with `behavior`, sorted: each page, or the start of each target (less
+    /// the margin), and both ends. Empty: it stops anywhere (`.view_aligned` without targets).
+    fn snap_points(&self, i: usize, behavior: ScrollTargetBehavior) -> Vec<f32> {
+        let a = &self.axes[i];
+        let mut points = Vec::new();
+        match behavior {
+            ScrollTargetBehavior::Paging => {
+                let page = a.view.max(1.0);
+                let mut k = 0.0;
+                while k * page < a.max {
+                    points.push(k * page);
+                    k += 1.0;
+                }
+            }
+            ScrollTargetBehavior::ViewAligned => {
+                if self.targets.is_empty() {
+                    return points;
+                }
+                let margin = if i == 0 {
+                    self.margins.leading
+                } else {
+                    self.margins.top
+                };
+                points.push(0.0);
+                for (r, _) in &self.targets {
+                    let start = if i == 0 { r.x() } else { r.y() };
+                    points.push(a.clamp(start - margin));
+                }
+            }
+        }
+        points.push(a.max);
+        points.sort_by(f32::total_cmp);
+        points.dedup_by(|x, y| (*x - *y).abs() < 0.5);
+        points
+    }
+
+    /// Where the axis `i` stops: near `projected`, at least one point further in `dir` (-1, 0, 1) from
+    /// `from` for a page at a time, from where it is for the others.
+    fn snap(&self, i: usize, behavior: ScrollTargetBehavior, projected: f32, dir: i8) -> Option<f32> {
+        let points = self.snap_points(i, behavior);
+        if points.is_empty() {
+            return None;
+        }
+        let a = &self.axes[i];
+        let nearest = |x: f32| {
+            points
+                .iter()
+                .copied()
+                .min_by(|p, q| (p - x).abs().total_cmp(&(q - x).abs()))
+                .unwrap_or(0.0)
+        };
+        let after = |x: f32| points.iter().copied().find(|&p| p > x + 0.5);
+        let before = |x: f32| points.iter().rev().copied().find(|&p| p < x - 0.5);
+        Some(match behavior {
+            ScrollTargetBehavior::Paging => {
+                let base = nearest(a.from);
+                match dir {
+                    1 => after(base).unwrap_or(base),
+                    -1 => before(base).unwrap_or(base),
+                    _ => nearest(projected),
+                }
+            }
+            ScrollTargetBehavior::ViewAligned => {
+                let n = nearest(projected);
+                match dir {
+                    1 if n < a.pos - 0.5 => after(a.pos).unwrap_or(n),
+                    -1 if n > a.pos + 0.5 => before(a.pos).unwrap_or(n),
+                    _ => n,
+                }
+            }
+        })
+    }
+
+    /// A glide of the wheel or the keyboard on the axis `i`, from `prev` (where it was going): it ends on
+    /// a point of `behavior`.
+    fn snap_glide(&mut self, i: usize, behavior: ScrollTargetBehavior, prev: f32, delta: f32) {
+        let Motion::Glide { target, .. } = self.axes[i].motion else {
+            return;
+        };
+        let dir = if delta > 0.0 { 1 } else { -1 };
+        let to = match behavior {
+            ScrollTargetBehavior::Paging => {
+                // One page per turn: the turns that come while it moves keep the page it goes to.
+                let a = &self.axes[i];
+                if (prev - a.pos).abs() > a.view * 0.25 && (prev - a.pos).signum() == delta.signum() {
+                    Some(prev)
+                } else {
+                    self.axes[i].from = prev;
+                    self.snap(i, behavior, target, dir)
+                }
+            }
+            ScrollTargetBehavior::ViewAligned => {
+                let to = self.snap(i, behavior, target, 0);
+                // At least one view further than where it was going.
+                match to {
+                    Some(t) if (t - prev) * delta <= 0.0 => {
+                        let points = self.snap_points(i, behavior);
+                        if delta > 0.0 {
+                            points.into_iter().find(|&p| p > prev + 0.5).or(to)
+                        } else {
+                            points.into_iter().rev().find(|&p| p < prev - 0.5).or(to)
+                        }
+                    }
+                    t => t,
+                }
+            }
+        };
+        if let Some(t) = to {
+            self.axes[i].motion = Motion::Glide {
+                target: t,
+                tau: WHEEL_TAU,
+            };
+        }
+    }
+
     fn component(v: Vector, i: usize) -> f32 {
         if i == 0 { v.x } else { v.y }
     }
@@ -424,6 +632,16 @@ impl ScrollState {
     /// La zone visible, en coordonnées de la fenêtre (au dernier placement).
     pub(crate) fn viewport(&self) -> Rect {
         self.viewport
+    }
+
+    /// The size of the view, known before its content is measured.
+    pub(crate) fn container_size(&self) -> Size {
+        self.container
+    }
+
+    /// `.content_margins` of the view.
+    pub(crate) fn content_margins(&self) -> veka_foundation::Insets {
+        self.margins
     }
 
     /// Le contenu a grandi (ou rapetissé) de `delta` avant la zone visible, sur l'axe `i` (0 : x, 1 : y) :
@@ -493,6 +711,22 @@ impl ScrollState {
             };
         }
         Vector::new(out[0], out[1])
+    }
+}
+
+/// The direction a gesture asks for when it ends: its speed, or how far it went (a quarter of a page).
+fn gesture_dir(a: &AxisState, behavior: ScrollTargetBehavior) -> i8 {
+    let moved = a.pos - a.from;
+    let far = match behavior {
+        ScrollTargetBehavior::Paging => a.view * 0.25,
+        ScrollTargetBehavior::ViewAligned => f32::INFINITY,
+    };
+    if a.vel.abs() > 150.0 {
+        a.vel.signum() as i8
+    } else if moved.abs() > far {
+        moved.signum() as i8
+    } else {
+        0
     }
 }
 
@@ -609,34 +843,67 @@ impl Primitive for ScrollViewPrim {
         let Some(&child) = cx.children().first() else {
             return Size::new(p.width.unwrap_or(0.0), p.height.unwrap_or(0.0));
         };
+        let m = cx.env().content_margins;
+        let (mw, mh) = (m.leading + m.trailing, m.top + m.bottom);
         let inner = Proposal::new(
-            if self.axes.horizontal { None } else { p.width },
-            if self.axes.vertical { None } else { p.height },
+            if self.axes.horizontal {
+                None
+            } else {
+                p.width.map(|w| (w - mw).max(0.0))
+            },
+            if self.axes.vertical {
+                None
+            } else {
+                p.height.map(|h| (h - mh).max(0.0))
+            },
         );
+        let container = cx.state_and_text(|st: &mut ScrollState, _, _| {
+            let c = Size::new(
+                p.width.unwrap_or(st.container.width),
+                p.height.unwrap_or(st.container.height),
+            );
+            std::mem::replace(&mut st.container, c) != c
+        });
+        if container {
+            clear_measures(cx.tree, child);
+        }
         let s = cx.measure(child, inner);
-        Size::new(p.width.unwrap_or(s.width), p.height.unwrap_or(s.height))
+        Size::new(p.width.unwrap_or(s.width + mw), p.height.unwrap_or(s.height + mh))
     }
 
     fn place(&self, cx: &mut LayoutCx<'_>, rect: Rect) {
         let children = cx.children();
         let Some(&child) = children.first() else { return };
+        let m = cx.env().content_margins;
+        let (mw, mh) = (m.leading + m.trailing, m.top + m.bottom);
         let inner = Proposal::new(
             if self.axes.horizontal {
                 None
             } else {
-                Some(rect.width())
+                Some((rect.width() - mw).max(0.0))
             },
             if self.axes.vertical {
                 None
             } else {
-                Some(rect.height())
+                Some((rect.height() - mh).max(0.0))
             },
         );
-        let size = cx.measure(child, inner);
+        // The size of the container, for `.container_relative_frame` inside: known before the content is
+        // measured.
+        let container = cx.state_and_text(|st: &mut ScrollState, _, _| {
+            st.viewport = rect;
+            st.margins = m;
+            std::mem::replace(&mut st.container, rect.size) != rect.size
+        });
+        if container {
+            clear_measures(cx.tree, child);
+        }
+        let inner_size = cx.measure(child, inner);
+        // The content with its margins: what scrolls.
+        let size = Size::new(inner_size.width + mw, inner_size.height + mh);
         let axes = self.axes;
         let rtl = cx.env().layout_direction == crate::LayoutDirection::RightToLeft;
         let offset = cx.state_and_text(|st: &mut ScrollState, _, env| {
-            st.viewport = rect;
             let first = !std::mem::replace(&mut st.laid_out, true);
             let anchor = env.scroll_anchor;
             let rtl = env.layout_direction == crate::LayoutDirection::RightToLeft;
@@ -689,35 +956,94 @@ impl Primitive for ScrollViewPrim {
             st.placed = st.offset();
             st.placed
         });
-        // Sur l'axe qui ne défile pas, un contenu plus étroit est centré, comme SwiftUI.
-        let x = if axes.horizontal && rtl && size.width < rect.width() {
-            // Narrower than the view, right to left: on the right.
-            rect.max_x() - size.width
-        } else if axes.horizontal {
-            rect.x() - offset.x
-        } else {
-            rect.x() + (rect.width() - size.width) / 2.0
+        let fill = self.fill_viewport;
+        let content_rect = move |offset: Vector| {
+            // Sur l'axe qui ne défile pas, un contenu plus étroit est centré, comme SwiftUI.
+            let x = if axes.horizontal && rtl && size.width < rect.width() {
+                // Narrower than the view, right to left: on the right.
+                rect.max_x() - size.width
+            } else if axes.horizontal {
+                rect.x() - offset.x
+            } else {
+                rect.x() + (rect.width() - size.width) / 2.0
+            };
+            let y = if axes.vertical {
+                rect.y() - offset.y
+            } else {
+                rect.y() + (rect.height() - size.height) / 2.0
+            };
+            let (w, h) = if fill {
+                (
+                    inner_size.width.max(rect.width() - mw),
+                    inner_size.height.max(rect.height() - mh),
+                )
+            } else {
+                (inner_size.width, inner_size.height)
+            };
+            Rect::new(x + m.leading, y + m.top, w, h)
         };
-        let y = if axes.vertical {
-            rect.y() - offset.y
+        cx.place(child, content_rect(offset));
+        // The views of `.scroll_target_layout()`, in the scroll's coordinates (0: the start of the content).
+        let mut targets = Vec::new();
+        if (cx.tree.nodes[child].prim.as_ref() as &dyn Any).is::<ScrollTargetLayoutPrim>() {
+            if let Some(container) = cx.tree.live_children_iter(child).next() {
+                collect_targets(cx.tree, container, true, &mut targets);
+            }
         } else {
-            rect.y() + (rect.height() - size.height) / 2.0
-        };
-        let (w, h) = if self.fill_viewport {
-            (size.width.max(rect.width()), size.height.max(rect.height()))
-        } else {
-            (size.width, size.height)
-        };
-        cx.place(child, Rect::new(x, y, w, h));
+            collect_targets(cx.tree, child, false, &mut targets);
+        }
+        let origin = Point::new(rect.x() - offset.x, rect.y() - offset.y);
+        for (r, _) in &mut targets {
+            *r = Rect::new(r.x() - origin.x, r.y() - origin.y, r.width(), r.height());
+        }
+        // `.scroll_position(id:)`: the view asked for, at the start of the view.
+        let requested = self.position.as_ref().map(|p| p.requested.clone());
+        let moved = cx.state_and_text(|st: &mut ScrollState, _, _| {
+            st.targets = targets;
+            let requested = requested?;
+            if requested == st.position_seen {
+                return None;
+            }
+            let Some(key) = requested.clone() else {
+                st.position_seen = None;
+                return None;
+            };
+            let r = st.targets.iter().find(|(_, k)| k.as_ref() == Some(&key))?.0;
+            st.position_seen = requested;
+            st.position_driving = true;
+            let to = Vector::new(r.x() - st.margins.leading, r.y() - st.margins.top);
+            let animated = st.position_animates;
+            st.position_animates = true;
+            let to = Vector::new(
+                if axes.horizontal { to.x } else { st.offset().x },
+                if axes.vertical { to.y } else { st.offset().y },
+            );
+            st.go_to(to, animated);
+            st.placed = st.offset();
+            Some((st.placed, animated))
+        });
+        if let Some((offset, animated)) = moved {
+            if animated {
+                cx.request_tick();
+            } else {
+                cx.place(child, content_rect(offset));
+            }
+        }
+        // Once laid out, a change of the state is animated.
+        cx.state_and_text(|st: &mut ScrollState, _, _| st.position_animates = true);
     }
 
     fn paint(&self, cx: &mut PaintCx<'_>, rect: Rect) {
-        cx.list().push(DrawCommand::PushClip {
-            shape: Shape::Rectangle,
-            rect,
-        });
-        cx.paint_children();
-        cx.list().push(DrawCommand::PopClip);
+        if cx.env().scroll_clip_disabled {
+            cx.paint_children();
+        } else {
+            cx.list().push(DrawCommand::PushClip {
+                shape: Shape::Rectangle,
+                rect,
+            });
+            cx.paint_children();
+            cx.list().push(DrawCommand::PopClip);
+        }
         let st = cx.state::<ScrollState>();
         let env = cx.env();
         let alpha = Self::indicator_alpha(st, env, st.last_tick.unwrap_or(0.0));
@@ -800,6 +1126,7 @@ impl Primitive for ScrollViewPrim {
         let rect = cx.rect();
         let now = cx.now();
         let hidden = cx.env().scroll_indicators == ScrollIndicators::Hidden;
+        let behavior = cx.env().scroll_target_behavior;
         let st = cx.state::<ScrollState>();
         let on_track = |st: &ScrollState, p: Point| {
             (0..2).find(|&i| Self::track(st, rect, i).is_some_and(|t| t.contains(p)))
@@ -879,6 +1206,13 @@ impl Primitive for ScrollViewPrim {
                 }
             }
             PointerEvent::Up { .. } => {
+                // A thumb let go: on the nearest page or view.
+                if let Some((i, _)) = st.grab
+                    && let Some(b) = behavior
+                    && let Some(t) = st.snap(i, b, st.axes[i].pos, 0)
+                {
+                    st.axes[i].motion = Motion::Glide { target: t, tau: 0.09 };
+                }
                 st.grab = None;
                 st.activity = now;
                 EventResult {
@@ -896,6 +1230,7 @@ impl Primitive for ScrollViewPrim {
             return ScrollResult::Passed;
         }
         let now = cx.now();
+        let behavior = cx.env().scroll_target_behavior;
         let env_bounce: [bool; 2];
         {
             let env = cx.env().clone();
@@ -934,7 +1269,15 @@ impl Primitive for ScrollViewPrim {
                 for i in 0..2 {
                     let d = ScrollState::component(event.delta, i);
                     if axes.has(i) && d != 0.0 {
+                        let a = &st.axes[i];
+                        let prev = match a.motion {
+                            Motion::Glide { target, .. } => target,
+                            _ => a.pos,
+                        };
                         st.axes[i].glide_by(d, env_bounce[i]);
+                        if let Some(b) = behavior {
+                            st.snap_glide(i, b, prev, d);
+                        }
                     }
                 }
             }
@@ -946,6 +1289,7 @@ impl Primitive for ScrollViewPrim {
                 for a in &mut st.axes {
                     let raw = a.raw_of(a.pos);
                     a.vel = 0.0;
+                    a.from = a.pos;
                     a.motion = Motion::Drag { raw };
                 }
             }
@@ -964,7 +1308,10 @@ impl Primitive for ScrollViewPrim {
                     let d = ScrollState::component(event.delta, i);
                     let raw = match a.motion {
                         Motion::Drag { raw } => raw,
-                        _ => a.raw_of(a.pos),
+                        _ => {
+                            a.from = a.pos;
+                            a.raw_of(a.pos)
+                        }
                     } + d;
                     a.pos = a.displayed(raw, env_bounce[i]);
                     let raw = if env_bounce[i] { raw } else { a.pos };
@@ -982,12 +1329,22 @@ impl Primitive for ScrollViewPrim {
                 let stale = st.gesture.is_some_and(|g| now - g.last > 0.06);
                 st.gesture = None;
                 for i in 0..2 {
-                    let a = &mut st.axes[i];
-                    if !matches!(a.motion, Motion::Drag { .. }) {
+                    if !matches!(st.axes[i].motion, Motion::Drag { .. }) {
                         continue;
                     }
                     if stale {
-                        a.vel = 0.0;
+                        st.axes[i].vel = 0.0;
+                    }
+                    // `.scroll_target_behavior`: the momentum ends on a page or a view.
+                    let snapped = behavior.filter(|_| axes.has(i)).and_then(|b| {
+                        let a = &st.axes[i];
+                        let projected = a.pos + a.vel * MOMENTUM_TAU;
+                        st.snap(i, b, projected, gesture_dir(a, b))
+                    });
+                    let a = &mut st.axes[i];
+                    if let Some(target) = snapped {
+                        a.motion = Motion::Spring { target };
+                        continue;
                     }
                     a.motion = if a.over() != 0.0 && env_bounce[i] {
                         Motion::Spring {
@@ -1012,6 +1369,7 @@ impl Primitive for ScrollViewPrim {
             return EventResult::default();
         }
         let now = cx.now();
+        let behavior = cx.env().scroll_target_behavior;
         let st = cx.state::<ScrollState>();
         let a = &mut st.axes[1];
         if a.max <= 0.0 {
@@ -1026,8 +1384,17 @@ impl Primitive for ScrollViewPrim {
             _ => return EventResult::default(),
         };
         let idle = !a.moving();
+        let prev = match a.motion {
+            Motion::Glide { target, .. } => target,
+            _ => a.pos,
+        };
         a.glide_by(delta, false);
         a.to_end = event.key == KeyCode::End;
+        if let Some(b) = behavior
+            && !matches!(event.key, KeyCode::Home | KeyCode::End)
+        {
+            st.snap_glide(1, b, prev, delta);
+        }
         if idle {
             st.last_tick = Some(now);
         }
@@ -1058,6 +1425,34 @@ impl Primitive for ScrollViewPrim {
                     a.motion = Motion::Idle;
                     a.vel = 0.0;
                     a.settle(bounce_on(&env, a, i == 1));
+                }
+            }
+            // Its momentum came from the system: on the page or view it ended near.
+            if let Some(b) = env.scroll_target_behavior {
+                for i in 0..2 {
+                    let a = &st.axes[i];
+                    if self.axes.has(i)
+                        && let Some(t) = st.snap(i, b, a.pos, gesture_dir(a, b))
+                    {
+                        st.axes[i].motion = Motion::Glide { target: t, tau: 0.09 };
+                    }
+                }
+            }
+        }
+        // Stopped between two pages or views (its content changed size, a `scroll_to`): to the nearest.
+        if let Some(b) = env.scroll_target_behavior
+            && st.gesture.is_none()
+            && st.grab.is_none()
+        {
+            for i in 0..2 {
+                let a = &st.axes[i];
+                if self.axes.has(i)
+                    && a.motion == Motion::Idle
+                    && a.over() == 0.0
+                    && let Some(t) = st.snap(i, b, a.pos, 0)
+                    && (t - a.pos).abs() > 0.5
+                {
+                    st.axes[i].motion = Motion::Glide { target: t, tau: 0.09 };
                 }
             }
         }
@@ -1124,6 +1519,7 @@ pub fn scroll_view(axes: impl Into<ScrollAxes>, content: Element) -> Element {
             on_offset: None,
             on_geometry: None,
             fill_viewport: false,
+            position: None,
         },
         vec![content],
     )
@@ -1146,6 +1542,9 @@ pub enum ScrollEnv {
     Disabled(bool),
     Bounce(ScrollBounce),
     Anchor(Option<UnitPoint>),
+    TargetBehavior(Option<ScrollTargetBehavior>),
+    ClipDisabled(bool),
+    ContentMargins(veka_foundation::Insets),
 }
 
 impl Primitive for ScrollEnv {
@@ -1155,6 +1554,9 @@ impl Primitive for ScrollEnv {
             ScrollEnv::Disabled(_) => "scrollDisabled",
             ScrollEnv::Bounce(_) => "scrollBounceBehavior",
             ScrollEnv::Anchor(_) => "defaultScrollAnchor",
+            ScrollEnv::TargetBehavior(_) => "scrollTargetBehavior",
+            ScrollEnv::ClipDisabled(_) => "scrollClipDisabled",
+            ScrollEnv::ContentMargins(_) => "contentMargins",
         }
     }
 
@@ -1164,6 +1566,9 @@ impl Primitive for ScrollEnv {
             ScrollEnv::Disabled(v) => env.scroll_disabled = v,
             ScrollEnv::Bounce(v) => env.scroll_bounce = v,
             ScrollEnv::Anchor(v) => env.scroll_anchor = v,
+            ScrollEnv::TargetBehavior(v) => env.scroll_target_behavior = v,
+            ScrollEnv::ClipDisabled(v) => env.scroll_clip_disabled = v,
+            ScrollEnv::ContentMargins(v) => env.content_margins = v,
         }
         true
     }
@@ -1192,6 +1597,49 @@ impl Element {
         self.wrap(ScrollEnv::Anchor(Some(anchor)))
     }
 
+    /// Where the scroll views of the subtree stop after a gesture, the wheel or Page Down, as SwiftUI's
+    /// `.scrollTargetBehavior`: a page at a time (`Paging`), or on the edge of a view of
+    /// `.scroll_target_layout()` (`ViewAligned`).
+    pub fn scroll_target_behavior(self, behavior: ScrollTargetBehavior) -> Element {
+        self.wrap(ScrollEnv::TargetBehavior(Some(behavior)))
+    }
+
+    /// The views of this container (a stack, a `LazyHStack`) are where a `.view_aligned` scroll view
+    /// stops, and the ids `.scroll_position(id:)` names, as SwiftUI's `.scrollTargetLayout()`.
+    pub fn scroll_target_layout(self) -> Element {
+        self.wrap(ScrollTargetLayoutPrim)
+    }
+
+    /// The scroll views of the subtree draw their content past their edges (a shadow, a card that
+    /// grows), as SwiftUI's `.scrollClipDisabled()`. The pointer still reaches only what is inside.
+    pub fn scroll_clip_disabled(self) -> Element {
+        self.wrap(ScrollEnv::ClipDisabled(true))
+    }
+
+    /// Space around the content of the scroll views of the subtree, inside their edges, as SwiftUI's
+    /// `.contentMargins(_:for: .scrollContent)`: the content scrolls under it, up to the edges.
+    pub fn content_margins(self, insets: veka_foundation::Insets) -> Element {
+        self.wrap(ScrollEnv::ContentMargins(insets))
+    }
+
+    /// Ties the view shown at the start of this `ScrollView` (or `List`) to `id`, as SwiftUI's
+    /// `.scrollPosition(id:)`: the ids are those of the views of its `.scroll_target_layout()`. Scrolling
+    /// changes the state; changing the state scrolls there.
+    pub fn scroll_position<T: ScrollId>(self, id: impl Into<crate::views::Bind<Option<T>>>) -> Element {
+        let bind: crate::views::Bind<Option<T>> = id.into();
+        let requested = (bind.get)().map(|v| v.to_key());
+        let set: Rc<dyn Fn(Option<Key>)> = Rc::new(move |k: Option<Key>| {
+            (bind.set)(k.as_ref().and_then(T::from_key));
+        });
+        self.map_scroll_view(move |mut p| {
+            p.position = Some(ScrollPositionBinding {
+                requested: requested.clone(),
+                set: set.clone(),
+            });
+            p
+        })
+    }
+
     /// Called when the offset of a `ScrollView`, the size of its content or its own size change (to apply
     /// to the `ScrollView` itself, or a `List`), like SwiftUI's `.onScrollGeometryChange`.
     pub fn on_scroll_geometry_change(self, f: impl Fn(ScrollGeometry) + 'static) -> Element {
@@ -1206,33 +1654,137 @@ impl Element {
     /// comme `.onScrollGeometryChange` de SwiftUI. Le décalage est positif quand le contenu est monté.
     pub fn on_scroll_offset_change(self, f: impl Fn(Vector) + 'static) -> Element {
         let f: Rc<dyn Fn(Vector)> = Rc::new(f);
-        match self.map_primitive::<ScrollViewPrim>(|mut p| {
+        self.map_scroll_view(move |mut p| {
             p.on_offset = Some(f.clone());
             p
-        }) {
-            Ok(e) => e,
-            // Pas une `ScrollView` : sans effet.
-            Err(e) => e,
-        }
+        })
     }
 }
 
 impl Element {
     /// Changes the `ScrollView` this element is, or the one of the `List` it is (otherwise, nothing).
     fn map_scroll_view(self, f: impl Fn(ScrollViewPrim) -> ScrollViewPrim) -> Element {
-        match self.map_primitive::<ScrollViewPrim>(&f) {
+        self.map_scroll_view_in(&f, 0)
+    }
+
+    /// Through the modifiers put on it before (`.scroll_target_behavior(…)`, `.frame(…)`): their one
+    /// child, down to the `ScrollView` or the `List`.
+    fn map_scroll_view_in(self, f: &dyn Fn(ScrollViewPrim) -> ScrollViewPrim, depth: usize) -> Element {
+        match self.map_primitive::<ScrollViewPrim>(f) {
             Ok(e) => e,
             Err(mut e) => {
-                if e.primitive::<crate::views::ListPrim>().is_some()
-                    && let crate::element::ElementKind::Primitive { children, .. } = &mut e.kind
+                let list = e.primitive::<crate::views::ListPrim>().is_some();
+                if let crate::element::ElementKind::Primitive { children, .. } = &mut e.kind
+                    && (list || children.len() == 1 && depth < 16)
                     && let Some(c) = children.first_mut()
                 {
                     let child = std::mem::replace(c, crate::views::Text(""));
-                    *c = child.map_primitive::<ScrollViewPrim>(&f).unwrap_or_else(|c| c);
+                    *c = if list {
+                        child.map_primitive::<ScrollViewPrim>(f).unwrap_or_else(|c| c)
+                    } else {
+                        child.map_scroll_view_in(f, depth + 1)
+                    };
                 }
                 e
             }
         }
+    }
+}
+
+/// A type of id for `.scroll_position(id:)`: the views' `.id(…)`.
+pub trait ScrollId: Clone + PartialEq + 'static {
+    fn to_key(&self) -> Key;
+    fn from_key(key: &Key) -> Option<Self>;
+}
+
+impl ScrollId for i64 {
+    fn to_key(&self) -> Key {
+        Key::Int(*self)
+    }
+    fn from_key(key: &Key) -> Option<Self> {
+        match key {
+            Key::Int(v) => Some(*v),
+            Key::Str(_) => None,
+        }
+    }
+}
+
+impl ScrollId for i32 {
+    fn to_key(&self) -> Key {
+        Key::Int(i64::from(*self))
+    }
+    fn from_key(key: &Key) -> Option<Self> {
+        i64::from_key(key).and_then(|v| i32::try_from(v).ok())
+    }
+}
+
+impl ScrollId for usize {
+    fn to_key(&self) -> Key {
+        Key::Int(*self as i64)
+    }
+    fn from_key(key: &Key) -> Option<Self> {
+        i64::from_key(key).and_then(|v| usize::try_from(v).ok())
+    }
+}
+
+impl ScrollId for Key {
+    fn to_key(&self) -> Key {
+        self.clone()
+    }
+    fn from_key(key: &Key) -> Option<Self> {
+        Some(key.clone())
+    }
+}
+
+impl ScrollId for String {
+    fn to_key(&self) -> Key {
+        Key::Str(self.as_str().into())
+    }
+    fn from_key(key: &Key) -> Option<Self> {
+        match key {
+            Key::Str(s) => Some(s.to_string()),
+            Key::Int(_) => None,
+        }
+    }
+}
+
+impl ScrollState {
+    /// `.scroll_position(id:)`: the id of the first target at least half in view, from the start (after
+    /// the margin) of the main axis.
+    pub(crate) fn visible_target(&self, vertical: bool) -> Option<Key> {
+        let o = self.offset();
+        let (start, margin) = if vertical {
+            (o.y, self.margins.top)
+        } else {
+            (o.x, self.margins.leading)
+        };
+        self.targets
+            .iter()
+            .find(|(r, _)| {
+                let (s, l) = if vertical {
+                    (r.y(), r.height())
+                } else {
+                    (r.x(), r.width())
+                };
+                s + l * 0.5 >= start + margin
+            })
+            .and_then(|(_, k)| k.clone())
+    }
+
+    /// `.scroll_position(id:)`: the id to give to the state, when it changed by scrolling.
+    pub(crate) fn take_position_change(&mut self, vertical: bool) -> Option<Option<Key>> {
+        if self.position_driving {
+            if self.is_moving() {
+                return None;
+            }
+            self.position_driving = false;
+        }
+        let k = self.visible_target(vertical);
+        if k.is_none() || k == self.position_seen {
+            return None;
+        }
+        self.position_seen = k.clone();
+        Some(k)
     }
 }
 

@@ -2225,6 +2225,120 @@ impl Cx {
                 let h = self.handler_n(c);
                 child.on_editing_changed(move |editing| h(vec![Val::Bool(editing)]))
             }
+            // `.scrollTransition { content, phase in content.opacity(phase.isIdentity ? 1 : 0.3) }` and
+            // `.visualEffect { content, proxy in content.offset(y: proxy.scrollView.minY * -0.5) }`: an effect
+            // that follows the scroll or the frame.
+            "scrollTransition" | "visualEffect" => {
+                let c = trailing.ok_or_else(|| {
+                    err(
+                        span,
+                        format!("`.{name} {{ content, … in … }}` : la fermeture manque"),
+                    )
+                })?;
+                let cx = self.clone();
+                let body = Rc::new(c.body.clone());
+                let params = c.params.clone();
+                let run = move |vals: Vec<Val>| -> Option<veka_ui::views::VisualEffect> {
+                    let mut cx = cx.clone();
+                    for (p, v) in params.iter().zip(vals) {
+                        cx.locals.push((p.clone(), v));
+                    }
+                    match cx.closure_value(&body, span) {
+                        Ok(Val::Effect(e)) => Some(e),
+                        Ok(v) => {
+                            crate::program::report(err(
+                                span,
+                                format!(
+                                    "la fermeture doit rendre `content` modifié, pas {}",
+                                    v.type_name()
+                                ),
+                            ));
+                            None
+                        }
+                        Err(d) => {
+                            crate::program::report(d);
+                            None
+                        }
+                    }
+                };
+                if name == "scrollTransition" {
+                    let axis = match labelled("axis") {
+                        Some(a) => match self.eval(&a.value)? {
+                            Val::Sym(s) if s.name == "horizontal" => Some(veka_ui::Axis::Horizontal),
+                            Val::Sym(s) if s.name == "vertical" => Some(veka_ui::Axis::Vertical),
+                            v => {
+                                return Err(err(
+                                    a.value.span,
+                                    format!(
+                                        "`.scrollTransition(axis:)` : `.horizontal` ou `.vertical`, pas {v}"
+                                    ),
+                                ));
+                            }
+                        },
+                        None => None,
+                    };
+                    child.scroll_transition_axis(axis, move |e, phase| {
+                        let phase = Val::record([
+                            ("value", Val::Float(phase.value as f64)),
+                            ("isIdentity", Val::Bool(phase.is_identity())),
+                        ]);
+                        run(vec![Val::Effect(e), phase]).unwrap_or(e)
+                    })
+                } else {
+                    child.visual_effect(move |e, proxy| {
+                        run(vec![Val::Effect(e), proxy_val(proxy)]).unwrap_or(e)
+                    })
+                }
+            }
+            // `.onScrollVisibilityChange(threshold: 0.5) { visible in … }`.
+            "onScrollVisibilityChange" => {
+                let threshold = match labelled("threshold").or_else(first) {
+                    Some(a) => self.eval(&a.value)?.as_f64().unwrap_or(0.5) as f32,
+                    None => 0.5,
+                };
+                let c = trailing.ok_or_else(|| {
+                    err(
+                        span,
+                        "`.onScrollVisibilityChange { visible in … }` : la fermeture manque",
+                    )
+                })?;
+                let h = self.handler_n(c);
+                child.on_scroll_visibility_change(threshold, move |v| h(vec![Val::Bool(v)]))
+            }
+            // `.scrollPosition(id: $row)`: the id (`.id(…)`, a number or a text) of the view at the start.
+            "scrollPosition" => {
+                let b = match labelled("id").or_else(first) {
+                    Some(a) => match self.eval(&a.value)? {
+                        Val::Binding(b) => b,
+                        v => {
+                            return Err(err(
+                                a.value.span,
+                                format!(
+                                    "`.scrollPosition(id:)` : un état attendu (`$nom`), pas {}",
+                                    v.type_name()
+                                ),
+                            ));
+                        }
+                    },
+                    None => return Err(err(span, "`.scrollPosition(id: $nom)` : l'état manque")),
+                };
+                use veka_ui::schema::Value;
+                let (get, set) = (b.get.clone(), b.set.clone());
+                let bind = veka_ui::views::Bind::new(
+                    move || match get() {
+                        Value::Int(i) => Some(veka_ui::Key::Int(i)),
+                        Value::Float(f) => Some(veka_ui::Key::Int(f as i64)),
+                        Value::String(s) => Some(veka_ui::Key::Str(s)),
+                        _ => None,
+                    },
+                    move |k: Option<veka_ui::Key>| match k {
+                        Some(veka_ui::Key::Int(i)) => set(Value::Int(i)),
+                        Some(veka_ui::Key::Str(s)) => set(Value::String(s)),
+                        None => {}
+                    },
+                );
+                child.scroll_position(bind)
+            }
             // `.fileImporter(isPresented: $show, allowedContentTypes: ["png", "jpg"],
             // allowsMultipleSelection: true) { paths in … }`: the Open dialog of the system.
             // `.fileExporter(isPresented: $show, text: notes, defaultFilename: "notes.txt") { path in … }`:
@@ -3020,41 +3134,7 @@ impl Cx {
         veka_ui::views::GeometryReader(move |p| {
             let mut cx = cx.clone();
             if let Some(name) = c.params.first() {
-                let frame = |r: veka_ui::Rect| {
-                    Val::record([
-                        ("x", Val::Float(r.x() as f64)),
-                        ("y", Val::Float(r.y() as f64)),
-                        ("width", Val::Float(r.width() as f64)),
-                        ("height", Val::Float(r.height() as f64)),
-                        ("minX", Val::Float(r.x() as f64)),
-                        ("minY", Val::Float(r.y() as f64)),
-                        ("midX", Val::Float(r.center().x as f64)),
-                        ("midY", Val::Float(r.center().y as f64)),
-                        ("maxX", Val::Float(r.max_x() as f64)),
-                        ("maxY", Val::Float(r.max_y() as f64)),
-                    ])
-                };
-                let named = Val::record(
-                    p.space_names()
-                        .into_iter()
-                        .map(|n| {
-                            let r = p.frame(veka_ui::views::CoordinateSpace::named(n.clone()));
-                            (n, frame(r))
-                        })
-                        .collect::<Vec<_>>(),
-                );
-                let size = p.size();
-                let proxy = Val::record([
-                    (
-                        "size",
-                        Val::record([
-                            ("width", Val::Float(size.width as f64)),
-                            ("height", Val::Float(size.height as f64)),
-                        ]),
-                    ),
-                    ("frame", frame(p.frame(veka_ui::views::CoordinateSpace::Global))),
-                    ("named", named),
-                ]);
+                let proxy = proxy_val(p);
                 cx.locals.push((name.clone(), proxy));
             }
             match cx.lazy_body(&c.body) {
@@ -3960,6 +4040,7 @@ fn timeline_method(tl: TimelineState, name: &str, args: &[(Option<String>, Val)]
 /// `recv.name` ou `recv.name(args)`.
 fn member(r: &Val, name: &str, args: Option<Vec<(Option<String>, Val)>>) -> Result<Val, String> {
     match r {
+        Val::Effect(e) => effect_method(*e, name, args.as_deref().unwrap_or(&[])),
         Val::Str(s) if &**s == UNDO_MANAGER && args.is_none() => {
             let m = veka_ui::UndoManager::current();
             Ok(match name {
@@ -5451,6 +5532,98 @@ fn declaration_val(d: &crate::decls::Declaration) -> Val {
         ("end", n(d.range.end)),
         ("line", Val::Int(i64::from(d.line))),
         ("column", Val::Int(i64::from(d.column))),
+    ])
+}
+
+/// `content.opacity(0.5)`, `.scaleEffect(0.8)`, `.scaleEffect(x: 1, y: 0.5)`, `.rotationEffect(.degrees(10))`,
+/// `.offset(x: 0, y: 20)` in `.scrollTransition` and `.visualEffect`.
+fn effect_method(
+    e: veka_ui::views::VisualEffect,
+    name: &str,
+    args: &[(Option<String>, Val)],
+) -> Result<Val, String> {
+    let num = |v: &Val| -> Option<f32> {
+        match v {
+            Val::Int(i) => Some(*i as f32),
+            Val::Float(f) => Some(*f as f32),
+            // `.degrees(10)`, `.radians(0.2)`.
+            Val::Sym(s) => {
+                let first = s.args.as_ref()?.first()?;
+                let n = match &first.1 {
+                    Val::Int(i) => *i as f32,
+                    Val::Float(f) => *f as f32,
+                    _ => return None,
+                };
+                Some(if s.name == "radians" { n.to_degrees() } else { n })
+            }
+            _ => None,
+        }
+    };
+    let labelled = |l: &str| {
+        args.iter()
+            .find(|(k, _)| k.as_deref() == Some(l))
+            .and_then(|(_, v)| num(v))
+    };
+    let first = || args.iter().find(|(k, _)| k.is_none()).and_then(|(_, v)| num(v));
+    Ok(Val::Effect(match name {
+        "opacity" => e.opacity(first().ok_or("`.opacity(…)` : un nombre attendu")?),
+        "scaleEffect" => match first() {
+            Some(s) => e.scale_effect(s),
+            None => e.scale_effect_xy(labelled("x").unwrap_or(1.0), labelled("y").unwrap_or(1.0)),
+        },
+        "rotationEffect" => {
+            e.rotation_effect(first().ok_or("`.rotationEffect(.degrees(…))` : un angle attendu")?)
+        }
+        "offset" => e.offset(labelled("x").unwrap_or(0.0), labelled("y").unwrap_or(0.0)),
+        _ => {
+            return Err(format!(
+                "`.{name}` : inconnu sur un effet (opacity, scaleEffect, rotationEffect, offset)"
+            ));
+        }
+    }))
+}
+
+/// A frame for `.vk`: `x`, `y`, `width`, `height`, `minX` … `maxY`.
+fn frame_val(r: veka_ui::Rect) -> Val {
+    Val::record([
+        ("x", Val::Float(r.x() as f64)),
+        ("y", Val::Float(r.y() as f64)),
+        ("width", Val::Float(r.width() as f64)),
+        ("height", Val::Float(r.height() as f64)),
+        ("minX", Val::Float(r.x() as f64)),
+        ("minY", Val::Float(r.y() as f64)),
+        ("midX", Val::Float(r.center().x as f64)),
+        ("midY", Val::Float(r.center().y as f64)),
+        ("maxX", Val::Float(r.max_x() as f64)),
+        ("maxY", Val::Float(r.max_y() as f64)),
+    ])
+}
+
+/// A `GeometryProxy` for `.vk`: `size`, `frame` (in the window), `scrollView` (in its scroll view) and
+/// `named.<space>`.
+fn proxy_val(p: &veka_ui::views::GeometryProxy) -> Val {
+    use veka_ui::views::CoordinateSpace;
+    let named = Val::record(
+        p.space_names()
+            .into_iter()
+            .map(|n| {
+                let r = p.frame(CoordinateSpace::named(n.clone()));
+                (n, frame_val(r))
+            })
+            .collect::<Vec<_>>(),
+    );
+    let size = p.size();
+    Val::record([
+        (
+            "size",
+            Val::record([
+                ("width", Val::Float(size.width as f64)),
+                ("height", Val::Float(size.height as f64)),
+            ]),
+        ),
+        ("frame", frame_val(p.frame(CoordinateSpace::Global))),
+        ("scrollView", frame_val(p.frame(CoordinateSpace::ScrollView))),
+        ("named", named),
     ])
 }
 
