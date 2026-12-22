@@ -209,3 +209,36 @@ fn typing_on_the_symbols_page_leaves_the_code_alone() {
     assert_eq!(fs::read_to_string(&file).unwrap(), SCREEN);
     fs::remove_dir_all(project.root()).unwrap();
 }
+
+#[test]
+fn the_symbols_page_speaks_french_with_the_editor() {
+    veka_editor::load_strings();
+    veka::ui::UserDefaults::standard().set("editorLanguage", &"fr".to_string());
+    let mut s = editor(Vec::new());
+    let tools = text_rect(&s, "Outils", None);
+    click(&mut s, tools);
+    click_label(&mut s, "Symboles");
+    for expected in [
+        "Fermer les symboles",
+        "Mes symboles",
+        "Animaux",
+        "Importer un SVG…",
+        "Copier le nom",
+        "Rendu",
+        "Effets",
+    ] {
+        assert!(shows(&s, expected), "{expected} in {:?}", s.texts());
+    }
+    assert!(
+        s.texts().iter().any(|t| t.ends_with(" symboles")),
+        "{:?}",
+        s.texts()
+    );
+    // Names of symbols stay as they are.
+    assert!(shows(&s, "star"));
+    // The layer editor too.
+    click_label(&mut s, "Régler les animations");
+    for expected in ["Calques", "Rôle", "OK"] {
+        assert!(shows(&s, expected), "{expected} in {:?}", s.texts());
+    }
+}

@@ -12,6 +12,7 @@ use std::path::Path;
 use veka::lang::Val;
 use veka::prelude::*;
 use veka::symbols::SymbolInfo;
+use veka::ui::localized_format;
 
 /// The window's title.
 pub const TITLE: &str = "Veka Symbols";
@@ -361,8 +362,13 @@ fn variable_hint(name: &str, mode: SymbolVariableValueMode) -> String {
             "No variable layers: Draw fills its outline instead (see Variable on the left).".into()
         }
         (0, SymbolVariableValueMode::Draw) => "Draws its whole outline up to the value.".into(),
-        (n, SymbolVariableValueMode::Color) => format!("{n} layers light up one after the other."),
-        (n, SymbolVariableValueMode::Draw) => format!("{n} layers draw themselves up to the value."),
+        (n, SymbolVariableValueMode::Color) => {
+            localized_format("%@ layers light up one after the other.", &[n.to_string().into()])
+        }
+        (n, SymbolVariableValueMode::Draw) => localized_format(
+            "%@ layers draw themselves up to the value.",
+            &[n.to_string().into()],
+        ),
     }
 }
 
@@ -371,7 +377,7 @@ fn cell(name: &str, selected: State<String>, is_selected: bool) -> Element {
     let shown = name.clone();
     let tile = VStack![spacing: Spacing::Small;
         SystemImage(name.clone()).font(Font::Title),
-        Text(shown)
+        Text(Verbatim(shown))
             .font(Font::Caption2)
             .foreground(if is_selected { Paint::from(Color::White) } else { Token::Foreground.secondary().into() }),
     ]
@@ -577,7 +583,7 @@ pub fn view() -> impl View {
     let center = VStack![spacing: Spacing::Small;
         HStack![spacing: Spacing::Small;
             TextField("Search (trash, wifi, bell.circle.fill…)", query).frame_width(340),
-            Text(format!("{total} symbols"))
+            Text(localized_format("%@ symbols", &[total.to_string().into()]))
                 .foreground(Token::Foreground.secondary()),
             Spacer(),
             Button("Import SVG…", move || {
@@ -668,7 +674,7 @@ pub fn view() -> impl View {
             Button("Delete symbol…", move || removing.set(true)),
         ]
         .alert(
-            format!("Delete “{name}”?"),
+            localized_format("Delete “%@”?", &[name.clone().into()]),
             removing,
             vec![
                 AlertAction::cancel("Cancel"),
@@ -704,7 +710,7 @@ pub fn view() -> impl View {
         Text(copied.get()).font(Font::Caption).foreground(Token::Foreground.secondary()),
         Picker("", lang, Lang::ALL.map(|l| (l, l.name()))),
         // Scrolls rather than overflowing the inspector or pushing the settings out of sight.
-        ScrollView![ScrollAxes::BOTH; Text(code).font(Font::Footnote).padding(Spacing::Small)]
+        ScrollView![ScrollAxes::BOTH; Text(Verbatim(code)).font(Font::Footnote).padding(Spacing::Small)]
             .frame(WIDTH, CODE_HEIGHT)
             .background_shape(
                 Token::TextFieldBackground,
@@ -757,7 +763,7 @@ pub fn view() -> impl View {
             Toggle("Active", active),
         ],
         HStack![spacing: Spacing::Small;
-            Text(format!("Speed {:.1}×", speed.get())).frame_width(90),
+            Text(localized_format("Speed %@×", &[format!("{:.1}", speed.get()).into()])).frame_width(90),
             Slider(speed, 0.25..=3.0),
         ],
     ];
@@ -778,7 +784,7 @@ pub fn view() -> impl View {
     let inspector = ScrollView![
         VStack![spacing: Spacing::Medium;
             preview,
-            Text(full_name).font(Font::Headline),
+            Text(Verbatim(full_name)).font(Font::Headline),
             custom,
             edit_button,
             stack(Axis::Vertical, Spacing::Medium, blocks),

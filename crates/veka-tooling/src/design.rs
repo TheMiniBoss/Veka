@@ -64,6 +64,9 @@ pub enum DesignEdit {
         name: String,
         file: String,
     },
+    /// The entry view's page `name` (see `RouteScreen`) is listened to for `events` ("go": push the page
+    /// it names, "back": take the last one away), so that `emit go("Detail")` and `emit back` navigate.
+    ListenScreen { name: String, events: Vec<String> },
 }
 
 impl DesignEdit {
@@ -117,6 +120,14 @@ impl DesignEdit {
                 name: need("name")?,
                 file: need("file")?,
             },
+            "listen_screen" => Self::ListenScreen {
+                name: need("name")?,
+                events: need("arguments")?
+                    .split(',')
+                    .map(|e| e.trim().to_string())
+                    .filter(|e| !e.is_empty())
+                    .collect(),
+            },
             "sheet_screen" => Self::SheetScreen {
                 view: need("view")?,
                 name: need("name")?,
@@ -165,6 +176,10 @@ pub fn apply(source: &str, edit: &DesignEdit) -> Result<(String, String), String
         }
         DesignEdit::RouteScreen { view, name, file } => {
             veka_lang::route_screen(source, view, name, file, "").ok_or_else(refused)
+        }
+        DesignEdit::ListenScreen { name, events } => {
+            let events: Vec<&str> = events.iter().map(String::as_str).collect();
+            keep(veka_lang::listen_screen(source, name, &events), "")
         }
         DesignEdit::SheetScreen { view, name, file } => keep(
             veka_lang::sheet_screen(source, view, name, file).map(|(code, _)| code),

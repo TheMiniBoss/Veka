@@ -264,6 +264,7 @@ fn design_call(name: &str, args: &[Val]) -> Result<Val, String> {
                 "message",
                 Val::from(format!("{}:{}  {}", d.span.line, d.span.col, d.message)),
             ),
+            ("text", Val::from(d.message.as_str())),
             ("start", start),
             ("rule", Val::from(f.rule)),
             ("old", Val::from(&src[f.range])),
