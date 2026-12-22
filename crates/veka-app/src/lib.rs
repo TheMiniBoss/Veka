@@ -940,6 +940,42 @@ pub fn install_open_url() {
     veka_ui::set_open_url(Some(Rc::new(veka_platform_macos::open_url)));
     install_share();
     install_image_fetcher();
+    install_spell_checker();
+}
+
+/// The text fields under `.spell_checking(true)` ask the system's checker: `NSSpellChecker` on macOS,
+/// `ISpellChecker` on Windows.
+pub fn install_spell_checker() {
+    #[cfg(any(windows, target_os = "macos"))]
+    veka_ui::set_spell_checker(Some(Rc::new(SystemSpelling)));
+}
+
+#[cfg(any(windows, target_os = "macos"))]
+struct SystemSpelling;
+
+#[cfg(any(windows, target_os = "macos"))]
+impl veka_ui::SpellChecker for SystemSpelling {
+    fn check(&self, text: &str, language: &str) -> Vec<std::ops::Range<usize>> {
+        #[cfg(windows)]
+        return veka_platform_windows::spell_check(text, language);
+        #[cfg(target_os = "macos")]
+        veka_platform_macos::spell_check(text, language)
+    }
+
+    fn suggestions(&self, word: &str, language: &str) -> Vec<String> {
+        #[cfg(windows)]
+        return veka_platform_windows::spell_suggestions(word, language);
+        #[cfg(target_os = "macos")]
+        veka_platform_macos::spell_suggestions(word, language)
+    }
+
+    fn learn(&self, word: &str) {
+        // Windows keeps one user dictionary for each language: the app's.
+        #[cfg(windows)]
+        veka_platform_windows::spell_learn(word, veka_ui::current_locale().identifier());
+        #[cfg(target_os = "macos")]
+        veka_platform_macos::spell_learn(word);
+    }
 }
 
 /// `AsyncImage` downloads with the system: `NSURLSession` on macOS, WinHTTP on Windows.
