@@ -2042,7 +2042,7 @@ dependencies = [
 
 [[package]]
 name = "veka-install"
-version = "0.91.0"
+version = "0.94.0"
 dependencies = [
  "serde_json",
  "sha2",
