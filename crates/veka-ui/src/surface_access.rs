@@ -13,6 +13,7 @@ use crate::access::{AccessInfo, AccessRequest};
 use crate::tree::NodeId;
 use crate::views::{
     AccessibilityAdjustmentDirection, AccessibilityChildBehavior, AccessibilityPrim, AccessibilityTraits,
+    PickerPrim, PickerStyle,
 };
 
 fn ak_id(id: NodeId) -> AkId {
@@ -143,7 +144,9 @@ impl Surface {
         let me = ak_id(view);
         b.emitted.insert(view, me);
         let mut ak = ak;
-        if children_behavior == AccessibilityChildBehavior::Contain {
+        if let Some(picker) = self.access_picker(view) {
+            self.access_picker_parts(view, picker, &mods, &mut ak, b);
+        } else if children_behavior == AccessibilityChildBehavior::Contain {
             let mut kids = Vec::new();
             for c in self.tree.live_children_iter(view).collect::<Vec<_>>() {
                 self.access_walk(c, b, &mut kids);
@@ -152,6 +155,63 @@ impl Surface {
         }
         b.nodes.push((me, ak));
         out.push((me, mods.sort_priority.unwrap_or(0.0)));
+    }
+
+    fn access_picker(&self, id: NodeId) -> Option<&PickerPrim> {
+        (self.tree.nodes[id].prim.as_ref() as &dyn std::any::Any).downcast_ref::<PickerPrim>()
+    }
+
+    /// A picker's children are its label, a text for each choice, the chevron and the menu: the label
+    /// names it, the segments are radio buttons and a menu picker says its choice.
+    fn access_picker_parts(
+        &self,
+        view: NodeId,
+        picker: &PickerPrim,
+        mods: &AccessibilityPrim,
+        ak: &mut Node,
+        b: &mut Build,
+    ) {
+        let kids: Vec<NodeId> = self.tree.live_children_iter(view).collect();
+        let [label, choices @ .., _chevron, menu] = kids.as_slice() else {
+            return;
+        };
+        if mods.label.is_none() {
+            let name = self.access_texts(*label).join(" ");
+            if !name.is_empty() {
+                ak.set_label(name);
+            }
+        }
+        let current = (picker.index.get)();
+        let mut parts = Vec::new();
+        if picker.style == PickerStyle::Segmented {
+            let disabled = self.tree.nodes[view].env.disabled;
+            for (i, &c) in choices.iter().enumerate() {
+                let node = &self.tree.nodes[c];
+                let mut n = Node::new(Role::RadioButton);
+                n.set_bounds(ak_rect(node.rect));
+                n.set_label(self.access_texts(c).join(" "));
+                let chosen = current == Some(i);
+                n.set_selected(chosen);
+                n.set_toggled(if chosen { Toggled::True } else { Toggled::False });
+                if disabled {
+                    n.set_disabled();
+                } else {
+                    n.add_action(AkAction::Click);
+                }
+                let id = ak_id(c);
+                b.nodes.push((id, n));
+                parts.push((id, 0.0));
+            }
+        } else {
+            if mods.value.is_none()
+                && let Some(&c) = current.and_then(|i| choices.get(i))
+            {
+                ak.set_value(self.access_texts(c).join(" "));
+            }
+            // The menu, when it is open.
+            self.access_walk(*menu, b, &mut parts);
+        }
+        ak.set_children(sorted(parts));
     }
 
     /// The node of a view, and what becomes of the views inside it.
