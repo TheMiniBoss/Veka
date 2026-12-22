@@ -2,7 +2,7 @@
 
 Le plus récent en premier.
 
-## 0.90.0: AsyncImage: images downloaded by the system, kept in memory and shared
+## 0.91.0: AsyncImage: images downloaded by the system, kept in memory and shared
 ### Added
 - `AsyncImage(url)`, as SwiftUI's: a spinning wheel until the image is there, then the image at its size;
   `.scale(2.0)` for a Retina picture, `.animation(…)` fades it in, `.content(|image| …)` and
@@ -24,6 +24,39 @@ Le plus récent en premier.
 
 ### Known issues
 - The downloads have not been tried on a Mac or a Windows PC yet (the tests answer the requests by hand).
+
+## 0.90.2: Animated .vk apps draw faster
+### Changed
+- A view passes its environment to its children without copying it, unless it changes it. Before, every view copied
+  the whole environment in every layout, and an animated `.vk` app rebuilds all its views in each frame.
+  `Primitive::update_env` now receives an `EnvironmentEdit`, which copies the environment on the first change.
+- Veka's own programs (`veka`, Veka Editor, Veka Player, Veka Symbols) use the mimalloc allocator: an interpreted app
+  makes thousands of small values in each frame.
+- feux.vk (about 1,100 views rebuilt per frame): 11% fewer instructions per frame, and the median frame went from
+  about 4.6 ms to 3.2 ms (measured on a slow 4-core machine).
+
+## 0.90.1: Typing stays fast in long files
+### Changed
+- Text editors lay their text out only when it changes: moving the caret, selecting or a new frame reuse the last
+  layout. Before, every frame laid the whole text out again several times. In Veka Editor, with a 2,000-line file,
+  moving the caret went from about 450 ms to 8 ms, and a keystroke from about 415 ms to 55 ms (measured on a slow
+  4-core machine without a GPU).
+- Code coloring paints the editor's own glyphs instead of shaping the whole text a second time.
+- A long text in a scroll view prepares glyphs only for the lines in view (and a margin around them).
+- In `.vk`, setting a `@State` to the value it already has changes nothing: the views that read it are not
+  evaluated again. In Veka Editor, a keystroke evaluates the editor once instead of twice.
+- `vkDeclarationAt` and the other code tools reuse the analysis of the same source (the editor asks it several
+  times for each change).
+### Known issues
+- A keystroke still lays out the whole file once (the text editor has one layout for all its lines): very long files
+  are slower to type in than short ones.
+
+## 0.90.0: Veka Editor's Inspector picks a custom color and adds any modifier
+### Added
+- **Custom color…** on Color and Background opens a color picker; the color is written as it changes
+  (`.foregroundStyle(rgb(1, 0, 0))`).
+- **Add modifier…** finds any modifier Veka knows by a part of its name, then asks its arguments.
+- `vkModifierNames(query, limit)`, `vkColorCode(color)` and `vkColorOf(code)`.
 
 ## 0.89.2: A drag starts from a button in a draggable view, such as a Library item's name
 ### Changed

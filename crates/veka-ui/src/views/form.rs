@@ -16,7 +16,6 @@ use veka_foundation::{Rect, Size};
 use veka_graphics::{CornerRadii, Shape};
 
 use crate::element::Element;
-use crate::env::Environment;
 use crate::primitive::{LayoutCx, PaintCx, Primitive, Proposal};
 use crate::tree::NodeId;
 
@@ -383,7 +382,7 @@ impl Primitive for FormPrim {
         Box::<FormState>::default()
     }
 
-    fn update_env(&self, env: &mut Environment) -> bool {
+    fn update_env(&self, env: &mut crate::env::EnvironmentEdit<'_>) -> bool {
         let columns = env.styles.form == FormStyle::Columns;
         if env.form_label_column == columns {
             return false;

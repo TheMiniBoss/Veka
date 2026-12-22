@@ -1403,7 +1403,7 @@ impl Primitive for PickerPrim {
         })
     }
 
-    fn update_env(&self, env: &mut crate::env::Environment) -> bool {
+    fn update_env(&self, env: &mut crate::env::EnvironmentEdit<'_>) -> bool {
         if env.font_weight.is_none() {
             env.font_weight = Some(veka_text::Weight::Medium);
         }

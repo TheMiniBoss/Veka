@@ -524,7 +524,7 @@ impl Primitive for DateFieldPrim {
         Box::<DateFieldState>::default()
     }
 
-    fn update_env(&self, env: &mut Environment) -> bool {
+    fn update_env(&self, env: &mut crate::env::EnvironmentEdit<'_>) -> bool {
         env.foreground = Token::TextFieldText.into();
         true
     }

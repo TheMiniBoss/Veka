@@ -543,7 +543,7 @@ impl Primitive for MaterialPrim {
         "material"
     }
 
-    fn update_env(&self, env: &mut Environment) -> bool {
+    fn update_env(&self, env: &mut crate::env::EnvironmentEdit<'_>) -> bool {
         if env.in_glass_group {
             env.material_depth = env.material_depth.saturating_add(1);
             true
@@ -619,7 +619,7 @@ impl Primitive for MaterialGroup {
         "materialGroup"
     }
 
-    fn update_env(&self, env: &mut Environment) -> bool {
+    fn update_env(&self, env: &mut crate::env::EnvironmentEdit<'_>) -> bool {
         let changed = !env.in_glass_group || env.material_depth != 0;
         env.in_glass_group = true;
         env.material_depth = 0;

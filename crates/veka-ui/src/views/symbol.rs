@@ -811,7 +811,7 @@ impl Primitive for SymbolEnv {
         }
     }
 
-    fn update_env(&self, env: &mut Environment) -> bool {
+    fn update_env(&self, env: &mut crate::env::EnvironmentEdit<'_>) -> bool {
         match self {
             SymbolEnv::Variants(v) if v.is_empty() => env.symbol_variants = SymbolVariants::NONE,
             SymbolEnv::Variants(v) => env.symbol_variants |= *v,

@@ -534,8 +534,7 @@ impl Primitive for TextFieldPrim {
                 let width = p.width.unwrap_or(EDITOR_IDEAL.width);
                 st.wrap = Some((width - insets.horizontal()).max(1.0));
                 st.follow(&style, false, &value, true);
-                let b = st.buffer(&style, false);
-                let height = b.view(text).layout.size.height;
+                let height = st.buffer(&style, false).height(text);
                 Size::new(width, height + insets.vertical())
             });
         }
@@ -549,11 +548,16 @@ impl Primitive for TextFieldPrim {
 
     fn place(&self, cx: &mut LayoutCx<'_>, rect: Rect) {
         let value = (self.get)();
+        let visible = cx.scroll_visible_rect();
         cx.state_and_text(|st: &mut TextFieldState, text, env| {
             let value = st.draft.clone().unwrap_or(value);
             let insets = self.insets(env);
             let style = self.style(env);
             st.area = rect.inset(insets);
+            // A long text scrolled: only the lines in view get glyphs.
+            let rows = visible
+                .filter(|_| self.multiline)
+                .map(|v| (v.y() - st.area.y(), v.max_y() - st.area.y()));
             st.warnings = env.code_warnings.clone();
             if env.spell_checking && !self.secure {
                 let generation = crate::spell::generation();
@@ -579,6 +583,7 @@ impl Primitive for TextFieldPrim {
             // L'état a pu changer ailleurs : l'éditeur le suit.
             let record = self.multiline && st.draft.is_none();
             st.follow(&style, self.secure, &value, record);
+            st.buffer(&style, self.secure).set_visible(rows);
             // A selection set by the code.
             if let Some(want) = env.text_selection.as_ref().and_then(|b| (b.0.get)())
                 && st.synced.as_ref() != Some(&want)
@@ -623,7 +628,7 @@ impl Primitive for TextFieldPrim {
         let origin = Point::new(area.x() - st.scroll, area.y());
         let view = st.view.clone();
         let placeholder = st.placeholder.clone();
-        let empty = view.layout.runs.is_empty() && view.compose.is_none();
+        let empty = view.empty && view.compose.is_none();
         let list = cx.list();
         list.push(DrawCommand::PushClip {
             shape: Shape::Rectangle,
@@ -1350,7 +1355,7 @@ impl Primitive for FieldEnv {
         }
     }
 
-    fn update_env(&self, env: &mut crate::env::Environment) -> bool {
+    fn update_env(&self, env: &mut crate::env::EnvironmentEdit<'_>) -> bool {
         match self {
             FieldEnv::OnSubmit(a) => env.on_submit = Some(a.clone()),
             FieldEnv::OnCancel(a) => env.on_cancel = Some(a.clone()),

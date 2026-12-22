@@ -2,6 +2,7 @@
 //! Le champ de texte de l'interface (`TextField`) n'en voit que [`EditBuffer`] et [`EditOp`].
 
 use std::ops::Range;
+use std::rc::Rc;
 
 use parley::{FontWeight, PlainEditor, StyleProperty};
 use veka_foundation::{Color, Point, Rect, Size};
@@ -96,7 +97,11 @@ impl EditOp<'_> {
 /// Ce qu'il faut pour dessiner un [`EditBuffer`], en coordonnées du texte.
 #[derive(Clone, Debug, Default)]
 pub struct EditView {
-    pub layout: TextLayout,
+    /// Shared with the buffer: kept while the text, its width, style and colors stay the same (moving
+    /// the caret lays nothing out again).
+    pub layout: Rc<TextLayout>,
+    /// There is no text (the layout may have no glyphs although there is: only the lines in view get them).
+    pub empty: bool,
     /// Le curseur (barre fine), s'il est visible.
     pub cursor: Option<Rect>,
     /// Les rectangles de la sélection.
@@ -122,7 +127,20 @@ pub struct EditBuffer {
     colors: Option<Vec<(Range<usize>, Color)>>,
     /// La largeur où les lignes se coupent.
     width: Option<f32>,
+    /// Counts the editor's layouts and the changes of `colors`: what [`Self::shown`] was made from.
+    layouts: u64,
+    colorings: u64,
+    /// The rows of the text to draw (`set_visible`), in blocks of [`ROWS_BLOCK`].
+    rows: Option<(i32, i32)>,
+    /// The layout drawn (colored when there are colors), and what it was made from.
+    shown: Option<(ShownKey, Rc<TextLayout>)>,
 }
+
+/// What [`EditBuffer::shown`] was made from: the editor's layout, the colors, the rows.
+type ShownKey = (u64, u64, Option<(i32, i32)>);
+
+/// The rows drawn are rounded out to blocks this tall, so that scrolling a little reuses them.
+const ROWS_BLOCK: f32 = 1024.0;
 
 impl std::fmt::Debug for EditBuffer {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -148,13 +166,21 @@ impl EditBuffer {
             secure,
             colors: None,
             width: None,
+            layouts: 0,
+            colorings: 0,
+            rows: None,
+            shown: None,
         }
     }
 
     /// La largeur où les lignes se coupent (`None` : une seule ligne, sans retour automatique).
     pub fn set_width(&mut self, width: Option<f32>) {
-        self.width = width;
-        self.editor.set_width(width);
+        // The editor lays its whole text out again after any `set_width`, even the same one.
+        if width != self.width {
+            self.width = width;
+            self.editor.set_width(width);
+            self.layouts += 1;
+        }
     }
 
     pub fn set_style(&mut self, style: &TextStyle) {
@@ -177,6 +203,7 @@ impl EditBuffer {
     pub fn set_text(&mut self, text: &str) {
         if self.editor.raw_text() != text && !self.editor.is_composing() {
             self.editor.set_text(text);
+            self.layouts += 1;
         }
     }
 
@@ -202,6 +229,7 @@ impl EditBuffer {
             return;
         }
         self.restyle = false;
+        self.layouts += 1;
         // The same families as the drawn layouts (the fallbacks too), so the lines have the same metrics.
         let family = ts.family_of(&self.style);
         let families = ts.families(&family).into_owned();
@@ -238,6 +266,10 @@ impl EditBuffer {
             EditOp::MoveTo(p) | EditOp::ExtendTo(p) | EditOp::SelectWordAt(p) => self.real_point(ts, p),
             _ => None,
         };
+        // The editor lays its text out again inside a change (not through `refresh`).
+        if op.modifies() || matches!(op, EditOp::ClearCompose) {
+            self.layouts += 1;
+        }
         let (fonts, layout) = ts.contexts();
         let mut d = self.editor.driver(fonts, layout);
         match op {
@@ -291,7 +323,36 @@ impl EditBuffer {
 
     /// Des couleurs par plage d'octets du texte (la coloration du code), ou `None`.
     pub fn set_colors(&mut self, colors: Option<Vec<(Range<usize>, Color)>>) {
-        self.colors = colors;
+        if colors != self.colors {
+            self.colors = colors;
+            self.colorings += 1;
+        }
+    }
+
+    /// Only the lines between `top` and `bottom` (in the text's coordinates, a scrolled part) get glyphs in
+    /// the next views; `None`: all of them. A long text that changes lays out only what is in view.
+    pub fn set_visible(&mut self, rows: Option<(f32, f32)>) {
+        self.rows = rows.map(|(top, bottom)| {
+            let block = |y: f32| (y / ROWS_BLOCK).floor().clamp(-1e6, 1e6) as i32;
+            (block(top - ROWS_BLOCK / 2.0), block(bottom + ROWS_BLOCK / 2.0))
+        });
+    }
+
+    /// Lays the editor's text out again if it changed, and counts it.
+    fn refresh(&mut self, ts: &mut TextSystem) {
+        self.apply_style(ts);
+        if self.editor.try_layout().is_none() {
+            let (fonts, layout_cx) = ts.contexts();
+            self.editor.refresh_layout(fonts, layout_cx);
+            self.layouts += 1;
+        }
+    }
+
+    /// The height of the text laid out at the buffer's width (at least one line).
+    pub fn height(&mut self, ts: &mut TextSystem) -> f32 {
+        self.refresh(ts);
+        let h = self.editor.try_layout().map_or(0.0, |l| l.height());
+        h.max(self.style.size * 1.2)
     }
 
     /// La mise en page, le curseur et la sélection, en coordonnées du texte.
@@ -309,9 +370,8 @@ impl EditBuffer {
         if let Some(i) = self.real_point(ts, p) {
             return i;
         }
-        self.apply_style(ts);
-        let (fonts, layout_cx) = ts.contexts();
-        let layout = self.editor.layout(fonts, layout_cx);
+        self.refresh(ts);
+        let layout = self.editor.try_layout().expect("laid out");
         parley::Cursor::from_point(layout, p.x, p.y).index()
     }
 
@@ -322,13 +382,11 @@ impl EditBuffer {
         ranges: &[Range<usize>],
         misspelled: &[Range<usize>],
     ) -> EditView {
-        self.apply_style(ts);
-        let (fonts, layout_cx) = ts.contexts();
-        let layout = self.editor.layout(fonts, layout_cx).clone();
-        let height = layout.height().max(self.style.size * 1.2);
+        let height = self.height(ts);
         if self.secure {
             return self.secure_view(ts, height);
         }
+        let layout = self.editor.try_layout().expect("laid out");
         let rect = |b: parley::BoundingBox| {
             Rect::new(
                 b.x0 as f32,
@@ -349,29 +407,30 @@ impl EditBuffer {
             .map(|(b, _)| rect(b))
             .collect();
         let compose = self.editor.raw_compose().clone().map(|r| {
-            let start = parley::Cursor::from_byte_index(&layout, r.start, parley::Affinity::Downstream);
-            let end = parley::Cursor::from_byte_index(&layout, r.end, parley::Affinity::Upstream);
-            let g = parley::Selection::new(start, end).geometry(&layout);
+            let start = parley::Cursor::from_byte_index(layout, r.start, parley::Affinity::Downstream);
+            let end = parley::Cursor::from_byte_index(layout, r.end, parley::Affinity::Upstream);
+            let g = parley::Selection::new(start, end).geometry(layout);
             g.into_iter()
                 .map(|(b, _)| rect(b))
                 .reduce(|a, b| a.union(&b))
                 .unwrap_or_default()
         });
+        let text_len = self.editor.raw_text().len();
         let marks = |ranges: &[Range<usize>]| {
             let mut out = Vec::new();
             if ranges.is_empty() || compose.is_some() {
                 return out;
             }
-            let text = self.text();
+            let raw = self.editor.raw_text();
             for r in ranges {
-                if r.is_empty() || text.get(r.clone()).is_none() {
+                if r.is_empty() || r.end > text_len || raw.get(r.clone()).is_none() {
                     continue;
                 }
-                let start = parley::Cursor::from_byte_index(&layout, r.start, parley::Affinity::Downstream);
-                let end = parley::Cursor::from_byte_index(&layout, r.end, parley::Affinity::Upstream);
+                let start = parley::Cursor::from_byte_index(layout, r.start, parley::Affinity::Downstream);
+                let end = parley::Cursor::from_byte_index(layout, r.end, parley::Affinity::Upstream);
                 out.extend(
                     parley::Selection::new(start, end)
-                        .geometry(&layout)
+                        .geometry(layout)
                         .into_iter()
                         .map(|(b, _)| rect(b)),
                 );
@@ -381,18 +440,38 @@ impl EditBuffer {
         let warnings = marks(ranges);
         let misspelled = marks(misspelled);
         let ime_area = rect(self.editor.ime_cursor_area());
-        let mut layout = convert(&layout);
-        // Coloré : les mêmes lignes, refaites avec les couleurs (l'éditeur n'a qu'un style).
-        if let Some(colors) = &self.colors
-            && compose.is_none()
-        {
-            let text = self.text();
-            let colored = ts.layout_colored(&text, &self.style, self.width, colors);
-            layout.runs = colored.runs;
-        }
-        layout.size.height = height;
+        // Colored (not while composing: the composed text is not in the colored one).
+        let colored = self.colors.is_some() && compose.is_none();
+        // While composing, all of it with the composed text underlined.
+        let rows = if compose.is_none() { self.rows } else { None };
+        let key = (
+            self.layouts,
+            if colored { self.colorings } else { u64::MAX },
+            rows,
+        );
+        let layout = match &self.shown {
+            Some((k, l)) if *k == key => l.clone(),
+            _ => {
+                let rows = rows.map(|(a, b)| (a as f32 * ROWS_BLOCK, (b + 1) as f32 * ROWS_BLOCK));
+                let mut shown = match &self.colors {
+                    // Colored: the editor's own glyphs, painted by range (the editor has one style).
+                    Some(colors) if colored => {
+                        crate::rich::convert_colored(layout, self.editor.raw_text().len(), colors, rows)
+                    }
+                    _ if compose.is_none() => {
+                        crate::rich::convert_colored(layout, self.editor.raw_text().len(), &[], rows)
+                    }
+                    _ => convert(layout),
+                };
+                shown.size.height = height;
+                let shown = Rc::new(shown);
+                self.shown = Some((key, shown.clone()));
+                shown
+            }
+        };
         EditView {
             layout,
+            empty: text_len == 0,
             cursor,
             selection,
             warnings,
@@ -417,7 +496,8 @@ impl EditBuffer {
         let cursor = Rect::new(rank(focus) * bullet, 0.0, 1.5, height);
         layout.size = Size::new(layout.size.width, height);
         EditView {
-            layout,
+            layout: Rc::new(layout),
+            empty: count == 0,
             cursor: self.editor.is_cursor_visible().then_some(cursor),
             selection: if sel.is_empty() {
                 Vec::new()
@@ -587,6 +667,79 @@ mod tests {
             .filter(|q| (q.y - g.y).abs() < 0.5)
             .any(|q| (q.x - sel.x()).abs() < 0.5);
         assert!(starts, "no glyph where the selection starts ({})", sel.x());
+    }
+
+    #[test]
+    fn moving_the_caret_lays_nothing_out_again() {
+        let (mut ts, mut b) = buffer(false);
+        b.set_width(Some(300.0));
+        let text: String = (0..200).map(|i| format!("let x{i} = {i}\n")).collect();
+        b.apply(&mut ts, EditOp::Insert(&text));
+        b.set_colors(Some(vec![(0..3, Color::Black)]));
+        let first = b.view(&mut ts);
+        let layouts = b.layouts;
+        // The same width again, the caret moved: the same layout, shared.
+        b.set_width(Some(300.0));
+        b.apply(&mut ts, EditOp::Home { select: false });
+        let second = b.view(&mut ts);
+        assert_eq!(b.layouts, layouts);
+        assert!(Rc::ptr_eq(&first.layout, &second.layout));
+        assert_ne!(first.cursor, second.cursor);
+        // A change of the text lays it out again.
+        b.apply(&mut ts, EditOp::Insert("a"));
+        let third = b.view(&mut ts);
+        assert!(b.layouts > layouts);
+        assert!(!Rc::ptr_eq(&second.layout, &third.layout));
+    }
+
+    #[test]
+    fn colored_glyphs_are_the_plain_glyphs() {
+        let (mut ts, mut b) = buffer(false);
+        b.set_width(Some(200.0));
+        b.apply(
+            &mut ts,
+            EditOp::Insert("Text(\"Hello\")\n    .padding()  // a long comment that wraps"),
+        );
+        let plain = b.view(&mut ts).layout;
+        let red = Color::rgb(1.0, 0.0, 0.0);
+        b.set_colors(Some(vec![(0..4, red), (5..12, Color::Black)]));
+        let colored = b.view(&mut ts).layout;
+        let glyphs = |l: &TextLayout| {
+            l.runs
+                .iter()
+                .flat_map(|r| r.glyphs.iter().map(|g| (g.id, g.x, g.y)))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(glyphs(&plain), glyphs(&colored));
+        assert_eq!(colored.runs[0].color, red);
+        assert!(colored.runs.len() > plain.runs.len());
+        assert_eq!(plain.size, colored.size);
+    }
+
+    #[test]
+    fn only_the_rows_in_view_get_glyphs() {
+        let (mut ts, mut b) = buffer(false);
+        b.set_width(Some(400.0));
+        let text: String = (0..2000).map(|i| format!("line {i}\n")).collect();
+        b.apply(&mut ts, EditOp::Insert(&text));
+        let all = b.view(&mut ts);
+        b.set_visible(Some((5000.0, 5600.0)));
+        let some = b.view(&mut ts);
+        let count = |v: &EditView| v.layout.runs.iter().map(|r| r.glyphs.len()).sum::<usize>();
+        assert!(
+            count(&some) > 0 && count(&some) < count(&all) / 4,
+            "{} of {}",
+            count(&some),
+            count(&all)
+        );
+        // The rows in view have their glyphs, at the same places; the size is the whole text's.
+        let ys: Vec<f32> = some.layout.runs.iter().map(|r| r.baseline).collect();
+        assert!(ys.iter().any(|&y| y > 5000.0 && y < 5600.0));
+        assert_eq!(all.layout.size, some.layout.size);
+        assert!(!some.empty);
+        // Scrolling a little keeps them.
+        b.set_visible(Some((5010.0, 5610.0)));
+        assert!(Rc::ptr_eq(&some.layout, &b.view(&mut ts).layout));
     }
 
     #[test]

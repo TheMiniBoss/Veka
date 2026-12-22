@@ -285,6 +285,95 @@ pub(crate) fn convert<B: AsInk>(layout: &parley::Layout<B>, line_spacing: f32) -
     out
 }
 
+/// The glyphs of a plain layout (the text editor's, one style) painted with `colors` (byte ranges of the
+/// text, the last one wins where they overlap; elsewhere the run's own color): code coloring without
+/// shaping the text a second time.
+/// Only the lines that cross `rows` (top and bottom, from the top of the text) get glyphs, when given.
+pub(crate) fn convert_colored(
+    layout: &parley::Layout<Color>,
+    text_len: usize,
+    colors: &[(Range<usize>, Color)],
+    rows: Option<(f32, f32)>,
+) -> TextLayout {
+    let lines = layout.len();
+    let mut out = TextLayout {
+        size: Size::new(layout.width(), layout.height()),
+        first_baseline: layout.first_baseline().unwrap_or(0.0),
+        last_baseline: layout.last_baseline().unwrap_or(0.0),
+        line_count: lines,
+        ..Default::default()
+    };
+    // The color of each byte, as an index in `colors` (`u32::MAX`: none).
+    let mut by_byte = if colors.is_empty() {
+        Vec::new()
+    } else {
+        vec![u32::MAX; text_len]
+    };
+    for (i, (r, _)) in colors.iter().enumerate() {
+        let end = r.end.min(text_len);
+        if r.start < end {
+            by_byte[r.start..end].fill(i as u32);
+        }
+    }
+    let color_at = |byte: usize, own: Color| match by_byte.get(byte) {
+        Some(&i) if i != u32::MAX => colors[i as usize].1,
+        _ => own,
+    };
+    for line in layout.lines() {
+        if let Some((top, bottom)) = rows {
+            let m = line.metrics();
+            if m.block_max_coord < top || m.block_min_coord > bottom {
+                continue;
+            }
+        }
+        for item in line.items() {
+            let PositionedLayoutItem::GlyphRun(run) = item else {
+                continue;
+            };
+            let own = run.style().brush;
+            let font = run.run().font();
+            let (data, key) = font.data.clone().into_raw_parts();
+            let font = FontRef {
+                key,
+                data,
+                index: font.index,
+            };
+            let size = run.run().font_size();
+            let skew = run.run().synthesis().skew().unwrap_or(0.0);
+            let baseline = run.baseline();
+            let mut x = run.offset();
+            let mut current: Option<TextRun> = None;
+            for cluster in run.run().visual_clusters() {
+                let color = color_at(cluster.text_range().start, own);
+                for g in cluster.glyphs() {
+                    let glyph = Glyph {
+                        id: g.id,
+                        x: x + g.x,
+                        y: baseline + g.y,
+                    };
+                    x += g.advance;
+                    match &mut current {
+                        Some(r) if r.color == color => r.glyphs.push(glyph),
+                        _ => {
+                            out.runs.extend(current.take());
+                            current = Some(TextRun {
+                                font: font.clone(),
+                                size,
+                                color,
+                                glyphs: vec![glyph],
+                                skew,
+                                baseline,
+                            });
+                        }
+                    }
+                }
+            }
+            out.runs.extend(current);
+        }
+    }
+    out
+}
+
 /// One decoration line, cut in dashes for a pattern.
 fn push_line(
     out: &mut Vec<(Rect, Color)>,

@@ -441,7 +441,7 @@ pub(crate) fn tick(tree: &mut Tree, now: f64) -> Ticked {
                 let data = AnimatableData::with_values(s.value, a.values_sig);
                 node.shown = node.prim.with_animatable(&node.env, &data);
             }
-            let mut env = (*node.env).clone();
+            let mut env = crate::env::EnvironmentEdit::new(&node.env);
             if node.prim.update_env(&mut env) {
                 out.layout = true;
             }
