@@ -30,6 +30,7 @@ const CORE: &[&str] = &[
     "veka-ui",
     "veka-lang",
     "veka-symbols",
+    "veka-charts",
 ];
 
 /// Dépendances interdites dans le cœur (fenêtres, OS, GPU).

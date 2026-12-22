@@ -221,6 +221,22 @@ typedef enum VekaFilter {
   VEKA_FILTER_AUTO,
 } VekaFilter;
 
+// The shape of a mark.
+typedef enum VekaMarkKind {
+  VEKA_MARK_KIND_LINE = 0,
+  VEKA_MARK_KIND_AREA = 1,
+  VEKA_MARK_KIND_BAR = 2,
+  VEKA_MARK_KIND_POINT = 3,
+  // A cell at a pair of values.
+  VEKA_MARK_KIND_RECTANGLE = 4,
+  // A horizontal line at `y`.
+  VEKA_MARK_KIND_RULE_Y = 5,
+  // A vertical line at `x`.
+  VEKA_MARK_KIND_RULE_X = 6,
+  // A slice of a pie, `y` large.
+  VEKA_MARK_KIND_SECTOR = 7,
+} VekaMarkKind;
+
 // Niveau d'un jeton : 100 %, 60 %, 30 % ou 18 % d'opacité.
 typedef enum VekaHierarchy {
   VEKA_HIERARCHY_PRIMARY,
@@ -785,6 +801,16 @@ typedef enum VekaScrollTargetBehavior {
   VEKA_SCROLL_TARGET_BEHAVIOR_VIEW_ALIGNED = 1,
 } VekaScrollTargetBehavior;
 
+// The type of a shader argument.
+typedef enum VekaShaderArgKind {
+  // `f32`: `value[0]`.
+  VEKA_SHADER_ARG_KIND_FLOAT = 0,
+  // `vec2f`: `value[0]` and `value[1]`.
+  VEKA_SHADER_ARG_KIND_FLOAT2 = 1,
+  // `vec4f`: the color `value` (sRGB red, green, blue, alpha), received premultiplied, in linear light.
+  VEKA_SHADER_ARG_KIND_COLOR = 2,
+} VekaShaderArgKind;
+
 // How the numbers of a subtree are combined into one.
 typedef enum VekaPreferenceReduce {
   VEKA_PREFERENCE_REDUCE_SUM,
@@ -1064,6 +1090,44 @@ typedef struct VekaChartSeries {
   size_t count;
   struct VekaColor color;
 } VekaChartSeries;
+
+// How a chart of marks looks. Start from `veka_marks_chart_options()`.
+typedef struct VekaMarksChartOptions {
+  bool x_axis;
+  bool y_axis;
+  bool grid;
+  bool legend;
+  // The values at the bottom and the top; otherwise from the marks.
+  bool has_y_range;
+  double y_min;
+  double y_max;
+  // A string state: the x value under the pointer, "" for none; NULL: kept by the chart.
+  struct VekaState *x_selection;
+} VekaMarksChartOptions;
+
+// One mark. Set the fields you need and leave the others at zero (`VekaMark mark = {0};`). The strings are
+// copied.
+typedef struct VekaMark {
+  enum VekaMarkKind kind;
+  // The x category; NULL: the number `x`.
+  const char *x_name;
+  double x;
+  // The y category; NULL: the number `y`.
+  const char *y_name;
+  double y;
+  // Colors the marks by series, listed in the legend; NULL: none.
+  const char *series;
+  // The mark's own color; an alpha of 0: that of its series.
+  struct VekaColor color;
+  // A text on the mark; NULL: none.
+  const char *annotation;
+  // Series side by side instead of stacked.
+  bool grouped;
+  // A point's diameter, a line's width; 0: the default.
+  float size;
+  // Sectors: the hole, from 0 (a pie) to 1.
+  float inner_radius;
+} VekaMark;
 
 // Un point dans le rectangle d'une forme : (0, 0) en haut à gauche, (1, 1) en bas à droite.
 typedef struct VekaUnitPoint {
@@ -1635,6 +1699,23 @@ typedef struct VekaViewFrame {
 typedef void (*VekaVisualEffectFn)(const struct VekaViewFrame *frame,
                                    struct VekaVisualEffect *effect,
                                    void *user);
+
+// One argument of a shader function.
+typedef struct VekaShaderArg {
+  enum VekaShaderArgKind kind;
+  float value[4];
+} VekaShaderArg;
+
+// A WGSL function and its arguments. Everything is copied.
+typedef struct VekaShader {
+  // The WGSL source (UTF-8).
+  const char *source;
+  // The function called; NULL: `effect`.
+  const char *function;
+  // The arguments after the fixed parameters, at most 8; may be NULL when `arg_count` is 0.
+  const struct VekaShaderArg *args;
+  size_t arg_count;
+} VekaShader;
 
 // The number of a preference, once it is known and each time it changes.
 typedef void (*VekaPreferenceFn)(struct VekaContext *cx, double value, void *user);
@@ -2383,6 +2464,18 @@ struct VekaElement *veka_chart_ex(const struct VekaChartSeries *series,
                                   const struct VekaChartStyle *style,
                                   struct VekaState *selection,
                                   bool tooltip);
+
+// The default options: both axes, grid, legend, automatic range.
+struct VekaMarksChartOptions veka_marks_chart_options(void);
+
+// A chart of `count` marks (copied), drawn with `options` (NULL: the default).
+//
+// # Safety
+// `marks` points to `count` marks with NULL or valid strings; `options` is NULL or valid, its
+// `x_selection` NULL or a string state.
+struct VekaElement *veka_marks_chart(const struct VekaMark *marks,
+                                     size_t count,
+                                     const struct VekaMarksChartOptions *options);
 
 // The text of the clipboard (`""` when it has none). Valid until the next call.
 const char *veka_clipboard_text(void);
@@ -4152,6 +4245,33 @@ struct VekaElement *veka_scroll_transition(struct VekaElement *element,
 struct VekaElement *veka_visual_effect(struct VekaElement *element,
                                        VekaVisualEffectFn effect,
                                        void *user);
+
+// Changes the color of each pixel of `element` with
+// `fn effect(position: vec2f, color: vec4f, …) -> vec4f`. Takes `element`.
+//
+// # Safety
+// `element` comes from this API and was not consumed; `shader` as in `VekaShader`.
+struct VekaElement *veka_color_effect(struct VekaElement *element, const struct VekaShader *shader);
+
+// Moves the pixels of `element` with `fn effect(position: vec2f, …) -> vec2f`, which returns where each
+// pixel is read from, no farther than `max_x`, `max_y` points. Takes `element`.
+//
+// # Safety
+// As `veka_color_effect`.
+struct VekaElement *veka_distortion_effect(struct VekaElement *element,
+                                           const struct VekaShader *shader,
+                                           float max_x,
+                                           float max_y);
+
+// Like `veka_color_effect`, where the function also reads the view around the pixel with
+// `layer(position)`, no farther than `max_x`, `max_y` points. Takes `element`.
+//
+// # Safety
+// As `veka_color_effect`.
+struct VekaElement *veka_layer_effect(struct VekaElement *element,
+                                      const struct VekaShader *shader,
+                                      float max_x,
+                                      float max_y);
 
 // A new model handle. The C keeps its data; free it with `veka_shared_free` once no view uses it.
 struct VekaShared *veka_shared_new(void);

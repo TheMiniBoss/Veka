@@ -11,6 +11,7 @@ mod image;
 mod material;
 mod paint;
 mod path;
+mod shader;
 mod shape;
 mod tessellate;
 
@@ -25,6 +26,9 @@ pub use material::{
 };
 pub use paint::Paint;
 pub use path::{FillRule, LineCap, LineJoin, Path, PathEl, StrokeStyle};
+pub use shader::{
+    MAX_SHADER_ARGS, Shader, ShaderArg, ShaderEffect, ShaderKind, report_shader_error, take_shader_errors,
+};
 pub use shape::{CornerRadii, Shape};
 pub use tessellate::{PathMesh, PathVertex, StrokeMesh, fill_mesh, stroke_mesh};
 pub use veka_foundation as foundation;

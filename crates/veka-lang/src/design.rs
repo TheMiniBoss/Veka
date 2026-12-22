@@ -27,7 +27,7 @@ pub fn check(source: &str, allow: &[String]) -> Vec<Finding> {
     }
     // Validate local expressions before proposing edits. Imports are resolved by
     // the host's normal program check and must never receive offsets in this file.
-    let schema = veka_ui::schema::Schema::builtin();
+    let schema = veka_charts::schema::schema();
     let invalid: HashSet<_> = crate::typecheck::check(&module, &schema)
         .into_iter()
         .filter(Diagnostic::is_error)
