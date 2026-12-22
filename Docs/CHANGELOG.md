@@ -2,6 +2,12 @@
 
 Le plus récent en premier.
 
+## 0.96.1: Undo works again after showing or hiding the Inspector
+### Changed
+- `.inspector(isPresented:)`: showing or hiding the panel no longer rebuilds the content beside it, which keeps its
+  state, such as the undo history of a text editor. In Veka Editor, Cmd+Z (Ctrl+Z) works again after
+  **Hide Inspector** or **Show Inspector**.
+
 ## 0.96.0: Veka Symbols opens inside Veka Editor, and the Library lists the symbols
 ### Added
 - The **Symbols** page in the editor's window (**Symbols** in the toolbar, or **Tools > Symbols**, Cmd+4 or Ctrl+4):
