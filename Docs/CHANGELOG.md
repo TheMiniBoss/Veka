@@ -2,7 +2,7 @@
 
 Le plus récent en premier.
 
-## 0.86.0: Advanced scrolling: pages, view-aligned stops, scroll position and scroll effects
+## 0.87.0: Advanced scrolling: pages, view-aligned stops, scroll position and scroll effects
 ### Added
 - `.scroll_target_behavior(ScrollTargetBehavior::Paging | ViewAligned)`, as SwiftUI's: a scroll view stops a
   page at a time, or on the edge of a view of `.scroll_target_layout()`, after a trackpad gesture (its
@@ -33,7 +33,7 @@ Le plus récent en premier.
 - `VisualEffect` changes opacity, scale, rotation and offset; blur and color effects are not available in it
   yet.
 
-## 0.85.0: Control groups, file dialogs, a menu bar app without a Dock icon, and right to left controls
+## 0.86.0: Control groups, file dialogs, a menu bar app without a Dock icon, and right to left controls
 ### Added
 - `ControlGroup(items)`, as SwiftUI's: related buttons side by side in one rounded frame, split by thin
   lines; `.control_group_style(ControlGroupStyle::Navigation | Palette)` (palette: each button in its own
@@ -58,13 +58,24 @@ Le plus récent en premier.
 ### Known issues
 - In a Veka view hosted by another app through the C host API, the file dialogs are not shown yet.
 
-## 0.84.1: Windows apps no longer hang when they quit
+## 0.85.1: Windows apps no longer hang when they quit
 ### Changed
 - On Windows, an app no longer hangs when it quits (since `AppStorage`, 0.79.0): the end of the process
   stopped the thread that writes `settings.json`, then the store waited for it forever. The store is now
   written out and dropped before the end, and never waits more than five seconds for its thread. The
   Windows examples and installer jobs of the CI, stuck until GitHub's six-hour limit, pass again, and stop
   after 40 and 60 minutes if a program ever hangs.
+
+## 0.85.0: Suggestions that know the context, with fuzzy matching
+### Added
+- Veka Editor: fuzzy matching in the suggestions. The initials find a name (`fs` for `foregroundStyle`, `ns` for
+  `NavigationStack`), and letters in order are enough; what starts with the typed text comes first.
+- The suggestions accepted most often come first among equal matches.
+- Context: the fields of a record value after its name and a dot (`user.` gives `name`, `age`), the fields of a
+  `ForEach` item, the parameters of a closure (`{ item in`), the views of imported files (read again only when they
+  change), and only colors where a color goes, the semantic ones first (`Foreground`, `Tint`, `Danger`…).
+- `veka_tooling::fuzzy_score`.
+- Veka Guidelines: VG-SEARCH-04 covers loose matching, ranking and context.
 
 ## 0.84.0: Snippets in Veka Editor
 ### Added
