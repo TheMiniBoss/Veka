@@ -44,6 +44,7 @@ fn the_update_banner_shows_without_errors() {
         version: Version::parse("0.1.0", Some("261207.3")).unwrap(),
         stable: false,
         asset_name: "VekaSetup-0.1.0-261207.3-x64.exe".into(),
+        asset_size: 0,
         asset_url: "https://example/VekaSetup.exe".into(),
         sums_url: None,
     };

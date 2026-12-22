@@ -1994,10 +1994,10 @@ dependencies = [
  "png",
  "raw-window-handle",
  "serde_json",
- "sha2",
  "tempfile",
  "veka",
  "veka-ffi",
+ "veka-install",
  "veka-platform",
  "veka-platform-macos",
  "veka-platform-windows",
@@ -2038,6 +2038,16 @@ dependencies = [
  "veka-colora",
  "veka-foundation",
  "zune-jpeg",
+]
+
+[[package]]
+name = "veka-install"
+version = "0.91.0"
+dependencies = [
+ "serde_json",
+ "sha2",
+ "veka",
+ "zip",
 ]
 
 [[package]]
