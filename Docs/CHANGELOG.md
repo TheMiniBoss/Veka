@@ -2,6 +2,13 @@
 
 Le plus récent en premier.
 
+## 0.91.0: Veka Editor shows the Design Check's findings on the canvas and in the Inspector
+### Added
+- In Design, each view with a Design Check finding is outlined in the warning color on the canvas, with a dot
+  at its top trailing corner; selected, its findings come first in the Inspector, with their fix.
+- `.sourcePicker(…, flagged: [place])`, and `Element::source_picker_flagged` in `veka-ui`.
+- `designCheck` findings carry `text`, the message without its place.
+
 ## 0.90.0: Veka Editor's Inspector picks a custom color and adds any modifier
 ### Added
 - **Custom color…** on Color and Background opens a color picker; the color is written as it changes

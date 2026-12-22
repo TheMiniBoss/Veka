@@ -238,6 +238,11 @@ view App {
     let libraryShown = libraryGroups.filter { group in libraryItems.contains { item in item.group == group } }
     let previewSizeText = previewSize.count == 2 ? "\(previewSize[0]) × \(previewSize[1])" : ""
     let design = isSource ? designCheck(file, code, autocomplete ? selection : [], wrapLines ? viewportWidth : 0, scrollY, viewportHeight, suggestForce) : { issues: [], ranges: [], error: "" }
+    // The Design Check's findings in Design: each on the view it is about, outlined on the canvas and listed
+    // in the Inspector when that view is selected.
+    let checked = designing && showChecks ? design.issues.map { i in { issue: i, decl: vkDeclarationAt(code, i.start) } }.filter { f in f.decl.name != "" } : []
+    let flagged = checked.map { f in { line: f.decl.line, column: f.decl.column } }
+    let selectedIssues = canEdit ? checked.filter { f in f.decl.id == selected.id }.map { f in f.issue } : []
     let contentWidth = nativeEditor && isSource && !wrapLines ? design.width : 0
     let contentHeight = nativeEditor && isSource ? design.height : 0
     let suggestions = nativeEditor && isSource && autocomplete && !suggestionsClosed ? design.suggestions : []
@@ -1006,7 +1011,7 @@ view App {
                                 // The app in its window (its `window` declaration: title bar, buttons or custom chrome,
                                 // size, minimum size), resized by the handle at its corner.
                                 VkPreview(source: code, view: file == entry ? startView : "", folder: parentPath(file), window: true, platform: previewPlatform == "windows" ? .windows : previewPlatform == "macos" ? .macos : .current, size: $previewSize)
-                                    .sourcePicker(picking: designing ? !tryApp : picking, selected: selected) { place in
+                                    .sourcePicker(picking: designing ? !tryApp : picking, selected: selected, flagged: flagged) { place in
                                         let d = vkDeclarationAt(code, place.line, place.column)
                                         if d.name != "" {
                                             selection = [d.start, d.start + d.name.count]
@@ -1211,6 +1216,29 @@ view App {
                     ScrollView {
                         VStack(alignment: .leading, spacing: .small) {
                             Text(selected.name).font(.title3)
+                            // What the Design Check found on this view, with its fix when it has one.
+                            if selectedIssues.count > 0 {
+                                Label("Design Check", systemImage: "exclamationmark.triangle")
+                                    .font(.headline)
+                                    .foregroundStyle(.Warning)
+                                ForEach(selectedIssues) { issue in
+                                    VStack(alignment: .leading, spacing: .xxs) {
+                                        Text(issue.text).font(.footnote)
+                                        HStack(spacing: .small) {
+                                            Text(issue.rule)
+                                                .font(.caption)
+                                                .monospaced()
+                                                .foregroundStyle(.Foreground.secondary)
+                                            Spacer()
+                                            if issue.fix != "" {
+                                                Button("Use \(issue.fix)") {
+                                                    code = designFix(file, code, issue.start, issue.rule, issue.old)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                             if component.kind == "" {
                                 Text("Veka Editor doesn't know this view's options. Its modifiers are below, and the code has the rest.")
                                     .font(.footnote)

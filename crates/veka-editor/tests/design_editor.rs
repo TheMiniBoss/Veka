@@ -527,6 +527,40 @@ fn a_custom_color_and_any_modifier_from_the_inspector() {
 }
 
 #[test]
+fn design_check_findings_show_on_the_canvas_and_in_the_inspector() {
+    let src = "view App {\n    VStack {\n        Text(\"Hello\")\n            .padding(12)\n        Text(\"Fine\")\n    }\n}\n";
+    let (project, file, mut s) = design_project("findings", src);
+    s.resize(Size::new(1280., 1400.), 1.);
+    s.frame();
+    s.frame();
+    // The canvas marks the view with a dot in the warning color.
+    let warning = s.environment().color(&Token::Warning.into());
+    let dots = |s: &Surface| {
+        s.draw_list()
+            .commands
+            .iter()
+            .filter(|c| {
+                matches!(c, veka::graphics::DrawCommand::FillShape { shape: Shape::Circle, paint: Paint::Solid(p), .. } if *p == warning)
+            })
+            .count()
+    };
+    assert_eq!(dots(&s), 1);
+    // The other view has nothing to say; the flagged one lists its finding, and its fix applies.
+    click_label(&mut s, "Fine");
+    assert!(!s.texts().iter().any(|t| t == "VG-SPACING-01"), "{:?}", s.texts());
+    click_label(&mut s, "Hello");
+    let texts = s.texts();
+    assert!(texts.iter().any(|t| t == "VG-SPACING-01"), "{texts:?}");
+    click_last(&mut s, "Use .medium");
+    press(&mut s, KeyEquivalent::Character('s'), Modifiers::COMMAND);
+    let saved = fs::read_to_string(&file).unwrap();
+    assert!(saved.contains(".padding(.medium)"), "{saved}");
+    s.frame();
+    assert_eq!(dots(&s), 0);
+    fs::remove_dir_all(project.root()).unwrap();
+}
+
+#[test]
 fn data_values_and_button_steps_are_written_as_code() {
     let src = "view App {\n    VStack {\n        Button(\"Count\") {\n        }\n    }\n}\n";
     let (project, file, mut s) = design_project("actions", src);

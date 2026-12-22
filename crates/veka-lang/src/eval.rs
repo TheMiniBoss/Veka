@@ -1823,15 +1823,22 @@ impl Cx {
         })?;
         let mut picking = true;
         let mut selected = None;
+        let mut flagged = Vec::new();
         for a in args {
             match a.label.as_deref() {
                 Some("picking") => picking = self.bool(&a.value)?,
                 Some("selected") => selected = source_pos(&self.eval(&a.value)?),
+                // `flagged: [place]`: declarations outlined in the warning color (design check findings).
+                Some("flagged") => {
+                    if let Val::Array(items) = self.eval(&a.value)? {
+                        flagged = items.iter().filter_map(source_pos).collect();
+                    }
+                }
                 l => {
                     return Err(err(
                         a.value.span,
                         format!(
-                            "`.sourcePicker` n'a pas de paramètre `{}` (picking, selected)",
+                            "`.sourcePicker` n'a pas de paramètre `{}` (picking, selected, flagged)",
                             l.unwrap_or("_")
                         ),
                     ));
@@ -1846,23 +1853,25 @@ impl Cx {
                 ("column", Val::Int(i64::from(pos.col))),
             ])
         };
-        Ok(child.source_picker_chain(picking, selected, move |chain| {
-            let Some(pos) = chain.first() else { return };
-            let mut cx = cx.clone();
-            if let Some(p) = body.params.first() {
-                // `{ line, column, chain }`: `chain` lists the picked declaration then the ones that
-                // contain it (`chain[1]` is its parent), each as `{ line, column }`.
-                let picked = Val::record([
-                    ("line", Val::Int(i64::from(pos.line))),
-                    ("column", Val::Int(i64::from(pos.col))),
-                    ("chain", Val::Array(Rc::new(chain.iter().map(place).collect()))),
-                ]);
-                cx.locals.push((p.clone(), picked));
-            }
-            if let Err(d) = cx.exec(&body.body) {
-                crate::program::report(d);
-            }
-        }))
+        Ok(
+            child.source_picker_flagged(picking, selected, flagged, move |chain| {
+                let Some(pos) = chain.first() else { return };
+                let mut cx = cx.clone();
+                if let Some(p) = body.params.first() {
+                    // `{ line, column, chain }`: `chain` lists the picked declaration then the ones that
+                    // contain it (`chain[1]` is its parent), each as `{ line, column }`.
+                    let picked = Val::record([
+                        ("line", Val::Int(i64::from(pos.line))),
+                        ("column", Val::Int(i64::from(pos.col))),
+                        ("chain", Val::Array(Rc::new(chain.iter().map(place).collect()))),
+                    ]);
+                    cx.locals.push((p.clone(), picked));
+                }
+                if let Err(d) = cx.exec(&body.body) {
+                    crate::program::report(d);
+                }
+            }),
+        )
     }
 
     /// `.onSourceDrop(for: ["veka.view"]) { items, place in … }`: drops on the declarations of a previewed
