@@ -7,6 +7,7 @@ mod alert;
 pub(crate) mod alignment_guide;
 mod ambient;
 mod anima;
+mod async_image;
 mod button;
 mod canvas;
 mod chart;
@@ -79,6 +80,7 @@ pub use anima::{
     AnimationEndPrim, AnimationPrim, MatchedGeometryPrim, OffsetPrim, OnAppearPrim, OnChangePrim,
     OnCloseRequestPrim, OpacityPrim, RotationPrim, ScaleEffectPrim, TransitionPrim, value_key,
 };
+pub use async_image::{AsyncImage, AsyncImagePhase, AsyncImageView};
 pub use button::{ButtonPrim, ButtonState, ButtonStyle};
 pub use canvas::{Canvas, CanvasDraw, CanvasPrim, CanvasState, GraphicsContext};
 pub use chart::{Chart, ChartSeries, ChartView};
@@ -135,7 +137,7 @@ pub use grid::{
     Grid, GridCell, GridCellModifier, GridPrim, GridRow, GridRowPrim, GridRowWith, GridWith, UnsizedAxes,
 };
 pub use host::{FloatingWindow, FloatingWindowBuilder, FloatingWindowPrim, HostPassthroughPrim, ZoneHandler};
-pub use image::{ContentMode, Image, ImageFilter, ImagePrim};
+pub use image::{ContentMode, Image, ImageFilter, ImagePrim, ImageScaled};
 pub(crate) use keyboard::handled as key_handled;
 pub use keyboard::{
     FocusBinding, Focusable, KeyPress, KeyPressPrim, KeyPressResult, KeyboardShortcut, paint_focus_ring,

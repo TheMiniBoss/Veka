@@ -1490,6 +1490,44 @@ fn builtin_entries() -> Vec<Entry> {
             },
         },
         Entry {
+            name: "AsyncImage",
+            kind: Primitive,
+            children: None,
+            doc: "an image fetched from a web address by the system, kept in memory and shared: `AsyncImage(url: \"https://…/logo.png\", scale: 2)` shows a wheel until it is there; `animated: true` fades it in; `AsyncImage(url: u) { phase in if phase.isSuccess { Image(phase.image).resizable() } else if phase.isFailure { Text(phase.error) } else { ProgressView() } }` draws each phase",
+            params: const {
+                &[
+                    p(
+                        "url",
+                        ValueType::String,
+                        true,
+                        "the address (`https://`, `file://`)",
+                    ),
+                    p(
+                        "scale",
+                        ValueType::Number,
+                        false,
+                        "pixels to a point: 2 for a Retina picture",
+                    ),
+                    p(
+                        "animated",
+                        ValueType::Bool,
+                        false,
+                        "the image fades in when it arrives",
+                    ),
+                ]
+            },
+            build: |p, _| {
+                let mut v = views::AsyncImage(p.string("url").unwrap_or_default());
+                if let Some(s) = p.number("scale") {
+                    v = v.scale(s);
+                }
+                if p.bool("animated") == Some(true) {
+                    v = v.animation(crate::Animation::default());
+                }
+                crate::element::View::into_element(v)
+            },
+        },
+        Entry {
             name: "ShareLink",
             kind: Primitive,
             children: Many,

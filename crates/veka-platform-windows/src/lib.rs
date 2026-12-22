@@ -20,6 +20,8 @@ mod dialog;
 #[cfg(windows)]
 mod drag;
 #[cfg(windows)]
+mod fetch;
+#[cfg(windows)]
 mod locale;
 #[cfg(windows)]
 mod notify;
@@ -40,6 +42,8 @@ mod win;
 pub use assoc::register_document_types;
 #[cfg(windows)]
 pub use dialog::{choose_folder_dialog, open_file_dialog, open_files_dialog, save_file_dialog};
+#[cfg(windows)]
+pub use fetch::{FetchDone, fetch_url};
 #[cfg(windows)]
 pub use print::{RenderPage, print_bitmaps};
 #[cfg(windows)]

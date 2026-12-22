@@ -37,6 +37,7 @@ mod file_dialogs;
 mod file_document;
 mod fonts;
 mod format;
+mod image_loading;
 mod layout;
 mod locale;
 mod localization;
@@ -78,6 +79,11 @@ pub use format::{
     DateStyle, Formatted, LocaleFormatter, SystemFormats, first_weekday, format_currency, format_date,
     format_date_time, format_decimal, format_duration, format_integer, format_list, format_percent,
     format_time, month_names, separators, set_locale_formatter, uses_12_hour_clock, weekday_names,
+};
+pub use image_loading::{
+    ImageFetchFn, ImageLoad, ImageRequest, ImageWaker, clear_image_cache, image_cache_size, load_image,
+    prefetch_image, pump_image_loads, reload_image, set_image_cache_limit, set_image_fetcher,
+    set_image_waker, take_image_requests,
 };
 pub use layout::{Alignment, Axis, Flex, Gap};
 pub use locale::{

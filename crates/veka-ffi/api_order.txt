@@ -592,3 +592,12 @@ veka_scroll_position
 veka_on_scroll_visibility_change
 veka_scroll_transition
 veka_visual_effect
+veka_async_image
+veka_async_image_animated
+veka_async_image_phases
+veka_set_image_fetcher
+veka_image_request_finish
+veka_image_request_fail
+veka_image_cache_limit
+veka_image_cache_clear
+veka_image_reload

@@ -30,6 +30,7 @@ timezones = ["jiff", "jiff/tz-system", "jiff/tzdb-bundle-platform"]
 [dev-dependencies]
 accesskit_consumer.workspace = true
 insta.workspace = true
+png.workspace = true
 veka-graphics.workspace = true
 
 [lints]

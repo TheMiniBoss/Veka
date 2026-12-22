@@ -2,6 +2,29 @@
 
 Le plus récent en premier.
 
+## 0.91.0: AsyncImage: images downloaded by the system, kept in memory and shared
+### Added
+- `AsyncImage(url)`, as SwiftUI's: a spinning wheel until the image is there, then the image at its size;
+  `.scale(2.0)` for a Retina picture, `.animation(…)` fades it in, `.content(|image| …)` and
+  `.placeholder(…)`, or `.phases(|phase| …)` with `AsyncImagePhase::Empty`, `Success(image)` and
+  `Failure(error)`.
+- The images are downloaded by the system, `NSURLSession` on macOS and WinHTTP on Windows (the user's
+  proxies, certificates and VPN apply), decoded off the main thread, and kept in memory (64 MB at first,
+  `set_image_cache_limit`): every view of the same address shares one download.
+- `set_image_fetcher` and `ImageRequest` for a host (Unreal, Unity) that downloads itself, answered from any
+  thread; `reload_image`, `clear_image_cache`, `prefetch_image`, `load_image`.
+- `ImageScaled(image, scale)`, as `Image(_:scale:)`.
+- C: `veka_async_image`, `veka_async_image_animated`, `veka_async_image_phases`, `veka_set_image_fetcher`,
+  `veka_image_request_finish`, `veka_image_request_fail`, `veka_image_cache_limit`, `veka_image_cache_clear`,
+  `veka_image_reload`.
+- `.vk`: `AsyncImage(url:, scale:, animated:)`, and `AsyncImage(url: u) { phase in … }` with
+  `phase.isEmpty`, `phase.isSuccess`, `phase.isFailure`, `phase.image`, `phase.error`;
+  `Image(image, scale:)`.
+- Guide "Images distantes".
+
+### Known issues
+- The downloads have not been tried on a Mac or a Windows PC yet (the tests answer the requests by hand).
+
 ## 0.90.2: Animated .vk apps draw faster
 ### Changed
 - A view passes its environment to its children without copying it, unless it changes it. Before, every view copied

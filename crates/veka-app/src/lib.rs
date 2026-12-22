@@ -936,6 +936,26 @@ pub fn install_open_url() {
     #[cfg(target_os = "macos")]
     veka_ui::set_open_url(Some(Rc::new(veka_platform_macos::open_url)));
     install_share();
+    install_image_fetcher();
+}
+
+/// `AsyncImage` downloads with the system: `NSURLSession` on macOS, WinHTTP on Windows.
+pub fn install_image_fetcher() {
+    #[cfg(target_os = "macos")]
+    use veka_platform_macos::fetch_url;
+    #[cfg(windows)]
+    use veka_platform_windows::fetch_url;
+    #[cfg(any(windows, target_os = "macos"))]
+    veka_ui::set_image_fetcher(Some(Rc::new(|request: veka_ui::ImageRequest| {
+        let url = request.url().to_owned();
+        fetch_url(
+            &url,
+            Box::new(move |result| match result {
+                Ok(bytes) => request.finish(&bytes),
+                Err(e) => request.fail(e),
+            }),
+        );
+    })));
 }
 
 /// `ShareLink` opens the system's share sheet, pointing at the button.
@@ -2007,6 +2027,8 @@ impl Host {
                 }
                 self.watch.start(ctx);
                 if let Some(waker) = ctx.waker() {
+                    // An image downloaded on another thread wakes the loop for its frame.
+                    veka_ui::set_image_waker(Some(waker.clone()));
                     if let Ok(mut w) = self.refresher.waker.lock() {
                         *w = Some(waker.clone());
                     }
