@@ -116,7 +116,7 @@ impl Groups {
         w: u32,
         h: u32,
         depth: usize,
-        backdrop: &wgpu::TextureView,
+        backdrop: Option<&wgpu::TextureView>,
     ) {
         if self.size != (w, h) {
             self.layers.clear();
@@ -144,6 +144,11 @@ impl Groups {
             self.layers.push((tex, view));
         }
         // La capture est recréée avec la fenêtre : les liaisons aussi, à chaque image (peu coûteux).
+        // Without a capture, no group is composited this frame (only the app's shaders read the layers).
+        let Some(backdrop) = backdrop else {
+            self.bind_groups.clear();
+            return;
+        };
         self.bind_groups = self
             .layers
             .iter()

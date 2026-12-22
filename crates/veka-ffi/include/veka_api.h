@@ -631,6 +631,9 @@ typedef struct VekaApi {
     void (*tips_show_all_for_testing)(void);
     struct VekaMarksChartOptions (*marks_chart_options)(void);
     struct VekaElement *(*marks_chart)(const struct VekaMark *marks, size_t count, const struct VekaMarksChartOptions *options);
+    struct VekaElement *(*color_effect)(struct VekaElement *element, const struct VekaShader *shader);
+    struct VekaElement *(*distortion_effect)(struct VekaElement *element, const struct VekaShader *shader, float max_x, float max_y);
+    struct VekaElement *(*layer_effect)(struct VekaElement *element, const struct VekaShader *shader, float max_x, float max_y);
 } VekaApi;
 
 /* Whether `api` (a const VekaApi *) has the function `f`: false with an older Veka. */

@@ -1562,6 +1562,35 @@ pub type VekaVisualEffectFn = Option<
 #[doc = " The view came into its scroll view (`visible` true) or went out."]
 pub type VekaVisibilityFn =
     Option<unsafe extern "C" fn(cx: *mut VekaContext, visible: bool, user: *mut c_void)>;
+#[doc = " The type of a shader argument."]
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VekaShaderArgKind {
+    #[doc = " `f32`: `value[0]`."]
+    Float = 0,
+    #[doc = " `vec2f`: `value[0]` and `value[1]`."]
+    Float2 = 1,
+    #[doc = " `vec4f`: the color `value` (sRGB red, green, blue, alpha), received premultiplied, in linear light."]
+    Color = 2,
+}
+#[doc = " One argument of a shader function."]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct VekaShaderArg {
+    pub kind: VekaShaderArgKind,
+    pub value: [f32; 4],
+}
+#[doc = " A WGSL function and its arguments. Everything is copied."]
+#[repr(C)]
+pub struct VekaShader {
+    #[doc = " The WGSL source (UTF-8)."]
+    pub source: *const c_char,
+    #[doc = " The function called; NULL: `effect`."]
+    pub function: *const c_char,
+    #[doc = " The arguments after the fixed parameters, at most 8; may be NULL when `arg_count` is 0."]
+    pub args: *const VekaShaderArg,
+    pub arg_count: usize,
+}
 #[doc = " The readers of a model kept by the C (a struct of the game, of the app): the views that read it are"]
 #[doc = " evaluated again when the C says it changed, and only them."]
 pub struct VekaShared {
@@ -4443,5 +4472,34 @@ pub struct VekaApi {
         marks: *const VekaMark,
         count: usize,
         options: *const VekaMarksChartOptions,
+    ) -> *mut VekaElement,
+    #[doc = " Changes the color of each pixel of `element` with"]
+    #[doc = " `fn effect(position: vec2f, color: vec4f, …) -> vec4f`. Takes `element`."]
+    #[doc = ""]
+    #[doc = " # Safety"]
+    #[doc = " `element` comes from this API and was not consumed; `shader` as in `VekaShader`."]
+    pub color_effect:
+        unsafe extern "C" fn(element: *mut VekaElement, shader: *const VekaShader) -> *mut VekaElement,
+    #[doc = " Moves the pixels of `element` with `fn effect(position: vec2f, …) -> vec2f`, which returns where each"]
+    #[doc = " pixel is read from, no farther than `max_x`, `max_y` points. Takes `element`."]
+    #[doc = ""]
+    #[doc = " # Safety"]
+    #[doc = " As `veka_color_effect`."]
+    pub distortion_effect: unsafe extern "C" fn(
+        element: *mut VekaElement,
+        shader: *const VekaShader,
+        max_x: f32,
+        max_y: f32,
+    ) -> *mut VekaElement,
+    #[doc = " Like `veka_color_effect`, where the function also reads the view around the pixel with"]
+    #[doc = " `layer(position)`, no farther than `max_x`, `max_y` points. Takes `element`."]
+    #[doc = ""]
+    #[doc = " # Safety"]
+    #[doc = " As `veka_color_effect`."]
+    pub layer_effect: unsafe extern "C" fn(
+        element: *mut VekaElement,
+        shader: *const VekaShader,
+        max_x: f32,
+        max_y: f32,
     ) -> *mut VekaElement,
 }

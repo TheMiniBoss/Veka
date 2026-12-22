@@ -621,13 +621,13 @@ impl Primitive for CompositingGroup {
                 | DrawCommand::Glyphs(_) => {
                     group(&mut out, &mut std::iter::once(c));
                 }
-                DrawCommand::PushGroup { .. } => {
+                DrawCommand::PushGroup { .. } | DrawCommand::PushShader { .. } => {
                     // Le calque entier, jusqu'à son `PopGroup`.
                     let mut inner = vec![c];
                     let mut depth = 1;
                     for c in it.by_ref() {
                         match c {
-                            DrawCommand::PushGroup { .. } => depth += 1,
+                            DrawCommand::PushGroup { .. } | DrawCommand::PushShader { .. } => depth += 1,
                             DrawCommand::PopGroup => depth -= 1,
                             _ => {}
                         }

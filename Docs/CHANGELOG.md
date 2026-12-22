@@ -2,8 +2,18 @@
 
 Le plus récent en premier.
 
-## 0.97.0: Charts of marks, as Swift Charts
+## 0.97.0: Shaders on a view, and charts of marks
 ### Added
+- `.color_effect(shader)`, `.distortion_effect(shader, max_sample_offset)` and
+  `.layer_effect(shader, max_sample_offset)`: a WGSL function changes the pixels of a view, on Windows and
+  Mac. `Shader::new(source)` takes numbers, sizes and colors; `position` is in points, `view_size()` and
+  `layer(position)` read the view.
+- A shader that does not compile leaves the view drawn as it is and says why, with the line, on stderr and
+  on the `.vk` error banner.
+- `.vk`: `.colorEffect(source("tint.wgsl"), args: [0.5, #FF0000])`, `.distortionEffect(…, maxSampleOffset:)`,
+  `.layerEffect(…)`; the shader file reloads when saved.
+- C: `veka_color_effect`, `veka_distortion_effect`, `veka_layer_effect`.
+- Guide "Shaders sur une vue".
 - `veka-charts`: `Chart` with `BarMark` (stacked, grouped, lying down), `LineMark`, `AreaMark`, `PointMark`,
   `RectangleMark`, `RuleMarkX` / `RuleMarkY` and `SectorMark` (pie and donut).
 - Scales and graduations for numbers, dates and categories; series colors with a legend; annotations;
@@ -15,6 +25,9 @@ Le plus récent en premier.
 
 ### Changed
 - In the `veka` crate, `Chart` takes marks or numbers: `Chart([16.1, 16.9])` is the simple curve as before.
+
+### Known issues
+- In a PDF, the view is drawn without its shader.
 
 ## 0.96.0: Veka Symbols opens inside Veka Editor, and the Library lists the symbols
 ### Added

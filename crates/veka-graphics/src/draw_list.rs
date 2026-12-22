@@ -277,6 +277,12 @@ pub enum DrawCommand {
         opacity: f32,
     },
     PopGroup,
+    /// The view in `rect` is drawn in a layer of its own, then a shader of the app draws it. Ends with
+    /// `PopGroup`.
+    PushShader {
+        effect: std::sync::Arc<crate::ShaderEffect>,
+        rect: Rect,
+    },
     /// Lit ce qui est déjà dessiné derrière `rect` (Liquid Glass) : coupe la liste en segments.
     Backdrop {
         shape: Shape,
@@ -503,6 +509,7 @@ impl DrawList {
                 DrawCommand::PushLayer { .. }
                 | DrawCommand::PopLayer
                 | DrawCommand::PushGroup { .. }
+                | DrawCommand::PushShader { .. }
                 | DrawCommand::PopGroup => None,
             };
             let Some(r) = r else { continue };
@@ -725,6 +732,13 @@ impl fmt::Display for DrawList {
                 DrawCommand::PushGroup { blend, opacity } => {
                     writeln!(f, "group {} opacity={}", blend.name(), r(*opacity))?
                 }
+                DrawCommand::PushShader { effect, rect: x } => writeln!(
+                    f,
+                    "shader {:?} {} {}",
+                    effect.kind,
+                    effect.shader.function,
+                    rect(x)
+                )?,
                 DrawCommand::PopClip
                 | DrawCommand::PopTransform
                 | DrawCommand::PopLayer
@@ -741,6 +755,7 @@ impl fmt::Display for DrawList {
                     | DrawCommand::PushTransform(_)
                     | DrawCommand::PushLayer { .. }
                     | DrawCommand::PushGroup { .. }
+                    | DrawCommand::PushShader { .. }
             ) {
                 depth += 1;
             }
