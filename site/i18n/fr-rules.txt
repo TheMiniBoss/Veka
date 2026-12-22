@@ -103,3 +103,4 @@ VG-DESIGNER-06 = Garder les données d’un écran dans des valeurs nommées, et
 VG-DESIGNER-07 = Commencer un nouvel écran depuis le modèle le plus proche de son rôle.
 VG-DESIGNER-08 = Placer les vues en les glissant là où elles vont.
 VG-DESIGNER-09 = Relier les écrans par un lien d’écran, et n’utiliser une étape que pour agir avant d’y aller.
+VG-DESIGNER-10 = Choisir les symboles dans la bibliothèque, et dessiner les siens sans quitter l’éditeur.
