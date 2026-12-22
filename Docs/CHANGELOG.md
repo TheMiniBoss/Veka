@@ -2,13 +2,24 @@
 
 Le plus récent en premier.
 
-## 0.84.1: Windows apps no longer hang when they quit
+## 0.85.1: Windows apps no longer hang when they quit
 ### Changed
 - On Windows, an app no longer hangs when it quits (since `AppStorage`, 0.79.0): the end of the process
   stopped the thread that writes `settings.json`, then the store waited for it forever. The store is now
   written out and dropped before the end, and never waits more than five seconds for its thread. The
   Windows examples and installer jobs of the CI, stuck until GitHub's six-hour limit, pass again, and stop
   after 40 and 60 minutes if a program ever hangs.
+
+## 0.85.0: Suggestions that know the context, with fuzzy matching
+### Added
+- Veka Editor: fuzzy matching in the suggestions. The initials find a name (`fs` for `foregroundStyle`, `ns` for
+  `NavigationStack`), and letters in order are enough; what starts with the typed text comes first.
+- The suggestions accepted most often come first among equal matches.
+- Context: the fields of a record value after its name and a dot (`user.` gives `name`, `age`), the fields of a
+  `ForEach` item, the parameters of a closure (`{ item in`), the views of imported files (read again only when they
+  change), and only colors where a color goes, the semantic ones first (`Foreground`, `Tint`, `Danger`…).
+- `veka_tooling::fuzzy_score`.
+- Veka Guidelines: VG-SEARCH-04 covers loose matching, ranking and context.
 
 ## 0.84.0: Snippets in Veka Editor
 ### Added
