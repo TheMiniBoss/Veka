@@ -2,7 +2,7 @@
 
 Le plus récent en premier.
 
-## 0.93.0: Veka Editor speaks French, and apps keep their translations apart
+## 0.94.0: Veka Editor speaks French, and apps keep their translations apart
 ### Added
 - Veka Editor's interface in French: **View > Language** picks System, English or Français, kept between
   launches. The translations are in `apps/editor/Localizable.vktrad`, in their own table, so the previewed
@@ -14,7 +14,7 @@ Le plus récent en premier.
 - As in SwiftUI, a title worked out by the code (`Button(item.name)`, `Menu(choice)`) is shown as it is; only a
   title written between quotes is translated.
 
-## 0.92.0: Veka Editor goes to a screen and back from any screen
+## 0.93.0: Veka Editor goes to a screen and back from any screen
 ### Added
 - On a screen shown as a page, Behavior's **Go to a screen** writes `emit go("More")` (with `@Event go(String)`)
   and **Go back** writes `emit back` (with `@Event back`); the first screen shows both pages and listens to this
@@ -22,12 +22,35 @@ Le plus récent en premier.
 - `listen_screen` in `veka-lang`, `vkListenScreen`, the MCP design edit `listen_screen`; `add_event` takes the
   type of the event's value (`go(String)`); `emit go(…)` and `emit back` read as the steps Go to and Go back.
 
-## 0.91.0: Veka Editor shows the Design Check's findings on the canvas and in the Inspector
+## 0.92.0: Veka Editor shows the Design Check's findings on the canvas and in the Inspector
 ### Added
 - In Design, each view with a Design Check finding is outlined in the warning color on the canvas, with a dot
   at its top trailing corner; selected, its findings come first in the Inspector, with their fix.
 - `.sourcePicker(…, flagged: [place])`, and `Element::source_picker_flagged` in `veka-ui`.
 - `designCheck` findings carry `text`, the message without its place.
+
+## 0.91.0: AsyncImage: images downloaded by the system, kept in memory and shared
+### Added
+- `AsyncImage(url)`, as SwiftUI's: a spinning wheel until the image is there, then the image at its size;
+  `.scale(2.0)` for a Retina picture, `.animation(…)` fades it in, `.content(|image| …)` and
+  `.placeholder(…)`, or `.phases(|phase| …)` with `AsyncImagePhase::Empty`, `Success(image)` and
+  `Failure(error)`.
+- The images are downloaded by the system, `NSURLSession` on macOS and WinHTTP on Windows (the user's
+  proxies, certificates and VPN apply), decoded off the main thread, and kept in memory (64 MB at first,
+  `set_image_cache_limit`): every view of the same address shares one download.
+- `set_image_fetcher` and `ImageRequest` for a host (Unreal, Unity) that downloads itself, answered from any
+  thread; `reload_image`, `clear_image_cache`, `prefetch_image`, `load_image`.
+- `ImageScaled(image, scale)`, as `Image(_:scale:)`.
+- C: `veka_async_image`, `veka_async_image_animated`, `veka_async_image_phases`, `veka_set_image_fetcher`,
+  `veka_image_request_finish`, `veka_image_request_fail`, `veka_image_cache_limit`, `veka_image_cache_clear`,
+  `veka_image_reload`.
+- `.vk`: `AsyncImage(url:, scale:, animated:)`, and `AsyncImage(url: u) { phase in … }` with
+  `phase.isEmpty`, `phase.isSuccess`, `phase.isFailure`, `phase.image`, `phase.error`;
+  `Image(image, scale:)`.
+- Guide "Images distantes".
+
+### Known issues
+- The downloads have not been tried on a Mac or a Windows PC yet (the tests answer the requests by hand).
 
 ## 0.90.2: Animated .vk apps draw faster
 ### Changed

@@ -179,6 +179,16 @@ typedef enum VekaActivationPolicy {
   VEKA_ACTIVATION_POLICY_ACCESSORY = 1,
 } VekaActivationPolicy;
 
+// Where a `veka_async_image_phases` is.
+typedef enum VekaAsyncImagePhase {
+  // Not loaded yet (or no address).
+  VEKA_ASYNC_IMAGE_PHASE_EMPTY = 0,
+  // Loaded: `image` holds it.
+  VEKA_ASYNC_IMAGE_PHASE_SUCCESS = 1,
+  // It could not be loaded: `error` says why.
+  VEKA_ASYNC_IMAGE_PHASE_FAILURE = 2,
+} VekaAsyncImagePhase;
+
 // The ends of an open stroke.
 typedef enum VekaLineCap {
   VEKA_LINE_CAP_BUTT,
@@ -972,6 +982,23 @@ typedef struct VekaWindowDesc {
   // Matériau du système derrière le contenu (Mica, Acrylic, vibrancy macOS).
   enum VekaSystemBackdrop backdrop;
 } VekaWindowDesc;
+
+// Builds the view of a phase. `image` is the loaded image (consumed: use it in the view or give it to
+// `veka_element_free`), NULL in the other phases; `error` (UTF-8, valid during the call) is NULL unless it
+// failed. Return NULL to show nothing.
+typedef struct VekaElement *(*VekaAsyncImageFn)(enum VekaAsyncImagePhase phase,
+                                                struct VekaElement *image,
+                                                const char *error,
+                                                void *user);
+
+// One image for the host to fetch, given to its `VekaImageFetchFn`. Answer it once, from any thread, with
+// `veka_image_request_finish` or `veka_image_request_fail`.
+typedef struct VekaImageRequest {
+  uint8_t _private[0];
+} VekaImageRequest;
+
+// Fetches `url` (UTF-8, valid during the call) for `request`, now or later.
+typedef void (*VekaImageFetchFn)(const char *url, struct VekaImageRequest *request, void *user);
 
 // How a path is stroked. `veka_stroke_style(width)` gives the defaults (butt ends, miter corners, no
 // dashes). `dash` (lengths on, off, on…) is read during the call only; NULL or `dash_count` 0 for a
@@ -2096,6 +2123,49 @@ void veka_app_free(struct VekaApp *app);
 // Returns 0, or -1 on error.
 int32_t veka_app_activation_policy(struct VekaApp *app,
                                    enum VekaActivationPolicy policy);
+
+// An image fetched from `url`: a spinning wheel until it is there, then the image at its size. `scale` is
+// its pixels to a point (2 for a Retina picture; 0 means 1).
+struct VekaElement *veka_async_image(const char *url,
+                                     float scale);
+
+// Like `veka_async_image`, with `animation` for its arrival (the image fades in).
+struct VekaElement *veka_async_image_animated(const char *url,
+                                              float scale,
+                                              struct VekaAnimation animation);
+
+// An image fetched from `url` whose phases `content` builds, each time it changes. `animated` uses
+// `animation` for the arrival (give the image a `veka_transition`). `user` must stay valid while the view
+// exists.
+struct VekaElement *veka_async_image_phases(const char *url,
+                                            float scale,
+                                            bool animated,
+                                            struct VekaAnimation animation,
+                                            VekaAsyncImageFn content,
+                                            void *user);
+
+// The function that fetches the images of `veka_async_image`, for a host that downloads them itself.
+// NULL: the system downloads them again.
+void veka_set_image_fetcher(VekaImageFetchFn fetch,
+                            void *user);
+
+// Answers `request` (consumed) with the `len` bytes of a PNG or JPEG image at `data`, from any thread.
+void veka_image_request_finish(struct VekaImageRequest *request,
+                               const uint8_t *data,
+                               size_t len);
+
+// Answers `request` (consumed) with an error (UTF-8; NULL: "failed"), from any thread.
+void veka_image_request_fail(struct VekaImageRequest *request, const char *error);
+
+// The most memory the loaded images may take, in bytes (64 MB at first): beyond, the ones shown the
+// longest ago are forgotten.
+void veka_image_cache_limit(size_t bytes);
+
+// Forgets every loaded image: the views fetch them again.
+void veka_image_cache_clear(void);
+
+// Forgets the image of `url` (UTF-8): the views that show it fetch it again.
+void veka_image_reload(const char *url);
 
 // A solid stroke `width` points wide, with butt ends and miter corners.
 struct VekaStrokeStyle veka_stroke_style(float width);

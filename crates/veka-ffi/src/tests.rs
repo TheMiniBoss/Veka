@@ -5118,3 +5118,112 @@ mod defilement_avance_en_c {
         assert!(PHASES.with(|p| p.borrow().contains(&1.0)));
     }
 }
+
+mod images_distantes_en_c {
+    use std::ffi::c_char;
+
+    use super::*;
+
+    /// A PNG of one pixel.
+    const PIXEL: [u8; 70] = [
+        137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0,
+        31, 21, 196, 137, 0, 0, 0, 13, 73, 68, 65, 84, 120, 218, 99, 100, 248, 207, 80, 15, 0, 3, 134, 1,
+        128, 90, 52, 125, 107, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130,
+    ];
+
+    thread_local! {
+        static DEMANDES: std::cell::RefCell<Vec<(String, usize)>> = const { std::cell::RefCell::new(Vec::new()) };
+        static PHASES: std::cell::RefCell<Vec<(VekaAsyncImagePhase, String)>> =
+            const { std::cell::RefCell::new(Vec::new()) };
+    }
+
+    unsafe extern "C" fn chercher(url: *const c_char, request: *mut VekaImageRequest, _user: *mut c_void) {
+        // SAFETY: given by Veka during the call.
+        let url = unsafe { CStr::from_ptr(url) }.to_str().unwrap().to_owned();
+        DEMANDES.with(|d| d.borrow_mut().push((url, request as usize)));
+    }
+
+    unsafe extern "C" fn phase(
+        phase: VekaAsyncImagePhase,
+        image: *mut VekaElement,
+        error: *const c_char,
+        _user: *mut c_void,
+    ) -> *mut VekaElement {
+        let error = if error.is_null() {
+            String::new()
+        } else {
+            // SAFETY: given by Veka during the call.
+            unsafe { CStr::from_ptr(error) }.to_string_lossy().into_owned()
+        };
+        PHASES.with(|p| p.borrow_mut().push((phase, error)));
+        if image.is_null() { veka_rectangle() } else { image }
+    }
+
+    unsafe extern "C" fn body(_cx: *mut VekaContext, _user: *mut c_void) -> *mut VekaElement {
+        unsafe {
+            let a = c"https://example.com/a.png";
+            let b = c"https://example.com/b.png";
+            let items = [
+                veka_async_image(a.as_ptr(), 1.0),
+                veka_async_image_phases(
+                    b.as_ptr(),
+                    1.0,
+                    false,
+                    veka_animation_ease_in_out(0.3),
+                    Some(phase),
+                    std::ptr::null_mut(),
+                ),
+            ];
+            veka_vstack(0.0, items.as_ptr(), items.len())
+        }
+    }
+
+    #[test]
+    fn images_distantes_en_c() {
+        // SAFETY: test.
+        unsafe { veka_set_image_fetcher(Some(chercher), std::ptr::null_mut()) };
+        let mut s = Surface::new(component(app::window_view(
+            None,
+            Some(body),
+            std::ptr::null_mut(),
+        )));
+        s.resize(Size::new(300.0, 200.0), 1.0);
+        s.frame();
+        assert_eq!(s.rects_of("ProgressView").len(), 1);
+        let asked = DEMANDES.with(|d| std::mem::take(&mut *d.borrow_mut()));
+        assert_eq!(asked.len(), 2);
+        assert_eq!(asked[0].0, "https://example.com/a.png");
+        let (a, b) = (asked[0].1, asked[1].1);
+        // Answered from another thread, as a host's download does.
+        std::thread::spawn(move || unsafe {
+            veka_image_request_finish(a as *mut VekaImageRequest, PIXEL.as_ptr(), PIXEL.len());
+            veka_image_request_fail(b as *mut VekaImageRequest, c"HTTP 404".as_ptr());
+        })
+        .join()
+        .unwrap();
+        s.frame();
+        assert_eq!(s.rects_of("Image").len(), 1);
+        assert_eq!(
+            PHASES.with(|p| p.borrow().clone()),
+            vec![
+                (VekaAsyncImagePhase::Empty, String::new()),
+                (VekaAsyncImagePhase::Failure, "HTTP 404".to_owned())
+            ]
+        );
+        // SAFETY: test.
+        unsafe {
+            veka_image_reload(c"https://example.com/b.png".as_ptr());
+            veka_image_cache_limit(0);
+        }
+        s.frame();
+        // `b` is fetched again; `a`, forgotten by the cache, stays on screen until it is evaluated again.
+        let again = DEMANDES.with(|d| std::mem::take(&mut *d.borrow_mut()));
+        assert_eq!(again.len(), 1);
+        assert_eq!(again[0].0, "https://example.com/b.png");
+        // SAFETY: test (the request is answered so that it is freed).
+        unsafe { veka_image_request_fail(again[0].1 as *mut VekaImageRequest, std::ptr::null()) };
+        veka_image_cache_clear();
+        veka_image_cache_limit(64 << 20);
+        unsafe { veka_set_image_fetcher(None, std::ptr::null_mut()) };
+    }
+}

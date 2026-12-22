@@ -32,9 +32,22 @@ pub enum ContentMode {
 /// Une image dans une vue.
 #[allow(non_snake_case)]
 pub fn Image(image: ImageData) -> Element {
+    ImageScaled(image, 1.0)
+}
+
+/// An image whose pixels are `scale` to a point, as `Image(_:scale:)` of SwiftUI: a picture made for a
+/// Retina screen (`2.0`) keeps the size of its 1x version.
+#[allow(non_snake_case)]
+pub fn ImageScaled(image: ImageData, scale: f32) -> Element {
+    let scale = if scale.is_finite() && scale > 0.0 {
+        scale
+    } else {
+        1.0
+    };
     Element::new(
         ImagePrim {
             image,
+            scale,
             resizable: false,
             mode: None,
             region: Rect::new(0.0, 0.0, 1.0, 1.0),
@@ -48,6 +61,8 @@ pub fn Image(image: ImageData) -> Element {
 #[derive(Clone, Debug, PartialEq)]
 pub struct ImagePrim {
     pub image: ImageData,
+    /// Pixels to a point (`ImageScaled`): its size without `.resizable()` is its pixels over it.
+    pub scale: f32,
     /// `.resizable()` : l'image prend la place proposée.
     pub resizable: bool,
     /// Les proportions : `None` étire l'image.
@@ -62,8 +77,8 @@ pub struct ImagePrim {
 impl ImagePrim {
     fn intrinsic(&self) -> Size {
         Size::new(
-            self.image.width as f32 * self.region.width().abs(),
-            self.image.height as f32 * self.region.height().abs(),
+            self.image.width as f32 * self.region.width().abs() / self.scale,
+            self.image.height as f32 * self.region.height().abs() / self.scale,
         )
     }
 

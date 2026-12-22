@@ -181,6 +181,37 @@ pub enum VekaActivationPolicy {
     #[doc = " An app of the menu bar: no icon in the Dock, no menu bar of its own. Its windows still open."]
     Accessory = 1,
 }
+#[doc = " Where a `veka_async_image_phases` is."]
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VekaAsyncImagePhase {
+    #[doc = " Not loaded yet (or no address)."]
+    Empty = 0,
+    #[doc = " Loaded: `image` holds it."]
+    Success = 1,
+    #[doc = " It could not be loaded: `error` says why."]
+    Failure = 2,
+}
+#[doc = " Builds the view of a phase. `image` is the loaded image (consumed: use it in the view or give it to"]
+#[doc = " `veka_element_free`), NULL in the other phases; `error` (UTF-8, valid during the call) is NULL unless it"]
+#[doc = " failed. Return NULL to show nothing."]
+pub type VekaAsyncImageFn = Option<
+    unsafe extern "C" fn(
+        phase: VekaAsyncImagePhase,
+        image: *mut VekaElement,
+        error: *const c_char,
+        user: *mut c_void,
+    ) -> *mut VekaElement,
+>;
+#[doc = " One image for the host to fetch, given to its `VekaImageFetchFn`. Answer it once, from any thread, with"]
+#[doc = " `veka_image_request_finish` or `veka_image_request_fail`."]
+#[repr(C)]
+pub struct VekaImageRequest {
+    _private: [u8; 0],
+}
+#[doc = " Fetches `url` (UTF-8, valid during the call) for `request`, now or later."]
+pub type VekaImageFetchFn =
+    Option<unsafe extern "C" fn(url: *const c_char, request: *mut VekaImageRequest, user: *mut c_void)>;
 #[doc = " The drawing context of a canvas, given to its `draw` function. Opaque."]
 pub struct VekaCanvasCtx {
     _private: [u8; 0],
@@ -4255,4 +4286,36 @@ pub struct VekaApi {
         effect: VekaVisualEffectFn,
         user: *mut c_void,
     ) -> *mut VekaElement,
+    #[doc = " An image fetched from `url`: a spinning wheel until it is there, then the image at its size. `scale` is"]
+    #[doc = " its pixels to a point (2 for a Retina picture; 0 means 1)."]
+    pub async_image: unsafe extern "C" fn(url: *const c_char, scale: f32) -> *mut VekaElement,
+    #[doc = " Like `veka_async_image`, with `animation` for its arrival (the image fades in)."]
+    pub async_image_animated:
+        unsafe extern "C" fn(url: *const c_char, scale: f32, animation: VekaAnimation) -> *mut VekaElement,
+    #[doc = " An image fetched from `url` whose phases `content` builds, each time it changes. `animated` uses"]
+    #[doc = " `animation` for the arrival (give the image a `veka_transition`). `user` must stay valid while the view"]
+    #[doc = " exists."]
+    pub async_image_phases: unsafe extern "C" fn(
+        url: *const c_char,
+        scale: f32,
+        animated: bool,
+        animation: VekaAnimation,
+        content: VekaAsyncImageFn,
+        user: *mut c_void,
+    ) -> *mut VekaElement,
+    #[doc = " The function that fetches the images of `veka_async_image`, for a host that downloads them itself."]
+    #[doc = " NULL: the system downloads them again."]
+    pub set_image_fetcher: unsafe extern "C" fn(fetch: VekaImageFetchFn, user: *mut c_void),
+    #[doc = " Answers `request` (consumed) with the `len` bytes of a PNG or JPEG image at `data`, from any thread."]
+    pub image_request_finish:
+        unsafe extern "C" fn(request: *mut VekaImageRequest, data: *const u8, len: usize),
+    #[doc = " Answers `request` (consumed) with an error (UTF-8; NULL: \"failed\"), from any thread."]
+    pub image_request_fail: unsafe extern "C" fn(request: *mut VekaImageRequest, error: *const c_char),
+    #[doc = " The most memory the loaded images may take, in bytes (64 MB at first): beyond, the ones shown the"]
+    #[doc = " longest ago are forgotten."]
+    pub image_cache_limit: unsafe extern "C" fn(bytes: usize),
+    #[doc = " Forgets every loaded image: the views fetch them again."]
+    pub image_cache_clear: unsafe extern "C" fn(),
+    #[doc = " Forgets the image of `url` (UTF-8): the views that show it fetch it again."]
+    pub image_reload: unsafe extern "C" fn(url: *const c_char),
 }
