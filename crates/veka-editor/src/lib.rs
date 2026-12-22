@@ -29,6 +29,18 @@ use std::path::PathBuf;
 
 /// Le source de l'éditeur, compilé dans l'exécutable.
 pub const EDITOR_VK: &str = include_str!("../../../apps/editor/editor.vk");
+
+/// The translations of the editor's interface (`veka strings apps/editor` lists its texts).
+pub const EDITOR_STRINGS: &str = include_str!("../../../apps/editor/Localizable.vktrad");
+
+/// Loads the editor's translations in the table `editor` (`.stringTable("editor")` in `editor.vk`), apart from
+/// those of the apps it previews.
+pub fn load_strings() {
+    match veka::ui::StringCatalog::parse(EDITOR_STRINGS) {
+        Ok(c) => veka::ui::add_string_catalog_to("editor", c),
+        Err(e) => eprintln!("Veka Editor's translations: {e}"),
+    }
+}
 pub const AURORA_VK: &str = include_str!("../../../apps/editor/aurora.vk");
 pub const STARTUP_VK: &str = include_str!("../../../apps/editor/startup.vk");
 
@@ -78,6 +90,9 @@ pub fn launch_art(name: &str, args: &[veka::lang::Val]) -> Option<Result<veka::l
 
 /// La vue racine de l'éditeur.
 pub const EDITOR_VIEW: &str = "App";
+/// The view inside it that is the editor (`App` puts it in the language picked, see `editor.vk`): its events
+/// come from there.
+pub const EDITOR_BODY: &str = "Editor";
 
 /// Le titre de la fenêtre.
 pub const TITLE: &str = "Veka Editor";
@@ -111,6 +126,7 @@ pub fn run(files: Vec<PathBuf>) -> Result<(), veka::app::AppError> {
     let library = library::Library::new();
     library.load_launch_project(&files);
     veka::foundation::startup::mark("project and plugins loaded");
+    load_strings();
     let app = App::new().hot_reload(false).launch_files(files);
     let refresher = app.refresher();
     let updater = update::Updater::new(move || refresher.refresh());

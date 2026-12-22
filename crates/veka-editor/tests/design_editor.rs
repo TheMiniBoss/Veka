@@ -1072,3 +1072,38 @@ fn a_page_goes_to_another_page_and_back_from_its_steps() {
     assert!(!shown(&run, "The detail page"), "{:?}", run.texts());
     fs::remove_dir_all(project.root()).unwrap();
 }
+
+#[test]
+fn the_interface_speaks_french_from_the_view_menu() {
+    veka_editor::load_strings();
+    let src = "view App {\n    VStack {\n        Button(\"Cancel\") {\n        }\n    }\n}\n";
+    let (project, _, mut s) = design_project("language", src);
+    assert!(s.texts().iter().any(|t| t == "No selection"), "{:?}", s.texts());
+    // View > Language offers each language in its own words; Français is kept as the editor's setting.
+    let texts = s.texts();
+    let language = texts.iter().position(|t| t == "Language").unwrap();
+    assert_eq!(
+        texts[language + 2..language + 5],
+        ["System", "English", "Français"]
+    );
+    veka::ui::UserDefaults::standard().set("editorLanguage", &"fr".to_string());
+    s.frame();
+    s.frame();
+    let texts = s.texts();
+    for expected in [
+        "Aucune sélection",
+        "Bibliothèque",
+        "Structure",
+        "Données",
+        "Aperçu",
+        "Outils",
+    ] {
+        assert!(texts.iter().any(|t| t == expected), "{expected} in {texts:?}");
+    }
+    // The previewed app keeps its own texts, and so does the Inspector's copy of them.
+    click_label(&mut s, "Cancel");
+    let texts = s.texts();
+    assert!(texts.iter().filter(|t| *t == "Cancel").count() >= 2, "{texts:?}");
+    assert!(texts.iter().any(|t| t == "Contenu"), "{texts:?}");
+    fs::remove_dir_all(project.root()).unwrap();
+}

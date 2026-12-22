@@ -85,9 +85,9 @@ pub use locale::{
     set_system_locale,
 };
 pub use localization::{
-    FormatArg, LocalizedStringKey, StringCatalog, Translation, Verbatim, add_string_catalog,
-    clear_string_catalogs, format_pattern, has_string_catalogs, localized_format, localized_format_in,
-    translation,
+    FormatArg, LocalizedStringKey, StringCatalog, StringTableKey, Translation, Verbatim, add_string_catalog,
+    add_string_catalog_to, clear_string_catalogs, format_pattern, has_string_catalogs, localized_format,
+    localized_format_in, translation, untranslated,
 };
 pub use notifications::{
     Notification, NotificationAction, NotificationRequest, NotificationResponse, Notifications,

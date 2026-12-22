@@ -3,6 +3,8 @@
 Veka Editor's **Design** mode builds a screen without writing code, and every change it makes is ordinary `.vk` in the
 file. **Side by side** shows that code next to the canvas, and **Code** is the text editor alone. Switch with the
 toolbar or Command 1, 2 and 3 (Ctrl on Windows). A project remembers its mode; a new project opens in Design.
+**View > Language** shows the editor in English or in French, or in the system's language. The code, the names of
+views and modifiers, and the previewed app stay as they are written: the app shows its own translations.
 
 ### VG-DESIGNER-01 (must) Keep the `.vk` file the only source of the design.
 

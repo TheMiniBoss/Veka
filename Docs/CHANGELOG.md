@@ -2,6 +2,18 @@
 
 Le plus récent en premier.
 
+## 0.93.0: Veka Editor speaks French, and apps keep their translations apart
+### Added
+- Veka Editor's interface in French: **View > Language** picks System, English or Français, kept between
+  launches. The translations are in `apps/editor/Localizable.vktrad`, in their own table, so the previewed
+  app keeps its own texts.
+- `.locale("fr")` and `.stringTable("editor")` in `.vk`; `add_string_catalog_to(table, catalog)` and
+  `Element::string_table` in `veka-ui`; `String(localized: text)` translates a text worked out by the code.
+
+### Changed
+- As in SwiftUI, a title worked out by the code (`Button(item.name)`, `Menu(choice)`) is shown as it is; only a
+  title written between quotes is translated.
+
 ## 0.92.0: Veka Editor goes to a screen and back from any screen
 ### Added
 - On a screen shown as a page, Behavior's **Go to a screen** writes `emit go("More")` (with `@Event go(String)`)

@@ -2682,7 +2682,10 @@ impl Cx {
             let vals = self.args(args)?;
             let system = self.host.system.borrow().clone();
             let dir = self.host.source_dir.borrow().clone();
-            return crate::program::preview(&shared, system, dir, &vals, cache).map_err(|m| err(span, m));
+            // The previewed app reads its own translations, not those of the app showing it.
+            return crate::program::preview(&shared, system, dir, &vals, cache)
+                .map(|e| e.string_table(None))
+                .map_err(|m| err(span, m));
         }
         if name == "Image" {
             return self.image_view(args, span);
@@ -3048,6 +3051,7 @@ impl Cx {
         // Les paramètres déjà donnés, par nom (une petite liste sur la pile).
         let mut given: smallvec::SmallVec<[&str; 8]> = smallvec::SmallVec::new();
         let mut positional = entry.params.iter().filter(|p| p.ty != ValueType::Action);
+        let mut verbatim = false;
         for a in args {
             let spec = match &a.label {
                 Some(l) => entry.params.iter().find(|p| p.name == l).ok_or_else(|| {
@@ -3087,6 +3091,18 @@ impl Cx {
                 ));
             }
             given.push(spec.name);
+            // As in SwiftUI, a title written as it is is translated, a value (a variable, an interpolation)
+            // is shown as it is: `Button(item.name)` never becomes a translation of the item's name.
+            if spec.ty == ValueType::String
+                && entry
+                    .params
+                    .iter()
+                    .find(|p| p.ty == ValueType::String)
+                    .is_some_and(|p| p.name == spec.name)
+                && !is_plain_string(&a.value)
+            {
+                verbatim = true;
+            }
             let v = self.eval(&a.value)?;
             let value =
                 to_param(&v, entry, spec).map_err(|m| err(a.value.span, format!("`{}` : {m}", spec.name)))?;
@@ -3118,7 +3134,12 @@ impl Cx {
                 None => return Err(err(span, format!("`{}` ne prend pas de `{{ … }}`", entry.name))),
             }
         }
-        Schema::build_entry(entry, params, children).map_err(|e| err(span, e.to_string()))
+        let build = || Schema::build_entry(entry, params, children).map_err(|e| err(span, e.to_string()));
+        if verbatim {
+            veka_ui::untranslated(build)
+        } else {
+            build()
+        }
     }
 
     // --- Actions -------------------------------------------------------------------------------
@@ -5156,6 +5177,12 @@ fn builtin(name: &str, args: &[(Option<String>, Val)]) -> Result<Val, String> {
             Some(Val::Int(i)) => Val::Int(i.abs()),
             _ => Val::Float(n(0)?.abs()),
         },
+        // `String(localized: "Padding")`: the text in the language of the view, from the string catalogs, as
+        // SwiftUI's; a text worked out by the code (`Text(row.title)`) is not translated otherwise.
+        "String" if args.first().is_some_and(|x| x.0.as_deref() == Some("localized")) => {
+            let text = args[0].1.to_string();
+            Val::Str(Rc::from(veka_ui::translation(&text).unwrap_or(text)))
+        }
         "String" => Val::Str(Rc::from(
             args.first().map(|x| x.1.to_string()).unwrap_or_default(),
         )),
