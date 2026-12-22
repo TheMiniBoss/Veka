@@ -687,7 +687,8 @@ view Hub {
         Text("unknown [\(vkComponent("Nope").kind)]")
         Text("literal \(vkLiteral("\"Hi\"").kind) \(vkLiteral("\"Hi\"").value)")
         Text("literal \(vkLiteral("-2.5").kind) \(vkLiteral(".medium").value) \(vkLiteral("true").kind)")
-        Text("literal \(vkLiteral("count + 1").kind) \(vkLiteral("\"n \\(n)\"").kind) \(vkLiteral("").kind)")
+        Text("literal \(vkLiteral("count + 1").kind) \(vkLiteral("\"n \\(n)\"").kind) \(vkLiteral("\"n \\(n)\"").value) \(vkLiteral("").kind)")
+        Text("template \(vkTemplate("{n} {m} \"x\"", ["n"]))")
         Text("quote \(vkQuote("Say \"hi\""))")
         Text("first \(vkArgument("view P {\n    Text(\"a\")\n}\n", "0", ""))")
     }
@@ -705,7 +706,8 @@ view Hub {
         "unknown []",
         "literal string Hi",
         "literal number medium bool",
-        "literal expression expression none",
+        "literal expression string n {n} none",
+        "template \"\\(n) {m} \\\"x\\\"\"",
         "quote \"Say \\\"hi\\\"\"",
         "first \"a\"",
     ] {

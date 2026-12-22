@@ -568,7 +568,8 @@ pub fn states(source: &str, view: &str) -> Option<Vec<StateInfo>> {
 /// A step of an action (a statement of a Button's closure), as Veka Editor shows it: `kind` is "set"
 /// (`target = value`), "add" (`target += value`), "subtract" (`target -= value`), "toggle"
 /// (`target = !target`), "push" (`target.append(value)`, a page of a navigation path), "back"
-/// (`target.removeLast()`), "link" (`openURL(value)`) or "custom" (anything else, kept as written in
+/// (`target.removeLast()`), "link" (`openURL(value)`), "close" (`emit close`, which closes the sheet
+/// the screen is shown in) or "custom" (anything else, kept as written in
 /// `code`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Step {
@@ -617,6 +618,9 @@ pub fn step(code: &str) -> Step {
     let Some(first) = ident(0) else {
         return custom;
     };
+    if first == "emit" && ident(1) == Some("close") && t.len() == 2 {
+        return make("close", "", "");
+    }
     if first == "openURL" && punct(1, "(") && punct(t.len() - 1, ")") {
         return inner().map_or(custom.clone(), |v| make("link", "", v));
     }
@@ -719,25 +723,8 @@ pub fn route_screen(
     if !identifier(screen) || file.is_empty() || file.contains(['"', '\\', '\n']) {
         return None;
     }
-    let mut out = source.to_string();
+    let mut out = add_import(source, file)?;
     let mut id = id.to_string();
-    // The import of the screen's file, after the other imports.
-    let import = format!("import \"{file}\"");
-    if !out.lines().any(|l| l.trim() == import) {
-        let mut pos = 0;
-        let mut after = None;
-        for l in out.split_inclusive('\n') {
-            pos += l.len();
-            if l.trim_start().starts_with("import ") {
-                after = Some(pos);
-            }
-        }
-        out = match after {
-            Some(at) if out[..at].ends_with('\n') => checked(&out, at..at, &format!("{import}\n"))?,
-            Some(at) => checked(&out, at..at, &format!("\n{import}"))?,
-            None => checked(&out, 0..0, &format!("{import}\n\n"))?,
-        };
-    }
     // The navigation path.
     match states(&out, view)?.iter().find(|s| s.name == "path") {
         Some(s) if s.kind != "list" => return None,
@@ -838,6 +825,75 @@ pub fn route_screen(
         }
     }
     Some((out, id))
+}
+
+/// `source` with `import "file"` after its other imports (as it is when it has it already).
+fn add_import(source: &str, file: &str) -> Option<String> {
+    let import = format!("import \"{file}\"");
+    if source.lines().any(|l| l.trim() == import) {
+        return Some(source.to_string());
+    }
+    let mut pos = 0;
+    let mut after = None;
+    for l in source.split_inclusive('\n') {
+        pos += l.len();
+        if l.trim_start().starts_with("import ") {
+            after = Some(pos);
+        }
+    }
+    match after {
+        Some(at) if source[..at].ends_with('\n') => checked(source, at..at, &format!("{import}\n")),
+        Some(at) => checked(source, at..at, &format!("\n{import}")),
+        None => checked(source, 0..0, &format!("{import}\n\n")),
+    }
+}
+
+/// `source` where the view `view` declares the event `name` (`@Event close`), as it is when it does
+/// already.
+pub fn add_event(source: &str, view: &str, name: &str) -> Option<String> {
+    let (module, _) = crate::parser::parse(source);
+    let v = module.items.iter().find_map(|i| match i {
+        Item::View(v) if v.name == view => Some(v),
+        _ => None,
+    })?;
+    if v.events.iter().any(|e| e.name == name) {
+        return Some(source.to_string());
+    }
+    add_state_line(source, view, name, &format!("@Event {name}"))
+}
+
+/// The view `view` shows the screen `screen` (written in `file`, or in the same file when `file` is
+/// empty) in a sheet: the import, `@State var show<Screen> = false` and, after the body,
+/// `.sheet(isPresented: $show<Screen>) { Screen().on(close) { show<Screen> = false } }`. Gives the code
+/// and the value a step sets to `true` to open it; the screen declares `@Event close` (see [`add_event`]).
+pub fn sheet_screen(source: &str, view: &str, screen: &str, file: &str) -> Option<(String, String)> {
+    if !identifier(screen) || file.contains(['"', '\\', '\n']) {
+        return None;
+    }
+    let mut out = if file.is_empty() {
+        source.to_string()
+    } else {
+        add_import(source, file)?
+    };
+    let shown = format!("show{screen}");
+    match states(&out, view)?.iter().find(|s| s.name == shown) {
+        Some(s) if s.kind != "bool" => return None,
+        Some(_) if out.contains(&format!("isPresented: ${shown})")) => return Some((out, shown)),
+        Some(_) => {}
+        None => out = add_state_line(&out, view, &shown, &format!("@State var {shown} = false"))?,
+    }
+    let analysis = analyze(&out);
+    let (_, found) = (&analysis.0, &analysis.1);
+    let last = found
+        .iter()
+        .rfind(|f| f.decl.parent.is_none() && f.decl.view == view)?;
+    let pad = indent(&out, last.decl.range.start);
+    let end = last.decl.range.end;
+    let m = format!(
+        "\n{pad}.sheet(isPresented: ${shown}) {{\n{pad}    {screen}()\n{pad}        .on(close) {{\n{pad}            {shown} = false\n{pad}        }}\n{pad}}}"
+    );
+    out = checked(&out, end..end, &m)?;
+    Some((out, shown))
 }
 
 /// The id that the declaration `id` takes once the `n` roots from the root `k` are put in a
@@ -1447,5 +1503,40 @@ mod tests {
         assert_eq!(route_screen(home, "App", "my screen", "x.vk", ""), None);
         assert_eq!(rewrapped("3.1", 1, 2), "2.1");
         assert_eq!(rewrapped("0", 1, 2), "0");
+    }
+
+    #[test]
+    fn screens_open_in_a_sheet_and_close_themselves() {
+        let home =
+            "view App {\n    VStack {\n        Button(\"Info\") {\n        }\n    }\n    .padding()\n}\n";
+        let (once, shown) = sheet_screen(home, "App", "Info", "Info.vk").unwrap();
+        assert_eq!(shown, "showInfo");
+        assert_eq!(
+            once,
+            "import \"Info.vk\"\n\nview App {\n    @State var showInfo = false\n    VStack {\n        Button(\"Info\") {\n        }\n    }\n    .padding()\n    .sheet(isPresented: $showInfo) {\n        Info()\n            .on(close) {\n                showInfo = false\n            }\n    }\n}\n"
+        );
+        // The same sheet again changes nothing.
+        assert_eq!(sheet_screen(&once, "App", "Info", "Info.vk").unwrap().0, once);
+        let info = "view Info {\n    Button(\"Done\") {\n        emit close\n    }\n}\n";
+        let info = add_event(info, "Info", "close").unwrap();
+        assert_eq!(
+            info,
+            "view Info {\n    @Event close\n    Button(\"Done\") {\n        emit close\n    }\n}\n"
+        );
+        assert_eq!(add_event(&info, "Info", "close").unwrap(), info);
+        let whole = format!("{}{info}", once.replace("import \"Info.vk\"\n\n", ""));
+        assert!(crate::Program::new(&whole).errors().is_empty(), "{whole}");
+        assert_eq!(step("emit close").kind, "close");
+        // A value of another kind under that name, and a screen name that is not a name.
+        assert_eq!(
+            sheet_screen(
+                "view App {\n    @State var showInfo = 0\n    Text(\"A\")\n}\n",
+                "App",
+                "Info",
+                ""
+            ),
+            None
+        );
+        assert_eq!(sheet_screen(home, "App", "my info", ""), None);
     }
 }

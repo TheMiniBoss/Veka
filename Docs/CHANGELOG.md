@@ -2,7 +2,7 @@
 
 Le plus récent en premier.
 
-## 0.87.2: Typing stays fast in long files
+## 0.89.2: Typing stays fast in long files
 ### Changed
 - Text editors lay their text out only when it changes: moving the caret, selecting or a new frame reuse the last
   layout. Before, every frame laid the whole text out again several times. In Veka Editor, with a 2,000-line file,
@@ -17,6 +17,20 @@ Le plus récent en premier.
 ### Known issues
 - A keystroke still lays out the whole file once (the text editor has one layout for all its lines): very long files
   are slower to type in than short ones.
+
+## 0.89.0: Veka Editor opens a screen in a sheet and closes it, as Behavior steps
+### Added
+- Behavior's **Open a screen in a sheet** writes `@State var showAbout = false`, the `.sheet(isPresented:)`
+  that shows the screen with `.on(close)`, and the step `showAbout = true`; the screen gets `@Event close`.
+- **Close the sheet** writes `emit close` (and `@Event close` when the screen lacks it).
+- `sheet_screen` and `add_event` in `veka-lang`, `vkSheetScreen` and `vkAddEvent`, and the MCP design edit
+  `sheet_screen`.
+
+## 0.88.0: Veka Editor shows a screen's values in a text without code
+### Added
+- The Inspector's text field writes `{count}` as `"\(count)"` when `count` is one of the screen's values, and
+  **Insert value** adds one; other braces stay as written. A text that shows values reads back with them in braces.
+- `vkTemplate(text, names)`, and `vkLiteral` reads a text that shows values as a string.
 
 ## 0.87.0: Advanced scrolling: pages, view-aligned stops, scroll position and scroll effects
 ### Added

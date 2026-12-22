@@ -413,6 +413,50 @@ fn the_inspector_edits_the_selected_view() {
 }
 
 #[test]
+fn a_text_shows_a_value_without_code() {
+    let src = "view App {\n    @State var count = 0\n    VStack {\n        Text(\"Hello\")\n    }\n}\n";
+    let (project, file, mut s) = design_project("text-value", src);
+    click_label(&mut s, "Hello");
+    click_last(&mut s, "Hello");
+    let field = *s
+        .rects_of("TextField")
+        .iter()
+        .find(|r| r.origin.x > 1000.0 && r.size.width > 0.0)
+        .unwrap_or_else(|| panic!("{:?}", s.rects_of("TextField")));
+    click(&mut s, field);
+    press(&mut s, KeyEquivalent::Character('a'), Modifiers::COMMAND);
+    type_text(&mut s, "Clicks: ");
+    // Insert value adds the value's name in braces; {other} isn't a value and stays as written.
+    assert!(
+        s.texts().iter().any(|t| t == "Type {name} to show a value."),
+        "{:?}",
+        s.texts()
+    );
+    click_last(&mut s, "Insert value");
+    let rows: Vec<Rect> = s
+        .rects_of("MenuItem")
+        .into_iter()
+        .filter(|r| r.size.width > 0.0)
+        .collect();
+    assert_eq!(rows.len(), 1, "{rows:?}");
+    click(&mut s, rows[0]);
+    click(&mut s, field);
+    press(&mut s, KeyEquivalent::End, Modifiers::NONE);
+    type_text(&mut s, " {other}");
+    press(&mut s, KeyEquivalent::Enter, Modifiers::NONE);
+    press(&mut s, KeyEquivalent::Character('s'), Modifiers::COMMAND);
+    let saved = fs::read_to_string(&file).unwrap();
+    assert!(saved.contains("Text(\"Clicks: \\(count) {other}\")"), "{saved}");
+    // Back in the Inspector, the text reads with its value in braces.
+    assert!(
+        s.texts().iter().any(|t| t == "Clicks: {count} {other}"),
+        "{:?}",
+        s.texts()
+    );
+    fs::remove_dir_all(project.root()).unwrap();
+}
+
+#[test]
 fn data_values_and_button_steps_are_written_as_code() {
     let src = "view App {\n    VStack {\n        Button(\"Count\") {\n        }\n    }\n}\n";
     let (project, file, mut s) = design_project("actions", src);
@@ -674,7 +718,7 @@ fn screens_open_from_a_screen_link_and_a_button_step() {
     click_label(&mut s, "Go");
     open_menu(&mut s, "Add step");
     let rows = menu_rows(&s);
-    assert_eq!(rows.len(), 6, "{rows:?}");
+    assert_eq!(rows.len(), 8, "{rows:?}");
     click(&mut s, rows[3]);
     click_last(&mut s, "Add step");
     press(&mut s, KeyEquivalent::Character('s'), Modifiers::COMMAND);
@@ -721,6 +765,103 @@ fn screens_open_from_a_screen_link_and_a_button_step() {
         run.texts().iter().any(|t| t == "The detail page"),
         "{:?}",
         run.texts()
+    );
+    fs::remove_dir_all(project.root()).unwrap();
+}
+
+#[test]
+fn a_screen_opens_in_a_sheet_and_closes_from_its_button() {
+    let src = "view App {\n    VStack {\n        Button(\"About\") {\n        }\n    }\n}\n";
+    let name = format!("veka-design-mode-sheet-{}", std::process::id());
+    let project = Project::create(&std::env::temp_dir(), &name, Layout::Folder).unwrap();
+    let file = project.resolve(&project.manifest.entree);
+    fs::write(&file, src).unwrap();
+    let about = file.with_file_name("About.vk");
+    fs::write(&about, "view About {\n    VStack {\n        Text(\"Made with Veka\")\n        Button(\"Done\") {\n        }\n    }\n}\n").unwrap();
+    fs::write(project.root().join(".veka-editor"), "design\n").unwrap();
+    let files = Rc::new(RefCell::new(vec![
+        project.manifest_path().to_string_lossy().into_owned(),
+    ]));
+    let program = Program::new(EDITOR_VK);
+    program.set_system(Rc::new(veka_system::FsSystem::new().with_launch_files(files)));
+    let mut s = Surface::new(program.view(EDITOR_VIEW));
+    s.resize(Size::new(1280., 1400.), 1.);
+    s.frame();
+    s.frame();
+    assert_eq!(Program::take_runtime_error(), None);
+    // Open a screen in a sheet: About (the only other screen, already picked).
+    click_label(&mut s, "About");
+    open_menu(&mut s, "Add step");
+    let rows = menu_rows(&s);
+    assert_eq!(rows.len(), 8, "{rows:?}");
+    click(&mut s, rows[6]);
+    click_last(&mut s, "Add step");
+    press(&mut s, KeyEquivalent::Character('s'), Modifiers::COMMAND);
+    let saved = fs::read_to_string(&file).unwrap();
+    assert!(
+        saved.contains("        Button(\"About\") {\n            showAbout = true\n        }\n"),
+        "{saved}"
+    );
+    assert!(saved.contains(".sheet(isPresented: $showAbout) {"), "{saved}");
+    assert!(
+        s.texts().iter().any(|t| t == "Open About in a sheet"),
+        "{:?}",
+        s.texts()
+    );
+    // The screen can now be closed by a step.
+    let shown = fs::read_to_string(&about).unwrap();
+    assert!(shown.contains("    @Event close\n"), "{shown}");
+    let shown = shown.replace(
+        "Button(\"Done\") {\n        }",
+        "Button(\"Done\") {\n            emit close\n        }",
+    );
+    fs::write(&about, &shown).unwrap();
+    // The app opens the sheet, and Done closes it.
+    let folder = file.parent().unwrap().to_path_buf();
+    let app = Program::with_loader(&saved, veka::ui::schema::Schema::builtin(), move |p| {
+        fs::read_to_string(folder.join(p)).map_err(|e| e.to_string())
+    });
+    assert!(app.errors().is_empty(), "{:?}", app.errors());
+    let mut run = Surface::new(app.view("App"));
+    run.resize(Size::new(600., 400.), 1.);
+    run.frame();
+    // A closed sheet has no size.
+    let shown = |run: &Surface| run.rects_of("Sheet")[0].width() > 0.0;
+    assert!(!shown(&run));
+    click_label(&mut run, "About");
+    for _ in 0..60 {
+        run.frame();
+    }
+    assert!(shown(&run), "{:?}", run.texts());
+    click_label(&mut run, "Done");
+    for _ in 0..60 {
+        run.frame();
+    }
+    assert!(!shown(&run), "{:?}", run.texts());
+    fs::remove_dir_all(project.root()).unwrap();
+}
+
+#[test]
+fn close_the_sheet_is_a_step_of_the_screen() {
+    let src = "view App {\n    Button(\"Done\") {\n    }\n}\n";
+    let (project, file, mut s) = design_project("close-sheet", src);
+    s.resize(Size::new(1280., 1400.), 1.);
+    s.frame();
+    s.frame();
+    click_label(&mut s, "Done");
+    open_menu(&mut s, "Add step");
+    let rows = menu_rows(&s);
+    click(&mut s, rows[7]);
+    press(&mut s, KeyEquivalent::Character('s'), Modifiers::COMMAND);
+    let saved = fs::read_to_string(&file).unwrap();
+    assert_eq!(
+        saved,
+        "view App {\n    @Event close\n    Button(\"Done\") {\n        emit close\n    }\n}\n"
+    );
+    assert!(
+        s.texts().iter().any(|t| t == "Close the sheet"),
+        "{:?}",
+        s.texts()
     );
     fs::remove_dir_all(project.root()).unwrap();
 }
