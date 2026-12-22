@@ -2,6 +2,23 @@
 
 Le plus récent en premier.
 
+## 0.96.0: Veka Symbols opens inside Veka Editor, and the Library lists the symbols
+### Added
+- The **Symbols** page in the editor's window (**Symbols** in the toolbar, or **Tools > Symbols**, Cmd+4 or Ctrl+4):
+  the whole of Veka Symbols, with the custom symbol and layer editors, in the editor's language. It opens without a
+  project too, and keeps its search and selection until the editor quits.
+- A **Symbols** tab in the Library: search Veka's symbols and yours, then click one or drag it onto the canvas.
+- Saving a screen copies the custom symbols it names into the project's `Ressources/Symbols`.
+- VG-DESIGNER-10 (choose symbols in the Library, and draw your own without leaving the editor).
+
+### Changed
+- A `PluginView` shown by the app that runs the screen (`PluginView(name: "editor.Symbols")`) now reaches that app's
+  own views before the plugins'.
+
+### Removed
+- **Tools > Open Veka Symbols** and the `openSymbols` call of the editor: the page replaces the separate window.
+  The Veka Symbols app itself stays installed.
+
 ## 0.95.0: Tips, as TipKit: show a feature once, by your rules
 ### Added
 - `Tip`, `TipView(tip)` and `.popover_tip(tip)`: a title, a message, a symbol and buttons; rules on a donated
