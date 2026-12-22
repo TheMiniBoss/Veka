@@ -23,5 +23,8 @@ name, and its type or detail; show the chosen row's explanation in the list. ↑
 accepts, Escape closes it until the text changes, and a shortcut (Ctrl+Space in Veka Editor) opens it before a
 word is typed. Don't open it when the word is already complete, so Return still starts a new line. A snippet
 (a block such as a button and its action) writes its code with fields to fill in, the first one selected: Tab goes
-to the next field, the last one is where the caret ends, and Escape leaves the fields as they are. Answer each key
+to the next field, the last one is where the caret ends, and Escape leaves the fields as they are. Match loosely
+(the initials `fs` find `foregroundStyle`, letters in order are enough) but rank what starts with the typed text
+first, then what people accepted most often; know the context (the fields of a record value after its name and a
+dot, the item of a `ForEach`, the views of imported files, only colors where a color goes, semantic colors first). Answer each key
 before the next frame: read the file once per line being typed, not once per key.

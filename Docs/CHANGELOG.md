@@ -2,7 +2,7 @@
 
 Le plus récent en premier.
 
-## 0.84.1: Windows at rest stop drawing
+## 0.85.1: Windows at rest stop drawing
 ### Changed
 - The ambient background of the active window drifted by asking for a new picture at the display's rate, forever,
   even when nothing else moved (and the drift itself only moved when something else was painted). It now paints
@@ -11,6 +11,17 @@ Le plus récent en premier.
 - `Surface::next_frame_delay(now)` tells a host how long it can wait before the next frame when only a slow drift
   runs (`DRIFT_STEP`, 100 ms); `needs_frame` stays false for it.
 - Veka Guidelines: Color says how often the ambient background drifts.
+
+## 0.85.0: Suggestions that know the context, with fuzzy matching
+### Added
+- Veka Editor: fuzzy matching in the suggestions. The initials find a name (`fs` for `foregroundStyle`, `ns` for
+  `NavigationStack`), and letters in order are enough; what starts with the typed text comes first.
+- The suggestions accepted most often come first among equal matches.
+- Context: the fields of a record value after its name and a dot (`user.` gives `name`, `age`), the fields of a
+  `ForEach` item, the parameters of a closure (`{ item in`), the views of imported files (read again only when they
+  change), and only colors where a color goes, the semantic ones first (`Foreground`, `Tint`, `Danger`…).
+- `veka_tooling::fuzzy_score`.
+- Veka Guidelines: VG-SEARCH-04 covers loose matching, ranking and context.
 
 ## 0.84.0: Snippets in Veka Editor
 ### Added
