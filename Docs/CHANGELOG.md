@@ -2,6 +2,14 @@
 
 Le plus récent en premier.
 
+## 0.83.1: Windows apps no longer hang when they quit
+### Changed
+- On Windows, an app no longer hangs when it quits (since `AppStorage`, 0.79.0): the end of the process
+  stopped the thread that writes `settings.json`, then the store waited for it forever. The store is now
+  written out and dropped before the end, and never waits more than five seconds for its thread. The
+  Windows examples and installer jobs of the CI, stuck until GitHub's six-hour limit, pass again, and stop
+  after 40 and 60 minutes if a program ever hangs.
+
 ## 0.83.0: Suggestions at the caret in Veka Editor
 ### Added
 - Veka Editor: the suggestions open in a list right under the caret, as in Visual Studio (above it when there's no

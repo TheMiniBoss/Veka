@@ -872,7 +872,9 @@ impl App {
             }))
             .map_err(AppError::Platform);
         plugins::shutdown();
-        veka_ui::UserDefaults::standard().flush();
+        // Written out and dropped now, while its writing thread runs: on Windows, the end of the process
+        // stops that thread before the thread-local store would be dropped.
+        veka_ui::set_standard_defaults(veka_ui::UserDefaults::in_memory());
         result?;
         error.borrow_mut().take().map_or(Ok(()), Err)
     }
