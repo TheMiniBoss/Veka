@@ -117,11 +117,7 @@ fn is_inline(event: &Event<'_>) -> bool {
             | Event::HardBreak
             | Event::InlineHtml(_)
             | Event::Start(
-                Tag::Emphasis
-                    | Tag::Strong
-                    | Tag::Strikethrough
-                    | Tag::Link { .. }
-                    | Tag::Image { .. }
+                Tag::Emphasis | Tag::Strong | Tag::Strikethrough | Tag::Link { .. } | Tag::Image { .. }
             )
     )
 }
@@ -452,12 +448,12 @@ fn view(block: &Block) -> Element {
                 .background(Token::Fill)
                 .corner_radius(10.0)
         }
-        Block::Quote { callout: None, blocks } => row(
-            10.0,
-            vec![column(8.0, views(blocks))],
-        )
-        .padding_insets(crate::Insets::new(0.0, 0.0, 0.0, 14.0))
-        .foreground(Paint::Token(Token::Foreground, crate::Hierarchy::Secondary)),
+        Block::Quote {
+            callout: None,
+            blocks,
+        } => row(10.0, vec![column(8.0, views(blocks))])
+            .padding_insets(crate::Insets::new(0.0, 0.0, 0.0, 14.0))
+            .foreground(Paint::Token(Token::Foreground, crate::Hierarchy::Secondary)),
         Block::Table { head, rows } => {
             let mut lines = vec![super::GridRow(
                 head.iter()
@@ -506,9 +502,7 @@ fn code(samples: Rc<Vec<Sample>>) -> Element {
         })
         .button_style(ButtonStyle::Plain)
         .font(Font::Caption);
-        let mut shown_code = super::Text(sample.code.clone())
-            .font(Font::Callout)
-            .monospaced();
+        let mut shown_code = super::Text(sample.code.clone()).font(Font::Callout).monospaced();
         if matches!(sample.language.as_str(), "vk" | "swift") {
             shown_code = shown_code.code_highlighting(CodeSyntax::Vk);
         }
@@ -567,7 +561,11 @@ mod tests {
         assert_eq!(items.len(), 2);
         assert_eq!(items[0].blocks, [plain("one")]);
         assert!(matches!(items[1].blocks[1], Block::List { .. }));
-        let Block::List { start: Some(3), items } = &blocks[1] else {
+        let Block::List {
+            start: Some(3),
+            items,
+        } = &blocks[1]
+        else {
             panic!("{blocks:?}")
         };
         assert_eq!(items[0].task, Some(true));

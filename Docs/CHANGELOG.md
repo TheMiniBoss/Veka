@@ -2,6 +2,24 @@
 
 Le plus récent en premier.
 
+## 0.95.0: Veka Documentation, inside the editor
+### Added
+- **Help > Veka Documentation** (Shift Command 0, Ctrl Shift 0 on Windows) in Veka Editor: a window with the
+  Veka Guidelines and the reference of every view and modifier of `.vk`, with search, links between pages and
+  Back and Forward. It is the new crate `veka-docs`, which any Veka app can add with `veka_docs::install(app)`.
+- `MarkdownView`: a page of Markdown with headings, lists, callouts, tables and code blocks with tabs and a
+  **Copy** button. In Rust, `.vk` and C (`veka_markdown_view`).
+- `.onOpenURL { url in … }` in `.vk`, to decide what the links of a view do.
+- `Button("Back", systemImage: "chevron.left")` in `.vk`.
+
+### Changed
+- The descriptions of views, modifiers and their parameters are in English (completion, the Inspector and the MCP
+  server show them).
+- `.codeHighlighting` also colors a `Text`.
+- A text given the width of its longest line no longer wraps one word more.
+- A grid wider than its room shrinks its widest columns first, so short columns no longer overlap.
+- A search field placed in a sidebar (`placement: .sidebar`) no longer shows a second time in the toolbar.
+
 ## 0.94.0: Veka Editor speaks French, and apps keep their translations apart
 ### Added
 - Veka Editor's interface in French: **View > Language** picks System, English or Français, kept between

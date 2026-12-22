@@ -6,6 +6,9 @@ toolbar or Command 1, 2 and 3 (Ctrl on Windows). A project remembers its mode; a
 **View > Language** shows the editor in English or in French, or in the system's language. The code, the names of
 views and modifiers, and the previewed app stay as they are written: the app shows its own translations.
 
+**Help > Veka Documentation** (Shift Command 0, Ctrl Shift 0 on Windows) opens these guidelines and the reference
+of every view and modifier in a window beside the project, with a search field (VG-HELP-01).
+
 ### VG-DESIGNER-01 (must) Keep the `.vk` file the only source of the design.
 
 Design mode writes the same code a person would: a view it inserts, moves or duplicates is a line of `.vk` at the

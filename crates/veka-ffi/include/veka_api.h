@@ -622,6 +622,7 @@ typedef struct VekaApi {
     void (*image_cache_limit)(size_t bytes);
     void (*image_cache_clear)(void);
     void (*image_reload)(const char *url);
+    struct VekaElement *(*markdown_view)(const char *markdown);
 } VekaApi;
 
 /* Whether `api` (a const VekaApi *) has the function `f`: false with an older Veka. */

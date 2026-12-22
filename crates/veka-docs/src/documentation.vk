@@ -1,0 +1,80 @@
+// Veka Documentation: the Guidelines and the reference, in a window of the app that installs it
+// (`veka_docs::install`). The pages come from the `docs…` functions of this crate.
+
+view Documentation {
+    // The page shown, and the last one the history knows.
+    @State var page = "welcome"
+    @State var current = "welcome"
+    @State var back = []
+    @State var forward = []
+    @State var query = ""
+    let doc = docsPage(page)
+    let groups = query.trimmed() == "" ? docsSections() : docsSearch(query)
+
+    NavigationSplitView {
+        List(selection: $page) {
+            ForEach(groups) { group in
+                Section(header: group.title) {
+                    ForEach(group.pages) { entry in
+                        Text(entry.title).id(entry.id)
+                    }
+                }
+            }
+        }
+        .searchable(text: $query, placement: .sidebar, prompt: "Search")
+        .navigationSplitViewColumnWidth(min: 190, ideal: 240, max: 360)
+        // A new page starts at its top.
+        ScrollView {
+            HStack(spacing: 0) {
+                MarkdownView(doc.markdown)
+                    .frame(maxWidth: 760)
+                    .onOpenURL { url in
+                        let link = docsResolve(page, url)
+                        if link.page != "" {
+                            page = link.page
+                        } else if link.url != "" {
+                            let opened = openURL(link.url)
+                        }
+                    }
+                Spacer()
+            }
+            .padding(28)
+        }
+        .id(page)
+        .navigationTitle(doc.title)
+    }
+    .toolbar {
+        ToolbarItem(placement: .navigation) {
+            ControlGroup {
+                Button("Back", systemImage: "chevron.left") {
+                    let target = back.last
+                    back.removeLast()
+                    forward.append(current)
+                    current = target
+                    page = target
+                }
+                .help("Back")
+                .keyboardShortcut("[")
+                .disabled(back.count == 0)
+                Button("Forward", systemImage: "chevron.right") {
+                    let target = forward.last
+                    forward.removeLast()
+                    back.append(current)
+                    current = target
+                    page = target
+                }
+                .help("Forward")
+                .keyboardShortcut("]")
+                .disabled(forward.count == 0)
+            }
+            .labelStyle(.iconOnly)
+        }
+    }
+    .onChange(of: page) { shown in
+        if shown != current {
+            back.append(current)
+            forward = []
+            current = shown
+        }
+    }
+}

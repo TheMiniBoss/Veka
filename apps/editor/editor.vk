@@ -1804,6 +1804,9 @@ view Editor {
             }
         }
         CommandGroup(after: .help) {
+            // The window comes with the editor (`veka_docs::install`).
+            Button("Veka Documentation") { openWindow(id: "documentation") }
+                .keyboardShortcut("0", modifiers: [.command, .shift])
             Button("Check for updates") {
                 deferredVersion = ""
                 let checking = checkForUpdates()

@@ -888,13 +888,13 @@ const STACK_PARAMS: &[ParamSpec] = &[
         "spacing",
         ValueType::Number,
         false,
-        "espace entre les enfants (8 par défaut)",
+        "space between the children (8 by default)",
     ),
     p(
         "alignment",
         ValueType::Enum(ALIGNMENTS),
         false,
-        "alignement sur l'axe croisé",
+        "alignment on the cross axis",
     ),
 ];
 const NO_PARAMS: &[ParamSpec] = &[];
@@ -1066,7 +1066,7 @@ fn tab_view(p: &Params, children: Vec<Element>) -> Element {
 /// La vue modifiée, puis les éléments du bloc (`.contextMenu { … }`).
 fn split_first(children: Vec<Element>) -> (Element, Vec<Element>) {
     let mut it = children.into_iter();
-    let first = it.next().expect("la vue modifiée (vérifié par le schéma)");
+    let first = it.next().expect("the modified view (checked by the schema)");
     (first, it.collect())
 }
 
@@ -1175,7 +1175,7 @@ fn builtin_entries() -> Vec<Entry> {
             kind: Primitive,
             params: STACK_PARAMS,
             children: Many,
-            doc: "pile verticale",
+            doc: "a vertical stack",
             build: |p, c| stack(Axis::Vertical, p, c),
         },
         Entry {
@@ -1183,7 +1183,7 @@ fn builtin_entries() -> Vec<Entry> {
             kind: Primitive,
             params: STACK_PARAMS,
             children: Many,
-            doc: "pile horizontale",
+            doc: "a horizontal stack",
             build: |p, c| stack(Axis::Horizontal, p, c),
         },
         Entry {
@@ -1191,7 +1191,7 @@ fn builtin_entries() -> Vec<Entry> {
             kind: Primitive,
             params: STACK_PARAMS,
             children: Many,
-            doc: "pile verticale paresseuse : dans une `ScrollView`, seules les lignes proches de la vue sont construites",
+            doc: "a lazy vertical stack: in a `ScrollView`, only the rows near what is visible are built",
             build: |p, c| lazy(Axis::Vertical, p, c),
         },
         Entry {
@@ -1199,7 +1199,7 @@ fn builtin_entries() -> Vec<Entry> {
             kind: Primitive,
             params: STACK_PARAMS,
             children: Many,
-            doc: "pile horizontale paresseuse",
+            doc: "a lazy horizontal stack",
             build: |p, c| lazy(Axis::Horizontal, p, c),
         },
         Entry {
@@ -1264,11 +1264,11 @@ fn builtin_entries() -> Vec<Entry> {
                     "in",
                     ValueType::Any,
                     false,
-                    "les axes où la vue doit tenir : `.horizontal`, `.vertical` ou les deux (par défaut)",
+                    "the axes on which the view must fit: `.horizontal`, `.vertical` or both (by default)",
                 )]
             },
             children: Many,
-            doc: "montre la première de ses vues qui tient dans la place à sa taille idéale, sinon la dernière ; la plus grande en premier (`ViewThatFits(in: .horizontal) { HStack { … } Menu(\"Actions\") { … } }`)",
+            doc: "shows the first of its views that fits in the room at its ideal size, else the last; put the largest first (`ViewThatFits(in: .horizontal) { HStack { … } Menu(\"Actions\") { … } }`)",
             build: |p, c| views::ViewThatFits(axes_param(p, "in", views::ScrollAxes::BOTH), c),
         },
         Entry {
@@ -1276,7 +1276,7 @@ fn builtin_entries() -> Vec<Entry> {
             kind: Primitive,
             params: STACK_PARAMS,
             children: Many,
-            doc: "pile horizontale qui range dans un menu « … » à son bout les éléments qui ne tiennent pas : un `Button` devient une ligne, un `Toggle` une ligne cochée, un `Picker` ou un `Menu` un sous-menu ; les autres vues restent dans la rangée",
+            doc: "a horizontal stack that moves what doesn't fit into a « … » menu at its end: a `Button` becomes a row, a `Toggle` a checked row, a `Picker` or a `Menu` a submenu; other views stay in the line",
             build: |p, c| views::overflow_stack(p.gap("spacing").unwrap_or(DEFAULT_SPACING), alignment(p), c),
         },
         Entry {
@@ -1288,31 +1288,31 @@ fn builtin_entries() -> Vec<Entry> {
                         "columns",
                         ValueType::Any,
                         false,
-                        "les colonnes : un nombre pour une largeur fixe, `.flexible` pour une part de la place (`[120, .flexible, .flexible]`)",
+                        "the columns: a number for a fixed width, `.flexible` for a share of the room (`[120, .flexible, .flexible]`)",
                     ),
                     p(
                         "adaptive",
                         ValueType::Number,
                         false,
-                        "autant de colonnes que la place permet, chacune d'au moins cette largeur",
+                        "as many columns as the room allows, each at least this wide",
                     ),
-                    p("spacing", ValueType::Number, false, "espace entre les lignes (8)"),
+                    p("spacing", ValueType::Number, false, "space between rows (8)"),
                     p(
                         "columnSpacing",
                         ValueType::Number,
                         false,
-                        "espace entre les colonnes (8)",
+                        "space between columns (8)",
                     ),
                     p(
                         "alignment",
                         ValueType::Enum(ALIGNMENTS),
                         false,
-                        "place d'une case dans sa colonne (centre)",
+                        "where a cell sits in its column (center)",
                     ),
                 ]
             },
             children: Many,
-            doc: "grille verticale paresseuse : `LazyVGrid(adaptive: 80) { ForEach(…) { … } }` dans une `ScrollView`",
+            doc: "a lazy vertical grid: `LazyVGrid(adaptive: 80) { ForEach(…) { … } }` in a `ScrollView`",
             build: |p, c| {
                 let mut columns: Vec<views::GridItem> = match p.get("columns") {
                     Some(Value::Array(a)) => a
@@ -1345,13 +1345,13 @@ fn builtin_entries() -> Vec<Entry> {
             name: "List",
             kind: Primitive,
             children: Many,
-            doc: "liste qui défile, ne construit que les lignes visibles : `List(selection: $choix) { Section(\"Fruits\") { ForEach(…) { … } } }` ; un tableau donne une sélection multiple, un nombre ou un texte une seule ligne (`-1` ou `\"\"` : rien)",
+            doc: "a scrolling list that only builds the visible rows: `List(selection: $choice) { Section(\"Fruits\") { ForEach(…) { … } } }`; an array gives a multiple selection, a number or a text a single row (`-1` or `\"\"`: none)",
             params: const {
                 &[p(
                     "selection",
                     ValueType::Binding,
                     false,
-                    "état de la ligne choisie (son `.id`, sinon sa place)",
+                    "the state of the selected row (its `.id`, else its position)",
                 )]
             },
             build: |p, c| {
@@ -1365,11 +1365,11 @@ fn builtin_entries() -> Vec<Entry> {
             name: "Section",
             kind: Primitive,
             children: Many,
-            doc: "section d'une `List`, avec un titre et un pied",
+            doc: "a section of a `List`, with a title and a footer",
             params: const {
                 &[
-                    p("header", ValueType::String, false, "titre au-dessus des lignes"),
-                    p("footer", ValueType::String, false, "texte sous les lignes"),
+                    p("header", ValueType::String, false, "title above the rows"),
+                    p("footer", ValueType::String, false, "text under the rows"),
                 ]
             },
             build: |p, c| {
@@ -1387,11 +1387,11 @@ fn builtin_entries() -> Vec<Entry> {
             name: "Toggle",
             kind: Primitive,
             children: None,
-            doc: "interrupteur avec un libellé, relié à un état booléen (`Toggle(\"Wi-Fi\", isOn: $wifi)`)",
+            doc: "a switch with a label, bound to a boolean state (`Toggle(\"Wi-Fi\", isOn: $wifi)`)",
             params: const {
                 &[
-                    p("title", ValueType::String, false, "libellé"),
-                    p("isOn", ValueType::Binding, true, "état relié (`$wifi`)"),
+                    p("title", ValueType::String, false, "label"),
+                    p("isOn", ValueType::Binding, true, "the bound state (`$wifi`)"),
                 ]
             },
             build: |p, _| {
@@ -1539,7 +1539,7 @@ fn builtin_entries() -> Vec<Entry> {
             name: "ShareLink",
             kind: Primitive,
             children: Many,
-            doc: "a button that opens the system's share sheet: `ShareLink(item: \"https://veka.dev\")`, `ShareLink(\"Partager\", item: texte, subject: \"Veka\", message: \"Regarde\")`, `ShareLink(items: [a, b]) { Label(…) }`; an address is shared as a link, `file:///…` as a file, anything else as text",
+            doc: "a button that opens the system's share sheet: `ShareLink(item: \"https://veka.dev\")`, `ShareLink(\"Share\", item: text, subject: \"Veka\", message: \"Look\")`, `ShareLink(items: [a, b]) { Label(…) }`; an address is shared as a link, `file:///…` as a file, anything else as text",
             params: const {
                 &[
                     p(
@@ -1716,17 +1716,17 @@ fn builtin_entries() -> Vec<Entry> {
             name: "Slider",
             kind: Primitive,
             children: None,
-            doc: "glissière reliée à un état nombre (`Slider(value: $volume, in: 0...100, step: 5)`)",
+            doc: "a slider bound to a number state (`Slider(value: $volume, in: 0...100, step: 5)`)",
             params: const {
                 &[
-                    p("value", ValueType::Binding, true, "état relié (`$volume`)"),
-                    p("in", ValueType::Any, false, "plage (`0...1` par défaut)"),
-                    p("step", ValueType::Number, false, "pas"),
+                    p("value", ValueType::Binding, true, "the bound state (`$volume`)"),
+                    p("in", ValueType::Any, false, "range (`0...1` by default)"),
+                    p("step", ValueType::Number, false, "step"),
                     p(
                         "exactEntry",
                         ValueType::Bool,
                         false,
-                        "un clic sans bouger ouvre la saisie de la valeur",
+                        "a click without moving opens a field to type the value",
                     ),
                 ]
             },
@@ -1745,13 +1745,13 @@ fn builtin_entries() -> Vec<Entry> {
             name: "Stepper",
             kind: Primitive,
             children: None,
-            doc: "boutons − et + avec un libellé, reliés à un état nombre (`Stepper(\"Quantité\", value: $n, in: 0...10)`)",
+            doc: "− and + buttons with a label, bound to a number state (`Stepper(\"Quantity\", value: $n, in: 0...10)`)",
             params: const {
                 &[
-                    p("title", ValueType::String, false, "libellé"),
-                    p("value", ValueType::Binding, true, "état relié (`$n`)"),
-                    p("in", ValueType::Any, false, "plage"),
-                    p("step", ValueType::Number, false, "pas (1 par défaut)"),
+                    p("title", ValueType::String, false, "label"),
+                    p("value", ValueType::Binding, true, "the bound state (`$n`)"),
+                    p("in", ValueType::Any, false, "range"),
+                    p("step", ValueType::Number, false, "step (1 by default)"),
                 ]
             },
             build: |p, _| {
@@ -1772,16 +1772,16 @@ fn builtin_entries() -> Vec<Entry> {
             name: "Picker",
             kind: Primitive,
             children: Many,
-            doc: "un choix parmi des textes, relié à un état (`Picker(\"Taille\", selection: $t) { Text(\"Petit\").tag(0) … }`) ; `.pickerStyle(.menu)` pour un menu",
+            doc: "a choice among texts, bound to a state (`Picker(\"Size\", selection: $s) { Text(\"Small\").tag(0) … }`); `.pickerStyle(.menu)` for a menu",
             params: const {
                 &[
-                    p("title", ValueType::String, false, "libellé"),
-                    p("selection", ValueType::Binding, true, "état relié (`$t`)"),
+                    p("title", ValueType::String, false, "label"),
+                    p("selection", ValueType::Binding, true, "the bound state (`$s`)"),
                     p(
                         "style",
                         ValueType::Enum(PICKER_STYLES),
                         false,
-                        "`segmented` (par défaut) ou `menu`",
+                        "`segmented` (by default) or `menu`",
                     ),
                 ]
             },
@@ -1792,7 +1792,7 @@ fn builtin_entries() -> Vec<Entry> {
             kind: Primitive,
             params: NO_PARAMS,
             children: None,
-            doc: "filet : horizontal dans une `VStack`, vertical dans une `HStack`",
+            doc: "a separator line: horizontal in a `VStack`, vertical in an `HStack`",
             build: |_, _| views::Divider(),
         },
         Entry {
@@ -1800,7 +1800,7 @@ fn builtin_entries() -> Vec<Entry> {
             kind: Primitive,
             params: NO_PARAMS,
             children: Many,
-            doc: "panneaux côte à côte, séparés par des poignées glissables ; `.frame(minWidth: 150, idealWidth: 220)` règle un panneau",
+            doc: "panes side by side, separated by handles that drag; `.frame(minWidth: 150, idealWidth: 220)` sizes a pane",
             build: |_, c| views::split_view(Axis::Horizontal, c),
         },
         Entry {
@@ -1808,7 +1808,7 @@ fn builtin_entries() -> Vec<Entry> {
             kind: Primitive,
             params: NO_PARAMS,
             children: Many,
-            doc: "panneaux l'un sous l'autre, séparés par des poignées glissables",
+            doc: "panes one above the other, separated by handles that drag",
             build: |_, c| views::split_view(Axis::Vertical, c),
         },
         Entry {
@@ -1816,17 +1816,17 @@ fn builtin_entries() -> Vec<Entry> {
             kind: Primitive,
             params: const {
                 &[
-                    p("title", ValueType::String, true, "titre"),
+                    p("title", ValueType::String, true, "title"),
                     p(
                         "isExpanded",
                         ValueType::Binding,
                         false,
-                        "état relié (`$ouvert`) ; sans lui, le groupe garde son état (replié au départ)",
+                        "the bound state (`$open`); without it, the group keeps its own state (closed at first)",
                     ),
                 ]
             },
             children: Many,
-            doc: "un titre qui montre ou cache son contenu (`DisclosureGroup(\"Fichiers\", isExpanded: $ouvert) { … }`)",
+            doc: "a title that shows or hides its content (`DisclosureGroup(\"Files\", isExpanded: $open) { … }`)",
             build: |p, c| {
                 let mut g = views::DisclosureGroup(p.string("title").unwrap_or_default(), c);
                 if let Some(b) = p.binding("isExpanded") {
@@ -1842,9 +1842,9 @@ fn builtin_entries() -> Vec<Entry> {
         Entry {
             name: "Menu",
             kind: Primitive,
-            params: const { &[p("title", ValueType::String, true, "titre du bouton")] },
+            params: const { &[p("title", ValueType::String, true, "title of the button")] },
             children: Many,
-            doc: "un bouton qui ouvre un menu : ses `Button` sont les lignes (avec leur `.keyboardShortcut` à droite), ses `Divider` des filets, un `Menu` un sous-menu, un `Toggle` une ligne cochée, un `Picker` un sous-menu de choix, une `Section` un groupe titré (`Menu(\"Fichier\") { Button(\"Ouvrir\") { … } Divider() … }`)",
+            doc: "a button that opens a menu: its `Button`s are the rows (with their `.keyboardShortcut` on the right), its `Divider`s separator lines, a `Menu` a submenu, a `Toggle` a checked row, a `Picker` a submenu of choices, a `Section` a titled group (`Menu(\"File\") { Button(\"Open\") { … } Divider() … }`)",
             build: |p, c| views::Menu(p.string("title").unwrap_or_default(), c),
         },
         Entry {
@@ -1855,11 +1855,11 @@ fn builtin_entries() -> Vec<Entry> {
                     "shortcut",
                     ValueType::Binding,
                     true,
-                    "état texte du raccourci (`\"ctrl+shift+s\"`, `\"\"` : aucun)",
+                    "the text state of the shortcut (`\"ctrl+shift+s\"`, `\"\"`: none)",
                 )]
             },
             children: None,
-            doc: "un champ qui saisit un raccourci : un clic, puis les touches (avec ⌘, Ctrl ou Alt, ou F1 à F24) ; Échap renonce, ⌫ efface",
+            doc: "a field that records a shortcut: a click, then the keys (with ⌘, Ctrl or Alt, or F1 to F24); Escape gives up, ⌫ clears",
             build: |p, _| {
                 let Some(b) = p.binding("shortcut") else {
                     return views::Text("");
@@ -1882,17 +1882,24 @@ fn builtin_entries() -> Vec<Entry> {
         Entry {
             name: "TabView",
             kind: Primitive,
-            params: const { &[p("selection", ValueType::Binding, true, "état relié (`$onglet`)")] },
+            params: const {
+                &[p(
+                    "selection",
+                    ValueType::Binding,
+                    true,
+                    "the bound state (`$tab`)",
+                )]
+            },
             children: Many,
-            doc: "des onglets : chaque enfant porte `.tabItem(\"Titre\")` et `.tag(valeur)` ; seul l'onglet choisi est construit",
+            doc: "tabs: each child has `.tabItem(\"Title\")` and `.tag(value)`; only the selected tab is built",
             build: |p, c| tab_view(p, c),
         },
         Entry {
             name: "tabItem",
             kind: Modifier,
             children: One,
-            doc: "le titre de l'onglet que la vue remplit dans un `TabView`",
-            params: const { &[p("title", ValueType::String, true, "titre")] },
+            doc: "the title of the tab that the view fills in a `TabView`",
+            params: const { &[p("title", ValueType::String, true, "title")] },
             build: |p, c| one(c).tab_item(p.string("title").unwrap_or_default()),
         },
         Entry {
@@ -1907,7 +1914,7 @@ fn builtin_entries() -> Vec<Entry> {
                         "isPresented",
                         ValueType::Binding,
                         true,
-                        "état booléen (`$asking`)",
+                        "a boolean state (`$asking`)",
                     ),
                     p("message", ValueType::String, false, "the text under the title"),
                 ]
@@ -1938,7 +1945,7 @@ fn builtin_entries() -> Vec<Entry> {
                         "isPresented",
                         ValueType::Binding,
                         true,
-                        "état booléen (`$asking`)",
+                        "a boolean state (`$asking`)",
                     ),
                     p(
                         "titleVisibility",
@@ -1968,15 +1975,15 @@ fn builtin_entries() -> Vec<Entry> {
             name: "contextMenu",
             kind: Modifier,
             children: Many,
-            doc: "un menu qui s'ouvre au clic droit sur la vue (`.contextMenu { Button(\"Renommer\") { … } }`) ; `on: .background` : seulement à côté des lignes d'une liste ; le clic droit choisit la ligne sous le pointeur",
+            doc: "a menu that opens on a right click on the view (`.contextMenu { Button(\"Rename\") { … } }`); `on: .background`: only beside the rows of a list; the right click selects the row under the pointer",
             params: const {
                 &[
-                    p("on", ValueType::Enum(CONTEXT_TARGETS), false, "où il s'ouvre"),
+                    p("on", ValueType::Enum(CONTEXT_TARGETS), false, "where it opens"),
                     p(
                         "onRelease",
                         ValueType::Bool,
                         false,
-                        "s'ouvre au relâchement, si le pointeur n'a pas bougé",
+                        "opens on release, if the pointer didn't move",
                     ),
                 ]
             },
@@ -1997,7 +2004,7 @@ fn builtin_entries() -> Vec<Entry> {
             name: "toolbar",
             kind: Modifier,
             children: Many,
-            doc: "une barre d'outils au-dessus de la vue ; un `Spacer()` pousse les éléments suivants à droite, et ceux qui ne tiennent pas passent dans un menu « … » (`.toolbar { Button(\"Ouvrir\") { … } Spacer() … }`) ; a `ToolbarItem(placement:)` goes to its place, and inside a view that already has a toolbar the items go into that bar",
+            doc: "a toolbar above the view; a `Spacer()` pushes the next items to the right, and those that don't fit move into a « … » menu (`.toolbar { Button(\"Open\") { … } Spacer() … }`); a `ToolbarItem(placement:)` goes to its place, and inside a view that already has a toolbar the items go into that bar",
             params: NO_PARAMS,
             build: |_, c| {
                 let (view, items) = split_first(c);
@@ -2418,13 +2425,13 @@ fn builtin_entries() -> Vec<Entry> {
             name: "sheet",
             kind: Modifier,
             children: Many,
-            doc: "une feuille modale au centre de la fenêtre tant que l'état est vrai (`.sheet(isPresented: $ouvert) { … }`) ; Échap la ferme",
+            doc: "a modal sheet in the middle of the window while the state is true (`.sheet(isPresented: $open) { … }`); Escape closes it",
             params: const {
                 &[p(
                     "isPresented",
                     ValueType::Binding,
                     true,
-                    "état relié (`$ouvert`)",
+                    "the bound state (`$open`)",
                 )]
             },
             build: |p, c| {
@@ -2454,13 +2461,13 @@ fn builtin_entries() -> Vec<Entry> {
             name: "popover",
             kind: Modifier,
             children: Many,
-            doc: "une bulle sous la vue tant que l'état est vrai (`.popover(isPresented: $ouvert) { … }`) ; un clic à côté la ferme",
+            doc: "a popover under the view while the state is true (`.popover(isPresented: $open) { … }`); a click outside closes it",
             params: const {
                 &[p(
                     "isPresented",
                     ValueType::Binding,
                     true,
-                    "état relié (`$ouvert`)",
+                    "the bound state (`$open`)",
                 )]
             },
             build: |p, c| {
@@ -2473,35 +2480,35 @@ fn builtin_entries() -> Vec<Entry> {
             kind: Primitive,
             params: const {
                 &[
-                    p("title", ValueType::String, true, "libellé"),
+                    p("title", ValueType::String, true, "label"),
                     p(
                         "selection",
                         ValueType::Binding,
                         true,
-                        "état relié (`$couleur`) : une couleur (`rgb(0.2, 0.5, 1)`)",
+                        "the bound state (`$color`): a color (`rgb(0.2, 0.5, 1)`)",
                     ),
                     p(
                         "supportsOpacity",
                         ValueType::Bool,
                         false,
-                        "avec un curseur d'opacité (par défaut)",
+                        "with an opacity slider (by default)",
                     ),
                     p(
                         "channelRange",
                         ValueType::Enum(CHANNEL_RANGES),
                         false,
-                        "les nombres tapés : `.byte` (0 à 255, par défaut) ou `.unit` (0 à 1)",
+                        "the typed numbers: `.byte` (0 to 255, by default) or `.unit` (0 to 1)",
                     ),
                     p(
                         "inline",
                         ValueType::Bool,
                         false,
-                        "les champs R, V, B, A dans la ligne, à côté de la pastille (inspecteur)",
+                        "the R, G, B, A fields in the row, next to the swatch (inspector)",
                     ),
                 ]
             },
             children: None,
-            doc: "un libellé et une pastille ; un clic ouvre des couleurs toutes faites et les curseurs R, V, B (`ColorPicker(\"Fond\", selection: $fond)`)",
+            doc: "a label and a swatch; a click opens ready-made colors and the R, G, B sliders (`ColorPicker(\"Background\", selection: $background)`)",
             build: |p, _| {
                 let b = p.binding("selection").expect("vérifié par le schéma");
                 let (get, set) = (b.get.clone(), b.set.clone());
@@ -2531,53 +2538,63 @@ fn builtin_entries() -> Vec<Entry> {
                         "values",
                         ValueType::Any,
                         true,
-                        "les valeurs, de gauche à droite (`[16.1, 16.9, 33.0]`)",
+                        "the values, from left to right (`[16.1, 16.9, 33.0]`)",
                     ),
-                    p("color", ValueType::Paint, false, "couleur de la ligne (bleu)"),
-                    p("area", ValueType::Bool, false, "remplit le dessous de la ligne"),
+                    p("color", ValueType::Paint, false, "color of the line (blue)"),
+                    p("area", ValueType::Bool, false, "fills the area under the line"),
                     p(
                         "rule",
                         ValueType::Number,
                         false,
-                        "une ligne de repère horizontale à cette valeur",
+                        "a horizontal reference line at this value",
                     ),
-                    p("ruleColor", ValueType::Paint, false, "couleur du repère (vert)"),
-                    p("min", ValueType::Number, false, "valeur du bas (0 par défaut)"),
+                    p(
+                        "ruleColor",
+                        ValueType::Paint,
+                        false,
+                        "color of the reference line (green)",
+                    ),
+                    p(
+                        "min",
+                        ValueType::Number,
+                        false,
+                        "value at the bottom (0 by default)",
+                    ),
                     p(
                         "max",
                         ValueType::Number,
                         false,
-                        "valeur du haut (un peu au-dessus du maximum)",
+                        "value at the top (a little above the maximum)",
                     ),
                     p(
                         "grid",
                         ValueType::Number,
                         false,
-                        "intervalles de la grille (4 ; 0 pour aucun)",
+                        "intervals of the grid (4; 0 for none)",
                     ),
                     p(
                         "labels",
                         ValueType::Bool,
                         false,
-                        "les valeurs de la grille à gauche (oui)",
+                        "the values of the grid on the left (yes)",
                     ),
-                    p("lineWidth", ValueType::Number, false, "épaisseur de la ligne (2)"),
+                    p("lineWidth", ValueType::Number, false, "thickness of the line (2)"),
                     p(
                         "selection",
                         ValueType::Binding,
                         false,
-                        "l'échantillon sous le pointeur (`$survol`, un entier, -1 pour aucun)",
+                        "the sample under the pointer (`$hovered`, a whole number, -1 for none)",
                     ),
                     p(
                         "tooltip",
                         ValueType::Bool,
                         false,
-                        "marque l'échantillon survolé avec ses valeurs (oui)",
+                        "marks the hovered sample with its values (yes)",
                     ),
                 ]
             },
             children: None,
-            doc: "une courbe de valeurs, avec sa grille et l'infobulle du point survolé (`Chart(values: temps, rule: 16.7, area: true)`)",
+            doc: "a curve of values, with its grid and the tooltip of the hovered point (`Chart(values: times, rule: 16.7, area: true)`)",
             build: |p, _| {
                 let values: Vec<f32> = match p.get("values") {
                     Some(Value::Array(a)) => a
@@ -2628,7 +2645,7 @@ fn builtin_entries() -> Vec<Entry> {
             name: "resizable",
             kind: Modifier,
             children: One,
-            doc: "l'image prend la place proposée (étirée)",
+            doc: "the image takes the offered room (stretched)",
             params: NO_PARAMS,
             build: |_, c| one(c).resizable(),
         },
@@ -2636,7 +2653,7 @@ fn builtin_entries() -> Vec<Entry> {
             name: "scaledToFit",
             kind: Modifier,
             children: One,
-            doc: "l'image prend la place proposée en gardant ses proportions, toute visible",
+            doc: "the image takes the offered room keeping its proportions, all visible",
             params: NO_PARAMS,
             build: |_, c| one(c).scaled_to_fit(),
         },
@@ -2644,7 +2661,7 @@ fn builtin_entries() -> Vec<Entry> {
             name: "scaledToFill",
             kind: Modifier,
             children: One,
-            doc: "l'image remplit la place proposée en gardant ses proportions (elle est coupée)",
+            doc: "the image fills the offered room keeping its proportions (it is cropped)",
             params: NO_PARAMS,
             build: |_, c| one(c).scaled_to_fill(),
         },
@@ -2674,13 +2691,13 @@ fn builtin_entries() -> Vec<Entry> {
             name: "aspectRatio",
             kind: Modifier,
             children: One,
-            doc: "garde les proportions d'une image redimensionnée : `.aspectRatio(contentMode: .fit)`",
+            doc: "keeps the proportions of a resized image: `.aspectRatio(contentMode: .fit)`",
             params: const {
                 &[p(
                     "contentMode",
                     ValueType::Enum(CONTENT_MODES),
                     true,
-                    "`fit` ou `fill`",
+                    "`fit` or `fill`",
                 )]
             },
             build: |p, c| {
@@ -2696,15 +2713,15 @@ fn builtin_entries() -> Vec<Entry> {
             kind: Primitive,
             params: STACK_PARAMS,
             children: Many,
-            doc: "enfants superposés",
+            doc: "children on top of each other",
             build: |p, c| stack(Axis::Depth, p, c),
         },
         Entry {
             name: "Spacer",
             kind: Primitive,
             children: None,
-            doc: "espace flexible",
-            params: const { &[p("minLength", ValueType::Number, false, "longueur minimale")] },
+            doc: "flexible space",
+            params: const { &[p("minLength", ValueType::Number, false, "smallest length")] },
             build: |p, _| {
                 Element::new(
                     Spacer {
@@ -2718,15 +2735,15 @@ fn builtin_entries() -> Vec<Entry> {
             name: "Text",
             kind: Primitive,
             children: None,
-            doc: "du texte ; une chaîne écrite telle quelle est lue en Markdown (`**gras**`, `*penché*`, `~~barré~~`, `` `code` ``, `[lien](url)`), comme dans SwiftUI",
+            doc: "a text; a string written as is is read as Markdown (`**bold**`, `*italic*`, `~~struck~~`, `` `code` ``, `[link](url)`), as in SwiftUI",
             params: const {
                 &[
-                    p("content", ValueType::String, false, "le texte, en Markdown"),
+                    p("content", ValueType::String, false, "the text, in Markdown"),
                     p(
                         "verbatim",
                         ValueType::String,
                         false,
-                        "le texte tel quel (une valeur calculée y va d'elle-même)",
+                        "the text as is (a computed value goes in unchanged)",
                     ),
                 ]
             },
@@ -2857,8 +2874,8 @@ fn builtin_entries() -> Vec<Entry> {
             name: "RoundedRectangle",
             kind: Primitive,
             children: None,
-            doc: "rectangle aux coins arrondis",
-            params: const { &[p("cornerRadius", ValueType::Number, true, "rayon des coins")] },
+            doc: "a rectangle with rounded corners",
+            params: const { &[p("cornerRadius", ValueType::Number, true, "corner radius")] },
             build: |p, _| views::RoundedRectangle(p.corner("cornerRadius")),
         },
         Entry {
@@ -2874,7 +2891,7 @@ fn builtin_entries() -> Vec<Entry> {
             kind: Primitive,
             params: NO_PARAMS,
             children: None,
-            doc: "cercle",
+            doc: "a circle",
             build: |_, _| views::Circle(),
         },
         Entry {
@@ -2889,24 +2906,31 @@ fn builtin_entries() -> Vec<Entry> {
             name: "Button",
             kind: Primitive,
             children: Many,
-            doc: "bouton (libellé `title` ou un enfant)",
+            doc: "a button (its label is `title` or a child)",
             params: const {
                 &[
-                    p("title", ValueType::String, false, "libellé"),
+                    p("title", ValueType::String, false, "label"),
                     p(
                         "role",
                         ValueType::Enum(&views::ButtonRole::NAMES),
                         false,
                         "`.cancel`, `.destructive` (red) or `.primary` (the main action, prominent), read by `.alert`, `.confirmationDialog` and `ActionRow`",
                     ),
-                    p("action", ValueType::Action, true, "action au clic"),
+                    p("action", ValueType::Action, true, "action on click"),
+                    p(
+                        "systemImage",
+                        ValueType::String,
+                        false,
+                        "a symbol before the title, as `Button(\"Back\", systemImage: \"chevron.left\")`; `.labelStyle(.iconOnly)` shows it alone",
+                    ),
                 ]
             },
             build: |p, c| {
                 let action = p.action("action").expect("vérifié par le schéma");
-                let label = match p.string("title") {
-                    Some(t) => views::Text(t),
-                    Option::None => c.into_iter().next().unwrap_or_else(|| views::Text("")),
+                let label = match (p.string("title"), p.string("systemImage")) {
+                    (Some(t), Some(symbol)) => views::Label(t, symbol),
+                    (Some(t), Option::None) => views::Text(t),
+                    (Option::None, _) => c.into_iter().next().unwrap_or_else(|| views::Text("")),
                 };
                 let b = Element::new(views::ButtonPrim { action }, vec![label]);
                 match p.enumeration("role").and_then(views::ButtonRole::from_name) {
@@ -2919,45 +2943,50 @@ fn builtin_entries() -> Vec<Entry> {
             name: "TextField",
             kind: Primitive,
             children: None,
-            doc: "champ de texte d'une ligne relié à un état (`TextField(\"Nom\", text: $nom)`)",
+            doc: "a one-line text field bound to a state (`TextField(\"Name\", text: $name)`)",
             params: const {
                 &[
                     p(
                         "placeholder",
                         ValueType::String,
                         false,
-                        "texte affiché quand le champ est vide",
+                        "text shown while the field is empty",
                     ),
-                    p("text", ValueType::Binding, false, "état texte relié (`$nom`)"),
+                    p(
+                        "text",
+                        ValueType::Binding,
+                        false,
+                        "the bound text state (`$name`)",
+                    ),
                     p(
                         "value",
                         ValueType::Binding,
                         false,
-                        "ou un état nombre (`$largeur`), écrit à la fin de l'édition",
+                        "or a number state (`$width`), written when editing ends",
                     ),
                     p(
                         "format",
                         ValueType::Enum(NUMBER_FORMATS),
                         false,
-                        "avec `value:` : `.number` (par défaut), `.percent` ou `.integer`",
+                        "with `value:`: `.number` (by default), `.percent` or `.integer`",
                     ),
                     p(
                         "precision",
                         ValueType::Number,
                         false,
-                        "avec `value:` : chiffres après la virgule",
+                        "with `value:`: digits after the decimal point",
                     ),
                     p(
                         "in",
                         ValueType::Any,
                         false,
-                        "avec `value:` : les valeurs permises (`0...100`)",
+                        "with `value:`: the allowed values (`0...100`)",
                     ),
                     p(
                         "dragStep",
                         ValueType::Number,
                         false,
-                        "avec `value:` : glisser sur le champ change la valeur de tant par point (un clic pour taper)",
+                        "with `value:`: dragging on the field changes the value by this much per point (a click to type)",
                     ),
                 ]
             },
@@ -2973,16 +3002,16 @@ fn builtin_entries() -> Vec<Entry> {
             name: "SecureField",
             kind: Primitive,
             children: None,
-            doc: "champ de mot de passe : des points à la place des caractères, sans copier",
+            doc: "a password field: dots instead of characters, without copying",
             params: const {
                 &[
                     p(
                         "placeholder",
                         ValueType::String,
                         false,
-                        "texte affiché quand le champ est vide",
+                        "text shown while the field is empty",
                     ),
-                    p("text", ValueType::Binding, true, "état relié (`$motDePasse`)"),
+                    p("text", ValueType::Binding, true, "the bound state (`$password`)"),
                 ]
             },
             build: |p, _| text_field(p, true, false),
@@ -2991,23 +3020,23 @@ fn builtin_entries() -> Vec<Entry> {
             name: "TextEditor",
             kind: Primitive,
             children: None,
-            doc: "texte sur plusieurs lignes relié à un état (`TextEditor(text: $notes)`) : Entrée va à la ligne, les lignes se coupent à la largeur, et la vue défile pour suivre le curseur",
-            params: const { &[p("text", ValueType::Binding, true, "état relié (`$notes`)")] },
+            doc: "text on several lines bound to a state (`TextEditor(text: $notes)`): Return starts a new line, lines wrap at the width, and the view scrolls to follow the cursor",
+            params: const { &[p("text", ValueType::Binding, true, "the bound state (`$notes`)")] },
             build: |p, _| text_field(p, false, true),
         },
         Entry {
             name: "ScrollView",
             kind: Primitive,
             children: Many,
-            doc: "vue qui défile : `.vertical` (par défaut), `.horizontal` ou `[.horizontal, .vertical]`",
+            doc: "a scrolling view: `.vertical` (by default), `.horizontal` or `[.horizontal, .vertical]`",
             params: const {
                 &[
-                    p("axes", ValueType::Any, false, "axes qui défilent"),
+                    p("axes", ValueType::Any, false, "the axes that scroll"),
                     p(
                         "showsIndicators",
                         ValueType::Bool,
                         false,
-                        "barres de défilement (vrai par défaut)",
+                        "scroll bars (true by default)",
                     ),
                 ]
             },
@@ -3060,12 +3089,12 @@ fn builtin_entries() -> Vec<Entry> {
             name: "padding",
             kind: Modifier,
             children: One,
-            doc: "marges",
+            doc: "margins",
             params: const {
                 &[
-                    p("all", ValueType::Number, false, "les quatre côtés"),
-                    p("horizontal", ValueType::Number, false, "gauche et droite"),
-                    p("vertical", ValueType::Number, false, "haut et bas"),
+                    p("all", ValueType::Number, false, "the four sides"),
+                    p("horizontal", ValueType::Number, false, "left and right"),
+                    p("vertical", ValueType::Number, false, "top and bottom"),
                 ]
             },
             build: |p, c| {
@@ -3080,32 +3109,32 @@ fn builtin_entries() -> Vec<Entry> {
             name: "frame",
             kind: Modifier,
             children: One,
-            doc: "taille imposée",
+            doc: "fixed size",
             params: const {
                 &[
-                    p("width", ValueType::Number, false, "largeur"),
-                    p("height", ValueType::Number, false, "hauteur"),
-                    p("minWidth", ValueType::Number, false, "largeur minimale"),
-                    p("idealWidth", ValueType::Number, false, "largeur idéale"),
+                    p("width", ValueType::Number, false, "width"),
+                    p("height", ValueType::Number, false, "height"),
+                    p("minWidth", ValueType::Number, false, "smallest width"),
+                    p("idealWidth", ValueType::Number, false, "ideal width"),
                     p(
                         "maxWidth",
                         ValueType::Number,
                         false,
-                        "largeur maximale (`.infinity` : toute la place)",
+                        "largest width (`.infinity`: all the room)",
                     ),
-                    p("minHeight", ValueType::Number, false, "hauteur minimale"),
-                    p("idealHeight", ValueType::Number, false, "hauteur idéale"),
+                    p("minHeight", ValueType::Number, false, "smallest height"),
+                    p("idealHeight", ValueType::Number, false, "ideal height"),
                     p(
                         "maxHeight",
                         ValueType::Number,
                         false,
-                        "hauteur maximale (`.infinity` : toute la place)",
+                        "largest height (`.infinity`: all the room)",
                     ),
                     p(
                         "alignment",
                         ValueType::Enum(ALIGNMENTS_2D),
                         false,
-                        "alignement du contenu (`.topLeading`, `.bottom`…)",
+                        "alignment of the content (`.topLeading`, `.bottom`…)",
                     ),
                 ]
             },
@@ -3141,19 +3170,26 @@ fn builtin_entries() -> Vec<Entry> {
             name: "fill",
             kind: Modifier,
             children: One,
-            doc: "remplissage d'une forme",
-            params: const { &[p("paint", ValueType::Paint, true, "couleur, jeton ou dégradé")] },
+            doc: "fill of a shape",
+            params: const {
+                &[p(
+                    "paint",
+                    ValueType::Paint,
+                    true,
+                    "a color, a token or a gradient",
+                )]
+            },
             build: |p, c| one(c).fill(p.paint("paint").unwrap_or_default()),
         },
         Entry {
             name: "stroke",
             kind: Modifier,
             children: One,
-            doc: "contour d'une forme",
+            doc: "outline of a shape",
             params: const {
                 &[
-                    p("paint", ValueType::Paint, true, "couleur, jeton ou dégradé"),
-                    p("lineWidth", ValueType::Number, false, "épaisseur"),
+                    p("paint", ValueType::Paint, true, "a color, a token or a gradient"),
+                    p("lineWidth", ValueType::Number, false, "thickness"),
                 ]
             },
             build: |p, c| {
@@ -3167,8 +3203,15 @@ fn builtin_entries() -> Vec<Entry> {
             name: "foregroundColor",
             kind: Modifier,
             children: One,
-            doc: "couleur du texte et des formes",
-            params: const { &[p("paint", ValueType::Paint, true, "couleur, jeton ou dégradé")] },
+            doc: "color of the text and shapes",
+            params: const {
+                &[p(
+                    "paint",
+                    ValueType::Paint,
+                    true,
+                    "a color, a token or a gradient",
+                )]
+            },
             build: |p, c| one(c).foreground(p.paint("paint").unwrap_or_default()),
         },
         Entry {
@@ -3356,15 +3399,22 @@ fn builtin_entries() -> Vec<Entry> {
             name: "tint",
             kind: Modifier,
             children: One,
-            doc: "couleur d'accent",
-            params: const { &[p("paint", ValueType::Paint, true, "couleur, jeton ou dégradé")] },
+            doc: "accent color",
+            params: const {
+                &[p(
+                    "paint",
+                    ValueType::Paint,
+                    true,
+                    "a color, a token or a gradient",
+                )]
+            },
             build: |p, c| one(c).tint(p.paint("paint").unwrap_or_default()),
         },
         Entry {
             name: "font",
             kind: Modifier,
             children: One,
-            doc: "style de texte, ou police de l'app : `.font(custom: \"Inter\", size: 17)`",
+            doc: "a text style, or a font of the app: `.font(custom: \"Inter\", size: 17)`",
             params: const {
                 &[
                     p("style", ValueType::Enum(FONTS), false, "style"),
@@ -3372,13 +3422,13 @@ fn builtin_entries() -> Vec<Entry> {
                         "custom",
                         ValueType::String,
                         false,
-                        "famille enregistrée (registerFont)",
+                        "a registered family (registerFont)",
                     ),
                     p(
                         "size",
                         ValueType::Number,
                         false,
-                        "taille de la police custom (17 par défaut)",
+                        "size of the custom font (17 by default)",
                     ),
                 ]
             },
@@ -3397,8 +3447,8 @@ fn builtin_entries() -> Vec<Entry> {
             name: "dynamicTypeSize",
             kind: Modifier,
             children: One,
-            doc: "taille du texte choisie (les styles et polices custom suivent)",
-            params: const { &[p("size", ValueType::Enum(DYNAMIC_TYPE_SIZES), true, "taille")] },
+            doc: "the chosen text size (styles and custom fonts follow it)",
+            params: const { &[p("size", ValueType::Enum(DYNAMIC_TYPE_SIZES), true, "size")] },
             build: |p, c| {
                 one(c).dynamic_type_size(
                     p.enumeration("size")
@@ -3734,13 +3784,13 @@ fn builtin_entries() -> Vec<Entry> {
             name: "fontWeight",
             kind: Modifier,
             children: One,
-            doc: "graisse",
+            doc: "weight",
             params: const {
                 &[p(
                     "weight",
                     ValueType::Weight,
                     true,
-                    "graisse : un nom (`.bold`) ou un nombre de 1 à 1000 (`550`, pour un Slider)",
+                    "weight: a name (`.bold`) or a number from 1 to 1000 (`550`, for a Slider)",
                 )]
             },
             build: |p, c| {
@@ -3755,21 +3805,21 @@ fn builtin_entries() -> Vec<Entry> {
             name: "background",
             kind: Modifier,
             children: Many,
-            doc: "fond : une couleur (`.background(.blue)`) ou une vue à la taille de la vue (`.background(alignment: .top) { … }`)",
+            doc: "background: a color (`.background(.blue)`) or a view of the size of the view (`.background(alignment: .top) { … }`)",
             params: const {
                 &[
-                    p("paint", ValueType::Paint, false, "couleur, jeton ou dégradé"),
+                    p("paint", ValueType::Paint, false, "a color, a token or a gradient"),
                     p(
                         "shape",
                         ValueType::Enum(BACKGROUND_SHAPES),
                         false,
-                        "forme du fond (rectangle par défaut)",
+                        "shape of the background (rectangle by default)",
                     ),
                     p(
                         "alignment",
                         ValueType::Enum(ALIGNMENTS_2D),
                         false,
-                        "alignement de la vue du fond (`.center` par défaut)",
+                        "alignment of the background view (`.center` by default)",
                     ),
                 ]
             },
@@ -3793,8 +3843,8 @@ fn builtin_entries() -> Vec<Entry> {
             name: "theme",
             kind: Modifier,
             children: One,
-            doc: "thème Colora du sous-arbre",
-            params: const { &[p("theme", ValueType::Theme, true, "thème")] },
+            doc: "Colora theme of the subtree",
+            params: const { &[p("theme", ValueType::Theme, true, "theme")] },
             build: |p, c| match p.theme("theme") {
                 Some(t) => one(c).theme(t),
                 Option::None => one(c),
@@ -3852,7 +3902,7 @@ fn builtin_entries() -> Vec<Entry> {
             name: "colorScheme",
             kind: Modifier,
             children: One,
-            doc: "force le mode clair ou sombre du sous-arbre",
+            doc: "forces the light or dark appearance of the subtree",
             params: const { &[p("scheme", ValueType::Enum(SCHEMES), true, "mode")] },
             build: |p, c| {
                 // `system` : comme le parent (rien n'est imposé).
@@ -3867,13 +3917,13 @@ fn builtin_entries() -> Vec<Entry> {
             name: "locale",
             kind: Modifier,
             children: One,
-            doc: "la langue et la région du sous-arbre (`.locale(\"fr\")`) : traductions, nombres, dates ; vide : comme le parent",
+            doc: "the language and region of the subtree (`.locale(\"fr\")`): translations, numbers, dates; empty: as the parent",
             params: const {
                 &[p(
                     "identifier",
                     ValueType::String,
                     true,
-                    "l'identifiant (`fr`, `en-US`), vide pour celui du parent",
+                    "the identifier (`fr`, `en-US`), empty for the parent's",
                 )]
             },
             build: |p, c| match p.string("identifier").map(str::trim).filter(|i| !i.is_empty()) {
@@ -3885,13 +3935,13 @@ fn builtin_entries() -> Vec<Entry> {
             name: "stringTable",
             kind: Modifier,
             children: One,
-            doc: "le sous-arbre lit ses traductions dans les catalogues de cette table (`.stringTable(\"editor\")`) ; vide : ceux de l'app",
+            doc: "the subtree reads its translations in the catalogs of this table (`.stringTable(\"editor\")`); empty: those of the app",
             params: const {
                 &[p(
                     "name",
                     ValueType::String,
                     true,
-                    "la table, vide pour celle de l'app",
+                    "the table, empty for the app's",
                 )]
             },
             build: |p, c| {
@@ -3903,13 +3953,13 @@ fn builtin_entries() -> Vec<Entry> {
             name: "preferredColorScheme",
             kind: Modifier,
             children: One,
-            doc: "mode clair ou sombre de toute la fenêtre, barre de titre comprise",
+            doc: "light or dark appearance of the whole window, title bar included",
             params: const {
                 &[p(
                     "scheme",
                     ValueType::Enum(SCHEMES),
                     true,
-                    "mode (system : celui du système)",
+                    "appearance (system: the system's)",
                 )]
             },
             build: |p, c| {
@@ -3921,29 +3971,29 @@ fn builtin_entries() -> Vec<Entry> {
                 one(c).preferred_color_scheme(scheme)
             },
         },
-        adjust("brightness", "ajoute la valeur (-1 à 1) à chaque composante"),
-        adjust("contrast", "contraste (1 = inchangé)"),
-        adjust("saturation", "saturation (0 = gris, 1 = inchangé)"),
-        adjust("hueRotation", "rotation de teinte, en degrés"),
-        adjust("grayscale", "niveaux de gris (0 = inchangé, 1 = gris)"),
+        adjust("brightness", "adds the value (-1 to 1) to each component"),
+        adjust("contrast", "contrast (1 = unchanged)"),
+        adjust("saturation", "saturation (0 = gray, 1 = unchanged)"),
+        adjust("hueRotation", "hue rotation, in degrees"),
+        adjust("grayscale", "grayscale (0 = unchanged, 1 = gray)"),
         // --- Anima ---
         Entry {
             name: "opacity",
             kind: Modifier,
             children: One,
-            doc: "opacité (0 à 1), animable",
-            params: const { &[p("amount", ValueType::Number, true, "opacité")] },
+            doc: "opacity (0 to 1), animatable",
+            params: const { &[p("amount", ValueType::Number, true, "opacity")] },
             build: |p, c| one(c).opacity(p.number("amount").unwrap_or(1.0)),
         },
         Entry {
             name: "offset",
             kind: Modifier,
             children: One,
-            doc: "décale le dessin sans changer le layout, animable",
+            doc: "moves the drawing without changing the layout, animatable",
             params: const {
                 &[
-                    p("x", ValueType::Number, false, "vers la droite"),
-                    p("y", ValueType::Number, false, "vers le bas"),
+                    p("x", ValueType::Number, false, "to the right"),
+                    p("y", ValueType::Number, false, "downward"),
                 ]
             },
             build: |p, c| one(c).offset(p.number("x").unwrap_or(0.0), p.number("y").unwrap_or(0.0)),
@@ -3952,13 +4002,13 @@ fn builtin_entries() -> Vec<Entry> {
             name: "overlay",
             kind: Modifier,
             children: Many,
-            doc: "une vue devant la vue, à sa taille (`.overlay(alignment: .topTrailing) { Badge() }`)",
+            doc: "a view in front of the view, at its size (`.overlay(alignment: .topTrailing) { Badge() }`)",
             params: const {
                 &[p(
                     "alignment",
                     ValueType::Enum(ALIGNMENTS_2D),
                     false,
-                    "alignement (`.center` par défaut)",
+                    "alignment (`.center` by default)",
                 )]
             },
             build: |p, c| {
@@ -3973,13 +4023,13 @@ fn builtin_entries() -> Vec<Entry> {
             name: "mask",
             kind: Modifier,
             children: Many,
-            doc: "la vue ne se voit que là où le masque est opaque (`.mask { Circle() }`)",
+            doc: "the view shows only where the mask is opaque (`.mask { Circle() }`)",
             params: const {
                 &[p(
                     "alignment",
                     ValueType::Enum(ALIGNMENTS_2D),
                     false,
-                    "alignement du masque (`.center` par défaut)",
+                    "alignment of the mask (`.center` by default)",
                 )]
             },
             build: |p, c| {
@@ -3994,16 +4044,11 @@ fn builtin_entries() -> Vec<Entry> {
             name: "fixedSize",
             kind: Modifier,
             children: One,
-            doc: "la vue prend sa taille idéale, quelle que soit la place proposée (un texte qui ne passe pas à la ligne)",
+            doc: "the view takes its ideal size, whatever room is offered (a text that doesn't wrap)",
             params: const {
                 &[
-                    p(
-                        "horizontal",
-                        ValueType::Bool,
-                        false,
-                        "en largeur (oui par défaut)",
-                    ),
-                    p("vertical", ValueType::Bool, false, "en hauteur (oui par défaut)"),
+                    p("horizontal", ValueType::Bool, false, "in width (yes by default)"),
+                    p("vertical", ValueType::Bool, false, "in height (yes by default)"),
                 ]
             },
             build: |p, c| {
@@ -4017,19 +4062,19 @@ fn builtin_entries() -> Vec<Entry> {
             name: "layoutPriority",
             kind: Modifier,
             children: One,
-            doc: "dans une pile, les vues de priorité plus haute reçoivent leur place d'abord (0 par défaut)",
-            params: const { &[p("value", ValueType::Number, true, "priorité")] },
+            doc: "in a stack, views with a higher priority get their room first (0 by default)",
+            params: const { &[p("value", ValueType::Number, true, "priority")] },
             build: |p, c| one(c).layout_priority(p.number("value").unwrap_or(0.0)),
         },
         Entry {
             name: "position",
             kind: Modifier,
             children: One,
-            doc: "place le centre de la vue en (x, y) de la place proposée, qu'elle prend toute",
+            doc: "puts the center of the view at (x, y) of the offered room, which it takes entirely",
             params: const {
                 &[
-                    p("x", ValueType::Number, false, "depuis la gauche"),
-                    p("y", ValueType::Number, false, "depuis le haut"),
+                    p("x", ValueType::Number, false, "from the left"),
+                    p("y", ValueType::Number, false, "from the top"),
                 ]
             },
             build: |p, c| one(c).position(p.number("x").unwrap_or(0.0), p.number("y").unwrap_or(0.0)),
@@ -4038,18 +4083,18 @@ fn builtin_entries() -> Vec<Entry> {
             name: "zIndex",
             kind: Modifier,
             children: One,
-            doc: "parmi ses voisines, une vue d'indice plus haut est dessinée au-dessus et reçoit le pointeur d'abord",
-            params: const { &[p("value", ValueType::Number, true, "indice (0 par défaut)")] },
+            doc: "among its siblings, a view with a higher index is drawn above and gets the pointer first",
+            params: const { &[p("value", ValueType::Number, true, "index (0 by default)")] },
             build: |p, c| one(c).z_index(p.number("value").unwrap_or(0.0)),
         },
         Entry {
             name: "scaleEffect",
             kind: Modifier,
             children: One,
-            doc: "agrandit le dessin autour de son centre, animable",
+            doc: "scales the drawing around its center, animatable",
             params: const {
                 &[
-                    p("scale", ValueType::Number, false, "les deux axes"),
+                    p("scale", ValueType::Number, false, "both axes"),
                     p("x", ValueType::Number, false, "horizontal"),
                     p("y", ValueType::Number, false, "vertical"),
                 ]
@@ -4063,24 +4108,24 @@ fn builtin_entries() -> Vec<Entry> {
             name: "rotationEffect",
             kind: Modifier,
             children: One,
-            doc: "tourne le dessin autour de son centre (degrés), animable",
-            params: const { &[p("degrees", ValueType::Number, true, "angle, sens horaire")] },
+            doc: "rotates the drawing around its center (degrees), animatable",
+            params: const { &[p("degrees", ValueType::Number, true, "angle, clockwise")] },
             build: |p, c| one(c).rotation_effect(p.number("degrees").unwrap_or(0.0)),
         },
         Entry {
             name: "animation",
             kind: Modifier,
             children: One,
-            doc: "anime le sous-arbre quand `value` change",
+            doc: "animates the subtree when `value` changes",
             params: const {
                 &[
                     p(
                         "spec",
                         ValueType::Animation,
                         false,
-                        "l'animation (absente : ne pas animer)",
+                        "the animation (none: do not animate)",
                     ),
-                    p("value", ValueType::Any, true, "la valeur surveillée"),
+                    p("value", ValueType::Any, true, "the watched value"),
                 ]
             },
             build: |p, c| {
@@ -4102,16 +4147,16 @@ fn builtin_entries() -> Vec<Entry> {
             name: "transition",
             kind: Modifier,
             children: One,
-            doc: "entrée et sortie de la vue pendant une animation",
-            params: const { &[p("transition", ValueType::Transition, true, "la transition")] },
+            doc: "how the view enters and leaves during an animation",
+            params: const { &[p("transition", ValueType::Transition, true, "the transition")] },
             build: |p, c| one(c).transition(p.transition("transition").unwrap_or_default()),
         },
         Entry {
             name: "matchedGeometryEffect",
             kind: Modifier,
             children: One,
-            doc: "la vue part de la place d'une vue de même `id` qui disparaît",
-            params: const { &[p("id", ValueType::Any, true, "l'identifiant partagé")] },
+            doc: "the view starts from the place of a view with the same `id` that disappears",
+            params: const { &[p("id", ValueType::Any, true, "the shared identifier")] },
             build: |p, c| {
                 let key = p.get("id").map_or(0, Value::key);
                 one(c).wrap(views::MatchedGeometryPrim { key })
@@ -4121,7 +4166,7 @@ fn builtin_entries() -> Vec<Entry> {
             name: "backdropBlur",
             kind: Modifier,
             children: One,
-            doc: "floute ce qui est dessiné derrière la vue",
+            doc: "blurs what is drawn behind the view",
             params: BACKDROP_PARAMS,
             build: |p, c| one(c).backdrop(backdrop_params(p, crate::views::BackdropBlur::default())),
         },
@@ -4129,7 +4174,7 @@ fn builtin_entries() -> Vec<Entry> {
             name: "frostedGlass",
             kind: Modifier,
             children: One,
-            doc: "verre dépoli : flou fort, teinte du fond de la fenêtre, un peu de grain",
+            doc: "frosted glass: strong blur, a tint of the window background, a little grain",
             params: BACKDROP_PARAMS,
             build: |p, c| one(c).backdrop(backdrop_params(p, crate::views::BackdropBlur::frosted())),
         },
@@ -4137,7 +4182,7 @@ fn builtin_entries() -> Vec<Entry> {
             name: "glass",
             kind: Modifier,
             children: One,
-            doc: "verre liquide (façon Liquid Glass 27) ; dans un glassGroup, donne sa forme au groupe",
+            doc: "liquid glass (like Liquid Glass 27); in a glassGroup, gives its shape to the group",
             params: GLASS_PARAMS,
             build: |p, c| one(c).glass_with(glass_params(p)),
         },
@@ -4145,7 +4190,7 @@ fn builtin_entries() -> Vec<Entry> {
             name: "glassGroup",
             kind: Modifier,
             children: One,
-            doc: "un seul verre pour les glass du sous-arbre, qui fusionnent comme des gouttes",
+            doc: "one glass for the glass of the subtree, which merge like drops",
             params: GLASS_GROUP_PARAMS,
             build: |p, c| one(c).glass_group_with(p.number("smoothness").unwrap_or(16.0), glass_params(p)),
         },
@@ -4197,13 +4242,13 @@ fn builtin_entries() -> Vec<Entry> {
             name: "blendMode",
             kind: Modifier,
             children: One,
-            doc: "mélange la vue avec ce qui est derrière (multiply, screen, overlay…)",
+            doc: "blends the view with what is behind it (multiply, screen, overlay…)",
             params: const {
                 &[p(
                     "mode",
                     ValueType::Enum(&veka_graphics::BlendMode::NAMES),
                     true,
-                    "le mode de fusion",
+                    "the blend mode",
                 )]
             },
             build: |p, c| {
@@ -4218,7 +4263,7 @@ fn builtin_entries() -> Vec<Entry> {
             name: "compositingGroup",
             kind: Modifier,
             children: One,
-            doc: "dessine le sous-arbre à part : une opacité ensuite s'applique d'un bloc",
+            doc: "draws the subtree apart: a following opacity applies to it as a whole",
             params: &[],
             build: |_, c| one(c).compositing_group(),
         },
@@ -4226,24 +4271,24 @@ fn builtin_entries() -> Vec<Entry> {
             name: "liquidDistortion",
             kind: Modifier,
             children: One,
-            doc: "le fond ondule dans la forme (eau, chaleur)",
+            doc: "the background ripples in the shape (water, heat)",
             params: const {
                 &[
                     p(
                         "strength",
                         ValueType::Number,
                         false,
-                        "déplacement du fond, en points (8)",
+                        "displacement of the background, in points (8)",
                     ),
                     p(
                         "scale",
                         ValueType::Number,
                         false,
-                        "taille des vagues, en points (120)",
+                        "size of the waves, in points (120)",
                     ),
-                    p("speed", ValueType::Number, false, "1 = normal, 0 = figé"),
-                    p("shape", ValueType::Enum(BACKDROP_SHAPES), false, "forme"),
-                    p("cornerRadius", ValueType::Number, false, "rayon des coins"),
+                    p("speed", ValueType::Number, false, "1 = normal, 0 = still"),
+                    p("shape", ValueType::Enum(BACKDROP_SHAPES), false, "shape"),
+                    p("cornerRadius", ValueType::Number, false, "corner radius"),
                 ]
             },
             build: |p, c| {
@@ -4259,7 +4304,7 @@ fn builtin_entries() -> Vec<Entry> {
             name: "ignoreReduceMotion",
             kind: Modifier,
             children: One,
-            doc: "s'anime même si le système demande de réduire les animations",
+            doc: "animates even if the system asks to reduce motion",
             params: NO_PARAMS,
             build: |_, c| one(c).ignore_reduce_motion(),
         },
@@ -4435,7 +4480,7 @@ fn builtin_entries() -> Vec<Entry> {
             name: "onAppear",
             kind: Modifier,
             children: One,
-            doc: "action quand la vue entre dans l'interface",
+            doc: "action when the view enters the interface",
             params: const { &[p("action", ValueType::Action, true, "action")] },
             build: |p, c| {
                 let a = p.action("action").expect("vérifié par le schéma");
@@ -4446,7 +4491,7 @@ fn builtin_entries() -> Vec<Entry> {
             name: "onCloseRequest",
             kind: Modifier,
             children: One,
-            doc: "action quand l'utilisateur veut fermer la fenêtre (elle reste ouverte ; `dismissWindow()` la ferme)",
+            doc: "action when the user wants to close the window (it stays open; `dismissWindow()` closes it)",
             params: const { &[p("action", ValueType::Action, true, "action")] },
             build: |p, c| {
                 let a = p.action("action").expect("vérifié par le schéma");
@@ -4457,7 +4502,7 @@ fn builtin_entries() -> Vec<Entry> {
             name: "onAnimationEnd",
             kind: Modifier,
             children: One,
-            doc: "action quand les animations du sous-arbre sont finies",
+            doc: "action when the animations of the subtree are over",
             params: const { &[p("action", ValueType::Action, true, "action")] },
             build: |p, c| {
                 let a = p.action("action").expect("vérifié par le schéma");
@@ -4468,14 +4513,14 @@ fn builtin_entries() -> Vec<Entry> {
             name: "onTapGesture",
             kind: Modifier,
             children: One,
-            doc: "action au clic",
+            doc: "action on click",
             params: const {
                 &[
                     p(
                         "count",
                         ValueType::Number,
                         false,
-                        "nombre de clics (2 : double-clic)",
+                        "number of clicks (2: double click)",
                     ),
                     p("action", ValueType::Action, true, "action"),
                 ]
@@ -4496,13 +4541,13 @@ fn builtin_entries() -> Vec<Entry> {
             name: "contentShape",
             kind: Modifier,
             children: One,
-            doc: "forme qui reçoit le pointeur, espaces compris",
+            doc: "the shape that receives the pointer, spaces included",
             params: const {
                 &[p(
                     "shape",
                     ValueType::Enum(BACKDROP_SHAPES),
                     false,
-                    "forme (rectangle par défaut)",
+                    "shape (rectangle by default)",
                 )]
             },
             build: |p, c| {
@@ -4519,15 +4564,15 @@ fn builtin_entries() -> Vec<Entry> {
             name: "allowsHitTesting",
             kind: Modifier,
             children: One,
-            doc: "`false` : la vue laisse passer le pointeur aux vues derrière",
-            params: const { &[p("enabled", ValueType::Bool, true, "faux pour laisser passer")] },
+            doc: "`false`: the view lets the pointer through to the views behind",
+            params: const { &[p("enabled", ValueType::Bool, true, "false to let through")] },
             build: |p, c| one(c).allows_hit_testing(p.bool("enabled").unwrap_or(true)),
         },
         Entry {
             name: "focusable",
             kind: Modifier,
             children: One,
-            doc: "la vue prend le focus du clavier (clic, Tab)",
+            doc: "the view takes the keyboard focus (click, Tab)",
             params: NO_PARAMS,
             build: |_, c| one(c).focusable(),
         },
@@ -4535,15 +4580,15 @@ fn builtin_entries() -> Vec<Entry> {
             name: "focused",
             kind: Modifier,
             children: One,
-            doc: "relie le focus à un état : un booléen, ou une valeur avec `equals`",
+            doc: "binds the focus to a state: a boolean, or a value with `equals`",
             params: const {
                 &[
-                    p("binding", ValueType::Binding, true, "état relié (`$focus`)"),
+                    p("binding", ValueType::Binding, true, "the bound state (`$focus`)"),
                     p(
                         "equals",
                         ValueType::Any,
                         false,
-                        "valeur de l'état quand ce sous-arbre a le focus",
+                        "value of the state when this subtree has the focus",
                     ),
                 ]
             },
@@ -4556,13 +4601,13 @@ fn builtin_entries() -> Vec<Entry> {
             name: "scrollIndicators",
             kind: Modifier,
             children: One,
-            doc: "barres des vues qui défilent : `.automatic`, `.visible` ou `.hidden`",
+            doc: "bars of scrolling views: `.automatic`, `.visible` or `.hidden`",
             params: const {
                 &[p(
                     "visibility",
                     ValueType::Enum(SCROLL_INDICATORS),
                     true,
-                    "visibilité",
+                    "visibility",
                 )]
             },
             build: |p, c| {
@@ -4578,7 +4623,7 @@ fn builtin_entries() -> Vec<Entry> {
             name: "pickerStyle",
             kind: Modifier,
             children: One,
-            doc: "style d'un `Picker` : `.segmented` (par défaut) ou `.menu`",
+            doc: "style of a `Picker`: `.segmented` (by default) or `.menu`",
             params: const { &[p("style", ValueType::Enum(PICKER_STYLES), true, "style")] },
             build: |p, c| {
                 let v = match p.enumeration("style") {
@@ -4592,7 +4637,7 @@ fn builtin_entries() -> Vec<Entry> {
             name: "listStyle",
             kind: Modifier,
             children: One,
-            doc: "apparence des listes : `.plain` (par défaut) ou `.inset` (groupes aux coins arrondis)",
+            doc: "look of lists: `.plain` (by default) or `.inset` (groups with rounded corners)",
             params: const { &[p("style", ValueType::Enum(LIST_STYLES), true, "style")] },
             build: |p, c| {
                 let v = match p.enumeration("style") {
@@ -4606,7 +4651,7 @@ fn builtin_entries() -> Vec<Entry> {
             name: "defaultScrollAnchor",
             kind: Modifier,
             children: One,
-            doc: "où commencent les vues qui défilent du sous-arbre ; `.bottom` : à la fin, et elles y restent quand le contenu s'allonge (une console)",
+            doc: "where the scrolling views of the subtree start; `.bottom`: at the end, and they stay there as the content grows (a console)",
             params: const { &[p("anchor", ValueType::Enum(UNIT_POINTS), true, "point")] },
             build: |p, c| match p.enumeration("anchor").and_then(unit_point) {
                 Some(u) => one(c).default_scroll_anchor(u),
@@ -4617,16 +4662,16 @@ fn builtin_entries() -> Vec<Entry> {
             name: "alternatingRowBackgrounds",
             kind: Modifier,
             children: One,
-            doc: "une ligne sur deux des listes du sous-arbre est teintée",
-            params: const { &[p("on", ValueType::Bool, false, "vrai par défaut")] },
+            doc: "every other row of the lists of the subtree is tinted",
+            params: const { &[p("on", ValueType::Bool, false, "true by default")] },
             build: |p, c| one(c).alternating_row_backgrounds(p.bool("on").unwrap_or(true)),
         },
         Entry {
             name: "overflowPriority",
             kind: Modifier,
             children: One,
-            doc: "dans un `OverflowStack` ou un `.toolbar` : la priorité la plus basse part la première dans le menu « … » (0 par défaut) ; `.never` la garde toujours dans la rangée",
-            params: const { &[p("priority", ValueType::Any, true, "un nombre, ou `.never`")] },
+            doc: "in an `OverflowStack` or a `.toolbar`: the lowest priority leaves first for the « … » menu (0 by default); `.never` always keeps it in the line",
+            params: const { &[p("priority", ValueType::Any, true, "a number, or `.never`")] },
             build: |p, c| {
                 let priority = match p.get("priority") {
                     Some(Value::String(s) | Value::Enum(s)) if s.trim_start_matches('.') == "never" => {
@@ -4641,21 +4686,21 @@ fn builtin_entries() -> Vec<Entry> {
             name: "disabled",
             kind: Modifier,
             children: One,
-            doc: "les vues du sous-arbre ne prennent plus ni clic, ni clavier, ni focus, et sont plus pâles ; leurs infobulles restent",
-            params: const { &[p("disabled", ValueType::Bool, false, "vrai par défaut")] },
+            doc: "the views of the subtree take no click, keyboard or focus, and are paler; their tooltips stay",
+            params: const { &[p("disabled", ValueType::Bool, false, "true by default")] },
             build: |p, c| one(c).disabled(p.bool("disabled").unwrap_or(true)),
         },
         Entry {
             name: "textSelection",
             kind: Modifier,
             children: One,
-            doc: "la sélection des champs de texte, dans les deux sens : `[début, fin]` en octets (`[]` : inconnue)",
+            doc: "the selection of text fields, both ways: `[start, end]` in bytes (`[]`: unknown)",
             params: const {
                 &[p(
                     "selection",
                     ValueType::Binding,
                     true,
-                    "état relié (`$selection`)",
+                    "the bound state (`$selection`)",
                 )]
             },
             build: |p, c| {
@@ -4667,16 +4712,16 @@ fn builtin_entries() -> Vec<Entry> {
             name: "interactiveDismissDisabled",
             kind: Modifier,
             children: One,
-            doc: "sur le contenu d'une feuille ou d'une bulle : Échap et un clic à côté ne la ferment plus",
-            params: const { &[p("disabled", ValueType::Bool, false, "vrai par défaut")] },
+            doc: "on the content of a sheet or popover: Escape and a click outside no longer close it",
+            params: const { &[p("disabled", ValueType::Bool, false, "true by default")] },
             build: |p, c| one(c).interactive_dismiss_disabled(p.bool("disabled").unwrap_or(true)),
         },
         Entry {
             name: "scrollDisabled",
             kind: Modifier,
             children: One,
-            doc: "les vues qui défilent ne bougent plus",
-            params: const { &[p("disabled", ValueType::Bool, false, "vrai par défaut")] },
+            doc: "scrolling views no longer move",
+            params: const { &[p("disabled", ValueType::Bool, false, "true by default")] },
             build: |p, c| one(c).scroll_disabled(p.bool("disabled").unwrap_or(true)),
         },
         Entry {
@@ -4792,15 +4837,8 @@ fn builtin_entries() -> Vec<Entry> {
             name: "scrollBounceBehavior",
             kind: Modifier,
             children: One,
-            doc: "bords élastiques : `.always` (par défaut), `.basedOnSize` ou `.never`",
-            params: const {
-                &[p(
-                    "behavior",
-                    ValueType::Enum(SCROLL_BOUNCES),
-                    true,
-                    "comportement",
-                )]
-            },
+            doc: "elastic edges: `.always` (by default), `.basedOnSize` or `.never`",
+            params: const { &[p("behavior", ValueType::Enum(SCROLL_BOUNCES), true, "behavior")] },
             build: |p, c| {
                 let v = match p.enumeration("behavior") {
                     Some("basedOnSize") => views::ScrollBounce::BasedOnSize,
@@ -4814,7 +4852,7 @@ fn builtin_entries() -> Vec<Entry> {
             name: "onSubmit",
             kind: Modifier,
             children: One,
-            doc: "action à l'appui sur Entrée dans un champ de texte du sous-arbre",
+            doc: "action when Return is pressed in a text field of the subtree",
             params: const { &[p("action", ValueType::Action, true, "action")] },
             build: |p, c| {
                 let a = p.action("action").expect("vérifié par le schéma");
@@ -4825,7 +4863,7 @@ fn builtin_entries() -> Vec<Entry> {
             name: "textFieldStyle",
             kind: Modifier,
             children: One,
-            doc: "style des champs de texte du sous-arbre : `.roundedBorder` (par défaut) ou `.plain`",
+            doc: "style of the text fields of the subtree: `.roundedBorder` (by default) or `.plain`",
             params: const { &[p("style", ValueType::Enum(FIELD_STYLES), true, "style")] },
             build: |p, c| {
                 let plain = p.enumeration("style") == Some("plain");
@@ -4836,10 +4874,10 @@ fn builtin_entries() -> Vec<Entry> {
             name: "codeHighlighting",
             kind: Modifier,
             children: One,
-            doc: "colore le code des `Text` et `TextEditor` du sous-arbre : `.vk` (mots-clés, chaînes, nombres, commentaires…) ou `.none`",
+            doc: "colors the code of the `Text` and `TextEditor` views of the subtree: `.vk` (keywords, strings, numbers, comments…) or `.none`",
             params: const {
                 &[
-                    p("syntax", ValueType::Enum(CODE_SYNTAXES), true, "langage"),
+                    p("syntax", ValueType::Enum(CODE_SYNTAXES), true, "language"),
                     p(
                         "warnings",
                         ValueType::Any,
@@ -4877,8 +4915,8 @@ fn builtin_entries() -> Vec<Entry> {
             name: "readOnly",
             kind: Modifier,
             children: One,
-            doc: "champs de texte du sous-arbre en lecture seule : le texte se sélectionne et se copie, sans se modifier",
-            params: const { &[p("readOnly", ValueType::Bool, false, "vrai par défaut")] },
+            doc: "read-only text fields in the subtree: the text can be selected and copied, not changed",
+            params: const { &[p("readOnly", ValueType::Bool, false, "true by default")] },
             build: |p, c| one(c).read_only(p.bool("readOnly").unwrap_or(true)),
         },
         Entry {
@@ -4939,10 +4977,10 @@ fn builtin_entries() -> Vec<Entry> {
             name: "onKeyPress",
             kind: Modifier,
             children: One,
-            doc: "action à l'appui d'une touche (`.return`, `.escape`, `\"r\"`…), qui la prend",
+            doc: "action when a key is pressed (`.return`, `.escape`, `\"r\"`…), which takes it",
             params: const {
                 &[
-                    p("key", ValueType::Any, true, "touche"),
+                    p("key", ValueType::Any, true, "key"),
                     p("action", ValueType::Action, true, "action"),
                 ]
             },
@@ -4959,20 +4997,20 @@ fn builtin_entries() -> Vec<Entry> {
             name: "keyboardShortcut",
             kind: Modifier,
             children: One,
-            doc: "déclenche le bouton au clavier (`.defaultAction`, `.cancelAction`, ou une touche et ses modificateurs)",
+            doc: "triggers the button from the keyboard (`.defaultAction`, `.cancelAction`, or a key and its modifiers)",
             params: const {
                 &[
                     p(
                         "key",
                         ValueType::Any,
                         true,
-                        "touche, `.defaultAction` ou `.cancelAction`",
+                        "a key, `.defaultAction` or `.cancelAction`",
                     ),
                     p(
                         "modifiers",
                         ValueType::Any,
                         false,
-                        "`.command` (par défaut), `.shift`, `.option`, `.control`, `[]`",
+                        "`.command` (by default), `.shift`, `.option`, `.control`, `[]`",
                     ),
                 ]
             },
@@ -5002,7 +5040,7 @@ fn builtin_entries() -> Vec<Entry> {
             name: "windowDragArea",
             kind: Modifier,
             children: One,
-            doc: "la zone déplace la fenêtre",
+            doc: "the area moves the window",
             params: NO_PARAMS,
             build: |_, c| one(c).window_drag_area(),
         },
@@ -5010,23 +5048,23 @@ fn builtin_entries() -> Vec<Entry> {
             name: "windowControl",
             kind: Modifier,
             children: One,
-            doc: "la vue devient un bouton de la fenêtre",
-            params: const { &[p("control", ValueType::Enum(CONTROLS), true, "bouton")] },
+            doc: "the view becomes a button of the window",
+            params: const { &[p("control", ValueType::Enum(CONTROLS), true, "the button")] },
             build: |p, c| one(c).window_control(control(p)),
         },
         Entry {
             name: "WindowButton",
             kind: Primitive,
             children: None,
-            doc: "bouton de fenêtre dessiné par Veka",
+            doc: "a window button drawn by Veka",
             params: const {
                 &[
-                    p("control", ValueType::Enum(CONTROLS), true, "bouton"),
+                    p("control", ValueType::Enum(CONTROLS), true, "the button"),
                     p(
                         "style",
                         ValueType::Enum(TITLE_STYLES),
                         false,
-                        "style (celui du système par défaut)",
+                        "style (the system's by default)",
                     ),
                 ]
             },
@@ -5080,15 +5118,15 @@ fn builtin_entries() -> Vec<Entry> {
             name: "TitleBar",
             kind: Primitive,
             children: None,
-            doc: "barre de titre prête à l'emploi",
+            doc: "a ready-made title bar",
             params: const {
                 &[
-                    p("title", ValueType::String, true, "titre"),
+                    p("title", ValueType::String, true, "title"),
                     p(
                         "style",
                         ValueType::Enum(TITLE_STYLES),
                         false,
-                        "style (celui du système par défaut)",
+                        "style (the system's by default)",
                     ),
                 ]
             },
@@ -5103,23 +5141,28 @@ const BACKGROUND_SHAPES: &[&str] = &["rectangle", "capsule", "circle", "ellipse"
 const BACKDROP_SHAPES: &[&str] = &["rectangle", "roundedRectangle", "capsule", "circle", "ellipse"];
 
 const BACKDROP_PARAMS: &[ParamSpec] = &[
-    p("radius", ValueType::Number, false, "rayon du flou, en points"),
-    p("shape", ValueType::Enum(BACKDROP_SHAPES), false, "forme découpée"),
+    p("radius", ValueType::Number, false, "blur radius, in points"),
+    p(
+        "shape",
+        ValueType::Enum(BACKDROP_SHAPES),
+        false,
+        "the clipping shape",
+    ),
     p(
         "cornerRadius",
         ValueType::Number,
         false,
-        "rayon des coins (roundedRectangle)",
+        "corner radius (roundedRectangle)",
     ),
-    p("tint", ValueType::Paint, false, "teinte mélangée au flou"),
+    p("tint", ValueType::Paint, false, "tint mixed with the blur"),
     p(
         "tintAmount",
         ValueType::Number,
         false,
-        "part de la teinte, de 0 à 1",
+        "share of the tint, from 0 to 1",
     ),
-    p("saturation", ValueType::Number, false, "1 = inchangée"),
-    p("noise", ValueType::Number, false, "grain, de 0 à 1"),
+    p("saturation", ValueType::Number, false, "1 = unchanged"),
+    p("noise", ValueType::Number, false, "grain, from 0 to 1"),
 ];
 
 const GLASS_STYLES: &[&str] = &["regular", "clear"];
@@ -5128,17 +5171,17 @@ macro_rules! glass_params {
     ($($extra:expr),*) => {
         &[
             $($extra,)*
-            p("style", ValueType::Enum(GLASS_STYLES), false, "regular (par défaut) ou clear"),
-            p("clarity", ValueType::Number, false, "de 0 (teinté) à 1 (clair)"),
-            p("tint", ValueType::Paint, false, "teinte"),
-            p("interactive", ValueType::Bool, false, "le reflet suit le pointeur"),
-            p("shape", ValueType::Enum(BACKDROP_SHAPES), false, "forme (capsule par défaut)"),
-            p("cornerRadius", ValueType::Number, false, "rayon des coins"),
-            p("refraction", ValueType::Number, false, "déplacement du fond au bord, en points"),
-            p("bezel", ValueType::Number, false, "largeur du bord courbe, en points"),
-            p("aberration", ValueType::Number, false, "séparation des couleurs au bord, de 0 à 1"),
-            p("highlight", ValueType::Number, false, "reflet du bord, de 0 à 1"),
-            p("shadow", ValueType::Number, false, "ombre portée, de 0 à 1"),
+            p("style", ValueType::Enum(GLASS_STYLES), false, "regular (by default) or clear"),
+            p("clarity", ValueType::Number, false, "from 0 (tinted) to 1 (clear)"),
+            p("tint", ValueType::Paint, false, "tint"),
+            p("interactive", ValueType::Bool, false, "the highlight follows the pointer"),
+            p("shape", ValueType::Enum(BACKDROP_SHAPES), false, "shape (capsule by default)"),
+            p("cornerRadius", ValueType::Number, false, "corner radius"),
+            p("refraction", ValueType::Number, false, "displacement of the background at the edge, in points"),
+            p("bezel", ValueType::Number, false, "width of the curved edge, in points"),
+            p("aberration", ValueType::Number, false, "color separation at the edge, from 0 to 1"),
+            p("highlight", ValueType::Number, false, "highlight of the edge, from 0 to 1"),
+            p("shadow", ValueType::Number, false, "drop shadow, from 0 to 1"),
         ]
     };
 }
@@ -5148,7 +5191,7 @@ const GLASS_GROUP_PARAMS: &[ParamSpec] = glass_params!(p(
     "smoothness",
     ValueType::Number,
     false,
-    "distance de fusion, en points (16)"
+    "fusion distance, in points (16)"
 ));
 
 /// La forme donnée par `shape` et `cornerRadius`.
@@ -5240,7 +5283,7 @@ fn adjust(name: &'static str, doc: &'static str) -> Entry {
         kind: EntryKind::Modifier,
         children: Children::One,
         doc,
-        params: const { &[p("amount", ValueType::Number, true, "valeur")] },
+        params: const { &[p("amount", ValueType::Number, true, "the value")] },
         build,
     }
 }

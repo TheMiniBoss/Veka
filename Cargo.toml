@@ -4,7 +4,7 @@ members = ["crates/*", "xtask", "examples/plugin-rust", "plugins/dock", "site/we
 default-members = ["crates/*"]
 
 [workspace.package]
-version = "0.94.0"
+version = "0.95.0"
 edition = "2024"
 rust-version = "1.90"
 authors = ["TheMiniBoss"]
@@ -33,6 +33,7 @@ veka-platform-macos = { path = "crates/veka-platform-macos" }
 veka-app = { path = "crates/veka-app" }
 veka-run = { path = "crates/veka-run" }
 veka-tooling = { path = "crates/veka-tooling" }
+veka-docs = { path = "crates/veka-docs" }
 veka-mcp = { path = "crates/veka-mcp" }
 veka-editor = { path = "crates/veka-editor" }
 veka-plugin = { path = "crates/veka-plugin" }

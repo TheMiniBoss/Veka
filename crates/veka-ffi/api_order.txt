@@ -601,3 +601,4 @@ veka_image_request_fail
 veka_image_cache_limit
 veka_image_cache_clear
 veka_image_reload
+veka_markdown_view

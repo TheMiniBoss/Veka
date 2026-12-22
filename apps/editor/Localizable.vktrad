@@ -2940,6 +2940,16 @@
       }
     },
     "Veka": {},
+    "Veka Documentation": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Documentation Veka"
+          }
+        }
+      }
+    },
     "Veka Editor doesn't know this view's options. Its modifiers are below, and the code has the rest.": {
       "localizations": {
         "fr": {

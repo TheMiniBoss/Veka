@@ -127,7 +127,8 @@ pub fn run(files: Vec<PathBuf>) -> Result<(), veka::app::AppError> {
     library.load_launch_project(&files);
     veka::foundation::startup::mark("project and plugins loaded");
     load_strings();
-    let app = App::new().hot_reload(false).launch_files(files);
+    // Help > Veka Documentation opens the window that `veka-docs` declares.
+    let app = veka_docs::install(App::new().hot_reload(false).launch_files(files));
     let refresher = app.refresher();
     let updater = update::Updater::new(move || refresher.refresh());
     let mut app = app.host_system(std::rc::Rc::new(EditorSystem {

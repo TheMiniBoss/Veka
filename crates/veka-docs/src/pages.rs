@@ -1,0 +1,239 @@
+//! The pages of the documentation: the welcome page, the Veka Guidelines and the reference made from the
+//! schema of the `.vk` language. All of it is built into the binary.
+
+use std::sync::OnceLock;
+
+use veka_tooling::{ChildrenInfo, ComponentInfo, ComponentKind, ParamInfo};
+
+/// The group of a page in the sidebar, in the order of the sidebar.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Section {
+    Start,
+    Guidelines,
+    Views,
+    Modifiers,
+}
+
+impl Section {
+    pub const ALL: [Section; 4] = [
+        Section::Start,
+        Section::Guidelines,
+        Section::Views,
+        Section::Modifiers,
+    ];
+
+    pub fn title(self) -> &'static str {
+        match self {
+            Section::Start => "Documentation",
+            Section::Guidelines => "Veka Guidelines",
+            Section::Views => "Views",
+            Section::Modifiers => "Modifiers",
+        }
+    }
+}
+
+/// A page of the documentation.
+#[derive(Clone, Debug)]
+pub struct Page {
+    /// `welcome`, `guide/layout`, `view/Button`, `modifier/padding`.
+    pub id: String,
+    pub title: String,
+    pub section: Section,
+    pub markdown: String,
+    /// Its file in the repository, when it has one: its relative links are read from there.
+    pub source: Option<String>,
+}
+
+/// The page the window opens on.
+pub const WELCOME: &str = "welcome";
+
+/// Where the links that lead outside the documentation go.
+const REPOSITORY: &str = "https://github.com/TheMiniBoss/Veka/blob/main/";
+
+const DESIGN_CHECK: &str = include_str!("../../../Docs/DESIGN_CHECK.md");
+
+const WELCOME_PAGE: &str = "# Veka Documentation
+
+Everything you need to build a Veka app, without leaving your work.
+
+| Section | What you find |
+| --- | --- |
+| [Veka Guidelines](guide/README) | How an app should look and behave on Windows and macOS |
+| [Views](view/Button) | Every view of the `.vk` language, with its parameters |
+| [Modifiers](modifier/padding) | Every modifier, with its values |
+
+> [!TIP]
+> Press Command-F (Ctrl+F on Windows) to search all the pages.
+";
+
+/// Every page, in the order of the sidebar.
+pub fn pages() -> &'static [Page] {
+    static PAGES: OnceLock<Vec<Page>> = OnceLock::new();
+    PAGES.get_or_init(build)
+}
+
+pub fn page(id: &str) -> Option<&'static Page> {
+    pages().iter().find(|p| p.id == id)
+}
+
+fn build() -> Vec<Page> {
+    let mut all = vec![Page {
+        id: WELCOME.into(),
+        title: "Welcome".into(),
+        section: Section::Start,
+        markdown: WELCOME_PAGE.into(),
+        source: None,
+    }];
+    for g in veka_tooling::guidelines::pages() {
+        all.push(Page {
+            id: format!("guide/{}", g.slug),
+            title: if g.slug == "README" {
+                "Overview".into()
+            } else {
+                g.title.into()
+            },
+            section: Section::Guidelines,
+            markdown: g.markdown.into(),
+            source: Some(format!("Docs/guidelines/{}.md", g.slug)),
+        });
+    }
+    all.push(Page {
+        id: "guide/design-check".into(),
+        title: "Veka Design Check".into(),
+        section: Section::Guidelines,
+        markdown: DESIGN_CHECK.into(),
+        source: Some("Docs/DESIGN_CHECK.md".into()),
+    });
+    let components = veka_tooling::components();
+    for (kind, section, prefix) in [
+        (ComponentKind::View, Section::Views, "view"),
+        (ComponentKind::Modifier, Section::Modifiers, "modifier"),
+    ] {
+        for c in components.iter().filter(|c| c.kind == kind) {
+            all.push(Page {
+                id: format!("{prefix}/{}", c.name),
+                title: c.name.clone(),
+                section,
+                markdown: reference(c),
+                source: None,
+            });
+        }
+    }
+    all
+}
+
+/// The page of a view or a modifier.
+fn reference(c: &ComponentInfo) -> String {
+    let name = &c.name;
+    let mut md = format!("# {name}\n\n");
+    match c.kind {
+        ComponentKind::View => md.push_str("**View**"),
+        ComponentKind::Modifier => md.push_str(&format!("**Modifier**, written after a view: `view.{name}`")),
+    }
+    md.push_str("\n\n");
+    md.push_str(&sentence(&c.doc));
+    md.push('\n');
+    if !c.params.is_empty() {
+        md.push_str(
+            "\n## Parameters\n\n| Name | Type | Required | Description |\n| --- | --- | --- | --- |\n",
+        );
+        for p in &c.params {
+            md.push_str(&format!(
+                "| `{}` | {} | {} | {} |\n",
+                p.name,
+                cell(&kind_of(p)),
+                if p.required { "Yes" } else { "No" },
+                cell(&sentence(&p.doc)),
+            ));
+        }
+    }
+    if c.kind == ComponentKind::View {
+        let content = match c.children {
+            ChildrenInfo::None => None,
+            ChildrenInfo::One => Some("Takes one child view."),
+            ChildrenInfo::Many => Some("Takes any number of child views, in braces."),
+        };
+        if let Some(content) = content {
+            md.push_str(&format!("\n## Content\n\n{content}\n"));
+        }
+    }
+    md
+}
+
+fn kind_of(p: &ParamInfo) -> String {
+    match p.ty.as_str() {
+        "enum" if p.values.len() <= 6 => p
+            .values
+            .iter()
+            .map(|v| format!("`.{v}`"))
+            .collect::<Vec<_>>()
+            .join(", "),
+        "enum" => "option".into(),
+        ty => ty.into(),
+    }
+}
+
+/// A doc string of the schema as a sentence: a capital letter and a period.
+fn sentence(doc: &str) -> String {
+    let doc = doc.trim();
+    let mut chars = doc.chars();
+    let Some(first) = chars.next() else {
+        return String::new();
+    };
+    let mut out: String = first.to_uppercase().chain(chars).collect();
+    if !out.ends_with(['.', '!', '?', '…']) {
+        out.push('.');
+    }
+    out
+}
+
+fn cell(text: &str) -> String {
+    text.replace('|', "\\|")
+}
+
+/// Where a link of a page leads.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Link {
+    /// Another page of the documentation, by its id.
+    Page(&'static str),
+    /// An address for the browser.
+    Web(String),
+    /// A place in the same page: nothing to do.
+    Nowhere,
+}
+
+/// Follows the link `url` written in the page `from`.
+pub fn resolve(from: &str, url: &str) -> Link {
+    let target = url.split('#').next().unwrap_or_default();
+    if target.is_empty() {
+        return Link::Nowhere;
+    }
+    if target.contains("://") || target.starts_with("mailto:") {
+        return Link::Web(url.into());
+    }
+    if let Some(p) = page(target) {
+        return Link::Page(&p.id);
+    }
+    let Some(source) = page(from).and_then(|p| p.source.as_deref()) else {
+        return Link::Nowhere;
+    };
+    let mut path: Vec<&str> = source.split('/').collect();
+    path.pop();
+    for part in target.split('/') {
+        match part {
+            "" | "." => {}
+            ".." => {
+                path.pop();
+            }
+            part => path.push(part),
+        }
+    }
+    let path = path.join("/");
+    match pages()
+        .iter()
+        .find(|p| p.source.as_deref() == Some(path.as_str()))
+    {
+        Some(p) => Link::Page(&p.id),
+        None => Link::Web(format!("{REPOSITORY}{path}")),
+    }
+}

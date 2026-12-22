@@ -47,4 +47,11 @@ Use segments for two to four short choices that fit side by side. Switch to a me
 
 Keep “Export” visible while no rows are selected. Add “Select at least one row to export” beside the selection or action. Disable only the affected controls. Keep the explanation, Back and Cancel available.
 
+### VG-HELP-01 (should) Put help in a window of its own, that people can search and keep beside their work.
+
+Open it from the Help menu, without closing or covering what the person was doing. Name its pages after the words
+people see in the app, offer a search field (Command F) and a way back to the previous page. `MarkdownView` shows a
+written page: headings, lists, callouts, tables and code with a **Copy** button. Put it in a `ScrollView`, keep its
+lines short enough to read (about 760 points), and let `.onOpenURL` open a link to another page in place.
+
 For containers, see [navigation](navigation-and-panels.md), [presentations](presentations.md) and [forms](forms-and-feedback.md).

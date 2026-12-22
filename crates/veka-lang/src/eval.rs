@@ -1664,9 +1664,7 @@ impl Cx {
         }
         // `.onOpenURL { url in … }`: what a click on a link of the views inside does, instead of the browser.
         if name == "onOpenURL" {
-            let c = trailing.ok_or_else(|| {
-                err(span, "`.onOpenURL { url in … }` : la fermeture manque")
-            })?;
+            let c = trailing.ok_or_else(|| err(span, "`.onOpenURL { url in … }` : la fermeture manque"))?;
             let h = self.handler_n(c);
             return Ok(child.on_open_url(move |url| h(vec![Val::Str(Rc::from(url))])));
         }
@@ -4437,6 +4435,10 @@ const BUILTINS: &[&str] = &[
     "designCheck",
     "designFix",
     "pluginPanels",
+    "docsSections",
+    "docsPage",
+    "docsSearch",
+    "docsResolve",
 ];
 
 /// Les fonctions qui touchent au système : l'hôte les fournit (`System`).
@@ -4474,6 +4476,10 @@ pub(crate) const SYSTEM_FNS: &[&str] = &[
     "designCheck",
     "designFix",
     "pluginPanels",
+    "docsSections",
+    "docsPage",
+    "docsSearch",
+    "docsResolve",
 ];
 
 /// Chemins : purs (du texte), donc dans le cœur. Le séparateur reste `/` ; `\\` est lu comme `/`.
