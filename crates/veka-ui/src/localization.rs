@@ -106,13 +106,45 @@ impl StringCatalog {
     }
 }
 
+/// A catalog, with the table it belongs to (`None`: the app's own).
+type TableCatalog = (Option<Rc<str>>, Rc<StringCatalog>);
+
 thread_local! {
-    static CATALOGS: RefCell<Vec<Rc<StringCatalog>>> = const { RefCell::new(Vec::new()) };
+    /// Each catalog, with the table it belongs to (`None`: the app's own).
+    static CATALOGS: RefCell<Vec<TableCatalog>> = const { RefCell::new(Vec::new()) };
 }
 
 /// Adds the translations of `catalog` (a later catalog wins for the same text).
 pub fn add_string_catalog(catalog: StringCatalog) {
-    CATALOGS.with(|c| c.borrow_mut().insert(0, Rc::new(catalog)));
+    CATALOGS.with(|c| c.borrow_mut().insert(0, (None, Rc::new(catalog))));
+}
+
+/// Adds the translations of `catalog` to the table `table`: only the views under `.string_table(table)`
+/// read them, and those views read no other catalog. An app that shows another app (an editor and the
+/// preview of the app it edits) keeps its own texts apart from the other's.
+pub fn add_string_catalog_to(table: &str, catalog: StringCatalog) {
+    CATALOGS.with(|c| {
+        c.borrow_mut()
+            .insert(0, (Some(Rc::from(table)), Rc::new(catalog)))
+    });
+}
+
+/// The key of `.string_table(…)`: the table of catalogs the views read their translations from.
+pub struct StringTableKey;
+
+impl crate::views::EnvironmentKey for StringTableKey {
+    type Value = Option<Rc<str>>;
+    fn default_value() -> Self::Value {
+        None
+    }
+}
+
+impl crate::Element {
+    /// The views inside this one read their translations from the catalogs of `table` (added with
+    /// [`add_string_catalog_to`]); `None`: from the app's own catalogs.
+    pub fn string_table(self, table: Option<&str>) -> crate::Element {
+        self.environment::<StringTableKey>(table.map(Rc::from))
+    }
 }
 
 /// Forgets every catalog.
@@ -126,10 +158,12 @@ pub fn has_string_catalogs() -> bool {
 }
 
 fn find(key: &str, locale: &Locale) -> Option<Translation> {
+    let table = crate::env::Environment::get::<StringTableKey>();
     CATALOGS.with(|c| {
         c.borrow()
             .iter()
-            .find_map(|cat| cat.translation(key, locale).cloned())
+            .filter(|(t, _)| *t == table)
+            .find_map(|(_, cat)| cat.translation(key, locale).cloned())
     })
 }
 
@@ -255,9 +289,22 @@ pub fn format_pattern(pattern: &str, args: &[FormatArg], locale: &Locale) -> Str
     out
 }
 
+thread_local! {
+    static UNTRANSLATED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Runs `f` with no text translated: what it builds shows its texts as they are (the title of a
+/// `Button(name)` worked out by the code, as SwiftUI's `Button(_: StringProtocol)`).
+pub fn untranslated<R>(f: impl FnOnce() -> R) -> R {
+    let before = UNTRANSLATED.with(|u| u.replace(true));
+    let r = f();
+    UNTRANSLATED.with(|u| u.set(before));
+    r
+}
+
 /// The translation of `key` for the view being evaluated, `None` if no catalog has one.
 pub fn translation(key: &str) -> Option<String> {
-    if !has_string_catalogs() {
+    if !has_string_catalogs() || UNTRANSLATED.with(std::cell::Cell::get) {
         return None;
     }
     let locale = current_locale();

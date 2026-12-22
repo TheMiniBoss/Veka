@@ -3856,6 +3856,42 @@ fn builtin_entries() -> Vec<Entry> {
             },
         },
         Entry {
+            name: "locale",
+            kind: Modifier,
+            children: One,
+            doc: "la langue et la région du sous-arbre (`.locale(\"fr\")`) : traductions, nombres, dates ; vide : comme le parent",
+            params: const {
+                &[p(
+                    "identifier",
+                    ValueType::String,
+                    true,
+                    "l'identifiant (`fr`, `en-US`), vide pour celui du parent",
+                )]
+            },
+            build: |p, c| match p.string("identifier").map(str::trim).filter(|i| !i.is_empty()) {
+                Some(id) => one(c).locale(crate::Locale::new(id)),
+                Option::None => one(c),
+            },
+        },
+        Entry {
+            name: "stringTable",
+            kind: Modifier,
+            children: One,
+            doc: "le sous-arbre lit ses traductions dans les catalogues de cette table (`.stringTable(\"editor\")`) ; vide : ceux de l'app",
+            params: const {
+                &[p(
+                    "name",
+                    ValueType::String,
+                    true,
+                    "la table, vide pour celle de l'app",
+                )]
+            },
+            build: |p, c| {
+                let table = p.string("name").map(str::trim).filter(|t| !t.is_empty());
+                one(c).string_table(table)
+            },
+        },
+        Entry {
             name: "preferredColorScheme",
             kind: Modifier,
             children: One,

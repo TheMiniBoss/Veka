@@ -93,7 +93,7 @@ int main(void) {
 
 - `Text("Hello")`, `Button("Save", …)`, `Label`, `Toggle`, `.navigation_title`, les menus, les alertes et les champs de texte cherchent leur texte dans le catalogue.
 - `Text(Verbatim(nom))` (`veka_text_verbatim` en C) montre le texte tel quel, comme `Text(verbatim:)` de SwiftUI : un nom, une valeur.
-- En `.vk`, comme en SwiftUI, seul un texte écrit entre guillemets se traduit. `Text(nom)` montre la valeur de `nom`.
+- En `.vk`, comme en SwiftUI, seul un texte écrit entre guillemets se traduit. `Text(nom)` et `Button(nom) { … }` montrent la valeur de `nom`. `String(localized: titre)` traduit un texte calculé, quand le catalogue l'a (`Text(String(localized: ligne.titre))`).
 - Une langue avec une région (`fr-CA`) prend la traduction de sa région, sinon celle de sa langue (`fr`). Sans traduction, le texte de départ s'affiche.
 
 ## Les valeurs et les pluriels
@@ -137,6 +137,8 @@ Sur macOS et Windows, l'app lit les réglages de l'utilisateur (Langue et régio
 - `.locale(Locale::new("fr"))` met les vues en dessous dans une autre langue (`veka_locale` en C). Les textes se traduisent quand ils sont créés : seuls ceux des composants en dessous changent.
 - `App::new().locale("ar")` lance l'app dans une langue, quelle que soit celle du système. `VEKA_LOCALE=fr-FR` fait la même chose sans recompiler.
 - En mode hôte, `veka_host_set_locale(hote, "fr-FR")` donne la langue de l'app hôte.
+- En `.vk`, `.locale("fr")` met les vues en dessous dans une autre langue ; un texte vide garde celle du parent. Comme en Rust, seules les vues des composants en dessous changent : `Contenu().locale(langue)`.
+- Une app qui en montre une autre (un éditeur et l'aperçu de l'app qu'il modifie) range ses traductions à part : `add_string_catalog_to("editor", catalogue)` en Rust, et `.stringTable("editor")` sur ses vues. Les vues en dessous ne lisent que cette table ; `.stringTable("")` revient aux catalogues de l'app.
 
 ## De droite à gauche
 

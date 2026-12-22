@@ -6,6 +6,8 @@ Design Check reports possible issues in .vk source using the identifiers from th
 
 Open a project and select a .vk file. The editor checks the unsaved buffer. Yellow underlines mark the source ranges. The Design Check panel below the editor gives the line, column, rule and suggested change. Finish incomplete syntax before reviewing the results.
 
+In Design, the canvas outlines each view with a finding in the warning color, with a dot at its top trailing corner. Select it: the Inspector lists its findings first, each with its rule and its fix when it has one.
+
 For a matching literal, choose **Use .medium** or the corresponding token. The editor rechecks the affected text before replacing it. The change stays in the buffer until you save. A token matches the built-in default and can resolve differently under a custom Colora theme. Review the preview before saving.
 
 For example, `.padding(12)` offers `.medium`. A value of 13 has no exact match, so the warning leaves the choice to you. The checker never rounds a value or guesses the purpose of a color.

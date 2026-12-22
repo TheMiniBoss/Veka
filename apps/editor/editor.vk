@@ -11,11 +11,22 @@ func validName(value: String) -> Bool {
     value.trimmed() != "" && value == value.trimmed() && value != "." && value != ".." && !value.contains("/") && !value.contains("\\") && !value.contains(":")
 }
 
+// The editor's own texts (Localizable.vktrad, in the table "editor", apart from the previewed app's), in the
+// language picked under View > Language, or the system's. They apply to the views inside, so the editor is one.
 view App {
+    @AppStorage("editorLanguage") var language = ""
+    Editor()
+        .stringTable("editor")
+        .locale(language)
+}
+
+view Editor {
     @Event completionActive(Bool)
     @Event snippetActive(Bool)
     // The open project (empty: none).
     @State var root = ""
+    // The language of the editor's interface (View > Language): "en", "fr", or empty for the system's.
+    @AppStorage("editorLanguage") var language = ""
     @State var name = ""
     @State var startView = "App"
     @State var entry = ""
@@ -129,6 +140,9 @@ view App {
     // A screen to open from a Screen link ("link") or a step of a button ("step"): its name, its file, the
     // declaration, and the button's steps.
     @State var screenRequest = { kind: "", name: "", file: "", id: "", lines: [], serial: 0 }
+    // A step of a screen shown as a page, that goes to another page (`emit go("Detail")`) or back
+    // (`emit back`): the event it declares, the line, the page it goes to, and what the first screen listens to.
+    @State var pageRequest = { event: "", line: "", name: "", file: "", serial: 0 }
     @State var newScreenName = "Detail"
     @State var newScreenTemplate = "blank"
 
@@ -238,6 +252,11 @@ view App {
     let libraryShown = libraryGroups.filter { group in libraryItems.contains { item in item.group == group } }
     let previewSizeText = previewSize.count == 2 ? "\(previewSize[0]) × \(previewSize[1])" : ""
     let design = isSource ? designCheck(file, code, autocomplete ? selection : [], wrapLines ? viewportWidth : 0, scrollY, viewportHeight, suggestForce) : { issues: [], ranges: [], error: "" }
+    // The Design Check's findings in Design: each on the view it is about, outlined on the canvas and listed
+    // in the Inspector when that view is selected.
+    let checked = designing && showChecks ? design.issues.map { i in { issue: i, decl: vkDeclarationAt(code, i.start) } }.filter { f in f.decl.name != "" } : []
+    let flagged = checked.map { f in { line: f.decl.line, column: f.decl.column } }
+    let selectedIssues = canEdit ? checked.filter { f in f.decl.id == selected.id }.map { f in f.issue } : []
     let contentWidth = nativeEditor && isSource && !wrapLines ? design.width : 0
     let contentHeight = nativeEditor && isSource ? design.height : 0
     let suggestions = nativeEditor && isSource && autocomplete && !suggestionsClosed ? design.suggestions : []
@@ -284,7 +303,7 @@ view App {
                 .pickerStyle(.segmented)
                 .help("Design builds the screen without code; the code always stays in sync")
                 if designing {
-                    Button(inspectorOpen ? "Hide Inspector" : "Show Inspector") { inspectorOpen = !inspectorOpen }
+                    Button(inspectorOpen ? String(localized: "Hide Inspector") : String(localized: "Show Inspector")) { inspectorOpen = !inspectorOpen }
                         .keyboardShortcut("i", modifiers: [.command, .option])
                         .help("The properties of the selected view")
                         .overflowPriority(-1)
@@ -348,7 +367,7 @@ view App {
                 Spacer()
                 if update.state == "available" {
                     Button("Later") { deferredVersion = update.version }
-                    Button(modified ? "Save, update and restart" : "Update and restart") {
+                    Button(modified ? String(localized: "Save, update and restart") : String(localized: "Update and restart")) {
                         if modified {
                             let ok = writeFile(file, code)
                             saved = code
@@ -368,7 +387,7 @@ view App {
             HStack(spacing: .small) {
                 Text("Restart the editor to apply the plugin changes.")
                 Spacer()
-                Button(modified ? "Save and restart" : "Restart") {
+                Button(modified ? String(localized: "Save and restart") : String(localized: "Restart")) {
                     if modified {
                         let ok = writeFile(file, code)
                         saved = code
@@ -540,7 +559,7 @@ view App {
                                     }
                                 }
                                 ForEach(libraryShown) { group in
-                                    Text(group).font(.footnote).foregroundStyle(.Foreground.secondary)
+                                    Text(String(localized: group)).font(.footnote).foregroundStyle(.Foreground.secondary)
                                     ForEach(libraryItems.filter { item in item.group == group }) { item in
                                         HStack(spacing: .small) {
                                             Image(systemName: item.symbol)
@@ -559,7 +578,7 @@ view App {
                                                 .buttonStyle(.plain)
                                                 .disabled(codeErrors.count > 0 || tryApp)
                                                 .help("Insert \(item.name), or drag it onto the canvas")
-                                                Text(item.detail)
+                                                Text(String(localized: item.detail))
                                                     .font(.footnote)
                                                     .foregroundStyle(.Foreground.secondary)
                                             }
@@ -742,7 +761,7 @@ view App {
                 if mode != "design" || !isSource {
                 VStack(alignment: .leading, spacing: .xs) {
                     OverflowStack(spacing: .small) {
-                        Text(file == "" ? "No file" : fileName(file)).font(.headline)
+                        Text(file == "" ? String(localized: "No file") : fileName(file)).font(.headline)
                         Spacer()
                         if file != "" && file != entry && file != manifest {
                             Button("Delete file…") {
@@ -752,7 +771,7 @@ view App {
                             .overflowPriority(-1)
                         }
                         if design.issues.count > 0 {
-                            Button(showChecks ? "Hide issues" : "Issues (\(design.issues.count))") {
+                            Button(showChecks ? String(localized: "Hide issues") : "Issues (\(design.issues.count))") {
                                 showChecks = !showChecks
                             }
                         }
@@ -924,7 +943,7 @@ view App {
                             // The selected view, and what can be done to it (also from the keyboard).
                             if designing {
                                 OverflowStack(spacing: .small) {
-                                    Text(selected.name == "" ? "Click a view to select it" : selected.name)
+                                    Text(selected.name == "" ? String(localized: "Click a view to select it") : selected.name)
                                         .font(.headline)
                                         .overflowPriority(-1)
                                     Spacer()
@@ -1006,7 +1025,7 @@ view App {
                                 // The app in its window (its `window` declaration: title bar, buttons or custom chrome,
                                 // size, minimum size), resized by the handle at its corner.
                                 VkPreview(source: code, view: file == entry ? startView : "", folder: parentPath(file), window: true, platform: previewPlatform == "windows" ? .windows : previewPlatform == "macos" ? .macos : .current, size: $previewSize)
-                                    .sourcePicker(picking: designing ? !tryApp : picking, selected: selected) { place in
+                                    .sourcePicker(picking: designing ? !tryApp : picking, selected: selected, flagged: flagged) { place in
                                         let d = vkDeclarationAt(code, place.line, place.column)
                                         if d.name != "" {
                                             selection = [d.start, d.start + d.name.count]
@@ -1158,7 +1177,7 @@ view App {
                                             }
                                         }
                                         HStack(spacing: .small) {
-                                            Button(p.active ? "Deactivate" : "Activate") {
+                                            Button(p.active ? String(localized: "Deactivate") : String(localized: "Activate")) {
                                                 if p.active {
                                                     let also = setPackageActive(root, p.kind, p.id, p.version, false)
                                                     message = also.count > 0 ? "Deactivated \(p.name), and what needs it: \(also)" : "Deactivated \(p.name)"
@@ -1211,6 +1230,29 @@ view App {
                     ScrollView {
                         VStack(alignment: .leading, spacing: .small) {
                             Text(selected.name).font(.title3)
+                            // What the Design Check found on this view, with its fix when it has one.
+                            if selectedIssues.count > 0 {
+                                Label("Design Check", systemImage: "exclamationmark.triangle")
+                                    .font(.headline)
+                                    .foregroundStyle(.Warning)
+                                ForEach(selectedIssues) { issue in
+                                    VStack(alignment: .leading, spacing: .xxs) {
+                                        Text(issue.text).font(.footnote)
+                                        HStack(spacing: .small) {
+                                            Text(issue.rule)
+                                                .font(.caption)
+                                                .monospaced()
+                                                .foregroundStyle(.Foreground.secondary)
+                                            Spacer()
+                                            if issue.fix != "" {
+                                                Button("Use \(issue.fix)") {
+                                                    code = designFix(file, code, issue.start, issue.rule, issue.old)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                             if component.kind == "" {
                                 Text("Veka Editor doesn't know this view's options. Its modifiers are below, and the code has the rest.")
                                     .font(.footnote)
@@ -1218,10 +1260,10 @@ view App {
                             }
                             ForEach(inspectorSections) { section in
                                 Divider()
-                                Text(section).font(.headline)
+                                Text(String(localized: section)).font(.headline)
                                 ForEach(inspectorRows.filter { r in r.section == section }) { r in
                                     VStack(alignment: .leading, spacing: .xxs) {
-                                        Text(r.title)
+                                        Text(String(localized: r.title))
                                             .font(.caption)
                                             .foregroundStyle(.Foreground.secondary)
                                         if inspectorField == r.key {
@@ -1261,7 +1303,7 @@ view App {
                                         } else {
                                             HStack(spacing: .small) {
                                                 if r.kind == "choice" {
-                                                    Menu(!r.present ? "None" : r.text == "" ? "Default" : r.literal.kind == "symbol" ? r.literal.value : r.text) {
+                                                    Menu(!r.present ? String(localized: "None") : r.text == "" ? String(localized: "Default") : r.literal.kind == "symbol" ? r.literal.value : r.text) {
                                                         ForEach(r.tokens) { t in
                                                             Button(t) {
                                                                 let value = "\(r.prefix)\(t)"
@@ -1290,7 +1332,7 @@ view App {
                                                         }
                                                     }
                                                 } else {
-                                                    Button(!r.present ? "None" : r.literal.kind == "string" ? (r.literal.value == "" ? "Empty" : r.literal.value) : r.text == "" ? "Default" : r.text) {
+                                                    Button(!r.present ? String(localized: "None") : r.literal.kind == "string" ? (r.literal.value == "" ? String(localized: "Empty") : r.literal.value) : r.text == "" ? String(localized: "Default") : r.text) {
                                                         inspectorRow = { key: r.key, target: r.target, name: r.name, label: r.label, edit: r.edit }
                                                         inspectorDraft = r.literal.kind == "string" ? r.literal.value : r.text
                                                         inspectorError = ""
@@ -1338,7 +1380,7 @@ view App {
                                 ForEach(bindingRows) { b in
                                     VStack(alignment: .leading, spacing: .xxs) {
                                         Text(b.title).font(.caption).foregroundStyle(.Foreground.secondary)
-                                        Menu(b.text == "" ? "None" : b.text) {
+                                        Menu(b.text == "" ? String(localized: "None") : b.text) {
                                             ForEach(dataValues) { v in
                                                 Button(v.name) {
                                                     let e = vkSetArgument(code, selected.id, b.name, "$\(v.name)")
@@ -1361,7 +1403,7 @@ view App {
                                         .font(.footnote)
                                         .foregroundStyle(.Foreground.secondary)
                                 } else {
-                                    Menu(linkScreen == "" ? "Choose a screen" : linkScreen) {
+                                    Menu(linkScreen == "" ? String(localized: "Choose a screen") : linkScreen) {
                                         ForEach(screens) { sc in
                                             Button(sc.name) {
                                                 screenRequest = { kind: "link", name: sc.name, file: sc.file, id: selected.id, lines: [], serial: screenRequest.serial + 1 }
@@ -1399,8 +1441,13 @@ view App {
                                         }
                                         Button("Go back") {
                                             let t = dataValues.filter { v in v.kind == "list" }
-                                            stepTarget = t.count == 1 ? t.first.name : ""
-                                            stepKind = "back"
+                                            if file != entry && t.count == 0 {
+                                                // A page: the first screen takes it away from the path.
+                                                pageRequest = { event: "back", line: "emit back", name: "", file: "", serial: pageRequest.serial + 1 }
+                                            } else {
+                                                stepTarget = t.count == 1 ? t.first.name : ""
+                                                stepKind = "back"
+                                            }
                                         }
                                         Button("Open a link") { stepKind = "link" }
                                         Divider()
@@ -1432,7 +1479,7 @@ view App {
                                 ForEach(actionInfo.steps) { st in
                                     VStack(alignment: .leading, spacing: .xxs) {
                                         let sheet = st.kind == "set" && st.value == "true" ? screens.filter { sc in "show\(sc.name)" == st.target && code.contains("isPresented: $\(st.target))") } : []
-                                        Text(sheet.count > 0 ? "Open \(sheet.first.name) in a sheet" : st.kind == "set" ? "Set \(st.target) to \(st.value)" : st.kind == "add" ? "Add \(st.value) to \(st.target)" : st.kind == "subtract" ? "Subtract \(st.value) from \(st.target)" : st.kind == "toggle" ? "Switch \(st.target)" : st.kind == "push" ? "Go to \(st.value.replacing("\"", with: ""))" : st.kind == "back" ? "Go back" : st.kind == "link" ? "Open \(st.value)" : st.kind == "close" ? "Close the sheet" : "Custom code")
+                                        Text(sheet.count > 0 ? "Open \(sheet.first.name) in a sheet" : st.kind == "set" ? "Set \(st.target) to \(st.value)" : st.kind == "add" ? "Add \(st.value) to \(st.target)" : st.kind == "subtract" ? "Subtract \(st.value) from \(st.target)" : st.kind == "toggle" ? "Switch \(st.target)" : st.kind == "push" ? "Go to \(st.value.replacing("\"", with: ""))" : st.kind == "back" ? String(localized: "Go back") : st.kind == "link" ? "Open \(st.value)" : st.kind == "close" ? String(localized: "Close the sheet") : "Custom code")
                                         if st.kind == "custom" {
                                             Text(st.code).font(.footnote).monospaced().lineLimit(3)
                                         }
@@ -1469,11 +1516,7 @@ view App {
                                 // The new step: which value, and what to set or add.
                                 if stepKind != "" {
                                     if stepKind == "screen" || stepKind == "sheet" {
-                                        if stepKind == "screen" && file != entry {
-                                            Text("A step goes to a screen only on the app's first screen, \(fileName(entry)). Here, add a Screen link from the Library.")
-                                                .font(.footnote)
-                                                .foregroundStyle(.Foreground.secondary)
-                                        } else if screens.count == 0 {
+                                        if screens.count == 0 {
                                             Text("Make another screen first with New screen.")
                                                 .font(.footnote)
                                                 .foregroundStyle(.Foreground.secondary)
@@ -1487,7 +1530,7 @@ view App {
                                         }
                                     } else if stepKind != "link" {
                                         if stepTargets.count == 0 {
-                                            Text(stepKind == "push" || stepKind == "back" ? "Add a List value named path, and give it to a NavigationStack (path: $path)." : "Add a value of this kind in Data first.")
+                                            Text(stepKind == "push" || stepKind == "back" ? "Add a List value named path, and give it to a NavigationStack (path: $path)." : String(localized: "Add a value of this kind in Data first."))
                                                 .font(.footnote)
                                                 .foregroundStyle(.Foreground.secondary)
                                         } else {
@@ -1537,6 +1580,10 @@ view App {
                                                 } else {
                                                     stepError = "\(dataView) already has a value named show\(target.first.name) that isn't yes or no."
                                                 }
+                                            } else if stepKind == "screen" && target.count > 0 && file != entry {
+                                                pageRequest = { event: "go(String)", line: "emit go(\(vkQuote(target.first.name)))", name: target.first.name, file: target.first.file, serial: pageRequest.serial + 1 }
+                                                stepKind = ""
+                                                stepError = ""
                                             } else if stepKind == "screen" && target.count > 0 {
                                                 screenRequest = { kind: "step", name: target.first.name, file: target.first.file, id: selected.id, lines: actionLines, serial: screenRequest.serial + 1 }
                                                 stepKind = ""
@@ -1556,7 +1603,7 @@ view App {
                                             }
                                         }
                                         .buttonStyle(.prominent)
-                                        .disabled((stepKind != "link" && stepTarget == "") || (stepKind == "screen" && file != entry))
+                                        .disabled(stepKind != "link" && stepTarget == "")
                                     }
                                 }
                             }
@@ -1635,7 +1682,7 @@ view App {
             Spacer()
             if file != "" {
                 Text("Ln \(line), Col \(column)").font(.footnote).numeric()
-                Text(modified ? "Unsaved changes" : "Saved")
+                Text(modified ? String(localized: "Unsaved changes") : String(localized: "Saved"))
                     .font(.footnote)
                     .foregroundStyle(modified ? .Warning : .Foreground.secondary)
                     .overflowPriority(.never)
@@ -1684,6 +1731,16 @@ view App {
             Toggle("Design Check", isOn: $showChecks)
             if nativeEditor {
                 Toggle("Wrap lines", isOn: $wrapLines)
+            }
+            Divider()
+            // Each language in its own words, so that anyone finds theirs.
+            Menu("Language") {
+                Button("System") { language = "" }
+                    .disabled(language == "")
+                Button("English") { language = "en" }
+                    .disabled(language == "en")
+                Button("Français") { language = "fr" }
+                    .disabled(language == "fr")
             }
         }
         CommandMenu("Tools") {
@@ -1889,6 +1946,30 @@ view App {
             message = r.ok ? "\(startView) opens \(rq.name)" : "\(startView) can't open \(rq.name): its path is already something else than a list."
         }
     }
+    // A page's step: its screen declares the event and the step emits it; the first screen shows both pages
+    // and listens to this one (`.on(go) { page in path.append(page) }`, `.on(back) { path.removeLast() }`).
+    .onChange(of: pageRequest.serial) { n in
+        let rq = pageRequest
+        let ev = vkAddEvent(code, dataView, rq.event)
+        let e = ev.ok ? vkSetAction(ev.code, selected.id, actionLines + [rq.line]) : ev
+        let moved = e.ok ? vkDeclarations(e.code).filter { m in m.id == selected.id } : []
+        if !e.ok {
+            message = "This change doesn't read as Veka code."
+        } else {
+            code = e.code
+            if moved.count > 0 {
+                selection = [moved.first.start, moved.first.start + moved.first.name.count]
+            }
+            let main = readFile(entry)
+            let to = rq.name == "" ? { ok: true, code: main, id: "" } : vkRouteScreen(main, startView, rq.name, rq.file, "")
+            let here = to.ok ? vkRouteScreen(to.code, startView, dataView, fileName(file), "") : to
+            let heard = here.ok ? vkListenScreen(here.code, dataView, [rq.event == "back" ? "back" : "go"]) : here
+            if heard.ok && heard.code != main {
+                let written = writeFile(entry, heard.code)
+            }
+            message = heard.ok ? "\(startView) shows \(dataView) as a page, and listens to it" : "\(startView) can't show \(dataView) as a page: its path is already something else than a list."
+        }
+    }
     // Each change of the text or the caret shows the list again from its first row.
     .onChange(of: code) { c in
         suggestionsClosed = false
@@ -2001,12 +2082,12 @@ view App {
                         Label(e, systemImage: "exclamationmark.triangle")
                             .foregroundStyle(.warning)
                     }
-                    Text(exportInfo.addons.count == 0 ? "Add-ons: none" : "Add-ons (always included):")
+                    Text(exportInfo.addons.count == 0 ? String(localized: "Add-ons: none") : String(localized: "Add-ons (always included):"))
                     ForEach(exportInfo.addons) { a in
                         Text("• \(a.name) \(a.version)")
                             .font(.footnote)
                     }
-                    Text(exportInfo.plugins.count == 0 ? "Runtime plugins: none" : "Runtime plugins:")
+                    Text(exportInfo.plugins.count == 0 ? String(localized: "Runtime plugins: none") : String(localized: "Runtime plugins:"))
                     ForEach(exportInfo.plugins) { p in
                         HStack(spacing: .small) {
                             VStack(alignment: .leading, spacing: .xxs) {
@@ -2018,7 +2099,7 @@ view App {
                                 }
                             }
                             Spacer()
-                            Button(excluded.contains(p.id) ? "Include" : "Leave out") {
+                            Button(excluded.contains(p.id) ? String(localized: "Include") : String(localized: "Leave out")) {
                                 if excluded.contains(p.id) {
                                     excluded = excluded.filter { x in x != p.id }
                                 } else {
@@ -2088,7 +2169,7 @@ view App {
                 .font(.headline)
             Text("App name")
             TextField("Project name", text: $newProjectName)
-            Text(validName(newProjectName) ? "Choose where to create the project next." : "Enter an app name without a path.").font(.footnote)
+            Text(validName(newProjectName) ? String(localized: "Choose where to create the project next.") : String(localized: "Enter an app name without a path.")).font(.footnote)
             ActionRow {
                 Button("Cancel", role: .cancel) {
                     showNewProject = false
@@ -2140,7 +2221,7 @@ view App {
             Text("New screen")
                 .font(.headline)
             TextField("Screen name", text: $newScreenName)
-            Text(newScreenValid ? "Creates \(newScreenName.trimmed()).vk in Sources." : newScreenTaken ? "A file with this name already exists." : "Enter a name without spaces or a path, like Detail.")
+            Text(newScreenValid ? "Creates \(newScreenName.trimmed()).vk in Sources." : newScreenTaken ? String(localized: "A file with this name already exists.") : String(localized: "Enter a name without spaces or a path, like Detail."))
                 .font(.footnote)
                 .foregroundStyle(newScreenValid ? .Foreground.secondary : .Warning)
             Text("Template").font(.subheadline)
@@ -2159,7 +2240,7 @@ view App {
                     }
                 }
             }
-            Text(screenTemplates.filter { t in t.id == newScreenTemplate }.first.detail)
+            Text(String(localized: screenTemplates.filter { t in t.id == newScreenTemplate }.first.detail))
                 .font(.footnote)
                 .foregroundStyle(.Foreground.secondary)
             ActionRow {

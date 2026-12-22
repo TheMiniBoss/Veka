@@ -54,6 +54,9 @@ impl std::fmt::Debug for SourcePickHandler {
 pub struct SourcePicker {
     pub picking: bool,
     pub selected: Option<SourcePos>,
+    /// Declarations that something is wrong with (the findings of a design check): outlined in the
+    /// warning color, with a dot at their top trailing corner.
+    pub flagged: Vec<SourcePos>,
     pub on_pick: SourcePickHandler,
 }
 
@@ -64,6 +67,26 @@ impl Primitive for SourcePicker {
 
     fn paint(&self, cx: &mut PaintCx<'_>, _rect: Rect) {
         cx.paint_children();
+        let warning = cx
+            .env()
+            .color(&veka_colora::Paint::from(veka_colora::Token::Warning));
+        for &pos in &self.flagged {
+            let Some(rect) = cx.source_rect(pos) else {
+                continue;
+            };
+            cx.list().stroke(
+                Shape::RoundedRectangle(veka_graphics::CornerRadii::all(3.0)),
+                rect.inset(veka_foundation::Insets::all(-1.0)),
+                warning,
+                1.0,
+            );
+            let r = 4.0;
+            cx.list().fill(
+                Shape::Circle,
+                Rect::new(rect.max_x() - r, rect.y() - r, 2.0 * r, 2.0 * r),
+                warning,
+            );
+        }
         let Some(rect) = self.selected.and_then(|s| cx.source_rect(s)) else {
             return;
         };
@@ -118,6 +141,24 @@ impl Element {
         self.wrap(SourcePicker {
             picking,
             selected,
+            flagged: Vec::new(),
+            on_pick: SourcePickHandler(Rc::new(on_pick)),
+        })
+    }
+
+    /// As [`source_picker_chain`](Self::source_picker_chain), with the declarations at `flagged` outlined
+    /// in the warning color and marked with a dot (the findings of a design check), picking or not.
+    pub fn source_picker_flagged(
+        self,
+        picking: bool,
+        selected: Option<SourcePos>,
+        flagged: Vec<SourcePos>,
+        on_pick: impl Fn(&[SourcePos]) + 'static,
+    ) -> Element {
+        self.wrap(SourcePicker {
+            picking,
+            selected,
+            flagged,
             on_pick: SourcePickHandler(Rc::new(on_pick)),
         })
     }
