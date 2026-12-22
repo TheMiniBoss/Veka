@@ -2,7 +2,6 @@
 //! `.gauge_style`, `.label_style`, `.form_style` and `.date_picker_style`.
 
 use crate::element::Element;
-use crate::env::Environment;
 use crate::primitive::Primitive;
 
 /// How a `ProgressView` looks.
@@ -158,7 +157,7 @@ impl Primitive for StyleModifier {
         }
     }
 
-    fn update_env(&self, env: &mut Environment) -> bool {
+    fn update_env(&self, env: &mut crate::env::EnvironmentEdit<'_>) -> bool {
         match *self {
             StyleModifier::Progress(s) => env.styles.progress = s,
             StyleModifier::Gauge(s) => env.styles.gauge = s,

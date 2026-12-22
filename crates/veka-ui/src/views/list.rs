@@ -269,7 +269,7 @@ impl Primitive for ListRowPrim {
         }
     }
 
-    fn update_env(&self, env: &mut crate::env::Environment) -> bool {
+    fn update_env(&self, env: &mut crate::env::EnvironmentEdit<'_>) -> bool {
         match self.kind {
             RowKind::Row if self.selected => {
                 env.foreground = Token::White.into();
@@ -780,7 +780,7 @@ impl Primitive for ListEnv {
         }
     }
 
-    fn update_env(&self, env: &mut crate::env::Environment) -> bool {
+    fn update_env(&self, env: &mut crate::env::EnvironmentEdit<'_>) -> bool {
         match self {
             ListEnv::Style(s) => env.list_style = *s,
             ListEnv::Alternating(a) => env.list_alternating = *a,

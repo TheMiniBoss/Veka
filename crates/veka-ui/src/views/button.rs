@@ -2,7 +2,6 @@ use veka_foundation::{Insets, Rect, Size};
 use veka_graphics::Shape;
 
 use crate::element::Action;
-use crate::env::Environment;
 use crate::primitive::{EventCx, EventResult, LayoutCx, PaintCx, PointerEvent, Primitive, Proposal};
 
 /// Le primitive `Button`. Comportement (survol, appui, clic) séparé du look (style par défaut ici).
@@ -74,7 +73,7 @@ impl Primitive for ButtonPrim {
         Box::<ButtonState>::default()
     }
 
-    fn update_env(&self, env: &mut Environment) -> bool {
+    fn update_env(&self, env: &mut crate::env::EnvironmentEdit<'_>) -> bool {
         env.foreground = match (env.button_style, env.waves_controls()) {
             // A part of a `ControlGroup`: the title in the color of the text.
             _ if env.in_control_group => veka_colora::Token::Foreground.into(),

@@ -587,7 +587,7 @@ impl crate::primitive::Primitive for UndoManagerPrim {
         "undoManager"
     }
 
-    fn update_env(&self, env: &mut Environment) -> bool {
+    fn update_env(&self, env: &mut crate::env::EnvironmentEdit<'_>) -> bool {
         env.undo_manager = Some(self.0.clone());
         true
     }

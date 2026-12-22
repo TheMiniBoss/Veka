@@ -760,7 +760,7 @@ impl Primitive for ContextOnReleasePrim {
         "contextMenuOnRelease"
     }
 
-    fn update_env(&self, env: &mut crate::env::Environment) -> bool {
+    fn update_env(&self, env: &mut crate::env::EnvironmentEdit<'_>) -> bool {
         env.context_on_release = self.0;
         true
     }

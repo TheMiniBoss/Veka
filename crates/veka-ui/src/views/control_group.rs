@@ -55,7 +55,7 @@ impl Primitive for ControlGroupPrim {
         Some(crate::access::AccessInfo::new(accesskit::Role::Group))
     }
 
-    fn update_env(&self, env: &mut Environment) -> bool {
+    fn update_env(&self, env: &mut crate::env::EnvironmentEdit<'_>) -> bool {
         env.in_control_group = true;
         true
     }
@@ -127,7 +127,7 @@ impl Primitive for ControlGroupStylePrim {
         "controlGroupStyle"
     }
 
-    fn update_env(&self, env: &mut Environment) -> bool {
+    fn update_env(&self, env: &mut crate::env::EnvironmentEdit<'_>) -> bool {
         env.control_group_style = self.0;
         true
     }

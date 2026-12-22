@@ -11,6 +11,9 @@ authors = ["TheMiniBoss"]
 publish = false
 
 [workspace.dependencies]
+# The allocator of Veka's own programs (veka, Veka Editor, Player, Symbols): an interpreted, animated `.vk`
+# app builds thousands of small values per frame.
+mimalloc = { version = "0.1", default-features = false }
 veka = { path = "crates/veka" }
 veka-foundation = { path = "crates/veka-foundation" }
 veka-colora = { path = "crates/veka-colora" }

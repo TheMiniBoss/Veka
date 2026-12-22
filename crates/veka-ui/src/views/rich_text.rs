@@ -578,7 +578,7 @@ impl Primitive for TextModifier {
         }
     }
 
-    fn update_env(&self, env: &mut Environment) -> bool {
+    fn update_env(&self, env: &mut crate::env::EnvironmentEdit<'_>) -> bool {
         let t = &mut env.text;
         match self {
             TextModifier::Italic(v) => t.italic = *v,
