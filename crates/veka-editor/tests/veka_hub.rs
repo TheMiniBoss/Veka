@@ -30,15 +30,22 @@ fn the_projects_opened_or_created_are_listed() {
     let made = hub::project_call(&data, "createProject", &[text(&dir), text("Meteo")])
         .unwrap()
         .unwrap();
-    assert!(matches!(made, Val::Record(_)));
+    // A folder, or a `.veka` package on macOS.
+    let Val::Record(fields) = &made else {
+        panic!("not a project: {made:?}")
+    };
+    let root = fields
+        .iter()
+        .find(|(k, _)| k.as_ref() == "root")
+        .unwrap()
+        .1
+        .clone();
     let list = projects::load(&data);
     assert_eq!(list.len(), 1);
     assert_eq!(list[0].name, "Meteo");
     assert!(list[0].path.exists());
     // Opened again, by its folder: still one entry.
-    hub::project_call(&data, "openProject", &[text(format!("{dir}/Meteo"))])
-        .unwrap()
-        .unwrap();
+    hub::project_call(&data, "openProject", &[root]).unwrap().unwrap();
     assert_eq!(projects::load(&data).len(), 1);
     // A failure is passed on and nothing is listed; other functions are not ours.
     assert!(
