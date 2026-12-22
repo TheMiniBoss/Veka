@@ -15,6 +15,8 @@ mod access;
 #[cfg(target_os = "macos")]
 mod dialog;
 #[cfg(target_os = "macos")]
+mod fetch;
+#[cfg(target_os = "macos")]
 mod locale;
 #[cfg(target_os = "macos")]
 mod mac;
@@ -33,6 +35,8 @@ mod vibrancy;
 
 #[cfg(target_os = "macos")]
 pub use dialog::{choose_folder_dialog, open_file_dialog, open_files_dialog, save_file_dialog};
+#[cfg(target_os = "macos")]
+pub use fetch::{FetchDone, fetch_url};
 #[cfg(target_os = "macos")]
 pub use mac::{MacPlatform, MacWindow, clipboard_text, open_url, set_clipboard_text};
 #[cfg(target_os = "macos")]

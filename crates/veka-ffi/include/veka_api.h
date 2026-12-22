@@ -613,6 +613,15 @@ typedef struct VekaApi {
     struct VekaElement *(*on_scroll_visibility_change)(struct VekaElement *element, float threshold, VekaVisibilityFn visible, void *user);
     struct VekaElement *(*scroll_transition)(struct VekaElement *element, uint32_t axis, VekaScrollTransitionFn transition, void *user);
     struct VekaElement *(*visual_effect)(struct VekaElement *element, VekaVisualEffectFn effect, void *user);
+    struct VekaElement *(*async_image)(const char *url, float scale);
+    struct VekaElement *(*async_image_animated)(const char *url, float scale, struct VekaAnimation animation);
+    struct VekaElement *(*async_image_phases)(const char *url, float scale, bool animated, struct VekaAnimation animation, VekaAsyncImageFn content, void *user);
+    void (*set_image_fetcher)(VekaImageFetchFn fetch, void *user);
+    void (*image_request_finish)(struct VekaImageRequest *request, const uint8_t *data, size_t len);
+    void (*image_request_fail)(struct VekaImageRequest *request, const char *error);
+    void (*image_cache_limit)(size_t bytes);
+    void (*image_cache_clear)(void);
+    void (*image_reload)(const char *url);
 } VekaApi;
 
 /* Whether `api` (a const VekaApi *) has the function `f`: false with an older Veka. */

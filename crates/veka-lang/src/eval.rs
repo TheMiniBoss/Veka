@@ -1355,6 +1355,16 @@ impl Cx {
                         .ok_or_else(|| err(span, "`GeometryReader { proxy in … }` : la fermeture manque"))?;
                     Ok(self.geometry_reader(c))
                 }
+                ExprKind::Ident(n)
+                    if n == "AsyncImage"
+                        && trailing.is_some()
+                        && handlers.is_empty()
+                        && self.shared.module.view(n).is_none() =>
+                {
+                    let c = trailing.as_ref().expect("a closure");
+                    let v = self.async_image(args, c, span)?;
+                    Ok(self.marked(v, span))
+                }
                 ExprKind::Ident(n) => {
                     let v = self.entry_or_view(n, args, trailing.as_ref(), handlers, span, &e.cache)?;
                     Ok(self.marked(v, span))
@@ -2634,7 +2644,26 @@ impl Cx {
                 ));
             }
         };
-        Ok(veka_ui::views::Image(image))
+        let mut scale = 1.0f32;
+        for arg in &args[1..] {
+            if arg.label.as_deref() != Some("scale") {
+                continue;
+            }
+            match self.eval(&arg.value)? {
+                Val::Int(i) => scale = i as f32,
+                Val::Float(f) => scale = f as f32,
+                v => {
+                    return Err(err(
+                        arg.value.span,
+                        format!(
+                            "`Image(image, scale:)` : un nombre attendu, pas {}",
+                            v.type_name()
+                        ),
+                    ));
+                }
+            }
+        }
+        Ok(veka_ui::views::ImageScaled(image, scale))
     }
 
     fn entry_or_view(
@@ -3147,6 +3176,73 @@ impl Cx {
                 }
             }
         })
+    }
+
+    /// `AsyncImage(url: u) { phase in … }`: the content of each phase, with `phase.isEmpty`,
+    /// `phase.isSuccess`, `phase.isFailure`, `phase.image` (for `Image(phase.image)`) and `phase.error`.
+    fn async_image(&mut self, args: &[Arg], c: &Closure, span: Span) -> R<Element> {
+        let (mut url, mut scale, mut animated) = (None, 1.0f32, false);
+        for a in args {
+            let v = self.eval(&a.value)?;
+            match (a.label.as_deref(), v) {
+                (Some("url") | None, Val::Str(u)) => url = Some(u.to_string()),
+                (Some("scale"), Val::Int(i)) => scale = i as f32,
+                (Some("scale"), Val::Float(f)) => scale = f as f32,
+                (Some("animated"), Val::Bool(b)) => animated = b,
+                (label, v) => {
+                    return Err(err(
+                        a.value.span,
+                        format!(
+                            "`AsyncImage(url:scale:animated:)` : `{}` ne peut pas être {}",
+                            label.unwrap_or("url"),
+                            v.type_name()
+                        ),
+                    ));
+                }
+            }
+        }
+        let url = url.ok_or_else(|| err(span, "`AsyncImage(url: …) { phase in … }` : l'adresse manque"))?;
+        let animation = animated.then(veka_ui::Animation::default);
+        let cx = self.clone();
+        let c = Rc::new(c.clone());
+        Ok(veka_ui::component(move || {
+            let load = if url.trim().is_empty() {
+                veka_ui::ImageLoad::Loading
+            } else {
+                veka_ui::load_image(&url, animation)
+            };
+            let (state, image, error) = match load {
+                veka_ui::ImageLoad::Loading => ("empty", Val::Unit, ""),
+                veka_ui::ImageLoad::Loaded(i) => ("success", Val::Image(i), ""),
+                veka_ui::ImageLoad::Failed(ref e) => ("failure", Val::Unit, e.as_str()),
+            };
+            let phase = Val::record([
+                ("isEmpty", Val::Bool(state == "empty")),
+                ("isSuccess", Val::Bool(state == "success")),
+                ("isFailure", Val::Bool(state == "failure")),
+                ("image", image),
+                ("error", Val::Str(Rc::from(error))),
+                ("scale", Val::Float(scale as f64)),
+            ]);
+            let mut cx = cx.clone();
+            if let Some(name) = c.params.first() {
+                cx.locals.push((name.clone(), phase));
+            }
+            let e = match cx.lazy_body(&c.body) {
+                Ok(mut out) if out.len() == 1 => out.pop().expect("une vue"),
+                Ok(out) => veka_ui::views::stack(veka_ui::Axis::Depth, None, out),
+                Err(d) => {
+                    let text = d.to_string();
+                    crate::program::report(d);
+                    veka_ui::views::Text(text)
+                }
+            };
+            if state == "success" && animation.is_some() {
+                e.transition(veka_ui::Transition::opacity())
+            } else {
+                e
+            }
+        }))
     }
 
     /// `Document(title: "Plan")`: a new object, its fields at their value or the one given.
@@ -5373,6 +5469,7 @@ fn check_view_expr(e: &Expr, module: &Module, schema: &Schema, out: &mut Vec<Dia
                     || n == "withUndo"
                     || n == "ScrollViewReader"
                     || n == "GeometryReader"
+                    || n == "AsyncImage"
                     || n == "OutlineGroup" =>
             {
                 if let Some(c) = trailing {

@@ -495,6 +495,7 @@ impl Surface {
             || self.needs_paint
             || state::has_dirty(self.id)
             || !self.deferred_actions.is_empty()
+            || crate::image_loading::has_image_arrivals()
             || self.is_animating()
             || crate::views::has_scroll_requests()
             || self.reveal_cursor.is_some()
@@ -548,6 +549,7 @@ impl Surface {
         for a in std::mem::take(&mut self.deferred_actions) {
             a.call();
         }
+        crate::image_loading::pump_image_loads();
         let now = self.now;
         if self.clock {
             crate::timeline::advance(self.id, now, self.env.reduce_motion, self.env.window.active);
