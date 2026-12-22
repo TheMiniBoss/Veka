@@ -2,6 +2,12 @@
 
 Le plus récent en premier.
 
+## 0.89.1: A drag starts from a button in a draggable view, such as a Library item's name
+### Changed
+- A press on a button inside a `.draggable` view starts the drag once the pointer moves (the button then
+  doesn't click); a click without moving still clicks. In Veka Editor, a Library item and an Outline row are
+  dragged from their name too.
+
 ## 0.89.0: Veka Editor opens a screen in a sheet and closes it, as Behavior steps
 ### Added
 - Behavior's **Open a screen in a sheet** writes `@State var showAbout = false`, the `.sheet(isPresented:)`
