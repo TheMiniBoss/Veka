@@ -13,3 +13,13 @@ When a result opens, remember the selected row and scroll position. Back restore
 ### VG-SEARCH-03 (should) Give a specific way out of an empty result.
 
 For “No projects match ‘winter’ in Favorites”, offer “Search all projects” or “Clear filters”. Keep “winter” available to edit. If the search service fails, say so and offer Retry. Only show “No results” after the current query has completed. Ignore late responses to an older query.
+
+### VG-SEARCH-04 (should) Show completions at the caret, and let the keyboard drive them.
+
+When a text field or a code editor suggests how to finish what is being typed, open the list right under the
+caret (above it when there's no room below), not in a far panel, so the eyes stay on the text. Filter it at each
+key and keep it short (about eight rows, scrolling for more), each row with what it is (a symbol or a kind), its
+name, and its type or detail; show the chosen row's explanation in the list. ↑ and ↓ choose, Tab or Return
+accepts, Escape closes it until the text changes, and a shortcut (Ctrl+Space in Veka Editor) opens it before a
+word is typed. Don't open it when the word is already complete, so Return still starts a new line. Answer each key
+before the next frame: read the file once per line being typed, not once per key.

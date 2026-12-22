@@ -2,7 +2,7 @@
 
 Le plus récent en premier.
 
-## 0.83.0: Control groups, file dialogs, a menu bar app without a Dock icon, and right to left controls
+## 0.84.0: Control groups, file dialogs, a menu bar app without a Dock icon, and right to left controls
 ### Added
 - `ControlGroup(items)`, as SwiftUI's: related buttons side by side in one rounded frame, split by thin
   lines; `.control_group_style(ControlGroupStyle::Navigation | Palette)` (palette: each button in its own
@@ -26,6 +26,20 @@ Le plus récent en premier.
 
 ### Known issues
 - In a Veka view hosted by another app through the C host API, the file dialogs are not shown yet.
+
+## 0.83.0: Suggestions at the caret in Veka Editor
+### Added
+- Veka Editor: the suggestions open in a list right under the caret, as in Visual Studio (above it when there's no
+  room below), with a symbol for each kind (view, modifier, parameter, value, variable, function, keyword), its type
+  or detail, and the explanation of the chosen row. Up to 12 rows, 8 shown at once.
+- Keyboard: ↑ and ↓ choose, Tab or Return accepts, Escape closes the list until the text changes, Ctrl+Space shows
+  the suggestions before a word is typed. Clicking a row accepts it too. The commands are in Tools.
+- Veka Guidelines: VG-SEARCH-04 (show completions at the caret, and let the keyboard drive them).
+### Changed
+- Suggestions are faster: the file is read once per line being typed instead of once per key.
+### Removed
+- The row of suggestion buttons under the code, and "Accept first suggestion" (now "Accept suggestion", Ctrl/⌘+J,
+  which accepts the chosen row).
 
 ## 0.82.0: System services: menu bar icon, notifications, printing and spell checking
 ### Added
