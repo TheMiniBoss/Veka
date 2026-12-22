@@ -179,7 +179,8 @@ pub fn parse_args(args: impl IntoIterator<Item = String>) -> Result<Options, Str
     })
 }
 
-/// La vue à ouvrir : celle demandée, sinon `App`, sinon la dernière vue écrite dans le fichier.
+/// La vue à ouvrir : celle demandée, sinon `App`, sinon la dernière vue écrite dans le fichier. Une app à
+/// documents (`documentGroup`) sans vue `App` n'ouvre que ses documents.
 pub fn main_view(source: &str, asked: Option<&str>) -> Option<String> {
     if let Some(v) = asked {
         return Some(v.to_string());
@@ -194,6 +195,14 @@ pub fn main_view(source: &str, asked: Option<&str>) -> Option<String> {
         })
         .collect();
     if views.contains(&"App") {
+        return Some("App".to_string());
+    }
+    if module
+        .items
+        .iter()
+        .any(|i| matches!(i, Item::Window(w) if w.document))
+    {
+        // No view of that name: the app opens no window beside its documents'.
         return Some("App".to_string());
     }
     views.last().map(|v| v.to_string())

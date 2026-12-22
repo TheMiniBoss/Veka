@@ -50,7 +50,15 @@ pub fn save_file_dialog(default_name: &str, extensions: &[String], title: &str) 
     message(&panel, title);
     panel.setCanCreateDirectories(true);
     if !default_name.is_empty() {
-        panel.setNameFieldStringValue(&NSString::from_str(default_name));
+        // The panel adds the first allowed extension itself: with it already there, an extension the
+        // system does not know would show twice (« Untitled.note.note »).
+        let name = extensions
+            .first()
+            .map(|e| e.trim_start_matches(['*', '.']))
+            .and_then(|e| default_name.strip_suffix(e)?.strip_suffix('.'))
+            .filter(|stem| !stem.is_empty())
+            .unwrap_or(default_name);
+        panel.setNameFieldStringValue(&NSString::from_str(name));
     }
     allow(&panel, extensions);
     run(&panel)

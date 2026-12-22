@@ -76,3 +76,16 @@ fn les_options_du_mcp() {
     assert!(veka_mcp::parse_args(args(&["--help"])).unwrap().is_none());
     assert!(veka_mcp::parse_args(args(&["--x"])).is_err());
 }
+
+/// A document app opens no window for one of its document's views.
+#[test]
+fn a_document_group_has_no_main_view_of_its_own() {
+    let source = "@Observable class Note { var text = \"\" }\n\
+                  view Editor { @Environment(Note.self) var note\n TextEditor(text: $note.text) }\n\
+                  documentGroup Note(types: [\"note\"]) { Editor() }\n";
+    assert_eq!(veka_run::main_view(source, None).as_deref(), Some("App"));
+    assert_eq!(
+        veka_run::main_view(source, Some("Editor")).as_deref(),
+        Some("Editor")
+    );
+}

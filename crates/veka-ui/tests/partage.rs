@@ -64,7 +64,8 @@ fn the_anchor_survives_a_new_evaluation() {
     let mut s = Surface::new(component(|| {
         let count = State::new(0);
         VStack![
-            Button(format!("Count {}", count.get()), move || count.update(|c| *c += 1)),
+            Button(format!("Count {}", count.get()), move || count
+                .update(|c| *c += 1)),
             ShareLink("https://veka.dev"),
         ]
     }));
