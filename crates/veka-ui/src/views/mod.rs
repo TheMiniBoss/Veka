@@ -52,6 +52,7 @@ mod redacted;
 mod rich_text;
 mod scroll;
 mod scroll_effects;
+mod shader_effects;
 mod shape;
 mod share_link;
 mod source_drop;
@@ -208,6 +209,7 @@ pub use scroll_effects::{
     ContainerRelativeFramePrim, ScrollTransitionPhase, ScrollTransitionPrim, ScrollVisibilityPrim,
     VisualEffect, VisualEffectPrim, scroll_transition_phase,
 };
+pub use shader_effects::ShaderPrim;
 pub use shape::ShapePrim;
 pub use share_link::{ShareLink, ShareLinkItems, ShareLinkView};
 pub use source_drop::{DropEdge, SourceDrop, SourceDropPrim};

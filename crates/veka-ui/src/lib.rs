@@ -132,8 +132,8 @@ pub use veka_foundation::{
     Color, Insets, Point, Rect, RegionKind, Size, WindowAction, WindowControl, WindowInfo, WindowRegion,
 };
 pub use veka_graphics::{
-    BlendMode, CornerRadii, DrawList, FillRule, Image as ImageData, LineCap, LineJoin, Path, PathEl, Shape,
-    StrokeStyle, WavesTuning,
+    BlendMode, CornerRadii, DrawList, FillRule, Image as ImageData, LineCap, LineJoin, MAX_SHADER_ARGS, Path,
+    PathEl, Shader, ShaderArg, ShaderEffect, ShaderKind, Shape, StrokeStyle, WavesTuning, take_shader_errors,
 };
 pub use veka_text::{TextStyle, Weight};
 
@@ -152,9 +152,9 @@ pub mod prelude {
         DateTime, Document, DurationToken, Element, EllipticalGradient, Environment, FillRule, Flex, Font,
         Formatted, Gradient, Hierarchy, ImageData, Ink, Insets, Key, LayoutDirection, LineCap, LineJoin,
         LinearGradient, Locale, LocalizedStringKey, MeshGradient, Notification, Notifications, Paint, Path,
-        Point, RadialGradient, Radius, Rect, SceneStorage, Shape, ShareItem, Shared, Size, Spacing, State,
-        Stop, StrokeStyle, Surface, Theme, Thickness, Time, Token, UndoManager, UnitPoint, UserDefaults,
-        Verbatim, View, Weekday, Weight, WindowAction, WindowControl, WindowInfo, component,
+        Point, RadialGradient, Radius, Rect, SceneStorage, Shader, Shape, ShareItem, Shared, Size, Spacing,
+        State, Stop, StrokeStyle, Surface, Theme, Thickness, Time, Token, UndoManager, UnitPoint,
+        UserDefaults, Verbatim, View, Weekday, Weight, WindowAction, WindowControl, WindowInfo, component,
     };
     pub use crate::{Animation, Curve, Edge, Keyframe, Timeline, TimelineState, Transition, with_animation};
     pub use crate::{
