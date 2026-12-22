@@ -203,8 +203,9 @@ fn complete_les_variables_et_les_mots_du_haut() {
     // The keyword, and the snippet that writes a whole view.
     let (_, v) = propositions("vi|");
     assert_eq!(v, ["view", "view"]);
+    // `State` starts with the letters; `Slot` only holds them in order, after it.
     let (_, v) = propositions("view A {\n    @St|\n}\n");
-    assert_eq!(v, ["State"]);
+    assert_eq!(v, ["State", "Slot"]);
 }
 
 #[test]
