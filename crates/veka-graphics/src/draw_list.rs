@@ -318,6 +318,7 @@ impl DrawList {
         self.glyphs.clear();
         self.fonts.clear();
         self.waves.animated = false;
+        self.waves.drifting = false;
         self.waves.settling_until = 0.0;
     }
 
