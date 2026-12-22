@@ -4,12 +4,26 @@ use std::{cell::Cell, rc::Rc};
 use veka::lang::Program;
 use veka_platform::{Key, Modifiers};
 
-pub(crate) fn completion_state(program: &Program) -> Rc<Cell<bool>> {
-    let active = Rc::new(Cell::new(false));
+/// What the keys drive: the suggestion list, or the fields of a snippet.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Completion {
+    pub list: bool,
+    pub snippet: bool,
+}
+
+pub(crate) fn completion_state(program: &Program) -> Rc<Cell<Completion>> {
+    let active = Rc::new(Cell::new(Completion::default()));
     let state = active.clone();
     program.on_event(move |view, event, value| {
-        if view == crate::EDITOR_VIEW && event == "completionActive" {
-            state.set(value.as_bool() == Some(true));
+        if view == crate::EDITOR_VIEW {
+            let on = value.as_bool() == Some(true);
+            let mut c = state.get();
+            match event {
+                "completionActive" => c.list = on,
+                "snippetActive" => c.snippet = on,
+                _ => return,
+            }
+            state.set(c);
         }
     });
     active
@@ -17,11 +31,22 @@ pub(crate) fn completion_state(program: &Program) -> Rc<Cell<bool>> {
 
 /// While the suggestion list is open, the keys that drive it become its menu commands (Tools), before
 /// TextEditor sees them: Tab and Return accept (Ctrl/Command+J), ↑ and ↓ choose, Escape closes.
-pub(super) fn route_tab(key: &mut Key, modifiers: &mut Modifiers, active: bool) {
-    if !active || !modifiers.is_empty() {
+/// In a snippet (the list closed), Tab goes to its next field and Escape leaves it.
+pub(super) fn route_tab(key: &mut Key, modifiers: &mut Modifiers, active: Completion) {
+    if !modifiers.is_empty() {
         return;
     }
     let list = Modifiers::COMMAND | Modifiers::ALT | Modifiers::SHIFT;
+    if !active.list {
+        if active.snippet {
+            match *key {
+                Key::Tab => (*key, *modifiers) = (Key::Character('l'), list),
+                Key::Escape => (*key, *modifiers) = (Key::Character('k'), list),
+                _ => {}
+            }
+        }
+        return;
+    }
     let (to, with) = match *key {
         Key::Tab | Key::Enter => (Key::Character('j'), Modifiers::COMMAND),
         // Letters, which TextEditor leaves to the menus (it takes the arrows and Escape with any modifier).
@@ -41,8 +66,9 @@ pub(super) fn repeats(key: Key) -> bool {
 
 #[test]
 fn indentation_keys_are_preserved_outside_completion() {
-    for (active, original) in [(false, Modifiers::NONE), (true, Modifiers::SHIFT)] {
+    for (list, original) in [(false, Modifiers::NONE), (true, Modifiers::SHIFT)] {
         let (mut key, mut modifiers) = (Key::Tab, original);
+        let active = Completion { list, snippet: false };
         route_tab(&mut key, &mut modifiers, active);
         assert_eq!((key, modifiers), (Key::Tab, original));
     }
@@ -59,11 +85,34 @@ fn list_keys_become_its_commands() {
         (Key::Escape, Key::Character('k'), list),
     ] {
         let (mut key, mut modifiers) = (from, Modifiers::NONE);
-        route_tab(&mut key, &mut modifiers, true);
+        route_tab(
+            &mut key,
+            &mut modifiers,
+            Completion {
+                list: true,
+                snippet: true,
+            },
+        );
         assert_eq!((key, modifiers), (to, with));
         let (mut key, mut modifiers) = (from, Modifiers::NONE);
-        route_tab(&mut key, &mut modifiers, false);
+        route_tab(&mut key, &mut modifiers, Completion::default());
         assert_eq!((key, modifiers), (from, Modifiers::NONE));
     }
     assert!(repeats(Key::ArrowUp) && !repeats(Key::Tab));
+    // In a snippet, the list closed: Tab goes to the next field, Escape leaves it, Return stays.
+    let snippet = Completion {
+        list: false,
+        snippet: true,
+    };
+    for (from, to) in [
+        (Key::Tab, Key::Character('l')),
+        (Key::Escape, Key::Character('k')),
+    ] {
+        let (mut key, mut modifiers) = (from, Modifiers::NONE);
+        route_tab(&mut key, &mut modifiers, snippet);
+        assert_eq!((key, modifiers), (to, list));
+    }
+    let (mut key, mut modifiers) = (Key::Enter, Modifiers::NONE);
+    route_tab(&mut key, &mut modifiers, snippet);
+    assert_eq!(key, Key::Enter);
 }

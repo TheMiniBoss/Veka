@@ -21,5 +21,7 @@ caret (above it when there's no room below), not in a far panel, so the eyes sta
 key and keep it short (about eight rows, scrolling for more), each row with what it is (a symbol or a kind), its
 name, and its type or detail; show the chosen row's explanation in the list. ↑ and ↓ choose, Tab or Return
 accepts, Escape closes it until the text changes, and a shortcut (Ctrl+Space in Veka Editor) opens it before a
-word is typed. Don't open it when the word is already complete, so Return still starts a new line. Answer each key
+word is typed. Don't open it when the word is already complete, so Return still starts a new line. A snippet
+(a block such as a button and its action) writes its code with fields to fill in, the first one selected: Tab goes
+to the next field, the last one is where the caret ends, and Escape leaves the fields as they are. Answer each key
 before the next frame: read the file once per line being typed, not once per key.

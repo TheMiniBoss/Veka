@@ -71,6 +71,8 @@ impl Assistance {
         let mut fields = fields.as_ref().clone();
         fields.extend([
             ("suggestions".into(), analysis.suggestions.clone()),
+            // In bytes, as the selection: a snippet's next field is this length minus its distance from the end.
+            ("length".into(), Val::Int(source.len() as i64)),
             ("width".into(), Val::Float(layout.width as f64)),
             ("height".into(), Val::Float(layout.height as f64)),
             ("rowHeight".into(), Val::Float(layout.row_height as f64)),
@@ -198,26 +200,64 @@ fn suggestions(source: &str, selection: &Val, force: bool) -> Vec<Val> {
     let from = cursor - prefix.len();
     let tail = source[cursor..].trim_start_matches(word);
     let current = &source[from..source.len() - tail.len()];
-    if !force && list.items.iter().any(|item| item.insert == current) {
+    // A complete word closes the list (Return then starts a new line), unless a snippet has that name.
+    let snippet = |item: &veka_tooling::Completion| item.kind == veka_tooling::CompletionKind::Snippet;
+    if !force
+        && list.items.iter().any(|item| item.insert == current)
+        && !list
+            .items
+            .iter()
+            .any(|item| snippet(item) && item.label == current)
+    {
         return vec![];
     }
+    // The next lines of a snippet start at the indentation of its first line.
+    let indent: String = before
+        .rsplit('\n')
+        .next()
+        .unwrap_or_default()
+        .chars()
+        .take_while(|c| *c == ' ' || *c == '\t')
+        .collect();
     list.items
         .into_iter()
         .take(SHOWN)
         .map(|item| {
-            let caret = Val::Int((from + item.insert.len()) as i64);
-            let column = list.start_col as i64 + item.insert.chars().count() as i64;
+            let (insert, fields) = if snippet(&item) {
+                let (text, fields) =
+                    veka_tooling::expand_snippet(&item.insert.replace('\n', &format!("\n{indent}")));
+                (text, fields)
+            } else {
+                let end = item.insert.len();
+                (item.insert.clone(), std::iter::once(end..end).collect())
+            };
+            let text = format!("{}{insert}{tail}", &before[..from]);
+            // The first field is selected; the others are kept as distances from the end of the text, which
+            // typing in a field does not change.
+            let first = fields[0].clone();
+            let stops: Vec<Val> = fields[1..]
+                .iter()
+                .map(|r| {
+                    Val::from(vec![
+                        Val::Int((text.len() - from - r.start) as i64),
+                        Val::Int((text.len() - from - r.end) as i64),
+                    ])
+                })
+                .collect();
+            let column = list.start_col as i64 + insert[..first.end].chars().count() as i64;
+            let (a, b) = (
+                Val::Int((from + first.start) as i64),
+                Val::Int((from + first.end) as i64),
+            );
             Val::record([
                 ("column", Val::Int(column)),
                 ("label", Val::from(item.label)),
                 ("kind", Val::from(format!("{:?}", item.kind).to_lowercase())),
                 ("detail", Val::from(item.detail)),
                 ("doc", Val::from(item.doc)),
-                (
-                    "text",
-                    Val::from(format!("{}{}{tail}", &before[..from], item.insert)),
-                ),
-                ("selection", Val::from(vec![caret.clone(), caret])),
+                ("text", Val::from(text.as_str())),
+                ("selection", Val::from(vec![a, b])),
+                ("stops", Val::from(stops)),
             ])
         })
         .collect()
@@ -240,6 +280,84 @@ mod tests {
         assert_eq!(items[0].get("selection"), Some(at(&completed)));
         assert!(suggestions("// Text", &at("// Text"), false).is_empty());
         assert!(suggestions("é", &at("x"), false).is_empty());
+    }
+
+    #[test]
+    fn snippets_fill_in_field_by_field_with_tab() {
+        let name = format!("CompletionSnippet{}", std::process::id());
+        let project = Project::create(&std::env::temp_dir(), &name, Layout::Folder).unwrap();
+        let file = project.resolve(&project.manifest.entree);
+        std::fs::write(&file, "").unwrap();
+        let files = Rc::new(RefCell::new(vec![
+            project.manifest_path().to_string_lossy().into_owned(),
+        ]));
+        let p = Program::new(crate::EDITOR_VK);
+        p.set_system(Rc::new(Host(
+            Default::default(),
+            veka_system::FsSystem::new().with_launch_files(files),
+        )));
+        p.set_model(Val::from("windows"));
+        let active = crate::input::completion_state(&p);
+        let mut s = Surface::new(p.view(crate::EDITOR_VIEW));
+        s.resize(Size::new(1280., 780.), 1.);
+        let settle = |s: &mut Surface| {
+            s.frame();
+            s.frame();
+            assert_eq!(Program::take_runtime_error(), None);
+        };
+        settle(&mut s);
+        let position = s.rects_of("TextEditorFrame")[0].center();
+        s.handle(InputEvent::PointerDown {
+            position,
+            button: PointerButton::Primary,
+        });
+        s.handle(InputEvent::PointerUp {
+            position,
+            button: PointerButton::Primary,
+        });
+        let typing = |s: &mut Surface, text: &str| {
+            for c in text.chars() {
+                s.handle(InputEvent::Char(c));
+            }
+            settle(s);
+        };
+        let key = |s: &mut Surface, k: KeyEquivalent| {
+            let (mut key, mut modifiers) = (k, Modifiers::NONE);
+            crate::input::route_tab(&mut key, &mut modifiers, active.get());
+            for pressed in [true, false] {
+                s.handle(InputEvent::Key {
+                    key,
+                    modifiers,
+                    pressed,
+                    repeat: false,
+                });
+            }
+            settle(s);
+        };
+        // The whole name keeps the list open on the snippet; Tab writes it with its title selected.
+        typing(&mut s, "view App { button");
+        assert!(active.get().list, "{:?}", s.texts());
+        key(&mut s, KeyEquivalent::Tab);
+        assert!(active.get().snippet && !active.get().list);
+        // Typing replaces the title; Tab goes into the action, the last field, and the snippet ends.
+        typing(&mut s, "Go");
+        key(&mut s, KeyEquivalent::Tab);
+        assert!(!active.get().snippet);
+        typing(&mut s, "n = 1");
+        for pressed in [true, false] {
+            s.handle(InputEvent::Key {
+                key: KeyEquivalent::Character('s'),
+                modifiers: Modifiers::COMMAND,
+                pressed,
+                repeat: false,
+            });
+        }
+        settle(&mut s);
+        assert_eq!(
+            std::fs::read_to_string(&file).unwrap(),
+            "view App { Button(\"Go\") {\n    n = 1\n}"
+        );
+        std::fs::remove_dir_all(project.root()).unwrap();
     }
 
     #[test]
@@ -344,7 +462,7 @@ mod tests {
         assert_eq!(std::fs::read_to_string(&file).unwrap(), "view App { Text");
         #[cfg(any(windows, target_os = "macos"))]
         assert!(
-            !active.get(),
+            !active.get().list,
             "An exact completion should restore normal indentation"
         );
         for c in format!("(\"{}\") }}", "w".repeat(120)).chars() {
@@ -442,7 +560,7 @@ mod tests {
             s.handle(InputEvent::Char(c));
         }
         settle(&mut s);
-        assert!(active.get(), "the list is open");
+        assert!(active.get().list, "the list is open");
         // The rows, under the caret's line, inside the editor.
         let texts = s.texts();
         let rects = s.rects_of("Text");
@@ -503,21 +621,21 @@ mod tests {
             "{} {labels:?}",
             saved()
         );
-        assert!(!active.get());
+        assert!(!active.get().list);
         // Escape closes it until the text changes; Ctrl+Space opens it before a word is typed.
         for c in "().pa".chars() {
             s.handle(InputEvent::Char(c));
         }
         settle(&mut s);
-        assert!(active.get(), "{}", s.texts().join("|"));
+        assert!(active.get().list, "{}", s.texts().join("|"));
         key(&mut s, KeyEquivalent::Escape);
-        assert!(!active.get(), "Escape closes the list");
+        assert!(!active.get().list, "Escape closes the list");
         s.handle(InputEvent::Char('d'));
         settle(&mut s);
-        assert!(active.get(), "typing opens it again");
+        assert!(active.get().list, "typing opens it again");
         key(&mut s, KeyEquivalent::Escape);
         key(&mut s, KeyEquivalent::Enter);
-        assert!(!active.get());
+        assert!(!active.get().list);
         for pressed in [true, false] {
             s.handle(InputEvent::Key {
                 key: KeyEquivalent::SPACE,
@@ -527,7 +645,7 @@ mod tests {
             });
         }
         settle(&mut s);
-        assert!(active.get(), "Ctrl+Space shows the suggestions");
+        assert!(active.get().list, "Ctrl+Space shows the suggestions");
         std::fs::remove_dir_all(project.root()).unwrap();
     }
 
