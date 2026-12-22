@@ -172,6 +172,15 @@ pub enum VekaSystemBackdrop {
     MicaAlt,
     Acrylic,
 }
+#[doc = " Whether the app shows in the Dock (macOS)."]
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VekaActivationPolicy {
+    #[doc = " An ordinary app, in the Dock and the app switcher."]
+    Regular = 0,
+    #[doc = " An app of the menu bar: no icon in the Dock, no menu bar of its own. Its windows still open."]
+    Accessory = 1,
+}
 #[doc = " The drawing context of a canvas, given to its `draw` function. Opaque."]
 pub struct VekaCanvasCtx {
     _private: [u8; 0],
@@ -616,6 +625,28 @@ pub enum VekaSymbolRenderingMode {
     Palette,
     Multicolor,
 }
+#[doc = " The look of a `veka_control_group`."]
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VekaControlGroupStyle {
+    #[doc = " Joined buttons in one frame."]
+    Automatic = 0,
+    #[doc = " Joined, as the back and forward buttons of a toolbar."]
+    Navigation = 1,
+    #[doc = " Buttons apart, each in its own frame."]
+    Palette = 2,
+}
+#[doc = " The paths chosen in the Open dialog (`count`, UTF-8, valid during the call)."]
+pub type VekaFilesFn = Option<
+    unsafe extern "C" fn(cx: *mut VekaContext, paths: *const *const c_char, count: usize, user: *mut c_void),
+>;
+#[doc = " The path written by the Save dialog (UTF-8, valid during the call), or NULL and `error` on failure."]
+pub type VekaSavedFn = Option<
+    unsafe extern "C" fn(cx: *mut VekaContext, path: *const c_char, error: *const c_char, user: *mut c_void),
+>;
+#[doc = " The bytes to save: write their length in `len` and return them (they must stay valid until the next"]
+#[doc = " call); NULL to give up with an error."]
+pub type VekaBytesFn = Option<unsafe extern "C" fn(len: *mut usize, user: *mut c_void) -> *const u8>;
 #[doc = " The size of text a person chose (SwiftUI's `DynamicTypeSize`)."]
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1395,6 +1426,54 @@ pub enum VekaScrollBounce {
     #[doc = " Jamais : le défilement s'arrête net aux bords."]
     Never,
 }
+#[doc = " Where a scroll view stops after a gesture, the wheel or Page Down."]
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VekaScrollTargetBehavior {
+    #[doc = " A page (the size of the view) at a time."]
+    Paging = 0,
+    #[doc = " On the edge of a view of `veka_scroll_target_layout`."]
+    ViewAligned = 1,
+}
+#[doc = " How a view is drawn by `veka_scroll_transition` and `veka_visual_effect`. The callback gets it at"]
+#[doc = " its identity (opacity and scale 1, no rotation or offset, anchor at the center) and changes it."]
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct VekaVisualEffect {
+    pub opacity: f32,
+    pub scale_x: f32,
+    pub scale_y: f32,
+    #[doc = " Degrees, clockwise."]
+    pub rotation: f32,
+    pub offset_x: f32,
+    pub offset_y: f32,
+    #[doc = " The point the scale and the rotation turn around, 0 to 1 in the view (0.5, 0.5: its center)."]
+    pub anchor_x: f32,
+    pub anchor_y: f32,
+}
+#[doc = " The frame of a view for `veka_visual_effect`: in the window, and in its nearest scroll view (the window"]
+#[doc = " when there is none)."]
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct VekaViewFrame {
+    pub x: f32,
+    pub y: f32,
+    pub width: f32,
+    pub height: f32,
+    pub scroll_x: f32,
+    pub scroll_y: f32,
+}
+#[doc = " The effect for `phase` (-1: out of view at the top or leading edge, 0: entirely in view, 1: out at the"]
+#[doc = " bottom or trailing edge). Change `effect`."]
+pub type VekaScrollTransitionFn =
+    Option<unsafe extern "C" fn(phase: f32, effect: *mut VekaVisualEffect, user: *mut c_void)>;
+#[doc = " The effect for a view at `frame`. Change `effect`."]
+pub type VekaVisualEffectFn = Option<
+    unsafe extern "C" fn(frame: *const VekaViewFrame, effect: *mut VekaVisualEffect, user: *mut c_void),
+>;
+#[doc = " The view came into its scroll view (`visible` true) or went out."]
+pub type VekaVisibilityFn =
+    Option<unsafe extern "C" fn(cx: *mut VekaContext, visible: bool, user: *mut c_void)>;
 #[doc = " The readers of a model kept by the C (a struct of the game, of the app): the views that read it are"]
 #[doc = " evaluated again when the C says it changed, and only them."]
 pub struct VekaShared {
@@ -4085,4 +4164,95 @@ pub struct VekaApi {
         unsafe extern "C" fn(then: VekaAuthorizationFn, user: *mut c_void),
     #[doc = " `f` is called when the user clicks a notification of the app or one of its buttons (NULL: no more)."]
     pub notifications_on_response: unsafe extern "C" fn(f: VekaNotificationResponseFn, user: *mut c_void),
+    #[doc = " Sets whether the app shows in the Dock, as `NSApplication.ActivationPolicy`. No effect outside macOS."]
+    #[doc = " Returns 0, or -1 on error."]
+    pub app_activation_policy: unsafe extern "C" fn(app: *mut VekaApp, policy: VekaActivationPolicy) -> i32,
+    #[doc = " A group of related controls, as SwiftUI's `ControlGroup`: the `count` `items` (consumed), usually"]
+    #[doc = " buttons, side by side in one frame. In a menu of the system, its buttons become lines."]
+    pub control_group: unsafe extern "C" fn(
+        items: *const *mut VekaElement,
+        count: usize,
+        style: VekaControlGroupStyle,
+    ) -> *mut VekaElement,
+    #[doc = " Shows the Open dialog of the system when `is_presented` (a boolean state) becomes true, as SwiftUI's"]
+    #[doc = " `.fileImporter`: for files with one of the `count` `extensions` (`\"png\"`; 0: any file), one or more"]
+    #[doc = " (`multiple`). `done` gets the chosen paths; it is not called when the user cancels."]
+    pub file_importer: unsafe extern "C" fn(
+        element: *mut VekaElement,
+        is_presented: *mut VekaState,
+        extensions: *const *const c_char,
+        count: usize,
+        multiple: bool,
+        done: VekaFilesFn,
+        user: *mut c_void,
+    ) -> *mut VekaElement,
+    #[doc = " Shows the Save dialog of the system when `is_presented` (a boolean state) becomes true, as SwiftUI's"]
+    #[doc = " `.fileExporter`, proposing `default_name` with the `extension` (`\"txt\"`), then writes there the bytes"]
+    #[doc = " that `contents` gives. `done` (may be NULL) gets the path written, or the error; it is not called"]
+    #[doc = " when the user cancels."]
+    pub file_exporter: unsafe extern "C" fn(
+        element: *mut VekaElement,
+        is_presented: *mut VekaState,
+        extension: *const c_char,
+        default_name: *const c_char,
+        contents: VekaBytesFn,
+        done: VekaSavedFn,
+        user: *mut c_void,
+    ) -> *mut VekaElement,
+    #[doc = " Where the scroll views inside `element` stop: a page at a time, or on the edge of a view."]
+    pub scroll_target_behavior: unsafe extern "C" fn(
+        element: *mut VekaElement,
+        behavior: VekaScrollTargetBehavior,
+    ) -> *mut VekaElement,
+    #[doc = " The views of the container `element` (a stack) are where a view-aligned scroll view stops, and the"]
+    #[doc = " ids `veka_scroll_position` names (their `veka_id`)."]
+    pub scroll_target_layout: unsafe extern "C" fn(element: *mut VekaElement) -> *mut VekaElement,
+    #[doc = " The scroll views inside `element` draw their content past their edges."]
+    pub scroll_clip_disabled: unsafe extern "C" fn(element: *mut VekaElement) -> *mut VekaElement,
+    #[doc = " Space around the content of the scroll views inside `element`, inside their edges."]
+    pub content_margins: unsafe extern "C" fn(
+        element: *mut VekaElement,
+        top: f32,
+        leading: f32,
+        bottom: f32,
+        trailing: f32,
+    ) -> *mut VekaElement,
+    #[doc = " A size taken from the nearest scroll view (the window otherwise): on the axes of `axes`"]
+    #[doc = " (`VEKA_SCROLL_HORIZONTAL`, `VEKA_SCROLL_VERTICAL` or both), `span` of `count` equal parts with `spacing`"]
+    #[doc = " between them."]
+    pub container_relative_frame: unsafe extern "C" fn(
+        element: *mut VekaElement,
+        axes: u32,
+        count: u32,
+        span: u32,
+        spacing: f32,
+    ) -> *mut VekaElement,
+    #[doc = " Ties the view at the start of the scroll view `element` to `id` (an integer state): the `veka_id` of"]
+    #[doc = " the views of its `veka_scroll_target_layout`. Scrolling changes the state; changing it scrolls there."]
+    pub scroll_position:
+        unsafe extern "C" fn(element: *mut VekaElement, id: *mut VekaState) -> *mut VekaElement,
+    #[doc = " `visible(cx, visible, user)` when at least `threshold` (0 to 1) of `element` comes into its scroll"]
+    #[doc = " view, then when it goes below."]
+    pub on_scroll_visibility_change: unsafe extern "C" fn(
+        element: *mut VekaElement,
+        threshold: f32,
+        visible: VekaVisibilityFn,
+        user: *mut c_void,
+    ) -> *mut VekaElement,
+    #[doc = " Changes how `element` is drawn as it enters and leaves its scroll view: `transition(phase, effect,"]
+    #[doc = " user)` on each frame it moves. `axis`: 0 the one its scroll view scrolls on, `VEKA_SCROLL_HORIZONTAL` or"]
+    #[doc = " `VEKA_SCROLL_VERTICAL`."]
+    pub scroll_transition: unsafe extern "C" fn(
+        element: *mut VekaElement,
+        axis: u32,
+        transition: VekaScrollTransitionFn,
+        user: *mut c_void,
+    ) -> *mut VekaElement,
+    #[doc = " An effect computed from the frame of `element`: `effect(frame, effect, user)` on each frame it moves."]
+    #[doc = " The layout does not change."]
+    pub visual_effect: unsafe extern "C" fn(
+        element: *mut VekaElement,
+        effect: VekaVisualEffectFn,
+        user: *mut c_void,
+    ) -> *mut VekaElement,
 }

@@ -229,6 +229,12 @@ pub(crate) const DRAG_MODIFIERS: &[&str] = &[
     "onMove",
     "onEditingChanged",
     "onScrollGeometryChange",
+    "fileImporter",
+    "scrollTransition",
+    "visualEffect",
+    "onScrollVisibilityChange",
+    "scrollPosition",
+    "fileExporter",
 ];
 
 /// A list key as a value.

@@ -663,7 +663,9 @@ impl StorageBackend for FileBackend {
         if let Some(tx) = &self.tx {
             let (done, wait) = std::sync::mpsc::channel();
             if tx.send(Write::Flush(done)).is_ok() {
-                let _ = wait.recv();
+                // Not forever: when the process ends, Windows stops the writing thread before the
+                // thread-local stores are dropped, and nothing would ever answer.
+                let _ = wait.recv_timeout(FLUSH_TIMEOUT);
             }
         }
     }
@@ -672,9 +674,35 @@ impl StorageBackend for FileBackend {
 #[cfg(not(target_arch = "wasm32"))]
 impl Drop for FileBackend {
     fn drop(&mut self) {
+        // The thread ends once it has written what it was given; waiting for it is not needed, and it
+        // may already be stopped by the end of the process.
         drop(self.tx.take());
-        if let Some(t) = self.thread.take() {
-            let _ = t.join();
-        }
+        drop(self.thread.take());
+    }
+}
+
+/// How long [`FileBackend::flush`] waits for the writing thread.
+#[cfg(not(target_arch = "wasm32"))]
+const FLUSH_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod tests {
+    use super::*;
+
+    /// At the end of a process on Windows, the writing thread is stopped before the store is dropped: its
+    /// channel stays open but nothing answers. Dropping the store must still return.
+    #[test]
+    fn a_store_whose_writing_thread_was_stopped_is_dropped_without_waiting_forever() {
+        let (tx, rx) = std::sync::mpsc::channel::<Write>();
+        std::mem::forget(rx);
+        let backend = FileBackend {
+            path: std::env::temp_dir().join("veka-never-written.json"),
+            tx: Some(tx),
+            thread: None,
+        };
+        let store = UserDefaults::with_backend(backend);
+        let start = std::time::Instant::now();
+        drop(store);
+        assert!(start.elapsed() < FLUSH_TIMEOUT * 2);
     }
 }

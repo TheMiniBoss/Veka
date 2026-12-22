@@ -314,6 +314,45 @@ impl Surface {
         let mut out = Vec::new();
         let mut present = std::collections::HashSet::new();
         for id in self.live_nodes(self.root) {
+            // `.scroll_position(id:)`: the view at the start changed by scrolling.
+            if let Some(p) = downcast::<crate::views::ScrollViewPrim>(&self.tree, id)
+                && let Some(pos) = p.position.clone()
+            {
+                present.insert(id);
+                let vertical = p.axes.vertical;
+                if let Some(st) = self.tree.nodes[id]
+                    .state
+                    .downcast_mut::<crate::views::ScrollState>()
+                    && let Some(k) = st.take_position_change(vertical)
+                {
+                    let set = pos.set.clone();
+                    out.push(crate::Action::new(move || set(k.clone())));
+                }
+            }
+            // `.on_scroll_visibility_change`: against its nearest scroll view.
+            if let Some(v) = downcast::<crate::views::ScrollVisibilityPrim>(&self.tree, id) {
+                present.insert(id);
+                let rect = self.tree.nodes[id].rect;
+                let mut n = self.tree.nodes[id].parent;
+                let mut viewport = None;
+                while let Some(p) = n {
+                    if self.tree.nodes[p].state.is::<crate::views::ScrollState>() {
+                        viewport = Some(self.tree.nodes[p].rect);
+                        break;
+                    }
+                    n = self.tree.nodes[p].parent;
+                }
+                let visible = v.visible(rect, viewport.unwrap_or(self.tree.nodes[self.root].rect));
+                let action = v.changed(visible);
+                if let Some(st) = self.tree.nodes[id].state.downcast_mut::<Option<bool>>() {
+                    let before = st.replace(visible);
+                    // The first time, only when it is visible.
+                    if before.map_or(visible, |b| b != visible) {
+                        out.push(action);
+                    }
+                }
+                continue;
+            }
             if let Some(f) =
                 downcast::<crate::views::ScrollViewPrim>(&self.tree, id).and_then(|p| p.on_geometry.clone())
             {

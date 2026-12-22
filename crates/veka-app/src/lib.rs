@@ -59,7 +59,7 @@ use veka_ui::{
 };
 use veka_ui::{ExternalDrag, views::DragItem, views::Payload};
 
-pub use veka_platform::{Chrome, Size, SystemBackdrop, WindowDesc};
+pub use veka_platform::{ActivationPolicy, Chrome, Size, SystemBackdrop, WindowDesc};
 
 /// Les réglages d'une fenêtre : `Window::new("Titre").size(…).chrome(Chrome::custom())`.
 pub type Window = WindowDesc;
@@ -104,6 +104,8 @@ pub struct App {
     app_id: Option<String>,
     locale: Option<String>,
     extra: Option<status::ExtraSpec>,
+    /// `App::activation_policy`.
+    activation: ActivationPolicy,
     /// The kinds of documents of `document_group`.
     doc_kinds: Vec<Rc<dyn DocKind>>,
 }
@@ -157,6 +159,7 @@ impl Default for App {
             app_id: None,
             locale: None,
             extra: None,
+            activation: ActivationPolicy::Regular,
             doc_kinds: Vec::new(),
         }
     }
@@ -724,6 +727,13 @@ impl App {
         self
     }
 
+    /// Whether the app shows in the Dock of macOS: `ActivationPolicy::Accessory` for an app that lives in
+    /// the menu bar (`menu_bar_extra`), without changing its `Info.plist`. Nothing changes on Windows.
+    pub fn activation_policy(mut self, policy: ActivationPolicy) -> Self {
+        self.activation = policy;
+        self
+    }
+
     /// Shows the app in `identifier` (`"fr-FR"`, `"ar"`) whatever the language of the system, with the
     /// core's formats: to try a translation. `VEKA_LOCALE=fr-FR` does the same without rebuilding.
     pub fn locale(mut self, identifier: impl Into<String>) -> Self {
@@ -833,6 +843,7 @@ impl App {
         let host = Host {
             extra_spec: self.extra,
             extra: None,
+            activation: self.activation,
             quitting: false,
             locale: std::env::var("VEKA_LOCALE")
                 .ok()
@@ -872,7 +883,9 @@ impl App {
             }))
             .map_err(AppError::Platform);
         plugins::shutdown();
-        veka_ui::UserDefaults::standard().flush();
+        // Written out and dropped now, while its writing thread runs: on Windows, the end of the process
+        // stops that thread before the thread-local store would be dropped.
+        veka_ui::set_standard_defaults(veka_ui::UserDefaults::in_memory());
         result?;
         error.borrow_mut().take().map_or(Ok(()), Err)
     }
@@ -1026,6 +1039,20 @@ pub fn open_file_dialog(extensions: &[String], title: &str) -> Option<String> {
     }
 }
 
+/// The system's Open dialog for one or more files (`multiple`) with one of `extensions`. Returns the
+/// chosen paths, empty if it was cancelled or the system has no such dialog (Linux).
+pub fn open_files_dialog(extensions: &[String], title: &str, multiple: bool) -> Vec<String> {
+    #[cfg(windows)]
+    return veka_platform_windows::open_files_dialog(extensions, title, multiple);
+    #[cfg(target_os = "macos")]
+    return veka_platform_macos::open_files_dialog(extensions, title, multiple);
+    #[cfg(not(any(windows, target_os = "macos")))]
+    {
+        let _ = (extensions, title, multiple);
+        Vec::new()
+    }
+}
+
 /// The system's Save dialog, proposing `default_name`, for files with one of `extensions`. Returns the
 /// chosen path, or `None` if it was cancelled or the system has no such dialog (Linux).
 pub fn save_file_dialog(default_name: &str, extensions: &[String], title: &str) -> Option<String> {
@@ -1140,6 +1167,7 @@ impl Stats {
 struct Host {
     /// `App::menu_bar_extra`, made into a status item at launch.
     extra_spec: Option<status::ExtraSpec>,
+    activation: ActivationPolicy,
     extra: Option<status::Extra>,
     /// « Quit » of the status item: the app ends with its last window.
     quitting: bool,
@@ -1826,12 +1854,40 @@ impl Host {
     }
 
     fn event(&mut self, ctx: &mut dyn PlatformContext, event: PlatformEvent) {
+        let redraw = matches!(event, PlatformEvent::RedrawRequested { .. });
         self.handle_event(ctx, event);
         self.notifications(ctx);
+        self.file_dialogs(ctx, redraw);
         self.sync_status_item(ctx, false);
     }
 
     /// The status item, when its menu changed (`force`: built again).
+    /// Shows the Open and Save dialogs the views asked for (`.file_importer`, `.file_exporter`). Not while
+    /// a frame is drawn: the loop is woken, and they open at the next event.
+    fn file_dialogs(&mut self, ctx: &mut dyn PlatformContext, drawing: bool) {
+        if !veka_ui::has_file_dialog_requests() {
+            return;
+        }
+        if drawing && let Some(wake) = ctx.waker() {
+            wake();
+            return;
+        }
+        for request in veka_ui::take_file_dialog_requests() {
+            match request {
+                veka_ui::FileDialogRequest::Import(r) => {
+                    let paths = open_files_dialog(&r.extensions(), "", r.multiple);
+                    r.complete(paths.into_iter().map(PathBuf::from).collect());
+                }
+                veka_ui::FileDialogRequest::Export(r) => {
+                    let path = save_file_dialog(&r.default_name, &r.content_type.extensions, "");
+                    r.complete(path.map(PathBuf::from));
+                }
+            }
+        }
+        self.requests(ctx);
+        self.redraw_dirty(ctx);
+    }
+
     /// Shows the notifications the views asked for. Run by `cargo run`, or where the system cannot (an
     /// app not packaged on macOS), they are written to the log instead, and allowed.
     fn notifications(&mut self, ctx: &mut dyn PlatformContext) {
@@ -1888,6 +1944,9 @@ impl Host {
                     veka_ui::views::set_app_name(name);
                 }
                 apply_locale(self.locale.as_deref(), ctx.locale());
+                if self.activation != ActivationPolicy::Regular {
+                    ctx.set_activation_policy(self.activation);
+                }
                 if let Some(spec) = self.extra_spec.take() {
                     self.extra = Some(status::Extra::new(&spec));
                     self.sync_status_item(ctx, true);

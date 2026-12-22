@@ -4982,3 +4982,139 @@ fn notifications_en_c() {
         crate::veka_element_free(field);
     }
 }
+
+mod groupes_et_fichiers_en_c {
+    use super::*;
+
+    thread_local! {
+        static ETAT: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+        static CHOISIS: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+    }
+
+    unsafe extern "C" fn choisis(
+        _cx: *mut VekaContext,
+        paths: *const *const c_char,
+        count: usize,
+        _user: *mut c_void,
+    ) {
+        for i in 0..count {
+            // SAFETY: `count` paths given by Veka during the call.
+            let p = unsafe { CStr::from_ptr(*paths.add(i)) }
+                .to_string_lossy()
+                .into_owned();
+            CHOISIS.with(|c| c.borrow_mut().push(p));
+        }
+    }
+
+    unsafe extern "C" fn body(cx: *mut VekaContext, _user: *mut c_void) -> *mut VekaElement {
+        unsafe {
+            let show = veka_state_new_bool(cx, false);
+            ETAT.with(|e| e.set(show as usize));
+            let buttons = [veka_text(c"Back".as_ptr()), veka_text(c"Forward".as_ptr())];
+            let group =
+                veka_control_group(buttons.as_ptr(), buttons.len(), VekaControlGroupStyle::Navigation);
+            let exts = [c"png".as_ptr()];
+            veka_file_importer(
+                group,
+                show,
+                exts.as_ptr(),
+                exts.len(),
+                true,
+                Some(choisis),
+                std::ptr::null_mut(),
+            )
+        }
+    }
+
+    #[test]
+    fn groupes_et_fichiers_en_c() {
+        let mut s = Surface::new(component(app::window_view(
+            None,
+            Some(body),
+            std::ptr::null_mut(),
+        )));
+        s.resize(Size::new(300.0, 200.0), 1.0);
+        s.frame();
+        assert_eq!(s.rects_of("ControlGroup").len(), 1);
+        let show = ETAT.with(|e| e.get()) as *mut VekaState;
+        veka_state_set_bool(std::ptr::null_mut(), show, true);
+        s.frame();
+        let mut requests = veka_ui::take_file_dialog_requests();
+        assert_eq!(requests.len(), 1);
+        let veka_ui::FileDialogRequest::Import(r) = requests.remove(0) else {
+            panic!()
+        };
+        assert_eq!((r.extensions(), r.multiple), (vec!["png".to_owned()], true));
+        r.complete(vec!["/tmp/a.png".into()]);
+        assert_eq!(
+            CHOISIS.with(|c| c.borrow().clone()),
+            vec!["/tmp/a.png".to_owned()]
+        );
+        assert!(!veka_state_get_bool(std::ptr::null_mut(), show));
+
+        // SAFETY: test.
+        unsafe {
+            let app = veka_app_new();
+            assert_eq!(
+                veka_app_activation_policy(app, VekaActivationPolicy::Accessory),
+                0
+            );
+            veka_app_free(app);
+        }
+    }
+}
+
+mod defilement_avance_en_c {
+    use super::*;
+
+    thread_local! {
+        static ETAT: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+        static PHASES: std::cell::RefCell<Vec<f32>> = const { std::cell::RefCell::new(Vec::new()) };
+    }
+
+    unsafe extern "C" fn fondu(phase: f32, effect: *mut VekaVisualEffect, _user: *mut c_void) {
+        PHASES.with(|p| p.borrow_mut().push(phase));
+        // SAFETY: given by Veka during the call.
+        unsafe { (*effect).opacity = 1.0 - phase.abs() };
+    }
+
+    unsafe extern "C" fn body(cx: *mut VekaContext, _user: *mut c_void) -> *mut VekaElement {
+        unsafe {
+            let id = veka_state_new_int(cx, 0);
+            ETAT.with(|e| e.set(id as usize));
+            let mut rows = Vec::new();
+            for i in 0..20 {
+                let r = veka_frame(veka_rectangle(), 280.0, 40.0);
+                let r = veka_scroll_transition(r, 0, Some(fondu), std::ptr::null_mut());
+                rows.push(veka_id(r, i));
+            }
+            let stack = veka_scroll_target_layout(veka_vstack(0.0, rows.as_ptr(), rows.len()));
+            let sv = veka_scroll_view(crate::scroll::VEKA_SCROLL_VERTICAL, stack);
+            let sv = veka_scroll_position(sv, id);
+            let sv = veka_scroll_target_behavior(sv, VekaScrollTargetBehavior::ViewAligned);
+            veka_content_margins(sv, 0.0, 0.0, 0.0, 0.0)
+        }
+    }
+
+    #[test]
+    fn defilement_avance_en_c() {
+        let mut s = Surface::new(component(app::window_view(
+            None,
+            Some(body),
+            std::ptr::null_mut(),
+        )));
+        s.resize(Size::new(300.0, 200.0), 1.0);
+        s.frame();
+        let id = ETAT.with(|e| e.get()) as *mut VekaState;
+        veka_state_set_int(std::ptr::null_mut(), id, 10);
+        for i in 0..60 {
+            s.frame_at(veka_foundation::Instant::from_nanos(
+                1_000_000_000 + i * 16_666_667,
+            ));
+        }
+        let sv = s.rects_of("ScrollView")[0];
+        let vstack = s.rects_of("VStack")[0];
+        assert!((sv.y() - vstack.y() - 400.0).abs() < 0.5, "{sv:?} {vstack:?}");
+        assert!(PHASES.with(|p| p.borrow().contains(&1.0)));
+    }
+}

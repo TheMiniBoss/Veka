@@ -1258,6 +1258,7 @@ pub fn text_editor_element(prim: TextFieldPrim) -> Element {
             on_offset: None,
             on_geometry: None,
             fill_viewport: true,
+            position: None,
         },
         vec![Element::new(prim, Vec::new())],
     );

@@ -13,6 +13,7 @@ mod chart;
 mod code;
 mod color_picker;
 mod commands;
+mod control_group;
 mod control_styles;
 mod controls;
 mod cursor;
@@ -48,6 +49,7 @@ mod recorder;
 mod redacted;
 mod rich_text;
 mod scroll;
+mod scroll_effects;
 mod shape;
 mod share_link;
 mod source_drop;
@@ -91,6 +93,7 @@ pub use commands::{
     MenuShortcutHint, MenuSpec, StandardCommandMark, app_menus, app_name, menu_bar_model,
     perform_standard_command, quit_app, set_app_name, standard_shortcut,
 };
+pub use control_group::{ControlGroup, ControlGroupPrim, ControlGroupStyle, ControlGroupStylePrim};
 pub use control_styles::{
     ControlStyles, DatePickerStyle, DatePickerStyleKey, FormStyle, GaugeStyle, LabelStyle, ProgressViewStyle,
     StyleModifier,
@@ -191,10 +194,15 @@ pub use rich_text::{
     TextAlignment, TextAttributes, TextContent, TextEnv, TextLine, TextModifier, TextTransition, Truncation,
 };
 pub use scroll::{
-    ScrollAxes, ScrollBounce, ScrollEnv, ScrollGeometry, ScrollIndicators, ScrollState, ScrollViewPrim,
-    ScrollViewProxy, ScrollViewReader, scroll_view,
+    ScrollAxes, ScrollBounce, ScrollEnv, ScrollGeometry, ScrollId, ScrollIndicators, ScrollPositionBinding,
+    ScrollState, ScrollTargetBehavior, ScrollTargetLayoutPrim, ScrollViewPrim, ScrollViewProxy,
+    ScrollViewReader, scroll_view,
 };
 pub(crate) use scroll::{has_scroll_requests, reveal_offset, take_scroll_requests};
+pub use scroll_effects::{
+    ContainerRelativeFramePrim, ScrollTransitionPhase, ScrollTransitionPrim, ScrollVisibilityPrim,
+    VisualEffect, VisualEffectPrim, scroll_transition_phase,
+};
 pub use shape::ShapePrim;
 pub use share_link::{ShareLink, ShareLinkItems, ShareLinkView};
 pub use source_drop::{DropEdge, SourceDrop, SourceDropPrim};

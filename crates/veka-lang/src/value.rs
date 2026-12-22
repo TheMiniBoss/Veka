@@ -51,6 +51,9 @@ pub enum Val {
     Gesture(Rc<veka_ui::views::Gesture>),
     /// An instance of an `@Observable class`, shared by the views it is given to.
     Object(Obj),
+    /// The `content` of `.scrollTransition { content, phase in … }` and `.visualEffect`: its
+    /// `.opacity`, `.scaleEffect`, `.rotationEffect`, `.offset` make another.
+    Effect(veka_ui::views::VisualEffect),
 }
 
 /// An instance of an `@Observable class`: its fields, and the views that read each of them (they are
@@ -257,6 +260,7 @@ impl PartialEq for Val {
             (Binding(a), Binding(b)) => Rc::ptr_eq(&a.get, &b.get),
             (Path(a), Path(b)) => a == b,
             (Gesture(a), Gesture(b)) => Rc::ptr_eq(a, b),
+            (Effect(a), Effect(b)) => a == b,
             (Object(a), Object(b)) => a.ptr_eq(b),
             _ => false,
         }
@@ -295,6 +299,7 @@ impl fmt::Display for Val {
             Val::Object(o) => write!(f, "<{}>", o.class()),
             Val::Path(p) => write!(f, "<path {}>", p.elements.len()),
             Val::Gesture(g) => write!(f, "<{g:?}>"),
+            Val::Effect(_) => f.write_str("<effect>"),
             Val::Theme(t) => write!(f, "<thème {}>", t.name),
             Val::Record(r) => {
                 f.write_str("{ ")?;
@@ -333,6 +338,7 @@ impl Val {
             Val::Image(_) => "Image",
             Val::Path(_) => "Path",
             Val::Gesture(_) => "Gesture",
+            Val::Effect(_) => "VisualEffect",
             Val::Object(_) => "Object",
         }
     }
