@@ -1107,3 +1107,21 @@ fn the_interface_speaks_french_from_the_view_menu() {
     assert!(texts.iter().any(|t| t == "Contenu"), "{texts:?}");
     fs::remove_dir_all(project.root()).unwrap();
 }
+
+#[test]
+fn undo_still_works_after_hiding_the_inspector() {
+    let src = "view App {\n    VStack {\n        Text(\"first\")\n    }\n}\n";
+    let (project, file, mut s) = design_project("inspector-undo", src);
+    click_label(&mut s, "first");
+    press(&mut s, KeyEquivalent::Character('d'), Modifiers::COMMAND);
+    press(&mut s, KeyEquivalent::Character('s'), Modifiers::COMMAND);
+    assert_ne!(fs::read_to_string(&file).unwrap(), src);
+    click_label(&mut s, "Hide Inspector");
+    click_label(&mut s, "Show Inspector");
+    // Back on the canvas, where Undo is the document's.
+    click_label(&mut s, "first");
+    press(&mut s, KeyEquivalent::Character('z'), Modifiers::COMMAND);
+    press(&mut s, KeyEquivalent::Character('s'), Modifiers::COMMAND);
+    assert_eq!(fs::read_to_string(&file).unwrap(), src);
+    fs::remove_dir_all(project.root()).unwrap();
+}

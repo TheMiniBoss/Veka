@@ -4518,6 +4518,10 @@ void veka_notifications_on_response(VekaNotificationResponseFn f,
 // A text read as Markdown: `**bold**`, `*italic*`, `~~struck~~`, `` `code` ``, `[link](url)`.
 struct VekaElement *veka_text_markdown(const char *markdown);
 
+// A page of Markdown: headings, lists, code blocks with Copy (` ```c tab ` blocks as tabs), tables and
+// callouts. `veka_on_open_url` around it decides what its links do. Put it in a scroll view.
+struct VekaElement *veka_markdown_view(const char *markdown);
+
 // A view inside a text (a symbol), to join to other texts with `veka_text_concat`. `view` is consumed.
 struct VekaElement *veka_text_view(struct VekaElement *view);
 

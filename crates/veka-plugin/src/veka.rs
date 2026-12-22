@@ -4502,4 +4502,7 @@ pub struct VekaApi {
         max_x: f32,
         max_y: f32,
     ) -> *mut VekaElement,
+    #[doc = " A page of Markdown: headings, lists, code blocks with Copy (` ```c tab ` blocks as tabs), tables and"]
+    #[doc = " callouts. `veka_on_open_url` around it decides what its links do. Put it in a scroll view."]
+    pub markdown_view: unsafe extern "C" fn(markdown: *const c_char) -> *mut VekaElement,
 }

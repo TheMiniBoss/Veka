@@ -262,6 +262,7 @@ impl Cx<'_> {
                                     | "on"
                                     | "onTimelineEvent"
                                     | "onDelete"
+                                    | "onOpenURL"
                                     | "onCursorChange"
                                     | "sourcePicker"
                                     | "onSourceDrop"

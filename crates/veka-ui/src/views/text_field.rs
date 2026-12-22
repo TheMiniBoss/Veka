@@ -1395,7 +1395,7 @@ impl Element {
         self.wrap(FieldEnv::Plain(plain))
     }
 
-    /// Le code des `TextEditor` du sous-arbre est coloré (mots-clés, chaînes, nombres, commentaires…),
+    /// Le code des `Text` et `TextEditor` du sous-arbre est coloré (mots-clés, chaînes, nombres, commentaires…),
     /// en clair comme en sombre ; `None` l'enlève.
     pub fn code_highlighting(self, syntax: impl Into<Option<super::CodeSyntax>>) -> Element {
         self.wrap(FieldEnv::Syntax(syntax.into()))
