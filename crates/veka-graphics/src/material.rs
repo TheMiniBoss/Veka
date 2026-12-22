@@ -317,6 +317,9 @@ pub struct WaveField {
     pub previous_origin: Point,
     /// A surface of the list animates the field: the host must draw new frames.
     pub animated: bool,
+    /// Something of the list drifts so slowly (the ambient background) that a few frames a second
+    /// show it: the host draws again after a short delay instead of every frame.
+    pub drifting: bool,
     /// Field time until which a focus color is still easing: the host draws frames until then.
     pub settling_until: f32,
 }
@@ -330,6 +333,7 @@ impl Default for WaveField {
             pulse_age: 10.0,
             previous_origin: Point::new(-1e5, -1e5),
             animated: false,
+            drifting: false,
             settling_until: 0.0,
         }
     }

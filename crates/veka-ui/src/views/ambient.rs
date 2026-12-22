@@ -92,8 +92,10 @@ impl Primitive for AmbientBackground {
         if let Some(mesh) = ambient_mesh(&env, t) {
             cx.list().fill(Shape::Rectangle, rect, Paint::Mesh(mesh));
             // Only the active window keeps drifting: an inactive one stays still and costs nothing.
+            // The drift is far too slow to need every frame: the surface paints it again a few times a
+            // second (`Surface::next_frame_delay`).
             if drifts && env.window.active {
-                cx.list().waves.animated = true;
+                cx.list().waves.drifting = true;
             }
         }
         cx.paint_children();
