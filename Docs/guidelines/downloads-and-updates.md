@@ -18,6 +18,10 @@ When an app installs versions of a tool, as Veka installs Veka Editor, show the 
 
 Unpack a new version apart and list it only once it is complete. When a download fails, keep the other versions usable and offer Retry. Removing a version asks first, with Cancel, and says what happens to the projects that use it.
 
+### VG-DOWNLOAD-05 (should) Install what an app needs on first launch, and leave removals alone.
+
+When an app cannot work without a download, as Veka without an editor, start it on first launch, show its progress and what it is, and offer Retry. Do not download again what someone removed on purpose.
+
 ### VG-UPDATE-01 (must) Give people time to save before restarting.
 
 Explain whether the update requires closing the app. Offer a way to defer the restart. Check for unsaved work before closing windows, then make the installed version easy to find after relaunch. If installation fails, identify the version still in use and the next available action.

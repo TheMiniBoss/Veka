@@ -88,6 +88,7 @@ VG-DOWNLOAD-01 = Identifier la version avant de demander de la télécharger.
 VG-DOWNLOAD-02 = Garder le système et le fichier choisis quand un transfert échoue.
 VG-DOWNLOAD-03 = Garder les versions installées côte à côte et dire laquelle utilise un projet.
 VG-DOWNLOAD-04 = Ne jamais laisser une version ratée ou supprimée casser ce qui marche.
+VG-DOWNLOAD-05 = Installer au premier lancement ce qu’il faut à l’app, sans réinstaller ce qui a été retiré.
 VG-UPDATE-01 = Laisser le temps d’enregistrer avant de redémarrer.
 VG-ACCESS-01 = Rendre chaque tâche essentielle accessible au clavier.
 VG-ACCESS-02 = Garder l’information lisible dans les deux apparences.

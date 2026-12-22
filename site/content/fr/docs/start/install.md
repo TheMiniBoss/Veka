@@ -7,8 +7,10 @@ order: 10
 
 Le plus simple, sans Rust : téléchargez l'installateur dans la page [Téléchargements](@/downloads/_index.md).
 
-- **Windows** : `VekaSetup-<version>-x64.exe`. Installe Veka Editor, la commande `veka` et le SDK C.
-- **macOS** : `Veka-<version>-macOS.dmg`. Glissez `VekaEditor.app` dans Applications.
+- **Windows** : `VekaSetup-<version>-x64.exe`. Installe Veka.
+- **macOS** : `Veka-<version>-macOS.dmg`. Glissez `Veka.app` dans Applications.
+
+Au premier lancement, Veka installe Veka Editor, avec la commande `veka` et le SDK C. Il les tient à jour et peut garder plusieurs versions : chaque projet s'ouvre avec la sienne.
 
 La commande `veka` s'utilise ainsi :
 

@@ -11,30 +11,28 @@ veka --version
 
 ## La commande est introuvable
 
-**Sous Windows**, l'installateur ajoute le dossier `bin` au `PATH` si vous avez coché cette option. Dans PowerShell, utilisez `Get-Command veka` pour voir d'où elle est chargée. Pour une installation par utilisateur sans cette option, essayez le chemin complet :
+**Sous Windows**, l'installateur ajoute au `PATH` le dossier `bin` de l'éditeur le plus récent si vous avez coché cette option. La commande arrive avec l'éditeur, que Veka installe à son premier lancement. Dans PowerShell, utilisez `Get-Command veka` pour voir d'où elle est chargée. Pour une installation par utilisateur sans cette option, essayez le chemin complet :
 
 ```powershell
-& "$env:LOCALAPPDATA\Programs\Veka\bin\veka.exe" --version
+& "$env:LOCALAPPDATA\Veka\Editors\current\bin\veka.exe" --version
 ```
 
-Pour une installation dans un autre dossier, adaptez le chemin au dossier choisi.
-
-**Sous macOS**, le programme est fourni dans l'application. Si vous avez glissé l'application dans Applications, essayez :
+**Sous macOS**, le programme est fourni dans l'éditeur que Veka installe :
 
 ```sh
-"/Applications/VekaEditor.app/Contents/Resources/bin/veka" --version
+"$HOME/Library/Application Support/Veka/Editors/current/VekaEditor.app/Contents/Resources/bin/veka" --version
 ```
 
 ## CMake ne trouve pas Veka
 
-Vérifiez que le SDK contient `include/veka.h` et `cmake/VekaConfig.cmake`. Sous Windows, l'installateur définit `VEKA_SDK` vers ce SDK. Sous macOS, le SDK se trouve sous `Contents/Resources/sdk` dans l'application. Passez ce dossier à CMake si votre projet ne le trouve pas.
+Vérifiez que le SDK contient `include/veka.h` et `cmake/VekaConfig.cmake`. Sous Windows, l'installateur définit `VEKA_SDK` vers ce SDK. Sous macOS, le SDK se trouve sous `Contents/Resources/sdk` dans `VekaEditor.app`. Passez ce dossier à CMake si votre projet ne le trouve pas.
 
 ```powershell
 cmake -S . -B build "-DCMAKE_PREFIX_PATH=$env:VEKA_SDK"
 ```
 
 ```sh
-cmake -S . -B build -DCMAKE_PREFIX_PATH="/Applications/VekaEditor.app/Contents/Resources/sdk"
+cmake -S . -B build -DCMAKE_PREFIX_PATH="$HOME/Library/Application Support/Veka/Editors/current/VekaEditor.app/Contents/Resources/sdk"
 ```
 
 Ces commandes supposent que le dossier courant contient le `CMakeLists.txt` de votre programme. Si CMake trouve Veka mais que le programme échoue au lancement, comparez votre lien avec la [configuration C du SDK](@/docs/reference/c-api.md).
