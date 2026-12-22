@@ -2,7 +2,7 @@
 
 Le plus récent en premier.
 
-## 0.95.0: Veka Symbols opens inside Veka Editor, and the Library lists the symbols
+## 0.96.0: Veka Symbols opens inside Veka Editor, and the Library lists the symbols
 ### Added
 - The **Symbols** page in the editor's window (**Symbols** in the toolbar, or **Tools > Symbols**, Cmd+4 or Ctrl+4):
   the whole of Veka Symbols, with the custom symbol and layer editors, in the editor's language. It opens without a
@@ -18,6 +18,24 @@ Le plus récent en premier.
 ### Removed
 - **Tools > Open Veka Symbols** and the `openSymbols` call of the editor: the page replaces the separate window.
   The Veka Symbols app itself stays installed.
+
+## 0.95.0: Tips, as TipKit: show a feature once, by your rules
+### Added
+- `Tip`, `TipView(tip)` and `.popover_tip(tip)`: a title, a message, a symbol and buttons; rules on a donated
+  event (`Tips::donate`) or a value; `tip.invalidate(…)`, `tip.status()`, `.max_display_count(n)`.
+- `Tips::set_frequency` (at most one new tip per hour, day, week or month), `Tips::reset_datastore`,
+  `show_all_tips_for_testing`, `hide_all_tips_for_testing`.
+- What is known of a tip is kept in the app's settings, so a closed tip stays closed after a restart.
+- C: `veka_tip_view`, `veka_popover_tip`, `veka_tip_donate`, `veka_tip_invalidate`, `veka_tips_frequency`,
+  `veka_tips_reset`, `veka_tips_show_all_for_testing`.
+- `.vk`: `TipView(id:, title:, …)`, `.popoverTip(…)`, `donateTipEvent`, `invalidateTip`, `resetTips`,
+  `showAllTipsForTesting`, `setTipFrequency(.daily)`.
+- Guide "Bulles d'aide".
+
+### Changed
+- `.vk`: an action whose only arguments are constants (`openURL("https://…")`, `postNotification(…)`,
+  `setClipboardText("…")`) ran the first time only; it now runs each time. `clipboardText()` and
+  `clipboardHas(…)` are read again too.
 
 ## 0.94.0: Veka Editor speaks French, and apps keep their translations apart
 ### Added

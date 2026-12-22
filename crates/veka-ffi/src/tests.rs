@@ -5227,3 +5227,72 @@ mod images_distantes_en_c {
         unsafe { veka_set_image_fetcher(None, std::ptr::null_mut()) };
     }
 }
+
+mod bulles_d_aide_en_c {
+    use std::ffi::c_char;
+
+    use super::*;
+
+    thread_local! {
+        static CLICS: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+    }
+
+    unsafe extern "C" fn clic(id: *const c_char, _user: *mut c_void) {
+        // SAFETY: given by Veka during the call.
+        CLICS.with(|c| {
+            c.borrow_mut()
+                .push(unsafe { CStr::from_ptr(id) }.to_string_lossy().into_owned())
+        });
+    }
+
+    unsafe extern "C" fn body(_cx: *mut VekaContext, _user: *mut c_void) -> *mut VekaElement {
+        let tip = VekaTip {
+            id: c"fav".as_ptr(),
+            title: c"Favorites".as_ptr(),
+            message: std::ptr::null(),
+            image: c"star".as_ptr(),
+            action_title: c"Learn more".as_ptr(),
+            action: Some(clic),
+            user: std::ptr::null_mut(),
+            event: c"opened".as_ptr(),
+            event_count: 0,
+            hidden: false,
+            max_display_count: 0,
+            ignores_frequency: false,
+        };
+        // SAFETY: test.
+        unsafe { veka_tip_view(&tip) }
+    }
+
+    #[test]
+    fn bulles_d_aide_en_c() {
+        veka_ui::set_standard_defaults(veka_ui::UserDefaults::in_memory());
+        veka_tips_reset();
+        let mut s = Surface::new(component(app::window_view(
+            None,
+            Some(body),
+            std::ptr::null_mut(),
+        )));
+        s.resize(Size::new(400.0, 200.0), 1.0);
+        s.frame();
+        assert!(s.rects_of("Button").is_empty());
+        // SAFETY: test.
+        unsafe { veka_tip_donate(c"opened".as_ptr()) };
+        s.frame();
+        s.frame();
+        let button = s.rects_of("Button")[0].center();
+        s.handle(InputEvent::PointerDown {
+            position: button,
+            button: PointerButton::Primary,
+        });
+        s.handle(InputEvent::PointerUp {
+            position: button,
+            button: PointerButton::Primary,
+        });
+        assert_eq!(CLICS.with(|c| c.borrow().clone()), vec!["fav".to_owned()]);
+        // SAFETY: test.
+        unsafe { veka_tip_invalidate(c"fav".as_ptr(), VekaTipInvalidationReason::ActionPerformed) };
+        s.frame();
+        assert!(s.rects_of("Button").is_empty());
+    }
+}

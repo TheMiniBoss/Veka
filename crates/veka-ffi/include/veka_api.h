@@ -622,6 +622,13 @@ typedef struct VekaApi {
     void (*image_cache_limit)(size_t bytes);
     void (*image_cache_clear)(void);
     void (*image_reload)(const char *url);
+    struct VekaElement *(*tip_view)(const struct VekaTip *tip);
+    struct VekaElement *(*popover_tip)(struct VekaElement *element, const struct VekaTip *tip);
+    void (*tip_donate)(const char *event);
+    void (*tip_invalidate)(const char *id, enum VekaTipInvalidationReason reason);
+    void (*tips_frequency)(enum VekaTipFrequency frequency);
+    void (*tips_reset)(void);
+    void (*tips_show_all_for_testing)(void);
 } VekaApi;
 
 /* Whether `api` (a const VekaApi *) has the function `f`: false with an older Veka. */
