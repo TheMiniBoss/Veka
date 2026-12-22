@@ -71,6 +71,8 @@ jobs:
     # run directly (no `cargo run` per example).
     name: Examples (windows-latest)
     runs-on: windows-latest
+    # Each program closes after its first frame: a hang shows in minutes, not after GitHub's 6 hours.
+    timeout-minutes: 40
     env:
       VEKA_EXIT_AFTER_FIRST_FRAME: "1"
     defaults:
