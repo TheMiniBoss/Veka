@@ -9,6 +9,7 @@ use std::sync::Arc;
 use veka::graphics::{Path, PathEl};
 use veka::prelude::*;
 use veka::symbols::{CustomSymbol, Glyph, Layer, LayerSettings, LayerStyle, Role, SymbolSettings};
+use veka::ui::localized_format;
 
 /// A symbol being edited.
 #[derive(Clone, Debug, PartialEq)]
@@ -577,7 +578,7 @@ pub fn editor(
                 ],
                 Stepper(
                     match l.variable {
-                        Some(v) => format!("Variable value: place {}", v + 1),
+                        Some(v) => localized_format("Variable value: place %@", &[(v + 1).to_string().into()]),
                         None => "Variable value: not lit".to_string(),
                     },
                     variable,
@@ -590,7 +591,7 @@ pub fn editor(
                 ],
                 Stepper(
                     match l.group {
-                        Some(g) => format!("Moves with group {g}"),
+                        Some(g) => localized_format("Moves with group %@", &[g.to_string().into()]),
                         None => "Moves on its own".to_string(),
                     },
                     group,
@@ -609,12 +610,12 @@ pub fn editor(
     let changed = e.changed();
     let save_dir = dir.clone();
     let title = if custom {
-        format!("Editing {}", e.name())
+        localized_format("Editing %@", &[e.name().to_string().into()])
     } else {
-        format!("Animation settings of {}", e.name())
+        localized_format("Animation settings of %@", &[e.name().to_string().into()])
     };
     let export_name = e.name().to_string();
-    let closing_title = format!("Save changes to “{}”?", e.name());
+    let closing_title = localized_format("Save changes to “%@”?", &[e.name().to_string().into()]);
     let close_dir = dir.clone();
     let template_name = export_name.clone();
     let bar = HStack![spacing: Spacing::Small;
