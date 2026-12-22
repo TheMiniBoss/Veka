@@ -65,14 +65,16 @@ pub fn run(files: Vec<PathBuf>) -> Result<(), AppError> {
     if !files.is_empty() && problem.is_empty() {
         return Ok(());
     }
+    // Before the check, which may start installing one.
+    let first = hub.wants_an_editor();
     hub.check();
     let mut app = app.host_system(Rc::new(hub));
     let window = Window::new(TITLE)
         .size(Size::new(SIZE.0, SIZE.1))
         .min_size(Size::new(MIN_SIZE.0, MIN_SIZE.1));
     let program = app.window_vk_source(window, HUB_VK, HUB_VIEW);
-    // Without an editor, the Installs page is where to go.
-    let page = if problem == hub::NO_EDITOR {
+    // Without an editor, the Installs page is where to go: the first one is installed there.
+    let page = if problem == hub::NO_EDITOR || first {
         "installs"
     } else {
         "projects"

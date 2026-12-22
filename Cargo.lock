@@ -2046,6 +2046,7 @@ version = "0.95.0"
 dependencies = [
  "mimalloc",
  "png",
+ "serde_json",
  "veka",
  "veka-install",
  "veka-project",

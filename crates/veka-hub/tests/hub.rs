@@ -6,6 +6,8 @@ use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 use veka::lang::{Program, System, Val};
 use veka::prelude::Size;
@@ -228,6 +230,95 @@ fn a_damaged_download_is_not_installed() {
     let state = f.hub.state();
     assert!(text(&field(&field(&state, "install"), "message")).contains("SHA-256"));
     assert!(Store::new(&f.data).list().is_empty());
+}
+
+/// A Release of Veka's setup whose files are in `dir`.
+fn setup_release(dir: &Path, id: &str) -> Release {
+    let name = format!("VekaSetup-{id}-x64.exe");
+    let setup = dir.join(&name);
+    fs::write(&setup, b"setup").unwrap();
+    let sums = dir.join("SHA256SUMS.txt");
+    fs::write(&sums, format!("{}  {name}\n", sha256_file(&setup).unwrap())).unwrap();
+    Release {
+        version: v(id),
+        stable: false,
+        asset_url: file_url(&setup),
+        asset_size: 5,
+        asset_name: name,
+        sums_url: Some(file_url(&sums)),
+        tag: format!("v{id}"),
+        page: format!("https://example.invalid/{id}"),
+    }
+}
+
+fn state_of(hub: &Hub, part: &str) -> String {
+    text(&field(&field(&hub.state(), part), "state"))
+}
+
+#[test]
+fn a_newer_veka_is_downloaded_checked_and_put_in_place() {
+    let f = fixture("veka-update");
+    let applied: Arc<Mutex<Vec<Vec<u8>>>> = Arc::default();
+    let seen = applied.clone();
+    let hub = f
+        .hub
+        .clone()
+        .with_applier(Arc::new(move |setup: &Path, _: &Path| {
+            seen.lock().unwrap().push(fs::read(setup).unwrap());
+            Ok(())
+        }));
+    assert_eq!(state_of(&hub, "update"), "none");
+    let release = setup_release(&f.work, "0.96.0-261223.1");
+    hub.set_update(Some(release.clone()));
+    assert_eq!(state_of(&hub, "update"), "available");
+    let update = field(&hub.state(), "update");
+    assert_eq!(text(&field(&update, "version")), "v0.96 (261223.1)");
+    // A damaged file is never run.
+    fs::write(
+        f.work.join("SHA256SUMS.txt"),
+        format!("{}  {}\n", "0".repeat(64), release.asset_name),
+    )
+    .unwrap();
+    hub.update_now(&release);
+    assert_eq!(state_of(&hub, "update"), "error");
+    assert!(applied.lock().unwrap().is_empty());
+    // Retried with the right file.
+    let release = setup_release(&f.work, "0.96.0-261223.1");
+    hub.update_now(&release);
+    assert_eq!(applied.lock().unwrap().as_slice(), [b"setup".to_vec()]);
+}
+
+#[test]
+fn a_veka_that_never_had_an_editor_installs_the_latest_by_itself() {
+    let f = fixture("first");
+    assert!(f.hub.wants_an_editor());
+    let first = release(&f.work, "0.96.0-261223.1");
+    f.hub.found(Check::Ready(Some(first.clone())), None);
+    let start = Instant::now();
+    while !(state_of(&f.hub, "install") == "idle" && !Store::new(&f.data).list().is_empty()) {
+        assert!(start.elapsed() < Duration::from_secs(20), "{:?}", f.hub.state());
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert!(!f.hub.wants_an_editor());
+    // Removed on purpose: it isn't installed again.
+    f.hub.remove("0.96.0-261223.1").unwrap();
+    f.hub.found(Check::Ready(Some(first)), None);
+    assert_eq!(state_of(&f.hub, "install"), "idle");
+    assert!(Store::new(&f.data).list().is_empty());
+}
+
+#[test]
+fn the_sidebar_offers_a_newer_veka() {
+    let f = fixture("notice");
+    install(&f, "0.96.0-261223.1");
+    assert!(!texts(&f, "projects").iter().any(|t| t == "Update and restart"));
+    f.hub.set_update(Some(setup_release(&f.work, "0.97.0-261224.1")));
+    let shown = texts(&f, "projects");
+    assert!(
+        shown.iter().any(|t| t == "Veka v0.97 (261224.1) is available"),
+        "{shown:?}"
+    );
+    assert!(shown.iter().any(|t| t == "Update and restart"), "{shown:?}");
 }
 
 /// The hub's functions, then the files' (as in the app).

@@ -43,10 +43,7 @@ pub fn installed_by_veka(data: &Path, exe: &Path) -> bool {
 pub fn open_hub(data: &Path) -> Result<(), String> {
     let program = veka_install::recorded_hub(data).ok_or("Veka isn't installed")?;
     // From an app bundle, `open` brings Veka's window to the front.
-    let app = program
-        .ancestors()
-        .nth(3)
-        .filter(|a| cfg!(target_os = "macos") && a.extension().is_some_and(|e| e == "app"));
+    let app = veka_install::update::app_bundle(&program).filter(|_| cfg!(target_os = "macos"));
     let mut command = match app {
         Some(app) => {
             let mut c = Command::new("/usr/bin/open");

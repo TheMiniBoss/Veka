@@ -194,6 +194,16 @@ pub fn latest(json: &serde_json::Value, suffix: &str, stable_only: bool) -> Opti
     releases(json, suffix, stable_only).into_iter().next()
 }
 
+/// The newest of [`releases`], if it is newer than `current`.
+pub fn newer(
+    json: &serde_json::Value,
+    suffix: &str,
+    current: &Version,
+    stable_only: bool,
+) -> Option<Release> {
+    latest(json, suffix, stable_only).filter(|r| r.version > *current)
+}
+
 /// The expected sum of `file` in a `SHA256SUMS.txt` (`<hex>  <name>`).
 pub fn expected_sum(sums: &str, file: &str) -> Option<String> {
     sums.lines().find_map(|l| {
@@ -383,6 +393,19 @@ mod tests {
             Some(v("0.2.0", Some("261214.1")))
         );
         assert_eq!(release_version("v0.2.0", "Veka"), Some(v("0.2.0", None)));
+    }
+
+    #[test]
+    fn only_a_newer_release_is_an_update() {
+        let json = serde_json::json!([
+            { "tag_name": "v0.2.0-261208.1", "name": "", "draft": false, "assets": [
+                { "name": "VekaSetup-x64.exe", "browser_download_url": "https://x/a.exe" } ] }
+        ]);
+        let at = |id: &str| Version::from_id(id).unwrap();
+        let found = newer(&json, "-x64.exe", &at("0.1.0-261207.1"), false);
+        assert_eq!(found.map(|r| r.version), Some(at("0.2.0-261208.1")));
+        assert!(newer(&json, "-x64.exe", &at("0.2.0-261208.1"), false).is_none());
+        assert!(newer(&json, "-x64.exe", &at("0.3.0-261209.1"), false).is_none());
     }
 
     #[test]

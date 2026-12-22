@@ -2,7 +2,8 @@
 //!
 //! - [`releases`]: the repository's GitHub Releases, downloading and checking their files;
 //! - [`editors`]: the versions of the editor installed side by side;
-//! - [`projects`]: the recent projects.
+//! - [`projects`]: the recent projects;
+//! - [`update`]: replacing the running program with a downloaded installer.
 //!
 //! Both programs keep their data in [`data_dir`].
 
@@ -11,6 +12,7 @@ use std::path::PathBuf;
 pub mod editors;
 pub mod projects;
 pub mod releases;
+pub mod update;
 
 /// Where Veka's program is, as it last ran, for the editor to send people back to it.
 const HUB: &str = "hub-path";

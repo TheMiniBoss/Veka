@@ -12,12 +12,28 @@ view App {
     @State var showProblem = model.problem != ""
     // A project the system asks to open while Veka runs (a double-click on macOS).
     let launched = launchFiles()
+    let veka = hubState().update
 
     NavigationSplitView {
         VStack(alignment: .leading, spacing: .small) {
             List(selection: $page) {
                 Label("Projects", systemImage: "folder").tag("projects")
                 Label("Installs", systemImage: "square.and.arrow.down").tag("installs")
+            }
+            if veka.state != "none" {
+                VStack(alignment: .leading, spacing: .xs) {
+                    if veka.state == "available" {
+                        Text("Veka \(veka.version) is available").font(.footnote)
+                        Button("Update and restart") { let updating = hubUpdate() }
+                    } else if veka.state == "downloading" {
+                        ProgressView("Updating Veka…")
+                    } else {
+                        Text("Couldn't update Veka.").font(.footnote).foregroundStyle(.danger)
+                        Text(veka.message).font(.footnote).foregroundStyle(.Foreground.secondary)
+                        Button("Retry") { let updating = hubUpdate() }
+                    }
+                }
+                .padding(.small)
             }
             Text("Veka \(appVersion())")
                 .font(.footnote)

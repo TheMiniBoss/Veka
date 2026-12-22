@@ -201,6 +201,16 @@
         }
       }
     },
+    "Couldn't update Veka.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible de mettre Veka à jour."
+          }
+        }
+      }
+    },
     "Create an app, or open a .veka project you already have.": {
       "localizations": {
         "fr": {
@@ -691,12 +701,42 @@
         }
       }
     },
+    "Update and restart": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mettre à jour et redémarrer"
+          }
+        }
+      }
+    },
+    "Updating Veka…": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mise à jour de Veka…"
+          }
+        }
+      }
+    },
     "Veka %@": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Veka %@"
+          }
+        }
+      }
+    },
+    "Veka %@ is available": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Veka %@ est disponible"
           }
         }
       }

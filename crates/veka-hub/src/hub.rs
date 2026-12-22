@@ -1,7 +1,7 @@
 //! What Veka does, and the `.vk` system functions its pages use:
 //!
 //! ```text
-//! hubState()                      // projects, editors, release, notes, install (see `Hub::state`)
+//! hubState()                      // projects, editors, release, notes, install, update (see `Hub::state`)
 //! hubOpen(path, editorId)         // "" or what went wrong; editorId "": the project's version
 //! hubNew(folder, name, editorId)  // creates the project, then opens it
 //! hubAdd(path)                    // adds a project to the list without opening it
@@ -10,6 +10,7 @@
 //! hubCheck()                      // looks for the latest editor again
 //! hubInstall()                    // downloads and installs it
 //! hubRemove(editorId)             // removes an installed version
+//! hubUpdate()                     // installs the newer Veka, which reopens
 //! ```
 
 use std::path::{Path, PathBuf};
@@ -27,12 +28,28 @@ use veka_project::{Layout, Project, ProjectError};
 /// The id of the editor built next to Veka, in a development build.
 const DEV: &str = "dev";
 
+/// Written in the data folder once an editor was installed: Veka installs one by itself only before that.
+const INSTALLED: &str = "editor-installed";
+
 pub(crate) const NO_EDITOR: &str = "Install Veka Editor first, on the Installs page.";
 const NOT_INSTALLED: &str = "This version isn't installed anymore.";
 const MISSING: &str = "The project was moved or deleted.";
 
 /// Starts an editor (its program) on a project.
 pub type Launcher = Rc<dyn Fn(&Path, &Path) -> Result<(), String>>;
+
+/// Installs the downloaded setup (first argument, the download folder second) over Veka, which then quits.
+pub type Applier = Arc<dyn Fn(&Path, &Path) -> Result<(), String> + Send + Sync>;
+
+/// Where the update of Veka itself stands.
+#[derive(Clone, Debug, Default)]
+enum Update {
+    #[default]
+    None,
+    Available(Release),
+    Downloading(Release),
+    Error(Release, String),
+}
 
 /// Where the search for the latest editor stands.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -61,6 +78,7 @@ struct Net {
     check: Check,
     notes: Option<(Version, Entry)>,
     install: Install,
+    update: Update,
 }
 
 /// What the worker threads share with the pages.
@@ -84,6 +102,43 @@ impl Shared {
     fn downloads(&self) -> PathBuf {
         self.data.join("Downloads")
     }
+
+    fn set_update(&self, update: Update) {
+        self.net().update = update;
+        (self.refresh)();
+    }
+
+    /// Takes in what a check found; `wanted`: install the editor without being asked.
+    fn found(self: &Arc<Self>, check: Check, veka: Option<Release>, wanted: bool) {
+        let editor = match &check {
+            Check::Ready(Some(r)) if wanted => Some(r.clone()),
+            _ => None,
+        };
+        {
+            let mut net = self.net();
+            net.check = check;
+            if !matches!(net.update, Update::Downloading(_)) {
+                net.update = veka.map_or(Update::None, Update::Available);
+            }
+        }
+        (self.refresh)();
+        if let Some(release) = editor {
+            self.start_install(release);
+        }
+    }
+
+    /// Downloads and installs an editor, on a thread.
+    fn start_install(self: &Arc<Self>, release: Release) {
+        if matches!(
+            self.net().install,
+            Install::Downloading(_) | Install::Installing(_)
+        ) {
+            return;
+        }
+        self.set_install(Install::Downloading(release.clone()));
+        let shared = self.clone();
+        std::thread::spawn(move || run_install(&shared, &release));
+    }
 }
 
 /// An editor a project can be opened with.
@@ -100,6 +155,7 @@ pub struct Hub {
     shared: Arc<Shared>,
     dev: Option<PathBuf>,
     launcher: Launcher,
+    applier: Applier,
 }
 
 impl std::fmt::Debug for Hub {
@@ -121,7 +177,24 @@ impl Hub {
             }),
             dev: None,
             launcher: Rc::new(launch_editor),
+            applier: Arc::new(|setup, work| {
+                veka_install::update::apply(setup, work)?;
+                std::process::exit(0)
+            }),
         }
+    }
+
+    /// Installs Veka's update with `applier` (tests).
+    pub fn with_applier(mut self, applier: Applier) -> Self {
+        self.applier = applier;
+        self
+    }
+
+    /// Whether no editor was ever installed: Veka then installs the latest one by itself.
+    pub fn wants_an_editor(&self) -> bool {
+        self.dev.is_none()
+            && !self.shared.data.join(INSTALLED).exists()
+            && Store::new(&self.shared.data).list().is_empty()
     }
 
     /// The editor built next to Veka, offered after the installed ones.
@@ -223,7 +296,12 @@ impl Hub {
         (self.shared.refresh)();
     }
 
-    /// Looks for the latest editor, on a thread.
+    /// Takes in what a check found: the latest editor, and a Veka newer than this one.
+    pub fn found(&self, editor: Check, veka: Option<Release>) {
+        self.shared.found(editor, veka, self.wants_an_editor());
+    }
+
+    /// Looks for the latest editor and a newer Veka, on a thread.
     pub fn check(&self) {
         if Version::current().is_none() {
             return self.set_release(Check::Dev);
@@ -232,47 +310,56 @@ impl Hub {
             return;
         }
         self.set_release(Check::Checking);
+        let wanted = self.wants_an_editor();
         let shared = self.shared.clone();
         std::thread::spawn(move || {
-            let check = match latest_editor() {
-                Ok(r) => Check::Ready(r),
-                Err(e) => Check::Error(e),
+            let (editor, veka) = match releases::fetch() {
+                Ok(json) => (latest_editor(&json), newer_veka(&json)),
+                Err(e) => (Check::Error(e), None),
             };
-            let notes = match &check {
+            let notes = match &editor {
                 Check::Ready(Some(r)) => releases::changelog(r).ok().map(|n| (r.version, n)),
                 _ => None,
             };
-            {
-                let mut net = shared.net();
-                net.check = check;
-                net.notes = notes;
-            }
-            (shared.refresh)();
+            shared.net().notes = notes;
+            shared.found(editor, veka, wanted);
         });
     }
 
     /// Downloads and installs the latest editor, on a thread.
     pub fn install(&self) {
-        let release = {
-            let net = self.shared.net();
-            if matches!(net.install, Install::Downloading(_) | Install::Installing(_)) {
-                return;
-            }
-            match &net.check {
-                Check::Ready(Some(r)) => r.clone(),
-                _ => return,
-            }
+        let release = match &self.shared.net().check {
+            Check::Ready(Some(r)) => r.clone(),
+            _ => return,
         };
-        // Set before the thread starts: a second click does nothing.
-        self.shared.set_install(Install::Downloading(release.clone()));
-        let shared = self.shared.clone();
-        std::thread::spawn(move || run_install(&shared, &release));
+        self.shared.start_install(release);
     }
 
-    /// Downloads and installs `release`, and returns once done. The installed versions don't change if
-    /// it fails.
+    /// [`Hub::install`] of `release`, on this thread.
     pub fn install_now(&self, release: &Release) {
         run_install(&self.shared, release);
+    }
+
+    /// Offers `veka`, a newer Veka.
+    pub fn set_update(&self, veka: Option<Release>) {
+        self.shared
+            .set_update(veka.map_or(Update::None, Update::Available));
+    }
+
+    /// Downloads the newer Veka and installs it over this one, on a thread.
+    pub fn update(&self) {
+        let release = match &self.shared.net().update {
+            Update::Available(r) | Update::Error(r, _) => r.clone(),
+            _ => return,
+        };
+        self.shared.set_update(Update::Downloading(release.clone()));
+        let (shared, applier) = (self.shared.clone(), self.applier.clone());
+        std::thread::spawn(move || run_update(&shared, &applier, &release));
+    }
+
+    /// [`Hub::update`] of `release`, on this thread.
+    pub fn update_now(&self, release: &Release) {
+        run_update(&self.shared, &self.applier, release);
     }
 
     /// `hubState()`.
@@ -373,6 +460,17 @@ impl Hub {
             Install::Installing(r) => ("installing", r.display(), 1.0, ""),
             Install::Error(m) => ("error", String::new(), 0.0, m.as_str()),
         };
+        let update = match &net.update {
+            Update::None => ("none", String::new(), ""),
+            Update::Available(r) => ("available", r.display(), ""),
+            Update::Downloading(r) => ("downloading", r.display(), ""),
+            Update::Error(r, m) => ("error", r.display(), m.as_str()),
+        };
+        let update = Val::record([
+            ("state", Val::from(update.0)),
+            ("version", Val::from(update.1)),
+            ("message", Val::from(update.2)),
+        ]);
         let install = Val::record([
             ("state", Val::from(state)),
             ("version", Val::from(version)),
@@ -385,6 +483,7 @@ impl Hub {
             ("release", release_val),
             ("notes", notes),
             ("install", install),
+            ("update", update),
             (
                 "releasesPage",
                 Val::from(format!("https://github.com/{REPO}/releases")),
@@ -418,22 +517,54 @@ impl System for Hub {
                 self.install();
                 Val::Bool(true)
             }
+            "hubUpdate" => {
+                self.update();
+                Val::Bool(true)
+            }
             _ => return None,
         }))
     }
 }
 
-/// The latest Release with an editor for this system (a stable Veka only looks at stable ones).
-fn latest_editor() -> Result<Option<Release>, String> {
-    let suffix = releases::editor_suffix().ok_or("There is no editor for this system.")?;
-    let json = releases::fetch()?;
-    Ok(releases::latest(&json, suffix, veka::version::is_stable()))
+/// The latest editor for this system (a stable Veka only looks at stable Releases).
+fn latest_editor(json: &serde_json::Value) -> Check {
+    match releases::editor_suffix() {
+        Some(suffix) => Check::Ready(releases::latest(json, suffix, veka::version::is_stable())),
+        None => Check::Error("There is no editor for this system.".into()),
+    }
 }
 
-fn run_install(shared: &Arc<Shared>, release: &Release) {
+/// A Veka newer than this one.
+fn newer_veka(json: &serde_json::Value) -> Option<Release> {
+    releases::newer(
+        json,
+        releases::installer_suffix()?,
+        &Version::current()?,
+        veka::version::is_stable(),
+    )
+}
+
+/// Downloads the file of `release` into Veka's download folder and checks its sum.
+fn fetch_into_downloads(shared: &Shared, release: &Release) -> Result<PathBuf, String> {
     let dir = shared.downloads();
     let file = dir.join(&release.asset_name);
     let _ = std::fs::remove_file(&file);
+    std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    releases::download(release, &file)?;
+    Ok(file)
+}
+
+fn run_update(shared: &Shared, applier: &Applier, release: &Release) {
+    shared.set_update(Update::Downloading(release.clone()));
+    let done = fetch_into_downloads(shared, release).and_then(|file| applier(&file, &shared.downloads()));
+    shared.set_update(match done {
+        Ok(()) => Update::None,
+        Err(e) => Update::Error(release.clone(), e),
+    });
+}
+
+fn run_install(shared: &Arc<Shared>, release: &Release) {
+    let file = shared.downloads().join(&release.asset_name);
     shared.set_install(Install::Downloading(release.clone()));
     // The progress bar follows the size of the file.
     let ticker = shared.clone();
@@ -443,16 +574,16 @@ fn run_install(shared: &Arc<Shared>, release: &Release) {
             (ticker.refresh)();
         }
     });
-    let done = std::fs::create_dir_all(&dir)
-        .map_err(|e| format!("{}: {e}", dir.display()))
-        .and_then(|()| releases::download(release, &file))
-        .and_then(|()| {
-            shared.set_install(Install::Installing(release.clone()));
-            Store::new(&shared.data)
-                .install(&file, release.version, None)
-                .map(|_| ())
-        });
+    let done = fetch_into_downloads(shared, release).and_then(|file| {
+        shared.set_install(Install::Installing(release.clone()));
+        Store::new(&shared.data)
+            .install(&file, release.version, None)
+            .map(|_| ())
+    });
     let _ = std::fs::remove_file(&file);
+    if done.is_ok() {
+        let _ = std::fs::write(shared.data.join(INSTALLED), "");
+    }
     shared.set_install(match done {
         Ok(()) => Install::Idle,
         Err(e) => Install::Error(e),
@@ -481,10 +612,7 @@ fn megabytes(bytes: u64) -> String {
 /// Starts the editor `exe` on `project`, in its own process.
 pub fn launch_editor(exe: &Path, project: &Path) -> Result<(), String> {
     // From an app bundle, `open` brings the editor's window to the front.
-    let app = exe
-        .ancestors()
-        .nth(3)
-        .filter(|a| cfg!(target_os = "macos") && a.extension().is_some_and(|e| e == "app"));
+    let app = veka_install::update::app_bundle(exe).filter(|_| cfg!(target_os = "macos"));
     let mut command = match app {
         Some(app) => {
             let mut c = Command::new("/usr/bin/open");

@@ -19,6 +19,8 @@ mimalloc.workspace = true
 [dependencies]
 veka.workspace = true
 veka-install.workspace = true
+# The Releases, as GitHub answers them.
+serde_json = "1"
 veka-project.workspace = true
 veka-system.workspace = true
 
