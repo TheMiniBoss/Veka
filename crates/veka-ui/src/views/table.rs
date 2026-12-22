@@ -221,7 +221,7 @@ impl crate::primitive::Primitive for TableResizePrim {
         "onTableColumnResize"
     }
 
-    fn update_env(&self, env: &mut crate::env::Environment) -> bool {
+    fn update_env(&self, env: &mut crate::env::EnvironmentEdit<'_>) -> bool {
         env.on_table_column_resize = Some(self.0.clone());
         true
     }
@@ -243,7 +243,7 @@ impl crate::primitive::Primitive for TableGridPrim {
         "tableGridLines"
     }
 
-    fn update_env(&self, env: &mut crate::env::Environment) -> bool {
+    fn update_env(&self, env: &mut crate::env::EnvironmentEdit<'_>) -> bool {
         env.table_grid = self.0;
         true
     }

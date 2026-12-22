@@ -153,7 +153,7 @@ impl crate::primitive::Primitive for ButtonRoleMark {
         "role"
     }
 
-    fn update_env(&self, env: &mut crate::env::Environment) -> bool {
+    fn update_env(&self, env: &mut crate::env::EnvironmentEdit<'_>) -> bool {
         match self.0 {
             ButtonRole::Destructive => {
                 env.accent = Token::Danger.into();

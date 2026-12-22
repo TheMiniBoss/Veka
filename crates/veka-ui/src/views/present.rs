@@ -321,7 +321,7 @@ impl Primitive for PresentationLayer {
     }
 
     // A sheet or a popover has a toolbar of its own, not the window's.
-    fn update_env(&self, env: &mut crate::env::Environment) -> bool {
+    fn update_env(&self, env: &mut crate::env::EnvironmentEdit<'_>) -> bool {
         env.toolbar_depth = 0;
         true
     }
@@ -489,7 +489,7 @@ impl Primitive for InteractiveDismissDisabled {
         "interactiveDismissDisabled"
     }
 
-    fn update_env(&self, env: &mut crate::env::Environment) -> bool {
+    fn update_env(&self, env: &mut crate::env::EnvironmentEdit<'_>) -> bool {
         env.interactive_dismiss_disabled = self.0;
         true
     }

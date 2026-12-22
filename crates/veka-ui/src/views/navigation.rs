@@ -129,7 +129,7 @@ impl Primitive for ToolbarPrim {
         "toolbar"
     }
 
-    fn update_env(&self, env: &mut Environment) -> bool {
+    fn update_env(&self, env: &mut crate::env::EnvironmentEdit<'_>) -> bool {
         if self.kind == BarKind::Search {
             return false;
         }

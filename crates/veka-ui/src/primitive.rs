@@ -43,7 +43,7 @@ pub trait Primitive: Any {
     fn name(&self) -> &'static str;
 
     /// Modifie l'environnement transmis aux enfants (police, couleur…). Renvoie `true` si modifié.
-    fn update_env(&self, _env: &mut Environment) -> bool {
+    fn update_env(&self, _env: &mut crate::env::EnvironmentEdit<'_>) -> bool {
         false
     }
 

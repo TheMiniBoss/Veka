@@ -385,7 +385,7 @@ impl Primitive for DropAcceptsPrim {
         "dropAccepts"
     }
 
-    fn update_env(&self, env: &mut crate::env::Environment) -> bool {
+    fn update_env(&self, env: &mut crate::env::EnvironmentEdit<'_>) -> bool {
         env.drop_accepts = Some(self.0.clone());
         true
     }
@@ -428,7 +428,7 @@ impl Primitive for DropHintPrim {
         "dropHint"
     }
 
-    fn update_env(&self, env: &mut crate::env::Environment) -> bool {
+    fn update_env(&self, env: &mut crate::env::EnvironmentEdit<'_>) -> bool {
         env.drop_hint = Some(self.0.clone());
         true
     }
@@ -463,7 +463,7 @@ impl Primitive for DropMovePrim {
         "onDropMove"
     }
 
-    fn update_env(&self, env: &mut crate::env::Environment) -> bool {
+    fn update_env(&self, env: &mut crate::env::EnvironmentEdit<'_>) -> bool {
         env.drop_move = Some(self.0.clone());
         true
     }

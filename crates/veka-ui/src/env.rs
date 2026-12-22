@@ -642,3 +642,55 @@ impl Environment {
         }
     }
 }
+
+/// The environment a view passes to its children, being edited by [`Primitive::update_env`]
+/// (crate::primitive::Primitive): it reads the parent's, and copies it only when a view changes it (most
+/// views change nothing, and a window rebuilds thousands of them per frame in an animation).
+pub struct EnvironmentEdit<'a> {
+    parent: &'a Environment,
+    edited: Option<Environment>,
+}
+
+impl<'a> EnvironmentEdit<'a> {
+    pub fn new(parent: &'a Environment) -> Self {
+        Self { parent, edited: None }
+    }
+
+    /// The edited environment, if a view changed it.
+    pub fn into_edited(self) -> Option<Environment> {
+        self.edited
+    }
+}
+
+impl std::ops::Deref for EnvironmentEdit<'_> {
+    type Target = Environment;
+
+    fn deref(&self) -> &Environment {
+        self.edited.as_ref().unwrap_or(self.parent)
+    }
+}
+
+impl std::ops::DerefMut for EnvironmentEdit<'_> {
+    fn deref_mut(&mut self) -> &mut Environment {
+        let parent = self.parent;
+        self.edited.get_or_insert_with(|| parent.clone())
+    }
+}
+
+#[cfg(test)]
+mod edit_tests {
+    use super::*;
+
+    #[test]
+    fn an_environment_is_copied_only_when_changed() {
+        let parent = Environment::default();
+        let read = EnvironmentEdit::new(&parent);
+        assert_eq!(read.disabled, parent.disabled);
+        assert!(read.into_edited().is_none());
+        let mut write = EnvironmentEdit::new(&parent);
+        write.disabled = true;
+        assert!(write.disabled);
+        assert!(write.into_edited().is_some_and(|e| e.disabled));
+        assert!(!parent.disabled);
+    }
+}

@@ -9,6 +9,11 @@ use std::path::Path;
 use veka::prelude::*;
 use veka_run::{Command, HELP, Options, parse_command};
 
+/// A faster allocator: an animated `.vk` app makes thousands of small values in each frame.
+#[cfg(not(target_arch = "wasm32"))]
+#[global_allocator]
+static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 fn main() {
     veka::foundation::startup::mark("main");
     veka_editor::install_plugin_views();

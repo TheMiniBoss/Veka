@@ -293,7 +293,7 @@ impl Primitive for LocalePrim {
         }
     }
 
-    fn update_env(&self, env: &mut Environment) -> bool {
+    fn update_env(&self, env: &mut crate::env::EnvironmentEdit<'_>) -> bool {
         match self {
             LocalePrim::Locale(l) => {
                 env.layout_direction = l.layout_direction();

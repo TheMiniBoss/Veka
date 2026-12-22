@@ -132,7 +132,7 @@ impl Primitive for RedactionPrim {
         }
     }
 
-    fn update_env(&self, env: &mut Environment) -> bool {
+    fn update_env(&self, env: &mut crate::env::EnvironmentEdit<'_>) -> bool {
         match self {
             RedactionPrim::Redacted(r) => env.redaction_reasons = env.redaction_reasons.union(*r),
             RedactionPrim::Unredacted => env.redaction_reasons = RedactionReasons::NONE,

@@ -1355,7 +1355,7 @@ impl Primitive for FieldEnv {
         }
     }
 
-    fn update_env(&self, env: &mut crate::env::Environment) -> bool {
+    fn update_env(&self, env: &mut crate::env::EnvironmentEdit<'_>) -> bool {
         match self {
             FieldEnv::OnSubmit(a) => env.on_submit = Some(a.clone()),
             FieldEnv::OnCancel(a) => env.on_cancel = Some(a.clone()),
