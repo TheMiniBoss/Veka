@@ -47,6 +47,8 @@ fn the_update_banner_shows_without_errors() {
         asset_size: 0,
         asset_url: "https://example/VekaSetup.exe".into(),
         sums_url: None,
+        tag: "v0.1.0-261207.3".into(),
+        page: String::new(),
     };
     let updater = Updater::new(|| {});
     let p = Program::new(EDITOR_VK);

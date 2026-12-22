@@ -93,6 +93,9 @@ pub struct Release {
     /// The file's size in bytes, 0 when unknown.
     pub asset_size: u64,
     pub sums_url: Option<String>,
+    pub tag: String,
+    /// The Release's page on GitHub.
+    pub page: String,
 }
 
 impl Release {
@@ -158,7 +161,8 @@ pub fn releases(json: &serde_json::Value, suffix: &str, stable_only: bool) -> Ve
         .filter(|r| !r["draft"].as_bool().unwrap_or(false))
         .filter(|r| !stable_only || !r["prerelease"].as_bool().unwrap_or(false))
         .filter_map(|r| {
-            let version = release_version(r["tag_name"].as_str()?, r["name"].as_str().unwrap_or(""))?;
+            let tag = r["tag_name"].as_str()?;
+            let version = release_version(tag, r["name"].as_str().unwrap_or(""))?;
             let assets = r["assets"].as_array()?;
             let find = |pred: &dyn Fn(&str) -> bool| {
                 assets.iter().find_map(|a| {
@@ -176,6 +180,8 @@ pub fn releases(json: &serde_json::Value, suffix: &str, stable_only: bool) -> Ve
                 asset_url,
                 asset_size,
                 sums_url,
+                tag: tag.to_string(),
+                page: format!("https://github.com/{REPO}/releases/tag/{tag}"),
             })
         })
         .collect();
@@ -227,6 +233,49 @@ pub fn download(release: &Release, dest: &Path) -> Result<(), String> {
         return Err("the downloaded file is damaged (SHA-256 mismatch)".into());
     }
     Ok(())
+}
+
+/// What a version's entry of `Docs/CHANGELOG.md` says.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Entry {
+    pub title: String,
+    /// `("Added", [points…])`, in the file's order, Markdown's `**` and backticks removed.
+    pub sections: Vec<(String, Vec<String>)>,
+}
+
+/// The entry `## X.Y.Z: title` of `version` in the text of a CHANGELOG.
+pub fn changelog_entry(text: &str, version: &Version) -> Option<Entry> {
+    let heading = format!("## {}.{}.{}:", version.major, version.minor, version.fix);
+    let mut lines = text.lines().skip_while(|l| !l.starts_with(&heading));
+    let title = lines.next()?[heading.len()..].trim().to_string();
+    let mut sections: Vec<(String, Vec<String>)> = Vec::new();
+    for line in lines.take_while(|l| !l.starts_with("## ")) {
+        let plain = |s: &str| s.trim().replace("**", "").replace('`', "");
+        if let Some(kind) = line.strip_prefix("### ") {
+            sections.push((kind.trim().to_string(), Vec::new()));
+        } else if let Some((_, points)) = sections.last_mut() {
+            if let Some(point) = line.strip_prefix("- ") {
+                points.push(plain(point));
+            } else if !line.trim().is_empty()
+                && let Some(last) = points.last_mut()
+            {
+                // The rest of a point, on the next line.
+                last.push(' ');
+                last.push_str(&plain(line));
+            }
+        }
+    }
+    sections.retain(|(_, points)| !points.is_empty());
+    Some(Entry { title, sections })
+}
+
+/// The entry of `release` in the CHANGELOG of its tag.
+pub fn changelog(release: &Release) -> Result<Entry, String> {
+    let url = format!(
+        "https://raw.githubusercontent.com/{REPO}/{}/Docs/CHANGELOG.md",
+        release.tag
+    );
+    changelog_entry(&text(&url)?, &release.version).ok_or_else(|| "no notes for this version".into())
 }
 
 /// `curl`, without a console window on Windows.
@@ -354,6 +403,11 @@ mod tests {
         assert_eq!(w.version, v("0.1.0", Some("261207.2")));
         assert_eq!(w.asset_url, "https://x/2.exe");
         assert_eq!(w.sums_url.as_deref(), Some("https://x/2.txt"));
+        assert_eq!(w.tag, "v0.1.0-261207.2");
+        assert_eq!(
+            w.page,
+            "https://github.com/TheMiniBoss/Veka/releases/tag/v0.1.0-261207.2"
+        );
         let m = latest(&json, "-macOS.dmg", false).unwrap();
         assert_eq!(m.version, v("0.1.0", Some("261207.3")));
         assert!(m.sums_url.is_none());
@@ -393,5 +447,28 @@ mod tests {
             Some("123456")
         );
         assert_eq!(expected_sum(sums, "other"), None);
+    }
+
+    #[test]
+    fn the_changelog_entry_of_a_version() {
+        let text = "# Changelog\n\n## 0.95.0: Later\n### Added\n- Not this one.\n\n\
+## 0.94.0: French interface\n### Added\n- **View > Language** picks `en` or `fr`,\n  kept between launches.\n\
+- A second point.\n\n### Known issues\n- Not tried yet.\n\n## 0.93.0: Before\n### Changed\n- Old.\n";
+        let entry = changelog_entry(text, &v("0.94.0", Some("261222.3"))).unwrap();
+        assert_eq!(entry.title, "French interface");
+        assert_eq!(
+            entry.sections,
+            [
+                (
+                    "Added".to_string(),
+                    vec![
+                        "View > Language picks en or fr, kept between launches.".to_string(),
+                        "A second point.".to_string()
+                    ]
+                ),
+                ("Known issues".to_string(), vec!["Not tried yet.".to_string()]),
+            ]
+        );
+        assert!(changelog_entry(text, &v("0.92.0", None)).is_none());
     }
 }
