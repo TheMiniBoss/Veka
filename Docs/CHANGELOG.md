@@ -22,6 +22,9 @@ Le plus récent en premier.
 - A text given the width of its longest line no longer wraps one word more.
 - A grid wider than its room shrinks its widest columns first, so short columns no longer overlap.
 - A search field placed in a sidebar (`placement: .sidebar`) no longer shows a second time in the toolbar.
+- `.inspector(isPresented:)`: showing or hiding the panel no longer rebuilds the content beside it, which keeps its
+  state, such as the undo history of a text editor. In Veka Editor, Cmd+Z (Ctrl+Z) works again after
+  **Hide Inspector** or **Show Inspector**.
 
 ## 0.97.0: Shaders on a view, and charts of marks
 ### Added
