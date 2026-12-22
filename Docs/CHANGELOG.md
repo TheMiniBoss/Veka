@@ -2,7 +2,7 @@
 
 Le plus récent en premier.
 
-## 0.89.2: Typing stays fast in long files
+## 0.89.3: Typing stays fast in long files
 ### Changed
 - Text editors lay their text out only when it changes: moving the caret, selecting or a new frame reuse the last
   layout. Before, every frame laid the whole text out again several times. In Veka Editor, with a 2,000-line file,
@@ -17,6 +17,12 @@ Le plus récent en premier.
 ### Known issues
 - A keystroke still lays out the whole file once (the text editor has one layout for all its lines): very long files
   are slower to type in than short ones.
+
+## 0.89.2: A drag starts from a button in a draggable view, such as a Library item's name
+### Changed
+- A press on a button inside a `.draggable` view starts the drag once the pointer moves (the button then
+  doesn't click); a click without moving still clicks. In Veka Editor, a Library item and an Outline row are
+  dragged from their name too.
 
 ## 0.89.1: Windows at rest stop drawing
 ### Changed
