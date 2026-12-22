@@ -1361,7 +1361,7 @@ impl Host {
         // A window of the app (not a floating panel, not see-through, without a system material) gets
         // the ambient background of its vibrance behind its content.
         let root = if desc.owner.is_none() && !transparent && desc.backdrop == SystemBackdrop::None {
-            root.ambient_background()
+            root.window_ambient_background()
         } else {
             root
         };
