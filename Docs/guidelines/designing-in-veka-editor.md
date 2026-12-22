@@ -38,7 +38,8 @@ The **Inspector**, on the trailing side, shows the selected view's own options (
 role of a `Button`, the spacing of a stack) and its usual modifiers: padding and frame, then font, color, background,
 corner radius and opacity, then its accessibility label and hint. Each menu offers the design tokens first (`.medium`,
 `.headline`, `.Tint`, `.large`), so a screen built from it already follows the spacing, type and color rules;
-**Custom…** writes any other value. A text is written quoted, and only literal values are edited there: a value that
+**Custom…** writes any other value. A text is written quoted, and can show the screen's values: type `{count}`, or
+pick it under **Insert value**, and it is written `"\(count) clicks"`. Only literal values are edited there: a value that
 reads a state or computes something is shown as written, with **Edit in code**. The other modifiers of the view are
 listed in order, each with **Remove**. The Inspector opens by itself in Design; Command Option I shows or hides it
 (Ctrl Alt I on Windows).

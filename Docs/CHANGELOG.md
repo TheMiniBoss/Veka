@@ -2,6 +2,12 @@
 
 Le plus récent en premier.
 
+## 0.88.0: Veka Editor shows a screen's values in a text without code
+### Added
+- The Inspector's text field writes `{count}` as `"\(count)"` when `count` is one of the screen's values, and
+  **Insert value** adds one; other braces stay as written. A text that shows values reads back with them in braces.
+- `vkTemplate(text, names)`, and `vkLiteral` reads a text that shows values as a string.
+
 ## 0.87.0: Advanced scrolling: pages, view-aligned stops, scroll position and scroll effects
 ### Added
 - `.scroll_target_behavior(ScrollTargetBehavior::Paging | ViewAligned)`, as SwiftUI's: a scroll view stops a

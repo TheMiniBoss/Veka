@@ -1214,6 +1214,21 @@ view App {
                                         if inspectorField == r.key {
                                             TextField(r.title, text: $inspectorDraft)
                                                 .onSubmit { inspectorSubmit = true }
+                                            // A text can show the screen's values: `{count}` is written `\\(count)`.
+                                            if r.edit == "string" && dataValues.count > 0 {
+                                                HStack(spacing: .small) {
+                                                    Text("Type {name} to show a value.")
+                                                        .font(.footnote)
+                                                        .foregroundStyle(.Foreground.secondary)
+                                                    Spacer()
+                                                    Menu("Insert value") {
+                                                        ForEach(dataValues) { v in
+                                                            Button(v.name) { inspectorDraft = inspectorDraft + "{\(v.name)}" }
+                                                        }
+                                                    }
+                                                    .help("Show one of the screen's values in this text")
+                                                }
+                                            }
                                             if inspectorError != "" {
                                                 Text(inspectorError).font(.footnote).foregroundStyle(.Danger)
                                             }
@@ -1669,7 +1684,7 @@ view App {
     .onChange(of: inspectorSubmit) { go in
         if go {
             inspectorSubmit = false
-            let value = inspectorRow.edit == "string" ? vkQuote(inspectorDraft) : inspectorDraft.trimmed()
+            let value = inspectorRow.edit == "string" ? vkTemplate(inspectorDraft, dataValues.map { v in v.name }) : inspectorDraft.trimmed()
             if inspectorRow.edit == "number" && value != "" && vkLiteral(value).kind != "number" {
                 inspectorError = "Type a number, like 0.5."
             } else {
