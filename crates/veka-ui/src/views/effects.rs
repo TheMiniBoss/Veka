@@ -361,7 +361,7 @@ impl Primitive for GlassGroup {
         "glassGroup"
     }
 
-    fn update_env(&self, env: &mut Environment) -> bool {
+    fn update_env(&self, env: &mut crate::env::EnvironmentEdit<'_>) -> bool {
         let changed = !env.in_glass_group;
         env.in_glass_group = true;
         changed

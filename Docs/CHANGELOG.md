@@ -2,6 +2,16 @@
 
 Le plus récent en premier.
 
+## 0.87.3: Animated .vk apps draw faster
+### Changed
+- A view passes its environment to its children without copying it, unless it changes it. Before, every view copied
+  the whole environment in every layout, and an animated `.vk` app rebuilds all its views in each frame.
+  `Primitive::update_env` now receives an `EnvironmentEdit`, which copies the environment on the first change.
+- Veka's own programs (`veka`, Veka Editor, Veka Player, Veka Symbols) use the mimalloc allocator: an interpreted app
+  makes thousands of small values in each frame.
+- feux.vk (about 1,100 views rebuilt per frame): 11% fewer instructions per frame, and the median frame went from
+  about 4.6 ms to 3.2 ms (measured on a slow 4-core machine).
+
 ## 0.87.0: Advanced scrolling: pages, view-aligned stops, scroll position and scroll effects
 ### Added
 - `.scroll_target_behavior(ScrollTargetBehavior::Paging | ViewAligned)`, as SwiftUI's: a scroll view stops a

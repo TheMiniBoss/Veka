@@ -4,7 +4,6 @@ use veka_foundation::{Cursor, Point, Rect, Size};
 use veka_graphics::Shape;
 
 use crate::element::{Action, Element};
-use crate::env::Environment;
 use crate::primitive::{EventCx, EventResult, LayoutCx, PaintCx, PointerEvent, Primitive, Proposal};
 
 /// A link with a text title: `Link("Veka", "https://veka.dev")`. A click calls `.on_open_url` when a
@@ -63,7 +62,7 @@ impl Primitive for LinkPrim {
         Box::<LinkState>::default()
     }
 
-    fn update_env(&self, env: &mut Environment) -> bool {
+    fn update_env(&self, env: &mut crate::env::EnvironmentEdit<'_>) -> bool {
         env.foreground = env.accent.clone();
         true
     }

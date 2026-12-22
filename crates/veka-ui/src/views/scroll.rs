@@ -1560,7 +1560,7 @@ impl Primitive for ScrollEnv {
         }
     }
 
-    fn update_env(&self, env: &mut crate::env::Environment) -> bool {
+    fn update_env(&self, env: &mut crate::env::EnvironmentEdit<'_>) -> bool {
         match *self {
             ScrollEnv::Indicators(v) => env.scroll_indicators = v,
             ScrollEnv::Disabled(v) => env.scroll_disabled = v,

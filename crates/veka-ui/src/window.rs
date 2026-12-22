@@ -990,7 +990,7 @@ impl Primitive for TitleBarPrim {
         "TitleBar"
     }
 
-    fn update_env(&self, env: &mut Environment) -> bool {
+    fn update_env(&self, env: &mut crate::env::EnvironmentEdit<'_>) -> bool {
         if !env.window.active {
             // Sans les réglages de couleur : ils seront appliqués une fois, au dessin.
             let raw = veka_colora::Palette {
@@ -1144,7 +1144,7 @@ impl Primitive for WindowPreviewScope {
         "windowPreview"
     }
 
-    fn update_env(&self, env: &mut Environment) -> bool {
+    fn update_env(&self, env: &mut crate::env::EnvironmentEdit<'_>) -> bool {
         env.window_preview = true;
         env.window = veka_foundation::WindowInfo {
             maximized: false,

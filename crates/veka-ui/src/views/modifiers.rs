@@ -88,7 +88,7 @@ impl Primitive for EnvModifier {
         self.schema_name()
     }
 
-    fn update_env(&self, env: &mut Environment) -> bool {
+    fn update_env(&self, env: &mut crate::env::EnvironmentEdit<'_>) -> bool {
         match self {
             // As in SwiftUI, a weight set around (`.font_weight`) stays on a font set inside.
             EnvModifier::Font(f) => env.font = *f,
@@ -548,7 +548,7 @@ impl Primitive for DisabledPrim {
         "disabled"
     }
 
-    fn update_env(&self, env: &mut Environment) -> bool {
+    fn update_env(&self, env: &mut crate::env::EnvironmentEdit<'_>) -> bool {
         if self.disabled && !env.disabled {
             env.disabled = true;
             true

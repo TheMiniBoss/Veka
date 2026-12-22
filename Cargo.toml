@@ -4,13 +4,16 @@ members = ["crates/*", "xtask", "examples/plugin-rust", "plugins/dock", "site/we
 default-members = ["crates/*"]
 
 [workspace.package]
-version = "0.87.0"
+version = "0.87.3"
 edition = "2024"
 rust-version = "1.90"
 authors = ["TheMiniBoss"]
 publish = false
 
 [workspace.dependencies]
+# The allocator of Veka's own programs (veka, Veka Editor, Player, Symbols): an interpreted, animated `.vk`
+# app builds thousands of small values per frame.
+mimalloc = { version = "0.1", default-features = false }
 veka = { path = "crates/veka" }
 veka-foundation = { path = "crates/veka-foundation" }
 veka-colora = { path = "crates/veka-colora" }

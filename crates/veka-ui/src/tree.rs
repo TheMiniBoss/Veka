@@ -392,11 +392,11 @@ impl Tree {
     /// Calcule l'environnement de chaque nœud.
     pub fn resolve_env(&mut self, id: NodeId, parent: &Rc<Environment>) {
         let node = &mut self.nodes[id];
-        let mut env = (**parent).clone();
-        node.env = if node.shown().update_env(&mut env) {
-            Rc::new(env)
-        } else {
-            parent.clone()
+        let mut env = crate::env::EnvironmentEdit::new(parent);
+        let changed = node.shown().update_env(&mut env);
+        node.env = match env.into_edited() {
+            Some(env) if changed => Rc::new(env),
+            _ => parent.clone(),
         };
         node.cache.clear();
         let mut env = node.env.clone();
