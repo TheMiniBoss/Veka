@@ -252,9 +252,10 @@ struct Banner {
 }
 
 impl Banner {
-    fn set(&self, errors: Vec<String>) {
+    /// `true` when what it shows changed.
+    fn set(&self, errors: Vec<String>) -> bool {
         if *self.errors.borrow() == errors {
-            return;
+            return false;
         }
         for e in &errors {
             eprintln!("Veka .vk : {e}");
@@ -265,6 +266,7 @@ impl Banner {
         {
             s.update(|g| *g += 1);
         }
+        true
     }
 
     /// La vue, avec le bandeau en haut quand il y a des erreurs. L'arbre garde la même forme
@@ -1296,14 +1298,33 @@ impl Watch {
                 Ok(source) if source.trim().is_empty() => {}
                 Ok(source) => {
                     match file.program.reload(&source) {
-                        Ok(()) => file.banner.set(Vec::new()),
-                        Err(errors) => file.banner.set(messages(&errors)),
+                        Ok(()) => {
+                            file.banner.set(Vec::new());
+                        }
+                        Err(errors) => {
+                            file.banner.set(messages(&errors));
+                        }
                     }
                     file.update_paths();
                 }
-                Err(e) => file.banner.set(vec![format!("{} : {e}", file.path.display())]),
+                Err(e) => {
+                    file.banner.set(vec![format!("{} : {e}", file.path.display())]);
+                }
             }
         }
+    }
+
+    /// The errors of the shaders of the last frame; `true` when a banner changed to show them.
+    fn shader_errors(&self) -> bool {
+        let errors = veka_ui::take_shader_errors();
+        if errors.is_empty() {
+            return false;
+        }
+        let mut changed = false;
+        for f in &self.files {
+            changed |= f.banner.set(errors.clone());
+        }
+        changed
     }
 
     /// Une erreur dans une action `.vk` (après un clic…).
@@ -2114,6 +2135,10 @@ impl Host {
                 let t1 = std::time::Instant::now();
                 w.renderer.set_time(gpu_clock());
                 let result = w.renderer.render(list);
+                // A shader that does not compile is said on the `.vk` banner (Rust apps: on stderr).
+                if self.watch.shader_errors() {
+                    ctx.window(window).request_redraw();
+                }
                 if let Some(design) = &mut self.design {
                     design.run(window, &w.title, &w.surface);
                 }

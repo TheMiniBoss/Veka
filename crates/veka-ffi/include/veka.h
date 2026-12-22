@@ -785,6 +785,16 @@ typedef enum VekaScrollTargetBehavior {
   VEKA_SCROLL_TARGET_BEHAVIOR_VIEW_ALIGNED = 1,
 } VekaScrollTargetBehavior;
 
+// The type of a shader argument.
+typedef enum VekaShaderArgKind {
+  // `f32`: `value[0]`.
+  VEKA_SHADER_ARG_KIND_FLOAT = 0,
+  // `vec2f`: `value[0]` and `value[1]`.
+  VEKA_SHADER_ARG_KIND_FLOAT2 = 1,
+  // `vec4f`: the color `value` (sRGB red, green, blue, alpha), received premultiplied, in linear light.
+  VEKA_SHADER_ARG_KIND_COLOR = 2,
+} VekaShaderArgKind;
+
 // How the numbers of a subtree are combined into one.
 typedef enum VekaPreferenceReduce {
   VEKA_PREFERENCE_REDUCE_SUM,
@@ -1635,6 +1645,23 @@ typedef struct VekaViewFrame {
 typedef void (*VekaVisualEffectFn)(const struct VekaViewFrame *frame,
                                    struct VekaVisualEffect *effect,
                                    void *user);
+
+// One argument of a shader function.
+typedef struct VekaShaderArg {
+  enum VekaShaderArgKind kind;
+  float value[4];
+} VekaShaderArg;
+
+// A WGSL function and its arguments. Everything is copied.
+typedef struct VekaShader {
+  // The WGSL source (UTF-8).
+  const char *source;
+  // The function called; NULL: `effect`.
+  const char *function;
+  // The arguments after the fixed parameters, at most 8; may be NULL when `arg_count` is 0.
+  const struct VekaShaderArg *args;
+  size_t arg_count;
+} VekaShader;
 
 // The number of a preference, once it is known and each time it changes.
 typedef void (*VekaPreferenceFn)(struct VekaContext *cx, double value, void *user);
@@ -4152,6 +4179,33 @@ struct VekaElement *veka_scroll_transition(struct VekaElement *element,
 struct VekaElement *veka_visual_effect(struct VekaElement *element,
                                        VekaVisualEffectFn effect,
                                        void *user);
+
+// Changes the color of each pixel of `element` with
+// `fn effect(position: vec2f, color: vec4f, …) -> vec4f`. Takes `element`.
+//
+// # Safety
+// `element` comes from this API and was not consumed; `shader` as in `VekaShader`.
+struct VekaElement *veka_color_effect(struct VekaElement *element, const struct VekaShader *shader);
+
+// Moves the pixels of `element` with `fn effect(position: vec2f, …) -> vec2f`, which returns where each
+// pixel is read from, no farther than `max_x`, `max_y` points. Takes `element`.
+//
+// # Safety
+// As `veka_color_effect`.
+struct VekaElement *veka_distortion_effect(struct VekaElement *element,
+                                           const struct VekaShader *shader,
+                                           float max_x,
+                                           float max_y);
+
+// Like `veka_color_effect`, where the function also reads the view around the pixel with
+// `layer(position)`, no farther than `max_x`, `max_y` points. Takes `element`.
+//
+// # Safety
+// As `veka_color_effect`.
+struct VekaElement *veka_layer_effect(struct VekaElement *element,
+                                      const struct VekaShader *shader,
+                                      float max_x,
+                                      float max_y);
 
 // A new model handle. The C keeps its data; free it with `veka_shared_free` once no view uses it.
 struct VekaShared *veka_shared_new(void);

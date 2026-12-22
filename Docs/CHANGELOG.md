@@ -2,6 +2,22 @@
 
 Le plus récent en premier.
 
+## 0.96.0: Shaders on a view, as SwiftUI's colorEffect
+### Added
+- `.color_effect(shader)`, `.distortion_effect(shader, max_sample_offset)` and
+  `.layer_effect(shader, max_sample_offset)`: a WGSL function changes the pixels of a view, on Windows and
+  Mac. `Shader::new(source)` takes numbers, sizes and colors; `position` is in points, `view_size()` and
+  `layer(position)` read the view.
+- A shader that does not compile leaves the view drawn as it is and says why, with the line, on stderr and
+  on the `.vk` error banner.
+- `.vk`: `.colorEffect(source("tint.wgsl"), args: [0.5, #FF0000])`, `.distortionEffect(…, maxSampleOffset:)`,
+  `.layerEffect(…)`; the shader file reloads when saved.
+- C: `veka_color_effect`, `veka_distortion_effect`, `veka_layer_effect`.
+- Guide "Shaders sur une vue".
+
+### Known issues
+- In a PDF, the view is drawn without its shader.
+
 ## 0.95.0: Tips, as TipKit: show a feature once, by your rules
 ### Added
 - `Tip`, `TipView(tip)` and `.popover_tip(tip)`: a title, a message, a symbol and buttons; rules on a donated

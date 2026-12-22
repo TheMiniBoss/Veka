@@ -629,6 +629,9 @@ typedef struct VekaApi {
     void (*tips_frequency)(enum VekaTipFrequency frequency);
     void (*tips_reset)(void);
     void (*tips_show_all_for_testing)(void);
+    struct VekaElement *(*color_effect)(struct VekaElement *element, const struct VekaShader *shader);
+    struct VekaElement *(*distortion_effect)(struct VekaElement *element, const struct VekaShader *shader, float max_x, float max_y);
+    struct VekaElement *(*layer_effect)(struct VekaElement *element, const struct VekaShader *shader, float max_x, float max_y);
 } VekaApi;
 
 /* Whether `api` (a const VekaApi *) has the function `f`: false with an older Veka. */

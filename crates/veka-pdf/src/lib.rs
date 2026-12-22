@@ -290,6 +290,11 @@ impl Pdf {
                         blend: blend_name(*blend),
                     });
                 }
+                // No shaders in a PDF: the view is drawn without the effect.
+                DrawCommand::PushShader { .. } => {
+                    out.push_str("q\n");
+                    stack.push(top);
+                }
                 DrawCommand::PopClip
                 | DrawCommand::PopTransform
                 | DrawCommand::PopLayer
