@@ -413,6 +413,50 @@ fn the_inspector_edits_the_selected_view() {
 }
 
 #[test]
+fn a_text_shows_a_value_without_code() {
+    let src = "view App {\n    @State var count = 0\n    VStack {\n        Text(\"Hello\")\n    }\n}\n";
+    let (project, file, mut s) = design_project("text-value", src);
+    click_label(&mut s, "Hello");
+    click_last(&mut s, "Hello");
+    let field = *s
+        .rects_of("TextField")
+        .iter()
+        .find(|r| r.origin.x > 1000.0 && r.size.width > 0.0)
+        .unwrap_or_else(|| panic!("{:?}", s.rects_of("TextField")));
+    click(&mut s, field);
+    press(&mut s, KeyEquivalent::Character('a'), Modifiers::COMMAND);
+    type_text(&mut s, "Clicks: ");
+    // Insert value adds the value's name in braces; {other} isn't a value and stays as written.
+    assert!(
+        s.texts().iter().any(|t| t == "Type {name} to show a value."),
+        "{:?}",
+        s.texts()
+    );
+    click_last(&mut s, "Insert value");
+    let rows: Vec<Rect> = s
+        .rects_of("MenuItem")
+        .into_iter()
+        .filter(|r| r.size.width > 0.0)
+        .collect();
+    assert_eq!(rows.len(), 1, "{rows:?}");
+    click(&mut s, rows[0]);
+    click(&mut s, field);
+    press(&mut s, KeyEquivalent::End, Modifiers::NONE);
+    type_text(&mut s, " {other}");
+    press(&mut s, KeyEquivalent::Enter, Modifiers::NONE);
+    press(&mut s, KeyEquivalent::Character('s'), Modifiers::COMMAND);
+    let saved = fs::read_to_string(&file).unwrap();
+    assert!(saved.contains("Text(\"Clicks: \\(count) {other}\")"), "{saved}");
+    // Back in the Inspector, the text reads with its value in braces.
+    assert!(
+        s.texts().iter().any(|t| t == "Clicks: {count} {other}"),
+        "{:?}",
+        s.texts()
+    );
+    fs::remove_dir_all(project.root()).unwrap();
+}
+
+#[test]
 fn data_values_and_button_steps_are_written_as_code() {
     let src = "view App {\n    VStack {\n        Button(\"Count\") {\n        }\n    }\n}\n";
     let (project, file, mut s) = design_project("actions", src);

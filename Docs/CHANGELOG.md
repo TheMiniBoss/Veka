@@ -2,7 +2,7 @@
 
 Le plus récent en premier.
 
-## 0.88.0: AsyncImage: images downloaded by the system, kept in memory and shared
+## 0.89.0: AsyncImage: images downloaded by the system, kept in memory and shared
 ### Added
 - `AsyncImage(url)`, as SwiftUI's: a spinning wheel until the image is there, then the image at its size;
   `.scale(2.0)` for a Retina picture, `.animation(…)` fades it in, `.content(|image| …)` and
@@ -24,6 +24,12 @@ Le plus récent en premier.
 
 ### Known issues
 - The downloads have not been tried on a Mac or a Windows PC yet (the tests answer the requests by hand).
+
+## 0.88.0: Veka Editor shows a screen's values in a text without code
+### Added
+- The Inspector's text field writes `{count}` as `"\(count)"` when `count` is one of the screen's values, and
+  **Insert value** adds one; other braces stay as written. A text that shows values reads back with them in braces.
+- `vkTemplate(text, names)`, and `vkLiteral` reads a text that shows values as a string.
 
 ## 0.87.0: Advanced scrolling: pages, view-aligned stops, scroll position and scroll effects
 ### Added
