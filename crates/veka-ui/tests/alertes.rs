@@ -198,3 +198,42 @@ fn content_unavailable_et_inspector() {
     let details = button(&s, "Details");
     assert!(details.x > 600.0 - INSPECTOR_WIDTH, "{details:?}");
 }
+
+/// Seen on a real Mac, in a document's window of 480×352: the alert's title touched the top of its panel.
+#[test]
+fn a_tall_alert_keeps_its_padding_in_a_small_window() {
+    let shown = Bind::new(|| true, |_| {});
+    let title = "Do you want to save the changes made to the document “Untitled”?";
+    let view = Text("x").alert(
+        title,
+        shown,
+        vec![
+            AlertAction::primary("Save", || {}),
+            AlertAction::destructive("Don't Save", || {}),
+            AlertAction::cancel("Cancel"),
+        ],
+        Some("Your changes will be lost if you don't save them."),
+    );
+    let mut s = Surface::new(view.control_style(ControlStyle::Classic));
+    s.resize(Size::new(480.0, 352.0), 1.0);
+    for _ in 0..30 {
+        s.frame();
+    }
+    let i = s.texts().iter().position(|t| t == title).expect("the title");
+    let text_top = s.rects_of("Text")[i].y();
+    // The panel: the widest of the rounded rectangles that are 280 points wide.
+    let panel = s
+        .draw_list()
+        .commands
+        .iter()
+        .filter_map(|c| match c {
+            veka_graphics::DrawCommand::FillShape { rect, .. } if rect.width() == 280.0 => {
+                Some(rect.to_owned())
+            }
+            _ => None,
+        })
+        .next_back()
+        .unwrap_or_else(|| panic!("the panel:\n{}", s.draw_list()));
+    assert!((text_top - panel.y() - 20.0).abs() < 0.5, "{text_top} {panel:?}");
+    assert!(panel.y() >= 12.0 && panel.max_y() <= 340.0, "{panel:?}");
+}
