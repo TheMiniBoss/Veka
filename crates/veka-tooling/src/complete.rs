@@ -14,6 +14,9 @@ pub enum CompletionKind {
     Function,
     Keyword,
     Attribute,
+    /// A block of code to fill in: `insert` holds fields, `${1:Title}`, `${2:…}`, and `$0`, where the caret
+    /// ends (a `$` before anything else is written as is).
+    Snippet,
 }
 
 /// Une proposition.
@@ -77,6 +80,125 @@ fn split_at(source: &str, line: u32, col: u32) -> Option<(String, String)> {
         }
     }
     Some((before, after))
+}
+
+/// The snippets written where a view or a statement starts: name, code (see [`CompletionKind::Snippet`]),
+/// and what it writes.
+const BODY_SNIPPETS: &[(&str, &str, &str)] = &[
+    (
+        "button",
+        "Button(\"${1:Title}\") {\n    $0\n}",
+        "a button and its action",
+    ),
+    ("text", "Text(\"${1:Text}\")$0", "a text"),
+    (
+        "vstack",
+        "VStack(spacing: .${1:medium}) {\n    $0\n}",
+        "views one under the other",
+    ),
+    (
+        "hstack",
+        "HStack(spacing: .${1:medium}) {\n    $0\n}",
+        "views side by side",
+    ),
+    ("zstack", "ZStack {\n    $0\n}", "views on top of each other"),
+    ("list", "List {\n    $0\n}", "rows people scroll and select"),
+    (
+        "foreach",
+        "ForEach(${1:items}) { ${2:item} in\n    $0\n}",
+        "one view for each item of a list",
+    ),
+    (
+        "if",
+        "if ${1:condition} {\n    $0\n}",
+        "views shown when a condition holds",
+    ),
+    (
+        "ifelse",
+        "if ${1:condition} {\n    $2\n} else {\n    $0\n}",
+        "views for a condition, others otherwise",
+    ),
+    (
+        "nav",
+        "NavigationStack {\n    $0\n}",
+        "a stack of pages with a back button",
+    ),
+    (
+        "toggle",
+        "Toggle(\"${1:Label}\", isOn: $${2:isOn})$0",
+        "a switch bound to a value",
+    ),
+    (
+        "textfield",
+        "TextField(\"${1:Placeholder}\", text: $${2:text})$0",
+        "a field bound to a text value",
+    ),
+    (
+        "state",
+        "@State var ${1:name} = ${2:value}$0",
+        "a value of the view",
+    ),
+];
+
+/// The snippets written at the top level of a file.
+const TOP_SNIPPETS: &[(&str, &str, &str)] = &[
+    ("view", "view ${1:Name} {\n    $0\n}", "a view"),
+    (
+        "func",
+        "func ${1:name}(${2:value}: ${3:Int}) -> ${4:Int} {\n    $0\n}",
+        "a function",
+    ),
+    ("import", "import \"${1:File}.vk\"$0", "the views of another file"),
+    (
+        "window",
+        "window ${1:Main}(title: \"${2:Title}\") {\n    $0\n}",
+        "a window",
+    ),
+];
+
+fn snippets(list: &[(&str, &str, &str)]) -> Vec<Completion> {
+    list.iter()
+        .map(|(name, code, doc)| item(name, CompletionKind::Snippet, code, "snippet", doc))
+        .collect()
+}
+
+/// A snippet's code as written, and its fields in order (bytes in that text): `$1`, `$2`…, then `$0`, where
+/// the caret ends (at the end when it has none).
+pub fn expand_snippet(code: &str) -> (String, Vec<std::ops::Range<usize>>) {
+    let mut out = String::new();
+    let mut fields: Vec<(u32, std::ops::Range<usize>)> = Vec::new();
+    let mut chars = code.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c != '$' {
+            out.push(c);
+            continue;
+        }
+        match chars.peek() {
+            Some('{') => {
+                chars.next();
+                let number: String = std::iter::from_fn(|| chars.next_if(char::is_ascii_digit)).collect();
+                let mut text = String::new();
+                if chars.next_if_eq(&':').is_some() {
+                    text = std::iter::from_fn(|| chars.next_if(|c| *c != '}')).collect();
+                }
+                chars.next_if_eq(&'}');
+                let start = out.len();
+                out.push_str(&text);
+                fields.push((number.parse().unwrap_or(0), start..out.len()));
+            }
+            Some(d) if d.is_ascii_digit() => {
+                let n = chars.next().and_then(|d| d.to_digit(10)).unwrap_or(0);
+                fields.push((n, out.len()..out.len()));
+            }
+            _ => out.push('$'),
+        }
+    }
+    if !fields.iter().any(|(n, _)| *n == 0) {
+        fields.push((0, out.len()..out.len()));
+    }
+    // `$0` last, the others by number.
+    fields.sort_by_key(|(n, _)| if *n == 0 { u32::MAX } else { *n });
+    (out, fields.into_iter().map(|(_, r)| r).collect())
 }
 
 // --- Lecture du contexte ---------------------------------------------------------------------
@@ -507,6 +629,7 @@ pub fn complete(
                         list.items.push(item(k, CompletionKind::Keyword, k, "", ""));
                     }
                     list.items.extend(variables(&nm));
+                    list.items.extend(snippets(BODY_SNIPPETS));
                 } else {
                     list.items.extend(variables(&nm));
                 }
@@ -523,6 +646,7 @@ pub fn complete(
                     list.items
                         .push(item(k, CompletionKind::Keyword, &format!("{k} "), "", d));
                 }
+                list.items.extend(snippets(TOP_SNIPPETS));
             }
             _ => {}
         }
@@ -552,7 +676,12 @@ fn filter(items: &mut Vec<Completion>, prefix: &str) {
     items.retain(|i| p.is_empty() || i.label.trim_start_matches('.').to_lowercase().contains(&p));
     items.sort_by(|a, b| {
         let starts = |i: &Completion| i.label.trim_start_matches('.').to_lowercase().starts_with(&p);
-        starts(b).cmp(&starts(a)).then_with(|| a.label.cmp(&b.label))
+        let exact = |i: &Completion| i.kind == CompletionKind::Snippet && i.label.to_lowercase() == p;
+        exact(b)
+            .cmp(&exact(a))
+            .then_with(|| starts(b).cmp(&starts(a)))
+            .then_with(|| a.label.cmp(&b.label))
+            .then_with(|| (b.kind == CompletionKind::Snippet).cmp(&(a.kind == CompletionKind::Snippet)))
     });
     items.dedup_by(|a, b| a.label == b.label && a.kind == b.kind);
 }
@@ -631,4 +760,37 @@ pub fn hover(
         start_col: s as u32 + 1,
         end_col: e as u32 + 1,
     })
+}
+
+#[cfg(test)]
+mod snippet_tests {
+    use super::*;
+
+    #[test]
+    fn snippets_expand_to_their_fields() {
+        let (text, fields) = expand_snippet("Toggle(\"${1:Label}\", isOn: $${2:isOn})$0");
+        assert_eq!(text, "Toggle(\"Label\", isOn: $isOn)");
+        assert_eq!(fields, [8..13, 23..27, 28..28]);
+        let (text, fields) = expand_snippet("if ${1:c} {\n    $0\n}");
+        assert_eq!(&text[fields[0].clone()], "c");
+        assert_eq!(fields[1], 11..11);
+        let end = expand_snippet("List {}").1;
+        assert_eq!((end.len(), end[0].clone()), (1, 7..7));
+        // In a body, typing a snippet's name puts it first; at the top level, `view`.
+        let src = "view A {\n    VStack {\n        butt";
+        let list = complete(src, 3, 13, |_| Err(String::new()));
+        assert!(
+            list.items
+                .iter()
+                .any(|i| i.kind == CompletionKind::Snippet && i.label == "button")
+        );
+        let list = complete("vi", 1, 3, |_| Err(String::new()));
+        assert_eq!(list.items[0].kind, CompletionKind::Snippet);
+        assert_eq!(list.items[0].label, "view");
+        let list = complete("view A {\n    if", 2, 7, |_| Err(String::new()));
+        assert_eq!(
+            (list.items[0].label.as_str(), list.items[0].kind),
+            ("if", CompletionKind::Snippet)
+        );
+    }
 }

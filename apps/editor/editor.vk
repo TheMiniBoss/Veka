@@ -13,6 +13,7 @@ func validName(value: String) -> Bool {
 
 view App {
     @Event completionActive(Bool)
+    @Event snippetActive(Bool)
     // The open project (empty: none).
     @State var root = ""
     @State var name = ""
@@ -53,6 +54,9 @@ view App {
     @State var suggestForce = false
     @State var caret = [0, 0, 0]
     @State var editorFrame = [0, 0]
+    // The fields of the snippet being filled in, after the selected one: distances from the end of the code,
+    // in bytes (`design.length`), which typing in a field doesn't change. Tab goes to the next one.
+    @State var snippetStops = []
     @State var chosenPath = ""
     @State var lastLaunch = ""
     @State var panel = "preview"
@@ -225,6 +229,7 @@ view App {
     let contentHeight = nativeEditor && isSource ? design.height : 0
     let suggestions = nativeEditor && isSource && autocomplete && !suggestionsClosed ? design.suggestions : []
     let canComplete = editorFocused && !modal && suggestions.count > 0
+    let inSnippet = editorFocused && !modal && !canComplete && snippetStops.count > 0
     let suggestion = suggestions.count > 0 ? suggestions[suggestionIndex < suggestions.count ? suggestionIndex : 0] : { label: "", kind: "", detail: "", doc: "", text: "", selection: [], column: 1 }
     // Where the list goes, in the editor: under the caret's line, or above it when there's no room below.
     let suggestionRow = 26
@@ -804,6 +809,7 @@ view App {
                                                                     code = item.text
                                                                     selection = item.selection
                                                                     column = item.column
+                                                                    snippetStops = item.stops
                                                                     suggestForce = false
                                                                     editorFocused = true
                                                                 }
@@ -1569,6 +1575,7 @@ view App {
                         code = suggestion.text
                         selection = suggestion.selection
                         column = suggestion.column
+                        snippetStops = suggestion.stops
                         suggestForce = false
                         editorFocused = true
                     }
@@ -1588,9 +1595,22 @@ view App {
                 Button("Close suggestions") {
                     suggestionsClosed = true
                     suggestForce = false
+                    snippetStops = []
                 }
                 .keyboardShortcut("k", modifiers: [.command, .option, .shift])
-                .disabled(!canComplete)
+                .disabled(!canComplete && !inSnippet)
+                // Tab, in a snippet once the list is closed: its next field, selected (the last one is where the
+                // caret ends).
+                Button("Next field") {
+                    if inSnippet {
+                        let stop = snippetStops.first
+                        selection = [design.length - stop[0], design.length - stop[1]]
+                        snippetStops.removeFirst()
+                        editorFocused = true
+                    }
+                }
+                .keyboardShortcut("l", modifiers: [.command, .option, .shift])
+                .disabled(!inSnippet)
             }
         }
         CommandGroup(after: .help) {
@@ -1722,8 +1742,12 @@ view App {
     .onChange(of: canComplete) { active in
         emit completionActive(active)
     }
+    .onChange(of: inSnippet) { active in
+        emit snippetActive(active)
+    }
     .onChange(of: file) { path in
         selection = []
+        snippetStops = []
         line = 1
         column = 1
         // A panel of a plugin the new file does not use goes away: back to the preview.

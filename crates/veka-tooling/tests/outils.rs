@@ -200,8 +200,9 @@ fn complete_les_variables_et_les_mots_du_haut() {
         "view A {\n    @State var compteur = 0\n    Text(\"\\(c\")\n    Button(\"x\", comp|)\n}\n",
     );
     assert!(v.contains(&"compteur".to_string()), "{v:?}");
+    // The keyword, and the snippet that writes a whole view.
     let (_, v) = propositions("vi|");
-    assert_eq!(v, ["view"]);
+    assert_eq!(v, ["view", "view"]);
     let (_, v) = propositions("view A {\n    @St|\n}\n");
     assert_eq!(v, ["State"]);
 }

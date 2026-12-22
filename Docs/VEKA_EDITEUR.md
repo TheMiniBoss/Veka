@@ -130,6 +130,12 @@ qui s'appuie sur `veka-project`.
   (Next, Previous) and Escape into ⌘⌥⇧K (Close), letters TextEditor leaves to the menus. Ctrl+Space (Show
   suggestions) passes `force` to `designCheck`. `veka_tooling::complete` reads the file once per line being typed
   (the line left empty, cached by hash).
+- Snippets (0.84.0): `veka_tooling::complete` adds snippets (kind `Snippet`) where a view or a statement starts
+  (button, text, vstack, hstack, zstack, list, foreach, if, ifelse, nav, toggle, textfield, state) and at the top
+  level (view, func, import, window); `expand_snippet` reads their fields (`${1:Title}`, `$0`). A suggestion
+  carries its first field as `selection` and the others as `stops`, distances in bytes from the end of the code
+  (`design.length`), which typing in a field doesn't change. While `snippetStops` holds fields and the list is
+  closed (`snippetActive`), `input.rs` turns Tab into ⌘⌥⇧L (Next field) and Escape into ⌘⌥⇧K.
 - Window preview (0.66.0): in every mode the preview shows the app in its window (`VkPreview(window: true,
   platform:, size: $previewSize)`): title bar and buttons of this computer, Windows or macOS (Platform picker), or
   the app's own chrome; the Size picker (Window, Phone, Tablet) and the window's resize handle set its size.
