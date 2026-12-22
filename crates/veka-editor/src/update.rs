@@ -22,14 +22,17 @@
 //! ```
 //!
 //! States: `none` (nothing asked yet), `dev` (local build, no build number), `checking`, `upToDate`,
-//! `available`, `downloading`, `error` (with `message`).
+//! `available`, `downloading`, `error` (with `message`), `managed` (Veka, the hub, installed this editor and
+//! updates it: nothing is looked for, and `checkForUpdates()` opens Veka).
 
 use std::cmp::Ordering;
 use std::path::Path;
 #[cfg(any(windows, target_os = "macos"))]
 use std::path::PathBuf;
 #[cfg(any(windows, target_os = "macos"))]
-use std::process::{Command, Stdio};
+use std::process::Command;
+#[cfg(target_os = "macos")]
+use std::process::Stdio;
 use std::sync::{Arc, Mutex};
 
 use veka::lang::{System, Val};
@@ -49,6 +52,7 @@ pub enum Status {
     Available(Release),
     Downloading(Release),
     Error(String),
+    Managed,
 }
 
 impl Status {
@@ -61,6 +65,7 @@ impl Status {
             Status::Available(r) => ("available", r.display(), String::new()),
             Status::Downloading(r) => ("downloading", r.display(), String::new()),
             Status::Error(m) => ("error", String::new(), m.clone()),
+            Status::Managed => ("managed", String::new(), String::new()),
         };
         Val::record([
             ("state", Val::from(state)),
@@ -76,6 +81,8 @@ pub struct Updater {
     status: Arc<Mutex<Status>>,
     /// Re-evaluates the views when the state changes (from the worker thread).
     refresh: Arc<dyn Fn() + Send + Sync>,
+    /// Opens Veka, when it installed this editor.
+    hub: Option<Arc<dyn Fn() + Send + Sync>>,
 }
 
 impl Updater {
@@ -88,7 +95,15 @@ impl Updater {
         Self {
             status: Arc::new(Mutex::new(status)),
             refresh: Arc::new(refresh),
+            hub: None,
         }
+    }
+
+    /// Veka installed this editor and updates it: "Check for Updates" calls `open`.
+    pub fn with_hub(mut self, open: impl Fn() + Send + Sync + 'static) -> Self {
+        self.hub = Some(Arc::new(open));
+        self.set(Status::Managed);
+        self
     }
 
     pub fn status(&self) -> Status {
@@ -105,6 +120,9 @@ impl Updater {
 
     /// Looks for a newer version, on a thread.
     pub fn check(&self) {
+        if self.hub.is_some() {
+            return;
+        }
         let Some(current) = Version::current() else {
             return self.set(Status::Dev);
         };
@@ -146,7 +164,10 @@ impl System for Updater {
             "appVersion" => Val::from(veka::version::display().as_str()),
             "updateStatus" => self.status().to_val(),
             "checkForUpdates" => {
-                self.check();
+                match &self.hub {
+                    Some(open) => open(),
+                    None => self.check(),
+                }
                 Val::Bool(true)
             }
             "installUpdate" => {

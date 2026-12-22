@@ -23,4 +23,10 @@ Distinguez une version indisponible d'une liste que l'application n'a pas réuss
 
 Avant une mise à jour qui ferme l'application, indiquez quand elle va redémarrer et donnez à la personne le temps d'enregistrer son travail. Après le redémarrage, rendez la nouvelle version consultable depuis l'application.
 
+## Gardez plusieurs versions côte à côte
+
+Quand une application installe les versions d'un outil, comme Veka installe Veka Editor, montrez la version avec laquelle chaque projet s'ouvre et laissez la personne en choisir une autre. Si cette version a été supprimée, dites-le sur la ligne du projet et ouvrez-le avec la plus récente.
+
+Préparez une nouvelle version à part et n'affichez-la qu'une fois complète. Après un téléchargement raté, les autres versions restent utilisables et « Réessayer » reprend. La suppression d'une version demande confirmation, avec « Annuler », et dit ce que deviennent les projets qui l'utilisent.
+
 La page [Téléchargements](@/downloads/_index.md) applique ces principes à Veka. Pour les messages d'erreur et les confirmations dans une fenêtre, consultez [Formulaires et retours](@/design/forms-and-feedback.md).

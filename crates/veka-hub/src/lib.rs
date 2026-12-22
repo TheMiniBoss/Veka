@@ -44,6 +44,12 @@ fn dev_editor() -> Option<PathBuf> {
 /// Opens the given projects in their editor, or shows Veka.
 pub fn run(files: Vec<PathBuf>) -> Result<(), AppError> {
     let data = veka_install::data_dir().unwrap_or_else(|| std::env::temp_dir().join("Veka"));
+    // The editor comes back here for updates.
+    if veka_install::releases::Version::current().is_some()
+        && let Ok(program) = std::env::current_exe()
+    {
+        let _ = veka_install::record_hub(&data, &program);
+    }
     let app = App::new()
         .hot_reload(false)
         .strings_source(STRINGS)
@@ -65,10 +71,11 @@ pub fn run(files: Vec<PathBuf>) -> Result<(), AppError> {
         .size(Size::new(SIZE.0, SIZE.1))
         .min_size(Size::new(MIN_SIZE.0, MIN_SIZE.1));
     let program = app.window_vk_source(window, HUB_VK, HUB_VIEW);
-    let page = if problem.is_empty() {
-        "projects"
-    } else {
+    // Without an editor, the Installs page is where to go.
+    let page = if problem == hub::NO_EDITOR {
         "installs"
+    } else {
+        "projects"
     };
     program.set_model(model(page, &problem));
     app.run()

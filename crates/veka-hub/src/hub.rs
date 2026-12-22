@@ -27,7 +27,7 @@ use veka_project::{Layout, Project, ProjectError};
 /// The id of the editor built next to Veka, in a development build.
 const DEV: &str = "dev";
 
-const NO_EDITOR: &str = "Install Veka Editor first, on the Installs page.";
+pub(crate) const NO_EDITOR: &str = "Install Veka Editor first, on the Installs page.";
 const NOT_INSTALLED: &str = "This version isn't installed anymore.";
 const MISSING: &str = "The project was moved or deleted.";
 

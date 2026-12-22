@@ -2,6 +2,19 @@
 
 Le plus récent en premier.
 
+## Veka, the hub (not packaged yet)
+### Added
+- Veka (`cargo run -p veka-hub`): a **Projects** page (recent projects, New project, Open) and an **Installs**
+  page (versions of Veka Editor side by side, install with SHA-256 check, release notes, removal), in English
+  and French. A project given to Veka opens straight in its editor, with the version it was last opened with.
+- Veka Editor lists the projects it opens in Veka; installed by Veka, it leaves updates to it (**Check for
+  Updates** opens Veka). The installer doesn't ship Veka yet.
+- Veka Guidelines: VG-DOWNLOAD-03 and VG-DOWNLOAD-04, for versions installed side by side.
+
+### Changed
+- `.vk`: field placeholders written between quotes are translated (`TextField("Search", text: $q)`), as in
+  Rust.
+
 ## 0.95.0: Tips, as TipKit: show a feature once, by your rules
 ### Added
 - `Tip`, `TipView(tip)` and `.popover_tip(tip)`: a title, a message, a symbol and buttons; rules on a donated
