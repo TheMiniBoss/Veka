@@ -61,6 +61,7 @@ mod symbol_effect;
 mod table;
 mod text;
 mod text_field;
+mod tip;
 mod unavailable;
 mod waves_controls;
 pub(crate) use waves_controls::tooltip as waves_tooltip;
@@ -232,6 +233,7 @@ pub use text_field::{
     SecureField, SelectionBinding, TextEditor, TextField, TextFieldPrim, TextFieldState, TextFieldValue,
     text_editor_element, value_field,
 };
+pub use tip::{Tip, TipAction, TipFrequency, TipInvalidationReason, TipStatus, TipView, Tips};
 pub use unavailable::{ContentUnavailableView, INSPECTOR_WIDTH};
 
 use veka_graphics::{CornerRadii, Shape};

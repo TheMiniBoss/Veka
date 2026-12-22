@@ -1063,6 +1063,63 @@ fn tab_view(p: &Params, children: Vec<Element>) -> Element {
     views::tab_view_element(titles, children, index)
 }
 
+/// What `TipView` and `.popoverTip` take.
+const TIP_PARAMS: &[ParamSpec] = &[
+    p(
+        "id",
+        ValueType::String,
+        true,
+        "names the tip: what is known of it is kept under this name",
+    ),
+    p("title", ValueType::String, true, "its title"),
+    p("message", ValueType::String, false, "its text"),
+    p("image", ValueType::String, false, "a symbol"),
+    p(
+        "event",
+        ValueType::String,
+        false,
+        "shown once this event was donated `count` times",
+    ),
+    p("count", ValueType::Number, false, "1 by default"),
+    p(
+        "actionTitle",
+        ValueType::String,
+        false,
+        "a button under the message",
+    ),
+    p("action", ValueType::Action, false, "what the button does"),
+    p(
+        "maxDisplayCount",
+        ValueType::Number,
+        false,
+        "after this many launches, it is not shown again",
+    ),
+];
+
+fn tip_from(p: &Params) -> views::Tip {
+    let id = p.string("id").unwrap_or_default();
+    let mut tip = views::Tip::new(id, p.string("title").unwrap_or_default());
+    if let Some(m) = p.string("message") {
+        tip = tip.message(m);
+    }
+    if let Some(i) = p.string("image") {
+        tip = tip.image(i);
+    }
+    if let Some(e) = p.string("event") {
+        tip = tip.after_event(e, p.number("count").map_or(1, |n| n.max(0.0) as u32));
+    }
+    if let Some(t) = p.string("actionTitle") {
+        tip = tip.action("action", t);
+    }
+    if let Some(a) = p.action("action") {
+        tip = tip.on_action(move |_| a.call());
+    }
+    if let Some(n) = p.number("maxDisplayCount") {
+        tip = tip.max_display_count(n.max(0.0) as u32);
+    }
+    tip
+}
+
 /// La vue modifiée, puis les éléments du bloc (`.contextMenu { … }`).
 fn split_first(children: Vec<Element>) -> (Element, Vec<Element>) {
     let mut it = children.into_iter();
@@ -2441,6 +2498,22 @@ fn builtin_entries() -> Vec<Entry> {
                 let (view, items) = split_first(c);
                 view.inspector(bool_bind(p), group(items))
             },
+        },
+        Entry {
+            name: "TipView",
+            kind: Primitive,
+            children: None,
+            doc: "a tip in the page, as TipKit's: `TipView(id: \"fav\", title: \"Favorites\", message: \"Keep it at hand\", image: \"star\", event: \"opened\", count: 3)`; nothing once closed or invalidated (`invalidateTip(\"fav\")`)",
+            params: TIP_PARAMS,
+            build: |p, _| views::TipView(tip_from(p)),
+        },
+        Entry {
+            name: "popoverTip",
+            kind: Modifier,
+            children: One,
+            doc: "a tip in a popover on the view: `.popoverTip(id: \"share\", title: \"Share it\")`",
+            params: TIP_PARAMS,
+            build: |p, c| one(c).popover_tip(tip_from(p)),
         },
         Entry {
             name: "popover",
