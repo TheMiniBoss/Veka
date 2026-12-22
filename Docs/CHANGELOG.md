@@ -2,7 +2,7 @@
 
 Le plus récent en premier.
 
-## 0.89.3: Typing stays fast in long files
+## 0.90.1: Typing stays fast in long files
 ### Changed
 - Text editors lay their text out only when it changes: moving the caret, selecting or a new frame reuse the last
   layout. Before, every frame laid the whole text out again several times. In Veka Editor, with a 2,000-line file,
@@ -17,6 +17,13 @@ Le plus récent en premier.
 ### Known issues
 - A keystroke still lays out the whole file once (the text editor has one layout for all its lines): very long files
   are slower to type in than short ones.
+
+## 0.90.0: Veka Editor's Inspector picks a custom color and adds any modifier
+### Added
+- **Custom color…** on Color and Background opens a color picker; the color is written as it changes
+  (`.foregroundStyle(rgb(1, 0, 0))`).
+- **Add modifier…** finds any modifier Veka knows by a part of its name, then asks its arguments.
+- `vkModifierNames(query, limit)`, `vkColorCode(color)` and `vkColorOf(code)`.
 
 ## 0.89.2: A drag starts from a button in a draggable view, such as a Library item's name
 ### Changed
