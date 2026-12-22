@@ -99,6 +99,17 @@ view App {
     @State var inspectorField = ""
     @State var inspectorRow = { key: "", target: "", name: "", label: "", edit: "" }
     @State var inspectorDraft = ""
+    // A custom color (Color, Background): the modifier it is for, the color picked, and its code when it opened.
+    @State var colorRow = ""
+    @State var colorDraft = rgb(0, 0, 0)
+    @State var colorStart = ""
+    // Add modifier…: the search, and the modifier whose arguments are being typed.
+    @State var addModifierOpen = false
+    @State var modifierQuery = ""
+    @State var addingModifier = ""
+    @State var modifierArgs = ""
+    @State var modifierError = ""
+    @State var modifierSubmit = false
     @State var inspectorError = ""
     @State var inspectorSubmit = false
     // Data: the form that adds a value to the screen. Actions: the form that adds a step to a Button.
@@ -168,6 +179,8 @@ view App {
     let inspectorRows = (argRows + modRows).map { r in { key: r.key, section: r.section, title: r.title, target: r.target, name: r.name, label: r.label, text: r.text, present: r.present, kind: r.kind, edit: r.edit, tokens: r.tokens, prefix: r.prefix, custom: r.custom, literal: vkLiteral(r.text) } }
     let inspectorSections = ["Content", "Layout", "Style", "Accessibility"].filter { s in inspectorRows.filter { r in r.section == s }.count > 0 }
     let otherMods = selectedMods.filter { m in !modNames.contains(m.name) }
+    let modifierFound = addModifierOpen ? vkModifierNames(modifierQuery, 0) : []
+    let modifierShown = addModifierOpen ? vkModifierNames(modifierQuery, 12) : []
     // Data: the `@State` values of the screen the selection is in (or of the file's first view).
     let dataView = selected.view != "" ? selected.view : outline.count > 0 ? outline.first.view : ""
     let dataValues = designing && dataView != "" ? vkStates(code, dataView) : []
@@ -1258,6 +1271,14 @@ view App {
                                                                 }
                                                             }
                                                         }
+                                                        if r.name == "foregroundStyle" || r.name == "background" {
+                                                            Divider()
+                                                            Button("Custom color…") {
+                                                                colorStart = vkColorCode(vkColorOf(r.text))
+                                                                colorDraft = vkColorOf(r.text)
+                                                                colorRow = r.name
+                                                            }
+                                                        }
                                                         if r.custom {
                                                             Divider()
                                                             Button("Custom…") {
@@ -1293,6 +1314,17 @@ view App {
                                                         inspectorError = ""
                                                         inspectorField = r.key
                                                     }
+                                                }
+                                            }
+                                            // A color of its own, written as it changes (`rgb(0.2, 0.5, 1)`).
+                                            if colorRow == r.name {
+                                                ColorPicker("Custom color", selection: $colorDraft, inline: true)
+                                                HStack(spacing: .small) {
+                                                    Text("Prefer a semantic color: it follows light and dark.")
+                                                        .font(.footnote)
+                                                        .foregroundStyle(.Foreground.secondary)
+                                                    Spacer()
+                                                    Button("Done") { colorRow = "" }
                                                 }
                                             }
                                         }
@@ -1545,6 +1577,52 @@ view App {
                                 }
                                 Button("Edit in code") { mode = "split" }
                             }
+                            // Any other modifier, found by its name, with its arguments typed as code.
+                            Divider()
+                            if !addModifierOpen {
+                                Button("Add modifier…") {
+                                    addModifierOpen = true
+                                    modifierQuery = ""
+                                    addingModifier = ""
+                                }
+                                .help("Add one of the modifiers Veka knows, found by its name")
+                            } else if addingModifier == "" {
+                                HStack(spacing: .small) {
+                                    TextField("Search modifiers", text: $modifierQuery)
+                                    Button("Cancel") { addModifierOpen = false }
+                                }
+                                if modifierFound.count == 0 {
+                                    Text("No modifier named like that.")
+                                        .font(.footnote)
+                                        .foregroundStyle(.Foreground.secondary)
+                                }
+                                ForEach(modifierShown) { m in
+                                    Button(".\(m)") {
+                                        addingModifier = m
+                                        modifierArgs = ""
+                                        modifierError = ""
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                                if modifierFound.count > modifierShown.count {
+                                    Text("\(modifierFound.count - modifierShown.count) more: type more of the name.")
+                                        .font(.footnote)
+                                        .foregroundStyle(.Foreground.secondary)
+                                }
+                            } else {
+                                Text(".\(addingModifier)").font(.headline).monospaced()
+                                TextField("Arguments, like .large (or nothing)", text: $modifierArgs)
+                                    .onSubmit { modifierSubmit = true }
+                                if modifierError != "" {
+                                    Text(modifierError).font(.footnote).foregroundStyle(.Danger)
+                                }
+                                HStack(spacing: .small) {
+                                    Button("Back") { addingModifier = "" }
+                                    Spacer()
+                                    Button("Add") { modifierSubmit = true }
+                                        .buttonStyle(.prominent)
+                                }
+                            }
                         }
                         .padding(.medium)
                     }
@@ -1713,11 +1791,37 @@ view App {
     .onChange(of: selected.id) { id in
         inspectorField = ""
         inspectorError = ""
+        colorRow = ""
+        addModifierOpen = false
         stepKind = ""
         stepError = ""
     }
     .onChange(of: stepKind) { k in
         stepValue = ""
+    }
+    .onChange(of: modifierSubmit) { go in
+        if go {
+            modifierSubmit = false
+            let e = vkSetModifier(code, selected.id, addingModifier, modifierArgs.trimmed())
+            if e.ok {
+                code = e.code
+                addModifierOpen = false
+                addingModifier = ""
+                modifierError = ""
+            } else {
+                modifierError = "These arguments don't read as Veka code, or this view can't take them."
+            }
+        }
+    }
+    // A custom color is written as it changes, once it differs from the one it opened with.
+    .onChange(of: colorDraft) { c in
+        if colorRow != "" && vkColorCode(c) != colorStart {
+            colorStart = ""
+            let e = vkSetModifier(code, selected.id, colorRow, vkColorCode(c))
+            if e.ok {
+                code = e.code
+            }
+        }
     }
     // Apply the typed value (Return or Apply): a text is quoted, a number checked, anything else written as is;
     // an empty modifier is removed.

@@ -457,6 +457,76 @@ fn a_text_shows_a_value_without_code() {
 }
 
 #[test]
+fn a_custom_color_and_any_modifier_from_the_inspector() {
+    let src =
+        "view App {\n    VStack {\n        Text(\"Hello\")\n            .foregroundStyle(.Tint)\n    }\n}\n";
+    let (project, file, mut s) = design_project("color-modifier", src);
+    s.resize(Size::new(1280., 1600.), 1.);
+    s.frame();
+    s.frame();
+    click_label(&mut s, "Hello");
+    // Color: Custom color… opens a picker; a typed red writes `rgb(…)`.
+    let texts = s.texts();
+    let color = texts.iter().position(|t| t == "Color").unwrap();
+    let tint = color + texts[color..].iter().position(|t| t == "Tint").unwrap();
+    let rect = s.rects_of("Text")[tint];
+    s.handle(InputEvent::PointerMoved {
+        position: rect.center(),
+    });
+    click(&mut s, rect);
+    let rows = menu_rows(&s);
+    // Foreground, Foreground.secondary, Tint, Success, Warning, Danger, Custom color…, Custom…
+    assert_eq!(rows.len(), 8, "{rows:?}");
+    click(&mut s, rows[6]);
+    assert!(
+        s.texts()
+            .iter()
+            .any(|t| t == "Prefer a semantic color: it follows light and dark."),
+        "{:?}",
+        s.texts()
+    );
+    // The picker's fields (R, G, B, A, then the hex), in the Inspector.
+    let fields: Vec<Rect> = s
+        .rects_of("TextField")
+        .into_iter()
+        .filter(|r| r.origin.x > 1000.0 && r.size.width > 0.0)
+        .collect();
+    assert!(fields.len() >= 3, "{fields:?}");
+    click(&mut s, fields[0]);
+    press(&mut s, KeyEquivalent::Character('a'), Modifiers::COMMAND);
+    type_text(&mut s, "255");
+    press(&mut s, KeyEquivalent::Enter, Modifiers::NONE);
+    click_last(&mut s, "Done");
+    press(&mut s, KeyEquivalent::Character('s'), Modifiers::COMMAND);
+    let saved = fs::read_to_string(&file).unwrap();
+    assert!(saved.contains(".foregroundStyle(rgb(1, 0, 0))"), "{saved}");
+    // Add modifier…: found by a part of its name, then its arguments.
+    click_last(&mut s, "Add modifier…");
+    let field = *s
+        .rects_of("TextField")
+        .iter()
+        .find(|r| r.origin.x > 1000.0 && r.size.width > 0.0)
+        .unwrap();
+    click(&mut s, field);
+    type_text(&mut s, "linel");
+    assert!(s.texts().iter().any(|t| t == ".lineLimit"), "{:?}", s.texts());
+    click_last(&mut s, ".lineLimit");
+    let field = *s
+        .rects_of("TextField")
+        .iter()
+        .find(|r| r.origin.x > 1000.0 && r.size.width > 0.0)
+        .unwrap();
+    click(&mut s, field);
+    type_text(&mut s, "2");
+    press(&mut s, KeyEquivalent::Enter, Modifiers::NONE);
+    press(&mut s, KeyEquivalent::Character('s'), Modifiers::COMMAND);
+    let saved = fs::read_to_string(&file).unwrap();
+    assert!(saved.contains("            .lineLimit(2)\n"), "{saved}");
+    assert!(s.texts().iter().any(|t| t == ".lineLimit(2)"), "{:?}", s.texts());
+    fs::remove_dir_all(project.root()).unwrap();
+}
+
+#[test]
 fn data_values_and_button_steps_are_written_as_code() {
     let src = "view App {\n    VStack {\n        Button(\"Count\") {\n        }\n    }\n}\n";
     let (project, file, mut s) = design_project("actions", src);

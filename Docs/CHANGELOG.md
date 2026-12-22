@@ -2,6 +2,13 @@
 
 Le plus récent en premier.
 
+## 0.90.0: Veka Editor's Inspector picks a custom color and adds any modifier
+### Added
+- **Custom color…** on Color and Background opens a color picker; the color is written as it changes
+  (`.foregroundStyle(rgb(1, 0, 0))`).
+- **Add modifier…** finds any modifier Veka knows by a part of its name, then asks its arguments.
+- `vkModifierNames(query, limit)`, `vkColorCode(color)` and `vkColorOf(code)`.
+
 ## 0.89.1: A drag starts from a button in a draggable view, such as a Library item's name
 ### Changed
 - A press on a button inside a `.draggable` view starts the drag once the pointer moves (the button then
