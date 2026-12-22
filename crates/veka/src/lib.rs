@@ -29,7 +29,9 @@
 #[cfg(feature = "app")]
 pub use veka_app as app;
 #[cfg(feature = "app")]
-pub use veka_app::{App, Chrome, ImageRenderer, PaperSize, PrintOptions, SystemBackdrop, Window, print};
+pub use veka_app::{
+    ActivationPolicy, App, Chrome, ImageRenderer, PaperSize, PrintOptions, SystemBackdrop, Window, print,
+};
 pub use veka_foundation as foundation;
 pub use veka_graphics as graphics;
 pub use veka_lang as lang;
@@ -44,6 +46,8 @@ pub mod version;
 /// `use veka::prelude::*;` : tout ce qu'il faut pour écrire des vues.
 pub mod prelude {
     #[cfg(feature = "app")]
-    pub use veka_app::{App, Chrome, ImageRenderer, PaperSize, PrintOptions, SystemBackdrop, Window};
+    pub use veka_app::{
+        ActivationPolicy, App, Chrome, ImageRenderer, PaperSize, PrintOptions, SystemBackdrop, Window,
+    };
     pub use veka_ui::prelude::*;
 }

@@ -1703,6 +1703,14 @@ impl PlatformContext for Ctx {
         crate::status::set_status_item(self.mtm, item);
     }
 
+    fn set_activation_policy(&mut self, policy: veka_platform::ActivationPolicy) {
+        let app = NSApplication::sharedApplication(self.mtm);
+        app.setActivationPolicy(match policy {
+            veka_platform::ActivationPolicy::Regular => NSApplicationActivationPolicy::Regular,
+            veka_platform::ActivationPolicy::Accessory => NSApplicationActivationPolicy::Accessory,
+        });
+    }
+
     fn request_notification_authorization(&mut self, _app_id: &str) -> bool {
         crate::notify::request_authorization()
     }

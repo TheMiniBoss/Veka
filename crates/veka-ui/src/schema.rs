@@ -1556,6 +1556,35 @@ fn builtin_entries() -> Vec<Entry> {
             build: |_, c| views::Form(views::form_rows_from_children(c)),
         },
         Entry {
+            name: "ControlGroup",
+            kind: Primitive,
+            children: Many,
+            doc: "buttons that act on the same thing, side by side in one frame: `ControlGroup { Button(\"Back\") {…} Button(\"Forward\") {…} }`; in a menu of the system, its buttons become lines",
+            params: &[],
+            build: |_, c| views::ControlGroup(c),
+        },
+        Entry {
+            name: "controlGroupStyle",
+            kind: Modifier,
+            children: One,
+            doc: "how the control groups of the subtree show their buttons: automatic (one frame), navigation, or palette (apart, without a frame)",
+            params: const {
+                &[p(
+                    "style",
+                    ValueType::Enum(&crate::views::ControlGroupStyle::NAMES),
+                    true,
+                    "`.automatic`, `.navigation` or `.palette`",
+                )]
+            },
+            build: |p, c| {
+                let style = p
+                    .enumeration("style")
+                    .and_then(crate::views::ControlGroupStyle::from_name)
+                    .unwrap_or_default();
+                one(c).control_group_style(style)
+            },
+        },
+        Entry {
             name: "LabeledContent",
             kind: Primitive,
             children: Many,

@@ -231,6 +231,8 @@ impl Primitive for ProgressPrim {
             }
             return;
         }
+        // Right to left, the bar fills from the right.
+        let mirrored = super::controls::rtl_mirror(cx, rect);
         let bar = Rect::new(rect.x(), rect.max_y() - BAR, rect.width(), BAR);
         cx.list().fill(Shape::Capsule, bar, back);
         match self.fraction() {
@@ -254,6 +256,7 @@ impl Primitive for ProgressPrim {
                 }
             }
         }
+        super::controls::rtl_unmirror(cx, mirrored);
     }
 
     fn tick(&self, cx: &mut EventCx<'_>) -> TickResult {
@@ -430,6 +433,7 @@ impl Primitive for GaugePrim {
         let fill = accent(&env, Token::GaugeAccent);
         let back = track(&env, Token::GaugeBackground);
         let f = self.fraction();
+        let mirrored = super::controls::rtl_mirror(cx, rect);
         match env.styles.gauge {
             GaugeStyle::LinearCapacity => {
                 // The bar sits under the top labels, at the offset found by `place`.
@@ -456,5 +460,6 @@ impl Primitive for GaugePrim {
                 }
             }
         }
+        super::controls::rtl_unmirror(cx, mirrored);
     }
 }

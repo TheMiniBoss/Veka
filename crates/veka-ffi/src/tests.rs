@@ -4982,3 +4982,84 @@ fn notifications_en_c() {
         crate::veka_element_free(field);
     }
 }
+
+mod groupes_et_fichiers_en_c {
+    use super::*;
+
+    thread_local! {
+        static ETAT: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+        static CHOISIS: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+    }
+
+    unsafe extern "C" fn choisis(
+        _cx: *mut VekaContext,
+        paths: *const *const c_char,
+        count: usize,
+        _user: *mut c_void,
+    ) {
+        for i in 0..count {
+            // SAFETY: `count` paths given by Veka during the call.
+            let p = unsafe { CStr::from_ptr(*paths.add(i)) }
+                .to_string_lossy()
+                .into_owned();
+            CHOISIS.with(|c| c.borrow_mut().push(p));
+        }
+    }
+
+    unsafe extern "C" fn body(cx: *mut VekaContext, _user: *mut c_void) -> *mut VekaElement {
+        unsafe {
+            let show = veka_state_new_bool(cx, false);
+            ETAT.with(|e| e.set(show as usize));
+            let buttons = [veka_text(c"Back".as_ptr()), veka_text(c"Forward".as_ptr())];
+            let group =
+                veka_control_group(buttons.as_ptr(), buttons.len(), VekaControlGroupStyle::Navigation);
+            let exts = [c"png".as_ptr()];
+            veka_file_importer(
+                group,
+                show,
+                exts.as_ptr(),
+                exts.len(),
+                true,
+                Some(choisis),
+                std::ptr::null_mut(),
+            )
+        }
+    }
+
+    #[test]
+    fn groupes_et_fichiers_en_c() {
+        let mut s = Surface::new(component(app::window_view(
+            None,
+            Some(body),
+            std::ptr::null_mut(),
+        )));
+        s.resize(Size::new(300.0, 200.0), 1.0);
+        s.frame();
+        assert_eq!(s.rects_of("ControlGroup").len(), 1);
+        let show = ETAT.with(|e| e.get()) as *mut VekaState;
+        veka_state_set_bool(std::ptr::null_mut(), show, true);
+        s.frame();
+        let mut requests = veka_ui::take_file_dialog_requests();
+        assert_eq!(requests.len(), 1);
+        let veka_ui::FileDialogRequest::Import(r) = requests.remove(0) else {
+            panic!()
+        };
+        assert_eq!((r.extensions(), r.multiple), (vec!["png".to_owned()], true));
+        r.complete(vec!["/tmp/a.png".into()]);
+        assert_eq!(
+            CHOISIS.with(|c| c.borrow().clone()),
+            vec!["/tmp/a.png".to_owned()]
+        );
+        assert!(!veka_state_get_bool(std::ptr::null_mut(), show));
+
+        // SAFETY: test.
+        unsafe {
+            let app = veka_app_new();
+            assert_eq!(
+                veka_app_activation_policy(app, VekaActivationPolicy::Accessory),
+                0
+            );
+            veka_app_free(app);
+        }
+    }
+}

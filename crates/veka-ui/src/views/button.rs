@@ -76,6 +76,8 @@ impl Primitive for ButtonPrim {
 
     fn update_env(&self, env: &mut Environment) -> bool {
         env.foreground = match (env.button_style, env.waves_controls()) {
+            // A part of a `ControlGroup`: the title in the color of the text.
+            _ if env.in_control_group => veka_colora::Token::Foreground.into(),
             (ButtonStyle::Plain, _) => env.accent.clone(),
             // A destructive button of neutral matter: its title in red.
             (ButtonStyle::Automatic, true) if env.destructive => veka_colora::Token::Red.into(),
@@ -112,6 +114,11 @@ impl Primitive for ButtonPrim {
     fn paint(&self, cx: &mut PaintCx<'_>, rect: Rect) {
         let st = *cx.state::<ButtonState>();
         let env = cx.env();
+        if env.in_control_group {
+            super::control_group::paint_group_button(cx, rect, st.pressed, st.hovered);
+            cx.paint_children();
+            return;
+        }
         if env.button_style == ButtonStyle::Plain {
             cx.paint_children();
             return;

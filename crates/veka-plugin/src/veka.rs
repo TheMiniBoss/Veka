@@ -172,6 +172,15 @@ pub enum VekaSystemBackdrop {
     MicaAlt,
     Acrylic,
 }
+#[doc = " Whether the app shows in the Dock (macOS)."]
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VekaActivationPolicy {
+    #[doc = " An ordinary app, in the Dock and the app switcher."]
+    Regular = 0,
+    #[doc = " An app of the menu bar: no icon in the Dock, no menu bar of its own. Its windows still open."]
+    Accessory = 1,
+}
 #[doc = " The drawing context of a canvas, given to its `draw` function. Opaque."]
 pub struct VekaCanvasCtx {
     _private: [u8; 0],
@@ -616,6 +625,28 @@ pub enum VekaSymbolRenderingMode {
     Palette,
     Multicolor,
 }
+#[doc = " The look of a `veka_control_group`."]
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VekaControlGroupStyle {
+    #[doc = " Joined buttons in one frame."]
+    Automatic = 0,
+    #[doc = " Joined, as the back and forward buttons of a toolbar."]
+    Navigation = 1,
+    #[doc = " Buttons apart, each in its own frame."]
+    Palette = 2,
+}
+#[doc = " The paths chosen in the Open dialog (`count`, UTF-8, valid during the call)."]
+pub type VekaFilesFn = Option<
+    unsafe extern "C" fn(cx: *mut VekaContext, paths: *const *const c_char, count: usize, user: *mut c_void),
+>;
+#[doc = " The path written by the Save dialog (UTF-8, valid during the call), or NULL and `error` on failure."]
+pub type VekaSavedFn = Option<
+    unsafe extern "C" fn(cx: *mut VekaContext, path: *const c_char, error: *const c_char, user: *mut c_void),
+>;
+#[doc = " The bytes to save: write their length in `len` and return them (they must stay valid until the next"]
+#[doc = " call); NULL to give up with an error."]
+pub type VekaBytesFn = Option<unsafe extern "C" fn(len: *mut usize, user: *mut c_void) -> *const u8>;
 #[doc = " The size of text a person chose (SwiftUI's `DynamicTypeSize`)."]
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -4085,4 +4116,39 @@ pub struct VekaApi {
         unsafe extern "C" fn(then: VekaAuthorizationFn, user: *mut c_void),
     #[doc = " `f` is called when the user clicks a notification of the app or one of its buttons (NULL: no more)."]
     pub notifications_on_response: unsafe extern "C" fn(f: VekaNotificationResponseFn, user: *mut c_void),
+    #[doc = " Sets whether the app shows in the Dock, as `NSApplication.ActivationPolicy`. No effect outside macOS."]
+    #[doc = " Returns 0, or -1 on error."]
+    pub app_activation_policy: unsafe extern "C" fn(app: *mut VekaApp, policy: VekaActivationPolicy) -> i32,
+    #[doc = " A group of related controls, as SwiftUI's `ControlGroup`: the `count` `items` (consumed), usually"]
+    #[doc = " buttons, side by side in one frame. In a menu of the system, its buttons become lines."]
+    pub control_group: unsafe extern "C" fn(
+        items: *const *mut VekaElement,
+        count: usize,
+        style: VekaControlGroupStyle,
+    ) -> *mut VekaElement,
+    #[doc = " Shows the Open dialog of the system when `is_presented` (a boolean state) becomes true, as SwiftUI's"]
+    #[doc = " `.fileImporter`: for files with one of the `count` `extensions` (`\"png\"`; 0: any file), one or more"]
+    #[doc = " (`multiple`). `done` gets the chosen paths; it is not called when the user cancels."]
+    pub file_importer: unsafe extern "C" fn(
+        element: *mut VekaElement,
+        is_presented: *mut VekaState,
+        extensions: *const *const c_char,
+        count: usize,
+        multiple: bool,
+        done: VekaFilesFn,
+        user: *mut c_void,
+    ) -> *mut VekaElement,
+    #[doc = " Shows the Save dialog of the system when `is_presented` (a boolean state) becomes true, as SwiftUI's"]
+    #[doc = " `.fileExporter`, proposing `default_name` with the `extension` (`\"txt\"`), then writes there the bytes"]
+    #[doc = " that `contents` gives. `done` (may be NULL) gets the path written, or the error; it is not called"]
+    #[doc = " when the user cancels."]
+    pub file_exporter: unsafe extern "C" fn(
+        element: *mut VekaElement,
+        is_presented: *mut VekaState,
+        extension: *const c_char,
+        default_name: *const c_char,
+        contents: VekaBytesFn,
+        done: VekaSavedFn,
+        user: *mut c_void,
+    ) -> *mut VekaElement,
 }

@@ -584,7 +584,7 @@ impl ScrollViewPrim {
 }
 
 impl Primitive for ScrollViewPrim {
-    /// Its content keeps its offset as it is: a horizontal scroll starts on the left in both directions.
+    /// Its content keeps its offset as it is; right to left, a horizontal scroll starts at its right end.
     fn mirrors_children(&self) -> bool {
         false
     }
@@ -634,10 +634,12 @@ impl Primitive for ScrollViewPrim {
         );
         let size = cx.measure(child, inner);
         let axes = self.axes;
+        let rtl = cx.env().layout_direction == crate::LayoutDirection::RightToLeft;
         let offset = cx.state_and_text(|st: &mut ScrollState, _, env| {
             st.viewport = rect;
             let first = !std::mem::replace(&mut st.laid_out, true);
             let anchor = env.scroll_anchor;
+            let rtl = env.layout_direction == crate::LayoutDirection::RightToLeft;
             for i in 0..2 {
                 let a = &mut st.axes[i];
                 // At the end before this layout (a console that keeps to its last line).
@@ -676,6 +678,9 @@ impl Primitive for ScrollViewPrim {
                     if first || (f >= 1.0 && was_at_end) {
                         a.pos = a.max * f;
                     }
+                } else if i == 0 && rtl && first && axes.has(0) {
+                    // Right to left, a row starts on the right: its first views.
+                    a.pos = a.max;
                 }
             }
             if let Some((t, animated)) = st.pending.take() {
@@ -685,7 +690,10 @@ impl Primitive for ScrollViewPrim {
             st.placed
         });
         // Sur l'axe qui ne défile pas, un contenu plus étroit est centré, comme SwiftUI.
-        let x = if axes.horizontal {
+        let x = if axes.horizontal && rtl && size.width < rect.width() {
+            // Narrower than the view, right to left: on the right.
+            rect.max_x() - size.width
+        } else if axes.horizontal {
             rect.x() - offset.x
         } else {
             rect.x() + (rect.width() - size.width) / 2.0

@@ -268,6 +268,10 @@ pub struct Environment {
     pub control_style: ControlStyle,
     /// `.button_style`: the style of the buttons of the subtree.
     pub button_style: crate::views::ButtonStyle,
+    /// Inside a `ControlGroup`: its buttons are parts of its frame.
+    pub in_control_group: bool,
+    /// `.control_group_style`.
+    pub control_group_style: crate::views::ControlGroupStyle,
     /// `.role(ButtonRole::Destructive)`: the buttons of the subtree are red.
     pub destructive: bool,
     /// How many views with a toolbar are above (the outermost one draws the bar).
@@ -452,6 +456,8 @@ impl Default for Environment {
             backdrop_quality: BackdropQuality::High,
             control_style: ControlStyle::AbstractWaves,
             button_style: crate::views::ButtonStyle::Automatic,
+            in_control_group: false,
+            control_group_style: crate::views::ControlGroupStyle::Automatic,
             destructive: false,
             toolbar_depth: 0,
             control_tuning: Default::default(),
