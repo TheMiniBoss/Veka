@@ -168,8 +168,30 @@ pub(crate) const DATA_MODIFIERS: &[&str] = &[
 
 /// Une fonction système ou `source(…)` : leur résultat dépend du disque ou de l'hôte, jamais constant.
 fn is_system(n: &str) -> bool {
-    n == "source" || SYSTEM_FNS.contains(&n)
+    n == "source" || SYSTEM_FNS.contains(&n) || EFFECT_FNS.contains(&n)
 }
+
+/// The built-in functions that act, or read what changes outside the file: each call runs again, even
+/// with constant arguments (never computed once and kept).
+const EFFECT_FNS: &[&str] = &[
+    "openURL",
+    "postNotification",
+    "requestNotificationAuthorization",
+    "setClipboard",
+    "setClipboardText",
+    "clipboardText",
+    "clipboardData",
+    "clipboardHas",
+    "registerFont",
+    "mergeFont",
+    "cancelDrag",
+    "openContextMenu",
+    "donateTipEvent",
+    "invalidateTip",
+    "resetTips",
+    "showAllTipsForTesting",
+    "setTipFrequency",
+];
 
 /// Une fonction est pure si ni elle ni celles qu'elle appelle ne lisent `model` (les données de
 /// l'hôte, qui changent). Le reste de ce qu'elle voit (paramètres, `let`, thèmes, `pi`) est fixe.
@@ -184,7 +206,9 @@ fn func_is_pure(module: &Module, f: &FuncDecl, depth: u32) -> bool {
         };
         match &e.kind {
             // `model`: the host's data; a plugin's prefix: its functions answer from outside the file.
-            ExprKind::Ident(n) => n != "model" && !crate::is_plugin_prefix(n),
+            ExprKind::Ident(n) => {
+                n != "model" && !EFFECT_FNS.contains(&n.as_str()) && !crate::is_plugin_prefix(n)
+            }
             // Une fonction ne reçoit pas d'état de vue.
             ExprKind::Binding(_) => false,
             ExprKind::Bool(_)
@@ -3809,6 +3833,11 @@ impl Cx {
                         | "cancelDrag"
                         | "openContextMenu"
                         | "openURL"
+                        | "donateTipEvent"
+                        | "invalidateTip"
+                        | "resetTips"
+                        | "showAllTipsForTesting"
+                        | "setTipFrequency"
                         | "postNotification"
                         | "requestNotificationAuthorization"
                 ) =>
@@ -4330,6 +4359,11 @@ fn compare(a: &Val, b: &Val) -> std::cmp::Ordering {
 /// Les noms de la bibliothèque (pour « vouliez-vous dire »).
 const BUILTINS: &[&str] = &[
     "openURL",
+    "donateTipEvent",
+    "invalidateTip",
+    "resetTips",
+    "showAllTipsForTesting",
+    "setTipFrequency",
     "postNotification",
     "requestNotificationAuthorization",
     "withUndo",
@@ -5181,6 +5215,38 @@ fn builtin(name: &str, args: &[(Option<String>, Val)]) -> Result<Val, String> {
                 _ => return Err("`openURL(\"https://…\")` : une adresse attendue".into()),
             };
             Val::Bool(open_url_checked(&url)?)
+        }
+        // Tips (TipKit): `donateTipEvent("opened")`, `invalidateTip("fav")`, `resetTips()`,
+        // `setTipFrequency(.daily)`.
+        "donateTipEvent" => {
+            veka_ui::views::Tips::donate(&text_arg(0)?);
+            Val::Unit
+        }
+        "invalidateTip" => {
+            veka_ui::views::Tips::invalidate(
+                &text_arg(0)?,
+                veka_ui::views::TipInvalidationReason::ActionPerformed,
+            );
+            Val::Unit
+        }
+        "resetTips" => {
+            veka_ui::views::Tips::reset_datastore();
+            Val::Unit
+        }
+        "showAllTipsForTesting" => {
+            veka_ui::views::Tips::show_all_tips_for_testing();
+            Val::Unit
+        }
+        "setTipFrequency" => {
+            let name = match args {
+                [(None, Val::Sym(s))] => s.name.clone(),
+                [(None, Val::Str(s))] => s.to_string(),
+                _ => String::new(),
+            };
+            let frequency = veka_ui::views::TipFrequency::from_name(name.trim_start_matches('.'))
+                .ok_or("`setTipFrequency(.daily)`: .immediate, .hourly, .daily, .weekly or .monthly")?;
+            veka_ui::views::Tips::set_frequency(frequency);
+            Val::Unit
         }
         // `postNotification(title: "Done", body: "photos.zip is ready", subtitle: "Export", id: "export")`:
         // a notification of the system (written to the log when run by `cargo run`).

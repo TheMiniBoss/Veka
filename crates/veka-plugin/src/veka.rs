@@ -1664,6 +1664,49 @@ pub enum VekaTextAlignment {
 #[doc = " Called with the URL (UTF-8, valid during the call) of a link clicked in a text."]
 pub type VekaOpenUrlFn =
     Option<unsafe extern "C" fn(cx: *mut VekaContext, url: *const c_char, user: *mut c_void)>;
+#[doc = " The button of a tip was clicked; `id` is the tip's (UTF-8, valid during the call)."]
+pub type VekaTipActionFn = Option<unsafe extern "C" fn(id: *const c_char, user: *mut c_void)>;
+#[doc = " A tip: its texts, its button and the rules that decide when it is shown. A field left to 0 or NULL is"]
+#[doc = " not used; `id` and `title` are required. The strings are copied."]
+#[repr(C)]
+pub struct VekaTip {
+    #[doc = " Names the tip in the settings."]
+    pub id: *const c_char,
+    pub title: *const c_char,
+    pub message: *const c_char,
+    #[doc = " A symbol."]
+    pub image: *const c_char,
+    #[doc = " A button under the message, with `action`."]
+    pub action_title: *const c_char,
+    pub action: VekaTipActionFn,
+    pub user: *mut c_void,
+    #[doc = " Shown once this event was donated `event_count` times (0 means 1)."]
+    pub event: *const c_char,
+    pub event_count: u32,
+    #[doc = " True: a rule of yours does not pass yet."]
+    pub hidden: bool,
+    #[doc = " Invalidated after this many launches (0: no limit)."]
+    pub max_display_count: u32,
+    #[doc = " Not held back by `veka_tips_frequency`."]
+    pub ignores_frequency: bool,
+}
+#[doc = " Why a tip is not shown any more."]
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VekaTipInvalidationReason {
+    ActionPerformed = 0,
+    Closed = 1,
+}
+#[doc = " How often a new tip may appear."]
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VekaTipFrequency {
+    Immediate = 0,
+    Hourly = 1,
+    Daily = 2,
+    Weekly = 3,
+    Monthly = 4,
+}
 #[doc = " Une couleur sRGB, composantes de 0 à 1."]
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -4318,6 +4361,20 @@ pub struct VekaApi {
     pub image_cache_clear: unsafe extern "C" fn(),
     #[doc = " Forgets the image of `url` (UTF-8): the views that show it fetch it again."]
     pub image_reload: unsafe extern "C" fn(url: *const c_char),
+    #[doc = " The tip in the page: nothing while it is not to be shown."]
+    pub tip_view: unsafe extern "C" fn(tip: *const VekaTip) -> *mut VekaElement,
+    #[doc = " The tip in a popover on `element` (consumed). A click beside it closes it for good."]
+    pub popover_tip: unsafe extern "C" fn(element: *mut VekaElement, tip: *const VekaTip) -> *mut VekaElement,
+    #[doc = " Counts one more `event`, for the tips that wait for it."]
+    pub tip_donate: unsafe extern "C" fn(event: *const c_char),
+    #[doc = " The tip `id` is not shown again."]
+    pub tip_invalidate: unsafe extern "C" fn(id: *const c_char, reason: VekaTipInvalidationReason),
+    #[doc = " At most one new tip per `frequency`."]
+    pub tips_frequency: unsafe extern "C" fn(frequency: VekaTipFrequency),
+    #[doc = " Forgets every tip and event: each tip is new again."]
+    pub tips_reset: unsafe extern "C" fn(),
+    #[doc = " Shows every tip, whatever its rules and history."]
+    pub tips_show_all_for_testing: unsafe extern "C" fn(),
     #[doc = " A page of Markdown: headings, lists, code blocks with Copy (` ```c tab ` blocks as tabs), tables and"]
     #[doc = " callouts. `veka_on_open_url` around it decides what its links do. Put it in a scroll view."]
     pub markdown_view: unsafe extern "C" fn(markdown: *const c_char) -> *mut VekaElement,

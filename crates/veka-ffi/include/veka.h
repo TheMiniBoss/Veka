@@ -829,6 +829,21 @@ typedef enum VekaTextAlignment {
   VEKA_TEXT_ALIGNMENT_TRAILING,
 } VekaTextAlignment;
 
+// Why a tip is not shown any more.
+typedef enum VekaTipInvalidationReason {
+  VEKA_TIP_INVALIDATION_REASON_ACTION_PERFORMED = 0,
+  VEKA_TIP_INVALIDATION_REASON_CLOSED = 1,
+} VekaTipInvalidationReason;
+
+// How often a new tip may appear.
+typedef enum VekaTipFrequency {
+  VEKA_TIP_FREQUENCY_IMMEDIATE = 0,
+  VEKA_TIP_FREQUENCY_HOURLY = 1,
+  VEKA_TIP_FREQUENCY_DAILY = 2,
+  VEKA_TIP_FREQUENCY_WEEKLY = 3,
+  VEKA_TIP_FREQUENCY_MONTHLY = 4,
+} VekaTipFrequency;
+
 // La nature d'une `VekaData`.
 typedef enum VekaDataKind {
   VEKA_DATA_KIND_NONE,
@@ -1715,6 +1730,33 @@ typedef void (*VekaNotificationResponseFn)(const char *notification, const char 
 
 // Called with the URL (UTF-8, valid during the call) of a link clicked in a text.
 typedef void (*VekaOpenUrlFn)(struct VekaContext *cx, const char *url, void *user);
+
+// The button of a tip was clicked; `id` is the tip's (UTF-8, valid during the call).
+typedef void (*VekaTipActionFn)(const char *id, void *user);
+
+// A tip: its texts, its button and the rules that decide when it is shown. A field left to 0 or NULL is
+// not used; `id` and `title` are required. The strings are copied.
+typedef struct VekaTip {
+  // Names the tip in the settings.
+  const char *id;
+  const char *title;
+  const char *message;
+  // A symbol.
+  const char *image;
+  // A button under the message, with `action`.
+  const char *action_title;
+  VekaTipActionFn action;
+  void *user;
+  // Shown once this event was donated `event_count` times (0 means 1).
+  const char *event;
+  uint32_t event_count;
+  // True: a rule of yours does not pass yet.
+  bool hidden;
+  // Invalidated after this many launches (0: no limit).
+  uint32_t max_display_count;
+  // Not held back by `veka_tips_frequency`.
+  bool ignores_frequency;
+} VekaTip;
 
 // Frees the `user` of an owned action.
 typedef void (*VekaFreeFn)(void *user);
@@ -4424,6 +4466,27 @@ struct VekaElement *veka_minimum_scale_factor(struct VekaElement *element, float
 
 // What a click on a link of the texts of `element` does.
 struct VekaElement *veka_on_open_url(struct VekaElement *element, VekaOpenUrlFn open, void *user);
+
+// The tip in the page: nothing while it is not to be shown.
+struct VekaElement *veka_tip_view(const struct VekaTip *tip);
+
+// The tip in a popover on `element` (consumed). A click beside it closes it for good.
+struct VekaElement *veka_popover_tip(struct VekaElement *element, const struct VekaTip *tip);
+
+// Counts one more `event`, for the tips that wait for it.
+void veka_tip_donate(const char *event);
+
+// The tip `id` is not shown again.
+void veka_tip_invalidate(const char *id, enum VekaTipInvalidationReason reason);
+
+// At most one new tip per `frequency`.
+void veka_tips_frequency(enum VekaTipFrequency frequency);
+
+// Forgets every tip and event: each tip is new again.
+void veka_tips_reset(void);
+
+// Shows every tip, whatever its rules and history.
+void veka_tips_show_all_for_testing(void);
 
 // Registers `callback`, the action that undoes a change, under `name` ("Rename", shown in the Edit menu
 // as "Undo Rename"). What `callback` registers when it runs is the step that redoes the change. Veka calls

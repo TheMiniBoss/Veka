@@ -601,4 +601,11 @@ veka_image_request_fail
 veka_image_cache_limit
 veka_image_cache_clear
 veka_image_reload
+veka_tip_view
+veka_popover_tip
+veka_tip_donate
+veka_tip_invalidate
+veka_tips_frequency
+veka_tips_reset
+veka_tips_show_all_for_testing
 veka_markdown_view

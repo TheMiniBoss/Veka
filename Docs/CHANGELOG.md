@@ -2,7 +2,7 @@
 
 Le plus récent en premier.
 
-## 0.95.0: Veka Documentation, inside the editor
+## 0.96.0: Veka Documentation, inside the editor
 ### Added
 - **Help > Veka Documentation** (Shift Command 0, Ctrl Shift 0 on Windows) in Veka Editor: a window with the
   Veka Guidelines and the reference of every view and modifier of `.vk`, with search, links between pages and
@@ -19,6 +19,24 @@ Le plus récent en premier.
 - A text given the width of its longest line no longer wraps one word more.
 - A grid wider than its room shrinks its widest columns first, so short columns no longer overlap.
 - A search field placed in a sidebar (`placement: .sidebar`) no longer shows a second time in the toolbar.
+
+## 0.95.0: Tips, as TipKit: show a feature once, by your rules
+### Added
+- `Tip`, `TipView(tip)` and `.popover_tip(tip)`: a title, a message, a symbol and buttons; rules on a donated
+  event (`Tips::donate`) or a value; `tip.invalidate(…)`, `tip.status()`, `.max_display_count(n)`.
+- `Tips::set_frequency` (at most one new tip per hour, day, week or month), `Tips::reset_datastore`,
+  `show_all_tips_for_testing`, `hide_all_tips_for_testing`.
+- What is known of a tip is kept in the app's settings, so a closed tip stays closed after a restart.
+- C: `veka_tip_view`, `veka_popover_tip`, `veka_tip_donate`, `veka_tip_invalidate`, `veka_tips_frequency`,
+  `veka_tips_reset`, `veka_tips_show_all_for_testing`.
+- `.vk`: `TipView(id:, title:, …)`, `.popoverTip(…)`, `donateTipEvent`, `invalidateTip`, `resetTips`,
+  `showAllTipsForTesting`, `setTipFrequency(.daily)`.
+- Guide "Bulles d'aide".
+
+### Changed
+- `.vk`: an action whose only arguments are constants (`openURL("https://…")`, `postNotification(…)`,
+  `setClipboardText("…")`) ran the first time only; it now runs each time. `clipboardText()` and
+  `clipboardHas(…)` are read again too.
 
 ## 0.94.0: Veka Editor speaks French, and apps keep their translations apart
 ### Added
