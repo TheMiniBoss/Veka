@@ -90,7 +90,8 @@ pub struct App {
     /// Tous les programmes `.vk` (fichiers et sources embarquées), relus quand `launchFiles()` change.
     programs: Vec<Program>,
     launch_files: veka_system::LaunchFiles,
-    /// The host app's own system functions (`App::host_system`), tried before the file functions.
+    /// The host app's own system functions and views (`App::host_system`), tried before the file
+    /// functions and the plugins' views.
     host_system: Option<Rc<dyn veka_lang::System>>,
     refresher: Refresher,
     hot_reload: bool,
@@ -1024,7 +1025,7 @@ impl veka_lang::System for HostThenFiles {
         args: &[(Option<String>, Val)],
         children: Vec<veka_ui::Element>,
     ) -> Option<Result<veka_ui::Element, String>> {
-        plugins::PluginSystem.view(name, args, children)
+        self.view_in(name, args, children, None)
     }
 
     fn view_in(
@@ -1034,7 +1035,10 @@ impl veka_lang::System for HostThenFiles {
         children: Vec<veka_ui::Element>,
         source_dir: Option<&std::path::Path>,
     ) -> Option<Result<veka_ui::Element, String>> {
-        plugins::PluginSystem.view_in(name, args, children, source_dir)
+        self.host
+            .as_ref()
+            .and_then(|h| h.view_in(name, args, children.clone(), source_dir))
+            .or_else(|| plugins::PluginSystem.view_in(name, args, children, source_dir))
     }
 }
 
@@ -2536,5 +2540,39 @@ mod notification_tests {
             notification_log_line(&n),
             "Veka: notification \"Export done\" (Photos): photos.zip is ready. [Show, Later]"
         );
+    }
+}
+
+#[cfg(test)]
+mod host_system_tests {
+    use super::*;
+
+    struct Host;
+
+    impl veka_lang::System for Host {
+        fn call(&self, _name: &str, _args: &[Val]) -> Option<Result<Val, String>> {
+            None
+        }
+
+        fn view(
+            &self,
+            name: &str,
+            _args: &[(Option<String>, Val)],
+            _children: Vec<veka_ui::Element>,
+        ) -> Option<Result<veka_ui::Element, String>> {
+            (name == "host.Page").then(|| Err("the host's page".into()))
+        }
+    }
+
+    #[test]
+    fn the_host_app_gives_its_own_views() {
+        let system = HostThenFiles {
+            host: Some(Rc::new(Host)),
+            files: Rc::new(system()),
+        };
+        let view = |name| veka_lang::System::view_in(&system, name, &[], Vec::new(), None).map(|r| r.err());
+        assert_eq!(view("host.Page"), Some(Some("the host's page".to_string())));
+        // Anything else is still a plugin's view (none here).
+        assert_eq!(view("other.Page"), None);
     }
 }
