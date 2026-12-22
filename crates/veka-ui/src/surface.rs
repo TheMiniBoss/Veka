@@ -76,6 +76,10 @@ pub enum InputEvent {
     },
 }
 
+/// How often a drifting ambient background is painted again: its points move a few pixels a second
+/// at most, so ten pictures a second show the same drift as sixty, for a sixth of the work.
+pub const DRIFT_STEP: std::time::Duration = std::time::Duration::from_millis(100);
+
 /// Racine : remplit la fenêtre, peint le fond, centre le contenu.
 struct Root;
 
@@ -141,6 +145,9 @@ pub struct Surface {
     /// The fonts of the app this surface's text system has taken.
     fonts_applied: crate::fonts::Applied,
     needs_paint: bool,
+    /// The time (seconds) of the last paint: a drifting ambient background is painted again after
+    /// [`DRIFT_STEP`].
+    painted_at: f64,
     hovered: Option<NodeId>,
     captured: Option<NodeId>,
     regions: Vec<WindowRegion>,
@@ -245,6 +252,7 @@ impl Surface {
             laid_out: false,
             fonts_applied: (0, 0),
             needs_paint: true,
+            painted_at: f64::NEG_INFINITY,
             hovered: None,
             captured: None,
             regions: Vec::new(),
@@ -501,6 +509,17 @@ impl Surface {
             || self.reveal_cursor.is_some()
     }
 
+    /// When [`needs_frame`](Self::needs_frame) is false but something drifts slowly (the ambient
+    /// background): how long the host can wait before the next frame, from `now`. The host sets a timer
+    /// instead of drawing every frame; `None`: nothing to draw until an event.
+    pub fn next_frame_delay(&self, now: veka_foundation::Instant) -> Option<std::time::Duration> {
+        if !self.list.waves.drifting {
+            return None;
+        }
+        let since = (veka_anima::seconds(now) - self.painted_at).max(0.0);
+        Some(DRIFT_STEP.saturating_sub(std::time::Duration::from_secs_f64(since.min(1.0))))
+    }
+
     /// Vrai tant qu'une animation tourne : l'hôte doit alors redessiner à chaque image.
     pub fn is_animating(&self) -> bool {
         !self.tree.anims.is_empty()
@@ -615,7 +634,12 @@ impl Surface {
         // Brought to `now` before painting: a surface that gains focus notes the field's time.
         self.waves
             .update(&mut self.list.waves, now, self.env.reduces_motion());
+        // A frame a little early (the host's timer, rounding) still takes the step.
+        if self.list.waves.drifting && self.now - self.painted_at >= DRIFT_STEP.as_secs_f64() - 0.002 {
+            self.needs_paint = true;
+        }
         if self.needs_paint {
+            self.painted_at = self.now;
             self.list.clear();
             tree::paint(&self.tree, &mut self.list, self.root);
             // Les couches ouvertes (menus), par-dessus tout.

@@ -875,6 +875,7 @@ impl App {
             doc_kinds: self.doc_kinds,
             docs: HashMap::new(),
             backup_due: Arc::new(AtomicBool::new(false)),
+            drift_timer: Arc::new(AtomicBool::new(false)),
         };
         let result = platform
             .run(Box::new(Reporter {
@@ -1215,6 +1216,8 @@ struct Host {
     docs: HashMap<WindowId, DocWindow>,
     /// Raised every 30 seconds: time to copy the edited documents.
     backup_due: Arc<AtomicBool>,
+    /// A timer runs for the next frame of a slow drift ([`Host::schedule_drift`]).
+    drift_timer: Arc<AtomicBool>,
 }
 
 /// A document's window.
@@ -1645,6 +1648,46 @@ impl Host {
         }
     }
 
+    /// A window that draws nothing every frame but drifts slowly (its ambient background) gets its next
+    /// frame from a timer: the loop sleeps in between instead of drawing at the display's rate.
+    fn schedule_drift(&self, ctx: &mut dyn PlatformContext) {
+        let now = ctx.now();
+        let Some(delay) = self
+            .windows
+            .values()
+            .filter(|w| !w.surface.needs_frame())
+            .filter_map(|w| w.surface.next_frame_delay(now))
+            .min()
+        else {
+            return;
+        };
+        if self.drift_timer.swap(true, Ordering::AcqRel) {
+            return;
+        }
+        let Some(waker) = ctx.waker() else {
+            self.drift_timer.store(false, Ordering::Release);
+            return;
+        };
+        let pending = self.drift_timer.clone();
+        let started = std::thread::Builder::new()
+            .name("veka-drift".into())
+            .spawn(move || {
+                std::thread::sleep(delay);
+                pending.store(false, Ordering::Release);
+                waker();
+            });
+        if started.is_err() {
+            self.drift_timer.store(false, Ordering::Release);
+        }
+    }
+
+    /// Whether the drift of `w` is due (its timer rang).
+    fn drift_due(w: &HostWindow, now: veka_platform::Instant) -> bool {
+        w.surface
+            .next_frame_delay(now)
+            .is_some_and(|d| d <= Duration::from_millis(2))
+    }
+
     /// Starts the clock of the copies (once): every 30 seconds, it wakes the loop.
     fn start_backups(&mut self, ctx: &mut dyn PlatformContext) {
         static STARTED: AtomicBool = AtomicBool::new(false);
@@ -2027,11 +2070,13 @@ impl Host {
                     }
                 }
                 let gpu = veka_render_wgpu::gpu_views::wants_frame();
+                let now = ctx.now();
                 for (&id, w) in self.windows.iter() {
-                    if gpu || w.surface.needs_frame() {
+                    if gpu || w.surface.needs_frame() || Self::drift_due(w, now) {
                         ctx.window(id).request_redraw();
                     }
                 }
+                self.schedule_drift(ctx);
             }
             PlatformEvent::WindowResized {
                 window,
@@ -2124,6 +2169,8 @@ impl Host {
                 }
                 if w.surface.needs_frame() || veka_render_wgpu::gpu_views::wants_frame() {
                     ctx.window(window).request_redraw();
+                } else {
+                    self.schedule_drift(ctx);
                 }
                 self.sync_floating(ctx, window);
                 self.sync_menu_bar(ctx, window);
