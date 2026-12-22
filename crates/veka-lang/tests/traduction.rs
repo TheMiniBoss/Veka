@@ -80,3 +80,38 @@ fn the_guide_example_reads() {
     s.frame();
     assert_eq!(s.texts(), vec!["Hello", "3 files", "Ana"]);
 }
+
+#[test]
+fn a_string_table_and_a_locale_scope_the_translations() {
+    clear_string_catalogs();
+    veka_ui::add_string_catalog_to("editor", StringCatalog::parse(CATALOG).unwrap());
+    // The modifiers apply to the views inside: `Inner`'s body is read under them.
+    let src = r#"view App {
+    Inner()
+        .stringTable("editor")
+        .locale("fr")
+}
+view Inner {
+    @State var label = "Save"
+    VStack {
+        Text("Save")
+        Button(label) { }
+        Text(String(localized: label))
+        Plain()
+            .stringTable("")
+    }
+}
+view Plain {
+    Text("Save")
+}
+"#;
+    let p = Program::new(src);
+    let e: Vec<String> = p.errors().iter().map(ToString::to_string).collect();
+    assert!(e.is_empty(), "{e:?}");
+    let mut s = Surface::new(p.view("App"));
+    s.resize(Size::new(400.0, 300.0), 1.0);
+    s.frame();
+    // A title worked out by the code stays as it is, unless asked; the inner table is the app's own.
+    assert_eq!(s.texts(), vec!["Enregistrer", "Save", "Enregistrer", "Save"]);
+    clear_string_catalogs();
+}

@@ -15,7 +15,7 @@ pub(crate) fn completion_state(program: &Program) -> Rc<Cell<Completion>> {
     let active = Rc::new(Cell::new(Completion::default()));
     let state = active.clone();
     program.on_event(move |view, event, value| {
-        if view == crate::EDITOR_VIEW {
+        if view == crate::EDITOR_BODY {
             let on = value.as_bool() == Some(true);
             let mut c = state.get();
             match event {

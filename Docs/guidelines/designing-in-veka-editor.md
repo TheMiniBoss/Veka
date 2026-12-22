@@ -3,6 +3,8 @@
 Veka Editor's **Design** mode builds a screen without writing code, and every change it makes is ordinary `.vk` in the
 file. **Side by side** shows that code next to the canvas, and **Code** is the text editor alone. Switch with the
 toolbar or Command 1, 2 and 3 (Ctrl on Windows). A project remembers its mode; a new project opens in Design.
+**View > Language** shows the editor in English or in French, or in the system's language. The code, the names of
+views and modifiers, and the previewed app stay as they are written: the app shows its own translations.
 
 ### VG-DESIGNER-01 (must) Keep the `.vk` file the only source of the design.
 
@@ -44,7 +46,8 @@ pick it under **Insert value**, and it is written `"\(count) clicks"`. Only lite
 reads a state or computes something is shown as written, with **Edit in code**. The other modifiers of the view are
 listed in order, each with **Remove**; **Add modifier…** finds any other one by a part of its name
 (`linel` finds `lineLimit`) and asks its arguments as code. The Inspector opens by itself in Design; Command Option I shows or hides it
-(Ctrl Alt I on Windows).
+(Ctrl Alt I on Windows). A view the Design Check has something to say about is outlined in the warning color on the
+canvas, and its findings come first in the Inspector, with their fix (see [Veka Design Check](../DESIGN_CHECK.md)).
 
 ### VG-DESIGNER-06 (should) Keep a screen's data in named values, and its actions in plain steps.
 
@@ -81,8 +84,10 @@ inside a container or right after a view, or onto the canvas. Escape, or letting
 
 To open another screen, add a **Screen link** from the Library and pick the screen under **Opens** in the Inspector:
 clicking it shows that screen with a back button (VG-NAV-02), from any screen of the app. When a button must do
-something first (set a value, then show the result), add the step **Go to a screen** after the other steps; it works
-on the app's first screen, which keeps the navigation path. Either way, the editor prepares the first screen once:
+something first (set a value, then show the result), add the step **Go to a screen** after the other steps, from any
+screen. On the app's first screen, which keeps the navigation path, it writes `path.append("Detail")`. On a screen shown
+as a page, it writes `emit go("Detail")` with `@Event go(String)`, and **Go back** writes `emit back`: the first
+screen listens to that page (`.on(go) { page in path.append(page) }`, `.on(back) { path.removeLast() }`). Either way, the editor prepares the first screen once:
 it imports the screen's file, adds `@State var path: [String] = []`, puts the body in a `NavigationStack(path:
 $path)` and shows each screen in its `.navigationDestination`. Name a link after the screen it opens, and give each
 screen a navigation title, so people always know where they are and how to go back.

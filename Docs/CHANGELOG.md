@@ -2,7 +2,7 @@
 
 Le plus récent en premier.
 
-## 0.92.0: Tips, as TipKit: show a feature once, by your rules
+## 0.95.0: Tips, as TipKit: show a feature once, by your rules
 ### Added
 - `Tip`, `TipView(tip)` and `.popover_tip(tip)`: a title, a message, a symbol and buttons; rules on a donated
   event (`Tips::donate`) or a value; `tip.invalidate(…)`, `tip.status()`, `.max_display_count(n)`.
@@ -19,6 +19,33 @@ Le plus récent en premier.
 - `.vk`: an action whose only arguments are constants (`openURL("https://…")`, `postNotification(…)`,
   `setClipboardText("…")`) ran the first time only; it now runs each time. `clipboardText()` and
   `clipboardHas(…)` are read again too.
+
+## 0.94.0: Veka Editor speaks French, and apps keep their translations apart
+### Added
+- Veka Editor's interface in French: **View > Language** picks System, English or Français, kept between
+  launches. The translations are in `apps/editor/Localizable.vktrad`, in their own table, so the previewed
+  app keeps its own texts.
+- `.locale("fr")` and `.stringTable("editor")` in `.vk`; `add_string_catalog_to(table, catalog)` and
+  `Element::string_table` in `veka-ui`; `String(localized: text)` translates a text worked out by the code.
+
+### Changed
+- As in SwiftUI, a title worked out by the code (`Button(item.name)`, `Menu(choice)`) is shown as it is; only a
+  title written between quotes is translated.
+
+## 0.93.0: Veka Editor goes to a screen and back from any screen
+### Added
+- On a screen shown as a page, Behavior's **Go to a screen** writes `emit go("More")` (with `@Event go(String)`)
+  and **Go back** writes `emit back` (with `@Event back`); the first screen shows both pages and listens to this
+  one: `.on(go) { page in path.append(page) }` and `.on(back) { path.removeLast() }`.
+- `listen_screen` in `veka-lang`, `vkListenScreen`, the MCP design edit `listen_screen`; `add_event` takes the
+  type of the event's value (`go(String)`); `emit go(…)` and `emit back` read as the steps Go to and Go back.
+
+## 0.92.0: Veka Editor shows the Design Check's findings on the canvas and in the Inspector
+### Added
+- In Design, each view with a Design Check finding is outlined in the warning color on the canvas, with a dot
+  at its top trailing corner; selected, its findings come first in the Inspector, with their fix.
+- `.sourcePicker(…, flagged: [place])`, and `Element::source_picker_flagged` in `veka-ui`.
+- `designCheck` findings carry `text`, the message without its place.
 
 ## 0.91.0: AsyncImage: images downloaded by the system, kept in memory and shared
 ### Added
