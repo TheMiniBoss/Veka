@@ -2,11 +2,14 @@
 
 Le plus récent en premier.
 
-## 0.96.0: Veka Documentation, inside the editor
+## 0.97.0: Veka Documentation inside the editor, with a wiki per project
 ### Added
 - **Help > Veka Documentation** (Shift Command 0, Ctrl Shift 0 on Windows) in Veka Editor: a window with the
   Veka Guidelines and the reference of every view and modifier of `.vk`, with search, links between pages and
   Back and Forward. It is the new crate `veka-docs`, which any Veka app can add with `veka_docs::install(app)`.
+- **Project Wiki** in that window: the Markdown files of the open project's `Wiki` folder, one per page. **New
+  Page**, **Edit** (Command E, the text beside its preview, saved as you type) and **Delete Page**, which asks
+  first. Pages link to each other and are searched with the rest.
 - `MarkdownView`: a page of Markdown with headings, lists, callouts, tables and code blocks with tabs and a
   **Copy** button. In Rust, `.vk` and C (`veka_markdown_view`).
 - `.onOpenURL { url in … }` in `.vk`, to decide what the links of a view do.
@@ -19,6 +22,23 @@ Le plus récent en premier.
 - A text given the width of its longest line no longer wraps one word more.
 - A grid wider than its room shrinks its widest columns first, so short columns no longer overlap.
 - A search field placed in a sidebar (`placement: .sidebar`) no longer shows a second time in the toolbar.
+
+## 0.96.0: Veka Symbols opens inside Veka Editor, and the Library lists the symbols
+### Added
+- The **Symbols** page in the editor's window (**Symbols** in the toolbar, or **Tools > Symbols**, Cmd+4 or Ctrl+4):
+  the whole of Veka Symbols, with the custom symbol and layer editors, in the editor's language. It opens without a
+  project too, and keeps its search and selection until the editor quits.
+- A **Symbols** tab in the Library: search Veka's symbols and yours, then click one or drag it onto the canvas.
+- Saving a screen copies the custom symbols it names into the project's `Ressources/Symbols`.
+- VG-DESIGNER-10 (choose symbols in the Library, and draw your own without leaving the editor).
+
+### Changed
+- A `PluginView` shown by the app that runs the screen (`PluginView(name: "editor.Symbols")`) now reaches that app's
+  own views before the plugins'.
+
+### Removed
+- **Tools > Open Veka Symbols** and the `openSymbols` call of the editor: the page replaces the separate window.
+  The Veka Symbols app itself stays installed.
 
 ## 0.95.0: Tips, as TipKit: show a feature once, by your rules
 ### Added
