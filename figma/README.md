@@ -28,6 +28,10 @@ and follow a component's size. Without it, the plugin uses pictures of the waves
 To add it, give the code to Figma's agent and keep the name **Waves refraction**, then run the plugin again. A plugin
 cannot create or change a shader, so this is done by hand again when Veka changes its waves: the plugin says so.
 
+**Limit:** an instance of a surface made larger than its component is cut about 4 points short on its right and
+bottom sides, on screen and in exports, with square corners there. At the component's own size it is whole. Neither
+the plugin nor the shader sets a fixed size there, so this seems to be how Figma draws the effect.
+
 ## Change the kit
 
 `kit.json` and `waves/` are generated from the controls: don't edit them. After a change to a control's look, run

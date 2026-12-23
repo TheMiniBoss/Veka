@@ -165,6 +165,8 @@ function live(shader, layer) {
 async function material(node, layer, ctx) {
   node.fills = [{ type: 'SOLID', color: { r: 1, g: 1, b: 1 }, opacity: 0.01 }];
   node.clipsContent = false;
+  // An earlier draft put the picture on this frame: with its tag left, the theme switch would paint over it.
+  tag(node, 'waves', '');
   const old = node.children.find((n) => n.name === 'Picture');
   if (ctx.shader) {
     const { effect, appearance } = live(ctx.shader, layer);
