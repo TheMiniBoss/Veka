@@ -5,9 +5,10 @@
 //! dessine les glyphes à sa façon.
 //!
 //! Les polices sont fournies en octets (par défaut, LT Flode Neue est embarquée) et restent les
-//! principales. Sur Windows et macOS, celles du système servent seulement pour les caractères qu'elles
-//! n'ont pas (arabe, hébreu, chinois, japonais, coréen, emoji, symboles) : elles ne sont lues qu'au
-//! premier texte qui en a besoin, et jamais choisies par leur nom.
+//! principales. The host can also give a way to read the system's fonts
+//! ([`TextSystem::set_system_fonts`], which `veka-app` does on Windows and macOS): they only serve for the
+//! characters the others lack (Arabic, Hebrew, Chinese, Japanese, Korean, emoji, symbols), are only read at
+//! the first text that needs them, and are never picked by name. The core does not look at the system.
 //!
 //! [Parley]: https://github.com/linebender/parley
 
@@ -16,7 +17,6 @@ use std::sync::Arc;
 mod edit;
 mod rich;
 mod rich_edit;
-mod system;
 pub use edit::{EditBuffer, EditOp, EditView};
 pub use rich::{LinePattern, OBJECT, Paragraph, SpanStyle, TextAlignment, TextFit, TextLine, Truncation};
 pub use rich_edit::{RichEditBuffer, RichView};
@@ -166,6 +166,10 @@ impl TextLayout {
     }
 }
 
+/// Reads the system's fonts. The host gives it ([`TextSystem::set_system_fonts`]): this crate is part of
+/// the core, which does not look at the system.
+pub type SystemFonts = fn() -> Collection;
+
 /// Polices chargées + contextes de mise en page. Un par thread d'interface.
 pub struct TextSystem {
     fonts: FontContext,
@@ -178,7 +182,8 @@ pub struct TextSystem {
     /// The fonts given to this system, and the families they hold: the only ones found by name.
     registered: Vec<Blob<u8>>,
     names: Vec<String>,
-    /// The system's fonts were asked for (see [`Self::cover`]).
+    /// How to read the system's fonts, and whether they were read (see [`Self::cover`]).
+    system_fonts: Option<SystemFonts>,
     system_loaded: bool,
 }
 
@@ -225,6 +230,7 @@ impl TextSystem {
             fallbacks: Vec::new(),
             registered: Vec::new(),
             names: Vec::new(),
+            system_fonts: None,
             system_loaded: false,
         }
     }
@@ -247,6 +253,11 @@ impl TextSystem {
             self.names.extend(names.iter().cloned());
         }
         names
+    }
+
+    /// The system's fonts, for the characters the registered ones lack: read at the first text holding one.
+    pub fn set_system_fonts(&mut self, read: SystemFonts) {
+        self.system_fonts = Some(read);
     }
 
     pub fn set_default_family(&mut self, family: impl Into<Arc<str>>) {
@@ -287,13 +298,12 @@ impl TextSystem {
     /// Reads the system's fonts the first time a text holds a character that Veka's font lacks. They
     /// come after the families of the text, so they are only taken for such characters.
     pub(crate) fn cover(&mut self, text: &str) {
+        let Some(read) = self.system_fonts else { return };
         if self.system_loaded || text.is_ascii() || self.default_covers(text) {
             return;
         }
         self.system_loaded = true;
-        let Some(mut collection) = system::collection() else {
-            return;
-        };
+        let mut collection = read();
         // The same blobs as before: the fonts keep their keys in the renderers' caches.
         for data in &self.registered {
             collection.register_fonts(data.clone(), None);
@@ -567,68 +577,71 @@ mod tests {
         assert!(glyphs.iter().all(|g| g.id != 0));
     }
 
-    /// What Veka's font lacks, one script or set of symbols per text.
-    #[cfg(any(windows, target_os = "macos"))]
-    const BEYOND_VEKA: &[&str] = &[
-        "مرحبا بالعالم",
-        "שלום",
-        "中文界面",
-        "日本語のテキスト",
-        "한국어",
-        "😀👍🏽👨‍👩‍👧",
-        "⌘⇧⌥⌃⌫↩✓→",
-    ];
+    thread_local! {
+        static HOST_READS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+    }
 
-    #[cfg(any(windows, target_os = "macos"))]
+    /// Stands in for the system's fonts: one face of Veka's font, and a count of the reads.
+    fn host_fonts() -> Collection {
+        HOST_READS.set(HOST_READS.get() + 1);
+        let mut fonts = Collection::new(CollectionOptions {
+            shared: false,
+            system_fonts: false,
+        });
+        fonts.register_fonts(Blob::new(Arc::new(default_fonts::ALL[4])), None);
+        fonts
+    }
+
     fn has_every_glyph(l: &TextLayout) -> bool {
         let mut glyphs = l.runs.iter().flat_map(|r| &r.glyphs).peekable();
         glyphs.peek().is_some() && glyphs.all(|g| g.id != 0)
     }
 
-    #[cfg(any(windows, target_os = "macos"))]
+    /// The host's fonts are only read for a character the given fonts lack, and only once.
     #[test]
-    fn the_system_fonts_draw_what_vekas_font_lacks() {
-        let mut s = TextSystem::new();
-        for text in BEYOND_VEKA {
-            let l = s.layout(text, &TextStyle::default(), None);
-            assert!(has_every_glyph(&l), "{text}");
-        }
-    }
-
-    /// The system's fonts are only read for a text that needs them, and never replace Veka's.
-    #[cfg(any(windows, target_os = "macos"))]
-    #[test]
-    fn latin_text_leaves_the_system_fonts_alone() {
-        let mut s = TextSystem::new();
+    fn the_hosts_fonts_are_read_only_for_a_missing_character() {
         let style = TextStyle::default();
-        let before = s.layout("Clics : 42 — « déjà »", &style, None);
-        assert!(!s.system_loaded);
-        let mixed = s.layout("Veka 中文", &style, None);
-        assert!(s.system_loaded);
-        assert_eq!(mixed.runs[0].font.key, before.runs[0].font.key);
-        assert_ne!(mixed.runs.last().unwrap().font.key, before.runs[0].font.key);
+        let mut covered = TextSystem::new();
+        covered.set_system_fonts(host_fonts);
+        covered.layout("Clics : 42 — « déjà »", &style, None);
+        assert_eq!(HOST_READS.get(), 0);
+
+        // Without a font of its own, this system lacks every character.
+        let mut bare = TextSystem::empty();
+        bare.set_system_fonts(host_fonts);
+        bare.layout("abc", &style, None);
+        assert_eq!(HOST_READS.get(), 0);
+        assert!(has_every_glyph(&bare.layout("é", &style, None)));
+        bare.layout("à", &style, None);
+        assert_eq!(HOST_READS.get(), 1);
     }
 
     /// Typed into a text field, not only shown by a `Text`.
-    #[cfg(any(windows, target_os = "macos"))]
     #[test]
-    fn a_text_field_draws_them_too() {
-        let mut s = TextSystem::new();
+    fn a_text_field_reads_the_hosts_fonts_too() {
+        let mut s = TextSystem::empty();
+        s.set_system_fonts(host_fonts);
         let mut field = EditBuffer::new(TextStyle::default(), false);
-        field.apply(&mut s, EditOp::Insert("مرحبا 中文 😀"));
-        let view = field.view(&mut s);
-        assert!(has_every_glyph(&view.layout));
+        field.apply(&mut s, EditOp::Insert("é"));
+        assert!(has_every_glyph(&field.view(&mut s).layout));
     }
 
-    /// An app's own fonts survive the loading of the system's.
-    #[cfg(any(windows, target_os = "macos"))]
+    /// An app's own fonts survive the loading of the host's.
     #[test]
-    fn a_registered_font_stays_after_the_system_fonts_load() {
+    fn a_registered_font_stays_after_the_hosts_fonts_load() {
+        fn no_fonts() -> Collection {
+            Collection::new(CollectionOptions {
+                shared: false,
+                system_fonts: false,
+            })
+        }
         let mut s = TextSystem::empty();
+        s.set_system_fonts(no_fonts);
         let family = s.register_font(default_fonts::ALL[4]).remove(0);
         s.set_default_family(family);
         let before = s.layout("Veka", &TextStyle::default(), None);
         s.layout("中文", &TextStyle::default(), None);
+        assert!(s.system_loaded);
         let after = s.layout("Veka", &TextStyle::default(), None);
         assert_eq!(before.runs[0].font.key, after.runs[0].font.key);
     }

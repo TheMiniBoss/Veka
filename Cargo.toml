@@ -43,7 +43,7 @@ veka-plugin = { path = "crates/veka-plugin" }
 veka-symbols = { path = "crates/veka-symbols" }
 
 # `libm` plutôt que `std` : sans `std`, fontique ne lit aucun fichier (pas de memmap2 / libc). Sur
-# Windows et macOS, veka-text ajoute `system` pour les polices de secours du système.
+# Windows and macOS, veka-app adds `system` to read the system's fonts; the core crates never do.
 parley = { version = "0.13", default-features = false, features = ["libm"] }
 slotmap = "1.1"
 smallvec = "1"

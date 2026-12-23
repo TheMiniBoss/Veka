@@ -9,13 +9,14 @@
 use std::cell::RefCell;
 use std::sync::Arc;
 
-use veka_text::TextSystem;
+use veka_text::{SystemFonts, TextSystem};
 
 #[derive(Default)]
 struct Registry {
     fonts: Vec<Arc<Vec<u8>>>,
     merged: Vec<String>,
     monospace: Option<String>,
+    system: Option<SystemFonts>,
 }
 
 thread_local! {
@@ -61,14 +62,23 @@ pub fn set_monospace_font(family: &str) {
     crate::state::wake_all();
 }
 
-/// What a text system has taken: `(fonts, merged, monospace)`.
-pub(crate) type Applied = (usize, usize, Option<String>);
+/// Sets how the system's fonts are read, for the characters no registered font has (Arabic, emoji…). Veka's
+/// apps set it on Windows and macOS.
+pub fn set_system_fonts(read: SystemFonts) {
+    REGISTRY.with(|r| r.borrow_mut().system = Some(read));
+    crate::state::wake_all();
+}
+
+/// What a text system has taken: `(fonts, merged, monospace, system fonts)`.
+pub(crate) type Applied = (usize, usize, Option<String>, bool);
 
 /// Brings `text` up to date with the registry; true when something was added.
 pub(crate) fn apply(text: &mut TextSystem, applied: &mut Applied) -> bool {
     REGISTRY.with(|r| {
         let r = r.borrow();
-        if (r.fonts.len(), r.merged.len()) == (applied.0, applied.1) && r.monospace == applied.2 {
+        if (r.fonts.len(), r.merged.len(), r.system.is_some()) == (applied.0, applied.1, applied.3)
+            && r.monospace == applied.2
+        {
             return false;
         }
         for f in &r.fonts[applied.0..] {
@@ -80,7 +90,15 @@ pub(crate) fn apply(text: &mut TextSystem, applied: &mut Applied) -> bool {
         if let Some(family) = &r.monospace {
             text.set_monospace_family(family.as_str());
         }
-        *applied = (r.fonts.len(), r.merged.len(), r.monospace.clone());
+        if let Some(read) = r.system {
+            text.set_system_fonts(read);
+        }
+        *applied = (
+            r.fonts.len(),
+            r.merged.len(),
+            r.monospace.clone(),
+            r.system.is_some(),
+        );
         true
     })
 }

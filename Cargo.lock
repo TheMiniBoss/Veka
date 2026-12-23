@@ -1996,6 +1996,7 @@ dependencies = [
  "glow",
  "khronos-egl",
  "libloading",
+ "parley",
  "pollster",
  "serde_json",
  "swash",
