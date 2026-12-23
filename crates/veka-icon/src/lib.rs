@@ -8,7 +8,7 @@ mod page;
 mod render;
 mod session;
 
-pub use compose::{Picture, compose, mac_framed, mac_tile_side};
+pub use compose::{Matter, Picture, compose, mac_framed, mac_tile_side};
 pub use export::{
     ASSETS_DIR, ICO_FILE, ICO_SIZES, ICON_FILE, PNG_FILE, ico, png_file, replaced, write_icons,
 };
