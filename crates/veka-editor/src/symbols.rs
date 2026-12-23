@@ -592,9 +592,10 @@ pub fn view() -> impl View {
     let imported = said("Imported as %@");
     let center = VStack![spacing: Spacing::Small;
         HStack![spacing: Spacing::Small;
-            TextField("Search (trash, wifi, bell.circle.fill…)", query).frame_width(340),
-            Text(localized_format("%lld symbols", &[total.into()]))
-                .foreground(Token::Foreground.secondary()),
+            // The field gives way to the button, whose words are longer in French.
+            TextField("Search (trash, wifi, bell.circle.fill…)", query)
+                .frame_flex(Flex::new().max(340.0), Flex::new())
+                .layout_priority(1.0),
             Spacer(),
             Button("Import SVG…", move || {
                 let Some(file) = veka::app::open_file_dialog(&["svg".to_string()], &import_title) else {
@@ -613,7 +614,14 @@ pub fn view() -> impl View {
                     }
                     Err(e) => copied.set(e),
                 }
-            }),
+            })
+            .fixed_size(),
+        ],
+        HStack![
+            Text(localized_format("%lld symbols", &[total.into()]))
+                .font(Font::Caption)
+                .foreground(Token::Foreground.secondary()),
+            Spacer(),
         ],
         style(grid.frame_flex(Flex::new().max(f32::INFINITY), Flex::new().max(f32::INFINITY))),
     ]
@@ -670,6 +678,8 @@ pub fn view() -> impl View {
         },
         move || {
             if let Some(e) = crate::symbol_editor::Edit::open(&edit_name) {
+                // The layer editor shows the page's messages: an older one isn't about it.
+                copied.set(String::new());
                 layer_name.set(e.symbol.layer_names.first().cloned().unwrap_or_default());
                 edit.set(Some(e));
             }
@@ -805,13 +815,19 @@ pub fn view() -> impl View {
     ]
     .frame_width(WIDTH + 30.0);
 
-    HStack![spacing: 0;
-        sidebar(category),
-        Divider(),
-        center,
-        Divider(),
-        inspector,
-    ]
+    // The categories filter the grid: while the layer editor takes its place, it takes theirs too.
+    let panes = if editing {
+        vec![center, Divider().into_element(), inspector.into_element()]
+    } else {
+        vec![
+            sidebar(category),
+            Divider().into_element(),
+            center,
+            Divider().into_element(),
+            inspector.into_element(),
+        ]
+    };
+    stack(Axis::Horizontal, Some(0.0), panes)
 }
 
 /// The page in the editor's `.vk`: `PluginView(name: "editor.Symbols")`.

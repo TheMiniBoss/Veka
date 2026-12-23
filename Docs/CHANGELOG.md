@@ -2,7 +2,7 @@
 
 Le plus récent en premier.
 
-## 0.103.2: Veka Documentation after its first trial on a Mac
+## 0.103.2: Veka Documentation after its first trial on a Mac, and the Symbols page's layout
 ### Changed
 - Code is set in the system's monospaced font (SF Mono or Menlo on macOS, Consolas on Windows, DejaVu Sans
   Mono on Linux) in the documentation, the code editor and every app Veka runs. `set_monospace_font` picks
@@ -16,6 +16,10 @@ Le plus récent en premier.
 - A `.focused` state set as a sheet opens reaches the field of the sheet.
 - `.help` tooltips are translated, like the other texts.
 - A `GeometryReader` whose content becomes another kind of view no longer crashes the app.
+- The search field gives way to **Import SVG…**, which stays on one line in French; the count is under them.
+- While a symbol's layers are edited, the categories give their room to the editor: its buttons and settings
+  are no longer cut by the inspector.
+- The editor's confirmations ("Saved …") show under its buttons, without closing it.
 
 ## 0.103.1: Fixes from the trials on a Mac: menus, dialogs, Symbols, the editor and VoiceOver
 ### Added
