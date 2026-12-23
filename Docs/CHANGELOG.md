@@ -8,10 +8,11 @@ Le plus récent en premier.
   stay in sight.
 - **My Symbols** no longer shows a built-in symbol when its exact name is typed.
 - One result reads "1 symbol" ("1 symbole"), and one variable layer reads in the singular.
-- `ContentUnavailableView::search` titles follow the app's string catalog (keys `No Results for “%@”` and
-  `Check the spelling or try a new search for “%@”.`).
-- In French, the Symbols page's "no results", its confirmations (saved, imported, deleted, exported) and the titles
-  of its file dialogs (import and export) are translated.
+- `ContentUnavailableView::search` speaks the app's language: the framework ships its French texts, used by any
+  app with a French string catalog (Veka, Veka Editor and yours). An app's own entry for `No Results for “%@”`
+  or the other keys wins.
+- In French, the Symbols page's confirmations (saved, imported, deleted, exported) and the titles of its file
+  dialogs (import and export) are translated.
 
 ## 0.100.0: Veka Editor's window, redesigned like Xcode with a few touches of Unity
 ### Added

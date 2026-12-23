@@ -663,26 +663,6 @@
         }
       }
     },
-    "Check the spelling or try a new search for “%@”.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vérifie l'orthographe ou cherche autre chose que « %@ »."
-          }
-        }
-      }
-    },
-    "Check the spelling or try a new search.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vérifie l'orthographe ou fais une autre recherche."
-          }
-        }
-      }
-    },
     "Choose Import SVG… to add your own symbol.": {
       "localizations": {
         "fr": {
@@ -2493,26 +2473,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Suggestion suivante"
-          }
-        }
-      }
-    },
-    "No Results": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aucun résultat"
-          }
-        }
-      }
-    },
-    "No Results for “%@”": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aucun résultat pour « %@ »"
           }
         }
       }
