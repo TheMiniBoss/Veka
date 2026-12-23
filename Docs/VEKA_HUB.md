@@ -2,7 +2,8 @@
 
 Veka is what people install. It installs Veka Editor, keeps several versions side by side, lists recent
 projects and opens each one in its editor version, installs add-ons and plugins from the Library
-(`Docs/VEKA_LIBRARY.md`), and updates itself and the editor. Code: `apps/hub`
+(`Docs/VEKA_LIBRARY.md`), shows Veka Documentation on its **Learn** page (and a project's wiki from that
+project's menu), and updates itself and the editor. Code: `apps/hub`
 (`hub.vk`, `Localizable.vktrad`), `crates/veka-hub` (the program) and `crates/veka-install` (what Veka and
 the editor share: Releases, installed editors, recent projects, self-update).
 

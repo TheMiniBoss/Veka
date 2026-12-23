@@ -561,6 +561,16 @@
         }
       }
     },
+    "Learn": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apprendre"
+          }
+        }
+      }
+    },
     "Library": {
       "localizations": {
         "fr": {
@@ -777,6 +787,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Plugins"
+          }
+        }
+      }
+    },
+    "Project Wiki": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wiki du projet"
           }
         }
       }

@@ -20,8 +20,9 @@ view App {
         VStack(alignment: .leading, spacing: .small) {
             List(selection: $page) {
                 Label("Projects", systemImage: "folder").tag("projects")
-                Label("Library", systemImage: "puzzlepiece").tag("library")
                 Label("Installs", systemImage: "square.and.arrow.down").tag("installs")
+                Label("Library", systemImage: "puzzlepiece").tag("library")
+                Label("Learn", systemImage: "book").tag("learn")
             }
             if veka.state != "none" {
                 VStack(alignment: .leading, spacing: .xs) {
@@ -50,9 +51,19 @@ view App {
         } else if page == "library" {
             Library(selected: package)
                 .on(choose) { id in package = id }
+        } else if page == "learn" {
+            // Veka Documentation: the guides, the Guidelines and the reference, searchable.
+            PluginView(name: "hub.Documentation")
         } else {
             Projects()
                 .on(showInstalls) { page = "installs" }
+                .on(showLearn) { page = "learn" }
+        }
+    }
+    // Learn shows the wiki of a project only when it was opened from that project.
+    .onChange(of: page) { shown in
+        if shown != "learn" {
+            let done = hubWiki("")
         }
     }
     .onChange(of: launched.count) { n in
@@ -74,6 +85,7 @@ view App {
 
 view Projects {
     @Event showInstalls
+    @Event showLearn
     @State var query = ""
     @State var showNew = false
     @State var newName = "MyApp"
@@ -161,6 +173,14 @@ view Projects {
                             }
                             .disabled(p.missing || hub.editors.count == 0)
                             Menu("More") {
+                                Button("Project Wiki") {
+                                    problem = hubWiki(p.path)
+                                    showProblem = problem != ""
+                                    if problem == "" {
+                                        emit showLearn
+                                    }
+                                }
+                                .disabled(p.missing)
                                 Button("Show in folder") {
                                     problem = hubReveal(p.path)
                                     showProblem = problem != ""

@@ -338,6 +338,16 @@ impl System for Host {
             .call(name, args)
             .or_else(|| veka_system::FsSystem::new().call(name, args))
     }
+
+    fn view_in(
+        &self,
+        name: &str,
+        args: &[(Option<String>, Val)],
+        children: Vec<veka::ui::Element>,
+        source_dir: Option<&Path>,
+    ) -> Option<Result<veka::ui::Element, String>> {
+        self.0.view_in(name, args, children, source_dir)
+    }
 }
 
 /// The texts of the hub's window, on the page of `page`.
@@ -612,4 +622,63 @@ fn a_link_received_while_veka_runs_shows_its_package_and_installs_nothing() {
     let texts = s.texts();
     assert!(texts.iter().any(|t| t == "Identifier: ada/sparks"), "{texts:?}");
     assert!(!f.work.join("library").join("Addons").exists());
+}
+
+#[test]
+fn the_learn_page_shows_the_documentation_and_a_project_wiki() {
+    let f = fixture("learn");
+    install(&f, "0.93.0-261220.1");
+    f.hub.create(&f.work, "Meteo", "").unwrap();
+    let learn = texts(&f, "learn");
+    for expected in ["Get Started", "Guides", "Veka Guidelines", "Views"] {
+        assert!(learn.iter().any(|t| t == expected), "{expected}: {learn:?}");
+    }
+    // Without a project's wiki asked for, the sidebar has none (the welcome page still names it).
+    assert!(!learn.iter().any(|t| t == "Start a wiki"), "{learn:?}");
+
+    assert!(f.hub.wiki(&f.work.join("nothing.veka")).is_err());
+
+    // From a project's menu to its wiki, then back to Learn by the sidebar.
+    clear_string_catalogs();
+    add_string_catalog(StringCatalog::parse(STRINGS).unwrap());
+    set_system_locale(Locale::new("en-US"));
+    let program = Program::new(HUB_VK);
+    program.set_system(Rc::new(Host(f.hub.clone())));
+    program.set_model(veka_hub::model("projects", "", ""));
+    let mut s = Surface::new(program.view(HUB_VIEW));
+    s.resize(Size::new(1040.0, 680.0), 1.0);
+    s.frame();
+    click_text(&mut s, "More");
+    click_text(&mut s, "Project Wiki");
+    let wiki = s.texts();
+    assert!(wiki.iter().any(|t| t == "Start a wiki"), "{wiki:?}");
+    click_text(&mut s, "Projects");
+    click_text(&mut s, "Learn");
+    let learn = s.texts();
+    assert!(learn.iter().any(|t| t == "Get Started"), "{learn:?}");
+    assert!(!learn.iter().any(|t| t == "Start a wiki"), "{learn:?}");
+    assert_eq!(Program::take_runtime_error(), None);
+
+    // A French system: Veka's words and the documentation's (its pages stay in English).
+    let french = texts_in(&fixture("learn-french"), "learn", "fr-FR");
+    for expected in ["Apprendre", "Commencer", "Bienvenue"] {
+        assert!(french.iter().any(|t| t == expected), "{expected}: {french:?}");
+    }
+}
+
+/// Clicks the first text `text` of the window, and lets it settle.
+fn click_text(s: &mut Surface, text: &str) {
+    use veka::ui::{InputEvent, PointerButton};
+    let texts = s.texts();
+    let i = texts
+        .iter()
+        .position(|t| t == text)
+        .unwrap_or_else(|| panic!("{text} in {texts:?}"));
+    let position = s.rects_of("Text")[i].center();
+    let button = PointerButton::Primary;
+    s.handle(InputEvent::PointerMoved { position });
+    s.handle(InputEvent::PointerDown { position, button });
+    s.handle(InputEvent::PointerUp { position, button });
+    s.frame();
+    s.frame();
 }
