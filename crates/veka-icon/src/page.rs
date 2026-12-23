@@ -53,8 +53,11 @@ struct Preview {
 /// Kept for the life of the program: its graphics device is never dropped while a thread ends.
 static RENDERER: Mutex<Option<Renderer>> = Mutex::new(None);
 
+/// The last preview, and what it was drawn from: the icon, the project's folder and the platform.
+type Previewed = (Icon, PathBuf, bool, Rc<Preview>);
+
 thread_local! {
-    static PREVIEWED: RefCell<Option<(Icon, PathBuf, bool, Rc<Preview>)>> = const { RefCell::new(None) };
+    static PREVIEWED: RefCell<Option<Previewed>> = const { RefCell::new(None) };
 }
 
 /// Runs `f` with the renderer, made the first time.
