@@ -905,6 +905,71 @@ fn the_tools_page_opens_icon_creator_on_a_recent_project() {
     assert_eq!(Program::take_runtime_error(), None);
 }
 
+/// A tool's card is a button of its own: it opens the tool when pressed anywhere, and swells under the
+/// press.
+#[test]
+fn a_tool_card_swells_under_a_press_and_opens_the_tool() {
+    use veka::foundation::Instant;
+    use veka::graphics::{BackdropEffect, DrawCommand};
+    use veka::ui::{InputEvent, PointerButton};
+    let f = fixture("cards");
+    clear_string_catalogs();
+    add_string_catalog(StringCatalog::parse(STRINGS).unwrap());
+    set_system_locale(Locale::new("en-US"));
+    let program = Program::new(HUB_VK);
+    program.set_system(Rc::new(Host(f.hub.clone())));
+    program.set_model(veka_hub::model("tools", "", ""));
+    let mut s = Surface::new(program.view(HUB_VIEW));
+    s.resize(Size::new(1040.0, 680.0), 1.0);
+    let mut clock = 0.0_f64;
+    let mut frames = |s: &mut Surface, n: usize| {
+        for _ in 0..n {
+            clock += 1.0 / 60.0;
+            s.frame_at(Instant::from_nanos((clock * 1e9) as u64));
+        }
+    };
+    frames(&mut s, 30);
+    // The card holding the Symbols tool: the surface around its description.
+    let description = s
+        .texts()
+        .iter()
+        .position(|t| t.starts_with("Pick a symbol"))
+        .expect("the Symbols card");
+    let inside = s.rects_of("Text")[description].center();
+    let card = |s: &Surface| {
+        s.draw_list()
+            .commands
+            .iter()
+            .filter_map(|c| match c {
+                DrawCommand::Backdrop {
+                    rect,
+                    effect: BackdropEffect::Material(_),
+                    ..
+                } if rect.contains(inside) => Some(*rect),
+                _ => None,
+            })
+            .min_by(|a, b| (a.width() * a.height()).total_cmp(&(b.width() * b.height())))
+            .expect("a card of matter")
+    };
+    let at_rest = card(&s);
+    s.handle(InputEvent::PointerMoved { position: inside });
+    s.handle(InputEvent::PointerDown {
+        position: inside,
+        button: PointerButton::Primary,
+    });
+    frames(&mut s, 30);
+    let held = card(&s);
+    assert!(held.height() > at_rest.height() + 2.0, "{at_rest:?} {held:?}");
+    s.handle(InputEvent::PointerUp {
+        position: inside,
+        button: PointerButton::Primary,
+    });
+    frames(&mut s, 60);
+    let opened = s.texts();
+    assert!(opened.iter().any(|t| t == "Copy code"), "{opened:?}");
+    assert_eq!(Program::take_runtime_error(), None);
+}
+
 /// Clicks the first text `text` of the window, and lets it settle.
 fn click_text(s: &mut Surface, text: &str) {
     click_nth_text(s, text, 0);

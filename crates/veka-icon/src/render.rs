@@ -1,16 +1,19 @@
-//! Each layer's picture: symbols and SVG drawn by Veka's renderer, images decoded.
+//! Each layer's picture: symbols and SVG drawn by Veka's renderer, images decoded. And the Abstract Waves
+//! of the icon, drawn still.
 
 use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Component, Path, PathBuf};
 use std::time::SystemTime;
 
+use veka::graphics::CornerRadii;
 use veka::prelude::*;
 use veka::symbols::Variants;
 use veka::text::Weight;
+use veka::ui::views::{Chroma, Material};
 use veka_render_wgpu::Gpu;
 
-use crate::compose::Picture;
+use crate::compose::{Matter, Picture};
 use crate::model::{Icon, Kind, Layer, Rgb};
 
 /// What makes a layer's picture: the same key gives the same pixels.
@@ -24,12 +27,18 @@ struct Key {
     modified: Option<SystemTime>,
 }
 
+/// The side, in points, that the waves are drawn on before being scaled to the icon: at every size they
+/// look as on a surface of that side.
+const WAVES_POINTS: f32 = 200.0;
+
 /// Draws layers, keeping what it drew: moving a layer or fading it draws nothing again. The graphics
-/// device is opened for the first symbol or SVG: images and the background need none.
+/// device is opened for the first symbol, SVG or waves: images and plain colors need none.
 #[derive(Default)]
 pub struct Renderer {
     gpu: Option<Gpu>,
     drawn: HashMap<Key, Result<Picture, String>>,
+    /// The waves over two colors, at a side.
+    waves: HashMap<(Rgb, Rgb, u32), Result<Picture, String>>,
 }
 
 impl std::fmt::Debug for Renderer {
@@ -93,6 +102,105 @@ impl Renderer {
         (pictures, errors)
     }
 
+    /// The Abstract Waves of `icon` for a tile of `side` pixels, and why some are missing.
+    pub fn matter(&mut self, icon: &Icon, side: u32) -> (Matter, Vec<String>) {
+        let mut errors = Vec::new();
+        let mut over = |top: Rgb, bottom: Rgb| {
+            // Past a few changes of color or size, what was drawn is dropped.
+            if self.waves.len() > 8 {
+                self.waves.clear();
+            }
+            if !self.waves.contains_key(&(top, bottom, side)) {
+                let picture = self.draw_waves(top, bottom, side);
+                self.waves.insert((top, bottom, side), picture);
+            }
+            match &self.waves[&(top, bottom, side)] {
+                Ok(p) => Some(p.clone()),
+                Err(e) => {
+                    errors.push(e.clone());
+                    None
+                }
+            }
+        };
+        let background = &icon.background;
+        let behind = background
+            .waves
+            .then(|| over(background.top, background.bottom))
+            .flatten();
+        let made_of_waves = |l: &Layer| l.waves && !l.hidden && l.kind != Kind::Image;
+        let layers = if icon.layers.iter().any(made_of_waves) {
+            icon.layers
+                .iter()
+                .map(|l| {
+                    // Original colors are seen through white matter.
+                    let color = l.color.unwrap_or(Rgb::WHITE);
+                    made_of_waves(l).then(|| over(color, color)).flatten()
+                })
+                .collect()
+        } else {
+            Vec::new()
+        };
+        let matter = Matter {
+            background: behind,
+            layers,
+        };
+        (matter, errors)
+    }
+
+    /// Abstract Waves in Veka's colors over a gradient from `top` to `bottom`, still: the same each time.
+    fn draw_waves(&mut self, top: Rgb, bottom: Rgb, side: u32) -> Result<Picture, String> {
+        let bright = |c: Rgb| {
+            let [r, g, b] = c.0.map(f32::from);
+            0.2126 * r + 0.7152 * g + 0.0722 * b > 127.0
+        };
+        let scheme = if bright(top) || bright(bottom) {
+            ColorScheme::Light
+        } else {
+            ColorScheme::Dark
+        };
+        let matter = Material::abstract_waves()
+            .speed(0.0)
+            .chroma(Chroma::Always)
+            .shape(Shape::RoundedRectangle(CornerRadii::all(WAVES_POINTS * 0.22)));
+        let view = Rectangle()
+            .fill(
+                LinearGradient::new([top.color(), bottom.color()])
+                    .from(UnitPoint::TOP)
+                    .to(UnitPoint::BOTTOM),
+            )
+            .frame(WAVES_POINTS, WAVES_POINTS)
+            .overlay(Text("").frame(WAVES_POINTS, WAVES_POINTS).material(matter))
+            .preferred_color_scheme(Some(scheme));
+        self.picture(view, WAVES_POINTS, side)
+    }
+
+    /// `view`, `points` points wide and high, drawn on `side` pixels.
+    fn picture(&mut self, view: Element, points: f32, side: u32) -> Result<Picture, String> {
+        let gpu = match &mut self.gpu {
+            Some(gpu) => gpu,
+            none => none
+                .insert(Gpu::headless().map_err(|e| format!("no graphics device to draw the icon: {e:?}"))?),
+        };
+        let (_, list) = ImageRenderer::new(view)
+            .is_opaque(false)
+            .proposed_size(Some(points), Some(points))
+            .draw_list();
+        let rgba = veka_render_wgpu::render_to_rgba(
+            gpu,
+            &list,
+            veka_render::FrameInfo {
+                width: side,
+                height: side,
+                scale: side as f32 / points,
+            },
+        );
+        Ok(Picture {
+            width: side,
+            height: side,
+            rgba,
+        })
+    }
+
     fn draw(&mut self, layer: &Layer, assets: &Path, side: u32) -> Result<Picture, String> {
         match layer.kind {
             Kind::Symbol => {
@@ -134,11 +242,6 @@ impl Renderer {
     }
 
     fn symbol(&mut self, name: &str, layer: &Layer, side: u32) -> Result<Picture, String> {
-        let gpu = match &mut self.gpu {
-            Some(gpu) => gpu,
-            none => none
-                .insert(Gpu::headless().map_err(|e| format!("no graphics device to draw the icon: {e:?}"))?),
-        };
         let mode = match layer.color {
             Some(_) => SymbolRenderingMode::Monochrome,
             None => SymbolRenderingMode::Multicolor,
@@ -150,24 +253,7 @@ impl Renderer {
             .foreground(layer.color.unwrap_or(Rgb::WHITE).color())
             .font_weight(Weight(f32::from(layer.weight)))
             .frame(points, points);
-        let (_, list) = ImageRenderer::new(view)
-            .is_opaque(false)
-            .proposed_size(Some(points), Some(points))
-            .draw_list();
-        let rgba = veka_render_wgpu::render_to_rgba(
-            gpu,
-            &list,
-            veka_render::FrameInfo {
-                width: side,
-                height: side,
-                scale: 1.0,
-            },
-        );
-        Ok(Picture {
-            width: side,
-            height: side,
-            rgba,
-        })
+        self.picture(view, points, side)
     }
 }
 
@@ -227,6 +313,41 @@ mod tests {
         assert_eq!((p.width, p.height), (100, 100));
         assert_eq!(p.pixel(50, 50), [255, 0, 0, 255]);
         assert_eq!(p.pixel(1, 1)[3], 0);
+    }
+
+    #[test]
+    fn abstract_waves_are_drawn_over_the_colors_given() {
+        if no_gpu() {
+            return;
+        }
+        let mut icon = Icon {
+            layers: vec![Layer {
+                waves: true,
+                ..Layer::symbol("star.fill")
+            }],
+            ..Icon::default()
+        };
+        icon.background.waves = true;
+        let mut renderer = Renderer::new();
+        let (matter, errors) = renderer.matter(&icon, 200);
+        assert!(errors.is_empty(), "{errors:?}");
+        let background = matter.background.clone().unwrap();
+        assert_eq!((background.width, background.height), (200, 200));
+        let reds = (20..180).map(|x| background.pixel(x, 100)[0]);
+        let range = reds.clone().max().unwrap() - reds.min().unwrap();
+        assert!(range > 20, "waves across a row: {range}");
+        let [r, _, b, a] = background.pixel(100, 100);
+        assert!(b > r && a == 255, "blue, as the background: {r} {b} {a}");
+        assert_eq!(matter.layers.len(), 1);
+        assert!(matter.layers[0].is_some());
+        assert_eq!(
+            renderer.matter(&icon, 200).0.background,
+            Some(background),
+            "the same each time"
+        );
+        // Without waves, nothing is drawn for them.
+        let (none, _) = renderer.matter(&Icon::default(), 200);
+        assert!(none.background.is_none() && none.layers.is_empty());
     }
 
     #[test]

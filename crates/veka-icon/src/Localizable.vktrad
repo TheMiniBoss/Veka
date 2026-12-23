@@ -4,6 +4,16 @@
     "%@": {
       "localizations": {}
     },
+    "Abstract Waves": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abstract Waves"
+          }
+        }
+      }
+    },
     "Add an SVG to the icon": {
       "localizations": {
         "fr": {
@@ -164,12 +174,32 @@
         }
       }
     },
+    "Material": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Matière"
+          }
+        }
+      }
+    },
     "No project": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Aucun projet"
+          }
+        }
+      }
+    },
+    "None": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucune"
           }
         }
       }
