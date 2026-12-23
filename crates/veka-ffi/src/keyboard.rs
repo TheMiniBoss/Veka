@@ -150,6 +150,28 @@ pub unsafe extern "C" fn veka_text_editor(text: *mut VekaState) -> *mut VekaElem
     unsafe { field("TextEditor", std::ptr::null(), text) }
 }
 
+/// As `veka_text_editor`, on a text written in Markdown and shown with its styles: bold, italic,
+/// strikethrough and links. ⌘B and ⌘I (Ctrl on Windows) change them, and what is typed is written back
+/// to the state as Markdown.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_rich_text_editor(markdown: *mut VekaState) -> *mut VekaElement {
+    guard(std::ptr::null_mut(), || {
+        let params = Params::new()
+            .with("text", Value::Binding(string_binding(markdown)?))
+            .with("markdown", Value::Bool(true));
+        build_boxed("TextEditor", params, vec![])
+    })
+}
+
+/// The « Format » menu of rich text editors (Bold, Italic, Underline, Strikethrough), to give to
+/// `veka_commands` with the other menus.
+#[unsafe(no_mangle)]
+pub extern "C" fn veka_format_menu() -> *mut VekaElement {
+    guard(std::ptr::null_mut(), || {
+        build_boxed("TextFormattingCommands", Params::new(), vec![])
+    })
+}
+
 /// Applique un modifier ; l'élément est consommé même si `params` a échoué.
 unsafe fn modify(element: *mut VekaElement, name: &str, params: Result<Params, String>) -> *mut VekaElement {
     match params {

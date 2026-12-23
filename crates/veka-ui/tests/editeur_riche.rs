@@ -149,3 +149,24 @@ fn composing_shows_and_commits_with_the_style() {
     s.frame();
     assert_eq!(markdown(&v), "**aに**");
 }
+
+#[test]
+fn a_markdown_editor_writes_markdown_and_keeps_a_bold_space() {
+    let value = Rc::new(RefCell::new(String::from("a ")));
+    let (get, set) = (value.clone(), value.clone());
+    let bind = Bind::new(move || get.borrow().clone(), move |v| *set.borrow_mut() = v);
+    let mut s = Surface::new(component(move || veka_ui::views::MarkdownEditor(bind.clone())));
+    s.resize(Size::new(400.0, 200.0), 1.0);
+    s.frame();
+    let at = Point::new(390.0, 12.0);
+    let button = PointerButton::Primary;
+    s.handle(InputEvent::PointerDown { position: at, button });
+    s.handle(InputEvent::PointerUp { position: at, button });
+    s.frame();
+    command(&mut s, 'b');
+    for c in "two words".chars() {
+        s.handle(InputEvent::Char(c));
+        s.frame();
+    }
+    assert_eq!(*value.borrow(), "a **two words**");
+}

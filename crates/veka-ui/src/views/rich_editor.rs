@@ -1,5 +1,18 @@
 //! `TextEditor` on an [`AttributedString`]: the selection keeps its styles, ⌘B, ⌘I and ⌘U (Ctrl outside
 //! the Mac) and the Format menu change them.
+//!
+//! ```
+//! # use veka_ui::prelude::*;
+//! # fn note() -> impl View {
+//! let text = State::new(AttributedString::markdown("A note in **bold**."));
+//! TextEditor(text)
+//!     .commands(TextFormattingCommands())
+//!     .attributed_text_formatting_definition(TextFormattingDefinition {
+//!         color: false,
+//!         ..Default::default()
+//!     })
+//! # }
+//! ```
 
 use std::any::Any;
 use std::cell::RefCell;
@@ -11,13 +24,14 @@ use veka_foundation::{Insets, Key, Modifiers, Point, Rect, Size, Vector};
 use veka_graphics::{DrawCommand, Shape};
 use veka_text::{EditOp, RichEditBuffer, RichView};
 
-use super::Bind;
 use super::rich_text::{AttributedString, TextAttributes};
+use super::{Bind, TextEditor};
 use crate::element::{Action, Element};
 use crate::env::Environment;
 use crate::primitive::{
     EventCx, EventResult, KeyEvent, LayoutCx, PaintCx, PointerEvent, Primitive, Proposal, TextInput,
 };
+use crate::state::State;
 
 const PADDING: Insets = Insets::new(6.0, 8.0, 6.0, 8.0);
 const IDEAL: Size = Size::new(240.0, 120.0);
@@ -840,6 +854,45 @@ impl Primitive for RichEditorPrim {
         let st = state.downcast_ref::<RichEditorState>()?;
         Some(st.ime_area())
     }
+}
+
+/// A rich `TextEditor` on a text written in Markdown, for `.vk` and C (`TextEditor(text: $notes,
+/// markdown: true)`): bold, italic, strikethrough and links, the styles Markdown has.
+#[allow(non_snake_case)]
+pub fn MarkdownEditor(text: impl Into<Bind<String>>) -> Element {
+    let text: Bind<String> = text.into();
+    crate::element::component(move || {
+        // The text with its styles, kept while the Markdown is the one it wrote: Markdown cannot say
+        // everything (a bold space at the end of what is typed).
+        let kept = State::new(Rc::new(RefCell::new((
+            String::new(),
+            AttributedString::default(),
+        ))))
+        .get();
+        let (get, set) = (text.get.clone(), text.set.clone());
+        let cache = kept.clone();
+        let value = Bind::new(
+            move || {
+                let markdown = get();
+                let mut kept = cache.borrow_mut();
+                if kept.0 != markdown {
+                    *kept = (markdown.clone(), AttributedString::markdown(&markdown));
+                }
+                kept.1.clone()
+            },
+            move |v: AttributedString| {
+                let markdown = v.to_markdown();
+                *kept.borrow_mut() = (markdown.clone(), v);
+                set(markdown);
+            },
+        );
+        TextEditor(value).attributed_text_formatting_definition(TextFormattingDefinition {
+            underline: false,
+            color: false,
+            font: false,
+            ..Default::default()
+        })
+    })
 }
 
 /// What a `TextEditor` can edit: a `String`, or an [`AttributedString`] with its styles.

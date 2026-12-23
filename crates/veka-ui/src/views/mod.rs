@@ -198,8 +198,8 @@ pub use redacted::{RedactionPrim, RedactionReasons};
 pub(crate) use redacted::{is_redacted, paint_placeholder, placeholder_color, text_bars};
 pub(crate) use rich_editor::take_text_formats;
 pub use rich_editor::{
-    FormattingDefinitionPrim, RTF, RichEditorPrim, RichEditorState, TextEditorValue, TextFormat,
-    TextFormattingCommands, TextFormattingDefinition, toggle_text_format,
+    FormattingDefinitionPrim, MarkdownEditor, RTF, RichEditorPrim, RichEditorState, TextEditorValue,
+    TextFormat, TextFormattingCommands, TextFormattingDefinition, toggle_text_format,
 };
 pub use rich_text::{
     AttributedString, ContentTransition, LineLimit, LinePattern, NumericDirection, OpenUrlHandler,

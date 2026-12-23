@@ -570,6 +570,26 @@ fn selection_bind(b: Binding) -> views::Bind<Option<std::ops::Range<usize>>> {
     )
 }
 
+/// `TextEditor(text: $notes, markdown: true)`.
+fn markdown_editor(p: &Params) -> Element {
+    let Some(b) = p.binding("text") else {
+        return views::Text("TextEditor : `text:` attendu");
+    };
+    let (get, set) = (b.get.clone(), b.set.clone());
+    let text = views::Bind::new(
+        move || match get() {
+            Value::String(s) => s.to_string(),
+            _ => String::new(),
+        },
+        move |text: String| {
+            if !matches!(&(b.get)(), Value::String(s) if **s == *text) {
+                set(Value::String(Rc::from(text)));
+            }
+        },
+    );
+    views::MarkdownEditor(text)
+}
+
 fn text_field(p: &Params, secure: bool, multiline: bool) -> Element {
     let Some(b) = p.binding("text") else {
         return views::Text("TextField : `text:` ou `value:` attendu");
@@ -2155,6 +2175,14 @@ fn builtin_entries() -> Vec<Entry> {
             build: |p, c| views::CommandMenu(p.string("title").unwrap_or_default(), c),
         },
         Entry {
+            name: "TextFormattingCommands",
+            kind: Primitive,
+            params: &[],
+            children: None,
+            doc: "the « Format » menu of rich text editors (Bold, Italic, Underline, Strikethrough), in `.commands`",
+            build: |_, _| views::TextFormattingCommands().pop().expect("a menu"),
+        },
+        Entry {
             name: "CommandGroup",
             kind: Primitive,
             params: const {
@@ -3185,8 +3213,24 @@ fn builtin_entries() -> Vec<Entry> {
             kind: Primitive,
             children: None,
             doc: "text on several lines bound to a state (`TextEditor(text: $notes)`): Return starts a new line, lines wrap at the width, and the view scrolls to follow the cursor",
-            params: const { &[p("text", ValueType::Binding, true, "the bound state (`$notes`)")] },
-            build: |p, _| text_field(p, false, true),
+            params: const {
+                &[
+                    p("text", ValueType::Binding, true, "the bound state (`$notes`)"),
+                    p(
+                        "markdown",
+                        ValueType::Bool,
+                        false,
+                        "the text is Markdown, shown with its styles: ⌘B and ⌘I change them",
+                    ),
+                ]
+            },
+            build: |p, _| {
+                if p.bool("markdown") == Some(true) {
+                    markdown_editor(p)
+                } else {
+                    text_field(p, false, true)
+                }
+            },
         },
         Entry {
             name: "ScrollView",
