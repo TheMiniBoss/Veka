@@ -251,7 +251,9 @@ impl Params {
             Value::String(s) | Value::Enum(s) => s.clone(),
             _ => return None,
         };
-        veka_foundation::Key::from_name(text.strip_prefix('.').unwrap_or(&text))
+        // The dot of `.escape` is not part of the name; a dot alone is the key itself (Cmd+.).
+        let name = text.strip_prefix('.').filter(|n| !n.is_empty());
+        veka_foundation::Key::from_name(name.unwrap_or(&text))
     }
 
     pub fn transition(&self, name: &str) -> Option<Transition> {
@@ -4562,13 +4564,13 @@ fn builtin_entries() -> Vec<Entry> {
             name: "buttonStyle",
             kind: Modifier,
             children: One,
-            doc: "style of the buttons of the subtree: automatic (calm), prominent (the main action) or plain",
+            doc: "style of the buttons of the subtree: automatic (calm), prominent (the main action), plain or borderless",
             params: const {
                 &[p(
                     "style",
                     ValueType::Enum(&crate::views::ButtonStyle::NAMES),
                     true,
-                    "`.automatic`, `.prominent` (one per screen: the main action) or `.plain` (no background)",
+                    "`.automatic`, `.prominent` (one per screen: the main action), `.plain` (no background) or `.borderless` (a toolbar's button: tight, a background only under the pointer)",
                 )]
             },
             build: |p, c| {
