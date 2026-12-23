@@ -74,7 +74,7 @@ pub use file_dialogs::{
     ExportRequest, FileDialogRequest, ImportRequest, has_file_dialog_requests, take_file_dialog_requests,
 };
 pub use file_document::{ContentType, Document, FileDocument};
-pub use fonts::{merge_font, register_font, register_font_file, set_monospace_font};
+pub use fonts::{merge_font, register_font, register_font_file, set_monospace_font, set_system_fonts};
 pub use format::{
     DateStyle, Formatted, LocaleFormatter, SystemFormats, first_weekday, format_currency, format_date,
     format_date_time, format_decimal, format_duration, format_integer, format_list, format_percent,
@@ -135,6 +135,7 @@ pub use veka_graphics::{
     BlendMode, CornerRadii, DrawList, FillRule, Image as ImageData, LineCap, LineJoin, MAX_SHADER_ARGS, Path,
     PathEl, Shader, ShaderArg, ShaderEffect, ShaderKind, Shape, StrokeStyle, WavesTuning, take_shader_errors,
 };
+pub use veka_text::SystemFonts;
 pub use veka_text::{TextStyle, Weight};
 
 /// Tout ce qu'il faut pour écrire des vues : `use veka_ui::prelude::*;`.

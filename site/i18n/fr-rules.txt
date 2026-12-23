@@ -33,6 +33,7 @@ VG-LAYOUT-02 = Garder les actions essentielles accessibles quand la fenêtre ré
 VG-TYPE-01 = Choisir un rôle de texte avant une taille.
 VG-TYPE-02 = Se limiter à trois niveaux de texte dans une vue.
 VG-TYPE-03 = Préserver le sens quand le texte grandit.
+VG-TYPE-04 = Vérifier les écrans traduits dans les écritures qu’ils afficheront.
 VG-WRITING-01 = Nommer le résultat d’une action.
 VG-WRITING-02 = Garder les mêmes noms tout au long d’une tâche.
 VG-WRITING-03 = Décrire l’effet d’un choix lourd de conséquences.
