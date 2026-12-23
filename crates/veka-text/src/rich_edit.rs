@@ -177,6 +177,20 @@ impl RichEditBuffer {
         self.selection = Some(next);
     }
 
+    /// The rectangles of the bytes of `range`.
+    pub fn range_rects(&self, range: Range<usize>) -> Vec<Rect> {
+        let Some(layout) = &self.layout else {
+            return Vec::new();
+        };
+        let start = Cursor::from_byte_index(layout, range.start, Affinity::Downstream);
+        let end = Cursor::from_byte_index(layout, range.end, Affinity::Upstream);
+        Selection::new(start, end)
+            .geometry(layout)
+            .into_iter()
+            .map(|(b, _)| rect(b))
+            .collect()
+    }
+
     /// The byte of the text nearest to `p`.
     pub fn offset_at(&self, p: Point) -> usize {
         self.layout

@@ -49,6 +49,7 @@ mod present;
 mod progress;
 mod recorder;
 mod redacted;
+mod rich_editor;
 mod rich_text;
 mod scroll;
 mod scroll_effects;
@@ -195,6 +196,11 @@ pub use progress::{
 pub use recorder::{Shortcut, ShortcutRecorder};
 pub use redacted::{RedactionPrim, RedactionReasons};
 pub(crate) use redacted::{is_redacted, paint_placeholder, placeholder_color, text_bars};
+pub(crate) use rich_editor::take_text_formats;
+pub use rich_editor::{
+    FormattingDefinitionPrim, RichEditorPrim, RichEditorState, TextEditorValue, TextFormat,
+    TextFormattingCommands, TextFormattingDefinition, toggle_text_format,
+};
 pub use rich_text::{
     AttributedString, ContentTransition, LineLimit, LinePattern, NumericDirection, OpenUrlHandler,
     TextAlignment, TextAttributes, TextContent, TextEnv, TextLine, TextModifier, TextTransition, Truncation,
