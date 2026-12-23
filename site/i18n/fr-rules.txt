@@ -90,6 +90,7 @@ VG-DOWNLOAD-02 = Garder le système et le fichier choisis quand un transfert éc
 VG-DOWNLOAD-03 = Garder les versions installées côte à côte et dire laquelle utilise un projet.
 VG-DOWNLOAD-04 = Ne jamais laisser une version ratée ou supprimée casser ce qui marche.
 VG-DOWNLOAD-05 = Installer au premier lancement ce qu’il faut à l’app, sans réinstaller ce qui a été retiré.
+VG-DOWNLOAD-06 = Laisser installer seulement la partie dont on a besoin.
 VG-LIBRARY-01 = Demander avant d’installer ce qui exécute du code natif.
 VG-LIBRARY-02 = Ne jamais installer à partir d’un simple lien.
 VG-UPDATE-01 = Laisser le temps d’enregistrer avant de redémarrer.

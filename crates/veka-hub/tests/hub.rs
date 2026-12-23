@@ -398,6 +398,32 @@ fn an_older_installed_part_is_offered_an_update() {
 }
 
 #[test]
+fn the_sdk_of_an_older_editor_is_taken_over() {
+    let f = fixture("takeover");
+    let zip = f.work.join("old.zip");
+    let exe = editor_exe(Path::new("")).to_string_lossy().replace('\\', "/");
+    let sdk = if cfg!(target_os = "macos") {
+        "VekaEditor.app/Contents/Resources/sdk/include/veka.h"
+    } else {
+        "sdk/include/veka.h"
+    };
+    let mut archive = zip::ZipWriter::new(fs::File::create(&zip).unwrap());
+    for file in [exe.as_str(), sdk] {
+        archive
+            .start_file(file, zip::write::SimpleFileOptions::default())
+            .unwrap();
+        archive.write_all(b"old").unwrap();
+    }
+    archive.finish().unwrap();
+    Store::new(&f.data)
+        .install(&zip, v("0.106.0-261223.10"), None)
+        .unwrap();
+    f.hub.take_over().join().unwrap();
+    assert_eq!(Store::of(&f.data, Part::Sdk).list()[0].id(), "0.106.0-261223.10");
+    assert!(f.data.join("SDK/current/include/veka.h").is_file());
+}
+
+#[test]
 fn rust_takes_a_line_for_cargo_on_the_release() {
     let f = fixture("rust");
     let sdk = release_of(&f.work, Part::Sdk, "0.108.0-261223.1");

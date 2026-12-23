@@ -73,6 +73,7 @@ pub fn run(files: Vec<PathBuf>) -> Result<(), AppError> {
         .launch_files(files.clone());
     let refresher = app.refresher();
     let hub = Hub::new(data, move || refresher.refresh()).with_dev_editor(dev_editor());
+    let taking_over = hub.take_over();
     let mut problem = String::new();
     // A `veka://` link from the website opens the Library, on the package it names. A link launch
     // carries nothing else: no other argument is opened with it. Otherwise the arguments are projects.
@@ -86,11 +87,12 @@ pub fn run(files: Vec<PathBuf>) -> Result<(), AppError> {
             }
         }
         if !files.is_empty() && problem.is_empty() {
+            // The editor is open: what an older Veka left is finished before quitting.
+            let _ = taking_over.join();
             return Ok(());
         }
     }
     let first = hub.nothing_installed();
-    hub.take_over();
     hub.check();
     hub.library().refresh();
     let mut app = app.host_system(Rc::new(hub));

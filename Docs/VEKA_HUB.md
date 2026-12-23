@@ -1,20 +1,25 @@
 # Veka, the hub
 
-Veka is what people install. It installs Veka Editor, keeps several versions side by side, lists recent
+Veka is what people install. It installs Veka Editor, the veka command or the C and C++ SDK
+([`VEKA_SDKS.md`](VEKA_SDKS.md)), keeps several versions side by side, lists recent
 projects and opens each one in its editor version, installs add-ons and plugins from the Library
 (`Docs/VEKA_LIBRARY.md`), shows Veka Documentation on its **Learn** page (and a project's wiki from that
-project's menu), shows Veka Symbols on its **Tools** page, and updates itself and the editor. Code: `apps/hub`
+project's menu), shows Veka Symbols on its **Tools** page, and updates itself. Code: `apps/hub`
 (`hub.vk`, `Localizable.vktrad`), `crates/veka-hub` (the program) and `crates/veka-install` (what Veka and
-the editor share: Releases, installed editors, recent projects, self-update).
+the editor share: Releases, what Veka installs, recent projects, self-update).
 
 ## What a Release holds
 
 | File | What it is |
 | --- | --- |
 | `VekaSetup-<version>-x64.exe` | Installs Veka on Windows |
-| `VekaEditor-<version>-windows-x64.zip` | The editor Veka installs: `VekaEditor.exe`, `VekaPlayer.exe`, `bin/veka.exe`, `sdk/`, `plugins/` |
+| `VekaEditor-<version>-windows-x64.zip` | The editor Veka installs: `VekaEditor.exe`, `VekaPlayer.exe`, `bin/veka.exe`, `plugins/` |
+| `VekaCLI-<version>-windows-x64-cli.zip` | The veka command on its own: `bin/veka.exe`, `plugins/` |
+| `VekaSDK-<version>-windows-x64-cpp.zip` | The C and C++ SDK: `include/`, `lib/`, `cmake/`, `examples/` |
 | `Veka-<version>-macOS.dmg` | `Veka.app` and a link to Applications |
-| `VekaEditor-<version>-macOS.zip` | `VekaEditor.app`, which holds the editor, the command and the SDK |
+| `VekaEditor-<version>-macOS.zip` | `VekaEditor.app`, which holds the editor and the command |
+| `VekaCLI-<version>-macOS-cli.zip` | The veka command on its own |
+| `VekaSDK-<version>-macOS-cpp.zip` | The C and C++ SDK |
 | `SHA256SUMS.txt` | The sums of the files above |
 
 `cargo xtask package` builds them.
@@ -27,9 +32,11 @@ Veka's data is in `%LOCALAPPDATA%\Veka`, `~/Library/Application Support/Veka` or
 | Path | What it is |
 | --- | --- |
 | `Editors/<version>/` | One folder per installed version (`0.96.0-261223.1`) |
-| `Editors/current` | A junction (Windows) or link to the newest one |
+| `CLI/<version>/`, `SDK/<version>/` | The veka command on its own, and the C and C++ SDK |
+| `Editors/current`, `CLI/current`, `SDK/current` | A junction (Windows) or link to the newest one |
+| `bin` | A junction or link to the `bin/` of the newest veka command (the editor's or `CLI`'s) |
 | `projects.json` | Recent projects, with the editor version each one opens with |
-| `editor-installed` | Written once an editor was installed (see below) |
+| `sdk-kept` | Written once the SDK of an older editor was looked for (see below) |
 | `hub-path` | Where Veka last ran from, for the editor to open it |
 | `Downloads/` | Files being downloaded |
 
@@ -37,11 +44,15 @@ A version is unpacked into a staging folder, then renamed: a failed installation
 a version renames it first, so a program in use stops the removal before anything is half deleted. A project
 whose version was removed opens with the newest one, and says so.
 
-## Editors and updates
+## Installs and updates
 
-- The first time (no editor installed, no `editor-installed`), Veka installs the latest editor by itself.
-  Editors removed on purpose are not installed again.
-- A stable Veka only installs stable editors.
+- Nothing is downloaded by itself: with nothing installed, Veka opens on **Installs**.
+- Each part of the latest Release has its own Install button (Update when an older version is there), its
+  progress and Retry. A part that the Release doesn't hold isn't offered.
+- Editors before 0.108 held the SDK. Once, Veka copies the SDK of the newest of them to `SDK/`, so that
+  whoever had it keeps it. An SDK removed afterwards stays removed.
+- For Rust, the page shows the line to add to `Cargo.toml`, on the tag of the latest Release.
+- A stable Veka only installs stable Releases.
 - Veka offers a newer Veka at the bottom of its sidebar. **Update and restart** downloads the setup (or disk
   image), checks its sum and installs it over Veka, which reopens.
 - An editor that Veka installed (it runs from `Editors/`) looks for no update of its own: **Check for
@@ -51,11 +62,11 @@ whose version was removed opens with the newest one, and says so.
 
 `installer/windows/Veka.iss` installs `Veka.exe` (and the same program as `VekaEditor.exe`, so that pinned
 shortcuts and "Open with" entries made for older versions keep working), associates `.veka` files and
-`veka://` links with Veka, optionally adds `Editors\current\bin` to the user's `PATH`, and sets `VEKA_SDK`
-to `Editors\current\sdk`. Veka Symbols is a tool of Veka (**Tools** page) and a page of Veka Editor, no
+`veka://` links with Veka, optionally adds `%LOCALAPPDATA%\Veka\bin` to the user's `PATH`, and sets `VEKA_SDK`
+to `%LOCALAPPDATA%\Veka\SDK\current`. Veka Symbols is a tool of Veka (**Tools** page) and a page of Veka Editor, no
 longer an app of its own: updating removes its old Start menu shortcut. Updating from an older version
-removes the editor files it had installed next to itself; Veka then installs the editor. Uninstalling removes
-Veka and the installed editors, and keeps the list of projects.
+removes the editor files it had installed next to itself. Uninstalling removes Veka and everything it
+installed, and keeps the list of projects.
 
 ## macOS
 

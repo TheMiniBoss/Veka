@@ -245,7 +245,7 @@ impl Hub {
 
     /// Takes over what an older Veka installed, on a thread: the SDK of its editor becomes a part of its
     /// own, and `bin` points to the veka command.
-    pub fn take_over(&self) {
+    pub fn take_over(&self) -> std::thread::JoinHandle<()> {
         let shared = self.shared.clone();
         std::thread::spawn(move || {
             if let Err(e) = installs::keep_sdk(&shared.data) {
@@ -255,7 +255,7 @@ impl Hub {
                 eprintln!("Veka: {e}");
             }
             (shared.refresh)();
-        });
+        })
     }
 
     /// The editor built next to Veka, offered after the installed ones.

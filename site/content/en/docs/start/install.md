@@ -10,7 +10,16 @@ The simplest way, without Rust: download the installer from the [Downloads](@/do
 - **Windows**: `VekaSetup-<version>-x64.exe`. Installs Veka.
 - **macOS**: `Veka-<version>-macOS.dmg`. Drag `Veka.app` to Applications.
 
-At the first launch, Veka installs Veka Editor, with the `veka` command and the C SDK. It keeps them up to date and can keep several versions: each project opens with its own.
+Then, on the **Installs** page of Veka, install what you need:
+
+| Part | For |
+| --- | --- |
+| Veka Editor | designing and building apps. It comes with the `veka` command |
+| Veka command | running and checking `.vk` apps, without the editor |
+| C and C++ SDK | using Veka from C or C++ (and C#, Unreal, Unity through the C interface) |
+
+Nothing is downloaded by itself. Veka can keep several versions of each: each project opens with its own editor.
+Each part is also an archive of the [releases](https://github.com/TheMiniBoss/Veka/releases), to use without Veka: `VekaCLI-…-cli.zip` and `VekaSDK-…-cpp.zip`.
 
 The `veka` command is used like this:
 
@@ -23,6 +32,14 @@ veka --version
 
 > [!NOTE]
 > See [the steps to open it](@/docs/troubleshooting/unsigned-files.md) if the system shows a signature warning.
+
+## With Rust
+
+There is nothing to install but Rust (and, on Windows, the Visual Studio C++ tools with "C++ ATL"). Add Veka to your `Cargo.toml`, on the tag of a release; the **Installs** page of Veka shows this line with a **Copy** button:
+
+```toml
+veka = { git = "https://github.com/TheMiniBoss/Veka", tag = "v0.108.0-YYMMDD.N" }
+```
 
 ## From source
 

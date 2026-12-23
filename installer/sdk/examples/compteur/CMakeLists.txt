@@ -1,7 +1,7 @@
 # Un compteur en C avec le SDK Veka installé.
 #
-#   cmake -S . -B build -DCMAKE_PREFIX_PATH="%VEKA_SDK%"      (macOS : le SDK est dans
-#   cmake --build build                                        VekaEditor.app/Contents/Resources/sdk)
+#   cmake -S . -B build -DCMAKE_PREFIX_PATH="%VEKA_SDK%"      (macOS : le SDK installé par Veka est dans
+#   cmake --build build                                        ~/Library/Application Support/Veka/SDK/current)
 cmake_minimum_required(VERSION 3.20)
 project(compteur C)
 

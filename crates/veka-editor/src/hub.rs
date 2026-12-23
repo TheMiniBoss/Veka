@@ -1,10 +1,11 @@
 //! The editor's side of Veka, the hub: the projects it opens are listed there, and when Veka installed it
-//! (it runs from `Editors/`), updates are Veka's job.
+//! (it runs from `Editors/`, or from the command's `CLI/`), updates are Veka's job.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use veka::lang::{System, Val};
+use veka_install::installs::{Installed, Store};
 use veka_install::projects;
 use veka_install::releases::Version;
 use veka_project::Project;
@@ -31,10 +32,28 @@ pub fn project_call(data: &Path, name: &str, args: &[Val]) -> Option<Result<Val,
     Some(result)
 }
 
-/// Whether Veka installed the program `exe`: it is in the `Editors` of the data folder `data`.
+/// Whether Veka installed the program `exe`: it is in the `Editors` or the `CLI` of the data folder `data`.
 pub fn installed_by_veka(data: &Path, exe: &Path) -> bool {
-    match (data.join("Editors").canonicalize(), exe.canonicalize()) {
-        (Ok(editors), Ok(exe)) => exe.starts_with(editors),
+    is_in(&data.join("Editors"), exe) || is_in(&data.join("CLI"), exe)
+}
+
+/// For the veka command installed on its own (`command`, in `CLI/`): the newest editor Veka installed, which
+/// `veka editor` opens rather than its own, that has no player to export with.
+pub fn editor_for_command(data: &Path, command: &Path) -> Option<PathBuf> {
+    if !is_in(&data.join("CLI"), command) {
+        return None;
+    }
+    Store::new(data).list().first().map(Installed::exe)
+}
+
+/// [`editor_for_command`] for the running program.
+pub fn editor_for_this_command() -> Option<PathBuf> {
+    editor_for_command(&veka_install::data_dir()?, &std::env::current_exe().ok()?)
+}
+
+fn is_in(folder: &Path, program: &Path) -> bool {
+    match (folder.canonicalize(), program.canonicalize()) {
+        (Ok(folder), Ok(program)) => program.starts_with(folder),
         _ => false,
     }
 }

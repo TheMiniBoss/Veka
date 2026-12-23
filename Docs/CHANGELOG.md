@@ -2,6 +2,28 @@
 
 Le plus récent en premier.
 
+## 0.108.0: The SDKs without the editor
+### Added
+- Veka's **Installs** page installs the veka command (`.vk` apps, without the editor) and the C and C++ SDK
+  on their own, next to Veka Editor, each with its size, progress and Retry.
+- For Rust, the page shows the `Cargo.toml` line of the latest Release, with **Copy**.
+- Each Release also holds the command and the SDK as archives of their own (`VekaCLI-…-cli.zip`,
+  `VekaSDK-…-cpp.zip`), to use without Veka.
+
+### Changed
+- The editor's archive no longer holds the C and C++ SDK, which the editor never used: about two thirds less
+  disk space. Veka copies the SDK of an editor installed before, so whoever had it keeps it.
+- Veka no longer installs the editor by itself at first launch: it opens on **Installs**.
+- `VEKA_SDK` points to the installed SDK, and the Windows `PATH` entry to the newest veka command
+  (`%LOCALAPPDATA%\Veka\bin`).
+- The `veka` command finds the plugins shipped with Veka, as `veka/dock`.
+- `veka editor`, from the command installed on its own, opens the editor Veka installed.
+
+### Known issues
+- Not tried by hand on Windows and macOS yet.
+- The veka command still holds the editor's code (`veka editor`), so it isn't much smaller than the editor's
+  program.
+
 ## 0.106.0: Tools: Veka Symbols in Veka
 ### Added
 - **Tools** page in Veka, with **Symbols**: the same page as in Veka Editor, over the whole window, with

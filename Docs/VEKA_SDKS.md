@@ -23,6 +23,8 @@ Each part keeps its versions side by side, like the editor, and `current` points
 - `bin` of Veka's data folder points to the `bin/` of the newest editor or command installed (the editor wins a
   tie). Windows adds that one folder to `PATH`, so `veka` works with either part.
 - Someone who already had an editor keeps the SDK it held: Veka copies it to `SDK/<version>` once.
+- `veka editor`, from the command installed on its own, opens the editor Veka installed: that one has the
+  player that exporting an app needs.
 
 ## Veka
 

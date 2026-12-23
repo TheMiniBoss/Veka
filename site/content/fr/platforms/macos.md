@@ -9,7 +9,7 @@ Sur macOS, Veka ouvre des fenêtres AppKit et dessine avec Metal, en respectant 
 
 ## Installer
 
-Téléchargez `Veka-<version>-macOS.dmg` dans la page [Téléchargements](@/downloads/_index.md), puis glissez `Veka.app` dans Applications. Au premier lancement, Veka installe Veka Editor ; la commande `veka` et le SDK C sont dans `VekaEditor.app/Contents/Resources`, sous `~/Library/Application Support/Veka/Editors/current`.
+Téléchargez `Veka-<version>-macOS.dmg` dans la page [Téléchargements](@/downloads/_index.md), puis glissez `Veka.app` dans Applications. Dans la page **Installations** de Veka, installez Veka Editor, la commande `veka` seule ou le SDK C et C++ : ils vont sous `~/Library/Application Support/Veka` (la commande dans `bin`, le SDK dans `SDK/current`).
 
 > [!NOTE]
 > Consultez [les étapes d'ouverture](@/docs/troubleshooting/unsigned-files.md) si le système affiche un avertissement de signature.

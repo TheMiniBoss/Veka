@@ -243,7 +243,8 @@ impl Store {
         let name = dir.file_name().and_then(|n| n.to_str()).unwrap_or("version");
         let trash = self.dir().join(format!(".removing-{name}"));
         let _ = fs::remove_dir_all(&trash);
-        fs::rename(dir, &trash).map_err(|_| format!("{name} is in use: close Veka and try again"))?;
+        fs::rename(dir, &trash)
+            .map_err(|_| format!("{name} is in use: close the programs that use it and try again"))?;
         fs::remove_dir_all(&trash).map_err(|e| format!("{}: {e}", trash.display()))
     }
 
