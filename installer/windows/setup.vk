@@ -100,7 +100,7 @@ view Setup {
                         Image(systemName: "checkmark.circle").font(.largeTitle).foregroundStyle(.Aurora.Ice)
                             .scaleEffect(arrival.lens)
                         Text(fr ? "Veka est prêt" : "Veka is ready").font(.largeTitle)
-                        Text(fr ? "Ouvre Veka depuis le menu Démarrer : il installe Veka Editor." : "Open Veka from the Start menu: it installs Veka Editor.")
+                        Text(fr ? "Ouvre Veka depuis le menu Démarrer pour choisir quoi installer." : "Open Veka from the Start menu to choose what to install.")
                         if path {
                             Text(fr ? "Ouvre un nouveau terminal pour utiliser veka." : "Open a new terminal to use the veka command.").font(.footnote)
                         }
@@ -119,8 +119,8 @@ view Setup {
                         Text(allUsers ? (fr ? "Autorisation administrateur requise" : "Administrator approval required") : (fr ? "Pour ton compte Windows" : "For your Windows account"))
                             .foregroundStyle(.Aurora.Mist)
                         VStack(alignment: .leading, spacing: .small) {
-                            Label(fr ? "Veka installe et met à jour Veka Editor" : "Veka installs and updates Veka Editor", systemImage: "square.stack.3d.up")
-                            Label(fr ? "Avec la ligne de commande et le SDK C" : "With the command line and the C SDK", systemImage: "chevron.left.forwardslash.chevron.right")
+                            Label(fr ? "Veka installe et met à jour ce que tu choisis" : "Veka installs and updates what you choose", systemImage: "square.stack.3d.up")
+                            Label(fr ? "Veka Editor, la commande veka, le SDK C et C++" : "Veka Editor, the veka command, the C and C++ SDK", systemImage: "chevron.left.forwardslash.chevron.right")
                         }
                         Divider()
                         HStack(spacing: .small) {

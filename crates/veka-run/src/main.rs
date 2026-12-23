@@ -72,9 +72,16 @@ fn run(options: &Options) {
     }
 }
 
-/// Veka Editor, dans ce processus (le même que `VekaEditor.exe` / `VekaEditor.app`).
+/// Veka Editor, dans ce processus (le même que `VekaEditor.exe` / `VekaEditor.app`). The command installed on
+/// its own opens the editor Veka installed, when there is one.
 fn editor(files: &[impl AsRef<Path>]) {
-    let files = files.iter().map(|f| f.as_ref().to_path_buf()).collect();
+    let files: Vec<_> = files.iter().map(|f| f.as_ref().to_path_buf()).collect();
+    if let Some(program) = veka_editor::hub::editor_for_this_command() {
+        match std::process::Command::new(&program).args(&files).spawn() {
+            Ok(_) => return,
+            Err(e) => eprintln!("Veka Editor : {} : {e}", program.display()),
+        }
+    }
     if let Err(e) = veka_editor::run(files) {
         eprintln!("Veka Editor : {e}");
         std::process::exit(1);

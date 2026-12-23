@@ -284,7 +284,8 @@ fn export_app(root: &Path, dest: &Path, excluded: &[String]) -> Val {
     let r = (|| {
         let project = Project::open(root).map_err(|e| e.to_string())?;
         let target = Target::current().ok_or("no export for this system")?;
-        let player = player_path().ok_or("the player of Veka was not found: reinstall Veka")?;
+        let player =
+            player_path().ok_or("the player of Veka was not found: install Veka Editor from Veka")?;
         export::export(&project, dest, target, &player, excluded)
     })();
     let (app, error) = match r {

@@ -4,8 +4,11 @@
 //! texte et ses glyphes placés ; il s'ajoute à une [`DrawList`] sans rien rastériser : chaque renderer
 //! dessine les glyphes à sa façon.
 //!
-//! Aucune police du système n'est lue : les polices sont fournies en octets (par défaut, LT Flode Neue
-//! est embarquée). Les polices du système passeront plus tard par la couche Platform.
+//! Les polices sont fournies en octets (par défaut, LT Flode Neue est embarquée) et restent les
+//! principales. The host can also give a way to read the system's fonts
+//! ([`TextSystem::set_system_fonts`], which `veka-app` does on Windows and macOS): they only serve for the
+//! characters the others lack (Arabic, Hebrew, Chinese, Japanese, Korean, emoji, symbols), are only read at
+//! the first text that needs them, and are never picked by name. The core does not look at the system.
 //!
 //! [Parley]: https://github.com/linebender/parley
 
@@ -19,7 +22,7 @@ pub use rich::{LinePattern, OBJECT, Paragraph, SpanStyle, TextAlignment, TextFit
 pub use rich_edit::{RichEditBuffer, RichView};
 
 use parley::fontique::{Blob, Collection, CollectionOptions, SourceCache};
-use parley::{FontContext, FontFamily, FontFamilyName, FontWeight, LayoutContext, StyleProperty};
+use parley::{FontContext, FontFamily, FontFamilyName, FontWeight, Language, LayoutContext, StyleProperty};
 use veka_foundation::{Color, Point, Rect, Size};
 use veka_graphics::{DrawList, FontRef, Glyph};
 
@@ -163,6 +166,10 @@ impl TextLayout {
     }
 }
 
+/// Reads the system's fonts. The host gives it ([`TextSystem::set_system_fonts`]): this crate is part of
+/// the core, which does not look at the system.
+pub type SystemFonts = fn() -> Collection;
+
 /// Polices chargées + contextes de mise en page. Un par thread d'interface.
 pub struct TextSystem {
     fonts: FontContext,
@@ -172,6 +179,12 @@ pub struct TextSystem {
     default_family: Arc<str>,
     /// Families tried after the style's own, for the characters it lacks (a symbol font merged in).
     fallbacks: Vec<Arc<str>>,
+    /// The fonts given to this system, and the families they hold: the only ones found by name.
+    registered: Vec<Blob<u8>>,
+    names: Vec<String>,
+    /// How to read the system's fonts, and whether they were read (see [`Self::cover`]).
+    system_fonts: Option<SystemFonts>,
+    system_loaded: bool,
 }
 
 impl std::fmt::Debug for TextSystem {
@@ -215,6 +228,10 @@ impl TextSystem {
             monospace_family: None,
             default_family: DEFAULT_FAMILY.into(),
             fallbacks: Vec::new(),
+            registered: Vec::new(),
+            names: Vec::new(),
+            system_fonts: None,
+            system_loaded: false,
         }
     }
 
@@ -225,11 +242,22 @@ impl TextSystem {
 
     /// Comme [`register_font`](Self::register_font), pour des octets chargés à l'exécution.
     pub fn register_font_data(&mut self, data: Arc<dyn AsRef<[u8]> + Send + Sync>) -> Vec<String> {
-        let families = self.fonts.collection.register_fonts(Blob::new(data), None);
-        families
+        let data = Blob::new(data);
+        let families = self.fonts.collection.register_fonts(data.clone(), None);
+        let names: Vec<String> = families
             .iter()
             .filter_map(|(id, _)| self.fonts.collection.family_name(*id).map(str::to_owned))
-            .collect()
+            .collect();
+        if !names.is_empty() {
+            self.registered.push(data);
+            self.names.extend(names.iter().cloned());
+        }
+        names
+    }
+
+    /// The system's fonts, for the characters the registered ones lack: read at the first text holding one.
+    pub fn set_system_fonts(&mut self, read: SystemFonts) {
+        self.system_fonts = Some(read);
     }
 
     pub fn set_default_family(&mut self, family: impl Into<Arc<str>>) {
@@ -245,14 +273,60 @@ impl TextSystem {
         }
     }
 
-    /// The font family of a text: its own, then the fallbacks.
+    /// The font family of a text: its own, the merged ones, then the default one. A name that no
+    /// registered font has is left out, so that the system's fonts only serve for missing characters.
     pub(crate) fn families<'a>(&'a self, family: &'a str) -> FontFamily<'a> {
-        if self.fallbacks.is_empty() {
-            return FontFamily::named(family);
+        let mut list: Vec<&str> = Vec::new();
+        let merged = self.fallbacks.iter().map(|f| &**f);
+        for name in [family].into_iter().chain(merged).chain([&*self.default_family]) {
+            if self.names.iter().any(|n| n.eq_ignore_ascii_case(name)) && !list.contains(&name) {
+                list.push(name);
+            }
         }
-        let mut list = vec![FontFamilyName::named(family)];
-        list.extend(self.fallbacks.iter().map(|f| FontFamilyName::named(f)));
-        FontFamily::List(list.into())
+        match list[..] {
+            [] => FontFamily::named(family),
+            [one] => FontFamily::named(one),
+            _ => FontFamily::List(
+                list.into_iter()
+                    .map(FontFamilyName::named)
+                    .collect::<Vec<_>>()
+                    .into(),
+            ),
+        }
+    }
+
+    /// Reads the system's fonts the first time a text holds a character that Veka's font lacks. They
+    /// come after the families of the text, so they are only taken for such characters.
+    pub(crate) fn cover(&mut self, text: &str) {
+        let Some(read) = self.system_fonts else { return };
+        if self.system_loaded || text.is_ascii() || self.default_covers(text) {
+            return;
+        }
+        self.system_loaded = true;
+        let mut collection = read();
+        // The same blobs as before: the fonts keep their keys in the renderers' caches.
+        for data in &self.registered {
+            collection.register_fonts(data.clone(), None);
+        }
+        self.fonts.collection = collection;
+    }
+
+    /// The default font has a glyph for every visible character of `text`.
+    fn default_covers(&mut self, text: &str) -> bool {
+        let Some(family) = self.fonts.collection.family_by_name(&self.default_family) else {
+            return false;
+        };
+        let Some(font) = family.default_font() else {
+            return false;
+        };
+        let Some(data) = font.load(Some(&mut self.fonts.source_cache)) else {
+            return false;
+        };
+        let Some(charmap) = font.charmap_index().charmap(data.as_ref()) else {
+            return false;
+        };
+        text.chars()
+            .all(|c| c.is_ascii() || is_invisible(c) || charmap.map(c).is_some_and(|g| g != 0))
     }
 
     /// Met en page `text`. Avec `max_width`, le texte revient à la ligne pour tenir dans la largeur.
@@ -274,6 +348,7 @@ impl TextSystem {
         max_width: Option<f32>,
         colors: &[(std::ops::Range<usize>, Color)],
     ) -> TextLayout {
+        self.cover(text);
         let family = self.family_of(style);
         let families = self.families(&family).into_owned();
         let mut builder = self.layout.ranged_builder(&mut self.fonts, text, 1.0, false);
@@ -282,6 +357,7 @@ impl TextSystem {
         builder.push_default(StyleProperty::FontWeight(FontWeight::new(style.weight.0)));
         builder.push_default(StyleProperty::Brush(style.color));
         builder.push_default(StyleProperty::OverflowWrap(parley::OverflowWrap::Anywhere));
+        builder.push_default(StyleProperty::Locale(language_of(text)));
         for (range, color) in colors {
             let end = range.end.min(text.len());
             if range.start < end && text.is_char_boundary(range.start) && text.is_char_boundary(end) {
@@ -306,6 +382,21 @@ impl TextSystem {
             _ => self.default_family.clone(),
         }
     }
+}
+
+/// Characters that draw nothing: a font without them lacks nothing.
+fn is_invisible(c: char) -> bool {
+    c.is_whitespace()
+        || c.is_control()
+        || matches!(c, '\u{200B}'..='\u{200F}' | '\u{2028}'..='\u{202E}' | '\u{2060}'..='\u{206F}')
+        || matches!(c, '\u{FE00}'..='\u{FE0F}' | '\u{FEFF}' | OBJECT)
+}
+
+/// The language a text is surely in, for the system's fonts: kana mean Japanese, whose kanji are not
+/// drawn like Chinese characters.
+pub(crate) fn language_of(text: &str) -> Option<Language> {
+    let kana = text.chars().any(|c| matches!(c, '\u{3040}'..='\u{30FF}'));
+    kana.then(|| Language::parse("ja").ok()).flatten()
 }
 
 /// Les glyphes d'une mise en page de Parley.
@@ -470,5 +561,88 @@ mod tests {
         assert_eq!(list.fonts.len(), 1);
         assert_eq!(list.glyphs.len(), 2);
         assert!(list.glyphs[0].x >= 10.0 && list.glyphs[0].y > 20.0);
+    }
+
+    /// A style naming a family that nobody registered is drawn in Veka's font, not invisible.
+    #[test]
+    fn an_unknown_family_is_drawn_in_vekas_font() {
+        let mut s = TextSystem::new();
+        let style = TextStyle {
+            family: Some("Nowhere".into()),
+            ..Default::default()
+        };
+        let l = s.layout("Veka", &style, None);
+        let glyphs: Vec<_> = l.runs.iter().flat_map(|r| &r.glyphs).collect();
+        assert_eq!(glyphs.len(), 4);
+        assert!(glyphs.iter().all(|g| g.id != 0));
+    }
+
+    thread_local! {
+        static HOST_READS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+    }
+
+    /// Stands in for the system's fonts: one face of Veka's font, and a count of the reads.
+    fn host_fonts() -> Collection {
+        HOST_READS.set(HOST_READS.get() + 1);
+        let mut fonts = Collection::new(CollectionOptions {
+            shared: false,
+            system_fonts: false,
+        });
+        fonts.register_fonts(Blob::new(Arc::new(default_fonts::ALL[4])), None);
+        fonts
+    }
+
+    fn has_every_glyph(l: &TextLayout) -> bool {
+        let mut glyphs = l.runs.iter().flat_map(|r| &r.glyphs).peekable();
+        glyphs.peek().is_some() && glyphs.all(|g| g.id != 0)
+    }
+
+    /// The host's fonts are only read for a character the given fonts lack, and only once.
+    #[test]
+    fn the_hosts_fonts_are_read_only_for_a_missing_character() {
+        let style = TextStyle::default();
+        let mut covered = TextSystem::new();
+        covered.set_system_fonts(host_fonts);
+        covered.layout("Clics : 42 — « déjà »", &style, None);
+        assert_eq!(HOST_READS.get(), 0);
+
+        // Without a font of its own, this system lacks every character.
+        let mut bare = TextSystem::empty();
+        bare.set_system_fonts(host_fonts);
+        bare.layout("abc", &style, None);
+        assert_eq!(HOST_READS.get(), 0);
+        assert!(has_every_glyph(&bare.layout("é", &style, None)));
+        bare.layout("à", &style, None);
+        assert_eq!(HOST_READS.get(), 1);
+    }
+
+    /// Typed into a text field, not only shown by a `Text`.
+    #[test]
+    fn a_text_field_reads_the_hosts_fonts_too() {
+        let mut s = TextSystem::empty();
+        s.set_system_fonts(host_fonts);
+        let mut field = EditBuffer::new(TextStyle::default(), false);
+        field.apply(&mut s, EditOp::Insert("é"));
+        assert!(has_every_glyph(&field.view(&mut s).layout));
+    }
+
+    /// An app's own fonts survive the loading of the host's.
+    #[test]
+    fn a_registered_font_stays_after_the_hosts_fonts_load() {
+        fn no_fonts() -> Collection {
+            Collection::new(CollectionOptions {
+                shared: false,
+                system_fonts: false,
+            })
+        }
+        let mut s = TextSystem::empty();
+        s.set_system_fonts(no_fonts);
+        let family = s.register_font(default_fonts::ALL[4]).remove(0);
+        s.set_default_family(family);
+        let before = s.layout("Veka", &TextStyle::default(), None);
+        s.layout("中文", &TextStyle::default(), None);
+        assert!(s.system_loaded);
+        let after = s.layout("Veka", &TextStyle::default(), None);
+        assert_eq!(before.runs[0].font.key, after.runs[0].font.key);
     }
 }

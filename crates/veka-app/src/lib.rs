@@ -41,10 +41,12 @@ mod documents;
 mod image_renderer;
 mod monospace;
 mod status;
+mod system_fonts;
 pub use documents::BytesDocument;
 use documents::{DocKind, DocRequest};
 pub use image_renderer::{ImageRenderer, PaperSize, PrintOptions, print};
 pub use monospace::install_monospace_font;
+pub use system_fonts::install_system_fonts;
 use veka_lang::Diagnostic;
 pub use veka_lang::{Program, Val};
 
@@ -983,6 +985,7 @@ pub fn install_open_url() {
     install_image_fetcher();
     install_spell_checker();
     install_monospace_font();
+    install_system_fonts();
 }
 
 /// The text fields under `.spell_checking(true)` ask the system's checker: `NSSpellChecker` on macOS,

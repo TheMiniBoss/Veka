@@ -30,6 +30,23 @@ impl Material {
         AbstractWaves::default()
     }
 
+    /// The matter of a panel (`.material(.panel)`): a sidebar, a card, the capsule of a toolbar. Neutral
+    /// and still at rest, so a window showing it draws no new frame. It does not refract: the text around a
+    /// panel would smear into its edges. A press still dents it.
+    pub fn panel() -> AbstractWaves {
+        AbstractWaves::default()
+            .chroma(Chroma::Monochrome)
+            .speed(0.0)
+            .refraction(0.0)
+    }
+
+    /// Still, neutral matter: what Veka lays under sidebars, cards and capsules ([`Material::panel`]).
+    fn is_panel(&self) -> bool {
+        match self {
+            Material::AbstractWaves(w) => w.speed == 0.0 && w.chroma == Chroma::Monochrome,
+        }
+    }
+
     fn shape(&self) -> Shape {
         match self {
             Material::AbstractWaves(w) => w
@@ -544,12 +561,17 @@ impl Primitive for MaterialPrim {
     }
 
     fn update_env(&self, env: &mut crate::env::EnvironmentEdit<'_>) -> bool {
+        let mut changed = false;
         if env.in_glass_group {
             env.material_depth = env.material_depth.saturating_add(1);
-            true
-        } else {
-            false
+            changed = true;
         }
+        // Lists on a panel of matter paint no background, so that it shows.
+        if self.material.is_panel() && !env.on_panel {
+            env.on_panel = true;
+            changed = true;
+        }
+        changed
     }
 
     fn paint(&self, cx: &mut PaintCx<'_>, rect: Rect) {

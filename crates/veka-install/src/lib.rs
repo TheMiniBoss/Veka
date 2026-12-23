@@ -1,7 +1,7 @@
 //! What Veka (the hub) and Veka Editor share:
 //!
 //! - [`releases`]: the repository's GitHub Releases, downloading and checking their files;
-//! - [`editors`]: the versions of the editor installed side by side;
+//! - [`installs`]: the editor, the veka command and the SDK, their versions side by side;
 //! - [`projects`]: the recent projects;
 //! - [`update`]: replacing the running program with a downloaded installer.
 //!
@@ -9,7 +9,7 @@
 
 use std::path::PathBuf;
 
-pub mod editors;
+pub mod installs;
 pub mod projects;
 pub mod releases;
 pub mod update;

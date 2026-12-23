@@ -20,7 +20,11 @@ Unpack a new version apart and list it only once it is complete. When a download
 
 ### VG-DOWNLOAD-05 (should) Install what an app needs on first launch, and leave removals alone.
 
-When an app cannot work without a download, as Veka without an editor, start it on first launch, show its progress and what it is, and offer Retry. Do not download again what someone removed on purpose.
+When an app cannot work without a download, start it on first launch, show its progress and what it is, and offer Retry. When people need different parts, as in Veka, download nothing until they choose. Do not download again what someone removed on purpose.
+
+### VG-DOWNLOAD-06 (should) Let people install only the part they need.
+
+List the parts of a release apart, such as an editor, a command line tool and an SDK, each with what it is for, its size and its own Install, progress and Retry. A part that needs another brings it along, without being asked twice. When a part needs no download, say how to use it and let people copy the line. Updating or splitting an app keeps the parts people already had.
 
 ### VG-LIBRARY-01 (must) Ask before installing something that runs native code.
 

@@ -31,3 +31,9 @@ For a recent projects screen, try a title, body text for project names and secon
 ### VG-TYPE-03 (must) Preserve meaning when text grows.
 
 Let instructions wrap and keep the beginning of each line aligned. Reserve single-line truncation for values people can inspect in full elsewhere. Check long file names with the same prefix. Keep enough of the extension or parent folder visible to tell them apart.
+
+### VG-TYPE-04 (should) Check translated screens in the scripts they will show.
+
+Veka draws text in its own font, or in the one you register. On Windows and macOS, the system's fonts take over only for the characters that font lacks: Arabic, Hebrew, Chinese, Japanese, Korean, emoji and symbols such as ⌘ or ✓. There is nothing to set up, and a system font is not picked by its name. To use a font of your own for missing characters, register it with `register_font_file` and merge it with `merge_font`: it then comes before the system's.
+
+These scripts have their own heights and widths, and the fonts differ between Windows and macOS. Try line breaks and truncation with real text on both, and check the right-to-left layout in Arabic and Hebrew. Keep the meaning in words: an emoji looks different on each system and should not be the only name of a command.

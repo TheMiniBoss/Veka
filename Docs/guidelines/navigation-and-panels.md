@@ -4,6 +4,8 @@
 
 A project browser might show folders in a sidebar, files in a list and a preview in the detail pane. Selecting a file changes the preview. Opening a folder changes the path. Keep the selected file and the navigation title visible so people can tell which happened.
 
+`NavigationSplitView` draws its sidebar as a floating panel of matter ([VG-MATERIAL-05](material.md)). A `List` inside it paints no background of its own.
+
 | Situation | Use | Preserve |
 | --- | --- | --- |
 | Successive levels of detail | `NavigationStack` and `NavigationLink` | Path, Back action and scroll position |

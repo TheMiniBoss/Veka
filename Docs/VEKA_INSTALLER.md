@@ -3,8 +3,8 @@
 Statut : **validé** par TheMiniBoss (2026-12-04).
 Noms des fichiers et des programmes en anglais.
 
-> Since Veka, the hub, the installer installs Veka, which installs the editor: see
-> [`VEKA_HUB.md`](VEKA_HUB.md) for what is installed now.
+> Since Veka, the hub, the installer installs Veka, which installs the editor, the veka command or the SDK:
+> see [`VEKA_HUB.md`](VEKA_HUB.md) and [`VEKA_SDKS.md`](VEKA_SDKS.md) for what is installed now.
 
 ## 1. L'éditeur en exécutable autonome
 

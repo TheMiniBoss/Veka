@@ -161,6 +161,26 @@
         }
       }
     },
+    "C and C++ SDK": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SDK C et C++"
+          }
+        }
+      }
+    },
+    "C and C++ SDK %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SDK C et C++ %@"
+          }
+        }
+      }
+    },
     "Cancel": {
       "localizations": {
         "fr": {
@@ -207,6 +227,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Choisis ensuite où créer le projet."
+          }
+        }
+      }
+    },
+    "Copy": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copier"
           }
         }
       }
@@ -287,6 +317,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Crée une app, ou ouvre un projet .veka que tu as déjà."
+          }
+        }
+      }
+    },
+    "Design and build apps. Comes with the veka command.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conçois et construis des apps. Avec la commande veka."
           }
         }
       }
@@ -501,6 +541,16 @@
         }
       }
     },
+    "Its files are deleted. You can install it again.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ses fichiers sont supprimés. Tu pourras l'installer à nouveau."
+          }
+        }
+      }
+    },
     "Its files are deleted. Your projects stay, and open with the newest version left.": {
       "localizations": {
         "fr": {
@@ -691,16 +741,6 @@
         }
       }
     },
-    "No editor is installed yet.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aucun éditeur n'est installé."
-          }
-        }
-      }
-    },
     "No packages yet": {
       "localizations": {
         "fr": {
@@ -721,12 +761,52 @@
         }
       }
     },
+    "Not in this version": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pas dans cette version"
+          }
+        }
+      }
+    },
+    "Nothing is installed yet.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rien n'est encore installé."
+          }
+        }
+      }
+    },
+    "Nothing to install: add this line to Cargo.toml.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rien à installer : ajoute cette ligne à Cargo.toml."
+          }
+        }
+      }
+    },
     "OK": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "OK"
+          }
+        }
+      }
+    },
+    "On Windows, it needs the C++ tools of Visual Studio, with “C++ ATL”.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sur Windows, il faut les outils C++ de Visual Studio, avec « C++ ATL »."
           }
         }
       }
@@ -901,6 +981,26 @@
         }
       }
     },
+    "Remove the C and C++ SDK %@?": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimer le SDK C et C++ %@ ?"
+          }
+        }
+      }
+    },
+    "Remove the veka command %@?": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimer la commande veka %@ ?"
+          }
+        }
+      }
+    },
     "Removed": {
       "localizations": {
         "fr": {
@@ -927,6 +1027,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Réessayer"
+          }
+        }
+      }
+    },
+    "Run and check .vk apps, without the editor.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lance et vérifie des apps .vk, sans l'éditeur."
           }
         }
       }
@@ -1011,12 +1121,12 @@
         }
       }
     },
-    "There is no editor to download yet.": {
+    "There is nothing to download yet.": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aucun éditeur à télécharger pour l'instant."
+            "value": "Il n'y a encore rien à télécharger."
           }
         }
       }
@@ -1131,6 +1241,26 @@
         }
       }
     },
+    "Veka command": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Commande veka"
+          }
+        }
+      }
+    },
+    "Veka command %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Commande veka %@"
+          }
+        }
+      }
+    },
     "What's new": {
       "localizations": {
         "fr": {
@@ -1147,6 +1277,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Où créer le projet ?"
+          }
+        }
+      }
+    },
+    "veka.h, the libraries and CMake. Also for C#, Unreal and Unity.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "veka.h, les bibliothèques et CMake. Aussi pour C#, Unreal et Unity."
           }
         }
       }

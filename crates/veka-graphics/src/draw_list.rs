@@ -19,6 +19,8 @@ pub struct FontRef {
     pub key: u64,
     pub data: Arc<dyn AsRef<[u8]> + Send + Sync>,
     pub index: u32,
+    /// The instance of a variable font: its normalized coordinates (F2Dot14), empty for the others.
+    pub coords: Arc<[i16]>,
 }
 
 impl fmt::Debug for FontRef {
@@ -26,6 +28,7 @@ impl fmt::Debug for FontRef {
         f.debug_struct("FontRef")
             .field("key", &self.key)
             .field("index", &self.index)
+            .field("coords", &self.coords)
             .finish()
     }
 }
@@ -406,7 +409,7 @@ impl DrawList {
         if let Some(i) = self
             .fonts
             .iter()
-            .position(|f| f.key == font.key && f.index == font.index)
+            .position(|f| f.key == font.key && f.index == font.index && f.coords == font.coords)
         {
             return FontId(i as u32);
         }
@@ -850,14 +853,36 @@ mod tests {
             key: 7,
             data: data.clone(),
             index: 0,
+            coords: Default::default(),
         });
         let b = l.font(FontRef {
             key: 7,
             data,
             index: 0,
+            coords: Default::default(),
         });
         assert_eq!(a, b);
         assert_eq!(l.fonts.len(), 1);
+    }
+
+    /// Two weights of a variable font share their bytes: they are drawn differently.
+    #[test]
+    fn variations_of_a_font_are_two_fonts() {
+        let mut l = DrawList::new();
+        let data: Arc<dyn AsRef<[u8]> + Send + Sync> = Arc::new(vec![0u8; 4]);
+        let regular = FontRef {
+            key: 7,
+            data,
+            index: 0,
+            coords: Default::default(),
+        };
+        let bold = FontRef {
+            coords: Arc::from([8192i16]),
+            ..regular.clone()
+        };
+        assert_ne!(l.font(regular.clone()), l.font(bold.clone()));
+        assert_eq!(l.font(bold), FontId(1));
+        assert_eq!(l.fonts.len(), 2);
     }
 
     #[test]
