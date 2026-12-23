@@ -23,7 +23,10 @@ fn main() {
 
 /// The Markdown files under `dir`, as `start/install`.
 fn list(dir: &Path, prefix: &str, files: &mut Vec<String>) {
-    for entry in std::fs::read_dir(dir).expect("the guides of the website").flatten() {
+    for entry in std::fs::read_dir(dir)
+        .expect("the guides of the website")
+        .flatten()
+    {
         let name = entry.file_name().to_string_lossy().into_owned();
         if entry.path().is_dir() {
             list(&entry.path(), &format!("{prefix}{name}/"), files);

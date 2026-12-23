@@ -192,7 +192,9 @@ fn the_guides_link_to_pages_the_website_has() {
             if let Event::Start(Tag::Link { dest_url, .. }) = event
                 && let Some(target) = dest_url.strip_prefix("@/")
             {
-                let file = site().join("fr").join(target.split('#').next().unwrap_or_default());
+                let file = site()
+                    .join("fr")
+                    .join(target.split('#').next().unwrap_or_default());
                 assert!(file.is_file(), "{}: {dest_url}", p.id);
             }
         }
