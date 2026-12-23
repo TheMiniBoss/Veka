@@ -932,6 +932,29 @@ struct SystemClipboard;
 
 #[cfg(any(windows, target_os = "macos"))]
 impl veka_ui::Clipboard for SystemClipboard {
+    fn get_data(&self, kind: &str) -> Option<Vec<u8>> {
+        if kind != veka_ui::views::RTF {
+            return None;
+        }
+        #[cfg(windows)]
+        return veka_platform_windows::clipboard_rtf();
+        #[cfg(target_os = "macos")]
+        veka_platform_macos::clipboard_rtf()
+    }
+
+    fn set_data(&self, text: Option<&str>, data: &[(String, Vec<u8>)]) -> bool {
+        // Rich text alone: the other kinds of data stay with Veka.
+        let [(kind, rtf)] = data else { return false };
+        if kind != veka_ui::views::RTF {
+            return false;
+        }
+        #[cfg(windows)]
+        veka_platform_windows::set_clipboard_rtf(text.unwrap_or_default(), rtf);
+        #[cfg(target_os = "macos")]
+        veka_platform_macos::set_clipboard_rtf(text.unwrap_or_default(), rtf);
+        true
+    }
+
     fn get(&self) -> Option<String> {
         #[cfg(windows)]
         return veka_platform_windows::clipboard_text();

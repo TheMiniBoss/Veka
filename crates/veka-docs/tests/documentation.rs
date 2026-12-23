@@ -1,4 +1,5 @@
 use std::collections::HashSet;
+use std::path::{Path, PathBuf};
 
 use veka::lang::Program;
 use veka::ui::prelude::*;
@@ -109,6 +110,97 @@ fn links_are_followed_from_the_file_of_the_page() {
     assert_eq!(resolve("guide/layout", "#spacing"), Link::Nowhere);
 }
 
+/// Every page of `site/content/en/docs` but the site's hub is a page of the window.
+#[test]
+fn the_guides_of_the_website_are_pages() {
+    fn markdown_files(dir: &Path, found: &mut Vec<String>, prefix: &str) {
+        for entry in std::fs::read_dir(dir).expect("the guides").flatten() {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if entry.path().is_dir() {
+                markdown_files(&entry.path(), found, &format!("{prefix}{name}/"));
+            } else if let Some(stem) = name.strip_suffix(".md") {
+                found.push(format!("{prefix}{stem}"));
+            }
+        }
+    }
+    let mut files = Vec::new();
+    markdown_files(&site().join("en/docs"), &mut files, "docs/");
+    files.retain(|f| f != "docs/_index");
+    assert!(files.len() > 50, "{files:?}");
+    for file in &files {
+        let id = file.strip_suffix("/_index").unwrap_or(file);
+        let p = page(id).unwrap_or_else(|| panic!("{file} is not a page"));
+        assert!(p.markdown.starts_with("# "), "{id}");
+        assert!(!p.markdown.contains("\n---\n"), "{id} shows its front matter");
+    }
+    let guides = pages().iter().filter(|p| p.id.starts_with("docs/")).count();
+    assert_eq!(guides, files.len());
+    // Each folder starts with its overview, then its pages in the order of the website.
+    let start: Vec<(&str, &str)> = pages()
+        .iter()
+        .filter(|p| p.section == Section::GetStarted)
+        .map(|p| (p.id.as_str(), p.title.as_str()))
+        .collect();
+    assert_eq!(
+        start,
+        [
+            ("docs/start", "Overview"),
+            ("docs/start/install", "Install Veka"),
+            ("docs/start/first-window", "Your first window"),
+        ]
+    );
+    let install = &page("docs/start/install").expect("install").markdown;
+    assert!(
+        install.starts_with("# Install Veka\n\nWith the installer, or by building from source.\n"),
+        "{install}"
+    );
+}
+
+fn site() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../site/content")
+}
+
+/// The guides link to each other as the website does, `@/docs/…`; the rest of the website is on the web.
+#[test]
+fn links_of_the_website_are_followed() {
+    let from = "docs/start";
+    assert_eq!(
+        resolve(from, "@/docs/start/install.md"),
+        Link::Page("docs/start/install".into())
+    );
+    assert_eq!(
+        resolve(from, "@/docs/guides/_index.md"),
+        Link::Page("docs/guides".into())
+    );
+    assert_eq!(
+        resolve(from, "@/design/abstract-waves-controls.md#essayer"),
+        Link::Web("https://theminiboss.github.io/Veka/fr/design/abstract-waves-controls.html#essayer".into())
+    );
+    assert_eq!(
+        resolve(from, "@/downloads/_index.md"),
+        Link::Web("https://theminiboss.github.io/Veka/fr/downloads/index.html".into())
+    );
+    assert_eq!(resolve(from, "@/docs/no-such-page.md"), Link::Nowhere);
+}
+
+/// The website is in French outside the guides: each link of a guide there has its page.
+#[test]
+fn the_guides_link_to_pages_the_website_has() {
+    use pulldown_cmark::{Event, Parser, Tag};
+    for p in pages().iter().filter(|p| p.id.starts_with("docs/")) {
+        for event in Parser::new(&p.markdown) {
+            if let Event::Start(Tag::Link { dest_url, .. }) = event
+                && let Some(target) = dest_url.strip_prefix("@/")
+            {
+                let file = site()
+                    .join("fr")
+                    .join(target.split('#').next().unwrap_or_default());
+                assert!(file.is_file(), "{}: {dest_url}", p.id);
+            }
+        }
+    }
+}
+
 #[test]
 fn search_finds_names_first_then_text() {
     let ids = |q| search(q).iter().map(|p| p.id.as_str()).collect::<Vec<_>>();
@@ -169,8 +261,8 @@ fn the_window_shows_the_page_picked_and_goes_back() {
         "{:?}",
         s.texts()
     );
-    click(&mut s, "Overview");
-    assert!(shows(&s, "Use these guidelines"), "{:?}", s.texts());
+    click(&mut s, "Install Veka");
+    assert!(shows(&s, "The simplest way, without Rust"), "{:?}", s.texts());
     let command_bracket = |s: &mut Surface, key| {
         for pressed in [true, false] {
             s.handle(InputEvent::Key {
@@ -189,7 +281,7 @@ fn the_window_shows_the_page_picked_and_goes_back() {
         s.texts()
     );
     command_bracket(&mut s, ']');
-    assert!(shows(&s, "Use these guidelines"), "{:?}", s.texts());
+    assert!(shows(&s, "The simplest way, without Rust"), "{:?}", s.texts());
 }
 
 /// A project folder of its own, removed at the end.

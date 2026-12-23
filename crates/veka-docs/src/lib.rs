@@ -1,5 +1,6 @@
-//! Veka Documentation: the Veka Guidelines, the reference of the views and modifiers and the wiki of the open
-//! project, searchable, in a window of the app. Veka Editor shows it from its Help menu; any app can.
+//! Veka Documentation: the guides, the Veka Guidelines, the reference of the views and modifiers and the wiki
+//! of the open project, searchable, in a window of the app. Veka Editor shows it from its Help menu; any app
+//! can.
 //!
 //! ```no_run
 //! use veka::prelude::*;
@@ -11,6 +12,7 @@
 //! veka_docs::install(App::new().window("Home", home)).run().unwrap();
 //! ```
 
+mod guides;
 mod pages;
 mod search;
 mod system;

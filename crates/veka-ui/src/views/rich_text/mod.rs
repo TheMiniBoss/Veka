@@ -16,6 +16,10 @@ use crate::element::Element;
 use crate::env::{Environment, Font};
 use crate::primitive::Primitive;
 
+mod edit;
+mod markdown;
+mod rtf;
+
 use super::modifiers::EnvModifier;
 use super::text::TextPrim;
 
@@ -853,5 +857,74 @@ mod tests {
         let lone = AttributedString::markdown("2 * 3 = 6");
         assert_eq!(lone.text, "2 * 3 = 6");
         assert!(lone.runs.is_empty());
+    }
+
+    fn sample() -> AttributedString {
+        AttributedString::markdown(
+            "Un **gras *et penché*** puis ~~barré~~, `code` et [un lien](https://veka.dev).",
+        )
+    }
+
+    #[test]
+    fn replacing_text_keeps_the_styles_around() {
+        let mut s = AttributedString::markdown("un **gros** chat");
+        assert_eq!(s.text, "un gros chat");
+        s.replace_range(3..7, "petit", &s.typing_attributes(7));
+        assert_eq!(s.to_markdown(), "un **petit** chat");
+        s.replace_range(0..0, "Voici ", &s.typing_attributes(0));
+        assert_eq!(s.to_markdown(), "Voici un **petit** chat");
+        s.replace_range(0..s.text.len(), "", &TextAttributes::default());
+        assert!(s.text.is_empty() && s.runs.is_empty());
+    }
+
+    #[test]
+    fn styles_are_added_and_removed_on_a_range() {
+        let mut s = AttributedString::new("un gros chat");
+        s.update_attributes(3..7, |a| a.italic = Some(true));
+        assert!(s.all(3..7, TextAttributes::is_italic));
+        assert!(!s.all(0..7, TextAttributes::is_italic));
+        s.update_attributes(0..12, |a| a.italic = None);
+        assert!(s.runs.is_empty());
+    }
+
+    #[test]
+    fn markdown_reads_back_what_it_writes() {
+        let s = sample();
+        let back = AttributedString::markdown(&s.to_markdown());
+        assert_eq!(back.text, s.text, "{}", s.to_markdown());
+        assert_eq!(back.flattened(), s.flattened(), "{}", s.to_markdown());
+        let special = AttributedString::new("2 * 3 = [6] and a_b_c ~~ `x` \\");
+        assert_eq!(
+            AttributedString::markdown(&special.to_markdown()).text,
+            special.text
+        );
+    }
+
+    #[test]
+    fn rtf_reads_back_what_it_writes() {
+        let mut s = sample();
+        s.push(" é 😀 {x}\n", TextAttributes::new().underline());
+        s.push(
+            "rouge",
+            TextAttributes::new()
+                .color(Color::rgb(1.0, 0.0, 0.0))
+                .font(Font::System {
+                    size: 20.0,
+                    weight: Weight::Regular,
+                }),
+        );
+        let back = AttributedString::from_rtf(&s.to_rtf()).expect("rtf");
+        assert_eq!(back.text, s.text, "{}", s.to_rtf());
+        assert_eq!(back.flattened(), s.flattened(), "{}", s.to_rtf());
+        assert_eq!(AttributedString::from_rtf("plain"), None);
+    }
+
+    /// What TextEdit and WordPad put around the text.
+    #[test]
+    fn rtf_of_other_apps_is_read() {
+        let rtf = "{\\rtf1\\ansi\\ansicpg1252\\cocoartf2761\n{\\fonttbl\\f0\\fswiss\\fcharset0 Helvetica;}\n{\\colortbl;\\red255\\green255\\blue255;}\n{\\*\\expandedcolortbl;;}\n\\pard\\tx720\\f0\\fs24 \\cf0 Caf\\'e9 \\b gras\\b0 \\\nfin}";
+        let s = AttributedString::from_rtf(rtf).expect("rtf");
+        assert_eq!(s.text, "Café gras\nfin");
+        assert_eq!(s.to_markdown(), "Café **gras**\nfin");
     }
 }

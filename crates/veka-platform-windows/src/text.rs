@@ -4,7 +4,7 @@ use veka_platform::{Ime, Rect};
 use windows::Win32::Foundation::{GlobalFree, HANDLE, HGLOBAL, HWND, POINT, RECT};
 use windows::Win32::System::DataExchange::{
     CloseClipboard, EmptyClipboard, GetClipboardData, IsClipboardFormatAvailable, OpenClipboard,
-    SetClipboardData,
+    RegisterClipboardFormatW, SetClipboardData,
 };
 use windows::Win32::System::Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalUnlock};
 use windows::Win32::UI::Input::Ime::{
@@ -99,6 +99,80 @@ pub fn clipboard_text() -> Option<String> {
             Some(text)
         }
     })
+}
+
+/// The number of the clipboard format of rich text, the one Word and WordPad use.
+fn rtf_format() -> u32 {
+    // SAFETY: a static string.
+    unsafe { RegisterClipboardFormatW(w!("Rich Text Format")) }
+}
+
+/// The rich text (RTF) on the clipboard, if any.
+pub fn clipboard_rtf() -> Option<Vec<u8>> {
+    let format = rtf_format();
+    with_clipboard(|| {
+        // SAFETY: the clipboard is open; the block is locked while read, within its size.
+        unsafe {
+            IsClipboardFormatAvailable(format).ok()?;
+            let handle = GetClipboardData(format).ok()?;
+            let mem = HGLOBAL(handle.0);
+            let size = windows::Win32::System::Memory::GlobalSize(mem);
+            let ptr = GlobalLock(mem) as *const u8;
+            if ptr.is_null() {
+                return None;
+            }
+            let bytes = std::slice::from_raw_parts(ptr, size);
+            let len = bytes.iter().position(|&b| b == 0).unwrap_or(bytes.len());
+            let out = bytes[..len].to_vec();
+            let _ = GlobalUnlock(mem);
+            Some(out)
+        }
+    })
+}
+
+/// Puts `bytes` on the open clipboard under `format`.
+///
+/// # Safety
+/// The clipboard is open.
+unsafe fn put(format: u32, bytes: &[u8]) -> Option<()> {
+    // SAFETY: the block has the size of the bytes and belongs to the system once given to it.
+    unsafe {
+        let mem = GlobalAlloc(GMEM_MOVEABLE, bytes.len()).ok()?;
+        let ptr = GlobalLock(mem) as *mut u8;
+        if ptr.is_null() {
+            let _ = GlobalFree(Some(mem));
+            return None;
+        }
+        std::ptr::copy_nonoverlapping(bytes.as_ptr(), ptr, bytes.len());
+        let _ = GlobalUnlock(mem);
+        if SetClipboardData(format, Some(HANDLE(mem.0))).is_err() {
+            let _ = GlobalFree(Some(mem));
+            return None;
+        }
+        Some(())
+    }
+}
+
+/// Puts a text and its rich form (RTF) on the clipboard.
+pub fn set_clipboard_rtf(text: &str, rtf: &[u8]) {
+    let units: Vec<u8> = text
+        .replace("\r\n", "\n")
+        .replace('\n', "\r\n")
+        .encode_utf16()
+        .chain(std::iter::once(0))
+        .flat_map(u16::to_le_bytes)
+        .collect();
+    let mut rich = rtf.to_vec();
+    rich.push(0);
+    let format = rtf_format();
+    with_clipboard(|| {
+        // SAFETY: the clipboard is open.
+        unsafe {
+            EmptyClipboard().ok()?;
+            put(CF_UNICODETEXT, &units)?;
+            put(format, &rich)
+        }
+    });
 }
 
 /// Met du texte dans le presse-papiers du système. Les fins de ligne deviennent `\r\n`.
