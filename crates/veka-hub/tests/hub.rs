@@ -503,6 +503,21 @@ fn the_library_page_lists_packages_and_shows_one() {
         unknown.iter().any(|t| t == "This package isn't in the Library."),
         "{unknown:?}"
     );
+    // A link followed offline says so, instead of saying the package doesn't exist.
+    let mut offline = fixture("library-offline");
+    offline.hub = {
+        let library = Library::new(None, offline.data.join("Downloads"), Arc::new(|| {}))
+            .with_fetcher(Arc::new(|_: &str, _: &Path| Err("not reachable".into())));
+        library.refresh_now();
+        offline.hub.clone().with_library(library)
+    };
+    let unreached = texts_of(&offline, "library", "ada/sparks", "en-US");
+    assert!(
+        unreached
+            .iter()
+            .any(|t| t.starts_with("Couldn't reach the Library")),
+        "{unreached:?}"
+    );
     let french = texts_in(&f, "library", "fr-FR");
     for expected in ["Bibliothèque", "Modules", "Détails"] {
         assert!(french.iter().any(|t| t == expected), "{expected}: {french:?}");

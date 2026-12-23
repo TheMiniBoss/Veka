@@ -316,6 +316,10 @@ view Library {
                     }
                 } else if library.state == "loading" {
                     ProgressView("Loading the Library…")
+                } else if library.state == "error" {
+                    Text("Couldn't reach the Library. Your installed packages still work.")
+                    Text(library.message).font(.footnote).foregroundStyle(.Foreground.secondary)
+                    Button("Retry") { let started = libraryRefresh() }
                 } else {
                     Text("This package isn't in the Library.")
                 }

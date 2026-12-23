@@ -197,11 +197,10 @@ impl Library {
         let package = installed
             .get(id)
             .ok_or_else(|| format!("{id} isn't installed."))?;
-        for dir in &package.dirs {
-            packages::uninstall(dir)?;
-        }
+        let done = package.dirs.iter().try_for_each(|dir| packages::uninstall(dir));
         self.lock().errors.remove(id);
-        Ok(())
+        self.changed();
+        done
     }
 
     fn installed(&self) -> BTreeMap<String, Installed> {
