@@ -14,7 +14,7 @@ use veka::prelude::Size;
 use veka::ui::{
     Locale, StringCatalog, Surface, add_string_catalog, clear_string_catalogs, set_system_locale,
 };
-use veka_hub::{Check, HUB_VIEW, HUB_VK, Hub, STRINGS};
+use veka_hub::{Check, HUB_VIEW, HUB_VK, Hub, Library, STRINGS};
 use veka_install::editors::{Store, editor_exe};
 use veka_install::projects;
 use veka_install::releases::{Release, Version, sha256_file};
@@ -36,10 +36,18 @@ fn fixture(name: &str) -> Fixture {
     fs::create_dir_all(&work).unwrap();
     let launches: Launches = Default::default();
     let seen = launches.clone();
-    let hub = Hub::new(data.clone(), || {}).with_launcher(Rc::new(move |exe: &Path, project: &Path| {
-        seen.borrow_mut().push((exe.to_path_buf(), project.to_path_buf()));
-        Ok(())
-    }));
+    // Never the user's own library.
+    let library = Library::new(
+        Some(root.join("library")),
+        data.join("Downloads"),
+        Arc::new(|| {}),
+    );
+    let hub = Hub::new(data.clone(), || {})
+        .with_library(library)
+        .with_launcher(Rc::new(move |exe: &Path, project: &Path| {
+            seen.borrow_mut().push((exe.to_path_buf(), project.to_path_buf()));
+            Ok(())
+        }));
     Fixture {
         data,
         work,
@@ -338,6 +346,11 @@ fn texts(f: &Fixture, page: &str) -> Vec<String> {
 }
 
 fn texts_in(f: &Fixture, page: &str, locale: &str) -> Vec<String> {
+    texts_of(f, page, "", locale)
+}
+
+/// [`texts_in`] with the package a link asks to show.
+fn texts_of(f: &Fixture, page: &str, package: &str, locale: &str) -> Vec<String> {
     clear_string_catalogs();
     add_string_catalog(StringCatalog::parse(STRINGS).unwrap());
     // As on a system in that language (the test thread's own).
@@ -346,14 +359,19 @@ fn texts_in(f: &Fixture, page: &str, locale: &str) -> Vec<String> {
     let errors: Vec<String> = program.errors().iter().map(ToString::to_string).collect();
     assert!(errors.is_empty(), "{errors:?}");
     program.set_system(Rc::new(Host(f.hub.clone())));
-    program.set_model(veka_hub::model(page, ""));
+    program.set_model(veka_hub::model(page, "", package));
     let mut s = Surface::new(program.view(HUB_VIEW));
     s.resize(Size::new(1040.0, 680.0), 1.0);
     s.frame();
     s.frame();
     assert!(program.errors().is_empty());
     assert_eq!(Program::take_runtime_error(), None);
-    snapshot(&mut s, &format!("{page}-{locale}"));
+    let name = if package.is_empty() {
+        page.to_string()
+    } else {
+        format!("{page}-{}", package.replace('/', "-"))
+    };
+    snapshot(&mut s, &format!("{name}-{locale}"));
     s.texts()
 }
 
@@ -425,4 +443,70 @@ fn the_pages_are_in_french_on_a_french_system() {
     for expected in ["Dernière version", "Installer", "Versions installées"] {
         assert!(installs.iter().any(|t| t == expected), "{expected}: {installs:?}");
     }
+}
+
+/// A hub whose Library reads a catalogue of an add-on and a plugin.
+fn with_catalogue(f: &Fixture) -> Hub {
+    let catalogue = f.work.join("library.json");
+    let download = |name: &str| {
+        serde_json::json!([{ "version": "1.0.0", "sha256": "a".repeat(64),
+            "url": format!("https://github.com/ada/{name}/releases/download/v1/{name}.zip") }])
+    };
+    let package = |id: &str, kind: &str, name: &str, description: &str| {
+        serde_json::json!({ "id": id, "kind": kind, "name": name, "description": description,
+            "author": "Ada", "license": "MIT", "versions": download(name) })
+    };
+    fs::write(
+        &catalogue,
+        serde_json::json!({ "packages": [
+            package("ada/sparks", "addon", "Sparks", "Little sparks for your buttons."),
+            package("ada/shader", "plugin", "Shader", "Effects drawn by the graphics card."),
+        ] })
+        .to_string(),
+    )
+    .unwrap();
+    let library = Library::new(
+        Some(f.work.join("library")),
+        f.data.join("Downloads"),
+        Arc::new(|| {}),
+    )
+    .with_fetcher(Arc::new(move |url: &str, dest: &Path| {
+        if url != veka_hub::INDEX_URL {
+            return Err("not reachable".into());
+        }
+        fs::copy(&catalogue, dest).map(|_| ()).map_err(|e| e.to_string())
+    }));
+    library.refresh_now();
+    f.hub.clone().with_library(library)
+}
+
+#[test]
+fn the_library_page_lists_packages_and_shows_one() {
+    let mut f = fixture("library-page");
+    f.hub = with_catalogue(&f);
+    let list = texts(&f, "library");
+    for expected in ["Library", "Sparks", "Shader", "Details", "Add-ons", "Plugins"] {
+        assert!(list.iter().any(|t| t == expected), "{expected}: {list:?}");
+    }
+    let detail = texts_of(&f, "library", "ada/sparks", "en-US");
+    for expected in [
+        "Sparks",
+        "Add-on",
+        "Install",
+        "Identifier: ada/sparks",
+        "Author: Ada",
+    ] {
+        assert!(detail.iter().any(|t| t == expected), "{expected}: {detail:?}");
+    }
+    let unknown = texts_of(&f, "library", "ada/nothing", "en-US");
+    assert!(
+        unknown.iter().any(|t| t == "This package isn't in the Library."),
+        "{unknown:?}"
+    );
+    let french = texts_in(&f, "library", "fr-FR");
+    for expected in ["Bibliothèque", "Modules", "Détails"] {
+        assert!(french.iter().any(|t| t == expected), "{expected}: {french:?}");
+    }
+    let french = texts_of(&f, "library", "ada/shader", "fr-FR");
+    assert!(french.iter().any(|t| t == "Installer"), "{french:?}");
 }

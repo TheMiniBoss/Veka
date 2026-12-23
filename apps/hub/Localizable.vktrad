@@ -91,6 +91,36 @@
         }
       }
     },
+    "Activate it in your project, on the Library tab of Veka Editor.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Active-le dans ton projet, dans l'onglet Bibliothèque de Veka Editor."
+          }
+        }
+      }
+    },
+    "Add-on": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Module"
+          }
+        }
+      }
+    },
+    "Add-ons": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modules"
+          }
+        }
+      }
+    },
     "Added": {
       "localizations": {
         "fr": {
@@ -101,12 +131,32 @@
         }
       }
     },
+    "All": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tous"
+          }
+        }
+      }
+    },
     "App name": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Nom de l'app"
+          }
+        }
+      }
+    },
+    "Author: %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auteur : %@"
           }
         }
       }
@@ -171,6 +221,16 @@
         }
       }
     },
+    "Couldn't install it.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installation impossible."
+          }
+        }
+      }
+    },
     "Couldn't install it. Your installed versions haven't changed.": {
       "localizations": {
         "fr": {
@@ -201,6 +261,16 @@
         }
       }
     },
+    "Couldn't reach the Library. Your installed packages still work.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible de joindre la bibliothèque. Tes paquets installés fonctionnent toujours."
+          }
+        }
+      }
+    },
     "Couldn't update Veka.": {
       "localizations": {
         "fr": {
@@ -217,6 +287,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Crée une app, ou ouvre un projet .veka que tu as déjà."
+          }
+        }
+      }
+    },
+    "Details": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Détails"
           }
         }
       }
@@ -261,6 +341,16 @@
         }
       }
     },
+    "Free add-ons and plugins for your apps, reviewed before they are listed.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Des modules et des plugins gratuits pour tes apps, relus avant d'être publiés."
+          }
+        }
+      }
+    },
     "Go to Installs": {
       "localizations": {
         "fr": {
@@ -271,12 +361,42 @@
         }
       }
     },
+    "Identifier: %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Identifiant : %@"
+          }
+        }
+      }
+    },
+    "In your library": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dans ta bibliothèque"
+          }
+        }
+      }
+    },
     "Install": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Installer"
+          }
+        }
+      }
+    },
+    "Install %@?": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installer %@ ?"
           }
         }
       }
@@ -311,6 +431,26 @@
         }
       }
     },
+    "Installed from a file, not in the Library.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installé depuis un fichier, absent de la bibliothèque."
+          }
+        }
+      }
+    },
+    "Installed version: %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Version installée : %@"
+          }
+        }
+      }
+    },
     "Installed versions": {
       "localizations": {
         "fr": {
@@ -341,6 +481,16 @@
         }
       }
     },
+    "Its files are deleted from your library. Projects that use it will ask for it again.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ses fichiers sont supprimés de ta bibliothèque. Les projets qui l'utilisent le redemanderont."
+          }
+        }
+      }
+    },
     "Its files are deleted. Your projects stay, and open with the newest version left.": {
       "localizations": {
         "fr": {
@@ -357,6 +507,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "À l'instant"
+          }
+        }
+      }
+    },
+    "Kind": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Type"
           }
         }
       }
@@ -391,6 +551,46 @@
         }
       }
     },
+    "Latest version: %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dernière version : %@"
+          }
+        }
+      }
+    },
+    "Library": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bibliothèque"
+          }
+        }
+      }
+    },
+    "License: %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Licence : %@"
+          }
+        }
+      }
+    },
+    "Loading the Library…": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chargement de la bibliothèque…"
+          }
+        }
+      }
+    },
     "Looking for the latest version…": {
       "localizations": {
         "fr": {
@@ -417,6 +617,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Déplacé ou supprimé"
+          }
+        }
+      }
+    },
+    "Needs a newer Veka": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demande une version plus récente de Veka"
           }
         }
       }
@@ -457,6 +667,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Aucun éditeur n'est installé."
+          }
+        }
+      }
+    },
+    "No packages yet": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucun paquet pour l'instant"
           }
         }
       }
@@ -531,6 +751,36 @@
         }
       }
     },
+    "Packages appear here once they are listed.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les paquets apparaissent ici une fois publiés."
+          }
+        }
+      }
+    },
+    "Plugin": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plugin"
+          }
+        }
+      }
+    },
+    "Plugins": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plugins"
+          }
+        }
+      }
+    },
     "Project name": {
       "localizations": {
         "fr": {
@@ -551,12 +801,32 @@
         }
       }
     },
+    "Refresh": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actualiser"
+          }
+        }
+      }
+    },
     "Remove": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Supprimer"
+          }
+        }
+      }
+    },
+    "Remove %@?": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retirer %@ ?"
           }
         }
       }
@@ -617,6 +887,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Rechercher un projet"
+          }
+        }
+      }
+    },
+    "Search the Library": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rechercher dans la bibliothèque"
           }
         }
       }
@@ -691,12 +971,42 @@
         }
       }
     },
+    "This package isn't in the Library.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce paquet n'est pas dans la bibliothèque."
+          }
+        }
+      }
+    },
+    "This plugin runs code on your computer with all your rights. Install it only if you trust its author and its source.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce plugin exécute du code sur ton ordinateur avec tous tes droits. Installe-le seulement si tu fais confiance à son auteur et à sa source."
+          }
+        }
+      }
+    },
     "This version isn't installed anymore.": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Cette version n'est plus installée."
+          }
+        }
+      }
+    },
+    "Update": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mettre à jour"
           }
         }
       }
