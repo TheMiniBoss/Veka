@@ -2,6 +2,20 @@
 
 Le plus récent en premier.
 
+## 0.103.2: Fixes from the second trials on a Mac
+### Changed
+- Sheets and alerts keep an almost opaque base under their matter, however clear it is tuned: the buttons behind
+  them no longer show through their text.
+- A click on a menu line leaves the focus in the text field: Undo works right after a spelling correction.
+- A popover tip stays beside its view in Veka's look, instead of taking its place.
+
+### Added
+- A date field is one element for screen readers, named by its picker, with its date as value.
+- « Learn Spelling », « Ignore Spelling » and « No Guesses Found » in French in a French app.
+
+### Known issues
+- The other standard menu lines of the framework stay in English unless the app translates them.
+
 ## 0.99.1: Fixes from the first trials on a Mac
 ### Changed
 - A document app opens no window for one of its `.vk` views beside its documents'.
