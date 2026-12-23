@@ -118,3 +118,20 @@ rules.title = Rules
 rules.must = must
 rules.should = should
 rules.source = Full text with examples:
+
+# Library
+library.addon = Add-on
+library.plugin = Plugin
+library.install = Install with Veka
+library.download = Download the package
+library.noveka = Don’t have Veka yet?
+library.get = Get Veka
+library.native = A plugin runs native code on your computer, with all your rights. Install only those whose author you trust.
+library.use = Activate it in your project (Add-ons and plugins in Veka Editor), then import it:
+library.kind = Kind
+library.version = Version
+library.author = Author
+library.license = License
+library.requires = Requires Veka
+library.older = Earlier versions
+library.empty = No packages yet.

@@ -319,6 +319,7 @@ pub enum PlatformEvent {
     Resumed,
     /// Le système demande d'ouvrir ces fichiers (double-clic sur un document associé à l'app). macOS
     /// les envoie ainsi, au lancement comme pendant que l'app tourne ; Windows les passe en arguments.
+    /// A link of the app's own scheme (`veka://…`) comes the same way, as it is.
     OpenFiles {
         paths: Vec<std::path::PathBuf>,
     },

@@ -22,6 +22,14 @@ Unpack a new version apart and list it only once it is complete. When a download
 
 When an app cannot work without a download, as Veka without an editor, start it on first launch, show its progress and what it is, and offer Retry. Do not download again what someone removed on purpose.
 
+### VG-LIBRARY-01 (must) Ask before installing something that runs native code.
+
+A plugin runs with all the rights of the person. Name it, say that it runs code on their computer, and let them cancel. Content that only describes views, such as a Veka add-on, installs without this question; its permissions are asked when a project starts using it.
+
+### VG-LIBRARY-02 (must) Never install from a link alone.
+
+A link from a website opens the package's page in the app, with its name, author and kind. The person chooses Install there.
+
 ### VG-UPDATE-01 (must) Give people time to save before restarting.
 
 Explain whether the update requires closing the app. Offer a way to defer the restart. Check for unsaved work before closing windows, then make the installed version easy to find after relaunch. If installation fails, identify the version still in use and the next available action.

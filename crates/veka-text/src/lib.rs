@@ -13,8 +13,10 @@ use std::sync::Arc;
 
 mod edit;
 mod rich;
+mod rich_edit;
 pub use edit::{EditBuffer, EditOp, EditView};
 pub use rich::{LinePattern, OBJECT, Paragraph, SpanStyle, TextAlignment, TextFit, TextLine, Truncation};
+pub use rich_edit::{RichEditBuffer, RichView};
 
 use parley::fontique::{Blob, Collection, CollectionOptions, SourceCache};
 use parley::{FontContext, FontFamily, FontFamilyName, FontWeight, LayoutContext, StyleProperty};

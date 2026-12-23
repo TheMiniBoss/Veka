@@ -505,7 +505,8 @@ impl TextSystem {
         out
     }
 
-    fn layout_scaled(
+    /// Parley's layout of a text with attributes, its lines broken and aligned.
+    pub(crate) fn build_rich(
         &mut self,
         text: &str,
         style: &TextStyle,
@@ -513,7 +514,7 @@ impl TextSystem {
         paragraph: &Paragraph,
         max_width: Option<f32>,
         scale: f32,
-    ) -> TextLayout {
+    ) -> parley::Layout<Ink> {
         // The spans that are not code, under a monospaced style, take the proportional family.
         let base = self.family_of(&TextStyle {
             monospaced: false,
@@ -638,6 +639,19 @@ impl TextSystem {
             layout.set_alignment(alignment, AlignmentOptions::default());
             layout.break_all_lines(Some(width));
         }
+        layout
+    }
+
+    fn layout_scaled(
+        &mut self,
+        text: &str,
+        style: &TextStyle,
+        spans: &[(Range<usize>, SpanStyle)],
+        paragraph: &Paragraph,
+        max_width: Option<f32>,
+        scale: f32,
+    ) -> TextLayout {
+        let layout = self.build_rich(text, style, spans, paragraph, max_width, scale);
         let spacing = paragraph.line_spacing * scale;
         let mut out = convert(&layout, spacing);
         if paragraph.char_boxes {

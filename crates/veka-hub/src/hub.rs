@@ -25,6 +25,8 @@ use veka_install::projects;
 use veka_install::releases::{self, Entry, REPO, Release, Version};
 use veka_project::{Layout, Project, ProjectError};
 
+use crate::library::Library;
+
 /// The id of the editor built next to Veka, in a development build.
 const DEV: &str = "dev";
 
@@ -86,7 +88,7 @@ struct Shared {
     data: PathBuf,
     net: Mutex<Net>,
     /// Re-evaluates the views (from any thread).
-    refresh: Box<dyn Fn() + Send + Sync>,
+    refresh: Arc<dyn Fn() + Send + Sync>,
 }
 
 impl Shared {
@@ -156,6 +158,7 @@ pub struct Hub {
     dev: Option<PathBuf>,
     launcher: Launcher,
     applier: Applier,
+    library: Library,
 }
 
 impl std::fmt::Debug for Hub {
@@ -169,11 +172,18 @@ impl std::fmt::Debug for Hub {
 impl Hub {
     /// Veka's data is in `data` ([`veka_install::data_dir`]).
     pub fn new(data: PathBuf, refresh: impl Fn() + Send + Sync + 'static) -> Self {
+        let refresh: Arc<dyn Fn() + Send + Sync> = Arc::new(refresh);
+        let library = Library::new(
+            veka_project::library::user_dir(),
+            data.join("Downloads"),
+            refresh.clone(),
+        );
         Self {
+            library,
             shared: Arc::new(Shared {
                 data,
                 net: Mutex::default(),
-                refresh: Box::new(refresh),
+                refresh,
             }),
             dev: None,
             launcher: Rc::new(launch_editor),
@@ -182,6 +192,17 @@ impl Hub {
                 std::process::exit(0)
             }),
         }
+    }
+
+    /// The Library.
+    pub fn library(&self) -> &Library {
+        &self.library
+    }
+
+    /// Uses `library` (tests).
+    pub fn with_library(mut self, library: Library) -> Self {
+        self.library = library;
+        self
     }
 
     /// Installs Veka's update with `applier` (tests).
@@ -521,6 +542,17 @@ impl System for Hub {
                 self.update();
                 Val::Bool(true)
             }
+            "hubLink" => Val::from(crate::linked_package(&text(0)).unwrap_or_default()),
+            "libraryState" => self.library.state(),
+            "libraryRefresh" => {
+                self.library.refresh();
+                Val::Bool(true)
+            }
+            "libraryInstall" => {
+                self.library.install(&text(0));
+                Val::Bool(true)
+            }
+            "libraryRemove" => said(self.library.remove(&text(0))),
             _ => return None,
         }))
     }
