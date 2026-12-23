@@ -251,7 +251,9 @@ impl Params {
             Value::String(s) | Value::Enum(s) => s.clone(),
             _ => return None,
         };
-        veka_foundation::Key::from_name(text.strip_prefix('.').unwrap_or(&text))
+        // The dot of `.escape` is not part of the name; a dot alone is the key itself (Cmd+.).
+        let name = text.strip_prefix('.').filter(|n| !n.is_empty());
+        veka_foundation::Key::from_name(name.unwrap_or(&text))
     }
 
     pub fn transition(&self, name: &str) -> Option<Transition> {

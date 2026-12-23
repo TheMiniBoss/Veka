@@ -22,6 +22,7 @@ Le plus récent en premier.
 - The add-ons and plugins of the project open from the bottom of the navigator.
 - A project with no remembered mode opens Side by side instead of Code.
 - An empty state (`ContentUnavailableView`) wraps its text in a narrow panel instead of being cut.
+- `.keyboardShortcut(".")` was ignored in `.vk`: a dot is now a key, so **Stop** answers Cmd+. (Ctrl+.).
 
 ## 0.99.1: Fixes from the first trials on a Mac
 ### Changed

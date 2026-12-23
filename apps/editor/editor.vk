@@ -1534,7 +1534,11 @@ VkPreview(source: code, view: file == entry ? startView : "", folder: parentPath
                                         .background(.WindowBackground)
                                         .frame(minWidth: 270, idealWidth: 420, maxWidth: .infinity, maxHeight: .infinity)
                                     } else if mode != "code" && file == "" {
-                                        Text("Select a .vk file to preview it.").font(.footnote)
+                                        VStack {
+                                            Text("Select a .vk file to preview it.").font(.footnote)
+                                        }
+                                        .frame(minWidth: 270, idealWidth: 420, maxWidth: .infinity, maxHeight: .infinity)
+                                        .background(.WindowBackground)
                                     }
                                 }
                                 .frame(maxWidth: .infinity, maxHeight: .infinity)
