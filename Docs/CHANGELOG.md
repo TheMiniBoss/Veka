@@ -2,6 +2,11 @@
 
 Le plus récent en premier.
 
+## 0.103.4: A screen reader opening a file panel no longer crashes the app
+### Changed
+- macOS: an action of a screen reader (VoiceOver, AXPress) runs at the next turn of the run loop. A button
+  that opens a native panel no longer crashes the app.
+
 ## 0.100.0: Veka Editor's window, redesigned like Xcode with a few touches of Unity
 ### Added
 - A navigator sidebar that runs to the top of the window, with the files, the Outline, Symbols, the search and the
