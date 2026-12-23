@@ -3,9 +3,10 @@
 ;
 ; Installs Veka, the hub, which then installs Veka Editor (with the veka command and the C SDK) in
 ; %LOCALAPPDATA%\Veka\Editors. For the current user only by default, without administrator rights
-; (%LOCALAPPDATA%\Programs\Veka), or for everyone (C:\Program Files\Veka). Associates .veka with Veka,
-; can add the veka command to the PATH and sets VEKA_SDK, both pointing to the newest editor. Uninstalling
-; removes all of it, the editors too; the user's projects are never touched.
+; (%LOCALAPPDATA%\Programs\Veka), or for everyone (C:\Program Files\Veka). Associates .veka and
+; veka:// links with Veka, can add the veka command to the PATH and sets VEKA_SDK, both pointing to
+; the newest editor. Uninstalling removes all of it, the editors too; the user's projects are never
+; touched.
 
 #ifndef Version
   #define Version "0.0.0"
@@ -106,6 +107,11 @@ Root: HKA; Subkey: "Software\Classes\Veka.Project\shell\open\command"; ValueType
 Root: HKA; Subkey: "Software\Classes\Applications\VekaEditor.exe"; ValueType: none; Flags: deletekey
 Root: HKA; Subkey: "Software\Classes\Applications\Veka.exe"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "Veka"; Flags: uninsdeletekey
 Root: HKA; Subkey: "Software\Classes\Applications\Veka.exe\SupportedTypes"; ValueType: string; ValueName: ".veka"; ValueData: ""
+; veka:// links, from the website's Install buttons: Veka shows the package and installs nothing by itself.
+Root: HKA; Subkey: "Software\Classes\veka"; ValueType: string; ValueName: ""; ValueData: "URL:Veka"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\veka"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
+Root: HKA; Subkey: "Software\Classes\veka\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\Veka.exe,0"
+Root: HKA; Subkey: "Software\Classes\veka\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\Veka.exe"" ""%1"""
 ; VEKA_SDK, for CMake (find_package(Veka)), Unreal and Unity. The editors are per user: the machine-wide
 ; value that older versions set is removed.
 Root: HKCU; Subkey: "Environment"; ValueType: string; ValueName: "VEKA_SDK"; ValueData: "{localappdata}\Veka\Editors\current\sdk"; Flags: uninsdeletevalue

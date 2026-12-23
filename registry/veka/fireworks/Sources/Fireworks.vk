@@ -1,0 +1,85 @@
+// Fireworks written only in .vk: a rocket rises with its trail, bursts (a flash, then sparks that open,
+// fall a little, twinkle and fade), and starts again. Only a clock (`@Clock`), maths and views.
+
+// A value between 0 and 1 that is always the same for the same x.
+func noise(x: Float) -> Float {
+    let v = sin(x * 12.9898) * 43758.5453
+    v - Float(floor(v))
+}
+
+func ease(p: Float) -> Float {
+    1 - (1 - p) * (1 - p)
+}
+
+view Fireworks {
+    @Param var colors = [.green, .purple, .indigo, .red, .pink, .yellow, .Cyan, .white]
+    @Param var rockets: Int = 6
+    @Param var sparks: Int = 180
+    @Param var sparkSize: Float = 1
+    @Param var spread: Float = 0.8
+    @Param var rise: Float = 1
+    @Param var burst: Float = 2
+    @Param var width: Float = 560
+    @Param var height: Float = 100
+    @Clock var t
+
+    ZStack {
+        ForEach(0..<rockets) { i in
+            let cycle = t / (rise + burst) + Float(i) * 0.37
+            let elapsed = (cycle - Float(floor(cycle))) * (rise + burst)
+            let seed = Float(i)
+            let n = len(colors)
+            let first = colors[min(n - 1, Int(noise(seed + 1) * Float(n)))]
+            let second = colors[min(n - 1, Int(noise(seed + 2) * Float(n)))]
+            // Where it bursts, from the centre of the frame.
+            let x = noise(seed + 3) * width - width / 2
+            let y = (0.1 + 0.8 * noise(seed + 4)) * height - height / 2
+            if elapsed < rise {
+                // The rocket: a white head and a gradient trail, from the bottom to the burst.
+                let x0 = x + (noise(seed + 5) - 0.5) * width * 0.3
+                let y0 = height / 2
+                let p = elapsed / rise
+                let head = ease(p)
+                let tail = ease(max(0, p - 0.3))
+                let hx = x0 + (x - x0) * head
+                let hy = y0 + (y - y0) * head
+                let tx = x0 + (x - x0) * tail
+                let ty = y0 + (y - y0) * tail
+                Capsule()
+                    .fill(LinearGradient([.clear, first], from: .leading, to: .trailing))
+                    .frame(max(0.1, sqrt((hx - tx) * (hx - tx) + (hy - ty) * (hy - ty))), 0.9 * sparkSize)
+                    .rotationEffect(atan2(hy - ty, hx - tx) * 180 / pi)
+                    .offset((hx + tx) / 2, (hy + ty) / 2)
+                Circle()
+                    .fill(.white)
+                    .frame(1.2 * sparkSize, 1.2 * sparkSize)
+                    .offset(hx, hy)
+            } else {
+                // The burst.
+                let p = (elapsed - rise) / burst
+                let radius = height * spread * (0.4 + 0.3 * noise(seed + 6)) * (1 - pow(1 - p, 4))
+                let fall = p * p * height * 0.07
+                if p < 0.15 {
+                    let r = height * 0.35 * spread
+                    Circle()
+                        .fill(RadialGradient([.white, .clear], r))
+                        .frame(2 * r, 2 * r)
+                        .opacity(1 - p / 0.15)
+                        .offset(x, y)
+                }
+                ForEach(0..<sparks) { k in
+                    let v = noise(seed + Float(k) * 7.1)
+                    let angle = noise(seed + Float(k) * 3.3) * 2 * pi
+                    let d = radius * pow(v, 0.3)
+                    let twinkle = 0.4 + 0.6 * abs(sin(t * (6 + 12 * v) + v * 40))
+                    Circle()
+                        .fill(k % 3 == 0 ? second : first)
+                        .frame(2 * sparkSize, 2 * sparkSize)
+                        .offset(x + cos(angle) * d, y + sin(angle) * d + fall)
+                        .opacity((1 - p) * twinkle)
+                }
+            }
+        }
+    }
+    .frame(width, height)
+}

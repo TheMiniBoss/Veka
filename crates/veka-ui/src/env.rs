@@ -325,6 +325,8 @@ pub struct Environment {
     pub interactive_dismiss_disabled: bool,
     /// `.text_selection`: the selection of the text fields, both ways.
     pub text_selection: Option<crate::views::SelectionBinding>,
+    /// The styles rich text editors allow (`.attributed_text_formatting_definition`).
+    pub formatting_definition: crate::views::TextFormattingDefinition,
     /// `.scroll_bounce` : les bords élastiques.
     pub scroll_bounce: crate::views::ScrollBounce,
     /// `.default_scroll_anchor`: where a scroll view starts, and the end it keeps to when its content grows.
@@ -490,6 +492,7 @@ impl Default for Environment {
             disabled: false,
             on_editing_changed: None,
             text_selection: None,
+            formatting_definition: Default::default(),
             interactive_dismiss_disabled: false,
             scroll_bounce: crate::views::ScrollBounce::Always,
             scroll_anchor: None,

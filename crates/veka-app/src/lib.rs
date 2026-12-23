@@ -39,10 +39,12 @@ use veka_foundation::startup;
 
 mod documents;
 mod image_renderer;
+mod monospace;
 mod status;
 pub use documents::BytesDocument;
 use documents::{DocKind, DocRequest};
 pub use image_renderer::{ImageRenderer, PaperSize, PrintOptions, print};
+pub use monospace::install_monospace_font;
 use veka_lang::Diagnostic;
 pub use veka_lang::{Program, Val};
 
@@ -932,6 +934,29 @@ struct SystemClipboard;
 
 #[cfg(any(windows, target_os = "macos"))]
 impl veka_ui::Clipboard for SystemClipboard {
+    fn get_data(&self, kind: &str) -> Option<Vec<u8>> {
+        if kind != veka_ui::views::RTF {
+            return None;
+        }
+        #[cfg(windows)]
+        return veka_platform_windows::clipboard_rtf();
+        #[cfg(target_os = "macos")]
+        veka_platform_macos::clipboard_rtf()
+    }
+
+    fn set_data(&self, text: Option<&str>, data: &[(String, Vec<u8>)]) -> bool {
+        // Rich text alone: the other kinds of data stay with Veka.
+        let [(kind, rtf)] = data else { return false };
+        if kind != veka_ui::views::RTF {
+            return false;
+        }
+        #[cfg(windows)]
+        veka_platform_windows::set_clipboard_rtf(text.unwrap_or_default(), rtf);
+        #[cfg(target_os = "macos")]
+        veka_platform_macos::set_clipboard_rtf(text.unwrap_or_default(), rtf);
+        true
+    }
+
     fn get(&self) -> Option<String> {
         #[cfg(windows)]
         return veka_platform_windows::clipboard_text();
@@ -957,6 +982,7 @@ pub fn install_open_url() {
     install_share();
     install_image_fetcher();
     install_spell_checker();
+    install_monospace_font();
 }
 
 /// The text fields under `.spell_checking(true)` ask the system's checker: `NSSpellChecker` on macOS,
@@ -2119,7 +2145,8 @@ impl Host {
             }
             PlatformEvent::OpenFiles { paths } => {
                 if !self.doc_kinds.is_empty() {
-                    for p in &paths {
+                    // Links (`veka://…`) are for the views to read, not documents.
+                    for p in paths.iter().filter(|p| !p.to_string_lossy().contains("://")) {
                         self.open_document(ctx, p);
                     }
                 }

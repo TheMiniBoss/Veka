@@ -1,5 +1,5 @@
-//! Fonts an app brings (TTF, OTF, collections), from a file or bytes, and fonts merged into every text
-//! (a symbol font): every surface of the thread uses them.
+//! Fonts an app brings (TTF, OTF, collections), from a file or bytes, fonts merged into every text
+//! (a symbol font) and the font of code: every surface of the thread uses them.
 //!
 //! ```no_run
 //! let familles = veka_ui::register_font_file("Ressources/Inter.ttf").unwrap();
@@ -15,6 +15,7 @@ use veka_text::TextSystem;
 struct Registry {
     fonts: Vec<Arc<Vec<u8>>>,
     merged: Vec<String>,
+    monospace: Option<String>,
 }
 
 thread_local! {
@@ -54,14 +55,20 @@ pub fn merge_font(family: &str) {
     crate::state::wake_all();
 }
 
-/// How many fonts and merges a text system has taken: `(fonts, merged)`.
-pub(crate) type Applied = (usize, usize);
+/// Sets the family of monospaced text (`.monospaced()`, code). Veka's apps start with the system's.
+pub fn set_monospace_font(family: &str) {
+    REGISTRY.with(|r| r.borrow_mut().monospace = Some(family.to_owned()));
+    crate::state::wake_all();
+}
+
+/// What a text system has taken: `(fonts, merged, monospace)`.
+pub(crate) type Applied = (usize, usize, Option<String>);
 
 /// Brings `text` up to date with the registry; true when something was added.
 pub(crate) fn apply(text: &mut TextSystem, applied: &mut Applied) -> bool {
     REGISTRY.with(|r| {
         let r = r.borrow();
-        if (r.fonts.len(), r.merged.len()) == *applied {
+        if (r.fonts.len(), r.merged.len()) == (applied.0, applied.1) && r.monospace == applied.2 {
             return false;
         }
         for f in &r.fonts[applied.0..] {
@@ -70,7 +77,10 @@ pub(crate) fn apply(text: &mut TextSystem, applied: &mut Applied) -> bool {
         for m in &r.merged[applied.1..] {
             text.add_fallback_family(m.as_str());
         }
-        *applied = (r.fonts.len(), r.merged.len());
+        if let Some(family) = &r.monospace {
+            text.set_monospace_family(family.as_str());
+        }
+        *applied = (r.fonts.len(), r.merged.len(), r.monospace.clone());
         true
     })
 }

@@ -1,7 +1,16 @@
 // Veka Documentation: the Guidelines, the reference and the project's wiki, in a window of the app that
 // installs it (`veka_docs::install`). The pages come from the `docs…` functions of this crate.
 
+// The window's own words are in Localizable.vktrad (the table "veka-docs"), in the language picked in Veka
+// Editor (View > Language) or the system's. They apply to the views inside, so the window is one.
 view Documentation {
+    @AppStorage("editorLanguage") var language = ""
+    Pages()
+        .stringTable("veka-docs")
+        .locale(language)
+}
+
+view Pages {
     // The page shown, and the last one the history knows.
     @State var page = "welcome"
     @State var current = "welcome"
@@ -13,6 +22,7 @@ view Documentation {
     @State var draft = ""
     @State var newPage = false
     @State var newTitle = ""
+    @State var titleFocused = false
     @State var deleting = false
     @State var problem = ""
     let project = docsProject()
@@ -25,9 +35,10 @@ view Documentation {
     NavigationSplitView {
         List(selection: $page) {
             ForEach(groups) { group in
-                Section(header: group.title) {
+                Section(header: String(localized: group.title)) {
                     ForEach(group.pages) { entry in
-                        Text(entry.title).id(entry.id)
+                        // A page of the wiki keeps the title its writer gave it.
+                        Text(entry.id.hasPrefix("wiki/") ? entry.title : String(localized: entry.title)).id(entry.id)
                     }
                 }
             }
@@ -36,7 +47,7 @@ view Documentation {
         .navigationSplitViewColumnWidth(min: 190, ideal: 240, max: 360)
         VStack(spacing: 0) {
             if problem != "" && !newPage {
-                Label(problem, systemImage: "exclamationmark.triangle")
+                Label(String(localized: problem), systemImage: "exclamationmark.triangle")
                     .foregroundStyle(.danger)
                     .padding(.small)
             }
@@ -56,14 +67,6 @@ view Documentation {
                     HStack(spacing: 0) {
                         MarkdownView(doc.markdown)
                             .frame(maxWidth: 760)
-                            .onOpenURL { url in
-                                let link = docsResolve(page, url)
-                                if link.page != "" {
-                                    page = link.page
-                                } else if link.url != "" {
-                                    let opened = openURL(link.url)
-                                }
-                            }
                         Spacer()
                     }
                     .padding(28)
@@ -71,7 +74,16 @@ view Documentation {
                 .id(page)
             }
         }
-        .navigationTitle(doc.title)
+        // The links of the page, read or in the preview of the edit.
+        .onOpenURL { url in
+            let link = docsResolve(page, url)
+            if link.page != "" {
+                page = link.page
+            } else if link.url != "" {
+                let opened = openURL(link.url)
+            }
+        }
+        .navigationTitle(doc.id.hasPrefix("wiki/") ? doc.title : String(localized: doc.title))
     }
     .toolbar {
         ToolbarItem(placement: .navigation) {
@@ -85,6 +97,8 @@ view Documentation {
                 }
                 .help("Back")
                 .keyboardShortcut("[")
+                // ⌘← as well: on an AZERTY keyboard, `[` needs Option and Shift, so ⌘[ is out of reach.
+                .keyboardShortcut(.leftArrow)
                 .disabled(back.count == 0)
                 Button("Forward", systemImage: "chevron.right") {
                     let target = forward.last
@@ -95,6 +109,7 @@ view Documentation {
                 }
                 .help("Forward")
                 .keyboardShortcut("]")
+                .keyboardShortcut(.rightArrow)
                 .disabled(forward.count == 0)
             }
             .labelStyle(.iconOnly)
@@ -105,6 +120,7 @@ view Documentation {
                     newTitle = ""
                     problem = ""
                     newPage = true
+                    titleFocused = true
                 }
                 .help("New page of the wiki")
                 .labelStyle(.iconOnly)
@@ -112,7 +128,7 @@ view Documentation {
         }
         if doc.path != "" {
             ToolbarItem(placement: .primaryAction) {
-                Button(writing ? "Done" : "Edit", systemImage: writing ? "checkmark" : "pencil") {
+                Button(writing ? String(localized: "Done") : String(localized: "Edit"), systemImage: writing ? "checkmark" : "pencil") {
                     if writing {
                         editing = ""
                     } else {
@@ -120,7 +136,7 @@ view Documentation {
                         editing = doc.path
                     }
                 }
-                .help(writing ? "Done" : "Edit this page")
+                .help(writing ? String(localized: "Done") : String(localized: "Edit this page"))
                 .labelStyle(.iconOnly)
                 .keyboardShortcut("e")
             }
@@ -138,8 +154,9 @@ view Documentation {
             Text("New Page")
                 .font(.headline)
             TextField("Title", text: $newTitle)
+                .focused($titleFocused)
             if problem != "" {
-                Text(problem)
+                Text(String(localized: problem))
                     .foregroundStyle(.danger)
             }
             ActionRow {

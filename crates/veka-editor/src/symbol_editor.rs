@@ -6,6 +6,7 @@
 use std::path::Path as FsPath;
 use std::sync::Arc;
 
+use crate::symbols::said;
 use veka::graphics::{Path, PathEl};
 use veka::prelude::*;
 use veka::symbols::{CustomSymbol, Glyph, Layer, LayerSettings, LayerStyle, Role, SymbolSettings};
@@ -618,47 +619,63 @@ pub fn editor(
     let closing_title = localized_format("Save changes to “%@”?", &[e.name().to_string().into()]);
     let close_dir = dir.clone();
     let template_name = export_name.clone();
+    // A dialog's title is translated here: the button's action runs without the view's language.
+    let svg_title = localized_format("Export the symbol as SVG", &[]);
+    let template_title = localized_format(
+        "Export the symbol as an SF Symbols template (Ultralight, Regular and Black)",
+        &[],
+    );
+    let saved = said("Saved %@");
+    let exported = said("Exported %@");
+    let exported_template = said("Exported the template %@");
+    let not_saved = said("Couldn't save: %@");
+    let saved_by_button = saved.clone();
     let bar = HStack![spacing: Spacing::Small;
         Button("Revert", move || modify(edit, layer_name, status, |e| e.revert().err()))
-        .disabled(!changed),
+        .disabled(!changed)
+        .fixed_size(),
         Button("Save", move || {
             let Some(dir) = save_dir.clone() else {
                 status.set("No folder for the user's symbols".into());
                 return;
             };
+            let saved = saved_by_button.clone();
             modify(edit, layer_name, status, move |e| {
                 Some(match e.save(&dir) {
-                    Ok(()) => format!("Saved {}", e.file_name()),
+                    Ok(()) => saved(&e.file_name()),
                     Err(m) => m,
                 })
             });
         })
-        .disabled(!changed),
+        .disabled(!changed)
+        .fixed_size(),
         Button("Export SVG…", move || {
             let Some(e) = edit.get() else { return };
-            let Some(path) = veka::app::save_file_dialog(&format!("{export_name}.svg"), &["svg".to_string()], "Export the symbol as SVG")
+            let Some(path) = veka::app::save_file_dialog(&format!("{export_name}.svg"), &["svg".to_string()], &svg_title)
             else {
                 return;
             };
             match std::fs::write(&path, e.symbol.to_svg()) {
-                Ok(()) => status.set(format!("Exported {path}")),
+                Ok(()) => status.set(exported(&path)),
                 Err(m) => status.set(format!("{path}: {m}")),
             }
-        }),
+        })
+        .fixed_size(),
         Button("Export template…", move || {
             let Some(e) = edit.get() else { return };
             let Some(path) = veka::app::save_file_dialog(
                 &format!("{template_name}.svg"),
                 &["svg".to_string()],
-                "Export the symbol as an SF Symbols template (Ultralight, Regular and Black)",
+                &template_title,
             ) else {
                 return;
             };
             match std::fs::write(&path, veka::symbols::to_template(&e.symbol)) {
-                Ok(()) => status.set(format!("Exported the template {path}")),
+                Ok(()) => status.set(exported_template(&path)),
                 Err(m) => status.set(format!("{path}: {m}")),
             }
-        }),
+        })
+        .fixed_size(),
         // Unsaved changes are never let go without asking (VG-FORM-03).
         Button("Done", move || {
             if edit.get().is_some_and(|e| e.changed()) {
@@ -666,7 +683,8 @@ pub fn editor(
             } else {
                 edit.set(None);
             }
-        }),
+        })
+        .fixed_size(),
     ]
     .alert(
         closing_title,
@@ -689,11 +707,11 @@ pub fn editor(
                 let Some(mut e) = edit.get() else { return };
                 match e.save(&dir) {
                     Ok(()) => {
-                        status.set(format!("Saved {}", e.file_name()));
+                        status.set(saved(&e.file_name()));
                         edit.set(None);
                     }
                     // The edit stays open with its changes.
-                    Err(m) => status.set(format!("Couldn't save: {m}")),
+                    Err(m) => status.set(not_saved(&m)),
                 }
             }),
         ],
@@ -708,6 +726,15 @@ pub fn editor(
             Spacer(),
         ],
         HStack![bar, Spacer()],
+        // What the bar's buttons did, under them.
+        HStack![
+            Text(status.get())
+                .font(Font::Caption)
+                .foreground(Token::Foreground.secondary())
+                // A long path wraps instead of widening the editor.
+                .frame_width(LIST + 16.0 + CANVAS),
+            Spacer(),
+        ],
         // Both from the top (Leading is the top in a horizontal stack).
         stack_aligned(
             Axis::Horizontal,
@@ -717,7 +744,8 @@ pub fn editor(
         ),
     ]
     .padding(Spacing::Medium)
-    .frame_width(LIST + 16.0 + CANVAS + 24.0);
+    // Its columns, or its bar when the translated buttons are wider.
+    .frame_flex(Flex::new().min(LIST + 16.0 + CANVAS + 24.0), Flex::new());
     ScrollView![ScrollAxes::BOTH; content]
         .clipped()
         .frame_flex(Flex::new().max(f32::INFINITY), Flex::new().max(f32::INFINITY))

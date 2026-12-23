@@ -107,3 +107,44 @@ fn without_the_modifier_nothing_is_checked() {
     let (s, _) = field("wrold", false);
     assert_eq!(squiggles(&s), 0);
 }
+
+#[test]
+fn the_field_keeps_the_focus_after_a_correction() {
+    checker();
+    let (mut s, text) = field("hello wrold", true);
+    let field = s.rects_of("TextField")[0];
+    let on_word = Point::new(field.x() + 60.0, field.y() + field.height() / 2.0);
+    click(&mut s, PointerButton::Primary, on_word);
+    click(&mut s, PointerButton::Secondary, on_word);
+    let fix = text_rect(&s, "world").expect("the correction is offered");
+    click(&mut s, PointerButton::Primary, fix.center());
+    s.handle(InputEvent::Char('!'));
+    s.frame();
+    assert!(text.get().contains('!'), "{:?}", text.get());
+}
+
+#[test]
+fn the_menu_speaks_french_in_a_french_app() {
+    checker();
+    // A French app: the framework's own texts follow its catalogs.
+    veka_ui::add_string_catalog(
+        veka_ui::StringCatalog::parse(
+            r#"{"sourceLanguage":"en","strings":{"Hello":{"localizations":{"fr":{"stringUnit":{"state":"translated","value":"Bonjour"}}}}}}"#,
+        )
+        .unwrap(),
+    );
+    let mut s = surface(component(|| {
+        let text = State::new(String::from("zzyzx"));
+        TextField("", text)
+            .spell_checking(true)
+            .frame(300, 30)
+            .locale(Locale::new("fr_FR"))
+    }));
+    let field = s.rects_of("TextField")[0];
+    click(
+        &mut s,
+        PointerButton::Secondary,
+        Point::new(field.x() + 12.0, field.center().y),
+    );
+    assert!(text_rect(&s, "Ignorer l’orthographe").is_some());
+}

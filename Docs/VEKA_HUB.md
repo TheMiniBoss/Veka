@@ -1,7 +1,8 @@
 # Veka, the hub
 
 Veka is what people install. It installs Veka Editor, keeps several versions side by side, lists recent
-projects and opens each one in its editor version, and updates itself and the editor. Code: `apps/hub`
+projects and opens each one in its editor version, installs add-ons and plugins from the Library
+(`Docs/VEKA_LIBRARY.md`), and updates itself and the editor. Code: `apps/hub`
 (`hub.vk`, `Localizable.vktrad`), `crates/veka-hub` (the program) and `crates/veka-install` (what Veka and
 the editor share: Releases, installed editors, recent projects, self-update).
 
@@ -48,7 +49,8 @@ whose version was removed opens with the newest one, and says so.
 ## Windows setup
 
 `installer/windows/Veka.iss` installs `Veka.exe` (and the same program as `VekaEditor.exe`, so that pinned
-shortcuts and "Open with" entries made for older versions keep working), associates `.veka` with Veka, adds a
+shortcuts and "Open with" entries made for older versions keep working), associates `.veka` files and
+`veka://` links with Veka, adds a
 **Veka Symbols** shortcut to the newest editor, optionally adds `Editors\current\bin` to the user's `PATH`,
 and sets `VEKA_SDK` to `Editors\current\sdk`. Updating from an older version removes the editor files it had
 installed next to itself; Veka then installs the editor. Uninstalling removes Veka and the installed editors,
@@ -56,5 +58,6 @@ and keeps the list of projects.
 
 ## macOS
 
-`Veka.app` opens `.veka` projects (`LSHandlerRank` Owner; the editor's apps only offer to). Updating replaces
+`Veka.app` opens `.veka` projects (`LSHandlerRank` Owner; the editor's apps only offer to) and `veka://`
+links. Updating replaces
 `Veka.app` once it has quit.

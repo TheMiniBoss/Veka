@@ -2,7 +2,7 @@
 
 use veka_ui::prelude::*;
 use veka_ui::{
-    FormatArg, StringCatalog, add_string_catalog, clear_string_catalogs, localized_format_in,
+    FormatArg, InputEvent, StringCatalog, add_string_catalog, clear_string_catalogs, localized_format_in,
     set_system_locale,
 };
 
@@ -104,6 +104,49 @@ fn locale_modifier_changes_the_language_below() {
     clear_string_catalogs();
 }
 
+/// The rows of a lazy container are built when they come into view: they read the environment above them
+/// (the language, the string table) like the views built at once.
+#[test]
+fn lazy_rows_are_translated() {
+    setup("en");
+    let s = surface(
+        component(|| {
+            ScrollView![LazyVStack![ForEach::from_fn(3, |i| {
+                Text(if i == 0 { "Save" } else { "Hello" }.to_string()).id(i as i64)
+            })]]
+        })
+        .locale(Locale::new("fr")),
+    );
+    assert_eq!(s.texts(), vec!["Enregistrer", "Bonjour", "Bonjour"]);
+    clear_string_catalogs();
+}
+
+/// What is painted once the pointer has rested on the button of `view`, tooltip included.
+fn painted_with_tooltip(view: Element) -> String {
+    let mut s = surface(view);
+    let position = s.rects_of("Button")[0].center();
+    s.handle(InputEvent::PointerMoved { position });
+    s.frame_at(veka_foundation::Instant::from_nanos(1_000_000_000));
+    let painted = format!(
+        "{:?}",
+        s.frame_at(veka_foundation::Instant::from_nanos(3_000_000_000))
+    );
+    // The shapes and the glyphs; the fonts after them are numbered apart for each surface.
+    painted.split("fonts:").next().unwrap_or_default().to_owned()
+}
+
+/// A tooltip is a text of the app too, as SwiftUI's `.help`.
+#[test]
+fn tooltips_are_translated() {
+    setup("fr");
+    let tooltip =
+        |help: &'static str| painted_with_tooltip(component(move || Button("Save", || {}).help(help)));
+    // "Bonjour" is in no catalog: it is painted as written.
+    assert_ne!(tooltip("Bonjour"), tooltip("Bonsoir"));
+    assert_eq!(tooltip("Hello"), tooltip("Bonjour"));
+    clear_string_catalogs();
+}
+
 #[test]
 fn plurals_and_reordered_values() {
     setup("en-US");
@@ -187,4 +230,35 @@ fn right_to_left_mirrors_the_layout() {
     // Arabic reads right to left by itself.
     let ar = surface(view().locale(Locale::new("ar")));
     assert!(ar.rects_of("Text")[0].origin.x > ar.rects_of("Text")[1].origin.x);
+}
+
+/// The texts of `ContentUnavailableView::search`, with and without a search text.
+fn search_views() -> Vec<String> {
+    surface(component(|| {
+        VStack![
+            ContentUnavailableView::search("veka").into_element(),
+            ContentUnavailableView::search("").into_element(),
+        ]
+    }))
+    .texts()
+}
+
+#[test]
+fn the_framework_s_texts_follow_an_app_that_speaks_the_language() {
+    // The app's catalog has French, but no entry for the search view: the framework has its own.
+    setup("fr-FR");
+    let texts = search_views();
+    for expected in [
+        "Aucun résultat pour « veka »",
+        "Aucun résultat",
+        "Vérifier l’orthographe ou essayer une autre recherche.",
+    ] {
+        assert!(texts.iter().any(|t| t == expected), "{expected} in {texts:?}");
+    }
+    assert!(!texts.iter().any(|t| t.starts_with("Check")), "{texts:?}");
+    // An app without that language stays whole in English.
+    clear_string_catalogs();
+    let texts = search_views();
+    assert!(texts.iter().any(|t| t == "No Results for “veka”"), "{texts:?}");
+    assert!(texts.iter().any(|t| t == "No Results"), "{texts:?}");
 }

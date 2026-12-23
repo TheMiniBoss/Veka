@@ -2,8 +2,9 @@
 //!
 //! The site is static. Pages are Markdown files under `site/content/<language>/`, with a few lines of front
 //! matter. Templates are in `site/templates/`, UI strings in `site/i18n/<language>.txt`, and everything under
-//! `site/assets/` is copied as is. A language exists as soon as `site/content/<language>/` does; a page that is
-//! missing in a language is simply not published in it (the language switcher then goes to that language's home).
+//! `site/assets/` is copied as is. A language is published once it has its home page,
+//! `site/content/<language>/_index.md`; a page that is missing in a language is simply not published in it (the
+//! language switcher then goes to that language's home).
 //!
 //! Links between pages are written `@/docs/start/install.md` and checked at build time: a broken link fails the
 //! build. Every URL in the output is relative, so the result works under any base path (and from `file://`).
@@ -17,6 +18,7 @@ use std::process::{Command, ExitCode};
 
 mod changelog;
 mod highlight;
+mod library;
 mod llms;
 mod markdown;
 mod rules;
@@ -24,11 +26,18 @@ mod rules;
 use markdown::{Context, Heading};
 
 /// Public address of the site, for the canonical links and the sitemap.
-const BASE_URL: &str = "https://theminiboss.github.io/Veka/";
+pub const BASE_URL: &str = "https://theminiboss.github.io/Veka/";
 /// Path of the site on the server, for the pages whose address is not known in advance (the 404 page).
 const BASE_PATH: &str = "/Veka/";
 /// Sections of the top navigation, in order. Each one is `content/<lang>/<section>/_index.md`.
-const SECTIONS: &[&str] = &["platforms", "technologies", "design", "downloads", "docs"];
+const SECTIONS: &[&str] = &[
+    "platforms",
+    "technologies",
+    "design",
+    "library",
+    "downloads",
+    "docs",
+];
 /// The language used when the browser's language is unknown, and the one listed first.
 const DEFAULT_LANG: &str = "fr";
 /// The `.vk` sample shown in the hero of the home page.
@@ -142,8 +151,10 @@ fn read_strings(path: &Path) -> Result<Strings, String> {
 }
 
 fn parse_source(text: &str, reference: String, file: String) -> Result<Source, String> {
+    // A Windows checkout may end its lines with `\r\n`.
+    let text = &text.replace("\r\n", "\n");
     let mut meta = BTreeMap::new();
-    let mut body = text;
+    let mut body = text.as_str();
     if let Some(rest) = text.strip_prefix("---\n") {
         let Some((front, after)) = rest.split_once("\n---\n") else {
             return Err(format!("{file}: front matter is not closed by `---`"));
@@ -233,6 +244,8 @@ impl Template<'_> {
 struct Site {
     root: PathBuf,
     languages: Vec<Language>,
+    /// The packages of the Library.
+    packages: Vec<crate::registry::Package>,
 }
 
 fn load(root: &Path) -> Result<Site, String> {
@@ -241,11 +254,14 @@ fn load(root: &Path) -> Result<Site, String> {
     let mut codes: Vec<String> = fs::read_dir(&content)
         .map_err(|e| format!("{}: {e}", content.display()))?
         .flatten()
-        .filter(|e| e.path().is_dir())
+        // Without a home page, a language is not published: `en` only has the guides of the documentation
+        // window (`crates/veka-docs`).
+        .filter(|e| e.path().join("_index.md").is_file())
         .map(|e| e.file_name().to_string_lossy().into_owned())
         .collect();
     codes.sort_by_key(|c| (c != DEFAULT_LANG, c.clone()));
     let guidelines = rules::Guidelines::load(root)?;
+    let packages = crate::registry::load(root, BASE_URL)?;
     let mut languages = Vec::new();
     for code in codes {
         let strings = read_strings(&site_dir.join("i18n").join(format!("{code}.txt")))?;
@@ -253,6 +269,9 @@ fn load(root: &Path) -> Result<Site, String> {
         let rule_text = guidelines.translations(root, &code)?;
         let mut sources = Vec::new();
         collect_sources(&lang_dir, &lang_dir, root, &mut sources)?;
+        if sources.iter().any(|s| s.reference == "library/index") {
+            sources.extend(library::sources(&packages));
+        }
         // Output paths of every page, to resolve and check the links.
         let outs: HashMap<String, String> = sources
             .iter()
@@ -297,6 +316,7 @@ fn load(root: &Path) -> Result<Site, String> {
     Ok(Site {
         root: root.to_path_buf(),
         languages,
+        packages,
     })
 }
 
@@ -809,6 +829,23 @@ fn render_page(site: &Site, lang: &Language, page: &Page, web_controls: bool) ->
             "doc.nav"
         })),
     );
+    vars.insert(
+        "library",
+        if layout == "library" {
+            library::cards(lang, &page.out, &site.packages)
+        } else {
+            String::new()
+        },
+    );
+    if layout == "package" {
+        let id = page.meta("package").unwrap_or_default();
+        let package = site
+            .packages
+            .iter()
+            .find(|p| p.entry.id == id)
+            .ok_or_else(|| format!("{}: unknown package `{id}`", page.file))?;
+        vars.insert("package", library::details(lang, &page.out, package));
+    }
     vars.insert("toc", toc_html(lang, page, false));
     vars.insert("toc_inline", toc_html(lang, page, true));
     vars.insert("crumbs", breadcrumbs(lang, page));
@@ -972,6 +1009,7 @@ fn build(root: &Path, out: &Path, web_controls: bool) -> Result<(), String> {
     }
     sitemap.push_str("</urlset>\n");
     write(&out.join("sitemap.xml"), &sitemap)?;
+    library::publish(out, &site.packages)?;
     llms::build(root, out)?;
     let changelog =
         fs::read_to_string(root.join("Docs/CHANGELOG.md")).map_err(|e| format!("Docs/CHANGELOG.md: {e}"))?;
@@ -1152,6 +1190,24 @@ mod tests {
         assert_eq!(source.meta["order"], "2");
         assert_eq!(source.body, "Body");
         assert!(parse_source("---\ntitle: x\n", "a".into(), "f.md".into()).is_err());
+        // A Windows checkout ends its lines with `\r\n`.
+        let crlf = parse_source("---\r\ntitle: x\r\n---\r\nBody", "a".into(), "f.md".into()).unwrap();
+        assert_eq!(crlf.meta["title"], "x");
+        assert_eq!(crlf.body, "Body");
+    }
+
+    /// The English guides feed the documentation window; the website waits for the rest of it.
+    #[test]
+    fn a_language_is_published_once_it_has_a_home_page() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        assert!(root.join("site/content/en/docs/_index.md").is_file());
+        let codes: Vec<String> = load(&root)
+            .unwrap()
+            .languages
+            .into_iter()
+            .map(|l| l.code)
+            .collect();
+        assert_eq!(codes, ["fr"]);
     }
 
     #[test]

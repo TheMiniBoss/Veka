@@ -6,8 +6,8 @@ toolbar's three buttons or Command 1, 2 and 3 (Ctrl on Windows). A project remem
 in Design, and one with no remembered mode Side by side. **View > Language** shows the editor in English or in French, or in the system's language. The code, the names of
 views and modifiers, and the previewed app stay as they are written: the app shows its own translations.
 
-**Help > Veka Documentation** (Shift Command 0, Ctrl Shift 0 on Windows) opens these guidelines and the reference
-of every view and modifier in a window beside the project, with a search field (VG-HELP-01). The same window holds
+**Help > Veka Documentation** (Shift Command 0, Ctrl Shift 0 on Windows) opens the guides, these guidelines and the
+reference of every view and modifier in a window beside the project, with a search field (VG-HELP-01). The same window holds
 the **Project Wiki**: notes about the open project, one Markdown file per page in its `Wiki` folder. **New Page**
 adds one, **Edit** (Command E) writes it beside its preview, saved as you type, and **Delete Page** asks first.
 

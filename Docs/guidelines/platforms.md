@@ -4,6 +4,8 @@
 
 Define common commands once with `.commands`, `CommandMenu` and `CommandGroup`. Keep the title, enabled state and effect consistent wherever a command appears. Use the focused editor or active selection to decide what Copy, Rename or Delete acts on.
 
+Pick shortcuts that can be typed on every keyboard layout: `[` and `]` need Option on a French keyboard, so give Back and Forward the Left and Right arrows as well.
+
 | Interaction | Windows | macOS |
 | --- | --- | --- |
 | App commands | Window menu bar, including `MenuBar` in a Veka title bar | System menu bar for the active window |

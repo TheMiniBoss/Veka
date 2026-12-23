@@ -4,7 +4,7 @@
 
 Use LargeTitle for the screen name, Headline for a group and Body for reading. Let the existing Font roles respond to the reader's text size setting.
 
-Use `.monospaced()` for code. Use `.numeric()` for counters and aligned amounts. It selects the configured monospaced family for the whole run, so keep units and prose in a separate label when they should remain proportional.
+Use `.monospaced()` for code: Veka's apps set it in the system's monospaced font, and `set_monospace_font` picks another. Use `.numeric()` for counters and aligned amounts. It selects the configured monospaced family for the whole run, so keep units and prose in a separate label when they should remain proportional.
 
 ## Choosing a style
 

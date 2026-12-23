@@ -245,6 +245,11 @@ pub fn download(release: &Release, dest: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// Downloads `url` to the file `dest`, with `curl`.
+pub fn get_file(url: &str, dest: &Path) -> Result<(), String> {
+    file(url, dest)
+}
+
 /// What a version's entry of `Docs/CHANGELOG.md` says.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Entry {

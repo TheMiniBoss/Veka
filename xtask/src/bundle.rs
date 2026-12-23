@@ -97,7 +97,29 @@ pub fn info_plist(version: &str, build: &str) -> String {
 
 /// `Info.plist` of Veka, the hub: a double-click on a project opens it in its editor version.
 pub fn hub_plist(version: &str, build: &str) -> String {
-    plist("Veka", HUB_BUNDLE_ID, "Veka", "Owner", version, build)
+    // `veka://` links, from the website's Install buttons.
+    let links = format!(
+        r#"<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>{HUB_BUNDLE_ID}</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>veka</string>
+			</array>
+		</dict>
+	</array>
+	"#
+    );
+    let documents = "<key>CFBundleDocumentTypes</key>";
+    plist("Veka", HUB_BUNDLE_ID, "Veka", "Owner", version, build).replacen(
+        documents,
+        &format!("{links}{documents}"),
+        1,
+    )
 }
 
 /// `name`: the app's; `rank`: how strongly it claims `.veka` projects (`LSHandlerRank`).
@@ -224,6 +246,9 @@ mod tests {
         assert!(hub.contains("<string>Owner</string>"), "{hub}");
         assert!(hub.contains("<string>com.theminiboss.veka</string>"), "{hub}");
         assert!(editor.contains("<string>Alternate</string>"), "{editor}");
+        // Only Veka takes `veka://` links.
+        assert!(hub.contains("<key>CFBundleURLSchemes</key>"), "{hub}");
+        assert!(!editor.contains("<key>CFBundleURLSchemes</key>"), "{editor}");
     }
 
     #[test]

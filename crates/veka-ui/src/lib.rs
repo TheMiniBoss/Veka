@@ -74,7 +74,7 @@ pub use file_dialogs::{
     ExportRequest, FileDialogRequest, ImportRequest, has_file_dialog_requests, take_file_dialog_requests,
 };
 pub use file_document::{ContentType, Document, FileDocument};
-pub use fonts::{merge_font, register_font, register_font_file};
+pub use fonts::{merge_font, register_font, register_font_file, set_monospace_font};
 pub use format::{
     DateStyle, Formatted, LocaleFormatter, SystemFormats, first_weekday, format_currency, format_date,
     format_date_time, format_decimal, format_duration, format_integer, format_list, format_percent,
@@ -93,7 +93,7 @@ pub use locale::{
 pub use localization::{
     FormatArg, LocalizedStringKey, StringCatalog, StringTableKey, Translation, Verbatim, add_string_catalog,
     add_string_catalog_to, clear_string_catalogs, format_pattern, has_string_catalogs, localized_format,
-    localized_format_in, translation, untranslated,
+    localized_format_in, translation, untranslated, with_language,
 };
 pub use notifications::{
     Notification, NotificationAction, NotificationRequest, NotificationResponse, Notifications,

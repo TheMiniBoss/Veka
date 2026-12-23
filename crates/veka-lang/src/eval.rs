@@ -140,6 +140,27 @@ pub(crate) const ENV_PREFIX: &str = "vk:";
 /// under `.undo_manager`), found when it is used.
 pub(crate) const UNDO_MANAGER: &str = "\u{0}UndoManager";
 
+/// The language of the view being evaluated (its locale and string table), kept for its actions: a text
+/// that an action writes is translated as the view's own texts are.
+#[derive(Clone)]
+pub(crate) struct Language {
+    locale: Option<veka_ui::Locale>,
+    table: Option<Rc<str>>,
+}
+
+impl Language {
+    pub(crate) fn of_the_view() -> Self {
+        Language {
+            locale: veka_ui::Environment::get::<veka_ui::LocaleKey>(),
+            table: veka_ui::Environment::get::<veka_ui::StringTableKey>(),
+        }
+    }
+
+    fn run<R>(&self, f: impl FnOnce() -> R) -> R {
+        veka_ui::with_language(self.locale.clone(), self.table.clone(), f)
+    }
+}
+
 /// The preference of a subtree: the last value given in it (`Void` when none is).
 fn last_value() -> veka_ui::views::Reducer {
     veka_ui::views::Reducer {
@@ -385,6 +406,19 @@ pub(crate) struct Cx {
     pub depth: u32,
     /// `.phaseAnimator(…) { content, phase in content.… }`: the view named by the closure's first parameter.
     pub content_view: Option<(Rc<str>, Element)>,
+    /// The language of the view (`None` outside a view), for the closures that run later.
+    pub language: Option<Language>,
+}
+
+impl Cx {
+    /// Runs the statements of a closure that runs later (an action, `.onChange`, a gesture), in the language
+    /// of its view.
+    fn act(&mut self, stmts: &[Stmt]) -> R<()> {
+        match self.language.clone() {
+            Some(language) => language.run(|| self.exec(stmts)),
+            None => self.exec(stmts),
+        }
+    }
 }
 
 impl Cx {
@@ -432,6 +466,7 @@ impl Cx {
             tl_handlers,
             depth: 0,
             content_view: None,
+            language: None,
         }
     }
 }
@@ -1554,7 +1589,7 @@ impl Cx {
             if let Some(p) = &param {
                 cx.locals.push((p.clone(), v));
             }
-            if let Err(d) = cx.exec(&body) {
+            if let Err(d) = cx.act(&body) {
                 crate::program::report(d);
             }
         })
@@ -1681,7 +1716,7 @@ impl Cx {
                 if let Some(p) = body.params.first() {
                     cx.locals.push((p.clone(), value.clone()));
                 }
-                if let Err(d) = cx.exec(&body.body) {
+                if let Err(d) = cx.act(&body.body) {
                     crate::program::report(d);
                 }
             }));
@@ -1727,7 +1762,7 @@ impl Cx {
                         })),
                     ));
                 }
-                if let Err(e) = cx.exec(&c.body) {
+                if let Err(e) = cx.act(&c.body) {
                     crate::program::report(e);
                 }
             }));
@@ -1768,7 +1803,7 @@ impl Cx {
                         ]),
                     ));
                 }
-                if let Err(d) = cx.exec(&body.body) {
+                if let Err(d) = cx.act(&body.body) {
                     crate::program::report(d);
                 }
             };
@@ -1794,7 +1829,7 @@ impl Cx {
                 if let Some(p) = body.params.first() {
                     cx.locals.push((p.clone(), Val::Array(Rc::new(ids))));
                 }
-                if let Err(d) = cx.exec(&body.body) {
+                if let Err(d) = cx.act(&body.body) {
                     crate::program::report(d);
                 }
             }));
@@ -1915,7 +1950,7 @@ impl Cx {
                     ]);
                     cx.locals.push((p.clone(), picked));
                 }
-                if let Err(d) = cx.exec(&body.body) {
+                if let Err(d) = cx.act(&body.body) {
                     crate::program::report(d);
                 }
             }),
@@ -2127,7 +2162,7 @@ impl Cx {
             for (p, v) in params.iter().zip(vals) {
                 cx.locals.push((p.clone(), v));
             }
-            if let Err(d) = cx.exec(&body) {
+            if let Err(d) = cx.act(&body) {
                 crate::program::report(d);
             }
         })
@@ -3216,7 +3251,7 @@ impl Cx {
         let body = Rc::new(c.body.clone());
         Action::new(move || {
             let mut cx = cx.clone();
-            if let Err(d) = cx.exec(&body) {
+            if let Err(d) = cx.act(&body) {
                 crate::program::report(d);
             }
         })
@@ -4499,6 +4534,11 @@ const BUILTINS: &[&str] = &[
     "hubCheck",
     "hubInstall",
     "hubUpdate",
+    "hubLink",
+    "libraryState",
+    "libraryRefresh",
+    "libraryInstall",
+    "libraryRemove",
 ];
 
 /// Les fonctions qui touchent au système : l'hôte les fournit (`System`).
@@ -4559,6 +4599,11 @@ pub(crate) const SYSTEM_FNS: &[&str] = &[
     "hubCheck",
     "hubInstall",
     "hubUpdate",
+    "hubLink",
+    "libraryState",
+    "libraryRefresh",
+    "libraryInstall",
+    "libraryRemove",
 ];
 
 /// Chemins : purs (du texte), donc dans le cœur. Le séparateur reste `/` ; `\\` est lu comme `/`.

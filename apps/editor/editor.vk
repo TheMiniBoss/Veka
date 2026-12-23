@@ -133,7 +133,7 @@ view Editor {
     @State var showUninstall = false
     @State var exportError = ""
     @State var newItemName = ""
-    @State var message = "Ready"
+    @State var message = String(localized: "Ready")
     @State var appearance = 0
     @State var livePreview = true
     @State var wrapLines = false
@@ -800,7 +800,7 @@ ScrollView {
                             pendingDelete = f.path
                             showDelete = true
                         } else {
-                            message = f.isDir ? "Only files can be deleted here." : "The entry file cannot be deleted."
+                            message = f.isDir ? String(localized: "Only files can be deleted here.") : String(localized: "The entry file cannot be deleted.")
                         }
                     }
                 }
@@ -1514,43 +1514,48 @@ if design.error != "" {
                                             } else if livePreview {
 // The app in its window (its `window` declaration: title bar, buttons or custom chrome,
 // size, minimum size), resized by the handle at its corner.
-VkPreview(source: code, view: file == entry ? startView : "", folder: parentPath(file), window: true, platform: previewPlatform == "windows" ? .windows : previewPlatform == "macos" ? .macos : .current, size: $previewSize)
-    .id(runSerial)
-    .sourcePicker(picking: !tryApp, selected: selected, flagged: flagged) { place in
-        let d = vkDeclarationAt(code, place.line, place.column)
-        if d.name != "" {
-            selection = [d.start, d.start + d.name.count]
-            editorFocused = false
-        }
-    }
-    // A view dragged from the Library lands before or after the view under the pointer, or inside an
-    // empty container.
-    .onSourceDrop(for: ["veka.view"]) { items, place in
-        let name = items[0].replacing("lib:", with: "")
-        let target = place.line == 0 ? { name: "", id: "", parent: "", index: 0, view: "" } : vkDeclarationAt(code, place.line, place.column)
-        let first = outline.count > 0 && containers.contains(outline.first.name) ? outline.first : { name: "", id: "", parent: "", index: 0, view: "" }
-        let into = target.name == "" || place.edge == "inside" || target.parent == ""
-        let parent = target.name == "" ? first.id : into ? (containers.contains(target.name) ? target.id : "") : target.parent
-        let index = into ? 999 : place.edge == "after" ? target.index + 1 : target.index
-        let moving = outline.filter { o in "decl:\(o.id)" == items[0] }
-        if items[0].hasPrefix("lib:") && designing && !tryApp && codeErrors.count == 0 {
-            libraryRequest = { name: name, parent: parent, index: index, owner: target.name == "" ? first.view : target.view, serial: libraryRequest.serial + 1 }
-        } else if moving.count > 0 && parent != "" && moving.first.id != target.id && codeErrors.count == 0 {
-            // A row of the Outline dropped on the canvas: the same move as between rows.
-            let a = moving.first
-            let r = vkMove(code, a.id, parent, a.parent == parent && a.index < index ? index - 1 : index)
-            let moved = vkDeclarations(r.code).filter { m in m.id == r.id }
-            if r.ok && moved.count > 0 {
-                code = r.code
-                selection = [moved.first.start, moved.first.start + moved.first.name.count]
+// A window wider or taller than the canvas scrolls instead of being cut.
+GeometryReader { area in
+    ScrollView(axes: [.horizontal, .vertical]) {
+        VkPreview(source: code, view: file == entry ? startView : "", folder: parentPath(file), window: true, platform: previewPlatform == "windows" ? .windows : previewPlatform == "macos" ? .macos : .current, size: $previewSize)
+            .id(runSerial)
+            .sourcePicker(picking: !tryApp, selected: selected, flagged: flagged) { place in
+                let d = vkDeclarationAt(code, place.line, place.column)
+                if d.name != "" {
+                    selection = [d.start, d.start + d.name.count]
+                    editorFocused = false
+                }
             }
-        }
+            // A view dragged from the Library lands before or after the view under the pointer, or inside an
+            // empty container.
+            .onSourceDrop(for: ["veka.view"]) { items, place in
+                let name = items[0].replacing("lib:", with: "")
+                let target = place.line == 0 ? { name: "", id: "", parent: "", index: 0, view: "" } : vkDeclarationAt(code, place.line, place.column)
+                let first = outline.count > 0 && containers.contains(outline.first.name) ? outline.first : { name: "", id: "", parent: "", index: 0, view: "" }
+                let into = target.name == "" || place.edge == "inside" || target.parent == ""
+                let parent = target.name == "" ? first.id : into ? (containers.contains(target.name) ? target.id : "") : target.parent
+                let index = into ? 999 : place.edge == "after" ? target.index + 1 : target.index
+                let moving = outline.filter { o in "decl:\(o.id)" == items[0] }
+                if items[0].hasPrefix("lib:") && designing && !tryApp && codeErrors.count == 0 {
+                    libraryRequest = { name: name, parent: parent, index: index, owner: target.name == "" ? first.view : target.view, serial: libraryRequest.serial + 1 }
+                } else if moving.count > 0 && parent != "" && moving.first.id != target.id && codeErrors.count == 0 {
+                    // A row of the Outline dropped on the canvas: the same move as between rows.
+                    let a = moving.first
+                    let r = vkMove(code, a.id, parent, a.parent == parent && a.index < index ? index - 1 : index)
+                    let moved = vkDeclarations(r.code).filter { m in m.id == r.id }
+                    if r.ok && moved.count > 0 {
+                        code = r.code
+                        selection = [moved.first.start, moved.first.start + moved.first.name.count]
+                    }
+                }
+            }
+            .frame(minWidth: area.size.width, minHeight: area.size.height)
     }
-    .frame(maxWidth: .infinity, maxHeight: .infinity)
-    .background(.Background)
-    .colorScheme(appearance == 1 ? .light : appearance == 2 ? .dark : .system)
-    .opacity(codeErrors.count > 0 ? 0.4 : 1)
-    .frame(maxWidth: .infinity, maxHeight: .infinity)
+}
+.background(.Background)
+.colorScheme(appearance == 1 ? .light : appearance == 2 ? .dark : .system)
+.opacity(codeErrors.count > 0 ? 0.4 : 1)
+.frame(maxWidth: .infinity, maxHeight: .infinity)
                                                 HStack(spacing: .small) {
                                                     ToolbarPill {
                                                         Button("Selectable") {
@@ -2021,7 +2026,7 @@ if codeErrors.count > 0 {
                                     selection = [moved.first.start, moved.first.start + moved.first.name.count]
                                 }
                             } else {
-                                message = "This change doesn't read as Veka code."
+                                message = String(localized: "This change doesn't read as Veka code.")
                             }
                         }
                     }
@@ -2291,6 +2296,9 @@ if libraryKind == "symbols" {
                     .tint(.Foreground)
                     .disabled(codeErrors.count > 0 || tryApp)
                     .help("Insert \(s.name), or drag it onto the canvas")
+                    // A long name loses its middle: its variants (`.circle.fill`) stay readable.
+                    .lineLimit(1)
+                    .truncationMode(.middle)
                     Spacer()
                 }
                 .draggable("lib:\(s.id)", kind: "veka.view") {
@@ -2689,7 +2697,7 @@ if root != "" && library.restartNeeded {
                 selection = [added.first.start, added.first.start + added.first.name.count]
                 message = "Added \(item.name)"
             } else {
-                message = codeErrors.count > 0 ? "Fix the error in the code first." : "Select a container (a stack, a list…) or a view inside one to add \(item.name)."
+                message = codeErrors.count > 0 ? String(localized: "Fix the error in the code first.") : "Select a container (a stack, a list…) or a view inside one to add \(item.name)."
             }
         }
     }
@@ -2701,7 +2709,7 @@ if root != "" && library.restartNeeded {
         let valued = rq.kind == "link" ? vkSetArgument(code, rq.id, "value", vkQuote(rq.name)) : vkSetAction(code, rq.id, rq.lines + [step])
         let own = rq.kind == "link" && valued.ok && vkArgument(code, rq.id, "") == "\"Open\"" ? vkSetArgument(valued.code, rq.id, "", vkQuote(rq.name)) : valued
         if !own.ok {
-            message = "This change doesn't read as Veka code."
+            message = String(localized: "This change doesn't read as Veka code.")
         } else if file == entry {
             let r = vkRouteScreen(own.code, startView, rq.name, rq.file, rq.id)
             let moved = vkDeclarations(r.code).filter { m in m.id == r.id }
@@ -2728,7 +2736,7 @@ if root != "" && library.restartNeeded {
         let e = ev.ok ? vkSetAction(ev.code, selected.id, actionLines + [rq.line]) : ev
         let moved = e.ok ? vkDeclarations(e.code).filter { m in m.id == selected.id } : []
         if !e.ok {
-            message = "This change doesn't read as Veka code."
+            message = String(localized: "This change doesn't read as Veka code.")
         } else {
             code = e.code
             if moved.count > 0 {
@@ -2870,7 +2878,7 @@ if root != "" && library.restartNeeded {
                 .keyboardShortcut(.cancelAction)
                 Button("Install", role: .primary) {
                     let p = installPackage(pending.dir, root, installIntoProject)
-                    message = "Installed \(p.name) \(p.version) in \(installIntoProject ? "the project" : "your library"). Activate it in Add-ons and plugins."
+                    message = "Installed \(p.name) \(p.version) in \(installIntoProject ? String(localized: "the project") : String(localized: "your library")). Activate it in Add-ons and plugins."
                     library = libraryPackages(root)
                     showInstall = false
                 }

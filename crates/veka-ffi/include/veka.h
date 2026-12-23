@@ -3692,6 +3692,15 @@ struct VekaElement *veka_secure_field(const char *placeholder, struct VekaState 
 // sa taille.
 struct VekaElement *veka_text_editor(struct VekaState *text);
 
+// As `veka_text_editor`, on a text written in Markdown and shown with its styles: bold, italic,
+// strikethrough and links. ⌘B and ⌘I (Ctrl on Windows) change them, and what is typed is written back
+// to the state as Markdown.
+struct VekaElement *veka_rich_text_editor(struct VekaState *markdown);
+
+// The « Format » menu of rich text editors (Bold, Italic, Underline, Strikethrough), to give to
+// `veka_commands` with the other menus.
+struct VekaElement *veka_format_menu(void);
+
 // Action à l'appui sur Entrée dans un champ du sous-arbre.
 struct VekaElement *veka_on_submit(struct VekaElement *element, VekaActionFn callback, void *user);
 

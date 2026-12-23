@@ -1,5 +1,6 @@
-//! Veka Documentation: the Veka Guidelines, the reference of the views and modifiers and the wiki of the open
-//! project, searchable, in a window of the app. Veka Editor shows it from its Help menu; any app can.
+//! Veka Documentation: the guides, the Veka Guidelines, the reference of the views and modifiers and the wiki
+//! of the open project, searchable, in a window of the app. Veka Editor shows it from its Help menu; any app
+//! can.
 //!
 //! ```no_run
 //! use veka::prelude::*;
@@ -11,6 +12,7 @@
 //! veka_docs::install(App::new().window("Home", home)).run().unwrap();
 //! ```
 
+mod guides;
 mod pages;
 mod quick_help;
 mod search;
@@ -31,8 +33,9 @@ pub use wiki::{WIKI_DIR, WikiPage, delete_wiki_page, new_wiki_page, save_wiki_pa
 /// The id of the documentation window: `openWindow(id: "documentation")` in a `.vk`.
 pub const WINDOW: &str = "documentation";
 
-/// The interface of the window.
+/// The interface of the window, and the translations of its own words.
 const DOCUMENTATION_VK: &str = include_str!("documentation.vk");
+const STRINGS: &str = include_str!("Localizable.vktrad");
 
 /// The documentation window of an app. Cheap to clone: the clones are the same window.
 #[derive(Clone)]
@@ -51,6 +54,10 @@ impl Default for Documentation {
 impl Documentation {
     /// The documentation, without a project.
     pub fn new() -> Self {
+        match veka::ui::StringCatalog::parse(STRINGS) {
+            Ok(catalog) => veka::ui::add_string_catalog_to("veka-docs", catalog),
+            Err(e) => eprintln!("Veka Documentation's translations: {e}"),
+        }
         let program = veka::lang::Program::new(DOCUMENTATION_VK);
         let project = Rc::new(RefCell::new(None));
         let request = Rc::new(system::Request {

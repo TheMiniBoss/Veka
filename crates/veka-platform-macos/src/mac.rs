@@ -20,16 +20,16 @@ use objc2_app_kit::{
     NSApplicationActivationPolicy, NSApplicationDelegate, NSApplicationTerminateReply, NSBackingStoreType,
     NSColor, NSColorSpace, NSDragOperation, NSDraggingContext, NSDraggingDestination, NSDraggingInfo,
     NSDraggingItem, NSDraggingSession, NSDraggingSource, NSEvent, NSEventModifierFlags, NSEventPhase,
-    NSEventType, NSMenu, NSMenuItem, NSPasteboard, NSPasteboardTypeFileURL, NSPasteboardTypeString,
-    NSPasteboardWriting, NSResponder, NSRunningApplication, NSScreen, NSSystemColorsDidChangeNotification,
-    NSTextInputClient, NSTrackingArea, NSTrackingAreaOptions, NSView, NSWindow, NSWindowButton,
-    NSWindowDelegate, NSWindowStyleMask, NSWindowTabbingMode, NSWindowTitleVisibility, NSWorkspace,
-    NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification,
+    NSEventType, NSMenu, NSMenuItem, NSPasteboard, NSPasteboardTypeFileURL, NSPasteboardTypeRTF,
+    NSPasteboardTypeString, NSPasteboardWriting, NSResponder, NSRunningApplication, NSScreen,
+    NSSystemColorsDidChangeNotification, NSTextInputClient, NSTrackingArea, NSTrackingAreaOptions, NSView,
+    NSWindow, NSWindowButton, NSWindowDelegate, NSWindowStyleMask, NSWindowTabbingMode,
+    NSWindowTitleVisibility, NSWorkspace, NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification,
 };
 use objc2_foundation::{
-    NSArray, NSAttributedString, NSAttributedStringKey, NSNotFound, NSNotification, NSNotificationCenter,
-    NSObject, NSObjectProtocol, NSPoint, NSProcessInfo, NSRange, NSRangePointer, NSRect, NSSize, NSString,
-    NSUInteger, NSURL, NSUserDefaults,
+    NSArray, NSAttributedString, NSAttributedStringKey, NSData, NSNotFound, NSNotification,
+    NSNotificationCenter, NSObject, NSObjectProtocol, NSPoint, NSProcessInfo, NSRange, NSRangePointer,
+    NSRect, NSSize, NSString, NSUInteger, NSURL, NSUserDefaults,
 };
 use raw_window_handle::{
     AppKitWindowHandle, DisplayHandle, HandleError, HasDisplayHandle, HasWindowHandle, RawWindowHandle,
@@ -530,6 +530,23 @@ pub fn set_clipboard_text(text: &str) {
     // SAFETY : voir `clipboard_text`.
     let kind = unsafe { NSPasteboardTypeString };
     board.setString_forType(&NSString::from_str(text), kind);
+}
+
+/// The rich text (RTF) on the system's clipboard, if any.
+pub fn clipboard_rtf() -> Option<Vec<u8>> {
+    // SAFETY: an AppKit constant.
+    let kind = unsafe { NSPasteboardTypeRTF };
+    NSPasteboard::generalPasteboard()
+        .dataForType(kind)
+        .map(|d| d.to_vec())
+}
+
+/// Puts a text and its rich form (RTF) on the system's clipboard.
+pub fn set_clipboard_rtf(text: &str, rtf: &[u8]) {
+    set_clipboard_text(text);
+    // SAFETY: an AppKit constant.
+    let kind = unsafe { NSPasteboardTypeRTF };
+    NSPasteboard::generalPasteboard().setData_forType(Some(&NSData::with_bytes(rtf)), kind);
 }
 
 /// Opens a web address (or any URL) with its app: the default browser for `https`. False when the
@@ -1088,14 +1105,22 @@ define_class!(
             pump();
         }
 
-        /// Double-clic sur un document de l'app dans le Finder (déclaré dans l'`Info.plist`), au
-        /// lancement comme pendant que l'app tourne.
+        /// Double-clic sur un document de l'app dans le Finder, ou lien du schéma de l'app (`veka://…`),
+        /// tous deux déclarés dans l'`Info.plist`, au lancement comme pendant que l'app tourne.
         #[unsafe(method(application:openURLs:))]
         fn open_urls(&self, application: &NSApplication, urls: &NSArray<NSURL>) {
             // Déjà ouverte : l'app passe au premier plan, comme au lancement.
             application.activate();
             let paths: Vec<std::path::PathBuf> = (0..urls.count())
-                .filter_map(|i| urls.objectAtIndex(i).path())
+                .filter_map(|i| {
+                    let url = urls.objectAtIndex(i);
+                    // Un fichier par son chemin, un lien tel quel.
+                    if url.isFileURL() {
+                        url.path()
+                    } else {
+                        url.absoluteString()
+                    }
+                })
                 .map(|p| std::path::PathBuf::from(p.to_string()))
                 .collect();
             if !paths.is_empty() {
@@ -1887,6 +1912,57 @@ fn push(event: PlatformEvent) {
 /// Gives `event` to the app now (unless it is handling another one: then right after).
 pub(crate) fn push_and_pump(event: PlatformEvent) {
     push(event);
+    pump();
+}
+
+/// Gives `event` to the app at the next turn of the run loop: for a caller AppKit or a library is still
+/// inside, which the app must not reenter. An action of a screen reader can open a modal panel, and
+/// AccessKit holds its tree borrowed while it asks for it.
+///
+/// A run loop timer and not the main dispatch queue: that queue runs no other block while one is running,
+/// so a modal panel opened from it would stop the frames and wake ups sent through it.
+pub(crate) fn push_later(event: PlatformEvent) {
+    push(event);
+    // SAFETY: the main run loop and the common modes always exist; the loop retains the timer, which
+    // fires once, and `pump_on_timer` reads none of its arguments.
+    unsafe {
+        let timer = CFRunLoopTimerCreate(
+            std::ptr::null(),
+            CFAbsoluteTimeGetCurrent(),
+            0.0,
+            0,
+            0,
+            pump_on_timer,
+            std::ptr::null_mut(),
+        );
+        CFRunLoopAddTimer(CFRunLoopGetMain(), timer, kCFRunLoopCommonModes);
+        CFRelease(timer);
+    }
+}
+
+#[link(name = "CoreFoundation", kind = "framework")]
+unsafe extern "C" {
+    static kCFRunLoopCommonModes: *const std::ffi::c_void;
+    fn CFAbsoluteTimeGetCurrent() -> f64;
+    fn CFRunLoopGetMain() -> *const std::ffi::c_void;
+    fn CFRunLoopTimerCreate(
+        allocator: *const std::ffi::c_void,
+        fire_date: f64,
+        interval: f64,
+        flags: usize,
+        order: isize,
+        callout: extern "C" fn(*const std::ffi::c_void, *mut std::ffi::c_void),
+        context: *mut std::ffi::c_void,
+    ) -> *const std::ffi::c_void;
+    fn CFRunLoopAddTimer(
+        run_loop: *const std::ffi::c_void,
+        timer: *const std::ffi::c_void,
+        mode: *const std::ffi::c_void,
+    );
+    fn CFRelease(object: *const std::ffi::c_void);
+}
+
+extern "C" fn pump_on_timer(_: *const std::ffi::c_void, _: *mut std::ffi::c_void) {
     pump();
 }
 

@@ -949,6 +949,39 @@ mod editeur {
         s.frame();
         assert!(s.texts().contains(&"a\nb".to_string()), "{:?}", s.texts());
     }
+
+    unsafe extern "C" fn rich_body(cx: *mut VekaContext, user: *mut c_void) -> *mut VekaElement {
+        let n = unsafe { &*(user as *const Notes) };
+        unsafe {
+            let items = [
+                veka_frame(crate::keyboard::veka_rich_text_editor(n.notes), 200.0, 80.0),
+                veka_text(veka_state_get_string(cx, n.notes)),
+            ];
+            veka_vstack(0.0, items.as_ptr(), items.len())
+        }
+    }
+
+    #[test]
+    fn rich_text_editor_in_c_writes_markdown() {
+        let mut n = Notes {
+            notes: std::ptr::null_mut(),
+        };
+        let mut s = Surface::new(component(app::window_view(
+            Some(setup),
+            Some(rich_body),
+            &mut n as *mut Notes as *mut c_void,
+        )));
+        s.resize(Size::new(300.0, 300.0), 1.0);
+        s.frame();
+        let position = s.rects_of("TextEditorFrame")[0].center();
+        let button = PointerButton::Primary;
+        s.handle(InputEvent::PointerDown { position, button });
+        s.handle(InputEvent::PointerUp { position, button });
+        s.frame();
+        s.handle(InputEvent::Char('a'));
+        s.frame();
+        assert!(s.texts().contains(&"a".to_string()), "{:?}", s.texts());
+    }
 }
 
 mod paresseux {
