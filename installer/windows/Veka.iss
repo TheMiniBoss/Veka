@@ -1,12 +1,12 @@
 ; Veka's Windows installer (Inno Setup 6), built by `cargo xtask package`:
 ;   ISCC.exe /DVersion=0.1.0 /DFileVersion=0.1.0-261207.1 "/DVerName=Veka v0.1 (261207.1)" /DStage=…\target\package\stage /DOutDir=…\target\package Veka.iss
 ;
-; Installs Veka, the hub, which then installs Veka Editor (with the veka command and the C SDK) in
-; %LOCALAPPDATA%\Veka\Editors. For the current user only by default, without administrator rights
-; (%LOCALAPPDATA%\Programs\Veka), or for everyone (C:\Program Files\Veka). Associates .veka and
-; veka:// links with Veka, can add the veka command to the PATH and sets VEKA_SDK, both pointing to
-; the newest editor. Uninstalling removes all of it, the editors too; the user's projects are never
-; touched.
+; Installs Veka, the hub, which then installs what the person chooses in %LOCALAPPDATA%\Veka: Veka
+; Editor (Editors), the veka command (CLI), the C and C++ SDK (SDK). For the current user only by default,
+; without administrator rights (%LOCALAPPDATA%\Programs\Veka), or for everyone (C:\Program Files\Veka).
+; Associates .veka and veka:// links with Veka, can add the veka command to the PATH
+; (%LOCALAPPDATA%\Veka\bin, which Veka points to the newest command) and sets VEKA_SDK. Uninstalling
+; removes all of it, what Veka installed too; the user's projects are never touched.
 
 #ifndef Version
   #define Version "0.0.0"
@@ -83,8 +83,11 @@ Type: files; Name: "{autodesktop}\Veka Editor.lnk"
 Type: files; Name: "{autoprograms}\Veka Symbols.lnk"
 
 [UninstallDelete]
-; The editors Veka installed, and its notes about them. The list of projects stays.
+; What Veka installed, and its notes about it. The list of projects stays.
 Type: filesandordirs; Name: "{localappdata}\Veka\Editors"
+Type: filesandordirs; Name: "{localappdata}\Veka\CLI"
+Type: filesandordirs; Name: "{localappdata}\Veka\SDK"
+Type: files; Name: "{localappdata}\Veka\sdk-kept"
 Type: filesandordirs; Name: "{localappdata}\Veka\Downloads"
 Type: files; Name: "{localappdata}\Veka\editor-installed"
 Type: files; Name: "{localappdata}\Veka\hub-path"
@@ -112,9 +115,9 @@ Root: HKA; Subkey: "Software\Classes\veka"; ValueType: string; ValueName: ""; Va
 Root: HKA; Subkey: "Software\Classes\veka"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
 Root: HKA; Subkey: "Software\Classes\veka\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\Veka.exe,0"
 Root: HKA; Subkey: "Software\Classes\veka\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\Veka.exe"" ""%1"""
-; VEKA_SDK, for CMake (find_package(Veka)), Unreal and Unity. The editors are per user: the machine-wide
-; value that older versions set is removed.
-Root: HKCU; Subkey: "Environment"; ValueType: string; ValueName: "VEKA_SDK"; ValueData: "{localappdata}\Veka\Editors\current\sdk"; Flags: uninsdeletevalue
+; VEKA_SDK, for CMake (find_package(Veka)), Unreal and Unity. What Veka installs is per user: the
+; machine-wide value that older versions set is removed.
+Root: HKCU; Subkey: "Environment"; ValueType: string; ValueName: "VEKA_SDK"; ValueData: "{localappdata}\Veka\SDK\current"; Flags: uninsdeletevalue
 Root: HKLM; Subkey: "SYSTEM\CurrentControlSet\Control\Session Manager\Environment"; ValueType: none; ValueName: "VEKA_SDK"; Flags: deletevalue; Check: IsAdminInstallMode
 
 [Code]
@@ -127,10 +130,10 @@ const
   SystemEnv = 'SYSTEM\CurrentControlSet\Control\Session Manager\Environment';
   UserEnv = 'Environment';
 
-{ The newest editor Veka installed. }
-function CurrentEditor: String;
+{ A folder of Veka's data. }
+function VekaData(Name: String): String;
 begin
-  Result := ExpandConstant('{localappdata}\Veka\Editors\current');
+  Result := ExpandConstant('{localappdata}\Veka\') + Name;
 end;
 
 { The position of Dir in the ;-separated list Paths, 0 if absent. }
@@ -165,13 +168,15 @@ begin
   RegWriteExpandStringValue(Root, Key, 'Path', Paths);
 end;
 
-{ Older versions put the veka command next to the editor, in the app's folder. }
+{ Older versions put the veka command next to the editor, in the app's folder, then in the newest
+  editor's. }
 procedure RemoveOldPath;
 begin
   if IsAdminInstallMode then
     RemoveFromPath(HKEY_LOCAL_MACHINE, SystemEnv, ExpandConstant('{app}\bin'))
   else
     RemoveFromPath(HKEY_CURRENT_USER, UserEnv, ExpandConstant('{app}\bin'));
+  RemoveFromPath(HKEY_CURRENT_USER, UserEnv, VekaData('Editors\current\bin'));
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
@@ -180,7 +185,7 @@ begin
   begin
     RemoveOldPath;
     if WizardIsTaskSelected('addtopath') then
-      AddToPath(HKEY_CURRENT_USER, UserEnv, CurrentEditor + '\bin');
+      AddToPath(HKEY_CURRENT_USER, UserEnv, VekaData('bin'));
   end;
 end;
 
@@ -189,8 +194,11 @@ begin
   if CurUninstallStep = usUninstall then
   begin
     RemoveOldPath;
-    RemoveFromPath(HKEY_CURRENT_USER, UserEnv, CurrentEditor + '\bin');
-    { The link first, so that removing the versions never goes through it. }
-    RemoveDir(CurrentEditor);
+    RemoveFromPath(HKEY_CURRENT_USER, UserEnv, VekaData('bin'));
+    { The links first, so that removing the versions never goes through them. }
+    RemoveDir(VekaData('bin'));
+    RemoveDir(VekaData('Editors\current'));
+    RemoveDir(VekaData('CLI\current'));
+    RemoveDir(VekaData('SDK\current'));
   end;
 end;

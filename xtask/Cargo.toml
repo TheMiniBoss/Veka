@@ -19,9 +19,8 @@ zip = { version = "2", default-features = false, features = ["deflate"] }
 # `cargo xtask registry` and the site's Library pages.
 veka-project.workspace = true
 sha2 = "0.10"
-
-[dev-dependencies]
-# The archive is checked by installing it, as Veka does.
+# `cargo xtask package`: the parts Veka installs and their names. The tests install the archives, as Veka
+# does.
 veka-install.workspace = true
 
 [lints]

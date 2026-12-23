@@ -141,15 +141,28 @@ jobs:
           $assoc = (Get-ItemProperty 'HKCU:\Software\Classes\Veka.Project\shell\open\command').'(default)'
           if ($assoc -notlike '*\Veka.exe*') { throw ".veka association: $assoc" }
           $path = (Get-ItemProperty 'HKCU:\Environment').Path
-          if ($path -notlike "*Veka\Editors\current\bin*") { throw "PATH: $path" }
+          if ($path -notlike "*Veka\bin*") { throw "PATH: $path" }
           $sdk = (Get-ItemProperty 'HKCU:\Environment').VEKA_SDK
-          if ($sdk -notlike "*Veka\Editors\current\sdk") { throw "VEKA_SDK: $sdk" }
-          # The editor's archive, where Veka unpacks it.
+          if ($sdk -notlike "*Veka\SDK\current") { throw "VEKA_SDK: $sdk" }
+          # The archives, where Veka unpacks them.
           $zip = Get-ChildItem target/package/VekaEditor-*-windows-x64.zip | Select-Object -First 1
           $editor = "$data\Editors\current"
           Expand-Archive $zip.FullName $editor
-          foreach ($f in 'VekaEditor.exe','VekaPlayer.exe','bin\veka.exe','sdk\include\veka.h','sdk\lib\veka.dll','sdk\cmake\VekaConfig.cmake','plugins\veka\dock\plugin.vk','plugins\veka\dock\bin\veka_plugin_dock.dll') {
+          foreach ($f in 'VekaEditor.exe','VekaPlayer.exe','bin\veka.exe','plugins\veka\dock\plugin.vk','plugins\veka\dock\bin\veka_plugin_dock.dll') {
             if (-not (Test-Path "$editor\$f")) { throw "missing from the archive: $f" }
+          }
+          if (Test-Path "$editor\sdk") { throw "the SDK is in the editor's archive" }
+          # The veka command on its own.
+          $cli = "$data\CLI\current"
+          Expand-Archive (Get-ChildItem target/package/VekaCLI-*-windows-x64-cli.zip | Select-Object -First 1).FullName $cli
+          foreach ($f in 'bin\veka.exe','plugins\veka\dock\plugin.vk','plugins\veka\dock\bin\veka_plugin_dock.dll') {
+            if (-not (Test-Path "$cli\$f")) { throw "missing from the command's archive: $f" }
+          }
+          & "$cli\bin\veka.exe" --version
+          if ($LASTEXITCODE -ne 0) { throw "veka --version, on its own: $LASTEXITCODE" }
+          Expand-Archive (Get-ChildItem target/package/VekaSDK-*-windows-x64-cpp.zip | Select-Object -First 1).FullName $sdk
+          foreach ($f in 'include\veka.h','include\veka_plugin.h','lib\veka.dll','lib\veka.lib','cmake\VekaConfig.cmake') {
+            if (-not (Test-Path "$sdk\$f")) { throw "missing from the SDK's archive: $f" }
           }
           & "$editor\bin\veka.exe" --version
           if ($LASTEXITCODE -ne 0) { throw "veka --version : $LASTEXITCODE" }
@@ -166,10 +179,12 @@ jobs:
           Start-Process "$app\unins000.exe" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES' -Wait
           Start-Sleep -Seconds 10
           if (Test-Path "$app\Veka.exe") { throw "Veka.exe left after uninstalling" }
-          if (Test-Path "$data\Editors") { throw "editors left after uninstalling" }
+          foreach ($d in 'Editors','CLI','SDK') {
+            if (Test-Path "$data\$d") { throw "$d left after uninstalling" }
+          }
           if (Test-Path 'HKCU:\Software\Classes\Veka.Project') { throw "association left" }
           $path = (Get-ItemProperty 'HKCU:\Environment').Path
-          if ($path -like "*Veka\Editors*") { throw "PATH left: $path" }
+          if ($path -like "*Veka\bin*") { throw "PATH left: $path" }
           if ((Get-ItemProperty 'HKCU:\Environment').VEKA_SDK) { throw "VEKA_SDK left" }
           Write-Host "✓ install and uninstall"
       - uses: actions/upload-artifact@v4
@@ -178,6 +193,8 @@ jobs:
           path: |
             target/package/VekaSetup-*.exe
             target/package/VekaEditor-*-windows-x64.zip
+            target/package/VekaCLI-*-windows-x64-cli.zip
+            target/package/VekaSDK-*-windows-x64-cpp.zip
 
   macos:
     name: Image disque macOS
@@ -214,8 +231,16 @@ jobs:
           lipo -info $app/Contents/Resources/plugins/veka/dock/bin/libveka_plugin_dock.dylib | grep -q arm64
           $app/Contents/Resources/bin/veka --version
           echo '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}' | $app/Contents/Resources/bin/veka mcp | grep -q serverInfo
-          otool -D $app/Contents/Resources/sdk/lib/libveka.dylib | grep -q '@rpath/libveka.dylib'
-          sdk=$app/Contents/Resources/sdk
+          test ! -e $app/Contents/Resources/sdk
+          # The veka command and the SDK on their own (emptied first: the Mac runner keeps its folder).
+          rm -rf build/parts build/sdk
+          unzip -q target/package/VekaCLI-*-macOS-cli.zip -d build/parts/cli
+          unzip -q target/package/VekaSDK-*-macOS-cpp.zip -d build/parts/sdk
+          codesign --verify --verbose build/parts/cli/bin/veka
+          build/parts/cli/bin/veka --version
+          test -f build/parts/cli/plugins/veka/dock/plugin.vk
+          sdk=$PWD/build/parts/sdk
+          otool -D $sdk/lib/libveka.dylib | grep -q '@rpath/libveka.dylib'
           cmake -S $sdk/examples/compteur -B build/sdk -DCMAKE_PREFIX_PATH=$sdk
           cmake --build build/sdk
           hub=target/package/Veka.app
@@ -231,6 +256,8 @@ jobs:
           path: |
             target/package/Veka-*-macOS.dmg
             target/package/VekaEditor-*-macOS.zip
+            target/package/VekaCLI-*-macOS-cli.zip
+            target/package/VekaSDK-*-macOS-cpp.zip
 
   release:
     name: Release GitHub
