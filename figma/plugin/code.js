@@ -106,6 +106,15 @@ function create(type) {
   return figma.createFrame();
 }
 
+// Puts a layer at (x, y), upright: resizing a frame can turn or mirror a layer that follows its edges, and
+// setting x and y does not undo it.
+const place = (node, x, y) => {
+  node.relativeTransform = [
+    [1, 0, x],
+    [0, 1, y],
+  ];
+};
+
 // Corner radii, bound to Veka's radius when they are one.
 function round(node, layer, ctx) {
   const corners = ['topLeftRadius', 'topRightRadius', 'bottomRightRadius', 'bottomLeftRadius'];
@@ -170,8 +179,7 @@ async function material(node, layer, ctx) {
   picture.name = 'Picture';
   node.appendChild(picture);
   picture.resize(layer.w, layer.h);
-  picture.x = 0;
-  picture.y = 0;
+  place(picture, 0, 0);
   picture.constraints = { horizontal: 'STRETCH', vertical: 'STRETCH' };
   round(picture, layer, ctx);
   const hashes = { light: await ctx.image(layer.image.light), dark: await ctx.image(layer.image.dark) };
@@ -230,8 +238,7 @@ async function sync(parent, layers, ctx) {
       create(layer.type);
     parent.insertChild(Math.min(index, parent.children.length), node);
     await draw(node, layer, ctx);
-    node.x = layer.x;
-    node.y = layer.y;
+    place(node, layer.x, layer.y);
     nodes.push(node);
   }
   for (const node of before) if (!nodes.includes(node)) node.remove();
@@ -255,6 +262,10 @@ async function build(node, spec, ctx) {
   node.layoutMode = 'NONE';
   node.fills = [];
   node.clipsContent = false;
+  // On an update, layers that still follow the edges would be dragged, even turned over, by this resize.
+  for (const child of node.children) {
+    if ('constraints' in child) child.constraints = { horizontal: 'MIN', vertical: 'MIN' };
+  }
   node.resize(spec.width, spec.height);
   const layers = arrange(spec);
   const nodes = await sync(node, layers, ctx);
@@ -295,8 +306,7 @@ async function build(node, spec, ctx) {
         const full = fills(l);
         const side = l.x + l.w / 2 > spec.width / 2 ? 'MAX' : 'MIN';
         nodes[i].resize(full ? node.width : l.w, full ? node.height : l.h);
-        nodes[i].x = full || side === 'MIN' ? l.x : l.x + node.width - spec.width;
-        nodes[i].y = l.y;
+        place(nodes[i], full || side === 'MIN' ? l.x : l.x + node.width - spec.width, l.y);
         nodes[i].constraints = full ? stretch : { horizontal: side, vertical: 'CENTER' };
       });
     }
@@ -450,7 +460,8 @@ async function switchTheme() {
     const target = byName.get(`${next}/${name}`);
     if (target) variable.setValueForMode(mode, alias(target));
   }
-  for (const p of figma.root.children) await p.loadAsync();
+  // A search of the whole file needs every page loaded this way, not one by one.
+  await figma.loadAllPagesAsync();
   // Instances follow their component: nothing is overridden on them.
   await wavesShader();
   for (const node of figma.root.findAll((n) => !n.id.startsWith('I') && data(n, 'shader') !== '')) {

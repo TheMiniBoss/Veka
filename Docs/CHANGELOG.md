@@ -12,6 +12,9 @@ Le plus récent en premier.
 - Abstract Waves as a Figma shader (`figma/shader/`): with it, the waves of the kit bend what is behind them.
 - Veka Guidelines: VG-FIGMA-01, mock up Veka screens with the kit.
 
+### Known issues
+- With the live waves, an enlarged surface can stop a few points short of its right and bottom edges.
+
 ## 0.108.0: The SDKs without the editor, panels of Abstract Waves, and every script
 ### Added
 - Veka's **Installs** page installs the veka command (`.vk` apps, without the editor) and the C and C++ SDK
