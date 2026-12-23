@@ -2,6 +2,15 @@
 
 Le plus récent en premier.
 
+## 0.113.5: Glass buttons without fragments along their edge
+### Changed
+- Glass buttons and capsules no longer show fragments under their bottom edge (dots and dashes, light in dark
+  mode): the very steep edge of Abstract Waves bent light from far around, such as the text of another row. An
+  edge now reads no farther than 32 points and shows what is right outside it past that, and its two colors are
+  split by 6 points at most. The look is otherwise unchanged.
+- The Figma shader of the waves has the same fix: give the new `figma/shader/waves-refraction.ts` to Figma's
+  agent to update a file that has it.
+
 ## 0.113.1: Elastic views visibly reach toward the pointer
 ### Changed
 - A held `elastic` view now reaches toward the pointer: the side near it moves out by up to 12 points while the
