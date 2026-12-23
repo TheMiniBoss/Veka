@@ -671,10 +671,11 @@ impl Primitive for MaterialPrim {
             || opacity(&self.material),
             |t| t.resolve(env.palette().theme).min(1.),
         );
-        // Held, an elastic surface swells and stretches toward the pointer, as a button.
+        // Held, an elastic surface swells as a button and reaches toward the pointer.
         let (surface, stretched) = if self.elastic() {
             let drop = cx.state::<FocusMemo>().drop;
-            (grown(drop.rect(rect), 4.0 * drop.press()), drop.transform(rect))
+            let reached = drop.reach(rect);
+            (grown(reached, 4.0 * drop.press()), PressDrop::onto(rect, reached))
         } else {
             (rect, None)
         };

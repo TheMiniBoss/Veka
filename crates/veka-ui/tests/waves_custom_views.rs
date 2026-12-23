@@ -409,6 +409,71 @@ fn an_elastic_view_stretches_toward_the_pointer_then_comes_back() {
     assert!(!s.needs_frame(), "still at rest");
 }
 
+/// The shape of `view`, at rest and held with the pointer pulled `(dx, dy)` from its middle.
+fn pulled(view: fn() -> Element, dx: f32, dy: f32) -> (Rect, Rect) {
+    let mut s = open(component(view));
+    let rest = shapes(&s)[0];
+    press(&mut s, rest.center());
+    s.handle(InputEvent::PointerMoved {
+        position: Point::new(rest.center().x + dx, rest.center().y + dy),
+    });
+    frames(&mut s, 10.0, 90);
+    (rest, shapes(&s)[0])
+}
+
+/// How far pressing alone swells each side.
+const SWELL: f32 = 4.0;
+
+#[test]
+fn the_side_near_the_pointer_reaches_out_and_the_far_side_holds() {
+    let (rest, held) = pulled(|| pad(true), 150.0, 0.0);
+    assert!(
+        (held.x() + held.width()) > (rest.x() + rest.width()) + SWELL + 7.0,
+        "reaching out: {held:?}"
+    );
+    assert!((held.x() - (rest.x() - SWELL)).abs() < 1.0, "holding: {held:?}");
+}
+
+#[test]
+fn a_diagonal_pull_reaches_out_on_both_axes() {
+    let (rest, held) = pulled(|| pad(true), 90.0, -50.0);
+    assert!(
+        (held.x() + held.width()) > (rest.x() + rest.width()) + SWELL + 6.0,
+        "to the right: {held:?}"
+    );
+    assert!(held.y() < rest.y() - SWELL - 3.0, "and up: {held:?}");
+    assert!(
+        (held.x() - (rest.x() - SWELL)).abs() < 1.0,
+        "the left side holds: {held:?}"
+    );
+    assert!(
+        ((held.y() + held.height()) - ((rest.y() + rest.height()) + SWELL)).abs() < 1.0,
+        "the bottom holds: {held:?}"
+    );
+}
+
+#[test]
+fn a_large_card_stays_sober_however_far_it_is_pulled() {
+    fn card() -> Element {
+        Text("Card").frame(560, 70).material(still().elastic(true))
+    }
+    for (dx, dy) in [(900.0, 0.0), (-900.0, 0.0), (0.0, 700.0), (900.0, -700.0)] {
+        let (rest, held) = pulled(card, dx, dy);
+        // At most 12 pt past the swell on the pulled side, nothing past it on the other.
+        let out = SWELL + 12.0;
+        assert!(held.x() > rest.x() - out - 0.5, "{dx} {dy}: {held:?}");
+        assert!(
+            (held.x() + held.width()) < (rest.x() + rest.width()) + out + 0.5,
+            "{dx} {dy}: {held:?}"
+        );
+        assert!(held.y() > rest.y() - out - 0.5, "{dx} {dy}: {held:?}");
+        assert!(
+            (held.y() + held.height()) < (rest.y() + rest.height()) + out + 0.5,
+            "{dx} {dy}: {held:?}"
+        );
+    }
+}
+
 #[test]
 fn with_reduced_motion_an_elastic_view_keeps_its_shape() {
     let mut s = open(component(|| pad(true)));

@@ -2,6 +2,13 @@
 
 Le plus récent en premier.
 
+## 0.112.2: Elastic views visibly reach toward the pointer
+### Changed
+- A held `elastic` view now reaches toward the pointer: the side near it moves out by up to 12 points while the
+  far side holds, on both axes for a diagonal pull. Its stretch used to keep its area, which was hardly
+  visible and all but cancelled on a diagonal. Buttons are unchanged.
+- Editor: the navigator's tabs are inset by 4 points, to leave room for that reach.
+
 ## Releases are no longer deleted
 ### Changed
 - The Releases workflow keeps every test build; it used to delete all but the 10 most recent.
