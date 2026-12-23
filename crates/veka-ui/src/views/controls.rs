@@ -223,6 +223,19 @@ pub(crate) fn rtl_unmirror(cx: &mut PaintCx<'_>, mirrored: bool) {
     }
 }
 
+/// Where a part of a control drawn mirrored (right to left) shows: `part` mirrored in `rect`.
+fn on_screen(env: &crate::env::Environment, rect: Rect, part: Rect) -> Rect {
+    if env.layout_direction != crate::LayoutDirection::RightToLeft {
+        return part;
+    }
+    Rect::new(
+        2.0 * rect.center().x - part.max_x(),
+        part.y(),
+        part.width(),
+        part.height(),
+    )
+}
+
 /// A pointer event as the control sees it when it draws itself mirrored (right to left).
 pub(crate) fn rtl_event(env: &crate::env::Environment, rect: Rect, event: PointerEvent) -> PointerEvent {
     if env.layout_direction != crate::LayoutDirection::RightToLeft {
@@ -1484,7 +1497,14 @@ impl Primitive for PickerPrim {
                     } else if y + s.height > win.max_y() && bar.y() - 4.0 - s.height >= win.y() {
                         y = bar.y() - 4.0 - s.height;
                     }
-                    let x = bar.x().min(win.max_x() - w).max(win.x());
+                    // The menu starts where its button does: on its right side, right to left.
+                    let shown = on_screen(cx.env(), rect, bar);
+                    let x = if cx.env().layout_direction == crate::LayoutDirection::RightToLeft {
+                        shown.max_x() - w
+                    } else {
+                        shown.x()
+                    };
+                    let x = x.min(win.max_x() - w).max(win.x());
                     let r = Rect::new(x, y, w, s.height);
                     cx.measure(menu, Proposal::exact(r.size));
                     cx.place(menu, r);
@@ -1508,7 +1528,9 @@ impl Primitive for PickerPrim {
         Some(Shape::Rectangle)
     }
 
-    fn paint(&self, cx: &mut PaintCx<'_>, _rect: Rect) {
+    fn paint(&self, cx: &mut PaintCx<'_>, rect: Rect) {
+        // Right to left, the matter is drawn mirrored (the texts are already placed so); `bar` is the
+        // one of the left-to-right layout, `screen_bar` where it shows.
         let env = cx.env().clone();
         let st = cx.state::<PickerState>();
         let cur = (self.index.get)();
@@ -1519,6 +1541,7 @@ impl Primitive for PickerPrim {
             cur.map(|i| i as f32)
         };
         let (bar, w, hovered, pressed, open) = (st.bar, st.segment, st.hovered, st.pressed, st.open);
+        let screen_bar = on_screen(&env, rect, bar);
         let bg = env.color(&Paint::from(Token::PickerBackground));
         let bg = if bg.a == 0.0 {
             env.color(&Paint::from(Token::Fill))
@@ -1537,7 +1560,7 @@ impl Primitive for PickerPrim {
                 // back into the button.
                 if !open && morph.visible() {
                     let m = super::morph::MorphFrame::new(
-                        bar,
+                        screen_bar,
                         bar.height() * 0.5,
                         morph.progress,
                         env.reduces_motion(),
@@ -1551,7 +1574,7 @@ impl Primitive for PickerPrim {
                     let time = cx.list().waves.time;
                     super::morph::announce(
                         menu,
-                        bar,
+                        screen_bar,
                         bar.height() * 0.5,
                         morph.progress,
                         env.reduces_motion(),
@@ -1582,12 +1605,14 @@ impl Primitive for PickerPrim {
                             opacity: shown.max(0.0),
                         });
                     }
+                    let mirrored = rtl_mirror(cx, rect);
                     super::waves_controls::menu_button(
                         cx,
                         drop.rect(bar),
                         open || pressed.is_some(),
                         hovered.is_some(),
                     );
+                    rtl_unmirror(cx, mirrored);
                     if shown < 1.0 {
                         cx.list().push(veka_graphics::DrawCommand::PopLayer);
                     }
@@ -1600,7 +1625,11 @@ impl Primitive for PickerPrim {
                         .push(veka_graphics::DrawCommand::PushLayer { opacity: shown });
                 }
                 if let Some(t) = pushed {
+                    // The texts follow the button as it shows: its move, mirrored there and back.
+                    let mirrored = rtl_mirror(cx, rect);
                     cx.list().push(veka_graphics::DrawCommand::PushTransform(t));
+                    let back = rtl_mirror(cx, rect);
+                    debug_assert_eq!(mirrored, back);
                 }
                 for (i, &c) in ch.iter().enumerate() {
                     let choice = (1..ch.len().saturating_sub(2)).contains(&i);
@@ -1616,7 +1645,10 @@ impl Primitive for PickerPrim {
                     }
                 }
                 if pushed.is_some() {
+                    let mirrored = env.layout_direction == crate::LayoutDirection::RightToLeft;
+                    rtl_unmirror(cx, mirrored);
                     cx.list().push(veka_graphics::DrawCommand::PopTransform);
+                    rtl_unmirror(cx, mirrored);
                 }
                 if shown < 1.0 {
                     cx.list().push(veka_graphics::DrawCommand::PopLayer);
@@ -1632,9 +1664,11 @@ impl Primitive for PickerPrim {
                     (0.0, (1.0, 1.0), 0.0)
                 }
             };
+            let mirrored = rtl_mirror(cx, rect);
             super::waves_controls::segmented(
                 cx, bar, w, shown, cur, hovered, pressed, dragging, lift, scale, pivot,
             );
+            rtl_unmirror(cx, mirrored);
             let ch = cx.children();
             for &c in &ch[..ch.len().saturating_sub(2)] {
                 cx.paint_child(c);
@@ -1649,8 +1683,10 @@ impl Primitive for PickerPrim {
             } else {
                 bg
             };
+            let mirrored = rtl_mirror(cx, rect);
             cx.list()
                 .fill(Shape::RoundedRectangle(CornerRadii::all(6.0)), bar, fill);
+            rtl_unmirror(cx, mirrored);
             // Le libellé, le choix courant, le chevron et le menu : les autres choix ne se dessinent pas.
             let ch = cx.children();
             for (i, &c) in ch.iter().enumerate() {
@@ -1662,6 +1698,7 @@ impl Primitive for PickerPrim {
             }
             return;
         }
+        let mirrored = rtl_mirror(cx, rect);
         cx.list()
             .fill(Shape::RoundedRectangle(CornerRadii::all(7.0)), bar, bg);
         for i in [hovered, pressed].into_iter().flatten() {
@@ -1687,6 +1724,7 @@ impl Primitive for PickerPrim {
             cx.list()
                 .fill(Shape::RoundedRectangle(CornerRadii::all(6.0)), cell, sel);
         }
+        rtl_unmirror(cx, mirrored);
         // Sans le chevron ni le menu.
         let ch = cx.children();
         for &c in &ch[..ch.len().saturating_sub(2)] {
@@ -1695,6 +1733,7 @@ impl Primitive for PickerPrim {
     }
 
     fn pointer(&self, cx: &mut EventCx<'_>, event: PointerEvent) -> EventResult {
+        let event = rtl_event(cx.env(), cx.rect(), event);
         let reduce = cx.env().reduce_motion && !cx.env().ignore_reduce_motion;
         let waves = cx.env().waves_controls();
         let menu = self.style == PickerStyle::Menu;

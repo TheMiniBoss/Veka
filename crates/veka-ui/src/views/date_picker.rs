@@ -520,6 +520,11 @@ impl Primitive for DateFieldPrim {
         "DateField"
     }
 
+    /// A date reads left to right in every language, with its arrows on the right.
+    fn mirrors_children(&self) -> bool {
+        false
+    }
+
     fn create_state(&self) -> Box<dyn Any> {
         Box::<DateFieldState>::default()
     }
@@ -813,6 +818,11 @@ impl Primitive for CalendarPrim {
         "Calendar"
     }
 
+    /// It mirrors itself: what it draws and takes clicks on follows its texts.
+    fn mirrors_children(&self) -> bool {
+        false
+    }
+
     fn create_state(&self) -> Box<dyn Any> {
         Box::<CalendarState>::default()
     }
@@ -823,10 +833,21 @@ impl Primitive for CalendarPrim {
 
     fn place(&self, cx: &mut LayoutCx<'_>, rect: Rect) {
         let kids = cx.children();
+        let rtl = cx.env().layout_direction == crate::LayoutDirection::RightToLeft;
+        // A cell of the left-to-right layout, where it shows.
+        let shown = |r: Rect| {
+            if rtl {
+                Rect::new(2.0 * rect.center().x - r.max_x(), r.y(), r.width(), r.height())
+            } else {
+                r
+            }
+        };
         let put = |cx: &mut LayoutCx<'_>, c: crate::tree::NodeId, cell: Rect, center: bool| {
             let s = cx.measure(c, Proposal::IDEAL);
             let x = if center {
                 cell.x() + (cell.width() - s.width) * 0.5
+            } else if rtl {
+                cell.max_x() - 4.0 - s.width
             } else {
                 cell.x() + 4.0
             };
@@ -834,8 +855,13 @@ impl Primitive for CalendarPrim {
             cx.place(c, r);
         };
         let title = Rect::new(rect.x(), rect.y(), rect.width(), TITLE);
-        let prev = Rect::new(rect.max_x() - 2.0 * CELL.width, rect.y(), CELL.width, TITLE);
-        let next = Rect::new(rect.max_x() - CELL.width, rect.y(), CELL.width, TITLE);
+        let prev = shown(Rect::new(
+            rect.max_x() - 2.0 * CELL.width,
+            rect.y(),
+            CELL.width,
+            TITLE,
+        ));
+        let next = shown(Rect::new(rect.max_x() - CELL.width, rect.y(), CELL.width, TITLE));
         if kids.len() < 10 {
             return;
         }
@@ -849,7 +875,7 @@ impl Primitive for CalendarPrim {
                 CELL.width,
                 WEEKDAYS,
             );
-            put(cx, kids[3 + i], cell, true);
+            put(cx, kids[3 + i], shown(cell), true);
         }
         let offset = self.offset();
         let mut days = Vec::new();
@@ -861,6 +887,7 @@ impl Primitive for CalendarPrim {
                 CELL.width,
                 CELL.height,
             );
+            let cell = shown(cell);
             put(cx, c, cell, true);
             days.push(cell);
         }

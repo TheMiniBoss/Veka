@@ -14,6 +14,7 @@ use veka_foundation::Rect;
 
 use crate::element::{Element, View};
 use crate::share::{ShareItem, ShareRequest};
+use crate::state::State;
 
 /// A share button being built: `.subject(…)`, `.message(…)`, `.label(…)`, then used as a view.
 #[derive(Clone)]
@@ -70,16 +71,24 @@ impl ShareLinkView {
 
 impl View for ShareLinkView {
     fn into_element(self) -> Element {
-        let anchor = Rc::new(Cell::new(Rect::default()));
+        crate::element::component(move || self.body())
+    }
+}
+
+impl ShareLinkView {
+    fn body(&self) -> Element {
+        // Kept between evaluations: `on_geometry_change` only calls when the rectangle changes.
+        let anchor = State::new(Rc::new(Cell::new(Rect::default()))).get();
         let at = anchor.clone();
         let request = ShareRequest {
-            items: self.items,
-            subject: self.subject,
-            message: self.message,
+            items: self.items.clone(),
+            subject: self.subject.clone(),
+            message: self.message.clone(),
             anchor: Rect::default(),
         };
         let label = self
             .label
+            .clone()
             .unwrap_or_else(|| super::Label("Share", "square.and.arrow.up"));
         super::ButtonWith(label, move || {
             let mut r = request.clone();
