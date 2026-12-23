@@ -1164,74 +1164,111 @@ fn undo_still_works_after_hiding_the_inspector() {
     fs::remove_dir_all(project.root()).unwrap();
 }
 
-/// `FsSystem`, with the documentation the editor adds.
-struct WithDocs(veka_system::FsSystem, veka_docs::Documentation);
+/// `FsSystem`, with the documentation the editor adds; it keeps the pages asked for.
+struct WithDocs(
+    veka_system::FsSystem,
+    veka_docs::Documentation,
+    Rc<RefCell<Vec<String>>>,
+);
 
 impl veka::lang::System for WithDocs {
     fn call(&self, name: &str, args: &[veka::lang::Val]) -> Option<Result<veka::lang::Val, String>> {
+        if let ("showDocumentation", [veka::lang::Val::Str(id)]) = (name, args) {
+            self.2.borrow_mut().push(id.to_string());
+        }
         self.1.call(name, args).or_else(|| self.0.call(name, args))
     }
 }
 
-/// Option-clicking a name in the code shows its Quick Help, as in Xcode; a click elsewhere in the code puts
-/// it away.
-#[test]
-fn option_click_shows_quick_help() {
-    let name = format!("veka-quick-help-{}", std::process::id());
+/// The editor, with its documentation, on a project whose app is `src`, in `mode` (`code` or `design`).
+fn documented_editor(tag: &str, mode: &str, src: &str) -> (Project, Surface, Rc<RefCell<Vec<String>>>) {
+    let name = format!("veka-quick-help-{tag}-{}", std::process::id());
     let project = Project::create(&std::env::temp_dir(), &name, Layout::Folder).unwrap();
-    let file = project.resolve(&project.manifest.entree);
-    fs::write(&file, "Rectangle\n").unwrap();
-    fs::write(project.root().join(".veka-editor"), "code\n").unwrap();
+    fs::write(project.resolve(&project.manifest.entree), src).unwrap();
+    fs::write(project.root().join(".veka-editor"), format!("{mode}\n")).unwrap();
     let files = Rc::new(RefCell::new(vec![
         project.manifest_path().to_string_lossy().into_owned(),
     ]));
+    let shown = Rc::new(RefCell::new(Vec::new()));
     let program = Program::new(EDITOR_VK);
     program.set_system(Rc::new(WithDocs(
         veka_system::FsSystem::new().with_launch_files(files),
         veka_docs::Documentation::new(),
+        shown.clone(),
     )));
     let mut s = Surface::new(program.view(EDITOR_VIEW));
     s.resize(Size::new(1280., 780.), 1.);
     s.frame();
     s.frame();
     assert_eq!(Program::take_runtime_error(), None);
+    (project, s, shown)
+}
+
+/// An Option-click (Alt on Windows) at `position`.
+fn option_click(s: &mut Surface, position: Point) {
+    s.handle(InputEvent::Modifiers(Modifiers::ALT));
+    for event in [
+        InputEvent::PointerDown {
+            position,
+            button: PointerButton::Primary,
+        },
+        InputEvent::PointerUp {
+            position,
+            button: PointerButton::Primary,
+        },
+    ] {
+        s.handle(event);
+    }
+    s.handle(InputEvent::Modifiers(Modifiers::NONE));
+    s.frame();
+    s.frame();
+    assert_eq!(Program::take_runtime_error(), None);
+}
+
+/// Where the button that screen readers call `label` is.
+fn button(s: &Surface, label: &str) -> Rect {
+    let bounds = s
+        .accessibility_update()
+        .nodes
+        .iter()
+        .find(|(_, n)| n.label() == Some(label))
+        .and_then(|(_, n)| n.bounds())
+        .unwrap_or_else(|| panic!("no {label} button in {:?}", s.texts()));
+    Rect::new(
+        bounds.x0 as f32,
+        bounds.y0 as f32,
+        (bounds.x1 - bounds.x0) as f32,
+        (bounds.y1 - bounds.y0) as f32,
+    )
+}
+
+/// "Open Documentation" asks for the page `id` and opens the Documentation window.
+fn opens_the_documentation(s: &mut Surface, shown: &RefCell<Vec<String>>, id: &str) {
+    veka::ui::window::take_window_requests();
+    click_label(s, "Open Documentation");
+    assert_eq!(*shown.borrow(), [id]);
+    assert_eq!(
+        veka::ui::window::take_window_requests(),
+        [veka::ui::window::WindowRequest::Open("documentation".into())]
+    );
+}
+
+/// Option-clicking a name in the code shows its Quick Help, as in Xcode; a click elsewhere in the code puts
+/// it away.
+#[test]
+fn option_click_shows_quick_help() {
+    let (project, mut s, shown_pages) = documented_editor("code", "code", "Rectangle\n");
     let editor = s.rects_of("TextEditorFrame")[0];
     let word = Point::new(editor.x() + 24.0, editor.y() + 16.0);
-    let option_click = |s: &mut Surface, position: Point| {
-        s.handle(InputEvent::Modifiers(Modifiers::ALT));
-        for event in [
-            InputEvent::PointerDown {
-                position,
-                button: PointerButton::Primary,
-            },
-            InputEvent::PointerUp {
-                position,
-                button: PointerButton::Primary,
-            },
-        ] {
-            s.handle(event);
-        }
-        s.handle(InputEvent::Modifiers(Modifiers::NONE));
-        s.frame();
-        s.frame();
-        assert_eq!(Program::take_runtime_error(), None);
-    };
+    option_click(&mut s, word);
+    opens_the_documentation(&mut s, &shown_pages, "view/Rectangle");
+    assert!(!s.texts().iter().any(|t| t == "Open Documentation"));
     option_click(&mut s, word);
     let texts = s.texts();
     assert!(texts.iter().any(|t| t == "Open Documentation"), "{texts:?}");
     assert!(texts.iter().any(|t| t == "View"), "{texts:?}");
-    let close = s
-        .accessibility_update()
-        .nodes
-        .iter()
-        .find(|(_, n)| n.label() == Some("Close"))
-        .and_then(|(_, n)| n.bounds())
-        .expect("the close button of Quick Help");
-    let at = Point::new(
-        ((close.x0 + close.x1) / 2.0) as f32,
-        ((close.y0 + close.y1) / 2.0) as f32,
-    );
-    click(&mut s, Rect::new(at.x, at.y, 0.0, 0.0));
+    let close = button(&s, "Close");
+    click(&mut s, close);
     let shown = |s: &Surface| s.texts().iter().any(|t| t == "Open Documentation");
     assert!(!shown(&s));
     // Escape and typing put it away too.
@@ -1246,5 +1283,54 @@ fn option_click_shows_quick_help() {
     s.frame();
     s.frame();
     assert!(!shown(&s), "typing");
+    let _ = fs::remove_dir_all(project.root());
+}
+
+/// The card stays inside the code's column, its close button whole, wherever the word is; its summary is
+/// shown as text, without Markdown's marks.
+#[test]
+fn quick_help_stays_inside_the_editor() {
+    let src = format!("{}AsyncImage\n", " ".repeat(110));
+    let (project, mut s, _) = documented_editor("edge", "code", &src);
+    let editor = s.rects_of("TextEditorFrame")[0];
+    // Along the first line, to the last word a click can reach.
+    let mut x = editor.max_x() - 20.0;
+    while x > editor.x() {
+        option_click(&mut s, Point::new(x, editor.y() + 16.0));
+        if s.texts().iter().any(|t| t == "Open Documentation") {
+            break;
+        }
+        x -= 8.0;
+    }
+    let close = button(&s, "Close");
+    assert!(x > editor.x() + 400.0, "the word is at {x} in {editor:?}");
+    assert!(
+        close.max_x() <= editor.max_x() - 12.0,
+        "{close:?} past the editor {editor:?}"
+    );
+    let texts = s.texts();
+    assert!(
+        texts.iter().any(|t| t.contains("fetched from a web address")),
+        "{texts:?}"
+    );
+    assert!(!texts.iter().any(|t| t.contains('`')), "{texts:?}");
+    click(&mut s, close);
+    assert!(!s.texts().iter().any(|t| t == "Open Documentation"));
+    let _ = fs::remove_dir_all(project.root());
+}
+
+#[test]
+fn the_quick_help_tab_opens_the_documentation() {
+    let src = "view App {\n    VStack {\n        Text(\"Hello\")\n    }\n}\n";
+    let (project, mut s, shown_pages) = documented_editor("tab", "design", src);
+    click_label(&mut s, "Hello");
+    click_label(&mut s, "Quick Help");
+    // The syntax it gives as examples shows as code, without the backticks that mark it as code.
+    let texts = s.texts();
+    assert!(
+        texts.iter().any(|t| t.contains("(**bold**, *italic*")),
+        "{texts:?}"
+    );
+    opens_the_documentation(&mut s, &shown_pages, "view/Text");
     let _ = fs::remove_dir_all(project.root());
 }

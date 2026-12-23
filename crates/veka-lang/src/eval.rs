@@ -3887,6 +3887,11 @@ impl Cx {
                 self.eval(e)?;
                 Ok(())
             }
+            // A function of the host system (`showDocumentation`, `writeFile`…): its result is dropped.
+            ExprKind::Ident(n) if SYSTEM_FNS.contains(&n.as_str()) => {
+                self.eval(e)?;
+                Ok(())
+            }
             ExprKind::Ident(n) if n == "openWindow" || n == "dismissWindow" => {
                 let args = self.args(args)?;
                 let id = match args.as_slice() {

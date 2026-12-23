@@ -15,6 +15,10 @@ A project browser might show folders in a sidebar, files in a list and a preview
 
 Use `.inspector(isPresented:)` for the properties of the selection. The panel takes a fixed width on the trailing side and the content keeps the rest. Offer a toolbar button that shows and hides it, and keep the selection when it closes.
 
+A split view shown inside another one, such as the documentation in Veka's **Learn** page, has no sidebar
+button of its own (`sidebarToggle: false`): two identical buttons side by side don't say which column each
+one hides.
+
 ### VG-NAV-02 (must) Provide a predictable way back.
 
 After opening a result, Back should restore the query, selection and position. When a narrow window hides a column, provide a route back to that column. On returning to a wide layout, show the same item. Avoid opening a fresh window for every level.
