@@ -1,4 +1,5 @@
-//! `cargo xtask bundle [--universal]` (macOS) : `target/package/VekaEditor.app`.
+//! `cargo xtask bundle [--universal]` (macOS) : `target/package/VekaEditor.app`. `Veka.app`, the hub, is
+//! built by `package` with [`hub_plist`].
 //!
 //! L'app embarque l'éditeur (`veka-editor`), la commande `veka` et le SDK, et déclare le projet
 //! Veka : un dossier `MonApp.veka` que le Finder montre comme un seul document et ouvre avec l'éditeur.
@@ -11,6 +12,7 @@ use crate::root;
 
 /// L'identifiant de l'app et celui du type « Projet Veka ».
 pub const BUNDLE_ID: &str = "com.theminiboss.veka.editor";
+pub const HUB_BUNDLE_ID: &str = "com.theminiboss.veka";
 pub const PROJECT_UTI: &str = "com.theminiboss.veka.project";
 
 pub fn bundle(args: &[String]) -> ExitCode {
@@ -80,19 +82,37 @@ pub fn display_version(version: &str, build: Option<&str>) -> String {
     format!("v{short} ({})", build.unwrap_or("dev"))
 }
 
-/// `Info.plist` : l'app, son icône, et le type de document « Projet Veka » (un paquet `.veka`).
+/// `Info.plist` of the editor: the app, its icon, and the "Veka Project" document type (a `.veka` package),
+/// which it opens when asked (Veka, the hub, is the default).
 pub fn info_plist(version: &str, build: &str) -> String {
+    plist(
+        "Veka Editor",
+        BUNDLE_ID,
+        "VekaEditor",
+        "Alternate",
+        version,
+        build,
+    )
+}
+
+/// `Info.plist` of Veka, the hub: a double-click on a project opens it in its editor version.
+pub fn hub_plist(version: &str, build: &str) -> String {
+    plist("Veka", HUB_BUNDLE_ID, "Veka", "Owner", version, build)
+}
+
+/// `name`: the app's; `rank`: how strongly it claims `.veka` projects (`LSHandlerRank`).
+fn plist(name: &str, id: &str, executable: &str, rank: &str, version: &str, build: &str) -> String {
     format!(
         r#"<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
 	<key>CFBundleName</key>
-	<string>Veka Editor</string>
+	<string>{name}</string>
 	<key>CFBundleDisplayName</key>
-	<string>Veka Editor</string>
+	<string>{name}</string>
 	<key>CFBundleIdentifier</key>
-	<string>{BUNDLE_ID}</string>
+	<string>{id}</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>fr</string>
 	<key>CFBundleLocalizations</key>
@@ -103,7 +123,7 @@ pub fn info_plist(version: &str, build: &str) -> String {
 	<key>CFBundleAllowMixedLocalizations</key>
 	<true/>
 	<key>CFBundleExecutable</key>
-	<string>VekaEditor</string>
+	<string>{executable}</string>
 	<key>CFBundleIconFile</key>
 	<string>VekaEditor</string>
 	<key>CFBundlePackageType</key>
@@ -132,7 +152,7 @@ pub fn info_plist(version: &str, build: &str) -> String {
 			<key>CFBundleTypeIconFile</key>
 			<string>VekaProject</string>
 			<key>LSHandlerRank</key>
-			<string>Owner</string>
+			<string>{rank}</string>
 			<key>LSTypeIsPackage</key>
 			<true/>
 			<key>LSItemContentTypes</key>
@@ -193,6 +213,17 @@ mod tests {
     fn la_version_vient_du_workspace() {
         let v = version();
         assert!(v.split('.').count() == 3, "{v}");
+    }
+
+    #[test]
+    fn veka_opens_projects_and_the_editor_only_offers_to() {
+        let (hub, editor) = (hub_plist("1.2.3", "261207.2"), info_plist("1.2.3", "261207.2"));
+        for p in [&hub, &editor] {
+            assert!(p.contains("<string>veka</string>"), "{p}");
+        }
+        assert!(hub.contains("<string>Owner</string>"), "{hub}");
+        assert!(hub.contains("<string>com.theminiboss.veka</string>"), "{hub}");
+        assert!(editor.contains("<string>Alternate</string>"), "{editor}");
     }
 
     #[test]

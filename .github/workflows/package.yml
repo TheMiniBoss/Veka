@@ -119,41 +119,62 @@ jobs:
         run: |
           if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
       - run: cargo xtask package
-      - name: Installation silencieuse, vérification, désinstallation
+      - name: Silent install, checks, uninstall
         shell: pwsh
         run: |
           $setup = Get-ChildItem target/package/VekaSetup-*.exe | Select-Object -First 1
-          Start-Process $setup.FullName -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/CURRENTUSER','/TASKS=addtopath' -Wait
           $app = "$env:LOCALAPPDATA\Programs\Veka"
-          foreach ($f in 'VekaEditor.exe','VekaPlayer.exe','bin\veka.exe','sdk\include\veka.h','sdk\lib\veka.dll','sdk\cmake\VekaConfig.cmake','plugins\veka\dock\plugin.vk','plugins\veka\dock\bin\veka_plugin_dock.dll') {
+          $data = "$env:LOCALAPPDATA\Veka"
+          # What an older version left in the app's folder: the update removes it.
+          New-Item -ItemType Directory -Force "$app\bin", "$app\sdk" | Out-Null
+          Set-Content "$app\bin\veka.exe", "$app\sdk\old.txt", "$app\VekaSymbols.exe" "old"
+          Start-Process $setup.FullName -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/CURRENTUSER','/TASKS=addtopath' -Wait
+          foreach ($f in 'Veka.exe','VekaEditor.exe','VekaProject.ico') {
             if (-not (Test-Path "$app\$f")) { throw "absent : $f" }
           }
+          foreach ($f in 'bin','sdk','VekaSymbols.exe') {
+            if (Test-Path "$app\$f") { throw "left from the older version: $f" }
+          }
           $assoc = (Get-ItemProperty 'HKCU:\Software\Classes\Veka.Project\shell\open\command').'(default)'
-          if ($assoc -notlike '*VekaEditor.exe*') { throw "association .veka : $assoc" }
+          if ($assoc -notlike '*\Veka.exe*') { throw ".veka association: $assoc" }
           $path = (Get-ItemProperty 'HKCU:\Environment').Path
-          if ($path -notlike "*Veka\bin*") { throw "PATH : $path" }
-          & "$app\bin\veka.exe" --version
-          if ($LASTEXITCODE -ne 0) { throw "veka --version : $LASTEXITCODE" }
-          $init = '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}' | & "$app\bin\veka.exe" mcp
-          if ("$init" -notlike '*serverInfo*') { throw "veka mcp : $init" }
+          if ($path -notlike "*Veka\Editors\current\bin*") { throw "PATH: $path" }
           $sdk = (Get-ItemProperty 'HKCU:\Environment').VEKA_SDK
+          if ($sdk -notlike "*Veka\Editors\current\sdk") { throw "VEKA_SDK: $sdk" }
+          # The editor's archive, where Veka unpacks it.
+          $zip = Get-ChildItem target/package/VekaEditor-*-windows-x64.zip | Select-Object -First 1
+          $editor = "$data\Editors\current"
+          Expand-Archive $zip.FullName $editor
+          foreach ($f in 'VekaEditor.exe','VekaPlayer.exe','VekaSymbols.exe','bin\veka.exe','sdk\include\veka.h','sdk\lib\veka.dll','sdk\cmake\VekaConfig.cmake','plugins\veka\dock\plugin.vk','plugins\veka\dock\bin\veka_plugin_dock.dll') {
+            if (-not (Test-Path "$editor\$f")) { throw "missing from the archive: $f" }
+          }
+          & "$editor\bin\veka.exe" --version
+          if ($LASTEXITCODE -ne 0) { throw "veka --version : $LASTEXITCODE" }
+          $init = '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}' | & "$editor\bin\veka.exe" mcp
+          if ("$init" -notlike '*serverInfo*') { throw "veka mcp : $init" }
           cmake -S "$sdk\examples\compteur" -B build/sdk -DCMAKE_PREFIX_PATH="$sdk"
           cmake --build build/sdk
           $env:VEKA_EXIT_AFTER_FIRST_FRAME = "1"
-          & "$app\VekaEditor.exe" | Out-Null
+          # The editor first: once Veka has run, an editor opened without a project opens Veka.
+          & "$editor\VekaEditor.exe" | Out-Null
+          & "$app\Veka.exe" | Out-Null
           & build/sdk/Debug/compteur.exe
           if ($LASTEXITCODE -ne 0) { throw "compteur : $LASTEXITCODE" }
           Start-Process "$app\unins000.exe" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES' -Wait
           Start-Sleep -Seconds 10
-          if (Test-Path "$app\VekaEditor.exe") { throw "VekaEditor.exe reste après désinstallation" }
-          if (Test-Path 'HKCU:\Software\Classes\Veka.Project') { throw "association restée" }
+          if (Test-Path "$app\Veka.exe") { throw "Veka.exe left after uninstalling" }
+          if (Test-Path "$data\Editors") { throw "editors left after uninstalling" }
+          if (Test-Path 'HKCU:\Software\Classes\Veka.Project') { throw "association left" }
           $path = (Get-ItemProperty 'HKCU:\Environment').Path
-          if ($path -like "*Veka\bin*") { throw "PATH resté : $path" }
-          Write-Host "✓ installation et désinstallation"
+          if ($path -like "*Veka\Editors*") { throw "PATH left: $path" }
+          if ((Get-ItemProperty 'HKCU:\Environment').VEKA_SDK) { throw "VEKA_SDK left" }
+          Write-Host "✓ install and uninstall"
       - uses: actions/upload-artifact@v4
         with:
           name: VekaSetup-windows
-          path: target/package/VekaSetup-*.exe
+          path: |
+            target/package/VekaSetup-*.exe
+            target/package/VekaEditor-*-windows-x64.zip
 
   macos:
     name: Image disque macOS
@@ -194,11 +215,19 @@ jobs:
           sdk=$app/Contents/Resources/sdk
           cmake -S $sdk/examples/compteur -B build/sdk -DCMAKE_PREFIX_PATH=$sdk
           cmake --build build/sdk
+          hub=target/package/Veka.app
+          plutil -lint $hub/Contents/Info.plist
+          codesign --verify --verbose $hub
+          lipo -info $hub/Contents/MacOS/Veka | grep -q x86_64
+          lipo -info $hub/Contents/MacOS/Veka | grep -q arm64
+          unzip -l target/package/VekaEditor-*-macOS.zip | grep -q 'VekaEditor.app/Contents/MacOS/VekaEditor'
           hdiutil verify target/package/Veka-*-macOS.dmg
       - uses: actions/upload-artifact@v4
         with:
           name: Veka-macOS
-          path: target/package/Veka-*-macOS.dmg
+          path: |
+            target/package/Veka-*-macOS.dmg
+            target/package/VekaEditor-*-macOS.zip
 
   release:
     name: Release GitHub
