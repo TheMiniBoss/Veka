@@ -371,6 +371,25 @@ impl LocalizedStringKey {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Verbatim<S>(pub S);
 
+/// A text the framework itself shows, where the system would translate it: the app's catalogs first, then
+/// the few translations Veka has.
+pub(crate) fn system_string(key: &str) -> String {
+    if let Some(t) = translation(key) {
+        return t;
+    }
+    let french = match key {
+        "Learn Spelling" => "Apprendre l’orthographe",
+        "Ignore Spelling" => "Ignorer l’orthographe",
+        "No Guesses Found" => "Aucune suggestion",
+        _ => return key.to_owned(),
+    };
+    if current_locale().language_code() == "fr" {
+        french.to_owned()
+    } else {
+        key.to_owned()
+    }
+}
+
 /// `text` translated for the view being evaluated, or `text` itself.
 pub(crate) fn localized(text: String) -> String {
     translation(&text).unwrap_or(text)

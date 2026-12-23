@@ -221,7 +221,7 @@ impl View for DatePickerView {
             let style = Environment::get::<super::DatePickerStyleKey>();
             let time_only = DatePickerComponents::HOUR_AND_MINUTE;
             let control = if style == DatePickerStyle::Field {
-                date_field(&selection, components, range, value)
+                date_field(&label, &selection, components, range, value)
             } else if components.date {
                 let first = Environment::get::<FirstWeekday>();
                 let month = shown_month.get().unwrap_or(value.date.first_of_month());
@@ -252,13 +252,13 @@ impl View for DatePickerView {
                     stack(
                         crate::layout::Axis::Horizontal,
                         Some(6.0),
-                        vec![button, date_field(&selection, time_only, range, value)],
+                        vec![button, date_field(&label, &selection, time_only, range, value)],
                     )
                 } else {
                     button
                 }
             } else {
-                date_field(&selection, time_only, range, value)
+                date_field(&label, &selection, time_only, range, value)
             };
             Element::new(DatePickerPrim, vec![Text(label.clone()), control])
         })
@@ -399,7 +399,9 @@ impl DateComponent {
 }
 
 /// The field of the date `value`: its children are the segments and the separators between them.
+/// `label` names it to screen readers.
 fn date_field(
+    label: &str,
     selection: &Bind<DateTime>,
     components: DatePickerComponents,
     range: Option<(DateTime, DateTime)>,
@@ -429,6 +431,7 @@ fn date_field(
     }
     Element::new(
         DateFieldPrim {
+            label: label.to_owned(),
             parts,
             value,
             range,
@@ -441,6 +444,8 @@ fn date_field(
 /// The primitive of the field of a `DatePicker`.
 #[derive(Clone)]
 pub struct DateFieldPrim {
+    /// The label of its picker.
+    pub label: String,
     /// What each child shows: a component, or a separator (`None`).
     pub parts: Vec<Option<DateComponent>>,
     pub value: DateTime,
@@ -518,6 +523,28 @@ impl DateFieldPrim {
 impl Primitive for DateFieldPrim {
     fn name(&self) -> &'static str {
         "DateField"
+    }
+
+    /// One field named by its picker, not a row of loose texts.
+    fn accessibility(&self, _: &dyn Any, _: &crate::env::Environment) -> Option<crate::access::AccessInfo> {
+        let mut shown = Vec::new();
+        let has = |c| self.parts.contains(&Some(c));
+        if has(DateComponent::Day) {
+            shown.push(format_date(self.value.date));
+        }
+        if has(DateComponent::Hour) {
+            let time = |c: DateComponent| c.text(self.value);
+            shown.push(format!(
+                "{}:{}",
+                time(DateComponent::Hour),
+                time(DateComponent::Minute)
+            ));
+        }
+        let mut info = crate::access::AccessInfo::new(accesskit::Role::DateInput)
+            .label(self.label.clone())
+            .value(shown.join(" "));
+        info.leaf = true;
+        Some(info)
     }
 
     /// A date reads left to right in every language, with its arrows on the right.

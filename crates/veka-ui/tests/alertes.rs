@@ -237,3 +237,22 @@ fn a_tall_alert_keeps_its_padding_in_a_small_window() {
     assert!((text_top - panel.y() - 20.0).abs() < 0.5, "{text_top} {panel:?}");
     assert!(panel.y() >= 12.0 && panel.max_y() <= 340.0, "{panel:?}");
 }
+
+/// Seen on a real Mac: in Veka's look the buttons behind an alert read through its message.
+#[test]
+fn nothing_shows_through_an_alert_in_veka_s_look() {
+    let mut s = surface(component(|| {
+        let shown = State::new(true);
+        Button("Behind", || {}).alert("Saved", shown, vec![], Some("Your file is safe."))
+    }));
+    // Two seconds of frames: the sheet has grown.
+    for i in 1..120 {
+        s.frame_at(veka_foundation::Instant::from_nanos(i * 16_666_667));
+    }
+    let opaque = s.draw_list().commands.iter().any(|c| {
+        matches!(c, veka_graphics::DrawCommand::FillShape { rect, paint, .. }
+            if (rect.width() - 280.0).abs() < 1.0
+                && matches!(paint, veka_graphics::Paint::Solid(c) if c.a >= 0.9))
+    });
+    assert!(opaque, "{}", s.draw_list());
+}

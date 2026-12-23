@@ -295,3 +295,23 @@ fn pickers_say_their_name_and_choice() {
     let (_, menu) = find(&s, "Color");
     assert_eq!((menu.role(), menu.value()), (Role::ComboBox, Some("Blue")));
 }
+
+#[test]
+fn a_date_field_is_one_field_named_by_its_picker() {
+    let s = surface(component(|| {
+        let date = State::new(Date::new(2026, 3, 4).unwrap());
+        VStack![DatePicker("Birthday", date)].date_picker_style(DatePickerStyle::Field)
+    }));
+    let (_, field) = find(&s, "Birthday");
+    let all: Vec<_> = nodes(&s)
+        .iter()
+        .map(|(_, n)| format!("{:?} {:?} {:?}", n.role(), n.label(), n.value()))
+        .collect();
+    assert!(
+        nodes(&s).iter().any(|(_, n)| n.role() == Role::DateInput
+            && n.label() == Some("Birthday")
+            && n.value().is_some()),
+        "{field:?} {all:?}"
+    );
+    assert!(!all.iter().any(|n| n.contains("\"-\"")), "{all:?}");
+}
