@@ -2,6 +2,21 @@
 
 Le plus récent en premier.
 
+## 0.110.0: Arabic, Chinese, Japanese, Korean and emoji
+### Added
+- On Windows and macOS, the system's fonts draw what Veka's font lacks: Arabic, Hebrew, Chinese, Japanese,
+  Korean, emoji and symbols such as ⌘, ⇧, ✓ or ├. These texts were invisible. Veka's font, or the app's, stays
+  the main one; the system's fonts are read only once a text needs them, and are not picked by their name.
+- Emoji are drawn in color, and PDF export embeds them as pictures.
+
+### Changed
+- A style naming a font family that no registered font has shows Veka's font, instead of no text.
+- Variable fonts are drawn at the weight the text asks for.
+
+### Known issues
+- Chinese characters take their Chinese shapes, unless the text also holds Japanese kana.
+- On Linux, only the fonts the app registers are used.
+
 ## 0.106.1: Fixes from the Mac trials of Quick Help and the Learn page
 ### Added
 - `NavigationSplitView(sidebarToggle: false)` (`sidebar_toggle` in Rust), for a split view inside another one.
