@@ -225,7 +225,7 @@ fn view(projects: &[(String, PathBuf)]) -> Element {
         actions.push(open());
         let failed = message.get();
         return VStack![
-            ContentUnavailableView::new("No project", "app.dashed")
+            ContentUnavailableView::new("No project", "square.dashed")
                 .description("Choose a project to make its icon.")
                 .actions(actions)
                 .into_element(),

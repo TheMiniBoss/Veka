@@ -287,7 +287,7 @@ view Tools {
         }
         GroupBox {
             HStack(spacing: .medium) {
-                SystemImage("app.dashed").font(.title2)
+                SystemImage("square.dashed").font(.title2)
                 VStack(alignment: .leading, spacing: .xxs) {
                     Text("Icon Creator").font(.headline)
                     Text("Make your app's icon from a background and layers, with a Liquid Glass look, for macOS and Windows.")

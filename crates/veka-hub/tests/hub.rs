@@ -593,6 +593,21 @@ fn the_pages_are_in_french_on_a_french_system() {
     }
 }
 
+#[test]
+fn every_symbol_named_in_the_pages_exists() {
+    for source in [HUB_VK, include_str!("../../veka-icon/src/page.rs")] {
+        let named = source.split("SystemImage(\"").skip(1).chain(
+            source
+                .split("ContentUnavailableView::new(\"No project\", \"")
+                .skip(1),
+        );
+        for name in named.map(|rest| rest.split('"').next().unwrap()) {
+            let glyph = veka::symbols::glyph(name, Default::default());
+            assert!(glyph.is_some(), "no symbol named {name}");
+        }
+    }
+}
+
 /// The framework's own text ("no results") follows the language of Veka, without entries of its own.
 #[test]
 fn a_search_with_no_project_speaks_french() {
