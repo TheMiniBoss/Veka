@@ -2,8 +2,11 @@
 
 Le plus récent en premier.
 
-## 0.113.3: Icon Creator: smooth sliders
+## 0.113.3: Icon Creator: smooth sliders, and adding a symbol adds a layer
 ### Changed
+- **+ > Symbol** adds a layer even with a symbol layer selected, instead of replacing its symbol (**Change
+  symbol…** still does that).
+- The editor's export window names the system as it is written (macOS, Windows, Linux).
 - Dragging a slider redraws the preview about three times faster: the graphics pipelines are kept from one
   picture to the next.
 - **Highlights** now shows on a white layer of Abstract Waves: it also sets how strongly its bands stand out.

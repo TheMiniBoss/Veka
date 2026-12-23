@@ -222,7 +222,7 @@ fn write(session: State<Session>, message: State<String>, done: &str) {
 fn view(projects: &[(String, PathBuf)]) -> Element {
     let session = State::new_with(|| SESSION.with_borrow(Clone::clone));
     let message = State::new(String::new());
-    let picking = State::new(false);
+    let picking = State::new(None);
     let query = State::new(String::new());
     let mac = State::new(true);
     let confirm = State::new(false);
@@ -260,10 +260,9 @@ fn view(projects: &[(String, PathBuf)]) -> Element {
         .frame_flex(Flex::new().max(f32::INFINITY), Flex::new().max(f32::INFINITY));
     }
 
-    let center = if picking.get() {
-        picker(session, message, picking, query)
-    } else {
-        previews(session, message, mac, confirm, other)
+    let center = match picking.get() {
+        Some(pick) => picker(session, message, picking, pick, query),
+        None => previews(session, message, mac, confirm, other),
     };
     HStack![spacing: 0.0;
         sidebar(projects, &s, session, message, picking, open()),
@@ -280,7 +279,7 @@ fn sidebar(
     s: &Session,
     session: State<Session>,
     message: State<String>,
-    picking: State<bool>,
+    picking: State<Option<Pick>>,
     open: Element,
 ) -> Element {
     let mut choices: Vec<Element> = projects
@@ -339,7 +338,7 @@ fn sidebar(
     let add = Menu(
         "+",
         vec![
-            Button("Symbol", move || picking.set(true)),
+            Button("Symbol", move || picking.set(Some(Pick::Add))),
             Button("SVG file…", move || {
                 add_file(session, message, &["svg"], &svg_title, true)
             }),
@@ -524,11 +523,21 @@ fn previews(
     .padding(Spacing::Medium)
 }
 
-/// A search and a grid of the symbols: choosing one gives it to the selected symbol layer, or adds it.
+/// What the picker does with the chosen symbol.
+#[derive(Clone, Copy, PartialEq)]
+enum Pick {
+    /// Adds it as a new layer.
+    Add,
+    /// Gives it to the selected symbol layer.
+    Change,
+}
+
+/// A search and a grid of the symbols: choosing one does what `pick` asks.
 fn picker(
     session: State<Session>,
     message: State<String>,
-    picking: State<bool>,
+    picking: State<Option<Pick>>,
+    pick: Pick,
     query: State<String>,
 ) -> Element {
     let q = query.get();
@@ -541,12 +550,13 @@ fn picker(
         let chosen = name.clone();
         ButtonWith(SystemImage(name.clone()).font(Font::Title), move || {
             let name = chosen.clone();
-            picking.set(false);
-            let replaces = session.with(|s| {
-                s.selected
-                    .and_then(|i| s.icon.layers.get(i))
-                    .is_some_and(|l| l.kind == Kind::Symbol)
-            });
+            picking.set(None);
+            let replaces = pick == Pick::Change
+                && session.with(|s| {
+                    s.selected
+                        .and_then(|i| s.icon.layers.get(i))
+                        .is_some_and(|l| l.kind == Kind::Symbol)
+                });
             if replaces {
                 change(session, message, |s| {
                     if let Some(l) = s.selected.and_then(|i| s.icon.layers.get_mut(i)) {
@@ -565,7 +575,7 @@ fn picker(
     VStack![spacing: Spacing::Small;
         HStack![spacing: Spacing::Small;
             TextField("Search symbols", query).frame_flex(Flex::new().max(f32::INFINITY), Flex::new()),
-            Button("Cancel", move || picking.set(false)),
+            Button("Cancel", move || picking.set(None)),
         ],
         ScrollView![LazyVGrid(vec![GridItem::adaptive(48.0)], cells)]
             .id(q)
@@ -678,7 +688,12 @@ fn color_row(label: &str, color: Bind<Color>) -> Element {
 }
 
 /// The settings of the background, or of the selected layer.
-fn inspector(s: &Session, session: State<Session>, message: State<String>, picking: State<bool>) -> Element {
+fn inspector(
+    s: &Session,
+    session: State<Session>,
+    message: State<String>,
+    picking: State<Option<Pick>>,
+) -> Element {
     let title = |text: &str| Text(text.to_string()).font(Font::Headline);
     let Some(layer) = s.selected.and_then(|i| s.icon.layers.get(i)) else {
         let end = |bottom: bool| {
@@ -718,7 +733,9 @@ fn inspector(s: &Session, session: State<Session>, message: State<String>, picki
 
     let mut rows: Vec<Element> = vec![title("Layer"), Text(layer.source.clone()).line_limit(1)];
     if layer.kind == Kind::Symbol {
-        rows.push(Button("Change symbol…", move || picking.set(true)));
+        rows.push(Button("Change symbol…", move || {
+            picking.set(Some(Pick::Change))
+        }));
     }
     if layer.kind == Kind::Svg {
         rows.push(Toggle(

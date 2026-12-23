@@ -456,3 +456,57 @@ fn abstract_waves_are_chosen_for_a_layer_and_for_the_background() {
         );
     }
 }
+
+#[test]
+fn the_add_menu_adds_a_symbol_even_with_a_symbol_layer_selected() {
+    let p = project("picker");
+    clear_string_catalogs();
+    veka_icon::load_strings();
+    set_system_locale(Locale::new("en-US"));
+    let layers = || {
+        veka_icon::Icon::load(&p.resolve(veka_icon::ICON_FILE))
+            .unwrap()
+            .layers
+            .into_iter()
+            .map(|l| l.source)
+            .collect::<Vec<_>>()
+    };
+    let icon = veka_icon::Icon {
+        layers: vec![veka_icon::Layer::symbol("bolt.fill")],
+        ..Default::default()
+    };
+    icon.save(&p.resolve(veka_icon::ICON_FILE)).unwrap();
+    veka_icon::open_project(p.document_path()).unwrap();
+    let mut s = Surface::new(veka_icon::page(Vec::new()));
+    s.resize(Size::new(1040.0, 680.0), 1.0);
+    let mut clock = 0.0;
+    settle(&mut s, &mut clock);
+    // Picks the symbol `name` in the grid of the picker.
+    let pick = |s: &mut Surface, clock: &mut f64, name: &str| {
+        let cell = s
+            .accessibility_elements()
+            .into_iter()
+            .find(|e| e.label.as_deref() == Some(name) && e.rect.width() > 0.0)
+            .unwrap_or_else(|| panic!("no cell {name}"));
+        press(s, cell.rect.center());
+        settle(s, clock);
+    };
+    let found = veka::symbols::search("");
+    let (first, second) = (found[0].name.clone(), found[1].name.clone());
+
+    click(&mut s, "bolt.fill");
+    settle(&mut s, &mut clock);
+    let add = toolbar(&s)[0].center();
+    press(&mut s, add);
+    settle(&mut s, &mut clock);
+    click(&mut s, "Symbol");
+    settle(&mut s, &mut clock);
+    pick(&mut s, &mut clock, &first);
+    assert_eq!(layers(), ["bolt.fill", &first]);
+
+    // "Change symbol…" still gives the symbol to the selected layer.
+    click(&mut s, "Change symbol…");
+    settle(&mut s, &mut clock);
+    pick(&mut s, &mut clock, &second);
+    assert_eq!(layers(), ["bolt.fill", &second]);
+}
