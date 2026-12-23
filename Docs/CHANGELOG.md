@@ -16,6 +16,7 @@ Le plus récent en premier.
 - Spell checking uses the checker of macOS and Windows: `.spell_checking(true)` did nothing in an app.
 - `MenuBarExtra`: its menu is built again after a choice (a checkmark, a title that changes).
 - A `.vk` shader in error with an invalid `args:` value no longer rebuilds the view at every frame.
+- `.popover_tip`: the bubble is as wide as its content, its close button at the trailing edge.
 
 ### Known issues
 - Screen readers cannot write into a text field through its selected text (`AXSelectedText`).
