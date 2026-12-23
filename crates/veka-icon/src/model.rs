@@ -47,6 +47,68 @@ impl From<Rgb> for String {
     }
 }
 
+/// The colors of the waves: one of Veka's palettes, or one color of your own.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum WavesColors {
+    #[default]
+    Veka,
+    Original,
+    Amethyst,
+    Ocean,
+    Aurora,
+    Sunset,
+    Silver,
+    Custom,
+}
+
+/// How the Abstract Waves of a background or a layer look.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct WavesStyle {
+    pub colors: WavesColors,
+    /// The color of [`WavesColors::Custom`].
+    pub color: Rgb,
+    /// The size of the waves, their height and their highlights: 1 is Veka's.
+    pub size: f32,
+    pub relief: f32,
+    pub highlights: f32,
+    /// Which moment of the moving matter is kept, 0 to 1.
+    pub variation: f32,
+}
+
+impl Default for WavesStyle {
+    fn default() -> Self {
+        WavesStyle {
+            colors: WavesColors::Veka,
+            color: Rgb::new(0xB3, 0x4B, 0xDD),
+            size: 1.0,
+            relief: 1.0,
+            highlights: 1.0,
+            variation: 0.0,
+        }
+    }
+}
+
+impl WavesStyle {
+    pub fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
+
+    /// Brings the numbers back into the ranges the editor offers.
+    fn clamp(&mut self) {
+        self.size = within(self.size, 0.4, 2.5, 1.0);
+        self.relief = within(self.relief, 0.0, 2.0, 1.0);
+        self.highlights = within(self.highlights, 0.0, 2.0, 1.0);
+        self.variation = within(self.variation, 0.0, 1.0, 0.0);
+    }
+}
+
+/// `v` brought into `low..=high`; `or` when it is no number.
+fn within(v: f32, low: f32, high: f32, or: f32) -> f32 {
+    if v.is_finite() { v.clamp(low, high) } else { or }
+}
+
 /// What fills the icon behind its layers: a gradient from the top to the bottom, with Abstract Waves over it
 /// or not.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -56,6 +118,8 @@ pub struct Background {
     pub bottom: Rgb,
     /// Abstract Waves over the colors, still.
     pub waves: bool,
+    #[serde(skip_serializing_if = "WavesStyle::is_default")]
+    pub waves_style: WavesStyle,
 }
 
 impl Default for Background {
@@ -64,6 +128,7 @@ impl Default for Background {
             top: Rgb::new(0x5A, 0xC8, 0xFA),
             bottom: Rgb::new(0x00, 0x7A, 0xFF),
             waves: false,
+            waves_style: WavesStyle::default(),
         }
     }
 }
@@ -103,6 +168,8 @@ pub struct Layer {
     /// The strength of its shadow, 0 (none) to 1.
     pub shadow: f32,
     pub hidden: bool,
+    #[serde(skip_serializing_if = "WavesStyle::is_default")]
+    pub waves_style: WavesStyle,
 }
 
 impl Default for Layer {
@@ -120,6 +187,7 @@ impl Default for Layer {
             waves: false,
             shadow: 0.35,
             hidden: false,
+            waves_style: WavesStyle::default(),
         }
     }
 }
@@ -155,8 +223,7 @@ impl Layer {
 
     /// Brings the numbers back into the ranges the editor offers.
     fn clamp(&mut self) {
-        let within =
-            |v: f32, low: f32, high: f32, or: f32| if v.is_finite() { v.clamp(low, high) } else { or };
+        self.waves_style.clamp();
         self.x = within(self.x, -1.0, 1.0, 0.0);
         self.y = within(self.y, -1.0, 1.0, 0.0);
         self.size = within(self.size, 0.05, 1.5, 0.6);
@@ -178,6 +245,7 @@ impl Icon {
     pub fn parse(text: &str) -> Result<Self, String> {
         let mut icon: Icon = toml::from_str(text).map_err(|e| e.to_string())?;
         icon.layers.iter_mut().for_each(Layer::clamp);
+        icon.background.waves_style.clamp();
         Ok(icon)
     }
 
@@ -219,12 +287,44 @@ mod tests {
     }
 
     #[test]
+    fn the_look_of_the_waves_is_kept_and_written_only_when_chosen() {
+        let mut icon = Icon {
+            layers: vec![Layer {
+                waves: true,
+                ..Layer::symbol("star.fill")
+            }],
+            ..Icon::default()
+        };
+        icon.background.waves = true;
+        assert!(!icon.to_toml().contains("waves_style"), "{}", icon.to_toml());
+        icon.background.waves_style = WavesStyle {
+            colors: WavesColors::Custom,
+            color: Rgb::new(1, 2, 3),
+            size: 1.5,
+            relief: 0.5,
+            highlights: 2.0,
+            variation: 0.25,
+        };
+        icon.layers[0].waves_style.colors = WavesColors::Sunset;
+        assert_eq!(Icon::parse(&icon.to_toml()).unwrap(), icon);
+        let wild = Icon::parse(
+            "[background.waves_style]\nsize = 90.0\nrelief = -1.0\nhighlights = 7.0\nvariation = 4.0\n",
+        )
+        .unwrap();
+        let s = wild.background.waves_style;
+        assert_eq!(
+            (s.size, s.relief, s.highlights, s.variation),
+            (2.5, 0.0, 2.0, 1.0)
+        );
+    }
+
+    #[test]
     fn a_saved_icon_reads_back_the_same() {
         let icon = Icon {
             background: Background {
                 top: Rgb::new(10, 20, 30),
                 bottom: Rgb::new(200, 100, 50),
-                waves: false,
+                ..Background::default()
             },
             layers: vec![
                 Layer::symbol("star.fill"),

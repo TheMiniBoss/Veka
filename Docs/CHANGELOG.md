@@ -2,7 +2,7 @@
 
 Le plus récent en premier.
 
-## 0.112.2: Elastic views visibly reach toward the pointer
+## 0.113.1: Elastic views visibly reach toward the pointer
 ### Changed
 - A held `elastic` view now reaches toward the pointer: the side near it moves out by up to 12 points while the
   far side holds, on both axes for a diagonal pull. Its stretch used to keep its area, which was hardly
@@ -14,6 +14,15 @@ Le plus récent en premier.
   way out no longer jumps to its full size when its view comes back, and quick clicks leave no copies behind.
 - A view removed while its transition is still bringing it in keeps its speed under a spring.
 - A spring no longer makes a shape flash apart from its neighbour as it grows out of it.
+
+## 0.113.0: Your own Abstract Waves in icons
+### Added
+- Icon Creator: the look of the Abstract Waves of the background and of each layer is yours. **Colors** (the
+  palettes of Veka, or **Custom** with your own **Waves color**), **Wave size**, **Relief**, **Highlights** and
+  **Variation** (which moment of the moving matter is kept). Icons made before look the same.
+
+### Changed
+- Icon Creator: a layer's **Material** menu is now under its color.
 
 ## 0.112.1: Figma kit: light waves after a first update
 ### Changed

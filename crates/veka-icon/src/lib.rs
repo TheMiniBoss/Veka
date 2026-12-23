@@ -12,7 +12,7 @@ pub use compose::{Matter, Picture, compose, mac_framed, mac_tile_side};
 pub use export::{
     ASSETS_DIR, ICO_FILE, ICO_SIZES, ICON_FILE, PNG_FILE, ico, png_file, replaced, write_icons,
 };
-pub use model::{Background, Icon, Kind, Layer, Rgb};
+pub use model::{Background, Icon, Kind, Layer, Rgb, WavesColors, WavesStyle};
 pub use page::{load_strings, page};
 pub use render::Renderer;
 pub use session::{add_asset, open_project};

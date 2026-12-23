@@ -323,11 +323,57 @@ fn abstract_waves_are_chosen_for_a_layer_and_for_the_background() {
     settle(&mut s, &mut clock);
     let layer = saved().layers.remove(0);
     assert!(layer.waves && !layer.glass, "{layer:?}");
+    // Their look, and a color of one's own.
+    for setting in ["Colors", "Wave size", "Relief", "Highlights", "Variation"] {
+        assert!(
+            s.texts().iter().any(|t| t == setting),
+            "{setting}: {:?}",
+            s.texts()
+        );
+    }
+    assert!(!s.texts().iter().any(|t| t == "Waves color"), "{:?}", s.texts());
+    click(&mut s, "Veka");
+    settle(&mut s, &mut clock);
+    click(&mut s, "Custom");
+    settle(&mut s, &mut clock);
+    assert_eq!(
+        saved().layers[0].waves_style.colors,
+        veka_icon::WavesColors::Custom
+    );
+    assert!(s.texts().iter().any(|t| t == "Waves color"), "{:?}", s.texts());
+    snapshot_at(&mut s, "icon-waves-layer");
     click(&mut s, "Background");
     settle(&mut s, &mut clock);
     assert!(!saved().background.waves);
+    assert!(!s.texts().iter().any(|t| t == "Wave size"), "{:?}", s.texts());
     click(&mut s, "Abstract Waves");
     settle(&mut s, &mut clock);
     snapshot_at(&mut s, "icon-waves");
     assert!(saved().background.waves);
+    assert!(s.texts().iter().any(|t| t == "Wave size"), "{:?}", s.texts());
+    // In French.
+    clear_string_catalogs();
+    veka_icon::load_strings();
+    set_system_locale(Locale::new("fr-FR"));
+    let mut fr = Surface::new(veka_icon::page(Vec::new()));
+    fr.resize(Size::new(1040.0, 680.0), 1.0);
+    fr.frame();
+    click(&mut fr, "star.fill");
+    settle(&mut fr, &mut clock);
+    snapshot_at(&mut fr, "icon-waves-fr");
+    for setting in [
+        "Couleurs",
+        "Personnalisées",
+        "Couleur des vagues",
+        "Taille des vagues",
+        "Relief",
+        "Reflets",
+        "Variation",
+    ] {
+        assert!(
+            fr.texts().iter().any(|t| t == setting),
+            "{setting}: {:?}",
+            fr.texts()
+        );
+    }
 }
