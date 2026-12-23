@@ -131,6 +131,8 @@ fn a_package_is_installed_updated_and_removed() {
     assert!(flag(&packages(&f)[0], "update"));
     f.library.install_now("ada/sparks").unwrap();
     assert_eq!(text(&packages(&f)[0], "installed"), "1.1.0");
+    // The earlier version stays, for the projects locked to it.
+    assert!(installed(&f, "ada/sparks/1.0.0/addon.vk").is_file());
 
     f.library.remove("ada/sparks").unwrap();
     assert_eq!(text(&packages(&f)[0], "installed"), "");

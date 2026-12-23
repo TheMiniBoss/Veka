@@ -61,6 +61,9 @@ Veka downloads the archive, checks it against the entry and unpacks it into the 
 
 A file whose sum, id, kind or version differs from its entry is refused, and nothing is installed.
 
+**Update** adds the new version next to the earlier ones: a project keeps the one its `veka.lock` names
+(`Docs/ADDONS.md`). **Remove** deletes every version.
+
 ## Links
 
 `veka://library/<author>/<name>` opens the package in Veka, and `veka://library` opens the Library. A link
