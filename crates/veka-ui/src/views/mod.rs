@@ -39,6 +39,7 @@ mod link;
 mod list;
 mod markdown;
 pub(crate) mod material;
+pub(crate) mod material_motion;
 pub(crate) mod menu;
 mod modifiers;
 pub(crate) mod morph;
@@ -165,6 +166,7 @@ pub use markdown::MarkdownView;
 pub use material::{
     AbstractWaves, Chroma, Material, MaterialGroup, MaterialPrim, WavesPalette, spectrum_from_accent,
 };
+pub use material_motion::MaterialTransition;
 pub use menu::{
     CheckmarkPrim, ContextAcceptsPrim, ContextMenuPrim, ContextMenuState, ContextMenuTarget, ContextOpened,
     ContextRequest, Menu, MenuButtonPrim, RightClickPrim, SubmenuPrim, TabItemPrim, TabView,

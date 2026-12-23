@@ -112,6 +112,35 @@ controls (see [Design Lab](#design-lab)): **Material** in its list opens these s
   `.material()` inside a member of a group, such as a slider's track and thumb inside a panel, stays a
   surface of its own drawn over the group.
 
+### Custom views (experimental)
+
+The five things SwiftUI's *Applying Liquid Glass to custom views* does, with Abstract Waves. The last
+three rows are **experimental**: their API may change, and a view that does not use them is drawn as before.
+
+| Liquid Glass | Rust | `.vk` |
+| --- | --- | --- |
+| `.glassEffect(in:)`, `.tint` | `.material(Material::abstract_waves().shape(Shape::Capsule).spectrum(color))` | `.material(.abstractWaves(shape: .capsule, spectrum: .Orange))` |
+| `GlassEffectContainer(spacing:)` | `.material_group(spacing, material)` | `.materialGroup(.abstractWaves(), smoothness: 40)` |
+| `.interactive()` | `Material::abstract_waves().elastic(true)` | `.abstractWaves(elastic: true)` |
+| `.glassEffectUnion(id:namespace:)` | `.material_union("weather")` | `.materialUnion("weather")` |
+| `.glassEffectID`, `.glassEffectTransition` | `.material_id("eraser")`, `.material_transition(MaterialTransition::Materialize)` | `.materialID("eraser")`, `.materialTransition(.materialize)` |
+
+- A press always dents the matter and sends a pulse (`interactive`). `elastic` adds what a button does: the
+  surface swells and stretches toward the pointer, keeping its area, and springs back. Taps and drags on
+  the view still reach it.
+- A union is one shape, the bounding box of its views, with the shape of the first one (circles make a
+  capsule).
+- With `.materialID`, a view that appears or disappears under an animation (`withAnimation`) has its shape
+  grow out of the nearest one closer than the group's `smoothness`, and go back into it, content included.
+  Farther, or with `.materialize`, it condenses in place with its matter fading in. A view leaving while
+  another with the same id enters hands it its shape. `.identity` leaves only the content's transition.
+- With « Reduce motion », shapes do not move: they fade in place, and nothing stretches.
+- These modifiers go after `.material`, inside the `material_group`. A group fuses at most eight shapes.
+  The C API does not have them yet.
+
+`cargo run --example vk -- abstract_waves_custom` shows them all
+(`crates/veka/examples/vk/abstract_waves_custom.vk`).
+
 ### Controls
 
 Veka's controls are made of Abstract Waves by default (`ControlStyle::AbstractWaves`); the previous look

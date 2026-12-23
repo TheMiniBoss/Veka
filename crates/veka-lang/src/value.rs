@@ -604,6 +604,7 @@ pub fn to_material(v: &Val) -> Result<veka_ui::views::Material, String> {
                 "palette",
                 "chroma",
                 "interactive",
+                "elastic",
                 "frequency",
                 "bend",
                 "foldHeight",
@@ -719,6 +720,9 @@ pub fn to_material(v: &Val) -> Result<veka_ui::views::Material, String> {
             }
             if let Some(v) = arg(a, usize::MAX, "interactive") {
                 w.interactive = v.as_bool().ok_or("`interactive`: `true` or `false` expected")?;
+            }
+            if let Some(v) = arg(a, usize::MAX, "elastic") {
+                w.elastic = v.as_bool().ok_or("`elastic`: `true` or `false` expected")?;
             }
             Ok(w.into())
         }

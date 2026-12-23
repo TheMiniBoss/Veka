@@ -4431,7 +4431,7 @@ fn builtin_entries() -> Vec<Entry> {
                     "material",
                     ValueType::Material,
                     true,
-                    "the material: `.abstractWaves(amplitude: 2, waveSize: 81, speed: 1.571, intensity: 1, refraction: 26.703, dispersion: 8, highlight: 1, magnification: 0, blur: 0, opacity: 1, spectrum: <color or gradient>, palette: .veka|.accent|.original|.amethyst|.ocean|.aurora|.sunset|.silver, chroma: .always|.focus|.monochrome, interactive: true, shape: .capsule|.circle|..., cornerRadius: 16)`, every setting optional (the Veka palette by default)",
+                    "the material: `.abstractWaves(amplitude: 2, waveSize: 81, speed: 1.571, intensity: 1, refraction: 26.703, dispersion: 8, highlight: 1, magnification: 0, blur: 0, opacity: 1, spectrum: <color or gradient>, palette: .veka|.accent|.original|.amethyst|.ocean|.aurora|.sunset|.silver, chroma: .always|.focus|.monochrome, interactive: true, elastic: false (experimental: pressed, it swells and stretches toward the pointer), shape: .capsule|.circle|..., cornerRadius: 16)`, every setting optional (the Veka palette by default)",
                 )]
             },
             build: |p, c| {
@@ -4466,6 +4466,43 @@ fn builtin_entries() -> Vec<Entry> {
             build: |p, c| match p.material("material") {
                 Some(m) => one(c).material_group(p.number("smoothness").unwrap_or(18.0), m),
                 Option::None => one(c),
+            },
+        },
+        Entry {
+            name: "materialUnion",
+            kind: Modifier,
+            children: One,
+            doc: "experimental: in a `materialGroup`, the views with the same `id` make one shape, even apart; after `.material`",
+            params: const { &[p("id", ValueType::Any, true, "the shared identifier")] },
+            build: |p, c| one(c).material_union(p.get("id").map_or(0, Value::key)),
+        },
+        Entry {
+            name: "materialID",
+            kind: Modifier,
+            children: One,
+            doc: "experimental: names the shape of a view in a `materialGroup`: when it appears or disappears during an animation, its shape grows out of its neighbour and goes back into it; after `.material`",
+            params: const { &[p("id", ValueType::Any, true, "the identifier of the shape")] },
+            build: |p, c| one(c).material_id(p.get("id").map_or(0, Value::key)),
+        },
+        Entry {
+            name: "materialTransition",
+            kind: Modifier,
+            children: One,
+            doc: "experimental: how the shape of a view in a `materialGroup` enters and leaves: `.matchedGeometry` (grows out of a neighbour closer than the group's smoothness, the default), `.materialize` (condenses in place) or `.identity`; after `.material`",
+            params: const {
+                &[p(
+                    "transition",
+                    ValueType::Enum(&views::MaterialTransition::NAMES),
+                    true,
+                    "`.matchedGeometry`, `.materialize` or `.identity`",
+                )]
+            },
+            build: |p, c| {
+                let t = p
+                    .enumeration("transition")
+                    .and_then(views::MaterialTransition::from_name)
+                    .unwrap_or_default();
+                one(c).material_transition(t)
             },
         },
         Entry {

@@ -24,4 +24,8 @@ Use a material group when neighboring controls should merge as they approach. Ke
 
 `NavigationSplitView` draws its sidebar as a panel, `GroupBox` puts related content on a card, and `.material(.panel)` lays the same matter under a toolbar capsule or a navigator. It stays still until pressed, takes no color and does not refract, so it neither competes with the content nor keeps the window drawing. Keep reading surfaces, such as a document, a code editor or a long table, on a plain background. With transparency reduced, the matter becomes a plain fill. `.controlStyle(.classic)` brings back flat sidebars and cards.
 
+### VG-MATERIAL-06 (should) Unite and morph only the shapes that act as one tool.
+
+Experimental: `.materialUnion`, `.materialID`, `.materialTransition` and `elastic` may change. Unite views that work as one control, such as two related tools. Let a shape grow out of its neighbour when the new view comes from it, as a toolbar that expands, and let one that appears far away materialize. Give a group a smoothness close to its layout's spacing, so that shapes are apart at rest unless they belong together. Make elastic only what answers a press. With reduced motion, shapes fade in place.
+
 See [control states](abstract-waves-controls.md) for what should change during a gesture.
