@@ -1,0 +1,626 @@
+//! The page of Icon Creator: the project and its layers on the left, the icon on a light and a dark
+//! background in the middle, the settings of the background or of the selected layer on the right.
+
+use std::cell::RefCell;
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
+use std::sync::{Mutex, PoisonError};
+
+use veka::graphics::Image as Picture8;
+use veka::prelude::*;
+use veka::ui::localized_format;
+use veka::ui::views::stack_aligned;
+
+use crate::compose::{Picture, compose, mac_framed, mac_tile_side};
+use crate::export::{ASSETS_DIR, ICO_FILE, PNG_FILE, replaced, write_icons};
+use crate::model::{Icon, Kind, Layer, Rgb};
+use crate::render::Renderer;
+use crate::session::{SESSION, Session, add_asset, open_project};
+
+/// The table of the page's translations, apart from those of the app that shows it.
+const TABLE: &str = "veka-icon";
+const STRINGS: &str = include_str!("Localizable.vktrad");
+
+/// The most symbols the picker shows: a search narrows them.
+const PICKED: usize = 160;
+/// The pixels of the large preview, shown at 200 points on a Retina screen.
+const PREVIEW: u32 = 400;
+/// The small previews, in points.
+const SMALL: [u32; 3] = [64, 32, 16];
+
+/// Loads the page's translations. An app calls it once, before it shows the page.
+pub fn load_strings() {
+    match veka::ui::StringCatalog::parse(STRINGS) {
+        Ok(catalog) => veka::ui::add_string_catalog_to(TABLE, catalog),
+        Err(e) => eprintln!("Icon Creator's translations: {e}"),
+    }
+}
+
+/// The page, for an app's window (`System::view_in`), in the language of the view that holds it.
+/// `projects` are the names and paths of the projects the app knows, offered at the top.
+pub fn page(projects: Vec<(String, PathBuf)>) -> Element {
+    let projects = Rc::new(projects);
+    component(move || view(&projects)).string_table(Some(TABLE))
+}
+
+/// The drawn icon, kept while nothing changes.
+struct Preview {
+    large: Picture8,
+    small: Vec<(u32, Picture8)>,
+    errors: Vec<String>,
+}
+
+/// Kept for the life of the program: its graphics device is never dropped while a thread ends.
+static RENDERER: Mutex<Option<Renderer>> = Mutex::new(None);
+
+thread_local! {
+    static PREVIEWED: RefCell<Option<(Icon, PathBuf, bool, Rc<Preview>)>> = const { RefCell::new(None) };
+}
+
+/// Runs `f` with the renderer, made the first time.
+fn with_renderer<T>(f: impl FnOnce(&mut Renderer) -> Result<T, String>) -> Result<T, String> {
+    let mut r = RENDERER.lock().unwrap_or_else(PoisonError::into_inner);
+    if r.is_none() {
+        *r = Some(Renderer::new()?);
+    }
+    f(r.as_mut().expect("made just above"))
+}
+
+/// The icon as macOS (`mac`) or Windows shows it, at the preview sizes.
+fn preview(icon: &Icon, root: &Path, mac: bool) -> Result<Rc<Preview>, String> {
+    let kept = PREVIEWED.with_borrow(|k| {
+        k.as_ref()
+            .filter(|(i, r, m, _)| i == icon && r == root && *m == mac)
+            .map(|(.., p)| p.clone())
+    });
+    if let Some(p) = kept {
+        return Ok(p);
+    }
+    let assets = root.join(ASSETS_DIR);
+    let side = if mac { mac_tile_side(PREVIEW) } else { PREVIEW };
+    let (pictures, errors) = with_renderer(|r| Ok(r.pictures(icon, &assets, side)))?;
+    let large = if mac {
+        mac_framed(icon, &pictures, PREVIEW)
+    } else {
+        compose(icon, &pictures, PREVIEW)
+    };
+    let image = |p: &Picture| Picture8::from_rgba(p.width, p.height, p.rgba.clone());
+    let drawn = Rc::new(Preview {
+        large: image(&large)?,
+        // Two pixels a point.
+        small: SMALL
+            .iter()
+            .map(|&s| Ok((s, image(&large.resized(s * 2, s * 2))?)))
+            .collect::<Result<_, String>>()?,
+        errors,
+    });
+    PREVIEWED.set(Some((icon.clone(), root.to_path_buf(), mac, drawn.clone())));
+    Ok(drawn)
+}
+
+/// Changes the icon or the selection, saving the icon if it changed.
+fn change(session: State<Session>, message: State<String>, edit: impl FnOnce(&mut Session)) {
+    let failed = session.update(|s| {
+        let before = s.icon.clone();
+        edit(s);
+        let failed = (s.icon != before).then(|| s.save().err()).flatten();
+        SESSION.set(s.clone());
+        failed
+    });
+    if let Some(e) = failed {
+        message.set(e);
+    }
+}
+
+/// A binding on a value of the selected layer.
+fn of_layer<T: 'static>(
+    session: State<Session>,
+    message: State<String>,
+    get: impl Fn(&Layer) -> T + 'static,
+    set: impl Fn(&mut Layer, T) + 'static,
+    or: impl Fn() -> T + 'static,
+) -> Bind<T> {
+    Bind::new(
+        move || {
+            session.with(|s| {
+                s.selected
+                    .and_then(|i| s.icon.layers.get(i))
+                    .map_or_else(&or, &get)
+            })
+        },
+        move |v| {
+            change(session, message, |s| {
+                if let Some(l) = s.selected.and_then(|i| s.icon.layers.get_mut(i)) {
+                    set(l, v);
+                }
+            })
+        },
+    )
+}
+
+/// The layer added on top of the others, and selected.
+fn add_layer(session: State<Session>, message: State<String>, layer: Layer) {
+    change(session, message, |s| {
+        s.icon.layers.push(layer);
+        s.selected = Some(s.icon.layers.len() - 1);
+    });
+}
+
+/// Asks for a file of one of `extensions` and adds it as a layer.
+fn add_file(session: State<Session>, message: State<String>, extensions: &[&str], title: &str, svg: bool) {
+    let extensions: Vec<String> = extensions.iter().map(ToString::to_string).collect();
+    let Some(file) = veka::app::open_file_dialog(&extensions, title) else {
+        return;
+    };
+    let assets = session.with(|s| s.root.join(ASSETS_DIR));
+    match add_asset(&assets, Path::new(&file)) {
+        Ok(name) => add_layer(
+            session,
+            message,
+            if svg {
+                Layer::svg(&name)
+            } else {
+                Layer::image(&name)
+            },
+        ),
+        Err(e) => message.set(e),
+    }
+}
+
+/// Opens the project at `path` in the page.
+fn choose(session: State<Session>, message: State<String>, path: &Path) {
+    match open_project(path) {
+        Ok(()) => {
+            session.set(SESSION.with_borrow(Clone::clone));
+            message.set(String::new());
+        }
+        Err(e) => message.set(e),
+    }
+}
+
+/// Writes the PNG and the ICO into the project.
+fn write(session: State<Session>, message: State<String>, done: &str) {
+    let s = session.get();
+    let Some(path) = s.project else { return };
+    let written = veka_project::Project::open(&path)
+        .map_err(|e| format!("{e:?}"))
+        .and_then(|mut p| with_renderer(|r| write_icons(&mut p, &s.icon, r)));
+    message.set(match written {
+        Ok(()) => done.to_string(),
+        Err(e) => e,
+    });
+}
+
+fn view(projects: &[(String, PathBuf)]) -> Element {
+    let session = State::new_with(|| SESSION.with_borrow(Clone::clone));
+    let message = State::new(String::new());
+    let picking = State::new(false);
+    let query = State::new(String::new());
+    let mac = State::new(true);
+    let confirm = State::new(false);
+    // What writing the icons would replace, found when asked to.
+    let other = State::new(String::new());
+
+    let s = session.get();
+    let open_title = localized_format("Open a Veka project", &[]);
+    let open = move || {
+        let title = open_title.clone();
+        Button("Open…", move || {
+            if let Some(file) = veka::app::open_file_dialog(&["veka".to_string()], &title) {
+                choose(session, message, Path::new(&file));
+            }
+        })
+    };
+    if s.project.is_none() {
+        let mut actions: Vec<Element> = projects
+            .iter()
+            .take(5)
+            .map(|(name, path)| {
+                let path = path.clone();
+                Button(name.clone(), move || choose(session, message, &path))
+            })
+            .collect();
+        actions.push(open());
+        let failed = message.get();
+        return VStack![
+            ContentUnavailableView::new("No project", "app.dashed")
+                .description("Choose a project to make its icon.")
+                .actions(actions)
+                .into_element(),
+            Text(failed).font(Font::Caption).foreground(Color::Red),
+        ]
+        .frame_flex(Flex::new().max(f32::INFINITY), Flex::new().max(f32::INFINITY));
+    }
+
+    let center = if picking.get() {
+        picker(session, message, picking, query)
+    } else {
+        previews(session, message, mac, confirm, other)
+    };
+    HStack![spacing: 0.0;
+        sidebar(projects, &s, session, message, picking, open()),
+        Divider(),
+        center.frame_flex(Flex::new().max(f32::INFINITY), Flex::new().max(f32::INFINITY)),
+        Divider(),
+        ScrollView![inspector(&s, session, message, picking).padding(Spacing::Medium)].frame_width(260),
+    ]
+}
+
+/// The project, then the layers from the front to the back, and the background.
+fn sidebar(
+    projects: &[(String, PathBuf)],
+    s: &Session,
+    session: State<Session>,
+    message: State<String>,
+    picking: State<bool>,
+    open: Element,
+) -> Element {
+    let mut choices: Vec<Element> = projects
+        .iter()
+        .map(|(name, path)| {
+            let path = path.clone();
+            Button(name.clone(), move || choose(session, message, &path))
+        })
+        .collect();
+    choices.push(open);
+
+    let row = |selected: bool, content: Element, tap: Option<usize>| {
+        let row = content.padding(6);
+        let row = if selected {
+            row.background_shape(Token::Accent, Shape::RoundedRectangle(CornerRadii::all(8.0)))
+                .foreground(Color::White)
+        } else {
+            row
+        };
+        row.on_tap(move || change(session, message, |s| s.selected = tap))
+    };
+    let mut rows: Vec<Element> = Vec::new();
+    for (i, layer) in s.icon.layers.iter().enumerate().rev() {
+        let thumbnail = match layer.kind {
+            Kind::Symbol => SystemImage(layer.source.clone()),
+            Kind::Svg => SystemImage("doc"),
+            Kind::Image => SystemImage("photo"),
+        };
+        let hidden = layer.hidden;
+        let eye = ButtonWith(SystemImage(if hidden { "eye.slash" } else { "eye" }), move || {
+            change(session, message, |s| {
+                if let Some(l) = s.icon.layers.get_mut(i) {
+                    l.hidden = !l.hidden;
+                }
+            })
+        })
+        .button_style(ButtonStyle::Plain)
+        .accessibility_label(if hidden { "Show layer" } else { "Hide layer" });
+        let content = HStack![spacing: Spacing::Small;
+            thumbnail.frame(20, 20),
+            Text(layer.source.clone()).line_limit(1),
+            Spacer(),
+            eye,
+        ];
+        rows.push(row(s.selected == Some(i), content.into_element(), Some(i)));
+    }
+    let background = HStack![spacing: Spacing::Small;
+        SystemImage("square.fill").foreground(s.icon.background.top.color()).frame(20, 20),
+        Text("Background"),
+        Spacer(),
+    ];
+    rows.push(row(s.selected.is_none(), background.into_element(), None));
+
+    let svg_title = localized_format("Add an SVG to the icon", &[]);
+    let image_title = localized_format("Add an image to the icon", &[]);
+    let add = Menu(
+        "Add layer",
+        vec![
+            Button("Symbol", move || picking.set(true)),
+            Button("SVG file…", move || {
+                add_file(session, message, &["svg"], &svg_title, true)
+            }),
+            Button("Image file…", move || {
+                add_file(session, message, &["png", "jpg", "jpeg"], &image_title, false)
+            }),
+        ],
+    );
+    VStack![alignment: Alignment::Leading, spacing: Spacing::Small;
+        Menu(s.name.clone(), choices),
+        ScrollView![stack(Axis::Vertical, Spacing::Xxs, rows)]
+            .frame_flex(Flex::new(), Flex::new().max(f32::INFINITY)),
+        add,
+    ]
+    .padding(Spacing::Medium)
+    .frame_width(230)
+}
+
+/// The icon on a light and a dark background, its small sizes, and writing it.
+fn previews(
+    session: State<Session>,
+    message: State<String>,
+    mac: State<bool>,
+    confirm: State<bool>,
+    other: State<String>,
+) -> Element {
+    let (icon, root) = session.with(|s| (s.icon.clone(), s.root.clone()));
+    let platform = Picker("", mac, [(true, "macOS"), (false, "Windows")]).fixed_size();
+    let drawn = preview(&icon, &root, mac.get());
+    let shown = match &drawn {
+        Err(e) => Text(e.clone()).foreground(Color::Red),
+        Ok(p) => {
+            let tile = |background: Color| {
+                Image(p.large.clone())
+                    .resizable()
+                    .frame(200, 200)
+                    .padding(16)
+                    .background_shape(background, Shape::RoundedRectangle(CornerRadii::all(16.0)))
+            };
+            let light = || tile(Color::rgb(0.93, 0.93, 0.95));
+            let dark = || tile(Color::rgb(0.11, 0.11, 0.12));
+            let small: Vec<Element> = p
+                .small
+                .iter()
+                .map(|(points, image)| {
+                    VStack![spacing: Spacing::Xxs;
+                        Image(image.clone()).resizable().frame(*points as f32, *points as f32),
+                        Text(format!("{points}")).font(Font::Caption).foreground(Token::Foreground.secondary()),
+                    ]
+                    .into_element()
+                })
+                .collect();
+            VStack![spacing: Spacing::Large;
+                ViewThatFits(
+                    Axis::Horizontal,
+                    vec![
+                        HStack![spacing: Spacing::Medium; light(), dark()].into_element(),
+                        VStack![spacing: Spacing::Medium; light(), dark()].into_element(),
+                    ],
+                ),
+                stack(Axis::Horizontal, Spacing::Large, small),
+                Text(p.errors.join("\n")).font(Font::Caption).foreground(Color::Red),
+            ]
+            .into_element()
+        }
+    };
+
+    let done = localized_format("The project's icon is up to date.", &[]);
+    let done_again = done.clone();
+    let update = Button("Update icon files", move || {
+        let path = session.with(|s| s.project.clone());
+        let others = path
+            .and_then(|p| veka_project::Project::open(&p).ok())
+            .and_then(|p| replaced(&p));
+        match others {
+            Some(found) => {
+                other.set(found);
+                confirm.set(true);
+            }
+            None => write(session, message, &done),
+        }
+    })
+    .button_style(ButtonStyle::Prominent);
+    let found = other.get();
+    let warning = if found == PNG_FILE || found == ICO_FILE {
+        localized_format(
+            "“%@” wasn't made by Icon Creator. It will be overwritten.",
+            &[found.into()],
+        )
+    } else {
+        localized_format(
+            "The project's icon is “%@”. It becomes the new one, and that file stays.",
+            &[found.into()],
+        )
+    };
+    let update = update.confirmation_dialog(
+        "Replace the project's icon?",
+        true,
+        confirm,
+        vec![
+            AlertAction::destructive("Replace", move || write(session, message, &done_again)),
+            AlertAction::cancel("Cancel"),
+        ],
+        Some(&warning),
+    );
+    VStack![spacing: Spacing::Medium;
+        platform,
+        Spacer(),
+        shown,
+        Spacer(),
+        Text(message.get()).font(Font::Caption).foreground(Token::Foreground.secondary()),
+        update,
+    ]
+    .padding(Spacing::Medium)
+}
+
+/// A search and a grid of the symbols: choosing one gives it to the selected symbol layer, or adds it.
+fn picker(
+    session: State<Session>,
+    message: State<String>,
+    picking: State<bool>,
+    query: State<String>,
+) -> Element {
+    let q = query.get();
+    let names: Vec<String> = veka::symbols::search(&q)
+        .into_iter()
+        .take(PICKED)
+        .map(|s| s.name.clone())
+        .collect();
+    let cells = ForEach(names, move |name: &String| {
+        let chosen = name.clone();
+        ButtonWith(SystemImage(name.clone()).font(Font::Title), move || {
+            let name = chosen.clone();
+            picking.set(false);
+            let replaces = session.with(|s| {
+                s.selected
+                    .and_then(|i| s.icon.layers.get(i))
+                    .is_some_and(|l| l.kind == Kind::Symbol)
+            });
+            if replaces {
+                change(session, message, |s| {
+                    if let Some(l) = s.selected.and_then(|i| s.icon.layers.get_mut(i)) {
+                        l.source = name;
+                    }
+                });
+            } else {
+                add_layer(session, message, Layer::symbol(&name));
+            }
+        })
+        .button_style(ButtonStyle::Plain)
+        .help(name.clone())
+        .accessibility_label(name.clone())
+        .frame(44, 44)
+    });
+    VStack![spacing: Spacing::Small;
+        HStack![spacing: Spacing::Small;
+            TextField("Search symbols", query).frame_flex(Flex::new().max(f32::INFINITY), Flex::new()),
+            Button("Cancel", move || picking.set(false)),
+        ],
+        ScrollView![LazyVGrid(vec![GridItem::adaptive(48.0)], cells)]
+            .id(q)
+            .frame_flex(Flex::new().max(f32::INFINITY), Flex::new().max(f32::INFINITY)),
+    ]
+    .padding(Spacing::Medium)
+}
+
+/// The settings of the background, or of the selected layer.
+fn inspector(s: &Session, session: State<Session>, message: State<String>, picking: State<bool>) -> Element {
+    let title = |text: &str| Text(text.to_string()).font(Font::Headline);
+    let color_row = |label: &str, color: Bind<Color>| {
+        HStack![
+            Text(label.to_string()),
+            Spacer(),
+            ColorPicker("", color).supports_opacity(false)
+        ]
+        .into_element()
+    };
+    let Some(layer) = s.selected.and_then(|i| s.icon.layers.get(i)) else {
+        let end = |bottom: bool| {
+            Bind::new(
+                move || {
+                    session.with(|s| {
+                        let b = &s.icon.background;
+                        if bottom { b.bottom } else { b.top }.color()
+                    })
+                },
+                move |c| {
+                    change(session, message, |s| {
+                        let b = &mut s.icon.background;
+                        *if bottom { &mut b.bottom } else { &mut b.top } = Rgb::from_color(c);
+                    })
+                },
+            )
+        };
+        return VStack![alignment: Alignment::Leading, spacing: Spacing::Medium;
+            title("Background"),
+            color_row("Top", end(false)),
+            color_row("Bottom", end(true)),
+        ]
+        .into_element();
+    };
+
+    let mut rows: Vec<Element> = vec![title("Layer"), Text(layer.source.clone()).line_limit(1)];
+    if layer.kind == Kind::Symbol {
+        rows.push(Button("Change symbol…", move || picking.set(true)));
+    }
+    if layer.kind == Kind::Svg {
+        rows.push(Toggle(
+            "Original colors",
+            of_layer(
+                session,
+                message,
+                |l| l.color.is_none(),
+                |l, own| l.color = (!own).then_some(Rgb::WHITE),
+                || true,
+            ),
+        ));
+    }
+    if layer.kind != Kind::Image && layer.color.is_some() {
+        let color = of_layer(
+            session,
+            message,
+            |l| l.color.unwrap_or(Rgb::WHITE).color(),
+            |l, c| l.color = Some(Rgb::from_color(c)),
+            || Color::White,
+        );
+        rows.push(color_row("Color", color));
+    }
+
+    // A number of the layer, with its value beside its name.
+    type Get = fn(&Layer) -> f32;
+    type Set = fn(&mut Layer, f32);
+    let slider = |label: &str, low: f64, high: f64, percent: bool, get: Get, set: Set| {
+        let value = get(layer);
+        let shown = if percent {
+            format!("{:.0} %", value * 100.0)
+        } else {
+            format!("{value:.0}")
+        };
+        let bind = of_layer(
+            session,
+            message,
+            move |l| f64::from(get(l)),
+            move |l, v| set(l, v as f32),
+            move || low,
+        );
+        VStack![alignment: Alignment::Leading, spacing: Spacing::Xxs;
+            HStack![
+                Text(label.to_string()),
+                Spacer(),
+                Text(shown).foreground(Token::Foreground.secondary()),
+            ],
+            Slider(bind, low..=high).accessibility_label(label.to_string()),
+        ]
+        .into_element()
+    };
+    if layer.kind == Kind::Symbol {
+        rows.push(slider(
+            "Weight",
+            100.0,
+            900.0,
+            false,
+            |l| f32::from(l.weight),
+            // By steps of 100, as font weights.
+            |l, v| l.weight = ((v / 100.0).round() * 100.0) as u16,
+        ));
+    }
+    rows.extend([
+        slider("Size", 0.05, 1.5, true, |l| l.size, |l, v| l.size = v),
+        slider("Horizontal", -0.5, 0.5, true, |l| l.x, |l, v| l.x = v),
+        slider("Vertical", -0.5, 0.5, true, |l| l.y, |l, v| l.y = v),
+        slider("Opacity", 0.0, 1.0, true, |l| l.opacity, |l, v| l.opacity = v),
+        slider("Shadow", 0.0, 1.0, true, |l| l.shadow, |l, v| l.shadow = v),
+    ]);
+    if layer.kind != Kind::Image {
+        rows.push(Toggle(
+            "Liquid Glass",
+            of_layer(session, message, |l| l.glass, |l, on| l.glass = on, || false),
+        ));
+    }
+
+    // Toward the front (1) or the back (-1).
+    let moved = move |by: isize| {
+        change(session, message, |s| {
+            let Some(i) = s.selected else { return };
+            let to = i.saturating_add_signed(by);
+            if to != i && to < s.icon.layers.len() {
+                s.icon.layers.swap(i, to);
+                s.selected = Some(to);
+            }
+        })
+    };
+    rows.push(
+        HStack![spacing: Spacing::Small;
+            ButtonWith(SystemImage("arrow.up"), move || moved(1)).accessibility_label("Bring forward"),
+            ButtonWith(SystemImage("arrow.down"), move || moved(-1)).accessibility_label("Send backward"),
+            Spacer(),
+            ButtonWith(SystemImage("trash"), move || {
+                change(session, message, |s| {
+                    if let Some(i) = s.selected.filter(|&i| i < s.icon.layers.len()) {
+                        s.icon.layers.remove(i);
+                        s.selected = i.checked_sub(1);
+                    }
+                })
+            })
+            .help("Delete layer")
+            .accessibility_label("Delete layer"),
+        ]
+        .into_element(),
+    );
+    stack_aligned(Axis::Vertical, Alignment::Leading, Spacing::Medium, rows)
+}

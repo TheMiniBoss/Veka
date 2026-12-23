@@ -26,6 +26,7 @@ veka-project.workspace = true
 veka-docs.workspace = true
 # Veka Symbols, shown on the Tools page.
 veka-symbols-view.workspace = true
+veka-icon.workspace = true
 veka-system.workspace = true
 
 [build-dependencies]

@@ -361,6 +361,16 @@
         }
       }
     },
+    "Icon Creator": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Icon Creator"
+          }
+        }
+      }
+    },
     "Identifier: %@": {
       "localizations": {
         "fr": {
@@ -607,6 +617,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Recherche de la dernière version…"
+          }
+        }
+      }
+    },
+    "Make your app's icon from a background and layers, with a Liquid Glass look, for macOS and Windows.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Crée l'icône de ton application : un fond et des calques, avec l'effet verre, pour macOS et Windows."
           }
         }
       }
