@@ -161,6 +161,15 @@ fn w_relief(p: vec2f) -> f32 {
         - s_pressure * 1.4 * k_relief.w * exp(-dot(p - s_pointer, p - s_pointer) / 1400.0);
 }
 
+// The farthest, in window points, that a surface's edge reads from where it is, and its two colors apart.
+const W_RIM_REACH: f32 = 32.0;
+const W_RIM_SPLIT: f32 = 6.0;
+
+// `v`, no longer than `most`.
+fn w_within(v: vec2f, most: f32) -> vec2f {
+    return v * min(1.0, most / max(length(v), 1e-4));
+}
+
 // The backdrop at window point `q`, encoded sRGB (`sceneAt`), and its alpha.
 fn w_scene(q: vec2f, s: f32, lf: f32, region: vec4f) -> vec4f {
     let k = i32(floor(lf));
@@ -254,19 +263,29 @@ fn waves_fs(i: WavesOut) -> @location(0) vec4f {
     // Center of the surface, in window points.
     let cl = i.rect.xy + i.rect.zw * 0.5;
     let center = vec2f(a * cl.x + c * cl.y + i.extra.x, b * cl.x + dd * cl.y + i.extra.y) / s_scale;
-    let shift = g * i.m2.x * s_intensity * (1.0 + lens * 0.32) - (p - center) * lens * 0.24;
-    let split = g * i.m2.y * chroma;
+    // The steep bezel bends light very far at the very edge (a hundred points and more), and what it reads
+    // from far around (the text of another row) shows as fragments along the rim. A bend past
+    // `W_RIM_REACH` shows what is right outside that edge instead.
+    let bend = g * i.m2.x * s_intensity * (1.0 + lens * 0.32);
+    let shift = w_within(bend, W_RIM_REACH) - (p - center) * lens * 0.24;
+    let leaves = smoothstep(W_RIM_REACH, 2.0 * W_RIM_REACH, length(bend));
+    let split = w_within(g * i.m2.y * chroma, W_RIM_SPLIT);
     let uu = clamp(p.x / max(i.f1.w, 1.0) + 0.12 * sin(ph * 0.6), 0.0, 1.0);
     let tint = mix(mix(i.ca.rgb, i.cb.rgb, smoothstep(0.0, 0.55, uu)), i.cc.rgb, smoothstep(0.43, 1.0, uu));
-    let reflection = w_scene(p - g * k_light.y + vec2f(-18.0, -22.0), s_scale, lf, i.region).rgb;
+    let reflection = w_scene(p - w_within(g * k_light.y, W_RIM_REACH) + vec2f(-18.0, -22.0), s_scale, lf, i.region).rgb;
 
     // ---- transmitted
     let q = p + shift;
-    let center_sample = w_scene(q, s_scale, lf, i.region);
+    var center_sample = w_scene(q, s_scale, lf, i.region);
     var col = center_sample.rgb;
     if (!low) {
         col.r = w_scene(q + split, s_scale, lf, i.region).r;
         col.b = w_scene(q - split, s_scale, lf, i.region).b;
+    }
+    if (leaves > 0.0) {
+        let beside = w_scene(p - normalize(bend) * (max(d, 0.0) + 2.0), s_scale, lf, i.region);
+        col = mix(col, beside.rgb, leaves);
+        center_sample = mix(center_sample, beside, leaves);
     }
 
     // ---- paint

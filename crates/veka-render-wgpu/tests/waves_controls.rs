@@ -517,3 +517,60 @@ fn the_color_well_is_round_and_answers_the_pointer() {
         "{pressed}"
     );
 }
+
+/// The very steep rim of a button's matter reads inside the button or right around it, not what is far
+/// around: a line above, dark on light or light on dark, must not show as fragments along its bottom edge.
+#[test]
+fn the_rim_of_a_button_does_not_show_what_is_far_from_it() {
+    let Some(gpu) = gpu() else { return };
+    for (scheme, background, ink) in [
+        (ColorScheme::Light, Color::White, Color::Black),
+        (ColorScheme::Dark, Color::Black, Color::White),
+    ] {
+        let draw = |bar: Color| {
+            let mut s = Surface::new(component(move || {
+                ZStack![
+                    Rectangle().fill(background),
+                    VStack![spacing: 0;
+                        Spacer().frame_height(20.0),
+                        Rectangle().fill(bar).frame_height(50.0),
+                        Spacer().frame_height(60.0),
+                        HStack![spacing: 24;
+                            Button("Update", || {}),
+                            Button("Install", || {}).button_style(ButtonStyle::Prominent),
+                        ],
+                        Spacer(),
+                    ],
+                ]
+            }));
+            s.set_system_appearance(scheme, None);
+            s.resize(Size::new(320.0, 240.0), 2.0);
+            s.frame();
+            let buttons = s.rects_of("Button");
+            let list = s.frame().clone();
+            let frame = FrameInfo {
+                width: 640,
+                height: 480,
+                scale: 2.0,
+            };
+            (buttons, render_to_rgba(&gpu, &list, frame))
+        };
+        let (buttons, under_bar) = draw(ink);
+        let (_, alone) = draw(background);
+        assert_eq!(buttons.len(), 2);
+        for r in buttons {
+            // The bar is farther from the button than the button is tall.
+            assert!(r.origin.y - 70.0 > r.height(), "{r:?}");
+            let mut seen = 0;
+            for y in (r.origin.y * 2.0) as u32..(r.max_y() * 2.0) as u32 + 4 {
+                for x in (r.origin.x * 2.0) as u32 - 4..(r.max_x() * 2.0) as u32 + 4 {
+                    let i = ((y * 640 + x) * 4) as usize;
+                    if (0..3).any(|c| under_bar[i + c].abs_diff(alone[i + c]) > 40) {
+                        seen += 1;
+                    }
+                }
+            }
+            assert_eq!(seen, 0, "{scheme:?}: pixels of the bar seen at the button {r:?}");
+        }
+    }
+}
