@@ -5,7 +5,7 @@ use veka_foundation::{Rect, Transform2D};
 use veka_graphics::{BackdropEffect, BlendMode, DrawCommand, DrawList, ImageFilter, Paint, Shape};
 use veka_render::FrameInfo;
 
-use crate::atlas::{Atlas, Full, GlyphKey};
+use crate::atlas::{Atlas, Full, GlyphKey, Page};
 use crate::backdrop::{
     self, Backdrop, BackdropPipelines, Capture, EffectInstance, GlassInstance, GlassShapeGpu, WavesInstance,
 };
@@ -62,6 +62,8 @@ struct GlyphInstance {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Kind {
     Shapes,
+    /// Glyphs with their own colors (emoji): instances of the glyph buffer, color texture.
+    ColorGlyphs,
     /// Path triangles (`Canvas`): the range is of indices.
     Paths,
     Glyphs,
@@ -128,7 +130,9 @@ pub struct Painter {
     path_pipeline: wgpu::RenderPipeline,
     glyph_pipeline: wgpu::RenderPipeline,
     glyph_layout: wgpu::BindGroupLayout,
-    glyph_bg: Option<(u32, wgpu::BindGroup)>,
+    /// The bind groups of the atlas textures, with the generation they were made for.
+    glyph_bg: Option<(u64, wgpu::BindGroup)>,
+    color_bg: Option<(u64, wgpu::BindGroup)>,
     image_pipeline: wgpu::RenderPipeline,
     /// For host textures whose bytes are sRGB in a format without sRGB.
     image_bytes_pipeline: wgpu::RenderPipeline,
@@ -600,6 +604,7 @@ impl Painter {
             glyph_pipeline,
             glyph_layout,
             glyph_bg: None,
+            color_bg: None,
             image_pipeline,
             image_bytes_pipeline,
             textures: Default::default(),
@@ -748,23 +753,21 @@ impl Painter {
             bytemuck::cast_slice(&self.images),
             "veka images",
         );
-        if self.glyph_bg.as_ref().is_none_or(|(s, _)| *s != self.atlas.size) {
-            let bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some("veka atlas"),
-                layout: &self.glyph_layout,
-                entries: &[
-                    wgpu::BindGroupEntry {
-                        binding: 0,
-                        resource: wgpu::BindingResource::TextureView(&self.atlas.view),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 1,
-                        resource: wgpu::BindingResource::Sampler(&self.sampler_linear),
-                    },
-                ],
-            });
-            self.glyph_bg = Some((self.atlas.size, bg));
-        }
+        let (layout, sampler) = (&self.glyph_layout, &self.sampler_linear);
+        bind_page(
+            device,
+            layout,
+            sampler,
+            Some(&self.atlas.mask),
+            &mut self.glyph_bg,
+        );
+        bind_page(
+            device,
+            layout,
+            sampler,
+            self.atlas.color.as_ref(),
+            &mut self.color_bg,
+        );
         self.ensure_intermediate(device, w, h);
         self.backdrop.prepare(device, queue, &self.captures, w, h);
         let effect_buf = upload(
@@ -922,6 +925,13 @@ impl Painter {
                     Kind::Glyphs => {
                         pass.set_pipeline(&self.glyph_pipeline);
                         pass.set_bind_group(1, glyph_bg, &[]);
+                        pass.set_vertex_buffer(0, glyph_buf.as_ref().expect("glyphes").slice(..));
+                    }
+                    // Drawn as an image is, from the color texture.
+                    Kind::ColorGlyphs => {
+                        let Some((_, bg)) = &self.color_bg else { continue };
+                        pass.set_pipeline(&self.image_pipeline);
+                        pass.set_bind_group(1, bg, &[]);
                         pass.set_vertex_buffer(0, glyph_buf.as_ref().expect("glyphes").slice(..));
                     }
                     Kind::Images => {
@@ -1121,7 +1131,6 @@ impl Painter {
         let mut transforms = vec![Transform2D::IDENTITY];
         let mut clips: Vec<[u32; 4]> = vec![full];
         let mut opacity = vec![1.0f32];
-        let atlas_size = self.atlas.size as f32;
         // Groupes ouverts ; `None` : groupe dessiné directement (normal, opaque, ou trop profond).
         let mut groups: Vec<Option<OpenGroup>> = Vec::new();
         // Texture où l'on dessine : 0 l'intermédiaire, k le calque de profondeur k.
@@ -1206,6 +1215,7 @@ impl Painter {
                     let size_px = run.size * s * ts;
                     // Texte : couleur unie (moyenne d'un dégradé) pour l'instant.
                     let color = premul(paint_color(&run.paint), alpha);
+                    let variation = GlyphKey::variation_of(&font.coords);
                     for g in &list.glyphs[run.glyphs.start as usize..run.glyphs.end as usize] {
                         let p = t.apply(veka_foundation::Point::new(g.x, g.y));
                         let (gx, gy) = (p.x * s, p.y * s);
@@ -1217,15 +1227,22 @@ impl Painter {
                             glyph: g.id,
                             size_q: (size_px * 4.0).round() as u32,
                             subpx,
+                            variation,
                         };
-                        let Some(e) = self.atlas.get(device, queue, key, data)? else {
+                        let Some(e) = self.atlas.get(device, queue, key, data, &font.coords)? else {
                             continue;
                         };
+                        // A color glyph keeps its colors: only the opacity of the text applies.
+                        let (kind, atlas_size, color) = match &self.atlas.color {
+                            Some(page) if e.color => (Kind::ColorGlyphs, page.size, [color[3]; 4]),
+                            _ => (Kind::Glyphs, self.atlas.mask.size, color),
+                        };
+                        let atlas_size = atlas_size as f32;
                         let x = ix + e.left as f32;
                         let y = gy.round() - e.top as f32;
                         push(
                             &mut self.batches,
-                            Kind::Glyphs,
+                            kind,
                             self.glyphs.len() as u32,
                             scissor,
                             None,
@@ -1939,6 +1956,35 @@ impl From<RampsFull> for Overflow {
     fn from(_: RampsFull) -> Self {
         Overflow::Ramps
     }
+}
+
+/// Makes the bind group of an atlas texture again when the texture changed.
+fn bind_page(
+    device: &wgpu::Device,
+    layout: &wgpu::BindGroupLayout,
+    sampler: &wgpu::Sampler,
+    page: Option<&Page>,
+    bound: &mut Option<(u64, wgpu::BindGroup)>,
+) {
+    let Some(page) = page else { return };
+    if bound.as_ref().is_some_and(|(g, _)| *g == page.generation) {
+        return;
+    }
+    let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some("veka atlas"),
+        layout,
+        entries: &[
+            wgpu::BindGroupEntry {
+                binding: 0,
+                resource: wgpu::BindingResource::TextureView(&page.view),
+            },
+            wgpu::BindGroupEntry {
+                binding: 1,
+                resource: wgpu::BindingResource::Sampler(sampler),
+            },
+        ],
+    });
+    *bound = Some((page.generation, group));
 }
 
 fn push(
