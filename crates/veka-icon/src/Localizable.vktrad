@@ -44,6 +44,26 @@
         }
       }
     },
+    "Amethyst": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Améthyste"
+          }
+        }
+      }
+    },
+    "Aurora": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aurore"
+          }
+        }
+      }
+    },
     "Background": {
       "localizations": {
         "fr": {
@@ -114,6 +134,26 @@
         }
       }
     },
+    "Colors": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couleurs"
+          }
+        }
+      }
+    },
+    "Custom": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Personnalisées"
+          }
+        }
+      }
+    },
     "Delete layer": {
       "localizations": {
         "fr": {
@@ -130,6 +170,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Masquer le calque"
+          }
+        }
+      }
+    },
+    "Highlights": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reflets"
           }
         }
       }
@@ -204,6 +254,16 @@
         }
       }
     },
+    "Ocean": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Océan"
+          }
+        }
+      }
+    },
     "Opacity": {
       "localizations": {
         "fr": {
@@ -234,12 +294,32 @@
         }
       }
     },
+    "Original": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Original"
+          }
+        }
+      }
+    },
     "Original colors": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Couleurs d'origine"
+          }
+        }
+      }
+    },
+    "Relief": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Relief"
           }
         }
       }
@@ -314,12 +394,32 @@
         }
       }
     },
+    "Silver": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Argent"
+          }
+        }
+      }
+    },
     "Size": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Taille"
+          }
+        }
+      }
+    },
+    "Sunset": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coucher de soleil"
           }
         }
       }
@@ -374,12 +474,52 @@
         }
       }
     },
+    "Variation": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Variation"
+          }
+        }
+      }
+    },
+    "Veka": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Veka"
+          }
+        }
+      }
+    },
     "Vertical": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Vertical"
+          }
+        }
+      }
+    },
+    "Wave size": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Taille des vagues"
+          }
+        }
+      }
+    },
+    "Waves color": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couleur des vagues"
           }
         }
       }

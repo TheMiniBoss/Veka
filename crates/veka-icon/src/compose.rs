@@ -348,7 +348,7 @@ mod tests {
             background: Background {
                 top: Rgb::new(255, 0, 0),
                 bottom: Rgb::new(255, 0, 0),
-                waves: false,
+                ..Background::default()
             },
             layers: Vec::new(),
         }
@@ -403,7 +403,7 @@ mod tests {
             background: Background {
                 top: Rgb::new(200, 0, 0),
                 bottom: Rgb::new(0, 0, 200),
-                waves: false,
+                ..Background::default()
             },
             layers: Vec::new(),
         };

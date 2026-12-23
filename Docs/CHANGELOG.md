@@ -2,6 +2,15 @@
 
 Le plus récent en premier.
 
+## 0.113.0: Your own Abstract Waves in icons
+### Added
+- Icon Creator: the look of the Abstract Waves of the background and of each layer is yours. **Colors** (the
+  palettes of Veka, or **Custom** with your own **Waves color**), **Wave size**, **Relief**, **Highlights** and
+  **Variation** (which moment of the moving matter is kept). Icons made before look the same.
+
+### Changed
+- Icon Creator: a layer's **Material** menu is now under its color.
+
 ## 0.112.1: Figma kit: light waves after a first update
 ### Changed
 - In a file that held an earlier draft of the Figma kit, **Create or update the kit** left the waves of a surface
