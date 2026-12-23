@@ -345,6 +345,14 @@ pub fn bundled_dir() -> Option<PathBuf> {
     Some(dir.join("addons"))
 }
 
+/// The sha256 of one file (hex).
+pub fn file_sha256(path: &Path) -> Result<String, String> {
+    let mut file = fs::File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let mut h = Sha256::new();
+    std::io::copy(&mut file, &mut h).map_err(|e| format!("{}: {e}", path.display()))?;
+    Ok(h.finalize().iter().map(|b| format!("{b:02x}")).collect())
+}
+
 /// The sha256 of a folder: each file's path (with `/`) and bytes, sorted by path.
 pub fn package_sha256(dir: &Path) -> String {
     let mut files = Vec::new();
