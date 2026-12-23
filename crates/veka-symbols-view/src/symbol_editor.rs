@@ -274,10 +274,13 @@ fn show(custom: bool, symbol: &CustomSymbol, base: Option<&Glyph>) -> Result<(),
 /// weight.
 fn weights_text(l: &Layer) -> String {
     if l.masters.is_empty() {
-        return match l.style {
-            LayerStyle::Fill => "Follows the weight by its outline".to_string(),
-            _ => "Follows the weight by its stroke width".to_string(),
-        };
+        return localized_format(
+            match l.style {
+                LayerStyle::Fill => "Follows the weight by its outline",
+                _ => "Follows the weight by its stroke width",
+            },
+            &[],
+        );
     }
     let mut weights: Vec<f32> = l.masters.iter().map(|m| m.0).collect();
     weights.push(400.0);
@@ -288,13 +291,11 @@ fn weights_text(l: &Layer) -> String {
         .map(|n| format!("{}{}", n[..1].to_uppercase(), &n[1..]))
         .collect();
     match names.split_last() {
-        Some((last, rest)) if !rest.is_empty() => {
-            format!(
-                "Drawn at {} and {last}, in between at other weights",
-                rest.join(", ")
-            )
-        }
-        _ => format!("Drawn at {}", names.join(", ")),
+        Some((last, rest)) if !rest.is_empty() => localized_format(
+            "Drawn at %@ and %@, in between at other weights",
+            &[rest.join(", ").into(), last.clone().into()],
+        ),
+        _ => localized_format("Drawn at %@", &[names.join(", ").into()]),
     }
 }
 
@@ -376,15 +377,17 @@ pub fn editor(
             let on = i == e.layer;
             let name = e.symbol.layer_names.get(i).cloned().unwrap_or_default();
             let kind = match l.style {
-                LayerStyle::Stroke => "stroke",
-                LayerStyle::Fill => "fill",
-                LayerStyle::FillAndStroke => "fill + stroke",
-                LayerStyle::Gap { .. } => "gap",
+                LayerStyle::Stroke => "Stroke",
+                LayerStyle::Fill => "Fill",
+                LayerStyle::FillAndStroke => "Fill + Stroke",
+                LayerStyle::Gap { .. } => "Gap",
             };
+            // Under the layer's name, both words in the page's language.
+            let about = [kind, role_name(l.role)].map(|w| localized_format(w, &[]).to_lowercase());
             let row = VStack![spacing: Spacing::Xxs;
                 HStack![Text(format!("{}. {name}", i + 1)), Spacer()],
                 HStack![
-                    Text(format!("{kind} · {}", role_name(l.role).to_lowercase()))
+                    Text(about.join(" · "))
                         .font(Font::Caption)
                         .foreground(if on { Paint::from(Color::White) } else { Token::Foreground.secondary().into() }),
                     Spacer(),

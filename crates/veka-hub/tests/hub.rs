@@ -664,6 +664,29 @@ fn the_learn_page_shows_the_documentation_and_a_project_wiki() {
     for expected in ["Apprendre", "Commencer", "Bienvenue"] {
         assert!(french.iter().any(|t| t == expected), "{expected}: {french:?}");
     }
+
+    // The wiki of a project in French: its titles too.
+    let f = fixture("learn-wiki-french");
+    install(&f, "0.93.0-261220.1");
+    f.hub.create(&f.work, "Meteo", "").unwrap();
+    clear_string_catalogs();
+    add_string_catalog(StringCatalog::parse(STRINGS).unwrap());
+    set_system_locale(Locale::new("fr-FR"));
+    let program = Program::new(HUB_VK);
+    program.set_system(Rc::new(Host(f.hub.clone())));
+    program.set_model(veka_hub::model("projects", "", ""));
+    let mut s = Surface::new(program.view(HUB_VIEW));
+    s.resize(Size::new(1040.0, 680.0), 1.0);
+    s.frame();
+    click_text(&mut s, "Plus");
+    click_text(&mut s, "Wiki du projet");
+    snapshot(&mut s, "learn-wiki-fr-FR");
+    let wiki = s.texts();
+    assert!(wiki.iter().any(|t| t == "Commencer un wiki"), "{wiki:?}");
+    for english in ["Start a wiki", "Project Wiki"] {
+        assert!(!wiki.iter().any(|t| t == english), "{english}: {wiki:?}");
+    }
+    assert_eq!(Program::take_runtime_error(), None);
 }
 
 #[test]
@@ -713,4 +736,93 @@ fn click_text(s: &mut Surface, text: &str) {
     s.handle(InputEvent::PointerUp { position, button });
     s.frame();
     s.frame();
+}
+
+/// The documentation in the Learn page doesn't add a second sidebar button next to Veka's.
+#[test]
+fn the_learn_page_has_one_sidebar_button() {
+    let f = fixture("learn-toolbar");
+    install(&f, "0.93.0-261220.1");
+    clear_string_catalogs();
+    add_string_catalog(StringCatalog::parse(STRINGS).unwrap());
+    set_system_locale(Locale::new("en-US"));
+    let program = Program::new(HUB_VK);
+    program.set_system(Rc::new(Host(f.hub.clone())));
+    program.set_model(veka_hub::model("learn", "", ""));
+    let mut s = Surface::new(program.view(HUB_VIEW));
+    s.resize(Size::new(1040.0, 680.0), 1.0);
+    s.frame();
+    s.frame();
+    let icons: Vec<_> = s
+        .rects_of("SystemImage")
+        .into_iter()
+        .filter(|r| r.origin.y < 40.0 && r.width() > 0.0)
+        .collect();
+    // Veka's sidebar button, Back and Forward.
+    assert_eq!(icons.len(), 3, "{icons:?}");
+}
+
+/// Editing a wiki page at Veka's smallest window: the editor and its preview both fit.
+#[test]
+fn a_wiki_page_being_written_fits_the_smallest_window() {
+    use veka::ui::InputEvent;
+    let f = fixture("learn-narrow");
+    install(&f, "0.93.0-261220.1");
+    f.hub.create(&f.work, "Meteo", "").unwrap();
+    let wiki = f.work.join("Meteo").join("Wiki");
+    fs::create_dir_all(&wiki).unwrap();
+    fs::write(
+        wiki.join("Notes.md"),
+        "# Notes\n\nA paragraph long enough to fill the whole width of the preview, and then some more of it.\n",
+    )
+    .unwrap();
+    clear_string_catalogs();
+    add_string_catalog(StringCatalog::parse(STRINGS).unwrap());
+    set_system_locale(Locale::new("en-US"));
+    let program = Program::new(HUB_VK);
+    program.set_system(Rc::new(Host(f.hub.clone())));
+    program.set_model(veka_hub::model("projects", "", ""));
+    let mut s = Surface::new(program.view(HUB_VIEW));
+    s.resize(Size::new(veka_hub::MIN_SIZE.0, veka_hub::MIN_SIZE.1), 1.0);
+    s.frame();
+    click_text(&mut s, "More");
+    click_text(&mut s, "Project Wiki");
+    click_text(&mut s, "Notes");
+    // The toolbar's button shows its icon only: found as screen readers name it.
+    let edit = s
+        .accessibility_update()
+        .nodes
+        .iter()
+        .find(|(_, n)| n.label() == Some("Edit"))
+        .and_then(|(_, n)| n.bounds())
+        .expect("the Edit button");
+    let edit = veka::ui::Point::new(
+        ((edit.x0 + edit.x1) / 2.0) as f32,
+        ((edit.y0 + edit.y1) / 2.0) as f32,
+    );
+    let button = veka::ui::PointerButton::Primary;
+    s.handle(InputEvent::PointerDown {
+        position: edit,
+        button,
+    });
+    s.handle(InputEvent::PointerUp {
+        position: edit,
+        button,
+    });
+    s.frame();
+    s.frame();
+    assert_eq!(Program::take_runtime_error(), None);
+    let preview = s
+        .texts()
+        .iter()
+        .zip(s.rects_of("Text"))
+        .filter(|(t, _)| t.starts_with("A paragraph long enough"))
+        .map(|(_, r)| r)
+        .find(|r| r.width() > 0.0)
+        .expect("the preview's paragraph");
+    assert!(
+        preview.max_x() <= veka_hub::MIN_SIZE.0,
+        "{preview:?} past {}",
+        veka_hub::MIN_SIZE.0
+    );
 }

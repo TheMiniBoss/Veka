@@ -190,8 +190,8 @@ fn find(key: &str, locale: &Locale) -> Option<Translation> {
     })
 }
 
-/// The texts the framework writes itself (`ContentUnavailableView::search`, the spelling menu), as the system's strings in
-/// SwiftUI: an app translated in a language gets them in it without entries of its own, which would win.
+/// The texts the framework writes itself (`ContentUnavailableView::search`, the spelling menu, the Copy
+/// button of Markdown code blocks), as the system's strings in SwiftUI: an app translated in a language gets them in it without entries of its own, which would win.
 static FRAMEWORK: LazyLock<StringCatalog> = LazyLock::new(|| {
     StringCatalog::parse(include_str!("framework.vktrad")).expect("the framework's catalog reads")
 });
