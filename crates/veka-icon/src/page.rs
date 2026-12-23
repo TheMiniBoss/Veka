@@ -9,7 +9,7 @@ use std::sync::{Mutex, PoisonError};
 use veka::graphics::Image as Picture8;
 use veka::prelude::*;
 use veka::ui::localized_format;
-use veka::ui::views::stack_aligned;
+use veka::ui::views::{Material, stack_aligned};
 
 use crate::compose::{Picture, compose, mac_framed, mac_tile_side};
 use crate::export::{ASSETS_DIR, ICO_FILE, PNG_FILE, replaced, write_icons};
@@ -27,6 +27,24 @@ const PICKED: usize = 160;
 const PREVIEW: u32 = 400;
 /// The small previews, in points.
 const SMALL: [u32; 3] = [64, 32, 16];
+
+/// What a layer is made of: one of these at a time.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+enum Made {
+    Plain,
+    Glass,
+    Waves,
+}
+
+impl Made {
+    fn of(layer: &Layer) -> Self {
+        match (layer.waves, layer.glass) {
+            (true, _) => Made::Waves,
+            (false, true) => Made::Glass,
+            (false, false) => Made::Plain,
+        }
+    }
+}
 
 /// Loads the page's translations. An app calls it once, before it shows the page.
 pub fn load_strings() {
@@ -80,11 +98,16 @@ fn preview(icon: &Icon, root: &Path, mac: bool) -> Result<Rc<Preview>, String> {
     }
     let assets = root.join(ASSETS_DIR);
     let side = if mac { mac_tile_side(PREVIEW) } else { PREVIEW };
-    let (pictures, errors) = with_renderer(|r| r.pictures(icon, &assets, side));
+    let (pictures, matter, errors) = with_renderer(|r| {
+        let (pictures, mut errors) = r.pictures(icon, &assets, side);
+        let (matter, more) = r.matter(icon, side);
+        errors.extend(more);
+        (pictures, matter, errors)
+    });
     let large = if mac {
-        mac_framed(icon, &pictures, PREVIEW)
+        mac_framed(icon, &pictures, &matter, PREVIEW)
     } else {
-        compose(icon, &pictures, PREVIEW)
+        compose(icon, &pictures, &matter, PREVIEW)
     };
     let image = |p: &Picture| Picture8::from_rgba(p.width, p.height, p.rgba.clone());
     let drawn = Rc::new(Preview {
@@ -142,9 +165,11 @@ fn of_layer<T: 'static>(
 
 /// The layer added on top of the others, and selected.
 fn add_layer(session: State<Session>, message: State<String>, layer: Layer) {
-    change(session, message, |s| {
-        s.icon.layers.push(layer);
-        s.selected = Some(s.icon.layers.len() - 1);
+    with_animation(Animation::snappy(), || {
+        change(session, message, |s| {
+            s.icon.layers.push(layer);
+            s.selected = Some(s.icon.layers.len() - 1);
+        })
     });
 }
 
@@ -274,7 +299,7 @@ fn sidebar(
         } else {
             row
         };
-        row.on_tap(move || change(session, message, |s| s.selected = tap))
+        row.on_tap(move || select(session, message, tap))
     };
     let mut rows: Vec<Element> = Vec::new();
     for (i, layer) in s.icon.layers.iter().enumerate().rev() {
@@ -311,7 +336,7 @@ fn sidebar(
     let svg_title = localized_format("Add an SVG to the icon", &[]);
     let image_title = localized_format("Add an image to the icon", &[]);
     let add = Menu(
-        "Add layer",
+        "+",
         vec![
             Button("Symbol", move || picking.set(true)),
             Button("SVG file…", move || {
@@ -326,10 +351,78 @@ fn sidebar(
         Menu(s.name.clone(), choices),
         ScrollView![stack(Axis::Vertical, Spacing::Xxs, rows)]
             .frame_flex(Flex::new(), Flex::new().max(f32::INFINITY)),
-        add,
+        layer_toolbar(add, s.selected.is_some(), session, message),
     ]
     .padding(Spacing::Medium)
     .frame_width(230)
+}
+
+/// The shape of one button of the layer toolbar. `elastic` when the button has no surface of its own, to
+/// swell under a press.
+fn toolbar_shape(button: Element, id: &str, shape: Shape, elastic: bool) -> Element {
+    button
+        .material(Material::panel().shape(shape).elastic(elastic))
+        .material_id(id)
+}
+
+/// Under the list: the add button and, with a layer selected, the actions on it, which grow out of the add
+/// button and go back into it. The two that order the layers are one shape (VG-MATERIAL-06).
+fn layer_toolbar(add: Element, selected: bool, session: State<Session>, message: State<String>) -> Element {
+    // A menu button has its own matter; the group's shape under it is what the actions grow out of.
+    let add = add.accessibility_label("Add layer").help("Add layer");
+    let mut items = vec![toolbar_shape(add, "add", Shape::Capsule, false)];
+    if selected {
+        // Toward the front (1) or the back (-1).
+        let moved = move |by: isize| {
+            change(session, message, |s| {
+                let Some(i) = s.selected else { return };
+                let to = i.saturating_add_signed(by);
+                if to != i && to < s.icon.layers.len() {
+                    s.icon.layers.swap(i, to);
+                    s.selected = Some(to);
+                }
+            })
+        };
+        let button = |symbol: &str, label: &str, action: Box<dyn Fn()>| {
+            ButtonWith(SystemImage(symbol), action)
+                .button_style(ButtonStyle::Plain)
+                .frame(24.0, 24.0)
+                .help(label.to_string())
+                .accessibility_label(label.to_string())
+        };
+        let forward = button("arrow.up", "Bring forward", Box::new(move || moved(1)));
+        let backward = button("arrow.down", "Send backward", Box::new(move || moved(-1)));
+        let delete = button(
+            "trash",
+            "Delete layer",
+            Box::new(move || {
+                with_animation(Animation::snappy(), || {
+                    change(session, message, |s| {
+                        if let Some(i) = s.selected.filter(|&i| i < s.icon.layers.len()) {
+                            s.icon.layers.remove(i);
+                            s.selected = i.checked_sub(1);
+                        }
+                    })
+                })
+            }),
+        );
+        items.push(
+            HStack![spacing: 0.0;
+                toolbar_shape(forward, "forward", Shape::Circle, true).material_union("order"),
+                toolbar_shape(backward, "backward", Shape::Circle, true).material_union("order"),
+            ]
+            .into_element(),
+        );
+        items.push(toolbar_shape(delete, "delete", Shape::Circle, true));
+    }
+    stack(Axis::Horizontal, Spacing::Small, items).material_group(8.0, Material::panel())
+}
+
+/// Selects a layer, or the background (`None`): the toolbar's shapes follow.
+fn select(session: State<Session>, message: State<String>, layer: Option<usize>) {
+    with_animation(Animation::snappy(), || {
+        change(session, message, |s| s.selected = layer)
+    });
 }
 
 /// The icon on a light and a dark background, its small sizes, and writing it.
@@ -512,6 +605,13 @@ fn inspector(s: &Session, session: State<Session>, message: State<String>, picki
             title("Background"),
             color_row("Top", end(false)),
             color_row("Bottom", end(true)),
+            Toggle(
+                "Abstract Waves",
+                Bind::new(
+                    move || session.with(|s| s.icon.background.waves),
+                    move |on| change(session, message, |s| s.icon.background.waves = on),
+                ),
+            ),
         ]
         .into_element();
     };
@@ -589,40 +689,36 @@ fn inspector(s: &Session, session: State<Session>, message: State<String>, picki
         slider("Shadow", 0.0, 1.0, true, |l| l.shadow, |l, v| l.shadow = v),
     ]);
     if layer.kind != Kind::Image {
-        rows.push(Toggle(
-            "Liquid Glass",
-            of_layer(session, message, |l| l.glass, |l, on| l.glass = on, || false),
-        ));
+        let made = of_layer(
+            session,
+            message,
+            Made::of,
+            |l, made| {
+                l.glass = made == Made::Glass;
+                l.waves = made == Made::Waves;
+            },
+            || Made::Plain,
+        );
+        rows.push(
+            HStack![
+                Text("Material"),
+                Spacer(),
+                Picker(
+                    "",
+                    made,
+                    [
+                        (Made::Plain, "None"),
+                        (Made::Glass, "Liquid Glass"),
+                        (Made::Waves, "Abstract Waves"),
+                    ],
+                )
+                .picker_style(PickerStyle::Menu)
+                .fixed_size()
+                .accessibility_label("Material"),
+            ]
+            .into_element(),
+        );
     }
 
-    // Toward the front (1) or the back (-1).
-    let moved = move |by: isize| {
-        change(session, message, |s| {
-            let Some(i) = s.selected else { return };
-            let to = i.saturating_add_signed(by);
-            if to != i && to < s.icon.layers.len() {
-                s.icon.layers.swap(i, to);
-                s.selected = Some(to);
-            }
-        })
-    };
-    rows.push(
-        HStack![spacing: Spacing::Small;
-            ButtonWith(SystemImage("arrow.up"), move || moved(1)).accessibility_label("Bring forward"),
-            ButtonWith(SystemImage("arrow.down"), move || moved(-1)).accessibility_label("Send backward"),
-            Spacer(),
-            ButtonWith(SystemImage("trash"), move || {
-                change(session, message, |s| {
-                    if let Some(i) = s.selected.filter(|&i| i < s.icon.layers.len()) {
-                        s.icon.layers.remove(i);
-                        s.selected = i.checked_sub(1);
-                    }
-                })
-            })
-            .help("Delete layer")
-            .accessibility_label("Delete layer"),
-        ]
-        .into_element(),
-    );
     stack_aligned(Axis::Vertical, Alignment::Leading, Spacing::Medium, rows)
 }

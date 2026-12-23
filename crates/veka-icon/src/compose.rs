@@ -1,5 +1,5 @@
 //! The pixels of an icon: the background, then each layer with its shadow and its glass, inside a square
-//! with round corners. Pure arithmetic: the layers come already drawn.
+//! with round corners. Pure arithmetic: the layers and the matter come already drawn.
 
 use crate::model::{Icon, Kind, Layer};
 
@@ -49,6 +49,14 @@ impl Picture {
         }
         Picture { width, height, rgba }
     }
+}
+
+/// The Abstract Waves of an icon, each a picture of the whole tile: behind the layers, and inside each layer
+/// made of it (in the order of the layers).
+#[derive(Clone, Debug, Default)]
+pub struct Matter {
+    pub background: Option<Picture>,
+    pub layers: Vec<Option<Picture>>,
 }
 
 fn byte(v: f32) -> u8 {
@@ -145,25 +153,35 @@ fn tile_coverage(x: f32, y: f32, side: f32) -> f32 {
 }
 
 /// The square tile of the icon, `side` pixels, clear around its round corners. `sprites` holds the drawing of
-/// each layer at the size of its box (`None`: nothing to draw).
-pub fn compose(icon: &Icon, sprites: &[Option<Picture>], side: u32) -> Picture {
+/// each layer at the size of its box (`None`: nothing to draw), and `matter` the Abstract Waves of this side.
+pub fn compose(icon: &Icon, sprites: &[Option<Picture>], matter: &Matter, side: u32) -> Picture {
     let side = side.max(1);
     let n = side as usize;
     let [top, bottom] = [icon.background.top, icon.background.bottom].map(|c| c.0.map(f32::from));
     // The color, red, green and blue apart; the tile is opaque inside its shape.
     let mut color: [Plane; 3] = std::array::from_fn(|_| Plane::new(n));
+    let waves = matter
+        .background
+        .as_ref()
+        .filter(|p| icon.background.waves && p.width == side);
     for (c, plane) in color.iter_mut().enumerate() {
         for y in 0..n {
             let t = (y as f32 + 0.5) / n as f32;
             plane.v[y * n..(y + 1) * n].fill(top[c] + (bottom[c] - top[c]) * t);
         }
+        if let Some(waves) = waves {
+            for (i, v) in plane.v.iter_mut().enumerate() {
+                *v = f32::from(waves.rgba[i * 4 + c]);
+            }
+        }
     }
-    for (layer, sprite) in icon.layers.iter().zip(sprites) {
+    for (i, (layer, sprite)) in icon.layers.iter().zip(sprites).enumerate() {
         if let Some(sprite) = sprite
             && !layer.hidden
             && layer.opacity > 0.0
         {
-            draw_layer(&mut color, layer, sprite);
+            let waves = matter.layers.get(i).and_then(Option::as_ref);
+            draw_layer(&mut color, layer, sprite, waves.filter(|p| p.width == side));
         }
     }
     let mut rgba = Vec::with_capacity(n * n * 4);
@@ -186,8 +204,8 @@ pub fn compose(icon: &Icon, sprites: &[Option<Picture>], side: u32) -> Picture {
     }
 }
 
-/// `layer`, drawn as `sprite`, over the icon.
-fn draw_layer(color: &mut [Plane; 3], layer: &Layer, sprite: &Picture) {
+/// `layer`, drawn as `sprite` and made of the Abstract Waves `waves`, over the icon.
+fn draw_layer(color: &mut [Plane; 3], layer: &Layer, sprite: &Picture, waves: Option<&Picture>) {
     let n = color[0].side;
     let side = n as f32;
     let left = ((0.5 + layer.x) * side - sprite.width as f32 * 0.5).round() as isize;
@@ -204,11 +222,22 @@ fn draw_layer(color: &mut [Plane; 3], layer: &Layer, sprite: &Picture) {
             let [r, g, b, a] = sprite.pixel(sx, sy).map(f32::from);
             let i = y as usize * n + x as usize;
             alpha.v[i] = a / 255.0;
-            paint[i] = [r, g, b];
+            paint[i] = match waves.filter(|_| layer.waves && layer.kind != Kind::Image) {
+                Some(waves) => {
+                    let [wr, wg, wb, _] = waves.pixel(x as u32, y as u32).map(f32::from);
+                    match layer.color {
+                        // The matter of its color.
+                        Some(_) => [wr, wg, wb],
+                        // Its own colors, seen through white matter.
+                        None => [r * wr / 255.0, g * wg / 255.0, b * wb / 255.0],
+                    }
+                }
+                None => [r, g, b],
+            };
         }
     }
     // What the glass shows through: the icon before this layer and its shadow, out of focus.
-    let behind = (layer.glass && layer.kind != Kind::Image)
+    let behind = ((layer.glass || layer.waves) && layer.kind != Kind::Image)
         .then(|| std::array::from_fn::<Plane, 3, _>(|c| color[c].blurred((side * 0.02).round() as usize)));
     if layer.shadow > 0.0 {
         let soft = alpha.blurred((side * 0.015).round() as usize);
@@ -240,11 +269,13 @@ fn draw_layer(color: &mut [Plane; 3], layer: &Layer, sprite: &Picture) {
                 // An edge is where the layer stops just above, or just below.
                 let above = ((a - alpha.at(x, y - rim)) / a).max(0.0);
                 let below = ((a - alpha.at(x, y + rim)) / a).max(0.0);
-                let sheen = 0.22 * (1.0 - v);
+                // Waves keep more of their own matter than clear glass.
+                let body = if layer.waves { 0.9 } else { 0.72 };
+                let sheen = if layer.waves { 0.08 } else { 0.22 } * (1.0 - v);
                 let light = (sheen + 0.8 * above + 0.35 * below).min(1.0);
                 for (c, value) in pixel.iter_mut().enumerate() {
                     let seen = behind[c].v[i];
-                    let tinted = seen + (*value - seen) * 0.72;
+                    let tinted = seen + (*value - seen) * body;
                     *value = tinted + (255.0 - tinted) * light;
                 }
             }
@@ -257,11 +288,11 @@ fn draw_layer(color: &mut [Plane; 3], layer: &Layer, sprite: &Picture) {
 }
 
 /// The icon on the grid of macOS, `side` pixels: the tile takes 824 of 1024, with a soft shadow in its
-/// margin. `sprites` are drawn for a tile of [`mac_tile_side`].
-pub fn mac_framed(icon: &Icon, sprites: &[Option<Picture>], side: u32) -> Picture {
+/// margin. `sprites` and `matter` are drawn for a tile of [`mac_tile_side`].
+pub fn mac_framed(icon: &Icon, sprites: &[Option<Picture>], matter: &Matter, side: u32) -> Picture {
     let side = side.max(1);
     let tile_side = mac_tile_side(side);
-    let tile = compose(icon, sprites, tile_side);
+    let tile = compose(icon, sprites, matter, tile_side);
     let n = side as usize;
     let margin = ((side - tile_side) / 2) as usize;
     let unit = side as f32 / 1024.0;
@@ -317,6 +348,7 @@ mod tests {
             background: Background {
                 top: Rgb::new(255, 0, 0),
                 bottom: Rgb::new(255, 0, 0),
+                waves: false,
             },
             layers: Vec::new(),
         }
@@ -340,16 +372,42 @@ mod tests {
         }
     }
 
+    fn plain() -> Matter {
+        Matter::default()
+    }
+
+    #[test]
+    fn abstract_waves_give_the_background_and_a_layer_their_matter() {
+        let mut icon = red();
+        icon.background.waves = true;
+        icon.layers = vec![Layer {
+            waves: true,
+            ..flat()
+        }];
+        let matter = Matter {
+            background: Some(square(100, [0, 0, 255, 255])),
+            layers: vec![Some(square(100, [0, 255, 0, 255]))],
+        };
+        let p = compose(&icon, &[Some(square(20, [255, 255, 255, 255]))], &matter, 100);
+        assert_eq!(p.pixel(10, 50), [0, 0, 255, 255], "the background's matter");
+        let [r, g, b, _] = p.pixel(50, 50);
+        assert!(
+            g > 150 && g > r && g > b,
+            "the layer shows its matter: {r} {g} {b}"
+        );
+    }
+
     #[test]
     fn the_background_fills_a_rounded_square_with_clear_corners() {
         let icon = Icon {
             background: Background {
                 top: Rgb::new(200, 0, 0),
                 bottom: Rgb::new(0, 0, 200),
+                waves: false,
             },
             layers: Vec::new(),
         };
-        let p = compose(&icon, &[], 100);
+        let p = compose(&icon, &[], &plain(), 100);
         assert_eq!((p.width, p.height), (100, 100));
         for (x, y) in [(0, 0), (99, 0), (0, 99), (99, 99)] {
             assert_eq!(p.pixel(x, y)[3], 0, "corner {x},{y}");
@@ -365,7 +423,7 @@ mod tests {
     fn a_layer_sits_at_its_offset_from_the_center() {
         let mut icon = red();
         icon.layers = vec![Layer { x: 0.25, ..flat() }];
-        let p = compose(&icon, &[Some(square(20, [0, 255, 0, 255]))], 100);
+        let p = compose(&icon, &[Some(square(20, [0, 255, 0, 255]))], &plain(), 100);
         assert_eq!(p.pixel(75, 50), [0, 255, 0, 255]);
         assert_eq!(p.pixel(66, 41), [0, 255, 0, 255]);
         assert_eq!(p.pixel(50, 50), [255, 0, 0, 255]);
@@ -380,14 +438,14 @@ mod tests {
             ..flat()
         }];
         assert_eq!(
-            compose(&icon, std::slice::from_ref(&green), 100).pixel(50, 50),
+            compose(&icon, std::slice::from_ref(&green), &plain(), 100).pixel(50, 50),
             [255, 0, 0, 255]
         );
         icon.layers = vec![Layer {
             opacity: 0.5,
             ..flat()
         }];
-        let [r, g, _, a] = compose(&icon, &[green], 100).pixel(50, 50);
+        let [r, g, _, a] = compose(&icon, &[green], &plain(), 100).pixel(50, 50);
         assert!(
             (126..=129).contains(&r) && (126..=129).contains(&g) && a == 255,
             "{r} {g} {a}"
@@ -402,7 +460,7 @@ mod tests {
             shadow: 1.0,
             ..flat()
         }];
-        let p = compose(&icon, &sprite, 100);
+        let p = compose(&icon, &sprite, &plain(), 100);
         let below = p.pixel(50, 61)[0];
         let above = p.pixel(50, 38)[0];
         assert!(below < 230, "darker under the layer: {below}");
@@ -419,7 +477,7 @@ mod tests {
             shadow: 0.0,
             ..Layer::symbol("square")
         }];
-        let p = compose(&icon, &[Some(square(100, [255, 255, 255, 255]))], 200);
+        let p = compose(&icon, &[Some(square(100, [255, 255, 255, 255]))], &plain(), 200);
         let center = p.pixel(100, 100)[1];
         let top = p.pixel(100, 50)[1];
         assert!(
@@ -441,13 +499,13 @@ mod tests {
                 ..flat()
             }
         }];
-        let p = compose(&icon, &[Some(square(20, [0, 255, 0, 255]))], 100);
+        let p = compose(&icon, &[Some(square(20, [0, 255, 0, 255]))], &plain(), 100);
         assert_eq!(p.pixel(50, 40), [0, 255, 0, 255]);
     }
 
     #[test]
     fn the_mac_icon_keeps_a_margin_around_its_tile() {
-        let p = mac_framed(&red(), &[], 1024);
+        let p = mac_framed(&red(), &[], &plain(), 1024);
         assert_eq!((p.width, p.height), (1024, 1024));
         assert_eq!(p.pixel(20, 512)[3], 0, "the margin is clear");
         assert_eq!(p.pixel(110, 512), [255, 0, 0, 255], "the tile starts at 100 px");
