@@ -138,6 +138,7 @@ view Editor {
     @State var wrapLines = false
     @State var viewportWidth = 0.0
     @State var viewportHeight = 0.0
+    @State var scrollX = 0.0
     @State var scrollY = 0.0
     @State var line = 1
     @State var column = 1
@@ -1417,6 +1418,9 @@ HStack(spacing: .xs) {
                             let helpX = helpAt[0] - editorFrame[0]
                             let helpY = helpAt[1] - editorFrame[1]
                             let helpAbove = helpY + 250 > scrollY + viewportHeight && helpY - scrollY > 250
+                            // Under the word, but never past the sides of the view (the scroll bar is on the right).
+                            let helpWidth = viewportWidth > 376 ? 360 : viewportWidth - 16
+                            let helpLeft = max(scrollX, min(helpX, scrollX + viewportWidth - helpWidth - 16))
                             VStack(alignment: .leading, spacing: .small) {
                                 HStack(spacing: .small) {
                                     Text(help.title).font(.headline).monospaced()
@@ -1427,7 +1431,7 @@ HStack(spacing: .xs) {
                                         .buttonStyle(.borderless)
                                         .keyboardShortcut(.cancelAction)
                                 }
-                                Text(help.summary)
+                                MarkdownView(help.summary)
                                 if help.params != "" {
                                     Text(help.params).font(.footnote).monospaced().foregroundStyle(.Foreground.secondary)
                                         .lineLimit(3)
@@ -1439,13 +1443,13 @@ HStack(spacing: .xs) {
                                 }
                             }
                             .padding(.medium)
-                            .frame(width: 360, alignment: .leading)
+                            .frame(width: helpWidth, alignment: .leading)
                             .background(.WindowBackground)
                             .cornerRadius(.medium)
                             // A clear box of a known height, placed so that the card starts just under the word
                             // (or ends just above it).
-                            .frame(width: 360, height: 240, alignment: helpAbove ? .bottomLeading : .topLeading)
-                            .position(x: (helpX > 0 ? helpX : 0) + 180, y: helpAbove ? helpY - 128 : helpY + 134)
+                            .frame(width: helpWidth, height: 240, alignment: helpAbove ? .bottomLeading : .topLeading)
+                            .position(x: helpLeft + helpWidth / 2, y: helpAbove ? helpY - 128 : helpY + 134)
                         }
                     }
                 }
@@ -1453,6 +1457,7 @@ HStack(spacing: .xs) {
         .onScrollGeometryChange { g in
             viewportWidth = g.width
             viewportHeight = g.height
+            scrollX = g.offsetX
             scrollY = g.offsetY
         }
         .scrollIndicators(.visible)
@@ -1753,7 +1758,7 @@ ScrollView {
                                             let about = docsQuickHelp(selected.name, 0)
                                             Text(selected.name).font(.title3)
                                             if about.id != "" {
-                                                Text(about.summary).font(.footnote)
+                                                MarkdownView(about.summary).font(.footnote)
                                             }
                                             ForEach(vkComponent(selected.name).params) { prm in
                                                 LabeledContent(prm.title, value: prm.type)

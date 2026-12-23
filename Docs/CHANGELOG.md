@@ -14,6 +14,21 @@ Le plus récent en premier.
 - In Veka, the cards of the Projects, Library, Installs and Tools pages are `GroupBox`es.
 - In Veka Editor, the navigator and the capsules of the toolbar are matter. The code, the canvas and the
   debug area don't change.
+- In French, the reference pages of the Documentation window say **Vue** and **Modificateur**, as the Quick
+  Help card does.
+
+## 0.106.1: Fixes from the Mac trials of Quick Help and the Learn page
+### Added
+- `NavigationSplitView(sidebarToggle: false)` (`sidebar_toggle` in Rust), for a split view inside another one.
+
+### Changed
+- **Open Documentation**, on the Quick Help card and in the inspector, opens the page. A system function written
+  alone in a `.vk` action (`showDocumentation(id)`, `writeFile(…)`) now runs, instead of stopping the action.
+- The Quick Help card stays inside the code, so its close button is whole, and its summary is formatted
+  instead of showing Markdown's marks.
+- In French, the layer editor of Veka Symbols, the **Copy** button of code blocks and the wiki's own pages are
+  translated, and **Delete symbol…** stays on one line.
+- Veka's **Learn** page has one sidebar button, and a wiki page being written fits the smallest window.
 
 ## 0.106.0: Tools: Veka Symbols in Veka
 ### Added

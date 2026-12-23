@@ -510,3 +510,26 @@ fn the_window_speaks_french() {
     }
     assert!(s.texts().iter().any(|t| t == "Install Veka"));
 }
+
+/// The kind of a reference page is named as on the Quick Help card, in the window's language.
+#[test]
+fn reference_pages_name_their_kind_in_french() {
+    for (page, kind) in [
+        ("view/Text", "Vue"),
+        ("modifier/padding", "Modificateur, écrit après une vue"),
+    ] {
+        let docs = veka_docs::Documentation::new();
+        docs.show(page);
+        let program = docs.program().clone();
+        let mut s = Surface::new(program.view("Documentation").locale(Locale::new("fr")));
+        s.resize(Size::new(1040.0, 720.0), 1.0);
+        frames(&mut s);
+        assert!(
+            s.texts()
+                .iter()
+                .any(|t| t == kind || t.starts_with(&format!("{kind} :"))),
+            "{page}: {:?}",
+            s.texts()
+        );
+    }
+}

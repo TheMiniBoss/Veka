@@ -76,9 +76,9 @@ fn the_sidebar_is_a_panel_inside_its_column() {
     assert_eq!(drawn.len(), 1, "the sidebar alone: {drawn:?}");
     let (panel, speed) = drawn[0];
     assert_eq!(speed, 0.0);
-    // Away from the window's edge, and as wide as the column the app asked for.
+    // Away from the window's edge, inside the 210 points the app asked for: the column does not grow.
     assert!(panel.x() >= 8.0, "{panel:?}");
-    assert!((panel.width() - 218.0).abs() < 1.0, "{panel:?}");
+    assert!((panel.width() - 194.0).abs() < 1.0, "{panel:?}");
     assert!(!s.is_animating());
 }
 

@@ -484,6 +484,26 @@
         }
       }
     },
+    "Drawn at %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dessiné en %@"
+          }
+        }
+      }
+    },
+    "Drawn at %@ and %@, in between at other weights": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dessiné en %@ et %@, interpolé aux autres graisses"
+          }
+        }
+      }
+    },
     "Draws its whole outline up to the value.": {
       "localizations": {
         "fr": {
@@ -654,6 +674,26 @@
         }
       }
     },
+    "Follows the weight by its outline": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suit la graisse par son contour"
+          }
+        }
+      }
+    },
+    "Follows the weight by its stroke width": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suit la graisse par l'épaisseur de son trait"
+          }
+        }
+      }
+    },
     "Food": {
       "localizations": {
         "fr": {
@@ -670,6 +710,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Jeux"
+          }
+        }
+      }
+    },
+    "Gap": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Écart"
           }
         }
       }

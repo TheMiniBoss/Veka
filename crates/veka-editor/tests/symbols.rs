@@ -415,3 +415,30 @@ fn the_layer_editor_is_whole_beside_the_inspector() {
     }
     std::fs::remove_dir_all(project.root()).unwrap();
 }
+
+#[test]
+fn a_custom_symbol_and_its_layers_speak_french() {
+    let symbol = veka::symbols::parse_vkglyph(
+        "glyph \"test.stroked\" {\n  layer \"ring\" { style .stroke role .secondary\n    path \"M4 4 L20 20\" }\n}\n",
+    )
+    .unwrap()
+    .remove(0);
+    veka::symbols::register_symbol(symbol).unwrap();
+    let (project, mut s) = french_symbols_page("stroked");
+    let search = field(&s);
+    click(&mut s, search);
+    type_text(&mut s, "test.stroke");
+    click_label(&mut s, "test.stroked");
+    // In the inspector, the button that deletes the symbol stays on one line.
+    let delete = text_rect(&s, "Supprimer le symbole…", None);
+    assert!(delete.height() < 30.0, "{delete:?}");
+    click_label(&mut s, "Modifier les calques");
+    for expected in [
+        "trait · secondaire",
+        "Suit la graisse par l'épaisseur de son trait",
+    ] {
+        assert!(shows(&s, expected), "{expected} in {:?}", s.texts());
+    }
+    veka::symbols::unregister_symbol("test.stroked");
+    std::fs::remove_dir_all(project.root()).unwrap();
+}
