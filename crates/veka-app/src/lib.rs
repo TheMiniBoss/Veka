@@ -259,7 +259,9 @@ impl Banner {
             return false;
         }
         for e in &errors {
-            eprintln!("Veka .vk : {e}");
+            if !self.errors.borrow().contains(e) {
+                eprintln!("Veka .vk : {e}");
+            }
         }
         *self.errors.borrow_mut() = errors;
         if let Some(s) = self.state.get()
@@ -268,6 +270,20 @@ impl Banner {
             s.update(|g| *g += 1);
         }
         true
+    }
+
+    /// Adds the errors it does not show yet, keeping the others: each frame reports only its own (a
+    /// shader's at every frame, one of its `args:` when the view is built), and showing just those would
+    /// build the view again at every frame. `true` when one was added.
+    fn add(&self, errors: &[String]) -> bool {
+        let mut all = self.errors.borrow().clone();
+        let before = all.len();
+        for e in errors {
+            if !all.contains(e) {
+                all.push(e.clone());
+            }
+        }
+        all.len() != before && self.set(all)
     }
 
     /// La vue, avec le bandeau en haut quand il y a des erreurs. L'arbre garde la même forme
@@ -1362,7 +1378,7 @@ impl Watch {
         }
         let mut changed = false;
         for f in &self.files {
-            changed |= f.banner.set(errors.clone());
+            changed |= f.banner.add(&errors);
         }
         changed
     }
@@ -2635,5 +2651,22 @@ mod host_system_tests {
         assert_eq!(view("host.Page"), Some(Some("the host's page".to_string())));
         // Anything else is still a plugin's view (none here).
         assert_eq!(view("other.Page"), None);
+    }
+}
+
+#[cfg(test)]
+mod banner_tests {
+    use super::Banner;
+
+    /// Seen on a real Mac: a bad `args:` value beside a shader in error rebuilt the view at every frame,
+    /// the banner going from one message to the other.
+    #[test]
+    fn errors_of_different_frames_add_up() {
+        let banner = Banner::default();
+        let (args, compile) = ("args".to_string(), "compile".to_string());
+        assert!(banner.add(&[args.clone(), compile.clone()]));
+        assert!(!banner.add(std::slice::from_ref(&compile)));
+        assert!(!banner.add(&[args]));
+        assert!(!banner.add(&[compile]));
     }
 }
