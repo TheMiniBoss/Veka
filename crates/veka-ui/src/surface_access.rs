@@ -95,7 +95,9 @@ impl Surface {
     /// A view that is drawn, and read (not inside a closed sheet, popover or menu).
     fn access_skipped(&self, id: NodeId) -> bool {
         let node = &self.tree.nodes[id];
-        node.leaving || (node.prim.is_overlay() && node.rect.width() <= 0.0 && node.rect.height() <= 0.0)
+        node.leaving
+            || (node.prim.is_overlay() && node.rect.width() <= 0.0 && node.rect.height() <= 0.0)
+            || self.unshown_variant(id)
     }
 
     fn access_walk(&self, id: NodeId, b: &mut Build, out: &mut Vec<(AkId, f64)>) {
