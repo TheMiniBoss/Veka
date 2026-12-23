@@ -643,7 +643,7 @@ impl System for Hub {
         _source_dir: Option<&Path>,
     ) -> Option<Result<Element, String>> {
         Some(Ok(match name {
-            DOCS_VIEW => self.documentation().program().view("Documentation"),
+            DOCS_VIEW => self.documentation().program().view("Embedded"),
             SYMBOLS_VIEW => {
                 self.symbols_strings.get_or_init(veka_symbols_view::load_strings);
                 veka_symbols_view::page()

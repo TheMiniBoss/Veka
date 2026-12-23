@@ -24,6 +24,19 @@ Le plus récent en premier.
 - The veka command still holds the editor's code (`veka editor`), so it isn't much smaller than the editor's
   program.
 
+## 0.106.1: Fixes from the Mac trials of Quick Help and the Learn page
+### Added
+- `NavigationSplitView(sidebarToggle: false)` (`sidebar_toggle` in Rust), for a split view inside another one.
+
+### Changed
+- **Open Documentation**, on the Quick Help card and in the inspector, opens the page. A system function written
+  alone in a `.vk` action (`showDocumentation(id)`, `writeFile(…)`) now runs, instead of stopping the action.
+- The Quick Help card stays inside the code, so its close button is whole, and its summary is formatted
+  instead of showing Markdown's marks.
+- In French, the layer editor of Veka Symbols, the **Copy** button of code blocks and the wiki's own pages are
+  translated, and **Delete symbol…** stays on one line.
+- Veka's **Learn** page has one sidebar button, and a wiki page being written fits the smallest window.
+
 ## 0.106.0: Tools: Veka Symbols in Veka
 ### Added
 - **Tools** page in Veka, with **Symbols**: the same page as in Veka Editor, over the whole window, with

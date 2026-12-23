@@ -1043,6 +1043,7 @@ pub struct NavigationSplitViewView {
     content: Option<Element>,
     detail: Element,
     visibility: Option<Bind<NavigationSplitViewVisibility>>,
+    toggle: bool,
 }
 
 /// A sidebar and a detail, as SwiftUI's `NavigationSplitView { sidebar } detail: { detail }`; a button of
@@ -1055,6 +1056,7 @@ pub fn NavigationSplitView(sidebar: impl View, detail: impl View) -> NavigationS
         content: None,
         detail: detail.into_element(),
         visibility: None,
+        toggle: true,
     }
 }
 
@@ -1062,6 +1064,13 @@ impl NavigationSplitViewView {
     /// A middle column, between the sidebar and the detail.
     pub fn content(mut self, content: impl View) -> Self {
         self.content = Some(content.into_element());
+        self
+    }
+
+    /// Without the sidebar button of the toolbar (`false`), as SwiftUI's
+    /// `.toolbar(removing: .sidebarToggle)`: for a split view shown inside another one, which has its own.
+    pub fn sidebar_toggle(mut self, shown: bool) -> Self {
+        self.toggle = shown;
         self
     }
 
@@ -1131,9 +1140,12 @@ impl View for NavigationSplitViewView {
                 })
                 .button_style(ButtonStyle::Plain)
             };
+            let items = self
+                .toggle
+                .then(|| ToolbarItem(ToolbarItemPlacement::Navigation, toggle));
             toolbar_view(
                 crate::views::HSplitView(columns),
-                vec![ToolbarItem(ToolbarItemPlacement::Navigation, toggle)],
+                items.into_iter().collect(),
                 BarKind::Toolbar { always: false },
             )
         })
