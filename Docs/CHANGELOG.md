@@ -2,7 +2,7 @@
 
 Le plus récent en premier.
 
-## 0.98.1: Fixes from the first trials on a Mac
+## 0.99.1: Fixes from the first trials on a Mac
 ### Changed
 - A document app opens no window for one of its `.vk` views beside its documents'.
 - In a short window, a sheet or an alert keeps its padding and takes a smaller margin.
@@ -21,6 +21,26 @@ Le plus récent en premier.
 ### Known issues
 - Screen readers cannot write into a text field through its selected text (`AXSelectedText`).
 - Arabic, Hebrew, Japanese, Chinese, Korean and emoji are invisible: only the embedded font is loaded.
+
+## 0.99.0: Veka, the hub: it installs Veka Editor and keeps it up to date
+### Added
+- **Veka**, the hub, in English and French. Its **Projects** page lists recent projects, creates and opens them;
+  its **Installs** page keeps several versions of Veka Editor side by side, each download checked, with release
+  notes and removal. A project opens with the version it was last opened with.
+- Veka installs the latest editor by itself the first time, and offers its own updates at the bottom of its
+  sidebar.
+- Releases hold the editor archive that Veka installs, next to the setup.
+- Veka Editor lists the projects it opens in Veka; installed by Veka, it leaves updates to it (**Check for
+  Updates** opens Veka).
+- Veka Guidelines: VG-DOWNLOAD-03 to VG-DOWNLOAD-05, for installed versions and the first launch.
+
+### Changed
+- **The setup installs Veka instead of the editor.** Updating an existing installation removes the editor files
+  from Veka's folder, and Veka then downloads the editor. Projects are not touched.
+- A double-click on a `.veka` project goes through Veka, which opens it in its editor version.
+- The `veka` command and `VEKA_SDK` point to the newest editor, in Veka's data folder.
+- `.vk`: field placeholders written between quotes are translated (`TextField("Search", text: $q)`), as in
+  Rust.
 
 ## 0.98.0: Veka Documentation inside the editor, with a wiki per project
 ### Added
