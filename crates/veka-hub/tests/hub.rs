@@ -1088,3 +1088,67 @@ fn a_wiki_page_being_written_fits_the_smallest_window() {
         veka_hub::MIN_SIZE.0
     );
 }
+
+/// The list can change while a row's menu is open (an install ends, a version is removed): the menu must
+/// never move to another version.
+#[test]
+fn an_open_menu_never_moves_to_another_installed_version() {
+    let f = fixture("menu-row");
+    install(&f, "0.93.0-261220.1");
+    install(&f, "0.94.0-261221.1");
+    clear_string_catalogs();
+    add_string_catalog(StringCatalog::parse(STRINGS).unwrap());
+    set_system_locale(Locale::new("en-US"));
+    let program = Program::new(HUB_VK);
+    program.set_system(Rc::new(Host(f.hub.clone())));
+    program.set_model(veka_hub::model("installs", "", ""));
+    let mut s = Surface::new(program.view(HUB_VIEW));
+    s.resize(Size::new(1040.0, 680.0), 1.0);
+    s.frame();
+    let open = |s: &Surface| s.rects_of("Menu").iter().filter(|r| r.width() > 0.0).count();
+    // Choosing Remove… closes the menu before the alert.
+    click_text(&mut s, "More");
+    assert_eq!(open(&s), 1);
+    click_text(&mut s, "Remove…");
+    assert_eq!(open(&s), 0, "closed by its destructive line");
+    click_text(&mut s, "Cancel");
+    click_text(&mut s, "More");
+    assert_eq!(open(&s), 1);
+    f.hub.remove(Part::Editor, "0.94.0-261221.1").unwrap();
+    s.refresh();
+    s.frame();
+    s.frame();
+    assert_eq!(open(&s), 0, "the menu of the removed version is gone");
+}
+
+#[test]
+fn an_open_menu_never_moves_to_another_project() {
+    let f = fixture("menu-project");
+    install(&f, "0.93.0-261220.1");
+    f.hub.create(&f.work, "Meteo", "").unwrap();
+    f.hub.create(&f.work, "Radio", "").unwrap();
+    clear_string_catalogs();
+    add_string_catalog(StringCatalog::parse(STRINGS).unwrap());
+    set_system_locale(Locale::new("en-US"));
+    let program = Program::new(HUB_VK);
+    program.set_system(Rc::new(Host(f.hub.clone())));
+    program.set_model(veka_hub::model("projects", "", ""));
+    let mut s = Surface::new(program.view(HUB_VIEW));
+    s.resize(Size::new(1040.0, 680.0), 1.0);
+    s.frame();
+    let open = |s: &Surface| s.rects_of("Menu").iter().filter(|r| r.width() > 0.0).count();
+    click_text(&mut s, "More");
+    assert_eq!(open(&s), 1);
+    // The newest project, Radio, is the first row: it goes.
+    let project = if cfg!(target_os = "macos") {
+        "Radio.veka"
+    } else {
+        "Radio/Radio.veka"
+    };
+    f.hub.forget(&f.work.join(project)).unwrap();
+    assert!(!format!("{:?}", f.hub.state()).contains("Radio"));
+    s.refresh();
+    s.frame();
+    s.frame();
+    assert_eq!(open(&s), 0, "the menu of the forgotten project is gone");
+}

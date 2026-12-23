@@ -2,6 +2,15 @@
 
 Le plus récent en premier.
 
+## 0.113.2: The Installs menu no longer points at another version
+### Changed
+- Choosing **Remove…** in a menu now closes it. A line marked destructive was not treated as a menu line:
+  it ran its action, left the menu open and could not be reached with the arrow keys. It now closes the
+  menu like any other line, and its text is red. This applies to every menu and context menu.
+- In the hub, an open **More** menu belongs to its version or its project. When a row above it goes away,
+  the menu no longer moves to the next one, where it could remove the wrong version.
+- Screen readers can choose the rows of a list with a selection, such as the hub's sidebar.
+
 ## 0.113.1: Elastic views visibly reach toward the pointer
 ### Changed
 - A held `elastic` view now reaches toward the pointer: the side near it moves out by up to 12 points while the

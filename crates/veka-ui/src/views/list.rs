@@ -188,6 +188,8 @@ pub struct ListRowPrim {
     first: bool,
     last: bool,
     selected: bool,
+    /// Its list has a selection: a screen reader can choose the row.
+    selectable: bool,
 }
 
 impl PartialEq for ListRowPrim {
@@ -198,6 +200,7 @@ impl PartialEq for ListRowPrim {
             && self.first == o.first
             && self.last == o.last
             && self.selected == o.selected
+            && self.selectable == o.selectable
     }
 }
 
@@ -236,6 +239,10 @@ impl Primitive for ListRowPrim {
     ) -> Option<crate::access::AccessInfo> {
         let mut info = crate::access::AccessInfo::new(accesskit::Role::ListItem);
         info.selected = Some(self.selected);
+        // A click at the row's centre, as for a pointer: the list chooses it.
+        if self.selectable && self.kind == RowKind::Row {
+            info.actions = vec![accesskit::Action::Click];
+        }
         Some(info)
     }
 
@@ -820,7 +827,13 @@ impl Element {
 }
 
 /// Enveloppe des lignes dans [`ListRowPrim`], à partir de la place `start` dans la liste.
-fn wrap_rows(rows: ForEach, kind: RowKind, start: usize, selected: Rc<HashSet<Key>>) -> ForEach {
+fn wrap_rows(
+    rows: ForEach,
+    kind: RowKind,
+    start: usize,
+    selected: Rc<HashSet<Key>>,
+    selectable: bool,
+) -> ForEach {
     let n = rows.count;
     ForEach::from_fn(n, move |i| {
         let mut e = (rows.build)(i);
@@ -833,6 +846,7 @@ fn wrap_rows(rows: ForEach, kind: RowKind, start: usize, selected: Rc<HashSet<Ke
             index,
             first: i == 0,
             last: i + 1 == n,
+            selectable,
         };
         let mut w = Element::new(row, vec![e]);
         w.key = Some(key);
@@ -845,11 +859,12 @@ fn wrap_rows(rows: ForEach, kind: RowKind, start: usize, selected: Rc<HashSet<Ke
 pub fn list(selection: ListSelection, parts: Vec<ListPart>) -> Element {
     // Lue ici : la vue qui fait la liste est ré-évaluée quand la sélection change.
     let selected = Rc::new(selection.selected());
+    let selectable = selection.is_some();
     let mut all = Vec::new();
     let mut at = 0;
     let push = |rows: ForEach, kind: RowKind, all: &mut Vec<ForEach>, at: &mut usize| {
         let n = rows.count;
-        all.push(wrap_rows(rows, kind, *at, selected.clone()));
+        all.push(wrap_rows(rows, kind, *at, selected.clone(), selectable));
         *at += n;
     };
     // Les lignes hors section, à la suite, forment une section sans titre.
