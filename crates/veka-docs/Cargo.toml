@@ -5,7 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 authors.workspace = true
 publish.workspace = true
-description = "Veka Documentation: the Guidelines and the reference of views and modifiers, in a window of any Veka app."
+description = "Veka Documentation: the guides, the Guidelines and the reference of views and modifiers, in a window of any Veka app."
 
 [dependencies]
 veka.workspace = true

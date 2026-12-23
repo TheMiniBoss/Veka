@@ -12,8 +12,8 @@ use veka::prelude::*;
 
 fn order(loading: bool) -> impl View {
     component(move || {
-        let total = State::new(12);
-        let sends = State::new(0u32);
+        let mut total = State::new(12);
+        let mut sends = State::new(0u32);
         VStack![alignment: Alignment::Leading, spacing: 12;
             Text(format!("{} €", total.get()))
                 .font(Font::Title)
@@ -58,6 +58,7 @@ view Order {
 ```
 
 ```c tab
+#include <stdio.h>
 #include "veka.h"
 
 static VekaElement *phase(VekaElement *content, size_t phase, void *user) {

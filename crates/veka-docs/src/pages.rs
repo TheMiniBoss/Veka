@@ -1,6 +1,6 @@
-//! The pages of the documentation: the welcome page, the Veka Guidelines and the reference made from the
-//! schema of the `.vk` language. All of it is built into the binary; the wiki of the open project is in
-//! `wiki.rs`.
+//! The pages of the documentation: the welcome page, the guides of the website (`guides.rs`), the Veka
+//! Guidelines and the reference made from the schema of the `.vk` language. All of it is built into the
+//! binary; the wiki of the open project is in `wiki.rs`.
 
 use std::sync::OnceLock;
 
@@ -12,6 +12,12 @@ pub enum Section {
     Start,
     /// The wiki of the open project (not part of [`pages`]).
     Wiki,
+    GetStarted,
+    Concepts,
+    Guides,
+    Reference,
+    Examples,
+    Troubleshooting,
     Guidelines,
     Views,
     Modifiers,
@@ -19,8 +25,14 @@ pub enum Section {
 
 impl Section {
     /// The sections of the pages built into the binary.
-    pub const ALL: [Section; 4] = [
+    pub const ALL: [Section; 10] = [
         Section::Start,
+        Section::GetStarted,
+        Section::Concepts,
+        Section::Guides,
+        Section::Reference,
+        Section::Examples,
+        Section::Troubleshooting,
         Section::Guidelines,
         Section::Views,
         Section::Modifiers,
@@ -30,6 +42,12 @@ impl Section {
         match self {
             Section::Start => "Documentation",
             Section::Wiki => "Project Wiki",
+            Section::GetStarted => "Get Started",
+            Section::Concepts => "Concepts",
+            Section::Guides => "Guides",
+            Section::Reference => "Reference",
+            Section::Examples => "Examples",
+            Section::Troubleshooting => "Troubleshooting",
             Section::Guidelines => "Veka Guidelines",
             Section::Views => "Views",
             Section::Modifiers => "Modifiers",
@@ -40,7 +58,7 @@ impl Section {
 /// A page of the documentation.
 #[derive(Clone, Debug)]
 pub struct Page {
-    /// `welcome`, `guide/layout`, `view/Button`, `modifier/padding`.
+    /// `welcome`, `docs/guides/alerts`, `guide/layout`, `view/Button`, `modifier/padding`.
     pub id: String,
     pub title: String,
     pub section: Section,
@@ -58,6 +76,9 @@ pub const WIKI: &str = "wiki";
 /// Where the links that lead outside the documentation go.
 const REPOSITORY: &str = "https://github.com/TheMiniBoss/Veka/blob/main/";
 
+/// The website, in the only language it is published in.
+const WEBSITE: &str = "https://theminiboss.github.io/Veka/fr/";
+
 const DESIGN_CHECK: &str = include_str!("../../../Docs/DESIGN_CHECK.md");
 
 const WELCOME_PAGE: &str = "# Veka Documentation
@@ -67,6 +88,10 @@ Everything you need to build a Veka app, without leaving your work.
 | Section | What you find |
 | --- | --- |
 | [Project Wiki](wiki) | The notes of your project, saved with its code |
+| [Get Started](docs/start) | Install Veka and open your first window |
+| [Guides](docs/guides) | Forms, lists, navigation, animation and more, in Rust, `.vk` and C |
+| [Reference](docs/reference) | The language, the Rust and C APIs, the `veka` command and the MCP server |
+| [Troubleshooting](docs/troubleshooting) | When something does not work |
 | [Veka Guidelines](guide/README) | How an app should look and behave on Windows and macOS |
 | [Views](view/Button) | Every view of the `.vk` language, with its parameters |
 | [Modifiers](modifier/padding) | Every modifier, with its values |
@@ -93,6 +118,7 @@ fn build() -> Vec<Page> {
         markdown: WELCOME_PAGE.into(),
         source: None,
     }];
+    all.extend(crate::guides::pages());
     for g in veka_tooling::guidelines::pages() {
         all.push(Page {
             id: format!("guide/{}", g.slug),
@@ -217,6 +243,9 @@ pub fn resolve(from: &str, url: &str) -> Link {
     if target.is_empty() {
         return Link::Nowhere;
     }
+    if let Some(reference) = target.strip_prefix("@/") {
+        return website_link(reference, &url[target.len()..]);
+    }
     if target.contains("://") || target.starts_with("mailto:") {
         return Link::Web(url.into());
     }
@@ -245,4 +274,22 @@ pub fn resolve(from: &str, url: &str) -> Link {
         Some(p) => Link::Page(p.id.clone()),
         None => Link::Web(format!("{REPOSITORY}{path}")),
     }
+}
+
+/// A link as the website writes it, `@/docs/start/install.md`: a guide is a page here, the rest is on the web.
+fn website_link(reference: &str, anchor: &str) -> Link {
+    let reference = reference.strip_suffix(".md").unwrap_or(reference);
+    let folder = reference.strip_suffix("/_index");
+    if reference.starts_with("docs/") {
+        let id = folder.unwrap_or(reference);
+        return match page(id) {
+            Some(p) => Link::Page(p.id.clone()),
+            None => Link::Nowhere,
+        };
+    }
+    let file = match folder {
+        Some(folder) => format!("{folder}/index.html"),
+        None => format!("{reference}.html"),
+    };
+    Link::Web(format!("{WEBSITE}{file}{anchor}"))
 }
