@@ -13,6 +13,8 @@ use veka_foundation::{Rect, Transform2D};
 use veka_graphics::{DrawCommand, DrawList};
 
 use crate::tree::{NodeId, Tree};
+use crate::views::MaterialGroup;
+use crate::views::material_motion::MaterialMark;
 use std::collections::HashMap;
 
 use crate::views::{
@@ -116,8 +118,10 @@ pub(crate) fn after_layout(tree: &mut Tree, root: NodeId, spec: Option<Animation
         gone: Vec::new(),
         sources: HashMap::new(),
         deferred: Vec::new(),
+        twins: Vec::new(),
     };
     collect_sources(tree, root, &mut cx.sources);
+    collect_twins(tree, root, now, &mut cx.twins);
     walk(tree, root, spec, false, &mut cx);
     // Les vues liées qui ne sont pas réapparues sortent normalement.
     for (id, spec) in std::mem::take(&mut cx.deferred) {
@@ -139,6 +143,111 @@ struct Walk {
     sources: HashMap<u64, (Rect, NodeId, bool)>,
     /// Les sorties des sources, décidées après le parcours.
     deferred: Vec<(NodeId, Option<Animation>)>,
+    /// Material shapes already on their way out, which a view with the same `.material_id` takes up again.
+    twins: Vec<Twin>,
+}
+
+/// What a view goes on from, taking up the one leaving its place: how far that one got and how fast, and
+/// how far it is drawn from the new one's place.
+#[derive(Clone, Copy)]
+struct TakenUp {
+    progress: f32,
+    speed: f32,
+    offset: (f32, f32),
+}
+
+/// A `.material_id` in a subtree whose removal is running.
+struct Twin {
+    id: u64,
+    /// Its `material_group`: an id means nothing outside it.
+    group: Option<NodeId>,
+    /// Where it is drawn: a view still on its way there is drawn off its layout.
+    rect: Rect,
+    root: NodeId,
+    progress: f32,
+    speed: f32,
+}
+
+/// The `.material_id` of `id`, if it is that mark.
+fn material_id_of(tree: &Tree, id: NodeId) -> Option<u64> {
+    match downcast::<MaterialMark>(&tree.nodes[id].prim) {
+        Some(MaterialMark::Id(k)) => Some(*k),
+        _ => None,
+    }
+}
+
+fn material_group_of(tree: &Tree, id: NodeId) -> Option<NodeId> {
+    std::iter::successors(Some(id), |&n| tree.nodes[n].parent)
+        .find(|&n| downcast::<MaterialGroup>(&tree.nodes[n].prim).is_some())
+}
+
+/// The material ids of the views leaving since an earlier frame.
+fn collect_twins(tree: &Tree, id: NodeId, now: f64, out: &mut Vec<Twin>) {
+    fn inside(tree: &Tree, id: NodeId, root: NodeId, at_now: (f32, f32), out: &mut Vec<Twin>) {
+        if let Some(k) = material_id_of(tree, id) {
+            let (rect, drawn) = (
+                tree.nodes[id].rect,
+                tree.anims.get(&root).and_then(|a| a.geometry_rect),
+            );
+            let (dx, dy) = drawn.map_or((0.0, 0.0), |g| {
+                let at = tree.nodes[root].rect;
+                (g.x() - at.x(), g.y() - at.y())
+            });
+            out.push(Twin {
+                id: k,
+                group: material_group_of(tree, id),
+                rect: Rect::new(rect.x() + dx, rect.y() + dy, rect.width(), rect.height()),
+                root,
+                progress: at_now.0,
+                speed: at_now.1,
+            });
+        }
+        for &c in &tree.nodes[id].children {
+            inside(tree, c, root, at_now, out);
+        }
+    }
+    for &c in &tree.nodes[id].children {
+        let node = &tree.nodes[c];
+        if node.leaving {
+            let removal = tree.anims.get(&c).and_then(|a| a.transition.as_ref());
+            if let Some(t) = removal.filter(|t| t.removal) {
+                let s = t.animator.sample(now);
+                inside(tree, c, c, (s.value[0], s.velocity[0]), out);
+            }
+        } else if node.last_layout.is_some() {
+            collect_twins(tree, c, now, out);
+        }
+    }
+}
+
+/// A view inserted in the subtree `id` while shapes of the same `.material_id` are still leaving its group
+/// (a toggle clicked again). They are removed, and the new one goes on from the most present of them.
+fn take_up(tree: &Tree, id: NodeId, cx: &mut Walk) -> Option<TakenUp> {
+    if cx.twins.is_empty() {
+        return None;
+    }
+    if let Some(k) = material_id_of(tree, id) {
+        let group = material_group_of(tree, id);
+        let same = |t: &Twin| t.id == k && t.group == group;
+        let most = cx
+            .twins
+            .iter()
+            .filter(|t| same(t))
+            .max_by(|a, b| a.progress.total_cmp(&b.progress));
+        if let Some(twin) = most {
+            let place = tree.nodes[id].layout_rect;
+            let taken = TakenUp {
+                progress: twin.progress.clamp(0.0, 1.0),
+                speed: twin.speed,
+                offset: (twin.rect.x() - place.x(), twin.rect.y() - place.y()),
+            };
+            cx.gone
+                .extend(cx.twins.iter().filter(|t| same(t)).map(|t| t.root));
+            cx.twins.retain(|t| !same(t));
+            return Some(taken);
+        }
+    }
+    tree.nodes[id].children.iter().find_map(|&c| take_up(tree, c, cx))
 }
 
 fn matched_key(tree: &Tree, id: NodeId) -> Option<u64> {
@@ -222,20 +331,30 @@ fn walk(tree: &mut Tree, id: NodeId, mut spec: Option<Animation>, fresh: bool, c
             && let Some(s) = spec
         {
             let effects = reduced(transition_of(&tree.nodes[id].prim).insertion, reduce);
+            let mut taken = None;
             if !effects.is_empty() {
+                taken = take_up(tree, id, cx);
+                let from = taken.map_or(0.0, |t| t.progress);
+                let speed = taken.filter(|_| s.is_spring()).map(|t| vec![t.speed]);
                 tree.anims.entry(id).or_default().transition = Some(TransitionAnim {
-                    animator: Animator::new(s, now, vec![0.0], vec![1.0], None),
+                    animator: Animator::new(s, now, vec![from], vec![1.0], speed),
                     effects,
                     removal: false,
-                    progress: 0.0,
+                    progress: from,
                 });
             }
             // Le parent se déplace encore (une liste qui se recentre…) : la vue insérée part avec
             // lui, au lieu d'apparaître d'emblée à sa place finale, par-dessus ses voisins.
             let parent = &tree.nodes[tree.nodes[id].parent.expect("vérifié")];
-            let (dx, dy) = (
-                parent.rect.x() - parent.layout_rect.x(),
-                parent.rect.y() - parent.layout_rect.y(),
+            // Taken up again, it goes on from where it left instead.
+            let (dx, dy) = taken.map_or_else(
+                || {
+                    (
+                        parent.rect.x() - parent.layout_rect.x(),
+                        parent.rect.y() - parent.layout_rect.y(),
+                    )
+                },
+                |t| t.offset,
             );
             if !reduce && (dx != 0.0 || dy != 0.0) {
                 let from = Rect::new(target.x() + dx, target.y() + dy, target.width(), target.height());
@@ -296,10 +415,11 @@ fn start_removal(tree: &mut Tree, id: NodeId, spec: Option<Animation>, now: f64,
         return;
     };
     let a = tree.anims.entry(id).or_default();
-    // Une vue qui sort pendant son entrée repart d'où elle en est.
+    // Une vue qui sort pendant son entrée repart d'où elle en est, et à sa vitesse.
     let from = a.transition.as_ref().map_or(1.0, |t| t.progress);
+    let speed = carried_velocity(a.transition.as_ref().map(|t| &t.animator), &s, now);
     a.transition = Some(TransitionAnim {
-        animator: Animator::new(s, now, vec![from], vec![0.0], None),
+        animator: Animator::new(s, now, vec![from], vec![0.0], speed),
         effects,
         removal: true,
         progress: from,

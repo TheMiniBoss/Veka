@@ -10,6 +10,10 @@ Le plus récent en premier.
 - Pressing a button inside an `elastic` view now deforms the view too, and the button still clicks: the
   editor's toolbar capsules answer their buttons.
 - An `elastic` view stops 1 point short of the matter and controls beside it, and of the window's edges.
+- A morph clicked again on its way (`.material_id`) turns back from where it is, at its speed: a shape on its
+  way out no longer jumps to its full size when its view comes back, and quick clicks leave no copies behind.
+- A view removed while its transition is still bringing it in keeps its speed under a spring.
+- A spring no longer makes a shape flash apart from its neighbour as it grows out of it.
 
 ## 0.112.1: Figma kit: light waves after a first update
 ### Changed

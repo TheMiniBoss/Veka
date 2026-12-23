@@ -620,3 +620,123 @@ fn an_elastic_view_stops_short_of_a_button_beside_it() {
         "not touching: {held:?} {next:?}"
     );
 }
+
+/// The largest move of an edge between two sets of as many shapes.
+fn jump(a: &[Rect], b: &[Rect]) -> f32 {
+    assert_eq!(a.len(), b.len(), "{a:?} {b:?}");
+    a.iter().zip(b).fold(0.0, |most, (a, b)| {
+        [
+            a.x() - b.x(),
+            a.y() - b.y(),
+            a.width() - b.width(),
+            a.height() - b.height(),
+        ]
+        .iter()
+        .fold(most, |m: f32, d| m.max(d.abs()))
+    })
+}
+
+#[test]
+fn toggled_back_while_leaving_a_shape_grows_again_from_where_it_was() {
+    // The view itself, or one around it that carries the transition (as a row of tools).
+    let alone: fn() -> Element = || dot().material_id("eraser");
+    let in_a_row: fn() -> Element = || row(0.0, vec![dot().material_id("eraser")]);
+    for (after, eraser) in [0.1, 0.5, 0.9]
+        .into_iter()
+        .flat_map(|a| [(a, alone), (a, in_a_row)])
+    {
+        let mut s = open(morphing(40.0, eraser));
+        toggle(&mut s, true, 10.0);
+        at(&mut s, 12.0);
+        at(&mut s, 12.0);
+        let whole = shapes(&s);
+        toggle(&mut s, false, 12.0);
+        at(&mut s, 12.0 + after);
+        let leaving = shapes(&s);
+        toggle(&mut s, true, 12.0 + after);
+        let mut last = shapes(&s);
+        assert!(jump(&leaving, &last) < 1.0, "{after}: {leaving:?} {last:?}");
+        for frame in 1..=75 {
+            at(&mut s, 12.0 + after + f64::from(frame) / 60.0);
+            let now = shapes(&s);
+            assert!(
+                jump(&last, &now) < 4.0,
+                "{after}, frame {frame}: {last:?} {now:?}"
+            );
+            last = now;
+        }
+        assert!(jump(&whole, &last) < 0.5, "{after}: {whole:?} {last:?}");
+    }
+}
+
+#[test]
+fn a_neighbour_still_moving_does_not_turn_a_morph_into_a_materialization() {
+    // The group's smoothness is the row's spacing: a spring takes the neighbour a little further apart on
+    // its way, and toggling again finds it anywhere.
+    let mut s = open(morphing(40.0, || dot().material_id("eraser")));
+    let mut t = 10.0;
+    for (frame, open_it) in (0..240).map(|f| (f, matches!(f, 0 | 60 | 66 | 80).then_some(f % 120 != 60))) {
+        if let Some(open_it) = open_it {
+            with_animation(Animation::spring(0.55, 0.8), || shown().set(open_it));
+        }
+        t += 1.0 / 60.0;
+        at(&mut s, t);
+        assert_eq!(matter(&s).len(), 1, "frame {frame}: {:?}", matter(&s));
+    }
+}
+
+/// The eraser's width, frame by frame, toggling on the frames of `clicks` (open first).
+fn widths(clicks: &[usize], frames: usize) -> Vec<f32> {
+    let mut s = open(morphing(40.0, || dot().material_id("eraser")));
+    let (mut t, mut open_it) = (10.0, false);
+    (0..frames)
+        .map(|frame| {
+            if clicks.contains(&frame) {
+                open_it = !open_it;
+                with_animation(Animation::spring(0.55, 0.8), || shown().set(open_it));
+            }
+            t += 1.0 / 60.0;
+            at(&mut s, t);
+            let m = matter(&s);
+            assert_eq!(m.len(), 1, "frame {frame}: {m:?}");
+            assert!(m[0].0.len() <= 2, "frame {frame}: {m:?}");
+            m[0].0.get(1).map_or(0.0, |r| r.width())
+        })
+        .collect()
+}
+
+#[test]
+fn a_reclick_carries_on_with_the_size_and_speed_of_the_moment() {
+    let burst: Vec<usize> = (0..16).map(|i| i * 8).collect();
+    let quick: Vec<usize> = (0..30).map(|i| i * 3).collect();
+    // Faster than a hand: copies of the shape still leaving must not pile up.
+    let every_frame: Vec<usize> = (0..41).collect();
+    let cases: [&[usize]; 8] = [
+        // Clicked again on the way back.
+        &[0, 90, 100],
+        &[0, 90, 115],
+        &[0, 90, 130],
+        // And on the way in.
+        &[0, 10],
+        &[0, 20],
+        &burst,
+        &quick,
+        &every_frame,
+    ];
+    for clicks in cases {
+        let w = widths(clicks, 240);
+        for f in 2..w.len() {
+            let (before, after) = (w[f - 1] - w[f - 2], w[f] - w[f - 1]);
+            assert!(after.abs() < 10.0, "{clicks:?}, frame {f}: {:?}", &w[f - 2..=f]);
+            // The frame after a click goes on as before it (gone, or back from nothing, it has no speed to
+            // keep).
+            if clicks.contains(&(f - 1)) && w[f - 1] > 12.0 {
+                assert!(
+                    (after - before).abs() < 2.0,
+                    "{clicks:?}, clicked on frame {f}: {:?}",
+                    &w[f - 2..=f]
+                );
+            }
+        }
+    }
+}
