@@ -374,6 +374,7 @@ view Library {
             }
         }
         .padding(.large)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
     // A plugin runs native code: ask first (VG-LIBRARY-01).
     .alert("Install \(installingName)?", isPresented: $showPlugin, message: "This plugin runs code on your computer with all your rights. Install it only if you trust its author and its source.") {

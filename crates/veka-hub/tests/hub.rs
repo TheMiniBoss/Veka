@@ -511,7 +511,7 @@ fn the_library_page_lists_packages_and_shows_one() {
         library.refresh_now();
         offline.hub.clone().with_library(library)
     };
-    let unreached = texts_of(&offline, "library", "ada/sparks", "en-US");
+    let unreached = texts_of(&offline, "library", "ada/offline", "en-US");
     assert!(
         unreached
             .iter()
