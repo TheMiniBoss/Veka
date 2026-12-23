@@ -2,6 +2,21 @@
 
 Le plus récent en premier.
 
+## 0.110.0: Abstract Waves on custom views (experimental)
+### Added
+- Experimental, after SwiftUI's *Applying Liquid Glass to custom views*, in Rust and in `.vk`:
+  - `.material_union(id)` (`.materialUnion`): views of a material group make one shape, even apart.
+  - `.material_id(id)` (`.materialID`): the shape of a view that appears or disappears during an animation
+    grows out of its neighbour and goes back into it. `.material_transition` (`.materialTransition`) picks
+    `matchedGeometry`, `materialize` or `identity`.
+  - `elastic` on Abstract Waves (`.abstractWaves(elastic: true)`): pressed, any view swells and stretches
+    toward the pointer, as a button.
+- Example `cargo run --example vk -- abstract_waves_custom`.
+- Veka Guidelines: VG-MATERIAL-06, unite and morph only the shapes that act as one tool.
+
+### Known issues
+- These APIs are experimental and may change. The C API does not have them yet.
+
 ## 0.109.0: Figma kit
 ### Added
 - A **Veka kit for Figma** (`figma/`): a plugin that creates and updates Veka's components in a Figma file (buttons,

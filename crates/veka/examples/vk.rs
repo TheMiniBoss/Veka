@@ -29,6 +29,7 @@ fn main() {
         "overflow" => ("Overflow", Size::new(900.0, 420.0)),
         "fichiers" => ("Fichiers", Size::new(640.0, 560.0)),
         "abstract_waves" => ("AbstractWaves", Size::new(760.0, 565.0)),
+        "abstract_waves_custom" => ("AbstractWavesCustom", Size::new(720.0, 600.0)),
         "canvas" => ("Courbe", Size::new(520.0, 520.0)),
         "editeur_courbes" => ("EditeurCourbes", Size::new(900.0, 600.0)),
         "inspecteur" => ("Inspecteur", Size::new(560.0, 640.0)),
@@ -36,7 +37,7 @@ fn main() {
         "effets_symboles" => ("EffetsSymboles", Size::new(560.0, 460.0)),
         _ => {
             eprintln!(
-                "Veka : exemple inconnu `{nom}` (compteur, colora, anima, feux, verre, fusion, clavier, formulaire, liste, milliers, contacts, controles, atelier, fenetres, panneaux, menus, overflow, feuilles, images, abstract_waves, canvas, editeur_courbes, inspecteur, symboles, effets_symboles)"
+                "Veka : exemple inconnu `{nom}` (compteur, colora, anima, feux, verre, fusion, clavier, formulaire, liste, milliers, contacts, controles, atelier, fenetres, panneaux, menus, overflow, feuilles, images, abstract_waves, abstract_waves_custom, canvas, editeur_courbes, inspecteur, symboles, effets_symboles)"
             );
             std::process::exit(2);
         }

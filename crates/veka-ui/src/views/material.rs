@@ -5,16 +5,20 @@
 
 use std::cell::Cell;
 use veka_colora::{Paint, Token};
-use veka_foundation::{Color, ColorScheme, Rect};
+use veka_foundation::{Color, ColorScheme, Point, Rect, Transform2D};
 
 use veka_graphics::{
     AbstractWavesMaterial, BackdropEffect, ChromaFocus, DrawCommand, MAX_GLASS_SHAPES, MaterialEffect,
     MaterialKind, Shape, WavesTuning,
 };
 
+use super::gestures::GesturePriority;
+use super::jelly::PressDrop;
+use super::material_motion;
+use super::waves_controls::grown;
 use crate::element::Element;
 use crate::env::{BackdropQuality, Environment};
-use crate::primitive::{PaintCx, Primitive};
+use crate::primitive::{EventCx, EventResult, PaintCx, PointerEvent, Primitive, TickResult};
 
 /// A material of the Veka Material System.
 #[derive(Clone, Debug, PartialEq)]
@@ -279,6 +283,8 @@ pub struct AbstractWaves {
     pub chroma: Chroma,
     /// Presses dent the field and send pulses through the surface.
     pub interactive: bool,
+    /// Experimental: pressed, the surface swells and stretches toward the pointer.
+    pub elastic: bool,
     /// The finer constants of the shader; the prototype's by default.
     pub tuning: WavesTuning,
 }
@@ -302,6 +308,7 @@ impl Default for AbstractWaves {
             palette: None,
             chroma: Chroma::Always,
             interactive: true,
+            elastic: false,
             tuning: m.tuning,
         }
     }
@@ -366,6 +373,10 @@ impl AbstractWaves {
         Self { interactive, ..self }
     }
 
+    pub fn elastic(self, elastic: bool) -> Self {
+        Self { elastic, ..self }
+    }
+
     /// The three colors, resolved in `env`.
     pub fn resolve_spectrum(&self, env: &Environment) -> [Color; 3] {
         if let Some(p) = &self.spectrum {
@@ -426,6 +437,11 @@ struct FocusMemo {
     since: Cell<f32>,
     height: Cell<Option<(f32, f32)>>,
     strain: Cell<f32>,
+    /// An elastic surface held: the pointer and the last tick.
+    drop: PressDrop,
+    held: bool,
+    pointer: Point,
+    last: Option<f64>,
 }
 
 /// Strain of a surface whose height changes (a panel opening): the waves stretch with the speed of the
@@ -555,9 +571,83 @@ fn push_with_opacity(cx: &mut PaintCx<'_>, opacity: f32, command: DrawCommand) {
     }
 }
 
+impl MaterialPrim {
+    /// Experimental (`AbstractWaves::elastic`): the surface takes the press and deforms.
+    fn elastic(&self) -> bool {
+        match &self.material {
+            Material::AbstractWaves(w) => w.elastic,
+        }
+    }
+
+    /// Draws the children, in the elastic surface's deformation if any.
+    fn paint_content(cx: &mut PaintCx<'_>, transform: Option<Transform2D>) {
+        if let Some(t) = transform {
+            cx.list().push(DrawCommand::PushTransform(t));
+        }
+        cx.paint_children();
+        if transform.is_some() {
+            cx.list().push(DrawCommand::PopTransform);
+        }
+    }
+}
+
 impl Primitive for MaterialPrim {
     fn name(&self) -> &'static str {
         "material"
+    }
+
+    fn hit_shape(&self) -> Option<Shape> {
+        self.elastic().then(|| self.material.shape())
+    }
+
+    // Beside the taps and drags around it: it neither takes the press from them nor is cancelled.
+    fn gesture_priority(&self) -> Option<GesturePriority> {
+        self.elastic().then_some(GesturePriority::Simultaneous)
+    }
+
+    fn pointer(&self, cx: &mut EventCx<'_>, event: PointerEvent) -> EventResult {
+        if !self.elastic() {
+            return EventResult::default();
+        }
+        let still = cx.env().disabled || cx.env().reduces_motion();
+        let st = cx.state::<FocusMemo>();
+        let was = st.held;
+        match event {
+            PointerEvent::Move { position, .. } => st.pointer = position,
+            PointerEvent::Down { position } => {
+                st.pointer = position;
+                st.held = !still;
+            }
+            PointerEvent::Up { .. } => st.held = false,
+            PointerEvent::Leave => {}
+        }
+        let changed = was != st.held;
+        if changed {
+            st.last = None;
+        }
+        EventResult {
+            handled: true,
+            repaint: changed,
+            animate: changed,
+            ..Default::default()
+        }
+    }
+
+    fn cancel_pointer(&self, cx: &mut EventCx<'_>) {
+        cx.state::<FocusMemo>().held = false;
+    }
+
+    fn tick(&self, cx: &mut EventCx<'_>) -> TickResult {
+        let (now, rect) = (cx.now(), cx.rect());
+        let st = cx.state::<FocusMemo>();
+        let dt = (now - st.last.unwrap_or(now - 1.0 / 60.0)).clamp(0.0, 0.1) as f32;
+        st.last = Some(now);
+        let active = st.drop.step_at(st.held, st.pointer, rect, dt) || st.held;
+        TickResult {
+            repaint: true,
+            active,
+            ..Default::default()
+        }
     }
 
     fn update_env(&self, env: &mut crate::env::EnvironmentEdit<'_>) -> bool {
@@ -581,12 +671,27 @@ impl Primitive for MaterialPrim {
             || opacity(&self.material),
             |t| t.resolve(env.palette().theme).min(1.),
         );
+        // Held, an elastic surface swells and stretches toward the pointer, as a button.
+        let (surface, stretched) = if self.elastic() {
+            let drop = cx.state::<FocusMemo>().drop;
+            (grown(drop.rect(rect), 4.0 * drop.press()), drop.transform(rect))
+        } else {
+            (rect, None)
+        };
+        let env: &Environment = cx.env();
         if env.in_glass_group && env.material_depth <= 1 {
             // The group takes the shape.
-            cx.list().backdrop(shape, rect, BackdropEffect::GlassMember);
+            let info = material_motion::member_info(cx);
+            let command = cx.list().commands.len();
+            cx.list().backdrop(shape, surface, BackdropEffect::GlassMember);
+            Self::paint_content(cx, stretched);
+            if let Some(info) = info {
+                material_motion::register(command, cx.list().commands.len(), info);
+            }
+            return;
         } else if no_transparency(env) {
             let fill = self.material.fallback(env).opacity(alpha);
-            cx.list().fill(shape, rect, fill);
+            cx.list().fill(shape, surface, fill);
         } else if alpha > 0.0 {
             let animates = self.material.animates(env);
             let env = env.clone();
@@ -599,13 +704,13 @@ impl Primitive for MaterialPrim {
                 alpha,
                 DrawCommand::Backdrop {
                     shape,
-                    rect,
+                    rect: surface,
                     effect: BackdropEffect::Material(Box::new(effect)),
                 },
             );
             cx.list().waves.animated |= animates;
         }
-        cx.paint_children();
+        Self::paint_content(cx, stretched);
     }
 
     fn create_state(&self) -> Box<dyn std::any::Any> {
@@ -664,13 +769,29 @@ impl Primitive for MaterialGroup {
         let focus = focus_easing(cx);
         let mut effect = self.material.effect(&env, Some(focus));
         with_bloom(&mut effect, bloom(cx));
-        let shapes = super::effects::collect_members(cx.list(), start);
-        if shapes.is_empty() {
+        let marked = material_motion::take(start);
+        // Shapes that move may overlap, and their fusion bulge beyond their boxes: room for it.
+        let bulge = if marked.is_empty() {
+            0.0
+        } else {
+            self.smoothness.max(0.0) * 0.25
+        };
+        let (shapes, loose) = if marked.is_empty() {
+            (super::effects::collect_members(cx.list(), start), Vec::new())
+        } else {
+            let arranged = material_motion::arrange(cx.list(), start, marked, self.smoothness.max(0.0));
+            (arranged.shapes, arranged.loose)
+        };
+        if shapes.is_empty() && loose.is_empty() {
             return;
         }
         if flat {
             let list = cx.list();
-            for (i, s) in shapes.into_iter().enumerate() {
+            let fills = shapes
+                .into_iter()
+                .map(|s| (s, fill))
+                .chain(loose.into_iter().map(|(s, p)| (s, fill.opacity(p))));
+            for (i, (s, fill)) in fills.enumerate() {
                 list.commands.insert(
                     start + i,
                     DrawCommand::FillShape {
@@ -682,33 +803,47 @@ impl Primitive for MaterialGroup {
             }
             return;
         }
-        let n = shapes.len().min(MAX_GLASS_SHAPES);
-        let mut bounds = shapes[0].rect;
-        for (i, s) in shapes.iter().take(n).enumerate() {
-            effect.shapes[i] = *s;
-            bounds = bounds.union(&s.rect);
-        }
-        effect.count = n as u8;
-        effect.smoothness = self.smoothness.max(0.0);
-        with_strain(&mut effect, resize_strain(cx, shapes[0].rect.height()));
-        let command = DrawCommand::Backdrop {
-            shape: Shape::Rectangle,
-            rect: bounds,
-            effect: BackdropEffect::Material(Box::new(effect)),
+        // The surfaces that materialize: the group's matter, each on its own.
+        let mut commands = Vec::new();
+        let mut surface = |opacity: f32, command: DrawCommand| {
+            if opacity < 1.0 {
+                commands.extend([DrawCommand::PushLayer { opacity }, command, DrawCommand::PopLayer]);
+            } else {
+                commands.push(command);
+            }
         };
-        let list = cx.list();
-        if alpha < 1.0 {
-            list.commands.splice(
-                start..start,
-                [
-                    DrawCommand::PushLayer { opacity: alpha },
-                    command,
-                    DrawCommand::PopLayer,
-                ],
+        let alone = effect.clone();
+        if !shapes.is_empty() {
+            let n = shapes.len().min(MAX_GLASS_SHAPES);
+            let mut bounds = shapes[0].rect;
+            for (i, s) in shapes.iter().take(n).enumerate() {
+                effect.shapes[i] = *s;
+                bounds = bounds.union(&s.rect);
+            }
+            effect.count = n as u8;
+            effect.smoothness = self.smoothness.max(0.0);
+            with_strain(&mut effect, resize_strain(cx, shapes[0].rect.height()));
+            surface(
+                alpha,
+                DrawCommand::Backdrop {
+                    shape: Shape::Rectangle,
+                    rect: grown(bounds, bulge),
+                    effect: BackdropEffect::Material(Box::new(effect)),
+                },
             );
-        } else {
-            list.commands.insert(start, command);
         }
+        for (s, p) in loose {
+            surface(
+                alpha * p,
+                DrawCommand::Backdrop {
+                    shape: s.shape,
+                    rect: s.rect,
+                    effect: BackdropEffect::Material(Box::new(alone.clone())),
+                },
+            );
+        }
+        let list = cx.list();
+        list.commands.splice(start..start, commands);
         list.waves.animated |= animates;
     }
 

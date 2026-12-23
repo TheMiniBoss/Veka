@@ -1548,3 +1548,69 @@ fn the_overflow_example_folds_its_toolbar() {
     let t = s.texts();
     assert!(t.contains(&"No action".to_string()), "{t:?}");
 }
+
+#[test]
+fn the_custom_views_example_fuses_unites_and_morphs() {
+    use veka::foundation::Instant;
+    use veka::graphics::{BackdropEffect, DrawCommand};
+    use veka::ui::{InputEvent, PointerButton};
+    let src = include_str!("../examples/vk/abstract_waves_custom.vk");
+    let mut s = Surface::new(program(src).view("AbstractWavesCustom"));
+    s.resize(Size::new(720.0, 600.0), 1.0);
+    let at = |s: &mut Surface, t: f64| {
+        s.frame_at(Instant::from_nanos((t * 1e9) as u64));
+    };
+    // The shapes of each material group: their sizes.
+    let groups = |s: &Surface| -> Vec<Vec<f32>> {
+        s.draw_list()
+            .commands
+            .iter()
+            .filter_map(|c| match c {
+                DrawCommand::Backdrop {
+                    effect: BackdropEffect::Material(m),
+                    ..
+                } if m.count > 0 => Some(
+                    m.shapes[..m.count as usize]
+                        .iter()
+                        .map(|s| s.rect.width())
+                        .collect(),
+                ),
+                _ => None,
+            })
+            .collect()
+    };
+    at(&mut s, 1.0);
+    at(&mut s, 1.0);
+    // No error banner: every setting and modifier is accepted.
+    assert!(!s.texts().iter().any(|t| t.contains(" : ")), "{:?}", s.texts());
+    // The container's two shapes, the two unions (two views each), the pencil.
+    let rest = groups(&s);
+    assert_eq!(
+        rest.iter().map(Vec::len).collect::<Vec<_>>(),
+        [2, 2, 1],
+        "{rest:?}"
+    );
+    assert!(rest[1].iter().all(|&w| w > 170.0), "{rest:?}");
+
+    let p = s.rects_of("Button")[0].center();
+    s.handle(InputEvent::PointerDown {
+        position: p,
+        button: PointerButton::Primary,
+    });
+    s.handle(InputEvent::PointerUp {
+        position: p,
+        button: PointerButton::Primary,
+    });
+    at(&mut s, 1.0);
+    at(&mut s, 1.05);
+    let start = groups(&s);
+    assert!(
+        start[2].len() == 2 && start[2][1] < 40.0,
+        "the eraser grows out of the pencil: {start:?}"
+    );
+    for k in 1..=120 {
+        at(&mut s, 1.05 + f64::from(k) / 60.0);
+    }
+    let end = groups(&s);
+    assert!(end[2].len() == 2 && (end[2][1] - 80.0).abs() < 0.5, "{end:?}");
+}

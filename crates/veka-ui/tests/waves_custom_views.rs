@@ -1,0 +1,458 @@
+//! Experimental: Abstract Waves on custom views, after SwiftUI's "Applying Liquid Glass to custom views":
+//! unions, shapes that morph in and out of their neighbours, and matter that stretches under a press.
+
+use std::cell::Cell;
+use std::rc::Rc;
+
+use veka_foundation::Instant;
+use veka_graphics::{BackdropEffect, DrawCommand, Shape};
+use veka_ui::prelude::*;
+use veka_ui::{InputEvent, PointerButton};
+
+const SIZE: Size = Size::new(600.0, 300.0);
+
+fn at(s: &mut Surface, seconds: f64) {
+    s.frame_at(Instant::from_nanos((seconds * 1e9) as u64));
+}
+
+fn open(view: impl View + 'static) -> Surface {
+    let mut s = Surface::new(view);
+    s.resize(SIZE, 1.0);
+    at(&mut s, 10.0);
+    at(&mut s, 10.0);
+    s
+}
+
+/// The Abstract Waves surfaces drawn: their shapes, and the opacity of the layers around them.
+fn matter(s: &Surface) -> Vec<(Vec<Rect>, f32)> {
+    let mut layers = vec![1.0f32];
+    let mut out = Vec::new();
+    for c in &s.draw_list().commands {
+        match c {
+            DrawCommand::PushLayer { opacity } => layers.push(layers.last().unwrap() * opacity),
+            DrawCommand::PopLayer => {
+                layers.pop();
+            }
+            DrawCommand::Backdrop {
+                shape,
+                rect,
+                effect: BackdropEffect::Material(m),
+            } => out.push((
+                m.shapes_or(*shape, *rect).iter().map(|s| s.rect).collect(),
+                *layers.last().unwrap(),
+            )),
+            _ => {}
+        }
+    }
+    out
+}
+
+/// The shapes of the only surface drawn.
+fn shapes(s: &Surface) -> Vec<Rect> {
+    let m = matter(s);
+    assert_eq!(m.len(), 1, "one surface: {m:?}");
+    m.into_iter().next().unwrap().0
+}
+
+/// Still matter: only the shapes' own motion asks for frames.
+fn still() -> AbstractWaves {
+    Material::abstract_waves().speed(0.0)
+}
+
+fn dot() -> Element {
+    Text("").frame(80, 80).material(still().shape(Shape::Circle))
+}
+
+fn row(spacing: f32, items: Vec<Element>) -> Element {
+    veka_ui::views::stack(veka_ui::Axis::Horizontal, Some(spacing), items)
+}
+
+fn close(a: Rect, b: Rect) -> bool {
+    (a.x() - b.x()).abs() < 0.5
+        && (a.y() - b.y()).abs() < 0.5
+        && (a.width() - b.width()).abs() < 0.5
+        && (a.height() - b.height()).abs() < 0.5
+}
+
+// ------------------------------------------------------------------ Union
+
+#[test]
+fn views_with_the_same_union_id_are_one_shape() {
+    let s = open(component(|| {
+        row(
+            20.0,
+            vec![
+                dot().material_union("weather"),
+                dot().material_union("weather"),
+                dot().material_union("night"),
+                dot(),
+            ],
+        )
+        .material_group(8.0, still())
+    }));
+    let got = shapes(&s);
+    assert_eq!(got.len(), 3, "{got:?}");
+    // The bounding box of the two views, as one shape.
+    assert!(
+        (got[0].width() - 180.0).abs() < 0.5 && (got[0].height() - 80.0).abs() < 0.5,
+        "{got:?}"
+    );
+    assert!((got[1].width() - 80.0).abs() < 0.5);
+}
+
+/// The kinds of shape of the only surface drawn.
+fn kinds(s: &Surface) -> Vec<Shape> {
+    s.draw_list()
+        .commands
+        .iter()
+        .filter_map(|c| match c {
+            DrawCommand::Backdrop {
+                shape,
+                rect,
+                effect: BackdropEffect::Material(m),
+            } => Some(
+                m.shapes_or(*shape, *rect)
+                    .iter()
+                    .map(|s| s.shape)
+                    .collect::<Vec<_>>(),
+            ),
+            _ => None,
+        })
+        .flatten()
+        .collect()
+}
+
+#[test]
+fn a_union_of_circles_is_a_capsule_around_them() {
+    let s = open(component(|| {
+        row(20.0, vec![dot(), dot()])
+            .material_union("tools")
+            .material_group(8.0, still())
+    }));
+    // A circle in the two views' box would only cover its middle.
+    assert_eq!(kinds(&s), [Shape::Capsule]);
+}
+
+#[test]
+fn a_union_around_a_whole_row_joins_its_views() {
+    let s = open(component(|| {
+        row(20.0, vec![dot(), dot()])
+            .material_union("tools")
+            .material_group(8.0, still())
+    }));
+    assert_eq!(shapes(&s).len(), 1);
+}
+
+// ------------------------------------------------------------------ Morph
+
+/// The rectangle the only surface is drawn in.
+fn drawn_in(s: &Surface) -> Rect {
+    s.draw_list()
+        .commands
+        .iter()
+        .find_map(|c| match c {
+            DrawCommand::Backdrop {
+                rect,
+                effect: BackdropEffect::Material(_),
+                ..
+            } => Some(*rect),
+            _ => None,
+        })
+        .expect("a surface")
+}
+
+thread_local! {
+    static SHOWN: Cell<Option<State<bool>>> = const { Cell::new(None) };
+}
+
+fn shown() -> State<bool> {
+    SHOWN.with(|c| c.get()).unwrap()
+}
+
+/// A pencil, and an eraser that comes and goes: `group` points of container spacing, 40 between them.
+fn morphing(group: f32, eraser: impl Fn() -> Element + 'static) -> Element {
+    let eraser = Rc::new(eraser);
+    component(move || {
+        let open = State::new(false);
+        SHOWN.with(|c| c.set(Some(open)));
+        let mut items = vec![dot().material_id("pencil")];
+        if open.get() {
+            items.push(eraser());
+        }
+        row(40.0, items).material_group(group, still())
+    })
+}
+
+fn toggle(s: &mut Surface, open: bool, now: f64) {
+    with_animation(Animation::linear(1.0), || shown().set(open));
+    at(s, now);
+}
+
+#[test]
+fn a_view_within_the_spacing_morphs_out_of_its_neighbour_and_back() {
+    let mut s = open(morphing(40.0, || dot().material_id("eraser")));
+    assert_eq!(shapes(&s).len(), 1);
+
+    toggle(&mut s, true, 10.0);
+    at(&mut s, 10.02);
+    let start = shapes(&s);
+    assert_eq!(start.len(), 2, "{start:?}");
+    // It starts small, inside the pencil (which is on its way to its new place).
+    assert!(start[1].width() < 20.0, "{start:?}");
+    assert!(start[0].contains(start[1].center()), "{start:?}");
+
+    at(&mut s, 10.5);
+    let half = shapes(&s);
+    assert!(half[1].width() > 30.0 && half[1].width() < 60.0, "{half:?}");
+    // Fusing drops bulge beyond their boxes, by up to a quarter of the smoothness: it is not cut off.
+    let (around, pencil) = (drawn_in(&s), half[0]);
+    assert!(
+        around.y() <= pencil.y() - 10.0 && around.x() <= pencil.x() - 10.0,
+        "{around:?} {pencil:?}"
+    );
+    assert!(
+        half[1].center().x > half[0].center().x && half[1].center().x < 360.0,
+        "{half:?}"
+    );
+
+    at(&mut s, 11.0);
+    at(&mut s, 11.1);
+    let end = shapes(&s);
+    assert!(close(end[0], Rect::new(200.0, 110.0, 80.0, 80.0)), "{end:?}");
+    assert!(close(end[1], Rect::new(320.0, 110.0, 80.0, 80.0)), "{end:?}");
+
+    // Back into the pencil.
+    toggle(&mut s, false, 12.0);
+    at(&mut s, 12.9);
+    let leaving = shapes(&s);
+    assert_eq!(leaving.len(), 2);
+    assert!(leaving[1].width() < 20.0, "{leaving:?}");
+    assert!(leaving[0].contains(leaving[1].center()), "{leaving:?}");
+    at(&mut s, 13.1);
+    assert_eq!(shapes(&s).len(), 1);
+    assert!(!s.is_animating());
+}
+
+#[test]
+fn a_view_without_an_id_keeps_its_full_shape() {
+    let mut s = open(morphing(40.0, dot));
+    toggle(&mut s, true, 10.0);
+    at(&mut s, 10.02);
+    let got = shapes(&s);
+    assert_eq!(got.len(), 2);
+    assert!((got[1].width() - 80.0).abs() < 0.5, "as before: {got:?}");
+}
+
+#[test]
+fn a_group_without_marks_is_drawn_as_before() {
+    let s = open(component(|| {
+        row(40.0, vec![dot(), dot()]).material_group(40.0, still())
+    }));
+    let got = shapes(&s);
+    assert!(close(drawn_in(&s), got[0].union(&got[1])), "{:?}", drawn_in(&s));
+}
+
+#[test]
+fn the_identity_transition_does_not_morph() {
+    let mut s = open(morphing(40.0, || {
+        dot()
+            .material_id("eraser")
+            .material_transition(MaterialTransition::Identity)
+    }));
+    toggle(&mut s, true, 10.0);
+    at(&mut s, 10.02);
+    assert!((shapes(&s)[1].width() - 80.0).abs() < 0.5);
+}
+
+#[test]
+fn a_view_beyond_the_spacing_materializes_on_its_own() {
+    let mut s = open(morphing(10.0, || dot().material_id("eraser")));
+    toggle(&mut s, true, 10.0);
+    at(&mut s, 10.5);
+    let got = matter(&s);
+    assert_eq!(
+        got.len(),
+        2,
+        "the group, then the surface that materializes: {got:?}"
+    );
+    assert_eq!(got[0].0.len(), 1);
+    assert_eq!(got[0].1, 1.0);
+    let (rects, opacity) = &got[1];
+    assert!((opacity - 0.5).abs() < 0.01, "{opacity}");
+    // In place (on its way with the row), only a little smaller.
+    assert!(rects[0].width() > 70.0 && rects[0].width() < 80.0, "{rects:?}");
+    assert!((rects[0].center().x - 390.0).abs() < 1.0, "{rects:?}");
+    at(&mut s, 11.0);
+    at(&mut s, 11.1);
+    assert_eq!(shapes(&s).len(), 2, "at rest, both are in the group");
+}
+
+#[test]
+fn materialize_can_be_asked_for_within_the_spacing() {
+    let mut s = open(morphing(40.0, || {
+        dot()
+            .material_id("eraser")
+            .material_transition(MaterialTransition::Materialize)
+    }));
+    toggle(&mut s, true, 10.0);
+    at(&mut s, 10.5);
+    assert_eq!(matter(&s).len(), 2);
+}
+
+#[test]
+fn a_view_that_changes_branch_keeps_its_shape_through_its_id() {
+    // The same id leaves on the right and enters on the left: the shape travels from one to the other.
+    let mut s = open(component(|| {
+        let moved = State::new(false);
+        SHOWN.with(|c| c.set(Some(moved)));
+        let tool = || dot().material_id("tool");
+        let items = if moved.get() {
+            vec![tool(), Spacer(), Text("").frame(10, 10)]
+        } else {
+            vec![Text("").frame(10, 10), Spacer(), row(0.0, vec![tool()])]
+        };
+        row(0.0, items).frame(500, 100).material_group(8.0, still())
+    }));
+    let before = shapes(&s)[0];
+    toggle(&mut s, true, 10.0);
+    at(&mut s, 10.5);
+    let half = shapes(&s);
+    assert_eq!(half.len(), 1, "one shape on its way: {half:?}");
+    assert!(
+        half[0].x() < before.x() - 100.0 && half[0].x() > 150.0,
+        "{half:?}"
+    );
+}
+
+#[test]
+fn a_view_replaced_in_place_keeps_its_shape() {
+    // Another view with the same id, in the same place: its content changes, not its shape.
+    let mut s = open(component(|| {
+        let other = State::new(false);
+        SHOWN.with(|c| c.set(Some(other)));
+        let tool = dot().material_id("tool");
+        let tool = if other.get() { tool.opacity(1.0) } else { tool };
+        row(40.0, vec![dot().material_id("pencil"), tool]).material_group(40.0, still())
+    }));
+    toggle(&mut s, true, 10.0);
+    at(&mut s, 10.02);
+    let got = shapes(&s);
+    assert_eq!(got.len(), 2, "{got:?}");
+    assert!((got[1].width() - 80.0).abs() < 0.5, "{got:?}");
+    assert!((got[1].x() - 320.0).abs() < 0.5, "{got:?}");
+}
+
+#[test]
+fn reduce_motion_fades_without_moving_the_shapes() {
+    let mut s = open(morphing(40.0, || dot().material_id("eraser")));
+    s.set_reduce_motion(true);
+    at(&mut s, 10.0);
+    toggle(&mut s, true, 10.0);
+    at(&mut s, 10.5);
+    let got = matter(&s);
+    assert_eq!(got.len(), 2, "{got:?}");
+    assert!((got[1].0[0].width() - 80.0).abs() < 0.5, "not scaled: {got:?}");
+    assert!((got[1].1 - 0.5).abs() < 0.01);
+}
+
+// ------------------------------------------------------------------ Elastic
+
+fn press(s: &mut Surface, p: Point) {
+    s.handle(InputEvent::PointerMoved { position: p });
+    s.handle(InputEvent::PointerDown {
+        position: p,
+        button: PointerButton::Primary,
+    });
+}
+
+fn release(s: &mut Surface, p: Point) {
+    s.handle(InputEvent::PointerUp {
+        position: p,
+        button: PointerButton::Primary,
+    });
+}
+
+fn frames(s: &mut Surface, from: f64, n: usize) -> f64 {
+    let mut t = from;
+    for _ in 0..n {
+        t += 1.0 / 60.0;
+        at(s, t);
+    }
+    t
+}
+
+fn pad(elastic: bool) -> Element {
+    Text("Hold").frame(120, 60).material(still().elastic(elastic))
+}
+
+#[test]
+fn an_elastic_view_stretches_toward_the_pointer_then_comes_back() {
+    let mut s = open(component(|| pad(true)));
+    let rest = shapes(&s)[0];
+    press(&mut s, Point::new(300.0, 150.0));
+    s.handle(InputEvent::PointerMoved {
+        position: Point::new(460.0, 150.0),
+    });
+    let t = frames(&mut s, 10.0, 60);
+    let held = shapes(&s)[0];
+    assert!(
+        held.width() > rest.width() + 4.0,
+        "swollen and stretched: {held:?}"
+    );
+    assert!(
+        held.center().x > rest.center().x + 1.0,
+        "toward the pointer: {held:?}"
+    );
+    release(&mut s, Point::new(460.0, 150.0));
+    frames(&mut s, t, 240);
+    assert!(close(shapes(&s)[0], rest), "{:?}", shapes(&s));
+    assert!(!s.needs_frame(), "still at rest");
+}
+
+#[test]
+fn a_view_is_not_elastic_unless_asked() {
+    let mut s = open(component(|| pad(false)));
+    let rest = shapes(&s)[0];
+    press(&mut s, Point::new(300.0, 150.0));
+    frames(&mut s, 10.0, 30);
+    assert!(close(shapes(&s)[0], rest));
+}
+
+#[test]
+fn an_elastic_member_of_a_group_deforms_its_shape() {
+    let mut s = open(component(|| {
+        row(40.0, vec![pad(true), dot()]).material_group(8.0, still())
+    }));
+    let rest = shapes(&s);
+    press(&mut s, rest[0].center());
+    frames(&mut s, 10.0, 60);
+    let held = shapes(&s);
+    assert!(held[0].width() > rest[0].width() + 2.0, "{held:?}");
+    assert!(close(held[1], rest[1]), "the other one holds: {held:?}");
+}
+
+#[test]
+fn taps_still_reach_the_view_around_or_inside_an_elastic_surface() {
+    let taps = Rc::new(Cell::new(0));
+    let (outside, inside) = (taps.clone(), taps.clone());
+    let mut s = open(component(move || {
+        let (outside, inside) = (outside.clone(), inside.clone());
+        row(
+            40.0,
+            vec![
+                pad(true).on_tap(move || outside.set(outside.get() + 1)),
+                Text("")
+                    .frame(120, 60)
+                    .on_tap(move || inside.set(inside.get() + 10))
+                    .material(still().elastic(true)),
+            ],
+        )
+    }));
+    let m = matter(&s);
+    for surface in &m {
+        let p = surface.0[0].center();
+        press(&mut s, p);
+        release(&mut s, p);
+    }
+    assert_eq!(taps.get(), 11);
+}
