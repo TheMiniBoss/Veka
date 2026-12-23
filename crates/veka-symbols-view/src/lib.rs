@@ -685,6 +685,11 @@ fn view() -> impl View {
             })
             .frame(150, 150),
     );
+    // A card of elastic matter: a press plays the effect once, as the Play button does.
+    let preview = VStack![preview]
+        .frame_width(WIDTH)
+        .material(Material::panel().elastic(true))
+        .on_tap(move || plays.set(plays.get() + 1));
     let code = look.code(lang.get());
     let code_for_copy = code.clone();
     let full = look.full_name();
@@ -1016,5 +1021,45 @@ mod tests {
         s.frame();
         assert!(s.rects_of("SystemImage").len() > 20);
         assert!(s.texts().iter().any(|t| t == "All"));
+    }
+
+    #[test]
+    fn a_press_on_the_preview_plays_the_effect() {
+        use veka::foundation::Instant;
+        use veka::ui::{InputEvent, PointerButton};
+        fn tap(s: &mut Surface, position: veka::foundation::Point) {
+            let button = PointerButton::Primary;
+            s.handle(InputEvent::PointerDown { position, button });
+            s.handle(InputEvent::PointerUp { position, button });
+        }
+        // The preview is the largest symbol. A bounce lifts it, so its drawing moves.
+        let drawn = |press: bool| {
+            let mut s = Surface::new(page());
+            s.resize(Size::new(1180.0, 760.0), 1.0);
+            let at = |ms: u64| Instant::from_nanos(1 + ms * 1_000_000);
+            s.frame_at(at(0));
+            // A category of Veka's own: the other tests add symbols of the user's to the whole list.
+            let category = s.texts().iter().position(|t| t == "Currencies").unwrap();
+            let category = s.rects_of("Text")[category].center();
+            tap(&mut s, category);
+            for frame in 1..=60 {
+                s.frame_at(at(frame * 16));
+            }
+            if press {
+                let symbols = s.rects_of("SystemImage").into_iter();
+                let preview = symbols.max_by(|a, b| a.size.width.total_cmp(&b.size.width));
+                tap(&mut s, preview.unwrap().center());
+            }
+            let mut commands = String::new();
+            for frame in 61..=70 {
+                let list = s.frame_at(at(frame * 16));
+                // The card's matter dents under a press by itself: only what is drawn on it counts.
+                let on_the_card = list.commands.iter().map(|c| format!("{c:?}"));
+                commands = on_the_card.filter(|c| !c.starts_with("Backdrop")).collect();
+            }
+            commands
+        };
+        assert_eq!(drawn(false), drawn(false), "at rest, the page doesn't move");
+        assert_ne!(drawn(true), drawn(false));
     }
 }
