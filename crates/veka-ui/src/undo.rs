@@ -179,6 +179,21 @@ pub(crate) fn menu_lines() -> [(String, bool); 2] {
 }
 
 thread_local! {
+    /// Grows each time the typing that follows must be a step of its own.
+    static TYPING_BREAK: Cell<u64> = const { Cell::new(0) };
+}
+
+/// Ends the run of typing that text fields undo at once, as `breakUndoCoalescing` of AppKit: call it when
+/// the document is saved, so that Undo can come back to what was saved.
+pub fn break_typing_coalescing() {
+    TYPING_BREAK.with(|b| b.set(b.get() + 1));
+}
+
+pub(crate) fn typing_break() -> u64 {
+    TYPING_BREAK.with(Cell::get)
+}
+
+thread_local! {
     /// The history of the part of the window whose action is running (`.undo_manager`).
     static WITHIN: RefCell<Option<UndoManager>> = const { RefCell::new(None) };
 }

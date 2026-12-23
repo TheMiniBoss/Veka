@@ -408,3 +408,18 @@ fn appui_qui_glisse_sur_un_autre_bouton() {
     assert_eq!(images(&mut s), repos, "everything back at rest");
     assert!(s.take_window_actions().is_empty());
 }
+
+/// Seen on a real Mac: a root view smaller than its window left bare bands above and below it.
+#[test]
+fn the_ambient_background_of_a_window_reaches_its_edges() {
+    let mut s = Surface::new(Text("Short").window_ambient_background());
+    s.resize(Size::new(400.0, 300.0), 1.0);
+    s.frame();
+    let whole = s.rects_of("ambientBackground")[0];
+    assert_eq!(whole.size, Size::new(400.0, 300.0), "{whole:?}");
+    let text = s.rects_of("Text")[0];
+    assert!(
+        (text.center().y - 150.0).abs() < 1.0,
+        "still in the middle: {text:?}"
+    );
+}

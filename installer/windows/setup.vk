@@ -66,7 +66,7 @@ view Setup {
                         }
                         if updating {
                             Text(fr ? "Mise à jour de Veka…" : "Updating Veka…").font(.largeTitle)
-                            Text(fr ? "Veka Editor se rouvrira à la fin." : "Veka Editor reopens when the update is done.")
+                            Text(fr ? "Veka rouvrira à la fin." : "Veka reopens when the update is done.")
                         } else {
                             Text(fr ? "Installation en cours…" : "Installing Veka…").font(.largeTitle)
                             Text(fr ? "Gardez cette fenêtre ouverte." : "Keep this window open until setup finishes.")
@@ -100,12 +100,12 @@ view Setup {
                         Image(systemName: "checkmark.circle").font(.largeTitle).foregroundStyle(.Aurora.Ice)
                             .scaleEffect(arrival.lens)
                         Text(fr ? "Veka est prêt" : "Veka is ready").font(.largeTitle)
-                        Text(fr ? "Retrouvez Veka Editor et Veka Symbols dans le menu Démarrer." : "Open Veka Editor and Veka Symbols from the Start menu.")
+                        Text(fr ? "Ouvrez Veka depuis le menu Démarrer : il installe Veka Editor." : "Open Veka from the Start menu: it installs Veka Editor.")
                         if path {
                             Text(fr ? "Ouvrez un nouveau terminal pour utiliser veka." : "Open a new terminal to use the veka command.").font(.footnote)
                         }
                         Divider()
-                        Toggle(fr ? "Ouvrir Veka Editor" : "Open Veka Editor", isOn: $launch)
+                        Toggle(fr ? "Ouvrir Veka" : "Open Veka", isOn: $launch)
                         Spacer()
                         ActionRow {
                             Button(fr ? "Terminer" : "Finish", role: .primary) {
@@ -119,8 +119,8 @@ view Setup {
                         Text(allUsers ? (fr ? "Autorisation administrateur requise" : "Administrator approval required") : (fr ? "Pour votre compte Windows" : "For your Windows account"))
                             .foregroundStyle(.Aurora.Mist)
                         VStack(alignment: .leading, spacing: .small) {
-                            Label("Veka Editor   +   Veka Symbols", systemImage: "square.stack.3d.up")
-                            Label(fr ? "Ligne de commande et SDK C" : "Command line and C SDK", systemImage: "chevron.left.forwardslash.chevron.right")
+                            Label(fr ? "Veka installe et met à jour Veka Editor" : "Veka installs and updates Veka Editor", systemImage: "square.stack.3d.up")
+                            Label(fr ? "Avec la ligne de commande et le SDK C" : "With the command line and the C SDK", systemImage: "chevron.left.forwardslash.chevron.right")
                         }
                         Divider()
                         HStack(spacing: .small) {
@@ -167,7 +167,7 @@ view Setup {
     .padding(.small)
     .theme(Aurora)
     .onChange(of: task.state) { state in
-        // After an update, the engine reopens the editor, which takes over with its own splash.
+        // After an update, the engine reopens Veka.
         if updating && state == "done" {
             dismissWindow()
         }

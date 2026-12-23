@@ -119,7 +119,7 @@ pub use storage::{
 pub use storage::{read_current as storage_read_current, writer_current as storage_writer_current};
 pub use surface::{DRIFT_STEP, ExternalDrag, InputEvent, PointerButton, Surface};
 pub use timeline::TimelineState;
-pub use undo::{UndoManager, UndoManagerKey};
+pub use undo::{UndoManager, UndoManagerKey, break_typing_coalescing};
 pub use veka_anima as anima;
 pub use veka_anima::{Animation, Curve, Edge, Keyframe, Repeat, Timeline, Transition, TransitionEffect};
 pub use veka_colora as colora;

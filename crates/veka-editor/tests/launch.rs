@@ -181,7 +181,7 @@ fn setup_states_and_localization() {
         signal.set(true);
     });
     click(&mut s, "Français");
-    assert!(!s.texts().iter().any(|t| t == "Ouvrir Veka Editor"));
+    assert!(!s.texts().iter().any(|t| t == "Ouvrir Veka"));
     s.frame_at(Instant::from_nanos(2_100_000_000));
     snapshot(&s, "setup-fr", 896, 600);
     click(&mut s, "Installer");
@@ -207,7 +207,7 @@ fn setup_states_and_localization() {
     s.frame_at(Instant::from_nanos(3_100_000_000));
     snapshot(&s, "setup-done", 896, 600);
     assert_eq!(finished.get(), None);
-    click(&mut s, "Ouvrir Veka Editor");
+    click(&mut s, "Ouvrir Veka");
     click(&mut s, "Terminer");
     assert_eq!(finished.get(), Some(false));
 }
@@ -219,6 +219,10 @@ fn update_from_the_editor_shows_progress_without_choices() {
     snapshot(&s, "setup-update", 896, 600);
     let texts = s.texts();
     assert!(texts.iter().any(|t| t == "Updating Veka…"), "{texts:?}");
+    assert!(
+        texts.iter().any(|t| t == "Veka reopens when the update is done."),
+        "{texts:?}"
+    );
     assert!(
         !texts.iter().any(|t| t == "Install" || t == "Install location"),
         "{texts:?}"

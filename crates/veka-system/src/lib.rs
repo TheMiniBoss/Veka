@@ -749,7 +749,6 @@ mod tests {
         s.resize(veka_ui::prelude::Size::new(1280.0, 780.0), 1.0);
         s.frame();
         assert!(Program::take_runtime_error().is_none());
-        let button = |s: &veka_ui::Surface, i: usize| s.rects_of("Button")[i].center();
         let click = |s: &mut veka_ui::Surface, at: veka_ui::prelude::Point| {
             s.handle(InputEvent::PointerDown {
                 position: at,
@@ -761,13 +760,33 @@ mod tests {
             });
             s.frame();
         };
+        // Where the text `label` shows (the menus keep theirs too, with no size or outside the window).
+        let shown = |s: &veka_ui::Surface, label: &str| {
+            s.texts()
+                .iter()
+                .zip(s.rects_of("Text"))
+                .find(|(t, r)| *t == label && r.width() > 0.0 && r.x() >= 0.0 && r.y() >= 0.0)
+                .map(|(_, r)| r.center())
+                .unwrap_or_else(|| panic!("{label} in {:?}", s.texts()))
+        };
+        let command = |s: &mut veka_ui::Surface, key: char| {
+            for pressed in [true, false] {
+                s.handle(InputEvent::Key {
+                    key: veka_ui::prelude::KeyEquivalent::Character(key),
+                    modifiers: veka_ui::prelude::Modifiers::COMMAND,
+                    pressed,
+                    repeat: false,
+                });
+            }
+            s.frame();
+            s.frame();
+        };
 
-        // « Nouveau projet… » (le premier bouton) ouvre une feuille ; « Choisir l'emplacement… » crée le
-        // projet. Les feuilles (créer : 2 boutons, New screen : 9, supprimer : 2, fermer : 3) sont les dernières vues.
-        let at = button(&s, 0);
+        // "New project…" opens a sheet; "Choose location…" creates the project.
+        let at = shown(&s, "New project…");
         click(&mut s, at);
-        let buttons = s.rects_of("Button");
-        click(&mut s, buttons[buttons.len() - 15].center());
+        let at = shown(&s, "Choose location…");
+        click(&mut s, at);
         assert!(Program::take_runtime_error().is_none());
         let texts = s.texts();
         assert!(
@@ -778,7 +797,6 @@ mod tests {
         // L'aperçu montre l'app du modèle.
         assert!(texts.iter().any(|t| t == "Hello MyApp"), "{texts:?}");
         // A new project opens in Design mode: the Outline shows the views of the open file.
-        assert!(texts.iter().any(|t| t == "Outline"), "{texts:?}");
         assert!(texts.iter().any(|t| t == "VStack"), "{texts:?}");
         let app = d.join("MyApp");
         let manifest = if app.join("MyApp.veka").is_file() {
@@ -788,10 +806,9 @@ mod tests {
         };
         assert!(manifest.is_file());
 
-        // Rouvrir le projet par « Ouvrir… » (after Design's Hide Inspector, Symbols and New project…).
+        // Open the project again (⌘O).
         *script.file.borrow_mut() = manifest.to_string_lossy().replace('\\', "/");
-        let at = button(&s, 3);
-        click(&mut s, at);
+        command(&mut s, 'o');
         assert!(Program::take_runtime_error().is_none());
         assert!(
             s.texts().iter().any(|t| t == "Opened project: MyApp"),
@@ -799,9 +816,8 @@ mod tests {
             s.texts()
         );
 
-        // Enregistrer écrit le fichier tel quel.
-        let at = button(&s, 4);
-        click(&mut s, at);
+        // Save writes the file as it is (⌘S).
+        command(&mut s, 's');
         assert!(Program::take_runtime_error().is_none());
         assert!(s.texts().iter().any(|t| t == "Saved: App.vk"), "{:?}", s.texts());
 

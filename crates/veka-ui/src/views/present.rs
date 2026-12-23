@@ -27,6 +27,8 @@ use crate::views::controls::hide;
 
 /// Le retrait de la feuille par rapport aux bords de la fenêtre.
 const SHEET_MARGIN: f32 = 40.0;
+/// The margin above and below a sheet whose content would not fit with [`SHEET_MARGIN`], in a small window.
+const SHEET_TIGHT_MARGIN: f32 = 12.0;
 /// L'écart entre une vue et son popover.
 /// The margin a popover keeps from the window's edges.
 const POPOVER_EDGE: f32 = 8.0;
@@ -371,7 +373,16 @@ impl Primitive for PresentationLayer {
                     Some(m) if ideal.is_finite() && ideal > 0.0 => ideal.min(m),
                     other => other.unwrap_or(ideal),
                 };
-                let s = cx.measure(c, Proposal::new(Some(width), max.height));
+                // In a short window, the margins give way before the content is squeezed (an alert's title
+                // would reach its panel's edge).
+                let natural = cx.measure(c, Proposal::new(Some(width), None)).height;
+                let height = if natural <= rect.height() - 2.0 * SHEET_TIGHT_MARGIN {
+                    max.height.map(|m| m.max(natural))
+                } else {
+                    max.height
+                };
+                let s = cx.measure(c, Proposal::new(Some(width), height));
+                let max = Proposal::new(max.width, height);
                 let s = Size::new(
                     s.width.min(max.width.unwrap_or(s.width)),
                     s.height.min(max.height.unwrap_or(s.height)),

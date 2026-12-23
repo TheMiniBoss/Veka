@@ -2,6 +2,68 @@
 
 Le plus récent en premier.
 
+## 0.100.0: Veka Editor's window, redesigned like Xcode with a few touches of Unity
+### Added
+- A navigator sidebar that runs to the top of the window, with the files, the Outline, Symbols, the search and the
+  issues, a filter and a **+** button.
+- A toolbar with the project and what it is doing, a destination menu (platform, size, appearance), the **Library**,
+  the three modes and the **Inspector**; tabs for the open files and a bar that says which view is selected.
+- A **debug area** with the project's screens and pictures (**Assets**), a **Console** and the Design Check's
+  **Issues**. The bottom panels of plugins join it as tabs, their center panels sit on the canvas.
+- **Run** (Cmd+R, Ctrl+R) tries the app on the canvas, **Stop** (Cmd+.) puts its values back.
+- The Inspector's **File** and **Quick Help** tabs, next to the attributes.
+- The **borderless** button style (`.buttonStyle(.borderless)`): a tight button for toolbars.
+- `WindowDesc::window_buttons`: where macOS puts the window's buttons when the title bar is hidden.
+- Veka Guidelines: the editor's window, in Designing in Veka Editor.
+
+### Changed
+- The editor's window has no system title bar on macOS and Windows. On Windows and Linux its menus have the top row.
+- The **Library** floats over the canvas, and steps aside when a view is dragged out of it.
+- The add-ons and plugins of the project open from the bottom of the navigator.
+- A project with no remembered mode opens Side by side instead of Code.
+- An empty state (`ContentUnavailableView`) wraps its text in a narrow panel instead of being cut.
+- `.keyboardShortcut(".")` was ignored in `.vk`: a dot is now a key, so **Stop** answers Cmd+. (Ctrl+.).
+
+## 0.99.1: Fixes from the first trials on a Mac
+### Changed
+- A document app opens no window for one of its `.vk` views beside its documents'.
+- In a short window, a sheet or an alert keeps its padding and takes a smaller margin.
+- Right to left, the field of a `DatePicker` still reads year, month, day, and the calendar is mirrored.
+- `ShareLink`: the share sheet points at the button after the view was evaluated again.
+- Documents: « Save » no longer offers the extension twice on macOS, and Undo comes back to what was saved.
+  `break_typing_coalescing()` does the same for an app that saves by itself.
+- The ambient background of a window reaches its edges when the root view is smaller than the window.
+- Right to left, `Picker` draws and takes clicks where its texts are.
+- Screen readers: the segments of a `Picker` are radio buttons, and pickers say their name.
+- Spell checking uses the checker of macOS and Windows: `.spell_checking(true)` did nothing in an app.
+- `MenuBarExtra`: its menu is built again after a choice (a checkmark, a title that changes).
+- A `.vk` shader in error with an invalid `args:` value no longer rebuilds the view at every frame.
+- `.popover_tip`: the bubble is as wide as its content, its close button at the trailing edge.
+
+### Known issues
+- Screen readers cannot write into a text field through its selected text (`AXSelectedText`).
+- Arabic, Hebrew, Japanese, Chinese, Korean and emoji are invisible: only the embedded font is loaded.
+
+## 0.99.0: Veka, the hub: it installs Veka Editor and keeps it up to date
+### Added
+- **Veka**, the hub, in English and French. Its **Projects** page lists recent projects, creates and opens them;
+  its **Installs** page keeps several versions of Veka Editor side by side, each download checked, with release
+  notes and removal. A project opens with the version it was last opened with.
+- Veka installs the latest editor by itself the first time, and offers its own updates at the bottom of its
+  sidebar.
+- Releases hold the editor archive that Veka installs, next to the setup.
+- Veka Editor lists the projects it opens in Veka; installed by Veka, it leaves updates to it (**Check for
+  Updates** opens Veka).
+- Veka Guidelines: VG-DOWNLOAD-03 to VG-DOWNLOAD-05, for installed versions and the first launch.
+
+### Changed
+- **The setup installs Veka instead of the editor.** Updating an existing installation removes the editor files
+  from Veka's folder, and Veka then downloads the editor. Projects are not touched.
+- A double-click on a `.veka` project goes through Veka, which opens it in its editor version.
+- The `veka` command and `VEKA_SDK` point to the newest editor, in Veka's data folder.
+- `.vk`: field placeholders written between quotes are translated (`TextField("Search", text: $q)`), as in
+  Rust.
+
 ## 0.98.0: Veka Documentation inside the editor, with a wiki per project
 ### Added
 - **Help > Veka Documentation** (Shift Command 0, Ctrl Shift 0 on Windows) in Veka Editor: a window with the

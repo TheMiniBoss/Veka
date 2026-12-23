@@ -621,6 +621,7 @@ fn save(doc: &Rc<dyn AnyDoc>, writable: &[ContentType], backup: &str, as_new: bo
     match doc.save_as(&path) {
         Ok(()) => {
             add_recent(&path);
+            veka_ui::break_typing_coalescing();
             remove_backup(backup);
             true
         }

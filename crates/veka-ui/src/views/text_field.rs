@@ -91,6 +91,8 @@ pub struct TextFieldState {
     redo: Vec<(String, Range<usize>)>,
     /// La dernière modification était une frappe (les frappes d'affilée s'annulent ensemble).
     typing: bool,
+    /// `undo::typing_break` when the run of typing began.
+    typing_break: u64,
     /// La largeur où les lignes se coupent (`TextEditor`).
     wrap: Option<f32>,
     /// Le dernier appui (instant, point) : un deuxième appui proche choisit le mot.
@@ -309,7 +311,9 @@ impl TextFieldPrim {
         if changed {
             st.group = None;
             // Une frappe qui suit une frappe s'annule avec elle.
-            if !(typing && st.typing) {
+            let group = crate::undo::typing_break();
+            if !(typing && st.typing && st.typing_break == group) {
+                st.typing_break = group;
                 st.undo.push(before);
                 if st.undo.len() > UNDO_DEPTH {
                     st.undo.remove(0);

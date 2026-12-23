@@ -383,7 +383,8 @@ impl Tip {
         store().set(&key(&self.id, "shown"), &i64::from(shown + 1));
     }
 
-    fn bubble(&self) -> Element {
+    /// `fill`: the texts take the width that is left, so the close button stays at the trailing edge.
+    fn bubble(&self, fill: bool) -> Element {
         let mut texts = vec![super::Text(self.title.clone()).font(Font::Headline)];
         if let Some(message) = &self.message {
             texts.push(super::Text(message.clone()).font(Font::Subheadline).foreground(
@@ -409,12 +410,15 @@ impl Tip {
         if let Some(image) = &self.image {
             row.push(super::SystemImage(image.clone()).font(Font::Title2));
         }
-        row.push(super::stack_aligned(
-            Axis::Vertical,
-            Alignment::Leading,
-            Some(4.0),
-            texts,
-        ));
+        let mut column = super::stack_aligned(Axis::Vertical, Alignment::Leading, Some(4.0), texts);
+        if fill {
+            column = column.wrap(crate::layout::FlexFrame {
+                width: crate::layout::Flex::new().max(f32::INFINITY),
+                height: crate::layout::Flex::new(),
+                alignment: super::Alignment2D::LEADING,
+            });
+        }
+        row.push(column);
         let id = self.id.clone();
         row.push(
             super::ButtonWith(super::SystemImage("xmark"), move || {
@@ -443,7 +447,7 @@ pub fn TipView(tip: Tip) -> Element {
         if !tip.take_place() {
             return super::stack(Axis::Vertical, None, Vec::new());
         }
-        tip.bubble().background_shape(
+        tip.bubble(false).background_shape(
             veka_colora::Ink::Token(Token::Gray, veka_colora::Hierarchy::Quaternary),
             crate::Shape::RoundedRectangle(crate::CornerRadii::all(10.0)),
         )
@@ -466,7 +470,9 @@ impl Element {
                 },
             );
             let content = if shown {
-                tip.bubble().frame_width(280.0)
+                // As wide as its content, up to the width where its text wraps.
+                tip.bubble(true)
+                    .frame_flex(crate::layout::Flex::new().max(280.0), crate::layout::Flex::new())
             } else {
                 super::stack(Axis::Vertical, None, Vec::new())
             };

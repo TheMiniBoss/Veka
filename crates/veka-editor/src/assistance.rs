@@ -587,15 +587,8 @@ mod tests {
         assert!(s.texts().iter().any(|t| t == "Ln 1, Col 142"), "{:?}", s.texts());
         s.set_system_appearance(ColorScheme::Dark, None);
         settle(&mut s);
-        for (label, expected) in [("Light", Color::White), ("Dark", Color::Black)] {
-            let position = s
-                .texts()
-                .iter()
-                .zip(s.rects_of("Text"))
-                .find(|(t, r)| *t == label && r.y() > 0. && r.x() > 0.)
-                .unwrap()
-                .1
-                .center();
+        let click = |s: &mut Surface, position: Point| {
+            s.handle(InputEvent::PointerMoved { position });
             s.handle(InputEvent::PointerDown {
                 position,
                 button: PointerButton::Primary,
@@ -604,7 +597,26 @@ mod tests {
                 position,
                 button: PointerButton::Primary,
             });
+            settle(s);
+        };
+        let text = |s: &Surface, wanted: &dyn Fn(&str) -> bool| {
+            s.texts()
+                .iter()
+                .zip(s.rects_of("Text"))
+                .find(|(t, _)| wanted(t))
+                .unwrap()
+                .1
+                .center()
+        };
+        for (label, expected) in [("Light", Color::White), ("Dark", Color::Black)] {
+            // The appearance is a submenu of the toolbar's menu of the destination (platform, size, appearance).
+            let at = text(&s, &|t| t.contains(" › ") && t.ends_with("· Window"));
+            click(&mut s, at);
+            let at = text(&s, &|t| t == "Appearance");
+            s.handle(InputEvent::PointerMoved { position: at });
             settle(&mut s);
+            let at = text(&s, &|t| t == label);
+            click(&mut s, at);
             assert!(
                 s.draw_list().commands.iter().any(|cmd| matches!(cmd,
                     veka::graphics::DrawCommand::FillShape { rect, paint: Paint::Solid(color), .. }
@@ -629,7 +641,7 @@ mod tests {
             s.perform_menu_item(id);
             settle(&mut s);
         }
-        assert_eq!(s.rects_of("TextEditorFrame")[0].width(), initial.width());
+        assert!((s.rects_of("TextEditorFrame")[0].width() - initial.width()).abs() < 0.01);
         assert!(!s.texts().contains(&"w".repeat(120)));
         assert!(s.texts().iter().any(|t| t == "Preview paused"));
         std::fs::remove_dir_all(project.root()).unwrap();

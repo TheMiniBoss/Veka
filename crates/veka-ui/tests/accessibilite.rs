@@ -271,3 +271,27 @@ fn the_example_of_the_guide() {
             .any(|(_, n)| n.role() == Role::Button && n.label() == Some("Effacer la note"))
     );
 }
+
+/// Seen on a real Mac: the segments were plain texts and the menu picker had no name.
+#[test]
+fn pickers_say_their_name_and_choice() {
+    let mut s = surface(component(|| {
+        let shape = State::new(0);
+        let color = State::new(1);
+        VStack![
+            Picker("Shape", shape, [(0, "Circle"), (1, "Square")]).picker_style(PickerStyle::Segmented),
+            Picker("Color", color, [(0, "Red"), (1, "Blue")]).picker_style(PickerStyle::Menu),
+        ]
+    }));
+    let (_, group) = find(&s, "Shape");
+    assert_eq!(group.role(), Role::RadioGroup);
+    let (square, node) = find(&s, "Square");
+    assert_eq!(
+        (node.role(), node.toggled()),
+        (Role::RadioButton, Some(Toggled::False))
+    );
+    ask(&mut s, square, Action::Click, None);
+    assert_eq!(find(&s, "Square").1.toggled(), Some(Toggled::True));
+    let (_, menu) = find(&s, "Color");
+    assert_eq!((menu.role(), menu.value()), (Role::ComboBox, Some("Blue")));
+}

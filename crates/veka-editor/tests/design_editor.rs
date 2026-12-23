@@ -19,13 +19,25 @@ fn click(surface: &mut Surface, rect: Rect) {
     assert_eq!(Program::take_runtime_error(), None);
 }
 
+/// Clicks the text `label` where it shows, or the button named `label` to screen readers (the toolbar's icons
+/// have no text).
 fn click_label(surface: &mut Surface, label: &str) {
     let texts = surface.texts();
-    let i = texts
+    let text = texts
         .iter()
-        .position(|t| t == label)
+        .zip(surface.rects_of("Text"))
+        .find(|(t, r)| *t == label && r.width() > 0.0 && r.x() >= 0.0 && r.y() >= 0.0)
+        .map(|(_, r)| r);
+    let button = || {
+        let elements = surface.accessibility_elements();
+        elements
+            .iter()
+            .find(|e| e.label.as_deref() == Some(label))
+            .map(|e| e.rect)
+    };
+    let rect = text
+        .or_else(button)
         .unwrap_or_else(|| panic!("{label} in {texts:?}"));
-    let rect = surface.rects_of("Text")[i];
     click(surface, rect);
 }
 
@@ -49,7 +61,9 @@ fn create_and_find_a_source_without_losing_edits() {
     s.handle(InputEvent::Char('Z'));
     s.frame();
     assert!(s.texts().iter().any(|t| t == "Unsaved changes"));
-    let name_field = s.rects_of("TextField")[1];
+    // The "+" at the bottom of the navigator opens the form of a new file.
+    click_label(&mut s, "Add");
+    let name_field = s.rects_of("TextField")[0];
     click(&mut s, name_field);
     for c in "Details".chars() {
         s.handle(InputEvent::Char(c));
@@ -60,6 +74,8 @@ fn create_and_find_a_source_without_losing_edits() {
     assert_ne!(saved, original);
     assert!(saved.contains('Z'));
     assert!(file.with_file_name("Details.vk").is_file());
+    click_label(&mut s, "Inspector");
+    click_label(&mut s, "File inspector");
     click_label(&mut s, "Delete file…");
     assert!(s.texts().iter().any(|t| t.contains("permanently deletes")));
     for key in [KeyEquivalent::Enter, KeyEquivalent::Escape] {
@@ -90,7 +106,7 @@ fn create_and_find_a_source_without_losing_edits() {
     }
     click_label(&mut s, "App.vk");
     assert!(s.texts().iter().any(|t| t == "Opened App.vk"));
-    click_label(&mut s, "Clear search");
+    click_label(&mut s, "Clear filter");
     assert!(s.texts().iter().any(|t| t == "Details.vk"));
     fs::remove_dir_all(project.root()).unwrap();
 }
@@ -119,6 +135,8 @@ fn fix_changes_the_buffer_only() {
  })
     };
     assert!(underlined(&s));
+    // The findings and their fixes are in the Issues tab of the debug area.
+    click_label(&mut s, "Issues (1)");
     let texts = s.texts();
     let i = texts
         .iter()
@@ -291,8 +309,8 @@ fn the_preview_shows_the_app_in_its_window() {
 fn the_library_inserts_views_and_the_outline_selects_them() {
     let src = "view App {\n    VStack {\n        Text(\"first\")\n    }\n}\n";
     let (project, file, mut s) = design_project("library", src);
-    // The Outline lists the views of the file; a click selects one.
-    assert!(s.texts().iter().any(|t| t == "Outline"), "{:?}", s.texts());
+    // The Outline, the navigator of Design mode, lists the views of the file; a click selects one.
+    assert!(s.texts().iter().any(|t| t == "VStack"), "{:?}", s.texts());
     click_label(&mut s, "VStack");
     assert!(
         s.texts().iter().filter(|t| *t == "VStack").count() >= 2,
@@ -310,8 +328,12 @@ fn the_library_inserts_views_and_the_outline_selects_them() {
         saved.contains("        Text(\"first\")\n        Button(\"Button\") {\n        }\n        Toggle(\"Toggle\", isOn: $isOn)\n    }"),
         "{saved}"
     );
-    // A search narrows the Library.
-    let search = s.rects_of("TextField")[0];
+    // A search narrows the Library (its field, past the navigator's filter).
+    let search = s
+        .rects_of("TextField")
+        .into_iter()
+        .find(|r| r.x() > 300.0 && r.width() > 300.0)
+        .unwrap_or_else(|| panic!("{:?}", s.rects_of("TextField")));
     click(&mut s, search);
     for c in "slid".chars() {
         s.handle(InputEvent::Char(c));
@@ -749,6 +771,8 @@ fn library_views_are_dropped_on_the_canvas() {
     for (kind, p) in [
         ("down", from),
         ("move", Point::new(from.x + 10.0, from.y)),
+        // The Library hides as the drag leaves it: the canvas under it takes the drop.
+        ("move", to),
         ("move", to),
         ("up", to),
     ] {
@@ -1093,9 +1117,9 @@ fn the_interface_speaks_french_from_the_view_menu() {
     for expected in [
         "Aucune sélection",
         "Bibliothèque",
-        "Structure",
+        "Côte à côte",
         "Données",
-        "Aperçu",
+        "Aperçu en direct",
         "Outils",
     ] {
         assert!(texts.iter().any(|t| t == expected), "{expected} in {texts:?}");
@@ -1116,8 +1140,9 @@ fn undo_still_works_after_hiding_the_inspector() {
     press(&mut s, KeyEquivalent::Character('d'), Modifiers::COMMAND);
     press(&mut s, KeyEquivalent::Character('s'), Modifiers::COMMAND);
     assert_ne!(fs::read_to_string(&file).unwrap(), src);
-    click_label(&mut s, "Hide Inspector");
-    click_label(&mut s, "Show Inspector");
+    // The toolbar's Inspector button, twice: hidden, then shown.
+    click_label(&mut s, "Inspector");
+    click_label(&mut s, "Inspector");
     // Back on the canvas, where Undo is the document's.
     click_label(&mut s, "first");
     press(&mut s, KeyEquivalent::Character('z'), Modifiers::COMMAND);

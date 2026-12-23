@@ -11,14 +11,16 @@ Site et documentation : GitHub Pages du dépôt (`site/`).
 
 Sans Rust : téléchargez l’installateur dans les Releases GitHub du dépôt.
 
-- **Windows** : `VekaSetup-<version>-x64.exe`. Installe Veka Editor, la commande `veka` et le SDK C dans
-  `%LOCALAPPDATA%\Programs\Veka` (ou `C:\Program Files\Veka` pour tous), associe `.veka` à l’éditeur, définit
-  `VEKA_SDK`. Désinstallation : Paramètres > Applications.
-- **macOS** : `Veka-<version>-macOS.dmg`. Glissez `VekaEditor.app` dans Applications ; tout est dedans
-  (`Contents/Resources/bin` et `Contents/Resources/sdk`). Désinstallation : la corbeille.
+- **Windows** : `VekaSetup-<version>-x64.exe`. Installe Veka dans `%LOCALAPPDATA%\Programs\Veka` (ou
+  `C:\Program Files\Veka` pour tous) et associe `.veka` à Veka. Désinstallation : Paramètres > Applications.
+- **macOS** : `Veka-<version>-macOS.dmg`. Glissez `Veka.app` dans Applications. Désinstallation : la corbeille.
+
+Au premier lancement, Veka installe Veka Editor, avec la commande `veka` et le SDK C, dans
+`%LOCALAPPDATA%\Veka\Editors` (macOS : `~/Library/Application Support/Veka/Editors`), et les garde à jour
+([`Docs/VEKA_HUB.md`](Docs/VEKA_HUB.md)).
 
 La commande `veka` (Windows : dans le `PATH` si l’option est cochée ; macOS :
-`VekaEditor.app/Contents/Resources/bin/veka`) :
+`~/Library/Application Support/Veka/Editors/current/VekaEditor.app/Contents/Resources/bin/veka`) :
 
 ```text
 veka app.vk                    ouvre un .vk dans une fenêtre (aussi : veka run app.vk --size 800x600)
