@@ -110,6 +110,13 @@ pub(crate) fn with_values<R>(values: EnvValues, f: impl FnOnce() -> R) -> R {
     r
 }
 
+/// Runs `f` with the value of `K` set to `value`, the other values unchanged.
+pub(crate) fn with_value<K: EnvironmentKey, R>(value: K::Value, f: impl FnOnce() -> R) -> R {
+    let mut values: Vec<(EnvKey, Rc<dyn Any>)> = vec![(EnvKey::Type(TypeId::of::<K>()), Rc::new(value))];
+    VALUES.with(|v| values.extend(v.borrow().iter().cloned()));
+    with_values(Rc::new(values), f)
+}
+
 fn lookup(key: &EnvKey) -> Option<Rc<dyn Any>> {
     VALUES.with(|v| v.borrow().iter().find(|(k, _)| k == key).map(|(_, v)| v.clone()))
 }

@@ -7,6 +7,46 @@
     "%@ %@": {
       "localizations": {}
     },
+    "%@ already exists.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ existe déjà."
+          }
+        }
+      }
+    },
+    "%@ can't go there.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ne peut pas aller là."
+          }
+        }
+      }
+    },
+    "%@ can't open %@: its path is already something else than a list.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ne peut pas ouvrir %@ : son chemin est déjà autre chose qu'une liste."
+          }
+        }
+      }
+    },
+    "%@ can't show %@ as a page: its path is already something else than a list.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ne peut pas afficher %@ comme une page : son chemin est déjà autre chose qu'une liste."
+          }
+        }
+      }
+    },
     "%@ layers draw themselves up to the value.": {
       "localizations": {
         "fr": {
@@ -33,6 +73,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ de plus : tape davantage du nom."
+          }
+        }
+      }
+    },
+    "%@ opens %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ouvre %@"
+          }
+        }
+      }
+    },
+    "%@ shows %@ as a page, and listens to it": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ affiche %@ comme une page et l'écoute"
+          }
+        }
+      }
+    },
+    "%@ started": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ démarré"
+          }
+        }
+      }
+    },
+    "%@ stopped": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ arrêté"
           }
         }
       }
@@ -169,6 +249,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Activer %@ ?"
+          }
+        }
+      }
+    },
+    "Activated %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ activé"
           }
         }
       }
@@ -319,6 +409,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Modules : aucun"
+          }
+        }
+      }
+    },
+    "Added %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ajouté"
           }
         }
       }
@@ -863,6 +963,36 @@
         }
       }
     },
+    "Couldn't delete %@ here.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible de supprimer %@ ici."
+          }
+        }
+      }
+    },
+    "Couldn't duplicate %@ here.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible de dupliquer %@ ici."
+          }
+        }
+      }
+    },
+    "Couldn't save %@. Check that the file and its folder can be written.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible d'enregistrer %@. Vérifie que le fichier et son dossier peuvent être écrits."
+          }
+        }
+      }
+    },
     "Create": {
       "localizations": {
         "fr": {
@@ -879,6 +1009,56 @@
           "stringUnit": {
             "state": "translated",
             "value": "Crée une app ou ouvre un projet .veka."
+          }
+        }
+      }
+    },
+    "Created copy: %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copie créée : %@"
+          }
+        }
+      }
+    },
+    "Created file: %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fichier créé : %@"
+          }
+        }
+      }
+    },
+    "Created folder: %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dossier créé : %@"
+          }
+        }
+      }
+    },
+    "Created project in %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Projet créé dans %@"
+          }
+        }
+      }
+    },
+    "Created screen: %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Écran créé : %@"
           }
         }
       }
@@ -993,6 +1173,26 @@
         }
       }
     },
+    "Deactivated %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ désactivé"
+          }
+        }
+      }
+    },
+    "Deactivated %@, and what needs it: %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ désactivé, avec ce qui en dépend : %@"
+          }
+        }
+      }
+    },
     "Default": {
       "localizations": {
         "fr": {
@@ -1059,6 +1259,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Supprimer « %@ » ?"
+          }
+        }
+      }
+    },
+    "Deleted %@. Undo brings it back.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ supprimé. Annuler le fait revenir."
+          }
+        }
+      }
+    },
+    "Deleted: %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimé : %@"
           }
         }
       }
@@ -1230,6 +1450,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dupliquer"
+          }
+        }
+      }
+    },
+    "Duplicated %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ dupliqué"
           }
         }
       }
@@ -1440,6 +1670,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Exporter le modèle…"
+          }
+        }
+      }
+    },
+    "Exported: %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exporté : %@"
           }
         }
       }
@@ -1824,6 +2064,16 @@
         }
       }
     },
+    "Installed %@ %@ in %@. Activate it in Add-ons and plugins.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ %@ installé dans %@. Active-le dans Modules et plugins."
+          }
+        }
+      }
+    },
     "Install…": {
       "localizations": {
         "fr": {
@@ -2153,6 +2403,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Monter"
+          }
+        }
+      }
+    },
+    "Moved %@ after %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ déplacé après %@"
+          }
+        }
+      }
+    },
+    "Moved %@ into %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ déplacé dans %@"
           }
         }
       }
@@ -2553,6 +2823,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ouvrir le manifeste"
+          }
+        }
+      }
+    },
+    "Opened %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ouvert"
+          }
+        }
+      }
+    },
+    "Opened project: %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Projet ouvert : %@"
           }
         }
       }
@@ -3050,6 +3340,16 @@
         }
       }
     },
+    "Saved: %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enregistré : %@"
+          }
+        }
+      }
+    },
     "Says what's missing and what to do": {
       "localizations": {
         "fr": {
@@ -3176,6 +3476,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sélectionne un fichier .vk pour le prévisualiser."
+          }
+        }
+      }
+    },
+    "Select a container (a stack, a list…) or a view inside one to add %@.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sélectionne un conteneur (une pile, une liste…) ou une vue à l'intérieur pour ajouter %@."
           }
         }
       }
@@ -3843,6 +4153,16 @@
         }
       }
     },
+    "Uninstalled %@ %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ %@ désinstallé"
+          }
+        }
+      }
+    },
     "Uninstall…": {
       "localizations": {
         "fr": {
@@ -4131,6 +4451,26 @@
     },
     "macOS": {
       "localizations": {}
+    },
+    "the project": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "le projet"
+          }
+        }
+      }
+    },
+    "your library": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ta bibliothèque"
+          }
+        }
+      }
     },
     "• %@ %@": {
       "localizations": {}

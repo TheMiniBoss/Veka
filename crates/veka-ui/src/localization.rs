@@ -147,6 +147,14 @@ impl crate::Element {
     }
 }
 
+/// Runs `f` in the language of a view: its locale (`Environment::get::<LocaleKey>()`) and its string table
+/// (`Environment::get::<StringTableKey>()`), both read while the view is built. For the actions of a view,
+/// which run later.
+pub fn with_language<R>(locale: Option<Locale>, table: Option<Rc<str>>, f: impl FnOnce() -> R) -> R {
+    use crate::views::data_flow::with_value;
+    with_value::<crate::LocaleKey, _>(locale, || with_value::<StringTableKey, _>(table, f))
+}
+
 /// Forgets every catalog.
 pub fn clear_string_catalogs() {
     CATALOGS.with(|c| c.borrow_mut().clear());
