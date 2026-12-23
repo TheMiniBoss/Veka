@@ -23,8 +23,8 @@ use std::any::{Any, TypeId};
 use std::rc::Rc;
 
 use veka_colora::Token;
-use veka_foundation::{Key, Modifiers, Rect, Size};
-use veka_graphics::Shape;
+use veka_foundation::{Insets, Key, Modifiers, Rect, Size};
+use veka_graphics::{CornerRadii, Shape};
 
 use crate::element::{Element, View, component};
 use crate::layout::{Alignment, Axis};
@@ -33,7 +33,7 @@ use crate::state::State;
 use crate::tree::{NodeId, Tree};
 use crate::views::controls::hide;
 use crate::views::data_flow::{EnvironmentKey, with_values_above};
-use crate::views::{Bind, ButtonStyle, SystemImage, Text, stack, stack_aligned};
+use crate::views::{Bind, ButtonStyle, Material, SystemImage, Text, stack, stack_aligned};
 use crate::{Environment, Flex, Font, Weight};
 
 // --- Toolbar -----------------------------------------------------------------------------------------
@@ -1152,13 +1152,67 @@ impl View for NavigationSplitViewView {
     }
 }
 
-/// The mark of the sidebar of a `NavigationSplitView`: a search field `.sidebar` goes at its top.
+/// Points between the sidebar's panel and the edges of its column, and between the panel and its content.
+const PANEL_MARGIN: f32 = 8.0;
+const PANEL_PADDING: f32 = 4.0;
+const PANEL_RADIUS: f32 = 18.0;
+
+/// The sidebar of a `NavigationSplitView`: a search field `.sidebar` goes at its top. In Abstract Waves it
+/// floats on a still panel of matter ([`Material::panel`]) inside its column: the column keeps the width the
+/// app asked for, and the panel's margins come out of the sidebar, never out of the content beside it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SidebarPrim;
+
+impl SidebarPrim {
+    fn inset(env: &Environment) -> f32 {
+        if env.waves_controls() {
+            PANEL_MARGIN + PANEL_PADDING
+        } else {
+            0.0
+        }
+    }
+}
 
 impl Primitive for SidebarPrim {
     fn name(&self) -> &'static str {
         "Sidebar"
+    }
+
+    fn update_env(&self, env: &mut crate::env::EnvironmentEdit<'_>) -> bool {
+        if env.waves_controls() {
+            env.on_panel = true;
+            true
+        } else {
+            false
+        }
+    }
+
+    fn place(&self, cx: &mut LayoutCx<'_>, rect: Rect) {
+        let inset = Self::inset(cx.env());
+        let inner = rect.inset(Insets::new(inset, inset, inset, inset));
+        for c in cx.children() {
+            if inset > 0.0 {
+                cx.measure(c, Proposal::exact(inner.size));
+            }
+            cx.place(c, inner);
+        }
+    }
+
+    fn paint(&self, cx: &mut PaintCx<'_>, rect: Rect) {
+        if cx.env().waves_controls() {
+            crate::views::material::paint_matter(
+                cx,
+                Shape::RoundedRectangle(CornerRadii::all(PANEL_RADIUS)),
+                rect.inset(Insets::new(
+                    PANEL_MARGIN,
+                    PANEL_MARGIN,
+                    PANEL_MARGIN,
+                    PANEL_MARGIN,
+                )),
+                &Material::panel(),
+            );
+        }
+        cx.paint_children();
     }
 }
 

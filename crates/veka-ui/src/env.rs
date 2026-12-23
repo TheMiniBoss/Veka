@@ -270,6 +270,9 @@ pub struct Environment {
     pub button_style: crate::views::ButtonStyle,
     /// Inside a `ControlGroup`: its buttons are parts of its frame.
     pub in_control_group: bool,
+    /// On a panel of matter (a `GroupBox`, the sidebar of a `NavigationSplitView`): the lists inside paint
+    /// no background of their own.
+    pub on_panel: bool,
     /// `.control_group_style`.
     pub control_group_style: crate::views::ControlGroupStyle,
     /// `.role(ButtonRole::Destructive)`: the buttons of the subtree are red.
@@ -467,6 +470,7 @@ impl Default for Environment {
             control_style: ControlStyle::AbstractWaves,
             button_style: crate::views::ButtonStyle::Automatic,
             in_control_group: false,
+            on_panel: false,
             control_group_style: crate::views::ControlGroupStyle::Automatic,
             destructive: false,
             toolbar_depth: 0,
