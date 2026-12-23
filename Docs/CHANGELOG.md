@@ -2,6 +2,16 @@
 
 Le plus récent en premier.
 
+## 0.103.0: The Library: add-ons and plugins in Veka and on the website
+### Added
+- **Library** page in Veka: search the add-ons and plugins, install, update and remove them. Each download is
+  checked against its sum, and Veka asks before installing a plugin. Installed packages stay listed offline.
+- **Library** on the website, with a page per package and an **Install** button that opens it in Veka
+  (`veka://library/<author>/<name>`). A link installs nothing by itself.
+- The registry, `registry/`: anyone can list a package with a pull request (`Docs/VEKA_LIBRARY.md`), checked by
+  `cargo xtask registry`.
+- `veka/fireworks`, the first official add-on: a `Fireworks` view.
+
 ## 0.99.1: Fixes from the first trials on a Mac
 ### Changed
 - A document app opens no window for one of its `.vk` views beside its documents'.
