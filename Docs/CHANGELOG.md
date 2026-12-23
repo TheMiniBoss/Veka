@@ -17,6 +17,36 @@ Le plus récent en premier.
 - `.help` tooltips are translated, like the other texts.
 - A `GeometryReader` whose content becomes another kind of view no longer crashes the app.
 
+## 0.103.1: Fixes from the trials on a Mac: menus, dialogs, Symbols, the editor and VoiceOver
+### Added
+- A date field is one element for screen readers, named by its picker, with its date as value.
+- « Learn Spelling », « Ignore Spelling » and « No Guesses Found » in French in an app with a French string catalog.
+
+### Changed
+- Sheets and alerts keep an almost opaque base under their matter, however clear it is tuned: the buttons behind
+  them no longer show through their text.
+- A click on a menu line leaves the focus in the text field: Undo works right after a spelling correction.
+- A popover tip stays beside its view in Veka's look, instead of taking its place.
+- The Library's **Symbols** tab: a long name is cut in its middle, so the list stays in its column and its icons
+  stay in sight.
+- **My Symbols** no longer shows a built-in symbol when its exact name is typed.
+- One result reads "1 symbol" ("1 symbole"), and one variable layer reads in the singular.
+- `ContentUnavailableView::search` speaks the app's language: the framework ships its French texts, used by any
+  app with a French string catalog (Veka, Veka Editor and yours). An app's own entry for `No Results for “%@”`
+  or the other keys wins.
+- In French, the Symbols page's confirmations (saved, imported, deleted, exported) and the titles of its file
+  dialogs (import and export) are translated.
+- Veka Editor's status messages and Console lines (opened, saved, added, started, stopped…) are in French in the
+  French interface.
+- In `.vk`, a text written by an action (`String(localized:)`, an interpolated string) is translated in the
+  language of its view (`.locale`), not only in the system's. In Rust: `with_language`.
+- A previewed window larger than the canvas scrolls instead of being cut on the sides.
+- macOS: an action of a screen reader (VoiceOver, AXPress) runs at the next turn of the run loop. A button
+  that opens a native panel no longer crashes the app.
+
+### Known issues
+- The other standard menu lines of the framework stay in English unless the app translates them.
+
 ## 0.103.0: The Library: add-ons and plugins in Veka and on the website
 ### Added
 - **Library** page in Veka: search the add-ons and plugins, install, update and remove them. Each download is

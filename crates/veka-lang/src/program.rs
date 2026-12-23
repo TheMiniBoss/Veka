@@ -479,6 +479,7 @@ impl Program {
         };
         let mut base = Cx::root(shared.clone(), self.inner.host.clone(), views);
         base.view = Rc::from(name);
+        base.language = Some(crate::eval::Language::of_the_view());
         base.slots = Rc::new(inst.slots.clone());
         base.handlers = Rc::new(inst.handlers.clone());
         // Les paramètres : ceux de l'appelant, sinon leur défaut.

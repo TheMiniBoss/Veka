@@ -476,7 +476,7 @@ impl Element {
             } else {
                 super::stack(Axis::Vertical, None, Vec::new())
             };
-            anchor.clone().popover(presented, content)
+            anchor.clone().popover_beside(presented, content)
         })
     }
 }

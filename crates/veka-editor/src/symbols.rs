@@ -305,6 +305,13 @@ pub fn custom_names(query: &str) -> Vec<String> {
         .collect()
 }
 
+/// A confirmation with a name in it, said by an action. Its pattern is translated now, while the view's
+/// language applies: an action runs without it.
+pub(crate) fn said(key: &str) -> impl Fn(&str) -> String + Clone + 'static {
+    let pattern = localized_format(key, &["%@".into()]);
+    move |value| pattern.replacen("%@", value, 1)
+}
+
 /// Whether `name` is a custom symbol (with its variants).
 pub fn is_custom(name: &str) -> bool {
     let customs = veka::symbols::custom_symbols();
@@ -321,10 +328,11 @@ pub fn is_custom(name: &str) -> bool {
 }
 
 /// The names the grid shows: a name typed whole (`bell.circle.fill`, a symbol with its variants) first,
-/// then the custom symbols found, then the built-in ones.
+/// then the custom symbols found, then the built-in ones. My Symbols only has the user's.
 pub fn grid_names(query: &str, category: &str) -> Vec<String> {
     let q = query.trim();
-    let exact = (!q.is_empty() && veka::symbols::exists(q)).then(|| q.to_string());
+    let exact = (!q.is_empty() && veka::symbols::exists(q) && (category != CUSTOM || is_custom(q)))
+        .then(|| q.to_string());
     let customs = match category {
         "" | CUSTOM => custom_names(q),
         _ => Vec::new(),
@@ -363,12 +371,11 @@ fn variable_hint(name: &str, mode: SymbolVariableValueMode) -> String {
         }
         (0, SymbolVariableValueMode::Draw) => "Draws its whole outline up to the value.".into(),
         (n, SymbolVariableValueMode::Color) => {
-            localized_format("%@ layers light up one after the other.", &[n.to_string().into()])
+            localized_format("%lld layers light up one after the other.", &[n.into()])
         }
-        (n, SymbolVariableValueMode::Draw) => localized_format(
-            "%@ layers draw themselves up to the value.",
-            &[n.to_string().into()],
-        ),
+        (n, SymbolVariableValueMode::Draw) => {
+            localized_format("%lld layers draw themselves up to the value.", &[n.into()])
+        }
     }
 }
 
@@ -580,14 +587,17 @@ pub fn view() -> impl View {
             e
         }
     };
+    // A dialog's title is translated here: the button's action runs without the view's language.
+    let import_title = localized_format("Import an SVG as a symbol", &[]);
+    let imported = said("Imported as %@");
     let center = VStack![spacing: Spacing::Small;
         HStack![spacing: Spacing::Small;
             TextField("Search (trash, wifi, bell.circle.fill…)", query).frame_width(340),
-            Text(localized_format("%@ symbols", &[total.to_string().into()]))
+            Text(localized_format("%lld symbols", &[total.into()]))
                 .foreground(Token::Foreground.secondary()),
             Spacer(),
             Button("Import SVG…", move || {
-                let Some(file) = veka::app::open_file_dialog(&["svg".to_string()], "Import an SVG as a symbol") else {
+                let Some(file) = veka::app::open_file_dialog(&["svg".to_string()], &import_title) else {
                     return;
                 };
                 let Some(dir) = user_symbols_dir() else {
@@ -599,7 +609,7 @@ pub fn view() -> impl View {
                         category.set(CUSTOM.into());
                         query.set(String::new());
                         selected.set(name.clone());
-                        copied.set(format!("Imported as {name}"));
+                        copied.set(imported(&name));
                     }
                     Err(e) => copied.set(e),
                 }
@@ -668,6 +678,7 @@ pub fn view() -> impl View {
     .disabled(!can_edit);
     let custom = if look.custom {
         let name = sel.clone();
+        let deleted = said("Deleted %@");
         HStack![spacing: Spacing::Small;
             Text("Custom symbol").font(Font::Caption).foreground(Token::Foreground.secondary()),
             // A permanent removal asks first, Cancel on the left (VG-ALERT-02).
@@ -683,7 +694,7 @@ pub fn view() -> impl View {
                     match remove_custom(&name, &dir) {
                         Ok(()) => {
                             selected.set("star".into());
-                            copied.set(format!("Deleted {name}"));
+                            copied.set(deleted(&name));
                         }
                         Err(e) => copied.set(e),
                     }
@@ -903,6 +914,14 @@ mod tests {
             effect: Some("bounce.down".into()),
             custom: false,
         }
+    }
+
+    #[test]
+    fn my_symbols_lists_only_the_user_s_symbols() {
+        // A built-in name typed whole stays out of My Symbols.
+        let mine = grid_names("star", CUSTOM);
+        assert!(mine.iter().all(|n| is_custom(n)), "{mine:?}");
+        assert_eq!(grid_names("star", "")[0], "star");
     }
 
     #[test]

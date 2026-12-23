@@ -13,7 +13,7 @@ An empty list alone cannot explain what happened. Choose the message only after 
 | No matching release | No installer is available for this system | Choose another system |
 | Request failed | Couldn’t load the release list. | Retry |
 
-Show these states with `ContentUnavailableView`: a large symbol, the message as its title, a description of what to do and the useful action as its button. `ContentUnavailableView(search: query)` gives the standard “No Results” for a search. It centers itself in the place of the missing content, so keep the toolbar and the filter that caused it visible.
+Show these states with `ContentUnavailableView`: a large symbol, the message as its title, a description of what to do and the useful action as its button. `ContentUnavailableView(search: query)` gives the standard “No Results” for a search, in the app’s language: the framework has the French texts, so no entry is needed in your catalog. It centers itself in the place of the missing content, so keep the toolbar and the filter that caused it visible.
 
 ```swift
 ContentUnavailableView(title: "No projects yet", systemImage: "folder", description: "Projects you create appear here.") {

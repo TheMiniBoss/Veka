@@ -50,6 +50,8 @@ pub enum Presentation {
 pub struct PresentPrim {
     pub kind: Presentation,
     pub presented: Bind<bool>,
+    /// A popover that stays beside its view (a tip), where others take its place in Abstract Waves.
+    pub beside: bool,
 }
 
 impl std::fmt::Debug for PresentPrim {
@@ -150,7 +152,7 @@ impl Primitive for PresentPrim {
                 };
                 // Abstract Waves: the view turns into its popover, which takes its place (over it, from its
                 // top), so the view does not seem to vanish.
-                let y = if cx.env().waves_controls() && !cx.env().reduces_motion() {
+                let y = if !self.beside && cx.env().waves_controls() && !cx.env().reduces_motion() {
                     rect.y()
                 } else {
                     y
@@ -187,7 +189,7 @@ impl Primitive for PresentPrim {
             }
             _ => true,
         };
-        let gone = if from_view && morph.visible() && !cx.env().reduces_motion() {
+        let gone = if !self.beside && from_view && morph.visible() && !cx.env().reduces_motion() {
             (morph.progress / 0.18).clamp(0.0, 1.0)
         } else {
             0.0
@@ -470,10 +472,23 @@ impl Primitive for PresentationLayer {
 }
 
 impl Element {
-    fn present(mut self, kind: Presentation, presented: Bind<bool>, content: Element) -> Element {
+    fn present(
+        mut self,
+        kind: Presentation,
+        presented: Bind<bool>,
+        content: Element,
+        beside: bool,
+    ) -> Element {
         let key = self.key.take();
         let layer = Element::new(PresentationLayer { kind }, vec![content]);
-        let mut e = Element::new(PresentPrim { kind, presented }, vec![self, layer]);
+        let mut e = Element::new(
+            PresentPrim {
+                kind,
+                presented,
+                beside,
+            },
+            vec![self, layer],
+        );
         e.key = key;
         e
     }
@@ -481,13 +496,18 @@ impl Element {
     /// Une feuille modale au centre de la fenêtre tant que `presented` est vrai, comme `.sheet` de
     /// SwiftUI. Échap la ferme (en mettant l'état à faux).
     pub fn sheet(self, presented: impl Into<Bind<bool>>, content: Element) -> Element {
-        self.present(Presentation::Sheet, presented.into(), content)
+        self.present(Presentation::Sheet, presented.into(), content, false)
     }
 
     /// Une bulle sous la vue tant que `presented` est vrai, comme `.popover` de SwiftUI. Un clic à côté ou
     /// Échap la ferme (en mettant l'état à faux).
     pub fn popover(self, presented: impl Into<Bind<bool>>, content: Element) -> Element {
-        self.present(Presentation::Popover, presented.into(), content)
+        self.present(Presentation::Popover, presented.into(), content, false)
+    }
+
+    /// A popover that never takes the place of its view: a tip points at what it is about.
+    pub(crate) fn popover_beside(self, presented: Bind<bool>, content: Element) -> Element {
+        self.present(Presentation::Popover, presented, content, true)
     }
 }
 

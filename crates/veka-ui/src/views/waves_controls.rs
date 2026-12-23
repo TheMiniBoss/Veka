@@ -380,7 +380,12 @@ fn morph_look(
     if veil.a == 0.0 {
         veil = env.color(&Paint::from(Token::Background));
     }
-    let veil = based(veil.with_alpha(veil.a * 0.93), &tu);
+    let mut veil = based(veil.with_alpha(veil.a * 0.93), &tu);
+    // A sheet or a dialog is read: however clear its matter is tuned, the buttons behind it must not show
+    // through its text.
+    if kind == ControlKind::Sheet {
+        veil = veil.with_alpha(veil.a.max(SHEET_MIN_OPACITY));
+    }
     let menu = tuned(menu_matter(env), &tu);
     let look = match morph {
         Some(m) if !m.fade_only => {
@@ -401,6 +406,9 @@ fn morph_look(
         .interactive(false);
     (base.mix(veil, look), w, look)
 }
+
+/// The least opaque a sheet's surface gets, under its matter.
+const SHEET_MIN_OPACITY: f32 = 0.94;
 
 /// The matter of menus and popovers: calm, and it blurs what it shows through, so what is behind does not
 /// read as a ghost under the rows (over a nearly opaque veil of the menu's color).
