@@ -2,6 +2,13 @@
 
 Le plus récent en premier.
 
+## 0.113.4: Documentation parameters no longer overlap
+### Changed
+- The parameters of a view or modifier page are one short paragraph each (name, type, required or optional,
+  then the description) instead of a four-column table, which did not fit a narrow window.
+- In Markdown pages (documentation and wiki), a word longer than its line now goes on to the next one instead
+  of running over its neighbours or past the edge of the window.
+
 ## 0.113.1: Elastic views visibly reach toward the pointer
 ### Changed
 - A held `elastic` view now reaches toward the pointer: the side near it moves out by up to 12 points while the
