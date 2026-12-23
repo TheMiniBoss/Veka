@@ -2119,7 +2119,8 @@ impl Host {
             }
             PlatformEvent::OpenFiles { paths } => {
                 if !self.doc_kinds.is_empty() {
-                    for p in &paths {
+                    // Links (`veka://…`) are for the views to read, not documents.
+                    for p in paths.iter().filter(|p| !p.to_string_lossy().contains("://")) {
                         self.open_document(ctx, p);
                     }
                 }

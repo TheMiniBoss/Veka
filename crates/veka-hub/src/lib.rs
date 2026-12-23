@@ -74,18 +74,20 @@ pub fn run(files: Vec<PathBuf>) -> Result<(), AppError> {
     let refresher = app.refresher();
     let hub = Hub::new(data, move || refresher.refresh()).with_dev_editor(dev_editor());
     let mut problem = String::new();
-    // A `veka://` link from the website shows a package; the other arguments are projects.
-    let link = files.iter().find_map(|f| linked_package(&f.to_string_lossy()));
-    for file in files
+    // A `veka://` link from the website opens the Library, on the package it names. A link launch
+    // carries nothing else: no other argument is opened with it. Otherwise the arguments are projects.
+    let link = files
         .iter()
-        .filter(|f| !f.to_string_lossy().starts_with("veka://"))
-    {
-        if let Err(e) = hub.open(file, "") {
-            problem = e;
+        .find_map(|f| f.to_str().filter(|f| f.starts_with("veka:")));
+    if link.is_none() {
+        for file in &files {
+            if let Err(e) = hub.open(file, "") {
+                problem = e;
+            }
         }
-    }
-    if !files.is_empty() && link.is_none() && problem.is_empty() {
-        return Ok(());
+        if !files.is_empty() && problem.is_empty() {
+            return Ok(());
+        }
     }
     // Before the check, which may start installing one.
     let first = hub.wants_an_editor();
@@ -104,6 +106,7 @@ pub fn run(files: Vec<PathBuf>) -> Result<(), AppError> {
     } else {
         "projects"
     };
-    program.set_model(model(page, &problem, &link.unwrap_or_default()));
+    let package = link.and_then(linked_package).unwrap_or_default();
+    program.set_model(model(page, &problem, &package));
     app.run()
 }

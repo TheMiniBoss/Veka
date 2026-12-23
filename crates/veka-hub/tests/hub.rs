@@ -510,3 +510,40 @@ fn the_library_page_lists_packages_and_shows_one() {
     let french = texts_of(&f, "library", "ada/shader", "fr-FR");
     assert!(french.iter().any(|t| t == "Installer"), "{french:?}");
 }
+
+/// The hub's system with the files and links the app receives while it runs, as macOS sends them.
+struct Running(Hub, veka_system::LaunchFiles);
+
+impl System for Running {
+    fn call(&self, name: &str, args: &[Val]) -> Option<Result<Val, String>> {
+        self.0.call(name, args).or_else(|| {
+            veka_system::FsSystem::new()
+                .with_launch_files(self.1.clone())
+                .call(name, args)
+        })
+    }
+}
+
+#[test]
+fn a_link_received_while_veka_runs_shows_its_package_and_installs_nothing() {
+    let mut f = fixture("link");
+    f.hub = with_catalogue(&f);
+    clear_string_catalogs();
+    add_string_catalog(StringCatalog::parse(STRINGS).unwrap());
+    set_system_locale(Locale::new("en-US"));
+    let launched: veka_system::LaunchFiles = Default::default();
+    let program = Program::new(HUB_VK);
+    program.set_system(Rc::new(Running(f.hub.clone(), launched.clone())));
+    program.set_model(veka_hub::model("projects", "", ""));
+    let mut s = Surface::new(program.view(HUB_VIEW));
+    s.resize(Size::new(1040.0, 680.0), 1.0);
+    s.frame();
+    launched.borrow_mut().push("veka://library/ada/sparks".into());
+    program.set_model(program.model());
+    s.frame();
+    s.frame();
+    assert_eq!(Program::take_runtime_error(), None);
+    let texts = s.texts();
+    assert!(texts.iter().any(|t| t == "Identifier: ada/sparks"), "{texts:?}");
+    assert!(!f.work.join("library").join("Addons").exists());
+}
