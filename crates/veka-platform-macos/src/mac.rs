@@ -190,8 +190,14 @@ define_class!(
             }
         }
 
+        #[unsafe(method(vekaPlaceButtons))]
+        fn veka_place_buttons(&self) {
+            self.place_buttons_again();
+        }
+
         #[unsafe(method(viewDidChangeEffectiveAppearance))]
         fn did_change_appearance(&self) {
+            self.keep_buttons_in_place();
             refresh_appearance(MainThreadMarker::from(self));
             pump();
         }
@@ -208,6 +214,7 @@ define_class!(
 
         #[unsafe(method(mouseMoved:))]
         fn mouse_moved(&self, event: &NSEvent) {
+            self.hold_still_over(self.position(event));
             self.moved(event);
         }
 
@@ -228,12 +235,16 @@ define_class!(
 
         #[unsafe(method(mouseExited:))]
         fn mouse_exited(&self, _event: &NSEvent) {
+            if let Some(window) = self.window() {
+                window.setMovable(true);
+            }
             push(PlatformEvent::PointerLeft { window: self.id() });
             pump();
         }
 
         #[unsafe(method(mouseDown:))]
         fn mouse_down(&self, event: &NSEvent) {
+            self.hold_still_over(self.position(event));
             if self.drag_window(event) {
                 return;
             }
@@ -836,6 +847,48 @@ impl VekaView {
         Point::new(p.x as f32, p.y as f32)
     }
 
+    /// AppKit puts the window's buttons back in their system place when the appearance changes: places
+    /// them again, now and on the next turn of the run loop, once AppKit has laid the title bar out.
+    fn keep_buttons_in_place(&self) {
+        if self.ivars().data.buttons.is_none() {
+            return;
+        }
+        self.place_buttons_again();
+        let none = std::ptr::null::<AnyObject>();
+        // SAFETY: `vekaPlaceButtons` takes no argument, and the run loop retains the view until then.
+        let _: () = unsafe {
+            msg_send![self, performSelector: sel!(vekaPlaceButtons), withObject: none, afterDelay: 0.0f64]
+        };
+    }
+
+    fn place_buttons_again(&self) {
+        if let (Some(at), Some(window)) = (self.ivars().data.buttons, self.window()) {
+            place_window_buttons(&window, at);
+        }
+    }
+
+    /// What the last region drawn over `p` is for.
+    fn region_at(&self, p: Point) -> Option<RegionKind> {
+        let regions = self.ivars().data.regions.borrow();
+        regions.iter().rev().find(|r| r.rect.contains(p)).map(|r| r.kind)
+    }
+
+    /// AppKit moves a window by any view under its title bar, so a drag from a button of the bar would
+    /// carry the window along and then press it. While the pointer is over a view that takes it inside a
+    /// drag area, the window holds still; the drag areas still move it.
+    fn hold_still_over(&self, p: Point) {
+        if !self.ivars().data.custom {
+            return;
+        }
+        let taken = matches!(
+            self.region_at(p),
+            Some(RegionKind::Client | RegionKind::Control(_))
+        );
+        if let Some(window) = self.window() {
+            window.setMovable(!taken);
+        }
+    }
+
     /// Clic dans une zone de déplacement : AppKit déplace la fenêtre, le double-clic suit le réglage
     /// du système (agrandir ou réduire). Renvoie `true` si le clic est pris.
     fn drag_window(&self, event: &NSEvent) -> bool {
@@ -843,15 +896,7 @@ impl VekaView {
         if !data.custom {
             return false;
         }
-        let p = self.position(event);
-        let kind = data
-            .regions
-            .borrow()
-            .iter()
-            .rev()
-            .find(|r| r.rect.contains(p))
-            .map(|r| r.kind);
-        if kind != Some(RegionKind::Drag) {
+        if self.region_at(self.position(event)) != Some(RegionKind::Drag) {
             return false;
         }
         let Some(window) = self.window() else {
@@ -981,8 +1026,8 @@ define_class!(
 );
 
 /// Puts the close, minimize and zoom buttons at `at` (`WindowDesc::window_buttons`), in a title bar made
-/// tall enough to center them. AppKit puts them back when the window is resized or leaves full screen, so
-/// this runs again then. In full screen the system places them.
+/// tall enough to center them. AppKit puts them back when the window is resized, leaves full screen or
+/// changes appearance, so this runs again then. In full screen the system places them.
 fn place_window_buttons(window: &NSWindow, at: Point) {
     if window.styleMask().contains(NSWindowStyleMask::FullScreen) {
         return;
@@ -1563,6 +1608,7 @@ impl PlatformWindow for MacWindow {
         };
         let appearance = name.and_then(NSAppearance::appearanceNamed);
         self.window.setAppearance(appearance.as_deref());
+        self.view.keep_buttons_in_place();
     }
 
     fn start_drag(&self, items: Vec<DragData>) -> bool {

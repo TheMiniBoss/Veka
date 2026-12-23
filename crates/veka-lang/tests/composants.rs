@@ -929,6 +929,31 @@ view Hub {
 }
 
 #[test]
+fn a_preview_window_cuts_content_taller_than_it() {
+    let tall = r#"
+view Hub {
+    @State var code = "view P {\n    @State var tapped = false\n    Text(tapped ? \"tapped\" : \"fresh\")\n        .frame(width: 200, height: 400)\n        .onTapGesture { tapped = true }\n}\nwindow Main(width: 200, height: 100) {\n    P()\n}\n"
+    VkPreview(source: code, window: true, platform: .macos)
+}
+"#;
+    let p = ok(tall);
+    let mut s = surface(p.view("Hub"));
+    s.frame();
+    let frame = s.rects_of("windowPreview")[0];
+    let tap = |s: &mut Surface, y: f32| {
+        let position = Point::new(frame.center().x, y);
+        let button = PointerButton::Primary;
+        s.handle(InputEvent::PointerDown { position, button });
+        s.handle(InputEvent::PointerUp { position, button });
+        s.frame();
+        s.texts().contains(&"tapped".to_string())
+    };
+    // The content runs past both edges of the window, centered: over the title bar it isn't there.
+    assert!(!tap(&mut s, frame.origin.y + 10.0), "{:?}", s.texts());
+    assert!(tap(&mut s, frame.center().y), "{:?}", s.texts());
+}
+
+#[test]
 fn a_sheet_above_a_picking_preview_keeps_its_clicks() {
     let src = r#"
 view Hub {

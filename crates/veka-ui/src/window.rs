@@ -1211,7 +1211,8 @@ fn window_preview(
             body.background(Token::WindowBackground)
         };
     }
-    let body = body.frame(size.width, size.height);
+    // A window shows nothing beyond its edges: content larger than it goes under them, not over its bar.
+    let body = body.frame(size.width, size.height).clipped();
     let lights = || {
         stack(
             Axis::Horizontal,
