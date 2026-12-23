@@ -1232,6 +1232,19 @@ fn option_click_shows_quick_help() {
         ((close.y0 + close.y1) / 2.0) as f32,
     );
     click(&mut s, Rect::new(at.x, at.y, 0.0, 0.0));
-    assert!(!s.texts().iter().any(|t| t == "Open Documentation"));
+    let shown = |s: &Surface| s.texts().iter().any(|t| t == "Open Documentation");
+    assert!(!shown(&s));
+    // Escape and typing put it away too.
+    option_click(&mut s, word);
+    assert!(shown(&s));
+    press(&mut s, KeyEquivalent::Escape, Modifiers::NONE);
+    assert!(!shown(&s), "Escape");
+    click(&mut s, Rect::new(word.x, word.y, 0.0, 0.0));
+    option_click(&mut s, word);
+    assert!(shown(&s));
+    s.handle(InputEvent::Char('x'));
+    s.frame();
+    s.frame();
+    assert!(!shown(&s), "typing");
     let _ = fs::remove_dir_all(project.root());
 }
