@@ -2,6 +2,13 @@
 
 Le plus récent en premier.
 
+## 0.103.3: The Symbols page fits at the default window size
+### Changed
+- The search field gives way to **Import SVG…**, which stays on one line in French; the count is under them.
+- While a symbol's layers are edited, the categories give their room to the editor: its buttons and settings
+  are no longer cut by the inspector.
+- The editor's confirmations ("Saved …") show under its buttons, without closing it.
+
 ## 0.100.1: Symbols in the Library and in French
 ### Changed
 - The Library's **Symbols** tab: a long name is cut in its middle, so the list stays in its column and its icons

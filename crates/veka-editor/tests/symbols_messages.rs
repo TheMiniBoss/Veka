@@ -91,11 +91,21 @@ fn the_confirmations_of_the_symbols_page_speak_french() {
         .find(|r| (r.center().y - revert.center().y).abs() < 2.0)
         .expect("the Save button");
     click(&mut s, save);
+    // Seen beside the Save button at the default window size, with the layer editor still open.
+    s.resize(Size::new(1280., 780.), 1.);
+    frames(&mut s);
+    let inspector = s
+        .rects_of("Divider")
+        .into_iter()
+        .filter(|r| r.width() < 4.0 && r.height() > 300.0)
+        .map(|r| r.origin.x)
+        .fold(0.0, f32::max);
+    let message = on_screen(&s, "Enregistré : star.settings.vkglyph");
     assert!(
-        s.texts()
+        message
             .iter()
-            .any(|t| t == "Enregistré : star.settings.vkglyph"),
-        "{:?}",
+            .any(|r| r.max_x() <= inspector && r.max_y() <= 780.0),
+        "{message:?} beside {inspector} in {:?}",
         s.texts()
     );
     std::fs::remove_dir_all(library).unwrap();
