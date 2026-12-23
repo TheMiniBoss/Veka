@@ -40,6 +40,14 @@ glass = true           # symbols and SVG
 waves = false          # symbols and SVG: made of Abstract Waves
 shadow = 0.35
 hidden = false
+
+[layers.waves_style]   # or [background.waves_style]; left out when nothing was changed
+colors = "veka"        # "veka", "original", "amethyst", "ocean", "aurora", "sunset", "silver" or "custom"
+color = "#B34BDD"      # the color of "custom"
+size = 1.0             # the size of the waves, 0.4 to 2.5 (1 is Veka's)
+relief = 1.0           # their height, 0 to 2
+highlights = 1.0       # 0 to 2
+variation = 0.0        # which moment of the moving matter is kept, 0 to 1
 ```
 
 Layers are listed from the bottom to the top.
@@ -51,8 +59,8 @@ the icon on the processor: the background gradient, then for each layer its soft
 for glass, a translucent fill that lets the blurred background through, with a highlight at the top and a
 light on its edges. The previews are composed the same way as the files written.
 
-Abstract Waves are Veka's own material, drawn still (speed 0) at 200 points by the same renderer, in the
-colors of what they lie on: over the background's gradient, or in the shape of a symbol or SVG layer, in the
+Abstract Waves are Veka's own material, drawn still at 200 points by the same renderer (one moment of the
+moving matter, chosen by `variation`), over the colors of what they lie on: over the background's gradient, or in the shape of a symbol or SVG layer, in the
 layer's color (white for an SVG that keeps its colors, which are then multiplied by the waves). A layer is
 either plain, Liquid Glass or Abstract Waves. When a layer is made of waves and also says `glass`, the
 waves win.
@@ -63,4 +71,6 @@ Left: the project (the recent ones, or **Open…**), the layers, and at the bott
 button (+) is alone until a layer is selected; Bring forward, Send backward and Delete layer then grow out of
 it (they are one group of Abstract Waves matter). Center: the icon on a light and a dark background, and at 64,
 32 and 16 pixels. Right: the settings of the background or of the selected layer: **Abstract Waves** for the
-background, **Material** (None, Liquid Glass, Abstract Waves) for a symbol or SVG layer.
+background, **Material** (None, Liquid Glass, Abstract Waves) for a symbol or SVG layer. With Abstract Waves,
+their look follows: **Colors** (a palette of Veka, or Custom with its **Waves color**), **Wave size**,
+**Relief**, **Highlights** and **Variation**. The background and each layer keep their own.

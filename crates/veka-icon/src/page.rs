@@ -2,6 +2,7 @@
 //! background in the middle, the settings of the background or of the selected layer on the right.
 
 use std::cell::RefCell;
+use std::ops::RangeInclusive;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::{Mutex, PoisonError};
@@ -13,7 +14,7 @@ use veka::ui::views::{Material, stack_aligned};
 
 use crate::compose::{Picture, compose, mac_framed, mac_tile_side};
 use crate::export::{ASSETS_DIR, ICO_FILE, PNG_FILE, replaced, write_icons};
-use crate::model::{Icon, Kind, Layer, Rgb};
+use crate::model::{Icon, Kind, Layer, Rgb, WavesColors, WavesStyle};
 use crate::render::Renderer;
 use crate::session::{SESSION, Session, add_asset, open_project};
 
@@ -573,17 +574,112 @@ fn picker(
     .padding(Spacing::Medium)
 }
 
-/// The settings of the background, or of the selected layer.
-fn inspector(s: &Session, session: State<Session>, message: State<String>, picking: State<bool>) -> Element {
-    let title = |text: &str| Text(text.to_string()).font(Font::Headline);
-    let color_row = |label: &str, color: Bind<Color>| {
+/// A number with its value beside its name, on a slider.
+fn number_row(label: &str, shown: String, bind: Bind<f64>, range: RangeInclusive<f64>) -> Element {
+    VStack![alignment: Alignment::Leading, spacing: Spacing::Xxs;
         HStack![
             Text(label.to_string()),
             Spacer(),
-            ColorPicker("", color).supports_opacity(false)
-        ]
-        .into_element()
+            Text(shown).foreground(Token::Foreground.secondary()),
+        ],
+        Slider(bind, range).accessibility_label(label.to_string()),
+    ]
+    .into_element()
+}
+
+/// A label and the menu that chooses its value.
+fn menu_row<T: Clone + PartialEq + std::hash::Hash + 'static>(
+    label: &str,
+    bind: Bind<T>,
+    options: Vec<(T, &'static str)>,
+) -> Element {
+    HStack![
+        Text(label.to_string()),
+        Spacer(),
+        Picker("", bind, options)
+            .picker_style(PickerStyle::Menu)
+            .fixed_size()
+            .accessibility_label(label.to_string()),
+    ]
+    .into_element()
+}
+
+/// The look of the waves of what the inspector shows: the selected layer, else the background.
+fn shown_waves(s: &Session) -> &WavesStyle {
+    let layer = s.selected.and_then(|i| s.icon.layers.get(i));
+    layer.map_or(&s.icon.background.waves_style, |l| &l.waves_style)
+}
+
+fn shown_waves_mut(s: &mut Session) -> &mut WavesStyle {
+    match s.selected.filter(|&i| i < s.icon.layers.len()) {
+        Some(i) => &mut s.icon.layers[i].waves_style,
+        None => &mut s.icon.background.waves_style,
+    }
+}
+
+/// The settings of the waves of what the inspector shows.
+fn waves_settings(session: State<Session>, message: State<String>, s: &Session) -> Vec<Element> {
+    let style = *shown_waves(s);
+    let colors = Bind::new(
+        move || session.with(|s| shown_waves(s).colors),
+        move |c| change(session, message, |s| shown_waves_mut(s).colors = c),
+    );
+    let mut rows = vec![menu_row(
+        "Colors",
+        colors,
+        vec![
+            (WavesColors::Veka, "Veka"),
+            (WavesColors::Original, "Original"),
+            (WavesColors::Amethyst, "Amethyst"),
+            (WavesColors::Ocean, "Ocean"),
+            (WavesColors::Aurora, "Aurora"),
+            (WavesColors::Sunset, "Sunset"),
+            (WavesColors::Silver, "Silver"),
+            (WavesColors::Custom, "Custom"),
+        ],
+    )];
+    if style.colors == WavesColors::Custom {
+        let color = Bind::new(
+            move || session.with(|s| shown_waves(s).color.color()),
+            move |c| {
+                change(session, message, |s| {
+                    shown_waves_mut(s).color = Rgb::from_color(c)
+                })
+            },
+        );
+        rows.push(color_row("Waves color", color));
+    }
+    type Get = fn(&WavesStyle) -> f32;
+    type Set = fn(&mut WavesStyle, f32);
+    let slider = |label: &str, low: f64, high: f64, get: Get, set: Set| {
+        let bind = Bind::new(
+            move || session.with(|s| f64::from(get(shown_waves(s)))),
+            move |v| change(session, message, |s| set(shown_waves_mut(s), v as f32)),
+        );
+        let shown = format!("{:.0} %", get(&style) * 100.0);
+        number_row(label, shown, bind, low..=high)
     };
+    rows.extend([
+        slider("Wave size", 0.4, 2.5, |w| w.size, |w, v| w.size = v),
+        slider("Relief", 0.0, 2.0, |w| w.relief, |w, v| w.relief = v),
+        slider("Highlights", 0.0, 2.0, |w| w.highlights, |w, v| w.highlights = v),
+        slider("Variation", 0.0, 1.0, |w| w.variation, |w, v| w.variation = v),
+    ]);
+    rows
+}
+
+fn color_row(label: &str, color: Bind<Color>) -> Element {
+    HStack![
+        Text(label.to_string()),
+        Spacer(),
+        ColorPicker("", color).supports_opacity(false)
+    ]
+    .into_element()
+}
+
+/// The settings of the background, or of the selected layer.
+fn inspector(s: &Session, session: State<Session>, message: State<String>, picking: State<bool>) -> Element {
+    let title = |text: &str| Text(text.to_string()).font(Font::Headline);
     let Some(layer) = s.selected.and_then(|i| s.icon.layers.get(i)) else {
         let end = |bottom: bool| {
             Bind::new(
@@ -601,8 +697,8 @@ fn inspector(s: &Session, session: State<Session>, message: State<String>, picki
                 },
             )
         };
-        return VStack![alignment: Alignment::Leading, spacing: Spacing::Medium;
-            title("Background"),
+        let mut rows: Vec<Element> = vec![
+            title("Background").into_element(),
             color_row("Top", end(false)),
             color_row("Bottom", end(true)),
             Toggle(
@@ -611,9 +707,13 @@ fn inspector(s: &Session, session: State<Session>, message: State<String>, picki
                     move || session.with(|s| s.icon.background.waves),
                     move |on| change(session, message, |s| s.icon.background.waves = on),
                 ),
-            ),
-        ]
-        .into_element();
+            )
+            .into_element(),
+        ];
+        if s.icon.background.waves {
+            rows.extend(waves_settings(session, message, s));
+        }
+        return stack_aligned(Axis::Vertical, Alignment::Leading, Spacing::Medium, rows);
     };
 
     let mut rows: Vec<Element> = vec![title("Layer"), Text(layer.source.clone()).line_limit(1)];
@@ -643,6 +743,31 @@ fn inspector(s: &Session, session: State<Session>, message: State<String>, picki
         rows.push(color_row("Color", color));
     }
 
+    if layer.kind != Kind::Image {
+        let made = of_layer(
+            session,
+            message,
+            Made::of,
+            |l, made| {
+                l.glass = made == Made::Glass;
+                l.waves = made == Made::Waves;
+            },
+            || Made::Plain,
+        );
+        rows.push(menu_row(
+            "Material",
+            made,
+            vec![
+                (Made::Plain, "None"),
+                (Made::Glass, "Liquid Glass"),
+                (Made::Waves, "Abstract Waves"),
+            ],
+        ));
+        if layer.waves {
+            rows.extend(waves_settings(session, message, s));
+        }
+    }
+
     // A number of the layer, with its value beside its name.
     type Get = fn(&Layer) -> f32;
     type Set = fn(&mut Layer, f32);
@@ -660,15 +785,7 @@ fn inspector(s: &Session, session: State<Session>, message: State<String>, picki
             move |l, v| set(l, v as f32),
             move || low,
         );
-        VStack![alignment: Alignment::Leading, spacing: Spacing::Xxs;
-            HStack![
-                Text(label.to_string()),
-                Spacer(),
-                Text(shown).foreground(Token::Foreground.secondary()),
-            ],
-            Slider(bind, low..=high).accessibility_label(label.to_string()),
-        ]
-        .into_element()
+        number_row(label, shown, bind, low..=high)
     };
     if layer.kind == Kind::Symbol {
         rows.push(slider(
@@ -688,37 +805,5 @@ fn inspector(s: &Session, session: State<Session>, message: State<String>, picki
         slider("Opacity", 0.0, 1.0, true, |l| l.opacity, |l, v| l.opacity = v),
         slider("Shadow", 0.0, 1.0, true, |l| l.shadow, |l, v| l.shadow = v),
     ]);
-    if layer.kind != Kind::Image {
-        let made = of_layer(
-            session,
-            message,
-            Made::of,
-            |l, made| {
-                l.glass = made == Made::Glass;
-                l.waves = made == Made::Waves;
-            },
-            || Made::Plain,
-        );
-        rows.push(
-            HStack![
-                Text("Material"),
-                Spacer(),
-                Picker(
-                    "",
-                    made,
-                    [
-                        (Made::Plain, "None"),
-                        (Made::Glass, "Liquid Glass"),
-                        (Made::Waves, "Abstract Waves"),
-                    ],
-                )
-                .picker_style(PickerStyle::Menu)
-                .fixed_size()
-                .accessibility_label("Material"),
-            ]
-            .into_element(),
-        );
-    }
-
     stack_aligned(Axis::Vertical, Alignment::Leading, Spacing::Medium, rows)
 }
