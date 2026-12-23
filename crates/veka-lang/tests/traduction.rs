@@ -115,3 +115,36 @@ view Plain {
     assert_eq!(s.texts(), vec!["Enregistrer", "Save", "Enregistrer", "Save"]);
     clear_string_catalogs();
 }
+
+#[test]
+fn a_field_placeholder_written_between_quotes_is_translated() {
+    clear_string_catalogs();
+    add_string_catalog(StringCatalog::parse(CATALOG).unwrap());
+    set_system_locale(Locale::new("fr-FR"));
+    let p = Program::new(
+        r#"view App {
+    @State var text = ""
+    @State var key = "Save"
+    @State var number = 1.0
+    VStack {
+        TextField("Save", text: $text)
+        TextField(key, text: $text)
+        SecureField("Save", text: $text)
+        TextField("Save", value: $number, format: .number)
+    }
+}
+"#,
+    );
+    let mut s = Surface::new(p.view("App"));
+    s.resize(Size::new(400.0, 300.0), 1.0);
+    s.frame();
+    let shown: Vec<String> = s
+        .accessibility_update()
+        .nodes
+        .iter()
+        .filter_map(|(_, n)| n.placeholder().map(str::to_string))
+        .collect();
+    assert_eq!(shown, ["Enregistrer", "Save", "Enregistrer", "Enregistrer"]);
+    clear_string_catalogs();
+    set_system_locale(Locale::new("en-US"));
+}

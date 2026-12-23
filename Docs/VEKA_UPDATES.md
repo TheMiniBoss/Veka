@@ -11,27 +11,25 @@
 
 ## Releases
 
-- Every merge into `main` publishes a GitHub pre-release "Veka v0.1 (261207.1)" with `VekaSetup-….exe`,
-  `Veka-….dmg` and `SHA256SUMS.txt`. The 10 most recent pre-releases are kept.
+- A merge into `main` that raises the version publishes a GitHub pre-release "Veka v0.1 (261207.1)" with
+  `VekaSetup-….exe` and `Veka-….dmg` (Veka, the hub), the editor archives Veka installs
+  (`VekaEditor-….zip`) and `SHA256SUMS.txt`. The 10 most recent pre-releases are kept.
 - A `v*` tag pushed by hand publishes a full Release on that tag.
 - One channel for now (all pre-releases).
 
-## Updates in Veka Editor
+## Updates
 
-- At launch, and with the "Check for Updates" button, a thread reads
-  `GET /repos/TheMiniBoss/Veka/releases` and keeps the newest Release that has an installer for the platform.
-  A local build (no build number) never checks.
-- A banner offers "Update" ("Save and Update" when the open file is modified). One click downloads the
-  installer, checks its SHA-256 sum, then:
-  - Windows: runs `VekaSetup-….exe /SILENT /relaunch=yes`, with `/CURRENTUSER` or `/ALLUSERS` depending on
-    where Veka is installed; Inno Setup reopens the editor at the end.
-  - macOS: mounts the `.dmg`, copies `VekaEditor.app` next to the current app, quits, and a script swaps the
-    two and reopens the app. A file downloaded by the editor carries no quarantine flag.
+Veka, the hub, updates itself and the editors it installs: see [`VEKA_HUB.md`](VEKA_HUB.md).
+
+An editor that Veka did not install (an older installation, before Veka) still updates itself: at launch and
+with "Check for Updates", it looks for a newer installer, downloads it, checks its SHA-256 sum and runs it.
+The new installer installs Veka, which takes over.
+
 - Network access uses `curl` (shipped with Windows 10+ and macOS): system certificates and proxy, no TLS
   library in the editor.
 - `.vk` functions provided by the editor: `appVersion()`, `updateStatus()` (`{ state, version, message }`,
-  states `none`, `dev`, `checking`, `upToDate`, `available`, `downloading`, `error`), `checkForUpdates()`,
-  `installUpdate()`. Other hosts answer "nothing to update".
+  states `none`, `dev`, `checking`, `upToDate`, `available`, `downloading`, `error`, `managed`),
+  `checkForUpdates()`, `installUpdate()`. Other hosts answer "nothing to update".
 - `veka-app`: `App::host_system(…)` (the host's own system functions, tried first) and `App::refresher()`
   (re-evaluate the `.vk` views from any thread).
 

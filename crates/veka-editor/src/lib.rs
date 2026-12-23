@@ -9,6 +9,7 @@
 //! rechargement à chaud.
 
 mod assistance;
+pub mod hub;
 #[cfg(any(windows, target_os = "macos", test))]
 mod input;
 #[cfg(any(windows, target_os = "macos"))]
@@ -115,9 +116,24 @@ pub fn launch_args(args: impl IntoIterator<Item = OsString>) -> Vec<PathBuf> {
 }
 
 /// Opens the editor (for `VekaEditor` and `veka editor`), with automatic updates: checked at launch,
-/// the views are re-evaluated when the update state changes.
+/// the views are re-evaluated when the update state changes. Installed by Veka, it leaves updates to it.
 pub fn run(files: Vec<PathBuf>) -> Result<(), veka::app::AppError> {
     use veka::prelude::*;
+    let data = veka_install::data_dir();
+    let exe = std::env::current_exe().ok();
+    let managed = matches!((&data, &exe), (Some(d), Some(e)) if hub::installed_by_veka(d, e));
+    // Without a project, Veka is where one is chosen. Windows only: on macOS the project arrives after
+    // the launch. `veka editor` (the command) still opens the editor.
+    if cfg!(windows)
+        && managed
+        && files.is_empty()
+        && exe
+            .as_deref()
+            .is_some_and(|e| e.file_stem().is_some_and(|n| n == "VekaEditor"))
+        && data.as_deref().is_some_and(|d| hub::open_hub(d).is_ok())
+    {
+        return Ok(());
+    }
     #[cfg(any(windows, target_os = "macos"))]
     let launch = Launch::start(TITLE);
     // The plugins of the project it opens, before the window (its previews call them). They run in the
@@ -131,11 +147,19 @@ pub fn run(files: Vec<PathBuf>) -> Result<(), veka::app::AppError> {
     let documentation = veka_docs::Documentation::new();
     let app = documentation.install(App::new().hot_reload(false).launch_files(files));
     let refresher = app.refresher();
-    let updater = update::Updater::new(move || refresher.refresh());
+    let mut updater = update::Updater::new(move || refresher.refresh());
+    if let Some(data) = data.clone().filter(|_| managed) {
+        updater = updater.with_hub(move || {
+            if let Err(e) = hub::open_hub(&data) {
+                eprintln!("Veka Editor: {e}");
+            }
+        });
+    }
     let mut app = app.host_system(std::rc::Rc::new(EditorSystem {
         assistance: Default::default(),
         updater: updater.clone(),
         library,
+        data,
         documentation,
     }));
     updater.check();
@@ -157,6 +181,8 @@ struct EditorSystem {
     assistance: assistance::Assistance,
     updater: update::Updater,
     library: library::Library,
+    /// Veka's data folder.
+    data: Option<PathBuf>,
     documentation: veka_docs::Documentation,
 }
 
@@ -178,6 +204,13 @@ impl veka::lang::System for EditorSystem {
             return Some(Ok(veka::lang::Val::Unit));
         }
         if let Some(result) = symbols::editor_call(name, args) {
+            return Some(result);
+        }
+        if let Some(result) = self
+            .data
+            .as_deref()
+            .and_then(|d| hub::project_call(d, name, args))
+        {
             return Some(result);
         }
         self.updater
