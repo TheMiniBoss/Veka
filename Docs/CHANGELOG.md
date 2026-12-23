@@ -13,6 +13,7 @@ Le plus récent en premier.
 - The website publishes a language once it has its home page: English is not published while only its guides
   are translated.
 - Two samples of the content transitions guide now compile (`let mut`, and `#include <stdio.h>` in C).
+- `cargo xtask site` reads a Windows checkout, whose lines end with `\r\n`.
 
 ## 0.99.0: Veka, the hub: it installs Veka Editor and keeps it up to date
 ### Added

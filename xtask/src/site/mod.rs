@@ -143,8 +143,10 @@ fn read_strings(path: &Path) -> Result<Strings, String> {
 }
 
 fn parse_source(text: &str, reference: String, file: String) -> Result<Source, String> {
+    // A Windows checkout may end its lines with `\r\n`.
+    let text = &text.replace("\r\n", "\n");
     let mut meta = BTreeMap::new();
-    let mut body = text;
+    let mut body = text.as_str();
     if let Some(rest) = text.strip_prefix("---\n") {
         let Some((front, after)) = rest.split_once("\n---\n") else {
             return Err(format!("{file}: front matter is not closed by `---`"));
@@ -1155,6 +1157,10 @@ mod tests {
         assert_eq!(source.meta["order"], "2");
         assert_eq!(source.body, "Body");
         assert!(parse_source("---\ntitle: x\n", "a".into(), "f.md".into()).is_err());
+        // A Windows checkout ends its lines with `\r\n`.
+        let crlf = parse_source("---\r\ntitle: x\r\n---\r\nBody", "a".into(), "f.md".into()).unwrap();
+        assert_eq!(crlf.meta["title"], "x");
+        assert_eq!(crlf.body, "Body");
     }
 
     /// The English guides feed the documentation window; the website waits for the rest of it.
