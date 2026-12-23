@@ -607,7 +607,7 @@ impl Element {
     /// A tooltip: `text` shows after the pointer rests on the view a moment, like `.help` of SwiftUI.
     pub fn help(self, text: impl Into<String>) -> Element {
         self.wrap(HelpPrim {
-            content: HelpContent::Text(text.into()),
+            content: HelpContent::Text(crate::localization::localized(text.into())),
         })
     }
 
