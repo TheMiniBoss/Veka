@@ -1728,6 +1728,9 @@ impl Surface {
         if !node.prim.accepts_text() {
             return None;
         }
+        if let Some(st) = node.state.downcast_ref::<crate::views::RichEditorState>() {
+            return Some(st.ime_area());
+        }
         let st = node.state.downcast_ref::<crate::views::TextFieldState>();
         Some(st.map_or(node.rect, crate::views::TextFieldPrim::ime_area))
     }
@@ -2132,6 +2135,18 @@ impl Surface {
 
     /// The commands of the system asked by the views (a line of a menu) since the last event.
     fn run_standard_commands(&mut self) {
+        // The Format menu: the shortcut, pressed in the editor with the focus.
+        for format in crate::views::take_text_formats() {
+            let (key, modifiers) = format.shortcut();
+            for pressed in [true, false] {
+                self.handle_event(InputEvent::Key {
+                    key,
+                    modifiers,
+                    pressed,
+                    repeat: false,
+                });
+            }
+        }
         for _ in 0..4 {
             let commands = crate::views::take_standard_commands();
             if commands.is_empty() {

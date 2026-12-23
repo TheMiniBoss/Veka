@@ -4505,4 +4505,11 @@ pub struct VekaApi {
     #[doc = " A page of Markdown: headings, lists, code blocks with Copy (` ```c tab ` blocks as tabs), tables and"]
     #[doc = " callouts. `veka_on_open_url` around it decides what its links do. Put it in a scroll view."]
     pub markdown_view: unsafe extern "C" fn(markdown: *const c_char) -> *mut VekaElement,
+    #[doc = " As `veka_text_editor`, on a text written in Markdown and shown with its styles: bold, italic,"]
+    #[doc = " strikethrough and links. ⌘B and ⌘I (Ctrl on Windows) change them, and what is typed is written back"]
+    #[doc = " to the state as Markdown."]
+    pub rich_text_editor: unsafe extern "C" fn(markdown: *mut VekaState) -> *mut VekaElement,
+    #[doc = " The « Format » menu of rich text editors (Bold, Italic, Underline, Strikethrough), to give to"]
+    #[doc = " `veka_commands` with the other menus."]
+    pub format_menu: unsafe extern "C" fn() -> *mut VekaElement,
 }

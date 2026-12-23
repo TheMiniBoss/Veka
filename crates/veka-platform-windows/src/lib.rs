@@ -51,7 +51,7 @@ pub use share::share;
 #[cfg(windows)]
 pub use spell::{spell_check, spell_learn, spell_suggestions};
 #[cfg(windows)]
-pub use text::{clipboard_text, open_url, set_clipboard_text};
+pub use text::{clipboard_rtf, clipboard_text, open_url, set_clipboard_rtf, set_clipboard_text};
 #[cfg(windows)]
 pub use win::{Win32Window, WindowsPlatform};
 
