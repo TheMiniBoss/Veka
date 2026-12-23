@@ -2,7 +2,7 @@
 
 Le plus récent en premier.
 
-## 0.101.1: Veka Documentation after its first trial on a Mac
+## 0.103.2: Veka Documentation after its first trial on a Mac
 ### Changed
 - Code is set in the system's monospaced font (SF Mono or Menlo on macOS, Consolas on Windows, DejaVu Sans
   Mono on Linux) in the documentation, the code editor and every app Veka runs. `set_monospace_font` picks
