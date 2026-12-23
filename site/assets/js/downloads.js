@@ -9,7 +9,7 @@ const dateFormat = new Intl.DateTimeFormat(language, { dateStyle: "long", timeZo
 const sizeFormat = new Intl.NumberFormat(language, {
   style: "unit", unit: "megabyte", maximumFractionDigits: 1,
 });
-const endpoint = "https://api.github.com/repos/TheMiniBoss/Veka/releases";
+const repository = "https://api.github.com/repos/TheMiniBoss/Veka";
 const pageSize = 30;
 const changelogUrl = new URL("../../changelog.json", import.meta.url);
 const kinds = ["added", "changed", "removed", "issues"];
@@ -19,7 +19,7 @@ let changelog = null;
 const changesState = new Map();
 
 async function fetchReleases(path, optional = false) {
-  const response = await fetch(endpoint + path, {
+  const response = await fetch(repository + path, {
     headers: { Accept: "application/vnd.github+json" },
     signal: AbortSignal.timeout(8000),
   });
@@ -40,6 +40,16 @@ async function fetchChangelog() {
 
 function versionOf(tag) {
   return /^v?(\d+\.\d+\.\d+)/.exec(tag ?? "")?.[1];
+}
+
+// The stable version before `version`, read from the tags: a stable tag has no build number.
+async function stableBefore(version) {
+  const order = (a, b) => a.localeCompare(b, "en", { numeric: true });
+  const tags = await fetchReleases("/git/matching-refs/tags/v");
+  return tags.map(({ ref }) => /^refs\/tags\/v(\d+\.\d+\.\d+)$/.exec(ref)?.[1])
+    .filter((tag) => tag && order(tag, version) < 0)
+    .sort(order)
+    .pop();
 }
 
 // The changes of a release: its own version, or for a stable release every version since the previous one.
@@ -208,7 +218,7 @@ async function load() {
   results.setAttribute("aria-busy", "true");
   try {
     const changes = fetchChangelog();
-    const releases = await fetchReleases(`?per_page=${pageSize}`);
+    const releases = await fetchReleases(`/releases?per_page=${pageSize}`);
     const published = releases.filter((release) => !release.draft);
     let stable = published.find((release) => !release.prerelease);
     const beta = published.find((release) => release.prerelease);
@@ -216,13 +226,18 @@ async function load() {
     // A long run of prereleases can push the latest stable version off the first page.
     if (!stable && releases.length === pageSize) {
       try {
-        stable = await fetchReleases("/latest", true);
+        stable = await fetchReleases("/releases/latest", true);
       } catch {
         stableFailed = true;
       }
     }
-    const previousStable = published.filter((release) => !release.prerelease)[1];
-    channels = [[stable, "stable", versionOf(previousStable?.tag_name)], [beta, "beta"]]
+    // Releases are never deleted, so the previous stable one can be past the first page too.
+    let previousStable = versionOf(published.filter((release) => !release.prerelease)[1]?.tag_name);
+    if (stable && !previousStable && releases.length === pageSize) {
+      // Without it, the card only lists the changes of its own version.
+      previousStable = await stableBefore(versionOf(stable.tag_name)).catch(() => undefined);
+    }
+    channels = [[stable, "stable", previousStable], [beta, "beta"]]
       .filter(([release]) => release);
     await changes;
     render();

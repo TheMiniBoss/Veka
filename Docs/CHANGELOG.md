@@ -2,6 +2,12 @@
 
 Le plus récent en premier.
 
+## Releases are no longer deleted
+### Changed
+- The Releases workflow keeps every test build; it used to delete all but the 10 most recent.
+- With many test builds, Veka, the editor's updater and the Downloads page of the website still find the latest
+  stable Release, and the page still lists every change since the previous one.
+
 ## 0.112.0: The editor and Symbols answer a press
 ### Changed
 - The capsules of the editor's toolbar, navigator and canvas stretch under a press, then settle. With reduced

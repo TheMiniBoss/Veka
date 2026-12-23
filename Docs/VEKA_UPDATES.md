@@ -13,7 +13,7 @@
 
 - A merge into `main` that raises the version publishes a GitHub pre-release "Veka v0.1 (261207.1)" with
   `VekaSetup-….exe` and `Veka-….dmg` (Veka, the hub), the editor archives Veka installs
-  (`VekaEditor-….zip`) and `SHA256SUMS.txt`. The 10 most recent pre-releases are kept.
+  (`VekaEditor-….zip`) and `SHA256SUMS.txt`. Releases are never deleted.
 - A `v*` tag pushed by hand publishes a full Release on that tag.
 - One channel for now (all pre-releases).
 

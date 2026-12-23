@@ -38,8 +38,8 @@ version (docs, website, CI) is released with the next versioned entry written ab
 - **Test builds (beta)**: a merge into `main` that **raises the version** (at least a fix) publishes a
   pre-release `v0.3.1-261208.2`, titled "Veka v0.3.1 (261208.2)". A merge that leaves the version unchanged
   publishes nothing (and builds no installers). The build number is shown (editor, `veka --version`,
-  installer name, file names), and the Nth Release of the day counts only real Releases. The 10 most recent
-  are kept. A manual run of the workflow on `main` always publishes.
+  installer name, file names), and the Nth Release of the day counts only real Releases. Every one is kept.
+  A manual run of the workflow on `main` always publishes.
 - **Stable (public)**: a human pushes the tag `v0.3.0` (it must equal the version in `Cargo.toml`). It
   publishes a full Release titled "Veka v0.3". The build number is **hidden**: not in the title, the file
   names, the installer, or the editor (it only stays in the technical file properties, for support).
