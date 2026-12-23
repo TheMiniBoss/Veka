@@ -5,7 +5,7 @@
 
 use std::cell::Cell;
 use veka_colora::{Paint, Token};
-use veka_foundation::{Color, ColorScheme, Point, Rect, Transform2D};
+use veka_foundation::{Color, ColorScheme, Insets, Point, Rect, Transform2D};
 
 use veka_graphics::{
     AbstractWavesMaterial, BackdropEffect, ChromaFocus, DrawCommand, MAX_GLASS_SHAPES, MaterialEffect,
@@ -439,6 +439,8 @@ struct FocusMemo {
     strain: Cell<f32>,
     /// An elastic surface held: the pointer and the last tick.
     drop: PressDrop,
+    /// The free space around it when pressed: it grows no further.
+    room: Option<Insets>,
     held: bool,
     pointer: Point,
     last: Option<f64>,
@@ -579,6 +581,13 @@ impl MaterialPrim {
         }
     }
 
+    /// The free space around the surface as it was pressed (see `Surface::room_around`).
+    pub(crate) fn set_room(state: &mut dyn std::any::Any, room: Insets) {
+        if let Some(memo) = state.downcast_mut::<FocusMemo>() {
+            memo.room = Some(room);
+        }
+    }
+
     /// Draws the children, in the elastic surface's deformation if any.
     fn paint_content(cx: &mut PaintCx<'_>, transform: Option<Transform2D>) {
         if let Some(t) = transform {
@@ -671,10 +680,27 @@ impl Primitive for MaterialPrim {
             || opacity(&self.material),
             |t| t.resolve(env.palette().theme).min(1.),
         );
-        // Held, an elastic surface swells and stretches toward the pointer, as a button.
+        // Held, an elastic surface swells as a button and reaches toward the pointer.
         let (surface, stretched) = if self.elastic() {
-            let drop = cx.state::<FocusMemo>().drop;
-            (grown(drop.rect(rect), 4.0 * drop.press()), drop.transform(rect))
+            let memo = cx.state::<FocusMemo>();
+            let (drop, room) = (memo.drop, memo.room);
+            // It stops 1 pt short of what is around it.
+            let within = |r: Rect| {
+                let Some(room) = room else { return r };
+                let most = |side: f32| -(side - 1.0).max(0.0);
+                let allowed = rect.inset(Insets {
+                    top: most(room.top),
+                    leading: most(room.leading),
+                    bottom: most(room.bottom),
+                    trailing: most(room.trailing),
+                });
+                r.intersection(&allowed).unwrap_or(rect)
+            };
+            let reached = within(drop.reach(rect));
+            (
+                within(grown(reached, 4.0 * drop.press())),
+                PressDrop::onto(rect, reached),
+            )
         } else {
             (rect, None)
         };

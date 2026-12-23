@@ -409,6 +409,71 @@ fn an_elastic_view_stretches_toward_the_pointer_then_comes_back() {
     assert!(!s.needs_frame(), "still at rest");
 }
 
+/// The shape of `view`, at rest and held with the pointer pulled `(dx, dy)` from its middle.
+fn pulled(view: fn() -> Element, dx: f32, dy: f32) -> (Rect, Rect) {
+    let mut s = open(component(view));
+    let rest = shapes(&s)[0];
+    press(&mut s, rest.center());
+    s.handle(InputEvent::PointerMoved {
+        position: Point::new(rest.center().x + dx, rest.center().y + dy),
+    });
+    frames(&mut s, 10.0, 90);
+    (rest, shapes(&s)[0])
+}
+
+/// How far pressing alone swells each side.
+const SWELL: f32 = 4.0;
+
+#[test]
+fn the_side_near_the_pointer_reaches_out_and_the_far_side_holds() {
+    let (rest, held) = pulled(|| pad(true), 150.0, 0.0);
+    assert!(
+        (held.x() + held.width()) > (rest.x() + rest.width()) + SWELL + 7.0,
+        "reaching out: {held:?}"
+    );
+    assert!((held.x() - (rest.x() - SWELL)).abs() < 1.0, "holding: {held:?}");
+}
+
+#[test]
+fn a_diagonal_pull_reaches_out_on_both_axes() {
+    let (rest, held) = pulled(|| pad(true), 90.0, -50.0);
+    assert!(
+        (held.x() + held.width()) > (rest.x() + rest.width()) + SWELL + 6.0,
+        "to the right: {held:?}"
+    );
+    assert!(held.y() < rest.y() - SWELL - 3.0, "and up: {held:?}");
+    assert!(
+        (held.x() - (rest.x() - SWELL)).abs() < 1.0,
+        "the left side holds: {held:?}"
+    );
+    assert!(
+        ((held.y() + held.height()) - ((rest.y() + rest.height()) + SWELL)).abs() < 1.0,
+        "the bottom holds: {held:?}"
+    );
+}
+
+#[test]
+fn a_large_card_stays_sober_however_far_it_is_pulled() {
+    fn card() -> Element {
+        Text("Card").frame(560, 70).material(still().elastic(true))
+    }
+    for (dx, dy) in [(900.0, 0.0), (-900.0, 0.0), (0.0, 700.0), (900.0, -700.0)] {
+        let (rest, held) = pulled(card, dx, dy);
+        // At most 12 pt past the swell on the pulled side, nothing past it on the other.
+        let out = SWELL + 12.0;
+        assert!(held.x() > rest.x() - out - 0.5, "{dx} {dy}: {held:?}");
+        assert!(
+            (held.x() + held.width()) < (rest.x() + rest.width()) + out + 0.5,
+            "{dx} {dy}: {held:?}"
+        );
+        assert!(held.y() > rest.y() - out - 0.5, "{dx} {dy}: {held:?}");
+        assert!(
+            (held.y() + held.height()) < (rest.y() + rest.height()) + out + 0.5,
+            "{dx} {dy}: {held:?}"
+        );
+    }
+}
+
 #[test]
 fn with_reduced_motion_an_elastic_view_keeps_its_shape() {
     let mut s = open(component(|| pad(true)));
@@ -469,4 +534,209 @@ fn taps_still_reach_the_view_around_or_inside_an_elastic_surface() {
         release(&mut s, p);
     }
     assert_eq!(taps.get(), 11);
+}
+
+#[test]
+fn a_press_on_a_button_deforms_the_elastic_view_around_it_and_still_clicks() {
+    let clicks = Rc::new(Cell::new(0));
+    let counted = clicks.clone();
+    let mut s = open(component(move || {
+        let counted = counted.clone();
+        row(8.0, vec![Button("Run", move || counted.set(counted.get() + 1))])
+            .padding(12)
+            .material(still().elastic(true))
+    }));
+    // The view around is drawn first, then the button.
+    let around = |s: &Surface| matter(s)[0].0[0];
+    let rest = around(&s);
+    let button = s.rects_of("Button")[0].center();
+    press(&mut s, button);
+    s.handle(InputEvent::PointerMoved {
+        position: Point::new(button.x + 2.0, button.y),
+    });
+    let t = frames(&mut s, 10.0, 60);
+    let held = around(&s);
+    assert!(held.width() > rest.width() + 6.0, "swollen: {held:?}");
+    release(&mut s, button);
+    frames(&mut s, t, 240);
+    assert_eq!(clicks.get(), 1, "the button still clicks");
+    assert!(close(around(&s), rest), "{:?}", matter(&s));
+}
+
+#[test]
+fn an_elastic_view_stops_short_of_the_matter_beside_it() {
+    let mut s = open(component(|| {
+        row(8.0, vec![pad(true), Text("").frame(120, 60).material(still())])
+    }));
+    let at_rest = matter(&s);
+    let (rest, next) = (at_rest[0].0[0], at_rest[1].0[0]);
+    press(&mut s, rest.center());
+    s.handle(InputEvent::PointerMoved {
+        position: Point::new(rest.center().x + 200.0, rest.center().y),
+    });
+    frames(&mut s, 10.0, 90);
+    let held = matter(&s)[0].0[0];
+    assert!(
+        held.x() + held.width() < next.x() - 0.5,
+        "not touching: {held:?} {next:?}"
+    );
+    assert!(
+        held.x() + held.width() > rest.x() + rest.width() + 6.0,
+        "but close: {held:?}"
+    );
+    // The free sides still give.
+    assert!((held.x() - (rest.x() - SWELL)).abs() < 1.0, "{held:?}");
+    assert!(held.y() < rest.y() - 2.0, "{held:?}");
+}
+
+#[test]
+fn an_elastic_view_stops_at_the_window_edge() {
+    // 5 pt from the window's left edge.
+    let mut s = open(component(|| row(0.0, vec![pad(true), Text("").frame(470, 60)])));
+    let rest = shapes(&s)[0];
+    assert!((rest.x() - 5.0).abs() < 0.5, "{rest:?}");
+    press(&mut s, rest.center());
+    s.handle(InputEvent::PointerMoved {
+        position: Point::new(rest.center().x - 200.0, rest.center().y),
+    });
+    frames(&mut s, 10.0, 90);
+    let held = shapes(&s)[0];
+    assert!(held.x() > 0.5 && held.x() < rest.x() - 3.0, "{held:?}");
+}
+
+#[test]
+fn an_elastic_view_stops_short_of_a_button_beside_it() {
+    let mut s = open(component(|| row(8.0, vec![pad(true), Button("Go", || {})])));
+    let rest = matter(&s)[0].0[0];
+    let next = s.rects_of("Button")[0];
+    press(&mut s, rest.center());
+    s.handle(InputEvent::PointerMoved {
+        position: Point::new(rest.center().x + 200.0, rest.center().y),
+    });
+    frames(&mut s, 10.0, 90);
+    let held = matter(&s)[0].0[0];
+    assert!(
+        held.x() + held.width() < next.x() - 0.5,
+        "not touching: {held:?} {next:?}"
+    );
+}
+
+/// The largest move of an edge between two sets of as many shapes.
+fn jump(a: &[Rect], b: &[Rect]) -> f32 {
+    assert_eq!(a.len(), b.len(), "{a:?} {b:?}");
+    a.iter().zip(b).fold(0.0, |most, (a, b)| {
+        [
+            a.x() - b.x(),
+            a.y() - b.y(),
+            a.width() - b.width(),
+            a.height() - b.height(),
+        ]
+        .iter()
+        .fold(most, |m: f32, d| m.max(d.abs()))
+    })
+}
+
+#[test]
+fn toggled_back_while_leaving_a_shape_grows_again_from_where_it_was() {
+    // The view itself, or one around it that carries the transition (as a row of tools).
+    let alone: fn() -> Element = || dot().material_id("eraser");
+    let in_a_row: fn() -> Element = || row(0.0, vec![dot().material_id("eraser")]);
+    for (after, eraser) in [0.1, 0.5, 0.9]
+        .into_iter()
+        .flat_map(|a| [(a, alone), (a, in_a_row)])
+    {
+        let mut s = open(morphing(40.0, eraser));
+        toggle(&mut s, true, 10.0);
+        at(&mut s, 12.0);
+        at(&mut s, 12.0);
+        let whole = shapes(&s);
+        toggle(&mut s, false, 12.0);
+        at(&mut s, 12.0 + after);
+        let leaving = shapes(&s);
+        toggle(&mut s, true, 12.0 + after);
+        let mut last = shapes(&s);
+        assert!(jump(&leaving, &last) < 1.0, "{after}: {leaving:?} {last:?}");
+        for frame in 1..=75 {
+            at(&mut s, 12.0 + after + f64::from(frame) / 60.0);
+            let now = shapes(&s);
+            assert!(
+                jump(&last, &now) < 4.0,
+                "{after}, frame {frame}: {last:?} {now:?}"
+            );
+            last = now;
+        }
+        assert!(jump(&whole, &last) < 0.5, "{after}: {whole:?} {last:?}");
+    }
+}
+
+#[test]
+fn a_neighbour_still_moving_does_not_turn_a_morph_into_a_materialization() {
+    // The group's smoothness is the row's spacing: a spring takes the neighbour a little further apart on
+    // its way, and toggling again finds it anywhere.
+    let mut s = open(morphing(40.0, || dot().material_id("eraser")));
+    let mut t = 10.0;
+    for (frame, open_it) in (0..240).map(|f| (f, matches!(f, 0 | 60 | 66 | 80).then_some(f % 120 != 60))) {
+        if let Some(open_it) = open_it {
+            with_animation(Animation::spring(0.55, 0.8), || shown().set(open_it));
+        }
+        t += 1.0 / 60.0;
+        at(&mut s, t);
+        assert_eq!(matter(&s).len(), 1, "frame {frame}: {:?}", matter(&s));
+    }
+}
+
+/// The eraser's width, frame by frame, toggling on the frames of `clicks` (open first).
+fn widths(clicks: &[usize], frames: usize) -> Vec<f32> {
+    let mut s = open(morphing(40.0, || dot().material_id("eraser")));
+    let (mut t, mut open_it) = (10.0, false);
+    (0..frames)
+        .map(|frame| {
+            if clicks.contains(&frame) {
+                open_it = !open_it;
+                with_animation(Animation::spring(0.55, 0.8), || shown().set(open_it));
+            }
+            t += 1.0 / 60.0;
+            at(&mut s, t);
+            let m = matter(&s);
+            assert_eq!(m.len(), 1, "frame {frame}: {m:?}");
+            assert!(m[0].0.len() <= 2, "frame {frame}: {m:?}");
+            m[0].0.get(1).map_or(0.0, |r| r.width())
+        })
+        .collect()
+}
+
+#[test]
+fn a_reclick_carries_on_with_the_size_and_speed_of_the_moment() {
+    let burst: Vec<usize> = (0..16).map(|i| i * 8).collect();
+    let quick: Vec<usize> = (0..30).map(|i| i * 3).collect();
+    // Faster than a hand: copies of the shape still leaving must not pile up.
+    let every_frame: Vec<usize> = (0..41).collect();
+    let cases: [&[usize]; 8] = [
+        // Clicked again on the way back.
+        &[0, 90, 100],
+        &[0, 90, 115],
+        &[0, 90, 130],
+        // And on the way in.
+        &[0, 10],
+        &[0, 20],
+        &burst,
+        &quick,
+        &every_frame,
+    ];
+    for clicks in cases {
+        let w = widths(clicks, 240);
+        for f in 2..w.len() {
+            let (before, after) = (w[f - 1] - w[f - 2], w[f] - w[f - 1]);
+            assert!(after.abs() < 10.0, "{clicks:?}, frame {f}: {:?}", &w[f - 2..=f]);
+            // The frame after a click goes on as before it (gone, or back from nothing, it has no speed to
+            // keep).
+            if clicks.contains(&(f - 1)) && w[f - 1] > 12.0 {
+                assert!(
+                    (after - before).abs() < 2.0,
+                    "{clicks:?}, clicked on frame {f}: {:?}",
+                    &w[f - 2..=f]
+                );
+            }
+        }
+    }
 }

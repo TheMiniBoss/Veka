@@ -228,6 +228,14 @@ fn rubber(d: f32, reach: f32) -> f32 {
 /// How much a pressed drop stretches toward the pointer (per point of pull, relative to its size).
 const PRESS_STRETCH: f32 = 0.3;
 
+/// How far an elastic view (`AbstractWaves::elastic`) reaches toward the pointer on each axis: this many
+/// points per point of pull, at most this share of its size and at most `REACH_MAX` points, so that a
+/// large card stays sober. While one axis reaches further, the other thins by `REACH_THIN` of the excess.
+const REACH_GAIN: f32 = 0.6;
+const REACH_SHARE: f32 = 0.12;
+const REACH_MAX: f32 = 12.0;
+const REACH_THIN: f32 = 0.25;
+
 /// A smooth `|o|`: no corner at 0, so the stretch eases in and out as the pointer crosses the middle.
 fn smooth_abs(o: f32) -> f32 {
     (o * o + 36.0).sqrt() - 6.0
@@ -276,10 +284,30 @@ impl PressDrop {
         veka_foundation::Rect::new(x - w * 0.5, y - h * 0.5, w, h)
     }
 
+    /// `r` as an elastic view deforms it: the side near the pointer reaches out and the far side holds,
+    /// on each axis on its own, so that a diagonal pull shows too. A button keeps its area instead
+    /// ([`PressDrop::span`]), which all but cancels such a pull.
+    pub fn reach(&self, r: veka_foundation::Rect) -> veka_foundation::Rect {
+        let axis = |pull: f32, size: f32| {
+            let most = (size * REACH_SHARE).clamp(0.001, REACH_MAX);
+            most * (pull * REACH_GAIN / most).tanh()
+        };
+        let (ex, ey) = (axis(self.ox.x, r.width()), axis(self.oy.x, r.height()));
+        let thinning = |along: f32, across: f32| REACH_THIN * (across.abs() - along.abs()).max(0.0);
+        let w = r.width() + ex.abs() - thinning(ex, ey);
+        let h = r.height() + ey.abs() - thinning(ey, ex);
+        let c = r.center();
+        veka_foundation::Rect::new(c.x + (ex - w) * 0.5, c.y + (ey - h) * 0.5, w, h)
+    }
+
     /// The transform that takes what is drawn in `r` (a label) to the deformed rectangle, if it is not
     /// the identity.
     pub fn transform(&self, r: veka_foundation::Rect) -> Option<veka_foundation::Transform2D> {
-        let d = self.rect(r);
+        Self::onto(r, self.rect(r))
+    }
+
+    /// The transform that takes what is drawn in `r` to `d`, if it is not the identity.
+    pub fn onto(r: veka_foundation::Rect, d: veka_foundation::Rect) -> Option<veka_foundation::Transform2D> {
         let (sx, sy) = (d.width() / r.width().max(1.0), d.height() / r.height().max(1.0));
         let (c, e) = (r.center(), d.center());
         if (sx - 1.0).abs() < 1e-4

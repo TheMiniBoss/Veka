@@ -125,14 +125,17 @@ three rows are **experimental**: their API may change, and a view that does not 
 | `.glassEffectUnion(id:namespace:)` | `.material_union("weather")` | `.materialUnion("weather")` |
 | `.glassEffectID`, `.glassEffectTransition` | `.material_id("eraser")`, `.material_transition(MaterialTransition::Materialize)` | `.materialID("eraser")`, `.materialTransition(.materialize)` |
 
-- A press always dents the matter and sends a pulse (`interactive`). `elastic` adds what a button does: the
-  surface swells and stretches toward the pointer, keeping its area, and springs back. Taps and drags on
-  the view still reach it.
+- A press always dents the matter and sends a pulse (`interactive`). With `elastic`, the surface also swells
+  as a button and reaches toward the pointer: the side near it moves out (up to 12 % of the view's size, 12
+  points at most) while the far side holds, on each axis, so that a diagonal pull shows too. It springs back.
+  Taps and drags on the view still reach it, and pressing a button inside it deforms it too. It stops 1 point
+  short of the matter and controls beside it, and of the window's edges: leave 16 points around it for its full reach.
 - A union is one shape, the bounding box of its views, with the shape of the first one (circles make a
   capsule).
 - With `.materialID`, a view that appears or disappears under an animation (`withAnimation`) has its shape
   grow out of the nearest one closer than the group's `smoothness`, and go back into it, content included.
-  Farther, or with `.materialize`, it condenses in place with its matter fading in. A view leaving while
+  Farther, or with `.materialize`, it condenses in place with its matter fading in. Brought back while its
+  shape is still leaving, a view grows again from where it was. A view leaving while
   another with the same id enters hands it its shape. `.identity` leaves only the content's transition.
 - With « Reduce motion », shapes do not move: they fade in place, and nothing stretches.
 - These modifiers go after `.material`, inside the `material_group`. A group fuses at most eight shapes.

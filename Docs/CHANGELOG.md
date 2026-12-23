@@ -9,6 +9,19 @@ Le plus récent en premier.
 - The background's Abstract Waves no longer seem to run over the symbols: a layer made of waves has them
   mirrored, and Liquid Glass shows their color through without their lines.
 
+## 0.113.1: Elastic views visibly reach toward the pointer
+### Changed
+- A held `elastic` view now reaches toward the pointer: the side near it moves out by up to 12 points while the
+  far side holds, on both axes for a diagonal pull. Its stretch used to keep its area, which was hardly
+  visible and all but cancelled on a diagonal. Buttons are unchanged.
+- Pressing a button inside an `elastic` view now deforms the view too, and the button still clicks: the
+  editor's toolbar capsules answer their buttons.
+- An `elastic` view stops 1 point short of the matter and controls beside it, and of the window's edges.
+- A morph clicked again on its way (`.material_id`) turns back from where it is, at its speed: a shape on its
+  way out no longer jumps to its full size when its view comes back, and quick clicks leave no copies behind.
+- A view removed while its transition is still bringing it in keeps its speed under a spring.
+- A spring no longer makes a shape flash apart from its neighbour as it grows out of it.
+
 ## 0.113.0: Your own Abstract Waves in icons
 ### Added
 - Icon Creator: the look of the Abstract Waves of the background and of each layer is yours. **Colors** (the

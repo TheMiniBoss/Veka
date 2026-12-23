@@ -66,6 +66,8 @@ pub(crate) struct MemberInfo {
     /// While it enters or leaves: how present it is (0 to 1, a spring may go beyond) and whether it leaves.
     presence: Option<(f32, bool)>,
     reduce_motion: bool,
+    /// Where the layout puts it, whatever is animating.
+    layout: Option<Rect>,
 }
 
 /// The marks of the member painted by `cx`, read from the views around it up to its `material_group`.
@@ -73,6 +75,7 @@ pub(crate) struct MemberInfo {
 pub(crate) fn member_info(cx: &PaintCx<'_>) -> Option<MemberInfo> {
     let mut info = MemberInfo {
         reduce_motion: cx.env().reduces_motion(),
+        layout: Some(cx.tree.nodes[cx.node].layout_rect),
         ..MemberInfo::default()
     };
     let mut at = Some(cx.node);
@@ -293,15 +296,19 @@ fn place(members: &mut [Member], spacing: f32) {
             continue;
         }
         let union = |o: &Member| info.union.is_some() && o.info().union == info.union;
+        // How far apart the two are once still: judged on where they are drawn, a neighbour on its way (a
+        // spring going past its place) would turn a shape growing out of it into one materializing.
+        let apart = |o: &Member| {
+            gap(
+                info.layout.unwrap_or(home),
+                o.info().layout.unwrap_or(o.home.rect),
+            )
+        };
         let neighbour = members
             .iter()
             .filter(|o| o.resting())
-            .min_by(|a, b| {
-                union(b)
-                    .cmp(&union(a))
-                    .then(gap(home, a.home.rect).total_cmp(&gap(home, b.home.rect)))
-            })
-            .filter(|o| union(o) || gap(home, o.home.rect) <= spacing)
+            .min_by(|a, b| union(b).cmp(&union(a)).then(apart(a).total_cmp(&apart(b))))
+            .filter(|o| union(o) || apart(o) <= spacing + 0.5)
             .map(|o| o.home.rect.center());
         match neighbour {
             Some(from) if kind == MaterialTransition::MatchedGeometry => {
