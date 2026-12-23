@@ -208,6 +208,10 @@ pub struct WindowDesc {
     /// A window this one belongs to: it stays in front of it (a floating panel of a view). Ignored where
     /// the platform does not know how.
     pub owner: Option<WindowId>,
+    /// macOS, with a hidden title bar: the top-left corner of the close button, in points from the
+    /// window's top-left corner; the other two follow. For a window that draws its own toolbar, taller
+    /// than the title bar. `None`: where the system puts them. Ignored elsewhere.
+    pub window_buttons: Option<Point>,
 }
 
 impl WindowDesc {
@@ -222,7 +226,13 @@ impl WindowDesc {
             backdrop: SystemBackdrop::None,
             position: None,
             owner: None,
+            window_buttons: None,
         }
+    }
+
+    pub fn window_buttons(mut self, at: Point) -> Self {
+        self.window_buttons = Some(at);
+        self
     }
 
     pub fn position(mut self, position: Point) -> Self {
