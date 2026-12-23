@@ -2,6 +2,22 @@
 
 Le plus récent en premier.
 
+## 0.102.0: Rich text editing
+### Added
+- `TextEditor` on an `AttributedString`: the selection keeps its styles; ⌘B, ⌘I, ⌘U and ⌘⇧X (Ctrl on Windows)
+  bold, italicize, underline and strike; with nothing selected, the style goes to what is typed next.
+- `.commands(TextFormattingCommands())`, the « Format » menu, and `.attributed_text_formatting_definition(…)`
+  to limit the styles.
+- Copy and paste keep the styles between Veka fields; on macOS and Windows the text is also copied as RTF.
+- `AttributedString::to_markdown()`, `to_rtf()` and `from_rtf()`.
+- `.vk`: `TextEditor(text: $notes, markdown: true)` and `TextFormattingCommands()`. C: `veka_rich_text_editor`
+  and `veka_format_menu`.
+- Guide "Éditer du texte riche" ("Edit rich text").
+
+### Known issues
+- A rich editor does not check spelling yet.
+- The clipboard formats have not been tried on a real Mac or Windows machine.
+
 ## 0.101.0: The guides inside Veka Documentation
 ### Added
 - **Get Started**, **Concepts**, **Guides**, **Reference**, **Examples** and **Troubleshooting** in Veka

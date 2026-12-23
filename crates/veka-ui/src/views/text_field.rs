@@ -1250,12 +1250,26 @@ fn prim(placeholder: String, text: Bind<String>, secure: bool, multiline: bool) 
 /// Un texte sur plusieurs lignes, relié à un état : `TextEditor(notes)`, comme `TextEditor(text: $notes)`
 /// de SwiftUI. Entrée va à la ligne, les lignes se coupent à la largeur, et sa `ScrollView` suit le
 /// curseur. Il prend la place proposée (240 × 120 sans proposition) : `.frame(…)` règle sa taille.
-pub fn TextEditor(text: impl Into<Bind<String>>) -> Element {
-    text_editor_element(prim(String::new(), text.into(), false, true))
+///
+/// On an [`AttributedString`](crate::views::AttributedString), the text keeps its styles and ⌘B, ⌘I and
+/// ⌘U change them.
+pub fn TextEditor<T: super::TextEditorValue>(text: impl Into<Bind<T>>) -> Element {
+    T::text_editor(text.into())
+}
+
+impl super::TextEditorValue for String {
+    fn text_editor(value: Bind<String>) -> Element {
+        text_editor_element(prim(String::new(), value, false, true))
+    }
 }
 
 /// Un `TextEditor` autour de son primitive (sert aussi au `.vk` et au C).
 pub fn text_editor_element(prim: TextFieldPrim) -> Element {
+    editor_frame(Element::new(prim, Vec::new()))
+}
+
+/// The frame and the scroll view around the inside of a `TextEditor`.
+pub(crate) fn editor_frame(inside: Element) -> Element {
     let scroll = Element::new(
         crate::views::ScrollViewPrim {
             axes: crate::views::ScrollAxes::VERTICAL,
@@ -1264,7 +1278,7 @@ pub fn text_editor_element(prim: TextFieldPrim) -> Element {
             fill_viewport: true,
             position: None,
         },
-        vec![Element::new(prim, Vec::new())],
+        vec![inside],
     );
     Element::new(EditorFrame, vec![scroll])
 }
