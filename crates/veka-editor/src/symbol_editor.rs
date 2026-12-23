@@ -6,6 +6,7 @@
 use std::path::Path as FsPath;
 use std::sync::Arc;
 
+use crate::symbols::said;
 use veka::graphics::{Path, PathEl};
 use veka::prelude::*;
 use veka::symbols::{CustomSymbol, Glyph, Layer, LayerSettings, LayerStyle, Role, SymbolSettings};
@@ -624,6 +625,11 @@ pub fn editor(
         "Export the symbol as an SF Symbols template (Ultralight, Regular and Black)",
         &[],
     );
+    let saved = said("Saved %@");
+    let exported = said("Exported %@");
+    let exported_template = said("Exported the template %@");
+    let not_saved = said("Couldn't save: %@");
+    let saved_by_button = saved.clone();
     let bar = HStack![spacing: Spacing::Small;
         Button("Revert", move || modify(edit, layer_name, status, |e| e.revert().err()))
         .disabled(!changed),
@@ -632,9 +638,10 @@ pub fn editor(
                 status.set("No folder for the user's symbols".into());
                 return;
             };
+            let saved = saved_by_button.clone();
             modify(edit, layer_name, status, move |e| {
                 Some(match e.save(&dir) {
-                    Ok(()) => format!("Saved {}", e.file_name()),
+                    Ok(()) => saved(&e.file_name()),
                     Err(m) => m,
                 })
             });
@@ -647,7 +654,7 @@ pub fn editor(
                 return;
             };
             match std::fs::write(&path, e.symbol.to_svg()) {
-                Ok(()) => status.set(format!("Exported {path}")),
+                Ok(()) => status.set(exported(&path)),
                 Err(m) => status.set(format!("{path}: {m}")),
             }
         }),
@@ -661,7 +668,7 @@ pub fn editor(
                 return;
             };
             match std::fs::write(&path, veka::symbols::to_template(&e.symbol)) {
-                Ok(()) => status.set(format!("Exported the template {path}")),
+                Ok(()) => status.set(exported_template(&path)),
                 Err(m) => status.set(format!("{path}: {m}")),
             }
         }),
@@ -695,11 +702,11 @@ pub fn editor(
                 let Some(mut e) = edit.get() else { return };
                 match e.save(&dir) {
                     Ok(()) => {
-                        status.set(format!("Saved {}", e.file_name()));
+                        status.set(saved(&e.file_name()));
                         edit.set(None);
                     }
                     // The edit stays open with its changes.
-                    Err(m) => status.set(format!("Couldn't save: {m}")),
+                    Err(m) => status.set(not_saved(&m)),
                 }
             }),
         ],

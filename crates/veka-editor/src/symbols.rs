@@ -305,6 +305,13 @@ pub fn custom_names(query: &str) -> Vec<String> {
         .collect()
 }
 
+/// A confirmation with a name in it, said by an action. Its pattern is translated now, while the view's
+/// language applies: an action runs without it.
+pub(crate) fn said(key: &str) -> impl Fn(&str) -> String + Clone + 'static {
+    let pattern = localized_format(key, &["%@".into()]);
+    move |value| pattern.replacen("%@", value, 1)
+}
+
 /// Whether `name` is a custom symbol (with its variants).
 pub fn is_custom(name: &str) -> bool {
     let customs = veka::symbols::custom_symbols();
@@ -582,6 +589,7 @@ pub fn view() -> impl View {
     };
     // A dialog's title is translated here: the button's action runs without the view's language.
     let import_title = localized_format("Import an SVG as a symbol", &[]);
+    let imported = said("Imported as %@");
     let center = VStack![spacing: Spacing::Small;
         HStack![spacing: Spacing::Small;
             TextField("Search (trash, wifi, bell.circle.fill…)", query).frame_width(340),
@@ -601,7 +609,7 @@ pub fn view() -> impl View {
                         category.set(CUSTOM.into());
                         query.set(String::new());
                         selected.set(name.clone());
-                        copied.set(format!("Imported as {name}"));
+                        copied.set(imported(&name));
                     }
                     Err(e) => copied.set(e),
                 }
@@ -670,6 +678,7 @@ pub fn view() -> impl View {
     .disabled(!can_edit);
     let custom = if look.custom {
         let name = sel.clone();
+        let deleted = said("Deleted %@");
         HStack![spacing: Spacing::Small;
             Text("Custom symbol").font(Font::Caption).foreground(Token::Foreground.secondary()),
             // A permanent removal asks first, Cancel on the left (VG-ALERT-02).
@@ -685,7 +694,7 @@ pub fn view() -> impl View {
                     match remove_custom(&name, &dir) {
                         Ok(()) => {
                             selected.set("star".into());
-                            copied.set(format!("Deleted {name}"));
+                            copied.set(deleted(&name));
                         }
                         Err(e) => copied.set(e),
                     }

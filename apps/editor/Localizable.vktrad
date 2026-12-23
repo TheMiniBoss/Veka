@@ -973,6 +973,26 @@
         }
       }
     },
+    "Couldn't save: %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enregistrement impossible : %@"
+          }
+        }
+      }
+    },
+    "Couldn't save: no folder for your symbols.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enregistrement impossible : aucun dossier pour tes symboles."
+          }
+        }
+      }
+    },
     "Create": {
       "localizations": {
         "fr": {
@@ -1169,6 +1189,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Supprimer « %@ » ?"
+          }
+        }
+      }
+    },
+    "Deleted %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimé : %@"
           }
         }
       }
@@ -1574,6 +1604,26 @@
         }
       }
     },
+    "Exported %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exporté : %@"
+          }
+        }
+      }
+    },
+    "Exported the template %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gabarit exporté : %@"
+          }
+        }
+      }
+    },
     "Export…": {
       "localizations": {
         "fr": {
@@ -1880,6 +1930,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Importer un SVG comme symbole"
+          }
+        }
+      }
+    },
+    "Imported as %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importé sous le nom %@"
           }
         }
       }
@@ -2473,6 +2533,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Aucun fichier"
+          }
+        }
+      }
+    },
+    "No folder for the user's symbols": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucun dossier pour tes symboles"
           }
         }
       }
@@ -3196,6 +3266,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Enregistré"
+          }
+        }
+      }
+    },
+    "Saved %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enregistré : %@"
           }
         }
       }

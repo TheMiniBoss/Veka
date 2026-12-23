@@ -10,7 +10,8 @@ Le plus récent en premier.
 - One result reads "1 symbol" ("1 symbole"), and one variable layer reads in the singular.
 - `ContentUnavailableView::search` titles follow the app's string catalog (keys `No Results for “%@”` and
   `Check the spelling or try a new search for “%@”.`).
-- In French, the Symbols page's "no results" and the titles of its file dialogs (import and export) are translated.
+- In French, the Symbols page's "no results", its confirmations (saved, imported, deleted, exported) and the titles
+  of its file dialogs (import and export) are translated.
 
 ## 0.100.0: Veka Editor's window, redesigned like Xcode with a few touches of Unity
 ### Added
