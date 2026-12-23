@@ -1124,6 +1124,19 @@ fn the_interface_speaks_french_from_the_view_menu() {
     ] {
         assert!(texts.iter().any(|t| t == expected), "{expected} in {texts:?}");
     }
+    // What the editor says about what it does is in French too.
+    press(&mut s, KeyEquivalent::Character('s'), Modifiers::COMMAND);
+    let texts = s.texts();
+    assert!(texts.iter().any(|t| t == "Enregistré : App.vk"), "{texts:?}");
+    press(&mut s, KeyEquivalent::Character('r'), Modifiers::COMMAND);
+    press(&mut s, KeyEquivalent::Character('.'), Modifiers::COMMAND);
+    let texts = s.texts();
+    for expected in [" démarré", " arrêté"] {
+        assert!(
+            texts.iter().any(|t| t.ends_with(expected)),
+            "{expected} in {texts:?}"
+        );
+    }
     // The previewed app keeps its own texts, and so does the Inspector's copy of them.
     click_label(&mut s, "Cancel");
     let texts = s.texts();

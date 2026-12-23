@@ -188,3 +188,34 @@ fn right_to_left_mirrors_the_layout() {
     let ar = surface(view().locale(Locale::new("ar")));
     assert!(ar.rects_of("Text")[0].origin.x > ar.rects_of("Text")[1].origin.x);
 }
+
+/// The texts of `ContentUnavailableView::search`, with and without a search text.
+fn search_views() -> Vec<String> {
+    surface(component(|| {
+        VStack![
+            ContentUnavailableView::search("veka").into_element(),
+            ContentUnavailableView::search("").into_element(),
+        ]
+    }))
+    .texts()
+}
+
+#[test]
+fn the_framework_s_texts_follow_an_app_that_speaks_the_language() {
+    // The app's catalog has French, but no entry for the search view: the framework has its own.
+    setup("fr-FR");
+    let texts = search_views();
+    for expected in [
+        "Aucun résultat pour « veka »",
+        "Aucun résultat",
+        "Vérifier l’orthographe ou essayer une autre recherche.",
+    ] {
+        assert!(texts.iter().any(|t| t == expected), "{expected} in {texts:?}");
+    }
+    assert!(!texts.iter().any(|t| t.starts_with("Check")), "{texts:?}");
+    // An app without that language stays whole in English.
+    clear_string_catalogs();
+    let texts = search_views();
+    assert!(texts.iter().any(|t| t == "No Results for “veka”"), "{texts:?}");
+    assert!(texts.iter().any(|t| t == "No Results"), "{texts:?}");
+}

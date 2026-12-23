@@ -13,6 +13,7 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::path::Path;
 use std::rc::Rc;
+use std::sync::LazyLock;
 
 use serde_json::Value;
 
@@ -89,6 +90,13 @@ impl StringCatalog {
         Self::parse(&text).map_err(|e| format!("{}: {e}", path.display()))
     }
 
+    /// Whether it translates anything in the language of `locale`.
+    fn speaks(&self, locale: &Locale) -> bool {
+        self.strings.values().any(|langs| {
+            langs.contains_key(locale.identifier()) || langs.contains_key(locale.language_code())
+        })
+    }
+
     /// The translation of `key` for `locale`: its exact language (`fr-CA`), then its language (`fr`).
     pub fn translation(&self, key: &str, locale: &Locale) -> Option<&Translation> {
         let langs = self.strings.get(key)?;
@@ -147,6 +155,14 @@ impl crate::Element {
     }
 }
 
+/// Runs `f` in the language of a view: its locale (`Environment::get::<LocaleKey>()`) and its string table
+/// (`Environment::get::<StringTableKey>()`), both read while the view is built. For the actions of a view,
+/// which run later.
+pub fn with_language<R>(locale: Option<Locale>, table: Option<Rc<str>>, f: impl FnOnce() -> R) -> R {
+    use crate::views::data_flow::with_value;
+    with_value::<crate::LocaleKey, _>(locale, || with_value::<StringTableKey, _>(table, f))
+}
+
 /// Forgets every catalog.
 pub fn clear_string_catalogs() {
     CATALOGS.with(|c| c.borrow_mut().clear());
@@ -160,12 +176,25 @@ pub fn has_string_catalogs() -> bool {
 fn find(key: &str, locale: &Locale) -> Option<Translation> {
     let table = crate::env::Environment::get::<StringTableKey>();
     CATALOGS.with(|c| {
-        c.borrow()
+        let catalogs = c.borrow();
+        catalogs
             .iter()
             .filter(|(t, _)| *t == table)
             .find_map(|(_, cat)| cat.translation(key, locale).cloned())
+            .or_else(|| {
+                let text = FRAMEWORK.translation(key, locale)?;
+                // Only in an app translated in this language, or one line would be alone in it.
+                let speaks = catalogs.iter().any(|(_, cat)| cat.speaks(locale));
+                speaks.then(|| text.clone())
+            })
     })
 }
+
+/// The texts the framework writes itself (`ContentUnavailableView::search`, the spelling menu), as the system's strings in
+/// SwiftUI: an app translated in a language gets them in it without entries of its own, which would win.
+static FRAMEWORK: LazyLock<StringCatalog> = LazyLock::new(|| {
+    StringCatalog::parse(include_str!("framework.vktrad")).expect("the framework's catalog reads")
+});
 
 /// A value put in a translated text.
 #[derive(Clone, Debug, PartialEq)]

@@ -68,7 +68,8 @@ struct Actions(WindowId);
 
 impl ActionHandler for Actions {
     fn do_action(&mut self, request: ActionRequest) {
-        super::mac::push_and_pump(PlatformEvent::AccessibilityAction {
+        // Not now: AccessKit is still in the middle of this call, and the action may run a modal panel.
+        super::mac::push_later(PlatformEvent::AccessibilityAction {
             window: self.0,
             request,
         });

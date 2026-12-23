@@ -193,3 +193,19 @@ fn the_close_button_of_a_popover_tip_is_at_its_edge() {
         assert!(popover.width() <= 304.5, "{popover:?}");
     }
 }
+
+/// Seen on a real Mac: in Veka's look the tip took the place of the view it is about.
+#[test]
+fn a_popover_tip_does_not_cover_its_view() {
+    fresh();
+    let mut s = surface(Button("Share", || {}).popover_tip(Tip::new("beside", "Share it")));
+    for _ in 0..60 {
+        s.frame();
+    }
+    let (view, popover) = (s.rects_of("Button")[0], s.rects_of("Popover")[0]);
+    assert!(
+        popover.y() >= view.max_y() || popover.max_y() <= view.y(),
+        "{view:?} {popover:?}"
+    );
+    assert!(shows(&s, "Share") && shows(&s, "Share it"));
+}

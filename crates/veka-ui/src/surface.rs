@@ -1094,7 +1094,11 @@ impl Surface {
                 // A view that takes the focus itself keeps it if it has it, and gets it later otherwise.
                 let target = target
                     .filter(|&t| self.tree.focused == Some(t) || self.tree.nodes[t].prim.focus_on_press());
-                self.set_focus(target);
+                // A click on a line of a menu leaves the focus where it is: the command acts on the field
+                // that had it, which keeps it (and its Undo).
+                if target.is_some() || !hit.is_some_and(|h| self.in_menu(h)) {
+                    self.set_focus(target);
+                }
                 self.button = PointerButton::Primary;
                 self.press(hit, position, &mut actions);
                 // La vue qui prend le focus apprend aussi le clic quand il tombe sur un de ses enfants
@@ -1584,6 +1588,11 @@ impl Surface {
     }
 
     /// Les couches ouvertes (menus), de la plus basse à la plus haute.
+    fn in_menu(&self, id: NodeId) -> bool {
+        std::iter::successors(Some(id), |&n| self.tree.nodes[n].parent)
+            .any(|n| self.tree.nodes[n].prim.name() == "Menu" && self.tree.nodes[n].prim.is_overlay())
+    }
+
     fn open_overlays(&self) -> Vec<NodeId> {
         // In the tree's order, without listing every node (each pointer move asks).
         fn walk(tree: &Tree, id: NodeId, out: &mut Vec<NodeId>) {
