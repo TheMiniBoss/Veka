@@ -2,6 +2,13 @@
 
 Le plus récent en premier.
 
+## 0.112.0: The editor and Symbols answer a press
+### Changed
+- The capsules of the editor's toolbar, navigator and canvas stretch under a press, then settle. With reduced
+  motion they stay put.
+- On the Symbols page, in the editor and the hub, the large preview is a card of matter: press it to play the
+  symbol's effect.
+
 ## 0.110.0: Abstract Waves on custom views (experimental)
 ### Added
 - Experimental, after SwiftUI's *Applying Liquid Glass to custom views*, in Rust and in `.vk`:
