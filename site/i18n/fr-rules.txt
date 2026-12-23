@@ -52,6 +52,7 @@ VG-MOTION-04 = Accorder le mouvement au changement.
 VG-SYMBOL-01 = Garder le même symbole pour chaque action.
 VG-SYMBOL-02 = Accorder le mode de rendu au rôle du symbole.
 VG-IDENTITY-01 = Respecter les proportions et la zone de protection du logo Veka.
+VG-IDENTITY-02 = Dessiner l’icône d’une application avec quelques grandes formes, et la vérifier en petit.
 VG-BUTTON-01 = Un seul bouton mis en avant par écran ou par feuille.
 VG-BUTTON-02 = Donner un nom parlant à chaque action représentée par une icône seule.
 VG-CONTROL-01 = Accorder le contrôle au type de saisie.

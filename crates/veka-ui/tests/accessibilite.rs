@@ -315,3 +315,45 @@ fn a_date_field_is_one_field_named_by_its_picker() {
     );
     assert!(!all.iter().any(|n| n.contains("\"-\"")), "{all:?}");
 }
+
+#[test]
+fn only_the_variant_that_view_that_fits_shows_is_read_and_focused() {
+    let pressed = Rc::new(Cell::new(0));
+    let count = pressed.clone();
+    let mut s = surface(component(move || {
+        let text = State::new(String::new());
+        let count = count.clone();
+        let button = move || {
+            let count = count.clone();
+            Button("Import", move || count.set(count.get() + 1))
+        };
+        ViewThatFits(
+            Axis::Horizontal,
+            vec![
+                HStack![TextField("Search", text).frame(200.0, 30.0), button()].into_element(),
+                VStack![TextField("Search", text).frame(200.0, 30.0), button()].into_element(),
+            ],
+        )
+    }));
+    let roles = |s: &Surface, role: Role| nodes(s).into_iter().filter(|(_, n)| n.role() == role).count();
+    assert_eq!(roles(&s, Role::Button), 1);
+    assert_eq!(roles(&s, Role::TextInput), 1);
+    // Tab goes round the two controls shown, never to the hidden ones.
+    let mut seen = Vec::new();
+    for _ in 0..4 {
+        for pressed in [true, false] {
+            s.handle(veka_ui::InputEvent::Key {
+                key: KeyEquivalent::Tab,
+                modifiers: Modifiers::NONE,
+                pressed,
+                repeat: false,
+            });
+        }
+        s.frame();
+        let focused = s.focused_rect().unwrap();
+        assert!(focused.width() > 0.0, "{focused:?}");
+        seen.push(focused);
+    }
+    assert_eq!(seen[0], seen[2]);
+    assert_eq!(seen[1], seen[3]);
+}

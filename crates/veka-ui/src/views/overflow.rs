@@ -87,6 +87,13 @@ pub struct ViewThatFitsState {
     chosen: Option<NodeId>,
 }
 
+impl ViewThatFitsState {
+    /// Whether the variant `child` is the one shown: the others are neither read nor focused.
+    pub(crate) fn shows(&self, child: NodeId) -> bool {
+        self.chosen == Some(child)
+    }
+}
+
 impl ViewThatFitsPrim {
     /// The first child whose ideal size fits `p` on the axes, otherwise the last one.
     fn choose(&self, cx: &mut LayoutCx<'_>, p: Proposal) -> Option<NodeId> {

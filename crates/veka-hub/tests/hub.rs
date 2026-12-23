@@ -721,14 +721,52 @@ fn the_tools_page_opens_symbols_and_comes_back() {
     assert_eq!(Program::take_runtime_error(), None);
 }
 
+#[test]
+fn the_tools_page_opens_icon_creator_on_a_recent_project() {
+    let f = fixture("icons");
+    install(&f, "0.93.0-261220.1");
+    f.hub.create(&f.work, "Meteo", "").unwrap();
+    clear_string_catalogs();
+    add_string_catalog(StringCatalog::parse(STRINGS).unwrap());
+    set_system_locale(Locale::new("fr-FR"));
+    let program = Program::new(HUB_VK);
+    program.set_system(Rc::new(Host(f.hub.clone())));
+    program.set_model(veka_hub::model("tools", "", ""));
+    let mut s = Surface::new(program.view(HUB_VIEW));
+    s.resize(Size::new(1040.0, 680.0), 1.0);
+    s.frame();
+    // The second tool.
+    click_nth_text(&mut s, "Ouvrir", 1);
+    let shown = s.texts();
+    for expected in ["Outils", "Aucun projet", "Meteo"] {
+        assert!(shown.iter().any(|t| t == expected), "{expected}: {shown:?}");
+    }
+    click_text(&mut s, "Meteo");
+    snapshot(&mut s, "tools-icons-fr-FR");
+    let opened = s.texts();
+    for expected in ["Fond", "Mettre à jour les icônes"] {
+        assert!(opened.iter().any(|t| t == expected), "{expected}: {opened:?}");
+    }
+    click_text(&mut s, "Outils");
+    assert!(s.texts().iter().any(|t| t == "Apprendre"));
+    assert_eq!(Program::take_runtime_error(), None);
+}
+
 /// Clicks the first text `text` of the window, and lets it settle.
 fn click_text(s: &mut Surface, text: &str) {
+    click_nth_text(s, text, 0);
+}
+
+fn click_nth_text(s: &mut Surface, text: &str, n: usize) {
     use veka::ui::{InputEvent, PointerButton};
     let texts = s.texts();
     let i = texts
         .iter()
-        .position(|t| t == text)
-        .unwrap_or_else(|| panic!("{text} in {texts:?}"));
+        .enumerate()
+        .filter(|(_, t)| *t == text)
+        .nth(n)
+        .map(|(i, _)| i)
+        .unwrap_or_else(|| panic!("{text} {n} in {texts:?}"));
     let position = s.rects_of("Text")[i].center();
     let button = PointerButton::Primary;
     s.handle(InputEvent::PointerMoved { position });

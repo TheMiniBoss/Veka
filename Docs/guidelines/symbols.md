@@ -20,3 +20,9 @@ The V consists of two folded leaves. Leave at least one leaf's width clear on ev
 | --- | --- | --- |
 | Light | [Color logo](../../site/assets/img/logo-color.png) | [Color mark](../../site/assets/img/mark-color.png) |
 | Dark | [White logo](../../site/assets/img/logo-white.png) | [White mark](../../site/assets/img/mark-white.png) |
+
+### VG-IDENTITY-02 (should) Draw an app's icon with a few large shapes, and check it small.
+
+Start from one background and one or two layers that say what the app is for. Leave words and thin lines out: they disappear at 16 pixels. Keep the main shape clearly lighter or darker than the background, so that it reads in light and dark surroundings. Give the Liquid Glass look to the shapes in front, not to the background.
+
+**Icon Creator** (Veka's **Tools** page) keeps the shape of the macOS and Windows icons for you: draw the content, then look at the 64, 32 and 16 pixel previews before you update the icon files.

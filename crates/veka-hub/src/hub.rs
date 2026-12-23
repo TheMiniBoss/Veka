@@ -39,6 +39,9 @@ const DOCS_VIEW: &str = "hub.Documentation";
 /// The view of the Symbols tool: the page Veka Editor shows too.
 const SYMBOLS_VIEW: &str = "hub.Symbols";
 
+/// The view of the Icon Creator tool.
+const ICONS_VIEW: &str = "hub.IconCreator";
+
 /// Written in the data folder once an editor was installed: Veka installs one by itself only before that.
 const INSTALLED: &str = "editor-installed";
 
@@ -172,6 +175,8 @@ pub struct Hub {
     documentation: Rc<OnceCell<Documentation>>,
     /// Loaded when the Symbols tool is first shown.
     symbols_strings: Rc<OnceCell<()>>,
+    /// Loaded when Icon Creator is first shown.
+    icon_strings: Rc<OnceCell<()>>,
 }
 
 impl std::fmt::Debug for Hub {
@@ -195,6 +200,7 @@ impl Hub {
             library,
             documentation: Rc::default(),
             symbols_strings: Rc::default(),
+            icon_strings: Rc::default(),
             shared: Arc::new(Shared {
                 data,
                 net: Mutex::default(),
@@ -603,6 +609,15 @@ impl System for Hub {
             SYMBOLS_VIEW => {
                 self.symbols_strings.get_or_init(veka_symbols_view::load_strings);
                 veka_symbols_view::page()
+            }
+            ICONS_VIEW => {
+                self.icon_strings.get_or_init(veka_icon::load_strings);
+                let recent = projects::load(&self.shared.data)
+                    .into_iter()
+                    .filter(|p| p.path.exists())
+                    .map(|p| (p.name, p.path))
+                    .collect();
+                veka_icon::page(recent)
             }
             _ => return None,
         }))

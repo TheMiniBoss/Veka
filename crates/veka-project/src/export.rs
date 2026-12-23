@@ -231,6 +231,17 @@ pub fn export(
         }
     }
     copy_file(player, &exe)?;
+    // Windows shows the icon the program holds: the `.ico` next to the project's icon.
+    #[cfg(windows)]
+    if target == Target::Windows
+        && let Some(icon) = &project.manifest.icone
+    {
+        let ico = project.resolve(icon).with_extension("ico");
+        if ico.is_file() {
+            let bytes = fs::read(&ico).map_err(|e| format!("{}: {e}", ico.display()))?;
+            crate::exe_icon::set(&exe, &bytes)?;
+        }
+    }
     if target == Target::MacOs {
         let contents = app.join("Contents");
         let icon = project.manifest.icone.as_ref().map(|i| project.resolve(i));
