@@ -109,7 +109,7 @@ fn a_segmented_picker_takes_clicks_on_its_texts() {
 #[test]
 fn a_date_reads_left_to_right() {
     let s = surface(
-        DatePicker("Day", Bind::new(|| DateTime::default(), |_| {}))
+        DatePicker("Day", Bind::new(DateTime::default, |_| {}))
             .into_element()
             .layout_direction(LayoutDirection::RightToLeft),
     );

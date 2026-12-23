@@ -2,6 +2,24 @@
 
 Le plus récent en premier.
 
+## 0.98.1: Fixes from the first trials on a Mac
+### Changed
+- A document app opens no window for one of its `.vk` views beside its documents'.
+- In a short window, a sheet or an alert keeps its padding and takes a smaller margin.
+- Right to left, the field of a `DatePicker` still reads year, month, day, and the calendar is mirrored.
+- `ShareLink`: the share sheet points at the button after the view was evaluated again.
+- Documents: « Save » no longer offers the extension twice on macOS, and Undo comes back to what was saved.
+  `break_typing_coalescing()` does the same for an app that saves by itself.
+- The ambient background of a window reaches its edges when the root view is smaller than the window.
+- Right to left, `Picker` draws and takes clicks where its texts are.
+- Screen readers: the segments of a `Picker` are radio buttons, and pickers say their name.
+- Spell checking uses the checker of macOS and Windows: `.spell_checking(true)` did nothing in an app.
+- `MenuBarExtra`: its menu is built again after a choice (a checkmark, a title that changes).
+
+### Known issues
+- Screen readers cannot write into a text field through its selected text (`AXSelectedText`).
+- Arabic, Hebrew, Japanese, Chinese, Korean and emoji are invisible: only the embedded font is loaded.
+
 ## 0.98.0: Veka Documentation inside the editor, with a wiki per project
 ### Added
 - **Help > Veka Documentation** (Shift Command 0, Ctrl Shift 0 on Windows) in Veka Editor: a window with the
