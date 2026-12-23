@@ -27,6 +27,7 @@ mod form;
 mod geometry_reader;
 mod gestures;
 mod grid;
+mod group_box;
 mod host;
 mod image;
 mod indent;
@@ -37,7 +38,7 @@ mod lazy;
 mod link;
 mod list;
 mod markdown;
-mod material;
+pub(crate) mod material;
 pub(crate) mod menu;
 mod modifiers;
 pub(crate) mod morph;
@@ -140,6 +141,8 @@ pub use gestures::{
 pub use grid::{
     Grid, GridCell, GridCellModifier, GridPrim, GridRow, GridRowPrim, GridRowWith, GridWith, UnsizedAxes,
 };
+pub(crate) use group_box::group_box;
+pub use group_box::{GroupBox, GroupBoxPrim, GroupBoxWith};
 pub use host::{FloatingWindow, FloatingWindowBuilder, FloatingWindowPrim, HostPassthroughPrim, ZoneHandler};
 pub use image::{ContentMode, Image, ImageFilter, ImagePrim, ImageScaled};
 pub(crate) use keyboard::handled as key_handled;

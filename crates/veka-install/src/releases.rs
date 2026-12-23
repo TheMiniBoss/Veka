@@ -123,17 +123,6 @@ pub fn installer_suffix() -> Option<&'static str> {
     }
 }
 
-/// The suffix of this platform's editor archive in a Release (what Veka installs side by side).
-pub fn editor_suffix() -> Option<&'static str> {
-    if cfg!(windows) {
-        Some("-windows-x64.zip")
-    } else if cfg!(target_os = "macos") {
-        Some("-macOS.zip")
-    } else {
-        None
-    }
-}
-
 /// A Release's version: the tag `v0.1.0-261207.1`, or the tag `v0.2.0` and the build in parentheses
 /// in the title ("Veka v0.2 (261214.1)").
 pub fn release_version(tag: &str, name: &str) -> Option<Version> {

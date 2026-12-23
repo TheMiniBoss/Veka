@@ -15,12 +15,14 @@ Sans Rust : téléchargez l’installateur dans les Releases GitHub du dépôt.
   `C:\Program Files\Veka` pour tous) et associe `.veka` à Veka. Désinstallation : Paramètres > Applications.
 - **macOS** : `Veka-<version>-macOS.dmg`. Glissez `Veka.app` dans Applications. Désinstallation : la corbeille.
 
-Au premier lancement, Veka installe Veka Editor, avec la commande `veka` et le SDK C, dans
-`%LOCALAPPDATA%\Veka\Editors` (macOS : `~/Library/Application Support/Veka/Editors`), et les garde à jour
-([`Docs/VEKA_HUB.md`](Docs/VEKA_HUB.md)).
+Dans la page **Installs** de Veka, on installe ce qu’il faut : Veka Editor (avec la commande `veka`), la
+commande `veka` seule, ou le SDK C et C++. Rien ne se télécharge tout seul. Ils vont dans
+`%LOCALAPPDATA%\Veka` (macOS : `~/Library/Application Support/Veka`). La commande et le SDK sont aussi des
+archives de chaque Release, utilisables sans Veka ([`Docs/VEKA_SDKS.md`](Docs/VEKA_SDKS.md)). En Rust, rien à
+installer : `veka = { git = "https://github.com/TheMiniBoss/Veka", tag = "…" }` dans `Cargo.toml`.
 
 La commande `veka` (Windows : dans le `PATH` si l’option est cochée ; macOS :
-`~/Library/Application Support/Veka/Editors/current/VekaEditor.app/Contents/Resources/bin/veka`) :
+`~/Library/Application Support/Veka/bin/veka`) :
 
 ```text
 veka app.vk                    ouvre un .vk dans une fenêtre (aussi : veka run app.vk --size 800x600)

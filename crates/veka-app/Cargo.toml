@@ -27,9 +27,13 @@ wgpu.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 veka-platform-windows.workspace = true
+# The system's fonts (DirectWrite), for the characters Veka's font lacks.
+parley = { workspace = true, features = ["system"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 veka-platform-macos.workspace = true
+# The system's fonts (Core Text), for the characters Veka's font lacks.
+parley = { workspace = true, features = ["system"] }
 
 [dev-dependencies]
 pollster.workspace = true

@@ -71,6 +71,8 @@ impl ImageRenderer {
 
     /// The view laid out: its size and what it draws.
     pub fn draw_list(&self) -> (Size, DrawList) {
+        // Pictures and PDFs made without a window draw every script too.
+        crate::install_system_fonts();
         let mut surface = Surface::new(self.view.clone());
         surface.set_system_appearance(self.scheme, None);
         if !self.opaque {

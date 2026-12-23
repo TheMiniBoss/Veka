@@ -6,7 +6,7 @@
 //!   gradients their average color.
 //! - Text is written as the outlines of its glyphs: sharp at any zoom, the same on every system, but not
 //!   selectable.
-//! - Images are embedded with their transparency.
+//! - Images are embedded with their transparency, and color glyphs (emoji) as images.
 //! - Transparency and blend modes of layers and groups apply to what they contain; backdrop effects (blur,
 //!   glass) become their tint.
 //!
@@ -29,13 +29,21 @@
 use std::collections::HashMap;
 use std::fmt::Write as _;
 
-use swash::scale::ScaleContext;
+use swash::scale::image::Content;
+use swash::scale::{Render, ScaleContext, Scaler, Source, StrikeWith};
 use swash::zeno::{Command, PathData};
 use veka_colora::{Ink, Paint};
 use veka_foundation::{Color, Point, Rect, Size};
 use veka_graphics::{
-    BackdropEffect, BlendMode, DrawCommand, DrawList, FillRule, LineCap, LineJoin, PathEl, Shape, StrokeStyle,
+    BackdropEffect, BlendMode, DrawCommand, DrawList, FillRule, Image, LineCap, LineJoin, PathEl, Shape,
+    StrokeStyle,
 };
+
+/// The size at which color glyphs are drawn into their pictures, in pixels per em.
+const PICTURE_PPEM: f32 = 160.0;
+
+/// The picture of a color glyph, and where it goes from the glyph's origin (left, and top upwards).
+type Picture = Option<(Image, i32, i32)>;
 
 /// A PDF being written: pages, then [`finish`](Self::finish).
 pub struct Pdf {
@@ -43,6 +51,8 @@ pub struct Pdf {
     pages: Vec<usize>,
     /// Images already written, by id: their object.
     images: HashMap<u64, usize>,
+    /// Color glyphs already drawn, by font, face and glyph (`None`: a glyph with an outline).
+    pictures: HashMap<(u64, u32, u32), Picture>,
     scaler: ScaleContext,
 }
 
@@ -144,6 +154,7 @@ impl Pdf {
             objects: vec![Vec::new(), Vec::new()],
             pages: Vec::new(),
             images: HashMap::new(),
+            pictures: HashMap::new(),
             scaler: ScaleContext::new(),
         }
     }
@@ -232,30 +243,8 @@ impl Pdf {
                     if image.external || image.pixels.len() < (image.width * image.height * 4) as usize {
                         continue;
                     }
-                    let obj = self.image(image);
-                    let i = match res.images.iter().position(|o| *o == obj) {
-                        Some(i) => i,
-                        None => {
-                            res.images.push(obj);
-                            res.images.len() - 1
-                        }
-                    };
-                    out.push_str("q\n");
-                    out.push_str(&res.state(top.opacity * opacity * tint.a, top.blend));
-                    // Only `source` of the image shows in `rect`.
-                    let _ = writeln!(
-                        out,
-                        "{} {} {} {} re W n",
-                        n(rect.x()),
-                        n(rect.y()),
-                        n(rect.width()),
-                        n(rect.height())
-                    );
-                    let (sw, sh) = (source.width().max(1e-6), source.height().max(1e-6));
-                    let (w, h) = (rect.width() / sw, rect.height() / sh);
-                    let (x, y) = (rect.x() - source.x() * w, rect.y() - source.y() * h);
-                    // The image's unit square, its first row at the top.
-                    let _ = writeln!(out, "{} 0 0 {} {} {} cm /I{i} Do\nQ", n(w), n(-h), n(x), n(y + h));
+                    let alpha = top.opacity * opacity * tint.a;
+                    self.draw_image(&mut out, &mut res, image, rect, source, alpha, top.blend);
                 }
                 DrawCommand::PushClip { shape, rect } => {
                     out.push_str("q\n");
@@ -467,6 +456,44 @@ impl Pdf {
         (obj, alpha)
     }
 
+    /// Draws the part `source` of `image` (from 0 to 1) in `rect`.
+    #[allow(clippy::too_many_arguments)]
+    fn draw_image(
+        &mut self,
+        out: &mut String,
+        res: &mut Resources,
+        image: &Image,
+        rect: &Rect,
+        source: &Rect,
+        alpha: f32,
+        blend: &'static str,
+    ) {
+        let obj = self.image(image);
+        let i = match res.images.iter().position(|o| *o == obj) {
+            Some(i) => i,
+            None => {
+                res.images.push(obj);
+                res.images.len() - 1
+            }
+        };
+        out.push_str("q\n");
+        out.push_str(&res.state(alpha, blend));
+        // Only `source` of the image shows in `rect`.
+        let _ = writeln!(
+            out,
+            "{} {} {} {} re W n",
+            n(rect.x()),
+            n(rect.y()),
+            n(rect.width()),
+            n(rect.height())
+        );
+        let (sw, sh) = (source.width().max(1e-6), source.height().max(1e-6));
+        let (w, h) = (rect.width() / sw, rect.height() / sh);
+        let (x, y) = (rect.x() - source.x() * w, rect.y() - source.y() * h);
+        // The image's unit square, its first row at the top.
+        let _ = writeln!(out, "{} 0 0 {} {} {} cm /I{i} Do\nQ", n(w), n(-h), n(x), n(y + h));
+    }
+
     fn glyphs(
         &mut self,
         out: &mut String,
@@ -482,15 +509,38 @@ impl Pdf {
         let Some(font_ref) = swash::FontRef::from_index(data, font.index as usize) else {
             return;
         };
-        let mut scaler = self.scaler.builder(font_ref).size(run.size).hint(false).build();
+        let glyphs = list
+            .glyphs
+            .get(run.glyphs.start as usize..run.glyphs.end as usize)
+            .unwrap_or(&[]);
+        // Color glyphs have no outline to fill in one color: they are embedded as pictures.
+        let mut painter = self
+            .scaler
+            .builder(font_ref)
+            .size(PICTURE_PPEM)
+            .hint(false)
+            .normalized_coords(&font.coords[..])
+            .build();
+        let pictures: Vec<Picture> = glyphs
+            .iter()
+            .map(|g| {
+                self.pictures
+                    .entry((font.key, font.index, g.id))
+                    .or_insert_with(|| picture(&mut painter, g.id))
+                    .clone()
+            })
+            .collect();
+        let mut scaler = self
+            .scaler
+            .builder(font_ref)
+            .size(run.size)
+            .hint(false)
+            .normalized_coords(&font.coords[..])
+            .build();
         let c = run.paint.average();
         let mut path = String::new();
         let mut last = (0.0, 0.0);
-        for g in list
-            .glyphs
-            .get(run.glyphs.start as usize..run.glyphs.end as usize)
-            .unwrap_or(&[])
-        {
+        for (g, _) in glyphs.iter().zip(&pictures).filter(|(_, p)| p.is_none()) {
             let Some(outline) = scaler.scale_outline(g.id as u16) else {
                 continue;
             };
@@ -549,14 +599,27 @@ impl Pdf {
                 }
             }
         }
-        if path.is_empty() {
-            return;
+        if !path.is_empty() {
+            out.push_str("q\n");
+            out.push_str(&res.state(top.opacity * c.a, top.blend));
+            let _ = writeln!(out, "{} {} {} rg", n(c.r), n(c.g), n(c.b));
+            out.push_str(&path);
+            out.push_str("f\nQ\n");
         }
-        out.push_str("q\n");
-        out.push_str(&res.state(top.opacity * c.a, top.blend));
-        let _ = writeln!(out, "{} {} {} rg", n(c.r), n(c.g), n(c.b));
-        out.push_str(&path);
-        out.push_str("f\nQ\n");
+        let k = run.size / PICTURE_PPEM;
+        for (g, picture) in glyphs.iter().zip(&pictures) {
+            let Some((image, left, up)) = picture else {
+                continue;
+            };
+            let rect = Rect::new(
+                g.x + *left as f32 * k,
+                g.y - *up as f32 * k,
+                image.width as f32 * k,
+                image.height as f32 * k,
+            );
+            let whole = Rect::new(0.0, 0.0, 1.0, 1.0);
+            self.draw_image(out, res, image, &rect, &whole, top.opacity * c.a, top.blend);
+        }
     }
 
     /// The image object of `image` (with its transparency as a soft mask), written once.
@@ -626,6 +689,27 @@ impl Pdf {
 }
 
 /// Writes the outline of `shape` placed in `rect`.
+/// The colors of an emoji, as a picture (`None` for a glyph drawn from its outline).
+fn picture(scaler: &mut Scaler, glyph: u32) -> Picture {
+    let sources = [Source::ColorOutline(0), Source::ColorBitmap(StrikeWith::BestFit)];
+    let mut image = Render::new(&sources).render(scaler, glyph as u16)?;
+    if image.content != Content::Color {
+        return None;
+    }
+    // Layers of outlines come out premultiplied, bitmaps do not: an image holds straight alpha.
+    if matches!(image.source, Source::ColorOutline(_)) {
+        for p in image.data.chunks_exact_mut(4) {
+            let a = u32::from(p[3]).max(1);
+            for c in &mut p[..3] {
+                *c = (u32::from(*c) * 255 / a).min(255) as u8;
+            }
+        }
+    }
+    let place = image.placement;
+    let picture = Image::from_rgba(place.width, place.height, image.data).ok()?;
+    Some((picture, place.left, place.top))
+}
+
 fn shape_path(out: &mut String, shape: &Shape, rect: &Rect) {
     let (x, y, w, h) = (rect.x(), rect.y(), rect.width(), rect.height());
     match shape {
@@ -877,6 +961,27 @@ mod tests {
         String::from_utf8_lossy(bytes).into_owned()
     }
 
+    /// The decompressed streams of a PDF.
+    fn streams(pdf: &[u8]) -> Vec<Vec<u8>> {
+        let find = |from: usize, mark: &[u8]| {
+            pdf[from..]
+                .windows(mark.len())
+                .position(|w| w == mark)
+                .map(|i| from + i)
+        };
+        let mut out = Vec::new();
+        let mut at = 0;
+        while let Some(start) = find(at, b">>\nstream\n") {
+            let start = start + b">>\nstream\n".len();
+            let Some(end) = find(start, b"\nendstream") else {
+                break;
+            };
+            out.extend(miniz_oxide::inflate::decompress_to_vec_zlib(&pdf[start..end]).ok());
+            at = end;
+        }
+        out
+    }
+
     #[test]
     fn a_page_with_shapes_is_a_valid_pdf() {
         let mut list = DrawList::new();
@@ -951,6 +1056,51 @@ mod tests {
         let t = text(&pdf.finish());
         assert_eq!(t.matches("/ColorSpace /DeviceRGB /SMask").count(), 1);
         assert_eq!(t.matches("/ColorSpace /DeviceGray").count(), 1);
+    }
+
+    /// An emoji of a color font has no outline to fill: it is embedded as a picture.
+    #[test]
+    fn color_emoji_are_embedded_as_pictures() {
+        // Noto (Linux), Apple and Segoe: whichever the system running the test has.
+        let Some(data) = [
+            "/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf",
+            "/System/Library/Fonts/Apple Color Emoji.ttc",
+            "C:\\Windows\\Fonts\\seguiemj.ttf",
+        ]
+        .iter()
+        .find_map(|path| std::fs::read(path).ok()) else {
+            return;
+        };
+        let id = swash::FontRef::from_index(&data, 0).unwrap().charmap().map('😀');
+        let mut list = DrawList::new();
+        let font = list.font(veka_graphics::FontRef {
+            key: 1,
+            data: Arc::new(data),
+            index: 0,
+            coords: Default::default(),
+        });
+        let glyph = |x| veka_graphics::Glyph {
+            id: id.into(),
+            x,
+            y: 40.0,
+        };
+        list.glyphs(
+            font,
+            32.0,
+            veka_foundation::Point::new(0.0, 0.0),
+            [glyph(0.0), glyph(40.0)],
+            Color::Black,
+        );
+        let mut pdf = Pdf::new();
+        pdf.page(Size::new(100.0, 60.0), &list);
+        let bytes = pdf.finish();
+        // One picture for the two faces (its colors and their mask), drawn twice.
+        assert_eq!(text(&bytes).matches("/Subtype /Image").count(), 2);
+        let drawn: usize = streams(&bytes)
+            .iter()
+            .map(|s| text(s).matches(" Do\n").count())
+            .sum();
+        assert_eq!(drawn, 2);
     }
 
     #[test]

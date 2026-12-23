@@ -22,6 +22,7 @@ const VK_NAMES: &[&str] = &[
     "Label",
     "Toggle",
     "Section",
+    "GroupBox",
     "Menu",
     "navigationTitle",
     "TextField",

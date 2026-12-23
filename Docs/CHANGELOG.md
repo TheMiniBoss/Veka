@@ -2,6 +2,46 @@
 
 Le plus récent en premier.
 
+## 0.108.0: The SDKs without the editor, panels of Abstract Waves, and every script
+### Added
+- Veka's **Installs** page installs the veka command (`.vk` apps, without the editor) and the C and C++ SDK
+  on their own, next to Veka Editor, each with its size, progress and Retry.
+- For Rust, the page shows the `Cargo.toml` line of the latest Release, with **Copy**.
+- Each Release also holds the command and the SDK as archives of their own (`VekaCLI-…-cli.zip`,
+  `VekaSDK-…-cpp.zip`), to use without Veka.
+- `GroupBox`, as in SwiftUI: related content on a card, with an optional title. In Abstract Waves the card is
+  a still panel of matter; `.controlStyle(.classic)` keeps a flat card.
+- `.material(.panel)`: the same still, neutral matter under any view. It draws no new frame at rest, and a
+  `List` on it paints no background of its own.
+- On Windows and macOS, the system's fonts draw what Veka's font lacks: Arabic, Hebrew, Chinese, Japanese,
+  Korean, emoji and symbols such as ⌘, ⇧, ✓ or ├. These texts were invisible. Veka's font, or the app's, stays
+  the main one; the system's fonts are read only once a text needs them, and are not picked by their name.
+- Emoji are drawn in color, and PDF export embeds them as pictures.
+
+### Changed
+- The editor's archive no longer holds the C and C++ SDK, which the editor never used: about two thirds less
+  disk space. Veka copies the SDK of an editor installed before, so whoever had it keeps it.
+- Veka no longer installs the editor by itself at first launch: it opens on **Installs**.
+- `VEKA_SDK` points to the installed SDK, and the Windows `PATH` entry to the newest veka command
+  (`%LOCALAPPDATA%\Veka\bin`).
+- The `veka` command finds the plugins shipped with Veka, as `veka/dock`.
+- `veka editor`, from the command installed on its own, opens the editor Veka installed.
+- `NavigationSplitView` draws its sidebar as a floating panel of Abstract Waves (flat in the classic look).
+- In Veka, the cards of the Projects, Library, Installs and Tools pages are `GroupBox`es.
+- In Veka Editor, the navigator and the capsules of the toolbar are matter. The code, the canvas and the
+  debug area don't change.
+- In French, the reference pages of the Documentation window say **Vue** and **Modificateur**, as the Quick
+  Help card does.
+- A style naming a font family that no registered font has shows Veka's font, instead of no text.
+- Variable fonts are drawn at the weight the text asks for.
+
+### Known issues
+- Not tried by hand on Windows and macOS yet.
+- The veka command still holds the editor's code (`veka editor`), so it isn't much smaller than the editor's
+  program.
+- Chinese characters take their Chinese shapes, unless the text also holds Japanese kana.
+- On Linux, only the fonts the app registers are used.
+
 ## 0.107.0: Tools: Icon Creator
 ### Added
 - **Icon Creator** in Veka's **Tools** page: an app's icon from a background and layers (symbols, SVG and

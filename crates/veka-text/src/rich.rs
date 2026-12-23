@@ -232,6 +232,7 @@ pub(crate) fn convert<B: AsInk>(layout: &parley::Layout<B>, line_spacing: f32) -
                             key,
                             data,
                             index: font.index,
+                            coords: coords(run.run()),
                         },
                         size: run.run().font_size(),
                         color: ink.color,
@@ -337,6 +338,7 @@ pub(crate) fn convert_colored(
                 key,
                 data,
                 index: font.index,
+                coords: coords(run.run()),
             };
             let size = run.run().font_size();
             let skew = run.run().synthesis().skew().unwrap_or(0.0);
@@ -372,6 +374,11 @@ pub(crate) fn convert_colored(
         }
     }
     out
+}
+
+/// Where a run stands on the axes of a variable font (empty for the others).
+fn coords<B: parley::Brush>(run: &parley::Run<'_, B>) -> Arc<[i16]> {
+    run.normalized_coords().iter().map(|c| c.to_bits()).collect()
 }
 
 /// One decoration line, cut in dashes for a pattern.
@@ -515,6 +522,7 @@ impl TextSystem {
         max_width: Option<f32>,
         scale: f32,
     ) -> parley::Layout<Ink> {
+        self.cover(text);
         // The spans that are not code, under a monospaced style, take the proportional family.
         let base = self.family_of(&TextStyle {
             monospaced: false,
@@ -554,6 +562,7 @@ impl TextSystem {
         builder.push_default(StyleProperty::FontSize(style.size));
         builder.push_default(StyleProperty::FontWeight(FontWeight::new(style.weight.0)));
         builder.push_default(StyleProperty::Brush(ink));
+        builder.push_default(StyleProperty::Locale(crate::language_of(text)));
         if style.italic {
             builder.push_default(StyleProperty::FontStyle(FontStyle::Italic));
         }

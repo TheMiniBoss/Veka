@@ -4,7 +4,7 @@ members = ["crates/*", "xtask", "examples/plugin-rust", "plugins/dock", "site/we
 default-members = ["crates/*"]
 
 [workspace.package]
-version = "0.107.0"
+version = "0.108.0"
 edition = "2024"
 rust-version = "1.90"
 authors = ["TheMiniBoss"]
@@ -43,7 +43,8 @@ veka-install = { path = "crates/veka-install" }
 veka-plugin = { path = "crates/veka-plugin" }
 veka-symbols = { path = "crates/veka-symbols" }
 
-# `libm` plutôt que `std` : sans `std`, fontique ne lit aucun fichier (pas de memmap2 / libc).
+# `libm` plutôt que `std` : sans `std`, fontique ne lit aucun fichier (pas de memmap2 / libc). Sur
+# Windows and macOS, veka-app adds `system` to read the system's fonts; the core crates never do.
 parley = { version = "0.13", default-features = false, features = ["libm"] }
 slotmap = "1.1"
 smallvec = "1"

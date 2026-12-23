@@ -446,9 +446,18 @@ checksum = "eb17c03da08e75b2a84346a7548f34c038fa24d9d5cb12b1ed18c1ea8dbe86d8"
 dependencies = [
  "hashbrown 0.17.2",
  "linebender_resource_handle",
+ "memmap2",
+ "objc2 0.6.5",
+ "objc2-core-foundation",
+ "objc2-core-text",
+ "objc2-foundation 0.3.2",
  "parlance",
  "read-fonts 0.46.0",
+ "roxmltree",
  "smallvec",
+ "windows",
+ "windows-core",
+ "yeslogic-fontconfig-sys",
 ]
 
 [[package]]
@@ -983,6 +992,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cf8baf1c55e62ffcace7a9f06f4bd9cd3f0c4beb022d3b367256b91b87513d98"
 
 [[package]]
+name = "memmap2"
+version = "0.9.12"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6b0ca1155a9ecc25aa12e8313a119f32edf0255fea2f44839c4ac0a12b2ac157"
+dependencies = [
+ "libc",
+]
+
+[[package]]
 name = "mimalloc"
 version = "0.1.52"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1166,6 +1184,16 @@ dependencies = [
  "objc2 0.5.3",
  "objc2-foundation 0.2.2",
  "objc2-metal 0.2.2",
+]
+
+[[package]]
+name = "objc2-core-text"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0cde0dfb48d25d2b4862161a4d5fcc0e3c24367869ad306b0c9ec0073bfed92d"
+dependencies = [
+ "bitflags",
+ "objc2-core-foundation",
 ]
 
 [[package]]
@@ -1509,6 +1537,7 @@ checksum = "bdaa4fffe9ff3ca2c353fa9729792805b9b3e324695ff5a081f860612e81b330"
 dependencies = [
  "bytemuck",
  "core_maths",
+ "foldhash",
  "font-types",
  "once_cell",
  "smallvec",
@@ -1529,6 +1558,15 @@ name = "renderdoc-sys"
 version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "19b30a45b0cd0bcca8037f3d0dc3421eaf95327a17cad11964fb8179b4fc4832"
+
+[[package]]
+name = "roxmltree"
+version = "0.21.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4a9cd7b33b8883867a277a43930e18c9ba8a6e0c4950fddc95e4bab50609787a"
+dependencies = [
+ "memchr",
+]
 
 [[package]]
 name = "rustc-hash"
@@ -1930,7 +1968,7 @@ checksum = "3c14b15dffa2f4bd712103e857140aa04a4f2ff6e955c77d7eb8e53ee02a3b64"
 
 [[package]]
 name = "veka"
-version = "0.107.0"
+version = "0.108.0"
 dependencies = [
  "serde_json",
  "veka-app",
@@ -1945,7 +1983,7 @@ dependencies = [
 
 [[package]]
 name = "veka-anima"
-version = "0.107.0"
+version = "0.108.0"
 dependencies = [
  "veka-colora",
  "veka-foundation",
@@ -1953,11 +1991,12 @@ dependencies = [
 
 [[package]]
 name = "veka-app"
-version = "0.107.0"
+version = "0.108.0"
 dependencies = [
  "glow",
  "khronos-egl",
  "libloading",
+ "parley",
  "pollster",
  "serde_json",
  "swash",
@@ -1982,7 +2021,7 @@ dependencies = [
 
 [[package]]
 name = "veka-charts"
-version = "0.107.0"
+version = "0.108.0"
 dependencies = [
  "veka-anima",
  "veka-colora",
@@ -1994,14 +2033,14 @@ dependencies = [
 
 [[package]]
 name = "veka-colora"
-version = "0.107.0"
+version = "0.108.0"
 dependencies = [
  "veka-foundation",
 ]
 
 [[package]]
 name = "veka-docs"
-version = "0.107.0"
+version = "0.108.0"
 dependencies = [
  "pulldown-cmark",
  "veka",
@@ -2010,7 +2049,7 @@ dependencies = [
 
 [[package]]
 name = "veka-editor"
-version = "0.107.0"
+version = "0.108.0"
 dependencies = [
  "mimalloc",
  "objc2-app-kit 0.3.2",
@@ -2036,7 +2075,7 @@ dependencies = [
 
 [[package]]
 name = "veka-ffi"
-version = "0.107.0"
+version = "0.108.0"
 dependencies = [
  "ash",
  "veka-app",
@@ -2053,11 +2092,11 @@ dependencies = [
 
 [[package]]
 name = "veka-foundation"
-version = "0.107.0"
+version = "0.108.0"
 
 [[package]]
 name = "veka-graphics"
-version = "0.107.0"
+version = "0.108.0"
 dependencies = [
  "lyon_tessellation",
  "png",
@@ -2068,7 +2107,7 @@ dependencies = [
 
 [[package]]
 name = "veka-hub"
-version = "0.107.0"
+version = "0.108.0"
 dependencies = [
  "mimalloc",
  "png",
@@ -2087,7 +2126,7 @@ dependencies = [
 
 [[package]]
 name = "veka-icon"
-version = "0.107.0"
+version = "0.108.0"
 dependencies = [
  "png",
  "serde",
@@ -2100,7 +2139,7 @@ dependencies = [
 
 [[package]]
 name = "veka-install"
-version = "0.107.0"
+version = "0.108.0"
 dependencies = [
  "serde_json",
  "sha2",
@@ -2110,7 +2149,7 @@ dependencies = [
 
 [[package]]
 name = "veka-lang"
-version = "0.107.0"
+version = "0.108.0"
 dependencies = [
  "serde_json",
  "smallvec",
@@ -2125,7 +2164,7 @@ dependencies = [
 
 [[package]]
 name = "veka-mcp"
-version = "0.107.0"
+version = "0.108.0"
 dependencies = [
  "serde_json",
  "veka-lang",
@@ -2135,7 +2174,7 @@ dependencies = [
 
 [[package]]
 name = "veka-pdf"
-version = "0.107.0"
+version = "0.108.0"
 dependencies = [
  "miniz_oxide 0.8.9",
  "swash",
@@ -2146,7 +2185,7 @@ dependencies = [
 
 [[package]]
 name = "veka-platform"
-version = "0.107.0"
+version = "0.108.0"
 dependencies = [
  "accesskit",
  "raw-window-handle",
@@ -2155,7 +2194,7 @@ dependencies = [
 
 [[package]]
 name = "veka-platform-macos"
-version = "0.107.0"
+version = "0.108.0"
 dependencies = [
  "accesskit",
  "accesskit_macos",
@@ -2169,7 +2208,7 @@ dependencies = [
 
 [[package]]
 name = "veka-platform-windows"
-version = "0.107.0"
+version = "0.108.0"
 dependencies = [
  "accesskit",
  "accesskit_windows",
@@ -2182,7 +2221,7 @@ dependencies = [
 
 [[package]]
 name = "veka-plugin"
-version = "0.107.0"
+version = "0.108.0"
 
 [[package]]
 name = "veka-plugin-dock"
@@ -2200,7 +2239,7 @@ dependencies = [
 
 [[package]]
 name = "veka-project"
-version = "0.107.0"
+version = "0.108.0"
 dependencies = [
  "sha2",
  "toml 0.9.12+spec-1.1.0",
@@ -2212,14 +2251,14 @@ dependencies = [
 
 [[package]]
 name = "veka-render"
-version = "0.107.0"
+version = "0.108.0"
 dependencies = [
  "veka-graphics",
 ]
 
 [[package]]
 name = "veka-render-wgpu"
-version = "0.107.0"
+version = "0.108.0"
 dependencies = [
  "ash",
  "bytemuck",
@@ -2242,7 +2281,7 @@ dependencies = [
 
 [[package]]
 name = "veka-run"
-version = "0.107.0"
+version = "0.108.0"
 dependencies = [
  "mimalloc",
  "veka",
@@ -2268,7 +2307,7 @@ dependencies = [
 
 [[package]]
 name = "veka-symbols"
-version = "0.107.0"
+version = "0.108.0"
 dependencies = [
  "veka-foundation",
  "veka-graphics",
@@ -2276,7 +2315,7 @@ dependencies = [
 
 [[package]]
 name = "veka-symbols-view"
-version = "0.107.0"
+version = "0.108.0"
 dependencies = [
  "veka",
  "veka-project",
@@ -2284,7 +2323,7 @@ dependencies = [
 
 [[package]]
 name = "veka-system"
-version = "0.107.0"
+version = "0.108.0"
 dependencies = [
  "png",
  "veka-graphics",
@@ -2295,7 +2334,7 @@ dependencies = [
 
 [[package]]
 name = "veka-text"
-version = "0.107.0"
+version = "0.108.0"
 dependencies = [
  "parley",
  "veka-foundation",
@@ -2304,7 +2343,7 @@ dependencies = [
 
 [[package]]
 name = "veka-tooling"
-version = "0.107.0"
+version = "0.108.0"
 dependencies = [
  "png",
  "serde_json",
@@ -2319,7 +2358,7 @@ dependencies = [
 
 [[package]]
 name = "veka-ui"
-version = "0.107.0"
+version = "0.108.0"
 dependencies = [
  "accesskit",
  "accesskit_consumer",
@@ -2779,6 +2818,17 @@ name = "yazi"
 version = "0.2.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ac366ea532fa8ee6a992cec9dea525b1dc284e69702f36c2ab5fbebadc81ec86"
+
+[[package]]
+name = "yeslogic-fontconfig-sys"
+version = "6.0.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b2232035104db97d8ded0e24a20d6ba61a0f904e5830d437f411d9a499336224"
+dependencies = [
+ "dlib",
+ "once_cell",
+ "pkg-config",
+]
 
 [[package]]
 name = "yoke"

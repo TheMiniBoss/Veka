@@ -270,6 +270,11 @@ impl EditBuffer {
         if op.modifies() || matches!(op, EditOp::ClearCompose) {
             self.layouts += 1;
         }
+        // Before the change: the editor lays its text out inside it.
+        ts.cover(self.editor.raw_text());
+        if let EditOp::Insert(text) | EditOp::Compose { text, .. } = op {
+            ts.cover(text);
+        }
         let (fonts, layout) = ts.contexts();
         let mut d = self.editor.driver(fonts, layout);
         match op {
@@ -342,6 +347,7 @@ impl EditBuffer {
     fn refresh(&mut self, ts: &mut TextSystem) {
         self.apply_style(ts);
         if self.editor.try_layout().is_none() {
+            ts.cover(self.editor.raw_text());
             let (fonts, layout_cx) = ts.contexts();
             self.editor.refresh_layout(fonts, layout_cx);
             self.layouts += 1;

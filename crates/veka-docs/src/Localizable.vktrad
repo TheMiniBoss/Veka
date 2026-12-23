@@ -2,6 +2,26 @@
   "sourceLanguage": "en",
   "version": "1.0",
   "strings": {
+    "**Modifier**, written after a view:": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**Modificateur**, écrit après une vue :"
+          }
+        }
+      }
+    },
+    "**View**": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**Vue**"
+          }
+        }
+      }
+    },
     "A page with this name already exists.": {
       "localizations": {
         "fr": {

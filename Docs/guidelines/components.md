@@ -34,6 +34,7 @@ Use segments for two to four short choices that fit side by side. Switch to a me
 | Component | Best use | Watch for |
 | --- | --- | --- |
 | `List` and `Section` | Scan and select records grouped by meaning | Repeated labels across rows may call for columns |
+| `GroupBox` | Keep a few related facts and actions together on a card | A long run of alike records fits a `List` |
 | `Table` | Compare or sort several properties | A single useful column usually fits a list |
 | `OutlineGroup` | Explore parent and child records | A flat collection rarely needs disclosure arrows |
 | `DisclosureGroup` | Reveal optional details in place | Required fields must remain discoverable |

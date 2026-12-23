@@ -34,8 +34,7 @@ view ToolbarPill {
     .buttonStyle(.borderless)
     .tint(.Foreground)
     .padding(horizontal: .xs, vertical: .xxs)
-    .background(.Background, .capsule)
-    .overlay { Capsule().stroke(.Separator).allowsHitTesting(false) }
+    .material(.panel)
 }
 
 // Run and Stop: the app lives on the canvas, then goes back to its first values.
@@ -905,7 +904,8 @@ HStack(spacing: .small) {
                         }
                     }
                     .padding(.small)
-                    .background(.WindowBackground)
+                    .material(.panel)
+                    .padding(.xs)
                     .frame(minWidth: 220, idealWidth: 264, maxWidth: 420, maxHeight: .infinity)
                 }
                 VStack(spacing: 0) {

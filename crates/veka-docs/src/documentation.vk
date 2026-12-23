@@ -40,6 +40,8 @@ view Pages {
     let doc = docsPage(page)
     let groups = query.trimmed() == "" ? docsSections() : docsSearch(query)
     let writing = editing != "" && editing == doc.path
+    // A reference page names its kind as the Quick Help card does.
+    let shownText = doc.id.hasPrefix("view/") ? doc.markdown.replacing("**View**", with: String(localized: "**View**")) : doc.id.hasPrefix("modifier/") ? doc.markdown.replacing("**Modifier**, written after a view:", with: String(localized: "**Modifier**, written after a view:")) : doc.markdown
 
     NavigationSplitView(sidebarToggle: sidebarToggle) {
         List(selection: $page) {
@@ -75,7 +77,7 @@ view Pages {
                 // A new page starts at its top.
                 ScrollView {
                     HStack(spacing: 0) {
-                        MarkdownView(doc.markdown)
+                        MarkdownView(shownText)
                             .frame(maxWidth: 760)
                         Spacer()
                     }

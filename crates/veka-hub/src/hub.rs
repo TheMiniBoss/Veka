@@ -1,15 +1,15 @@
 //! What Veka does, and the `.vk` system functions its pages use:
 //!
 //! ```text
-//! hubState()                      // projects, editors, release, notes, install, update (see `Hub::state`)
+//! hubState()                      // projects, editors, parts, installed, release, update… (`Hub::state`)
 //! hubOpen(path, editorId)         // "" or what went wrong; editorId "": the project's version
 //! hubNew(folder, name, editorId)  // creates the project, then opens it
 //! hubAdd(path)                    // adds a project to the list without opening it
 //! hubForget(path)                 // removes it from the list; its files stay
 //! hubReveal(path)                 // shows it in the file manager
-//! hubCheck()                      // looks for the latest editor again
-//! hubInstall()                    // downloads and installs it
-//! hubRemove(editorId)             // removes an installed version
+//! hubCheck()                      // looks for the latest Release again
+//! hubInstall(part)                // downloads and installs it: "editor", "cli" or "sdk"
+//! hubRemove(part, id)             // removes an installed version
 //! hubUpdate()                     // installs the newer Veka, which reopens
 //! ```
 
@@ -22,7 +22,7 @@ use std::time::Duration;
 
 use veka::lang::{System, Val};
 use veka::ui::Element;
-use veka_install::editors::Store;
+use veka_install::installs::{self, Part, Store};
 use veka_install::projects;
 use veka_install::releases::{self, Entry, REPO, Release, Version};
 use veka_project::{Layout, Project, ProjectError};
@@ -41,9 +41,6 @@ const SYMBOLS_VIEW: &str = "hub.Symbols";
 
 /// The view of the Icon Creator tool.
 const ICONS_VIEW: &str = "hub.IconCreator";
-
-/// Written in the data folder once an editor was installed: Veka installs one by itself only before that.
-const INSTALLED: &str = "editor-installed";
 
 pub(crate) const NO_EDITOR: &str = "Install Veka Editor first, on the Installs page.";
 const NOT_INSTALLED: &str = "This version isn't installed anymore.";
@@ -65,7 +62,7 @@ enum Update {
     Error(Release, String),
 }
 
-/// Where the search for the latest editor stands.
+/// Where the search for the latest Release stands.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub enum Check {
     #[default]
@@ -73,8 +70,8 @@ pub enum Check {
     /// A development build doesn't look for Releases.
     Dev,
     Checking,
-    /// The latest Release that has an editor for this system, if any.
-    Ready(Option<Release>),
+    /// For each part, the latest Release that has it for this system.
+    Ready(Vec<(Part, Release)>),
     Error(String),
 }
 
@@ -83,7 +80,7 @@ enum Install {
     #[default]
     Idle,
     Downloading(Release),
-    Installing(Release),
+    Installing,
     Error(String),
 }
 
@@ -91,7 +88,8 @@ enum Install {
 struct Net {
     check: Check,
     notes: Option<(Version, Entry)>,
-    install: Install,
+    /// One per part, in [`Part::ALL`]'s order.
+    installs: [Install; 3],
     update: Update,
 }
 
@@ -108,8 +106,8 @@ impl Shared {
         self.net.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    fn set_install(&self, install: Install) {
-        self.net().install = install;
+    fn set_install(&self, part: Part, install: Install) {
+        self.net().installs[part as usize] = install;
         (self.refresh)();
     }
 
@@ -122,12 +120,8 @@ impl Shared {
         (self.refresh)();
     }
 
-    /// Takes in what a check found; `wanted`: install the editor without being asked.
-    fn found(self: &Arc<Self>, check: Check, veka: Option<Release>, wanted: bool) {
-        let editor = match &check {
-            Check::Ready(Some(r)) if wanted => Some(r.clone()),
-            _ => None,
-        };
+    /// Takes in what a check found.
+    fn found(&self, check: Check, veka: Option<Release>) {
         {
             let mut net = self.net();
             net.check = check;
@@ -136,22 +130,19 @@ impl Shared {
             }
         }
         (self.refresh)();
-        if let Some(release) = editor {
-            self.start_install(release);
-        }
     }
 
-    /// Downloads and installs an editor, on a thread.
-    fn start_install(self: &Arc<Self>, release: Release) {
+    /// Downloads and installs a part, on a thread.
+    fn start_install(self: &Arc<Self>, part: Part, release: Release) {
         if matches!(
-            self.net().install,
-            Install::Downloading(_) | Install::Installing(_)
+            self.net().installs[part as usize],
+            Install::Downloading(_) | Install::Installing
         ) {
             return;
         }
-        self.set_install(Install::Downloading(release.clone()));
+        self.set_install(part, Install::Downloading(release.clone()));
         let shared = self.clone();
-        std::thread::spawn(move || run_install(&shared, &release));
+        std::thread::spawn(move || run_install(&shared, part, &release));
     }
 }
 
@@ -250,11 +241,27 @@ impl Hub {
         self
     }
 
-    /// Whether no editor was ever installed: Veka then installs the latest one by itself.
-    pub fn wants_an_editor(&self) -> bool {
+    /// Whether nothing is installed: Veka then opens on the Installs page.
+    pub fn nothing_installed(&self) -> bool {
         self.dev.is_none()
-            && !self.shared.data.join(INSTALLED).exists()
-            && Store::new(&self.shared.data).list().is_empty()
+            && Part::ALL
+                .iter()
+                .all(|part| Store::of(&self.shared.data, *part).list().is_empty())
+    }
+
+    /// Takes over what an older Veka installed, on a thread: the SDK of its editor becomes a part of its
+    /// own, and `bin` points to the veka command.
+    pub fn take_over(&self) -> std::thread::JoinHandle<()> {
+        let shared = self.shared.clone();
+        std::thread::spawn(move || {
+            if let Err(e) = installs::keep_sdk(&shared.data) {
+                eprintln!("Veka: {e}");
+            }
+            if let Err(e) = installs::repoint_command(&shared.data) {
+                eprintln!("Veka: {e}");
+            }
+            (shared.refresh)();
+        })
     }
 
     /// The editor built next to Veka, offered after the installed ones.
@@ -345,9 +352,9 @@ impl Hub {
         projects::forget(&self.shared.data, path)
     }
 
-    /// Removes an installed version of the editor.
-    pub fn remove(&self, id: &str) -> Result<(), String> {
-        Store::new(&self.shared.data).remove(id)
+    /// Removes an installed version of a part.
+    pub fn remove(&self, part: Part, id: &str) -> Result<(), String> {
+        Store::of(&self.shared.data, part).remove(id)
     }
 
     /// Sets where the search stands (tests use it for each state).
@@ -356,12 +363,12 @@ impl Hub {
         (self.shared.refresh)();
     }
 
-    /// Takes in what a check found: the latest editor, and a Veka newer than this one.
-    pub fn found(&self, editor: Check, veka: Option<Release>) {
-        self.shared.found(editor, veka, self.wants_an_editor());
+    /// Takes in what a check found: the latest Release of each part, and a Veka newer than this one.
+    pub fn found(&self, latest: Check, veka: Option<Release>) {
+        self.shared.found(latest, veka);
     }
 
-    /// Looks for the latest editor and a newer Veka, on a thread.
+    /// Looks for the latest Release and a newer Veka, on a thread.
     pub fn check(&self) {
         if Version::current().is_none() {
             return self.set_release(Check::Dev);
@@ -370,34 +377,37 @@ impl Hub {
             return;
         }
         self.set_release(Check::Checking);
-        let wanted = self.wants_an_editor();
         let shared = self.shared.clone();
         std::thread::spawn(move || {
-            let (editor, veka) = match releases::fetch() {
-                Ok(json) => (latest_editor(&json), newer_veka(&json)),
+            let (latest, veka) = match releases::fetch() {
+                Ok(json) => (latest_parts(&json), newer_veka(&json)),
                 Err(e) => (Check::Error(e), None),
             };
-            let notes = match &editor {
-                Check::Ready(Some(r)) => releases::changelog(r).ok().map(|n| (r.version, n)),
+            let notes = match &latest {
+                Check::Ready(parts) => {
+                    newest(parts).and_then(|r| releases::changelog(r).ok().map(|n| (r.version, n)))
+                }
                 _ => None,
             };
             shared.net().notes = notes;
-            shared.found(editor, veka, wanted);
+            shared.found(latest, veka);
         });
     }
 
-    /// Downloads and installs the latest editor, on a thread.
-    pub fn install(&self) {
+    /// Downloads and installs the latest version of `part`, on a thread.
+    pub fn install(&self, part: Part) {
         let release = match &self.shared.net().check {
-            Check::Ready(Some(r)) => r.clone(),
-            _ => return,
+            Check::Ready(parts) => latest_of(parts, part).cloned(),
+            _ => None,
         };
-        self.shared.start_install(release);
+        if let Some(release) = release {
+            self.shared.start_install(part, release);
+        }
     }
 
     /// [`Hub::install`] of `release`, on this thread.
-    pub fn install_now(&self, release: &Release) {
-        run_install(&self.shared, release);
+    pub fn install_now(&self, part: Part, release: &Release) {
+        run_install(&self.shared, part, release);
     }
 
     /// Offers `veka`, a newer Veka.
@@ -450,28 +460,44 @@ impl Hub {
                 ])
             })
             .collect();
-        let newest = editors.first().map(|e| e.id.clone());
-        let installed: Vec<Val> = editors
+        let newest_editor = editors.first().map(|e| e.id.clone());
+        // What a project can be opened with.
+        let choices: Vec<Val> = editors
             .iter()
             .map(|e| {
                 Val::record([
                     ("id", Val::from(e.id.as_str())),
                     ("version", Val::from(e.version.as_str())),
-                    ("folder", Val::from(e.dir.to_string_lossy().as_ref())),
-                    ("newest", Val::Bool(Some(&e.id) == newest.as_ref() && e.id != DEV)),
                     ("dev", Val::Bool(e.id == DEV)),
                 ])
             })
             .collect();
 
+        let of_editor = editors.iter().map(|e| {
+            let newest = editors.len() > 1 && Some(&e.id) == newest_editor.as_ref() && e.id != DEV;
+            let dir = e.dir.as_path();
+            installed_val(Part::Editor, &e.id, &e.version, dir, newest, e.id == DEV)
+        });
+        let of_others = [Part::Cli, Part::Sdk].into_iter().flat_map(|part| {
+            let list = Store::of(&self.shared.data, part).list();
+            let several = list.len() > 1;
+            list.into_iter().enumerate().map(move |(n, i)| {
+                let newest = several && n == 0;
+                installed_val(part, &i.id(), &i.version.display(), &i.dir, newest, false)
+            })
+        });
+        let all: Vec<Val> = of_editor.chain(of_others).collect();
+
         let net = self.shared.net();
-        let (state, release, message) = match &net.check {
-            Check::Idle => ("idle", None, ""),
-            Check::Dev => ("dev", None, ""),
-            Check::Checking => ("checking", None, ""),
-            Check::Ready(r) => ("ready", r.as_ref(), ""),
-            Check::Error(m) => ("error", None, m.as_str()),
+        let none = Vec::new();
+        let (state, found, message) = match &net.check {
+            Check::Idle => ("idle", &none, ""),
+            Check::Dev => ("dev", &none, ""),
+            Check::Checking => ("checking", &none, ""),
+            Check::Ready(parts) => ("ready", parts, ""),
+            Check::Error(m) => ("error", &none, m.as_str()),
         };
+        let release = newest(found);
         let release_val = Val::record([
             ("state", Val::from(state)),
             (
@@ -479,14 +505,6 @@ impl Hub {
                 Val::from(release.map_or_else(String::new, Release::display)),
             ),
             ("stable", Val::Bool(release.is_some_and(|r| r.stable))),
-            (
-                "size",
-                Val::from(release.map_or_else(String::new, |r| megabytes(r.asset_size))),
-            ),
-            (
-                "installed",
-                Val::Bool(release.is_some_and(|r| editors.iter().any(|e| e.id == r.version.id()))),
-            ),
             ("message", Val::from(message)),
         ]);
         let notes = match (&net.notes, release) {
@@ -505,21 +523,45 @@ impl Hub {
             ("title", Val::from(notes.map_or("", |n| &n.title))),
             ("sections", Val::from(sections)),
         ]);
-        let (state, version, progress, message) = match &net.install {
-            Install::Idle => ("idle", String::new(), 0.0, ""),
-            Install::Downloading(r) => {
-                let got =
-                    std::fs::metadata(self.shared.downloads().join(&r.asset_name)).map_or(0, |m| m.len());
-                let progress = if r.asset_size > 0 {
-                    (got as f64 / r.asset_size as f64).min(1.0)
-                } else {
-                    0.0
+        let parts: Vec<Val> = Part::ALL
+            .into_iter()
+            .map(|part| {
+                let latest = latest_of(found, part);
+                let has = Store::of(&self.shared.data, part).list();
+                let (state, progress, message) = match &net.installs[part as usize] {
+                    Install::Idle => ("idle", 0.0, ""),
+                    Install::Downloading(r) => {
+                        let got = std::fs::metadata(self.shared.downloads().join(&r.asset_name))
+                            .map_or(0, |m| m.len());
+                        let progress = if r.asset_size > 0 {
+                            (got as f64 / r.asset_size as f64).min(1.0)
+                        } else {
+                            0.0
+                        };
+                        ("downloading", progress, "")
+                    }
+                    Install::Installing => ("installing", 1.0, ""),
+                    Install::Error(m) => ("error", 0.0, m.as_str()),
                 };
-                ("downloading", r.display(), progress, "")
-            }
-            Install::Installing(r) => ("installing", r.display(), 1.0, ""),
-            Install::Error(m) => ("error", String::new(), 0.0, m.as_str()),
-        };
+                Val::record([
+                    ("id", Val::from(part.id())),
+                    (
+                        "size",
+                        Val::from(latest.map_or_else(String::new, |r| megabytes(r.asset_size))),
+                    ),
+                    ("available", Val::Bool(latest.is_some())),
+                    (
+                        "installed",
+                        Val::Bool(latest.is_some_and(|r| has.iter().any(|i| i.version == r.version))),
+                    ),
+                    ("has", Val::Bool(!has.is_empty())),
+                    ("state", Val::from(state)),
+                    ("progress", Val::Float(progress)),
+                    ("message", Val::from(message)),
+                ])
+            })
+            .collect();
+        let rust = cargo_line(release.map(|r| r.tag.as_str()));
         let update = match &net.update {
             Update::None => ("none", String::new(), ""),
             Update::Available(r) => ("available", r.display(), ""),
@@ -531,18 +573,14 @@ impl Hub {
             ("version", Val::from(update.1)),
             ("message", Val::from(update.2)),
         ]);
-        let install = Val::record([
-            ("state", Val::from(state)),
-            ("version", Val::from(version)),
-            ("progress", Val::Float(progress)),
-            ("message", Val::from(message)),
-        ]);
         Val::record([
             ("projects", Val::from(projects)),
-            ("editors", Val::from(installed)),
+            ("editors", Val::from(choices)),
+            ("parts", Val::from(parts)),
+            ("installed", Val::from(all)),
             ("release", release_val),
             ("notes", notes),
-            ("install", install),
+            ("rust", Val::from(rust)),
             ("update", update),
             (
                 "releasesPage",
@@ -569,15 +607,21 @@ impl System for Hub {
             "hubForget" => said(self.forget(Path::new(&text(0)))),
             "hubReveal" => said(reveal(Path::new(&text(0)))),
             "hubWiki" => said(self.wiki(Path::new(&text(0)))),
-            "hubRemove" => said(self.remove(&text(0))),
+            "hubRemove" => match Part::from_id(&text(0)) {
+                Some(part) => said(self.remove(part, &text(1))),
+                None => return Some(Err(format!("unknown part `{}`", text(0)))),
+            },
             "hubCheck" => {
                 self.check();
                 Val::Bool(true)
             }
-            "hubInstall" => {
-                self.install();
-                Val::Bool(true)
-            }
+            "hubInstall" => match Part::from_id(&text(0)) {
+                Some(part) => {
+                    self.install(part);
+                    Val::Bool(true)
+                }
+                None => return Some(Err(format!("unknown part `{}`", text(0)))),
+            },
             "hubUpdate" => {
                 self.update();
                 Val::Bool(true)
@@ -624,12 +668,45 @@ impl System for Hub {
     }
 }
 
-/// The latest editor for this system (a stable Veka only looks at stable Releases).
-fn latest_editor(json: &serde_json::Value) -> Check {
-    match releases::editor_suffix() {
-        Some(suffix) => Check::Ready(releases::latest(json, suffix, veka::version::is_stable())),
-        None => Check::Error("There is no editor for this system.".into()),
+/// The latest Release of each part for this system (a stable Veka only looks at stable Releases).
+fn latest_parts(json: &serde_json::Value) -> Check {
+    if Part::Editor.asset_suffix().is_none() {
+        return Check::Error("There is nothing to download for this system.".into());
     }
+    let stable = veka::version::is_stable();
+    Check::Ready(
+        Part::ALL
+            .into_iter()
+            .filter_map(|part| Some((part, releases::latest(json, part.asset_suffix()?, stable)?)))
+            .collect(),
+    )
+}
+
+fn latest_of(parts: &[(Part, Release)], part: Part) -> Option<&Release> {
+    parts.iter().find(|(p, _)| *p == part).map(|(_, r)| r)
+}
+
+/// The newest Release among those of the parts: its version and notes head the Installs page.
+fn newest(parts: &[(Part, Release)]) -> Option<&Release> {
+    parts.iter().map(|(_, r)| r).max_by_key(|r| r.version)
+}
+
+/// What a Rust app writes in its `Cargo.toml` to use Veka, on the tag of a Release when one is known.
+fn cargo_line(tag: Option<&str>) -> String {
+    let tag = tag.map_or_else(String::new, |t| format!(", tag = \"{t}\""));
+    format!("veka = {{ git = \"https://github.com/{REPO}\"{tag} }}")
+}
+
+/// One installed version, for the Installs page.
+fn installed_val(part: Part, id: &str, version: &str, dir: &Path, newest: bool, dev: bool) -> Val {
+    Val::record([
+        ("part", Val::from(part.id())),
+        ("id", Val::from(id)),
+        ("version", Val::from(version)),
+        ("folder", Val::from(dir.to_string_lossy().as_ref())),
+        ("newest", Val::Bool(newest)),
+        ("dev", Val::Bool(dev)),
+    ])
 }
 
 /// A Veka newer than this one.
@@ -661,31 +738,31 @@ fn run_update(shared: &Shared, applier: &Applier, release: &Release) {
     });
 }
 
-fn run_install(shared: &Arc<Shared>, release: &Release) {
+fn run_install(shared: &Arc<Shared>, part: Part, release: &Release) {
     let file = shared.downloads().join(&release.asset_name);
-    shared.set_install(Install::Downloading(release.clone()));
+    shared.set_install(part, Install::Downloading(release.clone()));
     // The progress bar follows the size of the file.
     let ticker = shared.clone();
     std::thread::spawn(move || {
-        while matches!(ticker.net().install, Install::Downloading(_)) {
+        while matches!(ticker.net().installs[part as usize], Install::Downloading(_)) {
             std::thread::sleep(Duration::from_millis(200));
             (ticker.refresh)();
         }
     });
     let done = fetch_into_downloads(shared, release).and_then(|file| {
-        shared.set_install(Install::Installing(release.clone()));
-        Store::new(&shared.data)
+        shared.set_install(part, Install::Installing);
+        Store::of(&shared.data, part)
             .install(&file, release.version, None)
             .map(|_| ())
     });
     let _ = std::fs::remove_file(&file);
-    if done.is_ok() {
-        let _ = std::fs::write(shared.data.join(INSTALLED), "");
-    }
-    shared.set_install(match done {
-        Ok(()) => Install::Idle,
-        Err(e) => Install::Error(e),
-    });
+    shared.set_install(
+        part,
+        match done {
+            Ok(()) => Install::Idle,
+            Err(e) => Install::Error(e),
+        },
+    );
 }
 
 /// A project error, in the interface's language (English).

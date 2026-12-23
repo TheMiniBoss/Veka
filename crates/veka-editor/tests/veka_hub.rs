@@ -72,6 +72,29 @@ fn an_editor_in_editors_was_installed_by_veka() {
 }
 
 #[test]
+fn the_command_on_its_own_opens_the_installed_editor() {
+    let d = tmp("command");
+    let cli = d.join("CLI/0.109.0-261224.1/bin");
+    fs::create_dir_all(&cli).unwrap();
+    let veka = cli.join("veka");
+    fs::write(&veka, "").unwrap();
+    // It is Veka's: it looks for no update of its own.
+    assert!(hub::installed_by_veka(&d, &veka));
+    // Without an editor, the command runs its own.
+    assert_eq!(hub::editor_for_command(&d, &veka), None);
+    let editor = d.join("Editors/0.108.0-261223.1");
+    let exe = veka_install::installs::editor_exe(&editor);
+    fs::create_dir_all(exe.parent().unwrap()).unwrap();
+    fs::write(&exe, "").unwrap();
+    assert_eq!(hub::editor_for_command(&d, &veka), Some(exe.clone()));
+    // The command that came with an editor runs its own.
+    let in_editor = editor.join("bin");
+    fs::create_dir_all(&in_editor).unwrap();
+    fs::write(in_editor.join("veka"), "").unwrap();
+    assert_eq!(hub::editor_for_command(&d, &in_editor.join("veka")), None);
+}
+
+#[test]
 fn installed_by_veka_checking_for_updates_opens_veka() {
     let opened = Arc::new(AtomicU32::new(0));
     let count = opened.clone();
