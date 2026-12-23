@@ -41,6 +41,14 @@ Le plus récent en premier.
 - In French, the Symbols page's confirmations (saved, imported, deleted, exported) and the titles of its file
   dialogs (import and export) are translated.
 
+## 0.100.1: Fixes from the new editor's first trial on a Mac
+### Changed
+- Veka Editor's status messages and Console lines (opened, saved, added, started, stopped…) are in French in the
+  French interface.
+- In `.vk`, a text written by an action (`String(localized:)`, an interpolated string) is translated in the
+  language of its view (`.locale`), not only in the system's. In Rust: `with_language`.
+- A previewed window larger than the canvas scrolls instead of being cut on the sides.
+
 ## 0.100.0: Veka Editor's window, redesigned like Xcode with a few touches of Unity
 ### Added
 - A navigator sidebar that runs to the top of the window, with the files, the Outline, Symbols, the search and the

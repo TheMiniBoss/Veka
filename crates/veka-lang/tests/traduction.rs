@@ -148,3 +148,45 @@ fn a_field_placeholder_written_between_quotes_is_translated() {
     clear_string_catalogs();
     set_system_locale(Locale::new("en-US"));
 }
+
+/// What an action writes is in the language of its view (`.locale`), as what the view shows itself.
+#[test]
+fn an_action_writes_in_the_language_of_its_view() {
+    clear_string_catalogs();
+    add_string_catalog(StringCatalog::parse(CATALOG).unwrap());
+    let p = Program::new(
+        r#"view App {
+    Page().locale("fr")
+}
+view Page {
+    @State var files = ""
+    @State var save = ""
+    VStack {
+        Button("Go") {
+            files = "\(2) files"
+            save = String(localized: "Save")
+        }
+        Text(files)
+        Text(save)
+    }
+}
+"#,
+    );
+    let e: Vec<String> = p.errors().iter().map(ToString::to_string).collect();
+    assert!(e.is_empty(), "{e:?}");
+    let mut s = Surface::new(p.view("App"));
+    s.resize(Size::new(400.0, 300.0), 1.0);
+    s.frame();
+    let position = s.rects_of("Button")[0].center();
+    s.handle(veka_ui::InputEvent::PointerDown {
+        position,
+        button: veka_ui::PointerButton::Primary,
+    });
+    s.handle(veka_ui::InputEvent::PointerUp {
+        position,
+        button: veka_ui::PointerButton::Primary,
+    });
+    s.frame();
+    assert_eq!(s.texts(), vec!["Go", "2 fichiers", "Enregistrer"]);
+    clear_string_catalogs();
+}
