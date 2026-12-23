@@ -2,6 +2,12 @@
 
 Le plus récent en premier.
 
+## 0.113.6: The menu bar speaks the app's language
+### Changed
+- The standard menus (**File**, **Edit**, **View**, **Window**, **Help**) and their lines (**Undo**,
+  **Copy**, **Close**, **Quit**…) are translated into French in an app that speaks French, as the custom menus
+  already were: in the editor under **View > Language > Français**, and in the hub on a French system.
+
 ## 0.113.1: Elastic views visibly reach toward the pointer
 ### Changed
 - A held `elastic` view now reaches toward the pointer: the side near it moves out by up to 12 points while the
