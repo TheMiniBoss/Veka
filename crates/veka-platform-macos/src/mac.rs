@@ -1890,6 +1890,57 @@ pub(crate) fn push_and_pump(event: PlatformEvent) {
     pump();
 }
 
+/// Gives `event` to the app at the next turn of the run loop: for a caller AppKit or a library is still
+/// inside, which the app must not reenter. An action of a screen reader can open a modal panel, and
+/// AccessKit holds its tree borrowed while it asks for it.
+///
+/// A run loop timer and not the main dispatch queue: that queue runs no other block while one is running,
+/// so a modal panel opened from it would stop the frames and wake ups sent through it.
+pub(crate) fn push_later(event: PlatformEvent) {
+    push(event);
+    // SAFETY: the main run loop and the common modes always exist; the loop retains the timer, which
+    // fires once, and `pump_on_timer` reads none of its arguments.
+    unsafe {
+        let timer = CFRunLoopTimerCreate(
+            std::ptr::null(),
+            CFAbsoluteTimeGetCurrent(),
+            0.0,
+            0,
+            0,
+            pump_on_timer,
+            std::ptr::null_mut(),
+        );
+        CFRunLoopAddTimer(CFRunLoopGetMain(), timer, kCFRunLoopCommonModes);
+        CFRelease(timer);
+    }
+}
+
+#[link(name = "CoreFoundation", kind = "framework")]
+unsafe extern "C" {
+    static kCFRunLoopCommonModes: *const std::ffi::c_void;
+    fn CFAbsoluteTimeGetCurrent() -> f64;
+    fn CFRunLoopGetMain() -> *const std::ffi::c_void;
+    fn CFRunLoopTimerCreate(
+        allocator: *const std::ffi::c_void,
+        fire_date: f64,
+        interval: f64,
+        flags: usize,
+        order: isize,
+        callout: extern "C" fn(*const std::ffi::c_void, *mut std::ffi::c_void),
+        context: *mut std::ffi::c_void,
+    ) -> *const std::ffi::c_void;
+    fn CFRunLoopAddTimer(
+        run_loop: *const std::ffi::c_void,
+        timer: *const std::ffi::c_void,
+        mode: *const std::ffi::c_void,
+    );
+    fn CFRelease(object: *const std::ffi::c_void);
+}
+
+extern "C" fn pump_on_timer(_: *const std::ffi::c_void, _: *mut std::ffi::c_void) {
+    pump();
+}
+
 /// Donne les événements en attente à l'application, sauf si elle est déjà en train d'en traiter un.
 fn pump() {
     RUNNER.with(|runner| {
