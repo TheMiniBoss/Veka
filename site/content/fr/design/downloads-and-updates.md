@@ -31,4 +31,10 @@ Préparez une nouvelle version à part et n'affichez-la qu'une fois complète. A
 
 Quand une application ne peut rien faire sans un téléchargement, comme Veka sans éditeur, lancez-le dès la première ouverture, montrez sa progression et ce qu'il est, et proposez de réessayer. Ne retéléchargez pas ce que la personne a retiré volontairement.
 
+## Installer depuis une bibliothèque
+
+Un plugin exécute du code natif avec tous les droits de la personne. Nommez-le, dites qu'il exécute du code sur son ordinateur et laissez la possibilité d'annuler. Un contenu qui ne fait que décrire des vues, comme un module Veka, s'installe sans cette question : ses permissions sont demandées quand un projet commence à l'utiliser.
+
+Un lien reçu depuis un site ouvre la page du paquet dans l'application, avec son nom, son auteur et son type. C'est la personne qui choisit « Installer ».
+
 La page [Téléchargements](@/downloads/_index.md) applique ces principes à Veka. Pour les messages d'erreur et les confirmations dans une fenêtre, consultez [Formulaires et retours](@/design/forms-and-feedback.md).

@@ -8,6 +8,9 @@ on:
     paths: &site_paths
       - "site/**"
       - "xtask/**"
+      - "registry/**"
+      - "crates/veka-lang/**"
+      - "crates/veka-project/**"
       - "crates/veka-anima/**"
       - "crates/veka-colora/**"
       - "crates/veka-foundation/**"
@@ -52,6 +55,9 @@ jobs:
           printf '%s  %s.tar.gz\n' 9687f3bb551b9f66f37ed32a40d7913a00f7962db653054e56857bc306c3227f "$archive" | sha256sum --check
           tar -xf "$archive.tar.gz" "$archive/wasm-bindgen"
           echo "$RUNNER_TEMP/$archive" >> "$GITHUB_PATH"
+      # Every package of the Library: the files of other authors are downloaded and checked.
+      - name: Check the Library registry
+        run: cargo xtask registry
       - name: Build the site
         run: cargo xtask site --web-controls --out target/site
       - uses: actions/upload-pages-artifact@v3

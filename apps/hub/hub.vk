@@ -8,6 +8,8 @@ func validName(value: String) -> Bool {
 view App {
     // The page asked at launch, and why a project given to Veka didn't open.
     @State var page = model.page
+    // The package shown in the Library ("" for the list).
+    @State var package = model.package
     @State var problem = model.problem
     @State var showProblem = model.problem != ""
     // A project the system asks to open while Veka runs (a double-click on macOS).
@@ -18,6 +20,7 @@ view App {
         VStack(alignment: .leading, spacing: .small) {
             List(selection: $page) {
                 Label("Projects", systemImage: "folder").tag("projects")
+                Label("Library", systemImage: "puzzlepiece").tag("library")
                 Label("Installs", systemImage: "square.and.arrow.down").tag("installs")
             }
             if veka.state != "none" {
@@ -44,6 +47,9 @@ view App {
 
         if page == "installs" {
             Installs()
+        } else if page == "library" {
+            Library(selected: package)
+                .on(choose) { id in package = id }
         } else {
             Projects()
                 .on(showInstalls) { page = "installs" }
@@ -51,8 +57,14 @@ view App {
     }
     .onChange(of: launched.count) { n in
         if n > 0 {
-            problem = hubOpen(launched.last, "")
-            showProblem = problem != ""
+            if launched.last.hasPrefix("veka://") {
+                // A link from the website: the Library shows the package, and installs nothing by itself.
+                page = "library"
+                package = hubLink(launched.last)
+            } else {
+                problem = hubOpen(launched.last, "")
+                showProblem = problem != ""
+            }
         }
     }
     .alert("Couldn't open the project", isPresented: $showProblem, message: String(localized: problem)) {
@@ -209,6 +221,172 @@ view Projects {
         }
         .padding(.large)
         .frame(width: 420)
+    }
+    .alert("Couldn't do that", isPresented: $showProblem, message: String(localized: problem)) {
+        Button("OK") {}
+    }
+}
+
+view Library {
+    // The package shown ("" for the list), chosen with `choose`.
+    @Param var selected: String = ""
+    @Event choose(String)
+    @State var query = ""
+    @State var kind = "all"
+    @State var problem = ""
+    @State var showProblem = false
+    @State var removing = ""
+    @State var removingName = ""
+    @State var showRemove = false
+    @State var installing = ""
+    @State var installingName = ""
+    @State var showPlugin = false
+
+    let library = libraryState()
+    let needle = query.trimmed().lowercased()
+    let shown = library.packages.filter { p in (kind == "all" || p.kind == kind) && (p.name.lowercased().contains(needle) || p.description.lowercased().contains(needle) || p.id.contains(needle)) }
+    let chosen = library.packages.filter { p in p.id == selected }
+
+    ScrollView {
+        VStack(alignment: .leading, spacing: .medium) {
+            if selected != "" {
+                Button("Library", systemImage: "chevron.left") { emit choose("") }
+                if chosen.count == 1 {
+                    let p = chosen.first
+                    HStack(spacing: .medium) {
+                        SystemImage(p.kind == "plugin" ? "puzzlepiece" : "shippingbox").font(.largeTitle)
+                        VStack(alignment: .leading, spacing: .xxs) {
+                            Text(p.name).font(.largeTitle)
+                            Text(p.kind == "plugin" ? String(localized: "Plugin") : String(localized: "Add-on")).font(.footnote).foregroundStyle(.Foreground.secondary)
+                        }
+                        Spacer()
+                        if p.busy {
+                            ProgressView("Installing…")
+                        } else if !p.compatible {
+                            Text("Needs a newer Veka").font(.footnote)
+                        } else if p.installed == "" {
+                            Button("Install") {
+                                if p.kind == "plugin" {
+                                    installing = p.id
+                                    installingName = p.name
+                                    showPlugin = true
+                                } else {
+                                    let started = libraryInstall(p.id)
+                                }
+                            }
+                            .buttonStyle(.prominent)
+                        } else if p.update {
+                            Button("Update") { let started = libraryInstall(p.id) }
+                                .buttonStyle(.prominent)
+                        } else {
+                            Label("In your library", systemImage: "checkmark.circle")
+                        }
+                    }
+                    if p.error != "" {
+                        Text("Couldn't install it.").foregroundStyle(.danger)
+                        Text(p.error).font(.footnote).foregroundStyle(.Foreground.secondary)
+                        Button("Retry") { let started = libraryInstall(p.id) }
+                    }
+                    Text(p.description)
+                    VStack(alignment: .leading, spacing: .xs) {
+                        Text("Identifier: \(p.id)").font(.footnote)
+                        if p.version != "" {
+                            Text("Latest version: \(p.version)").font(.footnote)
+                        }
+                        if p.installed != "" {
+                            Text("Installed version: \(p.installed)").font(.footnote)
+                        }
+                        if p.author != "" {
+                            Text("Author: \(p.author)").font(.footnote)
+                        }
+                        if p.license != "" {
+                            Text("License: \(p.license)").font(.footnote)
+                        }
+                        if !p.listed {
+                            Text("Installed from a file, not in the Library.").font(.footnote)
+                        }
+                    }
+                    if p.installed != "" {
+                        Text("Activate it in your project, in Add-ons and plugins of Veka Editor.")
+                        Button("Remove…", role: .destructive) {
+                            removing = p.id
+                            removingName = p.name
+                            showRemove = true
+                        }
+                    }
+                } else if library.state == "loading" {
+                    ProgressView("Loading the Library…")
+                } else if library.state == "error" {
+                    Text("Couldn't reach the Library. Your installed packages still work.")
+                    Text(library.message).font(.footnote).foregroundStyle(.Foreground.secondary)
+                    Button("Retry") { let started = libraryRefresh() }
+                } else {
+                    Text("This package isn't in the Library.")
+                }
+            } else {
+                HStack(spacing: .small) {
+                    Text("Library").font(.largeTitle)
+                    Spacer()
+                    Button("Refresh", systemImage: "arrow.clockwise") { let started = libraryRefresh() }
+                        .disabled(library.state == "loading")
+                }
+                Text("Free add-ons and plugins for your apps, reviewed before they are listed.")
+                    .foregroundStyle(.Foreground.secondary)
+                TextField("Search the Library", text: $query)
+                Picker("Kind", selection: $kind) {
+                    Text("All").tag("all")
+                    Text("Add-ons").tag("addon")
+                    Text("Plugins").tag("plugin")
+                }
+                .pickerStyle(.segmented)
+                if library.state == "error" {
+                    Text("Couldn't reach the Library. Your installed packages still work.")
+                    Text(library.message).font(.footnote).foregroundStyle(.Foreground.secondary)
+                    Button("Retry") { let started = libraryRefresh() }
+                } else if library.state == "loading" && library.packages.count == 0 {
+                    ProgressView("Loading the Library…")
+                }
+                ForEach(shown) { p in
+                    HStack(spacing: .medium) {
+                        SystemImage(p.kind == "plugin" ? "puzzlepiece" : "shippingbox").font(.title2)
+                        VStack(alignment: .leading, spacing: .xxs) {
+                            Text(p.name).font(.headline)
+                            Text(p.description).font(.footnote).foregroundStyle(.Foreground.secondary).lineLimit(2)
+                        }
+                        Spacer()
+                        if p.busy {
+                            ProgressView("Installing…")
+                        } else if p.update {
+                            Button("Update") { let started = libraryInstall(p.id) }
+                        } else if p.installed != "" {
+                            Label("In your library", systemImage: "checkmark.circle")
+                        }
+                        Button("Details") { emit choose(p.id) }
+                    }
+                    .padding(.medium)
+                    .background { RoundedRectangle(cornerRadius: .large).fill(.Fill) }
+                }
+                if shown.count == 0 && needle != "" {
+                    ContentUnavailableView(search: query.trimmed())
+                } else if shown.count == 0 && library.state == "ready" {
+                    ContentUnavailableView(title: "No packages yet", systemImage: "puzzlepiece", description: "Packages appear here once they are listed.")
+                }
+            }
+        }
+        .padding(.large)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+    // A plugin runs native code: ask first (VG-LIBRARY-01).
+    .alert("Install \(installingName)?", isPresented: $showPlugin, message: "This plugin runs code on your computer with all your rights. Install it only if you trust its author and its source.") {
+        Button("Cancel", role: .cancel) {}
+        Button("Install") { let started = libraryInstall(installing) }
+    }
+    .alert("Remove \(removingName)?", isPresented: $showRemove, message: "Its files are deleted from your library. Projects that use it will ask for it again.") {
+        Button("Cancel", role: .cancel) {}
+        Button("Remove", role: .destructive) {
+            problem = libraryRemove(removing)
+            showProblem = problem != ""
+        }
     }
     .alert("Couldn't do that", isPresented: $showProblem, message: String(localized: problem)) {
         Button("OK") {}
