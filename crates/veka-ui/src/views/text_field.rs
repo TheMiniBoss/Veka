@@ -102,6 +102,8 @@ pub struct TextFieldState {
     colored: Option<(String, Option<(super::CodeSyntax, veka_foundation::ColorScheme)>)>,
     /// Le dernier curseur donné à `.on_cursor_change`.
     reported: Option<CursorInfo>,
+    /// An Option press told to `.on_option_click`: its moves and release belong to it.
+    option_press: bool,
     /// The text being edited of a deferred field, not yet written to the state.
     draft: Option<String>,
     /// A press on a draggable number field: where it started, the value then, and whether it drags.
@@ -969,13 +971,23 @@ impl TextFieldPrim {
 
     /// An Option press with `.on_option_click`: tells where, without moving the cursor or scrolling to it.
     fn option_click(&self, cx: &mut EventCx<'_>, event: PointerEvent) -> Option<EventResult> {
-        let PointerEvent::Down { position } = event else {
-            return None;
+        let position = match event {
+            PointerEvent::Down { position } => position,
+            // The rest of the gesture: nothing moves, no cursor is reported.
+            PointerEvent::Up { .. } if cx.state::<TextFieldState>().option_press => {
+                cx.state::<TextFieldState>().option_press = false;
+                return Some(result(true, None));
+            }
+            PointerEvent::Move { .. } if cx.state::<TextFieldState>().option_press => {
+                return Some(result(true, None));
+            }
+            _ => return None,
         };
         if self.secure || !cx.modifiers().contains(Modifiers::ALT) {
             return None;
         }
         let handler = cx.env().on_option_click.clone()?;
+        cx.state::<TextFieldState>().option_press = true;
         let style = self.style(cx.env());
         let p = Self::text_point(cx.state::<TextFieldState>(), position);
         let (st, text) = cx.state_and_text::<TextFieldState>();

@@ -703,6 +703,16 @@
         }
       }
     },
+    "Close": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fermer"
+          }
+        }
+      }
+    },
     "Close Symbols": {
       "localizations": {
         "fr": {
@@ -2127,6 +2137,16 @@
         }
       }
     },
+    "Modifier": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modificateur"
+          }
+        }
+      }
+    },
     "Mood": {
       "localizations": {
         "fr": {
@@ -2513,6 +2533,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ouvrir %@ dans une feuille"
+          }
+        }
+      }
+    },
+    "Open Documentation": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouvrir la documentation"
           }
         }
       }
@@ -3176,6 +3206,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sélectionne un fichier .vk pour le prévisualiser."
+          }
+        }
+      }
+    },
+    "Select a view to see its options, or Option-click a name in the code.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sélectionne une vue pour voir ses options, ou clique sur un nom du code en maintenant Option (Alt)."
           }
         }
       }
@@ -4016,6 +4056,16 @@
         }
       }
     },
+    "View": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vue"
+          }
+        }
+      }
+    },
     "Views": {
       "localizations": {
         "fr": {
@@ -4771,16 +4821,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Rechercher"
-          }
-        }
-      }
-    },
-    "Select a view to see its options.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sélectionne une vue pour voir ses options."
           }
         }
       }

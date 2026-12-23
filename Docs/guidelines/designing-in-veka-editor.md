@@ -53,7 +53,9 @@ navigator, lists every view of the file, nested as in the code, to select one th
 
 ### VG-DESIGNER-05 (should) Set properties in the Inspector with tokens first.
 
-The **Inspector**, on the trailing side, has a tab for the file, one of quick help and one of attributes. The
+The **Inspector**, on the trailing side, has a tab for the file, one of quick help and one of attributes. Quick
+Help says what the selected view is and opens its page of the documentation; in the code, Option-click (Alt-click)
+any view or modifier to read its help under the word. The
 attributes show the selected view's own options (the text of a `Text`, the title and
 role of a `Button`, the spacing of a stack) and its usual modifiers: padding and frame, then font, color, background,
 corner radius and opacity, then its accessibility label and hint. Each menu offers the design tokens first (`.medium`,

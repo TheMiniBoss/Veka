@@ -1150,3 +1150,75 @@ fn undo_still_works_after_hiding_the_inspector() {
     assert_eq!(fs::read_to_string(&file).unwrap(), src);
     fs::remove_dir_all(project.root()).unwrap();
 }
+
+/// `FsSystem`, with the documentation the editor adds.
+struct WithDocs(veka_system::FsSystem, veka_docs::Documentation);
+
+impl veka::lang::System for WithDocs {
+    fn call(&self, name: &str, args: &[veka::lang::Val]) -> Option<Result<veka::lang::Val, String>> {
+        self.1.call(name, args).or_else(|| self.0.call(name, args))
+    }
+}
+
+/// Option-clicking a name in the code shows its Quick Help, as in Xcode; a click elsewhere in the code puts
+/// it away.
+#[test]
+fn option_click_shows_quick_help() {
+    let name = format!("veka-quick-help-{}", std::process::id());
+    let project = Project::create(&std::env::temp_dir(), &name, Layout::Folder).unwrap();
+    let file = project.resolve(&project.manifest.entree);
+    fs::write(&file, "Rectangle\n").unwrap();
+    fs::write(project.root().join(".veka-editor"), "code\n").unwrap();
+    let files = Rc::new(RefCell::new(vec![
+        project.manifest_path().to_string_lossy().into_owned(),
+    ]));
+    let program = Program::new(EDITOR_VK);
+    program.set_system(Rc::new(WithDocs(
+        veka_system::FsSystem::new().with_launch_files(files),
+        veka_docs::Documentation::new(),
+    )));
+    let mut s = Surface::new(program.view(EDITOR_VIEW));
+    s.resize(Size::new(1280., 780.), 1.);
+    s.frame();
+    s.frame();
+    assert_eq!(Program::take_runtime_error(), None);
+    let editor = s.rects_of("TextEditorFrame")[0];
+    let word = Point::new(editor.x() + 24.0, editor.y() + 16.0);
+    let option_click = |s: &mut Surface, position: Point| {
+        s.handle(InputEvent::Modifiers(Modifiers::ALT));
+        for event in [
+            InputEvent::PointerDown {
+                position,
+                button: PointerButton::Primary,
+            },
+            InputEvent::PointerUp {
+                position,
+                button: PointerButton::Primary,
+            },
+        ] {
+            s.handle(event);
+        }
+        s.handle(InputEvent::Modifiers(Modifiers::NONE));
+        s.frame();
+        s.frame();
+        assert_eq!(Program::take_runtime_error(), None);
+    };
+    option_click(&mut s, word);
+    let texts = s.texts();
+    assert!(texts.iter().any(|t| t == "Open Documentation"), "{texts:?}");
+    assert!(texts.iter().any(|t| t == "View"), "{texts:?}");
+    let close = s
+        .accessibility_update()
+        .nodes
+        .iter()
+        .find(|(_, n)| n.label() == Some("Close"))
+        .and_then(|(_, n)| n.bounds())
+        .expect("the close button of Quick Help");
+    let at = Point::new(
+        ((close.x0 + close.x1) / 2.0) as f32,
+        ((close.y0 + close.y1) / 2.0) as f32,
+    );
+    click(&mut s, Rect::new(at.x, at.y, 0.0, 0.0));
+    assert!(!s.texts().iter().any(|t| t == "Open Documentation"));
+    let _ = fs::remove_dir_all(project.root());
+}

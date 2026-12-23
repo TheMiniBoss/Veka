@@ -617,6 +617,12 @@ fn an_option_click_tells_where_without_moving_the_cursor() {
     s.frame();
     let zone = s.rects_of("TextEditor")[0];
     let at = Point::new(zone.x() + 12.0, zone.y() + 10.0);
+    // Even as the first thing done in the editor, it moves no cursor.
+    s.handle(InputEvent::Modifiers(Modifiers::ALT));
+    click(&mut s, at);
+    s.handle(InputEvent::Modifiers(Modifiers::NONE));
+    assert!(cursor.borrow().is_empty(), "{:?}", cursor.borrow());
+    seen.borrow_mut().clear();
     // A plain click only moves the cursor.
     click(&mut s, at);
     assert!(seen.borrow().is_empty());
