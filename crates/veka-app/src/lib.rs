@@ -259,7 +259,9 @@ impl Banner {
             return false;
         }
         for e in &errors {
-            eprintln!("Veka .vk : {e}");
+            if !self.errors.borrow().contains(e) {
+                eprintln!("Veka .vk : {e}");
+            }
         }
         *self.errors.borrow_mut() = errors;
         if let Some(s) = self.state.get()
@@ -268,6 +270,20 @@ impl Banner {
             s.update(|g| *g += 1);
         }
         true
+    }
+
+    /// Adds the errors it does not show yet, keeping the others: each frame reports only its own (a
+    /// shader's at every frame, one of its `args:` when the view is built), and showing just those would
+    /// build the view again at every frame. `true` when one was added.
+    fn add(&self, errors: &[String]) -> bool {
+        let mut all = self.errors.borrow().clone();
+        let before = all.len();
+        for e in errors {
+            if !all.contains(e) {
+                all.push(e.clone());
+            }
+        }
+        all.len() != before && self.set(all)
     }
 
     /// La vue, avec le bandeau en haut quand il y a des erreurs. L'arbre garde la même forme
@@ -940,6 +956,42 @@ pub fn install_open_url() {
     veka_ui::set_open_url(Some(Rc::new(veka_platform_macos::open_url)));
     install_share();
     install_image_fetcher();
+    install_spell_checker();
+}
+
+/// The text fields under `.spell_checking(true)` ask the system's checker: `NSSpellChecker` on macOS,
+/// `ISpellChecker` on Windows.
+pub fn install_spell_checker() {
+    #[cfg(any(windows, target_os = "macos"))]
+    veka_ui::set_spell_checker(Some(Rc::new(SystemSpelling)));
+}
+
+#[cfg(any(windows, target_os = "macos"))]
+struct SystemSpelling;
+
+#[cfg(any(windows, target_os = "macos"))]
+impl veka_ui::SpellChecker for SystemSpelling {
+    fn check(&self, text: &str, language: &str) -> Vec<std::ops::Range<usize>> {
+        #[cfg(windows)]
+        return veka_platform_windows::spell_check(text, language);
+        #[cfg(target_os = "macos")]
+        veka_platform_macos::spell_check(text, language)
+    }
+
+    fn suggestions(&self, word: &str, language: &str) -> Vec<String> {
+        #[cfg(windows)]
+        return veka_platform_windows::spell_suggestions(word, language);
+        #[cfg(target_os = "macos")]
+        veka_platform_macos::spell_suggestions(word, language)
+    }
+
+    fn learn(&self, word: &str) {
+        // Windows keeps one user dictionary for each language: the app's.
+        #[cfg(windows)]
+        veka_platform_windows::spell_learn(word, veka_ui::current_locale().identifier());
+        #[cfg(target_os = "macos")]
+        veka_platform_macos::spell_learn(word);
+    }
 }
 
 /// `AsyncImage` downloads with the system: `NSURLSession` on macOS, WinHTTP on Windows.
@@ -1326,7 +1378,7 @@ impl Watch {
         }
         let mut changed = false;
         for f in &self.files {
-            changed |= f.banner.set(errors.clone());
+            changed |= f.banner.add(&errors);
         }
         changed
     }
@@ -1361,7 +1413,7 @@ impl Host {
         // A window of the app (not a floating panel, not see-through, without a system material) gets
         // the ambient background of its vibrance behind its content.
         let root = if desc.owner.is_none() && !transparent && desc.backdrop == SystemBackdrop::None {
-            root.ambient_background()
+            root.window_ambient_background()
         } else {
             root
         };
@@ -2599,5 +2651,22 @@ mod host_system_tests {
         assert_eq!(view("host.Page"), Some(Some("the host's page".to_string())));
         // Anything else is still a plugin's view (none here).
         assert_eq!(view("other.Page"), None);
+    }
+}
+
+#[cfg(test)]
+mod banner_tests {
+    use super::Banner;
+
+    /// Seen on a real Mac: a bad `args:` value beside a shader in error rebuilt the view at every frame,
+    /// the banner going from one message to the other.
+    #[test]
+    fn errors_of_different_frames_add_up() {
+        let banner = Banner::default();
+        let (args, compile) = ("args".to_string(), "compile".to_string());
+        assert!(banner.add(&[args.clone(), compile.clone()]));
+        assert!(!banner.add(std::slice::from_ref(&compile)));
+        assert!(!banner.add(&[args]));
+        assert!(!banner.add(&[compile]));
     }
 }

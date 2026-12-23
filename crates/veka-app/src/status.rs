@@ -23,6 +23,8 @@ pub(crate) struct Extra {
     icon: Option<StatusIcon>,
     surface: Surface,
     shown: Option<StatusItem>,
+    /// A line ran: the menu is read again (its frame already took what the views had to redo).
+    stale: bool,
 }
 
 impl Extra {
@@ -41,6 +43,7 @@ impl Extra {
             title,
             surface,
             shown: None,
+            stale: false,
         }
     }
 
@@ -57,6 +60,7 @@ impl Extra {
                 role: MenuRole::Custom,
                 items: Vec::new(),
             });
+        self.stale = false;
         let item = StatusItem {
             title: self.title.clone(),
             icon: self.icon.clone(),
@@ -76,13 +80,14 @@ impl Extra {
 
     /// Whether a state its views read changed, or the item must be given again.
     pub fn needs_update(&self) -> bool {
-        self.shown.is_none() || self.surface.needs_frame()
+        self.shown.is_none() || self.stale || self.surface.needs_frame()
     }
 
     /// Runs the line `id` of its menu. True when it asked to quit the app.
     pub fn perform(&mut self, id: u32) -> bool {
         self.surface.perform_menu_item(id);
         self.surface.frame();
+        self.stale = true;
         self.surface
             .take_app_commands()
             .contains(&veka_platform::menu::StandardCommand::Quit)
@@ -190,6 +195,8 @@ mod tests {
         assert_eq!(title, "Clicked 0");
         assert_eq!(item.menu.items.len(), 3);
         extra.perform(*id);
+        // What the app asks before reading the menu again.
+        assert!(extra.needs_update());
         let item = extra.changed().unwrap();
         let veka_platform::menu::MenuItem::Action { title, .. } = &item.menu.items[0] else {
             panic!()

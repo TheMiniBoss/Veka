@@ -79,3 +79,50 @@ fn a_horizontal_scroll_starts_on_the_right() {
     let first = s.rects_of("Rectangle")[0];
     assert_eq!(first.max_x(), view.max_x());
 }
+
+/// Seen on a real Mac: right to left, the texts of a segmented picker were on the left but its track and
+/// its clicks stayed on the right.
+#[test]
+fn a_segmented_picker_takes_clicks_on_its_texts() {
+    for style in [ControlStyle::AbstractWaves, ControlStyle::Classic] {
+        let chosen: Rc<Cell<usize>> = Rc::new(Cell::new(0));
+        let (get, set) = (chosen.clone(), chosen.clone());
+        let bind = Bind::new(move || get.get(), move |v| set.set(v));
+        let mut s = surface(component(move || {
+            Picker("Shape", bind.clone(), [(0, "Circle"), (1, "Square"), (2, "Star")])
+                .picker_style(PickerStyle::Segmented)
+                .control_style(style)
+                .frame_width(360)
+                .layout_direction(LayoutDirection::RightToLeft)
+        }));
+        let i = s.texts().iter().position(|t| t == "Square").unwrap();
+        let p = s.rects_of("Text")[i].center();
+        assert!(p.x < 200.0, "mirrored: {p:?}");
+        let button = PointerButton::Primary;
+        s.handle(InputEvent::PointerDown { position: p, button });
+        s.handle(InputEvent::PointerUp { position: p, button });
+        s.frame();
+        assert_eq!(chosen.get(), 1, "{style:?}");
+    }
+}
+
+#[test]
+fn a_date_reads_left_to_right() {
+    let s = surface(
+        DatePicker("Day", Bind::new(DateTime::default, |_| {}))
+            .into_element()
+            .layout_direction(LayoutDirection::RightToLeft),
+    );
+    let texts = s.texts();
+    let at = |t: &str| {
+        let i = texts
+            .iter()
+            .position(|x| x == t)
+            .unwrap_or_else(|| panic!("{t}: {texts:?}"));
+        s.rects_of("Text")[i].x()
+    };
+    // The label is on the right of the field, and the field's year on its left.
+    let dashes = texts.iter().position(|x| x == "-").unwrap();
+    assert!(at("Day") > s.rects_of("Text")[dashes].x(), "{texts:?}");
+    assert!(s.rects_of("Text")[dashes - 1].x() < s.rects_of("Text")[dashes].x());
+}

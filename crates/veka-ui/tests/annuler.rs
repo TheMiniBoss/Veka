@@ -282,3 +282,24 @@ fn the_changes_of_one_click_are_one_step() {
     undo_key(&mut s, true);
     assert!(s.texts().contains(&"1 2".to_owned()), "{:?}", s.texts());
 }
+
+/// Seen on a real Mac: type « ab », save, type « c », Undo emptied the field.
+#[test]
+fn saving_ends_the_run_of_typing() {
+    let text = Rc::new(std::cell::RefCell::new(String::new()));
+    let (get, set) = (text.clone(), text.clone());
+    let bind = Bind::new(move || get.borrow().clone(), move |v| *set.borrow_mut() = v);
+    let mut s = Surface::new(component(move || TextField("Name", bind.clone())));
+    s.resize(Size::new(300.0, 100.0), 1.0);
+    s.frame();
+    let at = s.rects_of("TextField")[0].center();
+    click(&mut s, at);
+    type_text(&mut s, "ab");
+    veka_ui::break_typing_coalescing();
+    type_text(&mut s, "c");
+    assert_eq!(*text.borrow(), "abc");
+    undo_key(&mut s, false);
+    assert_eq!(*text.borrow(), "ab");
+    undo_key(&mut s, false);
+    assert_eq!(*text.borrow(), "");
+}
