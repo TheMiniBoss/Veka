@@ -2,6 +2,16 @@
 
 Le plus récent en premier.
 
+## 0.109.1: Figma kit: light waves after a first update
+### Changed
+- In a file that held an earlier draft of the Figma kit, **Create or update the kit** left the waves of a surface
+  very pale in light until the kit was switched to dark and back: switching no longer paints an old picture over
+  the live waves.
+
+### Known issues
+- With the live waves, an instance of a surface made larger than its component is cut about 4 points short on its
+  right and bottom sides (see `figma/README.md`).
+
 ## 0.109.0: Figma kit
 ### Added
 - A **Veka kit for Figma** (`figma/`): a plugin that creates and updates Veka's components in a Figma file (buttons,
