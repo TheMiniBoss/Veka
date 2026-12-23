@@ -2,6 +2,16 @@
 
 Le plus récent en premier.
 
+## 0.113.3: Bar buttons stay in place, preview windows keep their content
+### Changed
+- macOS: dragging a button of the editor's top bar (**Navigator**, **Run**…) no longer carries the window along
+  and then presses the button. The empty places of the bar still move the window. This holds for every app
+  with a hidden or custom title bar and a `.windowDragArea()`.
+- macOS: the window buttons placed in an app's own bar stay there when the appearance changes
+  (`preferredColorScheme`, or the system's light and dark).
+- A preview window (`VkPreview(window: true)`, the editor's canvas) cuts content larger than it, as a real
+  window does: it no longer draws over its title bar, or takes clicks there.
+
 ## 0.113.1: Elastic views visibly reach toward the pointer
 ### Changed
 - A held `elastic` view now reaches toward the pointer: the side near it moves out by up to 12 points while the
