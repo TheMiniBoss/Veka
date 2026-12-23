@@ -2,12 +2,18 @@
 
 Le plus récent en premier.
 
-## 0.113.4: Icon Creator: the layer buttons answer where they are drawn
+## 0.113.4: Icon Creator: layer buttons, waves over symbols, smoother sliders
 ### Changed
 - The buttons of the layer toolbar overlapped: a click on **Bring forward** sent the layer back, and one on the
   right edge of **Send backward** deleted it. A plain button's margin now gives way to a smaller frame.
 - The background's Abstract Waves no longer seem to run over the symbols: a layer made of waves has them
   mirrored, and Liquid Glass shows their color through without their lines.
+- **+ > Symbol** adds a layer even with a symbol layer selected, instead of replacing its symbol (**Change
+  symbol…** still does that).
+- The editor's export window names the system as it is written (macOS, Windows, Linux).
+- A slider step redraws the preview faster, about 1.5 times for the waves and the size on a Mac mini
+  (17 ms to 12 ms): the graphics pipelines are kept from one picture to the next.
+- **Highlights** now shows on a white layer of Abstract Waves: it also sets how strongly its bands stand out.
 
 ## 0.113.3: Bar buttons stay in place, preview windows keep their content
 ### Changed

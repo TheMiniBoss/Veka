@@ -67,13 +67,16 @@ waves win.
 
 The waves of the background stay behind the layers: a layer made of waves has them mirrored, so that the
 background's never seem to go on across it, and what Liquid Glass lets through over them is their color,
-without their lines.
+without their lines. A layer's waves lie on its own color, often white, where the highlights of the material
+barely show: **Highlights** also sets how strongly the bands stand out on a layer (100 % as the material
+draws them). The renderer is kept from a picture to the next, so that a slider dragged redraws at once.
 
 ## The page
 
 Left: the project (the recent ones, or **Open…**), the layers, and at the bottom the layer toolbar. Its add
 button (+) is alone until a layer is selected; Bring forward, Send backward and Delete layer then grow out of
-it (they are one group of Abstract Waves matter). Center: the icon on a light and a dark background, and at 64,
+it (they are one group of Abstract Waves matter). **+ > Symbol** opens a search of the symbols and adds the
+chosen one as a new layer; **Change symbol…**, in the settings of a symbol layer, replaces its symbol. Center: the icon on a light and a dark background, and at 64,
 32 and 16 pixels. Right: the settings of the background or of the selected layer: **Abstract Waves** for the
 background, **Material** (None, Liquid Glass, Abstract Waves) for a symbol or SVG layer. With Abstract Waves,
 their look follows: **Colors** (a palette of Veka, or Custom with its **Waves color**), **Wave size**,
