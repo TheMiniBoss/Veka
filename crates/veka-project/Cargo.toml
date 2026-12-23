@@ -15,5 +15,9 @@ sha2 = "0.10"
 # `.vkaddon` / `.vkplugin` packages are zip archives.
 zip = { version = "2", default-features = false, features = ["deflate"] }
 
+[target.'cfg(windows)'.dependencies]
+# The icon of an exported program.
+windows = { workspace = true, features = ["Win32_System_LibraryLoader"] }
+
 [lints]
 workspace = true

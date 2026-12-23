@@ -13,6 +13,7 @@
 
 pub mod addon;
 pub mod design;
+mod exe_icon;
 pub mod export;
 pub mod library;
 mod manifest;
