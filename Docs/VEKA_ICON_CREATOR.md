@@ -65,6 +65,10 @@ layer's color (white for an SVG that keeps its colors, which are then multiplied
 either plain, Liquid Glass or Abstract Waves. When a layer is made of waves and also says `glass`, the
 waves win.
 
+The waves of the background stay behind the layers: a layer made of waves has them mirrored, so that the
+background's never seem to go on across it, and what Liquid Glass lets through over them is their color,
+without their lines.
+
 ## The page
 
 Left: the project (the recent ones, or **Open…**), the layers, and at the bottom the layer toolbar. Its add

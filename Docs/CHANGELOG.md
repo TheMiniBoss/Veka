@@ -2,6 +2,13 @@
 
 Le plus récent en premier.
 
+## 0.113.2: Icon Creator: the layer buttons answer where they are drawn
+### Changed
+- The buttons of the layer toolbar overlapped: a click on **Bring forward** sent the layer back, and one on the
+  right edge of **Send backward** deleted it. A plain button's margin now gives way to a smaller frame.
+- The background's Abstract Waves no longer seem to run over the symbols: a layer made of waves has them
+  mirrored, and Liquid Glass shows their color through without their lines.
+
 ## 0.113.0: Your own Abstract Waves in icons
 ### Added
 - Icon Creator: the look of the Abstract Waves of the background and of each layer is yours. **Colors** (the
