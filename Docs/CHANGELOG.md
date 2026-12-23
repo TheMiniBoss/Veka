@@ -2,7 +2,7 @@
 
 Le plus récent en premier.
 
-## 0.100.0: Rich text editing
+## 0.102.0: Rich text editing
 ### Added
 - `TextEditor` on an `AttributedString`: the selection keeps its styles; ⌘B, ⌘I, ⌘U and ⌘⇧X (Ctrl on Windows)
   bold, italicize, underline and strike; with nothing selected, the style goes to what is typed next.
