@@ -55,3 +55,26 @@ fn text_files_and_labels() {
     click(&mut s, b.center());
     assert_eq!(veka_ui::take_share_requests()[0].items.len(), 2);
 }
+
+/// Seen on a real Mac: once the view had been evaluated again, the sheet pointed at the window's corner.
+#[test]
+fn the_anchor_survives_a_new_evaluation() {
+    veka_ui::set_share(None);
+    veka_ui::take_share_requests();
+    let mut s = Surface::new(component(|| {
+        let count = State::new(0);
+        VStack![
+            Button(format!("Count {}", count.get()), move || count
+                .update(|c| *c += 1)),
+            ShareLink("https://veka.dev"),
+        ]
+    }));
+    s.resize(Size::new(300.0, 200.0), 1.0);
+    s.frame();
+    let buttons = s.rects_of("Button");
+    click(&mut s, buttons[0].center());
+    assert!(s.texts().iter().any(|t| t == "Count 1"), "{:?}", s.texts());
+    let share = s.rects_of("Button")[1];
+    click(&mut s, share.center());
+    assert_eq!(veka_ui::take_share_requests()[0].anchor, share);
+}

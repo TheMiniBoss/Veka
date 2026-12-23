@@ -164,3 +164,32 @@ fn a_popover_tip_opens_on_its_view_and_a_click_beside_closes_it() {
         TipStatus::Invalidated(TipInvalidationReason::Closed)
     );
 }
+
+/// Seen on a real Mac: the popover was wider than the tip, its close button floating before the edge.
+#[test]
+fn the_close_button_of_a_popover_tip_is_at_its_edge() {
+    for (id, message) in [
+        ("short", "Short."),
+        (
+            "long",
+            "A much longer message that has to wrap on several lines because it does not fit.",
+        ),
+    ] {
+        let mut s = Surface::new(
+            Button("Go", || {})
+                .popover_tip(Tip::new(id, "Share it").message(message))
+                .control_style(ControlStyle::Classic),
+        );
+        s.resize(Size::new(600.0, 400.0), 1.0);
+        for _ in 0..30 {
+            s.frame();
+        }
+        let popover = s.rects_of("Popover")[0];
+        let close = s.rects_of("Button")[1];
+        assert!(
+            (popover.max_x() - close.max_x() - 24.0).abs() < 1.0,
+            "{id}: {popover:?} {close:?}"
+        );
+        assert!(popover.width() <= 304.5, "{popover:?}");
+    }
+}
