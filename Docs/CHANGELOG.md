@@ -2,7 +2,7 @@
 
 Le plus récent en premier.
 
-## 0.109.1: Figma kit: light waves after a first update
+## 0.110.1: Figma kit: light waves after a first update
 ### Changed
 - In a file that held an earlier draft of the Figma kit, **Create or update the kit** left the waves of a surface
   very pale in light until the kit was switched to dark and back: switching no longer paints an old picture over
@@ -11,6 +11,21 @@ Le plus récent en premier.
 ### Known issues
 - With the live waves, an instance of a surface made larger than its component is cut about 4 points short on its
   right and bottom sides (see `figma/README.md`).
+
+## 0.110.0: Abstract Waves on custom views (experimental)
+### Added
+- Experimental, after SwiftUI's *Applying Liquid Glass to custom views*, in Rust and in `.vk`:
+  - `.material_union(id)` (`.materialUnion`): views of a material group make one shape, even apart.
+  - `.material_id(id)` (`.materialID`): the shape of a view that appears or disappears during an animation
+    grows out of its neighbour and goes back into it. `.material_transition` (`.materialTransition`) picks
+    `matchedGeometry`, `materialize` or `identity`.
+  - `elastic` on Abstract Waves (`.abstractWaves(elastic: true)`): pressed, any view swells and stretches
+    toward the pointer, as a button.
+- Example `cargo run --example vk -- abstract_waves_custom`.
+- Veka Guidelines: VG-MATERIAL-06, unite and morph only the shapes that act as one tool.
+
+### Known issues
+- These APIs are experimental and may change. The C API does not have them yet.
 
 ## 0.109.0: Figma kit
 ### Added

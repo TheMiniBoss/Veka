@@ -45,6 +45,12 @@ impl NodeAnims {
         self.rect.is_none() && self.values.is_none() && self.transition.is_none() && self.geometry.is_none()
     }
 
+    /// While it enters or leaves: how present the view is (0 absent, 1 in place; a spring may go beyond)
+    /// and whether it leaves.
+    pub(crate) fn presence(&self) -> Option<(f32, bool)> {
+        self.transition.as_ref().map(|t| (t.progress, t.removal))
+    }
+
     /// Entre, sort ou vient d'ailleurs : dessiné au-dessus des frères.
     pub(crate) fn in_transition(&self) -> bool {
         self.transition.is_some() || self.geometry.is_some()

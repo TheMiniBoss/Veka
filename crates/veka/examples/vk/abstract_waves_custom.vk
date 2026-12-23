@@ -1,0 +1,78 @@
+// Experimental: Abstract Waves on custom views, the examples of SwiftUI's "Applying Liquid Glass to
+// custom views". `cargo run --example vk -- abstract_waves_custom`.
+//
+// 1. Any view takes the matter, in any shape, tinted; `elastic` makes it swell and stretch under a press.
+// 2. In a group, shapes closer than its smoothness fuse.
+// 3. `materialUnion` makes one shape of several views, even apart.
+// 4. `materialID` makes a shape grow out of its neighbour when its view appears, and go back into it.
+
+view AbstractWavesCustom {
+    @State var expanded = false
+
+    ZStack {
+        // Something behind, for the matter to bend.
+        Rectangle()
+            .fill(LinearGradient([#1C2A4A, #5B3A78, #C0645A], from: .topLeading, to: .bottomTrailing))
+        HStack(spacing: 22) {
+            ForEach(0..<14) { i in
+                Capsule()
+                    .fill(#FFFFFF)
+                    .opacity(0.14)
+                    .frame(14, 560)
+            }
+        }
+        VStack(spacing: 30) {
+            HStack(spacing: 18) {
+                Hello()
+                    .material(.abstractWaves(shape: .capsule))
+                Hello()
+                    .material(.abstractWaves(cornerRadius: 16))
+                Hello()
+                    .material(.abstractWaves(spectrum: .Orange, shape: .capsule, elastic: true))
+            }
+            HStack(spacing: 40) {
+                Tool(name: "scribble")
+                Tool(name: "eraser")
+                    .offset(-40, 0)
+            }
+            .materialGroup(.abstractWaves(), smoothness: 40)
+            HStack(spacing: 20) {
+                ForEach(0..<4) { i in
+                    Tool(name: i == 0 ? "cloud.bolt" : i == 1 ? "cloud.rain" : i == 2 ? "moon.stars" : "moon")
+                        .materialUnion(i < 2 ? 1 : 2)
+                }
+            }
+            .materialGroup(.abstractWaves(), smoothness: 20)
+            HStack(spacing: 40) {
+                Tool(name: "scribble")
+                    .materialID("pencil")
+                if expanded {
+                    Tool(name: "eraser")
+                        .materialID("eraser")
+                }
+            }
+            .materialGroup(.abstractWaves(), smoothness: 40)
+            Button("Toggle") {
+                withAnimation(.spring(0.55, 0.8)) {
+                    expanded.toggle()
+                }
+            }
+        }
+    }
+    .preferredColorScheme(.dark)
+}
+
+view Hello {
+    Text("Hello, World!")
+        .font(.title)
+        .padding(16)
+}
+
+view Tool {
+    @Param var name = "scribble"
+
+    Image(systemName: name)
+        .font(.largeTitle)
+        .frame(80, 80)
+        .material(.abstractWaves(shape: .circle))
+}
