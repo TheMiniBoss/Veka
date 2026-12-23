@@ -3,7 +3,7 @@
 Veka is what people install. It installs Veka Editor, keeps several versions side by side, lists recent
 projects and opens each one in its editor version, installs add-ons and plugins from the Library
 (`Docs/VEKA_LIBRARY.md`), shows Veka Documentation on its **Learn** page (and a project's wiki from that
-project's menu), and updates itself and the editor. Code: `apps/hub`
+project's menu), shows Veka Symbols on its **Tools** page, and updates itself and the editor. Code: `apps/hub`
 (`hub.vk`, `Localizable.vktrad`), `crates/veka-hub` (the program) and `crates/veka-install` (what Veka and
 the editor share: Releases, installed editors, recent projects, self-update).
 
@@ -12,7 +12,7 @@ the editor share: Releases, installed editors, recent projects, self-update).
 | File | What it is |
 | --- | --- |
 | `VekaSetup-<version>-x64.exe` | Installs Veka on Windows |
-| `VekaEditor-<version>-windows-x64.zip` | The editor Veka installs: `VekaEditor.exe`, `VekaPlayer.exe`, `VekaSymbols.exe`, `bin/veka.exe`, `sdk/`, `plugins/` |
+| `VekaEditor-<version>-windows-x64.zip` | The editor Veka installs: `VekaEditor.exe`, `VekaPlayer.exe`, `bin/veka.exe`, `sdk/`, `plugins/` |
 | `Veka-<version>-macOS.dmg` | `Veka.app` and a link to Applications |
 | `VekaEditor-<version>-macOS.zip` | `VekaEditor.app`, which holds the editor, the command and the SDK |
 | `SHA256SUMS.txt` | The sums of the files above |
@@ -51,11 +51,11 @@ whose version was removed opens with the newest one, and says so.
 
 `installer/windows/Veka.iss` installs `Veka.exe` (and the same program as `VekaEditor.exe`, so that pinned
 shortcuts and "Open with" entries made for older versions keep working), associates `.veka` files and
-`veka://` links with Veka, adds a
-**Veka Symbols** shortcut to the newest editor, optionally adds `Editors\current\bin` to the user's `PATH`,
-and sets `VEKA_SDK` to `Editors\current\sdk`. Updating from an older version removes the editor files it had
-installed next to itself; Veka then installs the editor. Uninstalling removes Veka and the installed editors,
-and keeps the list of projects.
+`veka://` links with Veka, optionally adds `Editors\current\bin` to the user's `PATH`, and sets `VEKA_SDK`
+to `Editors\current\sdk`. Veka Symbols is a tool of Veka (**Tools** page) and a page of Veka Editor, no
+longer an app of its own: updating removes its old Start menu shortcut. Updating from an older version
+removes the editor files it had installed next to itself; Veka then installs the editor. Uninstalling removes
+Veka and the installed editors, and keeps the list of projects.
 
 ## macOS
 

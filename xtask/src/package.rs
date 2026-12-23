@@ -210,8 +210,6 @@ fn windows_setup() -> Result<PathBuf, String> {
     copy(&products.join("VekaEditor.exe"), &editor.join("VekaEditor.exe"))?;
     // The player of exported apps (`veka_project::export`), next to the editor.
     copy(&products.join("VekaPlayer.exe"), &editor.join("VekaPlayer.exe"))?;
-    // The library of symbols as its own app, in the Start menu (the editor shows the same page in its window).
-    copy(&products.join("VekaSymbols.exe"), &editor.join("VekaSymbols.exe"))?;
     // `veka-run` s'installe sous le nom `veka` (voir `crates/veka-run/src/main.rs`).
     copy(&products.join("veka-run.exe"), &editor.join("bin/veka.exe"))?;
     sdk(
@@ -297,7 +295,6 @@ fn mac_products(universal: bool) -> Result<(PathBuf, String), String> {
     for f in [
         "VekaEditor",
         "VekaPlayer",
-        "VekaSymbols",
         "VekaHub",
         "veka-run",
         "libveka.dylib",
@@ -333,8 +330,6 @@ pub fn mac_app(universal: bool) -> Result<PathBuf, String> {
     copy(&products.join("VekaEditor"), &macos.join("VekaEditor"))?;
     // The player of exported apps (`veka_project::export`), next to the editor.
     copy(&products.join("VekaPlayer"), &macos.join("VekaPlayer"))?;
-    // The library of symbols as its own app (the editor shows the same page in its window).
-    copy(&products.join("VekaSymbols"), &macos.join("VekaSymbols"))?;
     copy(&products.join("veka-run"), &bin.join("veka"))?;
     let assets = root.join("crates/veka-editor/assets");
     for icon in ["VekaEditor.icns", "VekaProject.icns"] {
@@ -364,7 +359,6 @@ pub fn mac_app(universal: bool) -> Result<PathBuf, String> {
     for code in [
         bin.join("veka"),
         macos.join("VekaPlayer"),
-        macos.join("VekaSymbols"),
         resources.join("sdk/lib/libveka.dylib"),
     ]
     .into_iter()
