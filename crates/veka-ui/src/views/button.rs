@@ -35,22 +35,35 @@ pub enum ButtonStyle {
     Prominent,
     /// No background: the label alone, in the accent color.
     Plain,
+    /// A toolbar's button, as SwiftUI's `.borderless`: a small margin around the label, in the accent color,
+    /// and a background only under the pointer.
+    Borderless,
 }
 
 impl ButtonStyle {
-    pub const NAMES: [&'static str; 3] = ["automatic", "prominent", "plain"];
+    pub const NAMES: [&'static str; 4] = ["automatic", "prominent", "plain", "borderless"];
 
     pub fn from_name(name: &str) -> Option<ButtonStyle> {
         Some(match name {
             "automatic" => ButtonStyle::Automatic,
             "prominent" => ButtonStyle::Prominent,
             "plain" => ButtonStyle::Plain,
+            "borderless" => ButtonStyle::Borderless,
             _ => return None,
         })
     }
 }
 
 const PADDING: Insets = Insets::new(8.0, 16.0, 8.0, 16.0);
+const BORDERLESS_PADDING: Insets = Insets::new(4.0, 6.0, 4.0, 6.0);
+
+fn padding(env: &crate::env::Environment) -> Insets {
+    if env.button_style == ButtonStyle::Borderless && !env.in_control_group {
+        BORDERLESS_PADDING
+    } else {
+        PADDING
+    }
+}
 
 impl Primitive for ButtonPrim {
     fn accessibility(
@@ -77,7 +90,7 @@ impl Primitive for ButtonPrim {
         env.foreground = match (env.button_style, env.waves_controls()) {
             // A part of a `ControlGroup`: the title in the color of the text.
             _ if env.in_control_group => veka_colora::Token::Foreground.into(),
-            (ButtonStyle::Plain, _) => env.accent.clone(),
+            (ButtonStyle::Plain | ButtonStyle::Borderless, _) => env.accent.clone(),
             // A destructive button of neutral matter: its title in red.
             (ButtonStyle::Automatic, true) if env.destructive => veka_colora::Token::Red.into(),
             (ButtonStyle::Automatic, true) => veka_colora::Token::Foreground.into(),
@@ -90,20 +103,21 @@ impl Primitive for ButtonPrim {
     }
 
     fn size_that_fits(&self, cx: &mut LayoutCx<'_>, p: Proposal) -> Size {
+        let pad = padding(cx.env());
         let inner = Proposal::new(
-            p.width.map(|w| (w - PADDING.horizontal()).max(0.0)),
-            p.height.map(|h| (h - PADDING.vertical()).max(0.0)),
+            p.width.map(|w| (w - pad.horizontal()).max(0.0)),
+            p.height.map(|h| (h - pad.vertical()).max(0.0)),
         );
         let mut s = Size::ZERO;
         for c in cx.children() {
             let m = cx.measure(c, inner);
             s = Size::new(s.width.max(m.width), s.height.max(m.height));
         }
-        Size::new(s.width + PADDING.horizontal(), s.height + PADDING.vertical())
+        Size::new(s.width + pad.horizontal(), s.height + pad.vertical())
     }
 
     fn place(&self, cx: &mut LayoutCx<'_>, rect: Rect) {
-        let inner = rect.inset(PADDING);
+        let inner = rect.inset(padding(cx.env()));
         for c in cx.children() {
             let s = cx.measure(c, crate::primitive::Proposal::exact(inner.size));
             cx.place(c, inner.centered(s));
@@ -119,6 +133,14 @@ impl Primitive for ButtonPrim {
             return;
         }
         if env.button_style == ButtonStyle::Plain {
+            cx.paint_children();
+            return;
+        }
+        if env.button_style == ButtonStyle::Borderless {
+            if !env.disabled && (st.pressed || st.hovered) {
+                let paint = env.resolve(&veka_colora::Token::Fill.into());
+                cx.list().fill(Shape::Capsule, rect, paint);
+            }
             cx.paint_children();
             return;
         }

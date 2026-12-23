@@ -55,7 +55,7 @@ Release or sum to write. Official packages are add-ons only.
 Veka downloads the archive, checks it against the entry and unpacks it into the user's library
 (`Docs/ADDONS.md` says where). Installing runs nothing:
 
-- An add-on is used once a project activates it, in Veka Editor's Library tab, which asks for the
+- An add-on is used once a project activates it, in Veka Editor under **Add-ons and plugins**, which asks for the
   permissions the add-on declares.
 - A plugin runs native code with all the rights of the person, so Veka asks before installing one.
 

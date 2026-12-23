@@ -91,12 +91,12 @@
         }
       }
     },
-    "Activate it in your project, on the Library tab of Veka Editor.": {
+    "Activate it in your project, in Add-ons and plugins of Veka Editor.": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Active-le dans ton projet, dans l'onglet Bibliothèque de Veka Editor."
+            "value": "Active-le dans ton projet, dans « Modules et plugins » de Veka Editor."
           }
         }
       }

@@ -90,9 +90,33 @@ fn text_rect(s: &Surface, label: &str, after: Option<&str>) -> Rect {
         .unwrap_or_else(|| panic!("{label} in {texts:?}"))
 }
 
+/// Clicks the text `label` where it shows, or the button named `label` to screen readers (the toolbar's icons
+/// have no text).
 fn click_label(s: &mut Surface, label: &str) {
-    let rect = text_rect(s, label, None);
+    let text = s
+        .texts()
+        .iter()
+        .zip(s.rects_of("Text"))
+        .find(|(t, r)| *t == label && r.width() > 0.0 && r.origin.x >= 0.0 && r.origin.y >= 0.0)
+        .map(|(_, r)| r);
+    let button = || {
+        s.accessibility_elements()
+            .iter()
+            .find(|e| e.label.as_deref() == Some(label))
+            .map(|e| e.rect)
+    };
+    let rect = text
+        .or_else(button)
+        .unwrap_or_else(|| panic!("{label} in {:?}", s.texts()));
     click(s, rect);
+}
+
+/// The first field past the navigator (whose filter comes first).
+fn field(s: &Surface) -> Rect {
+    s.rects_of("TextField")
+        .into_iter()
+        .find(|r| r.origin.x > 300.0 && r.width() > 100.0)
+        .unwrap_or_else(|| panic!("{:?}", s.rects_of("TextField")))
 }
 
 fn shows(s: &Surface, label: &str) -> bool {
@@ -126,7 +150,7 @@ fn the_library_inserts_a_symbol() {
     // The toolbar has a Symbols button too: the Library's segment comes after its "Show" label.
     let segment = text_rect(&s, "Symbols", Some("Show"));
     click(&mut s, segment);
-    let search = s.rects_of("TextField")[0];
+    let search = field(&s);
     click(&mut s, search);
     type_text(&mut s, "bell");
     click_label(&mut s, "bell");
@@ -142,6 +166,7 @@ fn the_library_inserts_a_symbol() {
 #[test]
 fn the_symbols_page_opens_in_the_window_and_keeps_its_search() {
     let (project, file, mut s) = design_project("page", SCREEN);
+    let live = text_rect(&s, "Live", None);
     click_label(&mut s, "Symbols");
     assert!(
         shows(&s, "My Symbols") && shows(&s, "Import SVG…"),
@@ -149,15 +174,14 @@ fn the_symbols_page_opens_in_the_window_and_keeps_its_search() {
         s.texts()
     );
     // The page covers the canvas and its panels, which don't answer until it closes.
-    let outline = text_rect(&s, "Library", None);
-    click(&mut s, outline);
-    assert!(!shows(&s, "Search views"), "{:?}", s.texts());
-    let search = s.rects_of("TextField")[0];
+    click(&mut s, live);
+    assert!(!shows(&s, "Trying the app"), "{:?}", s.texts());
+    let search = field(&s);
     click(&mut s, search);
     type_text(&mut s, "wifi");
     let count = s.texts().into_iter().find(|t| t.ends_with(" symbols")).unwrap();
     click_label(&mut s, "Close Symbols");
-    assert!(shows(&s, "Outline"), "{:?}", s.texts());
+    assert!(!shows(&s, "My Symbols"), "{:?}", s.texts());
     click_label(&mut s, "Symbols");
     assert!(shows(&s, &count), "{count} in {:?}", s.texts());
     click_label(&mut s, "Close Symbols");

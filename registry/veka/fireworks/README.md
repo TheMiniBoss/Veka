@@ -1,6 +1,6 @@
 # Fireworks
 
-Activate `veka/fireworks` in your project (Library tab of Veka Editor), then:
+Activate `veka/fireworks` in your project (**Add-ons and plugins** in Veka Editor), then:
 
 ```
 import "@veka/fireworks" as Fw

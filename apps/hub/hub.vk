@@ -307,7 +307,7 @@ view Library {
                         }
                     }
                     if p.installed != "" {
-                        Text("Activate it in your project, on the Library tab of Veka Editor.")
+                        Text("Activate it in your project, in Add-ons and plugins of Veka Editor.")
                         Button("Remove…", role: .destructive) {
                             removing = p.id
                             removingName = p.name
