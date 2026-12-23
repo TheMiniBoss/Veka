@@ -2,12 +2,22 @@
 
 Le plus récent en premier.
 
-## 0.113.2: Icon Creator: the layer buttons answer where they are drawn
+## 0.113.4: Icon Creator: the layer buttons answer where they are drawn
 ### Changed
 - The buttons of the layer toolbar overlapped: a click on **Bring forward** sent the layer back, and one on the
   right edge of **Send backward** deleted it. A plain button's margin now gives way to a smaller frame.
 - The background's Abstract Waves no longer seem to run over the symbols: a layer made of waves has them
   mirrored, and Liquid Glass shows their color through without their lines.
+
+## 0.113.3: Bar buttons stay in place, preview windows keep their content
+### Changed
+- macOS: dragging a button of the editor's top bar (**Navigator**, **Run**…) no longer carries the window along
+  and then presses the button. The empty places of the bar still move the window. This holds for every app
+  with a hidden or custom title bar and a `.windowDragArea()`.
+- macOS: the window buttons placed in an app's own bar stay there when the appearance changes
+  (`preferredColorScheme`, or the system's light and dark).
+- A preview window (`VkPreview(window: true)`, the editor's canvas) cuts content larger than it, as a real
+  window does: it no longer draws over its title bar, or takes clicks there.
 
 ## 0.113.1: Elastic views visibly reach toward the pointer
 ### Changed

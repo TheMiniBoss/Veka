@@ -190,3 +190,34 @@ fn the_smallest_window_cuts_nothing() {
     }
     std::fs::remove_dir_all(project.root()).unwrap();
 }
+
+/// A drag from a button of the window's bars presses the button: its region keeps the pointer, so that
+/// neither Windows nor macOS takes it to move the window.
+#[test]
+fn the_buttons_of_the_bars_keep_the_pointer() {
+    use std::{cell::RefCell, rc::Rc};
+    use veka::ui::{RegionKind, prelude::*};
+    use veka_project::{Layout, Project};
+
+    let name = format!("Bars{}", std::process::id());
+    let project = Project::create(&std::env::temp_dir(), &name, Layout::Folder).unwrap();
+    let manifest = project.manifest_path().to_string_lossy().into_owned();
+    let files = Rc::new(RefCell::new(vec![manifest]));
+    let p = Program::new(EDITOR_VK);
+    p.set_system(Rc::new(veka_system::FsSystem::new().with_launch_files(files)));
+    let mut s = Surface::new(p.view(EDITOR_VIEW));
+    s.resize(Size::new(SIZE.0, SIZE.1), 1.0);
+    s.frame();
+    s.frame();
+    let kind = |p: Point| {
+        let over = s.regions().iter().rev().find(|r| r.rect.contains(p));
+        over.map(|r| r.kind)
+    };
+    let elements = s.accessibility_elements();
+    for label in ["Navigator", "Run", "Library", "Design", "Inspector"] {
+        let button = elements.iter().find(|e| e.label.as_deref() == Some(label));
+        let center = button.unwrap().rect.center();
+        assert_eq!(kind(center), Some(RegionKind::Client), "{label}");
+    }
+    assert!(s.regions().iter().any(|r| r.kind == RegionKind::Drag));
+}
