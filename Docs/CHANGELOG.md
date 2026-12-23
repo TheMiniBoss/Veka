@@ -2,6 +2,16 @@
 
 Le plus récent en premier.
 
+## 0.105.0: Learn: the documentation and project wikis in Veka
+### Added
+- **Learn** page in Veka: the guides, the Guidelines and the reference of views and modifiers, searchable, as
+  in Veka Editor.
+- **Project Wiki** in a project's **More** menu: reads and writes the project's wiki without opening the editor.
+
+### Changed
+- Veka's sidebar follows the order of its design: Projects, Installs, Library, Learn.
+- The two French messages of the documentation that said « vous » now say « tu », like the rest of Veka.
+
 ## 0.104.0: Quick Help in the editor
 ### Added
 - Option-click a name in the code (Alt-click on Windows) to see what it is: a card shows its summary and its

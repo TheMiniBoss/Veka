@@ -54,4 +54,8 @@ people see in the app, offer a search field (Command F) and a way back to the pr
 written page: headings, lists, callouts, tables and code with a **Copy** button. Put it in a `ScrollView`, keep its
 lines short enough to read (about 760 points), and let `.onOpenURL` open a link to another page in place.
 
+A window that is where work starts, such as Veka, the hub, can give learning material a page of its own: there,
+reading is what the person came to do. Veka shows the documentation on its **Learn** page, and opens a project's
+wiki from that project's menu.
+
 For containers, see [navigation](navigation-and-panels.md), [presentations](presentations.md) and [forms](forms-and-feedback.md).

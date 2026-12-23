@@ -217,7 +217,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ouvrez d’abord un projet."
+            "value": "Ouvre d’abord un projet."
           }
         }
       }
@@ -307,7 +307,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Donnez un nom à la page."
+            "value": "Donne un nom à la page."
           }
         }
       }

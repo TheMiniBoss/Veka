@@ -13,6 +13,7 @@
 //! hubUpdate()                     // installs the newer Veka, which reopens
 //! ```
 
+use std::cell::OnceCell;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::rc::Rc;
@@ -20,15 +21,20 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use veka::lang::{System, Val};
+use veka::ui::Element;
 use veka_install::editors::Store;
 use veka_install::projects;
 use veka_install::releases::{self, Entry, REPO, Release, Version};
 use veka_project::{Layout, Project, ProjectError};
 
 use crate::library::Library;
+use veka_docs::Documentation;
 
 /// The id of the editor built next to Veka, in a development build.
 const DEV: &str = "dev";
+
+/// The view of the Learn page: Veka Documentation.
+const DOCS_VIEW: &str = "hub.Documentation";
 
 /// Written in the data folder once an editor was installed: Veka installs one by itself only before that.
 const INSTALLED: &str = "editor-installed";
@@ -159,6 +165,8 @@ pub struct Hub {
     launcher: Launcher,
     applier: Applier,
     library: Library,
+    /// Built when the Learn page is first shown.
+    documentation: Rc<OnceCell<Documentation>>,
 }
 
 impl std::fmt::Debug for Hub {
@@ -180,6 +188,7 @@ impl Hub {
         );
         Self {
             library,
+            documentation: Rc::default(),
             shared: Arc::new(Shared {
                 data,
                 net: Mutex::default(),
@@ -192,6 +201,24 @@ impl Hub {
                 std::process::exit(0)
             }),
         }
+    }
+
+    fn documentation(&self) -> &Documentation {
+        self.documentation.get_or_init(Documentation::new)
+    }
+
+    /// Shows the wiki of the project at `path` in the documentation; `""`: no project's wiki.
+    pub fn wiki(&self, path: &Path) -> Result<(), String> {
+        if path.as_os_str().is_empty() {
+            if let Some(documentation) = self.documentation.get() {
+                documentation.set_project(None);
+            }
+            return Ok(());
+        }
+        let project = Project::open(path).map_err(describe)?;
+        self.documentation().set_project(Some(project.root()));
+        self.documentation().show(veka_docs::WIKI);
+        Ok(())
     }
 
     /// The Library.
@@ -529,6 +556,7 @@ impl System for Hub {
             "hubAdd" => said(self.add(Path::new(&text(0)))),
             "hubForget" => said(self.forget(Path::new(&text(0)))),
             "hubReveal" => said(reveal(Path::new(&text(0)))),
+            "hubWiki" => said(self.wiki(Path::new(&text(0)))),
             "hubRemove" => said(self.remove(&text(0))),
             "hubCheck" => {
                 self.check();
@@ -555,6 +583,16 @@ impl System for Hub {
             "libraryRemove" => said(self.library.remove(&text(0))),
             _ => return None,
         }))
+    }
+
+    fn view_in(
+        &self,
+        name: &str,
+        _args: &[(Option<String>, Val)],
+        _children: Vec<Element>,
+        _source_dir: Option<&Path>,
+    ) -> Option<Result<Element, String>> {
+        (name == DOCS_VIEW).then(|| Ok(self.documentation().program().view("Documentation")))
     }
 }
 
