@@ -1,0 +1,1187 @@
+{
+  "colors": {
+    "Accent": {
+      "dark": "#0A84FFFF",
+      "light": "#007AFFFF"
+    },
+    "Background": {
+      "dark": "#000000FF",
+      "light": "#FFFFFFFF"
+    },
+    "Control/Chevron": {
+      "dark": "#FFFFFFD6",
+      "light": "#0000006A"
+    },
+    "Control/Field": {
+      "dark": "#78788037",
+      "light": "#78788019"
+    },
+    "Control/Field border": {
+      "dark": "#FFFFFF40",
+      "light": "#00000009"
+    },
+    "Control/Knob edge": {
+      "dark": "#00000025",
+      "light": "#0000001B"
+    },
+    "Control/Knob shadow": {
+      "dark": "#00000014",
+      "light": "#0000000E"
+    },
+    "Control/Menu background": {
+      "dark": "#1C1C1E2F",
+      "light": "#F2F2F72F"
+    },
+    "Control/Menu edge": {
+      "dark": "#00000010",
+      "light": "#0000000C"
+    },
+    "Control/Menu shadow": {
+      "dark": "#0000000A",
+      "light": "#00000007"
+    },
+    "Control/Tint": {
+      "dark": "#096AE0FF",
+      "light": "#096AE0FF"
+    },
+    "Control/Tint 2": {
+      "dark": "#0385E1FF",
+      "light": "#0385E1FF"
+    },
+    "Control/Tint 3": {
+      "dark": "#109EE0FF",
+      "light": "#109EE0FF"
+    },
+    "Control/Track tint": {
+      "dark": "#0A78FFFF",
+      "light": "#0A78FFFF"
+    },
+    "Control/Track tint 2": {
+      "dark": "#0297FFFF",
+      "light": "#0297FFFF"
+    },
+    "Control/Track tint 3": {
+      "dark": "#12B4FFFF",
+      "light": "#12B4FFFF"
+    },
+    "Control/Track tint 4": {
+      "dark": "#00D3EAFF",
+      "light": "#00D3EAFF"
+    },
+    "Control/Track tint 5": {
+      "dark": "#00F0D0FF",
+      "light": "#00F0D0FF"
+    },
+    "Fill": {
+      "dark": "#7878805C",
+      "light": "#78788033"
+    },
+    "Foreground": {
+      "dark": "#FFFFFFFF",
+      "light": "#000000FF"
+    },
+    "Placeholder": {
+      "dark": "#EBEBF54C",
+      "light": "#3C3C434D"
+    },
+    "Separator": {
+      "dark": "#54545899",
+      "light": "#3C3C434A"
+    },
+    "White": {
+      "dark": "#FFFFFFFF",
+      "light": "#FFFFFFFF"
+    },
+    "WindowBackground": {
+      "dark": "#1C1C1EFF",
+      "light": "#F2F2F7FF"
+    }
+  },
+  "components": [
+    {
+      "height": 36.4,
+      "layers": [
+        {
+          "h": 36.4,
+          "image": {
+            "dark": "button-default-waves-dark.png",
+            "light": "button-default-waves-light.png"
+          },
+          "name": "Waves",
+          "radius": [
+            18.2,
+            18.2,
+            18.2,
+            18.2
+          ],
+          "settings": "0d2f530c1082dc02",
+          "type": "material",
+          "w": 82.49,
+          "x": 0.0,
+          "y": 0.0
+        },
+        {
+          "fill": {
+            "color": "Foreground"
+          },
+          "h": 20.4,
+          "name": "Label",
+          "size": 17.0,
+          "text": "Button",
+          "type": "text",
+          "w": 50.49,
+          "weight": 600,
+          "x": 16.0,
+          "y": 8.0
+        }
+      ],
+      "layout": "hug",
+      "name": "Button",
+      "variant": "Style=Default",
+      "width": 82.49
+    },
+    {
+      "height": 36.4,
+      "layers": [
+        {
+          "fill": {
+            "from": [
+              0.0,
+              0.5
+            ],
+            "stops": [
+              [
+                0.0,
+                "Control/Tint"
+              ],
+              [
+                0.5,
+                "Control/Tint 2"
+              ],
+              [
+                1.0,
+                "Control/Tint 3"
+              ]
+            ],
+            "to": [
+              1.0,
+              0.5
+            ]
+          },
+          "h": 36.4,
+          "name": "Tint",
+          "radius": [
+            18.2,
+            18.2,
+            18.2,
+            18.2
+          ],
+          "type": "rect",
+          "w": 82.49,
+          "x": 0.0,
+          "y": 0.0
+        },
+        {
+          "h": 36.4,
+          "image": {
+            "dark": "button-prominent-waves-dark.png",
+            "light": "button-prominent-waves-light.png"
+          },
+          "name": "Waves",
+          "radius": [
+            18.2,
+            18.2,
+            18.2,
+            18.2
+          ],
+          "settings": "dcbe674c28ff80c4",
+          "type": "material",
+          "w": 82.49,
+          "x": 0.0,
+          "y": 0.0
+        },
+        {
+          "fill": {
+            "color": "White"
+          },
+          "h": 20.4,
+          "name": "Label",
+          "size": 17.0,
+          "text": "Button",
+          "type": "text",
+          "w": 50.49,
+          "weight": 600,
+          "x": 16.0,
+          "y": 8.0
+        }
+      ],
+      "layout": "hug",
+      "name": "Button",
+      "variant": "Style=Prominent",
+      "width": 82.49
+    },
+    {
+      "height": 36.4,
+      "layers": [
+        {
+          "fill": {
+            "color": "Accent"
+          },
+          "h": 20.4,
+          "name": "Label",
+          "size": 17.0,
+          "text": "Button",
+          "type": "text",
+          "w": 50.49,
+          "weight": 600,
+          "x": 16.0,
+          "y": 8.0
+        }
+      ],
+      "layout": "hug",
+      "name": "Button",
+      "variant": "Style=Plain",
+      "width": 82.49
+    },
+    {
+      "height": 22.0,
+      "layers": [
+        {
+          "fill": {
+            "color": "Fill"
+          },
+          "h": 22.0,
+          "name": "Track",
+          "radius": [
+            11.0,
+            11.0,
+            11.0,
+            11.0
+          ],
+          "type": "rect",
+          "w": 38.0,
+          "x": 222.0,
+          "y": 0.0
+        },
+        {
+          "fill": {
+            "color": "Control/Knob shadow"
+          },
+          "h": 20.0,
+          "name": "Knob shadow",
+          "radius": [
+            10.0,
+            10.0,
+            10.0,
+            10.0
+          ],
+          "type": "rect",
+          "w": 20.0,
+          "x": 223.0,
+          "y": 2.0
+        },
+        {
+          "fill": {
+            "color": "Control/Knob edge"
+          },
+          "h": 19.5,
+          "name": "Knob edge",
+          "radius": [
+            9.75,
+            9.75,
+            9.75,
+            9.75
+          ],
+          "type": "rect",
+          "w": 19.5,
+          "x": 223.25,
+          "y": 1.25
+        },
+        {
+          "fill": {
+            "color": "White"
+          },
+          "h": 18.0,
+          "name": "Knob",
+          "radius": [
+            9.0,
+            9.0,
+            9.0,
+            9.0
+          ],
+          "type": "rect",
+          "w": 18.0,
+          "x": 224.0,
+          "y": 2.0
+        },
+        {
+          "fill": {
+            "color": "Foreground"
+          },
+          "h": 20.4,
+          "name": "Label",
+          "size": 17.0,
+          "text": "Label",
+          "type": "text",
+          "w": 36.62,
+          "weight": 400,
+          "x": 0.0,
+          "y": 0.8
+        }
+      ],
+      "layout": "row",
+      "name": "Toggle",
+      "variant": "State=Off",
+      "width": 260.0
+    },
+    {
+      "height": 22.0,
+      "layers": [
+        {
+          "fill": {
+            "color": "Fill"
+          },
+          "h": 22.0,
+          "name": "Track",
+          "radius": [
+            11.0,
+            11.0,
+            11.0,
+            11.0
+          ],
+          "type": "rect",
+          "w": 38.0,
+          "x": 222.0,
+          "y": 0.0
+        },
+        {
+          "fill": {
+            "from": [
+              0.0,
+              0.5
+            ],
+            "stops": [
+              [
+                0.0,
+                "Control/Track tint"
+              ],
+              [
+                0.25,
+                "Control/Track tint 2"
+              ],
+              [
+                0.5,
+                "Control/Track tint 3"
+              ],
+              [
+                0.75,
+                "Control/Track tint 4"
+              ],
+              [
+                1.0,
+                "Control/Track tint 5"
+              ]
+            ],
+            "to": [
+              1.0,
+              0.5
+            ]
+          },
+          "h": 22.0,
+          "name": "Track tint",
+          "radius": [
+            11.0,
+            11.0,
+            11.0,
+            11.0
+          ],
+          "type": "rect",
+          "w": 38.0,
+          "x": 222.0,
+          "y": 0.0
+        },
+        {
+          "fill": {
+            "color": "Control/Knob shadow"
+          },
+          "h": 20.0,
+          "name": "Knob shadow",
+          "radius": [
+            10.0,
+            10.0,
+            10.0,
+            10.0
+          ],
+          "type": "rect",
+          "w": 20.0,
+          "x": 239.0,
+          "y": 2.0
+        },
+        {
+          "fill": {
+            "color": "Control/Knob edge"
+          },
+          "h": 19.5,
+          "name": "Knob edge",
+          "radius": [
+            9.75,
+            9.75,
+            9.75,
+            9.75
+          ],
+          "type": "rect",
+          "w": 19.5,
+          "x": 239.25,
+          "y": 1.25
+        },
+        {
+          "fill": {
+            "color": "White"
+          },
+          "h": 18.0,
+          "name": "Knob",
+          "radius": [
+            9.0,
+            9.0,
+            9.0,
+            9.0
+          ],
+          "type": "rect",
+          "w": 18.0,
+          "x": 240.0,
+          "y": 2.0
+        },
+        {
+          "fill": {
+            "color": "Foreground"
+          },
+          "h": 20.4,
+          "name": "Label",
+          "size": 17.0,
+          "text": "Label",
+          "type": "text",
+          "w": 36.62,
+          "weight": 400,
+          "x": 0.0,
+          "y": 0.8
+        }
+      ],
+      "layout": "row",
+      "name": "Toggle",
+      "variant": "State=On",
+      "width": 260.0
+    },
+    {
+      "height": 22.0,
+      "layers": [
+        {
+          "fill": {
+            "color": "Fill"
+          },
+          "h": 5.0,
+          "name": "Track",
+          "radius": [
+            2.5,
+            2.5,
+            2.5,
+            2.5
+          ],
+          "type": "rect",
+          "w": 180.0,
+          "x": 10.0,
+          "y": 8.5
+        },
+        {
+          "fill": {
+            "from": [
+              0.0,
+              0.5
+            ],
+            "stops": [
+              [
+                0.0,
+                "Control/Track tint"
+              ],
+              [
+                0.25,
+                "Control/Track tint 2"
+              ],
+              [
+                0.5,
+                "Control/Track tint 3"
+              ],
+              [
+                0.75,
+                "Control/Track tint 4"
+              ],
+              [
+                1.0,
+                "Control/Track tint 5"
+              ]
+            ],
+            "to": [
+              1.0,
+              0.5
+            ]
+          },
+          "h": 5.0,
+          "name": "Track tint",
+          "radius": [
+            2.5,
+            2.5,
+            2.5,
+            2.5
+          ],
+          "type": "rect",
+          "w": 108.0,
+          "x": 10.0,
+          "y": 8.5
+        },
+        {
+          "fill": {
+            "color": "Control/Knob shadow"
+          },
+          "h": 20.0,
+          "name": "Knob shadow",
+          "radius": [
+            10.0,
+            10.0,
+            10.0,
+            10.0
+          ],
+          "type": "rect",
+          "w": 26.0,
+          "x": 105.0,
+          "y": 2.0
+        },
+        {
+          "fill": {
+            "color": "Control/Knob edge"
+          },
+          "h": 19.5,
+          "name": "Knob edge",
+          "radius": [
+            9.75,
+            9.75,
+            9.75,
+            9.75
+          ],
+          "type": "rect",
+          "w": 25.5,
+          "x": 105.25,
+          "y": 1.25
+        },
+        {
+          "fill": {
+            "color": "White"
+          },
+          "h": 18.0,
+          "name": "Knob",
+          "radius": [
+            9.0,
+            9.0,
+            9.0,
+            9.0
+          ],
+          "type": "rect",
+          "w": 24.0,
+          "x": 106.0,
+          "y": 2.0
+        }
+      ],
+      "layout": "free",
+      "name": "Slider",
+      "variant": "",
+      "width": 200.0
+    },
+    {
+      "height": 24.0,
+      "layers": [
+        {
+          "fill": {
+            "color": "Fill"
+          },
+          "h": 24.0,
+          "name": "Track",
+          "radius": [
+            12.0,
+            12.0,
+            12.0,
+            12.0
+          ],
+          "type": "rect",
+          "w": 56.0,
+          "x": 204.0,
+          "y": 0.0
+        },
+        {
+          "fill": {
+            "color": "Foreground"
+          },
+          "h": 1.5,
+          "name": "Minus",
+          "radius": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "type": "rect",
+          "w": 10.0,
+          "x": 213.0,
+          "y": 11.25
+        },
+        {
+          "fill": {
+            "color": "Foreground"
+          },
+          "h": 1.5,
+          "name": "Plus",
+          "radius": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "type": "rect",
+          "w": 10.0,
+          "x": 241.0,
+          "y": 11.25
+        },
+        {
+          "fill": {
+            "color": "Foreground"
+          },
+          "h": 10.0,
+          "name": "Plus stem",
+          "radius": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "type": "rect",
+          "w": 1.5,
+          "x": 245.25,
+          "y": 7.0
+        },
+        {
+          "fill": {
+            "color": "Separator"
+          },
+          "h": 12.0,
+          "name": "Divider",
+          "radius": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "type": "rect",
+          "w": 1.0,
+          "x": 231.5,
+          "y": 6.0
+        },
+        {
+          "fill": {
+            "color": "Foreground"
+          },
+          "h": 20.4,
+          "name": "Label",
+          "size": 17.0,
+          "text": "Label",
+          "type": "text",
+          "w": 36.62,
+          "weight": 400,
+          "x": 0.0,
+          "y": 1.8
+        }
+      ],
+      "layout": "row",
+      "name": "Stepper",
+      "variant": "",
+      "width": 260.0
+    },
+    {
+      "height": 24.0,
+      "layers": [
+        {
+          "fill": {
+            "color": "Fill"
+          },
+          "h": 24.0,
+          "name": "Track",
+          "radius": [
+            12.0,
+            12.0,
+            12.0,
+            12.0
+          ],
+          "type": "rect",
+          "w": 201.54,
+          "x": 118.46,
+          "y": 0.0
+        },
+        {
+          "fill": {
+            "color": "Control/Knob shadow"
+          },
+          "h": 22.0,
+          "name": "Selection shadow",
+          "radius": [
+            11.0,
+            11.0,
+            11.0,
+            11.0
+          ],
+          "type": "rect",
+          "w": 65.18,
+          "x": 119.46,
+          "y": 2.0
+        },
+        {
+          "fill": {
+            "color": "Control/Knob edge"
+          },
+          "h": 21.5,
+          "name": "Selection edge",
+          "radius": [
+            10.75,
+            10.75,
+            10.75,
+            10.75
+          ],
+          "type": "rect",
+          "w": 64.68,
+          "x": 119.71,
+          "y": 1.25
+        },
+        {
+          "fill": {
+            "color": "Background"
+          },
+          "h": 20.0,
+          "name": "Selection",
+          "radius": [
+            10.0,
+            10.0,
+            10.0,
+            10.0
+          ],
+          "type": "rect",
+          "w": 63.18,
+          "x": 120.46,
+          "y": 2.0
+        },
+        {
+          "fill": {
+            "color": "Foreground"
+          },
+          "h": 20.4,
+          "name": "Label",
+          "size": 17.0,
+          "text": "Label",
+          "type": "text",
+          "w": 37.83,
+          "weight": 500,
+          "x": 0.0,
+          "y": 1.8
+        },
+        {
+          "fill": {
+            "color": "Foreground"
+          },
+          "h": 20.4,
+          "name": "Segment 1",
+          "size": 17.0,
+          "text": "One",
+          "type": "text",
+          "w": 29.75,
+          "weight": 500,
+          "x": 137.17,
+          "y": 1.8
+        },
+        {
+          "fill": {
+            "color": "Foreground"
+          },
+          "h": 20.4,
+          "name": "Segment 2",
+          "size": 17.0,
+          "text": "Two",
+          "type": "text",
+          "w": 30.69,
+          "weight": 500,
+          "x": 203.89,
+          "y": 1.8
+        },
+        {
+          "fill": {
+            "color": "Foreground"
+          },
+          "h": 20.4,
+          "name": "Segment 3",
+          "size": 17.0,
+          "text": "Three",
+          "type": "text",
+          "w": 43.18,
+          "weight": 500,
+          "x": 264.82,
+          "y": 1.8
+        }
+      ],
+      "layout": "row",
+      "name": "Segmented picker",
+      "variant": "",
+      "width": 320.0
+    },
+    {
+      "height": 28.4,
+      "layers": [
+        {
+          "fill": {
+            "color": "Control/Field"
+          },
+          "h": 28.4,
+          "name": "Field",
+          "radius": [
+            10.0,
+            10.0,
+            10.0,
+            10.0
+          ],
+          "type": "rect",
+          "w": 220.0,
+          "x": 0.0,
+          "y": 0.0
+        },
+        {
+          "h": 28.4,
+          "name": "Field border",
+          "radius": [
+            10.0,
+            10.0,
+            10.0,
+            10.0
+          ],
+          "stroke": {
+            "color": "Control/Field border"
+          },
+          "strokeWidth": 1.0,
+          "type": "rect",
+          "w": 220.0,
+          "x": 0.0,
+          "y": 0.0
+        },
+        {
+          "fill": {
+            "color": "Placeholder"
+          },
+          "h": 20.4,
+          "name": "Placeholder",
+          "size": 17.0,
+          "text": "Placeholder",
+          "type": "text",
+          "w": 80.36,
+          "weight": 400,
+          "x": 7.0,
+          "y": 4.0
+        }
+      ],
+      "layout": "free",
+      "name": "Text field",
+      "variant": "",
+      "width": 220.0
+    },
+    {
+      "height": 24.0,
+      "layers": [
+        {
+          "fill": {
+            "color": "Fill"
+          },
+          "h": 24.0,
+          "name": "Track",
+          "radius": [
+            12.0,
+            12.0,
+            12.0,
+            12.0
+          ],
+          "type": "rect",
+          "w": 86.01,
+          "x": 0.0,
+          "y": 0.0
+        },
+        {
+          "h": 24.0,
+          "image": {
+            "dark": "menu-closed-waves-dark.png",
+            "light": "menu-closed-waves-light.png"
+          },
+          "name": "Waves",
+          "radius": [
+            12.0,
+            12.0,
+            12.0,
+            12.0
+          ],
+          "settings": "3565692c728bc2e4",
+          "type": "material",
+          "w": 86.01,
+          "x": 0.0,
+          "y": 0.0
+        },
+        {
+          "fill": {
+            "color": "Foreground"
+          },
+          "h": 20.4,
+          "name": "Title",
+          "size": 17.0,
+          "text": "Actions",
+          "type": "text",
+          "w": 54.01,
+          "weight": 500,
+          "x": 8.0,
+          "y": 1.8
+        },
+        {
+          "data": "M 0 0 L 4 4 L 8 0",
+          "h": 4.0,
+          "name": "Chevron",
+          "stroke": {
+            "color": "Control/Chevron"
+          },
+          "strokeWidth": 1.6,
+          "type": "path",
+          "w": 8.0,
+          "x": 72.51,
+          "y": 10.0
+        }
+      ],
+      "layout": "hug",
+      "name": "Menu",
+      "variant": "State=Closed",
+      "width": 86.01
+    },
+    {
+      "height": 100.2,
+      "layers": [
+        {
+          "fill": {
+            "color": "Control/Menu shadow"
+          },
+          "h": 112.2,
+          "name": "Menu shadow",
+          "radius": [
+            14.0,
+            14.0,
+            14.0,
+            14.0
+          ],
+          "type": "rect",
+          "w": 98.01,
+          "x": -6.0,
+          "y": -6.0
+        },
+        {
+          "fill": {
+            "color": "Control/Menu edge"
+          },
+          "h": 102.2,
+          "name": "Menu edge",
+          "radius": [
+            14.0,
+            14.0,
+            14.0,
+            14.0
+          ],
+          "type": "rect",
+          "w": 88.01,
+          "x": -1.0,
+          "y": -1.0
+        },
+        {
+          "fill": {
+            "color": "Control/Menu background"
+          },
+          "h": 100.2,
+          "name": "Menu background",
+          "radius": [
+            14.0,
+            14.0,
+            14.0,
+            14.0
+          ],
+          "type": "rect",
+          "w": 86.01,
+          "x": 0.0,
+          "y": 0.0
+        },
+        {
+          "h": 100.2,
+          "image": {
+            "dark": "menu-open-waves-dark.png",
+            "light": "menu-open-waves-light.png"
+          },
+          "name": "Waves",
+          "radius": [
+            14.0,
+            14.0,
+            14.0,
+            14.0
+          ],
+          "settings": "81742030e14f1764",
+          "type": "material",
+          "w": 86.01,
+          "x": 0.0,
+          "y": 0.0
+        },
+        {
+          "fill": {
+            "color": "Foreground"
+          },
+          "h": 20.4,
+          "name": "Item 1",
+          "size": 17.0,
+          "text": "Copy",
+          "type": "text",
+          "w": 38.15,
+          "weight": 500,
+          "x": 12.0,
+          "y": 8.0
+        },
+        {
+          "fill": {
+            "color": "Foreground"
+          },
+          "h": 20.4,
+          "name": "Item 2",
+          "size": 17.0,
+          "text": "Paste",
+          "type": "text",
+          "w": 39.71,
+          "weight": 500,
+          "x": 12.0,
+          "y": 36.4
+        },
+        {
+          "fill": {
+            "color": "Separator"
+          },
+          "h": 1.0,
+          "name": "Divider",
+          "radius": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "type": "rect",
+          "w": 78.01,
+          "x": 4.0,
+          "y": 63.8
+        },
+        {
+          "fill": {
+            "color": "Foreground"
+          },
+          "h": 20.4,
+          "name": "Item 3",
+          "size": 17.0,
+          "text": "Delete",
+          "type": "text",
+          "w": 46.27,
+          "weight": 500,
+          "x": 12.0,
+          "y": 71.8
+        }
+      ],
+      "layout": "free",
+      "name": "Menu",
+      "variant": "State=Open",
+      "width": 86.01
+    },
+    {
+      "height": 80.8,
+      "layers": [
+        {
+          "h": 80.8,
+          "image": {
+            "dark": "surface-waves-dark.png",
+            "light": "surface-waves-light.png"
+          },
+          "name": "Waves",
+          "radius": [
+            16.0,
+            16.0,
+            16.0,
+            16.0
+          ],
+          "settings": "6a882fccbe6e501c",
+          "type": "material",
+          "w": 240.0,
+          "x": 0.0,
+          "y": 0.0
+        },
+        {
+          "fill": {
+            "color": "Foreground"
+          },
+          "h": 20.4,
+          "name": "Title",
+          "size": 17.0,
+          "text": "Title",
+          "type": "text",
+          "w": 33.07,
+          "weight": 600,
+          "x": 16.0,
+          "y": 16.0
+        },
+        {
+          "fill": {
+            "color": "Foreground"
+          },
+          "h": 20.4,
+          "name": "Content",
+          "size": 17.0,
+          "text": "Content",
+          "type": "text",
+          "w": 56.64,
+          "weight": 400,
+          "x": 16.0,
+          "y": 44.4
+        }
+      ],
+      "layout": "free",
+      "name": "Surface",
+      "variant": "",
+      "width": 240.0
+    }
+  ],
+  "font": "LT Flode Neue",
+  "metrics": {
+    "radius/large": 16.0,
+    "radius/medium": 8.0,
+    "radius/small": 4.0,
+    "size/Button height": 36.4,
+    "size/Menu height": 100.2,
+    "size/Segmented picker height": 24.0,
+    "size/Slider height": 22.0,
+    "size/Stepper height": 24.0,
+    "size/Surface height": 80.8,
+    "size/Text field height": 28.4,
+    "size/Toggle height": 22.0,
+    "spacing/large": 16.0,
+    "spacing/medium": 12.0,
+    "spacing/small": 8.0,
+    "spacing/xl": 24.0,
+    "spacing/xs": 4.0,
+    "spacing/xxl": 32.0,
+    "spacing/xxs": 2.0
+  },
+  "schema": 1,
+  "shader": "5f8d84373a30508a",
+  "shaderPort": "5f8d84373a30508a"
+}

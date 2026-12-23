@@ -2,6 +2,19 @@
 
 Le plus récent en premier.
 
+## 0.109.0: Figma kit
+### Added
+- A **Veka kit for Figma** (`figma/`): a plugin that creates and updates Veka's components in a Figma file (buttons,
+  toggle, slider, stepper, segmented picker, text field, menu and surface), with their colors and sizes as variables,
+  in light and dark, including on Figma's free plan.
+- The kit is read from what Veka draws: `cargo xtask figma-kit` regenerates it, and the tests fail when a control
+  changed without it.
+- Abstract Waves as a Figma shader (`figma/shader/`): with it, the waves of the kit bend what is behind them.
+- Veka Guidelines: VG-FIGMA-01, mock up Veka screens with the kit.
+
+### Known issues
+- With the live waves, an enlarged surface can stop a few points short of its right and bottom edges.
+
 ## 0.108.0: The SDKs without the editor, panels of Abstract Waves, and every script
 ### Added
 - Veka's **Installs** page installs the veka command (`.vk` apps, without the editor) and the C and C++ SDK

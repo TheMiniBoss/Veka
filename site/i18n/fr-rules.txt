@@ -61,6 +61,7 @@ VG-CONTROL-01 = Accorder le contrôle au type de saisie.
 VG-DATA-01 = Choisir une structure qui permet la comparaison dont on a besoin.
 VG-CONTROL-02 = Expliquer une action indisponible là où on la cherche.
 VG-HELP-01 = Placer l’aide dans sa propre fenêtre, qu’on peut fouiller et garder à côté de son travail.
+VG-FIGMA-01 = Maquetter les écrans Veka dans Figma avec le kit Veka.
 VG-WAVES-01 = Donner du relief à la partie manipulée.
 VG-WAVES-02 = Garder reconnaissable l’origine d’un panneau.
 VG-WAVES-03 = Distinguer focus, sélection et appui.

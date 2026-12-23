@@ -34,6 +34,8 @@ objc2-metal = { version = "0.3.2", default-features = false, features = ["std", 
 [dev-dependencies]
 veka.workspace = true
 serde_json = "1"
+# The pictures of the Figma kit (tests/figma_kit.rs).
+png = "0.18"
 
 [lints]
 workspace = true
