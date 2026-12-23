@@ -287,3 +287,54 @@ fn keys_on_the_symbols_page_leave_the_selected_view_alone() {
     assert_eq!(fs::read_to_string(&file).unwrap(), SCREEN);
     fs::remove_dir_all(project.root()).unwrap();
 }
+
+#[test]
+fn a_long_symbol_name_stays_inside_the_library() {
+    let (project, _, mut s) = design_project("rows", SCREEN);
+    click_label(&mut s, "Library");
+    let segment = text_rect(&s, "Symbols", Some("Show"));
+    click(&mut s, segment);
+    let column = field(&s);
+    click(&mut s, column);
+    type_text(&mut s, "point.topleft");
+    let name = "point.topleft.down.to.point.bottomright.curvepath";
+    let text = text_rect(&s, name, Some("Show"));
+    assert!(
+        text.origin.x + text.width() <= column.origin.x + column.width() + 1.0,
+        "{text:?} runs past {column:?}"
+    );
+    // Its icon is on the same line, at the left of the column.
+    let icon = s
+        .rects_of("SystemImage")
+        .into_iter()
+        .find(|r| {
+            // The navigator has icons further left, on the same height.
+            let beside = r.origin.x < text.origin.x && r.origin.x > column.origin.x - 100.0;
+            beside && (r.center().y - text.center().y).abs() < 8.0
+        })
+        .expect("the icon of the row");
+    assert!(
+        icon.origin.x >= column.origin.x - 1.0,
+        "{icon:?} is left of {column:?}"
+    );
+    fs::remove_dir_all(project.root()).unwrap();
+}
+
+#[test]
+fn the_symbols_page_counts_and_finds_nothing_in_french() {
+    veka_editor::load_strings();
+    veka::ui::UserDefaults::standard().set("editorLanguage", &"fr".to_string());
+    let (project, _, mut s) = design_project("french", SCREEN);
+    click_label(&mut s, "Symboles");
+    let search = field(&s);
+    click(&mut s, search);
+    type_text(&mut s, "point.topleft.down");
+    assert!(shows(&s, "1 symbole"), "{:?}", s.texts());
+    type_text(&mut s, "zzz");
+    assert!(
+        shows(&s, "Aucun résultat pour « point.topleft.downzzz »"),
+        "{:?}",
+        s.texts()
+    );
+    fs::remove_dir_all(project.root()).unwrap();
+}

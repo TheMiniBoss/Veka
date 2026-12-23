@@ -7,26 +7,6 @@
     "%@ %@": {
       "localizations": {}
     },
-    "%@ layers draw themselves up to the value.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ calques se tracent jusqu'à la valeur."
-          }
-        }
-      }
-    },
-    "%@ layers light up one after the other.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ calques s'allument l'un après l'autre."
-          }
-        }
-      }
-    },
     "%@ more: type more of the name.": {
       "localizations": {
         "fr": {
@@ -37,12 +17,122 @@
         }
       }
     },
-    "%@ symbols": {
+    "%lld layers draw themselves up to the value.": {
       "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld layer draws itself up to the value."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld layers draw themselves up to the value."
+                }
+              }
+            }
+          }
+        },
         "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ symboles"
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld calque se trace jusqu'à la valeur."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld calques se tracent jusqu'à la valeur."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld layers light up one after the other.": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld layer lights up."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld layers light up one after the other."
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld calque s'allume."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld calques s'allument l'un après l'autre."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld symbols": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld symbol"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld symbols"
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld symbole"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld symboles"
+                }
+              }
+            }
           }
         }
       }
@@ -863,6 +953,26 @@
         }
       }
     },
+    "Couldn't save: %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enregistrement impossible : %@"
+          }
+        }
+      }
+    },
+    "Couldn't save: no folder for your symbols.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enregistrement impossible : aucun dossier pour tes symboles."
+          }
+        }
+      }
+    },
     "Create": {
       "localizations": {
         "fr": {
@@ -1059,6 +1169,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Supprimer « %@ » ?"
+          }
+        }
+      }
+    },
+    "Deleted %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimé : %@"
           }
         }
       }
@@ -1444,6 +1564,46 @@
         }
       }
     },
+    "Export the symbol as SVG": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exporter le symbole en SVG"
+          }
+        }
+      }
+    },
+    "Export the symbol as an SF Symbols template (Ultralight, Regular and Black)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exporter le symbole comme gabarit SF Symbols (Ultralight, Regular et Black)"
+          }
+        }
+      }
+    },
+    "Exported %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exporté : %@"
+          }
+        }
+      }
+    },
+    "Exported the template %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gabarit exporté : %@"
+          }
+        }
+      }
+    },
     "Export…": {
       "localizations": {
         "fr": {
@@ -1750,6 +1910,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Importer un SVG comme symbole"
+          }
+        }
+      }
+    },
+    "Imported as %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importé sous le nom %@"
           }
         }
       }
@@ -2323,6 +2493,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Aucun fichier"
+          }
+        }
+      }
+    },
+    "No folder for the user's symbols": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucun dossier pour tes symboles"
           }
         }
       }
@@ -3046,6 +3226,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Enregistré"
+          }
+        }
+      }
+    },
+    "Saved %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enregistré : %@"
           }
         }
       }

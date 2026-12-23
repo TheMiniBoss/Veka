@@ -8,6 +8,7 @@ use veka_text::Weight;
 use crate::element::{Element, component};
 use crate::env::Font;
 use crate::layout::{Alignment, Axis, Flex};
+use crate::localization::{FormatArg, localized_format};
 use crate::views::{Bind, Divider, SystemImage, Text, TextAlignment, stack, stack_aligned};
 
 /// Space taken from the window by the inspector, in points (SwiftUI's default ideal width).
@@ -38,20 +39,20 @@ impl ContentUnavailableView {
     /// No results for `text`, as `ContentUnavailableView.search(text:)`.
     pub fn search(text: impl Into<String>) -> Self {
         let text = text.into();
-        let description = if text.is_empty() {
-            "Check the spelling or try a new search.".to_string()
+        // A title with the text in it is not a literal the catalogs could look up: its pattern is.
+        let (title, description) = if text.is_empty() {
+            (
+                "No Results".to_string(),
+                "Check the spelling or try a new search.".to_string(),
+            )
         } else {
-            format!("Check the spelling or try a new search for “{text}”.")
+            let text = [FormatArg::from(text)];
+            (
+                localized_format("No Results for “%@”", &text),
+                localized_format("Check the spelling or try a new search for “%@”.", &text),
+            )
         };
-        Self::new(
-            if text.is_empty() {
-                "No Results".to_string()
-            } else {
-                format!("No Results for “{text}”")
-            },
-            "magnifyingglass",
-        )
-        .description(description)
+        Self::new(title, "magnifyingglass").description(description)
     }
 
     pub fn description(mut self, description: impl Into<String>) -> Self {
