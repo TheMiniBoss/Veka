@@ -11,30 +11,28 @@ veka --version
 
 ## The command is not found
 
-**On Windows**, the installer adds the `bin` folder to `PATH` if you ticked that option. In PowerShell, use `Get-Command veka` to see where it is loaded from. For a per-user installation without that option, try the full path:
+**On Windows**, the installer adds the `bin` folder of the newest editor to `PATH` if you ticked that option. The command comes with the editor, which Veka installs at its first launch. In PowerShell, use `Get-Command veka` to see where it is loaded from. For a per-user installation without that option, try the full path:
 
 ```powershell
-& "$env:LOCALAPPDATA\Programs\Veka\bin\veka.exe" --version
+& "$env:LOCALAPPDATA\Veka\Editors\current\bin\veka.exe" --version
 ```
 
-For an installation in another folder, adapt the path to the folder you chose.
-
-**On macOS**, the program ships inside the application. If you dragged the application to Applications, try:
+**On macOS**, the program ships inside the editor that Veka installs:
 
 ```sh
-"/Applications/VekaEditor.app/Contents/Resources/bin/veka" --version
+"$HOME/Library/Application Support/Veka/Editors/current/VekaEditor.app/Contents/Resources/bin/veka" --version
 ```
 
 ## CMake does not find Veka
 
-Check that the SDK holds `include/veka.h` and `cmake/VekaConfig.cmake`. On Windows, the installer sets `VEKA_SDK` to that SDK. On macOS, the SDK is under `Contents/Resources/sdk` in the application. Pass that folder to CMake if your project does not find it.
+Check that the SDK holds `include/veka.h` and `cmake/VekaConfig.cmake`. On Windows, the installer sets `VEKA_SDK` to that SDK. On macOS, the SDK is under `Contents/Resources/sdk` in `VekaEditor.app`. Pass that folder to CMake if your project does not find it.
 
 ```powershell
 cmake -S . -B build "-DCMAKE_PREFIX_PATH=$env:VEKA_SDK"
 ```
 
 ```sh
-cmake -S . -B build -DCMAKE_PREFIX_PATH="/Applications/VekaEditor.app/Contents/Resources/sdk"
+cmake -S . -B build -DCMAKE_PREFIX_PATH="$HOME/Library/Application Support/Veka/Editors/current/VekaEditor.app/Contents/Resources/sdk"
 ```
 
 These commands assume the current folder holds your program's `CMakeLists.txt`. If CMake finds Veka but the program fails at launch, compare your linking with the [C setup of the SDK](@/docs/reference/c-api.md).
