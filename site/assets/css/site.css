@@ -571,3 +571,11 @@ body:has(.search[open]) { overflow: hidden; }
 @media (min-width: 861px) {
   .mainnav > .veka-control-canvas { display: none; }
 }
+
+/* Library */
+.package-meta { display: flex; align-items: center; gap: 8px; margin: 12px 0 0 !important; font-size: 0.85rem !important; }
+.package-meta .badge { margin: 0; }
+.package-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.package-facts { display: grid; grid-template-columns: max-content 1fr; gap: 6px 24px; }
+.package-facts dt { color: var(--muted); }
+.package-facts dd { margin: 0; overflow-wrap: anywhere; }
