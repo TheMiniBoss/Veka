@@ -210,11 +210,28 @@ pub fn sha256_file(path: &Path) -> Result<String, String> {
     Ok(hash.finalize().iter().map(|b| format!("{b:02x}")).collect())
 }
 
-/// The latest Releases of [`REPO`], as GitHub answers them.
+/// Releases asked for in one request.
+const PAGE: usize = 30;
+
+/// The latest Releases of [`REPO`], as GitHub answers them, with the latest stable one.
 pub fn fetch() -> Result<serde_json::Value, String> {
-    let url = format!("https://api.github.com/repos/{REPO}/releases?per_page=30");
-    let text = text(&url)?;
-    serde_json::from_str(&text).map_err(|e| format!("unreadable GitHub response: {e}"))
+    fetch_from(&format!("https://api.github.com/repos/{REPO}/releases"), text)
+}
+
+fn fetch_from(url: &str, get: impl Fn(&str) -> Result<String, String>) -> Result<serde_json::Value, String> {
+    let read = |url: String| -> Result<serde_json::Value, String> {
+        serde_json::from_str(&get(&url)?).map_err(|e| format!("unreadable GitHub response: {e}"))
+    };
+    let mut json = read(format!("{url}?per_page={PAGE}"))?;
+    // Releases are never deleted: test builds can push the stable one off the first page.
+    if let Some(list) = json.as_array_mut()
+        && list.len() == PAGE
+        && list.iter().all(|r| r["prerelease"] == true)
+    {
+        // Without any stable Release, GitHub answers 404.
+        list.extend(read(format!("{url}/latest")).ok());
+    }
+    Ok(json)
 }
 
 /// Downloads the file of `release` to `dest` and checks it against the Release's sums. A file that
@@ -450,6 +467,25 @@ mod tests {
         // Same code as a test build of 0.2.0: not offered to it.
         assert!(stable.version < v("0.2.0", Some("261208.3")));
         assert!(stable.version > v("0.1.0", Some("261207.9")));
+    }
+
+    #[test]
+    fn the_stable_release_is_found_past_the_first_page() {
+        let builds = serde_json::to_string(&vec![serde_json::json!({ "prerelease": true }); PAGE]);
+        let builds = builds.unwrap();
+        let stable = |url: &str| match url {
+            "u/latest" => Ok(r#"{ "tag_name": "v0.2.0", "prerelease": false }"#.to_string()),
+            _ => Ok(builds.clone()),
+        };
+        let list = fetch_from("u", stable).unwrap();
+        assert_eq!(list[PAGE]["tag_name"], "v0.2.0");
+        // No stable Release yet: GitHub answers 404 and the list stays as it is.
+        let none = |url: &str| match url {
+            "u/latest" => Err("404".to_string()),
+            _ => Ok(builds.clone()),
+        };
+        let list = fetch_from("u", none).unwrap();
+        assert_eq!(list.as_array().map(Vec::len), Some(PAGE));
     }
 
     #[test]

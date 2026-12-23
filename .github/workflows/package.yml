@@ -4,7 +4,7 @@ name: Installateurs
 # - On each PR: checks that packaging works ("dev" build).
 # - On a merge into main that raises the version (at least a fix: 0.2.0 -> 0.2.1 or 0.3.0): publishes a test
 #   Release (pre-release) `v0.2.1-261207.1`, titled "Veka v0.2.1 (261207.1)". Other merges publish nothing and
-#   build nothing. The 10 most recent pre-releases are kept. A manual run on main always publishes.
+#   build nothing. A manual run on main always publishes. No Release is ever deleted.
 # - On a `v*` tag pushed by hand (`v0.2.0`, must match Cargo.toml): publishes a stable Release, titled
 #   "Veka v0.2", without the build number (file names and the editor hide it too).
 # Version: major.minor.fix from Cargo.toml; build: YYMMDD (Paris time).N (Nth Release of the day).
@@ -298,14 +298,3 @@ jobs:
           [ -z "$missing" ] || notes="> **Not in this build:** $missing. The next build will include it."
           gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "$TITLE" --notes "$notes" --generate-notes "${flags[@]}"
-      - name: Keep the 10 most recent pre-releases
-        if: needs.version.outputs.prerelease == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
-            --jq '[.[] | select(.prerelease)] | sort_by(.created_at) | reverse | .[10:] | .[].tag_name' |
-          while read -r old; do
-            echo "deleting $old"
-            gh release delete "$old" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes
-          done
