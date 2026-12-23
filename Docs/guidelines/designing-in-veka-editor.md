@@ -2,14 +2,26 @@
 
 Veka Editor's **Design** mode builds a screen without writing code, and every change it makes is ordinary `.vk` in the
 file. **Side by side** shows that code next to the canvas, and **Code** is the text editor alone. Switch with the
-toolbar or Command 1, 2 and 3 (Ctrl on Windows). A project remembers its mode; a new project opens in Design.
-**View > Language** shows the editor in English or in French, or in the system's language. The code, the names of
+toolbar's three buttons or Command 1, 2 and 3 (Ctrl on Windows). A project remembers its mode; a new project opens
+in Design, and one with no remembered mode Side by side. **View > Language** shows the editor in English or in French, or in the system's language. The code, the names of
 views and modifiers, and the previewed app stay as they are written: the app shows its own translations.
 
 **Help > Veka Documentation** (Shift Command 0, Ctrl Shift 0 on Windows) opens these guidelines and the reference
 of every view and modifier in a window beside the project, with a search field (VG-HELP-01). The same window holds
 the **Project Wiki**: notes about the open project, one Markdown file per page in its `Wiki` folder. **New Page**
 adds one, **Edit** (Command E) writes it beside its preview, saved as you type, and **Delete Page** asks first.
+
+## The window
+
+The window reads from left to right, as in Xcode. The **navigator** holds, behind its icons, the project's files, the
+**Outline** of the open screen with its data, the **Symbols** page, the search and the file's issues; **Filter** narrows
+the files and **+** adds a screen, a file or a folder. The **toolbar** says which project is open and what it is doing,
+where the app is shown (platform, size and appearance), then **Library**, the three modes and the **Inspector**. Under
+it, the open files sit in tabs, and a bar says which view is selected, with the actions on it. The **debug area** at
+the bottom lists the project's screens and pictures (**Assets**), what happened (**Console**) and the Design Check's
+findings (**Issues**). Command 0 hides the navigator, Command Shift Y the debug area and Command Option I the
+Inspector (Ctrl on Windows). A plugin adds its panels where they fit: a canvas in the center, a list in the
+navigator, a panel in the Inspector, a timeline or a log in the debug area.
 
 ### VG-DESIGNER-01 (must) Keep the `.vk` file the only source of the design.
 
@@ -27,21 +39,22 @@ row, a section. A view with no area, such as an empty stack, is picked within a 
 
 ### VG-DESIGNER-03 (should) Make every canvas edit reachable from the keyboard and undoable.
 
-Each action on the selected view has a visible button and a shortcut: **Move up** and **Move down** (Command ↑ and ↓),
-**Duplicate** (Command D) and **Delete** (Delete). Each edit is one step of Undo. Deleting a view says what was deleted
+Each action on the selected view has a visible button, in the bar above the canvas, and a shortcut: **Move up** and
+**Move down** (Command ↑ and ↓), **Duplicate** (Command D) and **Delete** (Delete). Each edit is one step of Undo. Deleting a view says what was deleted
 and that Undo brings it back, instead of asking first (VG-ALERT-01).
 
 ### VG-DESIGNER-04 (should) Add views from the Library, then name what they show.
 
-The **Library** inserts a view after the selected one, or inside the selected container when it is empty, with a
+The **Library** (**+** in the toolbar, or Command Shift L) inserts a view after the selected one, or inside the selected container when it is empty, with a
 short default that already follows these guidelines (`Button("Button") { }`, `VStack(spacing: .medium) { }`). A
 control that edits a value gets a `@State` of its own (`@State var isOn = false`). Replace each default title with
-the words people will read (VG-WRITING-01), and rename its state after what it means. The **Outline** lists every
-view of the file, nested as in the code, to select one the canvas can't reach easily.
+the words people will read (VG-WRITING-01), and rename its state after what it means. The **Outline**, in the
+navigator, lists every view of the file, nested as in the code, to select one the canvas can't reach easily.
 
 ### VG-DESIGNER-05 (should) Set properties in the Inspector with tokens first.
 
-The **Inspector**, on the trailing side, shows the selected view's own options (the text of a `Text`, the title and
+The **Inspector**, on the trailing side, has a tab for the file, one of quick help and one of attributes. The
+attributes show the selected view's own options (the text of a `Text`, the title and
 role of a `Button`, the spacing of a stack) and its usual modifiers: padding and frame, then font, color, background,
 corner radius and opacity, then its accessibility label and hint. Each menu offers the design tokens first (`.medium`,
 `.headline`, `.Tint`, `.large`), so a screen built from it already follows the spacing, type and color rules;
@@ -52,7 +65,8 @@ reads a state or computes something is shown as written, with **Edit in code**. 
 listed in order, each with **Remove**; **Add modifier…** finds any other one by a part of its name
 (`linel` finds `lineLimit`) and asks its arguments as code. The Inspector opens by itself in Design; Command Option I shows or hides it
 (Ctrl Alt I on Windows). A view the Design Check has something to say about is outlined in the warning color on the
-canvas, and its findings come first in the Inspector, with their fix (see [Veka Design Check](../DESIGN_CHECK.md)).
+canvas, and its findings come first in the Inspector, with their fix; the **Issues** tab of the debug area lists
+those of the whole file (see [Veka Design Check](../DESIGN_CHECK.md)).
 
 ### VG-DESIGNER-06 (should) Keep a screen's data in named values, and its actions in plain steps.
 
@@ -79,8 +93,8 @@ people will do on the screen, then change its content; don't rebuild a list or a
 
 ### VG-DESIGNER-08 (should) Place views by dragging them where they go.
 
-Drag a view from the **Library** onto the canvas (a click on its name inserts it, a drag from anywhere on its line moves it):
-it lands before or after the view under the pointer, or inside an empty container, and the canvas shows the
+Drag a view from the **Library** onto the canvas (a click on its name inserts it, a drag from anywhere on its line moves it;
+the Library steps aside as soon as the drag starts): it lands before or after the view under the pointer, or inside an empty container, and the canvas shows the
 insertion line before you let go (VG-DRAG-01). Drag a row of the **Outline** onto another row to move that view
 inside a container or right after a view, or onto the canvas. Escape, or letting go outside, changes nothing
 (VG-DRAG-02), and each move is one step of Undo. The canvas and the Outline write the same code as the buttons.
@@ -100,7 +114,7 @@ screen a navigation title, so people always know where they are and how to go ba
 ### VG-DESIGNER-10 (should) Choose symbols in the Library, and draw your own without leaving the editor.
 
 The **Library**'s **Symbols** tab searches Veka's symbols and yours by name: click one or drag it onto the canvas. It
-writes `Image(systemName: "…")` for a Veka symbol and `Image(symbol: "…")` for one of yours. **Symbols** in the toolbar
+writes `Image(systemName: "…")` for a Veka symbol and `Image(symbol: "…")` for one of yours. **Symbols** in the navigator
 (Tools > Symbols, Cmd+4 on macOS, Ctrl+4 on Windows) shows the whole page in the editor's window: browse the
 categories, try rendering modes, variants and effects, and draw your own symbols; **Close Symbols** returns to the
 screen as you left it. When you save a screen, each symbol of yours that its code names is copied into the project's
@@ -110,6 +124,7 @@ screen as you left it. When you save a screen, each symbol of yours that its cod
 
 The canvas runs the screen in its window, as the app opens it: the title bar and buttons of Windows or macOS for
 `chrome: .system`, or what the app draws itself for `.custom`, at the window's size and never below its minimum size.
-Hold Option (Alt on Windows) while clicking, or turn on **Try the app**, to use its buttons and fields instead of
-selecting views. Drag the window's bottom right corner to check how the layout responds, or pick a phone's or a
-tablet's size, in light or dark.
+Hold Option (Alt on Windows) while clicking, or switch the canvas to **Live**, to use its buttons and fields instead
+of selecting views. **Run** (Command R) does the same from a fresh start and **Stop** (Command period) puts the values
+back. Drag the window's bottom right corner to check how the layout responds, or pick a phone's or a tablet's size, in
+light or dark, in the toolbar.

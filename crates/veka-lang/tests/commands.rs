@@ -76,6 +76,30 @@ fn les_menus_d_une_app_en_vk() {
     }
 }
 
+/// A dot is a key like another (Cmd+. stops a run), not the start of a key's name.
+#[test]
+fn a_dot_is_a_shortcut_key() {
+    let mut s = surface(&NOTES.replace(r#"("k")"#, r#"(".")"#), "Vue");
+    let bar = s.menu_bar_for(false);
+    let MenuItem::Action { shortcut, .. } = &bar.menus[2].items[0] else {
+        panic!()
+    };
+    assert_eq!(
+        *shortcut,
+        Some((KeyEquivalent::Character('.'), Modifiers::COMMAND))
+    );
+    for pressed in [true, false] {
+        s.handle(veka_ui::InputEvent::Key {
+            key: KeyEquivalent::Character('.'),
+            modifiers: Modifiers::COMMAND,
+            pressed,
+            repeat: false,
+        });
+    }
+    s.frame();
+    assert!(s.texts().contains(&"Count: 1".to_string()), "{:?}", s.texts());
+}
+
 /// The `.vk` example of the site's guide, read from the page itself.
 #[test]
 fn l_exemple_du_guide() {

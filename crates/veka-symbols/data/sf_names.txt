@@ -552,6 +552,9 @@ tray.and.arrow.down inbox
 tray.and.arrow.up inbox
 macwindow app-window
 dock.rectangle layout-bottombar
+rectangle.bottomthird.inset.filled layout-bottombar
+plus.square.on.square copy-plus
+square.on.circle triangle-square-circle
 menubar.rectangle layout-navbar
 rectangle.on.rectangle copy
 plus.rectangle square-plus
