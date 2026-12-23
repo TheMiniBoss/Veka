@@ -178,7 +178,7 @@ mod setup {
                 Ok((0, veka)) => Phase::Done(veka),
                 Ok((2 | 5, _)) => Phase::Ready,
                 Ok((code, _)) => Phase::Failed(if fr {
-                    format!("Échec de l’installation ({code}). Vérifiez le dossier et les droits d’accès.")
+                    format!("Échec de l’installation ({code}). Vérifie le dossier et les droits d’accès.")
                 } else {
                     format!("Setup failed ({code}). Check the folder and permissions.")
                 }),

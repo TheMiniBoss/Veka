@@ -18,7 +18,6 @@ mod launch;
 pub use launch::Launch;
 pub mod library;
 pub mod player;
-pub mod symbol_editor;
 pub mod symbols;
 pub mod update;
 
@@ -37,6 +36,7 @@ pub const EDITOR_STRINGS: &str = include_str!("../../../apps/editor/Localizable.
 /// Loads the editor's translations in the table `editor` (`.stringTable("editor")` in `editor.vk`), apart from
 /// those of the apps it previews.
 pub fn load_strings() {
+    veka_symbols_view::load_strings();
     match veka::ui::StringCatalog::parse(EDITOR_STRINGS) {
         Ok(c) => veka::ui::add_string_catalog_to("editor", c),
         Err(e) => eprintln!("Veka Editor's translations: {e}"),

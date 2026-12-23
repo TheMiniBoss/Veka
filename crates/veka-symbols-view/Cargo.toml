@@ -1,0 +1,15 @@
+[package]
+name = "veka-symbols-view"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+publish.workspace = true
+description = "Veka Symbols: every symbol of Veka, as a page of Veka and of Veka Editor."
+
+[dependencies]
+veka.workspace = true
+veka-project.workspace = true
+
+[lints]
+workspace = true

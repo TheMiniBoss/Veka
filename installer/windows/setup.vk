@@ -69,7 +69,7 @@ view Setup {
                             Text(fr ? "Veka rouvrira à la fin." : "Veka reopens when the update is done.")
                         } else {
                             Text(fr ? "Installation en cours…" : "Installing Veka…").font(.largeTitle)
-                            Text(fr ? "Gardez cette fenêtre ouverte." : "Keep this window open until setup finishes.")
+                            Text(fr ? "Garde cette fenêtre ouverte." : "Keep this window open until setup finishes.")
                         }
                         Spacer()
                     } else if updating {
@@ -100,9 +100,9 @@ view Setup {
                         Image(systemName: "checkmark.circle").font(.largeTitle).foregroundStyle(.Aurora.Ice)
                             .scaleEffect(arrival.lens)
                         Text(fr ? "Veka est prêt" : "Veka is ready").font(.largeTitle)
-                        Text(fr ? "Ouvrez Veka depuis le menu Démarrer : il installe Veka Editor." : "Open Veka from the Start menu: it installs Veka Editor.")
+                        Text(fr ? "Ouvre Veka depuis le menu Démarrer : il installe Veka Editor." : "Open Veka from the Start menu: it installs Veka Editor.")
                         if path {
-                            Text(fr ? "Ouvrez un nouveau terminal pour utiliser veka." : "Open a new terminal to use the veka command.").font(.footnote)
+                            Text(fr ? "Ouvre un nouveau terminal pour utiliser veka." : "Open a new terminal to use the veka command.").font(.footnote)
                         }
                         Divider()
                         Toggle(fr ? "Ouvrir Veka" : "Open Veka", isOn: $launch)
@@ -116,7 +116,7 @@ view Setup {
                         }
                     } else {
                         Text(fr ? "Installer Veka" : "Install Veka").font(.largeTitle).fontWeight(700)
-                        Text(allUsers ? (fr ? "Autorisation administrateur requise" : "Administrator approval required") : (fr ? "Pour votre compte Windows" : "For your Windows account"))
+                        Text(allUsers ? (fr ? "Autorisation administrateur requise" : "Administrator approval required") : (fr ? "Pour ton compte Windows" : "For your Windows account"))
                             .foregroundStyle(.Aurora.Mist)
                         VStack(alignment: .leading, spacing: .small) {
                             Label(fr ? "Veka installe et met à jour Veka Editor" : "Veka installs and updates Veka Editor", systemImage: "square.stack.3d.up")

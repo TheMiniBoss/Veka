@@ -24,6 +24,8 @@ serde_json = "1"
 veka-project.workspace = true
 # The documentation, shown on the Learn page.
 veka-docs.workspace = true
+# Veka Symbols, shown on the Tools page.
+veka-symbols-view.workspace = true
 veka-system.workspace = true
 
 [build-dependencies]

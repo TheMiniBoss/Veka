@@ -12,52 +12,66 @@ view App {
     @State var package = model.package
     @State var problem = model.problem
     @State var showProblem = model.problem != ""
+    // The tool open over the window ("" for none).
+    @State var tool = ""
     // A project the system asks to open while Veka runs (a double-click on macOS).
     let launched = launchFiles()
     let veka = hubState().update
 
-    NavigationSplitView {
-        VStack(alignment: .leading, spacing: .small) {
-            List(selection: $page) {
-                Label("Projects", systemImage: "folder").tag("projects")
-                Label("Installs", systemImage: "square.and.arrow.down").tag("installs")
-                Label("Library", systemImage: "puzzlepiece").tag("library")
-                Label("Learn", systemImage: "book").tag("learn")
-            }
-            if veka.state != "none" {
-                VStack(alignment: .leading, spacing: .xs) {
-                    if veka.state == "available" {
-                        Text("Veka \(veka.version) is available").font(.footnote)
-                        Button("Update and restart") { let updating = hubUpdate() }
-                    } else if veka.state == "downloading" {
-                        ProgressView("Updating Veka…")
-                    } else {
-                        Text("Couldn't update Veka.").font(.footnote).foregroundStyle(.danger)
-                        Text(veka.message).font(.footnote).foregroundStyle(.Foreground.secondary)
-                        Button("Retry") { let updating = hubUpdate() }
-                    }
-                }
-                .padding(.small)
-            }
-            Text("Veka \(appVersion())")
-                .font(.footnote)
-                .foregroundStyle(.Foreground.secondary)
-                .padding(.small)
-        }
-        .navigationSplitViewColumnWidth(min: 180, ideal: 210, max: 260)
-
-        if page == "installs" {
-            Installs()
-        } else if page == "library" {
-            Library(selected: package)
-                .on(choose) { id in package = id }
-        } else if page == "learn" {
-            // Veka Documentation: the guides, the Guidelines and the reference, searchable.
-            PluginView(name: "hub.Documentation")
+    // A tool takes the whole window: it needs the room.
+    VStack {
+        if tool == "symbols" {
+            SymbolsTool()
+                .on(close) { tool = "" }
         } else {
-            Projects()
-                .on(showInstalls) { page = "installs" }
-                .on(showLearn) { page = "learn" }
+            NavigationSplitView {
+                VStack(alignment: .leading, spacing: .small) {
+                    List(selection: $page) {
+                        Label("Projects", systemImage: "folder").tag("projects")
+                        Label("Installs", systemImage: "square.and.arrow.down").tag("installs")
+                        Label("Library", systemImage: "puzzlepiece").tag("library")
+                        Label("Learn", systemImage: "book").tag("learn")
+                        Label("Tools", systemImage: "wrench.and.screwdriver").tag("tools")
+                    }
+                    if veka.state != "none" {
+                        VStack(alignment: .leading, spacing: .xs) {
+                            if veka.state == "available" {
+                                Text("Veka \(veka.version) is available").font(.footnote)
+                                Button("Update and restart") { let updating = hubUpdate() }
+                            } else if veka.state == "downloading" {
+                                ProgressView("Updating Veka…")
+                            } else {
+                                Text("Couldn't update Veka.").font(.footnote).foregroundStyle(.danger)
+                                Text(veka.message).font(.footnote).foregroundStyle(.Foreground.secondary)
+                                Button("Retry") { let updating = hubUpdate() }
+                            }
+                        }
+                        .padding(.small)
+                    }
+                    Text("Veka \(appVersion())")
+                        .font(.footnote)
+                        .foregroundStyle(.Foreground.secondary)
+                        .padding(.small)
+                }
+                .navigationSplitViewColumnWidth(min: 180, ideal: 210, max: 260)
+
+                if page == "installs" {
+                    Installs()
+                } else if page == "library" {
+                    Library(selected: package)
+                        .on(choose) { id in package = id }
+                } else if page == "learn" {
+                    // Veka Documentation: the guides, the Guidelines and the reference, searchable.
+                    PluginView(name: "hub.Documentation")
+                } else if page == "tools" {
+                    Tools()
+                        .on(openSymbols) { tool = "symbols" }
+                } else {
+                    Projects()
+                        .on(showInstalls) { page = "installs" }
+                        .on(showLearn) { page = "learn" }
+                }
+            }
         }
     }
     // Learn shows the wiki of a project only when it was opened from that project.
@@ -70,6 +84,7 @@ view App {
         if n > 0 {
             if launched.last.hasPrefix("veka://") {
                 // A link from the website: the Library shows the package, and installs nothing by itself.
+                tool = ""
                 page = "library"
                 package = hubLink(launched.last)
             } else {
@@ -244,6 +259,46 @@ view Projects {
     }
     .alert("Couldn't do that", isPresented: $showProblem, message: String(localized: problem)) {
         Button("OK") {}
+    }
+}
+
+view Tools {
+    @Event openSymbols
+
+    VStack(alignment: .leading, spacing: .medium) {
+        Text("Tools").font(.largeTitle)
+        HStack(spacing: .medium) {
+            SystemImage("star").font(.title2)
+            VStack(alignment: .leading, spacing: .xxs) {
+                Text("Symbols").font(.headline)
+                Text("Pick a symbol, set its weight and colors, try its effects and copy its code.")
+                    .font(.footnote)
+                    .foregroundStyle(.Foreground.secondary)
+            }
+            Spacer()
+            Button("Open") { emit openSymbols }
+        }
+        .padding(.medium)
+        .background { RoundedRectangle(cornerRadius: .large).fill(.Fill) }
+        Spacer()
+    }
+    .padding(.large)
+}
+
+// The Symbols tool, with its way back to the Tools page.
+view SymbolsTool {
+    @Event close
+
+    VStack(spacing: .xxs) {
+        HStack(spacing: .small) {
+            Button("Tools", systemImage: "chevron.left") { emit close }
+            Text("Symbols").font(.headline)
+            Spacer()
+        }
+        .padding(.small)
+        Divider()
+        PluginView(name: "hub.Symbols")
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 

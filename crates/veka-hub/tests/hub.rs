@@ -666,6 +666,38 @@ fn the_learn_page_shows_the_documentation_and_a_project_wiki() {
     }
 }
 
+#[test]
+fn the_tools_page_opens_symbols_and_comes_back() {
+    let f = fixture("tools");
+    let tools = texts(&f, "tools");
+    for expected in ["Tools", "Symbols", "Open"] {
+        assert!(tools.iter().any(|t| t == expected), "{expected}: {tools:?}");
+    }
+
+    clear_string_catalogs();
+    add_string_catalog(StringCatalog::parse(STRINGS).unwrap());
+    set_system_locale(Locale::new("fr-FR"));
+    let program = Program::new(HUB_VK);
+    program.set_system(Rc::new(Host(f.hub.clone())));
+    program.set_model(veka_hub::model("tools", "", ""));
+    let mut s = Surface::new(program.view(HUB_VIEW));
+    s.resize(Size::new(1040.0, 680.0), 1.0);
+    s.frame();
+    click_text(&mut s, "Ouvrir");
+    snapshot(&mut s, "tools-symbols-fr-FR");
+    let symbols = s.texts();
+    // The page Veka Editor shows, in French, over the whole window.
+    for expected in ["Copier le code", "Mes symboles", "Outils"] {
+        assert!(symbols.iter().any(|t| t == expected), "{expected}: {symbols:?}");
+    }
+    assert!(!symbols.iter().any(|t| t == "Apprendre"), "{symbols:?}");
+    click_text(&mut s, "Outils");
+    let back = s.texts();
+    assert!(back.iter().any(|t| t == "Apprendre"), "{back:?}");
+    assert!(!back.iter().any(|t| t == "Mes symboles"), "{back:?}");
+    assert_eq!(Program::take_runtime_error(), None);
+}
+
 /// Clicks the first text `text` of the window, and lets it settle.
 fn click_text(s: &mut Surface, text: &str) {
     use veka::ui::{InputEvent, PointerButton};

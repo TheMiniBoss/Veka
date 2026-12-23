@@ -6,7 +6,7 @@
 use std::path::Path as FsPath;
 use std::sync::Arc;
 
-use crate::symbols::said;
+use crate::said;
 use veka::graphics::{Path, PathEl};
 use veka::prelude::*;
 use veka::symbols::{CustomSymbol, Glyph, Layer, LayerSettings, LayerStyle, Role, SymbolSettings};

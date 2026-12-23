@@ -771,6 +771,16 @@
         }
       }
     },
+    "Pick a symbol, set its weight and colors, try its effects and copy its code.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choisis un symbole, règle sa graisse et ses couleurs, essaie ses effets et copie son code."
+          }
+        }
+      }
+    },
     "Plugin": {
       "localizations": {
         "fr": {
@@ -941,6 +951,16 @@
         }
       }
     },
+    "Symbols": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Symboles"
+          }
+        }
+      }
+    },
     "Test build, with the newest features": {
       "localizations": {
         "fr": {
@@ -1017,6 +1037,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cette version n'est plus installée."
+          }
+        }
+      }
+    },
+    "Tools": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Outils"
           }
         }
       }

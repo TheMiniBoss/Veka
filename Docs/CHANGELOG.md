@@ -2,6 +2,17 @@
 
 Le plus récent en premier.
 
+## 0.106.0: Tools: Veka Symbols in Veka
+### Added
+- **Tools** page in Veka, with **Symbols**: the same page as in Veka Editor, over the whole window, with
+  **Tools** to come back.
+
+### Changed
+- Veka Symbols is no longer an app of its own: the editor's archive and `VekaEditor.app` don't ship
+  `VekaSymbols`, and updating Veka removes its old Start menu shortcut.
+- In a narrow window, **Import SVG…** goes under the search field of Veka Symbols.
+- The French texts of the Windows installer say « tu », like the rest of Veka.
+
 ## 0.105.0: Learn: the documentation and project wikis in Veka
 ### Added
 - **Learn** page in Veka: the guides, the Guidelines and the reference of views and modifiers, searchable, as

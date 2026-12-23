@@ -79,6 +79,8 @@ Type: filesandordirs; Name: "{app}\plugins\veka"
 Type: dirifempty; Name: "{app}\plugins"
 Type: files; Name: "{autoprograms}\Veka Editor.lnk"
 Type: files; Name: "{autodesktop}\Veka Editor.lnk"
+; Veka Symbols was an app of its own: it is now in Veka, on the Tools page.
+Type: files; Name: "{autoprograms}\Veka Symbols.lnk"
 
 [UninstallDelete]
 ; The editors Veka installed, and its notes about them. The list of projects stays.
@@ -89,8 +91,6 @@ Type: files; Name: "{localappdata}\Veka\hub-path"
 
 [Icons]
 Name: "{autoprograms}\Veka"; Filename: "{app}\Veka.exe"
-; Symbols comes with the editor: the shortcut follows the newest one.
-Name: "{autoprograms}\Veka Symbols"; Filename: "{localappdata}\Veka\Editors\current\VekaSymbols.exe"; WorkingDir: "{app}"; IconFilename: "{app}\VekaEditor.ico"
 Name: "{autodesktop}\Veka"; Filename: "{app}\Veka.exe"; Tasks: desktopicon
 
 [Run]
