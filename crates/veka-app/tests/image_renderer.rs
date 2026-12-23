@@ -50,3 +50,26 @@ fn a_long_view_is_cut_into_pages() {
         std::fs::write(std::path::Path::new(&dir).join("rows.pdf"), &pdf).unwrap();
     }
 }
+
+#[test]
+fn a_view_that_is_not_opaque_has_no_window_behind_it() {
+    // Pixels need a graphics device, which the Linux CI runner doesn't have: there the test stops here, as
+    // the renderer's own do. Windows (WARP) and macOS always have one.
+    if cfg!(target_os = "linux") && veka_render_wgpu::Gpu::headless().is_err() {
+        eprintln!("skipped: no graphics device");
+        return;
+    }
+    let card = RoundedRectangle(8.0)
+        .fill(Color::Blue)
+        .frame(40.0, 40.0)
+        .padding(10.0);
+    let opaque = ImageRenderer::new(card.clone()).rgba().unwrap().2;
+    assert_eq!(
+        opaque[3], 255,
+        "by default the view stands on a window's background"
+    );
+    let (width, _, pixels) = ImageRenderer::new(card).is_opaque(false).rgba().unwrap();
+    assert_eq!(pixels[3], 0, "the padding is clear");
+    let center = (30 * width as usize + 30) * 4;
+    assert_eq!(pixels[center + 3], 255);
+}

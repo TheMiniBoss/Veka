@@ -2075,6 +2075,7 @@ dependencies = [
  "serde_json",
  "veka",
  "veka-docs",
+ "veka-icon",
  "veka-install",
  "veka-project",
  "veka-render-wgpu",
@@ -2082,6 +2083,19 @@ dependencies = [
  "veka-system",
  "winresource",
  "zip",
+]
+
+[[package]]
+name = "veka-icon"
+version = "0.108.0"
+dependencies = [
+ "png",
+ "serde",
+ "toml 0.9.12+spec-1.1.0",
+ "veka",
+ "veka-project",
+ "veka-render",
+ "veka-render-wgpu",
 ]
 
 [[package]]
@@ -2192,6 +2206,7 @@ dependencies = [
  "toml 0.9.12+spec-1.1.0",
  "veka-lang",
  "veka-symbols",
+ "windows",
  "zip",
 ]
 

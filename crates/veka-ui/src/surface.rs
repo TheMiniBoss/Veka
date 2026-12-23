@@ -16,6 +16,7 @@ use crate::primitive::{
 };
 use crate::state;
 use crate::tree::{self, NodeId, Tree};
+use crate::views::{ViewThatFitsPrim, ViewThatFitsState};
 
 #[path = "surface_gestures.rs"]
 mod gestures;
@@ -1790,7 +1791,25 @@ impl Surface {
     /// `id` can take the focus: focusable, not leaving, not disabled.
     fn can_focus(&self, id: NodeId) -> bool {
         let node = &self.tree.nodes[id];
-        node.prim.focusable() && !node.leaving && !node.env.disabled && !self.in_closed_layer(id)
+        node.prim.focusable()
+            && !node.leaving
+            && !node.env.disabled
+            && !self.in_closed_layer(id)
+            && !std::iter::successors(Some(id), |&n| self.tree.nodes[n].parent)
+                .any(|n| self.unshown_variant(n))
+    }
+
+    /// `id` is a variant that its `ViewThatFits` doesn't show: it is laid out with no size, and is neither
+    /// read by screen readers nor reached by the keyboard.
+    pub(crate) fn unshown_variant(&self, id: NodeId) -> bool {
+        self.tree.nodes[id].parent.is_some_and(|parent| {
+            let parent = &self.tree.nodes[parent];
+            (parent.prim.as_ref() as &dyn std::any::Any).is::<ViewThatFitsPrim>()
+                && parent
+                    .state
+                    .downcast_ref::<ViewThatFitsState>()
+                    .is_some_and(|st| !st.shows(id))
+        })
     }
 
     /// `id` is inside a closed sheet, popover or menu (an overlay laid out with no size).

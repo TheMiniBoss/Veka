@@ -26,8 +26,8 @@ one hides.
 After opening a result, Back should restore the query, selection and position. When a narrow window hides a column, provide a route back to that column. On returning to a wide layout, show the same item. Avoid opening a fresh window for every level.
 
 A tool that needs the whole window takes the place of the sidebar and the page, under a bar with a button
-named after where it came from. Veka does so with its **Tools** page: Symbols fills the window, and
-**Tools** brings the list back. Inside a tool, arrange its panes so that its controls stay whole at the
+named after where it came from. Veka does so with its **Tools** page: Symbols or Icon Creator fills the
+window, and **Tools** brings the list back. Inside a tool, arrange its panes so that its controls stay whole at the
 window's smallest size: `ViewThatFits` can put a button under its field when a line is too short.
 
 ### VG-TOOLBAR-01 (should) Keep frequent commands visible and move occasional commands into a menu.
