@@ -5,12 +5,21 @@
 // Editor (View > Language) or the system's. They apply to the views inside, so the window is one.
 view Documentation {
     @AppStorage("editorLanguage") var language = ""
-    Pages()
+    Pages(sidebarToggle: true)
+        .stringTable("veka-docs")
+        .locale(language)
+}
+
+// Inside another window that has its own sidebar (the Learn page of Veka): no second sidebar button.
+view Embedded {
+    @AppStorage("editorLanguage") var language = ""
+    Pages(sidebarToggle: false)
         .stringTable("veka-docs")
         .locale(language)
 }
 
 view Pages {
+    @Param var sidebarToggle: Bool = true
     // The page shown, and the last one the history knows.
     @State var page = "welcome"
     @State var current = "welcome"
@@ -32,7 +41,7 @@ view Pages {
     let groups = query.trimmed() == "" ? docsSections() : docsSearch(query)
     let writing = editing != "" && editing == doc.path
 
-    NavigationSplitView {
+    NavigationSplitView(sidebarToggle: sidebarToggle) {
         List(selection: $page) {
             ForEach(groups) { group in
                 Section(header: String(localized: group.title)) {
@@ -52,14 +61,15 @@ view Pages {
                     .padding(.small)
             }
             if writing {
+                // Both panes fit the Learn page at Veka's smallest window, beside its two sidebars.
                 HSplitView {
                     TextEditor(text: $draft)
-                        .frame(minWidth: 220)
+                        .frame(minWidth: 140)
                     ScrollView {
                         MarkdownView(draft)
                             .padding(20)
                     }
-                    .frame(minWidth: 220)
+                    .frame(minWidth: 140)
                 }
             } else {
                 // A new page starts at its top.

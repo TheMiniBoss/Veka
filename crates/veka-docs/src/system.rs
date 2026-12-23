@@ -49,17 +49,25 @@ impl DocsSystem {
 
     /// The page `wiki`.
     fn wiki_start(&self, wiki: &[WikiPage]) -> Page {
+        // The window writes these pages itself: they follow its language, unlike the guides.
+        let tr = |key: &str| veka::ui::localized_format(key, &[]);
+        let heading = |title: &str| format!("# {}\n\n", tr(title));
         let markdown = if self.project.borrow().is_none() {
-            "# Project Wiki\n\nOpen a project to write its wiki. Its pages are Markdown files in the project's \
-             `Wiki` folder, so they go with its code."
-                .to_string()
+            heading("Project Wiki")
+                + &tr(
+                    "Open a project to write its wiki. Its pages are Markdown files in the project's `Wiki` \
+                       folder, so they go with its code.",
+                )
         } else if wiki.is_empty() {
-            "# Start a wiki\n\nKeep the notes of this project here: its ideas, how it works, what to do next. \
-             Each page is a Markdown file in its `Wiki` folder, so it goes with the code.\n\nChoose \
-             the **+** button in the toolbar."
-                .to_string()
+            heading("Start a wiki")
+                + &tr(
+                    "Keep the notes of this project here: its ideas, how it works, what to do next. Each page \
+                       is a Markdown file in its `Wiki` folder, so it goes with the code.",
+                )
+                + "\n\n"
+                + &tr("Choose the **+** button in the toolbar.")
         } else {
-            let mut list = "# Project Wiki\n\n".to_string();
+            let mut list = heading("Project Wiki");
             for p in wiki {
                 let title = p.title.replace('[', "\\[").replace(']', "\\]");
                 let file = p.path.file_name().unwrap_or_default().to_string_lossy();

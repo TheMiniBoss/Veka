@@ -2463,12 +2463,20 @@ fn builtin_entries() -> Vec<Entry> {
             name: "NavigationSplitView",
             kind: Primitive,
             params: const {
-                &[p(
-                    "columnVisibility",
-                    ValueType::Binding,
-                    false,
-                    "a text state: `\"all\"`, `\"doubleColumn\"`, `\"detailOnly\"`",
-                )]
+                &[
+                    p(
+                        "columnVisibility",
+                        ValueType::Binding,
+                        false,
+                        "a text state: `\"all\"`, `\"doubleColumn\"`, `\"detailOnly\"`",
+                    ),
+                    p(
+                        "sidebarToggle",
+                        ValueType::Bool,
+                        false,
+                        "`false`: no sidebar button in the toolbar, for a split view inside another one",
+                    ),
+                ]
             },
             children: Many,
             doc: "columns side by side: its views are the sidebar and the detail, or the sidebar, the content and the detail; a button of the toolbar hides the sidebar",
@@ -2482,6 +2490,7 @@ fn builtin_entries() -> Vec<Entry> {
                 if let Some(content) = content {
                     v = v.content(content);
                 }
+                v = v.sidebar_toggle(p.bool("sidebarToggle") != Some(false));
                 if let Some(b) = p.binding("columnVisibility") {
                     let (get, set) = (b.get.clone(), b.set.clone());
                     v = v.column_visibility(views::Bind::new(
