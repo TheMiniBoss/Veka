@@ -2085,6 +2085,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "veka-icon"
+version = "0.106.0"
+dependencies = [
+ "png",
+ "serde",
+ "toml 0.9.12+spec-1.1.0",
+ "veka",
+ "veka-project",
+ "veka-render",
+ "veka-render-wgpu",
+]
+
+[[package]]
 name = "veka-install"
 version = "0.106.0"
 dependencies = [

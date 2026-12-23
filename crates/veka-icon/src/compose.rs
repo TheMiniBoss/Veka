@@ -1,0 +1,466 @@
+//! The pixels of an icon: the background, then each layer with its shadow and its glass, inside a square
+//! with round corners. Pure arithmetic: the layers come already drawn.
+
+use crate::model::{Icon, Layer};
+
+/// The tile of a macOS icon, on its 1024 pixel grid.
+const MAC_TILE: f32 = 824.0;
+
+/// Pixels in RGBA, 8 bits, alpha not premultiplied, line after line.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Picture {
+    pub width: u32,
+    pub height: u32,
+    pub rgba: Vec<u8>,
+}
+
+impl Picture {
+    /// The pixel at (`x`, `y`) from the top left.
+    pub fn pixel(&self, x: u32, y: u32) -> [u8; 4] {
+        let i = (y as usize * self.width as usize + x as usize) * 4;
+        std::array::from_fn(|c| self.rgba[i + c])
+    }
+
+    /// The picture at another size: areas are averaged when it shrinks, and interpolated when it grows.
+    pub fn resized(&self, width: u32, height: u32) -> Picture {
+        let (width, height) = (width.max(1), height.max(1));
+        let columns = weights(self.width, width);
+        let rows = weights(self.height, height);
+        // Premultiplied, so that clear pixels add no color.
+        let mut rgba = Vec::with_capacity((width * height * 4) as usize);
+        for row in &rows {
+            for column in &columns {
+                let mut sum = [0.0f32; 4];
+                for &(y, wy) in row {
+                    for &(x, wx) in column {
+                        let [r, g, b, a] = self.pixel(x, y).map(f32::from);
+                        let w = wx * wy;
+                        let alpha = a / 255.0 * w;
+                        sum[0] += r * alpha;
+                        sum[1] += g * alpha;
+                        sum[2] += b * alpha;
+                        sum[3] += alpha;
+                    }
+                }
+                let a = sum[3];
+                let color = |v: f32| if a > 0.0 { byte(v / a) } else { 0 };
+                rgba.extend([color(sum[0]), color(sum[1]), color(sum[2]), byte(a * 255.0)]);
+            }
+        }
+        Picture { width, height, rgba }
+    }
+}
+
+fn byte(v: f32) -> u8 {
+    (v + 0.5).clamp(0.0, 255.0) as u8
+}
+
+/// For each of `to` pixels along an axis, the pixels of `from` it is made of, with their weights (their sum
+/// is 1).
+fn weights(from: u32, to: u32) -> Vec<Vec<(u32, f32)>> {
+    let step = from as f32 / to as f32;
+    (0..to)
+        .map(|i| {
+            if step <= 1.0 {
+                let at = ((i as f32 + 0.5) * step - 0.5).clamp(0.0, (from - 1) as f32);
+                let low = at.floor() as u32;
+                let t = at - low as f32;
+                return vec![(low, 1.0 - t), ((low + 1).min(from - 1), t)];
+            }
+            let (start, end) = (i as f32 * step, (i as f32 + 1.0) * step);
+            (start.floor() as u32..(end.ceil() as u32).min(from))
+                .map(|s| (s, (end.min(s as f32 + 1.0) - start.max(s as f32)) / step))
+                .collect()
+        })
+        .collect()
+}
+
+/// A square of one value per pixel.
+#[derive(Clone)]
+struct Plane {
+    side: usize,
+    v: Vec<f32>,
+}
+
+impl Plane {
+    fn new(side: usize) -> Self {
+        Plane {
+            side,
+            v: vec![0.0; side * side],
+        }
+    }
+
+    /// The value at (`x`, `y`), 0 outside.
+    fn at(&self, x: isize, y: isize) -> f32 {
+        let n = self.side as isize;
+        if x < 0 || y < 0 || x >= n || y >= n {
+            return 0.0;
+        }
+        self.v[(y * n + x) as usize]
+    }
+
+    /// Three box blurs of `radius`, close to a Gaussian blur.
+    fn blurred(&self, radius: usize) -> Plane {
+        let mut out = self.clone();
+        if radius == 0 {
+            return out;
+        }
+        let n = self.side;
+        let mut line = vec![0.0; n];
+        for _ in 0..3 {
+            for (stride, step) in [(1, n), (n, 1)] {
+                for l in 0..n {
+                    let first = l * step;
+                    for (i, v) in line.iter_mut().enumerate() {
+                        *v = out.v[first + i * stride];
+                    }
+                    // A running sum; past an end, the end's value goes on.
+                    let get = |i: isize| line[i.clamp(0, n as isize - 1) as usize];
+                    let r = radius as isize;
+                    let mut sum: f32 = (-r..=r).map(get).sum();
+                    for i in 0..n as isize {
+                        out.v[first + i as usize * stride] = sum / (2 * r + 1) as f32;
+                        sum += get(i + r + 1) - get(i - r);
+                    }
+                }
+            }
+        }
+        out
+    }
+}
+
+/// How much of the pixel at (`x`, `y`) is inside the tile of `side` pixels: a square whose corners are
+/// continuous curves, as Apple's icons.
+fn tile_coverage(x: f32, y: f32, side: f32) -> f32 {
+    const EXPONENT: f32 = 2.6;
+    let corner = side * 0.26;
+    let half = side * 0.5;
+    let qx = ((x - half).abs() - (half - corner)).max(0.0);
+    let qy = ((y - half).abs() - (half - corner)).max(0.0);
+    if qx == 0.0 || qy == 0.0 {
+        return 1.0;
+    }
+    let d = (qx.powf(EXPONENT) + qy.powf(EXPONENT)).powf(1.0 / EXPONENT) - corner;
+    (0.5 - d).clamp(0.0, 1.0)
+}
+
+/// The square tile of the icon, `side` pixels, clear around its round corners. `sprites` holds the drawing of
+/// each layer at the size of its box (`None`: nothing to draw).
+pub fn compose(icon: &Icon, sprites: &[Option<Picture>], side: u32) -> Picture {
+    let side = side.max(1);
+    let n = side as usize;
+    let [top, bottom] = [icon.background.top, icon.background.bottom].map(|c| c.0.map(f32::from));
+    // The color, red, green and blue apart; the tile is opaque inside its shape.
+    let mut color: [Plane; 3] = std::array::from_fn(|_| Plane::new(n));
+    for (c, plane) in color.iter_mut().enumerate() {
+        for y in 0..n {
+            let t = (y as f32 + 0.5) / n as f32;
+            plane.v[y * n..(y + 1) * n].fill(top[c] + (bottom[c] - top[c]) * t);
+        }
+    }
+    for (layer, sprite) in icon.layers.iter().zip(sprites) {
+        if let Some(sprite) = sprite
+            && !layer.hidden
+            && layer.opacity > 0.0
+        {
+            draw_layer(&mut color, layer, sprite);
+        }
+    }
+    let mut rgba = Vec::with_capacity(n * n * 4);
+    for y in 0..n {
+        for x in 0..n {
+            let inside = tile_coverage(x as f32 + 0.5, y as f32 + 0.5, side as f32);
+            let i = y * n + x;
+            rgba.extend([
+                byte(color[0].v[i]),
+                byte(color[1].v[i]),
+                byte(color[2].v[i]),
+                byte(inside * 255.0),
+            ]);
+        }
+    }
+    Picture {
+        width: side,
+        height: side,
+        rgba,
+    }
+}
+
+/// `layer`, drawn as `sprite`, over the icon.
+fn draw_layer(color: &mut [Plane; 3], layer: &Layer, sprite: &Picture) {
+    let n = color[0].side;
+    let side = n as f32;
+    let left = ((0.5 + layer.x) * side - sprite.width as f32 * 0.5).round() as isize;
+    let top = ((0.5 + layer.y) * side - sprite.height as f32 * 0.5).round() as isize;
+    // The layer's coverage and color, on the icon's grid.
+    let mut alpha = Plane::new(n);
+    let mut paint = vec![[0.0f32; 3]; n * n];
+    for sy in 0..sprite.height {
+        for sx in 0..sprite.width {
+            let (x, y) = (left + sx as isize, top + sy as isize);
+            if x < 0 || y < 0 || x >= n as isize || y >= n as isize {
+                continue;
+            }
+            let [r, g, b, a] = sprite.pixel(sx, sy).map(f32::from);
+            let i = y as usize * n + x as usize;
+            alpha.v[i] = a / 255.0;
+            paint[i] = [r, g, b];
+        }
+    }
+    // What the glass shows through: the icon before this layer and its shadow, out of focus.
+    let behind = layer
+        .glass
+        .then(|| std::array::from_fn::<Plane, 3, _>(|c| color[c].blurred((side * 0.02).round() as usize)));
+    if layer.shadow > 0.0 {
+        let soft = alpha.blurred((side * 0.015).round() as usize);
+        let drop = (side * 0.02).round() as isize;
+        let strength = layer.shadow * layer.opacity * 0.6;
+        for y in 0..n {
+            for x in 0..n {
+                let shade = soft.at(x as isize, y as isize - drop) * strength;
+                for plane in color.iter_mut() {
+                    plane.v[y * n + x] *= 1.0 - shade;
+                }
+            }
+        }
+    }
+    // The width of the lit edges.
+    let rim = ((side * 0.008).round() as isize).max(1);
+    let height = sprite.height.max(2) as f32 - 1.0;
+    for y in 0..n {
+        for x in 0..n {
+            let i = y * n + x;
+            let a = alpha.v[i];
+            if a <= 0.0 {
+                continue;
+            }
+            let mut pixel = paint[i];
+            if let Some(behind) = &behind {
+                let (x, y) = (x as isize, y as isize);
+                let v = ((y - top) as f32 / height).clamp(0.0, 1.0);
+                // An edge is where the layer stops just above, or just below.
+                let above = ((a - alpha.at(x, y - rim)) / a).max(0.0);
+                let below = ((a - alpha.at(x, y + rim)) / a).max(0.0);
+                let sheen = 0.22 * (1.0 - v);
+                let light = (sheen + 0.8 * above + 0.35 * below).min(1.0);
+                for (c, value) in pixel.iter_mut().enumerate() {
+                    let seen = behind[c].v[i];
+                    let tinted = seen + (*value - seen) * 0.72;
+                    *value = tinted + (255.0 - tinted) * light;
+                }
+            }
+            let cover = a * layer.opacity;
+            for (c, plane) in color.iter_mut().enumerate() {
+                plane.v[i] += (pixel[c] - plane.v[i]) * cover;
+            }
+        }
+    }
+}
+
+/// The icon on the grid of macOS, `side` pixels: the tile takes 824 of 1024, with a soft shadow in its
+/// margin. `sprites` are drawn for a tile of [`mac_tile_side`].
+pub fn mac_framed(icon: &Icon, sprites: &[Option<Picture>], side: u32) -> Picture {
+    let side = side.max(1);
+    let tile_side = mac_tile_side(side);
+    let tile = compose(icon, sprites, tile_side);
+    let n = side as usize;
+    let margin = ((side - tile_side) / 2) as usize;
+    let unit = side as f32 / 1024.0;
+    let mut shape = Plane::new(n);
+    for y in 0..tile_side as usize {
+        for x in 0..tile_side as usize {
+            shape.v[(y + margin) * n + x + margin] = f32::from(tile.pixel(x as u32, y as u32)[3]) / 255.0;
+        }
+    }
+    let soft = shape.blurred((unit * 10.0).round() as usize);
+    let drop = (unit * 10.0).round() as isize;
+    let mut rgba = Vec::with_capacity(n * n * 4);
+    for y in 0..n {
+        for x in 0..n {
+            let shadow = soft.at(x as isize, y as isize - drop) * 0.3;
+            let inside = x >= margin
+                && y >= margin
+                && x < margin + tile_side as usize
+                && y < margin + tile_side as usize;
+            let [r, g, b, a] = if inside {
+                tile.pixel((x - margin) as u32, (y - margin) as u32)
+                    .map(f32::from)
+            } else {
+                [0.0; 4]
+            };
+            // The tile over its black shadow.
+            let a = a / 255.0;
+            let out = a + shadow * (1.0 - a);
+            let color = |v: f32| if out > 0.0 { byte(v * a / out) } else { 0 };
+            rgba.extend([color(r), color(g), color(b), byte(out * 255.0)]);
+        }
+    }
+    Picture {
+        width: side,
+        height: side,
+        rgba,
+    }
+}
+
+/// The side of the tile of a macOS icon of `side` pixels.
+pub fn mac_tile_side(side: u32) -> u32 {
+    ((side as f32 * MAC_TILE / 1024.0).round() as u32).max(1)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model::{Background, Icon, Layer, Rgb};
+
+    /// A red background, so that what a layer lets through shows.
+    fn red() -> Icon {
+        Icon {
+            background: Background {
+                top: Rgb::new(255, 0, 0),
+                bottom: Rgb::new(255, 0, 0),
+            },
+            layers: Vec::new(),
+        }
+    }
+
+    fn square(side: u32, rgba: [u8; 4]) -> Picture {
+        Picture {
+            width: side,
+            height: side,
+            rgba: rgba.repeat((side * side) as usize),
+        }
+    }
+
+    /// A plain layer (no glass, no shadow) of a fifth of the icon.
+    fn flat() -> Layer {
+        Layer {
+            size: 0.2,
+            glass: false,
+            shadow: 0.0,
+            ..Layer::symbol("square")
+        }
+    }
+
+    #[test]
+    fn the_background_fills_a_rounded_square_with_clear_corners() {
+        let icon = Icon {
+            background: Background {
+                top: Rgb::new(200, 0, 0),
+                bottom: Rgb::new(0, 0, 200),
+            },
+            layers: Vec::new(),
+        };
+        let p = compose(&icon, &[], 100);
+        assert_eq!((p.width, p.height), (100, 100));
+        for (x, y) in [(0, 0), (99, 0), (0, 99), (99, 99)] {
+            assert_eq!(p.pixel(x, y)[3], 0, "corner {x},{y}");
+        }
+        assert_eq!(p.pixel(50, 50)[3], 255);
+        assert_eq!(p.pixel(0, 50)[3], 255, "the sides are straight");
+        let (top, bottom) = (p.pixel(50, 0), p.pixel(50, 99));
+        assert!(top[0] > 190 && top[2] < 10, "{top:?}");
+        assert!(bottom[2] > 190 && bottom[0] < 10, "{bottom:?}");
+    }
+
+    #[test]
+    fn a_layer_sits_at_its_offset_from_the_center() {
+        let mut icon = red();
+        icon.layers = vec![Layer { x: 0.25, ..flat() }];
+        let p = compose(&icon, &[Some(square(20, [0, 255, 0, 255]))], 100);
+        assert_eq!(p.pixel(75, 50), [0, 255, 0, 255]);
+        assert_eq!(p.pixel(66, 41), [0, 255, 0, 255]);
+        assert_eq!(p.pixel(50, 50), [255, 0, 0, 255]);
+    }
+
+    #[test]
+    fn a_hidden_layer_does_not_show_and_a_faded_one_mixes() {
+        let green = Some(square(20, [0, 255, 0, 255]));
+        let mut icon = red();
+        icon.layers = vec![Layer {
+            hidden: true,
+            ..flat()
+        }];
+        assert_eq!(
+            compose(&icon, std::slice::from_ref(&green), 100).pixel(50, 50),
+            [255, 0, 0, 255]
+        );
+        icon.layers = vec![Layer {
+            opacity: 0.5,
+            ..flat()
+        }];
+        let [r, g, _, a] = compose(&icon, &[green], 100).pixel(50, 50);
+        assert!(
+            (126..=129).contains(&r) && (126..=129).contains(&g) && a == 255,
+            "{r} {g} {a}"
+        );
+    }
+
+    #[test]
+    fn a_shadow_falls_below_a_layer() {
+        let sprite = [Some(square(20, [255, 255, 255, 255]))];
+        let mut icon = red();
+        icon.layers = vec![Layer {
+            shadow: 1.0,
+            ..flat()
+        }];
+        let p = compose(&icon, &sprite, 100);
+        let below = p.pixel(50, 61)[0];
+        let above = p.pixel(50, 38)[0];
+        assert!(below < 230, "darker under the layer: {below}");
+        assert!(below < above, "it falls downwards: {below} {above}");
+        assert_eq!(p.pixel(50, 90), [255, 0, 0, 255]);
+    }
+
+    #[test]
+    fn glass_lets_the_background_through_and_catches_the_light_on_top() {
+        let mut icon = red();
+        icon.layers = vec![Layer {
+            size: 0.5,
+            glass: true,
+            shadow: 0.0,
+            ..Layer::symbol("square")
+        }];
+        let p = compose(&icon, &[Some(square(100, [255, 255, 255, 255]))], 200);
+        let center = p.pixel(100, 100)[1];
+        let top = p.pixel(100, 50)[1];
+        assert!(
+            (100..=235).contains(&center),
+            "translucent white over red: {center}"
+        );
+        assert!(top > center + 30, "a lit edge: {top} {center}");
+        assert_eq!(p.pixel(100, 180), [255, 0, 0, 255], "nothing outside the layer");
+    }
+
+    #[test]
+    fn the_mac_icon_keeps_a_margin_around_its_tile() {
+        let p = mac_framed(&red(), &[], 1024);
+        assert_eq!((p.width, p.height), (1024, 1024));
+        assert_eq!(p.pixel(20, 512)[3], 0, "the margin is clear");
+        assert_eq!(p.pixel(110, 512), [255, 0, 0, 255], "the tile starts at 100 px");
+        assert_eq!(p.pixel(912, 512), [255, 0, 0, 255]);
+        let shadow = p.pixel(512, 930);
+        assert!(shadow[3] > 0 && shadow[3] < 255 && shadow[0] < 100, "{shadow:?}");
+    }
+
+    #[test]
+    fn resizing_averages_the_pixels() {
+        let mut p = square(4, [0, 0, 0, 0]);
+        // The left half opaque white.
+        for y in 0..4 {
+            for x in 0..2 {
+                let i = (y * 4 + x) * 4;
+                p.rgba[i..i + 4].copy_from_slice(&[255, 255, 255, 255]);
+            }
+        }
+        let half = p.resized(2, 2);
+        assert_eq!(half.pixel(0, 0), [255, 255, 255, 255]);
+        assert_eq!(half.pixel(1, 0)[3], 0);
+        let one = p.resized(1, 1);
+        assert_eq!(
+            one.pixel(0, 0),
+            [255, 255, 255, 128],
+            "clear pixels don't darken the color"
+        );
+        assert_eq!(p.resized(8, 8).pixel(0, 0), [255, 255, 255, 255]);
+    }
+}

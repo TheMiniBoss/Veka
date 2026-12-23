@@ -1,7 +1,7 @@
 //! `ImageRenderer`, as SwiftUI's: a view drawn off screen, as a PDF (vector, for « Export as PDF » and
 //! printing) or as pixels.
 
-use veka_foundation::{ColorScheme, Instant, Rect, Size, Transform2D};
+use veka_foundation::{Color, ColorScheme, Instant, Rect, Size, Transform2D};
 use veka_graphics::{DrawCommand, DrawList, Shape};
 use veka_ui::{Element, Surface, View};
 
@@ -13,6 +13,7 @@ pub struct ImageRenderer {
     proposed: (Option<f32>, Option<f32>),
     scale: f32,
     scheme: ColorScheme,
+    opaque: bool,
 }
 
 impl std::fmt::Debug for ImageRenderer {
@@ -39,7 +40,15 @@ impl ImageRenderer {
             proposed: (None, None),
             scale: 1.0,
             scheme: ColorScheme::Light,
+            opaque: true,
         }
+    }
+
+    /// Whether the view stands on a window's background (the default), as `isOpaque` of SwiftUI. `false`
+    /// leaves clear what the view doesn't draw: the alpha of [`rgba`](Self::rgba).
+    pub fn is_opaque(mut self, opaque: bool) -> Self {
+        self.opaque = opaque;
+        self
     }
 
     /// The width and height offered to the view (`None`: its ideal), as `proposedSize`.
@@ -64,6 +73,11 @@ impl ImageRenderer {
     pub fn draw_list(&self) -> (Size, DrawList) {
         let mut surface = Surface::new(self.view.clone());
         surface.set_system_appearance(self.scheme, None);
+        if !self.opaque {
+            let mut env = surface.environment().clone();
+            env.background = Color::Clear.into();
+            surface.set_environment(env);
+        }
         let start = self.proposed;
         surface.resize(
             Size::new(start.0.unwrap_or(1000.0), start.1.unwrap_or(1000.0)),
@@ -107,6 +121,7 @@ impl ImageRenderer {
             proposed: (Some(inner.width), None),
             scale: self.scale,
             scheme: self.scheme,
+            opaque: self.opaque,
         }
         .draw_list();
         let count = (size.height / inner.height).ceil().max(1.0) as usize;

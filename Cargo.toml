@@ -36,6 +36,7 @@ veka-run = { path = "crates/veka-run" }
 veka-tooling = { path = "crates/veka-tooling" }
 veka-docs = { path = "crates/veka-docs" }
 veka-symbols-view = { path = "crates/veka-symbols-view" }
+veka-icon = { path = "crates/veka-icon" }
 veka-mcp = { path = "crates/veka-mcp" }
 veka-editor = { path = "crates/veka-editor" }
 veka-install = { path = "crates/veka-install" }
