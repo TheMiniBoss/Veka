@@ -17,6 +17,7 @@ use std::process::{Command, ExitCode};
 
 mod changelog;
 mod highlight;
+mod library;
 mod llms;
 mod markdown;
 mod rules;
@@ -28,7 +29,14 @@ pub const BASE_URL: &str = "https://theminiboss.github.io/Veka/";
 /// Path of the site on the server, for the pages whose address is not known in advance (the 404 page).
 const BASE_PATH: &str = "/Veka/";
 /// Sections of the top navigation, in order. Each one is `content/<lang>/<section>/_index.md`.
-const SECTIONS: &[&str] = &["platforms", "technologies", "design", "downloads", "docs"];
+const SECTIONS: &[&str] = &[
+    "platforms",
+    "technologies",
+    "design",
+    "library",
+    "downloads",
+    "docs",
+];
 /// The language used when the browser's language is unknown, and the one listed first.
 const DEFAULT_LANG: &str = "fr";
 /// The `.vk` sample shown in the hero of the home page.
@@ -233,6 +241,8 @@ impl Template<'_> {
 struct Site {
     root: PathBuf,
     languages: Vec<Language>,
+    /// The packages of the Library.
+    packages: Vec<crate::registry::Package>,
 }
 
 fn load(root: &Path) -> Result<Site, String> {
@@ -246,6 +256,7 @@ fn load(root: &Path) -> Result<Site, String> {
         .collect();
     codes.sort_by_key(|c| (c != DEFAULT_LANG, c.clone()));
     let guidelines = rules::Guidelines::load(root)?;
+    let packages = crate::registry::load(root, BASE_URL)?;
     let mut languages = Vec::new();
     for code in codes {
         let strings = read_strings(&site_dir.join("i18n").join(format!("{code}.txt")))?;
@@ -253,6 +264,9 @@ fn load(root: &Path) -> Result<Site, String> {
         let rule_text = guidelines.translations(root, &code)?;
         let mut sources = Vec::new();
         collect_sources(&lang_dir, &lang_dir, root, &mut sources)?;
+        if sources.iter().any(|s| s.reference == "library/index") {
+            sources.extend(library::sources(&packages));
+        }
         // Output paths of every page, to resolve and check the links.
         let outs: HashMap<String, String> = sources
             .iter()
@@ -297,6 +311,7 @@ fn load(root: &Path) -> Result<Site, String> {
     Ok(Site {
         root: root.to_path_buf(),
         languages,
+        packages,
     })
 }
 
@@ -809,6 +824,23 @@ fn render_page(site: &Site, lang: &Language, page: &Page, web_controls: bool) ->
             "doc.nav"
         })),
     );
+    vars.insert(
+        "library",
+        if layout == "library" {
+            library::cards(lang, &page.out, &site.packages)
+        } else {
+            String::new()
+        },
+    );
+    if layout == "package" {
+        let id = page.meta("package").unwrap_or_default();
+        let package = site
+            .packages
+            .iter()
+            .find(|p| p.entry.id == id)
+            .ok_or_else(|| format!("{}: unknown package `{id}`", page.file))?;
+        vars.insert("package", library::details(lang, &page.out, package));
+    }
     vars.insert("toc", toc_html(lang, page, false));
     vars.insert("toc_inline", toc_html(lang, page, true));
     vars.insert("crumbs", breadcrumbs(lang, page));
@@ -972,6 +1004,7 @@ fn build(root: &Path, out: &Path, web_controls: bool) -> Result<(), String> {
     }
     sitemap.push_str("</urlset>\n");
     write(&out.join("sitemap.xml"), &sitemap)?;
+    library::publish(out, &site.packages)?;
     llms::build(root, out)?;
     let changelog =
         fs::read_to_string(root.join("Docs/CHANGELOG.md")).map_err(|e| format!("Docs/CHANGELOG.md: {e}"))?;
