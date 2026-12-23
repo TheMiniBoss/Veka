@@ -1,5 +1,5 @@
-//! Veka, the hub: the recent projects, and the versions of Veka Editor installed side by side. Its
-//! interface is `apps/hub/hub.vk`.
+//! Veka, the hub: the recent projects, and what Veka installs side by side (Veka Editor, the veka command,
+//! the C and C++ SDK). Its interface is `apps/hub/hub.vk`.
 //!
 //! `Veka project.veka` (a double-click on a project) opens it in its editor without showing Veka.
 
@@ -89,8 +89,8 @@ pub fn run(files: Vec<PathBuf>) -> Result<(), AppError> {
             return Ok(());
         }
     }
-    // Before the check, which may start installing one.
-    let first = hub.wants_an_editor();
+    let first = hub.nothing_installed();
+    hub.take_over();
     hub.check();
     hub.library().refresh();
     let mut app = app.host_system(Rc::new(hub));
@@ -98,7 +98,7 @@ pub fn run(files: Vec<PathBuf>) -> Result<(), AppError> {
         .size(Size::new(SIZE.0, SIZE.1))
         .min_size(Size::new(MIN_SIZE.0, MIN_SIZE.1));
     let program = app.window_vk_source(window, HUB_VK, HUB_VIEW);
-    // Without an editor, the Installs page is where to go: the first one is installed there.
+    // With nothing installed, or no editor for the project asked, the Installs page is where to go.
     let page = if link.is_some() {
         "library"
     } else if problem == hub::NO_EDITOR || first {

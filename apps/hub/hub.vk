@@ -471,15 +471,15 @@ view Library {
 view Installs {
     @State var problem = ""
     @State var showProblem = false
+    @State var removingPart = ""
     @State var removing = ""
-    @State var removingVersion = ""
+    @State var removingTitle = ""
     @State var showRemove = false
     @State var showNotes = false
     @State var noteKind = ""
 
     let hub = hubState()
     let release = hub.release
-    let install = hub.install
     // The kind of notes shown: the chosen one, or the first there is.
     let kinds = hub.notes.sections.map { s in s.kind }
     let kind = kinds.contains(noteKind) ? noteKind : kinds.count > 0 ? kinds.first : ""
@@ -508,38 +508,24 @@ view Installs {
                         Link("Open the downloads page", destination: hub.releasesPage)
                     }
                 } else if release.version == "" {
-                    Text("There is no editor to download yet.")
+                    Text("There is nothing to download yet.")
                     Link("Open the downloads page", destination: hub.releasesPage)
                 } else {
-                    HStack(spacing: .medium) {
-                        VStack(alignment: .leading, spacing: .xxs) {
-                            Text("Veka Editor \(release.version)").font(.headline)
-                            if release.stable {
-                                Text("Stable release").font(.footnote)
-                            } else {
-                                Text("Test build, with the newest features").font(.footnote)
-                            }
-                            Text(release.size).font(.footnote).foregroundStyle(.Foreground.secondary)
-                        }
+                    HStack(spacing: .small) {
+                        Text("Veka \(release.version)").font(.headline)
                         Spacer()
-                        if release.installed {
-                            Label("Installed", systemImage: "checkmark.circle")
-                        } else if install.state == "downloading" {
-                            ProgressView("Downloading…", value: install.progress, total: 1.0)
-                                .frame(width: 220)
-                        } else if install.state == "installing" {
-                            ProgressView("Installing…")
+                        if release.stable {
+                            Text("Stable release").font(.footnote)
                         } else {
-                            Button("Install") { let installing = hubInstall() }
-                                .buttonStyle(.prominent)
+                            Text("Test build, with the newest features").font(.footnote)
                         }
                     }
-                    if install.state == "error" {
-                        Text("Couldn't install it. Your installed versions haven't changed.").foregroundStyle(.danger)
-                        Text(install.message).font(.footnote).foregroundStyle(.Foreground.secondary)
-                        Button("Retry") { let installing = hubInstall() }
+                    ForEach(hub.parts) { p in
+                        Divider()
+                        PartRow(part: p)
                     }
                     if kinds.count > 0 {
+                        Divider()
                         DisclosureGroup("What's new", isExpanded: $showNotes) {
                             VStack(alignment: .leading, spacing: .small) {
                                 Text(hub.notes.title).font(.headline)
@@ -563,33 +549,58 @@ view Installs {
             .padding(.medium)
             .background { RoundedRectangle(cornerRadius: .large).fill(.Fill) }
 
-            Text("Installed versions").font(.headline)
-            if hub.editors.count == 0 {
-                Text("No editor is installed yet.")
-            }
-            ForEach(hub.editors) { e in
+            // Rust needs no download: Cargo gets Veka from the line below.
+            VStack(alignment: .leading, spacing: .small) {
                 HStack(spacing: .medium) {
                     SystemImage("shippingbox").font(.title2)
                     VStack(alignment: .leading, spacing: .xxs) {
-                        if e.dev {
+                        Text("Rust").font(.headline)
+                        Text("Nothing to install: add this line to Cargo.toml.").font(.footnote)
+                    }
+                    Spacer()
+                    Button("Copy") { setClipboardText(hub.rust) }
+                }
+                Text(hub.rust).font(.footnote).foregroundStyle(.Foreground.secondary)
+                Text("On Windows, it needs the C++ tools of Visual Studio, with “C++ ATL”.")
+                    .font(.footnote)
+                    .foregroundStyle(.Foreground.secondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.medium)
+            .background { RoundedRectangle(cornerRadius: .large).fill(.Fill) }
+
+            Text("Installed versions").font(.headline)
+            if hub.installed.count == 0 {
+                Text("Nothing is installed yet.")
+            }
+            ForEach(hub.installed) { i in
+                HStack(spacing: .medium) {
+                    SystemImage(i.part == "editor" ? "shippingbox" : i.part == "cli" ? "terminal" : "curlybraces").font(.title2)
+                    VStack(alignment: .leading, spacing: .xxs) {
+                        if i.dev {
                             Text("Development build").font(.headline)
+                        } else if i.part == "editor" {
+                            Text("Veka Editor \(i.version)").font(.headline)
+                        } else if i.part == "cli" {
+                            Text("Veka command \(i.version)").font(.headline)
                         } else {
-                            Text("Veka Editor \(e.version)").font(.headline)
+                            Text("C and C++ SDK \(i.version)").font(.headline)
                         }
-                        if e.newest && hub.editors.count > 1 {
+                        if i.newest {
                             Text("Newest").font(.footnote)
                         }
                     }
                     Spacer()
                     Menu("More") {
                         Button("Show in folder") {
-                            problem = hubReveal(e.folder)
+                            problem = hubReveal(i.folder)
                             showProblem = problem != ""
                         }
-                        if !e.dev {
+                        if !i.dev {
                             Button("Remove…", role: .destructive) {
-                                removing = e.id
-                                removingVersion = e.version
+                                removingPart = i.part
+                                removing = i.id
+                                removingTitle = i.part == "editor" ? String(localized: "Remove Veka Editor \(i.version)?") : i.part == "cli" ? String(localized: "Remove the veka command \(i.version)?") : String(localized: "Remove the C and C++ SDK \(i.version)?")
                                 showRemove = true
                             }
                         }
@@ -602,14 +613,63 @@ view Installs {
         .padding(.large)
     }
     // Removing a version: Cancel on the left, nothing removed by Enter (VG-ALERT-02).
-    .alert("Remove Veka Editor \(removingVersion)?", isPresented: $showRemove, message: "Its files are deleted. Your projects stay, and open with the newest version left.") {
+    .alert(removingTitle, isPresented: $showRemove, message: removingPart == "editor" ? String(localized: "Its files are deleted. Your projects stay, and open with the newest version left.") : String(localized: "Its files are deleted. You can install it again.")) {
         Button("Cancel", role: .cancel) {}
         Button("Remove", role: .destructive) {
-            problem = hubRemove(removing)
+            problem = hubRemove(removingPart, removing)
             showProblem = problem != ""
         }
     }
     .alert("Couldn't do that", isPresented: $showProblem, message: String(localized: problem)) {
         Button("OK") {}
+    }
+}
+
+// One part of the latest Release: what it is, and Install, its progress, or Installed.
+view PartRow {
+    @Param var part
+
+    VStack(alignment: .leading, spacing: .small) {
+        HStack(spacing: .medium) {
+            SystemImage(part.id == "editor" ? "shippingbox" : part.id == "cli" ? "terminal" : "curlybraces").font(.title2)
+            VStack(alignment: .leading, spacing: .xxs) {
+                if part.id == "editor" {
+                    Text("Veka Editor").font(.headline)
+                    Text("Design and build apps. Comes with the veka command.").font(.footnote)
+                } else if part.id == "cli" {
+                    Text("Veka command").font(.headline)
+                    Text("Run and check .vk apps, without the editor.").font(.footnote)
+                } else {
+                    Text("C and C++ SDK").font(.headline)
+                    Text("veka.h, the libraries and CMake. Also for C#, Unreal and Unity.").font(.footnote)
+                }
+                if part.available {
+                    Text(part.size).font(.footnote).foregroundStyle(.Foreground.secondary)
+                }
+            }
+            Spacer()
+            if part.installed {
+                Label("Installed", systemImage: "checkmark.circle")
+            } else if part.state == "downloading" {
+                ProgressView("Downloading…", value: part.progress, total: 1.0)
+                    .frame(width: 220)
+            } else if part.state == "installing" {
+                ProgressView("Installing…")
+            } else if !part.available {
+                Text("Not in this version").font(.footnote).foregroundStyle(.Foreground.secondary)
+            } else if part.has {
+                Button("Update") { let installing = hubInstall(part.id) }
+            } else if part.id == "editor" {
+                Button("Install") { let installing = hubInstall(part.id) }
+                    .buttonStyle(.prominent)
+            } else {
+                Button("Install") { let installing = hubInstall(part.id) }
+            }
+        }
+        if part.state == "error" {
+            Text("Couldn't install it. Your installed versions haven't changed.").foregroundStyle(.danger)
+            Text(part.message).font(.footnote).foregroundStyle(.Foreground.secondary)
+            Button("Retry") { let installing = hubInstall(part.id) }
+        }
     }
 }

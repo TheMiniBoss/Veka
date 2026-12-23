@@ -694,11 +694,18 @@ impl PluginLibrary {
 
 /// The plugins shipped with Veka, next to the running executable.
 pub fn bundled_plugins_dir() -> Option<PathBuf> {
-    let exe = std::env::current_exe().ok()?;
-    let dir = exe.parent()?;
+    plugins_next_to(std::env::current_exe().ok()?.parent()?)
+}
+
+/// [`bundled_plugins_dir`] for a program in the folder `dir`.
+fn plugins_next_to(dir: &Path) -> Option<PathBuf> {
     if dir.ends_with("Contents/MacOS") {
         // In `Resources`: `Contents/PlugIns` may only hold code, and a package has its `plugin.vk`.
         return Some(dir.parent()?.join("Resources/plugins"));
+    }
+    // The `veka` command is in `bin/`, its plugins beside that folder.
+    if dir.ends_with("bin") {
+        return Some(dir.parent()?.join("plugins"));
     }
     Some(dir.join("plugins"))
 }
@@ -707,6 +714,25 @@ pub fn bundled_plugins_dir() -> Option<PathBuf> {
 mod tests {
     use super::*;
     use crate::library::tests::tmp;
+
+    #[test]
+    fn the_veka_command_finds_the_plugins_above_its_bin_folder() {
+        for (program, plugins) in [
+            // The editor's archive and the command's: `bin/veka` and `plugins/`.
+            ("/veka/CLI/1/bin", "/veka/CLI/1/plugins"),
+            (
+                "/a/VekaEditor.app/Contents/Resources/bin",
+                "/a/VekaEditor.app/Contents/Resources/plugins",
+            ),
+            (
+                "/a/VekaEditor.app/Contents/MacOS",
+                "/a/VekaEditor.app/Contents/Resources/plugins",
+            ),
+            ("/veka/Editors/1", "/veka/Editors/1/plugins"),
+        ] {
+            assert_eq!(plugins_next_to(Path::new(program)), Some(PathBuf::from(plugins)));
+        }
+    }
 
     pub(crate) fn plugin(dir: &Path, id: &str, version: &str, extra: &str) {
         fs::create_dir_all(dir).unwrap();
