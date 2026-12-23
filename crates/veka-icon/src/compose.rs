@@ -1,7 +1,7 @@
 //! The pixels of an icon: the background, then each layer with its shadow and its glass, inside a square
 //! with round corners. Pure arithmetic: the layers come already drawn.
 
-use crate::model::{Icon, Layer};
+use crate::model::{Icon, Kind, Layer};
 
 /// The tile of a macOS icon, on its 1024 pixel grid.
 const MAC_TILE: f32 = 824.0;
@@ -208,8 +208,7 @@ fn draw_layer(color: &mut [Plane; 3], layer: &Layer, sprite: &Picture) {
         }
     }
     // What the glass shows through: the icon before this layer and its shadow, out of focus.
-    let behind = layer
-        .glass
+    let behind = (layer.glass && layer.kind != Kind::Image)
         .then(|| std::array::from_fn::<Plane, 3, _>(|c| color[c].blurred((side * 0.02).round() as usize)));
     if layer.shadow > 0.0 {
         let soft = alpha.blurred((side * 0.015).round() as usize);
@@ -310,7 +309,7 @@ pub fn mac_tile_side(side: u32) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::{Background, Icon, Layer, Rgb};
+    use crate::model::{Background, Icon, Kind, Layer, Rgb};
 
     /// A red background, so that what a layer lets through shows.
     fn red() -> Icon {
@@ -429,6 +428,21 @@ mod tests {
         );
         assert!(top > center + 30, "a lit edge: {top} {center}");
         assert_eq!(p.pixel(100, 180), [255, 0, 0, 255], "nothing outside the layer");
+    }
+
+    #[test]
+    fn an_image_is_shown_as_it_is_without_glass() {
+        let mut icon = red();
+        // As read from a file that doesn't say `glass = false`.
+        icon.layers = vec![Layer {
+            glass: true,
+            ..Layer {
+                kind: Kind::Image,
+                ..flat()
+            }
+        }];
+        let p = compose(&icon, &[Some(square(20, [0, 255, 0, 255]))], 100);
+        assert_eq!(p.pixel(50, 40), [0, 255, 0, 255]);
     }
 
     #[test]

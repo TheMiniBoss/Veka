@@ -533,7 +533,7 @@ fn inspector(s: &Session, session: State<Session>, message: State<String>, picki
             ),
         ));
     }
-    if layer.kind != Kind::Image && layer.color.is_some() {
+    if layer.kind == Kind::Symbol || (layer.kind == Kind::Svg && layer.color.is_some()) {
         let color = of_layer(
             session,
             message,

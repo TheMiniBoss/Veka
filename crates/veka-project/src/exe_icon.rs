@@ -71,11 +71,9 @@ mod program {
         PCWSTR(std::ptr::without_provenance(usize::from(n)))
     }
 
-    pub(super) fn wide(path: &Path) -> PCWSTR {
-        // Kept for the life of the program: a few paths of exports.
-        let mut units: Vec<u16> = path.as_os_str().encode_wide().collect();
-        units.push(0);
-        PCWSTR(units.leak().as_ptr())
+    /// `path` as Windows takes it: UTF-16, ended by 0.
+    pub(super) fn wide(path: &Path) -> Vec<u16> {
+        path.as_os_str().encode_wide().chain([0]).collect()
     }
 
     /// Collects the names of the resources of a type.
@@ -110,10 +108,11 @@ mod program {
     /// The icons of `exe`: the type, name and language of each.
     fn icons(exe: &Path) -> Result<Vec<(u16, Name, u16)>, String> {
         let mut found = Vec::new();
+        let file = wide(exe);
         // SAFETY: the callbacks get pointers to vectors that live through the calls; the module is freed
         // before the program is written to.
         unsafe {
-            let module = LoadLibraryExW(wide(exe), None, LOAD_LIBRARY_AS_DATAFILE)
+            let module = LoadLibraryExW(PCWSTR(file.as_ptr()), None, LOAD_LIBRARY_AS_DATAFILE)
                 .map_err(|e| format!("{}: {e}", exe.display()))?;
             for kind in [GROUP_ICON, ICON] {
                 let mut names: Vec<Name> = Vec::new();
@@ -149,9 +148,10 @@ mod program {
                 (name.clone(), *language)
             });
         let failed = |e: windows::core::Error| format!("{}: {e}", exe.display());
+        let file = wide(exe);
         // SAFETY: every pointer given to `UpdateResourceW` lives through the call, which copies the data.
         unsafe {
-            let update = BeginUpdateResourceW(wide(exe), false).map_err(failed)?;
+            let update = BeginUpdateResourceW(PCWSTR(file.as_ptr()), false).map_err(failed)?;
             let put = |kind: u16, name: PCWSTR, language: u16, data: Option<&[u8]>| {
                 UpdateResourceW(
                     update,
@@ -233,9 +233,11 @@ mod tests {
             FindResourceW, LOAD_LIBRARY_AS_DATAFILE, LoadLibraryExW, LoadResource, LockResource,
             SizeofResource,
         };
+        use windows::core::PCWSTR;
         // SAFETY: the module stays loaded while its resource is read, and its bytes are copied.
         unsafe {
-            let module = LoadLibraryExW(wide(exe), None, LOAD_LIBRARY_AS_DATAFILE).ok()?;
+            let file = wide(exe);
+            let module = LoadLibraryExW(PCWSTR(file.as_ptr()), None, LOAD_LIBRARY_AS_DATAFILE).ok()?;
             let found = FindResourceW(Some(module), number(name), number(kind));
             let bytes = (!found.is_invalid()).then(|| {
                 let data = LoadResource(Some(module), found).unwrap();
