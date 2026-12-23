@@ -20,16 +20,16 @@ use objc2_app_kit::{
     NSApplicationActivationPolicy, NSApplicationDelegate, NSApplicationTerminateReply, NSBackingStoreType,
     NSColor, NSColorSpace, NSDragOperation, NSDraggingContext, NSDraggingDestination, NSDraggingInfo,
     NSDraggingItem, NSDraggingSession, NSDraggingSource, NSEvent, NSEventModifierFlags, NSEventPhase,
-    NSEventType, NSMenu, NSMenuItem, NSPasteboard, NSPasteboardTypeFileURL, NSPasteboardTypeString,
-    NSPasteboardWriting, NSResponder, NSRunningApplication, NSScreen, NSSystemColorsDidChangeNotification,
-    NSTextInputClient, NSTrackingArea, NSTrackingAreaOptions, NSView, NSWindow, NSWindowButton,
-    NSWindowDelegate, NSWindowStyleMask, NSWindowTabbingMode, NSWindowTitleVisibility, NSWorkspace,
-    NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification,
+    NSEventType, NSMenu, NSMenuItem, NSPasteboard, NSPasteboardTypeFileURL, NSPasteboardTypeRTF,
+    NSPasteboardTypeString, NSPasteboardWriting, NSResponder, NSRunningApplication, NSScreen,
+    NSSystemColorsDidChangeNotification, NSTextInputClient, NSTrackingArea, NSTrackingAreaOptions, NSView,
+    NSWindow, NSWindowButton, NSWindowDelegate, NSWindowStyleMask, NSWindowTabbingMode,
+    NSWindowTitleVisibility, NSWorkspace, NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification,
 };
 use objc2_foundation::{
-    NSArray, NSAttributedString, NSAttributedStringKey, NSNotFound, NSNotification, NSNotificationCenter,
-    NSObject, NSObjectProtocol, NSPoint, NSProcessInfo, NSRange, NSRangePointer, NSRect, NSSize, NSString,
-    NSUInteger, NSURL, NSUserDefaults,
+    NSArray, NSAttributedString, NSAttributedStringKey, NSData, NSNotFound, NSNotification,
+    NSNotificationCenter, NSObject, NSObjectProtocol, NSPoint, NSProcessInfo, NSRange, NSRangePointer,
+    NSRect, NSSize, NSString, NSUInteger, NSURL, NSUserDefaults,
 };
 use raw_window_handle::{
     AppKitWindowHandle, DisplayHandle, HandleError, HasDisplayHandle, HasWindowHandle, RawWindowHandle,
@@ -528,6 +528,23 @@ pub fn set_clipboard_text(text: &str) {
     // SAFETY : voir `clipboard_text`.
     let kind = unsafe { NSPasteboardTypeString };
     board.setString_forType(&NSString::from_str(text), kind);
+}
+
+/// The rich text (RTF) on the system's clipboard, if any.
+pub fn clipboard_rtf() -> Option<Vec<u8>> {
+    // SAFETY: an AppKit constant.
+    let kind = unsafe { NSPasteboardTypeRTF };
+    NSPasteboard::generalPasteboard()
+        .dataForType(kind)
+        .map(|d| d.to_vec())
+}
+
+/// Puts a text and its rich form (RTF) on the system's clipboard.
+pub fn set_clipboard_rtf(text: &str, rtf: &[u8]) {
+    set_clipboard_text(text);
+    // SAFETY: an AppKit constant.
+    let kind = unsafe { NSPasteboardTypeRTF };
+    NSPasteboard::generalPasteboard().setData_forType(Some(&NSData::with_bytes(rtf)), kind);
 }
 
 /// Opens a web address (or any URL) with its app: the default browser for `https`. False when the

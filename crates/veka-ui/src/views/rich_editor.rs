@@ -225,6 +225,9 @@ impl std::fmt::Debug for RichEditorPrim {
     }
 }
 
+/// The text being composed, its caret, and the bytes of the model it stands for.
+type Composing = (String, Option<(usize, usize)>, Range<usize>);
+
 /// The state of a rich `TextEditor`.
 #[derive(Default)]
 pub struct RichEditorState {
@@ -241,7 +244,7 @@ pub struct RichEditorState {
     /// The styles chosen for what is typed next (⌘B with nothing selected).
     pending: Option<TextAttributes>,
     /// The text being composed (IME), its caret, and the bytes it stands for.
-    compose: Option<(String, Option<(usize, usize)>, Range<usize>)>,
+    compose: Option<Composing>,
     marked: Vec<Rect>,
     /// The value when the field took the focus (its typing becomes one step of the window's history).
     focus_value: Option<AttributedString>,
