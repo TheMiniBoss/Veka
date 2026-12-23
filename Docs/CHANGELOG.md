@@ -10,6 +10,7 @@ Le plus récent en premier.
 
 ### Changed
 - Veka's sidebar follows the order of its design: Projects, Installs, Library, Learn.
+- The two French messages of the documentation that said « vous » now say « tu », like the rest of Veka.
 
 ## 0.104.0: Quick Help in the editor
 ### Added
