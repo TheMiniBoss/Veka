@@ -7,7 +7,9 @@ Le plus récent en premier.
 - A held `elastic` view now reaches toward the pointer: the side near it moves out by up to 12 points while the
   far side holds, on both axes for a diagonal pull. Its stretch used to keep its area, which was hardly
   visible and all but cancelled on a diagonal. Buttons are unchanged.
-- Editor: the navigator's tabs are inset by 4 points, to leave room for that reach.
+- Pressing a button inside an `elastic` view now deforms the view too, and the button still clicks: the
+  editor's toolbar capsules answer their buttons.
+- An `elastic` view stops 1 point short of the matter and controls beside it, and of the window's edges.
 
 ## Releases are no longer deleted
 ### Changed

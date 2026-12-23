@@ -128,7 +128,8 @@ three rows are **experimental**: their API may change, and a view that does not 
 - A press always dents the matter and sends a pulse (`interactive`). With `elastic`, the surface also swells
   as a button and reaches toward the pointer: the side near it moves out (up to 12 % of the view's size, 12
   points at most) while the far side holds, on each axis, so that a diagonal pull shows too. It springs back.
-  Taps and drags on the view still reach it. With the swell, leave 16 points around an elastic view.
+  Taps and drags on the view still reach it, and pressing a button inside it deforms it too. It stops 1 point
+  short of the matter and controls beside it, and of the window's edges: leave 16 points around it for its full reach.
 - A union is one shape, the bounding box of its views, with the shape of the first one (circles make a
   capsule).
 - With `.materialID`, a view that appears or disappears under an animation (`withAnimation`) has its shape

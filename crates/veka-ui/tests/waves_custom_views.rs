@@ -535,3 +535,88 @@ fn taps_still_reach_the_view_around_or_inside_an_elastic_surface() {
     }
     assert_eq!(taps.get(), 11);
 }
+
+#[test]
+fn a_press_on_a_button_deforms_the_elastic_view_around_it_and_still_clicks() {
+    let clicks = Rc::new(Cell::new(0));
+    let counted = clicks.clone();
+    let mut s = open(component(move || {
+        let counted = counted.clone();
+        row(8.0, vec![Button("Run", move || counted.set(counted.get() + 1))])
+            .padding(12)
+            .material(still().elastic(true))
+    }));
+    // The view around is drawn first, then the button.
+    let around = |s: &Surface| matter(s)[0].0[0];
+    let rest = around(&s);
+    let button = s.rects_of("Button")[0].center();
+    press(&mut s, button);
+    s.handle(InputEvent::PointerMoved {
+        position: Point::new(button.x + 2.0, button.y),
+    });
+    let t = frames(&mut s, 10.0, 60);
+    let held = around(&s);
+    assert!(held.width() > rest.width() + 6.0, "swollen: {held:?}");
+    release(&mut s, button);
+    frames(&mut s, t, 240);
+    assert_eq!(clicks.get(), 1, "the button still clicks");
+    assert!(close(around(&s), rest), "{:?}", matter(&s));
+}
+
+#[test]
+fn an_elastic_view_stops_short_of_the_matter_beside_it() {
+    let mut s = open(component(|| {
+        row(8.0, vec![pad(true), Text("").frame(120, 60).material(still())])
+    }));
+    let at_rest = matter(&s);
+    let (rest, next) = (at_rest[0].0[0], at_rest[1].0[0]);
+    press(&mut s, rest.center());
+    s.handle(InputEvent::PointerMoved {
+        position: Point::new(rest.center().x + 200.0, rest.center().y),
+    });
+    frames(&mut s, 10.0, 90);
+    let held = matter(&s)[0].0[0];
+    assert!(
+        held.x() + held.width() < next.x() - 0.5,
+        "not touching: {held:?} {next:?}"
+    );
+    assert!(
+        held.x() + held.width() > rest.x() + rest.width() + 6.0,
+        "but close: {held:?}"
+    );
+    // The free sides still give.
+    assert!((held.x() - (rest.x() - SWELL)).abs() < 1.0, "{held:?}");
+    assert!(held.y() < rest.y() - 2.0, "{held:?}");
+}
+
+#[test]
+fn an_elastic_view_stops_at_the_window_edge() {
+    // 5 pt from the window's left edge.
+    let mut s = open(component(|| row(0.0, vec![pad(true), Text("").frame(470, 60)])));
+    let rest = shapes(&s)[0];
+    assert!((rest.x() - 5.0).abs() < 0.5, "{rest:?}");
+    press(&mut s, rest.center());
+    s.handle(InputEvent::PointerMoved {
+        position: Point::new(rest.center().x - 200.0, rest.center().y),
+    });
+    frames(&mut s, 10.0, 90);
+    let held = shapes(&s)[0];
+    assert!(held.x() > 0.5 && held.x() < rest.x() - 3.0, "{held:?}");
+}
+
+#[test]
+fn an_elastic_view_stops_short_of_a_button_beside_it() {
+    let mut s = open(component(|| row(8.0, vec![pad(true), Button("Go", || {})])));
+    let rest = matter(&s)[0].0[0];
+    let next = s.rects_of("Button")[0];
+    press(&mut s, rest.center());
+    s.handle(InputEvent::PointerMoved {
+        position: Point::new(rest.center().x + 200.0, rest.center().y),
+    });
+    frames(&mut s, 10.0, 90);
+    let held = matter(&s)[0].0[0];
+    assert!(
+        held.x() + held.width() < next.x() - 0.5,
+        "not touching: {held:?} {next:?}"
+    );
+}

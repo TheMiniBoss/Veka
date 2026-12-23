@@ -526,8 +526,6 @@ view Editor {
                                     .help(p.title)
                             }
                         }
-                        // Room for its stretch when pressed (VG-MATERIAL-06): it is as wide as the navigator.
-                        .padding(horizontal: .xxs)
                         if navigator == "outline" {
                             if isSource {
 HStack(spacing: .small) {
