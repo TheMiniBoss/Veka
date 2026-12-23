@@ -357,3 +357,32 @@ fn only_the_variant_that_view_that_fits_shows_is_read_and_focused() {
     assert_eq!(seen[0], seen[2]);
     assert_eq!(seen[1], seen[3]);
 }
+
+#[test]
+fn a_screen_reader_chooses_a_row_of_a_selectable_list() {
+    let page = Rc::new(Cell::new(0));
+    let seen = page.clone();
+    let mut s = surface(component(move || {
+        let chosen = State::new(Some(Key::Int(1)));
+        seen.set(i32::from(chosen.with(|c| *c == Some(Key::Int(2)))));
+        VStack![
+            List![selection: chosen; Text("Projects").id(1), Text("Installs").id(2)],
+            List![Text("Plain")],
+        ]
+    }));
+    // The row that holds the text `name`.
+    let row = |s: &Surface, name: &str| {
+        let (text, _) = find(s, name);
+        nodes(s)
+            .into_iter()
+            .find(|(_, n)| n.role() == Role::ListItem && n.children().contains(&text))
+            .expect("a row")
+    };
+    let (installs, node) = row(&s, "Installs");
+    assert!(node.supports_action(Action::Click));
+    // A list without a selection has nothing to choose.
+    assert!(!row(&s, "Plain").1.supports_action(Action::Click));
+    ask(&mut s, installs, Action::Click, None);
+    assert_eq!(page.get(), 1, "Installs is chosen");
+    assert_eq!(row(&s, "Installs").1.is_selected(), Some(true));
+}

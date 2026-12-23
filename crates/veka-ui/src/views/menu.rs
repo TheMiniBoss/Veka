@@ -147,6 +147,8 @@ pub(crate) fn menu_rows(items: Vec<Element>) -> (Element, Actions) {
         // A shortcut that the line only shows (a command of the system, run by the system or the host).
         let mut hint_only = false;
         let mut disabled = false;
+        // `.role(ButtonRole::Destructive)`: the line's label takes the danger color.
+        let mut destructive = false;
         // A `.help` on the item: the row keeps it (a tooltip on a submenu row too).
         let mut help = None;
         loop {
@@ -162,6 +164,8 @@ pub(crate) fn menu_rows(items: Vec<Element>) -> (Element, Actions) {
                 // Read by the menu bar of the system.
             } else if let Some(d) = item.primitive::<crate::views::DisabledPrim>() {
                 disabled |= d.disabled;
+            } else if let Some(r) = item.primitive::<crate::views::ButtonRoleMark>() {
+                destructive |= r.0 == crate::views::ButtonRole::Destructive;
             } else if let Some(h) = item.primitive::<crate::views::HelpPrim>() {
                 help.get_or_insert_with(|| h.clone());
             } else if item.primitive::<crate::views::OverflowPriorityPrim>().is_some()
@@ -202,11 +206,14 @@ pub(crate) fn menu_rows(items: Vec<Element>) -> (Element, Actions) {
             inert.push(true);
             actions.push(None);
         } else if let Some(b) = item.primitive::<ButtonPrim>() {
-            let label = item
+            let mut label = item
                 .children()
                 .first()
                 .cloned()
                 .unwrap_or_else(|| crate::views::Text(""));
+            if destructive {
+                label = label.foreground(Token::Danger);
+            }
             let a = b.action.clone();
             rows.push(item_row(label, Some(a.clone()), None));
             inert.push(disabled);
