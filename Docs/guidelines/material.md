@@ -8,7 +8,7 @@ Check reduced transparency as well as both appearances. Apply a corner clip afte
 
 ### VG-MATERIAL-02 (should) Reserve depth for controls and floating surfaces.
 
-Let a toolbar, an inspector or a transient menu float above a plain reading surface. Start with one expressive material per region. If a window already shows two or three distinct surfaces, try removing one before adding another. A long document or table benefits from a stable background.
+Let a toolbar, an inspector or a transient menu float above a plain reading surface. Start with one expressive material per region. If a window already shows two or three distinct surfaces, try removing one before adding another. A long document or table benefits from a stable background. A still panel (VG-MATERIAL-05) is not an expressive material: it does not count against that one.
 
 Use glass when the main cue is separation from the background. Use Abstract Waves when a press, drag or change in focus should be felt across a surface. A quiet backdrop gives refraction something to reveal without competing with the label.
 
@@ -19,5 +19,9 @@ Move a floating panel across a bright image, a dark image and a detailed pattern
 ### VG-MATERIAL-04 (should) Group surfaces that behave as one object.
 
 Use a material group when neighboring controls should merge as they approach. Keep an independently draggable thumb distinct from its parent panel. Reduce local backdrop quality if a dense group slows resizing or scrolling. Check the effect at normal window size before changing the quality of the whole app.
+
+### VG-MATERIAL-05 (should) Lay sidebars, cards and toolbar capsules on still, neutral matter.
+
+`NavigationSplitView` draws its sidebar as a panel, `GroupBox` puts related content on a card, and `.material(.panel)` lays the same matter under a toolbar capsule or a navigator. It stays still until pressed, takes no color and does not refract, so it neither competes with the content nor keeps the window drawing. Keep reading surfaces, such as a document, a code editor or a long table, on a plain background. With transparency reduced, the matter becomes a plain fill. `.controlStyle(.classic)` brings back flat sidebars and cards.
 
 See [control states](abstract-waves-controls.md) for what should change during a gesture.

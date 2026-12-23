@@ -638,8 +638,10 @@ impl Primitive for ListPrim {
         } else {
             Token::Background
         };
-        cx.list()
-            .fill(Shape::Rectangle, rect, env.color(&Paint::from(bg)));
+        if !env.on_panel {
+            cx.list()
+                .fill(Shape::Rectangle, rect, env.color(&Paint::from(bg)));
+        }
         cx.paint_children();
         if cx.is_focused() && self.selection.selected().is_empty() {
             crate::views::paint_focus_ring(cx, rect);

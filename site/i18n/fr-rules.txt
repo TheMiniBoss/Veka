@@ -45,6 +45,7 @@ VG-MATERIAL-01 = Choisir la surface la plus légère qui garde le contenu lisibl
 VG-MATERIAL-02 = Réserver la profondeur aux contrôles et aux surfaces flottantes.
 VG-MATERIAL-03 = Garder le texte lisible quand le fond change.
 VG-MATERIAL-04 = Regrouper les surfaces qui se comportent comme un seul objet.
+VG-MATERIAL-05 = Poser barres latérales, cartes et capsules d'outils sur une matière neutre et immobile.
 VG-MOTION-03 = Respecter la réduction des animations.
 VG-MOTION-01 = Garder immobile le contenu au repos.
 VG-MOTION-02 = Une célébration au plus par action réussie.

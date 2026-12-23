@@ -334,7 +334,7 @@ impl Entry {
             ("cornerRadius", "radius") | ("RoundedRectangle", "cornerRadius") => {
                 views::CornerRadius::named(name).is_some()
             }
-            ("material", "material") => crate::Thickness::named(name).is_some(),
+            ("material", "material") => name == "panel" || crate::Thickness::named(name).is_some(),
             ("animation", "spec") => crate::DurationToken::named(name).is_some(),
             _ => false,
         }
@@ -1746,6 +1746,14 @@ fn builtin_entries() -> Vec<Entry> {
             doc: "rows of settings: `Form { Toggle(\"Wi-Fi\", isOn: $wifi) Section(\"More\") { … } }`; the titles of the controls go in a column of labels (`.formStyle(.columns)`) or the rows in rounded groups (`.formStyle(.grouped)`)",
             params: &[],
             build: |_, c| views::Form(views::form_rows_from_children(c)),
+        },
+        Entry {
+            name: "GroupBox",
+            kind: Primitive,
+            children: Many,
+            doc: "content that belongs together, on a card: `GroupBox { Text(\"Meteo\") }`, with a title above it: `GroupBox(\"Account\") { … }`; in Abstract Waves the card is a still panel of matter",
+            params: const { &[p("title", ValueType::String, false, "title above the content")] },
+            build: |p, c| views::group_box(p.string("title").map(String::from), c),
         },
         Entry {
             name: "ControlGroup",
@@ -4408,7 +4416,7 @@ fn builtin_entries() -> Vec<Entry> {
             name: "material",
             kind: Modifier,
             children: One,
-            doc: "places a material behind the view (Veka Material System): `.abstractWaves(...)`, a translucent, refractive, undulating matter whose wave field is shared by the window; a press dents it and sends a pulse",
+            doc: "places a material behind the view (Veka Material System): `.abstractWaves(...)`, a translucent, refractive, undulating matter whose wave field is shared by the window; a press dents it and sends a pulse. `.panel`: the still, neutral matter of sidebars, cards and toolbar capsules",
             params: const {
                 &[p(
                     "material",
@@ -4418,6 +4426,9 @@ fn builtin_entries() -> Vec<Entry> {
                 )]
             },
             build: |p, c| {
+                if p.enumeration("material").is_some_and(|n| n == "panel") {
+                    return one(c).material(views::Material::panel());
+                }
                 if let Some(t) = p.enumeration("material").and_then(crate::Thickness::named) {
                     return one(c).material_thickness(t);
                 }

@@ -129,14 +129,14 @@ view Projects {
             .buttonStyle(.prominent)
         }
         if hub.editors.count == 0 {
-            HStack(spacing: .small) {
-                SystemImage("square.and.arrow.down")
-                Text("Install Veka Editor to open your projects.")
-                Spacer()
-                Button("Go to Installs") { emit showInstalls }
+            GroupBox {
+                HStack(spacing: .small) {
+                    SystemImage("square.and.arrow.down")
+                    Text("Install Veka Editor to open your projects.")
+                    Spacer()
+                    Button("Go to Installs") { emit showInstalls }
+                }
             }
-            .padding(.medium)
-            .background { RoundedRectangle(cornerRadius: .large).fill(.Fill) }
         }
         if hub.projects.count == 0 {
             Spacer()
@@ -147,68 +147,68 @@ view Projects {
             ScrollView {
                 VStack(alignment: .leading, spacing: .xs) {
                     ForEach(shown) { p in
-                        HStack(spacing: .medium) {
-                            SystemImage(p.missing ? "exclamationmark.triangle" : "app")
-                                .font(.title2)
-                            VStack(alignment: .leading, spacing: .xxs) {
-                                Text(p.name).font(.headline)
-                                Text(p.folder).font(.footnote).foregroundStyle(.Foreground.secondary).lineLimit(1)
-                                if p.missing {
-                                    Text("Moved or deleted").font(.footnote).foregroundStyle(.danger)
-                                } else if p.removed != "" {
-                                    Text("\(p.removed) isn't installed anymore").font(.footnote)
+                        GroupBox {
+                            HStack(spacing: .medium) {
+                                SystemImage(p.missing ? "exclamationmark.triangle" : "app")
+                                    .font(.title2)
+                                VStack(alignment: .leading, spacing: .xxs) {
+                                    Text(p.name).font(.headline)
+                                    Text(p.folder).font(.footnote).foregroundStyle(.Foreground.secondary).lineLimit(1)
+                                    if p.missing {
+                                        Text("Moved or deleted").font(.footnote).foregroundStyle(.danger)
+                                    } else if p.removed != "" {
+                                        Text("\(p.removed) isn't installed anymore").font(.footnote)
+                                    }
                                 }
-                            }
-                            Spacer()
-                            if p.hours < 1 {
-                                Text("Just now").font(.footnote).foregroundStyle(.Foreground.secondary)
-                            } else if p.hours < 24 {
-                                Text("\(p.hours) hours ago").font(.footnote).foregroundStyle(.Foreground.secondary)
-                            } else {
-                                Text("\(p.hours / 24) days ago").font(.footnote).foregroundStyle(.Foreground.secondary)
-                            }
-                            if p.missing || p.editor == "" {
-                                Text("")
-                            } else if hub.editors.count > 1 {
-                                Menu(p.editor == "dev" ? String(localized: "Development build") : p.version) {
-                                    ForEach(hub.editors) { e in
-                                        Button(e.dev ? String(localized: "Development build") : e.version) {
-                                            problem = hubOpen(p.path, e.id)
-                                            showProblem = problem != ""
+                                Spacer()
+                                if p.hours < 1 {
+                                    Text("Just now").font(.footnote).foregroundStyle(.Foreground.secondary)
+                                } else if p.hours < 24 {
+                                    Text("\(p.hours) hours ago").font(.footnote).foregroundStyle(.Foreground.secondary)
+                                } else {
+                                    Text("\(p.hours / 24) days ago").font(.footnote).foregroundStyle(.Foreground.secondary)
+                                }
+                                if p.missing || p.editor == "" {
+                                    Text("")
+                                } else if hub.editors.count > 1 {
+                                    Menu(p.editor == "dev" ? String(localized: "Development build") : p.version) {
+                                        ForEach(hub.editors) { e in
+                                            Button(e.dev ? String(localized: "Development build") : e.version) {
+                                                problem = hubOpen(p.path, e.id)
+                                                showProblem = problem != ""
+                                            }
                                         }
                                     }
+                                    .help("Open with another version")
+                                } else {
+                                    Text(p.editor == "dev" ? String(localized: "Development build") : p.version).font(.footnote)
                                 }
-                                .help("Open with another version")
-                            } else {
-                                Text(p.editor == "dev" ? String(localized: "Development build") : p.version).font(.footnote)
-                            }
-                            Button("Open") {
-                                problem = hubOpen(p.path, "")
-                                showProblem = problem != ""
-                            }
-                            .disabled(p.missing || hub.editors.count == 0)
-                            Menu("More") {
-                                Button("Project Wiki") {
-                                    problem = hubWiki(p.path)
+                                Button("Open") {
+                                    problem = hubOpen(p.path, "")
                                     showProblem = problem != ""
-                                    if problem == "" {
-                                        emit showLearn
+                                }
+                                .disabled(p.missing || hub.editors.count == 0)
+                                Menu("More") {
+                                    Button("Project Wiki") {
+                                        problem = hubWiki(p.path)
+                                        showProblem = problem != ""
+                                        if problem == "" {
+                                            emit showLearn
+                                        }
                                     }
-                                }
-                                .disabled(p.missing)
-                                Button("Show in folder") {
-                                    problem = hubReveal(p.path)
-                                    showProblem = problem != ""
-                                }
-                                .disabled(p.missing)
-                                Button("Remove from the list") {
-                                    problem = hubForget(p.path)
-                                    showProblem = problem != ""
+                                    .disabled(p.missing)
+                                    Button("Show in folder") {
+                                        problem = hubReveal(p.path)
+                                        showProblem = problem != ""
+                                    }
+                                    .disabled(p.missing)
+                                    Button("Remove from the list") {
+                                        problem = hubForget(p.path)
+                                        showProblem = problem != ""
+                                    }
                                 }
                             }
                         }
-                        .padding(.medium)
-                        .background { RoundedRectangle(cornerRadius: .large).fill(.Fill) }
                     }
                     if shown.count == 0 {
                         ContentUnavailableView(search: query.trimmed())
@@ -267,19 +267,19 @@ view Tools {
 
     VStack(alignment: .leading, spacing: .medium) {
         Text("Tools").font(.largeTitle)
-        HStack(spacing: .medium) {
-            SystemImage("star").font(.title2)
-            VStack(alignment: .leading, spacing: .xxs) {
-                Text("Symbols").font(.headline)
-                Text("Pick a symbol, set its weight and colors, try its effects and copy its code.")
-                    .font(.footnote)
-                    .foregroundStyle(.Foreground.secondary)
+        GroupBox {
+            HStack(spacing: .medium) {
+                SystemImage("star").font(.title2)
+                VStack(alignment: .leading, spacing: .xxs) {
+                    Text("Symbols").font(.headline)
+                    Text("Pick a symbol, set its weight and colors, try its effects and copy its code.")
+                        .font(.footnote)
+                        .foregroundStyle(.Foreground.secondary)
+                }
+                Spacer()
+                Button("Open") { emit openSymbols }
             }
-            Spacer()
-            Button("Open") { emit openSymbols }
         }
-        .padding(.medium)
-        .background { RoundedRectangle(cornerRadius: .large).fill(.Fill) }
         Spacer()
     }
     .padding(.large)
@@ -422,24 +422,24 @@ view Library {
                     ProgressView("Loading the Library…")
                 }
                 ForEach(shown) { p in
-                    HStack(spacing: .medium) {
-                        SystemImage(p.kind == "plugin" ? "puzzlepiece" : "shippingbox").font(.title2)
-                        VStack(alignment: .leading, spacing: .xxs) {
-                            Text(p.name).font(.headline)
-                            Text(p.description).font(.footnote).foregroundStyle(.Foreground.secondary).lineLimit(2)
+                    GroupBox {
+                        HStack(spacing: .medium) {
+                            SystemImage(p.kind == "plugin" ? "puzzlepiece" : "shippingbox").font(.title2)
+                            VStack(alignment: .leading, spacing: .xxs) {
+                                Text(p.name).font(.headline)
+                                Text(p.description).font(.footnote).foregroundStyle(.Foreground.secondary).lineLimit(2)
+                            }
+                            Spacer()
+                            if p.busy {
+                                ProgressView("Installing…")
+                            } else if p.update {
+                                Button("Update") { let started = libraryInstall(p.id) }
+                            } else if p.installed != "" {
+                                Label("In your library", systemImage: "checkmark.circle")
+                            }
+                            Button("Details") { emit choose(p.id) }
                         }
-                        Spacer()
-                        if p.busy {
-                            ProgressView("Installing…")
-                        } else if p.update {
-                            Button("Update") { let started = libraryInstall(p.id) }
-                        } else if p.installed != "" {
-                            Label("In your library", systemImage: "checkmark.circle")
-                        }
-                        Button("Details") { emit choose(p.id) }
                     }
-                    .padding(.medium)
-                    .background { RoundedRectangle(cornerRadius: .large).fill(.Fill) }
                 }
                 if shown.count == 0 && needle != "" {
                     ContentUnavailableView(search: query.trimmed())
@@ -495,108 +495,108 @@ view Installs {
             }
 
             Text("Latest version").font(.headline)
-            VStack(alignment: .leading, spacing: .small) {
-                if release.state == "dev" {
-                    Text("This is a development build of Veka: it opens projects with the editor built next to it.")
-                } else if release.state == "checking" || release.state == "idle" {
-                    ProgressView("Looking for the latest version…")
-                } else if release.state == "error" {
-                    Text("Couldn't look for new versions. Your installed versions still work.")
-                    Text(release.message).font(.footnote).foregroundStyle(.Foreground.secondary)
-                    HStack(spacing: .small) {
-                        Button("Retry") { let checking = hubCheck() }
+            GroupBox {
+                VStack(alignment: .leading, spacing: .small) {
+                    if release.state == "dev" {
+                        Text("This is a development build of Veka: it opens projects with the editor built next to it.")
+                    } else if release.state == "checking" || release.state == "idle" {
+                        ProgressView("Looking for the latest version…")
+                    } else if release.state == "error" {
+                        Text("Couldn't look for new versions. Your installed versions still work.")
+                        Text(release.message).font(.footnote).foregroundStyle(.Foreground.secondary)
+                        HStack(spacing: .small) {
+                            Button("Retry") { let checking = hubCheck() }
+                            Link("Open the downloads page", destination: hub.releasesPage)
+                        }
+                    } else if release.version == "" {
+                        Text("There is no editor to download yet.")
                         Link("Open the downloads page", destination: hub.releasesPage)
-                    }
-                } else if release.version == "" {
-                    Text("There is no editor to download yet.")
-                    Link("Open the downloads page", destination: hub.releasesPage)
-                } else {
-                    HStack(spacing: .medium) {
-                        VStack(alignment: .leading, spacing: .xxs) {
-                            Text("Veka Editor \(release.version)").font(.headline)
-                            if release.stable {
-                                Text("Stable release").font(.footnote)
-                            } else {
-                                Text("Test build, with the newest features").font(.footnote)
-                            }
-                            Text(release.size).font(.footnote).foregroundStyle(.Foreground.secondary)
-                        }
-                        Spacer()
-                        if release.installed {
-                            Label("Installed", systemImage: "checkmark.circle")
-                        } else if install.state == "downloading" {
-                            ProgressView("Downloading…", value: install.progress, total: 1.0)
-                                .frame(width: 220)
-                        } else if install.state == "installing" {
-                            ProgressView("Installing…")
-                        } else {
-                            Button("Install") { let installing = hubInstall() }
-                                .buttonStyle(.prominent)
-                        }
-                    }
-                    if install.state == "error" {
-                        Text("Couldn't install it. Your installed versions haven't changed.").foregroundStyle(.danger)
-                        Text(install.message).font(.footnote).foregroundStyle(.Foreground.secondary)
-                        Button("Retry") { let installing = hubInstall() }
-                    }
-                    if kinds.count > 0 {
-                        DisclosureGroup("What's new", isExpanded: $showNotes) {
-                            VStack(alignment: .leading, spacing: .small) {
-                                Text(hub.notes.title).font(.headline)
-                                Picker("Kind of change", selection: $noteKind) {
-                                    ForEach(kinds) { k in
-                                        Text(String(localized: k)).tag(k)
-                                    }
+                    } else {
+                        HStack(spacing: .medium) {
+                            VStack(alignment: .leading, spacing: .xxs) {
+                                Text("Veka Editor \(release.version)").font(.headline)
+                                if release.stable {
+                                    Text("Stable release").font(.footnote)
+                                } else {
+                                    Text("Test build, with the newest features").font(.footnote)
                                 }
-                                .pickerStyle(.segmented)
-                                ForEach(hub.notes.sections.filter { s in s.kind == kind }) { s in
-                                    ForEach(s.points) { point in
-                                        Text("• \(point)")
+                                Text(release.size).font(.footnote).foregroundStyle(.Foreground.secondary)
+                            }
+                            Spacer()
+                            if release.installed {
+                                Label("Installed", systemImage: "checkmark.circle")
+                            } else if install.state == "downloading" {
+                                ProgressView("Downloading…", value: install.progress, total: 1.0)
+                                    .frame(width: 220)
+                            } else if install.state == "installing" {
+                                ProgressView("Installing…")
+                            } else {
+                                Button("Install") { let installing = hubInstall() }
+                                    .buttonStyle(.prominent)
+                            }
+                        }
+                        if install.state == "error" {
+                            Text("Couldn't install it. Your installed versions haven't changed.").foregroundStyle(.danger)
+                            Text(install.message).font(.footnote).foregroundStyle(.Foreground.secondary)
+                            Button("Retry") { let installing = hubInstall() }
+                        }
+                        if kinds.count > 0 {
+                            DisclosureGroup("What's new", isExpanded: $showNotes) {
+                                VStack(alignment: .leading, spacing: .small) {
+                                    Text(hub.notes.title).font(.headline)
+                                    Picker("Kind of change", selection: $noteKind) {
+                                        ForEach(kinds) { k in
+                                            Text(String(localized: k)).tag(k)
+                                        }
+                                    }
+                                    .pickerStyle(.segmented)
+                                    ForEach(hub.notes.sections.filter { s in s.kind == kind }) { s in
+                                        ForEach(s.points) { point in
+                                            Text("• \(point)")
+                                        }
                                     }
                                 }
                             }
                         }
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.medium)
-            .background { RoundedRectangle(cornerRadius: .large).fill(.Fill) }
 
             Text("Installed versions").font(.headline)
             if hub.editors.count == 0 {
                 Text("No editor is installed yet.")
             }
             ForEach(hub.editors) { e in
-                HStack(spacing: .medium) {
-                    SystemImage("shippingbox").font(.title2)
-                    VStack(alignment: .leading, spacing: .xxs) {
-                        if e.dev {
-                            Text("Development build").font(.headline)
-                        } else {
-                            Text("Veka Editor \(e.version)").font(.headline)
+                GroupBox {
+                    HStack(spacing: .medium) {
+                        SystemImage("shippingbox").font(.title2)
+                        VStack(alignment: .leading, spacing: .xxs) {
+                            if e.dev {
+                                Text("Development build").font(.headline)
+                            } else {
+                                Text("Veka Editor \(e.version)").font(.headline)
+                            }
+                            if e.newest && hub.editors.count > 1 {
+                                Text("Newest").font(.footnote)
+                            }
                         }
-                        if e.newest && hub.editors.count > 1 {
-                            Text("Newest").font(.footnote)
-                        }
-                    }
-                    Spacer()
-                    Menu("More") {
-                        Button("Show in folder") {
-                            problem = hubReveal(e.folder)
-                            showProblem = problem != ""
-                        }
-                        if !e.dev {
-                            Button("Remove…", role: .destructive) {
-                                removing = e.id
-                                removingVersion = e.version
-                                showRemove = true
+                        Spacer()
+                        Menu("More") {
+                            Button("Show in folder") {
+                                problem = hubReveal(e.folder)
+                                showProblem = problem != ""
+                            }
+                            if !e.dev {
+                                Button("Remove…", role: .destructive) {
+                                    removing = e.id
+                                    removingVersion = e.version
+                                    showRemove = true
+                                }
                             }
                         }
                     }
                 }
-                .padding(.medium)
-                .background { RoundedRectangle(cornerRadius: .large).fill(.Fill) }
             }
         }
         .padding(.large)

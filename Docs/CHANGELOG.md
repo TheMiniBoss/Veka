@@ -2,6 +2,19 @@
 
 Le plus récent en premier.
 
+## 0.109.0: Abstract Waves panels in Veka and Veka Editor
+### Added
+- `GroupBox`, as in SwiftUI: related content on a card, with an optional title. In Abstract Waves the card is
+  a still panel of matter; `.controlStyle(.classic)` keeps a flat card.
+- `.material(.panel)`: the same still, neutral matter under any view. It draws no new frame at rest, and a
+  `List` on it paints no background of its own.
+
+### Changed
+- `NavigationSplitView` draws its sidebar as a floating panel of Abstract Waves (flat in the classic look).
+- In Veka, the cards of the Projects, Library, Installs and Tools pages are `GroupBox`es.
+- In Veka Editor, the navigator and the capsules of the toolbar are matter. The code, the canvas and the
+  debug area don't change.
+
 ## 0.106.0: Tools: Veka Symbols in Veka
 ### Added
 - **Tools** page in Veka, with **Symbols**: the same page as in Veka Editor, over the whole window, with
