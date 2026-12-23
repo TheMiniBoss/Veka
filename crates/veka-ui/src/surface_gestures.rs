@@ -1,7 +1,7 @@
 //! The gestures in [`Surface`]: the presses several gestures follow, hover, the wheel and pinches on a
 //! view, geometry changes.
 
-use veka_foundation::{Point, Rect, ScrollPhase, Vector};
+use veka_foundation::{Insets, Point, Rect, ScrollPhase, Vector};
 
 use super::Surface;
 use crate::primitive::{EventCx, PointerEvent};
@@ -51,6 +51,58 @@ impl Surface {
         Some(if inside { deep } else { h })
     }
 
+    /// The free space on each side of `id`, up to the window's edges and the matter or controls beside it:
+    /// an elastic surface deforms no further (VG-MATERIAL-06). What is behind it, around it or inside it is
+    /// not beside it, nor is a member of its own group, which it fuses with.
+    fn room_around(&self, id: NodeId) -> Insets {
+        // As far as an elastic surface can grow on a side.
+        const NEAR: f32 = 16.0;
+        let group = |id| {
+            std::iter::successors(Some(id), |&n| self.tree.nodes[n].parent)
+                .find(|&n| downcast::<crate::views::MaterialGroup>(&self.tree, n).is_some())
+        };
+        let (r, own_group) = (self.tree.nodes[id].rect, group(id));
+        let mut room = Insets {
+            top: r.y(),
+            leading: r.x(),
+            bottom: self.size.height - r.max_y(),
+            trailing: self.size.width - r.max_x(),
+        };
+        let mut stack = vec![self.root];
+        while let Some(at) = stack.pop() {
+            stack.extend(self.tree.live_children_iter(at));
+            let other = self.tree.nodes[at].rect;
+            // Matter, and what takes the pointer: buttons, fields, menus.
+            let solid = downcast::<crate::views::MaterialPrim>(&self.tree, at).is_some()
+                || self.tree.nodes[at].prim.hit_shape().is_some();
+            if !solid
+                || other.width() <= 0.0
+                || other.height() <= 0.0
+                || r.intersection(&other).is_some()
+                || (own_group.is_some() && group(at) == own_group)
+            {
+                continue;
+            }
+            if other.y() < r.max_y() + NEAR && other.max_y() > r.y() - NEAR {
+                if other.x() >= r.max_x() {
+                    room.trailing = room.trailing.min(other.x() - r.max_x());
+                }
+                if other.max_x() <= r.x() {
+                    room.leading = room.leading.min(r.x() - other.max_x());
+                }
+            }
+            if other.x() < r.max_x() + NEAR && other.max_x() > r.x() - NEAR {
+                if other.y() >= r.max_y() {
+                    room.bottom = room.bottom.min(other.y() - r.max_y());
+                }
+                if other.max_y() <= r.y() {
+                    room.top = room.top.min(r.y() - other.max_y());
+                }
+            }
+        }
+        room
+    }
+
     /// The press at `position`: the view under it, then the gestures around that follow it too.
     pub(super) fn press(&mut self, hit: Option<NodeId>, position: Point, actions: &mut Vec<crate::Action>) {
         self.gestures.followers.clear();
@@ -63,14 +115,17 @@ impl Surface {
             chain.push(hit);
         }
         // A control (button, slider…) keeps its press for itself, except a button from a view that drags it
-        // when the pointer moves (`.draggable`, as a row with a button in it); a gesture shares it with those
-        // around.
+        // when the pointer moves (`.draggable`, as a row with a button in it) and from an elastic surface
+        // around it, which only deforms; a gesture shares it with those around.
         let shared = !taken || self.priority(hit).is_some();
         let button = downcast::<crate::views::ButtonPrim>(&self.tree, hit).is_some();
         let mut at = self.tree.nodes[hit].parent;
         while let Some(id) = at {
-            let follows =
-                shared || (button && downcast::<crate::views::DraggablePrim>(&self.tree, id).is_some());
+            // A material takes a press only when elastic (it has a gesture priority then).
+            let follows = shared
+                || (button
+                    && (downcast::<crate::views::DraggablePrim>(&self.tree, id).is_some()
+                        || downcast::<crate::views::MaterialPrim>(&self.tree, id).is_some()));
             if follows
                 && self.priority(id).is_some()
                 && self.send(id, PointerEvent::Down { position }, actions)
@@ -78,6 +133,12 @@ impl Surface {
                 chain.push(id);
             }
             at = self.tree.nodes[id].parent;
+        }
+        for &id in &chain {
+            if downcast::<crate::views::MaterialPrim>(&self.tree, id).is_some() {
+                let room = self.room_around(id);
+                crate::views::MaterialPrim::set_room(self.tree.nodes[id].state.as_mut(), room);
+            }
         }
         // High priority gestures are asked before those inside them.
         chain.sort_by_key(|&id| u8::from(self.priority(id) != Some(GesturePriority::High)));
