@@ -21,6 +21,36 @@
         }
       }
     },
+    "Ignore Spelling": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ignorer l’orthographe"
+          }
+        }
+      }
+    },
+    "Learn Spelling": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apprendre l’orthographe"
+          }
+        }
+      }
+    },
+    "No Guesses Found": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucune suggestion"
+          }
+        }
+      }
+    },
     "No Results": {
       "localizations": {
         "fr": {

@@ -1474,9 +1474,7 @@ impl Element {
 fn spell_menu_items(t: crate::spell::SpellTarget, done: Rc<dyn Fn()>) -> Vec<Element> {
     let mut items: Vec<Element> = Vec::new();
     if t.suggestions.is_empty() {
-        items.push(
-            super::Button(crate::localization::system_string("No Guesses Found"), || {}).disabled(true),
-        );
+        items.push(super::Button("No Guesses Found", || {}).disabled(true));
     }
     for s in t.suggestions.iter().take(6) {
         let (replace, s, done) = (t.replace.clone(), s.clone(), done.clone());
@@ -1487,21 +1485,15 @@ fn spell_menu_items(t: crate::spell::SpellTarget, done: Rc<dyn Fn()>) -> Vec<Ele
     }
     items.push(super::Divider());
     let (word, d) = (t.word.clone(), done.clone());
-    items.push(super::Button(
-        crate::localization::system_string("Learn Spelling"),
-        move || {
-            crate::spell::learn_spelling(&word);
-            d();
-        },
-    ));
+    items.push(super::Button("Learn Spelling", move || {
+        crate::spell::learn_spelling(&word);
+        d();
+    }));
     let word = t.word;
-    items.push(super::Button(
-        crate::localization::system_string("Ignore Spelling"),
-        move || {
-            crate::spell::ignore_spelling(&word);
-            done();
-        },
-    ));
+    items.push(super::Button("Ignore Spelling", move || {
+        crate::spell::ignore_spelling(&word);
+        done();
+    }));
     items
 }
 

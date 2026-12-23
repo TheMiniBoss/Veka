@@ -126,6 +126,13 @@ fn the_field_keeps_the_focus_after_a_correction() {
 #[test]
 fn the_menu_speaks_french_in_a_french_app() {
     checker();
+    // A French app: the framework's own texts follow its catalogs.
+    veka_ui::add_string_catalog(
+        veka_ui::StringCatalog::parse(
+            r#"{"sourceLanguage":"en","strings":{"Hello":{"localizations":{"fr":{"stringUnit":{"state":"translated","value":"Bonjour"}}}}}}"#,
+        )
+        .unwrap(),
+    );
     let mut s = surface(component(|| {
         let text = State::new(String::from("zzyzx"));
         TextField("", text)
