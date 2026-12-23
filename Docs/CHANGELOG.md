@@ -2,6 +2,12 @@
 
 Le plus récent en premier.
 
+## 0.113.3: Icon Creator: smooth sliders
+### Changed
+- Dragging a slider redraws the preview about three times faster: the graphics pipelines are kept from one
+  picture to the next.
+- **Highlights** now shows on a white layer of Abstract Waves: it also sets how strongly its bands stand out.
+
 ## 0.113.2: Icon Creator: the layer buttons answer where they are drawn
 ### Changed
 - The buttons of the layer toolbar overlapped: a click on **Bring forward** sent the layer back, and one on the

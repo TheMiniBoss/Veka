@@ -11,7 +11,7 @@ use veka::prelude::*;
 use veka::symbols::Variants;
 use veka::text::Weight;
 use veka::ui::views::{Chroma, Material, WavesPalette};
-use veka_render_wgpu::Gpu;
+use veka_render_wgpu::{Gpu, OffscreenRenderer};
 
 use crate::compose::{Matter, Picture};
 use crate::model::{Icon, Kind, Layer, Rgb, WavesColors, WavesStyle};
@@ -63,7 +63,8 @@ fn palette(colors: WavesColors) -> Option<WavesPalette> {
 /// device is opened for the first symbol, SVG or waves: images and plain colors need none.
 #[derive(Default)]
 pub struct Renderer {
-    gpu: Option<Gpu>,
+    /// Kept from a picture to the next: making one builds its pipelines, far longer than drawing with it.
+    painter: Option<OffscreenRenderer>,
     drawn: HashMap<Key, Result<Picture, String>>,
     waves: HashMap<WavesKey, Result<Picture, String>>,
 }
@@ -222,18 +223,18 @@ impl Renderer {
 
     /// `view`, `points` points wide and high, drawn on `side` pixels, its moving matter one second in.
     fn picture(&mut self, view: Element, points: f32, side: u32) -> Result<Picture, String> {
-        let gpu = match &mut self.gpu {
-            Some(gpu) => gpu,
-            none => none
-                .insert(Gpu::headless().map_err(|e| format!("no graphics device to draw the icon: {e:?}"))?),
+        let painter = match &mut self.painter {
+            Some(painter) => painter,
+            none => none.insert(OffscreenRenderer::new(
+                Gpu::headless().map_err(|e| format!("no graphics device to draw the icon: {e:?}"))?,
+            )),
         };
         let (_, mut list) = ImageRenderer::new(view)
             .is_opaque(false)
             .proposed_size(Some(points), Some(points))
             .draw_list();
         list.waves.time = 1.0;
-        let rgba = veka_render_wgpu::render_to_rgba(
-            gpu,
+        let rgba = painter.render_rgba(
             &list,
             veka_render::FrameInfo {
                 width: side,
@@ -396,6 +397,35 @@ mod tests {
         // Without waves, nothing is drawn for them.
         let (none, _) = renderer.matter(&Icon::default(), 200);
         assert!(none.background.is_none() && none.layers.is_empty());
+    }
+
+    #[test]
+    fn a_renderer_draws_after_others_as_a_new_one_would() {
+        if no_gpu() {
+            return;
+        }
+        let icon = |variation, symbol: &str| Icon {
+            background: Background {
+                waves: true,
+                waves_style: WavesStyle {
+                    variation,
+                    ..WavesStyle::default()
+                },
+                ..Background::default()
+            },
+            layers: vec![Layer::symbol(symbol)],
+        };
+        let drawn = |r: &mut Renderer, icon: &Icon| {
+            (
+                r.pictures(icon, Path::new("."), 200).0,
+                r.matter(icon, 200).0.background,
+            )
+        };
+        let mut used = Renderer::new();
+        drawn(&mut used, &icon(0.7, "bolt.fill"));
+        drawn(&mut used, &icon(0.3, "heart.fill"));
+        let last = icon(0.5, "star.fill");
+        assert_eq!(drawn(&mut used, &last), drawn(&mut Renderer::new(), &last));
     }
 
     #[test]

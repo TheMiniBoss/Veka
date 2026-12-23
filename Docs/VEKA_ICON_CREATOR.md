@@ -67,7 +67,9 @@ waves win.
 
 The waves of the background stay behind the layers: a layer made of waves has them mirrored, so that the
 background's never seem to go on across it, and what Liquid Glass lets through over them is their color,
-without their lines.
+without their lines. A layer's waves lie on its own color, often white, where the highlights of the material
+barely show: **Highlights** also sets how strongly the bands stand out on a layer (100 % as the material
+draws them). The renderer is kept from a picture to the next, so that a slider dragged redraws at once.
 
 ## The page
 

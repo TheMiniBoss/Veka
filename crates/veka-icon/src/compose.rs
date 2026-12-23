@@ -1,7 +1,7 @@
 //! The pixels of an icon: the background, then each layer with its shadow and its glass, inside a square
 //! with round corners. Pure arithmetic: the layers and the matter come already drawn.
 
-use crate::model::{Icon, Kind, Layer};
+use crate::model::{Icon, Kind, Layer, Rgb};
 
 /// The tile of a macOS icon, on its 1024 pixel grid.
 const MAC_TILE: f32 = 824.0;
@@ -233,6 +233,10 @@ fn draw_layer(
     let side = n as f32;
     let left = ((0.5 + layer.x) * side - sprite.width as f32 * 0.5).round() as isize;
     let top = ((0.5 + layer.y) * side - sprite.height as f32 * 0.5).round() as isize;
+    // A layer's waves lie on its own color, often white, where the highlights of the matter barely show: they
+    // also set how strongly what the waves add to that color stands out (as drawn at 1).
+    let base = layer.color.unwrap_or(Rgb::WHITE).0.map(f32::from);
+    let strength = 1.0 + 0.6 * (layer.waves_style.highlights - 1.0);
     // The layer's coverage and color, on the icon's grid.
     let mut alpha = Plane::new(n);
     let mut paint = vec![[0.0f32; 3]; n * n];
@@ -249,7 +253,10 @@ fn draw_layer(
                 Some(waves) => {
                     // Mirrored: its bands run the other way than the background's, never as if those went
                     // on across the layer.
-                    let [wr, wg, wb, _] = waves.pixel((n - 1 - x as usize) as u32, y as u32).map(f32::from);
+                    let pixel = waves.pixel((n - 1 - x as usize) as u32, y as u32).map(f32::from);
+                    let [wr, wg, wb] = std::array::from_fn(|c| {
+                        (base[c] + (pixel[c] - base[c]) * strength).clamp(0.0, 255.0)
+                    });
                     match layer.color {
                         // The matter of its color.
                         Some(_) => [wr, wg, wb],
@@ -369,7 +376,7 @@ pub fn mac_tile_side(side: u32) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::{Background, Icon, Kind, Layer, Rgb};
+    use crate::model::{Background, Icon, Kind, Layer, WavesStyle};
 
     /// A red background, so that what a layer lets through shows.
     fn red() -> Icon {
@@ -453,6 +460,38 @@ mod tests {
             left[2] > left[0] && right[0] > right[2],
             "mirrored on the layer, so that it never goes on from the background: {left:?} {right:?}"
         );
+    }
+
+    #[test]
+    fn highlights_show_on_a_white_layer_of_waves() {
+        // White matter with faint upright bands, as the waves of a white layer.
+        let mut bands = square(100, [255, 255, 255, 255]);
+        for (i, p) in bands.rgba.chunks_exact_mut(4).enumerate() {
+            if (i % 100) / 10 % 2 == 1 {
+                p.copy_from_slice(&[235, 235, 235, 255]);
+            }
+        }
+        let matter = Matter {
+            background: None,
+            layers: vec![Some(bands)],
+        };
+        let contrast = |highlights: f32| {
+            let mut icon = red();
+            icon.layers = vec![Layer {
+                waves: true,
+                shadow: 0.0,
+                waves_style: WavesStyle {
+                    highlights,
+                    ..WavesStyle::default()
+                },
+                ..flat()
+            }];
+            let p = compose(&icon, &[Some(square(60, [255, 255, 255, 255]))], &matter, 100);
+            p.pixel(45, 50)[1].abs_diff(p.pixel(55, 50)[1])
+        };
+        let (none, usual, most) = (contrast(0.0), contrast(1.0), contrast(2.0));
+        assert!(none < usual / 2 + 2, "{none} {usual} {most}");
+        assert!(most >= usual + 8, "{none} {usual} {most}");
     }
 
     #[test]
