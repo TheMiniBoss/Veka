@@ -2,6 +2,16 @@
 
 Le plus récent en premier.
 
+## 0.113.7: Texts follow a change of language, exported apps declare theirs
+### Changed
+- Texts that a `.vk` view works out with `String(localized:)` follow a change of language right away, such as
+  **Hide navigator** in the editor's **View** menu or **Saved** under the canvas. They kept the previous
+  language until their view changed for another reason.
+- A macOS app exported from a project with translation catalogs declares their languages, so that the lines
+  macOS adds to its menus are in that language too.
+- A highlighted destructive menu line, such as **Remove…**, is written like the other highlighted lines. It
+  stayed red on the highlight, which was hard to read.
+
 ## 0.113.6: French menus, documentation tables, glass edges and destructive menu lines
 ### Changed
 - The standard menus (**File**, **Edit**, **View**, **Window**, **Help**) and their lines (**Undo**,

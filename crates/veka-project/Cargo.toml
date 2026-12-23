@@ -10,6 +10,7 @@ description = "Le projet .veka : manifeste en .vk, création, ouverture et véri
 [dependencies]
 toml = { version = "0.9", default-features = false, features = ["parse", "std", "serde"] }
 veka-lang.workspace = true
+veka-ui.workspace = true
 veka-symbols.workspace = true
 sha2 = "0.10"
 # `.vkaddon` / `.vkplugin` packages are zip archives.

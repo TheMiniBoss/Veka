@@ -17,11 +17,13 @@ use std::rc::Rc;
 
 use veka_colora::Token;
 use veka_foundation::{Point, Rect, Size};
+use veka_graphics::Paint;
 
 use crate::element::{Action, Element, Key};
 use crate::env::Font;
 use crate::layout::{Axis, Flex};
 use crate::primitive::{DismissOverlay, EventCx, EventResult, LayoutCx, PaintCx, Primitive, Proposal};
+use crate::tree::{NodeId, Tree};
 use crate::views::controls::hide;
 use crate::views::{
     Bind, ButtonPrim, Divider, DividerPrim, MenuItemPrim, MenuMessage, MenuPrim, PickerPrim, PickerStyle,
@@ -212,7 +214,10 @@ pub(crate) fn menu_rows(items: Vec<Element>) -> (Element, Actions) {
                 .cloned()
                 .unwrap_or_else(|| crate::views::Text(""));
             if destructive {
-                label = label.foreground(Token::Danger);
+                label = Element::new(
+                    DestructivePrim { index: i },
+                    vec![label.foreground(Token::Danger)],
+                );
             }
             let a = b.action.clone();
             rows.push(item_row(label, Some(a.clone()), None));
@@ -329,21 +334,56 @@ impl std::fmt::Debug for SubmenuPrim {
     }
 }
 
-impl SubmenuPrim {
-    /// Is the line highlighted in its menu (the nearest `Menu` above)?
-    fn highlighted(&self, cx: &LayoutCx<'_>) -> bool {
-        let mut at = cx.tree.nodes[cx.node].parent;
-        while let Some(id) = at {
-            let node = &cx.tree.nodes[id];
-            if node.prim.name() == "Menu" {
-                return node
-                    .state
-                    .downcast_ref::<crate::views::MenuState>()
-                    .is_some_and(|st| st.highlight() == Some(self.index));
-            }
-            at = node.parent;
+/// Is the line `index` highlighted in the menu around `node` (the nearest `Menu` above)?
+fn line_highlighted(tree: &Tree, node: NodeId, index: usize) -> bool {
+    let mut at = tree.nodes[node].parent;
+    while let Some(id) = at {
+        let node = &tree.nodes[id];
+        if node.prim.name() == "Menu" {
+            return node
+                .state
+                .downcast_ref::<crate::views::MenuState>()
+                .is_some_and(|st| st.highlight() == Some(index));
         }
-        false
+        at = node.parent;
+    }
+    false
+}
+
+/// The red label of the destructive line `index`. While the line is highlighted, it is written like the
+/// other highlighted lines, as macOS does: red on the highlight reads badly.
+#[derive(Clone, Debug, PartialEq)]
+struct DestructivePrim {
+    index: usize,
+}
+
+impl Primitive for DestructivePrim {
+    fn name(&self) -> &'static str {
+        "DestructiveLine"
+    }
+
+    fn paint(&self, cx: &mut crate::primitive::PaintCx<'_>, _rect: Rect) {
+        let start = cx.list().commands.len();
+        cx.paint_children();
+        if !line_highlighted(cx.tree, cx.node, self.index) {
+            return;
+        }
+        let red = cx.env().resolve(&Paint::from(Token::Danger));
+        let plain = cx.env().resolve(&cx.env().foreground);
+        for command in &mut cx.list().commands[start..] {
+            use veka_graphics::DrawCommand as D;
+            let paint = match command {
+                D::Glyphs(run) => &mut run.paint,
+                D::FillShape { paint, .. }
+                | D::StrokeShape { paint, .. }
+                | D::FillPath { paint, .. }
+                | D::StrokePath { paint, .. } => paint,
+                _ => continue,
+            };
+            if *paint == red {
+                *paint = plain.clone();
+            }
+        }
     }
 }
 
@@ -384,7 +424,7 @@ impl Primitive for SubmenuPrim {
                 s.height,
             ),
         );
-        let open = !self.disabled && rect.width() > 0.0 && self.highlighted(cx);
+        let open = !self.disabled && rect.width() > 0.0 && line_highlighted(cx.tree, cx.node, self.index);
         if open {
             // On the trailing side of the line, or the leading side if the window ends first.
             let win = cx.window_rect();

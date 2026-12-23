@@ -261,4 +261,13 @@ fn the_menu_bar_follows_the_editor_s_language() {
         assert!(titles.contains(&title), "{title} in {titles:?}");
     }
     assert!(bar.menus.iter().any(|m| line(&m.items, "Fermer").is_some()));
+    // The texts the views work out follow too: in the window, and in the menu titles.
+    let texts = s.texts();
+    for text in ["Enregistré", "Cet ordinateur · Fenêtre"] {
+        assert!(texts.iter().any(|t| t.contains(text)), "{text} in {texts:?}");
+    }
+    for title in ["Masquer le navigateur", "Masquer la zone de débogage"] {
+        let shown = bar.menus.iter().any(|m| line(&m.items, title).is_some());
+        assert!(shown, "{title} in {}", bar.to_json());
+    }
 }

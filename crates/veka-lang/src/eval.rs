@@ -82,6 +82,9 @@ pub(crate) enum Callee {
 /// pures du fichier, fonctions de base). Aucun nom n'y est lu : une variable peut tout masquer.
 fn is_const(module: &Module, e: &Expr) -> bool {
     let k = |e: &Expr| is_const(module, e);
+    if is_translated(e) {
+        return false;
+    }
     match &e.kind {
         ExprKind::Bool(_)
         | ExprKind::Int(_)
@@ -214,6 +217,23 @@ const EFFECT_FNS: &[&str] = &[
     "setTipFrequency",
 ];
 
+/// A text read from the string catalogs in the language of the view (`String(localized:)`, and an
+/// interpolation in an app that has catalogs): it changes with the language, so it is never kept.
+fn is_translated(e: &Expr) -> bool {
+    match &e.kind {
+        ExprKind::Call { callee, args, .. } => {
+            matches!(&callee.kind, ExprKind::Ident(n) if n == "String")
+                && args
+                    .first()
+                    .is_some_and(|a| a.label.as_deref() == Some("localized"))
+        }
+        ExprKind::Str(parts) => {
+            veka_ui::has_string_catalogs() && parts.iter().any(|p| matches!(p, StrPart::Expr(_)))
+        }
+        _ => false,
+    }
+}
+
 /// Une fonction est pure si ni elle ni celles qu'elle appelle ne lisent `model` (les données de
 /// l'hôte, qui changent). Le reste de ce qu'elle voit (paramètres, `let`, thèmes, `pi`) est fixe.
 fn func_is_pure(module: &Module, f: &FuncDecl, depth: u32) -> bool {
@@ -225,6 +245,9 @@ fn func_is_pure(module: &Module, f: &FuncDecl, depth: u32) -> bool {
             }
             ok
         };
+        if is_translated(e) {
+            return false;
+        }
         match &e.kind {
             // `model`: the host's data; a plugin's prefix: its functions answer from outside the file.
             ExprKind::Ident(n) => {
