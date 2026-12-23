@@ -595,3 +595,39 @@ fn showing_and_hiding_the_inspector_keeps_the_editor_undo_history() {
     key(&mut s, KeyEquivalent::Character('z'), Modifiers::COMMAND);
     assert_eq!(etat.get().unwrap().get(), "one");
 }
+
+#[test]
+fn an_option_click_tells_where_without_moving_the_cursor() {
+    use std::cell::RefCell;
+    let seen = Rc::new(RefCell::new(Vec::new()));
+    let cursor = Rc::new(RefCell::new(Vec::new()));
+    let (o, c) = (seen.clone(), cursor.clone());
+    let mut s = Surface::new(component(move || {
+        let (o, c) = (o.clone(), c.clone());
+        let code = State::new("Text\npadding".to_string());
+        VStack![
+            TextEditor(code)
+                .frame(200, 100)
+                .on_cursor_change(move |at| c.borrow_mut().push(at))
+                .on_option_click(move |at| o.borrow_mut().push(at)),
+            Spacer()
+        ]
+    }));
+    s.resize(Size::new(300.0, 300.0), 1.0);
+    s.frame();
+    let zone = s.rects_of("TextEditor")[0];
+    let at = Point::new(zone.x() + 12.0, zone.y() + 10.0);
+    // A plain click only moves the cursor.
+    click(&mut s, at);
+    assert!(seen.borrow().is_empty());
+    let moves = cursor.borrow().len();
+    s.handle(InputEvent::Modifiers(Modifiers::ALT));
+    let second_line = Point::new(zone.x() + 12.0, zone.y() + 30.0);
+    click(&mut s, second_line);
+    s.handle(InputEvent::Modifiers(Modifiers::NONE));
+    let told = *seen.borrow().last().expect("the Option click");
+    assert_eq!(told.line, 2);
+    assert!((5..=12).contains(&told.offset), "{told:?}");
+    assert_eq!(told.rect.origin, second_line);
+    assert_eq!(cursor.borrow().len(), moves, "the cursor did not move");
+}

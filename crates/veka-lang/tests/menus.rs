@@ -232,6 +232,31 @@ view Editeur {
 }
 
 #[test]
+fn on_option_click_in_vk() {
+    let p = ok(r#"
+view Editor {
+    @State var code = "Text"
+    @State var told = "-"
+
+    VStack {
+        TextEditor(text: $code)
+            .frame(width: 300, height: 100)
+            .onOptionClick { c in
+                told = "line \(c.line)"
+            }
+        Text(told)
+    }
+}
+"#);
+    let mut s = surface(p.view("Editor"), 400.0, 300.0);
+    let zone = s.rects_of("TextEditor")[0];
+    s.handle(InputEvent::Modifiers(veka_foundation::Modifiers::ALT));
+    click(&mut s, Point::new(zone.x() + 10.0, zone.y() + 10.0));
+    s.frame();
+    assert!(s.texts().contains(&"line 1".to_string()), "{:?}", s.texts());
+}
+
+#[test]
 fn on_appear_et_on_change_en_vk() {
     let p = ok(r#"
 view Vue {
