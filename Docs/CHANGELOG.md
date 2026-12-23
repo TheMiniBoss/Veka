@@ -12,11 +12,24 @@ Le plus récent en premier.
 - `AttributedString::to_markdown()`, `to_rtf()` and `from_rtf()`.
 - `.vk`: `TextEditor(text: $notes, markdown: true)` and `TextFormattingCommands()`. C: `veka_rich_text_editor`
   and `veka_format_menu`.
-- Guide "Éditer du texte riche".
+- Guide "Éditer du texte riche" ("Edit rich text").
 
 ### Known issues
 - A rich editor does not check spelling yet.
 - The clipboard formats have not been tried on a real Mac or Windows machine.
+
+## 0.101.0: The guides inside Veka Documentation
+### Added
+- **Get Started**, **Concepts**, **Guides**, **Reference**, **Examples** and **Troubleshooting** in Veka
+  Documentation: the guides of the website, in English, with their code in Rust, `.vk` and C. Links between
+  guides open in the window; links to the rest of the website open in the browser, in French.
+- The English text of these guides, in `site/content/en/docs`.
+
+### Changed
+- The website publishes a language once it has its home page: English is not published while only its guides
+  are translated.
+- Two samples of the content transitions guide now compile (`let mut`, and `#include <stdio.h>` in C).
+- `cargo xtask site` reads a Windows checkout, whose lines end with `\r\n`.
 
 ## 0.100.0: Veka Editor's window, redesigned like Xcode with a few touches of Unity
 ### Added

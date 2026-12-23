@@ -4,7 +4,7 @@ Static site published at <https://theminiboss.github.io/Veka/>, built by `cargo 
 
 ```text
 site/
-├─ content/<lang>/   Markdown pages (fr now, en later). `_index.md` is the page of a folder.
+├─ content/<lang>/   Markdown pages (fr; en has the guides only). `_index.md` is the page of a folder.
 ├─ templates/        HTML templates (`{{name}}`, `{{t:ui.key}}` UI string, `{{m:key}}` front matter)
 ├─ i18n/<lang>.txt   UI strings, `key = value`. Same keys in every language.
 └─ assets/           copied as is: css/, js/, img/
@@ -29,5 +29,9 @@ site/
 - Link to another page with `[text](@/docs/start/install.md)`: a broken link fails the build.
 - Code blocks: ` ```rust ` highlights; add `tab` to several adjacent blocks to get tabs (` ```rust tab `).
 - Callouts: `> [!NOTE]`, `> [!TIP]`, `> [!IMPORTANT]`, `> [!WARNING]`, `> [!CAUTION]`.
-- A new language: add `content/<lang>/` and `i18n/<lang>.txt`. A page that is not translated is not published
-  in that language (the language switcher then goes to its home page).
+- A new language: add `content/<lang>/` and `i18n/<lang>.txt`. It is published once it has its home page,
+  `content/<lang>/_index.md`. A page that is not translated is not published in that language (the language
+  switcher then goes to its home page).
+- `content/en/docs/` is built into Veka Documentation, the window of the editor (`crates/veka-docs`): each
+  folder is a section of its sidebar. It is not on the website yet, so its `@/design/…` and `@/downloads/…`
+  links open the French pages. A change to a French guide comes with the same change to its English one.
