@@ -410,6 +410,20 @@ fn an_elastic_view_stretches_toward_the_pointer_then_comes_back() {
 }
 
 #[test]
+fn with_reduced_motion_an_elastic_view_keeps_its_shape() {
+    let mut s = open(component(|| pad(true)));
+    s.set_reduce_motion(true);
+    at(&mut s, 10.0);
+    let rest = shapes(&s)[0];
+    press(&mut s, Point::new(300.0, 150.0));
+    s.handle(InputEvent::PointerMoved {
+        position: Point::new(460.0, 150.0),
+    });
+    frames(&mut s, 10.0, 60);
+    assert!(close(shapes(&s)[0], rest), "{:?}", shapes(&s));
+}
+
+#[test]
 fn a_view_is_not_elastic_unless_asked() {
     let mut s = open(component(|| pad(false)));
     let rest = shapes(&s)[0];
