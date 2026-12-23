@@ -224,3 +224,22 @@ fn une_recherche_dans_la_barre_et_ses_suggestions() {
     assert_eq!(text.get(), "Waves");
     assert!(shown(&s, "Waves.vk").is_none(), "closed");
 }
+
+#[test]
+fn a_sidebar_search_field_stays_in_the_sidebar() {
+    let s = surface(component(|| {
+        let text = State::new(String::new());
+        NavigationSplitView(
+            List![Text("Inbox"), Text("Sent")].searchable(text, SearchFieldPlacement::Sidebar, "Search"),
+            Text("Message"),
+        )
+        .into_element()
+        .toolbar(vec![Button("New", || {})])
+    }));
+    let fields: Vec<Rect> = s
+        .rects_of("TextField")
+        .into_iter()
+        .filter(|r| r.width() > 0.0 && r.height() > 0.0)
+        .collect();
+    assert_eq!(fields.len(), 1, "{fields:?}");
+}

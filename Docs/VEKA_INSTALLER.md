@@ -3,6 +3,9 @@
 Statut : **validé** par TheMiniBoss (2026-12-04).
 Noms des fichiers et des programmes en anglais.
 
+> Since Veka, the hub, the installer installs Veka, which installs the editor: see
+> [`VEKA_HUB.md`](VEKA_HUB.md) for what is installed now.
+
 ## 1. L'éditeur en exécutable autonome
 
 Nouveau crate `crates/veka-editor` (binaire `VekaEditor`) :

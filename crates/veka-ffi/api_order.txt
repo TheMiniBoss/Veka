@@ -613,3 +613,4 @@ veka_marks_chart
 veka_color_effect
 veka_distortion_effect
 veka_layer_effect
+veka_markdown_view

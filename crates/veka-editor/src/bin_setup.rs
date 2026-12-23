@@ -22,7 +22,7 @@ mod setup {
 
     // The engine resolves previous installations, user scope and custom paths.
     // Read its selected directory before removing the temporary setup files.
-    fn installed_editor(inf: &Path) -> Option<PathBuf> {
+    fn installed_veka(inf: &Path) -> Option<PathBuf> {
         use windows::{
             Win32::System::WindowsProgramming::GetPrivateProfileStringW,
             core::{PCWSTR, w},
@@ -40,7 +40,7 @@ mod setup {
             )
         } as usize;
         let dir = PathBuf::from(OsString::from_wide(&buf[..len]));
-        let exe = dir.join("VekaEditor.exe");
+        let exe = dir.join("Veka.exe");
         (dir.is_absolute() && exe.is_file()).then_some(exe)
     }
 
@@ -62,12 +62,12 @@ mod setup {
             cmd.arg(save);
         }
         let status = cmd.status()?;
-        let editor = if interactive && status.success() {
-            installed_editor(&inf)
+        let veka = if interactive && status.success() {
+            installed_veka(&inf)
         } else {
             None
         };
-        Ok((status.code().unwrap_or(1), editor))
+        Ok((status.code().unwrap_or(1), veka))
     }
 
     fn flag(request: &Val, key: &str) -> bool {
@@ -105,8 +105,8 @@ mod setup {
         args
     }
 
-    /// The editor's updater runs `VekaSetup.exe /SILENT … /relaunch=yes`. Older editors send the
-    /// same list, so this is how setup recognises an update and shows it with the Veka design.
+    /// Veka's updater runs `VekaSetup.exe /SILENT … /relaunch=yes`. Older editors send the same list, so
+    /// this is how setup recognises an update and shows it with the Veka design.
     fn is_update(cli: &[OsString]) -> bool {
         cli.iter().any(|a| a.eq_ignore_ascii_case("/relaunch=yes"))
     }
@@ -175,7 +175,7 @@ mod setup {
                 engine(&args, interactive)
             };
             let result = match status {
-                Ok((0, editor)) => Phase::Done(editor),
+                Ok((0, veka)) => Phase::Done(veka),
                 Ok((2 | 5, _)) => Phase::Ready,
                 Ok((code, _)) => Phase::Failed(if fr {
                     format!("Échec de l’installation ({code}). Vérifiez le dossier et les droits d’accès.")
@@ -254,9 +254,9 @@ mod setup {
         if launch.get()
             && !preview
             && !update
-            && let Phase::Done(editor) = &*result.lock().unwrap()
+            && let Phase::Done(veka) = &*result.lock().unwrap()
         {
-            let opened = editor
+            let opened = veka
                 .as_ref()
                 .is_some_and(|path| Command::new(path).spawn().is_ok());
             if !opened {
@@ -268,7 +268,7 @@ mod setup {
                 unsafe {
                     MessageBoxW(
                         None,
-                        w!("Open Veka Editor from the Start menu."),
+                        w!("Open Veka from the Start menu."),
                         w!("Veka Setup"),
                         MB_ICONWARNING,
                     );
@@ -290,14 +290,14 @@ mod setup {
             .flat_map(u16::to_le_bytes)
             .collect();
         std::fs::write(&inf, bytes).unwrap();
-        assert_eq!(installed_editor(&inf), None);
-        let exe = dir.join("VekaEditor.exe");
+        assert_eq!(installed_veka(&inf), None);
+        let exe = dir.join("Veka.exe");
         std::fs::write(&exe, []).unwrap();
-        assert_eq!(installed_editor(&inf), Some(exe));
+        assert_eq!(installed_veka(&inf), Some(exe));
     }
 
     #[test]
-    fn the_editor_update_hides_inno_behind_veka_setup() {
+    fn an_update_hides_inno_behind_veka_setup() {
         let cli = [
             "/SILENT",
             "/SUPPRESSMSGBOXES",

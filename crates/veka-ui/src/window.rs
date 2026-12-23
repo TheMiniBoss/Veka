@@ -1206,7 +1206,7 @@ fn window_preview(
     // As `veka-app` does: the ambient background of the app, or the window color behind a material.
     if !transparent {
         body = if window.backdrop == PreviewBackdrop::None {
-            body.ambient_background()
+            body.window_ambient_background()
         } else {
             body.background(Token::WindowBackground)
         };

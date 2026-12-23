@@ -164,6 +164,14 @@ impl Project {
         &self.manifest_path
     }
 
+    /// What people open: the `.veka` file, or the `.veka` package folder (macOS).
+    pub fn document_path(&self) -> &Path {
+        match self.layout() {
+            Layout::Folder => &self.manifest_path,
+            Layout::Package => &self.root,
+        }
+    }
+
     pub fn layout(&self) -> Layout {
         if self
             .manifest_path

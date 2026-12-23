@@ -425,6 +425,17 @@ impl Element {
         self.wrap(super::ambient::AmbientBackground)
     }
 
+    /// The ambient background of a whole window, what `veka-app` puts behind a window's root: the view
+    /// takes all the room (centered when it wants less), so the background reaches every edge.
+    #[doc(hidden)]
+    pub fn window_ambient_background(self) -> Element {
+        self.frame_flex(
+            crate::layout::Flex::new().max(f32::INFINITY),
+            crate::layout::Flex::new().max(f32::INFINITY),
+        )
+        .ambient_background()
+    }
+
     /// A task runs here while `working` is true: the Abstract Waves surfaces of the subtree flow faster and
     /// take their color, instead of a spinner beside them. Still with reduced motion (color only).
     pub fn working(self, working: bool) -> Element {

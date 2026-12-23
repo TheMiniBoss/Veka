@@ -2,6 +2,70 @@
 
 Le plus récent en premier.
 
+## 0.99.1: Fixes from the first trials on a Mac
+### Changed
+- A document app opens no window for one of its `.vk` views beside its documents'.
+- In a short window, a sheet or an alert keeps its padding and takes a smaller margin.
+- Right to left, the field of a `DatePicker` still reads year, month, day, and the calendar is mirrored.
+- `ShareLink`: the share sheet points at the button after the view was evaluated again.
+- Documents: « Save » no longer offers the extension twice on macOS, and Undo comes back to what was saved.
+  `break_typing_coalescing()` does the same for an app that saves by itself.
+- The ambient background of a window reaches its edges when the root view is smaller than the window.
+- Right to left, `Picker` draws and takes clicks where its texts are.
+- Screen readers: the segments of a `Picker` are radio buttons, and pickers say their name.
+- Spell checking uses the checker of macOS and Windows: `.spell_checking(true)` did nothing in an app.
+- `MenuBarExtra`: its menu is built again after a choice (a checkmark, a title that changes).
+- A `.vk` shader in error with an invalid `args:` value no longer rebuilds the view at every frame.
+- `.popover_tip`: the bubble is as wide as its content, its close button at the trailing edge.
+
+### Known issues
+- Screen readers cannot write into a text field through its selected text (`AXSelectedText`).
+- Arabic, Hebrew, Japanese, Chinese, Korean and emoji are invisible: only the embedded font is loaded.
+
+## 0.99.0: Veka, the hub: it installs Veka Editor and keeps it up to date
+### Added
+- **Veka**, the hub, in English and French. Its **Projects** page lists recent projects, creates and opens them;
+  its **Installs** page keeps several versions of Veka Editor side by side, each download checked, with release
+  notes and removal. A project opens with the version it was last opened with.
+- Veka installs the latest editor by itself the first time, and offers its own updates at the bottom of its
+  sidebar.
+- Releases hold the editor archive that Veka installs, next to the setup.
+- Veka Editor lists the projects it opens in Veka; installed by Veka, it leaves updates to it (**Check for
+  Updates** opens Veka).
+- Veka Guidelines: VG-DOWNLOAD-03 to VG-DOWNLOAD-05, for installed versions and the first launch.
+
+### Changed
+- **The setup installs Veka instead of the editor.** Updating an existing installation removes the editor files
+  from Veka's folder, and Veka then downloads the editor. Projects are not touched.
+- A double-click on a `.veka` project goes through Veka, which opens it in its editor version.
+- The `veka` command and `VEKA_SDK` point to the newest editor, in Veka's data folder.
+- `.vk`: field placeholders written between quotes are translated (`TextField("Search", text: $q)`), as in
+  Rust.
+
+## 0.98.0: Veka Documentation inside the editor, with a wiki per project
+### Added
+- **Help > Veka Documentation** (Shift Command 0, Ctrl Shift 0 on Windows) in Veka Editor: a window with the
+  Veka Guidelines and the reference of every view and modifier of `.vk`, with search, links between pages and
+  Back and Forward. It is the new crate `veka-docs`, which any Veka app can add with `veka_docs::install(app)`.
+- **Project Wiki** in that window: the Markdown files of the open project's `Wiki` folder, one per page. **New
+  Page**, **Edit** (Command E, the text beside its preview, saved as you type) and **Delete Page**, which asks
+  first. Pages link to each other and are searched with the rest.
+- `MarkdownView`: a page of Markdown with headings, lists, callouts, tables and code blocks with tabs and a
+  **Copy** button. In Rust, `.vk` and C (`veka_markdown_view`).
+- `.onOpenURL { url in … }` in `.vk`, to decide what the links of a view do.
+- `Button("Back", systemImage: "chevron.left")` in `.vk`.
+
+### Changed
+- The descriptions of views, modifiers and their parameters are in English (completion, the Inspector and the MCP
+  server show them).
+- `.codeHighlighting` also colors a `Text`.
+- A text given the width of its longest line no longer wraps one word more.
+- A grid wider than its room shrinks its widest columns first, so short columns no longer overlap.
+- A search field placed in a sidebar (`placement: .sidebar`) no longer shows a second time in the toolbar.
+- `.inspector(isPresented:)`: showing or hiding the panel no longer rebuilds the content beside it, which keeps its
+  state, such as the undo history of a text editor. In Veka Editor, Cmd+Z (Ctrl+Z) works again after
+  **Hide Inspector** or **Show Inspector**.
+
 ## 0.97.0: Shaders on a view, and charts of marks
 ### Added
 - `.color_effect(shader)`, `.distortion_effect(shader, max_sample_offset)` and

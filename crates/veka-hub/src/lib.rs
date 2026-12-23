@@ -1,0 +1,84 @@
+//! Veka, the hub: the recent projects, and the versions of Veka Editor installed side by side. Its
+//! interface is `apps/hub/hub.vk`.
+//!
+//! `Veka project.veka` (a double-click on a project) opens it in its editor without showing Veka.
+
+use std::path::PathBuf;
+use std::rc::Rc;
+
+use veka::app::{App, AppError, Window};
+use veka::lang::Val;
+use veka::prelude::Size;
+
+mod hub;
+pub use hub::{Check, Hub, Launcher, launch_editor};
+
+pub const HUB_VK: &str = include_str!("../../../apps/hub/hub.vk");
+/// The translations of its interface (`veka strings apps/hub` lists its texts).
+pub const STRINGS: &str = include_str!("../../../apps/hub/Localizable.vktrad");
+pub const HUB_VIEW: &str = "App";
+
+pub const TITLE: &str = "Veka";
+/// The size of the window at launch, and the smallest one.
+pub const SIZE: (f32, f32) = (1040.0, 680.0);
+pub const MIN_SIZE: (f32, f32) = (760.0, 480.0);
+
+/// What `hub.vk` starts with: the page shown, and why a project given to Veka didn't open (or `""`).
+pub fn model(page: &str, problem: &str) -> Val {
+    Val::record([("page", Val::from(page)), ("problem", Val::from(problem))])
+}
+
+/// The editor built next to this program, in a development build.
+fn dev_editor() -> Option<PathBuf> {
+    if veka_install::releases::Version::current().is_some() {
+        return None;
+    }
+    let name = if cfg!(windows) {
+        "VekaEditor.exe"
+    } else {
+        "VekaEditor"
+    };
+    Some(std::env::current_exe().ok()?.parent()?.join(name)).filter(|p| p.is_file())
+}
+
+/// Opens the given projects in their editor, or shows Veka.
+pub fn run(files: Vec<PathBuf>) -> Result<(), AppError> {
+    let data = veka_install::data_dir().unwrap_or_else(|| std::env::temp_dir().join("Veka"));
+    // The editor comes back here for updates.
+    if veka_install::releases::Version::current().is_some()
+        && let Ok(program) = std::env::current_exe()
+    {
+        let _ = veka_install::record_hub(&data, &program);
+    }
+    let app = App::new()
+        .hot_reload(false)
+        .strings_source(STRINGS)
+        .launch_files(files.clone());
+    let refresher = app.refresher();
+    let hub = Hub::new(data, move || refresher.refresh()).with_dev_editor(dev_editor());
+    let mut problem = String::new();
+    for file in &files {
+        if let Err(e) = hub.open(file, "") {
+            problem = e;
+        }
+    }
+    if !files.is_empty() && problem.is_empty() {
+        return Ok(());
+    }
+    // Before the check, which may start installing one.
+    let first = hub.wants_an_editor();
+    hub.check();
+    let mut app = app.host_system(Rc::new(hub));
+    let window = Window::new(TITLE)
+        .size(Size::new(SIZE.0, SIZE.1))
+        .min_size(Size::new(MIN_SIZE.0, MIN_SIZE.1));
+    let program = app.window_vk_source(window, HUB_VK, HUB_VIEW);
+    // Without an editor, the Installs page is where to go: the first one is installed there.
+    let page = if problem == hub::NO_EDITOR || first {
+        "installs"
+    } else {
+        "projects"
+    };
+    program.set_model(model(page, &problem));
+    app.run()
+}

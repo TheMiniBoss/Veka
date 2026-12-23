@@ -1,0 +1,428 @@
+//! Veka's actions and pages, without a window: a temporary data folder, a launcher that records what it
+//! would start, and Releases served from local files.
+
+use std::cell::RefCell;
+use std::fs;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use veka::lang::{Program, System, Val};
+use veka::prelude::Size;
+use veka::ui::{
+    Locale, StringCatalog, Surface, add_string_catalog, clear_string_catalogs, set_system_locale,
+};
+use veka_hub::{Check, HUB_VIEW, HUB_VK, Hub, STRINGS};
+use veka_install::editors::{Store, editor_exe};
+use veka_install::projects;
+use veka_install::releases::{Release, Version, sha256_file};
+
+type Launches = Rc<RefCell<Vec<(PathBuf, PathBuf)>>>;
+
+struct Fixture {
+    data: PathBuf,
+    work: PathBuf,
+    launches: Launches,
+    hub: Hub,
+}
+
+fn fixture(name: &str) -> Fixture {
+    let root = std::env::temp_dir().join(format!("veka-hub-{name}-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&root);
+    let (data, work) = (root.join("data"), root.join("work"));
+    fs::create_dir_all(&data).unwrap();
+    fs::create_dir_all(&work).unwrap();
+    let launches: Launches = Default::default();
+    let seen = launches.clone();
+    let hub = Hub::new(data.clone(), || {}).with_launcher(Rc::new(move |exe: &Path, project: &Path| {
+        seen.borrow_mut().push((exe.to_path_buf(), project.to_path_buf()));
+        Ok(())
+    }));
+    Fixture {
+        data,
+        work,
+        launches,
+        hub,
+    }
+}
+
+fn v(id: &str) -> Version {
+    Version::from_id(id).unwrap()
+}
+
+/// An editor archive, as a Release holds one.
+fn archive(path: &Path) {
+    let exe = editor_exe(Path::new(""));
+    let mut zip = zip::ZipWriter::new(fs::File::create(path).unwrap());
+    zip.start_file(
+        exe.to_string_lossy().replace('\\', "/"),
+        zip::write::SimpleFileOptions::default(),
+    )
+    .unwrap();
+    zip.write_all(b"editor").unwrap();
+    zip.finish().unwrap();
+}
+
+fn install(f: &Fixture, id: &str) {
+    let zip = f.work.join(format!("{id}.zip"));
+    archive(&zip);
+    Store::new(&f.data).install(&zip, v(id), None).unwrap();
+}
+
+fn editor(f: &Fixture, id: &str) -> PathBuf {
+    Store::new(&f.data).get(id).unwrap().exe()
+}
+
+fn file_url(path: &Path) -> String {
+    let p = path.to_string_lossy().replace('\\', "/");
+    format!("file:///{}", p.trim_start_matches('/'))
+}
+
+/// A Release of the editor whose files are in `dir` (`file://` addresses).
+fn release(dir: &Path, id: &str) -> Release {
+    let name = format!("VekaEditor-{id}.zip");
+    let zip = dir.join(&name);
+    archive(&zip);
+    let sums = dir.join("SHA256SUMS.txt");
+    fs::write(&sums, format!("{}  {name}\n", sha256_file(&zip).unwrap())).unwrap();
+    Release {
+        version: v(id),
+        stable: false,
+        asset_url: file_url(&zip),
+        asset_size: fs::metadata(&zip).unwrap().len(),
+        asset_name: name,
+        sums_url: Some(file_url(&sums)),
+        tag: format!("v{id}"),
+        page: format!("https://example.invalid/{id}"),
+    }
+}
+
+fn field(v: &Val, name: &str) -> Val {
+    match v {
+        Val::Record(fields) => fields
+            .iter()
+            .find(|(k, _)| k.as_ref() == name)
+            .map(|(_, v)| v.clone())
+            .unwrap_or_else(|| panic!("no field {name}")),
+        other => panic!("not a record: {other:?}"),
+    }
+}
+
+fn items(v: &Val) -> Vec<Val> {
+    match v {
+        Val::Array(a) => a.to_vec(),
+        other => panic!("not an array: {other:?}"),
+    }
+}
+
+fn text(v: &Val) -> String {
+    match v {
+        Val::Str(s) => s.to_string(),
+        other => panic!("not a text: {other:?}"),
+    }
+}
+
+#[test]
+fn a_project_opens_with_its_editor_then_the_newest() {
+    let f = fixture("open");
+    install(&f, "0.93.0-261220.1");
+    install(&f, "0.94.0-261222.1");
+    f.hub.create(&f.work, "App", "").unwrap();
+    let doc = f.launches.borrow()[0].1.clone();
+    assert!(doc.to_string_lossy().contains("App"));
+    assert_eq!(f.launches.borrow()[0].0, editor(&f, "0.94.0-261222.1"));
+    assert_eq!(
+        projects::load(&f.data)[0].editor.as_deref(),
+        Some("0.94.0-261222.1")
+    );
+    // Chosen once, kept.
+    f.hub.open(&doc, "0.93.0-261220.1").unwrap();
+    f.hub.open(&doc, "").unwrap();
+    assert_eq!(f.launches.borrow()[2].0, editor(&f, "0.93.0-261220.1"));
+    // Its version removed: the newest one.
+    f.hub.remove("0.93.0-261220.1").unwrap();
+    let state = f.hub.state();
+    let project = &items(&field(&state, "projects"))[0];
+    assert_eq!(text(&field(project, "removed")), "v0.93 (261220.1)");
+    assert_eq!(text(&field(project, "version")), "v0.94 (261222.1)");
+    f.hub.open(&doc, "").unwrap();
+    assert_eq!(f.launches.borrow()[3].0, editor(&f, "0.94.0-261222.1"));
+}
+
+#[test]
+fn without_an_editor_a_project_is_kept_and_the_reason_said() {
+    let f = fixture("none");
+    let problem = f.hub.create(&f.work, "App", "").unwrap_err();
+    assert!(problem.contains("Install"), "{problem}");
+    assert!(f.launches.borrow().is_empty());
+    assert_eq!(projects::load(&f.data).len(), 1);
+    // A name that cannot be a folder creates nothing.
+    assert!(f.hub.create(&f.work, "a/b", "").is_err());
+    assert_eq!(projects::load(&f.data).len(), 1);
+}
+
+#[test]
+fn a_moved_project_is_marked_and_can_be_forgotten() {
+    let f = fixture("moved");
+    install(&f, "0.94.0-261222.1");
+    f.hub.create(&f.work, "Gone", "").unwrap();
+    let doc = f.launches.borrow()[0].1.clone();
+    fs::remove_dir_all(f.work.join(if cfg!(target_os = "macos") {
+        "Gone.veka"
+    } else {
+        "Gone"
+    }))
+    .unwrap();
+    let state = f.hub.state();
+    let project = &items(&field(&state, "projects"))[0];
+    assert_eq!(field(project, "missing"), Val::Bool(true));
+    assert!(f.hub.open(&doc, "").is_err());
+    assert_eq!(f.launches.borrow().len(), 1);
+    f.hub.forget(&doc).unwrap();
+    assert!(items(&field(&f.hub.state(), "projects")).is_empty());
+}
+
+#[test]
+fn only_a_veka_project_is_added() {
+    let f = fixture("add");
+    fs::write(f.work.join("notes.txt"), "no").unwrap();
+    assert!(f.hub.add(&f.work.join("notes.txt")).is_err());
+    assert!(projects::load(&f.data).is_empty());
+}
+
+#[test]
+fn a_failed_download_leaves_nothing_and_can_be_retried() {
+    let f = fixture("download");
+    install(&f, "0.93.0-261220.1");
+    let good = release(&f.work, "0.94.0-261222.1");
+    let mut broken = good.clone();
+    broken.asset_url = file_url(&f.work.join("not-there.zip"));
+    f.hub.set_release(Check::Ready(Some(broken.clone())));
+    f.hub.install_now(&broken);
+    let state = f.hub.state();
+    assert_eq!(text(&field(&field(&state, "install"), "state")), "error");
+    assert_eq!(items(&field(&state, "editors")).len(), 1);
+    assert!(!f.data.join("Downloads").join(&broken.asset_name).exists());
+    f.hub.install_now(&good);
+    let state = f.hub.state();
+    assert_eq!(text(&field(&field(&state, "install"), "state")), "idle");
+    assert_eq!(items(&field(&state, "editors")).len(), 2);
+    assert!(!f.data.join("Downloads").join(&good.asset_name).exists());
+    f.hub.set_release(Check::Ready(Some(good)));
+    assert_eq!(
+        field(&field(&f.hub.state(), "release"), "installed"),
+        Val::Bool(true)
+    );
+}
+
+#[test]
+fn a_damaged_download_is_not_installed() {
+    let f = fixture("damaged");
+    let bad = release(&f.work, "0.94.0-261222.1");
+    fs::write(
+        f.work.join("SHA256SUMS.txt"),
+        format!("{}  {}\n", "0".repeat(64), bad.asset_name),
+    )
+    .unwrap();
+    f.hub.install_now(&bad);
+    let state = f.hub.state();
+    assert!(text(&field(&field(&state, "install"), "message")).contains("SHA-256"));
+    assert!(Store::new(&f.data).list().is_empty());
+}
+
+/// A Release of Veka's setup whose files are in `dir`.
+fn setup_release(dir: &Path, id: &str) -> Release {
+    let name = format!("VekaSetup-{id}-x64.exe");
+    let setup = dir.join(&name);
+    fs::write(&setup, b"setup").unwrap();
+    let sums = dir.join("SHA256SUMS.txt");
+    fs::write(&sums, format!("{}  {name}\n", sha256_file(&setup).unwrap())).unwrap();
+    Release {
+        version: v(id),
+        stable: false,
+        asset_url: file_url(&setup),
+        asset_size: 5,
+        asset_name: name,
+        sums_url: Some(file_url(&sums)),
+        tag: format!("v{id}"),
+        page: format!("https://example.invalid/{id}"),
+    }
+}
+
+fn state_of(hub: &Hub, part: &str) -> String {
+    text(&field(&field(&hub.state(), part), "state"))
+}
+
+#[test]
+fn a_newer_veka_is_downloaded_checked_and_put_in_place() {
+    let f = fixture("veka-update");
+    let applied: Arc<Mutex<Vec<Vec<u8>>>> = Arc::default();
+    let seen = applied.clone();
+    let hub = f
+        .hub
+        .clone()
+        .with_applier(Arc::new(move |setup: &Path, _: &Path| {
+            seen.lock().unwrap().push(fs::read(setup).unwrap());
+            Ok(())
+        }));
+    assert_eq!(state_of(&hub, "update"), "none");
+    let release = setup_release(&f.work, "0.96.0-261223.1");
+    hub.set_update(Some(release.clone()));
+    assert_eq!(state_of(&hub, "update"), "available");
+    let update = field(&hub.state(), "update");
+    assert_eq!(text(&field(&update, "version")), "v0.96 (261223.1)");
+    // A damaged file is never run.
+    fs::write(
+        f.work.join("SHA256SUMS.txt"),
+        format!("{}  {}\n", "0".repeat(64), release.asset_name),
+    )
+    .unwrap();
+    hub.update_now(&release);
+    assert_eq!(state_of(&hub, "update"), "error");
+    assert!(applied.lock().unwrap().is_empty());
+    // Retried with the right file.
+    let release = setup_release(&f.work, "0.96.0-261223.1");
+    hub.update_now(&release);
+    assert_eq!(applied.lock().unwrap().as_slice(), [b"setup".to_vec()]);
+}
+
+#[test]
+fn a_veka_that_never_had_an_editor_installs_the_latest_by_itself() {
+    let f = fixture("first");
+    assert!(f.hub.wants_an_editor());
+    let first = release(&f.work, "0.96.0-261223.1");
+    f.hub.found(Check::Ready(Some(first.clone())), None);
+    let start = Instant::now();
+    while !(state_of(&f.hub, "install") == "idle" && !Store::new(&f.data).list().is_empty()) {
+        assert!(start.elapsed() < Duration::from_secs(20), "{:?}", f.hub.state());
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert!(!f.hub.wants_an_editor());
+    // Removed on purpose: it isn't installed again.
+    f.hub.remove("0.96.0-261223.1").unwrap();
+    f.hub.found(Check::Ready(Some(first)), None);
+    assert_eq!(state_of(&f.hub, "install"), "idle");
+    assert!(Store::new(&f.data).list().is_empty());
+}
+
+#[test]
+fn the_sidebar_offers_a_newer_veka() {
+    let f = fixture("notice");
+    install(&f, "0.96.0-261223.1");
+    assert!(!texts(&f, "projects").iter().any(|t| t == "Update and restart"));
+    f.hub.set_update(Some(setup_release(&f.work, "0.97.0-261224.1")));
+    let shown = texts(&f, "projects");
+    assert!(
+        shown.iter().any(|t| t == "Veka v0.97 (261224.1) is available"),
+        "{shown:?}"
+    );
+    assert!(shown.iter().any(|t| t == "Update and restart"), "{shown:?}");
+}
+
+/// The hub's functions, then the files' (as in the app).
+struct Host(Hub);
+
+impl System for Host {
+    fn call(&self, name: &str, args: &[Val]) -> Option<Result<Val, String>> {
+        self.0
+            .call(name, args)
+            .or_else(|| veka_system::FsSystem::new().call(name, args))
+    }
+}
+
+/// The texts of the hub's window, on the page of `page`.
+fn texts(f: &Fixture, page: &str) -> Vec<String> {
+    texts_in(f, page, "en-US")
+}
+
+fn texts_in(f: &Fixture, page: &str, locale: &str) -> Vec<String> {
+    clear_string_catalogs();
+    add_string_catalog(StringCatalog::parse(STRINGS).unwrap());
+    // As on a system in that language (the test thread's own).
+    set_system_locale(Locale::new(locale));
+    let program = Program::new(HUB_VK);
+    let errors: Vec<String> = program.errors().iter().map(ToString::to_string).collect();
+    assert!(errors.is_empty(), "{errors:?}");
+    program.set_system(Rc::new(Host(f.hub.clone())));
+    program.set_model(veka_hub::model(page, ""));
+    let mut s = Surface::new(program.view(HUB_VIEW));
+    s.resize(Size::new(1040.0, 680.0), 1.0);
+    s.frame();
+    s.frame();
+    assert!(program.errors().is_empty());
+    assert_eq!(Program::take_runtime_error(), None);
+    snapshot(&mut s, &format!("{page}-{locale}"));
+    s.texts()
+}
+
+/// With `VEKA_DUMP_DIR` set, writes the window there as `page.png`, to check it by eye.
+fn snapshot(s: &mut Surface, name: &str) {
+    let Some(dir) = std::env::var_os("VEKA_DUMP_DIR") else {
+        return;
+    };
+    s.resize(Size::new(1040.0, 680.0), 2.0);
+    s.frame();
+    let (width, height) = (2080, 1360);
+    let gpu = veka_render_wgpu::Gpu::headless().unwrap();
+    let frame = veka_render_wgpu::FrameInfo {
+        width,
+        height,
+        scale: 2.0,
+    };
+    let bytes = veka_render_wgpu::render_to_rgba(&gpu, s.draw_list(), frame);
+    let file = fs::File::create(Path::new(&dir).join(format!("{name}.png"))).unwrap();
+    let mut encoder = png::Encoder::new(file, width, height);
+    encoder.set_color(png::ColorType::Rgba);
+    encoder.set_depth(png::BitDepth::Eight);
+    encoder.write_header().unwrap().write_image_data(&bytes).unwrap();
+}
+
+#[test]
+fn the_pages_show_projects_and_versions() {
+    let f = fixture("pages");
+    let empty = texts(&f, "projects");
+    assert!(empty.iter().any(|t| t == "No projects yet"), "{empty:?}");
+    install(&f, "0.93.0-261220.1");
+    f.hub.create(&f.work, "Meteo", "").unwrap();
+    let shown = texts(&f, "projects");
+    assert!(shown.iter().any(|t| t == "Meteo"), "{shown:?}");
+    assert!(shown.iter().any(|t| t == "Just now"), "{shown:?}");
+    f.hub
+        .set_release(Check::Ready(Some(release(&f.work, "0.94.0-261222.1"))));
+    let installs = texts(&f, "installs");
+    assert!(
+        installs.iter().any(|t| t == "Veka Editor v0.94 (261222.1)"),
+        "{installs:?}"
+    );
+    assert!(installs.iter().any(|t| t == "Install"), "{installs:?}");
+    assert!(
+        installs.iter().any(|t| t == "Veka Editor v0.93 (261220.1)"),
+        "{installs:?}"
+    );
+}
+
+#[test]
+fn the_pages_are_in_french_on_a_french_system() {
+    let f = fixture("french");
+    install(&f, "0.93.0-261220.1");
+    f.hub.create(&f.work, "Meteo", "").unwrap();
+    let projects = texts_in(&f, "projects", "fr-FR");
+    for expected in [
+        "Projets",
+        "Installations",
+        "Nouveau projet…",
+        "Ouvrir",
+        "À l'instant",
+        "Plus",
+    ] {
+        assert!(projects.iter().any(|t| t == expected), "{expected}: {projects:?}");
+    }
+    f.hub
+        .set_release(Check::Ready(Some(release(&f.work, "0.94.0-261222.1"))));
+    let installs = texts_in(&f, "installs", "fr-FR");
+    for expected in ["Dernière version", "Installer", "Versions installées"] {
+        assert!(installs.iter().any(|t| t == expected), "{expected}: {installs:?}");
+    }
+}
