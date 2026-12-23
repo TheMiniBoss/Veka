@@ -24,7 +24,7 @@ mod rules;
 use markdown::{Context, Heading};
 
 /// Public address of the site, for the canonical links and the sitemap.
-const BASE_URL: &str = "https://theminiboss.github.io/Veka/";
+pub const BASE_URL: &str = "https://theminiboss.github.io/Veka/";
 /// Path of the site on the server, for the pages whose address is not known in advance (the 404 page).
 const BASE_PATH: &str = "/Veka/";
 /// Sections of the top navigation, in order. Each one is `content/<lang>/<section>/_index.md`.
