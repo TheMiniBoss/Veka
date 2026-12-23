@@ -373,8 +373,10 @@ fn row(spacing: f32, children: Vec<Element>) -> Element {
     super::stack_aligned(Axis::Horizontal, Alignment::Leading, spacing, children)
 }
 
+/// The text of a page: a word longer than its line (a long name, code) goes on to the next line instead of
+/// running over what is beside it, as in web pages of Markdown.
 fn text(s: AttributedString) -> Element {
-    super::Text(s)
+    super::Text(s).wrap(super::TextModifier::BreakLongWords)
 }
 
 fn views(blocks: &[Block]) -> Vec<Element> {

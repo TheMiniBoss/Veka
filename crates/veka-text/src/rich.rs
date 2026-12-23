@@ -127,6 +127,9 @@ pub struct Paragraph {
     pub line_spacing: f32,
     /// Fill [`TextLayout::char_boxes`] (the place of each character, for `numericText`).
     pub char_boxes: bool,
+    /// A word longer than the line goes on to the next one instead of running past it
+    /// (CSS `overflow-wrap: break-word`).
+    pub break_long_words: bool,
 }
 
 /// Where a text that does not fit loses its characters for "…".
@@ -563,6 +566,9 @@ impl TextSystem {
         builder.push_default(StyleProperty::FontWeight(FontWeight::new(style.weight.0)));
         builder.push_default(StyleProperty::Brush(ink));
         builder.push_default(StyleProperty::Locale(crate::language_of(text)));
+        if paragraph.break_long_words {
+            builder.push_default(StyleProperty::OverflowWrap(parley::OverflowWrap::BreakWord));
+        }
         if style.italic {
             builder.push_default(StyleProperty::FontStyle(FontStyle::Italic));
         }
@@ -982,6 +988,26 @@ mod tests {
         assert!(l.size.width < 400.0);
         let short_x = l.runs.last().unwrap().glyphs[0].x;
         assert!(short_x > 5.0, "the short line is centered ({short_x})");
+    }
+
+    /// With `break_long_words`, a word too long for the width goes on to the next line.
+    #[test]
+    fn long_words_break_when_asked() {
+        let mut s = system();
+        let st = TextStyle::default();
+        let word = "Supercalifragilisticexpialidocious";
+        let kept = s.layout_rich(word, &st, &[], &Paragraph::default(), Some(60.0));
+        assert!(kept.size.width > 60.0 && kept.line_count == 1, "{:?}", kept.size);
+        let p = Paragraph {
+            break_long_words: true,
+            ..Default::default()
+        };
+        let broken = s.layout_rich(word, &st, &[], &p, Some(60.0));
+        assert!(
+            broken.size.width <= 60.0 && broken.line_count > 1,
+            "{:?}",
+            broken.size
+        );
     }
 
     #[test]
