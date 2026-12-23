@@ -266,38 +266,41 @@ view Projects {
     }
 }
 
+// A tool's card opens it wherever it's pressed, and swells under the press.
 view Tools {
     @Event openSymbols
     @Event openIcons
 
     VStack(alignment: .leading, spacing: .medium) {
         Text("Tools").font(.largeTitle)
-        GroupBox {
-            HStack(spacing: .medium) {
-                SystemImage("star").font(.title2)
-                VStack(alignment: .leading, spacing: .xxs) {
-                    Text("Symbols").font(.headline)
-                    Text("Pick a symbol, set its weight and colors, try its effects and copy its code.")
-                        .font(.footnote)
-                        .foregroundStyle(.Foreground.secondary)
-                }
-                Spacer()
-                Button("Open") { emit openSymbols }
+        HStack(spacing: .medium) {
+            SystemImage("star").font(.title2)
+            VStack(alignment: .leading, spacing: .xxs) {
+                Text("Symbols").font(.headline)
+                Text("Pick a symbol, set its weight and colors, try its effects and copy its code.")
+                    .font(.footnote)
+                    .foregroundStyle(.Foreground.secondary)
             }
+            Spacer()
+            Button("Open") { emit openSymbols }
         }
-        GroupBox {
-            HStack(spacing: .medium) {
-                SystemImage("square.dashed").font(.title2)
-                VStack(alignment: .leading, spacing: .xxs) {
-                    Text("Icon Creator").font(.headline)
-                    Text("Make your app's icon from a background and layers, with a Liquid Glass look, for macOS and Windows.")
-                        .font(.footnote)
-                        .foregroundStyle(.Foreground.secondary)
-                }
-                Spacer()
-                Button("Open") { emit openIcons }
+        .padding(.medium)
+        .material(.abstractWaves(chroma: .monochrome, speed: 0, refraction: 0, cornerRadius: 16, elastic: true))
+        .onTapGesture { emit openSymbols }
+        HStack(spacing: .medium) {
+            SystemImage("square.dashed").font(.title2)
+            VStack(alignment: .leading, spacing: .xxs) {
+                Text("Icon Creator").font(.headline)
+                Text("Make your app's icon from a background and layers, with a Liquid Glass look, for macOS and Windows.")
+                    .font(.footnote)
+                    .foregroundStyle(.Foreground.secondary)
             }
+            Spacer()
+            Button("Open") { emit openIcons }
         }
+        .padding(.medium)
+        .material(.abstractWaves(chroma: .monochrome, speed: 0, refraction: 0, cornerRadius: 16, elastic: true))
+        .onTapGesture { emit openIcons }
         Spacer()
     }
     .padding(.large)

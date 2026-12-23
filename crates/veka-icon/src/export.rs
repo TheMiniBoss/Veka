@@ -95,15 +95,19 @@ pub fn replaced(project: &Project) -> Option<String> {
 pub fn write_icons(project: &mut Project, icon: &Icon, renderer: &mut Renderer) -> Result<(), String> {
     let assets = project.resolve(ASSETS_DIR);
     let mut draw = |side: u32| {
-        let (pictures, errors) = renderer.pictures(icon, &assets, side);
+        let (pictures, mut errors) = renderer.pictures(icon, &assets, side);
+        let (matter, more) = renderer.matter(icon, side);
+        errors.extend(more);
         if errors.is_empty() {
-            Ok(pictures)
+            Ok((pictures, matter))
         } else {
             Err(errors.join("\n"))
         }
     };
-    let mac = mac_framed(icon, &draw(mac_tile_side(1024))?, 1024);
-    let largest = compose(icon, &draw(256)?, 256);
+    let (pictures, matter) = draw(mac_tile_side(1024))?;
+    let mac = mac_framed(icon, &pictures, &matter, 1024);
+    let (pictures, matter) = draw(256)?;
+    let largest = compose(icon, &pictures, &matter, 256);
     let windows: Vec<Picture> = ICO_SIZES.iter().map(|&s| largest.resized(s, s)).collect();
     icon.save(&project.resolve(ICON_FILE))?;
     for (file, bytes) in [(PNG_FILE, png_file(&mac)), (ICO_FILE, ico(&windows))] {

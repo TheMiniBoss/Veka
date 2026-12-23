@@ -3,8 +3,10 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use veka::foundation::Instant;
+use veka::graphics::{BackdropEffect, DrawCommand};
 use veka::prelude::*;
-use veka::ui::{Locale, Surface, clear_string_catalogs, set_system_locale};
+use veka::ui::{InputEvent, Locale, PointerButton, Surface, clear_string_catalogs, set_system_locale};
 use veka_project::{Layout, Project};
 
 fn folder(name: &str) -> PathBuf {
@@ -56,6 +58,29 @@ fn snapshot(s: &mut Surface, name: &str) {
     .unwrap();
 }
 
+/// [`snapshot`] for a page whose animations are run by hand: at the size it has, without resizing it.
+fn snapshot_at(s: &mut Surface, name: &str) {
+    let Some(dir) = std::env::var_os("VEKA_DUMP_DIR") else {
+        return;
+    };
+    let gpu = veka_render_wgpu::Gpu::headless().unwrap();
+    let frame = veka_render::FrameInfo {
+        width: 1040,
+        height: 680,
+        scale: 1.0,
+    };
+    let picture = veka_icon::Picture {
+        width: 1040,
+        height: 680,
+        rgba: veka_render_wgpu::render_to_rgba(&gpu, s.draw_list(), frame),
+    };
+    fs::write(
+        Path::new(&dir).join(format!("{name}.png")),
+        veka_icon::png_file(&picture),
+    )
+    .unwrap();
+}
+
 #[test]
 fn with_no_project_the_page_asks_for_one() {
     let shown = texts("icon-empty", "en-US");
@@ -73,6 +98,7 @@ fn an_opened_project_shows_its_layers_and_writes_nothing_yet() {
         "Meteo",
         "Background",
         "star.fill",
+        "Material",
         "Liquid Glass",
         "Update icon files",
     ] {
@@ -86,7 +112,12 @@ fn the_page_is_in_french_on_a_french_system() {
     let p = project("french");
     veka_icon::open_project(p.document_path()).unwrap();
     let shown = texts("icon-french", "fr-FR");
-    for expected in ["Fond", "Verre (Liquid Glass)", "Mettre à jour les icônes"] {
+    for expected in [
+        "Fond",
+        "Matière",
+        "Verre (Liquid Glass)",
+        "Mettre à jour les icônes",
+    ] {
         assert!(shown.iter().any(|t| t == expected), "{expected}: {shown:?}");
     }
 }
@@ -125,15 +156,19 @@ fn a_file_added_to_the_icon_is_copied_into_its_assets() {
     assert_eq!(fs::read_to_string(assets.join("logo.svg")).unwrap(), "<svg/>");
 }
 
-/// Clicks the first text `text` of the page, and lets it settle.
+/// Clicks the first text `text` shown by the page, and lets it settle.
 fn click(s: &mut Surface, text: &str) {
-    use veka::ui::{InputEvent, PointerButton};
     let texts = s.texts();
-    let i = texts
+    let rect = texts
         .iter()
-        .position(|t| t == text)
-        .unwrap_or_else(|| panic!("{text} in {texts:?}"));
-    let position = s.rects_of("Text")[i].center();
+        .zip(s.rects_of("Text"))
+        .find(|(t, r)| *t == text && r.width() > 0.0)
+        .unwrap_or_else(|| panic!("{text} in {texts:?}"))
+        .1;
+    press(s, rect.center());
+}
+
+fn press(s: &mut Surface, position: Point) {
     let button = PointerButton::Primary;
     s.handle(InputEvent::PointerMoved { position });
     s.handle(InputEvent::PointerDown { position, button });
@@ -175,4 +210,124 @@ fn updating_the_icons_asks_before_replacing_the_project_s_own() {
     let saved = Project::open(p.document_path()).unwrap();
     assert_eq!(saved.manifest.icone.as_deref(), Some(veka_icon::PNG_FILE));
     assert!(s.texts().iter().any(|t| t == "The project's icon is up to date."));
+}
+
+/// Runs the animations to their end; `seconds` is the clock of the page, which it moves on.
+fn settle(s: &mut Surface, seconds: &mut f64) {
+    for _ in 0..120 {
+        *seconds += 1.0 / 60.0;
+        s.frame_at(Instant::from_nanos((*seconds * 1e9) as u64));
+    }
+}
+
+/// The shapes of the layer toolbar, from left to right: the group's matter at the bottom of the sidebar.
+/// It is the first drawn there; a menu button draws its own over it.
+fn toolbar(s: &Surface) -> Vec<Rect> {
+    let group = s.draw_list().commands.iter().find_map(|c| match c {
+        DrawCommand::Backdrop {
+            shape,
+            rect,
+            effect: BackdropEffect::Material(m),
+        } if rect.center().x < 230.0 && rect.center().y > 600.0 => Some(m.shapes_or(*shape, *rect).to_vec()),
+        _ => None,
+    });
+    let mut shapes: Vec<Rect> = group.into_iter().flatten().map(|s| s.rect).collect();
+    shapes.sort_by(|a, b| a.x().total_cmp(&b.x()));
+    shapes
+}
+
+#[test]
+fn the_layer_actions_grow_out_of_the_add_button() {
+    let p = project("toolbar");
+    veka_icon::open_project(p.document_path()).unwrap();
+    clear_string_catalogs();
+    veka_icon::load_strings();
+    set_system_locale(Locale::new("en-US"));
+    let mut s = Surface::new(veka_icon::page(Vec::new()));
+    s.resize(Size::new(1040.0, 680.0), 1.0);
+    let mut clock = 10.0;
+    settle(&mut s, &mut clock);
+    snapshot_at(&mut s, "icon-toolbar");
+    // A new icon's star is selected: the add button, the two ordering actions made one, and the trash.
+    let shapes = toolbar(&s);
+    assert_eq!(shapes.len(), 3, "{shapes:?}");
+    assert!(
+        shapes[1].width() > shapes[2].width() * 1.5,
+        "one shape for the pair: {shapes:?}"
+    );
+    let labels: Vec<String> = s
+        .accessibility_elements()
+        .into_iter()
+        .filter(|e| e.rect.center().x < 230.0)
+        .filter_map(|e| e.label)
+        .collect();
+    for expected in ["Add layer", "Bring forward", "Send backward", "Delete layer"] {
+        assert!(labels.iter().any(|l| l == expected), "{expected}: {labels:?}");
+    }
+    // The background has no layer to act on.
+    click(&mut s, "Background");
+    settle(&mut s, &mut clock);
+    assert_eq!(toolbar(&s).len(), 1, "{:?}", toolbar(&s));
+    // Selecting the layer again, on the page's own clock: the actions come out of the add button.
+    let star = s
+        .texts()
+        .iter()
+        .zip(s.rects_of("Text"))
+        .find(|(t, r)| *t == "star.fill" && r.width() > 0.0)
+        .unwrap()
+        .1
+        .center();
+    s.handle(InputEvent::PointerMoved { position: star });
+    s.handle(InputEvent::PointerDown {
+        position: star,
+        button: PointerButton::Primary,
+    });
+    s.handle(InputEvent::PointerUp {
+        position: star,
+        button: PointerButton::Primary,
+    });
+    for _ in 0..4 {
+        clock += 1.0 / 60.0;
+        s.frame_at(Instant::from_nanos((clock * 1e9) as u64));
+    }
+    let coming = toolbar(&s);
+    settle(&mut s, &mut clock);
+    let come = toolbar(&s);
+    assert!(
+        coming.iter().map(|r| r.x() + r.width()).fold(0.0, f32::max) < come[2].x() + come[2].width() - 4.0,
+        "on their way: {coming:?}, then {come:?}"
+    );
+    let trash = come[2].center();
+    press(&mut s, trash);
+    settle(&mut s, &mut clock);
+    assert!(!s.texts().iter().any(|t| t == "star.fill"), "{:?}", s.texts());
+    assert_eq!(toolbar(&s).len(), 1);
+}
+
+#[test]
+fn abstract_waves_are_chosen_for_a_layer_and_for_the_background() {
+    let p = project("waves");
+    veka_icon::open_project(p.document_path()).unwrap();
+    clear_string_catalogs();
+    veka_icon::load_strings();
+    set_system_locale(Locale::new("en-US"));
+    let mut s = Surface::new(veka_icon::page(Vec::new()));
+    s.resize(Size::new(1040.0, 680.0), 1.0);
+    let mut clock = 10.0;
+    settle(&mut s, &mut clock);
+    let saved = || veka_icon::Icon::load(&p.resolve(veka_icon::ICON_FILE)).unwrap();
+    // The layer's material, chosen in its menu.
+    click(&mut s, "Liquid Glass");
+    settle(&mut s, &mut clock);
+    click(&mut s, "Abstract Waves");
+    settle(&mut s, &mut clock);
+    let layer = saved().layers.remove(0);
+    assert!(layer.waves && !layer.glass, "{layer:?}");
+    click(&mut s, "Background");
+    settle(&mut s, &mut clock);
+    assert!(!saved().background.waves);
+    click(&mut s, "Abstract Waves");
+    settle(&mut s, &mut clock);
+    snapshot_at(&mut s, "icon-waves");
+    assert!(saved().background.waves);
 }

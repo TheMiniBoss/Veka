@@ -23,6 +23,6 @@ The V consists of two folded leaves. Leave at least one leaf's width clear on ev
 
 ### VG-IDENTITY-02 (should) Draw an app's icon with a few large shapes, and check it small.
 
-Start from one background and one or two layers that say what the app is for. Leave words and thin lines out: they disappear at 16 pixels. Keep the main shape clearly lighter or darker than the background, so that it reads in light and dark surroundings. Give the Liquid Glass look to the shapes in front, not to the background.
+Start from one background and one or two layers that say what the app is for. Leave words and thin lines out: they disappear at 16 pixels. Keep the main shape clearly lighter or darker than the background, so that it reads in light and dark surroundings. Give the Liquid Glass look to the shapes in front, not to the background. Abstract Waves can lie over the background or make a front shape: use them on one of the two, so that the shape still stands out from what is behind it.
 
 **Icon Creator** (Veka's **Tools** page) keeps the shape of the macOS and Windows icons for you: draw the content, then look at the 64, 32 and 16 pixel previews before you update the icon files.

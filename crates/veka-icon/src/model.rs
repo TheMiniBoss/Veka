@@ -47,12 +47,15 @@ impl From<Rgb> for String {
     }
 }
 
-/// What fills the icon behind its layers: a gradient from the top to the bottom.
+/// What fills the icon behind its layers: a gradient from the top to the bottom, with Abstract Waves over it
+/// or not.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Background {
     pub top: Rgb,
     pub bottom: Rgb,
+    /// Abstract Waves over the colors, still.
+    pub waves: bool,
 }
 
 impl Default for Background {
@@ -60,6 +63,7 @@ impl Default for Background {
         Background {
             top: Rgb::new(0x5A, 0xC8, 0xFA),
             bottom: Rgb::new(0x00, 0x7A, 0xFF),
+            waves: false,
         }
     }
 }
@@ -94,6 +98,8 @@ pub struct Layer {
     pub opacity: f32,
     /// The Liquid Glass look (symbols and SVG).
     pub glass: bool,
+    /// Made of Abstract Waves (symbols and SVG).
+    pub waves: bool,
     /// The strength of its shadow, 0 (none) to 1.
     pub shadow: f32,
     pub hidden: bool,
@@ -111,6 +117,7 @@ impl Default for Layer {
             weight: 400,
             opacity: 1.0,
             glass: true,
+            waves: false,
             shadow: 0.35,
             hidden: false,
         }
@@ -196,11 +203,28 @@ mod tests {
     use super::*;
 
     #[test]
+    fn abstract_waves_are_kept_and_older_files_have_none() {
+        let mut icon = Icon {
+            layers: vec![Layer {
+                glass: false,
+                waves: true,
+                ..Layer::symbol("star.fill")
+            }],
+            ..Icon::default()
+        };
+        icon.background.waves = true;
+        assert_eq!(Icon::parse(&icon.to_toml()).unwrap(), icon);
+        let older = Icon::parse("[background]\ntop = \"#000000\"\n[[layers]]\nsource = \"star\"\n").unwrap();
+        assert!(!older.background.waves && !older.layers[0].waves);
+    }
+
+    #[test]
     fn a_saved_icon_reads_back_the_same() {
         let icon = Icon {
             background: Background {
                 top: Rgb::new(10, 20, 30),
                 bottom: Rgb::new(200, 100, 50),
+                waves: false,
             },
             layers: vec![
                 Layer::symbol("star.fill"),
