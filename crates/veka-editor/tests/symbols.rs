@@ -338,3 +338,80 @@ fn the_symbols_page_counts_and_finds_nothing_in_french() {
     );
     fs::remove_dir_all(project.root()).unwrap();
 }
+
+/// Where the Symbols page's panes end, left to right: its vertical dividers.
+fn pane_edges(s: &Surface) -> Vec<f32> {
+    let mut edges: Vec<f32> = s
+        .rects_of("Divider")
+        .into_iter()
+        .filter(|r| r.width() < 4.0 && r.height() > 300.0)
+        .map(|r| r.origin.x)
+        .collect();
+    edges.sort_by(f32::total_cmp);
+    edges
+}
+
+/// The Symbols page in French, at the window's default size, where the words are longer.
+fn french_symbols_page(tag: &str) -> (Project, Surface) {
+    veka_editor::load_strings();
+    veka::ui::UserDefaults::standard().set("editorLanguage", &"fr".to_string());
+    let (project, _file, mut s) = design_project(tag, SCREEN);
+    click_label(&mut s, "Outils");
+    click_label(&mut s, "Symboles");
+    (project, s)
+}
+
+#[test]
+fn the_header_of_the_symbols_page_stays_between_its_panes() {
+    let (project, s) = french_symbols_page("header");
+    let edges = pane_edges(&s);
+    let [left, right] = edges[..] else {
+        panic!("categories, grid and inspector: {edges:?}")
+    };
+    let search = field(&s);
+    assert!(
+        search.origin.x >= left && search.max_x() <= right,
+        "{search:?} in {left}..{right}"
+    );
+    // On one line.
+    let import = text_rect(&s, "Importer un SVG…", None);
+    assert!(
+        import.max_x() <= right && import.height() < 30.0,
+        "{import:?} in {left}..{right}"
+    );
+    std::fs::remove_dir_all(project.root()).unwrap();
+}
+
+#[test]
+fn the_layer_editor_is_whole_beside_the_inspector() {
+    let (project, mut s) = french_symbols_page("layers");
+    // Where the page starts: a little left of the categories' words.
+    let left = text_rect(&s, "Tous", None).origin.x - 8.0;
+    click_label(&mut s, "Régler les animations");
+    // The categories give their room to the editor.
+    let edges = pane_edges(&s);
+    let [right] = edges[..] else {
+        panic!("editor and inspector: {edges:?}")
+    };
+    for label in [
+        "Animations de star",
+        "Rétablir",
+        "Enregistrer",
+        "Exporter en SVG…",
+        "Exporter le modèle…",
+        "OK",
+        "Rôle",
+        "Principale",
+    ] {
+        let r = text_rect(
+            &s,
+            label,
+            (label != "Animations de star").then_some("Animations de star"),
+        );
+        assert!(
+            r.origin.x >= left && r.max_x() <= right && r.height() < 30.0,
+            "{label}: {r:?} outside {left}..{right}"
+        );
+    }
+    std::fs::remove_dir_all(project.root()).unwrap();
+}

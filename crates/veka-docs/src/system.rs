@@ -46,7 +46,7 @@ impl DocsSystem {
         } else if wiki.is_empty() {
             "# Start a wiki\n\nKeep the notes of this project here: its ideas, how it works, what to do next. \
              Each page is a Markdown file in its `Wiki` folder, so it goes with the code.\n\nChoose \
-             **New Page** in the toolbar."
+             the **+** button in the toolbar."
                 .to_string()
         } else {
             let mut list = "# Project Wiki\n\n".to_string();

@@ -63,3 +63,24 @@ fn le_cadre_dans_un_espace_nomme() {
     assert_eq!(v[2].x(), reader.x() - zone.x());
     assert_eq!(v[2].y(), reader.y() - zone.y());
 }
+
+/// The content may become another kind of view from one size to the next: the old one goes.
+#[test]
+fn a_content_of_another_kind_takes_the_place_of_the_last() {
+    let mut s = Surface::new(GeometryReader(|p| {
+        if p.size().width > 250.0 {
+            Text("wide").padding(4)
+        } else {
+            Text("narrow")
+        }
+    }));
+    s.resize(Size::new(300.0, 200.0), 1.0);
+    s.frame();
+    assert_eq!(s.texts(), vec!["wide"]);
+    s.resize(Size::new(200.0, 200.0), 1.0);
+    s.frame();
+    assert_eq!(s.texts(), vec!["narrow"]);
+    s.resize(Size::new(300.0, 200.0), 1.0);
+    s.frame();
+    assert_eq!(s.texts(), vec!["wide"]);
+}

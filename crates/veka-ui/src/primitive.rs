@@ -478,7 +478,8 @@ impl LayoutCx<'_> {
             self.tree.resolve_env(child, &env);
             child
         } else {
-            self.tree.remove(child);
+            // Out of this node's list too: what reads the children next must not find it.
+            self.tree.detach(child);
             self.insert_child(element)
         }
     }

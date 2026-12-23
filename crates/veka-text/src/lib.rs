@@ -274,10 +274,7 @@ impl TextSystem {
         max_width: Option<f32>,
         colors: &[(std::ops::Range<usize>, Color)],
     ) -> TextLayout {
-        let family = style
-            .family
-            .clone()
-            .unwrap_or_else(|| self.default_family.clone());
+        let family = self.family_of(style);
         let families = self.families(&family).into_owned();
         let mut builder = self.layout.ranged_builder(&mut self.fonts, text, 1.0, false);
         builder.push_default(StyleProperty::FontFamily(families));
@@ -301,12 +298,13 @@ impl TextSystem {
         (&mut self.fonts, &mut self.layout)
     }
 
-    /// La famille d'un style (celle par défaut si le style n'en donne pas).
+    /// The family of a style: its own; otherwise the monospaced one for code, or the default one.
     pub(crate) fn family_of(&self, style: &TextStyle) -> Arc<str> {
-        style
-            .family
-            .clone()
-            .unwrap_or_else(|| self.default_family.clone())
+        match (&style.family, &self.monospace_family) {
+            (Some(own), _) => own.clone(),
+            (None, Some(mono)) if style.monospaced => mono.clone(),
+            _ => self.default_family.clone(),
+        }
     }
 }
 
@@ -366,6 +364,24 @@ mod tests {
         let mut s = TextSystem::empty();
         let fams = s.register_font(default_fonts::ALL[4]);
         assert_eq!(fams, vec![DEFAULT_FAMILY.to_string()]);
+    }
+
+    /// Code (`.monospaced()`), in a `Text` as in a `TextEditor`.
+    #[test]
+    fn monospaced_text_takes_the_monospace_family() {
+        let mut s = TextSystem::new();
+        s.set_monospace_family("Code");
+        let code = TextStyle {
+            monospaced: true,
+            ..Default::default()
+        };
+        assert_eq!(&*s.family_of(&code), "Code");
+        assert_eq!(&*s.family_of(&TextStyle::default()), DEFAULT_FAMILY);
+        let own = TextStyle {
+            family: Some("Inter".into()),
+            ..code
+        };
+        assert_eq!(&*s.family_of(&own), "Inter");
     }
 
     #[test]

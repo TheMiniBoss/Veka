@@ -162,6 +162,8 @@ pub struct Surface {
     animating_watchers: Vec<NodeId>,
     /// Les vues `.on_appear` déjà apparues, et la dernière empreinte des vues `.on_change`.
     appeared: std::collections::HashSet<NodeId>,
+    /// A `.focused` state asks for a view that cannot take the focus yet (see `apply_focus_requests`).
+    focus_waiting: bool,
     change_keys: std::collections::HashMap<NodeId, u64>,
     /// Vrai une fois que l'hôte a donné l'heure (`frame_at`) : avant, les timelines n'avancent pas.
     clock: bool,
@@ -250,7 +252,7 @@ impl Surface {
             list: DrawList::new(),
             needs_layout: true,
             laid_out: false,
-            fonts_applied: (0, 0),
+            fonts_applied: Default::default(),
             needs_paint: true,
             painted_at: f64::NEG_INFINITY,
             hovered: None,
@@ -260,6 +262,7 @@ impl Surface {
             now: 0.0,
             animating_watchers: Vec::new(),
             appeared: Default::default(),
+            focus_waiting: false,
             change_keys: Default::default(),
             clock: false,
             pointer: None,
@@ -623,6 +626,10 @@ impl Surface {
             self.revalidate_pointer();
             self.update_regions();
             self.update_preferred_scheme();
+        }
+        // A view of a sheet just opened has no size before the layout: it takes its focus now.
+        if tree_changed && std::mem::take(&mut self.focus_waiting) {
+            self.apply_focus_requests();
         }
         for id in std::mem::take(&mut self.tree.tick_requests) {
             self.start_moving(id);
@@ -1893,6 +1900,7 @@ impl Surface {
         }
         let mut want = None;
         let mut release = false;
+        let mut waiting = false;
         for id in self.live_nodes(self.root) {
             let prim = self.tree.nodes[id].prim.as_ref() as &dyn std::any::Any;
             let Some(b) = prim.downcast_ref::<crate::views::FocusBinding>() else {
@@ -1902,11 +1910,13 @@ impl Surface {
             match ((b.is_on)(), inside) {
                 (true, false) if want.is_none() => {
                     want = self.live_nodes(id).into_iter().find(|&n| self.can_focus(n));
+                    waiting |= want.is_none();
                 }
                 (false, true) => release = true,
                 _ => {}
             }
         }
+        self.focus_waiting = waiting;
         let before = self.tree.focused;
         if let Some(w) = want {
             self.set_focus(Some(w));

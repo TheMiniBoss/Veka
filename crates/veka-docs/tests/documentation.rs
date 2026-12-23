@@ -282,6 +282,27 @@ fn the_window_shows_the_page_picked_and_goes_back() {
     );
     command_bracket(&mut s, ']');
     assert!(shows(&s, "The simplest way, without Rust"), "{:?}", s.texts());
+    command(&mut s, KeyEquivalent::ArrowLeft);
+    assert!(
+        shows(&s, "Everything you need to build a Veka app"),
+        "{:?}",
+        s.texts()
+    );
+    command(&mut s, KeyEquivalent::ArrowRight);
+    assert!(shows(&s, "The simplest way, without Rust"), "{:?}", s.texts());
+}
+
+/// Command and `key` (Ctrl on Windows).
+fn command(surface: &mut Surface, key: KeyEquivalent) {
+    for pressed in [true, false] {
+        surface.handle(InputEvent::Key {
+            key,
+            modifiers: Modifiers::COMMAND,
+            pressed,
+            repeat: false,
+        });
+    }
+    frames(surface);
 }
 
 /// A project folder of its own, removed at the end.
@@ -393,4 +414,99 @@ fn the_window_writes_the_wiki_of_the_project() {
         std::fs::read_to_string(project.0.join("Wiki/Home.md")).expect("the page"),
         saved
     );
+}
+
+#[test]
+fn a_link_of_the_preview_opens_its_page() {
+    let project = Folder::new("preview");
+    std::fs::create_dir_all(project.0.join("Wiki")).expect("the wiki");
+    std::fs::write(
+        project.0.join("Wiki/Home.md"),
+        "# Home\n\n[Go to the levels](Levels.md)\n",
+    )
+    .expect("written");
+    std::fs::write(project.0.join("Wiki/Levels.md"), "# Levels\n\nMind the traps.\n").expect("written");
+    let documentation = veka_docs::Documentation::new();
+    documentation.set_project(Some(&project.0));
+    let mut s = window(documentation.program());
+    click(&mut s, "Home");
+    command(&mut s, KeyEquivalent::Character('e'));
+    assert!(!s.rects_of("TextEditorFrame").is_empty());
+    click(&mut s, "Go to the levels");
+    assert!(shows(&s, "Mind the traps."), "{:?}", s.texts());
+    assert!(s.rects_of("TextEditorFrame").is_empty());
+}
+
+/// The field of the New Page dialog takes the typing as soon as the dialog opens.
+#[test]
+fn the_new_page_dialog_takes_the_typing() {
+    let project = Folder::new("dialog");
+    let documentation = veka_docs::Documentation::new();
+    documentation.set_project(Some(&project.0));
+    let mut s = window(documentation.program());
+    click_button(&mut s, "New Page");
+    for c in "Levels".chars() {
+        s.handle(InputEvent::Char(c));
+        frames(&mut s);
+    }
+    press(&mut s, KeyEquivalent::Enter);
+    assert!(project.0.join("Wiki/Levels.md").is_file(), "{:?}", s.texts());
+}
+
+/// Clicks the button read out as `label`: the toolbar's buttons show only their icon.
+fn click_button(surface: &mut Surface, label: &str) {
+    let bounds = surface
+        .accessibility_update()
+        .nodes
+        .iter()
+        // The buttons of a closed sheet wait outside the window.
+        .find(|(_, n)| n.label() == Some(label) && n.bounds().is_some_and(|b| b.x0 >= 0.0))
+        .and_then(|(_, n)| n.bounds())
+        .unwrap_or_else(|| panic!("the {label} button"));
+    let position = Point::new(
+        ((bounds.x0 + bounds.x1) / 2.0) as f32,
+        ((bounds.y0 + bounds.y1) / 2.0) as f32,
+    );
+    for event in [
+        InputEvent::PointerDown {
+            position,
+            button: PointerButton::Primary,
+        },
+        InputEvent::PointerUp {
+            position,
+            button: PointerButton::Primary,
+        },
+    ] {
+        surface.handle(event);
+    }
+    frames(surface);
+}
+
+/// A key on its own.
+fn press(surface: &mut Surface, key: KeyEquivalent) {
+    for pressed in [true, false] {
+        surface.handle(InputEvent::Key {
+            key,
+            modifiers: Modifiers::NONE,
+            pressed,
+            repeat: false,
+        });
+    }
+    frames(surface);
+}
+
+/// The window's own words follow the language; the pages stay in English.
+#[test]
+fn the_window_speaks_french() {
+    let program = veka_docs::Documentation::new().program().clone();
+    let mut s = Surface::new(program.view("Documentation").locale(Locale::new("fr")));
+    s.resize(Size::new(1040.0, 720.0), 1.0);
+    frames(&mut s);
+    // The search field's prompt is not a text of the window: a screen reader reads it.
+    let nodes = s.accessibility_update().nodes;
+    assert!(nodes.iter().any(|(_, n)| n.placeholder() == Some("Rechercher")));
+    for word in ["Bienvenue", "Commencer", "Vue d’ensemble"] {
+        assert!(s.texts().iter().any(|t| t == word), "{word} in {:?}", s.texts());
+    }
+    assert!(s.texts().iter().any(|t| t == "Install Veka"));
 }

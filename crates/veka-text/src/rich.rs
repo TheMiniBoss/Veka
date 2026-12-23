@@ -515,7 +515,11 @@ impl TextSystem {
         max_width: Option<f32>,
         scale: f32,
     ) -> parley::Layout<Ink> {
-        let base = self.family_of(style);
+        // The spans that are not code, under a monospaced style, take the proportional family.
+        let base = self.family_of(&TextStyle {
+            monospaced: false,
+            ..style.clone()
+        });
         let mono = self.monospace_family.clone().unwrap_or_else(|| base.clone());
         let family = |own: &Option<Arc<str>>, monospaced: bool| match own {
             Some(f) => f.clone(),

@@ -11,6 +11,7 @@ use crate::element::{Element, Key};
 use crate::layout::{Alignment, Axis, DEFAULT_SPACING};
 use crate::primitive::{LayoutCx, Primitive, Proposal};
 use crate::tree::NodeId;
+use crate::views::data_flow::{values_above, with_values};
 
 /// Longueur supposée d'une ligne quand aucune n'a encore été mesurée.
 const FIRST_ESTIMATE: f32 = 44.0;
@@ -301,6 +302,9 @@ impl Primitive for LazyStack {
             by_id.insert(id, n);
         }
         let mut rows = Vec::with_capacity(range.len());
+        // Rows are built here, during layout: they read the environment above the container (language,
+        // string table, models), like the views built at once.
+        let values = values_above(cx.tree, cx.node);
         for i in range.clone() {
             // Les mêmes données : une ligne déjà là est gardée telle quelle.
             if !changed && let Some((id, n)) = by_index.get(&i).cloned() {
@@ -308,7 +312,7 @@ impl Primitive for LazyStack {
                 rows.push((i, id, n));
                 continue;
             }
-            let element = (self.rows.build)(i);
+            let element = with_values(values.clone(), || (self.rows.build)(i));
             let id = row_id(&element, i);
             let node = match by_id.remove(&id) {
                 Some(n) => cx.update_child(n, element),

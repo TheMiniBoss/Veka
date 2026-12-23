@@ -29,8 +29,9 @@ pub use wiki::{WIKI_DIR, WikiPage, delete_wiki_page, new_wiki_page, save_wiki_pa
 /// The id of the documentation window: `openWindow(id: "documentation")` in a `.vk`.
 pub const WINDOW: &str = "documentation";
 
-/// The interface of the window.
+/// The interface of the window, and the translations of its own words.
 const DOCUMENTATION_VK: &str = include_str!("documentation.vk");
+const STRINGS: &str = include_str!("Localizable.vktrad");
 
 /// The documentation window of an app. Cheap to clone: the clones are the same window.
 #[derive(Clone)]
@@ -48,6 +49,10 @@ impl Default for Documentation {
 impl Documentation {
     /// The documentation, without a project.
     pub fn new() -> Self {
+        match veka::ui::StringCatalog::parse(STRINGS) {
+            Ok(catalog) => veka::ui::add_string_catalog_to("veka-docs", catalog),
+            Err(e) => eprintln!("Veka Documentation's translations: {e}"),
+        }
         let program = veka::lang::Program::new(DOCUMENTATION_VK);
         let project = Rc::new(RefCell::new(None));
         program.set_system(Rc::new(system::DocsSystem {
