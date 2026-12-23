@@ -39,12 +39,26 @@ impl TextPrim {
 
     /// What the text layout needs, from the environment and the sizes of the views in the text.
     fn request(&self, env: &Environment, inline: &[Size]) -> Request {
-        let mut spans: Vec<(Range<usize>, SpanStyle)> = self
-            .spans
-            .iter()
-            .enumerate()
-            .map(|(i, (r, a))| (r.clone(), a.span(env, a.link.as_ref().map(|_| i as u32))))
+        // `.code_highlighting`: the colors of the code first, so that the text's own attributes win.
+        let mut spans: Vec<(Range<usize>, SpanStyle)> = env
+            .code_syntax
+            .map(|s| super::highlight_colors(s, &self.content, env.color_scheme))
+            .unwrap_or_default()
+            .into_iter()
+            .map(|(r, color)| {
+                let style = SpanStyle {
+                    color: Some(color),
+                    ..Default::default()
+                };
+                (r, style)
+            })
             .collect();
+        spans.extend(
+            self.spans
+                .iter()
+                .enumerate()
+                .map(|(i, (r, a))| (r.clone(), a.span(env, a.link.as_ref().map(|_| i as u32)))),
+        );
         for ((at, _), size) in self.content.match_indices(OBJECT).zip(inline) {
             spans.push((
                 at..at + OBJECT.len_utf8(),
@@ -176,10 +190,11 @@ impl TextState {
         req: &Request,
         width: Option<f32>,
     ) -> Rc<TextLayout> {
-        // Largeurs arrondies au 1/64 de point pour retrouver les mises en page déjà faites.
+        // Widths rounded to 1/64 of a point, to find the layouts already made. Upwards: a text given the
+        // width of its longest line must wrap the same way, and a width rounded down would wrap one more word.
         let w = width
             .filter(|w| w.is_finite())
-            .map(|w| (w.max(0.0) * 64.0) as u32);
+            .map(|w| ((w.max(0.0) + FIT_TOLERANCE) * 64.0).ceil() as u32);
         if let Some((.., l)) = self.cache.iter().find(|(r, cw, _)| r == req && *cw == w) {
             return l.clone();
         }

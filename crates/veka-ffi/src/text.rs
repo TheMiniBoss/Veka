@@ -72,6 +72,17 @@ pub unsafe extern "C" fn veka_text_markdown(markdown: *const c_char) -> *mut Vek
     })
 }
 
+/// A page of Markdown: headings, lists, code blocks with Copy (` ```c tab ` blocks as tabs), tables and
+/// callouts. `veka_on_open_url` around it decides what its links do. Put it in a scroll view.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_markdown_view(markdown: *const c_char) -> *mut VekaElement {
+    guard(std::ptr::null_mut(), || {
+        // SAFETY: contract of the API.
+        let md = unsafe { string(markdown, "veka_markdown_view") }?;
+        Ok(boxed(veka_ui::views::MarkdownView(md)))
+    })
+}
+
 /// A view inside a text (a symbol), to join to other texts with `veka_text_concat`. `view` is consumed.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_text_view(view: *mut VekaElement) -> *mut VekaElement {

@@ -301,6 +301,8 @@ impl System for FsSystem {
                 ])));
             }
             "checkForUpdates" | "installUpdate" => return Some(Ok(Val::Bool(false))),
+            // The documentation window is the host app's (`veka-docs`, in Veka Editor).
+            "documentationProject" => return Some(Ok(Val::Unit)),
             // The panels of plugins are Veka Editor's (`veka-editor`).
             "pluginPanels" => return Some(Ok(Val::from(Vec::<Val>::new()))),
             _ => {}

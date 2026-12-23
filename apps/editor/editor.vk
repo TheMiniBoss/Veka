@@ -2501,6 +2501,9 @@ if root != "" && library.restartNeeded {
             }
         }
         CommandGroup(after: .help) {
+            // The window comes with the editor (`veka_docs::install`).
+            Button("Veka Documentation") { openWindow(id: "documentation") }
+                .keyboardShortcut("0", modifiers: [.command, .shift])
             Button("Check for updates") {
                 deferredVersion = ""
                 let checking = checkForUpdates()
@@ -2930,8 +2933,9 @@ if root != "" && library.restartNeeded {
         .frame(width: 480)
         .disabled(!showExport)
     }
-    // The Library follows the open project (read when its tab is shown).
+    // The Library follows the open project (read when its tab is shown), and the documentation shows its wiki.
     .onChange(of: root) { r in
+        let wiki = documentationProject(r)
         // Another project: its panels, not the Symbols page.
         showSymbols = false
         libraryOpen = false
