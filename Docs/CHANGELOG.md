@@ -2,6 +2,19 @@
 
 Le plus récent en premier.
 
+## 0.107.0: Tools: Icon Creator
+### Added
+- **Icon Creator** in Veka's **Tools** page: an app's icon from a background and layers (symbols, SVG and
+  images) with a Liquid Glass look and shadows, previewed on light and dark backgrounds and at 64, 32 and 16
+  pixels. It writes the project's icon for macOS (PNG) and for Windows (ICO).
+- Exporting a project for Windows gives the program the `.ico` next to the project's icon.
+- `ImageRenderer::is_opaque(false)` draws a view without the window's background behind it, as `isOpaque` of
+  SwiftUI.
+
+### Changed
+- Screen readers and the keyboard only reach the variant that `ViewThatFits` shows: in a window, Veka Symbols
+  had a second, invisible search field and Import button.
+
 ## 0.106.0: Tools: Veka Symbols in Veka
 ### Added
 - **Tools** page in Veka, with **Symbols**: the same page as in Veka Editor, over the whole window, with

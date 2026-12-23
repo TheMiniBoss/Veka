@@ -13,9 +13,11 @@ exports use. Code: `crates/veka-icon` (the file, its pixels, the page), shown by
 | `Ressources/AppIcon.png` | 1024 × 1024, the rounded square of macOS with its margin |
 | `Ressources/AppIcon.ico` | 16 to 256 pixels, the full rounded square, for Windows |
 
-**Update icon files** writes the PNG and the ICO and sets the project's `icone` to the PNG. An `AppIcon.png`
-that Icon Creator didn't write is only replaced once confirmed. Exporting for macOS turns the PNG into the
-app's `.icns`; exporting for Windows puts the `.ico` next to the PNG into the exported program.
+**Update icon files** writes the PNG and the ICO and sets the project's `icone` to the PNG. It asks first
+when the project's icon is another file, or when `AppIcon.png` or `AppIcon.ico` were not made by Icon Creator
+(its PNGs say so in a text chunk). Nothing is written when a layer cannot be drawn. Exporting for macOS turns
+the PNG into the app's `.icns`; exporting for Windows puts the `.ico` next to the project's icon into the
+exported program.
 
 ## The file
 
@@ -42,10 +44,10 @@ Layers are listed from the bottom to the top.
 
 ## How it is drawn
 
-Veka's renderer draws each symbol or SVG layer alone, as a white shape; Icon Creator then composes the
-icon on the processor: the background gradient, each layer's soft shadow, its color, and for glass, a
-translucent fill that lets the blurred background through, with a highlight on the edges that face the
-light. The previews show the same pixels that are written.
+Veka's renderer draws each symbol or SVG layer alone, on a clear background; Icon Creator then composes
+the icon on the processor: the background gradient, then for each layer its soft shadow and its pixels, and
+for glass, a translucent fill that lets the blurred background through, with a highlight at the top and a
+light on its edges. The previews are composed the same way as the files written.
 
 ## The page
 
