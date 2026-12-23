@@ -2,6 +2,11 @@
 
 Le plus récent en premier.
 
+## Lyoka in the Library
+### Added
+- The **Library** of Veka Hub and of the website lists **Lyoka** (`theminiboss/lyoka` 0.2.0), the 3D plugin for
+  Windows and macOS: **Install** it, then activate it in your project.
+
 ## 0.113.1: Elastic views visibly reach toward the pointer
 ### Changed
 - A held `elastic` view now reaches toward the pointer: the side near it moves out by up to 12 points while the

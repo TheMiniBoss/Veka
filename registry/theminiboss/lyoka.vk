@@ -1,0 +1,13 @@
+{
+    kind: "plugin",
+    name: "Lyoka",
+    description: "3D scenes in your apps: models, lights, terrain, physics and particles, with a live preview. Windows and macOS.",
+    author: "TheMiniBoss",
+    versions: [
+        {
+            version: "0.2.0",
+            url: "https://github.com/TheMiniBoss/Lyoka/releases/download/v0.2.0/Lyoka-0.2.0-windows-macos.vkplugin",
+            sha256: "ff1301dc524d52f8acf65c945fb6ec00d57d286c34f9e65dcb13f6d79daa409d",
+        },
+    ],
+}
