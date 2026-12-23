@@ -445,6 +445,57 @@ fn the_pages_are_in_french_on_a_french_system() {
     }
 }
 
+/// The framework's own text ("no results") follows the language of Veka, without entries of its own.
+#[test]
+fn a_search_with_no_project_speaks_french() {
+    use veka::ui::{InputEvent, PointerButton};
+    let f = fixture("search");
+    install(&f, "0.93.0-261220.1");
+    f.hub.create(&f.work, "Meteo", "").unwrap();
+    clear_string_catalogs();
+    add_string_catalog(StringCatalog::parse(STRINGS).unwrap());
+    set_system_locale(Locale::new("fr-FR"));
+    let program = Program::new(HUB_VK);
+    program.set_system(Rc::new(Host(f.hub.clone())));
+    program.set_model(veka_hub::model("projects", "", ""));
+    let mut s = Surface::new(program.view(HUB_VIEW));
+    s.resize(Size::new(1040.0, 680.0), 1.0);
+    s.frame();
+    s.frame();
+    // The field's placeholder is not one of the window's texts.
+    let position = s
+        .rects_of("TextField")
+        .first()
+        .expect("the search field")
+        .center();
+    s.handle(InputEvent::PointerMoved { position });
+    for event in [
+        InputEvent::PointerDown {
+            position,
+            button: PointerButton::Primary,
+        },
+        InputEvent::PointerUp {
+            position,
+            button: PointerButton::Primary,
+        },
+    ] {
+        s.handle(event);
+    }
+    for c in "zzz".chars() {
+        s.handle(InputEvent::Char(c));
+        s.frame();
+    }
+    s.frame();
+    snapshot(&mut s, "projects-search-fr-FR");
+    let texts = s.texts();
+    for expected in [
+        "Aucun résultat pour « zzz »",
+        "Vérifier l’orthographe ou essayer une autre recherche.",
+    ] {
+        assert!(texts.iter().any(|t| t == expected), "{expected} in {texts:?}");
+    }
+}
+
 /// A hub whose Library reads a catalogue of an add-on and a plugin.
 fn with_catalogue(f: &Fixture) -> Hub {
     let catalogue = f.work.join("library.json");
@@ -561,55 +612,4 @@ fn a_link_received_while_veka_runs_shows_its_package_and_installs_nothing() {
     let texts = s.texts();
     assert!(texts.iter().any(|t| t == "Identifier: ada/sparks"), "{texts:?}");
     assert!(!f.work.join("library").join("Addons").exists());
-}
-
-/// The framework's own text ("no results") follows the language of Veka, without entries of its own.
-#[test]
-fn a_search_with_no_project_speaks_french() {
-    use veka::ui::{InputEvent, PointerButton};
-    let f = fixture("search");
-    install(&f, "0.93.0-261220.1");
-    f.hub.create(&f.work, "Meteo", "").unwrap();
-    clear_string_catalogs();
-    add_string_catalog(StringCatalog::parse(STRINGS).unwrap());
-    set_system_locale(Locale::new("fr-FR"));
-    let program = Program::new(HUB_VK);
-    program.set_system(Rc::new(Host(f.hub.clone())));
-    program.set_model(veka_hub::model("projects", "", ""));
-    let mut s = Surface::new(program.view(HUB_VIEW));
-    s.resize(Size::new(1040.0, 680.0), 1.0);
-    s.frame();
-    s.frame();
-    // The field's placeholder is not one of the window's texts.
-    let position = s
-        .rects_of("TextField")
-        .first()
-        .expect("the search field")
-        .center();
-    s.handle(InputEvent::PointerMoved { position });
-    for event in [
-        InputEvent::PointerDown {
-            position,
-            button: PointerButton::Primary,
-        },
-        InputEvent::PointerUp {
-            position,
-            button: PointerButton::Primary,
-        },
-    ] {
-        s.handle(event);
-    }
-    for c in "zzz".chars() {
-        s.handle(InputEvent::Char(c));
-        s.frame();
-    }
-    s.frame();
-    snapshot(&mut s, "projects-search-fr-FR");
-    let texts = s.texts();
-    for expected in [
-        "Aucun résultat pour « zzz »",
-        "Vérifier l’orthographe ou essayer une autre recherche.",
-    ] {
-        assert!(texts.iter().any(|t| t == expected), "{expected} in {texts:?}");
-    }
 }
