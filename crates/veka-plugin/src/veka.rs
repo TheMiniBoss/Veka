@@ -4512,4 +4512,12 @@ pub struct VekaApi {
     #[doc = " The « Format » menu of rich text editors (Bold, Italic, Underline, Strikethrough), to give to"]
     #[doc = " `veka_commands` with the other menus."]
     pub format_menu: unsafe extern "C" fn() -> *mut VekaElement,
+    #[doc = " Calls `callback` on an Option click (Alt click on Windows) in a `TextEditor` of `element` (consumed),"]
+    #[doc = " with the place clicked as for [`veka_on_cursor_change`], the pointer as the rectangle. The cursor does not"]
+    #[doc = " move. `user` must stay valid as long as the view exists."]
+    pub on_option_click: unsafe extern "C" fn(
+        element: *mut VekaElement,
+        callback: VekaCursorFn,
+        user: *mut c_void,
+    ) -> *mut VekaElement,
 }

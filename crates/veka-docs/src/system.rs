@@ -1,6 +1,6 @@
 //! The system functions that `documentation.vk` calls.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
@@ -10,10 +10,20 @@ use crate::pages::{Link, Page, Section, WELCOME, WIKI, page, pages, resolve};
 use crate::wiki::{WikiPage, delete_wiki_page, new_wiki_page, save_wiki_page, wiki_pages};
 
 /// `docsSections()`, `docsPage(id)`, `docsSearch(query)`, `docsResolve(from, url)` and, for the wiki,
-/// `docsProject()`, `docsNewPage(title)`, `docsSave(path, markdown)` and `docsDelete(path)`.
+/// `docsProject()`, `docsNewPage(title)`, `docsSave(path, markdown)` and `docsDelete(path)`; and, for the page
+/// the app asks to show, `docsRequestSerial()` and `docsTakeRequest()`.
 pub(crate) struct DocsSystem {
     /// The root of the open project.
     pub project: Rc<RefCell<Option<PathBuf>>>,
+    pub request: Rc<Request>,
+}
+
+/// The page the app asks the window to show.
+pub(crate) struct Request {
+    /// Its id, until the window takes it.
+    pub page: RefCell<String>,
+    /// Counts the requests, so that the window sees a new one.
+    pub serial: Cell<i64>,
 }
 
 impl DocsSystem {
@@ -130,6 +140,8 @@ impl System for DocsSystem {
         let outcome = |r: Result<(), String>| Val::from(r.err().unwrap_or_default());
         Some(match name {
             "docsSections" => Ok(self.sections()),
+            "docsRequestSerial" => Ok(Val::Int(self.request.serial.get())),
+            "docsTakeRequest" => Ok(Val::from(self.request.page.take())),
             "docsSearch" => text(0).map(|q| self.search(&q)),
             "docsPage" => text(0).map(|id| {
                 let (p, path) = self.page(&id);

@@ -1043,6 +1043,16 @@
         }
       }
     },
+    "Close": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fermer"
+          }
+        }
+      }
+    },
     "Close %@": {
       "localizations": {
         "fr": {
@@ -2997,6 +3007,16 @@
         }
       }
     },
+    "Modifier": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modificateur"
+          }
+        }
+      }
+    },
     "Mood": {
       "localizations": {
         "fr": {
@@ -3483,6 +3503,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ouvrir %@ dans une feuille"
+          }
+        }
+      }
+    },
+    "Open Documentation": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouvrir la documentation"
           }
         }
       }
@@ -4320,12 +4350,12 @@
         }
       }
     },
-    "Select a view to see its options.": {
+    "Select a view to see its options, or Option-click a name in the code.": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sélectionne une vue pour voir ses options."
+            "value": "Sélectionne une vue pour voir ses options, ou clique sur un nom du code en maintenant Option (Alt)."
           }
         }
       }
@@ -5402,6 +5432,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pile verticale"
+          }
+        }
+      }
+    },
+    "View": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vue"
           }
         }
       }

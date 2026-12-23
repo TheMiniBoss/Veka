@@ -2,6 +2,15 @@
 
 Le plus récent en premier.
 
+## 0.104.0: Quick Help in the editor
+### Added
+- Option-click a name in the code (Alt-click on Windows) to see what it is: a card shows its summary and its
+  parameters, and Open Documentation turns the Documentation window to its page. The cursor doesn't move, and
+  Escape, Close or typing puts the card away.
+- The inspector's Quick Help tab shows the same summary for the selected view, with Open Documentation.
+- `.onOptionClick { click in }` on a `TextEditor` (`on_option_click` in Rust, `veka_on_option_click` in C), and
+  `docsQuickHelp(code, offset)` and `showDocumentation(id)` in `.vk`.
+
 ## 0.103.2: Veka Documentation after its first trial on a Mac, and the Symbols page's layout
 ### Changed
 - Code is set in the system's monospaced font (SF Mono or Menlo on macOS, Consolas on Windows, DejaVu Sans

@@ -102,6 +102,8 @@ pub struct TextFieldState {
     colored: Option<(String, Option<(super::CodeSyntax, veka_foundation::ColorScheme)>)>,
     /// Le dernier curseur donné à `.on_cursor_change`.
     reported: Option<CursorInfo>,
+    /// An Option press told to `.on_option_click`: its moves and release belong to it.
+    option_press: bool,
     /// The text being edited of a deferred field, not yet written to the state.
     draft: Option<String>,
     /// A press on a draggable number field: where it started, the value then, and whether it drags.
@@ -695,6 +697,9 @@ impl Primitive for TextFieldPrim {
     }
 
     fn pointer(&self, cx: &mut EventCx<'_>, event: PointerEvent) -> EventResult {
+        if let Some(r) = self.option_click(cx, event) {
+            return r;
+        }
         let r = self.pointer_inner(cx, event);
         let r = reveal_if(self.multiline && !matches!(event, PointerEvent::Up { .. }), r);
         let r = self.report_selection(cx, r);
@@ -962,6 +967,34 @@ impl TextFieldPrim {
             }
             _ => EventResult::default(),
         })
+    }
+
+    /// An Option press with `.on_option_click`: tells where, without moving the cursor or scrolling to it.
+    fn option_click(&self, cx: &mut EventCx<'_>, event: PointerEvent) -> Option<EventResult> {
+        let position = match event {
+            PointerEvent::Down { position } => position,
+            // The rest of the gesture: nothing moves, no cursor is reported.
+            PointerEvent::Up { .. } if cx.state::<TextFieldState>().option_press => {
+                cx.state::<TextFieldState>().option_press = false;
+                return Some(result(true, None));
+            }
+            PointerEvent::Move { .. } if cx.state::<TextFieldState>().option_press => {
+                return Some(result(true, None));
+            }
+            _ => return None,
+        };
+        if self.secure || !cx.modifiers().contains(Modifiers::ALT) {
+            return None;
+        }
+        let handler = cx.env().on_option_click.clone()?;
+        cx.state::<TextFieldState>().option_press = true;
+        let style = self.style(cx.env());
+        let p = Self::text_point(cx.state::<TextFieldState>(), position);
+        let (st, text) = cx.state_and_text::<TextFieldState>();
+        let b = st.buffer(&style, false);
+        let offset = b.offset_at(text, p);
+        let info = CursorInfo::locate(&b.text(), offset, Rect::new(position.x, position.y, 1.0, 1.0));
+        Some(result(true, Some(Action::new(move || (handler.0)(info)))))
     }
 
     fn pointer_inner(&self, cx: &mut EventCx<'_>, event: PointerEvent) -> EventResult {
@@ -1349,6 +1382,7 @@ pub enum FieldEnv {
     Syntax(Option<super::CodeSyntax>),
     Warnings(Rc<[Range<usize>]>),
     OnCursor(CursorHandler),
+    OnOptionClick(CursorHandler),
     OnEditing(EditingHandler),
     Selection(SelectionBinding),
     SpellChecking(bool),
@@ -1366,6 +1400,7 @@ impl Primitive for FieldEnv {
             FieldEnv::Warnings(_) => "codeWarnings",
             FieldEnv::Syntax(_) => "codeHighlighting",
             FieldEnv::OnCursor(_) => "onCursorChange",
+            FieldEnv::OnOptionClick(_) => "onOptionClick",
             FieldEnv::OnEditing(_) => "onEditingChanged",
             FieldEnv::Selection(_) => "textSelection",
             FieldEnv::SpellChecking(_) => "spellChecking",
@@ -1383,6 +1418,7 @@ impl Primitive for FieldEnv {
             FieldEnv::Warnings(ranges) => env.code_warnings = ranges.clone(),
             FieldEnv::Syntax(s) => env.code_syntax = *s,
             FieldEnv::OnCursor(h) => env.on_cursor = Some(h.clone()),
+            FieldEnv::OnOptionClick(h) => env.on_option_click = Some(h.clone()),
             FieldEnv::OnEditing(h) => env.on_editing_changed = Some(h.clone()),
             FieldEnv::Selection(b) => env.text_selection = Some(b.clone()),
             FieldEnv::SpellChecking(on) => env.spell_checking = *on,
@@ -1419,6 +1455,13 @@ impl Element {
     /// rectangle dans la fenêtre (de quoi placer une complétion avec `.popover`).
     pub fn on_cursor_change(self, f: impl Fn(CursorInfo) + 'static) -> Element {
         self.wrap(FieldEnv::OnCursor(CursorHandler(Rc::new(f))))
+    }
+
+    /// Calls `f` on an Option click (Alt click on Windows) in a text field of the subtree, with the place
+    /// clicked: its line, column and byte offset, and the pointer as a rectangle of the window. The cursor
+    /// does not move: a code editor shows help about the word there, as Xcode's Quick Help.
+    pub fn on_option_click(self, f: impl Fn(CursorInfo) + 'static) -> Element {
+        self.wrap(FieldEnv::OnOptionClick(CursorHandler(Rc::new(f))))
     }
 
     /// Calls `f(true)` when a text field of the subtree begins editing (takes the focus) and `f(false)` when

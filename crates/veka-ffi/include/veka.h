@@ -3950,6 +3950,13 @@ struct VekaElement *veka_popover(struct VekaElement *element,
                                  struct VekaState *is_presented,
                                  struct VekaElement *content);
 
+// Calls `callback` on an Option click (Alt click on Windows) in a `TextEditor` of `element` (consumed),
+// with the place clicked as for [`veka_on_cursor_change`], the pointer as the rectangle. The cursor does not
+// move. `user` must stay valid as long as the view exists.
+struct VekaElement *veka_on_option_click(struct VekaElement *element,
+                                         VekaCursorFn callback,
+                                         void *user);
+
 // Appelle `callback` quand le curseur d'un `TextEditor` de `element` (consommé) bouge. `user` doit rester
 // valide tant que la vue existe.
 struct VekaElement *veka_on_cursor_change(struct VekaElement *element,

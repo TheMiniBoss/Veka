@@ -217,6 +217,40 @@ pub type VekaCursorFn = Option<
     ),
 >;
 
+/// Calls `callback` on an Option click (Alt click on Windows) in a `TextEditor` of `element` (consumed),
+/// with the place clicked as for [`veka_on_cursor_change`], the pointer as the rectangle. The cursor does not
+/// move. `user` must stay valid as long as the view exists.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_on_option_click(
+    element: *mut VekaElement,
+    callback: VekaCursorFn,
+    user: *mut c_void,
+) -> *mut VekaElement {
+    guard(std::ptr::null_mut(), || {
+        let callback = callback.ok_or("veka_on_option_click: NULL function")?;
+        // SAFETY: the API's contract.
+        let element = unsafe { take(element) }?;
+        // `user` is never dereferenced here: it goes back as it is in the callback.
+        let user = user as usize;
+        Ok(boxed(element.on_option_click(move |c| {
+            // SAFETY: the function and `user` come from C (the API's contract).
+            unsafe {
+                callback(
+                    context(),
+                    c.line as i64,
+                    c.column as i64,
+                    c.offset as i64,
+                    c.rect.x(),
+                    c.rect.y(),
+                    c.rect.width(),
+                    c.rect.height(),
+                    user as *mut c_void,
+                )
+            }
+        })))
+    })
+}
+
 /// Appelle `callback` quand le curseur d'un `TextEditor` de `element` (consommé) bouge. `user` doit rester
 /// valide tant que la vue existe.
 #[unsafe(no_mangle)]

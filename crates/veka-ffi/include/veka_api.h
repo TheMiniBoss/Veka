@@ -637,6 +637,7 @@ typedef struct VekaApi {
     struct VekaElement *(*markdown_view)(const char *markdown);
     struct VekaElement *(*rich_text_editor)(struct VekaState *markdown);
     struct VekaElement *(*format_menu)(void);
+    struct VekaElement *(*on_option_click)(struct VekaElement *element, VekaCursorFn callback, void *user);
 } VekaApi;
 
 /* Whether `api` (a const VekaApi *) has the function `f`: false with an older Veka. */

@@ -199,14 +199,8 @@ impl veka::lang::System for EditorSystem {
         if name == "designCheck" {
             return Some(self.assistance.check(args));
         }
-        if name == "documentationProject" {
-            // `documentationProject(root)`: the documentation shows the wiki of that project ("": none).
-            let root = match args {
-                [veka::lang::Val::Str(root)] if !root.is_empty() => Some(PathBuf::from(&**root)),
-                _ => None,
-            };
-            self.documentation.set_project(root.as_deref());
-            return Some(Ok(veka::lang::Val::Unit));
+        if let Some(result) = self.documentation.call(name, args) {
+            return Some(result);
         }
         if let Some(result) = symbols::editor_call(name, args) {
             return Some(result);

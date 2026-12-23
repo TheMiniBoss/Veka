@@ -228,6 +228,10 @@ view Editor {
     @State var tryApp = false
     // The Inspector (Design and Side by side): open by itself in Design, and the field being typed in.
     @State var inspectorOpen = false
+    // Quick Help, Xcode's: the view or modifier Option-clicked in the code, and where.
+    @State var help = { id: "", title: "", kind: "", summary: "", params: "" }
+    @State var helpShown = false
+    @State var helpAt = [0.0, 0.0]
     @State var inspectorField = ""
     @State var inspectorRow = { key: "", target: "", name: "", label: "", edit: "" }
     @State var inspectorDraft = ""
@@ -1345,7 +1349,14 @@ HStack(spacing: .xs) {
                 .textSelection($selection)
                 .focused($editorFocused)
                 .monospaced()
+                .onOptionClick { c in
+                    let found = docsQuickHelp(code, c.offset)
+                    help = found
+                    helpAt = [c.x, c.y]
+                    helpShown = found.id != ""
+                }
                 .onCursorChange { c in
+                    helpShown = false
                     line = c.line
                     column = c.column
                     caret = [c.x, c.y, c.height]
@@ -1400,6 +1411,41 @@ HStack(spacing: .xs) {
                             .background(.WindowBackground)
                             .cornerRadius(.medium)
                             .position(x: (caretX > 0 ? caretX : 0) + 190, y: suggestionTop + suggestionHeight / 2)
+                        }
+                        // Quick Help, under the word (above it near the bottom of the view).
+                        if helpShown && isSource {
+                            let helpX = helpAt[0] - editorFrame[0]
+                            let helpY = helpAt[1] - editorFrame[1]
+                            let helpAbove = helpY + 250 > scrollY + viewportHeight && helpY - scrollY > 250
+                            VStack(alignment: .leading, spacing: .small) {
+                                HStack(spacing: .small) {
+                                    Text(help.title).font(.headline).monospaced()
+                                    Text(String(localized: help.kind)).font(.footnote).foregroundStyle(.Foreground.secondary)
+                                    Spacer()
+                                    Button("Close", systemImage: "xmark") { helpShown = false }
+                                        .labelStyle(.iconOnly)
+                                        .buttonStyle(.borderless)
+                                        .keyboardShortcut(.cancelAction)
+                                }
+                                Text(help.summary)
+                                if help.params != "" {
+                                    Text(help.params).font(.footnote).monospaced().foregroundStyle(.Foreground.secondary)
+                                        .lineLimit(3)
+                                }
+                                Button("Open Documentation") {
+                                    helpShown = false
+                                    showDocumentation(help.id)
+                                    openWindow(id: "documentation")
+                                }
+                            }
+                            .padding(.medium)
+                            .frame(width: 360, alignment: .leading)
+                            .background(.WindowBackground)
+                            .cornerRadius(.medium)
+                            // A clear box of a known height, placed so that the card starts just under the word
+                            // (or ends just above it).
+                            .frame(width: 360, height: 240, alignment: helpAbove ? .bottomLeading : .topLeading)
+                            .position(x: (helpX > 0 ? helpX : 0) + 180, y: helpAbove ? helpY - 128 : helpY + 134)
                         }
                     }
                 }
@@ -1702,11 +1748,21 @@ ScrollView {
                                 } else if inspectorTab == "help" {
                                     VStack(alignment: .leading, spacing: .small) {
                                         if selected.name == "" {
-                                            ContentUnavailableView(title: "No selection", systemImage: "questionmark.circle", description: "Select a view to see its options.")
+                                            ContentUnavailableView(title: "No selection", systemImage: "questionmark.circle", description: "Select a view to see its options, or Option-click a name in the code.")
                                         } else {
+                                            let about = docsQuickHelp(selected.name, 0)
                                             Text(selected.name).font(.title3)
+                                            if about.id != "" {
+                                                Text(about.summary).font(.footnote)
+                                            }
                                             ForEach(vkComponent(selected.name).params) { prm in
                                                 LabeledContent(prm.title, value: prm.type)
+                                            }
+                                            if about.id != "" {
+                                                Button("Open Documentation") {
+                                                    showDocumentation(about.id)
+                                                    openWindow(id: "documentation")
+                                                }
                                             }
                                         }
                                         Spacer()
