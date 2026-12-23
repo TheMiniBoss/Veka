@@ -157,6 +157,34 @@ fn focused_avec_un_booleen_des_le_depart() {
     assert_eq!(s.focused_rect(), Some(cases[1]));
 }
 
+/// A `.focused` state set as a sheet opens: the field of the sheet takes the typing once it is shown.
+#[test]
+fn a_focused_field_of_a_sheet_takes_the_typing_as_it_opens() {
+    let typed = Rc::new(RefCell::new(String::new()));
+    let t = typed.clone();
+    let mut s = surface(component(move || {
+        let open = State::new(false);
+        let focused = State::new(false);
+        let name = State::new(String::new());
+        *t.borrow_mut() = name.get();
+        let (o, f) = (open, focused);
+        Button("New", move || {
+            o.set(true);
+            f.set(true);
+        })
+        .sheet(open, TextField("Name", name).focused(focused))
+    }));
+    let button = s.rects_of("Button")[0];
+    click(&mut s, button.center());
+    s.frame();
+    s.frame();
+    for c in "ab".chars() {
+        s.handle(InputEvent::Char(c));
+        s.frame();
+    }
+    assert_eq!(*typed.borrow(), "ab");
+}
+
 #[test]
 fn un_raccourci_declenche_le_bouton() {
     let n = Rc::new(Cell::new(0));

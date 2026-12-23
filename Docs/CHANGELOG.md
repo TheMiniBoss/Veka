@@ -2,6 +2,20 @@
 
 Le plus récent en premier.
 
+## 0.101.1: Veka Documentation after its first trial on a Mac
+### Changed
+- Code is set in the system's monospaced font (SF Mono or Menlo on macOS, Consolas on Windows, DejaVu Sans
+  Mono on Linux) in the documentation, the code editor and every app Veka runs. `set_monospace_font` picks
+  another, and `.monospaced()` now applies to text editors too.
+- A link clicked in the preview while editing a wiki page opens its page, instead of going to the system.
+- The Title field of the New Page dialog takes the typing as the dialog opens.
+- Back and Forward also answer Cmd+Left and Cmd+Right (Ctrl on Windows): Cmd+[ can't be typed on a French
+  keyboard.
+- The window speaks French, in the language of Veka Editor (View > Language). The pages stay in English.
+- The rows of lists and lazy stacks read the language and the environment of their container.
+- A `.focused` state set as a sheet opens reaches the field of the sheet.
+- `.help` tooltips are translated, like the other texts.
+
 ## 0.101.0: The guides inside Veka Documentation
 ### Added
 - **Get Started**, **Concepts**, **Guides**, **Reference**, **Examples** and **Troubleshooting** in Veka
