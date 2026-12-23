@@ -129,13 +129,6 @@ mod tests {
         Project::create(&dir, "Meteo", Layout::Folder).unwrap()
     }
 
-    fn icon() -> Icon {
-        Icon {
-            layers: vec![Layer::symbol("star.fill")],
-            ..Icon::default()
-        }
-    }
-
     #[test]
     fn an_ico_holds_a_png_for_each_size() {
         let pictures: Vec<Picture> = [16u32, 256]
@@ -162,7 +155,15 @@ mod tests {
     fn the_project_gets_its_icons() {
         let mut p = project("write");
         assert_eq!(replaced(&p), None);
-        write_icons(&mut p, &icon(), &mut Renderer::new().unwrap()).unwrap();
+        // An image layer needs no graphics device: the files are checked everywhere.
+        let assets = p.resolve(ASSETS_DIR);
+        std::fs::create_dir_all(&assets).unwrap();
+        std::fs::write(assets.join("dot.png"), png_of(&[0, 255, 0, 255], 4)).unwrap();
+        let icon = Icon {
+            layers: vec![Layer::image("dot.png")],
+            ..Icon::default()
+        };
+        write_icons(&mut p, &icon, &mut Renderer::new()).unwrap();
         let png = std::fs::read(p.resolve("Ressources/AppIcon.png")).unwrap();
         let png = veka::graphics::Image::decode(&png).unwrap();
         assert_eq!((png.width, png.height), (1024, 1024));
@@ -194,7 +195,7 @@ mod tests {
             layers: vec![Layer::symbol("no.such.symbol")],
             ..Icon::default()
         };
-        let e = write_icons(&mut p, &broken, &mut Renderer::new().unwrap()).unwrap_err();
+        let e = write_icons(&mut p, &broken, &mut Renderer::new()).unwrap_err();
         assert!(e.contains("no.such.symbol"), "{e}");
         assert!(!p.resolve("Ressources/AppIcon.png").exists());
         assert_eq!(p.manifest.icone, None);

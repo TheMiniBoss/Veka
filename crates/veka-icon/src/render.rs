@@ -24,9 +24,11 @@ struct Key {
     modified: Option<SystemTime>,
 }
 
-/// Draws layers, keeping what it drew: moving a layer or fading it draws nothing again.
+/// Draws layers, keeping what it drew: moving a layer or fading it draws nothing again. The graphics
+/// device is opened for the first symbol or SVG: images and the background need none.
+#[derive(Default)]
 pub struct Renderer {
-    gpu: Gpu,
+    gpu: Option<Gpu>,
     drawn: HashMap<Key, Result<Picture, String>>,
 }
 
@@ -37,11 +39,8 @@ impl std::fmt::Debug for Renderer {
 }
 
 impl Renderer {
-    pub fn new() -> Result<Self, String> {
-        Ok(Renderer {
-            gpu: Gpu::headless().map_err(|e| format!("no graphics device to draw the icon: {e:?}"))?,
-            drawn: HashMap::new(),
-        })
+    pub fn new() -> Self {
+        Renderer::default()
     }
 
     /// The picture of each layer of `icon` for a tile of `side` pixels, and why some have none. Files are
@@ -94,13 +93,13 @@ impl Renderer {
         (pictures, errors)
     }
 
-    fn draw(&self, layer: &Layer, assets: &Path, side: u32) -> Result<Picture, String> {
+    fn draw(&mut self, layer: &Layer, assets: &Path, side: u32) -> Result<Picture, String> {
         match layer.kind {
             Kind::Symbol => {
                 if veka::symbols::glyph(&layer.source, Variants::NONE).is_none() {
                     return Err(format!("there is no symbol named `{}`", layer.source));
                 }
-                Ok(self.symbol(&layer.source, layer, side))
+                self.symbol(&layer.source, layer, side)
             }
             Kind::Svg => {
                 let file = asset(assets, &layer.source)?;
@@ -112,7 +111,7 @@ impl Renderer {
                 let symbol =
                     veka::symbols::import_svg(&name, &svg).map_err(|e| format!("{}: {e}", layer.source))?;
                 veka::symbols::register(&name, symbol.glyph);
-                Ok(self.symbol(&name, layer, side))
+                self.symbol(&name, layer, side)
             }
             Kind::Image => {
                 let file = asset(assets, &layer.source)?;
@@ -134,7 +133,12 @@ impl Renderer {
         }
     }
 
-    fn symbol(&self, name: &str, layer: &Layer, side: u32) -> Picture {
+    fn symbol(&mut self, name: &str, layer: &Layer, side: u32) -> Result<Picture, String> {
+        let gpu = match &mut self.gpu {
+            Some(gpu) => gpu,
+            none => none
+                .insert(Gpu::headless().map_err(|e| format!("no graphics device to draw the icon: {e:?}"))?),
+        };
         let mode = match layer.color {
             Some(_) => SymbolRenderingMode::Monochrome,
             None => SymbolRenderingMode::Multicolor,
@@ -151,7 +155,7 @@ impl Renderer {
             .proposed_size(Some(points), Some(points))
             .draw_list();
         let rgba = veka_render_wgpu::render_to_rgba(
-            &self.gpu,
+            gpu,
             &list,
             veka_render::FrameInfo {
                 width: side,
@@ -159,11 +163,11 @@ impl Renderer {
                 scale: 1.0,
             },
         );
-        Picture {
+        Ok(Picture {
             width: side,
             height: side,
             rgba,
-        }
+        })
     }
 }
 
@@ -192,12 +196,25 @@ mod tests {
             layers: vec![layer],
             ..Icon::default()
         };
-        let (mut pictures, errors) = Renderer::new().unwrap().pictures(&icon, assets, 200);
+        let (mut pictures, errors) = Renderer::new().pictures(&icon, assets, 200);
         (pictures.remove(0), errors)
+    }
+
+    /// Drawing symbols needs a graphics device, which the Linux CI runner doesn't have: there these tests
+    /// stop here, as the renderer's own do. Windows (WARP) and macOS always have one.
+    fn no_gpu() -> bool {
+        let none = cfg!(target_os = "linux") && Gpu::headless().is_err();
+        if none {
+            eprintln!("skipped: no graphics device");
+        }
+        none
     }
 
     #[test]
     fn a_symbol_is_drawn_in_its_color_in_a_box_of_its_size() {
+        if no_gpu() {
+            return;
+        }
         let dir = folder("symbol");
         let layer = Layer {
             size: 0.5,
@@ -214,6 +231,9 @@ mod tests {
 
     #[test]
     fn an_svg_keeps_its_colors_until_one_is_chosen() {
+        if no_gpu() {
+            return;
+        }
         let dir = folder("svg");
         std::fs::write(
             dir.join("logo.svg"),

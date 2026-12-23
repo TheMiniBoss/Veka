@@ -147,6 +147,10 @@ fn updating_the_icons_asks_before_replacing_the_project_s_own() {
     let mut p = project("replace");
     p.manifest.icone = Some("Ressources/Logo.png".into());
     p.save().unwrap();
+    // A background alone needs no graphics device to be written: this runs everywhere.
+    veka_icon::Icon::default()
+        .save(&p.resolve(veka_icon::ICON_FILE))
+        .unwrap();
     veka_icon::open_project(p.document_path()).unwrap();
     veka_icon::load_strings();
     set_system_locale(Locale::new("en-US"));

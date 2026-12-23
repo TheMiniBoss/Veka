@@ -53,6 +53,12 @@ fn a_long_view_is_cut_into_pages() {
 
 #[test]
 fn a_view_that_is_not_opaque_has_no_window_behind_it() {
+    // Pixels need a graphics device, which the Linux CI runner doesn't have: there the test stops here, as
+    // the renderer's own do. Windows (WARP) and macOS always have one.
+    if cfg!(target_os = "linux") && veka_render_wgpu::Gpu::headless().is_err() {
+        eprintln!("skipped: no graphics device");
+        return;
+    }
     let card = RoundedRectangle(8.0)
         .fill(Color::Blue)
         .frame(40.0, 40.0)

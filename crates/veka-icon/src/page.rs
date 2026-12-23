@@ -61,12 +61,11 @@ thread_local! {
 }
 
 /// Runs `f` with the renderer, made the first time.
-fn with_renderer<T>(f: impl FnOnce(&mut Renderer) -> Result<T, String>) -> Result<T, String> {
-    let mut r = RENDERER.lock().unwrap_or_else(PoisonError::into_inner);
-    if r.is_none() {
-        *r = Some(Renderer::new()?);
-    }
-    f(r.as_mut().expect("made just above"))
+fn with_renderer<T>(f: impl FnOnce(&mut Renderer) -> T) -> T {
+    f(RENDERER
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .get_or_insert_with(Renderer::new))
 }
 
 /// The icon as macOS (`mac`) or Windows shows it, at the preview sizes.
@@ -81,7 +80,7 @@ fn preview(icon: &Icon, root: &Path, mac: bool) -> Result<Rc<Preview>, String> {
     }
     let assets = root.join(ASSETS_DIR);
     let side = if mac { mac_tile_side(PREVIEW) } else { PREVIEW };
-    let (pictures, errors) = with_renderer(|r| Ok(r.pictures(icon, &assets, side)))?;
+    let (pictures, errors) = with_renderer(|r| r.pictures(icon, &assets, side));
     let large = if mac {
         mac_framed(icon, &pictures, PREVIEW)
     } else {
