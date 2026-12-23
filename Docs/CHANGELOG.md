@@ -2,7 +2,10 @@
 
 Le plus récent en premier.
 
-## 0.113.8: Icon Creator: layer buttons, waves over symbols, smoother sliders
+## 0.113.8: Icon Creator fixes, and Lyoka in the Library
+### Added
+- The **Library** of Veka Hub and of the website lists **Lyoka** (`theminiboss/lyoka` 0.2.0), the 3D plugin for
+  Windows and macOS: **Install** it, then activate it in your project.
 ### Changed
 - The buttons of the layer toolbar overlapped: a click on **Bring forward** sent the layer back, and one on the
   right edge of **Send backward** deleted it. A plain button's margin now gives way to a smaller frame.
