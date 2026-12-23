@@ -769,7 +769,13 @@ fn a_wiki_page_being_written_fits_the_smallest_window() {
     let f = fixture("learn-narrow");
     install(&f, "0.93.0-261220.1");
     f.hub.create(&f.work, "Meteo", "").unwrap();
-    let wiki = f.work.join("Meteo").join("Wiki");
+    // A project is a package on macOS.
+    let project = if cfg!(target_os = "macos") {
+        "Meteo.veka"
+    } else {
+        "Meteo"
+    };
+    let wiki = f.work.join(project).join("Wiki");
     fs::create_dir_all(&wiki).unwrap();
     fs::write(
         wiki.join("Notes.md"),
