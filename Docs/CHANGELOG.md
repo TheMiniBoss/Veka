@@ -2,6 +2,16 @@
 
 Le plus récent en premier.
 
+## 0.109.0: Figma kit
+### Added
+- A **Veka kit for Figma** (`figma/`): a plugin that creates and updates Veka's components in a Figma file (buttons,
+  toggle, slider, stepper, segmented picker, text field, menu and surface), with their colors and sizes as variables,
+  in light and dark, including on Figma's free plan.
+- The kit is read from what Veka draws: `cargo xtask figma-kit` regenerates it, and the tests fail when a control
+  changed without it.
+- Abstract Waves as a Figma shader (`figma/shader/`): with it, the waves of the kit bend what is behind them.
+- Veka Guidelines: VG-FIGMA-01, mock up Veka screens with the kit.
+
 ## 0.106.1: Fixes from the Mac trials of Quick Help and the Learn page
 ### Added
 - `NavigationSplitView(sidebarToggle: false)` (`sidebar_toggle` in Rust), for a split view inside another one.

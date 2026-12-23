@@ -7,6 +7,7 @@
 //! - `header --check` : échoue si un en-tête n'est pas à jour (CI).
 //! - `bundle [--universal]` (macOS) : `target/package/VekaEditor.app`, l'éditeur en app.
 //! - `site [--out DIR] [--web-controls] [--serve [PORT]]` : builds the website (`site/`) into `target/site`.
+//! - `figma-kit` : rewrites `figma/kit.json` and the material's pictures from what Veka draws.
 //! - `symbols <dir>` : rebuilds the built-in symbols from the `@tabler/icons` npm package.
 //! - `registry` : checks every package of `registry/` (the Library), downloading the published ones.
 //! - `package [--universal]` : l'installateur de la plateforme (`VekaSetup-….exe` ou `Veka-….dmg`).
@@ -62,6 +63,7 @@ fn main() -> ExitCode {
         Some("bundle") => bundle::bundle(&std::env::args().skip(2).collect::<Vec<_>>()),
         Some("package") => package::package(&std::env::args().skip(2).collect::<Vec<_>>()),
         Some("registry") => registry::registry(),
+        Some("figma-kit") => figma_kit(),
         Some("site") => site::site(&std::env::args().skip(2).collect::<Vec<_>>()),
         Some("symbols") => symbols::symbols(&std::env::args().skip(2).collect::<Vec<_>>()),
         Some("bump") => bump::bump(&std::env::args().skip(2).collect::<Vec<_>>()),
@@ -72,7 +74,8 @@ fn main() -> ExitCode {
         _ => {
             eprintln!(
                 "usage : cargo xtask check-core | header [--check] | bundle | package [--universal] \
-                 | bump minor|patch|major | version | site [--web-controls] [--serve] | symbols <dir> | registry"
+                 | bump minor|patch|major | version | site [--web-controls] [--serve] | symbols <dir> | registry \
+                 | figma-kit"
             );
             ExitCode::FAILURE
         }
@@ -89,6 +92,22 @@ fn root() -> PathBuf {
         .parent()
         .expect("racine du dépôt")
         .to_path_buf()
+}
+
+/// The exporter is a test of the renderer (it needs a GPU, or a software one): run it in write mode.
+fn figma_kit() -> ExitCode {
+    let status = cargo()
+        .args(["test", "-p", "veka-render-wgpu", "--test", "figma_kit"])
+        .env("VEKA_FIGMA_KIT", "write")
+        .current_dir(root())
+        .status()
+        .expect("cargo test");
+    if status.success() {
+        println!("✓ figma/kit.json and figma/waves/ rewritten");
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
+    }
 }
 
 fn check_core() -> ExitCode {

@@ -59,3 +59,11 @@ reading is what the person came to do. Veka shows the documentation on its **Lea
 wiki from that project's menu.
 
 For containers, see [navigation](navigation-and-panels.md), [presentations](presentations.md) and [forms](forms-and-feedback.md).
+
+### VG-FIGMA-01 (should) Mock up Veka screens in Figma with the Veka kit.
+
+The kit is built from what Veka draws, so a mock-up has the real sizes, colors and material, in light and dark. The
+**Veka** plugin of `figma/plugin` makes it (see `figma/README.md`); run **Create or update the kit** again after a new
+version of Veka. Take a control from the kit instead of drawing it again, and change only its text and its variant, so
+it follows the next version. The waves bend what is behind them as in Veka only when the file has the
+**Waves refraction** shader; otherwise they are pictures, so keep a surface close to its original size.
