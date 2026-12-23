@@ -618,6 +618,12 @@ pub fn editor(
     let closing_title = localized_format("Save changes to “%@”?", &[e.name().to_string().into()]);
     let close_dir = dir.clone();
     let template_name = export_name.clone();
+    // A dialog's title is translated here: the button's action runs without the view's language.
+    let svg_title = localized_format("Export the symbol as SVG", &[]);
+    let template_title = localized_format(
+        "Export the symbol as an SF Symbols template (Ultralight, Regular and Black)",
+        &[],
+    );
     let bar = HStack![spacing: Spacing::Small;
         Button("Revert", move || modify(edit, layer_name, status, |e| e.revert().err()))
         .disabled(!changed),
@@ -636,7 +642,7 @@ pub fn editor(
         .disabled(!changed),
         Button("Export SVG…", move || {
             let Some(e) = edit.get() else { return };
-            let Some(path) = veka::app::save_file_dialog(&format!("{export_name}.svg"), &["svg".to_string()], "Export the symbol as SVG")
+            let Some(path) = veka::app::save_file_dialog(&format!("{export_name}.svg"), &["svg".to_string()], &svg_title)
             else {
                 return;
             };
@@ -650,7 +656,7 @@ pub fn editor(
             let Some(path) = veka::app::save_file_dialog(
                 &format!("{template_name}.svg"),
                 &["svg".to_string()],
-                "Export the symbol as an SF Symbols template (Ultralight, Regular and Black)",
+                &template_title,
             ) else {
                 return;
             };

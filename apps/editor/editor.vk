@@ -2235,6 +2235,9 @@ if libraryKind == "symbols" {
                     .tint(.Foreground)
                     .disabled(codeErrors.count > 0 || tryApp)
                     .help("Insert \(s.name), or drag it onto the canvas")
+                    // A long name loses its middle: its variants (`.circle.fill`) stay readable.
+                    .lineLimit(1)
+                    .truncationMode(.middle)
                     Spacer()
                 }
                 .draggable("lib:\(s.id)", kind: "veka.view") {

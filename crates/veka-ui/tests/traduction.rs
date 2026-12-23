@@ -33,6 +33,16 @@ const CATALOG: &str = r#"{
         } } }
       }
     },
+    "No Results for “%@”": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Aucun résultat pour « %@ »" } }
+      }
+    },
+    "Check the spelling or try a new search for “%@”.": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Essayez autre chose que « %@ »." } }
+      }
+    },
     "%@ has %lld points": {
       "localizations": {
         "fr": { "stringUnit": { "state": "translated", "value": "%2$lld points pour %1$@" } }
@@ -187,4 +197,18 @@ fn right_to_left_mirrors_the_layout() {
     // Arabic reads right to left by itself.
     let ar = surface(view().locale(Locale::new("ar")));
     assert!(ar.rects_of("Text")[0].origin.x > ar.rects_of("Text")[1].origin.x);
+}
+
+#[test]
+fn a_search_with_no_result_is_translated() {
+    setup("fr-FR");
+    let s = surface(component(|| {
+        ContentUnavailableView::search("veka").into_element()
+    }));
+    assert!(
+        s.texts().contains(&"Aucun résultat pour « veka »".to_owned()),
+        "{:?}",
+        s.texts()
+    );
+    clear_string_catalogs();
 }

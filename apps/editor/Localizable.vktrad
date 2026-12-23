@@ -7,26 +7,6 @@
     "%@ %@": {
       "localizations": {}
     },
-    "%@ layers draw themselves up to the value.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ calques se tracent jusqu'à la valeur."
-          }
-        }
-      }
-    },
-    "%@ layers light up one after the other.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ calques s'allument l'un après l'autre."
-          }
-        }
-      }
-    },
     "%@ more: type more of the name.": {
       "localizations": {
         "fr": {
@@ -37,12 +17,122 @@
         }
       }
     },
-    "%@ symbols": {
+    "%lld layers draw themselves up to the value.": {
       "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld layer draws itself up to the value."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld layers draw themselves up to the value."
+                }
+              }
+            }
+          }
+        },
         "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ symboles"
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld calque se trace jusqu'à la valeur."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld calques se tracent jusqu'à la valeur."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld layers light up one after the other.": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld layer lights up."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld layers light up one after the other."
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld calque s'allume."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld calques s'allument l'un après l'autre."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld symbols": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld symbol"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld symbols"
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld symbole"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld symboles"
+                }
+              }
+            }
           }
         }
       }
@@ -569,6 +659,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Rechercher des mises à jour"
+          }
+        }
+      }
+    },
+    "Check the spelling or try a new search for “%@”.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vérifie l'orthographe ou cherche autre chose que « %@ »."
+          }
+        }
+      }
+    },
+    "Check the spelling or try a new search.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vérifie l'orthographe ou fais une autre recherche."
           }
         }
       }
@@ -1444,6 +1554,26 @@
         }
       }
     },
+    "Export the symbol as SVG": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exporter le symbole en SVG"
+          }
+        }
+      }
+    },
+    "Export the symbol as an SF Symbols template (Ultralight, Regular and Black)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exporter le symbole comme gabarit SF Symbols (Ultralight, Regular et Black)"
+          }
+        }
+      }
+    },
     "Export…": {
       "localizations": {
         "fr": {
@@ -2303,6 +2433,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Suggestion suivante"
+          }
+        }
+      }
+    },
+    "No Results": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucun résultat"
+          }
+        }
+      }
+    },
+    "No Results for “%@”": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucun résultat pour « %@ »"
           }
         }
       }
