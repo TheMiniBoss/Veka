@@ -8,6 +8,29 @@ Le plus récent en premier.
 - With many test builds, Veka, the editor's updater and the Downloads page of the website still find the latest
   stable Release, and the page still lists every change since the previous one.
 
+## 0.112.0: The editor and Symbols answer a press
+### Changed
+- The capsules of the editor's toolbar, navigator and canvas stretch under a press, then settle. With reduced
+  motion they stay put.
+- On the Symbols page, in the editor and the hub, the large preview is a card of matter: press it to play the
+  symbol's effect.
+
+## 0.111.0: Abstract Waves in icons, the layer toolbar and the tool cards
+### Added
+- Icon Creator: a symbol or SVG layer can be made of **Abstract Waves** (inspector, **Material**: None, Liquid
+  Glass or Abstract Waves), and the background can have **Abstract Waves** over its colors. The icon files are
+  written with them, drawn still.
+- Icon Creator: a layer toolbar at the bottom of the sidebar. **Bring forward**, **Send backward** and
+  **Delete layer** grow out of the add button when a layer is selected (experimental `.material_union` and
+  `.material_id` of 0.110.0).
+
+### Changed
+- Icon Creator: the reorder and delete buttons moved from the inspector to the layer toolbar, and the Liquid
+  Glass switch is now the **Material** menu.
+- Veka, **Tools** page: a tool's card opens it wherever it is pressed, and swells under the press
+  (experimental elastic matter).
+- Veka Guidelines: VG-MATERIAL-06 and VG-IDENTITY-02 cover these uses.
+
 ## 0.110.0: Abstract Waves on custom views (experimental)
 ### Added
 - Experimental, after SwiftUI's *Applying Liquid Glass to custom views*, in Rust and in `.vk`:

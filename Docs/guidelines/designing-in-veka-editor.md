@@ -17,7 +17,8 @@ The window reads from left to right, as in Xcode. The **navigator** holds, behin
 **Outline** of the open screen with its data, the **Symbols** page, the search and the file's issues; **Filter** narrows
 the files and **+** adds a screen, a file or a folder. The **toolbar** says which project is open and what it is doing,
 where the app is shown (platform, size and appearance), then **Library**, the three modes and the **Inspector**. Under
-it, the open files sit in tabs, and a bar says which view is selected, with the actions on it. The **debug area** at
+it, the open files sit in tabs, and a bar says which view is selected, with the actions on it. The capsules of controls
+stretch under a press, then settle (VG-MATERIAL-06); with reduced motion they stay put. The **debug area** at
 the bottom lists the project's screens and pictures (**Assets**), what happened (**Console**) and the Design Check's
 findings (**Issues**). Command 0 hides the navigator, Command Shift Y the debug area and Command Option I the
 Inspector (Ctrl on Windows). A plugin adds its panels where they fit: a canvas in the center, a list in the
@@ -118,7 +119,8 @@ screen a navigation title, so people always know where they are and how to go ba
 The **Library**'s **Symbols** tab searches Veka's symbols and yours by name: click one or drag it onto the canvas. It
 writes `Image(systemName: "…")` for a Veka symbol and `Image(symbol: "…")` for one of yours. **Symbols** in the navigator
 (Tools > Symbols, Cmd+4 on macOS, Ctrl+4 on Windows) shows the whole page in the editor's window: browse the
-categories, try rendering modes, variants and effects, and draw your own symbols; **Close Symbols** returns to the
+categories, try rendering modes, variants and effects (press the large preview to play the effect), and draw your own
+symbols; **Close Symbols** returns to the
 screen as you left it. When you save a screen, each symbol of yours that its code names is copied into the project's
 `Ressources/Symbols`, so the app and everyone working on it have it. Keep one symbol per action (VG-SYMBOL-01).
 
