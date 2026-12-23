@@ -234,6 +234,7 @@ jobs:
           test ! -e $app/Contents/Resources/sdk
           # The veka command and the SDK on their own (emptied first: the Mac runner keeps its folder).
           rm -rf build/parts build/sdk
+          mkdir -p build/parts  # unzip -d creates one folder level only
           unzip -q target/package/VekaCLI-*-macOS-cli.zip -d build/parts/cli
           unzip -q target/package/VekaSDK-*-macOS-cpp.zip -d build/parts/sdk
           codesign --verify --verbose build/parts/cli/bin/veka
