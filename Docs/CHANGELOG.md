@@ -2,7 +2,7 @@
 
 Le plus récent en premier.
 
-## 0.99.0: Veka Editor's window, redesigned like Xcode with a few touches of Unity
+## 0.100.0: Veka Editor's window, redesigned like Xcode with a few touches of Unity
 ### Added
 - A navigator sidebar that runs to the top of the window, with the files, the Outline, Symbols, the search and the
   issues, a filter and a **+** button.
@@ -22,6 +22,26 @@ Le plus récent en premier.
 - The add-ons and plugins of the project open from the bottom of the navigator.
 - A project with no remembered mode opens Side by side instead of Code.
 - An empty state (`ContentUnavailableView`) wraps its text in a narrow panel instead of being cut.
+
+## 0.99.0: Veka, the hub: it installs Veka Editor and keeps it up to date
+### Added
+- **Veka**, the hub, in English and French. Its **Projects** page lists recent projects, creates and opens them;
+  its **Installs** page keeps several versions of Veka Editor side by side, each download checked, with release
+  notes and removal. A project opens with the version it was last opened with.
+- Veka installs the latest editor by itself the first time, and offers its own updates at the bottom of its
+  sidebar.
+- Releases hold the editor archive that Veka installs, next to the setup.
+- Veka Editor lists the projects it opens in Veka; installed by Veka, it leaves updates to it (**Check for
+  Updates** opens Veka).
+- Veka Guidelines: VG-DOWNLOAD-03 to VG-DOWNLOAD-05, for installed versions and the first launch.
+
+### Changed
+- **The setup installs Veka instead of the editor.** Updating an existing installation removes the editor files
+  from Veka's folder, and Veka then downloads the editor. Projects are not touched.
+- A double-click on a `.veka` project goes through Veka, which opens it in its editor version.
+- The `veka` command and `VEKA_SDK` point to the newest editor, in Veka's data folder.
+- `.vk`: field placeholders written between quotes are translated (`TextField("Search", text: $q)`), as in
+  Rust.
 
 ## 0.98.0: Veka Documentation inside the editor, with a wiki per project
 ### Added

@@ -540,7 +540,7 @@ fn number_field(p: &Params) -> Element {
         format.style = views::NumberStyle::Integer;
     }
     views::value_field(
-        p.string("placeholder").unwrap_or_default().to_owned(),
+        crate::localization::localized(p.string("placeholder").unwrap_or_default().to_owned()),
         number_bind(b),
         format,
     )
@@ -577,7 +577,8 @@ fn text_field(p: &Params, secure: bool, multiline: bool) -> Element {
     let get = b.get.clone();
     let set = b.set.clone();
     let prim = views::TextFieldPrim {
-        placeholder: p.string("placeholder").unwrap_or_default().to_owned(),
+        // As `TextField(_:)` in Rust: translated, unless worked out by the code (`untranslated`).
+        placeholder: crate::localization::localized(p.string("placeholder").unwrap_or_default().to_owned()),
         get: Rc::new(move || match get() {
             Value::String(s) => s.to_string(),
             _ => String::new(),

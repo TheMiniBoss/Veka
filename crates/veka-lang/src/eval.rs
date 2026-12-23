@@ -4478,6 +4478,16 @@ const BUILTINS: &[&str] = &[
     "docsSave",
     "docsDelete",
     "documentationProject",
+    "hubState",
+    "hubOpen",
+    "hubNew",
+    "hubAdd",
+    "hubForget",
+    "hubReveal",
+    "hubRemove",
+    "hubCheck",
+    "hubInstall",
+    "hubUpdate",
 ];
 
 /// Les fonctions qui touchent au système : l'hôte les fournit (`System`).
@@ -4524,6 +4534,16 @@ pub(crate) const SYSTEM_FNS: &[&str] = &[
     "docsSave",
     "docsDelete",
     "documentationProject",
+    "hubState",
+    "hubOpen",
+    "hubNew",
+    "hubAdd",
+    "hubForget",
+    "hubReveal",
+    "hubRemove",
+    "hubCheck",
+    "hubInstall",
+    "hubUpdate",
 ];
 
 /// Chemins : purs (du texte), donc dans le cœur. Le séparateur reste `/` ; `\\` est lu comme `/`.
