@@ -710,7 +710,8 @@ fn view() -> impl View {
     let custom = if look.custom {
         let name = sel.clone();
         let deleted = said("Deleted %@");
-        HStack![spacing: Spacing::Small;
+        // One over the other: side by side, the button's words wrap in longer languages.
+        VStack![alignment: Alignment::Leading, spacing: Spacing::Xxs;
             Text("Custom symbol").font(Font::Caption).foreground(Token::Foreground.secondary()),
             // A permanent removal asks first, Cancel on the left (VG-ALERT-02).
             Button("Delete symbol…", move || removing.set(true)),

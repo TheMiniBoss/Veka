@@ -262,3 +262,13 @@ fn the_framework_s_texts_follow_an_app_that_speaks_the_language() {
     assert!(texts.iter().any(|t| t == "No Results for “veka”"), "{texts:?}");
     assert!(texts.iter().any(|t| t == "No Results"), "{texts:?}");
 }
+
+#[test]
+fn the_copy_button_of_a_code_block_follows_the_language() {
+    setup("fr-FR");
+    let s = surface(MarkdownView("```rust\nlet a = 1;\n```"));
+    let texts = s.texts();
+    assert!(texts.iter().any(|t| t == "Copier"), "{texts:?}");
+    clear_string_catalogs();
+    set_system_locale(Locale::new("en-US"));
+}

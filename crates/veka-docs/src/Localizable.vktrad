@@ -32,6 +32,16 @@
         }
       }
     },
+    "Choose the **+** button in the toolbar.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clique sur le bouton **+** de la barre d’outils."
+          }
+        }
+      }
+    },
     "Concepts": {
       "localizations": {
         "fr": {
@@ -182,6 +192,16 @@
         }
       }
     },
+    "Keep the notes of this project here: its ideas, how it works, what to do next. Each page is a Markdown file in its `Wiki` folder, so it goes with the code.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Garde ici les notes de ce projet : ses idées, son fonctionnement, ce qu’il reste à faire. Chaque page est un fichier Markdown dans son dossier `Wiki`, qui suit le code."
+          }
+        }
+      }
+    },
     "Modifiers": {
       "localizations": {
         "fr": {
@@ -218,6 +238,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ouvre d’abord un projet."
+          }
+        }
+      }
+    },
+    "Open a project to write its wiki. Its pages are Markdown files in the project's `Wiki` folder, so they go with its code.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouvre un projet pour écrire son wiki. Ses pages sont des fichiers Markdown dans le dossier `Wiki` du projet : elles suivent son code."
           }
         }
       }
