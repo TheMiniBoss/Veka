@@ -169,7 +169,7 @@ pub(crate) fn menu_lines() -> [(String, bool); 2] {
         .and_then(|s| FOCUS.with(|f| f.borrow().get(&s).copied()))
         .unwrap_or_default();
     if focus.text || focus.window_undo {
-        return [("Undo".into(), true), ("Redo".into(), true)];
+        return [(menu_title("Undo", None), true), (menu_title("Redo", None), true)];
     }
     let m = UndoManager::current();
     [
@@ -496,9 +496,10 @@ impl Inner {
 }
 
 fn menu_title(verb: &str, name: Option<String>) -> String {
+    let verb = crate::views::menu_word(verb);
     match name.filter(|n| !n.is_empty()) {
         Some(n) => format!("{verb} {n}"),
-        None => verb.to_owned(),
+        None => verb,
     }
 }
 

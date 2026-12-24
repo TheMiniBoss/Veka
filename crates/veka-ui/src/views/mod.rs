@@ -94,6 +94,7 @@ pub use code::{CodeKind, CodeSyntax, code_color, highlight, highlight_colors};
 pub use color_picker::{
     ChannelRange, ColorPicker, ColorPickerView, from_hsb, hex, hex_with_alpha, parse_hex, to_hsb,
 };
+pub(crate) use commands::menu_word;
 pub(crate) use commands::take_standard_commands;
 pub use commands::{
     CommandGroup, CommandGroupPlacement, CommandGroupPosition, CommandGroupPrim, CommandMenu,

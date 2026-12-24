@@ -160,25 +160,24 @@ fn build() -> Vec<Page> {
 /// The page of a view or a modifier.
 fn reference(c: &ComponentInfo) -> String {
     let name = &c.name;
-    let mut md = format!("# {name}\n\n");
+    let mut md = format!("# {}\n\n", words(name));
     match c.kind {
         ComponentKind::View => md.push_str("**View**"),
         ComponentKind::Modifier => md.push_str(&format!("**Modifier**, written after a view: `view.{name}`")),
     }
     md.push_str("\n\n");
-    md.push_str(&sentence(&c.doc));
+    md.push_str(&breakable(&sentence(&c.doc)));
     md.push('\n');
     if !c.params.is_empty() {
-        md.push_str(
-            "\n## Parameters\n\n| Name | Type | Required | Description |\n| --- | --- | --- | --- |\n",
-        );
+        // One paragraph per parameter, not a table: four columns do not fit a narrow window.
+        md.push_str("\n## Parameters\n");
         for p in &c.params {
             md.push_str(&format!(
-                "| `{}` | {} | {} | {} |\n",
+                "\n**`{}`** · {} · {}\\\n{}\n",
                 p.name,
-                cell(&kind_of(p)),
-                if p.required { "Yes" } else { "No" },
-                cell(&sentence(&p.doc)),
+                kind_of(p),
+                if p.required { "Required" } else { "Optional" },
+                breakable(&sentence(&p.doc)),
             ));
         }
     }
@@ -202,7 +201,7 @@ fn kind_of(p: &ParamInfo) -> String {
             .iter()
             .map(|v| format!("`.{v}`"))
             .collect::<Vec<_>>()
-            .join(", "),
+            .join(&format!(", {BREAK}")),
         "enum" => "option".into(),
         ty => ty.into(),
     }
@@ -222,8 +221,29 @@ pub(crate) fn sentence(doc: &str) -> String {
     out
 }
 
-fn cell(text: &str) -> String {
-    text.replace('|', "\\|")
+/// A zero-width space: a line may break there.
+const BREAK: char = '\u{200B}';
+
+/// A line never breaks before a period, even after a space, so "`.none`, `.cancel`" is one long word that
+/// runs out of its line. A break is allowed there.
+fn breakable(text: &str) -> String {
+    text.replace(" .", &format!(" {BREAK}."))
+        .replace(" `.", &format!(" {BREAK}`."))
+        .replace("|.", &format!("|{BREAK}."))
+}
+
+/// A long name may break where a word of it starts, as in "Content|Unavailable|View".
+fn words(name: &str) -> String {
+    let mut out = String::new();
+    let mut lower = false;
+    for c in name.chars() {
+        if lower && c.is_uppercase() {
+            out.push(BREAK);
+        }
+        lower = c.is_lowercase();
+        out.push(c);
+    }
+    out
 }
 
 /// Where a link of a page leads.

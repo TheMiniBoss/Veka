@@ -27,6 +27,7 @@ use veka_graphics::Shape;
 
 use crate::Environment;
 use crate::element::{Action, Element, component};
+use crate::localization::translation;
 use crate::primitive::{
     DismissOverlay, EventCx, EventResult, LayoutCx, PaintCx, PointerEvent, Primitive, Proposal,
 };
@@ -346,20 +347,28 @@ fn standard(title: impl Into<String>, command: StandardCommand, mac: bool) -> El
     line.wrap(StandardCommandMark(command))
 }
 
+/// A word of the standard menus, in the language of the view being evaluated. Its catalog key says it
+/// belongs to a menu, so that an app's own « Edit » or « Zoom » keeps its meaning.
+pub(crate) fn menu_word(english: &str) -> String {
+    translation(&format!("menu.{english}")).unwrap_or_else(|| english.to_string())
+}
+
 /// The lines of a group of the standard menus, before `CommandGroup` changes them.
 fn standard_group(p: CommandGroupPlacement, app: &str, mac: bool) -> Vec<Element> {
     use CommandGroupPlacement as P;
     use StandardCommand as S;
-    let s = |t: &str, c| standard(t, c, mac);
+    let s = |t: &str, c| standard(menu_word(t), c, mac);
+    // A title that names the app, as « Quit %@ ».
+    let named = |t: &str, c| standard(menu_word(t).replacen("%@", app, 1), c, mac);
     match (p, mac) {
-        (P::AppInfo, true) => vec![s(&format!("About {app}"), S::About)],
+        (P::AppInfo, true) => vec![named("About %@", S::About)],
         (P::SystemServices, true) => vec![s("Services", S::Services)],
         (P::AppVisibility, true) => vec![
-            s(&format!("Hide {app}"), S::Hide),
+            named("Hide %@", S::Hide),
             s("Hide Others", S::HideOthers),
             s("Show All", S::ShowAll),
         ],
-        (P::AppTermination, true) => vec![s(&format!("Quit {app}"), S::Quit)],
+        (P::AppTermination, true) => vec![named("Quit %@", S::Quit)],
         (P::AppTermination, false) => vec![s("Exit", S::Quit)],
         (P::SaveItem, true) => vec![s("Close", S::CloseWindow)],
         (P::Undo, _) => {
@@ -461,14 +470,14 @@ pub fn app_menus(commands: &[Element], app: &str, mac: bool) -> Vec<MenuSpec> {
             vec![],
         ));
         menus.push(menu(
-            "File",
+            &menu_word("File"),
             MenuRole::File,
             &[P::NewItem, P::SaveItem, P::ImportExport, P::Printing],
             vec![],
         ));
     } else {
         menus.push(menu(
-            "File",
+            &menu_word("File"),
             MenuRole::File,
             &[
                 P::NewItem,
@@ -481,22 +490,24 @@ pub fn app_menus(commands: &[Element], app: &str, mac: bool) -> Vec<MenuSpec> {
         ));
     }
     menus.push(menu(
-        "Edit",
+        &menu_word("Edit"),
         MenuRole::Edit,
         &[P::Undo, P::Pasteboard, P::TextEditing, P::TextFormatting],
         vec![],
     ));
     let full_screen = if mac {
         vec![standard(
-            "Enter Full Screen",
+            menu_word("Enter Full Screen"),
             StandardCommand::ToggleFullScreen,
             mac,
         )]
     } else {
         vec![]
     };
+    // macOS and Windows name this menu differently in some languages.
+    let view = translation("menu.View (macOS)").filter(|_| mac);
     menus.push(menu(
-        "View",
+        &view.unwrap_or_else(|| menu_word("View")),
         MenuRole::View,
         &[P::Toolbar, P::Sidebar],
         full_screen,
@@ -510,7 +521,7 @@ pub fn app_menus(commands: &[Element], app: &str, mac: bool) -> Vec<MenuSpec> {
     }
     if mac {
         menus.push(menu(
-            "Window",
+            &menu_word("Window"),
             MenuRole::Window,
             &[P::WindowSize, P::WindowArrangement, P::WindowList],
             vec![],
@@ -522,7 +533,7 @@ pub fn app_menus(commands: &[Element], app: &str, mac: bool) -> Vec<MenuSpec> {
         // On Windows, « About » is at the end of the Help menu.
         group(P::AppInfo)
     };
-    menus.push(menu("Help", MenuRole::Help, &[P::Help], help));
+    menus.push(menu(&menu_word("Help"), MenuRole::Help, &[P::Help], help));
     menus.retain(|m| m.role == MenuRole::App || !m.items.is_empty());
     menus
 }

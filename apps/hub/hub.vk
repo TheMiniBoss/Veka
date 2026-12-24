@@ -213,6 +213,8 @@ view Projects {
                                 }
                             }
                         }
+                        // A row is its project, not its place: its open menu never moves to another one.
+                        .id(p.path)
                     }
                     if shown.count == 0 {
                         ContentUnavailableView(search: query.trimmed())
@@ -646,6 +648,8 @@ view Installs {
                         }
                     }
                 }
+                // A row is its version, not its place: its open menu never moves to another one.
+                .id("\(i.part) \(i.id)")
             }
         }
         .padding(.large)
