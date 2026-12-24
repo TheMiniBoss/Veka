@@ -88,9 +88,10 @@ qui s'appuie sur `veka-project`.
   `vkDeclarationAt(code, offset)` / `vkDeclarationAt(code, line, column)` find one.
 - Plugin panels, step 3 (0.57.0): plugin interface 1.5 (see `PLUGINS.md`, « Panels in Veka Editor »); the code
   view publishes the document with `.editorDocument(text:selection:path:project:)`.
-- Plugin panels, step 4 (0.58.0): the panels show in the editor when the open file uses their plugin
-  (`pluginPanels(code)`, `PluginView(name:)`): `center` and `right` as tabs beside Preview, Project and Library,
-  `left` under the explorer, `bottom` under the code.
+- Plugin panels, step 4 (0.58.0): the panels show in the editor when the open file uses an active plugin loaded for the current project
+  (`pluginPanels(code, root)`, `PluginView(name:)`): `center` and `right` as tabs beside Preview, Project and Library,
+  `left` under the explorer, `bottom` under the code. Deactivation hides panels immediately.
+  Restarting the editor unloads the library. Switching projects hides panels from the previous project.
 - Veka Editor 2.0, PR 1 (0.63.0): the edit engine of the Design mode (see `VEKA_EDITOR_V2.md`, section 8).
   `vkSetArgument`, `vkInsertChild`, `vkRemove`, `vkDuplicate`, `vkMove`, `vkSetModifier`, `vkRemoveModifier` and
   `vkAddState` rewrite one declaration and return `{ ok, code, id }`; `vkArgument` and `vkModifiers` read one.
