@@ -278,17 +278,27 @@ impl EnvironmentKey for LocaleKey {
     }
 }
 
+/// Stands where [`LocaleKey`] is put by a chosen locale (see [`Element::parent_locale`]).
+struct NoLocaleKey;
+
+impl EnvironmentKey for NoLocaleKey {
+    type Value = ();
+    fn default_value() -> Self::Value {}
+}
+
 /// `.locale(…)` and `.layout_direction(…)` in the environment.
 #[derive(Clone, Debug, PartialEq)]
 pub enum LocalePrim {
     Locale(Locale),
     Direction(LayoutDirection),
+    /// `.locale("")` in `.vk`: the parent's.
+    Inherit,
 }
 
 impl Primitive for LocalePrim {
     fn name(&self) -> &'static str {
         match self {
-            LocalePrim::Locale(_) => "locale",
+            LocalePrim::Locale(_) | LocalePrim::Inherit => "locale",
             LocalePrim::Direction(_) => "layoutDirection",
         }
     }
@@ -300,6 +310,7 @@ impl Primitive for LocalePrim {
                 env.locale = l.clone();
             }
             LocalePrim::Direction(d) => env.layout_direction = *d,
+            LocalePrim::Inherit => return false,
         }
         true
     }
@@ -311,6 +322,12 @@ impl Element {
     pub fn locale(self, locale: Locale) -> Element {
         self.wrap(LocalePrim::Locale(locale.clone()))
             .environment::<LocaleKey>(Some(locale))
+    }
+
+    /// The language of the parent, with the same views around as [`Element::locale`], so that going from
+    /// one to the other keeps the views inside, with what they hold.
+    pub(crate) fn parent_locale(self) -> Element {
+        self.wrap(LocalePrim::Inherit).environment::<NoLocaleKey>(())
     }
 
     /// The views inside this one read in `direction`, as `.environment(\.layoutDirection, …)`.

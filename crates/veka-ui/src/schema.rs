@@ -4155,7 +4155,7 @@ fn builtin_entries() -> Vec<Entry> {
             },
             build: |p, c| match p.string("identifier").map(str::trim).filter(|i| !i.is_empty()) {
                 Some(id) => one(c).locale(crate::Locale::new(id)),
-                Option::None => one(c),
+                Option::None => one(c).parent_locale(),
             },
         },
         Entry {
