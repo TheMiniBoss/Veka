@@ -403,6 +403,29 @@ fn device_key_of(device: &wgpu::Device) -> usize {
     std::hash::Hasher::finish(&h) as usize
 }
 
+/// Clears a new texture through wgpu, before any drawing. wgpu zero-fills a texture it has never seen
+/// written before its first use, and it does not see what a drawing writes through the native objects: the
+/// frame would be erased when Veka shows it.
+fn initialize(gpu: &Gpu, view: &wgpu::TextureView) {
+    let mut encoder = gpu
+        .device
+        .create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+    encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+        label: Some("veka gpu view clear"),
+        color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+            view,
+            depth_slice: None,
+            resolve_target: None,
+            ops: wgpu::Operations {
+                load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+                store: wgpu::StoreOp::Store,
+            },
+        })],
+        ..Default::default()
+    });
+    gpu.queue.submit([encoder.finish()]);
+}
+
 /// A texture of `size` for a drawing, on the window's device.
 fn make_texture(gpu: &Gpu, (width, height): (u32, u32)) -> Option<Texture> {
     #[cfg(windows)]
@@ -431,6 +454,7 @@ fn make_texture(gpu: &Gpu, (width, height): (u32, u32)) -> Option<Texture> {
     #[cfg(not(target_vendor = "apple"))]
     let raw = std::ptr::null_mut();
     let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+    initialize(gpu, &view);
     Some(Texture {
         texture,
         native: raw,

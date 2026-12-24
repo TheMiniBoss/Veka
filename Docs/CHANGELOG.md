@@ -2,6 +2,11 @@
 
 Le plus récent en premier.
 
+## 0.113.10: 3D views of plugins show from the first frame on macOS
+### Changed
+- macOS: a GPU view of a plugin, such as a **Lyoka** scene, stayed empty until it was animated: Veka erased the
+  first frames the plugin drew. It now shows as soon as it opens, and after a resize.
+
 ## 0.113.9: Texts follow a change of language, exported apps declare theirs
 ### Changed
 - Texts that a `.vk` view works out with `String(localized:)` follow a change of language right away, such as
