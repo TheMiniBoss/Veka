@@ -10,6 +10,11 @@ Le plus récent en premier.
 - `.vk`: a body that has a condition or a loop beside other views is always stacked, also when it shows a
   single view. The two branches of an `if` / `else` share their place, as before.
 
+## Tests no longer depend on the user library
+### Changed
+- The test of installing packages looks at the project's own packages only. It failed on a machine whose user
+  library holds one, such as the Mac that runs the tests.
+
 ## 0.113.12: The preview keeps its state while the editor changes around it
 ### Added
 - `VkPreview(document: path)`: the document the text comes from. Another one starts the preview fresh, even
@@ -21,6 +26,11 @@ Le plus récent en premier.
   **Design** and **Side by side**, and while the code has an error. It went back to its first values.
 - Editor: **Run** (⌘R / Ctrl+R) starts the previewed app again from its first values, like the toolbar button.
 - A `VkPreview` inside a closure, such as `GeometryReader`, keeps its state when the views around it change.
+
+## 0.113.11: A project without a Ressources folder opens
+### Changed
+- The editor opens a project that has no `Ressources/` folder. It showed the file tree and stopped there: the
+  entry file stayed closed, the problems were not listed and the status line stayed on **Ready**.
 
 ## 0.113.10: 3D views of plugins show from the first frame on macOS
 ### Changed

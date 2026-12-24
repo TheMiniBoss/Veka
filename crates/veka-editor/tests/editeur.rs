@@ -278,6 +278,41 @@ fn the_menu_bar_follows_the_editor_s_language() {
     }
 }
 
+/// A project without a `Ressources/` folder opens like any other, at launch or while the editor runs.
+#[test]
+fn a_project_without_a_resources_folder_opens() {
+    use std::{cell::RefCell, rc::Rc};
+    use veka::ui::prelude::*;
+    use veka_project::{Layout, Project};
+
+    let name = format!("Bare{}", std::process::id());
+    let project = Project::create(&std::env::temp_dir(), &name, Layout::Folder).unwrap();
+    std::fs::remove_dir_all(project.root().join("Ressources")).unwrap();
+    let manifest = project.manifest_path().to_string_lossy().into_owned();
+    for at_launch in [true, false] {
+        let first = at_launch.then(|| manifest.clone());
+        let files = Rc::new(RefCell::new(first.into_iter().collect::<Vec<_>>()));
+        let p = Program::new(EDITOR_VK);
+        p.set_system(Rc::new(
+            veka_system::FsSystem::new().with_launch_files(files.clone()),
+        ));
+        let mut s = Surface::new(p.view(EDITOR_VIEW));
+        s.resize(Size::new(SIZE.0, SIZE.1), 1.0);
+        s.frame();
+        if !at_launch {
+            files.borrow_mut().push(manifest.clone());
+            p.set_model(p.model());
+        }
+        s.frame();
+        s.frame();
+        assert_eq!(Program::take_runtime_error(), None, "at launch: {at_launch}");
+        let texts = s.texts();
+        let opened = format!("Opened project: {name}");
+        assert!(texts.contains(&opened), "at launch: {at_launch}: {texts:?}");
+    }
+    std::fs::remove_dir_all(project.root()).unwrap();
+}
+
 /// Resizing the editor window keeps what the previewed app holds; Run starts it again, and so does
 /// showing another file.
 #[test]
