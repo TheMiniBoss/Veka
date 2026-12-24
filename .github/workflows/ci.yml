@@ -52,6 +52,10 @@ jobs:
           cmake --build build/plugin-c --config Debug
           echo "VEKA_TEST_C_PLUGIN=${{ github.workspace }}/build/plugin-c/hello-c" >> "$GITHUB_ENV"
       - name: Tests
+        env:
+          # An empty user library: the tests must neither read nor change the one of the machine that runs
+          # them (the Mac runner is also someone's computer).
+          VEKA_LIBRARY: ${{ runner.temp }}/veka-library
         run: cargo test --workspace
       - name: Mesure du temps par image (.vk, affichée sans seuil)
         if: matrix.os == 'ubuntu-latest'

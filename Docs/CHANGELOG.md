@@ -4,6 +4,7 @@ Le plus récent en premier.
 
 ## Tests no longer depend on the user library
 ### Changed
+- CI runs the tests with an empty user library (`VEKA_LIBRARY`), not the one of the machine.
 - The test of installing packages looks at the project's own packages only. It failed on a machine whose user
   library holds one, such as the Mac that runs the tests.
 
