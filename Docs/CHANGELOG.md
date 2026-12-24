@@ -2,6 +2,11 @@
 
 Le plus récent en premier.
 
+## Tests no longer depend on the user library
+### Changed
+- The test of installing packages looks at the project's own packages only. It failed on a machine whose user
+  library holds one, such as the Mac that runs the tests.
+
 ## 0.113.12: The preview keeps its state while the editor changes around it
 ### Added
 - `VkPreview(document: path)`: the document the text comes from. Another one starts the preview fresh, even

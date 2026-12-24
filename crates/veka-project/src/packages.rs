@@ -470,11 +470,15 @@ mod tests {
         assert_eq!(a.dir, project.root().join("Addons/tmb/fireworks/1.2.0"));
         assert_eq!(a.permissions, ["files"]);
 
-        // The Library of the project sees both (the user library through $VEKA_LIBRARY is not set here:
-        // the plugin is in the project too).
+        // The Library of the project sees both. Only the project's own are looked at: the list also has what
+        // the machine running the test has in its user library.
         install(&archive, project.root(), Source::Project).unwrap();
         let all = packages(&project);
-        let ids: Vec<&str> = all.iter().map(|p| p.id.as_str()).collect();
+        let ids: Vec<&str> = all
+            .iter()
+            .filter(|p| p.source == Source::Project)
+            .map(|p| p.id.as_str())
+            .collect();
         assert_eq!(ids, ["tmb/fireworks", "veka/sfml"]);
 
         set_active(
