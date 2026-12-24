@@ -1,7 +1,7 @@
 //! The pixels of an icon: the background, then each layer with its shadow and its glass, inside a square
 //! with round corners. Pure arithmetic: the layers and the matter come already drawn.
 
-use crate::model::{Icon, Kind, Layer};
+use crate::model::{Icon, Kind, Layer, Rgb};
 
 /// The tile of a macOS icon, on its 1024 pixel grid.
 const MAC_TILE: f32 = 824.0;
@@ -164,10 +164,10 @@ pub fn compose(icon: &Icon, sprites: &[Option<Picture>], matter: &Matter, side: 
         .background
         .as_ref()
         .filter(|p| icon.background.waves && p.width == side);
+    let gradient = |c: usize, y: usize| top[c] + (bottom[c] - top[c]) * (y as f32 + 0.5) / n as f32;
     for (c, plane) in color.iter_mut().enumerate() {
         for y in 0..n {
-            let t = (y as f32 + 0.5) / n as f32;
-            plane.v[y * n..(y + 1) * n].fill(top[c] + (bottom[c] - top[c]) * t);
+            plane.v[y * n..(y + 1) * n].fill(gradient(c, y));
         }
         if let Some(waves) = waves {
             for (i, v) in plane.v.iter_mut().enumerate() {
@@ -175,13 +175,29 @@ pub fn compose(icon: &Icon, sprites: &[Option<Picture>], matter: &Matter, side: 
             }
         }
     }
+    // What glass looks through: over a background of waves, their color without their lines, so that they stay
+    // behind the layers instead of running across them.
+    let mut seen = waves.map(|waves| {
+        std::array::from_fn::<Plane, 3, _>(|c| {
+            let tint = (0..n * n)
+                .map(|i| f32::from(waves.rgba[i * 4 + c]) - gradient(c, i / n))
+                .sum::<f32>()
+                / (n * n) as f32;
+            let mut plane = Plane::new(n);
+            for y in 0..n {
+                plane.v[y * n..(y + 1) * n].fill((gradient(c, y) + tint).clamp(0.0, 255.0));
+            }
+            plane
+        })
+    });
     for (i, (layer, sprite)) in icon.layers.iter().zip(sprites).enumerate() {
         if let Some(sprite) = sprite
             && !layer.hidden
             && layer.opacity > 0.0
         {
             let waves = matter.layers.get(i).and_then(Option::as_ref);
-            draw_layer(&mut color, layer, sprite, waves.filter(|p| p.width == side));
+            let waves = waves.filter(|p| p.width == side);
+            draw_layer(&mut color, seen.as_mut(), layer, sprite, waves);
         }
     }
     let mut rgba = Vec::with_capacity(n * n * 4);
@@ -204,12 +220,23 @@ pub fn compose(icon: &Icon, sprites: &[Option<Picture>], matter: &Matter, side: 
     }
 }
 
-/// `layer`, drawn as `sprite` and made of the Abstract Waves `waves`, over the icon.
-fn draw_layer(color: &mut [Plane; 3], layer: &Layer, sprite: &Picture, waves: Option<&Picture>) {
+/// `layer`, drawn as `sprite` and made of the Abstract Waves `waves`, over the icon (`color`) and over what
+/// glass looks through (`seen`, when it differs from the icon).
+fn draw_layer(
+    color: &mut [Plane; 3],
+    mut seen: Option<&mut [Plane; 3]>,
+    layer: &Layer,
+    sprite: &Picture,
+    waves: Option<&Picture>,
+) {
     let n = color[0].side;
     let side = n as f32;
     let left = ((0.5 + layer.x) * side - sprite.width as f32 * 0.5).round() as isize;
     let top = ((0.5 + layer.y) * side - sprite.height as f32 * 0.5).round() as isize;
+    // A layer's waves lie on its own color, often white, where the highlights of the matter barely show: they
+    // also set how strongly what the waves add to that color stands out (as drawn at 1).
+    let base = layer.color.unwrap_or(Rgb::WHITE).0.map(f32::from);
+    let strength = 1.0 + 0.6 * (layer.waves_style.highlights - 1.0);
     // The layer's coverage and color, on the icon's grid.
     let mut alpha = Plane::new(n);
     let mut paint = vec![[0.0f32; 3]; n * n];
@@ -224,7 +251,12 @@ fn draw_layer(color: &mut [Plane; 3], layer: &Layer, sprite: &Picture, waves: Op
             alpha.v[i] = a / 255.0;
             paint[i] = match waves.filter(|_| layer.waves && layer.kind != Kind::Image) {
                 Some(waves) => {
-                    let [wr, wg, wb, _] = waves.pixel(x as u32, y as u32).map(f32::from);
+                    // Mirrored: its bands run the other way than the background's, never as if those went
+                    // on across the layer.
+                    let pixel = waves.pixel((n - 1 - x as usize) as u32, y as u32).map(f32::from);
+                    let [wr, wg, wb] = std::array::from_fn(|c| {
+                        (base[c] + (pixel[c] - base[c]) * strength).clamp(0.0, 255.0)
+                    });
                     match layer.color {
                         // The matter of its color.
                         Some(_) => [wr, wg, wb],
@@ -237,8 +269,10 @@ fn draw_layer(color: &mut [Plane; 3], layer: &Layer, sprite: &Picture, waves: Op
         }
     }
     // What the glass shows through: the icon before this layer and its shadow, out of focus.
-    let behind = ((layer.glass || layer.waves) && layer.kind != Kind::Image)
-        .then(|| std::array::from_fn::<Plane, 3, _>(|c| color[c].blurred((side * 0.02).round() as usize)));
+    let behind = ((layer.glass || layer.waves) && layer.kind != Kind::Image).then(|| {
+        let through = seen.as_deref().unwrap_or(color);
+        std::array::from_fn::<Plane, 3, _>(|c| through[c].blurred((side * 0.02).round() as usize))
+    });
     if layer.shadow > 0.0 {
         let soft = alpha.blurred((side * 0.015).round() as usize);
         let drop = (side * 0.02).round() as isize;
@@ -246,7 +280,7 @@ fn draw_layer(color: &mut [Plane; 3], layer: &Layer, sprite: &Picture, waves: Op
         for y in 0..n {
             for x in 0..n {
                 let shade = soft.at(x as isize, y as isize - drop) * strength;
-                for plane in color.iter_mut() {
+                for plane in color.iter_mut().chain(seen.iter_mut().flat_map(|s| s.iter_mut())) {
                     plane.v[y * n + x] *= 1.0 - shade;
                 }
             }
@@ -280,8 +314,10 @@ fn draw_layer(color: &mut [Plane; 3], layer: &Layer, sprite: &Picture, waves: Op
                 }
             }
             let cover = a * layer.opacity;
-            for (c, plane) in color.iter_mut().enumerate() {
-                plane.v[i] += (pixel[c] - plane.v[i]) * cover;
+            for planes in std::iter::once(&mut *color).chain(seen.as_deref_mut()) {
+                for (c, plane) in planes.iter_mut().enumerate() {
+                    plane.v[i] += (pixel[c] - plane.v[i]) * cover;
+                }
             }
         }
     }
@@ -340,7 +376,7 @@ pub fn mac_tile_side(side: u32) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::{Background, Icon, Kind, Layer, Rgb};
+    use crate::model::{Background, Icon, Kind, Layer, WavesStyle};
 
     /// A red background, so that what a layer lets through shows.
     fn red() -> Icon {
@@ -395,6 +431,99 @@ mod tests {
             g > 150 && g > r && g > b,
             "the layer shows its matter: {r} {g} {b}"
         );
+    }
+
+    #[test]
+    fn a_layer_s_waves_run_the_other_way_than_the_background_s() {
+        let mut icon = red();
+        icon.background.waves = true;
+        icon.layers = vec![Layer {
+            waves: true,
+            shadow: 0.0,
+            ..flat()
+        }];
+        // The matter of one look is the same picture: red on the left, blue on the right.
+        let mut halves = square(100, [255, 0, 0, 255]);
+        for (i, p) in halves.rgba.chunks_exact_mut(4).enumerate() {
+            if i % 100 >= 50 {
+                p.copy_from_slice(&[0, 0, 255, 255]);
+            }
+        }
+        let matter = Matter {
+            background: Some(halves.clone()),
+            layers: vec![Some(halves)],
+        };
+        let p = compose(&icon, &[Some(square(60, [255, 255, 255, 255]))], &matter, 100);
+        assert_eq!(p.pixel(10, 50), [255, 0, 0, 255], "the background, as drawn");
+        let [left, right] = [p.pixel(35, 50), p.pixel(65, 50)];
+        assert!(
+            left[2] > left[0] && right[0] > right[2],
+            "mirrored on the layer, so that it never goes on from the background: {left:?} {right:?}"
+        );
+    }
+
+    #[test]
+    fn highlights_show_on_a_white_layer_of_waves() {
+        // White matter with faint upright bands, as the waves of a white layer.
+        let mut bands = square(100, [255, 255, 255, 255]);
+        for (i, p) in bands.rgba.chunks_exact_mut(4).enumerate() {
+            if (i % 100) / 10 % 2 == 1 {
+                p.copy_from_slice(&[235, 235, 235, 255]);
+            }
+        }
+        let matter = Matter {
+            background: None,
+            layers: vec![Some(bands)],
+        };
+        let contrast = |highlights: f32| {
+            let mut icon = red();
+            icon.layers = vec![Layer {
+                waves: true,
+                shadow: 0.0,
+                waves_style: WavesStyle {
+                    highlights,
+                    ..WavesStyle::default()
+                },
+                ..flat()
+            }];
+            let p = compose(&icon, &[Some(square(60, [255, 255, 255, 255]))], &matter, 100);
+            p.pixel(45, 50)[1].abs_diff(p.pixel(55, 50)[1])
+        };
+        let (none, usual, most) = (contrast(0.0), contrast(1.0), contrast(2.0));
+        assert!(none < usual / 2 + 2, "{none} {usual} {most}");
+        assert!(most >= usual + 8, "{none} {usual} {most}");
+    }
+
+    #[test]
+    fn glass_keeps_the_background_waves_behind_it() {
+        let mut icon = red();
+        icon.background.waves = true;
+        icon.layers = vec![Layer {
+            glass: true,
+            shadow: 0.0,
+            ..flat()
+        }];
+        // Upright stripes, red and blue, as the waves.
+        let mut stripes = square(100, [255, 0, 0, 255]);
+        for (i, p) in stripes.rgba.chunks_exact_mut(4).enumerate() {
+            if (i % 100) / 10 % 2 == 1 {
+                p.copy_from_slice(&[0, 0, 255, 255]);
+            }
+        }
+        let matter = Matter {
+            background: Some(stripes),
+            layers: Vec::new(),
+        };
+        let p = compose(&icon, &[Some(square(60, [255, 255, 255, 255]))], &matter, 100);
+        assert_ne!(p.pixel(5, 50), p.pixel(15, 50), "around the layer, the waves");
+        let [r, g, b, _] = p.pixel(45, 50);
+        let beside = p.pixel(55, 50);
+        assert!(
+            r.abs_diff(beside[0]) <= 2 && b.abs_diff(beside[2]) <= 2,
+            "no stripes on the layer: {:?} {beside:?}",
+            p.pixel(45, 50)
+        );
+        assert!(b > g, "their color is still seen through it: {r} {g} {b}");
     }
 
     #[test]

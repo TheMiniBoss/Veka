@@ -2,6 +2,22 @@
 
 Le plus récent en premier.
 
+## 0.113.8: Icon Creator fixes, and Lyoka in the Library
+### Added
+- The **Library** of Veka Hub and of the website lists **Lyoka** (`theminiboss/lyoka` 0.2.0), the 3D plugin for
+  Windows and macOS: **Install** it, then activate it in your project.
+### Changed
+- The buttons of the layer toolbar overlapped: a click on **Bring forward** sent the layer back, and one on the
+  right edge of **Send backward** deleted it. A plain button's margin now gives way to a smaller frame.
+- The background's Abstract Waves no longer seem to run over the symbols: a layer made of waves has them
+  mirrored, and Liquid Glass shows their color through without their lines.
+- **+ > Symbol** adds a layer even with a symbol layer selected, instead of replacing its symbol (**Change
+  symbol…** still does that).
+- The editor's export window names the system as it is written (macOS, Windows, Linux).
+- A slider step redraws the preview faster, about 1.5 times for the waves and the size on a Mac mini
+  (17 ms to 12 ms): the graphics pipelines are kept from one picture to the next.
+- **Highlights** now shows on a white layer of Abstract Waves: it also sets how strongly its bands stand out.
+
 ## 0.113.6: French menus, documentation tables, glass edges and destructive menu lines
 ### Changed
 - The standard menus (**File**, **Edit**, **View**, **Window**, **Help**) and their lines (**Undo**,

@@ -428,6 +428,7 @@ view Editor {
     let update = updateStatus()
     // The export cannot go while something is unresolved, or an included plugin has no library here.
     let exportBlocked = exportInfo.errors.count > 0 || exportInfo.plugins.contains { p in p.problem != "" && !excluded.contains(p.id) }
+    let exportSystem = exportInfo.target == "macos" ? "macOS" : exportInfo.target == "windows" ? "Windows" : "Linux"
 
     VStack(spacing: 0) {
         // Windows and Linux have no menu bar of their own: the menus get the top row, with the window buttons of a
@@ -2925,7 +2926,7 @@ if root != "" && library.restartNeeded {
     // Exporting the project as an app for this system: the add-ons always go, each runtime plugin can be left out.
     .sheet(isPresented: $showExport) {
         VStack(alignment: .leading, spacing: .medium) {
-            Text("Export \(exportInfo.name) for \(exportInfo.target)")
+            Text("Export \(exportInfo.name) for \(exportSystem)")
                 .font(.headline)
             Text("The exported app is unsigned and includes readable .vk source files.")
                 .font(.footnote)

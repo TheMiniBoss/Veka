@@ -259,10 +259,13 @@ fn library_tab() {
     click(&mut s, export_button);
     let texts = s.texts();
     assert_eq!(Program::take_runtime_error(), None);
-    assert!(
-        texts.iter().any(|t| t.starts_with("Export App for ")),
-        "{texts:?}"
-    );
+    let system = match std::env::consts::OS {
+        "macos" => "macOS",
+        "windows" => "Windows",
+        _ => "Linux",
+    };
+    let title = format!("Export App for {system}");
+    assert!(texts.contains(&title), "{texts:?}");
     assert!(texts.iter().any(|t| t == "Runtime plugins: none"), "{texts:?}");
 
     let dest = d.join("Exports");
