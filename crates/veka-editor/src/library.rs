@@ -37,7 +37,15 @@ struct Launched {
     root: PathBuf,
     /// The runtime plugins it activated then (loaded or refused).
     plugins: BTreeSet<String>,
+    /// Current manifest, kept separate from the launch snapshot used for restart warnings.
+    active: BTreeSet<String>,
     errors: Vec<String>,
+}
+
+impl Launched {
+    fn allows_panel(&self, root: Option<&Path>, id: &str) -> bool {
+        root == Some(self.root.as_path()) && self.plugins.contains(id) && self.active.contains(id)
+    }
 }
 
 /// The Library's system functions.
@@ -67,12 +75,22 @@ impl Library {
         *self.launched.borrow_mut() = Some(Launched {
             root: canonical(project.root()),
             plugins: runtime_plugins(&project),
+            active: project.manifest.plugins.iter().map(|p| p.id.clone()).collect(),
             errors: report.errors,
         });
     }
 
+    fn refresh_active(&self, project: &Project) {
+        if let Some(launch) = self.launched.borrow_mut().as_mut()
+            && launch.root == canonical(project.root())
+        {
+            launch.active = project.manifest.plugins.iter().map(|p| p.id.clone()).collect();
+        }
+    }
+
     fn packages(&self, root: &Path) -> Result<Val, String> {
         let project = Project::open(root).map_err(|e| e.to_string())?;
+        self.refresh_active(&project);
         let loaded: BTreeSet<String> = veka::app::plugins::loaded().into_iter().map(|l| l.id).collect();
         let list: Vec<Val> = packages::packages(&project)
             .into_iter()
@@ -192,9 +210,23 @@ impl System for Library {
             "libraryPackages" => text(0).and_then(|root| self.packages(Path::new(&root))),
             // The panels of the plugins the open file uses: `{ plugin, id, title, place, view }`.
             "pluginPanels" => text(0).map(|code| {
+                let launch = self.launched.borrow();
+                let panels = veka::app::plugins::panels_for(&code);
+                if panels.is_empty() {
+                    return Val::from(Vec::<Val>::new());
+                }
+                let root = text(1)
+                    .ok()
+                    .filter(|r| !r.is_empty())
+                    .map(|r| canonical(Path::new(&r)));
                 Val::from(
-                    veka::app::plugins::panels_for(&code)
+                    panels
                         .into_iter()
+                        .filter(|(p, _)| {
+                            launch
+                                .as_ref()
+                                .is_some_and(|l| l.allows_panel(root.as_deref(), &p.id))
+                        })
                         .map(|(p, panel)| {
                             Val::record([
                                 ("plugin", Val::from(p.id.as_str())),
@@ -229,6 +261,7 @@ impl System for Library {
                 let version = veka_project::Version::parse(&version).ok_or("a version like \"1.2.0\"")?;
                 let mut project = Project::open(Path::new(&root)).map_err(|e| e.to_string())?;
                 let also = packages::set_active(&mut project, kind, &id, version, active)?;
+                self.refresh_active(&project);
                 Ok(Val::from(
                     also.iter().map(|s| Val::from(s.as_str())).collect::<Vec<_>>(),
                 ))
@@ -353,4 +386,23 @@ fn restart(manifest: &str) -> Result<(), String> {
         .spawn()
         .map(|_| ())
         .map_err(|e| format!("{}: {e}", exe.display()))
+}
+
+#[cfg(test)]
+#[test]
+fn panels_require_an_active_plugin_in_the_launch_project() {
+    let mut launch = Launched {
+        root: "Showroom".into(),
+        plugins: BTreeSet::from(["theminiboss/lyoka".into()]),
+        ..Default::default()
+    };
+    let id = "theminiboss/lyoka";
+    let here = Some(Path::new("Showroom"));
+    assert!(!launch.allows_panel(here, id));
+    launch.active.insert(id.into());
+    assert!(launch.allows_panel(here, id));
+    assert!(!launch.allows_panel(None, id));
+    assert!(!launch.allows_panel(Some(Path::new("Other")), id));
+    launch.active.clear();
+    assert!(!launch.allows_panel(here, id));
 }

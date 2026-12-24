@@ -282,7 +282,7 @@ view Editor {
     let modal = showNewProject || showNewScreen || showInstall || showPermissions || showExport || showDelete || showClose || showUninstall
     let isSource = file != "" && fileExtension(file) == "vk"
     // The panels of the plugins the open file uses (`editor: { panels }` of their plugin.vk).
-    let panels = isSource ? pluginPanels(code) : []
+    let panels = isSource && root != "" ? pluginPanels(code, root) : []
     let sidePanels = panels.filter { p in p.place == "center" || p.place == "right" }
     let leftPanels = panels.filter { p in p.place == "left" }
     let bottomPanels = panels.filter { p in p.place == "bottom" }
@@ -2780,12 +2780,8 @@ if root != "" && library.restartNeeded {
     .onChange(of: inSnippet) { active in
         emit snippetActive(active)
     }
-    .onChange(of: file) { path in
-        selection = []
-        snippetStops = []
-        line = 1
-        column = 1
-        // A panel of a plugin the new file does not use goes away: back to the preview.
+    .onChange(of: panels) { available in
+        // A panel of a plugin that is no longer available goes away: back to the preview.
         let inCenter = centerPanels.filter { p in p.id == panel }
         if panel != "preview" && panel != "project" && panel != "library" && inCenter.count == 0 {
             panel = "preview"
@@ -2802,6 +2798,12 @@ if root != "" && library.restartNeeded {
         if debugTab != "assets" && debugTab != "console" && debugTab != "issues" && inBottom.count == 0 {
             debugTab = "assets"
         }
+    }
+    .onChange(of: file) { path in
+        selection = []
+        snippetStops = []
+        line = 1
+        column = 1
         if path != "" && !tabs.contains(path) {
             tabs.append(path)
         }
