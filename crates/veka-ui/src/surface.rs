@@ -2125,6 +2125,32 @@ impl Surface {
         out
     }
 
+    /// The view whose language the menus take: the one that declares the commands, else the content of
+    /// the window, under the modifiers around it (`.locale`, `.string_table`).
+    fn menu_language_node(&self) -> NodeId {
+        self.first_commands(self.root).unwrap_or_else(|| {
+            let mut id = self.root;
+            loop {
+                let mut children = self.tree.live_children_iter(id);
+                match (children.next(), children.next()) {
+                    (Some(only), None) => id = only,
+                    _ => break id,
+                }
+            }
+        })
+    }
+
+    /// The first view of the tree under `id` that declares commands.
+    fn first_commands(&self, id: NodeId) -> Option<NodeId> {
+        let node = &self.tree.nodes[id];
+        let prim = node.prim.as_ref() as &dyn std::any::Any;
+        if prim.is::<crate::views::CommandsPrim>() {
+            return Some(id);
+        }
+        let mut children = self.tree.live_children_iter(id);
+        children.find_map(|c| self.first_commands(c))
+    }
+
     /// The menu bar of the window, from its `.commands`, for the system (macOS) or a host that shows it
     /// itself. A chosen line goes back through [`Surface::perform_menu_item`]. Its checks and disabled lines
     /// are those of now: ask again before showing it.
@@ -2139,7 +2165,11 @@ impl Surface {
         }
         let _active = crate::undo::activate(self.id);
         self.note_edit_focus();
-        let specs = crate::views::app_menus(&self.commands(), &crate::views::app_name(), mac);
+        let at = self.menu_language_node();
+        let commands = self.commands();
+        let specs = crate::views::data_flow::with_values_above(&self.tree, at, || {
+            crate::views::app_menus(&commands, &crate::views::app_name(), mac)
+        });
         let (bar, actions) = crate::views::menu_bar_model(specs);
         self.menu_actions = actions;
         bar

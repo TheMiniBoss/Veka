@@ -221,3 +221,44 @@ fn the_buttons_of_the_bars_keep_the_pointer() {
     }
     assert!(s.regions().iter().any(|r| r.kind == RegionKind::Drag));
 }
+
+/// View > Language > Français turns the whole menu bar to French, the standard menus included.
+#[test]
+fn the_menu_bar_follows_the_editor_s_language() {
+    use std::{cell::RefCell, rc::Rc};
+    use veka::foundation::menu::MenuItem;
+    use veka::ui::prelude::*;
+    use veka_project::{Layout, Project};
+
+    fn line(items: &[MenuItem], wanted: &str) -> Option<u32> {
+        items.iter().find_map(|item| match item {
+            MenuItem::Action { id, title, .. } if title == wanted => Some(*id),
+            MenuItem::Submenu { items, .. } => line(items, wanted),
+            _ => None,
+        })
+    }
+
+    veka_editor::load_strings();
+    veka::ui::set_system_locale(Locale::new("en-US"));
+    let name = format!("Menus{}", std::process::id());
+    let project = Project::create(&std::env::temp_dir(), &name, Layout::Folder).unwrap();
+    let manifest = project.manifest_path().to_string_lossy().into_owned();
+    let files = Rc::new(RefCell::new(vec![manifest]));
+    let p = Program::new(EDITOR_VK);
+    p.set_system(Rc::new(veka_system::FsSystem::new().with_launch_files(files)));
+    let mut s = Surface::new(p.view(EDITOR_VIEW));
+    s.resize(Size::new(SIZE.0, SIZE.1), 1.0);
+    s.frame();
+    s.frame();
+    let bar = s.menu_bar_for(true);
+    let french = bar.menus.iter().find_map(|m| line(&m.items, "Français"));
+    s.perform_menu_item(french.unwrap_or_else(|| panic!("{}", bar.to_json())));
+    s.frame();
+    s.frame();
+    let bar = s.menu_bar_for(true);
+    let titles: Vec<&str> = bar.menus.iter().map(|m| m.title.as_str()).collect();
+    for title in ["Fichier", "Édition", "Présentation", "Produit", "Fenêtre"] {
+        assert!(titles.contains(&title), "{title} in {titles:?}");
+    }
+    assert!(bar.menus.iter().any(|m| line(&m.items, "Fermer").is_some()));
+}

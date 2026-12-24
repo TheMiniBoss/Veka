@@ -28,7 +28,19 @@ fn every_page_has_its_own_id_and_a_title() {
 fn the_reference_has_the_parameters_of_each_view() {
     let button = &page("view/Button").expect("Button").markdown;
     assert!(button.contains("## Parameters"), "{button}");
-    assert!(button.contains("| `title` |"), "{button}");
+    // One paragraph per parameter: a table does not fit a narrow window.
+    assert!(
+        button.contains("\n**`title`** · string · Optional\\\nLabel.\n"),
+        "{button}"
+    );
+    assert!(button.contains("**`action`** · action · Required"), "{button}");
+    let title = &page("view/ContentUnavailableView")
+        .expect("ContentUnavailableView")
+        .markdown;
+    assert!(
+        title.starts_with("# Content\u{200B}Unavailable\u{200B}View\n"),
+        "{title}"
+    );
     assert!(
         page("modifier/padding")
             .expect("padding")
@@ -209,6 +221,62 @@ fn search_finds_names_first_then_text() {
     assert!(ids("VG-ALERT-02").iter().any(|id| id.starts_with("guide/")));
     assert!(ids("  ").is_empty());
     assert!(ids("zzzzqqq").is_empty());
+}
+
+/// The texts of the page shown, right of the list of pages.
+fn page_texts(surface: &Surface) -> Vec<(String, Rect)> {
+    surface
+        .texts()
+        .into_iter()
+        .zip(surface.rects_of("Text"))
+        .filter(|(_, r)| r.x() >= 240.0)
+        .collect()
+}
+
+/// No text of a reference page, or of a table of a guide, is drawn over another or runs past the right edge
+/// of the window: at the smallest and the default size of the window, and on the Learn page of the hub. The
+/// rest of a guide has code blocks, which scroll sideways.
+#[test]
+fn pages_fit_their_window() {
+    veka::app::install_monospace_font();
+    let mut broken = Vec::new();
+    for (view, width, height) in [
+        ("Documentation", 640.0, 420.0),
+        ("Documentation", 1040.0, 720.0),
+        ("Embedded", 549.0, 480.0),
+        ("Embedded", 829.0, 680.0),
+    ] {
+        let docs = veka_docs::Documentation::new();
+        let mut surface = Surface::new(docs.program().view(view));
+        surface.resize(Size::new(width, height), 1.0);
+        for p in pages() {
+            docs.show(&p.id);
+            frames(&mut surface);
+            let mut texts = page_texts(&surface);
+            if !matches!(p.section, Section::Views | Section::Modifiers) {
+                let tables = surface.rects_of("Grid");
+                texts.retain(|(_, r)| tables.iter().any(|t| t.contains(r.origin)));
+            }
+            for (i, (a, ra)) in texts.iter().enumerate() {
+                if ra.max_x() > width + 0.5 {
+                    broken.push(format!("{view} {width} {}: {a:?} cut at {}", p.id, ra.max_x()));
+                }
+                for (b, rb) in &texts[i + 1..] {
+                    let x = ra.max_x().min(rb.max_x()) - ra.x().max(rb.x());
+                    let y = ra.max_y().min(rb.max_y()) - ra.y().max(rb.y());
+                    if x > 1.0 && y > 1.0 {
+                        broken.push(format!("{view} {width} {}: {a:?} over {b:?}", p.id));
+                    }
+                }
+            }
+        }
+    }
+    assert!(
+        broken.is_empty(),
+        "{} problems, first: {:#?}",
+        broken.len(),
+        &broken[..broken.len().min(12)]
+    );
 }
 
 fn window(program: &Program) -> Surface {

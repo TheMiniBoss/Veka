@@ -18,6 +18,28 @@ Le plus récent en premier.
   (17 ms to 12 ms): the graphics pipelines are kept from one picture to the next.
 - **Highlights** now shows on a white layer of Abstract Waves: it also sets how strongly its bands stand out.
 
+## 0.113.6: French menus, documentation tables, glass edges and destructive menu lines
+### Changed
+- The standard menus (**File**, **Edit**, **View**, **Window**, **Help**) and their lines (**Undo**,
+  **Copy**, **Close**, **Quit**…) are translated into French in an app that speaks French, as the custom menus
+  already were: in the editor under **View > Language > Français**, and in the hub on a French system.
+- Choosing **Remove…** in a menu now closes it. A line marked destructive was not treated as a menu line:
+  it ran its action, left the menu open and could not be reached with the arrow keys. It now closes the
+  menu like any other line, and its text is red. This applies to every menu and context menu.
+- In the hub, an open **More** menu belongs to its version or its project. When a row above it goes away,
+  the menu no longer moves to the next one, where it could remove the wrong version.
+- Screen readers can choose the rows of a list with a selection, such as the hub's sidebar.
+- The parameters of a view or modifier page are one short paragraph each (name, type, required or optional,
+  then the description) instead of a four-column table, which did not fit a narrow window.
+- In Markdown pages (documentation and wiki), a word longer than its line now goes on to the next one instead
+  of running over its neighbours or past the edge of the window.
+- Glass buttons and capsules no longer show fragments under their bottom edge (dots and dashes, light in dark
+  mode): the very steep edge of Abstract Waves bent light from far around, such as the text of another row. An
+  edge now reads no farther than 32 points and shows what is right outside it past that, and its two colors are
+  split by 6 points at most. The look is otherwise unchanged.
+- The Figma shader of the waves has the same fix: give the new `figma/shader/waves-refraction.ts` to Figma's
+  agent to update a file that has it.
+
 ## 0.113.3: Bar buttons stay in place, preview windows keep their content
 ### Changed
 - macOS: dragging a button of the editor's top bar (**Navigator**, **Run**…) no longer carries the window along

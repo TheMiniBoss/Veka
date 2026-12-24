@@ -486,6 +486,8 @@ pub struct TextEnv {
     pub open_url: Option<OpenUrlHandler>,
     /// How a text whose characters change shows the change (`content_transition`).
     pub content_transition: TextTransition,
+    /// A word longer than the line goes on to the next one (`MarkdownView`'s texts).
+    pub break_long_words: bool,
 }
 
 impl Default for TextEnv {
@@ -505,6 +507,7 @@ impl Default for TextEnv {
             minimum_scale: 1.0,
             open_url: None,
             content_transition: TextTransition::Identity,
+            break_long_words: false,
         }
     }
 }
@@ -515,6 +518,7 @@ impl TextEnv {
             alignment: self.alignment,
             line_spacing: self.line_spacing,
             char_boxes: matches!(self.content_transition, TextTransition::NumericText(_)),
+            break_long_words: self.break_long_words,
         }
     }
 
@@ -544,6 +548,7 @@ pub enum TextModifier {
     MinimumScale(f32),
     OpenUrl(OpenUrlHandler),
     ContentTransition(TextTransition),
+    BreakLongWords,
 }
 
 impl TextModifier {
@@ -579,6 +584,7 @@ impl Primitive for TextModifier {
             TextModifier::MinimumScale(_) => "minimumScaleFactor",
             TextModifier::OpenUrl(_) => "onOpenUrl",
             TextModifier::ContentTransition(_) => "contentTransition",
+            TextModifier::BreakLongWords => "breakLongWords",
         }
     }
 
@@ -601,6 +607,7 @@ impl Primitive for TextModifier {
             TextModifier::MinimumScale(v) => t.minimum_scale = v.clamp(0.01, 1.0),
             TextModifier::OpenUrl(h) => t.open_url = Some(h.clone()),
             TextModifier::ContentTransition(c) => t.content_transition = *c,
+            TextModifier::BreakLongWords => t.break_long_words = true,
         }
         true
     }

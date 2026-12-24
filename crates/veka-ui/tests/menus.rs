@@ -4,6 +4,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use veka_ui::prelude::*;
+use veka_ui::views::ButtonRole;
 use veka_ui::{InputEvent, PointerButton};
 
 fn surface(view: impl View + 'static, w: f32, h: f32) -> Surface {
@@ -113,6 +114,33 @@ fn un_clic_a_cote_ferme_le_menu_sans_rien_lancer() {
     click(&mut s, Point::new(280.0, 190.0));
     assert_eq!(s.rects_of("Menu")[0].width(), 0.0);
     assert!(log.borrow().is_empty());
+}
+
+#[test]
+fn a_destructive_line_runs_its_action_and_closes_the_menu() {
+    let log = Rc::new(RefCell::new(Vec::new()));
+    let a = log.clone();
+    let mut s = surface(
+        Menu(
+            "More",
+            vec![Button("Remove", move || a.borrow_mut().push("remove")).role(ButtonRole::Destructive)],
+        )
+        .padding(20),
+        300.0,
+        200.0,
+    );
+    let button = s.rects_of("Picker")[0].center();
+    click(&mut s, button);
+    let items = s.rects_of("MenuItem");
+    assert_eq!(items.len(), 1);
+    click(&mut s, items[0].center());
+    assert_eq!(*log.borrow(), ["remove"]);
+    assert_eq!(s.rects_of("Menu")[0].width(), 0.0, "closed");
+    // The arrows reach it too.
+    click(&mut s, button);
+    key(&mut s, KeyEquivalent::ArrowDown);
+    key(&mut s, KeyEquivalent::Enter);
+    assert_eq!(*log.borrow(), ["remove", "remove"]);
 }
 
 #[test]

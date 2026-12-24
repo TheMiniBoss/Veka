@@ -272,3 +272,51 @@ fn the_copy_button_of_a_code_block_follows_the_language() {
     clear_string_catalogs();
     set_system_locale(Locale::new("en-US"));
 }
+
+#[test]
+fn the_standard_menus_follow_the_language_of_the_view() {
+    use veka_foundation::menu::MenuItem;
+    // The system is in English; the view that declares the commands is in French.
+    setup("en-US");
+    set_app_name("Notes");
+    let view = component(|| Text("Body").commands(vec![CommandMenu("Save", vec![Button("Hello", || {})])]));
+    let mut s = surface(view.locale(Locale::new("fr-FR")));
+    let bar = s.menu_bar_for(true);
+    let titles: Vec<&str> = bar.menus.iter().map(|m| m.title.as_str()).collect();
+    let french = [
+        "Notes",
+        "Fichier",
+        "Édition",
+        "Présentation",
+        "Enregistrer",
+        "Fenêtre",
+    ];
+    assert_eq!(titles, french);
+    let lines: Vec<&str> = bar
+        .menus
+        .iter()
+        .flat_map(|m| &m.items)
+        .filter_map(|i| match i {
+            MenuItem::Action { title, .. } => Some(title.as_str()),
+            _ => None,
+        })
+        .collect();
+    for line in [
+        "Quitter Notes",
+        "Fermer",
+        "Annuler",
+        "Tout sélectionner",
+        "Bonjour",
+    ] {
+        assert!(lines.contains(&line), "{line} in {lines:?}");
+    }
+    // A window without commands takes the language around its content.
+    let mut s = surface(component(|| Text("Body")).locale(Locale::new("fr-FR")));
+    let bar = s.menu_bar_for(true);
+    assert_eq!(bar.menus[1].title, "Fichier");
+    // In English, the menus keep their words.
+    let mut s = surface(component(|| Text("Body").commands(vec![])));
+    let bar = s.menu_bar_for(true);
+    let titles: Vec<&str> = bar.menus.iter().map(|m| m.title.as_str()).collect();
+    assert_eq!(titles, ["Notes", "File", "Edit", "View", "Window"]);
+}
