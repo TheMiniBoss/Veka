@@ -733,8 +733,9 @@ pub(crate) struct Preview {
     source: Rc<str>,
     view: Rc<str>,
     folder: Option<Rc<str>>,
+    document: Rc<str>,
     errors: Vec<String>,
-    /// Which program this is: a new one (another view or folder) starts its views fresh.
+    /// Which program this is: a new one (another view, folder or document) starts its views fresh.
     generation: u64,
 }
 
@@ -779,6 +780,9 @@ impl crate::System for PluginsOnly {
 /// `view: ""` (ou absent) : la vue `App`, sinon la dernière du texte. `folder: "/chemin/du/projet"` : les
 /// `import "…"` du texte sont lus depuis ce dossier (l'éditeur affiche un projet qui n'est pas le sien).
 ///
+/// `document: path`: the document the text comes from. Another one starts the preview fresh, even with the
+/// same views, instead of taking the states of the document shown before.
+///
 /// `window: true` or `window: "Main"`: the view in its window, as the app opens it (the first `window` of
 /// the file, the one named, or a default window when the file has none), drawn by `WindowPreview` with the
 /// title bar of `platform: .windows / .macos / .current`. `size: [l, h]` or `size: $taille` sets the size
@@ -798,11 +802,11 @@ pub(crate) fn preview(
     if let Some((Some(l), _)) = args.iter().find(|(l, _)| {
         !matches!(
             l.as_deref(),
-            Some("source" | "view" | "params" | "folder" | "window" | "platform" | "size")
+            Some("source" | "view" | "params" | "folder" | "document" | "window" | "platform" | "size")
         )
     }) {
         return Err(format!(
-            "`VkPreview` n'a pas de paramètre `{l}` (source, view, params, folder, window, platform, size)"
+            "`VkPreview` n'a pas de paramètre `{l}` (source, view, params, folder, document, window, platform, size)"
         ));
     }
     let Some(Val::Str(source)) = arg("source") else {
@@ -829,6 +833,16 @@ pub(crate) fn preview(
             ));
         }
     };
+    let document: Rc<str> = match arg("document") {
+        None => "".into(),
+        Some(Val::Str(d)) => d.clone(),
+        Some(v) => {
+            return Err(format!(
+                "`VkPreview` : `document` attend un texte, trouvé {}",
+                v.type_name()
+            ));
+        }
+    };
     let params: Vec<(String, Val)> = match arg("params") {
         None => Vec::new(),
         Some(Val::Record(r)) => r.iter().map(|(k, v)| (k.to_string(), v.clone())).collect(),
@@ -847,7 +861,7 @@ pub(crate) fn preview(
     };
     let mut slot = cache.preview.borrow_mut();
     match slot.as_mut() {
-        Some(p) if p.view == view && p.folder == folder => {
+        Some(p) if p.view == view && p.folder == folder && p.document == document => {
             if p.source != *source {
                 p.source = source.clone();
                 p.errors = match p.program.reload(source) {
@@ -886,14 +900,15 @@ pub(crate) fn preview(
             // Its views can be picked in the editor (`.sourcePicker`).
             program.set_source_marks(true);
             let errors = messages(&program.errors());
-            *slot = Some(Preview {
+            *slot = Some(Box::new(Preview {
                 program,
                 source: source.clone(),
                 view: view.clone(),
                 folder: folder.clone(),
+                document: document.clone(),
                 errors,
                 generation: PREVIEW_GENERATION.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
-            });
+            }));
         }
     }
     let p = slot.as_ref().expect("posé juste avant");

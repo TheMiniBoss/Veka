@@ -488,7 +488,7 @@ view Editor {
                                     .help("Hide the navigator (⌘0)")
                             }
                             RunControls(running: running)
-                                .on(run) { runSerial = runSerial + 1; runRequest = runRequest + 1 }
+                                .on(run) { runRequest = runRequest + 1 }
                                 .on(stop) { stopRequest = stopRequest + 1 }
                         }
                         .frame(height: 40)
@@ -926,7 +926,7 @@ HStack(spacing: .small) {
                                     .help("Show the navigator (⌘0)")
                             }
                             RunControls(running: running)
-                                .on(run) { runSerial = runSerial + 1; runRequest = runRequest + 1 }
+                                .on(run) { runRequest = runRequest + 1 }
                                 .on(stop) { stopRequest = stopRequest + 1 }
                         }
                         ToolbarPill {
@@ -1527,7 +1527,7 @@ if design.error != "" {
 // A window wider or taller than the canvas scrolls instead of being cut.
 GeometryReader { area in
     ScrollView(axes: [.horizontal, .vertical]) {
-        VkPreview(source: code, view: file == entry ? startView : "", folder: parentPath(file), window: true, platform: previewPlatform == "windows" ? .windows : previewPlatform == "macos" ? .macos : .current, size: $previewSize)
+        VkPreview(source: code, view: file == entry ? startView : "", folder: parentPath(file), document: file, window: true, platform: previewPlatform == "windows" ? .windows : previewPlatform == "macos" ? .macos : .current, size: $previewSize)
             .id(runSerial)
             .sourcePicker(picking: !tryApp, selected: selected, flagged: flagged) { place in
                 let d = vkDeclarationAt(code, place.line, place.column)
@@ -1566,6 +1566,7 @@ GeometryReader { area in
 .colorScheme(appearance == 1 ? .light : appearance == 2 ? .dark : .system)
 .opacity(codeErrors.count > 0 ? 0.4 : 1)
 .frame(maxWidth: .infinity, maxHeight: .infinity)
+.id("preview")
                                                 HStack(spacing: .small) {
                                                     ToolbarPill {
                                                         Button("Selectable") {
@@ -1594,6 +1595,7 @@ GeometryReader { area in
                                         .padding(.small)
                                         .background(.WindowBackground)
                                         .frame(minWidth: 270, idealWidth: 420, maxWidth: .infinity, maxHeight: .infinity)
+                                        .id("canvas")
                                     } else if mode != "code" && file == "" {
                                         VStack {
                                             Text("Select a .vk file to preview it.").font(.footnote)
@@ -2384,6 +2386,7 @@ if libraryKind == "symbols" {
                     }
                 }
                 .frame(minWidth: 500, maxWidth: .infinity, maxHeight: .infinity)
+                .id("center")
             }
         }
         // Keep updates opt-in, even when a release is ready.
@@ -2825,9 +2828,11 @@ if root != "" && library.restartNeeded {
             saved = code
         }
     }
-    // Run: the canvas shows the app and takes the clicks; Stop starts it again with its first values.
+    // Run: the canvas shows the app, started with its first values, and takes the clicks; Stop starts it
+    // again.
     .onChange(of: runRequest) { n in
         running = true
+        runSerial = runSerial + 1
         tryApp = true
         debugOpen = true
         debugTab = "console"
