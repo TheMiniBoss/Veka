@@ -14,6 +14,11 @@ Le plus récent en premier.
 - Editor: **Run** (⌘R / Ctrl+R) starts the previewed app again from its first values, like the toolbar button.
 - A `VkPreview` inside a closure, such as `GeometryReader`, keeps its state when the views around it change.
 
+## 0.113.11: A project without a Ressources folder opens
+### Changed
+- The editor opens a project that has no `Ressources/` folder. It showed the file tree and stopped there: the
+  entry file stayed closed, the problems were not listed and the status line stayed on **Ready**.
+
 ## 0.113.10: 3D views of plugins show from the first frame on macOS
 ### Changed
 - macOS: a GPU view of a plugin, such as a **Lyoka** scene, stayed empty until it was animated: Veka erased the
