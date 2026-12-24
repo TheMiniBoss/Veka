@@ -2,6 +2,18 @@
 
 Le plus récent en premier.
 
+## 0.113.12: The preview keeps its state while the editor changes around it
+### Added
+- `VkPreview(document: path)`: the document the text comes from. Another one starts the preview fresh, even
+  with the same views.
+
+### Changed
+- Editor: what the previewed app holds, such as a counter or the text typed in a field, now stays when the
+  window is resized, when the navigator, the inspector or the debug area shows or hides, when switching between
+  **Design** and **Side by side**, and while the code has an error. It went back to its first values.
+- Editor: **Run** (⌘R / Ctrl+R) starts the previewed app again from its first values, like the toolbar button.
+- A `VkPreview` inside a closure, such as `GeometryReader`, keeps its state when the views around it change.
+
 ## 0.113.10: 3D views of plugins show from the first frame on macOS
 ### Changed
 - macOS: a GPU view of a plugin, such as a **Lyoka** scene, stayed empty until it was animated: Veka erased the

@@ -498,6 +498,43 @@ view Hub {
     assert!(t.iter().any(|x| x.contains("attendu")), "{t:?}");
 }
 
+/// A closure is copied each time its view is evaluated: the preview compiled inside it stays.
+#[test]
+fn a_preview_inside_a_closure_keeps_its_state_when_the_host_is_rebuilt() {
+    let src = r#"
+view Hub {
+    @State var code = "view Verre {\n    @State var n = 0\n    Button(\"Verre \\(n)\") {\n        n += 1\n    }\n}\n"
+    @State var title = "a"
+    VStack {
+        Button("Rename") { title = title + "a" }
+        GeometryReader { area in
+            VStack {
+                Text(title)
+                VkPreview(source: code, view: "Verre")
+            }
+        }
+    }
+}
+"#;
+    let p = ok(src);
+    let mut s = surface(p.view("Hub"));
+    click_button(&mut s, 1);
+    assert!(s.texts().contains(&"Verre 1".to_string()), "{:?}", s.texts());
+
+    // The host changes its own state, then the window changes size.
+    click_button(&mut s, 0);
+    s.frame();
+    let t = s.texts();
+    assert!(
+        t.contains(&"aa".to_string()) && t.contains(&"Verre 1".to_string()),
+        "{t:?}"
+    );
+    s.resize(Size::new(500.0, 360.0), 1.0);
+    s.frame();
+    s.frame();
+    assert!(s.texts().contains(&"Verre 1".to_string()), "{:?}", s.texts());
+}
+
 #[test]
 fn a_click_in_a_preview_picks_the_view_declared_under_it() {
     let src = r#"

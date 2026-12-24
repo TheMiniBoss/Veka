@@ -493,12 +493,16 @@ pub struct CacheData {
     /// Appel par un nom : fonction du fichier (mémorisable ou non) ou fonction de base.
     pub(crate) callee: std::cell::OnceCell<crate::eval::Callee>,
     /// `VkPreview(…)` : le fichier compilé et ses erreurs, gardés d'une évaluation à l'autre.
-    pub(crate) preview: std::cell::RefCell<Option<crate::program::Preview>>,
+    pub(crate) preview: std::rc::Rc<std::cell::RefCell<Option<Box<crate::program::Preview>>>>,
 }
 
 impl Clone for Cache {
+    /// A copy starts empty, except for the compiled preview: a closure is copied each time its view is
+    /// evaluated, and the preview holds the state of the previewed app.
     fn clone(&self) -> Self {
-        Cache::default()
+        let mut copy = Cache::default();
+        copy.0.preview = self.preview.clone();
+        copy
     }
 }
 

@@ -277,3 +277,138 @@ fn the_menu_bar_follows_the_editor_s_language() {
         assert!(shown, "{title} in {}", bar.to_json());
     }
 }
+
+/// Resizing the editor window keeps what the previewed app holds; Run starts it again, and so does
+/// showing another file.
+#[test]
+fn resizing_the_window_keeps_the_state_of_the_preview() {
+    use std::{cell::RefCell, rc::Rc};
+    use veka::ui::{InputEvent, PointerButton, prelude::*};
+    use veka_project::{Layout, Project};
+
+    let name = format!("Resize{}", std::process::id());
+    let project = Project::create(&std::env::temp_dir(), &name, Layout::Folder).unwrap();
+    let app = "view App {\n    @State var count = 0\n    Button(\"Counted \\(count)\") { count += 1 }\n}\n";
+    let entry = project.resolve(&project.manifest.entree);
+    std::fs::write(&entry, app).unwrap();
+    // Two copies with the same view and state names.
+    std::fs::write(entry.with_file_name("Copy.vk"), app).unwrap();
+    std::fs::write(entry.with_file_name("Other.vk"), app).unwrap();
+    let files = Rc::new(RefCell::new(vec![
+        project.manifest_path().to_string_lossy().into_owned(),
+    ]));
+    let p = Program::new(EDITOR_VK);
+    p.set_system(Rc::new(veka_system::FsSystem::new().with_launch_files(files)));
+    let mut s = Surface::new(p.view(EDITOR_VIEW));
+    s.resize(Size::new(SIZE.0, SIZE.1), 1.0);
+    let settle = |s: &mut Surface| {
+        for _ in 0..3 {
+            s.frame();
+        }
+    };
+    settle(&mut s);
+    let click_at = |s: &mut Surface, position: Point| {
+        s.handle(InputEvent::PointerDown {
+            position,
+            button: PointerButton::Primary,
+        });
+        s.handle(InputEvent::PointerUp {
+            position,
+            button: PointerButton::Primary,
+        });
+        settle(s);
+    };
+    let click = |s: &mut Surface, text: &str| {
+        let texts = s.texts();
+        let at = texts
+            .iter()
+            .position(|t| t == text)
+            .unwrap_or_else(|| panic!("{text} in {texts:?}"));
+        let position = s.rects_of("Text")[at].center();
+        click_at(s, position);
+    };
+    let press = |s: &mut Surface, key: char, modifiers: Modifiers| {
+        for pressed in [true, false] {
+            s.handle(InputEvent::Key {
+                key: KeyEquivalent::Character(key),
+                modifiers,
+                pressed,
+                repeat: false,
+            });
+        }
+        settle(s);
+    };
+    let counted = |s: &Surface| -> Vec<String> {
+        s.texts()
+            .into_iter()
+            .filter(|t| t.starts_with("Counted"))
+            .collect()
+    };
+    click(&mut s, "Live");
+    click(&mut s, "Counted 0");
+    assert_eq!(counted(&s), ["Counted 1"]);
+    for size in [
+        (1000.0, 700.0),
+        (SIZE.0, SIZE.1),
+        (900.0, 640.0),
+        (SIZE.0, SIZE.1),
+    ] {
+        s.resize(Size::new(size.0, size.1), 1.0);
+        settle(&mut s);
+        assert_eq!(counted(&s), ["Counted 1"], "resized to {size:?}");
+    }
+    // The layout changes around the canvas: each panel hidden then shown, the code closed then opened.
+    for (what, keys) in [
+        (
+            "navigator",
+            [('0', Modifiers::COMMAND), ('0', Modifiers::COMMAND)],
+        ),
+        (
+            "design mode",
+            [('1', Modifiers::COMMAND), ('2', Modifiers::COMMAND)],
+        ),
+        ("debug area", [('y', Modifiers::COMMAND | Modifiers::SHIFT); 2]),
+    ] {
+        for (key, modifiers) in keys {
+            press(&mut s, key, modifiers);
+            assert_eq!(counted(&s), ["Counted 1"], "{what}");
+        }
+    }
+    for label in ["Inspector", "Inspector"] {
+        let rect = s
+            .accessibility_elements()
+            .iter()
+            .find(|e| e.label.as_deref() == Some(label))
+            .map(|e| e.rect)
+            .unwrap_or_else(|| panic!("{label}"));
+        click_at(&mut s, rect.center());
+        assert_eq!(counted(&s), ["Counted 1"], "{label}");
+    }
+    // A code that stops reading for a moment: the canvas shows a banner above the preview.
+    let editor = s.rects_of("TextEditorFrame")[0];
+    click_at(&mut s, editor.center());
+    s.handle(InputEvent::Char('}'));
+    settle(&mut s);
+    assert!(
+        s.texts().iter().any(|t| t.starts_with("The code has an error")),
+        "{:?}",
+        s.texts()
+    );
+    assert_eq!(counted(&s), ["Counted 1"], "broken code");
+    press(&mut s, 'z', Modifiers::COMMAND);
+    assert!(
+        !s.texts().iter().any(|t| t.starts_with("The code has an error")),
+        "{:?}",
+        s.texts()
+    );
+    assert_eq!(counted(&s), ["Counted 1"], "fixed code");
+    press(&mut s, 'r', Modifiers::COMMAND);
+    assert_eq!(counted(&s), ["Counted 0"], "Run starts the app again");
+    click(&mut s, "Counted 0");
+    for file in ["Copy.vk", "Other.vk"] {
+        click(&mut s, file);
+        assert_eq!(counted(&s), ["Counted 0"], "{file} starts fresh");
+        click(&mut s, "Counted 0");
+    }
+    std::fs::remove_dir_all(project.root()).unwrap();
+}
