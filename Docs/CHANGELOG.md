@@ -2,6 +2,14 @@
 
 Le plus récent en premier.
 
+## 0.113.13: A view keeps its state when the views before it come and go
+### Changed
+- `.vk`: an `if` without `else`, or a `ForEach` that grows, no longer resets the views written after it. A
+  counter, a field being typed in or a scroll position below a banner that appears now stays as it was, in
+  stacks, lists, forms, sections, lazy stacks and at the root of a view.
+- `.vk`: a body that has a condition or a loop beside other views is always stacked, also when it shows a
+  single view. The two branches of an `if` / `else` share their place, as before.
+
 ## Tests no longer depend on the user library
 ### Changed
 - CI runs the tests with an empty user library (`VEKA_LIBRARY`), not the one of the machine.

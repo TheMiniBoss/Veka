@@ -80,15 +80,20 @@ impl From<Element> for ForEach {
     }
 }
 
-/// L'identité d'une ligne : son `.id(…)`, sinon sa place.
+/// L'identité d'une ligne : son `.id(…)`, sinon l'endroit où `.vk` l'écrit, sinon sa place.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 enum RowId {
+    Site(u64),
     Key(Key),
     Index(usize),
 }
 
 fn row_id(e: &Element, i: usize) -> RowId {
-    e.key.clone().map_or(RowId::Index(i), RowId::Key)
+    // A row has a site only without an `.id()`; in a list, its key is then its position.
+    e.site
+        .map(RowId::Site)
+        .or_else(|| e.key.clone().map(RowId::Key))
+        .unwrap_or(RowId::Index(i))
 }
 
 /// Le primitive de `LazyVStack` et `LazyHStack`.
@@ -459,9 +464,20 @@ impl ForEach {
     /// Un enfant d'une liste : ses lignes s'il porte un [`LazyRows`], sinon lui seul.
     pub fn from_child(e: Element) -> ForEach {
         match e.primitive::<LazyRows>() {
-            Some(r) => r.0.clone().flatten(),
+            Some(r) => r.0.clone().flatten().written_in(e.site_around()),
             None => ForEach::from(e),
         }
+    }
+
+    /// These rows, known to be written in `site` (the `ForEach` or the `Section` that holds them), so that
+    /// the rows of two of them are told apart.
+    pub(crate) fn written_in(self, site: Option<u64>) -> ForEach {
+        let Some(site) = site else { return self };
+        ForEach::from_fn(self.count, move |i| {
+            let mut e = (self.build)(i);
+            e.add_site(site);
+            e
+        })
     }
 
     /// Des `ForEach` dans un `ForEach` (`ForEach(noms) { n in ForEach(…) }`) : les lignes de chacun, à la

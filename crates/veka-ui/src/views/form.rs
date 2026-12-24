@@ -81,10 +81,12 @@ pub fn form_rows_from_children(children: Vec<Element>) -> Vec<Element> {
     let mut out = Vec::new();
     for e in children {
         if let Some(s) = e.primitive::<super::SectionRows>() {
-            let s = s.0.clone();
+            let s = s.written_in(e.site_around());
             let mut rows: Vec<Element> = s.rows.into_iter().flat_map(all).collect();
             rows.extend(s.footer.map(|f| f.foreground(Token::Placeholder)));
-            out.push(FormSectionWith(s.header, rows));
+            let mut section = FormSectionWith(s.header, rows);
+            section.site = e.site;
+            out.push(section);
         } else if e.primitive::<super::LazyRows>().is_some() {
             out.extend(form_rows_from_children(all(super::ForEach::from_child(e))));
         } else {
