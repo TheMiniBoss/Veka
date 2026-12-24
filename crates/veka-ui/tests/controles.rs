@@ -362,3 +362,40 @@ fn segmented_selection_is_dragged_to_the_nearest_segment() {
         assert_eq!(t.get(), "M", "{style:?}");
     }
 }
+
+/// A plain button draws no background, so its margin gives way to a smaller frame: buttons side by side
+/// don't take each other's clicks, as `.buttonStyle(.plain)` of SwiftUI has no margin at all.
+#[test]
+fn plain_buttons_side_by_side_in_small_frames_each_answer_their_own_clicks() {
+    let clicked = Rc::new(Cell::new(0));
+    let (a, b) = (clicked.clone(), clicked.clone());
+    let mut s = surface(HStack![spacing: 0.0;
+        ButtonWith(SystemImage("arrow.up"), move || a.set(1))
+            .button_style(ButtonStyle::Plain)
+            .frame(24.0, 24.0),
+        ButtonWith(SystemImage("arrow.down"), move || b.set(2))
+            .button_style(ButtonStyle::Plain)
+            .frame(24.0, 24.0),
+    ]);
+    let buttons = s.rects_of("Button");
+    for (i, r) in buttons.iter().enumerate() {
+        assert_eq!((r.width(), r.height()), (24.0, 24.0), "{buttons:?}");
+        for p in [
+            r.center(),
+            Point::new(r.x() + 1.0, r.center().y),
+            Point::new(r.x() + r.width() - 1.0, r.center().y),
+        ] {
+            clicked.set(0);
+            click(&mut s, p);
+            assert_eq!(clicked.get(), i + 1, "{p:?} in {r:?}");
+        }
+    }
+}
+
+#[test]
+fn a_plain_button_keeps_its_margin_where_there_is_room() {
+    let s = surface(Button("Help", || {}).button_style(ButtonStyle::Plain));
+    let (button, text) = (s.rects_of("Button")[0], s.rects_of("Text")[0]);
+    assert_eq!(button.width(), text.width() + 32.0);
+    assert_eq!(button.height(), text.height() + 16.0);
+}

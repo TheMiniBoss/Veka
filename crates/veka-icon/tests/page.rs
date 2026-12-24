@@ -305,6 +305,85 @@ fn the_layer_actions_grow_out_of_the_add_button() {
 }
 
 #[test]
+fn each_button_of_the_layer_toolbar_answers_over_the_whole_of_its_shape() {
+    let p = project("toolbar-hits");
+    clear_string_catalogs();
+    veka_icon::load_strings();
+    set_system_locale(Locale::new("en-US"));
+    let saved = || veka_icon::Icon::load(&p.resolve(veka_icon::ICON_FILE)).unwrap();
+    let order = || {
+        saved()
+            .layers
+            .iter()
+            .map(|l| l.source.clone())
+            .collect::<Vec<_>>()
+    };
+    // The page with two layers, the lower one ("star.fill") or the upper one ("bolt.fill") selected.
+    let page = |selected: &str| {
+        let icon = veka_icon::Icon {
+            layers: vec![
+                veka_icon::Layer::symbol("star.fill"),
+                veka_icon::Layer::symbol("bolt.fill"),
+            ],
+            ..Default::default()
+        };
+        icon.save(&p.resolve(veka_icon::ICON_FILE)).unwrap();
+        veka_icon::open_project(p.document_path()).unwrap();
+        let mut s = Surface::new(veka_icon::page(Vec::new()));
+        s.resize(Size::new(1040.0, 680.0), 1.0);
+        let mut clock = 0.0;
+        settle(&mut s, &mut clock);
+        click(&mut s, selected);
+        settle(&mut s, &mut clock);
+        let shapes = toolbar(&s);
+        assert_eq!(shapes.len(), 3, "{shapes:?}");
+        (s, shapes, clock)
+    };
+    // Its center and just inside each of its sides.
+    let points = |r: Rect| {
+        let c = r.center();
+        [
+            c,
+            Point::new(r.x() + 2.0, c.y),
+            Point::new(r.x() + r.width() - 2.0, c.y),
+            Point::new(c.x, r.y() + 2.0),
+            Point::new(c.x, r.y() + r.height() - 2.0),
+        ]
+    };
+    let half = |r: Rect, second: bool| {
+        let w = r.width() / 2.0;
+        Rect::new(r.x() + if second { w } else { 0.0 }, r.y(), w, r.height())
+    };
+    let try_all = |selected: &str, button: &dyn Fn(&[Rect]) -> Rect, expected: &[&str]| {
+        for n in 0..5 {
+            let (mut s, shapes, mut clock) = page(selected);
+            let at = points(button(&shapes))[n];
+            press(&mut s, at);
+            settle(&mut s, &mut clock);
+            assert_eq!(order(), expected, "point {n} at {at:?} of {:?}", button(&shapes));
+        }
+    };
+    // Bring forward, send backward, delete.
+    try_all("star.fill", &|r| half(r[1], false), &["bolt.fill", "star.fill"]);
+    try_all("bolt.fill", &|r| half(r[1], true), &["bolt.fill", "star.fill"]);
+    try_all("star.fill", &|r| r[2], &["bolt.fill"]);
+    // The add button opens its menu and changes nothing.
+    for n in 0..5 {
+        let (mut s, shapes, mut clock) = page("star.fill");
+        let at = points(shapes[0])[n];
+        press(&mut s, at);
+        settle(&mut s, &mut clock);
+        assert_eq!(order(), ["star.fill", "bolt.fill"], "point {n} at {at:?}");
+        let open = s
+            .texts()
+            .iter()
+            .zip(s.rects_of("Text"))
+            .any(|(t, r)| *t == "Symbol" && r.width() > 0.0);
+        assert!(open, "point {n} at {at:?} of {:?}", shapes[0]);
+    }
+}
+
+#[test]
 fn abstract_waves_are_chosen_for_a_layer_and_for_the_background() {
     let p = project("waves");
     veka_icon::open_project(p.document_path()).unwrap();
@@ -376,4 +455,58 @@ fn abstract_waves_are_chosen_for_a_layer_and_for_the_background() {
             fr.texts()
         );
     }
+}
+
+#[test]
+fn the_add_menu_adds_a_symbol_even_with_a_symbol_layer_selected() {
+    let p = project("picker");
+    clear_string_catalogs();
+    veka_icon::load_strings();
+    set_system_locale(Locale::new("en-US"));
+    let layers = || {
+        veka_icon::Icon::load(&p.resolve(veka_icon::ICON_FILE))
+            .unwrap()
+            .layers
+            .into_iter()
+            .map(|l| l.source)
+            .collect::<Vec<_>>()
+    };
+    let icon = veka_icon::Icon {
+        layers: vec![veka_icon::Layer::symbol("bolt.fill")],
+        ..Default::default()
+    };
+    icon.save(&p.resolve(veka_icon::ICON_FILE)).unwrap();
+    veka_icon::open_project(p.document_path()).unwrap();
+    let mut s = Surface::new(veka_icon::page(Vec::new()));
+    s.resize(Size::new(1040.0, 680.0), 1.0);
+    let mut clock = 0.0;
+    settle(&mut s, &mut clock);
+    // Picks the symbol `name` in the grid of the picker.
+    let pick = |s: &mut Surface, clock: &mut f64, name: &str| {
+        let cell = s
+            .accessibility_elements()
+            .into_iter()
+            .find(|e| e.label.as_deref() == Some(name) && e.rect.width() > 0.0)
+            .unwrap_or_else(|| panic!("no cell {name}"));
+        press(s, cell.rect.center());
+        settle(s, clock);
+    };
+    let found = veka::symbols::search("");
+    let (first, second) = (found[0].name.clone(), found[1].name.clone());
+
+    click(&mut s, "bolt.fill");
+    settle(&mut s, &mut clock);
+    let add = toolbar(&s)[0].center();
+    press(&mut s, add);
+    settle(&mut s, &mut clock);
+    click(&mut s, "Symbol");
+    settle(&mut s, &mut clock);
+    pick(&mut s, &mut clock, &first);
+    assert_eq!(layers(), ["bolt.fill", &first]);
+
+    // "Change symbol…" still gives the symbol to the selected layer.
+    click(&mut s, "Change symbol…");
+    settle(&mut s, &mut clock);
+    pick(&mut s, &mut clock, &second);
+    assert_eq!(layers(), ["bolt.fill", &second]);
 }

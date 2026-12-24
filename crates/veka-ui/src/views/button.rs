@@ -57,11 +57,30 @@ impl ButtonStyle {
 const PADDING: Insets = Insets::new(8.0, 16.0, 8.0, 16.0);
 const BORDERLESS_PADDING: Insets = Insets::new(4.0, 6.0, 4.0, 6.0);
 
-fn padding(env: &crate::env::Environment) -> Insets {
-    if env.button_style == ButtonStyle::Borderless && !env.in_control_group {
-        BORDERLESS_PADDING
-    } else {
-        PADDING
+/// The margin around the label of a button offered `p`. A plain button draws no background: its margin is
+/// only room around the label, and gives way to fit a smaller frame (SwiftUI's has none), so that the button
+/// never reaches over its neighbours and takes their clicks.
+fn padding(cx: &mut LayoutCx<'_>, p: Proposal) -> Insets {
+    let env = cx.env();
+    if env.in_control_group {
+        return PADDING;
+    }
+    match env.button_style {
+        ButtonStyle::Borderless => BORDERLESS_PADDING,
+        ButtonStyle::Plain => {
+            let mut label = Size::ZERO;
+            for c in cx.children() {
+                let m = cx.measure(c, Proposal::new(None, None));
+                label = Size::new(label.width.max(m.width), label.height.max(m.height));
+            }
+            let fit = |offered: Option<f32>, label: f32, margin: f32| {
+                offered.map_or(margin, |o| ((o - label) / 2.0).clamp(0.0, margin))
+            };
+            let side = fit(p.width, label.width, PADDING.leading);
+            let top = fit(p.height, label.height, PADDING.top);
+            Insets::new(top, side, top, side)
+        }
+        _ => PADDING,
     }
 }
 
@@ -103,7 +122,7 @@ impl Primitive for ButtonPrim {
     }
 
     fn size_that_fits(&self, cx: &mut LayoutCx<'_>, p: Proposal) -> Size {
-        let pad = padding(cx.env());
+        let pad = padding(cx, p);
         let inner = Proposal::new(
             p.width.map(|w| (w - pad.horizontal()).max(0.0)),
             p.height.map(|h| (h - pad.vertical()).max(0.0)),
@@ -117,7 +136,10 @@ impl Primitive for ButtonPrim {
     }
 
     fn place(&self, cx: &mut LayoutCx<'_>, rect: Rect) {
-        let inner = rect.inset(padding(cx.env()));
+        let inner = rect.inset(padding(
+            cx,
+            Proposal::new(Some(rect.width()), Some(rect.height())),
+        ));
         for c in cx.children() {
             let s = cx.measure(c, crate::primitive::Proposal::exact(inner.size));
             cx.place(c, inner.centered(s));
