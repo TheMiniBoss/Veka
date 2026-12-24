@@ -2,6 +2,22 @@
 
 Le plus récent en premier.
 
+## 0.113.9: Texts follow a change of language, exported apps declare theirs
+### Changed
+- Texts that a `.vk` view works out with `String(localized:)` follow a change of language right away, such as
+  **Hide navigator** in the editor's **View** menu or **Saved** under the canvas. They kept the previous
+  language until their view changed for another reason.
+- Choosing a language for the first time no longer starts the views under `.locale(…)` over. In the editor,
+  leaving **View > Language > System** reset the window, and changes not saved yet were lost.
+- The same holds for the other `.vk` modifiers that a value turns off: `.colorScheme(.system)`,
+  `.underline(isActive: false)`, `.strikethrough(isActive: false)`, `.scrollClipDisabled(false)` and
+  `.keyboardShortcut("")`. Changing their value no longer starts the views inside over.
+- The editor's status line says which project is open in the language shown.
+- A macOS app exported from a project with translation catalogs declares their languages, so that the lines
+  macOS adds to its menus are in that language too.
+- A highlighted destructive menu line, such as **Remove…**, is written like the other highlighted lines. It
+  stayed red on the highlight, which was hard to read.
+
 ## 0.113.8: Icon Creator fixes, and Lyoka in the Library
 ### Added
 - The **Library** of Veka Hub and of the website lists **Lyoka** (`theminiboss/lyoka` 0.2.0), the 3D plugin for

@@ -3,6 +3,7 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
+use veka_graphics::DrawCommand;
 use veka_ui::prelude::*;
 use veka_ui::views::ButtonRole;
 use veka_ui::{InputEvent, PointerButton};
@@ -141,6 +142,54 @@ fn a_destructive_line_runs_its_action_and_closes_the_menu() {
     key(&mut s, KeyEquivalent::ArrowDown);
     key(&mut s, KeyEquivalent::Enter);
     assert_eq!(*log.borrow(), ["remove", "remove"]);
+}
+
+/// As on macOS, a highlighted destructive line is written like any highlighted line: red on the highlight
+/// reads badly.
+#[test]
+fn a_highlighted_destructive_line_takes_the_color_of_the_other_lines() {
+    let mut s = surface(
+        Menu(
+            "More",
+            vec![
+                Button("Open", || {}),
+                Button("Remove", || {}).role(ButtonRole::Destructive),
+            ],
+        )
+        .padding(20),
+        300.0,
+        200.0,
+    );
+    let button = s.rects_of("Picker")[0].center();
+    click(&mut s, button);
+    let items = s.rects_of("MenuItem");
+    // The paint of the text written in a line, once the menu has grown and settled.
+    let mut ms = 0;
+    let mut paint = |s: &mut Surface, line: Rect| {
+        for _ in 0..60 {
+            ms += 16;
+            s.frame_at(veka_foundation::Instant::from_nanos(ms * 1_000_000));
+        }
+        let list = s.draw_list();
+        let found = list.commands.iter().find_map(|c| match c {
+            DrawCommand::Glyphs(run) => {
+                let g = &list.glyphs[run.glyphs.start as usize];
+                line.contains(Point::new(g.x, g.y)).then(|| run.paint.clone())
+            }
+            _ => None,
+        });
+        found.expect("a text in the line")
+    };
+    let plain = paint(&mut s, items[0]);
+    let red = paint(&mut s, items[1]);
+    assert_ne!(red, plain);
+    s.handle(InputEvent::PointerMoved {
+        position: items[1].center(),
+    });
+    assert_eq!(paint(&mut s, items[1]), plain);
+    // The highlight gone, it is red again.
+    key(&mut s, KeyEquivalent::ArrowUp);
+    assert_eq!(paint(&mut s, items[1]), red);
 }
 
 #[test]

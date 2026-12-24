@@ -18,8 +18,11 @@
 //! - The exported app loads only the plugins of its own `plugins/` folder ([`app_plugin_dir`]); its
 //!   manifest activates only those.
 
+use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
+
+use veka_ui::StringCatalog;
 
 use crate::library::{ADDONS_DIR, Installed};
 use crate::plugin::{InstalledPlugin, PLUGINS_DIR, PluginKind};
@@ -296,24 +299,56 @@ fn document_types(m: &crate::Manifest) -> String {
     if m.documents.is_empty() {
         return String::new();
     }
-    let esc = |s: &str| s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
     let mut s = String::from("\t<key>CFBundleDocumentTypes</key>\n\t<array>\n");
     for d in &m.documents {
         s += "\t\t<dict>\n\t\t\t<key>CFBundleTypeName</key>\n";
-        s += &format!("\t\t\t<string>{}</string>\n", esc(&d.nom));
+        s += &format!("\t\t\t<string>{}</string>\n", escape(&d.nom));
         s += "\t\t\t<key>CFBundleTypeRole</key>\n\t\t\t<string>Editor</string>\n";
         s += "\t\t\t<key>LSHandlerRank</key>\n\t\t\t<string>Owner</string>\n";
         s += "\t\t\t<key>CFBundleTypeExtensions</key>\n\t\t\t<array>\n";
         for x in &d.extensions {
-            s += &format!("\t\t\t\t<string>{}</string>\n", esc(x));
+            s += &format!("\t\t\t\t<string>{}</string>\n", escape(x));
         }
         s += "\t\t\t</array>\n\t\t</dict>\n";
     }
     s + "\t</array>\n"
 }
 
+/// `CFBundleLocalizations`: the languages of the app's catalogs, with the one they are written in. macOS
+/// translates the lines it adds to the menus (Fill, Center…) only into a language the bundle declares.
+/// Empty without a catalog.
+fn localizations(project: &Project) -> String {
+    let mut source = None;
+    let mut languages = BTreeSet::new();
+    for path in project.string_catalogs() {
+        let Ok(text) = fs::read_to_string(path) else {
+            continue;
+        };
+        if let Ok(catalog) = StringCatalog::parse(&text) {
+            languages.extend(catalog.languages());
+            languages.insert(catalog.source_language.clone());
+            source.get_or_insert(catalog.source_language);
+        }
+    }
+    let Some(source) = source else {
+        return String::new();
+    };
+    let list: String = languages
+        .iter()
+        .map(|l| format!("\t\t<string>{}</string>\n", escape(l)))
+        .collect();
+    format!(
+        "\t<key>CFBundleDevelopmentRegion</key>\n\t<string>{}</string>\n\
+         \t<key>CFBundleLocalizations</key>\n\t<array>\n{list}\t</array>\n",
+        escape(&source)
+    )
+}
+
+fn escape(s: &str) -> String {
+    s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
+}
+
 fn info_plist(project: &Project, name: &str, icon: bool) -> String {
-    let esc = |s: &str| s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
     let m = &project.manifest;
     let version = if m.version.is_empty() { "1.0" } else { &m.version };
     let icon = if icon {
@@ -344,14 +379,15 @@ fn info_plist(project: &Project, name: &str, icon: bool) -> String {
 	<string>11.0</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
-{docs}</dict>
+{languages}{docs}</dict>
 </plist>
 "#,
-        n = esc(&m.nom),
-        id = esc(&m.id),
-        exe = esc(name),
+        n = escape(&m.nom),
+        id = escape(&m.id),
+        exe = escape(name),
+        languages = localizations(project),
         docs = document_types(m),
-        v = esc(version),
+        v = escape(version),
     )
 }
 
@@ -523,6 +559,36 @@ mod tests {
             d.contains("<string>Note</string>") && d.contains("<string>note</string>"),
             "{d}"
         );
+    }
+
+    #[test]
+    fn a_mac_app_declares_the_languages_of_its_catalogs() {
+        let d = tmp("languages");
+        let p = project(&d.join("project"));
+        let player = d.join("VekaPlayer");
+        write(&player, "player");
+        let player = if cfg!(target_os = "macos") {
+            PathBuf::from("/usr/bin/true")
+        } else {
+            player
+        };
+        let plist = |dest: &str| {
+            let app = export(&p, &d.join(dest), Target::MacOs, &player, &["tmb/win".into()]).unwrap();
+            fs::read_to_string(app.join("Contents/Info.plist")).unwrap()
+        };
+        assert!(!plist("before").contains("CFBundleLocalizations"));
+        write(
+            &p.root().join("Ressources/Localizable.vktrad"),
+            r#"{"sourceLanguage":"en","strings":{"Save":{"localizations":{
+                "fr":{"stringUnit":{"state":"translated","value":"Enregistrer"}}}}}}"#,
+        );
+        let after = plist("after");
+        for wanted in [
+            "<key>CFBundleDevelopmentRegion</key>\n\t<string>en</string>",
+            "<key>CFBundleLocalizations</key>\n\t<array>\n\t\t<string>en</string>\n\t\t<string>fr</string>\n\t</array>",
+        ] {
+            assert!(after.contains(wanted), "{after}");
+        }
     }
 
     #[test]

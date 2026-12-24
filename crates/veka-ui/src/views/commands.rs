@@ -563,7 +563,9 @@ fn model_items(items: Vec<Element>, actions: &mut Vec<MenuAction>) -> Vec<MenuIt
         let mut std_command = None;
         loop {
             if let Some(k) = item.primitive::<crate::views::KeyboardShortcut>() {
-                shortcut = Some((k.key, k.modifiers));
+                if *k != crate::views::KeyboardShortcut::NONE {
+                    shortcut = Some((k.key, k.modifiers));
+                }
             } else if let Some(h) = item.primitive::<MenuShortcutHint>() {
                 shortcut = Some((h.key, h.modifiers));
             } else if let Some(s) = item.primitive::<StandardCommandMark>() {

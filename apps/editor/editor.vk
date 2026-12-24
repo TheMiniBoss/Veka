@@ -133,7 +133,10 @@ view Editor {
     @State var showUninstall = false
     @State var exportError = ""
     @State var newItemName = ""
-    @State var message = String(localized: "Ready")
+    // The status line: "Ready" while empty.
+    @State var message = ""
+    // The message saying which project was opened, shown in the current language until another one.
+    @State var openedMessage = ""
     @State var appearance = 0
     @State var livePreview = true
     @State var wrapLines = false
@@ -970,7 +973,7 @@ HStack(spacing: .small) {
                             .buttonStyle(.borderless)
                             .tint(.Foreground)
                             HStack(spacing: .xs) {
-                                Text(running ? "Running \(name)" : message).font(.caption).foregroundStyle(.Foreground.secondary).lineLimit(1)
+                                Text(running ? "Running \(name)" : message == "" ? String(localized: "Ready") : message == openedMessage ? "Opened project: \(name)" : message).font(.caption).foregroundStyle(.Foreground.secondary).lineLimit(1)
                                 if design.issues.count > 0 {
                                     Text("·").font(.caption).foregroundStyle(.Foreground.secondary)
                                     Text(design.issues.count == 1 ? String(localized: "1 warning") : "\(design.issues.count) warnings").font(.caption).foregroundStyle(.Warning).lineLimit(1)
@@ -3223,7 +3226,8 @@ if root != "" && library.restartNeeded {
             file = p.entry
             code = fileExists(p.entry) ? readFile(p.entry) : ""
             saved = code
-            message = "Opened project: \(p.name)"
+            openedMessage = "Opened project: \(p.name)"
+            message = openedMessage
         }
     }
     .onChange(of: [requested, chosenPath]) { paths in
@@ -3252,7 +3256,8 @@ if root != "" && library.restartNeeded {
             file = p.entry
             code = fileExists(p.entry) ? readFile(p.entry) : ""
             saved = code
-            message = "Opened project: \(p.name)"
+            openedMessage = "Opened project: \(p.name)"
+            message = openedMessage
         }
     }
 }
