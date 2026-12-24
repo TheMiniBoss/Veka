@@ -69,3 +69,21 @@ A file whose sum, id, kind or version differs from its entry is refused, and not
 `veka://library/<author>/<name>` opens the package in Veka, and `veka://library` opens the Library. A link
 installs nothing: the person chooses **Install** in Veka. The Windows setup and `Veka.app` register the
 `veka` scheme.
+
+## Lyoka release proposals
+
+The **Propose Lyoka releases** workflow in Veka checks public Lyoka releases
+hourly, at minute 23 UTC. You can also run it from Actions on main. It uses
+Veka's own GitHub token. In Settings → Actions → General, allow GitHub Actions
+to create pull requests. No cross-repository secret is needed.
+
+After v0.2.0, publish a stable release tagged `vX.Y.Z` with both
+`Lyoka-X.Y.Z-windows-macos.vkplugin` and its matching `.sha256` file.
+The workflow prepares one missing version per run, keeps earlier entries
+and runs `cargo xtask registry` before opening a PR. If an asset is missing
+it checks again on the next run. A failed check blocks the proposal.
+
+Review the archive's origin and compatibility before merging. Closing a
+proposal without merging skips that version on future runs. If PR creation
+fails after pushing the branch, fix the permission and rerun the workflow.
+The site publishes the entry only after a merge.

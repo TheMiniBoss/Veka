@@ -1,0 +1,68 @@
+name: Propose Lyoka releases
+
+on:
+  schedule:
+    - cron: "23 * * * *"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/lyoka-registry.yml"
+      - ".github/scripts/*lyoka*.py"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s .github/scripts -p 'test_lyoka.py'
+
+  propose:
+    needs: test
+    if: github.repository == 'TheMiniBoss/Veka' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    concurrency: lyoka-registry
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - id: release
+        name: Find a stable Lyoka release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/lyoka.py
+      # Validate before pushing. PRs created with GITHUB_TOKEN may not run CI.
+      - if: steps.release.outputs.version
+        run: cargo xtask registry
+      - name: Open a registry pull request
+        if: steps.release.outputs.version
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          branch="registry/lyoka-$VERSION"
+          file=registry/theminiboss/lyoka.vk
+          gh auth setup-git
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- "$file"
+          git commit -m "Register Lyoka $VERSION" -- "$file"
+          # Retry a failed PR creation only if the existing branch is identical.
+          if git ls-remote --exit-code origin "refs/heads/$branch"; then
+            git fetch --depth=1 origin "refs/heads/$branch"
+            git diff --exit-code HEAD FETCH_HEAD
+          else
+            git push origin "HEAD:refs/heads/$branch"
+          fi
+          gh pr create --base main --head "$branch" --title "Register Lyoka $VERSION" \
+            --body "Add [Lyoka $VERSION](https://github.com/TheMiniBoss/Lyoka/releases/tag/v$VERSION) to the Library. The registry check verified the archive checksum, plugin ID, kind and version. Review before merging."
