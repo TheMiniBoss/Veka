@@ -3754,7 +3754,7 @@ fn builtin_entries() -> Vec<Entry> {
             build: |p, c| {
                 let (pattern, color) = text_line(p);
                 if p.bool("isActive") == Some(false) {
-                    one(c)
+                    one(c).wrap(views::TextModifier::Underline(Option::None))
                 } else {
                     one(c).underline_styled(pattern, color)
                 }
@@ -3769,7 +3769,7 @@ fn builtin_entries() -> Vec<Entry> {
             build: |p, c| {
                 let (pattern, color) = text_line(p);
                 if p.bool("isActive") == Some(false) {
-                    one(c)
+                    one(c).wrap(views::TextModifier::Strikethrough(Option::None))
                 } else {
                     one(c).strikethrough_styled(pattern, color)
                 }
@@ -4135,7 +4135,7 @@ fn builtin_entries() -> Vec<Entry> {
                 // `system` : comme le parent (rien n'est imposé).
                 match p.enumeration("scheme") {
                     Some("dark") => one(c).color_scheme(ColorScheme::Dark),
-                    Some("system") => one(c),
+                    Some("system") => one(c).wrap(views::EnvModifier::ParentColorScheme),
                     _ => one(c).color_scheme(ColorScheme::Light),
                 }
             },
@@ -5026,13 +5026,7 @@ fn builtin_entries() -> Vec<Entry> {
             children: One,
             doc: "the scroll views of the subtree draw their content past their edges (a shadow, a card that grows)",
             params: const { &[p("disabled", ValueType::Bool, false, "true by default")] },
-            build: |p, c| {
-                if p.bool("disabled").unwrap_or(true) {
-                    one(c).scroll_clip_disabled()
-                } else {
-                    one(c)
-                }
-            },
+            build: |p, c| one(c).wrap(views::ScrollEnv::ClipDisabled(p.bool("disabled").unwrap_or(true))),
         },
         Entry {
             name: "contentMargins",
@@ -5299,7 +5293,7 @@ fn builtin_entries() -> Vec<Entry> {
                 };
                 match key {
                     Some(key) => one(c).keyboard_shortcut(key, modifiers),
-                    Option::None => one(c),
+                    Option::None => one(c).wrap(views::KeyboardShortcut::NONE),
                 }
             },
         },

@@ -33,6 +33,8 @@ pub enum EnvModifier {
     Accent(Paint),
     Theme(ThemeRef),
     ColorScheme(ColorScheme),
+    /// `.colorScheme(.system)` in `.vk`: the parent's.
+    ParentColorScheme,
     ColorAdjust(ColorAdjust),
     /// `.ignore_reduce_motion()`.
     IgnoreReduceMotion,
@@ -62,7 +64,7 @@ impl EnvModifier {
             EnvModifier::Foreground(_) => "foregroundColor",
             EnvModifier::Accent(_) => "tint",
             EnvModifier::Theme(_) => "theme",
-            EnvModifier::ColorScheme(_) => "colorScheme",
+            EnvModifier::ColorScheme(_) | EnvModifier::ParentColorScheme => "colorScheme",
             EnvModifier::ColorAdjust(a) => match a {
                 ColorAdjust::Brightness(_) => "brightness",
                 ColorAdjust::Contrast(_) => "contrast",
@@ -98,6 +100,7 @@ impl Primitive for EnvModifier {
             EnvModifier::Accent(p) => env.accent = p.clone(),
             EnvModifier::Theme(t) => env.theme = Some(t.clone()),
             EnvModifier::ColorScheme(s) => env.color_scheme = *s,
+            EnvModifier::ParentColorScheme => return false,
             EnvModifier::ColorAdjust(a) => env.adjust(*a),
             EnvModifier::IgnoreReduceMotion => env.ignore_reduce_motion = true,
             EnvModifier::BackdropQuality(q) => env.backdrop_quality = *q,

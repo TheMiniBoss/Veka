@@ -125,6 +125,15 @@ pub struct KeyboardShortcut {
     pub modifiers: Modifiers,
 }
 
+impl KeyboardShortcut {
+    /// `.keyboardShortcut("")` in `.vk`: no shortcut (no keyboard sends F0), with the same view around as
+    /// a shortcut, so that going from one to the other keeps the views inside.
+    pub(crate) const NONE: KeyboardShortcut = KeyboardShortcut {
+        key: Key::F(0),
+        modifiers: Modifiers::NONE,
+    };
+}
+
 impl Primitive for KeyboardShortcut {
     fn name(&self) -> &'static str {
         "keyboardShortcut"

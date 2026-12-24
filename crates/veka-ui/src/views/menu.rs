@@ -155,7 +155,9 @@ pub(crate) fn menu_rows(items: Vec<Element>) -> (Element, Actions) {
         let mut help = None;
         loop {
             if let Some(k) = item.primitive::<crate::views::KeyboardShortcut>() {
-                shortcut = Some(k.clone());
+                if *k != crate::views::KeyboardShortcut::NONE {
+                    shortcut = Some(k.clone());
+                }
             } else if let Some(h) = item.primitive::<crate::views::MenuShortcutHint>() {
                 shortcut = Some(crate::views::KeyboardShortcut {
                     key: h.key,

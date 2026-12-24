@@ -9,6 +9,9 @@ Le plus récent en premier.
   language until their view changed for another reason.
 - Choosing a language for the first time no longer starts the views under `.locale(…)` over. In the editor,
   leaving **View > Language > System** reset the window, and changes not saved yet were lost.
+- The same holds for the other `.vk` modifiers that a value turns off: `.colorScheme(.system)`,
+  `.underline(isActive: false)`, `.strikethrough(isActive: false)`, `.scrollClipDisabled(false)` and
+  `.keyboardShortcut("")`. Changing their value no longer starts the views inside over.
 - The editor's status line says which project is open in the language shown.
 - A macOS app exported from a project with translation catalogs declares their languages, so that the lines
   macOS adds to its menus are in that language too.
