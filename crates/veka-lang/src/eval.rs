@@ -1195,57 +1195,69 @@ impl Cx {
     /// Comme [`body`](Self::body), en ajoutant à `out` (un `ForEach` remplit une seule liste).
     fn body_into(&mut self, stmts: &[Stmt], out: &mut Vec<Element>) -> R<()> {
         let mark = self.locals.len();
-        for s in stmts {
-            match s {
-                Stmt::Expr(e) => {
-                    if let ExprKind::Call {
-                        callee,
-                        args,
-                        trailing,
-                    } = &e.kind
-                        && matches!(&callee.kind, ExprKind::Ident(n) if n == "ForEach")
-                    {
-                        self.for_each(e.span, args, trailing.as_ref(), out)?;
-                    } else if let ExprKind::Call { callee, trailing, .. } = &e.kind
-                        && matches!(&callee.kind, ExprKind::Ident(n) if n == "ScrollViewReader")
-                    {
-                        // `ScrollViewReader { proxy in … }` : le contenu, avec `proxy.scrollTo(…)`.
-                        let body = trailing.as_ref().ok_or_else(|| {
-                            err(e.span, "`ScrollViewReader { proxy in … }` : la fermeture manque")
-                        })?;
-                        let mark = self.locals.len();
-                        if let Some(p) = body.params.first() {
-                            self.locals.push((p.clone(), Val::Str(Rc::from(SCROLL_PROXY))));
-                        }
-                        let r = self.body_into(&body.body, out);
-                        self.locals.truncate(mark);
-                        r?;
-                    } else if let Some(name) = slot_name(e) {
-                        out.extend(self.slot(name, e.span)?);
-                    } else {
-                        out.push(self.element(e)?);
-                    }
-                }
-                Stmt::If { cond, then, els, .. } => {
-                    if self.bool(cond)? {
-                        self.body_into(then, out)?;
-                    } else if let Some(els) = els {
-                        self.body_into(els, out)?;
-                    }
-                }
-                Stmt::Let { name, value, .. } => {
-                    let v = self.eval(value)?;
-                    self.locals.push((name.clone(), v));
-                }
-                Stmt::Assign { span, .. } | Stmt::Emit { span, .. } => {
-                    return Err(err(
-                        *span,
-                        "on n'agit pas en décrivant la vue : faites-le dans une action (`Button { … }`)",
-                    ));
-                }
-            }
+        for (i, s) in stmts.iter().enumerate() {
+            self.stmt_into(i, s, out)?;
         }
         self.locals.truncate(mark);
+        Ok(())
+    }
+
+    /// The views of the statement number `i` of a body. They are told where they are written, so that they
+    /// keep their state when the statements before them give more or fewer views. Both branches of an
+    /// `if` are written at its place.
+    fn stmt_into(&mut self, i: usize, s: &Stmt, out: &mut Vec<Element>) -> R<()> {
+        let start = out.len();
+        match s {
+            Stmt::Expr(e) => {
+                if let ExprKind::Call {
+                    callee,
+                    args,
+                    trailing,
+                } = &e.kind
+                    && matches!(&callee.kind, ExprKind::Ident(n) if n == "ForEach")
+                {
+                    self.for_each(e.span, args, trailing.as_ref(), out)?;
+                } else if let ExprKind::Call { callee, trailing, .. } = &e.kind
+                    && matches!(&callee.kind, ExprKind::Ident(n) if n == "ScrollViewReader")
+                {
+                    // `ScrollViewReader { proxy in … }` : le contenu, avec `proxy.scrollTo(…)`.
+                    let body = trailing.as_ref().ok_or_else(|| {
+                        err(e.span, "`ScrollViewReader { proxy in … }` : la fermeture manque")
+                    })?;
+                    let mark = self.locals.len();
+                    if let Some(p) = body.params.first() {
+                        self.locals.push((p.clone(), Val::Str(Rc::from(SCROLL_PROXY))));
+                    }
+                    let r = self.body_into(&body.body, out);
+                    self.locals.truncate(mark);
+                    r?;
+                } else if let Some(name) = slot_name(e) {
+                    out.extend(self.slot(name, e.span)?);
+                } else {
+                    out.push(self.element(e)?);
+                }
+            }
+            Stmt::If { cond, then, els, .. } => {
+                if self.bool(cond)? {
+                    self.body_into(then, out)?;
+                } else if let Some(els) = els {
+                    self.body_into(els, out)?;
+                }
+            }
+            Stmt::Let { name, value, .. } => {
+                let v = self.eval(value)?;
+                self.locals.push((name.clone(), v));
+            }
+            Stmt::Assign { span, .. } | Stmt::Emit { span, .. } => {
+                return Err(err(
+                    *span,
+                    "on n'agit pas en décrivant la vue : faites-le dans une action (`Button { … }`)",
+                ));
+            }
+        }
+        for e in &mut out[start..] {
+            e.add_site(i as u64);
+        }
         Ok(())
     }
 
@@ -1272,26 +1284,20 @@ impl Cx {
         let mark = self.locals.len();
         let mut out = Vec::new();
         let r = (|| {
-            for s in stmts {
-                match s {
-                    Stmt::Expr(e) => {
-                        if let ExprKind::Call {
-                            callee,
-                            args,
-                            trailing,
-                        } = &e.kind
-                            && matches!(&callee.kind, ExprKind::Ident(n) if n == "ForEach")
-                        {
-                            out.push(self.lazy_for_each(e.span, args, trailing.as_ref())?);
-                        } else {
-                            self.body_into(std::slice::from_ref(s), &mut out)?;
-                        }
-                    }
-                    Stmt::Let { name, value, .. } => {
-                        let v = self.eval(value)?;
-                        self.locals.push((name.clone(), v));
-                    }
-                    _ => self.body_into(std::slice::from_ref(s), &mut out)?,
+            for (i, s) in stmts.iter().enumerate() {
+                if let Stmt::Expr(e) = s
+                    && let ExprKind::Call {
+                        callee,
+                        args,
+                        trailing,
+                    } = &e.kind
+                    && matches!(&callee.kind, ExprKind::Ident(n) if n == "ForEach")
+                {
+                    let mut rows = self.lazy_for_each(e.span, args, trailing.as_ref())?;
+                    rows.add_site(i as u64);
+                    out.push(rows);
+                } else {
+                    self.stmt_into(i, s, &mut out)?;
                 }
             }
             Ok(())
@@ -1327,7 +1333,7 @@ impl Cx {
             }
             // Un `ForEach` dans la ligne reste paresseux (la pile met ses lignes à la suite).
             let mut e = match cx.lazy_body(&body.body) {
-                Ok(mut out) if out.len() == 1 => out.pop().expect("une ligne"),
+                Ok(mut out) if out.len() == 1 && !several(&body.body, true) => out.pop().expect("une ligne"),
                 Ok(out) => veka_ui::views::stack(veka_ui::Axis::Vertical, Some(0.0), out),
                 Err(d) => {
                     let text = d.to_string();
@@ -1343,6 +1349,8 @@ impl Cx {
                     _ => {}
                 }
             }
+            // Else the row is known by its turn (a row with an `id` ignores this).
+            e.add_site(i as u64);
             e
         };
         Ok(veka_ui::views::ForEach::from_fn(count, row).into_element())
@@ -1372,9 +1380,13 @@ impl Cx {
             if let Some(p) = body.params.get(1) {
                 self.locals.push((p.clone(), Val::Int(i as i64)));
             }
+            let start = out.len();
             let r = self.body_into(&body.body, out);
             self.locals.truncate(mark);
             r?;
+            for e in &mut out[start..] {
+                e.add_site(i as u64);
+            }
         }
         Ok(())
     }
@@ -2163,7 +2175,7 @@ impl Cx {
                     cx.locals.push((p.clone(), v));
                 }
                 Some(match cx.lazy_body(&body.body) {
-                    Ok(mut out) if out.len() == 1 => out.pop().expect("a page"),
+                    Ok(mut out) if out.len() == 1 && !several(&body.body, true) => out.pop().expect("a page"),
                     Ok(out) => veka_ui::views::stack(veka_ui::Axis::Vertical, Some(0.0), out),
                     Err(d) => {
                         let text = d.to_string();
@@ -2825,9 +2837,10 @@ impl Cx {
             let Some(slot) = slot_name_args(args) else {
                 return Err(err(span, "`Slot(nom)` : le nom d'un `@Slot` attendu"));
             };
+            let varies = matches!(self.slots.get(slot), Some(SlotVal::Body(_, body)) if several(body, false));
             let mut items = self.slot(slot, span)?;
             return Ok(match items.len() {
-                1 => items.pop().expect("un élément"),
+                1 if !varies => items.pop().expect("un élément"),
                 _ => shared
                     .schema
                     .build("VStack", Params::new(), items)
@@ -2944,7 +2957,7 @@ impl Cx {
                 cx.locals.push((p.clone(), v.clone()));
             }
             match cx.body(&body.body) {
-                Ok(mut out) if out.len() == 1 => out.pop().expect("une ligne"),
+                Ok(mut out) if out.len() == 1 && !several(&body.body, false) => out.pop().expect("une ligne"),
                 Ok(out) => veka_ui::views::stack(veka_ui::Axis::Vertical, Some(0.0), out),
                 Err(d) => {
                     let text = d.to_string();
@@ -3134,7 +3147,9 @@ impl Cx {
                                     cx.locals.push((p.clone(), v.clone()));
                                 }
                                 match cx.body(&body.body) {
-                                    Ok(mut out) if out.len() == 1 => out.pop().expect("une cellule"),
+                                    Ok(mut out) if out.len() == 1 && !several(&body.body, false) => {
+                                        out.pop().expect("une cellule")
+                                    }
                                     Ok(out) => veka_ui::views::stack(veka_ui::Axis::Horizontal, None, out),
                                     Err(d) => {
                                         let text = d.to_string();
@@ -3293,7 +3308,7 @@ impl Cx {
                 cx.locals.push((name.clone(), proxy));
             }
             match cx.lazy_body(&c.body) {
-                Ok(mut out) if out.len() == 1 => out.pop().expect("une vue"),
+                Ok(mut out) if out.len() == 1 && !several(&c.body, true) => out.pop().expect("une vue"),
                 Ok(out) => veka_ui::views::stack(veka_ui::Axis::Depth, None, out),
                 Err(d) => {
                     let text = d.to_string();
@@ -3355,7 +3370,7 @@ impl Cx {
                 cx.locals.push((name.clone(), phase));
             }
             let e = match cx.lazy_body(&c.body) {
-                Ok(mut out) if out.len() == 1 => out.pop().expect("une vue"),
+                Ok(mut out) if out.len() == 1 && !several(&c.body, true) => out.pop().expect("une vue"),
                 Ok(out) => veka_ui::views::stack(veka_ui::Axis::Depth, None, out),
                 Err(d) => {
                     let text = d.to_string();
@@ -3493,7 +3508,7 @@ impl Cx {
                     .push((p.clone(), v.downcast_ref::<Val>().cloned().unwrap_or_default()));
             }
             match cx.lazy_body(&c.body) {
-                Ok(mut out) if out.len() == 1 => out.pop().expect("une vue"),
+                Ok(mut out) if out.len() == 1 && !several(&c.body, true) => out.pop().expect("une vue"),
                 Ok(out) => veka_ui::views::stack(veka_ui::Axis::Depth, None, out),
                 Err(d) => {
                     let text = d.to_string();
@@ -3568,7 +3583,7 @@ impl Cx {
                     cx.locals.push((p.clone(), phase.clone()));
                 }
                 match cx.body(&c.body) {
-                    Ok(mut out) if out.len() == 1 => out.pop().expect("une vue"),
+                    Ok(mut out) if out.len() == 1 && !several(&c.body, false) => out.pop().expect("une vue"),
                     Ok(out) => veka_ui::views::stack(veka_ui::Axis::Depth, None, out),
                     Err(d) => {
                         let text = d.to_string();
@@ -5614,6 +5629,34 @@ pub(crate) fn themes(module: &Module, schema: &Rc<Schema>) -> (HashMap<String, A
         }
     }
     (out, errors)
+}
+
+/// Whether the number of views of a body can change while some of them stay. Such a body is always
+/// stacked: a view alone in it would otherwise move when another one appears, and lose its state.
+/// `lazy`: a `ForEach` of the body itself is one view, its rows being built later.
+pub(crate) fn several(stmts: &[Stmt], lazy: bool) -> bool {
+    let mut views = stmts.iter().filter(|s| !matches!(s, Stmt::Let { .. }));
+    let first = views.next();
+    if views.next().is_some() {
+        return true;
+    }
+    match first {
+        Some(Stmt::If { then, els, .. }) => {
+            several(then, false) || els.as_deref().is_some_and(|els| several(els, false))
+        }
+        Some(Stmt::Expr(e)) => match &e.kind {
+            _ if slot_name(e).is_some() => true,
+            ExprKind::Call { callee, trailing, .. } => match &callee.kind {
+                ExprKind::Ident(n) if n == "ForEach" => !lazy,
+                ExprKind::Ident(n) if n == "ScrollViewReader" => {
+                    trailing.as_ref().is_some_and(|c| several(&c.body, false))
+                }
+                _ => false,
+            },
+            _ => false,
+        },
+        _ => false,
+    }
 }
 
 /// `Slot(nom)` dans un corps.

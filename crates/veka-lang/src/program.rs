@@ -716,7 +716,9 @@ fn body(mut cx: Cx, decl: &ViewDecl) -> Element {
         });
     }
     match r {
-        Ok(mut items) if items.len() == 1 => items.pop().unwrap_or_else(|| views::Text("")),
+        Ok(mut items) if items.len() == 1 && !crate::eval::several(&decl.body, false) => {
+            items.pop().unwrap_or_else(|| views::Text(""))
+        }
         Ok(items) => cx
             .shared
             .schema

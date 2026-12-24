@@ -838,6 +838,8 @@ fn wrap_rows(
     ForEach::from_fn(n, move |i| {
         let mut e = (rows.build)(i);
         let index = start + i;
+        // Only without an `.id()`: the row is then known by it rather than by its position.
+        let site = e.site;
         let key = e.key.take().unwrap_or(Key::Int(index as i64));
         let row = ListRowPrim {
             kind,
@@ -850,6 +852,7 @@ fn wrap_rows(
         };
         let mut w = Element::new(row, vec![e]);
         w.key = Some(key);
+        w.site = site;
         w
     })
 }
@@ -936,7 +939,19 @@ impl Primitive for SectionRows {
     }
 }
 
+impl SectionRows {
+    /// The section, its rows known to be written in `site` (see `ForEach::written_in`).
+    pub(crate) fn written_in(&self, site: Option<u64>) -> Section {
+        self.0.clone().written_in(site)
+    }
+}
+
 impl Section {
+    pub(crate) fn written_in(mut self, site: Option<u64>) -> Section {
+        self.rows = self.rows.into_iter().map(|r| r.written_in(site)).collect();
+        self
+    }
+
     /// La range dans un `Element` (voir [`SectionRows`]).
     pub fn into_element(self) -> Element {
         Element::new(SectionRows(self), Vec::new())
@@ -949,16 +964,20 @@ pub fn list_parts_from_children(children: Vec<Element>) -> Vec<ListPart> {
     let mut out = Vec::new();
     for e in children {
         if let Some(s) = e.primitive::<SectionRows>() {
-            out.push(ListPart::Section(s.0.clone()));
+            out.push(ListPart::Section(s.written_in(e.site_around())));
             continue;
         }
+        let around = e.site_around();
         let rows = ForEach::from_child(e);
         // Un `ForEach` de sections : on les construit toutes (leurs lignes restent paresseuses).
         if rows.count > 0 && rows.count <= 4096 && (rows.build)(0).primitive::<SectionRows>().is_some() {
             for i in 0..rows.count {
                 let e = (rows.build)(i);
                 match e.primitive::<SectionRows>() {
-                    Some(s) => out.push(ListPart::Section(s.0.clone())),
+                    Some(s) => {
+                        let s = s.written_in(e.site_around()).written_in(around);
+                        out.push(ListPart::Section(s));
+                    }
                     None => out.push(ListPart::Rows(ForEach::from_child(e))),
                 }
             }

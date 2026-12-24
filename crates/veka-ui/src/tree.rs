@@ -31,6 +31,8 @@ pub(crate) struct Node {
     /// Le type du primitive, ou de la vue composée et son `tag`.
     pub type_id: (TypeId, u64),
     pub key: Option<Key>,
+    /// The element's place as written (`.vk`), see `Element::add_site`.
+    pub site: Option<u64>,
     pub component: Option<ComponentData>,
     pub children: Vec<NodeId>,
     pub parent: Option<NodeId>,
@@ -113,6 +115,7 @@ impl Tree {
     /// Crée le nœud d'un élément et tout son sous-arbre.
     pub fn insert(&mut self, element: Element, parent: Option<NodeId>) -> NodeId {
         let key = element.key;
+        let site = element.site;
         let source = element.source;
         let (prim, type_id, component, children): (Rc<dyn Primitive>, (TypeId, u64), _, Vec<Element>) =
             match element.kind {
@@ -137,6 +140,7 @@ impl Tree {
             prim,
             type_id,
             key,
+            site,
             component,
             children: Vec::new(),
             parent,
@@ -311,6 +315,7 @@ impl Tree {
     /// Met à jour `id` avec un nouvel élément du même type.
     fn update(&mut self, id: NodeId, element: Element) {
         self.nodes[id].source = element.source;
+        self.nodes[id].site = element.site;
         match element.kind {
             ElementKind::Primitive { prim, children } => {
                 let node = &mut self.nodes[id];
@@ -334,7 +339,8 @@ impl Tree {
         }
     }
 
-    /// Réconcilie les enfants : même type + même position (ou même `.id()`) = nœud réutilisé.
+    /// Réconcilie les enfants : même type + même position (ou même `.id()`) = nœud réutilisé. A view from
+    /// `.vk` is looked for by where it is written rather than by its position.
     pub fn reconcile_children(&mut self, id: NodeId, elements: Vec<Element>) {
         let all = std::mem::take(&mut self.nodes[id].children);
         // Ceux qui sortent déjà ne comptent plus : ils gardent seulement leur place à l'écran.
@@ -351,16 +357,37 @@ impl Tree {
             .map(|(i, &o)| (i, o))
             .collect();
         let mut new = Vec::with_capacity(elements.len() + leaving.len());
+        // How far the last view found by its site had moved: its neighbours moved as much, so that views
+        // inserted before a long list do not make each of its rows search the whole list.
+        let mut moved: isize = 0;
         for (i, element) in elements.into_iter().enumerate() {
             let type_id = element_type(&element);
             let found = match &element.key {
                 Some(k) => old
                     .iter()
                     .position(|&(_, o)| o != NodeId::default() && self.nodes[o].key.as_ref() == Some(k)),
-                None => old
-                    .get(i)
-                    .and_then(|&(_, o)| self.nodes.get(o))
-                    .and_then(|n| n.key.is_none().then_some(i)),
+                None => {
+                    let same = |j: usize| {
+                        old.get(j)
+                            .and_then(|&(_, o)| self.nodes.get(o))
+                            .is_some_and(|n| n.key.is_none() && n.site == element.site)
+                    };
+                    match element.site {
+                        None => same(i).then_some(i),
+                        Some(_) => {
+                            let near = i.saturating_add_signed(moved);
+                            let found = if same(near) {
+                                Some(near)
+                            } else {
+                                (0..old.len()).find(|&j| same(j))
+                            };
+                            if let Some(j) = found {
+                                moved = j as isize - i as isize;
+                            }
+                            found
+                        }
+                    }
+                }
             };
             let reuse = found.filter(|&j| self.nodes.get(old[j].1).is_some_and(|n| n.type_id == type_id));
             match reuse {

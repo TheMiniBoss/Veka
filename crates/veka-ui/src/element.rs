@@ -88,6 +88,8 @@ pub(crate) enum ElementKind {
 pub struct Element {
     pub(crate) kind: ElementKind,
     pub(crate) key: Option<Key>,
+    /// Where the view is written among its siblings (see [`Element::add_site`]). Never with a `key`.
+    pub(crate) site: Option<u64>,
     /// The declaration of a previewed source this view is built from (`.source_mark`).
     pub(crate) source: Option<crate::views::PackedSource>,
 }
@@ -124,6 +126,7 @@ impl Element {
                 children,
             },
             key: None,
+            site: None,
             source: None,
         }
     }
@@ -132,8 +135,10 @@ impl Element {
     /// (`.id()`) passe à l'enveloppe : c'est elle qui est rangée parmi les frères.
     pub fn wrap(mut self, prim: impl Primitive) -> Self {
         let key = self.key.take();
+        let site = self.site.take();
         let mut e = Element::new(prim, vec![self]);
         e.key = key;
+        e.site = site;
         e
     }
 
@@ -150,7 +155,31 @@ impl Element {
     /// Identité explicite parmi les frères.
     pub fn id(mut self, key: impl Into<Key>) -> Self {
         self.key = Some(key.into());
+        self.site = None;
         self
+    }
+
+    /// Used by `.vk`: says where the view is written, so that it keeps its state when the views written
+    /// before it come and go (an `if`, a `ForEach` that grows). `part` is its place at one level (a
+    /// statement, a turn of a loop), around the place it already has. A view with an `.id()` does without.
+    #[doc(hidden)]
+    pub fn add_site(&mut self, part: u64) {
+        if self.key.is_none() {
+            let mut h = std::hash::DefaultHasher::new();
+            std::hash::Hash::hash(&(part, self.site), &mut h);
+            self.site = Some(std::hash::Hasher::finish(&h));
+        }
+    }
+
+    /// The place that the views this one holds, such as the rows of a `ForEach`, are written in.
+    pub(crate) fn site_around(&self) -> Option<u64> {
+        self.site.or_else(|| {
+            self.key.as_ref().map(|k| {
+                let mut h = std::hash::DefaultHasher::new();
+                std::hash::Hash::hash(k, &mut h);
+                std::hash::Hasher::finish(&h)
+            })
+        })
     }
 
     /// Les enfants d'un élément primitif (rien pour une vue composée).
@@ -182,6 +211,7 @@ impl Element {
                     children,
                 },
                 key: self.key,
+                site: self.site,
                 source: self.source,
             });
         }
@@ -234,6 +264,7 @@ where
             data: None,
         },
         key: None,
+        site: None,
         source: None,
     }
 }
@@ -261,6 +292,7 @@ pub fn component_with_data(
             data,
         },
         key: None,
+        site: None,
         source: None,
     }
 }
