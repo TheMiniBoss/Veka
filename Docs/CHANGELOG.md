@@ -2,6 +2,13 @@
 
 Le plus récent en premier.
 
+## 0.118.1: Line numbers and the cursor's place stay readable in a narrow window
+### Changed
+- Editor: with **Wrap lines**, a line whose first word does not fit after its indentation has its number beside
+  that word. The number was alone, beside a row that looked empty.
+- Editor: the place of the cursor under the code stays on one line. In a narrow window it is shorter (`8:13`)
+  instead of breaking into four lines.
+
 ## 0.118.0: Plugins install in the editor, add-ons go into projects
 ### Added
 - Veka's **Library** sorts packages by category: 3D and graphics, Layout, Effects and animation, Charts and data,

@@ -1722,7 +1722,13 @@ GeometryReader { area in
                                 .accessibilityLabel("Debug area")
                                 Spacer()
                                 if file != "" {
-                                    Text("Ln \(line), Col \(column)").font(.caption).numeric().foregroundStyle(.Foreground.secondary)
+                                    // Always on one line: short when the window is narrow.
+                                    ViewThatFits(in: .horizontal) {
+                                        Text("Ln \(line), Col \(column)").lineLimit(1)
+                                        Text(verbatim: "\(line):\(column)").lineLimit(1)
+                                            .accessibilityLabel("Ln \(line), Col \(column)")
+                                    }
+                                    .font(.caption).numeric().foregroundStyle(.Foreground.secondary)
                                 }
                                 Button(debugOpen ? String(localized: "Hide debug area") : String(localized: "Show debug area"), systemImage: "rectangle.bottomthird.inset.filled") { debugOpen = !debugOpen }
                                     .labelStyle(.iconOnly)

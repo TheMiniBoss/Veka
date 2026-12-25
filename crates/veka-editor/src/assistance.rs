@@ -144,8 +144,12 @@ impl Assistance {
 #[derive(Default)]
 struct SourceLayout {
     wrap_width: f32,
-    sizes: HashMap<String, (f32, f32)>,
+    /// The width and height of each line, and how far down its first word is.
+    sizes: HashMap<String, (f32, f32, f32)>,
     tops: Vec<f32>,
+    /// Where the number of each line goes: beside its first word, which wraps under the indentation when it
+    /// does not fit after it.
+    numbers: Vec<f32>,
     width: f32,
     height: f32,
     row_height: f32,
@@ -164,13 +168,14 @@ impl SourceLayout {
         };
         self.row_height = text.layout_colored("0", &style, None, &[]).size.height;
         self.tops.clear();
+        self.numbers.clear();
         let mut current = HashMap::new();
         let mut max = 0.0_f32;
         let mut top = 6.0_f64;
         for line in source.split('\n') {
             let line = line.strip_suffix('\r').unwrap_or(line);
             self.tops.push(top as f32);
-            let (w, h) = if let Some(size) = current.get(line) {
+            let (w, h, word) = if let Some(size) = current.get(line) {
                 *size
             } else {
                 let (key, size) = self.sizes.remove_entry(line).unwrap_or_else(|| {
@@ -184,11 +189,19 @@ impl SourceLayout {
                         line
                     };
                     let size = text.layout_colored(measured, &style, limit, &[]).size;
-                    (line.to_owned(), (size.width, size.height.max(self.row_height)))
+                    let height = size.height.max(self.row_height);
+                    let wraps = height > self.row_height * 1.5;
+                    let word = if wraps {
+                        first_word(text, line, &style, limit)
+                    } else {
+                        0.
+                    };
+                    (line.to_owned(), (size.width, height, word))
                 });
                 current.insert(key, size);
                 size
             };
+            self.numbers.push(top as f32 + word);
             max = max.max(w);
             top += f64::from(h);
         }
@@ -198,9 +211,11 @@ impl SourceLayout {
     }
 
     fn visible_rows(&self, offset: f32, height: f32) -> Val {
-        let start = self.tops.partition_point(|top| *top + self.row_height <= offset);
+        let start = self
+            .numbers
+            .partition_point(|top| *top + self.row_height <= offset);
         let rows = self
-            .tops
+            .numbers
             .iter()
             .enumerate()
             .skip(start)
@@ -214,6 +229,19 @@ impl SourceLayout {
             .collect::<Vec<_>>();
         Val::from(rows)
     }
+}
+
+/// How far under the top of an indented line its first word is: 0 on its first row.
+fn first_word(text: &mut TextSystem, line: &str, style: &TextStyle, limit: Option<f32>) -> f32 {
+    let indent = line.len() - line.trim_start().len();
+    if indent == 0 || indent == line.len() {
+        return 0.;
+    }
+    // Only the word and what follows are in this color, so that they start a run of their own.
+    let mark = veka::foundation::Color::White;
+    let layout = text.layout_colored(line, style, limit, &[(indent..line.len(), mark)]);
+    let run = layout.runs.iter().find(|r| r.color == mark);
+    run.map_or(0., |r| (r.baseline - layout.first_baseline).max(0.))
 }
 
 fn check_design(args: &[Val]) -> Result<Val, String> {
@@ -798,6 +826,66 @@ mod tests {
         layout.measure(&mut text, &src, 0.);
         assert!(layout.width > 500.);
         assert_eq!(layout.tops[1], layout.tops[0] + layout.row_height);
+    }
+
+    /// A word that does not fit after its indentation goes to the next row: the number follows it there, and
+    /// does not stay alone beside an empty row.
+    #[test]
+    fn a_number_follows_a_word_wrapped_under_its_indentation() {
+        let mut layout = SourceLayout::default();
+        let mut text = TextSystem::new();
+        let indent = " ".repeat(24);
+        let src = format!(
+            "a\n{indent}{}\n{indent}x {}\nb",
+            "w".repeat(15),
+            "word ".repeat(20)
+        );
+        layout.measure(&mut text, &src, 260.);
+        let row = layout.row_height;
+        let down = |i: usize| layout.numbers[i] - layout.tops[i];
+        assert_eq!((down(0), down(3)), (0., 0.));
+        assert!((down(1) - row).abs() < 1., "{} {row}", down(1));
+        assert_eq!(down(2), 0., "a word beside the indentation");
+        // Scrolled past the empty row, the number is still there.
+        let visible = layout.visible_rows(layout.numbers[1], 5.).items().unwrap();
+        assert_eq!(visible[0].get("number"), Some(Val::Int(2)));
+        layout.measure(&mut text, &src, 0.);
+        assert_eq!(layout.numbers, layout.tops);
+    }
+
+    /// The place of the cursor stays on one line, shorter in a narrow window with the inspector.
+    #[test]
+    fn the_cursor_place_stays_on_one_line() {
+        let name = format!("EditorPlace{}", std::process::id());
+        let project = Project::create(&std::env::temp_dir(), &name, Layout::Folder).unwrap();
+        let files = Rc::new(RefCell::new(vec![
+            project.manifest_path().to_string_lossy().into_owned(),
+        ]));
+        // With the inspector, which leaves little room.
+        let closed = "inspectorOpen = projectMode(p.root) == \"design\"";
+        assert!(crate::EDITOR_VK.contains(closed));
+        let p = Program::new(&crate::EDITOR_VK.replace(closed, "inspectorOpen = true"));
+        p.set_system(Rc::new(Host(
+            Default::default(),
+            veka_system::FsSystem::new().with_launch_files(files),
+        )));
+        p.set_model(Val::from("macos"));
+        let mut s = Surface::new(p.view(crate::EDITOR_VIEW));
+        for (width, shown, hidden) in [(1600., "Ln 1, Col 1", "1:1"), (900., "1:1", "Ln 1, Col 1")] {
+            s.resize(Size::new(width, 640.), 1.);
+            for _ in 0..4 {
+                s.frame();
+            }
+            assert_eq!(Program::take_runtime_error(), None);
+            let size = |label: &str| {
+                let texts = s.texts();
+                let at = texts.iter().position(|t| t == label);
+                at.map_or(Size::ZERO, |i| s.rects_of("Text")[i].size)
+            };
+            assert!(size(shown).width > 0. && size(shown).height < 20., "{width}");
+            assert_eq!(size(hidden).width, 0., "{width}");
+        }
+        std::fs::remove_dir_all(project.root()).unwrap();
     }
 
     /// The gutter measures the code with the font it is drawn in, the system's monospaced one: with another,
