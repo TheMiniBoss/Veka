@@ -502,6 +502,9 @@ fn texts_of(f: &Fixture, page: &str, package: &str, locale: &str) -> Vec<String>
         format!("{page}-{}", package.replace('/', "-"))
     };
     snapshot(&mut s, &format!("{name}-{locale}"));
+    // Every page follows the Guidelines (an icon-only button has a name…).
+    let warnings = s.design_check(&[]);
+    assert!(warnings.is_empty(), "{page}: {warnings:?}");
     s.texts()
 }
 

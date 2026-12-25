@@ -409,3 +409,37 @@ fn a_picker_of_symbols_names_its_choices() {
     ask(&mut s, code, Action::Click, None);
     assert_eq!(find(&s, "Code").1.toggled(), Some(Toggled::True));
 }
+
+/// A label given after a shortcut, a size or a tint is the one of the button, not of a group around it that
+/// a screen reader would read too.
+#[test]
+fn a_label_reaches_its_control_through_plain_modifiers() {
+    let s = surface(component(|| {
+        VStack![
+            ButtonWith(SystemImage("trash"), || {})
+                .keyboard_shortcut(KeyEquivalent::Delete, Modifiers::COMMAND)
+                .padding(4)
+                .accessibility_label("Delete"),
+            HStack![Text("One"), Text("Two")]
+                .padding(4)
+                .accessibility_label("Pair"),
+        ]
+    }));
+    let named: Vec<Role> = nodes(&s)
+        .iter()
+        .filter(|(_, n)| n.label() == Some("Delete"))
+        .map(|(_, n)| n.role())
+        .collect();
+    assert_eq!(named, [Role::Button]);
+    // Several views keep a group.
+    assert_eq!(find(&s, "Pair").1.role(), Role::GenericContainer);
+    assert_eq!(find(&s, "Pair").1.children().len(), 2);
+}
+
+/// The buttons that the framework adds have a name, for screen readers and as a tooltip.
+#[test]
+fn the_sidebar_button_has_a_name() {
+    let s = surface(component(|| NavigationSplitView(Text("Sidebar"), Text("Detail"))));
+    assert_eq!(find(&s, "Hide Sidebar").1.role(), Role::Button);
+    assert!(s.design_check(&[]).is_empty(), "{:?}", s.design_check(&[]));
+}

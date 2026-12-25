@@ -869,7 +869,7 @@ impl Primitive for TextFieldPrim {
 /// Registers the step that puts `old` back in a field's text, and whose own undo puts back `new`.
 fn register_typing(m: &crate::UndoManager, set: Rc<dyn Fn(String)>, old: String, new: String) {
     let manager = m.clone();
-    m.register("Typing", move || {
+    m.register(crate::undo::TYPING, move || {
         set(old.clone());
         register_typing(&manager, set.clone(), new.clone(), old.clone());
     });

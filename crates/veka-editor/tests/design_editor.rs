@@ -1485,3 +1485,24 @@ fn run_never_passes_over_its_neighbour() {
     }
     fs::remove_dir_all(project.root()).unwrap();
 }
+
+/// A screen reader never finds a group and its only button with the same name.
+#[test]
+fn no_control_is_read_twice() {
+    let (project, _, mut s) = design_project("read-once", "view App {\n    Text(\"hello\")\n}\n");
+    let run = button(&s, "Run");
+    click(&mut s, run);
+    let nodes = s.accessibility_update().nodes;
+    for (_, group) in nodes.iter().filter(|(_, n)| n.label().is_some()) {
+        for (_, inside) in nodes.iter().filter(|(id, _)| group.children().contains(id)) {
+            assert_ne!(
+                group.label(),
+                inside.label(),
+                "{:?} in {:?}",
+                inside.role(),
+                group.role()
+            );
+        }
+    }
+    fs::remove_dir_all(project.root()).unwrap();
+}

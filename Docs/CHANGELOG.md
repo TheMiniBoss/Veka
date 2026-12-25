@@ -33,6 +33,10 @@ Le plus récent en premier.
   shape of a `materialGroup` goes at once when another view takes its place, instead of fading over it.
 - Icon Creator: the buttons under the layers have the same size, and « + » is a circle.
 - Compiler messages: « une expression attendue », « une fin de ligne attendue ».
+- Screen readers: a label given after a shortcut, a size or a tint is the one of the control itself. They found a
+  group and a button with the same name.
+- The sidebar button of a `NavigationSplitView` and the back button have a name and a tooltip.
+- Edit menu: « Annuler la saisie » in French, instead of « Annuler Typing ».
 
 ## 0.115.0: Even, round and livelier controls
 ### Added
