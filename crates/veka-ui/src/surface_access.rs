@@ -74,13 +74,68 @@ impl Surface {
         }
     }
 
-    /// The modifiers on the view `view` (the `AccessibilityPrim`s right above it), added up.
+    /// A modifier of the look or the behavior (a padding, a tint, a shortcut) that says nothing itself: the
+    /// accessibility modifiers around it are those of its view, as in SwiftUI.
+    fn access_plain(&self, id: NodeId) -> bool {
+        let node = &self.tree.nodes[id];
+        node.prim.name().starts_with(|c: char| c.is_ascii_lowercase())
+            && !node.prim.is_overlay()
+            && of(self, id).is_none()
+            && self.tree.live_children_iter(id).count() == 1
+            && !self.access_says(id)
+    }
+
+    fn access_says(&self, id: NodeId) -> bool {
+        let node = &self.tree.nodes[id];
+        node.prim.accessibility(node.state.as_ref(), &node.env).is_some()
+    }
+
+    /// The view that the accessibility modifiers starting at `id` are about: the one right under them, or
+    /// the control further down, through plain modifiers. `accessibility_element` makes an element of its
+    /// own, right there.
+    fn access_view(&self, id: NodeId) -> NodeId {
+        let mut element = false;
+        let mut under = id;
+        while let Some(a) = of(self, under) {
+            element |= a.element.is_some();
+            match self.tree.live_children_iter(under).next() {
+                Some(c) => under = c,
+                None => return under,
+            }
+        }
+        if under == id || element {
+            return under;
+        }
+        let mut view = under;
+        loop {
+            if self.access_says(view) {
+                return view;
+            }
+            let through = match of(self, view) {
+                Some(a) => a.element.is_none(),
+                None => self.access_plain(view),
+            };
+            match self.tree.live_children_iter(view).next() {
+                Some(c) if through && !self.access_skipped(c) => view = c,
+                _ => return under,
+            }
+        }
+    }
+
+    /// The modifiers on the view `view` (see [`Self::access_view`]), added up.
     fn access_mods(&self, view: NodeId) -> AccessibilityPrim {
         let mut chain = Vec::new();
+        let says = self.access_says(view);
+        let (mut element, mut through) = (false, false);
         let mut n = self.tree.nodes[view].parent;
         while let Some(p) = n {
             match of(self, p) {
-                Some(a) => chain.push(a),
+                Some(a) if through && a.element.is_some() => break,
+                Some(a) => {
+                    element |= a.element.is_some();
+                    chain.push(a);
+                }
+                None if says && !element && self.access_plain(p) => through = true,
                 None => break,
             }
             n = self.tree.nodes[p].parent;
@@ -97,7 +152,7 @@ impl Surface {
         let node = &self.tree.nodes[id];
         node.leaving
             || (node.prim.is_overlay() && node.rect.width() <= 0.0 && node.rect.height() <= 0.0)
-            || self.unshown_variant(id)
+            || self.tree.unshown_variant(id)
     }
 
     fn access_walk(&self, id: NodeId, b: &mut Build, out: &mut Vec<(AkId, f64)>) {
@@ -105,13 +160,7 @@ impl Surface {
             return;
         }
         // The modifiers, then the view under them.
-        let mut view = id;
-        while of(self, view).is_some() {
-            match self.tree.live_children_iter(view).next() {
-                Some(c) => view = c,
-                None => break,
-            }
-        }
+        let view = self.access_view(id);
         let mods = if view == id {
             AccessibilityPrim::default()
         } else {

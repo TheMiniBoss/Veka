@@ -132,11 +132,11 @@ fn the_smallest_window_cuts_nothing() {
                 // The open file in its tab, and the buttons of the toolbar and of the navigator (icons, named
                 // to screen readers).
                 required = vec!["App.vk"];
-                let elements = s.accessibility_elements();
+                let elements = named(&s);
+                // Stop comes with Run (see `stop_comes_with_run_and_goes_back_into_it` in `design_editor.rs`).
                 for label in [
                     "Navigator",
                     "Run",
-                    "Stop",
                     "Files",
                     "Outline",
                     "Symbols",
@@ -150,21 +150,14 @@ fn the_smallest_window_cuts_nothing() {
                     "Inspector",
                 ] {
                     let visible = elements.iter().any(|e| {
-                        e.label.as_deref() == Some(label)
-                            && e.rect.width() > 0.
-                            && e.rect.x() >= 0.
-                            && e.rect.max_x() <= width
-                            && e.rect.y() >= 0.
-                            && e.rect.max_y() <= MIN_SIZE.1
+                        e.0 == label
+                            && e.1.width() > 0.
+                            && e.1.x() >= 0.
+                            && e.1.max_x() <= width
+                            && e.1.y() >= 0.
+                            && e.1.max_y() <= MIN_SIZE.1
                     });
-                    assert!(
-                        visible,
-                        "{label} at {width}: {:?}",
-                        elements
-                            .iter()
-                            .filter_map(|e| e.label.as_ref().map(|l| (l, e.rect)))
-                            .collect::<Vec<_>>()
-                    );
+                    assert!(visible, "{label} at {width}: {:?}", elements);
                 }
             } else {
                 required.push("No project open");
@@ -213,10 +206,10 @@ fn the_buttons_of_the_bars_keep_the_pointer() {
         let over = s.regions().iter().rev().find(|r| r.rect.contains(p));
         over.map(|r| r.kind)
     };
-    let elements = s.accessibility_elements();
+    let elements = named(&s);
     for label in ["Navigator", "Run", "Library", "Design", "Inspector"] {
-        let button = elements.iter().find(|e| e.label.as_deref() == Some(label));
-        let center = button.unwrap().rect.center();
+        let button = elements.iter().find(|e| e.0 == label);
+        let center = button.unwrap().1.center();
         assert_eq!(kind(center), Some(RegionKind::Client), "{label}");
     }
     assert!(s.regions().iter().any(|r| r.kind == RegionKind::Drag));
@@ -446,4 +439,16 @@ fn resizing_the_window_keeps_the_state_of_the_preview() {
         click(&mut s, "Counted 0");
     }
     std::fs::remove_dir_all(project.root()).unwrap();
+}
+
+/// The elements a screen reader names, and where they are: the choices of a picker too, an icon alone included.
+fn named(s: &veka::ui::prelude::Surface) -> Vec<(String, veka::ui::prelude::Rect)> {
+    let nodes = s.accessibility_update().nodes;
+    let named = nodes.iter().filter_map(|(_, n)| {
+        let (label, b) = (n.label()?, n.bounds()?);
+        let (w, h) = ((b.x1 - b.x0) as f32, (b.y1 - b.y0) as f32);
+        let rect = veka::ui::prelude::Rect::new(b.x0 as f32, b.y0 as f32, w, h);
+        Some((label.to_string(), rect))
+    });
+    named.collect()
 }

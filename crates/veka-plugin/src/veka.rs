@@ -1286,6 +1286,8 @@ pub enum VekaListStyle {
     Plain,
     #[doc = " Chaque section dans un groupe aux coins arrondis."]
     Inset,
+    #[doc = " The rows of a sidebar: no lines between them, the chosen one a capsule."]
+    Sidebar,
 }
 #[doc = " Reçoit les identités des lignes à effacer (`count` entiers, valides pendant l'appel)."]
 pub type VekaDeleteFn =

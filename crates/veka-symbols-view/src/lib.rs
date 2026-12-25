@@ -7,6 +7,7 @@
 //! Library: an app shows [`page`] in its window, after [`load_strings`].
 
 use std::cell::RefCell;
+use std::rc::Rc;
 
 use veka::prelude::*;
 use veka::symbols::SymbolInfo;
@@ -420,22 +421,18 @@ fn sidebar(category: State<String>) -> Element {
             .into_iter()
             .map(|c| (c.to_string(), title_case(c))),
     );
-    let current = category.get();
-    let items: Vec<Element> = rows
-        .into_iter()
-        .map(|(key, title)| {
-            let on = key == current;
-            let row = HStack![Text(title), Spacer()].padding(6);
-            let row = if on {
-                row.foreground(Color::White)
-                    .background_shape(Color::Blue, Shape::RoundedRectangle(CornerRadii::all(6.0)))
-            } else {
-                row
-            };
-            row.on_tap(move || category.set(key.clone()))
-        })
-        .collect();
-    ScrollView![stack(Axis::Vertical, Spacing::Xxs, items).padding(Spacing::Small)].frame_width(190)
+    let rows = ForEach(rows, |(key, title)| Text(title.clone()).id(key.as_str()));
+    let selection = ListSelection::Single {
+        get: Rc::new(move || Some(Key::from(category.get().as_str()))),
+        set: Rc::new(move |key| {
+            if let Some(Key::Str(key)) = key {
+                category.set(key.to_string());
+            }
+        }),
+    };
+    List![selection: selection; rows]
+        .list_style(ListStyle::Sidebar)
+        .frame_width(190)
 }
 
 fn title_case(s: &str) -> String {

@@ -99,14 +99,20 @@ fn click_label(s: &mut Surface, label: &str) {
         .zip(s.rects_of("Text"))
         .find(|(t, r)| *t == label && r.width() > 0.0 && r.origin.x >= 0.0 && r.origin.y >= 0.0)
         .map(|(_, r)| r);
-    let button = || {
-        s.accessibility_elements()
-            .iter()
-            .find(|e| e.label.as_deref() == Some(label))
-            .map(|e| e.rect)
+    // What a screen reader finds, an icon alone included.
+    let named = |choice: bool| {
+        let nodes = s.accessibility_update().nodes;
+        let (_, node) = nodes.iter().find(|(_, n)| {
+            n.label() == Some(label) && (!choice || format!("{:?}", n.role()) == "RadioButton")
+        })?;
+        let b = node.bounds()?;
+        let (w, h) = ((b.x1 - b.x0) as f32, (b.y1 - b.y0) as f32);
+        Some(Rect::new(b.x0 as f32, b.y0 as f32, w, h))
     };
-    let rect = text
-        .or_else(button)
+    // The choices of a picker first: its closed menu has their texts too.
+    let rect = named(true)
+        .or(text)
+        .or_else(|| named(false))
         .unwrap_or_else(|| panic!("{label} in {:?}", s.texts()));
     click(s, rect);
 }
@@ -356,7 +362,6 @@ fn french_symbols_page(tag: &str) -> (Project, Surface) {
     veka_editor::load_strings();
     veka::ui::UserDefaults::standard().set("editorLanguage", &"fr".to_string());
     let (project, _file, mut s) = design_project(tag, SCREEN);
-    click_label(&mut s, "Outils");
     click_label(&mut s, "Symboles");
     (project, s)
 }
@@ -441,4 +446,21 @@ fn a_custom_symbol_and_its_layers_speak_french() {
     }
     veka::symbols::unregister_symbol("test.stroked");
     std::fs::remove_dir_all(project.root()).unwrap();
+}
+
+/// A double-click in the search field selects its word and keeps the focus: what is typed replaces it.
+#[test]
+fn a_double_click_in_the_symbols_search_keeps_the_focus() {
+    let (project, _, mut s) = design_project("double-click", SCREEN);
+    click_label(&mut s, "Symbols");
+    let search = field(&s);
+    click(&mut s, search);
+    type_text(&mut s, "wifi");
+    let at = Rect::new(search.x() + 20.0, search.y(), 4.0, search.height());
+    click(&mut s, at);
+    click(&mut s, at);
+    type_text(&mut s, "bell");
+    assert!(shows(&s, "bell"), "{:?}", s.texts());
+    assert!(!shows(&s, "wifi"), "{:?}", s.texts());
+    fs::remove_dir_all(project.root()).unwrap();
 }

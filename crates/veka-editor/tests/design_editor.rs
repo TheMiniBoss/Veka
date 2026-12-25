@@ -28,15 +28,20 @@ fn click_label(surface: &mut Surface, label: &str) {
         .zip(surface.rects_of("Text"))
         .find(|(t, r)| *t == label && r.width() > 0.0 && r.x() >= 0.0 && r.y() >= 0.0)
         .map(|(_, r)| r);
-    let button = || {
-        let elements = surface.accessibility_elements();
-        elements
-            .iter()
-            .find(|e| e.label.as_deref() == Some(label))
-            .map(|e| e.rect)
+    // What a screen reader finds, an icon alone included.
+    let named = |choice: bool| {
+        let nodes = surface.accessibility_update().nodes;
+        let (_, node) = nodes.iter().find(|(_, n)| {
+            n.label() == Some(label) && (!choice || format!("{:?}", n.role()) == "RadioButton")
+        })?;
+        let b = node.bounds()?;
+        let (w, h) = ((b.x1 - b.x0) as f32, (b.y1 - b.y0) as f32);
+        Some(Rect::new(b.x0 as f32, b.y0 as f32, w, h))
     };
-    let rect = text
-        .or_else(button)
+    // The choices of a picker first: its closed menu has their texts too.
+    let rect = named(true)
+        .or(text)
+        .or_else(|| named(false))
         .unwrap_or_else(|| panic!("{label} in {texts:?}"));
     click(surface, rect);
 }
@@ -600,11 +605,11 @@ fn data_values_and_button_steps_are_written_as_code() {
         .unwrap_or_else(|| panic!("{:?}", s.texts()));
     click(&mut s, name);
     type_text(&mut s, "count");
-    // Number: the kind menu's second choice.
+    // Number: the kind menu's second choice (in the navigator, left of the debug area's tabs).
     let picker = *s
         .rects_of("Picker")
         .iter()
-        .rfind(|r| r.origin.x < 300.0 && r.origin.y > 1000.0 && r.size.width > 0.0)
+        .rfind(|r| r.origin.x < 260.0 && r.origin.y > 1000.0 && r.size.width > 0.0)
         .unwrap();
     let at = Point::new(picker.origin.x + picker.size.width - 20.0, picker.center().y);
     s.handle(InputEvent::PointerMoved { position: at });
@@ -1432,4 +1437,72 @@ fn the_folder_dialog_speaks_the_language_of_the_editor() {
     click_label(&mut s, "Nouveau projet…");
     press(&mut s, KeyEquivalent::Enter, Modifiers::NONE);
     assert_eq!(*titles.borrow(), ["Où créer « MyApp » ?"], "{:?}", s.texts());
+}
+
+/// Stop is there only while the app runs; picking **Selectable** stops it too.
+#[test]
+fn stop_comes_with_run_and_goes_back_into_it() {
+    let (project, _, mut s) = design_project("run-stop", "view App {\n    Text(\"hello\")\n}\n");
+    s.set_reduce_motion(true);
+    let has_stop = |s: &Surface| {
+        let nodes = s.accessibility_update().nodes;
+        nodes.iter().any(|(_, n)| n.label() == Some("Stop"))
+    };
+    let toggle = |s: &mut Surface, label: &str| {
+        let rect = button(s, label);
+        click(s, rect);
+        s.frame();
+    };
+    assert!(!has_stop(&s));
+    toggle(&mut s, "Run");
+    assert!(has_stop(&s));
+    toggle(&mut s, "Stop");
+    assert!(!has_stop(&s));
+    toggle(&mut s, "Run");
+    toggle(&mut s, "Selectable");
+    assert!(!has_stop(&s), "{:?}", s.texts());
+    fs::remove_dir_all(project.root()).unwrap();
+}
+
+/// Stop goes: Run and the button of the navigator slide together, and Run never passes over it.
+#[test]
+fn run_never_passes_over_its_neighbour() {
+    let (project, _, mut s) = design_project("run-row", "view App {\n    Text(\"hello\")\n}\n");
+    let mut now = 10_000u64;
+    let mut frame = |s: &mut Surface| {
+        now += 16;
+        s.frame_at(veka::foundation::Instant::from_nanos(now * 1_000_000));
+    };
+    frame(&mut s);
+    for label in ["Run", "Stop"] {
+        let rect = button(&s, label);
+        click(&mut s, rect);
+        for _ in 0..60 {
+            frame(&mut s);
+            let (side, run) = (button(&s, "Navigator"), button(&s, "Run"));
+            assert!(run.x() >= side.max_x(), "after {label}: {side:?} {run:?}");
+        }
+    }
+    fs::remove_dir_all(project.root()).unwrap();
+}
+
+/// A screen reader never finds a group and its only button with the same name.
+#[test]
+fn no_control_is_read_twice() {
+    let (project, _, mut s) = design_project("read-once", "view App {\n    Text(\"hello\")\n}\n");
+    let run = button(&s, "Run");
+    click(&mut s, run);
+    let nodes = s.accessibility_update().nodes;
+    for (_, group) in nodes.iter().filter(|(_, n)| n.label().is_some()) {
+        for (_, inside) in nodes.iter().filter(|(id, _)| group.children().contains(id)) {
+            assert_ne!(
+                group.label(),
+                inside.label(),
+                "{:?} in {:?}",
+                inside.role(),
+                group.role()
+            );
+        }
+    }
+    fs::remove_dir_all(project.root()).unwrap();
 }

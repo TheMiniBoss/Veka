@@ -261,6 +261,16 @@
         }
       }
     },
+    "menu.Typing": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "la saisie"
+          }
+        }
+      }
+    },
     "menu.Cut": {
       "localizations": {
         "fr": {
@@ -347,6 +357,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Activer le mode plein écran"
+          }
+        }
+      }
+    },
+    "navigation.Back": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retour"
+          }
+        }
+      }
+    },
+    "navigation.Hide Sidebar": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Masquer la barre latérale"
+          }
+        }
+      }
+    },
+    "navigation.Show Sidebar": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Afficher la barre latérale"
           }
         }
       }

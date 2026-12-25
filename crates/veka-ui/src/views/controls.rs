@@ -1308,9 +1308,16 @@ pub fn Picker<T: Clone + PartialEq + 'static>(
 
 /// Un `Picker` à partir des libellés et de la place choisie (le `.vk`, le C).
 pub fn picker_element(label: String, labels: Vec<String>, index: Bind<Option<usize>>) -> Element {
+    picker_of(label, labels.into_iter().map(crate::views::Text).collect(), index)
+}
+
+/// A `Picker` whose choices are views: a `Text`, a `Label` or a symbol, with the `.help` or the
+/// `.accessibility_label` of each. A menu shows their texts.
+pub fn picker_of(label: String, choices: Vec<Element>, index: Bind<Option<usize>>) -> Element {
     let current = (index.get)();
+    let labels: Vec<String> = choices.iter().map(crate::views::menu::text_of).collect();
     let mut children = vec![crate::views::Text(label)];
-    children.extend(labels.iter().cloned().map(crate::views::Text));
+    children.extend(choices.into_iter().map(segment));
     children.push(crate::views::Text("⌄").font(crate::env::Font::Caption));
     let items = labels
         .into_iter()
@@ -1409,7 +1416,55 @@ pub enum MenuMessage {
     Choose(usize),
 }
 
+/// A choice that fills its segment: its tooltip shows over all of it. A plain `Text` stays as it is.
+fn segment(mut choice: Element) -> Element {
+    fn fill(e: &mut Element) {
+        if let crate::element::ElementKind::Primitive { children, .. } = &mut e.kind
+            && let [only] = children.as_mut_slice()
+        {
+            return fill(only);
+        }
+        let inner = std::mem::replace(e, crate::views::Text(""));
+        *e = inner.wrap(SegmentPrim);
+    }
+    if choice.primitive::<crate::views::TextPrim>().is_none() {
+        fill(&mut choice);
+    }
+    choice
+}
+
+/// Centers a choice in the segment it is given.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct SegmentPrim;
+
+impl Primitive for SegmentPrim {
+    fn name(&self) -> &'static str {
+        "Segment"
+    }
+
+    fn size_that_fits(&self, cx: &mut LayoutCx<'_>, p: Proposal) -> Size {
+        let s = cx
+            .children()
+            .first()
+            .map_or(Size::ZERO, |&c| cx.measure(c, Proposal::new(p.width, None)));
+        Size::new(p.width.unwrap_or(s.width), p.height.unwrap_or(s.height))
+    }
+
+    fn place(&self, cx: &mut LayoutCx<'_>, rect: Rect) {
+        if let Some(&c) = cx.children().first() {
+            let s = cx.measure(c, Proposal::new(Some(rect.width()), None));
+            cx.place(c, rect.centered(s));
+        }
+    }
+}
+
 impl PickerPrim {
+    /// The chevron of a menu button, unless a symbol is all it shows: it is then a circle, as a button that
+    /// holds only an icon.
+    fn chevron(&self, tree: &crate::tree::Tree, choice: Option<&crate::tree::NodeId>) -> bool {
+        self.indicator && !choice.is_some_and(|&c| super::button::is_icon(tree, c))
+    }
+
     fn segment_at(st: &PickerState, p: Point) -> Option<usize> {
         if st.count == 0 || !st.bar.contains(p) || st.segment <= 0.0 {
             return None;
@@ -1426,13 +1481,23 @@ impl PickerPrim {
             h = h.max(s.height);
         }
         let size = cx.env().control_size;
-        let margin = size.field_margin();
+        // Symbols alone sit closer, as in a button that holds only an icon.
+        let icons = !choices.is_empty() && choices.iter().all(|&c| super::button::is_icon(cx.tree, c));
+        let margin = if icons {
+            size.least_margin()
+        } else {
+            size.field_margin()
+        };
         // As a button, it grows with a large text.
         let height = size.height().max(h + 2.0 * size.least_margin());
         match self.style {
-            PickerStyle::Segmented => Size::new((w + 2.0 * margin) * choices.len() as f32, height),
+            PickerStyle::Segmented => {
+                let segment = w + 2.0 * margin;
+                let segment = if icons { segment.max(height) } else { segment };
+                Size::new(segment * choices.len() as f32, height)
+            }
             PickerStyle::Menu => {
-                if self.indicator {
+                if self.chevron(cx.tree, choices.first()) {
                     Size::new(w + 2.0 * margin + CHEVRON, height)
                 } else {
                     // « … » alone: a circle, as a button that holds only an icon.
@@ -1517,7 +1582,7 @@ impl Primitive for PickerPrim {
                 let w = if n > 0 { bar.width() / n as f32 } else { 0.0 };
                 segment = w;
                 for (i, &c) in choices.iter().enumerate() {
-                    let s = cx.measure(c, Proposal::new(Some(w), None));
+                    let s = cx.measure(c, Proposal::new(Some(w), Some(bar.height())));
                     let cell = Rect::new(bar.x() + w * i as f32, bar.y(), w, bar.height());
                     cx.place(c, cell.centered(s));
                 }
@@ -1525,11 +1590,12 @@ impl Primitive for PickerPrim {
                 hide(cx, menu, bar.origin);
             }
             PickerStyle::Menu => {
+                let indicator = self.chevron(cx.tree, choices.first());
                 for (i, &c) in choices.iter().enumerate() {
                     if Some(i) == current {
                         let s = cx.measure(c, Proposal::new(None, None));
                         let y = bar.y() + (bar.height() - s.height) * 0.5;
-                        let x = if self.indicator {
+                        let x = if indicator {
                             bar.x() + margin
                         } else {
                             bar.x() + (bar.width() - s.width) * 0.5
@@ -1539,7 +1605,7 @@ impl Primitive for PickerPrim {
                         hide(cx, c, bar.origin);
                     }
                 }
-                if self.indicator {
+                if indicator {
                     let s = cx.measure(chevron, Proposal::new(None, None));
                     let x = bar.max_x() - margin - s.width;
                     cx.place(
@@ -1599,6 +1665,7 @@ impl Primitive for PickerPrim {
         // Right to left, the matter is drawn mirrored (the texts are already placed so); `bar` is the
         // one of the left-to-right layout, `screen_bar` where it shows.
         let env = cx.env().clone();
+        let indicator = self.chevron(cx.tree, cx.children().get(1));
         let st = cx.state::<PickerState>();
         let cur = (self.index.get)();
         let dragging = st.dragging;
@@ -1700,7 +1767,7 @@ impl Primitive for PickerPrim {
                 }
                 for (i, &c) in ch.iter().enumerate() {
                     let choice = (1..ch.len().saturating_sub(2)).contains(&i);
-                    if i + 2 == ch.len() && !self.indicator {
+                    if i + 2 == ch.len() && !indicator {
                         continue;
                     } else if i + 2 == ch.len() {
                         // A drawn chevron: the font may have no glyph for it.
@@ -1759,7 +1826,7 @@ impl Primitive for PickerPrim {
             for (i, &c) in ch.iter().enumerate() {
                 let choice = (1..ch.len().saturating_sub(2)).contains(&i);
                 let chevron = i + 2 == ch.len();
-                if (!choice || cur == Some(i - 1)) && (self.indicator || !chevron) {
+                if (!choice || cur == Some(i - 1)) && (indicator || !chevron) {
                     cx.paint_child(c);
                 }
             }

@@ -2,6 +2,42 @@
 
 Le plus récent en premier.
 
+## 0.116.0: Veka's apps with the native controls, sidebars without lines, and a morph on Run
+### Added
+- `Picker`: a choice can be a `Label` or a symbol, its icon alone with `.labelStyle(.iconOnly)`, and have its own
+  `.help` tooltip. In Rust, `picker_of(title, choices, index)`.
+- `Menu("More", systemImage: "ellipsis")`: a symbol on the button of a menu, alone in a circle with
+  `.labelStyle(.iconOnly)`. In Rust, `MenuWithIcon`.
+- `.listStyle(.sidebar)` (`ListStyle::Sidebar`, `Sidebar` in C): rows without lines, the chosen one a capsule.
+- Editor: **Stop** grows out of **Run** while the app runs, and goes back into it.
+- Hub and editor: tools, the Library, tabs, projects and installed versions come and go with a short animation.
+  A package's symbol moves from its card to its page. With « Reduce motion », they only fade.
+
+### Changed
+- The list in the sidebar of a `NavigationSplitView` has the sidebar style by itself. `.listStyle(.plain)` on the
+  list gives it its lines back.
+- Editor: the modes, the navigator, the inspector, the debug area and **Selectable** / **Live** are native segmented
+  pickers, named to screen readers. Each was a row of buttons painted by hand.
+- Editor: the Symbols are one of the navigator's choices, and another choice leaves them. A tab picked in the closed
+  debug area opens it.
+- Editor and hub: the toolbars, sidebars and cards lie on the ground of the window, so they stand out in light mode.
+  They were white on white.
+- Hub: the « More » menus are a round « … » button.
+- Symbols and Icon Creator: the categories and the layers are native lists, with the arrow keys.
+- A `Label` that shows its icon alone gives its hidden title no room.
+- `ViewThatFits`: the variants that are not shown no longer take clicks. They lay over the one shown: a click on the
+  left of the search field of the Symbols took its focus away.
+- Hub: a project removed from the list leaves the page at once. It stayed until another page was opened.
+- Hub: the list of the Library and the page of a package no longer show over each other for a moment.
+- Editor: Run and Stop slide with the row they are in, never over its other buttons. With reduced motion, a leaving
+  shape of a `materialGroup` goes at once when another view takes its place, instead of fading over it.
+- Icon Creator: the buttons under the layers have the same size, and « + » is a circle.
+- Compiler messages: « une expression attendue », « une fin de ligne attendue ».
+- Screen readers: a label given after a shortcut, a size or a tint is the one of the control itself. They found a
+  group and a button with the same name.
+- The sidebar button of a `NavigationSplitView` and the back button have a name and a tooltip.
+- Edit menu: « Annuler la saisie » in French, instead of « Annuler Typing ».
+
 ## 0.115.0: Even, round and livelier controls
 ### Added
 - `.control_size(ControlSize::Small)` in Rust, `.controlSize(.small)` in `.vk`, `veka_control_size` in C: the

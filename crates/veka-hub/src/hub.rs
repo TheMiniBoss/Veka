@@ -598,17 +598,22 @@ impl System for Hub {
         };
         // An action answers "" or what went wrong, for the page to show.
         let said = |r: Result<(), String>| Val::from(r.err().unwrap_or_default());
+        // One that changes the projects or the versions shows them again: no state of the page tells it to.
+        let changed = |r: Result<(), String>| {
+            (self.shared.refresh)();
+            said(r)
+        };
         Some(Ok(match name {
             "appVersion" => Val::from(veka::version::display()),
             "hubState" => self.state(),
-            "hubOpen" => said(self.open(Path::new(&text(0)), &text(1))),
-            "hubNew" => said(self.create(Path::new(&text(0)), &text(1), &text(2))),
-            "hubAdd" => said(self.add(Path::new(&text(0)))),
-            "hubForget" => said(self.forget(Path::new(&text(0)))),
+            "hubOpen" => changed(self.open(Path::new(&text(0)), &text(1))),
+            "hubNew" => changed(self.create(Path::new(&text(0)), &text(1), &text(2))),
+            "hubAdd" => changed(self.add(Path::new(&text(0)))),
+            "hubForget" => changed(self.forget(Path::new(&text(0)))),
             "hubReveal" => said(reveal(Path::new(&text(0)))),
             "hubWiki" => said(self.wiki(Path::new(&text(0)))),
             "hubRemove" => match Part::from_id(&text(0)) {
-                Some(part) => said(self.remove(part, &text(1))),
+                Some(part) => changed(self.remove(part, &text(1))),
                 None => return Some(Err(format!("unknown part `{}`", text(0)))),
             },
             "hubCheck" => {

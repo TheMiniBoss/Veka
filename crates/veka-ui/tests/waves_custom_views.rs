@@ -355,6 +355,23 @@ fn reduce_motion_fades_without_moving_the_shapes() {
     assert!((got[1].1 - 0.5).abs() < 0.01);
 }
 
+#[test]
+fn with_reduced_motion_a_leaving_shape_never_fades_over_the_one_in_its_place() {
+    let mut s = open(morphing(40.0, || dot().material_id("eraser")));
+    s.set_reduce_motion(true);
+    at(&mut s, 10.0);
+    toggle(&mut s, true, 10.0);
+    at(&mut s, 12.0);
+    let both = shapes(&s);
+    assert_eq!(both.len(), 2, "{both:?}");
+    // The row is centered: the pencil comes back at once over the place of the eraser.
+    toggle(&mut s, false, 12.0);
+    at(&mut s, 12.1);
+    let left = shapes(&s);
+    assert_eq!(left.len(), 1, "{left:?}");
+    assert!(left[0].max_x() > both[1].x(), "{both:?} {left:?}");
+}
+
 // ------------------------------------------------------------------ Elastic
 
 fn press(s: &mut Surface, p: Point) {

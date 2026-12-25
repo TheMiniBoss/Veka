@@ -35,6 +35,9 @@ pub enum ListStyle {
     Plain,
     /// Chaque section dans un groupe aux coins arrondis, sur le fond de la fenêtre.
     Inset,
+    /// The rows of a sidebar: no lines between them, the chosen one a capsule. The sidebar of a
+    /// `NavigationSplitView` has it by itself.
+    Sidebar,
 }
 
 /// La sélection d'une liste : lue et écrite par des fonctions (un `State`, un état du `.vk` ou du C).
@@ -362,11 +365,13 @@ impl Primitive for ListRowPrim {
                         bottom_left: if self.last { INSET_RADIUS } else { 0.0 },
                         bottom_right: if self.last { INSET_RADIUS } else { 0.0 },
                     })
+                } else if env.list_style == ListStyle::Sidebar {
+                    Shape::Capsule
                 } else {
                     Shape::RoundedRectangle(CornerRadii::all(6.0))
                 };
                 cx.list().fill(shape, sel, accent);
-            } else if !self.last && !env.list_alternating {
+            } else if !self.last && !env.list_alternating && env.list_style != ListStyle::Sidebar {
                 // Le filet sous la ligne, aligné sur le texte.
                 let sep = env.color(&Paint::from(Token::Separator));
                 let line = Rect::new(
@@ -645,7 +650,8 @@ impl Primitive for ListPrim {
         } else {
             Token::Background
         };
-        if !env.on_panel {
+        // A sidebar shows the ground it lies on.
+        if !env.on_panel && env.list_style != ListStyle::Sidebar {
             cx.list()
                 .fill(Shape::Rectangle, rect, env.color(&Paint::from(bg)));
         }

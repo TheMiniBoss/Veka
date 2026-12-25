@@ -320,3 +320,12 @@ fn the_standard_menus_follow_the_language_of_the_view() {
     let titles: Vec<&str> = bar.menus.iter().map(|m| m.title.as_str()).collect();
     assert_eq!(titles, ["Notes", "File", "Edit", "View", "Window"]);
 }
+
+/// The step that a text field registers is named by the framework: the Undo line is in one language.
+#[test]
+fn undo_typing_is_translated() {
+    setup("fr-FR");
+    let m = UndoManager::new();
+    m.register("Typing", || {});
+    assert_eq!(m.undo_menu_title(), "Annuler la saisie");
+}

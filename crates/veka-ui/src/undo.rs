@@ -495,9 +495,14 @@ impl Inner {
     }
 }
 
+/// The name of the step registered by typing in a text field.
+pub(crate) const TYPING: &str = "Typing";
+
 fn menu_title(verb: &str, name: Option<String>) -> String {
     let verb = crate::views::menu_word(verb);
     match name.filter(|n| !n.is_empty()) {
+        // The step that a text field registers itself; an app names its own steps in its language.
+        Some(n) if n == TYPING => format!("{verb} {}", crate::views::menu_word(TYPING)),
         Some(n) => format!("{verb} {n}"),
         None => verb,
     }

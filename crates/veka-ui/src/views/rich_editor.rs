@@ -624,7 +624,7 @@ fn register_typing(
     new: AttributedString,
 ) {
     let manager = m.clone();
-    m.register("Typing", move || {
+    m.register(crate::undo::TYPING, move || {
         set(old.clone());
         register_typing(&manager, set.clone(), new.clone(), old.clone());
     });

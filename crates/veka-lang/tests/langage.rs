@@ -402,3 +402,12 @@ fn plugin_views_named_by_a_value() {
         s.texts()
     );
 }
+
+#[test]
+fn what_was_expected_agrees_in_gender() {
+    let first = |src: &str| Program::new(src).errors()[0].to_string();
+    let e = first("view App {\n    let x = )\n}\n");
+    assert!(e.contains("une expression attendue"), "{e}");
+    let e = first("view 3 {\n}\n");
+    assert!(e.contains("le nom de la vue attendu,"), "{e}");
+}

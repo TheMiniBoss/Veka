@@ -407,10 +407,27 @@ fn walk(tree: &mut Tree, id: NodeId, mut spec: Option<Animation>, fresh: bool, c
     }
 }
 
+/// A leaving shape of a `material_group` whose place another view of its row now has. With reduced motion,
+/// that view is there at once: the shape would fade over it.
+fn place_taken(tree: &Tree, id: NodeId) -> bool {
+    fn marked(tree: &Tree, id: NodeId) -> bool {
+        let node = &tree.nodes[id];
+        material_id_of(tree, id).is_some() || matches!(node.children[..], [only] if marked(tree, only))
+    }
+    let node = &tree.nodes[id];
+    let Some(parent) = node.parent.filter(|_| marked(tree, id)) else {
+        return false;
+    };
+    tree.nodes[parent].children.iter().any(|&c| {
+        let other = &tree.nodes[c];
+        c != id && !other.leaving && other.layout_rect.intersection(&node.rect).is_some()
+    })
+}
+
 fn start_removal(tree: &mut Tree, id: NodeId, spec: Option<Animation>, now: f64, gone: &mut Vec<NodeId>) {
     let reduce = tree.nodes[id].env.reduces_motion();
     let effects = reduced(transition_of(&tree.nodes[id].prim).removal, reduce);
-    let Some(s) = spec.filter(|_| !effects.is_empty()) else {
+    let Some(s) = spec.filter(|_| !effects.is_empty() && !(reduce && place_taken(tree, id))) else {
         gone.push(id);
         return;
     };

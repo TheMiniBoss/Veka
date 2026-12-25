@@ -16,7 +16,6 @@ use crate::primitive::{
 };
 use crate::state;
 use crate::tree::{self, NodeId, Tree};
-use crate::views::{ViewThatFitsPrim, ViewThatFitsState};
 
 #[path = "surface_gestures.rs"]
 mod gestures;
@@ -1798,20 +1797,7 @@ impl Surface {
             && !node.env.disabled
             && !self.in_closed_layer(id)
             && !std::iter::successors(Some(id), |&n| self.tree.nodes[n].parent)
-                .any(|n| self.unshown_variant(n))
-    }
-
-    /// `id` is a variant that its `ViewThatFits` doesn't show: it is laid out with no size, and is neither
-    /// read by screen readers nor reached by the keyboard.
-    pub(crate) fn unshown_variant(&self, id: NodeId) -> bool {
-        self.tree.nodes[id].parent.is_some_and(|parent| {
-            let parent = &self.tree.nodes[parent];
-            (parent.prim.as_ref() as &dyn std::any::Any).is::<ViewThatFitsPrim>()
-                && parent
-                    .state
-                    .downcast_ref::<ViewThatFitsState>()
-                    .is_some_and(|st| !st.shows(id))
-        })
+                .any(|n| self.tree.unshown_variant(n))
     }
 
     /// `id` is inside a closed sheet, popover or menu (an overlay laid out with no size).

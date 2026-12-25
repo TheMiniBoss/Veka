@@ -251,7 +251,7 @@ impl Primitive for LabelPrim {
                 );
                 x += s.width + if title { LABEL_SPACING } else { 0.0 };
             } else {
-                cx.place(c, Rect::new(rect.x(), rect.y(), 0.0, 0.0));
+                super::controls::hide(cx, c, rect.origin);
             }
         }
         if let Some(&c) = kids.get(1) {
@@ -268,7 +268,7 @@ impl Primitive for LabelPrim {
                     ),
                 );
             } else {
-                cx.place(c, Rect::new(rect.x(), rect.y(), 0.0, 0.0));
+                super::controls::hide(cx, c, rect.origin);
             }
         }
     }

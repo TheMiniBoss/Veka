@@ -58,7 +58,7 @@ impl ButtonStyle {
 
 /// Whether the label of a button is only an icon: a symbol, or a `Label` that shows its icon alone, with
 /// or without modifiers around it.
-fn is_icon(tree: &crate::tree::Tree, mut id: crate::tree::NodeId) -> bool {
+pub(super) fn is_icon(tree: &crate::tree::Tree, mut id: crate::tree::NodeId) -> bool {
     loop {
         let node = &tree.nodes[id];
         let prim = node.prim.as_ref() as &dyn std::any::Any;

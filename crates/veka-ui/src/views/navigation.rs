@@ -689,12 +689,20 @@ pub fn navigation_stack(access: PathAccess, root: Element) -> Element {
     })
 }
 
+/// What a button of the navigation does, in the language of the view being evaluated.
+fn navigation_word(english: &str) -> String {
+    crate::localization::translation(&format!("navigation.{english}")).unwrap_or_else(|| english.to_string())
+}
+
 /// The back button of a stack: ⌘[, ⌘← or Alt+← too.
 fn back_button(nav: Navigator) -> Element {
     let (a, b) = (nav.clone(), nav);
     let (b2, b3) = (b.clone(), b.clone());
+    let name = navigation_word("Back");
     crate::views::ButtonWith(SystemImage("chevron.backward"), move || a.pop())
         .button_style(ButtonStyle::Plain)
+        .accessibility_label(name.clone())
+        .help(name)
         .keyboard_shortcut(Key::Character('['), Modifiers::COMMAND)
         .overlay(shortcut(Key::ArrowLeft, Modifiers::ALT, move || b2.pop()))
         // ⌘← as well: on an AZERTY keyboard, `[` needs Option and Shift, so ⌘[ is out of reach.
@@ -1125,6 +1133,12 @@ impl View for NavigationSplitViewView {
             );
             let toggle = {
                 let vis = vis.clone();
+                let hides = match (vis.get)() {
+                    V::Automatic | V::All => true,
+                    V::DoubleColumn => !three,
+                    V::DetailOnly => false,
+                };
+                let name = navigation_word(if hides { "Hide Sidebar" } else { "Show Sidebar" });
                 crate::views::ButtonWith(SystemImage("sidebar.left"), move || {
                     let now = (vis.get)();
                     let shown = match now {
@@ -1139,6 +1153,8 @@ impl View for NavigationSplitViewView {
                     });
                 })
                 .button_style(ButtonStyle::Plain)
+                .accessibility_label(name.clone())
+                .help(name)
             };
             let items = self
                 .toggle
@@ -1179,12 +1195,14 @@ impl Primitive for SidebarPrim {
     }
 
     fn update_env(&self, env: &mut crate::env::EnvironmentEdit<'_>) -> bool {
-        if env.waves_controls() {
-            env.on_panel = true;
-            true
-        } else {
-            false
+        if !env.waves_controls() {
+            return false;
         }
+        if env.list_style == crate::views::ListStyle::Plain {
+            env.list_style = crate::views::ListStyle::Sidebar;
+        }
+        env.on_panel = true;
+        true
     }
 
     fn place(&self, cx: &mut LayoutCx<'_>, rect: Rect) {

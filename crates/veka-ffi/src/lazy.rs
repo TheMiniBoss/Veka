@@ -192,6 +192,8 @@ pub enum VekaListStyle {
     Plain,
     /// Chaque section dans un groupe aux coins arrondis.
     Inset,
+    /// The rows of a sidebar: no lines between them, the chosen one a capsule.
+    Sidebar,
 }
 
 /// Le style des listes du sous-arbre.
@@ -203,6 +205,7 @@ pub unsafe extern "C" fn veka_list_style(
     let v = match style {
         VekaListStyle::Plain => "plain",
         VekaListStyle::Inset => "inset",
+        VekaListStyle::Sidebar => "sidebar",
     };
     let params = Params::new().with("style", Value::Enum(Rc::from(v)));
     // SAFETY : contrat de l'API.
