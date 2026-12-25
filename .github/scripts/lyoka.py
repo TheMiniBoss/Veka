@@ -1,4 +1,4 @@
-"""Prepare one reviewed registry addition per stable Lyoka release."""
+"""Prepare one reviewed update of the Lyoka shipped with Veka per stable Lyoka release."""
 import json
 import os
 from pathlib import Path
@@ -6,7 +6,7 @@ import re
 import subprocess
 from urllib.request import urlopen
 
-ENTRY = Path("registry/theminiboss/lyoka.vk")
+PIN = Path("plugins/lyoka/release.json")
 RELEASES = "https://github.com/TheMiniBoss/Lyoka/releases/download"
 TAG = re.compile(r"v((?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*))")
 
@@ -25,44 +25,41 @@ def published():
         page += 1
 
 
-def candidates(releases, entry):
-    listed = set(re.findall(r'\bversion:\s*"([^"]+)"', entry))
+def number(version):
+    return tuple(map(int, version.split(".")))
+
+
+def candidates(releases, shipped):
+    """The complete stable releases newer than the one Veka ships, the newest first."""
+    found = []
     for release in releases:
         match = TAG.fullmatch(release["tag_name"])
         if not match or release["draft"] or release["prerelease"]:
             continue
         version = match[1]
-        if version in listed or tuple(map(int, version.split("."))) <= (0, 2, 0):
+        if number(version) <= number(shipped):
             continue
         archive = f"Lyoka-{version}-windows-macos.vkplugin"
         names = {a["name"] for a in release["assets"] if a["state"] == "uploaded"}
         if {archive, archive + ".sha256"} <= names:
-            yield version, archive
+            found.append((version, archive))
+    return sorted(found, key=lambda c: number(c[0]), reverse=True)
 
 
-def insert(entry, version, url, checksum):
+def pin(version, url, checksum):
     archive = url.rsplit("/", 1)[-1]
     match = re.fullmatch(r"([0-9a-f]{64})[ \t]+" + re.escape(archive), checksum.strip())
     if not match:
         raise ValueError("Invalid Lyoka SHA-256 file or archive name")
-    marker = "    versions: [\n"
-    if entry.count(marker) != 1:
-        raise ValueError("Unexpected registry format")
-    block = f'''        {{
-            version: "{version}",
-            url: "{url}",
-            sha256: "{match[1]}",
-        }},
-'''
-    return entry.replace(marker, marker + block)
+    return json.dumps({"version": version, "url": url, "sha256": match[1]}, indent=4) + "\n"
 
 
 def main():
-    entry = ENTRY.read_text(encoding="utf-8")
-    for version, archive in candidates(published(), entry):
+    shipped = json.loads(PIN.read_text(encoding="utf-8"))["version"]
+    for version, archive in candidates(published(), shipped):
         # A closed PR is a review decision. Never reopen it automatically.
         prs = gh("pr", "list", "--state", "all", "--base", "main",
-                 "--head", f"registry/lyoka-{version}", "--json", "number,headRepositoryOwner")
+                 "--head", f"chore/lyoka-{version}", "--json", "number,headRepositoryOwner")
         if any((p.get("headRepositoryOwner") or {}).get("login","").lower() == "theminiboss" for p in prs):
             continue
         url = f"{RELEASES}/v{version}/{archive}"
@@ -70,7 +67,7 @@ def main():
             checksum = response.read(1025).decode("ascii")
         if len(checksum) > 1024:
             raise ValueError("Oversized SHA-256 file")
-        ENTRY.write_text(insert(entry, version, url, checksum), encoding="utf-8")
+        PIN.write_text(pin(version, url, checksum), encoding="utf-8")
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
             print(f"version={version}", file=output)
         print(f"Prepared Lyoka {version}")

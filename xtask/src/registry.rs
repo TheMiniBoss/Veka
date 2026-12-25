@@ -95,7 +95,7 @@ fn collect(dir: &Path, out: &mut Vec<PathBuf>) -> std::io::Result<()> {
 }
 
 /// Downloads a release asset (HTTPS only, redirects included).
-fn download(url: &str, to: &Path) -> Result<(), String> {
+pub fn download(url: &str, to: &Path) -> Result<(), String> {
     let status = Command::new("curl")
         .args(["--fail", "--silent", "--show-error", "--location"])
         .args(["--proto", "=https", "--max-filesize"])
@@ -145,6 +145,15 @@ pub fn registry() -> ExitCode {
                     eprintln!("✗ {} {}: {e}", package.entry.id, version.version);
                     failed += 1;
                 }
+            }
+        }
+    }
+    for plugin in crate::published::PLUGINS {
+        match plugin.archive() {
+            Ok((_, release)) => println!("✓ {} {} (ships with Veka)", plugin.id, release.version),
+            Err(e) => {
+                eprintln!("✗ {} (ships with Veka): {e}", plugin.id);
+                failed += 1;
             }
         }
     }

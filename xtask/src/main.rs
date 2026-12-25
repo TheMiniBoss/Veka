@@ -11,7 +11,8 @@
 //! - `site [--out DIR] [--web-controls] [--serve [PORT]]` : builds the website (`site/`) into `target/site`.
 //! - `figma-kit` : rewrites `figma/kit.json` and the material's pictures from what Veka draws.
 //! - `symbols <dir>` : rebuilds the built-in symbols from the `@tabler/icons` npm package.
-//! - `registry` : checks every package of `registry/` (the Library), downloading the published ones.
+//! - `registry` : checks every package of `registry/` (the Library), downloading the published ones, and the
+//!   releases Veka ships (`plugins/*/release.json`).
 //! - `package [--universal]` : l'installateur de la plateforme (`VekaSetup-….exe` ou `Veka-….dmg`).
 
 use std::path::PathBuf;
@@ -22,6 +23,7 @@ mod bump;
 mod bundle;
 mod drive;
 mod package;
+mod published;
 mod registry;
 mod site;
 mod symbols;

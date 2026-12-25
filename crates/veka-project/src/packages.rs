@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 use crate::addon::{ADDON_MANIFEST, AddonManifest, Dependency, valid_id};
 use crate::library::{ADDONS_DIR, Library, Source, package_sha256};
-use crate::plugin::{InstalledPlugin, PLUGIN_MANIFEST, PLUGINS_DIR, PluginLibrary, PluginManifest};
+use crate::plugin::{PLUGIN_MANIFEST, PLUGINS_DIR, PluginLibrary, PluginManifest};
 use crate::project::Project;
 use crate::semver::{Version, VersionReq};
 
@@ -137,38 +137,32 @@ fn preview(dir: &Path) -> Option<PathBuf> {
     p.is_file().then_some(p)
 }
 
-/// The packages a project can see, one per id: the one a resolution would pick first (the project's
-/// copy, then the newest), add-ons then plugins, sorted by name.
+/// The packages a project can see, one per id: the copy the project uses when it activates it, else the
+/// one it would use (its own copy, then the newest). Add-ons then plugins, sorted by name.
 pub fn packages(project: &Project) -> Vec<Package> {
+    let (addons, plugins) = project.in_use();
     let mut out: Vec<Package> = Vec::new();
-    let mut addons = Library::for_project(project.root()).all();
-    addons.sort_by(|a, b| {
-        a.source
-            .cmp(&b.source)
-            .then(b.manifest.version.cmp(&a.manifest.version))
-    });
-    for a in addons {
-        if !out
-            .iter()
-            .any(|p| p.kind == PackageKind::Addon && p.id == a.manifest.id)
-        {
-            out.push(Package::of_addon(a.manifest, a.dir, a.source));
-        }
+    for a in Library::for_project(project.root()).all() {
+        out.push(Package::of_addon(a.manifest, a.dir, a.source));
     }
-    let mut plugins: Vec<InstalledPlugin> = PluginLibrary::for_project(project.root()).all();
-    plugins.sort_by(|a, b| {
-        a.source
-            .cmp(&b.source)
-            .then(b.manifest.version.cmp(&a.manifest.version))
-    });
-    for p in plugins {
-        if !out
-            .iter()
-            .any(|q| q.kind == PackageKind::Plugin && q.id == p.manifest.id)
-        {
-            out.push(Package::of_plugin(p.manifest, p.dir, p.source));
-        }
+    for p in PluginLibrary::for_project(project.root()).all() {
+        out.push(Package::of_plugin(p.manifest, p.dir, p.source));
     }
+    out.sort_by_key(|p| {
+        let used = match p.kind {
+            PackageKind::Addon => addons.contains(&p.dir),
+            PackageKind::Plugin => plugins.contains(&p.dir),
+        };
+        // `false` first.
+        (
+            !used,
+            p.source != Source::Project,
+            std::cmp::Reverse(p.version),
+            p.source,
+        )
+    });
+    let mut seen = std::collections::BTreeSet::new();
+    out.retain(|p| seen.insert((p.kind.name(), p.id.clone())));
     out.sort_by(|a, b| {
         (a.kind == PackageKind::Plugin)
             .cmp(&(b.kind == PackageKind::Plugin))
@@ -416,6 +410,41 @@ mod tests {
     use crate::library::tests::tmp;
     use crate::project::Layout;
     use std::io::Write;
+
+    /// The list names the copy that runs, not an older one of another place.
+    #[test]
+    fn the_list_shows_the_copy_a_project_uses() {
+        let d = tmp("packages-in-use");
+        let mut project = Project::create(&d, "Demo", Layout::Folder).unwrap();
+        let plugins = project.root().join(PLUGINS_DIR);
+        let plugin = |dir: &str, version: &str| {
+            let text = format!(
+                r#"{{ id: "ada/scene", name: "Scene", version: "{version}", abi: "1.0", kind: "runtime" }}"#
+            );
+            write(&plugins.join(dir).join(PLUGIN_MANIFEST), &text);
+        };
+        let shown = |p: &Project| {
+            let all = packages(p);
+            let mut found = all.iter().filter(|p| p.id == "ada/scene");
+            let version = found.next().unwrap().version;
+            assert!(found.next().is_none(), "one line per id");
+            version
+        };
+        plugin("ada/scene/1.0.0", "1.0.0");
+        plugin("ada/scene/2.0.0", "2.0.0");
+        assert_eq!(shown(&project), Version::new(2, 0, 0), "not active: the newest");
+
+        // The project asks for the first one.
+        project.manifest.plugins = vec![Dependency {
+            id: "ada/scene".into(),
+            version: VersionReq::parse("^1.0").unwrap(),
+        }];
+        assert_eq!(shown(&project), Version::new(1, 0, 0));
+        assert_eq!(
+            project.resolve_plugins().unwrap()[0].manifest.version,
+            Version::new(1, 0, 0)
+        );
+    }
 
     fn write(path: &Path, text: &str) {
         fs::create_dir_all(path.parent().unwrap()).unwrap();
