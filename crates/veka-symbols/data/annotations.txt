@@ -59,3 +59,14 @@ player-record colors=0:red
 lock roles=ppp
 propeller pivot=1@12:13,2@12:13,3@12:13 groups=-111
 windmill pivot=0@12:12,1@12:12,2@12:12,3@12:12 groups=1111
+hand-stop roles=pppp
+hand-finger roles=pppp
+hand-grab roles=pppp
+hand-little-finger roles=pppp
+hand-love-you roles=pppp
+hand-middle-finger roles=pppp
+hand-ring-finger roles=pppp
+hand-three-fingers roles=pppp
+hand-two-fingers roles=pppp
+hand-click roles=ppppssss
+hand-move roles=ppppss

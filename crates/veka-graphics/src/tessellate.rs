@@ -387,27 +387,20 @@ pub fn stroke_mesh(path: &Path, style: &StrokeStyle, t: &Transform2D) -> StrokeM
     // Half a pixel more on each side for the antialiasing.
     let half_px = width_px.max(1.0) * 0.5 + 0.5;
     let half = half_px / scale;
-    let ends: Vec<Vec<Point>> = lines
-        .iter()
-        .filter(|(_, closed)| round && !closed)
-        .map(|(pts, _)| pts.clone())
-        .collect();
-    // Sharp corners are drawn here too, for the same reason as the ends.
-    let mut corners: Vec<Corner> = Vec::new();
-    let mut sides: Vec<[Point; 2]> = Vec::new();
+    for c in dots {
+        fan(&mut out.mesh, c, 0.0, std::f32::consts::TAU, half, half_px, t);
+    }
     if style.join == LineJoin::Round && style.cap != LineCap::Square {
-        lines = lines
-            .into_iter()
-            .flat_map(|(pts, closed)| cut_at_corners(pts, closed, half, 1e-3 / scale, &mut corners))
-            .collect();
-        // One side alone between two corners: `lyon` leaves out the shortest ones.
-        lines.retain(|(pts, closed)| {
-            let side = pts.len() == 2 && !closed;
-            if side {
-                sides.push([pts[0], pts[1]]);
+        for (pts, closed) in &lines {
+            Ribbon {
+                mesh: &mut out.mesh,
+                half,
+                half_px,
+                t,
             }
-            !side
-        });
+            .draw(pts, *closed, round, 1e-3 / scale);
+        }
+        return out;
     }
     let lp = lyon_path(&lines, false);
     let options = StrokeOptions::default()
@@ -439,48 +432,18 @@ pub fn stroke_mesh(path: &Path, style: &StrokeStyle, t: &Transform2D) -> StrokeM
     if ok.is_err() {
         return out;
     }
+    let first = out.mesh.vertices.len() as u32;
     for (p, s) in &buffers.vertices {
         out.mesh.add(*p, t, [*s, half_px]);
     }
-    out.mesh.indices = buffers.indices;
-    for [a, b] in sides {
-        straight(&mut out.mesh, a, b, half, half_px, t);
-    }
-    for c in &corners {
-        c.draw(&mut out.mesh, half, half_px, t);
-    }
-    for c in dots {
-        fan(&mut out.mesh, c, 0.0, std::f32::consts::TAU, half, half_px, t);
-    }
-    for pts in &ends {
-        round_ends(&mut out.mesh, pts, half, half_px, t);
+    out.mesh.indices.extend(buffers.indices.iter().map(|i| i + first));
+    if round {
+        for (pts, _) in lines.iter().filter(|(_, closed)| !closed) {
+            round_ends(&mut out.mesh, pts, half, half_px, t);
+        }
     }
     // Butt ends keep the half pixel added along the path: not worth a cut.
     out
-}
-
-/// A straight line from `a` to `b`, with flat ends.
-fn straight(mesh: &mut PathMesh, a: Point, b: Point, half: f32, half_px: f32, t: &Transform2D) {
-    let (dx, dy) = (b.x - a.x, b.y - a.y);
-    let length = (dx * dx + dy * dy).sqrt();
-    if length <= 0.0 {
-        return;
-    }
-    let (nx, ny) = (dy / length * half, -dx / length * half);
-    let [a0, a1, b0, b1] = [(a, 1.0f32), (a, -1.0), (b, 1.0), (b, -1.0)]
-        .map(|(p, s)| mesh.add(Point::new(p.x + nx * s, p.y + ny * s), t, [s, half_px]));
-    mesh.indices.extend_from_slice(&[a0, a1, b1, a0, b1, b0]);
-}
-
-/// A sharp corner of a line with round joins.
-struct Corner {
-    at: Point,
-    /// The angles of the line into the corner and out of it.
-    from: f32,
-    to: f32,
-    /// How much of the line on both sides is left to the corner, for the two sides not to overlap inside
-    /// it (0 where they are too short: they do).
-    cut: f32,
 }
 
 /// The turn from one angle to another, between -π and π.
@@ -489,111 +452,152 @@ fn turn(from: f32, to: f32) -> f32 {
     (to - from + PI).rem_euclid(TAU) - PI
 }
 
-/// The line `pts` in pieces without sharp corners, which go to `corners`.
-fn cut_at_corners(
-    pts: Vec<Point>,
-    closed: bool,
+/// A line with round joins as triangles. `lyon`'s joins and ends have no vertex on the line, so that `s` is
+/// wrong across them.
+///
+/// Neighbors share their vertices: two edges at the same place that are not cut at the same points leave a
+/// crack once a GPU rounds them, and a pixel in it stays empty.
+struct Ribbon<'a> {
+    mesh: &'a mut PathMesh,
     half: f32,
-    near: f32,
-    corners: &mut Vec<Corner>,
-) -> Vec<(Vec<Point>, bool)> {
-    /// From this turn (radians), a corner is drawn on its own; under it, the join is next to straight.
-    const SHARP: f32 = 0.3;
-    let mut p: Vec<Point> = Vec::with_capacity(pts.len());
-    for q in pts {
-        if p.last()
-            .is_none_or(|l| (l.x - q.x).abs().max((l.y - q.y).abs()) > near)
-        {
-            p.push(q);
-        }
-    }
-    let n = p.len();
-    if n < 3 {
-        return vec![(p, closed)];
-    }
-    let length = |i: usize, j: usize| ((p[j].x - p[i].x).powi(2) + (p[j].y - p[i].y).powi(2)).sqrt();
-    let angle = |i: usize, j: usize| (p[j].y - p[i].y).atan2(p[j].x - p[i].x);
-    let sharp: Vec<usize> = (0..n)
-        .filter(|&i| closed || (i > 0 && i + 1 < n))
-        .filter(|&i| turn(angle((i + n - 1) % n, i), angle(i, (i + 1) % n)).abs() > SHARP)
-        .collect();
-    let Some(&first) = sharp.first() else {
-        return vec![(p, closed)];
-    };
-    let mut cuts = vec![0.0f32; n];
-    for &i in &sharp {
-        let (before, after) = ((i + n - 1) % n, (i + 1) % n);
-        let (from, to) = (angle(before, i), angle(i, after));
-        // A line that comes back on itself (a half turn) has no inside to share.
-        let angle = turn(from, to).abs();
-        let wanted = half * (angle * 0.5).tan();
-        let cut = if angle < 3.0 && wanted <= length(before, i).min(length(i, after)) * 0.5 {
-            wanted
-        } else {
-            0.0
-        };
-        cuts[i] = cut;
-        corners.push(Corner {
-            at: p[i],
-            from,
-            to,
-            cut,
-        });
-    }
-    // Closed: from a corner all the way around, back to it.
-    let order: Vec<usize> = if closed {
-        (0..=n).map(|k| (first + k) % n).collect()
-    } else {
-        (0..n).collect()
-    };
-    let toward = |i: usize, j: usize| {
-        let k = cuts[i] / length(i, j);
-        Point::new(p[i].x + (p[j].x - p[i].x) * k, p[i].y + (p[j].y - p[i].y) * k)
-    };
-    let mut out = Vec::new();
-    let mut piece = vec![toward(order[0], order[1])];
-    for w in order.windows(2) {
-        piece.push(toward(w[1], w[0]));
-        if sharp.contains(&w[1]) {
-            out.push((std::mem::take(&mut piece), false));
-            let k = (w[1] + 1) % n;
-            piece.push(toward(w[1], k));
-        }
-    }
-    if piece.len() > 1 {
-        out.push((piece, false));
-    }
-    out
+    half_px: f32,
+    t: &'a Transform2D,
 }
 
-impl Corner {
-    fn draw(&self, mesh: &mut PathMesh, half: f32, half_px: f32, t: &Transform2D) {
-        use std::f32::consts::FRAC_PI_2;
-        let turned = turn(self.from, self.to);
-        // The outside of the corner is on the other side of the turn.
-        let out = -FRAC_PI_2 * turned.signum();
-        let at = |p: Point, angle: f32, d: f32| Point::new(p.x + d * angle.cos(), p.y + d * angle.sin());
-        let sweep = turned.abs();
-        let start = if turned > 0.0 {
-            self.from + out
-        } else {
-            self.to + out
-        };
-        fan(mesh, self.at, start, sweep, half, half_px, t);
-        if self.cut <= 0.0 {
+/// Three vertices across a line: its left, its middle, its right.
+type Section = [u32; 3];
+
+impl Ribbon<'_> {
+    fn rim(&mut self, c: Point, angle: f32, d: f32) -> u32 {
+        let p = Point::new(c.x + d * angle.cos(), c.y + d * angle.sin());
+        self.mesh.add(p, self.t, [1.0, self.half_px])
+    }
+
+    fn middle(&mut self, c: Point) -> u32 {
+        self.mesh.add(c, self.t, [0.0, self.half_px])
+    }
+
+    fn between(&mut self, a: Section, b: Section) {
+        for i in 0..2 {
+            self.mesh
+                .indices
+                .extend_from_slice(&[a[i], a[i + 1], b[i + 1], a[i], b[i + 1], b[i]]);
+        }
+    }
+
+    /// The part of a disc around `at` (its vertex `c`) from the vertex `first`, at `from`, to `last`.
+    fn arc(&mut self, at: Point, c: u32, first: u32, from: f32, sweep: f32, last: u32) {
+        // Less than a twentieth of a pixel between the arc and its chords.
+        let step = 2.0 * (1.0 - 0.05 / self.half_px).clamp(0.0, 1.0).acos();
+        let n = (sweep.abs() / step).ceil().max(1.0) as u32;
+        let mut before = first;
+        for i in 1..=n {
+            let v = if i == n {
+                last
+            } else {
+                self.rim(at, from + sweep * i as f32 / n as f32, self.half)
+            };
+            self.mesh.indices.extend_from_slice(&[c, before, v]);
+            before = v;
+        }
+    }
+
+    fn draw(&mut self, pts: &[Point], closed: bool, round_ends: bool, near: f32) {
+        use std::f32::consts::{FRAC_PI_2, PI};
+        let mut p: Vec<Point> = Vec::with_capacity(pts.len());
+        for q in pts {
+            if p.last()
+                .is_none_or(|l| (l.x - q.x).abs().max((l.y - q.y).abs()) > near)
+            {
+                p.push(*q);
+            }
+        }
+        let n = p.len();
+        if n < 2 {
             return;
         }
-        // On each side, from where the line was cut to the corner: the insides meet in one point.
-        for (along, back) in [(self.from, -self.cut), (self.to, self.cut)] {
-            let middle = at(self.at, along, back);
-            let c = mesh.add(middle, t, [0.0, half_px]);
-            let inner = mesh.add(at(middle, along - out, half), t, [1.0, half_px]);
-            let rim = mesh.add(at(middle, along + out, half), t, [1.0, half_px]);
-            let p = mesh.add(self.at, t, [0.0, half_px]);
-            let end = mesh.add(at(self.at, along + out, half), t, [1.0, half_px]);
-            mesh.indices
-                .extend_from_slice(&[c, inner, p, c, p, end, c, end, rim]);
+        let closed = closed && n > 2;
+        let sides = if closed { n } else { n - 1 };
+        let length: Vec<f32> = (0..sides)
+            .map(|i| {
+                let (a, b) = (p[i], p[(i + 1) % n]);
+                ((b.x - a.x).powi(2) + (b.y - a.y).powi(2)).sqrt()
+            })
+            .collect();
+        let angle: Vec<f32> = (0..sides)
+            .map(|i| (p[(i + 1) % n].y - p[i].y).atan2(p[(i + 1) % n].x - p[i].x))
+            .collect();
+        // At each point, the section where the side before it ends and the one where the next side starts.
+        let mut at: Vec<(Section, Section)> = Vec::with_capacity(n);
+        for i in 0..n {
+            if !closed && (i == 0 || i == n - 1) {
+                let a = angle[if i == 0 { 0 } else { n - 2 }];
+                let left = self.rim(p[i], a - FRAC_PI_2, self.half);
+                let c = self.middle(p[i]);
+                let right = self.rim(p[i], a + FRAC_PI_2, self.half);
+                if round_ends && i == 0 {
+                    self.arc(p[i], c, right, a + FRAC_PI_2, PI, left);
+                } else if round_ends {
+                    self.arc(p[i], c, left, a - FRAC_PI_2, PI, right);
+                }
+                at.push(([left, c, right], [left, c, right]));
+                continue;
+            }
+            let before = (i + sides - 1) % sides;
+            at.push(self.corner(p[i], angle[before], angle[i], length[before].min(length[i])));
         }
+        for i in 0..sides {
+            self.between(at[i].1, at[(i + 1) % n].0);
+        }
+    }
+
+    /// The corner at `p`, from the direction `from` to `to`, its shortest side `side` long.
+    fn corner(&mut self, p: Point, from: f32, to: f32, side: f32) -> (Section, Section) {
+        use std::f32::consts::FRAC_PI_2;
+        let turned = turn(from, to);
+        let sharp = turned.abs();
+        if sharp < 0.3 {
+            // Next to straight: one section, along the middle of the corner.
+            let normal = from + turned * 0.5 - FRAC_PI_2;
+            let d = self.half / (sharp * 0.5).cos();
+            let left = self.rim(p, normal, d);
+            let c = self.middle(p);
+            let right = self.rim(p, normal, -d);
+            return ([left, c, right], [left, c, right]);
+        }
+        // Outside the corner, a part of a disc. The outside is on the other side of the turn.
+        let out = -FRAC_PI_2 * turned.signum();
+        let c = self.middle(p);
+        let first = self.rim(p, from + out, self.half);
+        let last = self.rim(p, to + out, self.half);
+        self.arc(p, c, first, from + out, turned, last);
+        // Outer rim, middle, inner rim, in the order of a section.
+        let section = |outer: u32, c: u32, inner: u32| {
+            if turned > 0.0 {
+                [outer, c, inner]
+            } else {
+                [inner, c, outer]
+            }
+        };
+        // Inside, both sides stop where their rims meet, for them not to overlap. Where they are too short,
+        // or the line comes back on itself, they do.
+        let cut = self.half * (sharp * 0.5).tan();
+        if sharp > 3.0 || cut > side * 0.5 {
+            let a = self.rim(p, from - out, self.half);
+            let b = self.rim(p, to - out, self.half);
+            return (section(first, c, a), section(last, c, b));
+        }
+        let inner = self.rim(p, from + turned * 0.5 - out, self.half / (sharp * 0.5).cos());
+        let mut end = |along: f32, back: f32, arc_end: u32| {
+            let q = Point::new(p.x + back * along.cos(), p.y + back * along.sin());
+            let middle = self.middle(q);
+            let outer = self.rim(q, along + out, self.half);
+            self.mesh
+                .indices
+                .extend_from_slice(&[middle, inner, c, middle, c, arc_end, middle, arc_end, outer]);
+            section(outer, middle, inner)
+        };
+        (end(from, -cut, first), end(to, cut, last))
     }
 }
 
@@ -622,8 +626,12 @@ fn round_ends(mesh: &mut PathMesh, pts: &[Point], half: f32, half_px: f32, t: &T
     let off = |p: Point, q: &Point| (q.x - p.x).abs() + (q.y - p.y).abs() > 1e-5;
     let start = away(first, pts.iter().find(|q| off(first, q)));
     let end = away(last, pts.iter().rfind(|q| off(last, q)));
+    // They start a hair inside the line: `lyon` cuts the edge they meet at other points, which would leave
+    // a crack once a GPU rounds them.
+    let back = half / half_px * 0.02;
     for (p, a) in [(first, start), (last, end)] {
         if let Some(a) = a {
+            let p = Point::new(p.x + back * a.cos(), p.y + back * a.sin());
             fan(mesh, p, a + FRAC_PI_2, PI, half, half_px, t);
         }
     }

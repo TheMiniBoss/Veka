@@ -502,6 +502,20 @@ fn gradient(paint: Paint) -> Paint {
 /// The opacity of a layer that a variable value leaves off.
 const INACTIVE: f32 = 0.25;
 
+/// The order to draw the layers in. In the hierarchical mode they all have the same color: the lighter ones
+/// first, so that the layers of one role follow each other and the primary ones are on top. A layer that cuts
+/// the ones below it keeps its place.
+fn drawing_order(glyph: &Glyph, mode: SymbolRenderingMode) -> Vec<usize> {
+    let mut order: Vec<usize> = (0..glyph.layers.len()).collect();
+    if mode == SymbolRenderingMode::Hierarchical {
+        let cuts = |i: &usize| matches!(glyph.layers[*i].style, LayerStyle::Gap { .. });
+        for part in order.split_mut(cuts) {
+            part.sort_by_key(|i| std::cmp::Reverse(glyph.layers[*i].role.index()));
+        }
+    }
+    order
+}
+
 /// The commands of a symbol in a square of `key.side` points from (0, 0).
 fn draw(glyph: &Glyph, key: &Key, motions: Option<&[LayerMotion]>) -> Vec<DrawCommand> {
     let k = key.side / veka_symbols::GRID;
@@ -536,7 +550,16 @@ fn draw(glyph: &Glyph, key: &Key, motions: Option<&[LayerMotion]>) -> Vec<DrawCo
             opacity: common,
         });
     }
-    for (index, layer) in scaled.layers.iter().enumerate() {
+    // Translucent layers of the same opacity are drawn in one group, for the places where their lines meet
+    // not to be darker.
+    let mut shared: Option<f32> = None;
+    let close = |shared: &mut Option<f32>, out: &mut Vec<DrawCommand>| {
+        if shared.take().is_some() {
+            out.push(DrawCommand::PopGroup);
+        }
+    };
+    for index in drawing_order(&scaled, key.mode) {
+        let layer = &scaled.layers[index];
         let mut m = motions.and_then(|m| m.get(index)).copied().unwrap_or_default();
         if m.opacity <= 0.0 {
             continue;
@@ -545,6 +568,7 @@ fn draw(glyph: &Glyph, key: &Key, motions: Option<&[LayerMotion]>) -> Vec<DrawCo
         // The layer's motion, from the 24 × 24 grid to points.
         let moved = m.transform != Transform2D::IDENTITY;
         if moved {
+            close(&mut shared, &mut out);
             out.push(DrawCommand::PushTransform(
                 Transform2D::scale(1.0 / k, 1.0 / k)
                     .then(&m.transform)
@@ -659,6 +683,7 @@ fn draw(glyph: &Glyph, key: &Key, motions: Option<&[LayerMotion]>) -> Vec<DrawCo
             }
         };
         if erase {
+            close(&mut shared, &mut out);
             out.push(DrawCommand::PushGroup {
                 blend: BlendMode::DestinationOut,
                 opacity: m.opacity.min(1.0),
@@ -670,22 +695,22 @@ fn draw(glyph: &Glyph, key: &Key, motions: Option<&[LayerMotion]>) -> Vec<DrawCo
             }
             continue;
         }
-        let layer_group = |alpha: f32, path: &Arc<Path>, out: &mut Vec<DrawCommand>| {
+        let mut layer_group = |alpha: f32, path: &Arc<Path>, out: &mut Vec<DrawCommand>| {
             if alpha <= 0.0 || path.is_empty() {
                 return;
             }
             // Translucent: in a group, so that where the stroke crosses itself it is not darker.
-            let group = alpha < 1.0;
-            if group {
-                out.push(DrawCommand::PushGroup {
-                    blend: BlendMode::Normal,
-                    opacity: alpha,
-                });
+            if shared != Some(alpha) {
+                close(&mut shared, out);
+                if alpha < 1.0 {
+                    out.push(DrawCommand::PushGroup {
+                        blend: BlendMode::Normal,
+                        opacity: alpha,
+                    });
+                    shared = Some(alpha);
+                }
             }
             shapes(path, out, &paint);
-            if group {
-                out.push(DrawCommand::PopGroup);
-            }
         };
         match key.value_mode {
             SymbolVariableValueMode::Color => {
@@ -710,9 +735,11 @@ fn draw(glyph: &Glyph, key: &Key, motions: Option<&[LayerMotion]>) -> Vec<DrawCo
             }
         }
         if moved {
+            close(&mut shared, &mut out);
             out.push(DrawCommand::PopTransform);
         }
     }
+    close(&mut shared, &mut out);
     if cuts {
         out.push(DrawCommand::PopGroup);
     }

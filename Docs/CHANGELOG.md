@@ -17,6 +17,8 @@ Le plus récent en premier.
   `trash`, the hole of `gearshape` or the head of `person.crop.circle` stay lighter instead of closing up. The
   check of `checkmark.circle.fill` thickens with the weight. It became thinner.
 - A symbol that Veka draws in a circle, square or rectangle (`bell.circle`) is a little larger, with finer lines.
+- Hierarchical symbols: layers of the same role that overlap no longer show darker or lighter spots where they
+  meet, and the fingers of `hand.raised` have the color of the hand.
 - The gear of badges such as `bell.cog` is drawn with finer lines, at every weight.
 - The gap along the slash of `bell.slash` is a little narrower.
 - `square.and.arrow.up` is a box with an arrow going up, as on Apple's systems. The three linked dots it showed

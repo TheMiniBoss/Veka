@@ -114,8 +114,10 @@ fn a_variable_value_dims_the_layers_it_leaves_off() {
     let (_, full) = frame(SystemImage("wifi").variable_value(1.0));
     assert!(groups(&full).is_empty());
     // Three bars, lit past 0, 1/3 and 2/3: at 0.3 the second and third are off, at 0.4 the third.
+    // Off, they are in one group.
     let (_, part) = frame(SystemImage("wifi").variable_value(0.3));
-    assert_eq!(groups(&part).len(), 2);
+    assert_eq!(groups(&part).len(), 1);
+    assert_eq!(strokes(&part).len(), strokes(&full).len());
     let (_, part) = frame(SystemImage("wifi").variable_value(0.4));
     assert_eq!(groups(&part).len(), 1);
     let (_, drawn) = frame(
@@ -407,4 +409,14 @@ fn a_symbol_sits_on_the_pixels() {
             assert!(((v + 10.0).rem_euclid(1.0) - wanted).abs() < 1e-3, "{place:?}");
         }
     }
+}
+
+#[test]
+fn hierarchical_layers_of_one_role_share_a_group() {
+    // The lines of `trash` and its handle are secondary, before and after the bin in its layers.
+    let (_, c) = frame(SystemImage("trash").symbol_rendering_mode(SymbolRenderingMode::Hierarchical));
+    assert_eq!(groups(&c), vec![(BlendMode::Normal, 0.5)]);
+    // The fingers and the palm are one shape.
+    let (_, c) = frame(SystemImage("hand.raised").symbol_rendering_mode(SymbolRenderingMode::Hierarchical));
+    assert!(groups(&c).is_empty(), "{:?}", groups(&c));
 }

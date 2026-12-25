@@ -1291,6 +1291,124 @@ mod tests {
         }
     }
 
+    /// The pixels in the middle of `path`'s stroke, `width` pixels wide, that its triangles leave empty.
+    fn holes(path: &Path, width: f32, k: f32) -> Vec<(usize, usize)> {
+        use veka_foundation::Transform2D;
+        use veka_graphics::{LineCap, LineJoin, StrokeStyle, stroke_mesh};
+        let style = StrokeStyle::new(width / k)
+            .cap(LineCap::Round)
+            .join(LineJoin::Round);
+        // A margin of 5 units around the grid, for the few symbols that leave it.
+        let t = Transform2D::scale(k, k).then(&Transform2D::translation(5.0 * k, 5.0 * k));
+        let side = (34.0 * k).ceil() as usize;
+        let range = |lo: f32, hi: f32| {
+            let first = (lo - 0.5).ceil().max(0.0) as usize;
+            first..((hi - 0.5).floor() + 1.0).clamp(first as f32, side as f32) as usize
+        };
+        let mesh = stroke_mesh(path, &style, &t).mesh;
+        let mut got = vec![0.0f32; side * side];
+        for tri in mesh.indices.chunks(3) {
+            // As a GPU does: corners on a grid of 1/256 pixel, and a pixel on an edge belongs to one side
+            // only, so that a crack between two triangles shows.
+            let [a, mut b, mut c] = [0, 1, 2].map(|i| mesh.vertices[tri[i] as usize]);
+            let at = |v: &veka_graphics::PathVertex| v.position.map(|p| (p * 256.0).round() as i64);
+            let cross = |p: [i64; 2], q: [i64; 2], r: [i64; 2]| {
+                (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+            };
+            if cross(at(&a), at(&b), at(&c)) < 0 {
+                std::mem::swap(&mut b, &mut c);
+            }
+            let (pa, pb, pc) = (at(&a), at(&b), at(&c));
+            let area = cross(pa, pb, pc);
+            if area == 0 {
+                continue;
+            }
+            // Top and left edges own the pixels on them.
+            let owns = |p: [i64; 2], q: [i64; 2]| q[1] < p[1] || (q[1] == p[1] && q[0] > p[0]);
+            let [xs, ys] = [0, 1].map(|i| {
+                range(
+                    pa[i].min(pb[i]).min(pc[i]) as f32 / 256.0,
+                    pa[i].max(pb[i]).max(pc[i]) as f32 / 256.0,
+                )
+            });
+            for y in ys {
+                for x in xs.clone() {
+                    let p = [x as i64 * 256 + 128, y as i64 * 256 + 128];
+                    let (u, v, w) = (cross(pb, pc, p), cross(pc, pa, p), cross(pa, pb, p));
+                    if [(u, pb, pc), (v, pc, pa), (w, pa, pb)]
+                        .iter()
+                        .any(|&(e, p, q)| e < 0 || (e == 0 && !owns(p, q)))
+                    {
+                        continue;
+                    }
+                    let [u, v, w] = [u, v, w].map(|e| e as f32 / area as f32);
+                    let s = a.coverage[0] * u + b.coverage[0] * v + c.coverage[0] * w;
+                    let cover = ((1.0 - s.abs()) * a.coverage[1]).clamp(0.0, 1.0);
+                    let at = &mut got[y * side + x];
+                    *at = at.max(cover);
+                }
+            }
+        }
+        let mut out = Vec::new();
+        let near = width * 0.5 - 0.7;
+        for (mut pts, closed) in path.flatten(0.05 / k) {
+            if closed {
+                pts.push(pts[0]);
+            }
+            for w in pts.windows(2) {
+                let (a, b) = (t.apply(w[0]), t.apply(w[1]));
+                let d = Point::new(b.x - a.x, b.y - a.y);
+                let l2 = (d.x * d.x + d.y * d.y).max(1e-9);
+                for y in range(a.y.min(b.y) - near, a.y.max(b.y) + near) {
+                    for x in range(a.x.min(b.x) - near, a.x.max(b.x) + near) {
+                        if got[y * side + x] > 0.6 {
+                            continue;
+                        }
+                        let p = Point::new(x as f32 + 0.5 - a.x, y as f32 + 0.5 - a.y);
+                        let at = ((p.x * d.x + p.y * d.y) / l2).clamp(0.0, 1.0);
+                        if (p.x - d.x * at).hypot(p.y - d.y * at) < near && !out.contains(&(x, y)) {
+                            out.push((x, y));
+                        }
+                    }
+                }
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn no_stroke_has_holes() {
+        // Every symbol about 100 pixels wide, then a part of them at the sizes of text and icons.
+        let mut bad = Vec::new();
+        for (i, e) in index().entries.iter().enumerate() {
+            let sizes = [
+                (102.0f32, 400.0),
+                (20.0, 400.0),
+                (41.0, 600.0),
+                (64.0, 900.0),
+                (150.0, 500.0),
+            ];
+            for (n, (side, weight)) in sizes.into_iter().enumerate() {
+                if n > 0 && (i + n) % 8 != 0 && e.tabler != "settings" {
+                    continue;
+                }
+                let k = side / GRID;
+                for l in load(i, false).layers {
+                    let found = holes(&l.path, stroke_width(weight) * k, k);
+                    if !found.is_empty() {
+                        bad.push(format!("{} at {side}: {found:?}", e.tabler));
+                    }
+                }
+            }
+        }
+        assert!(
+            bad.is_empty(),
+            "{} strokes: {:#?}",
+            bad.len(),
+            &bad[..bad.len().min(12)]
+        );
+    }
+
     #[test]
     fn every_sf_name_and_annotation_points_to_a_symbol() {
         let ix = index();
