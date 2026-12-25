@@ -8,6 +8,7 @@ Le plus récent en premier.
   when it closes. So does one that no button opened (closing the window, a shortcut). It crossed the window, which
   was distracting: for example the question about unsaved changes, from the window's close button. Near its button,
   it still comes out of it.
+- `cargo xtask drive start` works right after a `stop` that had to end the app.
 
 ## 0.118.1: Line numbers and the cursor's place stay readable in a narrow window
 ### Changed
