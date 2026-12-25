@@ -9,9 +9,9 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 const HELP: &str = "\
 cargo xtask drive [--session NAME] <command>
 
-  start hub | editor | example NAME | vk FILE  [--real-data] [-- ARGUMENTS]
+  start hub | editor | example NAME | vk FILE  [--locale fr-FR] [--real-data] [-- ARGUMENTS]
                          builds the app and opens it, with settings and projects of its own
-                         (--real-data: those of the user)
+                         (--real-data: those of the user), in English unless --locale
   stop                   closes it (ends it after 5 s)
   log                    what it wrote
 
@@ -27,7 +27,7 @@ cargo xtask drive [--session NAME] <command>
   type TEXT              in the field that has the focus
   menu [PATH]            the lines of the menu bar, or runs one: \"File > Save\"
   panel [FILE|cancel]    the answer to the next Open or Save panel; alone: what was asked
-  resize 900x600
+  resize 900x600         answers the size the window got
   window ACTION          front, minimize, zoom, fullscreen, close
   active on|off          drawn as the window in front, or behind
   appearance OPTION…     light, dark, reduce-motion, reduce-transparency, increase-contrast
@@ -130,6 +130,13 @@ impl Session {
         let split = args.iter().position(|a| a == "--").unwrap_or(args.len());
         let (what, extra) = args.split_at(split);
         let real_data = what.iter().any(|a| a == "--real-data");
+        // The same names on every computer, whatever its language.
+        let mut locale = "en-US".to_string();
+        let mut what = what.to_vec();
+        if let Some(i) = what.iter().position(|a| a == "--locale") {
+            locale = what.get(i + 1).cloned().ok_or("--locale fr-FR")?;
+            what.drain(i..i + 2);
+        }
         let what: Vec<&str> = what
             .iter()
             .map(String::as_str)
@@ -169,6 +176,7 @@ impl Session {
         let mut app = Command::new(&path);
         app.args(&app_args)
             .env("VEKA_DRIVE", &requests)
+            .env("VEKA_LOCALE", locale)
             .stdin(Stdio::null())
             .stdout(log.try_clone().map_err(|e| e.to_string())?)
             .stderr(log);

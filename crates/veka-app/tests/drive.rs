@@ -32,6 +32,11 @@ view Main {
             Button("Same") { message = "First" }
             Button("Same") { message = "Second" }
         }
+        VStack {
+            Button("Stop") { message = "Stopped" }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Stop")
         Text("Right here")
             .contextMenu {
                 Button("Rename") { message = "Renamed" }
@@ -49,7 +54,7 @@ fn driven_app() {
     }
     let mut app = App::new().hot_reload(false);
     let window = Window::new("Driven")
-        .size(Size::new(480.0, 420.0))
+        .size(Size::new(480.0, 480.0))
         .min_size(Size::new(300.0, 300.0));
     let program = app.window_vk_source(window, APP, "Main");
     assert!(program.errors().is_empty(), "{:?}", program.errors());
@@ -131,7 +136,7 @@ fn an_app_is_tested_by_commands() {
         return;
     }
     let mut app = Driven::start();
-    assert!(app.done(&["windows"]).contains("“Driven” 480×420"));
+    assert!(app.done(&["windows"]).contains("“Driven” 480×480"));
 
     // Keyboard, in the field a click gave the focus to.
     app.done(&["click", "Name"]);
@@ -163,6 +168,10 @@ fn an_app_is_tested_by_commands() {
     app.shows("“Second”");
     assert!(app.send(&["click", "Nowhere"]).is_err());
     assert!(app.send(&["click", ""]).is_err());
+
+    // A group and its button of the same name: the button.
+    app.done(&["click", "Stop"]);
+    app.shows("“Stopped”");
 
     // A panel of the system never opens: its answer is given before, or it is cancelled.
     app.done(&["panel", "/tmp/notes.txt"]);

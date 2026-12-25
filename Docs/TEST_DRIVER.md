@@ -22,8 +22,12 @@ cargo xtask drive stop
 script stops there.
 
 - **Names.** A view is named by its identifier (`.accessibilityIdentifier`), its label or its text, whole or in
-  part. When several have the name, the command lists them: add `#1`, `#2`… A place works too: `120,45`.
+  part. When several have the name, the command lists them: add `#1`, `#2`… (not needed when only
+  one of them can be clicked). A place works too: `120,45`.
   A view without a name in `tree` has none for a screen reader either: give it one.
+- **Language.** English, whatever the language of the computer, so that names stay the same:
+  `start hub --locale fr-FR` for another one.
+- **Sizes.** `resize` answers the size the window got: the screen may limit it.
 - **Data.** The app gets settings, projects and a library of its own, in `target/drive/<session>/home`, kept
   from one start to the next. `--real-data` uses those of the person: only when the test is about them.
 - **Panels.** Open, Save and Choose a folder never show: `panel FILE` gives the next answer, before the click.

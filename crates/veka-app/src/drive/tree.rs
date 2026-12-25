@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 
 use veka_foundation::Rect;
-use veka_platform::accesskit::{Node, NodeId, Role, Toggled, TreeUpdate};
+use veka_platform::accesskit::{Action, Node, NodeId, Role, Toggled, TreeUpdate};
 
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct View {
@@ -17,6 +17,8 @@ pub(super) struct View {
     placeholder: Option<String>,
     /// `on`, `selected`, `disabled`, `focused`…
     states: Vec<&'static str>,
+    /// A click does something there.
+    clickable: bool,
     pub rect: Rect,
 }
 
@@ -79,6 +81,7 @@ pub(super) fn views(update: &TreeUpdate) -> Vec<View> {
             value: n.value().map(str::to_string).or_else(numeric),
             placeholder: n.placeholder().map(str::to_string),
             states,
+            clickable: n.supports_action(Action::Click),
             rect: Rect::new(b.x0 as f32, b.y0 as f32, b.width() as f32, b.height() as f32),
         });
         stack.extend(n.children().iter().rev().map(|&c| (c, depth + 1)));
@@ -87,7 +90,8 @@ pub(super) fn views(update: &TreeUpdate) -> Vec<View> {
 }
 
 /// The view `target` names: its identifier, its label or its text, whole first, then in part. `Save#2` is
-/// the second one of that name; without a number, two views of the same name are an error.
+/// the second one of that name; without a number, the only one that can be clicked (a button in a group of its
+/// name), or else an error.
 pub(super) fn find<'a>(views: &'a [View], target: &str) -> Result<&'a View, String> {
     if target.is_empty() || target.starts_with('#') {
         return Err("give the name of a view (see `tree`)".into());
@@ -124,6 +128,10 @@ pub(super) fn find<'a>(views: &'a [View], target: &str) -> Result<&'a View, Stri
         [one] => return Ok(one),
         [] => {}
         many => {
+            let mut clickable = many.iter().filter(|v| v.clickable);
+            if let (Some(one), None) = (clickable.next(), clickable.next()) {
+                return Ok(one);
+            }
             return Err(format!(
                 "{} views are named “{target}”, add #1, #2…:\n  {}",
                 many.len(),

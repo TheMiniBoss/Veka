@@ -474,7 +474,17 @@ impl Driver {
                 })?;
                 self.frame()?;
                 let got = self.ask(move |_, ctx| ctx.window(window).size())?;
-                Ok(format!("{}×{}", got.width, got.height))
+                let limited = (got.width - w).abs() > 1.0 || (got.height - h).abs() > 1.0;
+                Ok(format!(
+                    "{}×{}{}",
+                    got.width,
+                    got.height,
+                    if limited {
+                        ", not the size asked: limited by the screen or by the window"
+                    } else {
+                        ""
+                    }
+                ))
             }
             ("menu", []) => {
                 let window = self.window()?;
