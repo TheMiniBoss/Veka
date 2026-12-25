@@ -23,6 +23,8 @@ Le plus récent en premier.
 - Abstract Waves: a popover or a sheet that closes no longer shows the text of its button twice.
 - Abstract Waves: tooltips are opaque and popovers nearly so. The text under them showed through and hid small
   text, such as the days of the week of a calendar, which are also darker.
+- Abstract Waves: in dark mode, sheets, popovers and menus are equally opaque. Light text behind them showed
+  through.
 - The ambient background is not drawn, and asks for no new picture, while an opaque content hides it.
 - Abstract Waves: a prominent button no longer shows pink glints at its ends.
 - `ColorPicker`: its fields show the whole value, “255” was cut. The inline channels go under the title when the
