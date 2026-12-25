@@ -125,7 +125,7 @@ qui s'appuie sur `veka-project`.
   file when another file is open): `import`, `@State var path: [String] = []`, `NavigationStack(path: $path)` and a
   branch in `.navigationDestination(for: String.self)`. MCP: `design_edit` `route_screen`.
 - Suggestion list at the caret (0.83.0): `design.suggestions` (veka-editor's `assistance.rs`, up to 12, each with
-  its `kind`) shows in an `.overlay` of the whole window (0.118.4), so that the preview neither cuts nor covers it,
+  its `kind`) shows in an `.overlay` of the whole window (0.118.5), so that the preview neither cuts nor covers it,
   placed with `.position` from `.onCursorChange` (`caret`), the frames of the editor, of the visible code and of
   the window (`.onGeometryChange`), above the caret when there's no room below and always inside the window. While it is open
   (`completionActive`), `input.rs` turns Tab and Return into Ctrl/⌘+J (Accept suggestion), ↓ ↑ into ⌘⌥⇧N / ⌘⌥⇧P
@@ -143,7 +143,7 @@ qui s'appuie sur `veka-project`.
   and puts them first among equal matches. `complete` knows closure parameters (`{ item in`), the fields of a
   `@State` record after `name.`, those of a `ForEach(items) { item in` item, the views of imported files (read by
   `Assistance::import`, cached until their date changes) and the colors for a color or paint parameter.
-- Suggestions of the packages (0.118.4): `veka_tooling::Packages` holds what the project's plugins (`views` and
+- Suggestions of the packages (0.118.5): `veka_tooling::Packages` holds what the project's plugins (`views` and
   `signatures` of `plugin.vk`, and the functions a loaded one registered) and add-ons (the views of their entry)
   bring; `complete_in` suggests it. `Assistance` reads it once per file, and again when the manifest or
   `veka.lock` changes. A `Completion` with `import` (a view of an add-on not imported yet) writes the import too.

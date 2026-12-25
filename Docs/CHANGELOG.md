@@ -2,7 +2,7 @@
 
 Le plus récent en premier.
 
-## 0.118.4: Plugins and add-ons in the suggestions
+## 0.118.5: Plugins and add-ons in the suggestions
 ### Added
 - Editor: the suggestions include what the plugins of the project bring: their views (`Scene` with `use lyoka`,
   else `lyoka.Scene`), the arguments of these views, and their functions. In a block of a plugin, its views come first.
