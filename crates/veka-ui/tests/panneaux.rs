@@ -373,3 +373,33 @@ fn outline_group_expanded_deplie_tout_au_depart() {
         "{t:?}"
     );
 }
+
+#[test]
+fn a_panel_without_room_hides_with_its_handle_and_comes_back() {
+    let shown = Rc::new(Cell::new(true));
+    let open = shown.clone();
+    let mut s = surface(
+        component(move || {
+            let most = if open.get() { f32::INFINITY } else { 0.0 };
+            HSplitView![
+                pane(Flex::new().min(100).max(f32::INFINITY)),
+                pane(Flex::new().max(most)),
+            ]
+        }),
+        401.0,
+        100.0,
+    );
+    drag(&mut s, Point::new(250.5, 50.0), Point::new(300.5, 50.0));
+    let before = widths(&s);
+    assert!(before[0] > 290.0, "{before:?}");
+    shown.set(false);
+    s.refresh();
+    s.frame();
+    // All the room, handle included.
+    assert_eq!(widths(&s), [401.0, 0.0]);
+    shown.set(true);
+    s.refresh();
+    s.frame();
+    let after = widths(&s);
+    assert!((after[0] - before[0]).abs() < 1.0, "{before:?} {after:?}");
+}

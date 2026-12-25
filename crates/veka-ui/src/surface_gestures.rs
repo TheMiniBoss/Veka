@@ -7,8 +7,8 @@ use super::Surface;
 use crate::primitive::{EventCx, PointerEvent};
 use crate::tree::{NodeId, Tree};
 use crate::views::{
-    ContentShapePrim, GeometryChangePrim, GesturePrim, GesturePriority, GestureState, HoverPrim,
-    NoHitTestingPrim, ScrollWheelPrim,
+    ContentShapePrim, GeometryChangePrim, GesturePrim, GesturePriority, GestureState, HitTestingPrim,
+    HoverPrim, ScrollWheelPrim,
 };
 
 fn downcast<T: 'static>(tree: &Tree, id: NodeId) -> Option<&T> {
@@ -267,7 +267,7 @@ impl Surface {
     fn hover_chain(&self, p: Point) -> Vec<NodeId> {
         fn walk(tree: &Tree, id: NodeId, p: Point, out: &mut Vec<NodeId>) -> bool {
             let node = &tree.nodes[id];
-            if !node.rect.contains(p) || downcast::<NoHitTestingPrim>(tree, id).is_some() {
+            if !node.rect.contains(p) || downcast::<HitTestingPrim>(tree, id).is_some_and(|h| !h.allows) {
                 return false;
             }
             if downcast::<HoverPrim>(tree, id).is_some() {

@@ -13,6 +13,9 @@
 //! peuvent grandir. Ensuite, chaque panneau garde sa **part** de la place : quand la fenêtre change de
 //! taille, les panneaux suivent en proportion. Un panneau ne passe jamais sous son minimum
 //! (`.frame_flex(Flex::new().min(…))`) ni au-dessus de son maximum.
+//!
+//! A panel that takes no room (a maximum of 0) is hidden with its handle, and keeps the states of its views:
+//! it comes back with the size it had.
 
 use std::any::Any;
 use std::rc::Rc;
@@ -135,13 +138,18 @@ pub struct SplitState {
 impl SplitState {
     /// La poignée sous `p`.
     fn hit(&self, axis: Axis, p: Point) -> Option<usize> {
-        self.handles.iter().position(|h| grab_area(axis, *h).contains(p))
+        self.handles
+            .iter()
+            .position(|h| *h != Rect::ZERO && grab_area(axis, *h).contains(p))
     }
 
     /// Les parts : celles d'avant, ou, au premier layout, calculées d'après les tailles idéales.
     fn fit(&mut self, avail: f32, lo: &[f32], hi: &[f32], ideal: &[f32], grows: &[u8]) -> Vec<f32> {
         let n = lo.len();
-        let valid = self.fractions.len() == n && self.fractions.iter().all(|f| f.is_finite());
+        let valid = self.fractions.len() == n
+            && self.fractions.iter().all(|f| f.is_finite())
+            // A panel hidden until now has no size to come back to.
+            && self.fractions.iter().zip(hi).all(|(f, h)| *f > 0.0 || *h <= 0.0);
         if !valid {
             self.fractions = initial_fractions(avail, lo, hi, ideal, grows);
             self.basis = avail;
@@ -178,12 +186,16 @@ impl SplitState {
 
     /// Glisse la poignée `i` pour que le filet commence en `line` (sur l'axe).
     fn drag_to(&mut self, i: usize, line: f32) {
-        if i + 1 >= self.sizes.len() || self.avail <= EPS {
+        // The next panel, past the hidden ones.
+        let Some(next) = (i + 1..self.sizes.len()).find(|&k| self.hi[k] > 0.0) else {
+            return;
+        };
+        if self.avail <= EPS {
             return;
         }
-        let total = self.sizes[i] + self.sizes[i + 1];
-        let lo = self.lo[i].max(total - self.hi[i + 1]);
-        let hi = self.hi[i].min(total - self.lo[i + 1]);
+        let total = self.sizes[i] + self.sizes[next];
+        let lo = self.lo[i].max(total - self.hi[next]);
+        let hi = self.hi[i].min(total - self.lo[next]);
         if lo > hi {
             return;
         }
@@ -191,7 +203,7 @@ impl SplitState {
         // Les autres panneaux gardent leur taille d'à présent (même si elle était bornée).
         let mut sizes = self.sizes.clone();
         sizes[i] = left;
-        sizes[i + 1] = total - left;
+        sizes[next] = total - left;
         self.fractions = sizes.iter().map(|s| s / self.avail).collect();
         self.basis = self.avail;
     }
@@ -364,7 +376,6 @@ impl Primitive for SplitViewPrim {
         } else {
             (rect.width(), rect.height(), rect.x(), rect.y())
         };
-        let avail = (total - SPLIT_HANDLE * (n - 1) as f32).max(0.0);
         // Ce que chaque panneau accepte : son minimum, sa taille idéale, et jusqu'où il peut grandir.
         let (mut lo, mut hi, mut ideal, mut grows) = (vec![], vec![], vec![], vec![]);
         for &c in &children {
@@ -386,8 +397,16 @@ impl Primitive for SplitViewPrim {
                 (true, false) => 1,
                 (false, _) => 0,
             });
-            hi.push(if g { h.max(i) } else { f32::INFINITY });
+            hi.push(match g {
+                true => h.max(i),
+                // No room at all, whatever it is given: hidden.
+                false if h <= 0.0 => 0.0,
+                false => f32::INFINITY,
+            });
         }
+        let hidden: Vec<bool> = hi.iter().map(|h| *h <= 0.0).collect();
+        let shown = hidden.iter().filter(|h| !**h).count();
+        let avail = (total - SPLIT_HANDLE * shown.saturating_sub(1) as f32).max(0.0);
         let given = self.fractions.as_ref().filter(|f| f.len() == n);
         let sizes = cx.state_and_text::<SplitState, _>(|st, _, _| {
             if let Some(f) = given
@@ -418,7 +437,10 @@ impl Primitive for SplitViewPrim {
             };
             cx.place(c, r);
             pos += size;
-            if k + 1 < n {
+            if k + 1 < n && (hidden[k] || hidden[k + 1..].iter().all(|h| *h)) {
+                // Nothing to separate: a handle without a place, to keep one for each panel.
+                handles.push(Rect::ZERO);
+            } else if k + 1 < n {
                 handles.push(if axis == Axis::Vertical {
                     Rect::new(cross_start, pos, cross_len, SPLIT_HANDLE)
                 } else {
@@ -449,6 +471,9 @@ impl Primitive for SplitViewPrim {
         let separator = cx.env().color(&Paint::from(Token::Separator));
         let tint = cx.env().color(&Paint::from(Token::Tint));
         for (i, h) in handles.into_iter().enumerate() {
+            if h == Rect::ZERO {
+                continue;
+            }
             cx.list().fill(Shape::Rectangle, h, separator);
             // Survolée ou tenue : un trait plus épais, couleur d'accent.
             if hover == Some(i) || drag == Some(i) {

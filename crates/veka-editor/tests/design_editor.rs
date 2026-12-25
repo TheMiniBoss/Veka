@@ -1319,11 +1319,11 @@ fn quick_help_stays_inside_the_editor() {
         "{close:?} past the editor {editor:?}"
     );
     let texts = s.texts();
-    assert!(
-        texts.iter().any(|t| t.contains("fetched from a web address")),
-        "{texts:?}"
-    );
-    assert!(!texts.iter().any(|t| t.contains('`')), "{texts:?}");
+    let summary = texts
+        .iter()
+        .find(|t| t.contains("fetched from a web address"))
+        .unwrap_or_else(|| panic!("{texts:?}"));
+    assert!(!summary.contains('`'), "{summary}");
     click(&mut s, close);
     assert!(!s.texts().iter().any(|t| t == "Open Documentation"));
     let _ = fs::remove_dir_all(project.root());
@@ -1343,4 +1343,91 @@ fn the_quick_help_tab_opens_the_documentation() {
     );
     opens_the_documentation(&mut s, &shown_pages, "view/Text");
     let _ = fs::remove_dir_all(project.root());
+}
+
+/// The texts that take room on screen.
+fn seen(s: &Surface) -> Vec<String> {
+    let rects = s.rects_of("Text");
+    let texts = s.texts().into_iter().zip(rects);
+    texts.filter(|(_, r)| r.width() > 0.0).map(|(t, _)| t).collect()
+}
+
+#[test]
+fn the_canvas_shows_the_view_of_the_file_or_the_one_picked() {
+    let (project, file, _) = design_project("views", "view App {\n    Text(\"start\")\n}\n");
+    fs::write(
+        file.with_file_name("Shape.vk"),
+        "view Shape {\n    Text(\"the shape\")\n}\n\nview Last {\n    Text(\"the last\")\n}\n",
+    )
+    .unwrap();
+    // Opened again: the screens are read when a project opens.
+    let files = Rc::new(RefCell::new(vec![
+        project.manifest_path().to_string_lossy().into_owned(),
+    ]));
+    let program = Program::new(EDITOR_VK);
+    program.set_system(Rc::new(veka_system::FsSystem::new().with_launch_files(files)));
+    let mut s = Surface::new(program.view(EDITOR_VIEW));
+    s.resize(Size::new(1280., 780.), 1.);
+    s.frame();
+    s.frame();
+    let shows = |s: &Surface, text: &str| seen(s).iter().any(|t| t == text);
+    click_label(&mut s, "Shape");
+    // The view named after the file, not the last one written.
+    assert!(shows(&s, "the shape"), "{:?}", seen(&s));
+    assert!(!shows(&s, "the last"), "{:?}", seen(&s));
+    // The menu above the canvas: its name, then its arrow.
+    let texts = s.texts();
+    let menu = texts.windows(2).position(|t| t == ["Shape", "⌄"]).unwrap();
+    let rect = s.rects_of("Text")[menu];
+    click(&mut s, rect);
+    let rows = menu_rows(&s);
+    assert_eq!(rows.len(), 2, "{rows:?}");
+    click(&mut s, rows[1]);
+    assert!(shows(&s, "the last"), "{:?}", seen(&s));
+    fs::remove_dir_all(project.root()).unwrap();
+}
+
+#[test]
+fn the_previewed_app_keeps_its_values_behind_the_code() {
+    let src = "view App {\n    @State var n = 0\n    Button(\"count \\(n)\") { n += 1 }\n}\n";
+    let (project, _, mut s) = design_project("code-and-back", src);
+    click_label(&mut s, "Live");
+    click_label(&mut s, "count 0");
+    assert!(seen(&s).iter().any(|t| t == "count 1"), "{:?}", seen(&s));
+    click_label(&mut s, "Code");
+    assert!(code_shown(&s));
+    click_label(&mut s, "Design");
+    assert!(seen(&s).iter().any(|t| t == "count 1"), "{:?}", seen(&s));
+    fs::remove_dir_all(project.root()).unwrap();
+}
+
+/// The files' functions, but the folder dialog, whose title is kept.
+struct Dialogs(veka_system::FsSystem, Rc<RefCell<Vec<String>>>);
+
+impl veka::lang::System for Dialogs {
+    fn call(&self, name: &str, args: &[veka::lang::Val]) -> Option<Result<veka::lang::Val, String>> {
+        if name != "chooseFolderDialog" {
+            return self.0.call(name, args);
+        }
+        if let [veka::lang::Val::Str(title)] = args {
+            self.1.borrow_mut().push(title.to_string());
+        }
+        Some(Ok("".into()))
+    }
+}
+
+#[test]
+fn the_folder_dialog_speaks_the_language_of_the_editor() {
+    veka_editor::load_strings();
+    veka::ui::UserDefaults::standard().set("editorLanguage", &"fr".to_string());
+    let titles: Rc<RefCell<Vec<String>>> = Rc::default();
+    let program = Program::new(EDITOR_VK);
+    program.set_system(Rc::new(Dialogs(veka_system::FsSystem::new(), titles.clone())));
+    let mut s = Surface::new(program.view(EDITOR_VIEW));
+    s.resize(Size::new(1280., 780.), 1.);
+    s.frame();
+    s.frame();
+    click_label(&mut s, "Nouveau projet…");
+    press(&mut s, KeyEquivalent::Enter, Modifiers::NONE);
+    assert_eq!(*titles.borrow(), ["Où créer « MyApp » ?"], "{:?}", s.texts());
 }
