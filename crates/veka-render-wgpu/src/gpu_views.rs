@@ -657,10 +657,16 @@ mod tests {
         let sizes = sizes_on_screen(&list, 2.0);
         assert_eq!(sizes.len(), 1);
         assert_eq!(sizes[&v.image().id], (200, 120));
-        // A request from another thread makes the window draw again.
-        assert!(!wants_frame());
+        // A request from another thread makes the window that shows the view draw again.
         v.redraw_handle().request();
+        assert!(!wants_frame(), "no window shows it");
+        DRAWINGS.with(|d| {
+            let mut d = d.borrow_mut();
+            d.get_mut(&v.image().id).unwrap().windows.insert(3);
+        });
         assert!(wants_frame());
+        window_closed(3);
+        assert!(!wants_frame(), "its window is closed");
         drop(v);
         assert!(!wants_frame());
     }
