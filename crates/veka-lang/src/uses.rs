@@ -28,6 +28,11 @@ const SPECIAL_VIEWS: &[&str] = &[
     "Canvas",
 ];
 
+/// Whether `name` is a view of Veka that the schema does not list (`Text`, `ForEach`…).
+pub fn is_special_view(name: &str) -> bool {
+    SPECIAL_VIEWS.contains(&name)
+}
+
 /// Rewrites the short names of the plugins the file `use`s, in its first `own` items (the others come from
 /// imports, already resolved). Returns the errors: a `use` of a plugin that is not activated, and the
 /// ambiguous names.

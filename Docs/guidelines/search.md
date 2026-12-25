@@ -17,7 +17,9 @@ For “No projects match ‘winter’ in Favorites”, offer “Search all proje
 ### VG-SEARCH-04 (should) Show completions at the caret, and let the keyboard drive them.
 
 When a text field or a code editor suggests how to finish what is being typed, open the list right under the
-caret (above it when there's no room below), not in a far panel, so the eyes stay on the text. Filter it at each
+caret (above it when there's no room below), not in a far panel, so the eyes stay on the text. Draw it over
+everything around the field, whole: a pane beside the text never cuts it, and near an edge it moves back inside the
+window. Filter it at each
 key and keep it short (about eight rows, scrolling for more), each row with what it is (a symbol or a kind), its
 name, and its type or detail; show the chosen row's explanation in the list. ↑ and ↓ choose, Tab or Return
 accepts, Escape closes it until the text changes, and a shortcut (Ctrl+Space in Veka Editor) opens it before a
@@ -26,5 +28,5 @@ word is typed. Don't open it when the word is already complete, so Return still 
 to the next field, the last one is where the caret ends, and Escape leaves the fields as they are. Match loosely
 (the initials `fs` find `foregroundStyle`, letters in order are enough) but rank what starts with the typed text
 first, then what people accepted most often; know the context (the fields of a record value after its name and a
-dot, the item of a `ForEach`, the views of imported files, only colors where a color goes, semantic colors first). Answer each key
+dot, the item of a `ForEach`, the views of imported files, those the plugins and add-ons of the project bring, only colors where a color goes, semantic colors first). Answer each key
 before the next frame: read the file once per line being typed, not once per key.

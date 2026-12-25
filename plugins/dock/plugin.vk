@@ -15,5 +15,31 @@
         macos: "bin/libveka_plugin_dock.dylib",
         linux: "bin/libveka_plugin_dock.so",
     },
-    provides: ["views"],
+    provides: ["functions", "views"],
+    // What the editor suggests while typing.
+    signatures: {
+        Space: {
+            doc: "Panels in zones that people split, stack and float by dragging their tabs.",
+            params: { layout: "$text state", focused: "$text state", allowNativeWindows: "true or false" },
+        },
+        Panel: {
+            doc: "A panel of a Space, with its content in the block.",
+            params: { id: "text without spaces", title: "text", closable: "true or false" },
+        },
+        hidden: { doc: "The ids of the closed panels.", params: { layout: "text" } },
+        show: { doc: "The layout with a closed panel back.", params: { layout: "text", id: "text" } },
+        close: { doc: "The layout with a panel closed.", params: { layout: "text", id: "text" } },
+        activate: { doc: "The layout with a panel in front.", params: { layout: "text", id: "text" } },
+        dock: { doc: "The layout with a floating panel back in the first zone.", params: { layout: "text", id: "text" } },
+        floating: { doc: "The ids of the panels in their own windows.", params: { layout: "text" } },
+        overlays: { doc: "The ids of the panels that float inside the space.", params: { layout: "text" } },
+        float: {
+            doc: "The layout with a panel in its own window, at a frame.",
+            params: { layout: "text", id: "text", x: "points", y: "points", width: "points", height: "points" },
+        },
+        overlay: {
+            doc: "The layout with a panel floating inside the space, at a frame.",
+            params: { layout: "text", id: "text", x: "points", y: "points", width: "points", height: "points" },
+        },
+    },
 }

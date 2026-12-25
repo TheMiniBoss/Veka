@@ -11,7 +11,7 @@ This note says what goes where, so that new features and plugins find their plac
 | Toolbar | project and activity, destination, Library, modes, Inspector | none |
 | Tabs and jump bar | open files; the selected view and its actions | none |
 | Center | code, canvas | a center panel: a choice next to Preview (such as Lyoka's Scene) |
-| Debug area (bottom) | Assets, Console, Issues | a bottom panel: one more tab (such as a timeline) |
+| Debug area (bottom) | Assets, Console | a bottom panel: one more tab (such as a timeline) |
 | Inspector (trailing) | File, Quick Help, Attributes | a right panel: one more tab |
 
 Lyoka, the 3D engine plugin, fits these regions as it is: a plugin declares where a panel goes, and the window gives

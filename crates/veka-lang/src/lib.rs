@@ -42,10 +42,11 @@ pub use decls::{
     move_to as move_declaration, remove as remove_declaration, remove_modifier, route_screen, set_action,
     set_argument, set_modifier, sheet_screen, states as view_states, step as action_step,
 };
-pub use imports::called_functions;
+pub use imports::{called_functions, nested_path};
 pub use parser::{parse, parse_expr};
 pub use printer::{print, print_expr};
 pub use program::{Program, WindowArgs};
+pub use uses::is_special_view;
 pub use value::{Obj, Val};
 pub use window::window_settings;
 
