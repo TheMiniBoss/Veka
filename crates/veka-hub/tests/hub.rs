@@ -1152,3 +1152,81 @@ fn an_open_menu_never_moves_to_another_project() {
     s.frame();
     assert_eq!(open(&s), 0, "the menu of the forgotten project is gone");
 }
+
+/// The hub asks for the page again after removing a project: nothing else on the page changes.
+#[test]
+fn a_project_removed_from_the_list_leaves_the_page_at_once() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    let f = fixture("forget-row");
+    let asked = Arc::new(AtomicBool::new(false));
+    let seen = asked.clone();
+    let hub = Hub::new(f.data.clone(), move || seen.store(true, Ordering::SeqCst));
+    install(&f, "0.93.0-261220.1");
+    f.hub.create(&f.work, "Meteo", "").unwrap();
+    f.hub.create(&f.work, "Radio", "").unwrap();
+    clear_string_catalogs();
+    add_string_catalog(StringCatalog::parse(STRINGS).unwrap());
+    set_system_locale(Locale::new("en-US"));
+    let program = Program::new(HUB_VK);
+    program.set_system(Rc::new(Host(hub)));
+    program.set_model(veka_hub::model("projects", "", ""));
+    let mut s = Surface::new(program.view(HUB_VIEW));
+    s.resize(Size::new(1040.0, 680.0), 1.0);
+    s.set_reduce_motion(true);
+    s.frame();
+    assert!(s.texts().iter().any(|t| t == "Radio"));
+    click_text(&mut s, "More");
+    asked.store(false, Ordering::SeqCst);
+    click_text(&mut s, "Remove from the list");
+    assert!(asked.load(Ordering::SeqCst), "the page is asked for again");
+    s.refresh();
+    s.frame();
+    let names = s.texts();
+    assert!(names.iter().any(|t| t == "Meteo"), "{names:?}");
+    assert!(!format!("{:?}", f.hub.state()).contains("Radio"));
+}
+
+/// The list of the Library and the page of a package are never drawn together, with or without motion.
+#[test]
+fn the_library_shows_one_page_at_a_time() {
+    use veka::graphics::DrawCommand;
+    for reduced in [false, true] {
+        let mut f = fixture(if reduced { "library-still" } else { "library-moves" });
+        f.hub = with_catalogue(&f);
+        clear_string_catalogs();
+        add_string_catalog(StringCatalog::parse(STRINGS).unwrap());
+        set_system_locale(Locale::new("en-US"));
+        let program = Program::new(HUB_VK);
+        program.set_system(Rc::new(Host(f.hub.clone())));
+        program.set_model(veka_hub::model("library", "", ""));
+        let mut s = Surface::new(program.view(HUB_VIEW));
+        s.resize(Size::new(1040.0, 680.0), 1.0);
+        s.set_reduce_motion(reduced);
+        let mut now = 10_000u64;
+        let mut settle = |s: &mut Surface| {
+            for _ in 0..90 {
+                now += 16;
+                s.frame_at(veka::foundation::Instant::from_nanos(now * 1_000_000));
+            }
+        };
+        settle(&mut s);
+        // What is drawn: a view on its way out is no longer in `texts()`.
+        let texts = |s: &Surface| {
+            let drawn = s.draw_list().commands.iter();
+            drawn.filter(|c| matches!(c, DrawCommand::Glyphs(_))).count()
+        };
+        let list = texts(&s);
+        click_text(&mut s, "Details");
+        let coming = texts(&s);
+        assert!(
+            s.texts().iter().any(|t| t.starts_with("Identifier:")),
+            "{:?}",
+            s.texts()
+        );
+        settle(&mut s);
+        assert_eq!(coming, texts(&s), "the list is gone at once (reduced: {reduced})");
+        // Back: the sidebar has a « Library » too.
+        click_nth_text(&mut s, "Library", 1);
+        assert_eq!(texts(&s), list, "the page is gone at once (reduced: {reduced})");
+    }
+}

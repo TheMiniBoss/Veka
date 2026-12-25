@@ -125,9 +125,11 @@ impl Parser {
     }
 
     fn unexpected(&self, wanted: &str) -> Diagnostic {
+        let feminine = ["une ", "la "].iter().any(|a| wanted.starts_with(a)) || wanted.contains(" ou une ");
+        let expected = if feminine { "attendue" } else { "attendu" };
         Diagnostic::error(
             self.span(),
-            format!("{wanted} attendu, trouvé {}", describe(self.peek())),
+            format!("{wanted} {expected}, trouvé {}", describe(self.peek())),
         )
     }
 

@@ -1463,3 +1463,25 @@ fn stop_comes_with_run_and_goes_back_into_it() {
     assert!(!has_stop(&s), "{:?}", s.texts());
     fs::remove_dir_all(project.root()).unwrap();
 }
+
+/// Stop goes: Run and the button of the navigator slide together, and Run never passes over it.
+#[test]
+fn run_never_passes_over_its_neighbour() {
+    let (project, _, mut s) = design_project("run-row", "view App {\n    Text(\"hello\")\n}\n");
+    let mut now = 10_000u64;
+    let mut frame = |s: &mut Surface| {
+        now += 16;
+        s.frame_at(veka::foundation::Instant::from_nanos(now * 1_000_000));
+    };
+    frame(&mut s);
+    for label in ["Run", "Stop"] {
+        let rect = button(&s, label);
+        click(&mut s, rect);
+        for _ in 0..60 {
+            frame(&mut s);
+            let (side, run) = (button(&s, "Navigator"), button(&s, "Run"));
+            assert!(run.x() >= side.max_x(), "after {label}: {side:?} {run:?}");
+        }
+    }
+    fs::remove_dir_all(project.root()).unwrap();
+}

@@ -337,8 +337,9 @@ fn sidebar(
 
     let svg_title = localized_format("Add an SVG to the icon", &[]);
     let image_title = localized_format("Add an image to the icon", &[]);
-    let add = Menu(
-        "+",
+    let add = MenuWithIcon(
+        "Add layer",
+        "plus",
         vec![
             Button("Symbol", move || picking.set(Some(Pick::Add))),
             Button("SVG file…", move || {
@@ -372,8 +373,11 @@ fn toolbar_shape(button: Element, id: &str, shape: Shape, elastic: bool) -> Elem
 /// button and go back into it. The two that order the layers are one shape (VG-MATERIAL-06).
 fn layer_toolbar(add: Element, selected: bool, session: State<Session>, message: State<String>) -> Element {
     // A menu button has its own matter; the group's shape under it is what the actions grow out of.
-    let add = add.accessibility_label("Add layer").help("Add layer");
-    let mut items = vec![toolbar_shape(add, "add", Shape::Capsule, false)];
+    let add = add
+        .label_style(LabelStyle::IconOnly)
+        .accessibility_label("Add layer")
+        .help("Add layer");
+    let mut items = vec![toolbar_shape(add, "add", Shape::Circle, false)];
     if selected {
         // Toward the front (1) or the back (-1).
         let moved = move |by: isize| {
@@ -389,7 +393,7 @@ fn layer_toolbar(add: Element, selected: bool, session: State<Session>, message:
         let button = |symbol: &str, label: &str, action: Box<dyn Fn()>| {
             ButtonWith(SystemImage(symbol), action)
                 .button_style(ButtonStyle::Plain)
-                .frame(24.0, 24.0)
+                .frame(32.0, 32.0)
                 .help(label.to_string())
                 .accessibility_label(label.to_string())
         };

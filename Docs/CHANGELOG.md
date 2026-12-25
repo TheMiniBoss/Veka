@@ -27,6 +27,12 @@ Le plus récent en premier.
 - A `Label` that shows its icon alone gives its hidden title no room.
 - `ViewThatFits`: the variants that are not shown no longer take clicks. They lay over the one shown: a click on the
   left of the search field of the Symbols took its focus away.
+- Hub: a project removed from the list leaves the page at once. It stayed until another page was opened.
+- Hub: the list of the Library and the page of a package no longer show over each other for a moment.
+- Editor: Run and Stop slide with the row they are in, never over its other buttons. With reduced motion, a leaving
+  shape of a `materialGroup` goes at once when another view takes its place, instead of fading over it.
+- Icon Creator: the buttons under the layers have the same size, and « + » is a circle.
+- Compiler messages: « une expression attendue », « une fin de ligne attendue ».
 
 ## 0.115.0: Even, round and livelier controls
 ### Added

@@ -519,6 +519,8 @@ view Editor {
                                 .on(run) { runRequest = runRequest + 1 }
                                 .on(stop) { stopRequest = stopRequest + 1 }
                         }
+                        // The row moves as one: Run never passes over its neighbour.
+                        .animation(.spring(0.45, 0.8), value: running)
                         .frame(height: 40)
                         .windowDragArea()
                         // What the navigator shows.
@@ -1043,6 +1045,7 @@ HStack(spacing: .small) {
                         }
                         .overflowPriority(.never)
                     }
+                    .animation(.spring(0.45, 0.8), value: running)
                     .padding(horizontal: .small, vertical: .xs)
                     .frame(height: 52)
                     .windowDragArea()
