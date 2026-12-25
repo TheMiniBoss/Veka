@@ -126,6 +126,8 @@ struct Entry {
     device: Option<wgpu::Device>,
     /// The texture the painter of each window shows for this drawing (window → index).
     bound: HashMap<usize, usize>,
+    /// The windows whose last frame showed it.
+    windows: HashSet<usize>,
     needs_frame: bool,
     again: bool,
     frame: u64,
@@ -167,14 +169,27 @@ pub fn set_waker(waker: Arc<dyn Fn() + Send + Sync>) {
     with_requests(|r| r.waker = Some(waker));
 }
 
-/// Whether a GPU view wants a frame (an animation, or a request): the window draws again.
+/// Whether a GPU view on screen wants a frame (an animation, or a request): the window draws again. A view
+/// that no window shows waits until one does: nothing would answer it, and the windows would draw for nothing.
 pub fn wants_frame() -> bool {
-    with_requests(|r| !r.ids.is_empty())
-        || DRAWINGS.with(|d| {
-            d.borrow()
-                .values()
-                .any(|e| e.again || e.needs_frame && !e.textures.is_empty())
+    let requested = with_requests(|r| r.ids.clone());
+    DRAWINGS.with(|d| {
+        d.borrow().iter().any(|(id, e)| {
+            !e.windows.is_empty()
+                && (e.again || e.needs_frame && !e.textures.is_empty() || requested.contains(id))
         })
+    })
+}
+
+/// The window is gone: it no longer shows any drawing.
+pub(crate) fn window_closed(window: usize) {
+    // The thread may be ending, its drawings already gone.
+    let _ = DRAWINGS.try_with(|d| {
+        for e in d.borrow_mut().values_mut() {
+            e.windows.remove(&window);
+            e.bound.remove(&window);
+        }
+    });
 }
 
 /// A drawing shown by `Image(view.image())`: its textures and its [`GpuDrawing`] live as long as a clone of
@@ -228,6 +243,7 @@ impl GpuView {
                     size: (0, 0),
                     device: None,
                     bound: HashMap::new(),
+                    windows: HashSet::new(),
                     needs_frame: true,
                     again: false,
                     frame: 0,
@@ -334,6 +350,15 @@ fn sizes_on_screen(list: &DrawList, scale: f32) -> HashMap<u64, (u32, u32)> {
 /// frame, and shows their last frame in `painter` (`window` tells the painters of several windows apart).
 pub fn prepare(gpu: &Gpu, painter: &mut Painter, window: usize, list: &DrawList, scale: f32, time: f64) {
     let sizes = sizes_on_screen(list, scale);
+    DRAWINGS.with(|d| {
+        for (id, e) in d.borrow_mut().iter_mut() {
+            if sizes.contains_key(id) {
+                e.windows.insert(window);
+            } else {
+                e.windows.remove(&window);
+            }
+        }
+    });
     if sizes.is_empty() {
         return;
     }
