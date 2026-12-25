@@ -11,6 +11,12 @@
 //! hubInstall(part)                // downloads and installs it: "editor", "cli" or "sdk"
 //! hubRemove(part, id)             // removes an installed version
 //! hubUpdate()                     // installs the newer Veka, which reopens
+//! libraryState()                  // the catalogue and what is installed (`Library::state`)
+//! libraryInstall(id)              // a plugin, for the installed versions of Veka Editor it works with
+//! libraryAdd(id, path)            // an add-on, into a project
+//! libraryAnswer(allow)            // to the permissions an add-on asks for
+//! libraryProject(id, path)        // the version of an add-on a project uses
+//! libraryRemove(id)               // removes an installed package
 //! ```
 
 use std::cell::OnceCell;
@@ -150,6 +156,8 @@ impl Shared {
 struct Choice {
     id: String,
     version: String,
+    /// Its version, for what works with it.
+    veka: veka_project::Version,
     exe: PathBuf,
     dir: PathBuf,
 }
@@ -284,6 +292,11 @@ impl Hub {
             .map(|e| Choice {
                 id: e.id(),
                 version: e.version.display(),
+                veka: veka_project::Version::new(
+                    e.version.major.into(),
+                    e.version.minor.into(),
+                    e.version.fix.into(),
+                ),
                 exe: e.exe(),
                 dir: e.dir,
             })
@@ -292,11 +305,28 @@ impl Hub {
             list.push(Choice {
                 id: DEV.into(),
                 version: "Development build".into(),
+                veka: veka_project::Version::veka(),
                 exe: exe.clone(),
                 dir: exe.parent().map(Path::to_path_buf).unwrap_or_default(),
             });
         }
         list
+    }
+
+    /// The editor a project opens with: the one it was last opened with, or the newest.
+    fn chosen<'a>(&self, editors: &'a [Choice], project: &Path) -> Option<&'a Choice> {
+        let pinned = projects::load(&self.shared.data)
+            .into_iter()
+            .find(|p| projects::same(&p.path, project))
+            .and_then(|p| p.editor);
+        let of_project = editors.iter().find(|e| Some(&e.id) == pinned.as_ref());
+        of_project.or(editors.first())
+    }
+
+    /// The version of Veka a project opens with (this one without any editor).
+    fn editor_of(&self, project: &Path) -> veka_project::Version {
+        self.chosen(&self.editors(), project)
+            .map_or_else(veka_project::Version::veka, |e| e.veka)
     }
 
     /// Opens the project at `path` with the editor `editor`; `""`: the version it was last opened with,
@@ -309,15 +339,7 @@ impl Hub {
         let file = project.document_path();
         let editors = self.editors();
         let chosen = if editor.is_empty() {
-            let pinned = projects::load(&self.shared.data)
-                .into_iter()
-                .find(|p| projects::same(&p.path, file))
-                .and_then(|p| p.editor);
-            editors
-                .iter()
-                .find(|e| Some(&e.id) == pinned.as_ref())
-                .or(editors.first())
-                .ok_or(NO_EDITOR)?
+            self.chosen(&editors, file).ok_or(NO_EDITOR)?
         } else {
             editors.iter().find(|e| e.id == editor).ok_or(NOT_INSTALLED)?
         };
@@ -632,14 +654,34 @@ impl System for Hub {
                 Val::Bool(true)
             }
             "hubLink" => Val::from(crate::linked_package(&text(0)).unwrap_or_default()),
-            "libraryState" => self.library.state(),
+            "libraryState" => {
+                let editors: Vec<_> = self.editors().into_iter().map(|e| (e.veka, e.version)).collect();
+                self.library.state(&editors)
+            }
             "libraryRefresh" => {
                 self.library.refresh();
                 Val::Bool(true)
             }
             "libraryInstall" => {
-                self.library.install(&text(0));
+                let editors = self.editors().iter().map(|e| e.veka).collect();
+                self.library.install(&text(0), editors);
                 Val::Bool(true)
+            }
+            "libraryAdd" => {
+                let project = text(1);
+                self.library
+                    .add(&text(0), Path::new(&project), self.editor_of(Path::new(&project)));
+                Val::Bool(true)
+            }
+            "libraryAnswer" => {
+                self.library.answer(matches!(args.first(), Some(Val::Bool(true))));
+                Val::Bool(true)
+            }
+            "libraryProject" => {
+                let project = text(1);
+                let project = Path::new(&project);
+                self.library
+                    .in_project(&text(0), project, self.editor_of(project))
             }
             "libraryRemove" => said(self.library.remove(&text(0))),
             _ => return None,
@@ -771,7 +813,7 @@ fn run_install(shared: &Arc<Shared>, part: Part, release: &Release) {
 }
 
 /// A project error, in the interface's language (English).
-fn describe(e: ProjectError) -> String {
+pub(crate) fn describe(e: ProjectError) -> String {
     match e {
         ProjectError::Io(e) => e.to_string(),
         ProjectError::NotAProject(p) => format!("{} isn't a Veka project.", p.display()),

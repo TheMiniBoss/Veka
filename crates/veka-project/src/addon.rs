@@ -20,6 +20,7 @@
 //!     description: "A button that launches fireworks.",
 //!     author: "TheMiniBoss",
 //!     license: "MIT",
+//!     category: "effects",
 //!     entry: "Sources/Fireworks.vk",
 //!     platforms: ["windows", "macos", "web"],
 //!     permissions: ["files"],
@@ -31,6 +32,7 @@
 use veka_lang::ast::{Expr, ExprKind};
 use veka_lang::{Diagnostic, parse_expr};
 
+use crate::category::Category;
 use crate::manifest::{Platform, string};
 use crate::semver::{Version, VersionReq};
 
@@ -88,9 +90,8 @@ impl Permission {
             }
             "openFileDialog" | "saveFileDialog" | "chooseFolderDialog" => Permission::Dialogs,
             "openProject" | "createProject" | "libraryPackages" | "packageInfo" | "installPackage"
-            | "uninstallPackage" | "setPackageActive" | "restartEditor" | "exportPlan" | "exportApp" => {
-                Permission::Projects
-            }
+            | "uninstallPackage" | "setPackageActive" | "openLibrary" | "restartEditor" | "exportPlan"
+            | "exportApp" => Permission::Projects,
             _ => return None,
         })
     }
@@ -107,6 +108,8 @@ pub struct AddonManifest {
     pub description: String,
     pub author: String,
     pub license: String,
+    /// Where the Library lists it.
+    pub category: Category,
     /// What `import "@id"` gives, relative to the add-on's folder.
     pub entry: String,
     pub platforms: Vec<Platform>,
@@ -218,8 +221,9 @@ impl AddonManifest {
         };
         let plugins = get("plugins").map_or_else(Vec::new, |e| dependencies(e, "plugins", &mut errs));
         let addons = get("addons").map_or_else(Vec::new, |e| dependencies(e, "addons", &mut errs));
+        let category = Category::read(get("category"), &mut errs);
         for (k, v) in fields {
-            const KNOWN: [&str; 12] = [
+            const KNOWN: [&str; 13] = [
                 "id",
                 "name",
                 "version",
@@ -227,6 +231,7 @@ impl AddonManifest {
                 "description",
                 "author",
                 "license",
+                "category",
                 "entry",
                 "platforms",
                 "permissions",
@@ -240,8 +245,10 @@ impl AddonManifest {
         if errs.iter().any(Diagnostic::is_error) {
             return Err(errs);
         }
+        let id = id.unwrap();
         Ok(Self {
-            id: id.unwrap(),
+            category: Category::of(&id, category),
+            id,
             name: name.unwrap(),
             version: version.unwrap(),
             veka,

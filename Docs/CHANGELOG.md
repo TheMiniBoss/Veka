@@ -2,6 +2,24 @@
 
 Le plus récent en premier.
 
+## 0.118.0: Plugins install in the editor, add-ons go into projects
+### Added
+- Veka's **Library** sorts packages by category: 3D and graphics, Layout, Effects and animation, Charts and data,
+  Media, Developer tools, Other. So does the website. A package names its own with `category` in `addon.vk`,
+  `plugin.vk` or the registry.
+- **Install** puts a plugin in every installed Veka Editor it works with, each with its version. The page of the
+  plugin says which ones.
+- **Add to project…** copies an add-on into the project you choose and activates it, once you accept its
+  permissions.
+- Editor: **Add-ons and plugins** has the same categories, a search, and **In this project** for what the project
+  uses. **Open the Library** goes to Veka.
+- Veka Guidelines: VG-LIBRARY-04, install tools in the app and add content to a project, and VG-LIBRARY-05, sort
+  packages by category.
+### Changed
+- Editor: a switch turns an add-on or a plugin on or off in the project, in place of **Activate** and
+  **Deactivate**.
+- Library: the filter by add-on or plugin became the categories. Each package still says which it is.
+
 ## 0.116.2: The Library shows the plugins that come with Veka
 ### Added
 - Veka and the website: Dock and Lyoka are in the **Library**, marked **Comes with Veka**. There is nothing to

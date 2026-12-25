@@ -27,6 +27,7 @@ fireworks/
     description: "A button that launches fireworks.",
     author: "TheMiniBoss",
     license: "MIT",
+    category: "effects",                  // where the Library lists it (`Docs/VEKA_LIBRARY.md`)
     entry: "Sources/Fireworks.vk",        // what `import "@theminiboss/fireworks"` gives
     platforms: ["windows", "macos", "web"],
     permissions: ["files"],               // files, dialogs, network, projects

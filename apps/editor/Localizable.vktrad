@@ -133,6 +133,16 @@
         }
       }
     },
+    "3D and graphics": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "3D et graphismes"
+          }
+        }
+      }
+    },
     "A file with this name already exists.": {
       "localizations": {
         "fr": {
@@ -229,16 +239,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Accessibilité"
-          }
-        }
-      }
-    },
-    "Activate": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Activer"
           }
         }
       }
@@ -413,6 +413,16 @@
         }
       }
     },
+    "Add-on": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Module"
+          }
+        }
+      }
+    },
     "Add-ons (always included):": {
       "localizations": {
         "fr": {
@@ -459,6 +469,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ajoute ou retire un à la fois"
+          }
+        }
+      }
+    },
+    "All": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tous"
           }
         }
       }
@@ -713,6 +733,26 @@
         }
       }
     },
+    "Categories": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Catégories"
+          }
+        }
+      }
+    },
+    "Category": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Catégorie"
+          }
+        }
+      }
+    },
     "Charts": {
       "localizations": {
         "fr": {
@@ -723,12 +763,32 @@
         }
       }
     },
+    "Charts and data": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Graphiques et données"
+          }
+        }
+      }
+    },
     "Check for updates": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Rechercher des mises à jour"
+          }
+        }
+      }
+    },
+    "Choose All, then turn on what the project uses.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choisis Tous, puis active ce dont le projet se sert."
           }
         }
       }
@@ -1013,6 +1073,16 @@
         }
       }
     },
+    "Comes with Veka": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inclus avec Veka"
+          }
+        }
+      }
+    },
     "Communication": {
       "localizations": {
         "fr": {
@@ -1119,6 +1189,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Impossible de dupliquer %@ ici."
+          }
+        }
+      }
+    },
+    "Couldn't open Veka. Open its Library page yourself.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible d’ouvrir Veka. Ouvre toi-même sa page Bibliothèque."
           }
         }
       }
@@ -1289,16 +1369,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Base de données"
-          }
-        }
-      }
-    },
-    "Deactivate": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Désactiver"
           }
         }
       }
@@ -1564,6 +1634,16 @@
         }
       }
     },
+    "Developer tools": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Outils de développement"
+          }
+        }
+      }
+    },
     "Development": {
       "localizations": {
         "fr": {
@@ -1730,6 +1810,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Les plugins de l'éditeur sont exclus."
+          }
+        }
+      }
+    },
+    "Effects and animation": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Effets et animation"
           }
         }
       }
@@ -1994,6 +2084,16 @@
         }
       }
     },
+    "Find more in the Library of Veka": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En trouver d’autres dans la bibliothèque de Veka"
+          }
+        }
+      }
+    },
     "First number": {
       "localizations": {
         "fr": {
@@ -2230,6 +2330,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pile horizontale"
+          }
+        }
+      }
+    },
+    "In the project": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dans le projet"
+          }
+        }
+      }
+    },
+    "In this project": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dans ce projet"
+          }
+        }
+      }
+    },
+    "In your library": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dans ta bibliothèque"
           }
         }
       }
@@ -3087,6 +3217,16 @@
         }
       }
     },
+    "Nothing is on in this project": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rien n’est activé dans ce projet"
+          }
+        }
+      }
+    },
     "Nothing yet. Run the app (⌘R) to see it here.": {
       "localizations": {
         "fr": {
@@ -3237,6 +3377,16 @@
         }
       }
     },
+    "Open the Library": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouvrir la bibliothèque"
+          }
+        }
+      }
+    },
     "Opened %@": {
       "localizations": {
         "fr": {
@@ -3303,6 +3453,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Des options rangées en sections"
+          }
+        }
+      }
+    },
+    "Other": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Autres"
           }
         }
       }
@@ -3443,6 +3603,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Lecture"
+          }
+        }
+      }
+    },
+    "Plugin": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plugin"
           }
         }
       }
@@ -3936,6 +4106,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Rechercher"
+          }
+        }
+      }
+    },
+    "Search add-ons and plugins": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rechercher des modules et des plugins"
           }
         }
       }
@@ -4853,6 +5033,16 @@
         }
       }
     },
+    "Uninstall %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Désinstaller %@"
+          }
+        }
+      }
+    },
     "Uninstall %@?": {
       "localizations": {
         "fr": {
@@ -4919,6 +5109,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Utiliser %@"
+          }
+        }
+      }
+    },
+    "Use %@ in the project": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utiliser %@ dans le projet"
           }
         }
       }

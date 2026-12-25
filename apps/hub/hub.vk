@@ -353,12 +353,45 @@ view IconTool {
     }
 }
 
+// What a package's row and page offer: a plugin installs in Veka Editor, an add-on goes into a project.
+view PackageAction {
+    @Param var package
+    @Param var prominent: Bool = false
+    @Event install
+    @Event add
+
+    HStack(spacing: .small) {
+        if package.busy {
+            ProgressView("Installing…")
+        } else if package.bundled {
+            Label("Comes with Veka", systemImage: "checkmark.circle")
+        } else {
+            if package.kind == "plugin" && package.installed != "" && !package.update {
+                Label("Installed", systemImage: "checkmark.circle")
+                    .symbolEffect(.bounce, value: package.installed)
+            } else if !package.compatible {
+                Text("No compatible Veka Editor").font(.footnote)
+            }
+            if package.update {
+                Button("Update") { emit install }
+            } else if package.kind == "plugin" && package.compatible && package.installed == "" {
+                Button("Install") { emit install }
+                    .buttonStyle(prominent ? .prominent : .automatic)
+            }
+            if package.kind == "addon" && package.compatible {
+                Button("Add to project…") { emit add }
+                    .buttonStyle(prominent ? .prominent : .automatic)
+            }
+        }
+    }
+}
+
 view Library {
     // The package shown ("" for the list), chosen with `choose`.
     @Param var selected: String = ""
     @Event choose(String)
     @State var query = ""
-    @State var kind = "all"
+    @State var category = "All"
     @State var problem = ""
     @State var showProblem = false
     @State var removing = ""
@@ -367,163 +400,274 @@ view Library {
     @State var installing = ""
     @State var installingName = ""
     @State var showPlugin = false
+    // The add-on that goes into a project.
+    @State var adding = ""
+    @State var showProjects = false
 
     let library = libraryState()
     let needle = query.trimmed().lowercased()
-    let shown = library.packages.filter { p in (kind == "all" || p.kind == kind) && (p.name.lowercased().contains(needle) || p.description.lowercased().contains(needle) || p.id.contains(needle)) }
+    let found = library.packages.filter { p in p.name.lowercased().contains(needle) || p.description.lowercased().contains(needle) || p.id.contains(needle) }
+    // The categories that hold something, and the ones shown.
+    let categories = library.categories.filter { c in library.packages.contains { p in p.category == c } }
+    let shown = categories.filter { c in (category == "All" || category == c) && found.contains { p in p.category == c } }
     let chosen = library.packages.filter { p in p.id == selected }
+    let added = library.packages.filter { p in p.id == adding }
+    let projects = showProjects ? hubState().projects.filter { p in !p.missing } : []
 
-    ScrollView {
-        VStack(alignment: .leading, spacing: .medium) {
-            if selected != "" {
-                // One page at a time: the one that goes leaves at once, and their texts never mix.
-                VStack(alignment: .leading, spacing: .medium) {
-                    Button("Library", systemImage: "chevron.left") { emit choose("") }
-                    if chosen.count == 1 {
-                        let p = chosen.first
-                        HStack(spacing: .medium) {
-                            SystemImage(p.kind == "plugin" ? "puzzlepiece" : "shippingbox").font(.largeTitle)
-                                .matchedGeometryEffect(id: p.id)
-                            VStack(alignment: .leading, spacing: .xxs) {
-                                Text(p.name).font(.largeTitle)
-                                Text(p.kind == "plugin" ? String(localized: "Plugin") : String(localized: "Add-on")).font(.footnote).foregroundStyle(.Foreground.secondary)
-                            }
-                            Spacer()
-                            if p.busy {
-                                ProgressView("Installing…")
-                            } else if !p.compatible {
-                                Text("Needs a newer Veka").font(.footnote)
-                            } else if p.bundled {
-                                Label("Comes with Veka", systemImage: "checkmark.circle")
-                            } else if p.installed == "" {
-                                Button("Install") {
-                                    if p.kind == "plugin" {
-                                        installing = p.id
-                                        installingName = p.name
-                                        showPlugin = true
-                                    } else {
-                                        let started = libraryInstall(p.id)
-                                    }
-                                }
-                                .buttonStyle(.prominent)
-                            } else if p.update {
-                                Button("Update") { let started = libraryInstall(p.id) }
-                                    .buttonStyle(.prominent)
-                            } else {
-                                Label("In your library", systemImage: "checkmark.circle")
-                                    .symbolEffect(.bounce, value: p.installed)
-                            }
-                        }
-                        if p.error != "" {
-                            Text("Couldn't install it.").foregroundStyle(.danger)
-                            Text(p.error).font(.footnote).foregroundStyle(.Foreground.secondary)
-                            Button("Retry") { let started = libraryInstall(p.id) }
-                        }
-                        Text(p.description)
-                        VStack(alignment: .leading, spacing: .xs) {
-                            Text("Identifier: \(p.id)").font(.footnote)
-                            if p.version != "" {
-                                Text("Latest version: \(p.version)").font(.footnote)
-                            }
-                            if p.installed != "" {
-                                Text("Installed version: \(p.installed)").font(.footnote)
-                            }
-                            if p.author != "" {
-                                Text("Author: \(p.author)").font(.footnote)
-                            }
-                            if p.license != "" {
-                                Text("License: \(p.license)").font(.footnote)
-                            }
-                            if !p.listed {
-                                Text("Installed from a file, not in the Library.").font(.footnote)
-                            }
-                        }
-                        if p.installed != "" || p.bundled {
-                            Text("Activate it in your project, in Add-ons and plugins of Veka Editor.")
-                        }
-                        if p.installed != "" {
-                            Button("Remove…", role: .destructive) {
-                                removing = p.id
-                                removingName = p.name
-                                showRemove = true
-                            }
-                        }
-                    } else if library.state == "loading" {
-                        ProgressView("Loading the Library…")
-                    } else if library.state == "error" {
-                        Text("Couldn't reach the Library. Your installed packages still work.")
-                        Text(library.message).font(.footnote).foregroundStyle(.Foreground.secondary)
-                        Button("Retry") { let started = libraryRefresh() }
-                    } else {
-                        Text("This package isn't in the Library.")
-                    }
-                }
-                .id("package")
-                .transition(.asymmetric(insertion: .opacity, removal: .identity))
-            } else {
-                VStack(alignment: .leading, spacing: .medium) {
-                    HStack(spacing: .small) {
-                        Text("Library").font(.largeTitle)
-                        Spacer()
-                        Button("Refresh", systemImage: "arrow.clockwise") { let started = libraryRefresh() }
-                            .disabled(library.state == "loading")
-                            .symbolEffect(.rotate, isActive: library.state == "loading")
-                    }
-                    Text("Free add-ons and plugins for your apps, reviewed before they are listed.")
-                        .foregroundStyle(.Foreground.secondary)
-                    TextField("Search the Library", text: $query)
-                    Picker("Kind", selection: $kind) {
-                        Text("All").tag("all")
-                        Text("Add-ons").tag("addon")
-                        Text("Plugins").tag("plugin")
-                    }
-                    .pickerStyle(.segmented)
-                    if library.state == "error" {
-                        Text("Couldn't reach the Library. Your installed packages still work.")
-                        Text(library.message).font(.footnote).foregroundStyle(.Foreground.secondary)
-                        Button("Retry") { let started = libraryRefresh() }
-                    } else if library.state == "loading" && library.packages.count == 0 {
-                        ProgressView("Loading the Library…")
-                    }
-                    ForEach(shown) { p in
-                        GroupBox {
+    GeometryReader { area in
+        // Beside the packages when there is room, else in a menu.
+        let wide = area.size.width >= 700
+        ScrollView {
+            VStack(alignment: .leading, spacing: .medium) {
+                if selected != "" {
+                    // One page at a time: the one that goes leaves at once, and their texts never mix.
+                    VStack(alignment: .leading, spacing: .medium) {
+                        Button("Library", systemImage: "chevron.left") { emit choose("") }
+                        if chosen.count == 1 {
+                            let p = chosen.first
                             HStack(spacing: .medium) {
-                                SystemImage(p.kind == "plugin" ? "puzzlepiece" : "shippingbox").font(.title2)
+                                SystemImage(p.kind == "plugin" ? "puzzlepiece" : "shippingbox").font(.largeTitle)
                                     .matchedGeometryEffect(id: p.id)
                                 VStack(alignment: .leading, spacing: .xxs) {
-                                    Text(p.name).font(.headline)
-                                    Text(p.description).font(.footnote).foregroundStyle(.Foreground.secondary).lineLimit(2)
+                                    Text(p.name).font(.largeTitle)
+                                    Text(p.kind == "plugin" ? String(localized: "Plugin") : String(localized: "Add-on")).font(.footnote).foregroundStyle(.Foreground.secondary)
                                 }
                                 Spacer()
-                                if p.busy {
-                                    ProgressView("Installing…")
-                                } else if p.bundled {
-                                    Label("Comes with Veka", systemImage: "checkmark.circle")
-                                } else if p.update {
-                                    Button("Update") { let started = libraryInstall(p.id) }
-                                } else if p.installed != "" {
-                                    Label("In your library", systemImage: "checkmark.circle")
-                                    .symbolEffect(.bounce, value: p.installed)
-                                }
-                                Button("Details") { emit choose(p.id) }
+                                PackageAction(package: p, prominent: true)
+                                    .on(install) {
+                                        if p.kind == "plugin" && p.installed == "" {
+                                            installing = p.id
+                                            installingName = p.name
+                                            showPlugin = true
+                                        } else {
+                                            let started = libraryInstall(p.id)
+                                        }
+                                    }
+                                    .on(add) {
+                                        adding = p.id
+                                        showProjects = true
+                                    }
                             }
+                            if p.error != "" && !showProjects {
+                                Text(p.kind == "plugin" ? String(localized: "Couldn't install it.") : String(localized: "Couldn't add it.")).foregroundStyle(.danger)
+                                Text(String(localized: p.error)).font(.footnote).foregroundStyle(.Foreground.secondary)
+                                if p.kind == "plugin" {
+                                    Button("Retry") { let started = libraryInstall(p.id) }
+                                }
+                            }
+                            Text(p.description)
+                            VStack(alignment: .leading, spacing: .xs) {
+                                Text("Category: \(String(localized: p.category))").font(.footnote)
+                                Text("Identifier: \(p.id)").font(.footnote)
+                                if p.version != "" {
+                                    Text("Latest version: \(p.version)").font(.footnote)
+                                }
+                                if p.installed != "" {
+                                    Text("Installed version: \(p.installed)").font(.footnote)
+                                }
+                                if p.editors != "" {
+                                    Text("Works with Veka Editor: \(p.editors)").font(.footnote)
+                                }
+                                if p.author != "" {
+                                    Text("Author: \(p.author)").font(.footnote)
+                                }
+                                if p.license != "" {
+                                    Text("License: \(p.license)").font(.footnote)
+                                }
+                                if !p.listed {
+                                    Text("Installed from a file, not in the Library.").font(.footnote)
+                                }
+                            }
+                            if p.kind == "plugin" && (p.installed != "" || p.bundled) {
+                                Text("Turn it on in your project, in Add-ons and plugins of Veka Editor.")
+                            } else if p.kind == "addon" {
+                                Text("The add-on is copied into the project, which can use it at once.")
+                            }
+                            if p.installed != "" {
+                                Button("Remove…", role: .destructive) {
+                                    removing = p.id
+                                    removingName = p.name
+                                    showRemove = true
+                                }
+                            }
+                        } else if library.state == "loading" {
+                            ProgressView("Loading the Library…")
+                        } else if library.state == "error" {
+                            Text("Couldn't reach the Library. Your installed packages still work.")
+                            Text(library.message).font(.footnote).foregroundStyle(.Foreground.secondary)
+                            Button("Retry") { let started = libraryRefresh() }
+                        } else {
+                            Text("This package isn't in the Library.")
                         }
                     }
-                    if shown.count == 0 && needle != "" {
-                        ContentUnavailableView(search: query.trimmed())
-                    } else if shown.count == 0 && library.state == "ready" {
-                        ContentUnavailableView(title: "No packages yet", systemImage: "puzzlepiece", description: "Packages appear here once they are listed.")
+                    .id("package")
+                    .transition(.asymmetric(insertion: .opacity, removal: .identity))
+                } else {
+                    VStack(alignment: .leading, spacing: .medium) {
+                        HStack(spacing: .small) {
+                            Text("Library").font(.largeTitle)
+                            Spacer()
+                            Button("Refresh", systemImage: "arrow.clockwise") { let started = libraryRefresh() }
+                                .disabled(library.state == "loading")
+                                .symbolEffect(.rotate, isActive: library.state == "loading")
+                        }
+                        Text("Install plugins in Veka Editor, and add add-ons to your projects. Free, and reviewed before they are listed.")
+                            .foregroundStyle(.Foreground.secondary)
+                        TextField("Search the Library", text: $query)
+                        if library.state == "error" {
+                            Text("Couldn't reach the Library. Your installed packages still work.")
+                            Text(library.message).font(.footnote).foregroundStyle(.Foreground.secondary)
+                            Button("Retry") { let started = libraryRefresh() }
+                        } else if library.state == "loading" && library.packages.count == 0 {
+                            ProgressView("Loading the Library…")
+                        }
+                        if !wide && categories.count > 0 {
+                            Picker("Category", selection: $category) {
+                                Text("All").tag("All")
+                                ForEach(categories) { c in
+                                    Text(String(localized: c)).tag(c)
+                                }
+                            }
+                            .pickerStyle(.menu)
+                        }
+                        HStack(alignment: .top, spacing: .medium) {
+                            if wide && categories.count > 0 {
+                                List(selection: $category) {
+                                    Text("All").tag("All")
+                                    ForEach(categories) { c in
+                                        Text(String(localized: c)).tag(c)
+                                    }
+                                }
+                                .listStyle(.sidebar)
+                                .accessibilityLabel("Categories")
+                                .frame(width: 180)
+                            }
+                            VStack(alignment: .leading, spacing: .medium) {
+                                ForEach(shown) { c in
+                                    VStack(alignment: .leading, spacing: .small) {
+                                        Text(String(localized: c)).font(.headline)
+                                        ForEach(found.filter { p in p.category == c }) { p in
+                                            GroupBox {
+                                                HStack(spacing: .medium) {
+                                                    SystemImage(p.kind == "plugin" ? "puzzlepiece" : "shippingbox").font(.title2)
+                                                        .matchedGeometryEffect(id: p.id)
+                                                    VStack(alignment: .leading, spacing: .xxs) {
+                                                        Text(p.name).font(.headline)
+                                                        Text(p.description).font(.footnote).foregroundStyle(.Foreground.secondary).lineLimit(2)
+                                                        if p.error != "" && !showProjects {
+                                                            Text(String(localized: p.error)).font(.footnote).foregroundStyle(.danger)
+                                                        }
+                                                    }
+                                                    Spacer()
+                                                    PackageAction(package: p)
+                                                        .on(install) {
+                                                            if p.kind == "plugin" && p.installed == "" {
+                                                                installing = p.id
+                                                                installingName = p.name
+                                                                showPlugin = true
+                                                            } else {
+                                                                let started = libraryInstall(p.id)
+                                                            }
+                                                        }
+                                                        .on(add) {
+                                                            adding = p.id
+                                                            showProjects = true
+                                                        }
+                                                    Button("Details") { emit choose(p.id) }
+                                                }
+                                            }
+                                            .id(p.id)
+                                        }
+                                    }
+                                }
+                                if shown.count == 0 && needle != "" {
+                                    ContentUnavailableView(search: query.trimmed())
+                                } else if shown.count == 0 && library.state == "ready" {
+                                    ContentUnavailableView(title: "No packages yet", systemImage: "puzzlepiece", description: "Packages appear here once they are listed.")
+                                }
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        }
                     }
+                    .id("list")
+                    .transition(.asymmetric(insertion: .opacity, removal: .identity))
                 }
-                .id("list")
-                .transition(.asymmetric(insertion: .opacity, removal: .identity))
             }
+            .padding(.large)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.large)
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
     // The card's symbol moves to the page of its package, and back.
     .animation(.smooth, value: selected)
+    // An add-on goes into a project: which one, then what the add-on asks for.
+    .sheet(isPresented: $showProjects) {
+        VStack(alignment: .leading, spacing: .medium) {
+            if added.count == 1 {
+                let p = added.first
+                Text("Add \(p.name) to a project").font(.headline)
+                if projects.count == 0 {
+                    ContentUnavailableView(title: "No projects yet", systemImage: "folder", description: "Create or open a project first, on the Projects page.")
+                }
+                ScrollView {
+                    VStack(alignment: .leading, spacing: .xs) {
+                        ForEach(projects) { project in
+                            let used = libraryProject(p.id, project.path)
+                            HStack(spacing: .medium) {
+                                VStack(alignment: .leading, spacing: .xxs) {
+                                    Text(project.name).font(.headline)
+                                    Text(project.folder).font(.footnote).foregroundStyle(.Foreground.secondary).lineLimit(1)
+                                }
+                                Spacer()
+                                if used.added != "" {
+                                    Label("Added", systemImage: "checkmark.circle")
+                                        .symbolEffect(.bounce, value: used.added)
+                                }
+                                if used.added == "" || used.update {
+                                    Button(used.update ? String(localized: "Update") : String(localized: "Add")) {
+                                        let started = libraryAdd(p.id, project.path)
+                                    }
+                                    .disabled(p.busy || library.ask.id != "")
+                                }
+                            }
+                            .padding(vertical: .xs)
+                            .id(project.path)
+                        }
+                    }
+                }
+                .frame(height: projects.count < 5 ? projects.count * 52 : 260)
+                if p.busy {
+                    ProgressView("Adding…")
+                }
+                if p.error != "" {
+                    Text("Couldn't add it.").foregroundStyle(.danger)
+                    Text(String(localized: p.error)).font(.footnote).foregroundStyle(.Foreground.secondary)
+                }
+                if library.ask.id == p.id {
+                    Text("This add-on asks to use: \(library.ask.permissions).")
+                    Text("Files: read and write files. Dialogs: open the system's file dialogs. Projects: open and create Veka projects.")
+                        .font(.footnote)
+                        .foregroundStyle(.Foreground.secondary)
+                }
+                ActionRow {
+                    if library.ask.id == p.id {
+                        Button("Cancel", role: .cancel) { let answered = libraryAnswer(false) }
+                            .keyboardShortcut(.cancelAction)
+                        Button("Allow and add", role: .primary) { let answered = libraryAnswer(true) }
+                    } else {
+                        Button("Done", role: .primary) { showProjects = false }
+                            .keyboardShortcut(.defaultAction)
+                    }
+                }
+            }
+        }
+        .padding(.large)
+        .frame(width: 460)
+    }
+    .onChange(of: showProjects) { open in
+        if !open {
+            let answered = libraryAnswer(false)
+        }
+    }
     // A plugin runs native code: ask first (VG-LIBRARY-01).
     .alert("Install \(installingName)?", isPresented: $showPlugin, message: "This plugin runs code on your computer with all your rights. Install it only if you trust its author and its source.") {
         Button("Cancel", role: .cancel) {}

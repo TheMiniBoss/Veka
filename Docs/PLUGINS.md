@@ -27,6 +27,7 @@ hello/
     abi: "1.0",                // the plugin interface it was built for (VEKA_PLUGIN_ABI of veka_plugin.h)
     kind: "runtime",           // "runtime" (default), "editor" or "host"
     prefix: "hello",           // `.vk`: hello.greet("Ada") (default: the name of the id, `-` → `_`)
+    category: "tools",         // where the Library lists it (`Docs/VEKA_LIBRARY.md`)
     veka: "^0.1",              // optional: the versions of Veka it works with
     binaries: {
         windows: "bin/veka_plugin_hello.dll",
@@ -364,13 +365,15 @@ Views: `plugin.view("Card", |call| …)` (when `plugin.can_build_views()`). `cal
 `veka-ffi`). `Element` frees itself unless it is given to Veka; `Element::text`, `vstack`, `hstack`, `button` and
 `veka_plugin::action` cover the common cases.
 
-## In the editor: the Library tab
+## In the editor: Add-ons and plugins
 
-The **Library** tab (next to Preview and Project) lists the add-ons and plugins the open project can see, with
-their preview (`Preview.png`), version, origin (project, library, veka), dependencies and permissions.
+The **Add-ons and plugins** page lists what the open project can see by category, with its preview
+(`Preview.png`), version, origin (project, library, Veka), dependencies and permissions. **In this project** keeps
+what the project uses. **Open the Library** goes to Veka, where plugins are installed and add-ons added to projects
+(`Docs/VEKA_LIBRARY.md`).
 
-- **Activate / Deactivate** writes `addons` / `plugins` in the `.veka`. An add-on works at once in the preview;
-  one that declares permissions asks for them first. Deactivating a package also deactivates the active ones
+- The **switch** of a package writes `addons` / `plugins` in the `.veka`. An add-on works at once in the preview;
+  one that declares permissions asks for them first. Turning a package off also deactivates the active ones
   that need it (the status bar lists them).
 - A plugin takes effect after a restart: a banner « Restart the editor to apply the plugin changes » appears,
   and **Restart** saves the open file, starts a new editor on the same project and closes this one. The editor

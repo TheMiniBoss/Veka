@@ -37,6 +37,7 @@ use veka_lang::ast::{Expr, ExprKind};
 use veka_lang::{Diagnostic, parse_expr};
 
 use crate::addon::{Dependency, dependencies, inside, valid_id};
+use crate::category::Category;
 use crate::library::{Locked, Source, compatible, package_dirs, package_sha256, user_dir};
 use crate::manifest::string;
 use crate::renamed::{current_author, current_id};
@@ -119,6 +120,8 @@ pub struct PluginManifest {
     pub description: String,
     pub author: String,
     pub license: String,
+    /// Where the Library lists it.
+    pub category: Category,
     /// Other plugins it needs.
     pub plugins: Vec<Dependency>,
 }
@@ -420,8 +423,9 @@ impl PluginManifest {
         let author = text("author", false, &mut errs);
         let license = text("license", false, &mut errs);
         let plugins = get("plugins").map_or_else(Vec::new, |e| dependencies(e, "plugins", &mut errs));
+        let category = Category::read(get("category"), &mut errs);
         for (k, v) in fields {
-            const KNOWN: [&str; 17] = [
+            const KNOWN: [&str; 18] = [
                 "id",
                 "name",
                 "version",
@@ -437,6 +441,7 @@ impl PluginManifest {
                 "description",
                 "author",
                 "license",
+                "category",
                 "plugins",
                 "platforms",
             ];
@@ -450,6 +455,7 @@ impl PluginManifest {
         let id = id.unwrap();
         let author = current_author(&id, author.unwrap());
         Ok(Self {
+            category: Category::of(current_id(&id), category),
             id: current_id(&id).to_string(),
             name: name.unwrap(),
             version: version.unwrap(),

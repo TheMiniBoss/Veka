@@ -71,6 +71,29 @@ view RunControls {
     .animation(.spring(0.45, 0.8), value: running)
 }
 
+// The switch of an add-on or a plugin in the project. One that asks for permissions stays off until they are
+// accepted.
+view PackageSwitch {
+    @Param var name: String
+    @Param var active: Bool
+    @Param var asks: Bool
+    @Event turn(Bool)
+    @State var on = active
+
+    Toggle("", isOn: $on)
+        .accessibilityLabel("Use \(name) in the project")
+        .help("Use \(name) in the project")
+        .onChange(of: on) { value in
+            if value != active {
+                if value && asks {
+                    on = false
+                }
+                emit turn(value)
+            }
+        }
+        .onChange(of: active) { value in on = value }
+}
+
 // A thumbnail of the Assets: a screen, a picture or a file.
 view AssetTile {
     @Param var symbol: String
@@ -188,7 +211,10 @@ view Editor {
     @State var saveError = ""
     // The Library: the add-ons and plugins the project can see (`libraryPackages`), read again when the
     // project or the tab changes and after each action.
-    @State var library = { packages: [], restartNeeded: false, errors: [] }
+    @State var packageQuery = ""
+    // A category, "All", or "Active" for those the project uses.
+    @State var packageCategory = "All"
+    @State var library = { categories: [], packages: [], restartNeeded: false, errors: [] }
     // The package an Install… or an activation asks about (`packageInfo`), and its sheets.
     @State var pending = { kind: "", id: "", name: "", version: "", author: "", dir: "", sha256: "", permissions: [], needs: [], pluginKind: "" }
     @State var showInstall = false
@@ -313,6 +339,9 @@ view Editor {
     // and stops while the code has an error.
     let designing = isSource && mode != "code"
     let codeErrors = isSource && (designing || libraryOpen) ? vkErrors(code) : []
+    let packageNeedle = packageQuery.trimmed().lowercased()
+    let packageCategories = library.categories.filter { c in library.packages.contains { p in p.category == c } }
+    let packagesShown = library.packages.filter { p in (packageCategory == "All" || packageCategory == "Active" && p.active || packageCategory == p.category) && (p.name.lowercased().contains(packageNeedle) || p.description.lowercased().contains(packageNeedle) || p.id.contains(packageNeedle)) }
     let libraryVisible = libraryOpen && !libraryHidden
     let siblings = designing && selected.name != "" ? vkDeclarations(code).filter { d in d.parent == selected.parent }.count : 0
     let canEdit = designing && selected.name != "" && codeErrors.count == 0 && !tryApp
@@ -1135,11 +1164,18 @@ Button("Export App…") {
                                 .padding(.large)
                                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                             } else if page == "library" {
-VStack(alignment: .leading, spacing: .small) {
+VStack(alignment: .leading, spacing: .medium) {
     OverflowStack(spacing: .small) {
         Text("Add-ons and plugins")
             .font(.headline)
         Spacer()
+        Button("Open the Library") {
+            let said = openLibrary()
+            if said != "" {
+                message = String(localized: said)
+            }
+        }
+        .help("Find more in the Library of Veka")
         Button("Install…") {
             let chosen = openFileDialog(["vkaddon", "vkplugin", "zip"], String(localized: "Install an add-on or a plugin"))
             if chosen != "" {
@@ -1162,76 +1198,125 @@ VStack(alignment: .leading, spacing: .small) {
             .font(.footnote)
             .foregroundStyle(.warning)
     }
-    ScrollView {
-        VStack(alignment: .leading, spacing: .small) {
-            if library.errors.count == 0 && library.packages.count == 0 {
-                ContentUnavailableView(title: "No packages installed", systemImage: "shippingbox", description: "Choose Install… to add a .vkaddon or .vkplugin file.")
+    if library.packages.count > 0 {
+        TextField("Search add-ons and plugins", text: $packageQuery)
+    } else if library.errors.count == 0 {
+        ContentUnavailableView(title: "No packages installed", systemImage: "shippingbox", description: "Choose Install… to add a .vkaddon or .vkplugin file.")
+    }
+    GeometryReader { area in
+        // Beside the packages when there is room, else in a menu.
+        let wide = area.size.width >= 640
+        VStack(alignment: .leading, spacing: .medium) {
+            if !wide && library.packages.count > 0 {
+                Picker("Category", selection: $packageCategory) {
+                    Text("All").tag("All")
+                    Text("In this project").tag("Active")
+                    ForEach(packageCategories) { c in
+                        Text(String(localized: c)).tag(c)
+                    }
+                }
+                .pickerStyle(.menu)
             }
-            ForEach(library.packages) { p in
-                VStack(alignment: .leading, spacing: .small) {
-                    HStack(spacing: .small) {
-                        if p.preview != "" {
-                            Image(p.preview)
-                                .resizable()
-                                .frame(width: 48, height: 48)
-                        } else {
-                            Image(systemName: p.kind == "plugin" ? "cube" : "shippingbox")
-                                .font(.headline)
-                                .foregroundStyle(.Tint)
-                        }
-                        VStack(alignment: .leading, spacing: .xxs) {
-                            Text("\(p.name) \(p.version)")
-                                .font(.headline)
-                            Text(p.kind == "plugin" ? "Plugin (\(p.pluginKind)) · \(p.id) · \(p.source)" : "Add-on · \(p.id) · \(p.source)")
-                                .font(.footnote)
-                                .foregroundStyle(.Foreground.secondary)
-                            if p.description != "" {
-                                Text(p.description)
-                                    .font(.footnote)
-                            }
-                            if p.needs.count > 0 {
-                                Text("Needs: \(p.needs)")
-                                    .font(.footnote)
-                            }
-                            if p.permissions.count > 0 {
-                                Text("Permissions: \(p.permissions)")
-                                    .font(.footnote)
-                            }
-                            if p.kind == "plugin" && p.active && !p.loaded && !library.restartNeeded {
-                                Label("Not loaded: see the message above.", systemImage: "exclamationmark.triangle")
-                                    .font(.footnote)
-                                    .foregroundStyle(.warning)
-                            }
+            HStack(alignment: .top, spacing: .medium) {
+                if wide && library.packages.count > 0 {
+                    List(selection: $packageCategory) {
+                        Text("All").tag("All")
+                        Text("In this project").tag("Active")
+                        ForEach(packageCategories) { c in
+                            Text(String(localized: c)).tag(c)
                         }
                     }
-                    HStack(spacing: .small) {
-                        Button(p.active ? String(localized: "Deactivate") : String(localized: "Activate")) {
-                            if p.active {
-                                let also = setPackageActive(root, p.kind, p.id, p.version, false)
-                                message = also.count > 0 ? "Deactivated \(p.name), and what needs it: \(also)" : "Deactivated \(p.name)"
-                                library = libraryPackages(root)
-                            } else if p.kind == "addon" && p.permissions.count > 0 {
-                                pending = p
-                                showPermissions = true
-                            } else {
-                                let none = setPackageActive(root, p.kind, p.id, p.version, true)
-                                message = "Activated \(p.name)"
-                                library = libraryPackages(root)
-                            }
+                    .listStyle(.sidebar)
+                    .accessibilityLabel("Categories")
+                    .frame(width: 170)
+                }
+                ScrollView {
+                    VStack(alignment: .leading, spacing: .medium) {
+                        if packagesShown.count == 0 && packageQuery.trimmed() != "" {
+                            ContentUnavailableView(search: packageQuery.trimmed())
+                        } else if packagesShown.count == 0 && packageCategory == "Active" {
+                            ContentUnavailableView(title: "Nothing is on in this project", systemImage: "puzzlepiece", description: "Choose All, then turn on what the project uses.")
                         }
-                        if p.source != "veka" {
-                            Button("Uninstall…") {
-                                pending = p
-                                showUninstall = true
+                        ForEach(packageCategories.filter { c in packagesShown.contains { p in p.category == c } }) { c in
+                            VStack(alignment: .leading, spacing: .small) {
+                                Text(String(localized: c))
+                                    .font(.headline)
+                                ForEach(packagesShown.filter { p in p.category == c }) { p in
+                                    HStack(spacing: .medium) {
+                                        if p.preview != "" {
+                                            Image(p.preview)
+                                                .resizable()
+                                                .frame(width: 40, height: 40)
+                                        } else {
+                                            Image(systemName: p.kind == "plugin" ? "puzzlepiece" : "shippingbox")
+                                                .font(.title2)
+                                                .frame(width: 40)
+                                        }
+                                        VStack(alignment: .leading, spacing: .xxs) {
+                                            Text("\(p.name) \(p.version)")
+                                                .font(.headline)
+                                            if p.description != "" {
+                                                Text(p.description)
+                                                    .font(.footnote)
+                                            }
+                                            HStack(spacing: .xs) {
+                                                Text(p.kind == "plugin" ? String(localized: "Plugin") : String(localized: "Add-on"))
+                                                Text("·")
+                                                Text(p.source == "veka" ? String(localized: "Comes with Veka") : p.source == "project" ? String(localized: "In the project") : String(localized: "In your library"))
+                                            }
+                                            .font(.footnote)
+                                            .foregroundStyle(.Foreground.secondary)
+                                            if p.needs.count > 0 {
+                                                Text("Needs: \(p.needs)")
+                                                    .font(.footnote)
+                                            }
+                                            if p.permissions.count > 0 {
+                                                Text("Permissions: \(p.permissions)")
+                                                    .font(.footnote)
+                                            }
+                                            if p.kind == "plugin" && p.active && !p.loaded && !library.restartNeeded {
+                                                Label("Not loaded: see the message above.", systemImage: "exclamationmark.triangle")
+                                                    .font(.footnote)
+                                                    .foregroundStyle(.warning)
+                                            }
+                                        }
+                                        Spacer()
+                                        if p.source != "veka" {
+                                            Button("Uninstall…", systemImage: "trash") {
+                                                pending = p
+                                                showUninstall = true
+                                            }
+                                            .labelStyle(.iconOnly)
+                                            .buttonStyle(.borderless)
+                                            .accessibilityLabel("Uninstall \(p.name)")
+                                            .help("Uninstall…")
+                                        }
+                                        PackageSwitch(name: p.name, active: p.active, asks: p.kind == "addon" && p.permissions.count > 0)
+                                            .on(turn) { on in
+                                                if !on {
+                                                    let also = setPackageActive(root, p.kind, p.id, p.version, false)
+                                                    message = also.count > 0 ? "Deactivated \(p.name), and what needs it: \(also)" : "Deactivated \(p.name)"
+                                                    library = libraryPackages(root)
+                                                } else if p.kind == "addon" && p.permissions.count > 0 {
+                                                    pending = p
+                                                    showPermissions = true
+                                                } else {
+                                                    let none = setPackageActive(root, p.kind, p.id, p.version, true)
+                                                    message = "Activated \(p.name)"
+                                                    library = libraryPackages(root)
+                                                }
+                                            }
+                                    }
+                                    .padding(.small)
+                                    .id("\(p.kind) \(p.id)")
+                                }
                             }
                         }
                     }
                 }
-                Divider()
             }
         }
     }
-    Spacer()
 }
                                 .padding(.large)
                                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -3062,7 +3147,7 @@ if root != "" && library.restartNeeded {
         tabs = file != "" ? [file] : []
         back = []
         forward = []
-        library = root != "" && panel == "library" ? libraryPackages(root) : { packages: [], restartNeeded: false, errors: [] }
+        library = root != "" && panel == "library" ? libraryPackages(root) : { categories: [], packages: [], restartNeeded: false, errors: [] }
     }
     .onChange(of: panel) { t in
         if panel == "library" && root != "" {

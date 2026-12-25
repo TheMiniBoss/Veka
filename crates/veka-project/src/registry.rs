@@ -12,6 +12,7 @@ use veka_lang::ast::{Expr, ExprKind};
 use veka_lang::{Diagnostic, parse_expr};
 
 use crate::addon::{ADDON_MANIFEST, AddonManifest, valid_id};
+use crate::category::Category;
 use crate::library::{Source, file_sha256};
 use crate::manifest::string;
 use crate::packages::{self, Package, PackageKind};
@@ -32,6 +33,7 @@ pub struct Entry {
     pub description: String,
     pub author: String,
     pub license: String,
+    pub category: Category,
     /// Newest first.
     pub versions: Vec<Download>,
     /// An official package: its folder. The `url` and `sha256` of its versions are empty until the
@@ -120,8 +122,27 @@ impl Entry {
                 format!("version {} is listed twice", w[0].version),
             ));
         }
+        let category = match get("category") {
+            None => None,
+            // The Library only lists the categories it has.
+            e => Category::read(e, &mut Vec::new()).or_else(|| {
+                errs.push(Diagnostic::error(
+                    e.map_or(expr.span, |e| e.span),
+                    "`category` is one of the Library's: see Docs/VEKA_LIBRARY.md",
+                ));
+                None
+            }),
+        };
         for (k, v) in fields {
-            const KNOWN: [&str; 6] = ["kind", "name", "description", "author", "license", "versions"];
+            const KNOWN: [&str; 7] = [
+                "kind",
+                "name",
+                "description",
+                "author",
+                "license",
+                "category",
+                "versions",
+            ];
             if !KNOWN.contains(&k.as_str()) {
                 errs.push(Diagnostic::warning(v.span, format!("unknown field `{k}`")));
             }
@@ -136,6 +157,7 @@ impl Entry {
             description,
             author,
             license,
+            category: Category::of(id, category),
             versions,
             folder: None,
             bundled: false,
@@ -164,6 +186,7 @@ impl Entry {
             description: package.description,
             author: package.author,
             license: package.license,
+            category: package.category,
             versions: vec![Download {
                 version: package.version,
                 url: String::new(),
@@ -419,6 +442,8 @@ mod tests {
         assert!(errors("ada/fireworks", &text).contains("twice"));
         let text = entry(URL).replace("\"addon\"", "\"theme\"");
         assert!(errors("ada/fireworks", &text).contains("kind"));
+        let text = entry(URL).replace("license: \"MIT\",", "category: \"smells\",");
+        assert!(errors("ada/fireworks", &text).contains("category"));
         let text = entry(URL).replace("name: \"Fireworks\",", "");
         assert!(errors("ada/fireworks", &text).contains("name"));
         let none = r#"{ kind: "addon", name: "A", versions: [] }"#;

@@ -3,20 +3,21 @@
 
 use std::path::{Path, PathBuf};
 
-use veka_project::Version;
 use veka_project::library::{Source, file_sha256};
 use veka_project::packages::{self, Package, PackageKind};
 use veka_project::registry::release_url;
+use veka_project::{Category, Version};
 
 use crate::bundle::copy;
 use crate::{registry, root};
 
 pub struct Published {
     pub id: &'static str,
-    /// Its name, description and license in the Library, the same as in its manifest.
+    /// Its name, description, license and category in the Library, the same as in its manifest.
     pub name: &'static str,
     pub description: &'static str,
     pub license: &'static str,
+    pub category: Category,
     /// Its `release.json`, from the root of the repository.
     release: &'static str,
     /// Its library and its commands, in `bin/`.
@@ -29,6 +30,7 @@ pub const PLUGINS: [Published; 1] = [Published {
     name: "Lyoka",
     description: "3D scene views, native GPU playback and a standalone Lyoka MCP server.",
     license: "",
+    category: Category::Graphics3d,
     release: "plugins/lyoka/release.json",
     windows: &["veka_plugin_lyoka.dll", "lyoka.exe"],
     macos: &["libveka_plugin_lyoka.dylib", "lyoka"],
@@ -121,11 +123,12 @@ impl Published {
                 release.version
             ));
         }
-        let listed = (self.name, self.description, self.license);
+        let listed = (self.name, self.description, self.license, self.category);
         let manifest = (
             package.name.as_str(),
             package.description.as_str(),
             package.license.as_str(),
+            package.category,
         );
         if listed != manifest {
             return Err(format!(

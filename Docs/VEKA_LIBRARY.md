@@ -24,6 +24,7 @@ reads that file.
     description: "A clock that follows the theme.",
     author: "Ada",
     license: "MIT",
+    category: "effects",            // where the Library lists it (optional: "other")
     versions: [
         {
             version: "1.0.0",       // the version of the manifest
@@ -34,6 +35,9 @@ reads that file.
     ],
 }
 ```
+
+   `category` is `3d`, `layout`, `effects`, `charts`, `media`, `tools` or `other`. Write the same one in the
+   manifest: Veka Editor reads it there.
 
 6. Check it with `cargo xtask registry`. It downloads each file and compares its sum, id, kind and version
    with the entry. The pull request runs the same check.
@@ -52,24 +56,28 @@ Release or sum to write. They are add-ons only: the official plugins, Dock and L
 (`Docs/PLUGINS.md`). The Library lists them too, marked **Comes with Veka**, with nothing to install: the website
 adds them to `library.json` with `"bundled": true`, from `plugins/`.
 
-## Install
+## Install a plugin, add an add-on
 
-Veka downloads the archive, checks it against the entry and unpacks it into the user's library
-(`Docs/ADDONS.md` says where). Installing runs nothing:
+As in Unreal, a plugin is installed in the editor and an add-on goes into a project. In both cases, Veka
+downloads the archive and checks it against the entry. Nothing runs yet:
 
-- An add-on is used once a project activates it, in Veka Editor under **Add-ons and plugins**, which asks for the
-  permissions the add-on declares.
-- A plugin runs native code with all the rights of the person, so Veka asks before installing one.
+- **Install**, for a plugin: Veka unpacks, in the user's library (`Docs/ADDONS.md` says where), the newest version
+  that works with each installed Veka Editor (`veka`). The editors share the library, so an update of Veka Editor
+  keeps its plugins. A plugin runs native code with all the rights of the person, so Veka asks first. Each project
+  then turns it on or off in Veka Editor, under **Add-ons and plugins**.
+- **Add to project…**, for an add-on: the person chooses a project and accepts the permissions the add-on
+  declares. Veka copies it into `Addons/` of the project and activates it in its manifest. An add-on that needs a
+  package the project doesn't have is refused, with its name.
 
 A file whose sum, id, kind or version differs from its entry is refused, and nothing is installed.
 
-**Update** adds the new version next to the earlier ones: a project keeps the one its `veka.lock` names
-(`Docs/ADDONS.md`). **Remove** deletes every version.
+**Update** of a plugin adds the new version next to the earlier ones: a project keeps the one its `veka.lock` names
+(`Docs/ADDONS.md`). **Update** of an add-on replaces the copy of the project. **Remove** deletes every version.
 
 ## Links
 
 `veka://library/<author>/<name>` opens the package in Veka, and `veka://library` opens the Library. A link
-installs nothing: the person chooses **Install** in Veka. The Windows setup and `Veka.app` register the
+installs nothing: the person chooses **Install** or **Add to project…** in Veka. The Windows setup and `Veka.app` register the
 `veka` scheme.
 
 ## Lyoka releases

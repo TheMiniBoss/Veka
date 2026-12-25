@@ -5,6 +5,7 @@
     description: "Animated fireworks written in .vk: rockets rise, burst into sparks and fade.",
     author: "Veka",
     license: "MIT",
+    category: "effects",
     entry: "Sources/Fireworks.vk",
     platforms: ["windows", "macos", "web"],
 }
