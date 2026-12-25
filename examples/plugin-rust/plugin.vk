@@ -16,6 +16,14 @@
     },
     provides: ["functions", "views", "gpu-views"],
     views: ["Card", "Counter", "Outline", "Folder", "Gpu"],
+    // What the editor suggests while typing: arguments, and a line of help.
+    signatures: {
+        Card: { doc: "A title, then the views of the block.", params: { title: "text" } },
+        Counter: { doc: "Shows a number and adds 1 to it.", params: { value: "$number state" } },
+        greet: { doc: "Says hello.", params: { name: "text" } },
+        sum: { doc: "The sum of a list of numbers.", params: { numbers: "[number]" } },
+        stats: { doc: "The count and the mean of a list of numbers.", params: { numbers: "[number]" } },
+    },
     // In Veka Editor: the « Inspector » tab, beside the preview, when the open file uses `hello`.
     editor: {
         panels: [

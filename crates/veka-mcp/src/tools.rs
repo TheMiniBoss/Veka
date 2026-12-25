@@ -417,7 +417,8 @@ fn position(args: &Value) -> Result<(u32, u32), String> {
 fn complete_vk(args: &Value) -> Result<Vec<Value>, String> {
     let (src, dir) = input(args)?;
     let (line, col) = position(args)?;
-    let list = veka_tooling::complete(&src, line, col, loader(dir));
+    let packages = veka_tooling::Packages::for_dir(&dir);
+    let list = veka_tooling::complete_in(&src, line, col, loader(dir), &packages);
     let out = json!({
         "start_col": list.start_col,
         "items": list.items.iter().map(|i| json!({
@@ -426,6 +427,7 @@ fn complete_vk(args: &Value) -> Result<Vec<Value>, String> {
             "insert": i.insert,
             "detail": i.detail,
             "doc": i.doc,
+            "import": i.import,
         })).collect::<Vec<_>>(),
     });
     Ok(vec![text(

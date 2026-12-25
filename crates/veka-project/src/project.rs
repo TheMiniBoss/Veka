@@ -288,17 +288,24 @@ impl Project {
     /// The prefix of each plugin it activates, with the names of its views (`views` of `plugin.vk`), for
     /// `use prefix` in its `.vk` files.
     pub fn plugin_views(&self) -> Vec<(String, Vec<String>)> {
+        self.active_plugins()
+            .into_iter()
+            .map(|p| (p.manifest.prefix, p.manifest.views))
+            .collect()
+    }
+
+    /// The plugins it activates, without loading them; those that can be found when they do not all resolve.
+    /// `veka.lock` is left as it is.
+    pub fn active_plugins(&self) -> Vec<InstalledPlugin> {
         let lib = self.plugin_library();
         let lock = crate::library::read_lock_section(&self.lock_path(), "plugins");
-        let of = |p: crate::plugin::InstalledPlugin| (p.manifest.prefix, p.manifest.views);
         match lib.resolve(&self.manifest.plugins, &lock) {
-            Ok(r) => r.into_iter().map(of).collect(),
+            Ok(r) => r,
             // What can be found: the installed plugins of these ids.
             Err(_) => lib
                 .all()
                 .into_iter()
                 .filter(|p| self.manifest.plugins.iter().any(|d| d.id == p.manifest.id))
-                .map(of)
                 .collect(),
         }
     }
@@ -331,6 +338,14 @@ impl Project {
     /// Reads the imports of a file of the project in `dir`: relative paths, and the activated add-ons.
     pub fn loader(&self, dir: PathBuf) -> AddonLoader {
         AddonLoader::new(dir, self.resolve_addons(), self.library())
+    }
+
+    /// Like [`loader`](Self::loader), but `veka.lock` is left as it is: for the tools that only read.
+    pub fn reading_loader(&self, dir: PathBuf) -> AddonLoader {
+        let lock = crate::library::read_lock(&self.lock_path());
+        let library = self.library();
+        let resolved = library.resolve(&self.manifest.addons, &self.manifest.plugins, &lock);
+        AddonLoader::new(dir, resolved, library)
     }
 
     /// Vérifie la structure : fichiers cités qui existent, `Sources/` présent. La syntaxe des `.vk`

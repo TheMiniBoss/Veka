@@ -2,6 +2,21 @@
 
 Le plus récent en premier.
 
+## 0.118.4: Plugins and add-ons in the suggestions
+### Added
+- Editor: the suggestions include what the plugins of the project bring: their views (`Scene` with `use lyoka`,
+  else `lyoka.Scene`), the arguments of these views, and their functions. In a block of a plugin, its views come first.
+- Editor: they include the views of the project's add-ons, with their arguments. Accepting one the file does not
+  import yet adds the import. `Fw.` lists the views imported `as Fw`.
+- Editor: `import "` suggests the project's add-ons, and `use` its plugins.
+- `plugin.vk` can say what its views and functions take, in `signatures` (`Docs/PLUGINS.md`). Dock does.
+- MCP: `complete_vk` gives the same suggestions.
+### Changed
+- Editor: the list of suggestions shows over the whole window. The preview cut it.
+- Editor: the arguments of the views written in the project's files are suggested too.
+### Known issues
+- The arguments of Lyoka's views are suggested once a version of Lyoka that describes them ships with Veka.
+
 ## 0.118.1: Line numbers and the cursor's place stay readable in a narrow window
 ### Changed
 - Editor: with **Wrap lines**, a line whose first word does not fit after its indentation has its number beside

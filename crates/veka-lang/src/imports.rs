@@ -84,7 +84,7 @@ pub fn called_functions(mut module: Module) -> Vec<(String, crate::Span)> {
 
 /// The path of an import written in the file loaded as `parent`. In an add-on (`@author/name…`), a
 /// relative path is relative to the add-on's folder: `"Particles.vk"` becomes `"@author/name/Particles.vk"`.
-pub(crate) fn nested_path(parent: &str, path: &str) -> String {
+pub fn nested_path(parent: &str, path: &str) -> String {
     if path.starts_with('@') {
         return path.to_string();
     }

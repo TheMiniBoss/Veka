@@ -36,6 +36,7 @@ hello/
     },
     provides: ["functions"],
     views: [],                 // optional: its views, for `use hello` (see below)
+    signatures: {},            // optional: what its views and functions take (see "Suggestions in the editor")
     executables: [],           // optional: programs it ships (a CLI), made executable on macOS and Linux
     plugins: [],               // other plugins it needs
 }
@@ -129,6 +130,33 @@ view App {
 - A view of the file (or of an import) wins over the plugin's. A name that two used plugins have, or a used
   plugin and Veka (`Text`, `Divider`…), is an error that asks for the full name; `lyoka.Scene` always works.
 - `use` of a prefix no activated plugin has is an error.
+
+## Suggestions in the editor: `signatures`
+
+While a person types, Veka Editor (and `complete_vk` of the MCP server) suggests what the plugins of the project
+bring: `use` prefixes, views, their arguments, and functions. It reads `plugin.vk`, without loading the library.
+`signatures` says what each one takes:
+
+```
+signatures: {
+    Camera: {
+        doc: "The point of view of the scene.",
+        params: { position: "[x, y, z]", fieldOfView: "degrees" },
+    },
+    greet: { doc: "Says hello.", params: { name: "text" } },
+}
+```
+
+- A name with a capital letter is a view (it needs no second mention in `views`), another one a function.
+- Each argument has a few words on what it accepts, shown beside its name. `doc` is a short sentence, shown under
+  the list.
+- It is optional. Without it, the views of `views` are suggested by name, and the functions once the plugin is
+  loaded. An older Veka ignores the field.
+- With `use lyoka`, a view is suggested as `Scene`, else as `lyoka.Scene`. In a block of the plugin
+  (`Scene { … }`), its views come first.
+
+An add-on declares nothing: the editor reads the `@Param` and `@Slot` of its views. One the file does not import
+yet is suggested too, and accepting it adds the `import`.
 
 ## Views of a plugin (interface 1.1)
 

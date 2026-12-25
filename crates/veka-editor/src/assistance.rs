@@ -1,5 +1,7 @@
 //! Editor-only extension of designCheck. The standalone .vk runner still uses the
 //! ordinary host implementation without completion data.
+use std::path::{Path, PathBuf};
+use std::time::SystemTime;
 use std::{cell::RefCell, collections::HashMap, rc::Rc};
 use veka::lang::{System, Val};
 use veka::text::{TextStyle, TextSystem};
@@ -14,7 +16,61 @@ pub(super) struct Assistance {
     /// How often each suggestion was accepted: the ones picked often come first.
     recent: RefCell<HashMap<String, u32>>,
     /// The files imported by the file being edited, read again only when they change on disk.
-    imports: RefCell<HashMap<std::path::PathBuf, (Option<std::time::SystemTime>, String)>>,
+    imports: RefCell<HashMap<PathBuf, (Option<SystemTime>, String)>>,
+    /// The packages of the project of the file being edited.
+    project: RefCell<Option<ProjectPackages>>,
+}
+
+/// The plugins and the add-ons a file can use, read again when another file is edited or when the project's
+/// manifest or `veka.lock` changes (an add-on or a plugin turned on, off or updated).
+struct ProjectPackages {
+    file: Val,
+    stamps: Vec<(PathBuf, Option<SystemTime>)>,
+    loader: veka_project::AddonLoader,
+    packages: veka_tooling::Packages,
+}
+
+fn modified(path: &Path) -> Option<SystemTime> {
+    std::fs::metadata(path).and_then(|m| m.modified()).ok()
+}
+
+impl ProjectPackages {
+    fn read(file: &Val, dir: PathBuf) -> Self {
+        let project = veka_project::Project::find_for(&dir);
+        let Some(project) = project else {
+            return Self {
+                file: file.clone(),
+                stamps: Vec::new(),
+                loader: veka_project::AddonLoader::plain(dir),
+                packages: Default::default(),
+            };
+        };
+        let stamps = [project.manifest_path().to_path_buf(), project.lock_path()];
+        let stamps = stamps.map(|p| (p.clone(), modified(&p))).to_vec();
+        let loader = project.reading_loader(dir);
+        let mut packages = veka_tooling::Packages::of(&project, &loader);
+        // The functions a plugin does not describe in its manifest: those it registered.
+        for p in &mut packages.plugins {
+            for name in veka::app::plugins::function_names(&p.prefix) {
+                if !p.functions.iter().any(|f| f.name == name) {
+                    p.functions.push(veka_project::Signature {
+                        name,
+                        ..Default::default()
+                    });
+                }
+            }
+        }
+        Self {
+            file: file.clone(),
+            stamps,
+            loader,
+            packages,
+        }
+    }
+
+    fn is_current(&self, file: &Val) -> bool {
+        self.file == *file && self.stamps.iter().all(|(p, when)| modified(p) == *when)
+    }
 }
 
 struct Analysis {
@@ -74,18 +130,22 @@ impl Assistance {
             analysis.selection = selection.clone();
             analysis.force = force;
             let dir = match file {
-                Val::Str(f) => std::path::Path::new(f.as_ref())
-                    .parent()
-                    .map(std::path::Path::to_path_buf),
+                Val::Str(f) => Path::new(f.as_ref()).parent().map(Path::to_path_buf),
                 _ => None,
             };
-            let load = |path: &str| self.import(dir.as_deref(), path);
+            let mut project = self.project.borrow_mut();
+            if !project.as_ref().is_some_and(|p| p.is_current(file)) {
+                *project = Some(ProjectPackages::read(file, dir.unwrap_or_default()));
+            }
+            let project = project.as_ref().expect("read above");
+            let load = |path: &str| self.import(&project.loader, path);
             analysis.suggestions = Val::from(suggestions(
                 source,
                 selection,
                 force,
                 &self.recent.borrow(),
                 &load,
+                &project.packages,
             ));
         }
         let Val::Record(fields) = &analysis.design else {
@@ -122,11 +182,11 @@ impl Assistance {
 }
 
 impl Assistance {
-    /// The text of an imported file (`path` from the folder of the file being edited), kept until it
-    /// changes on disk: one look at its date per key.
-    fn import(&self, dir: Option<&std::path::Path>, path: &str) -> Result<String, String> {
-        let full = dir.ok_or("no folder")?.join(path);
-        let modified = std::fs::metadata(&full).and_then(|m| m.modified()).ok();
+    /// The text of an imported file (`path` from the folder of the file being edited, or in an add-on), kept
+    /// until it changes on disk: one look at its date per key.
+    fn import(&self, loader: &veka_project::AddonLoader, path: &str) -> Result<String, String> {
+        let full = loader.file(path)?;
+        let modified = modified(&full);
         let mut imports = self.imports.borrow_mut();
         if let Some((when, text)) = imports.get(&full)
             && *when == modified
@@ -261,6 +321,7 @@ fn suggestions(
     force: bool,
     recent: &HashMap<String, u32>,
     load: &dyn Fn(&str) -> Result<String, String>,
+    packages: &veka_tooling::Packages,
 ) -> Vec<Val> {
     let Some(range) = selection.items() else {
         return vec![];
@@ -277,15 +338,22 @@ fn suggestions(
     };
     let word = |c: char| c.is_alphanumeric() || c == '_';
     let prefix = before.rsplit(|c| !word(c)).next().unwrap_or_default();
-    if prefix.is_empty() && !before.ends_with(['.', '@']) && !force {
+    // The name of a package holds other characters: `import "@veka/fireworks"`, `use lyoka`.
+    let written = before.rsplit('\n').next().unwrap_or_default().trim_start();
+    let package = written.starts_with("import \"") || written == "use ";
+    if prefix.is_empty() && !before.ends_with(['.', '@']) && !force && !package {
         return vec![];
     }
     let line = before.bytes().filter(|&b| b == b'\n').count() as u32 + 1;
     let col = before.rsplit('\n').next().unwrap_or_default().chars().count() as u32 + 1;
-    let mut list = veka_tooling::complete(source, line, col, load);
+    let mut list = veka_tooling::complete_in(source, line, col, load, packages);
+    // What is typed so far, from where the suggestions start.
+    let typed_chars = col.saturating_sub(list.start_col) as usize;
+    let from = before.char_indices().rev().take(typed_chars).last();
+    let from = from.map_or(cursor, |(i, _)| i);
     // Among equally good matches, the suggestions accepted most often first (a snippet named as typed stays
     // first).
-    let typed = prefix.to_lowercase();
+    let typed = before[from..].to_lowercase();
     list.items.sort_by_key(|item| {
         let exact = item.kind == veka_tooling::CompletionKind::Snippet && item.label.to_lowercase() == typed;
         (
@@ -294,7 +362,6 @@ fn suggestions(
             std::cmp::Reverse(recent.get(&item.label).copied().unwrap_or(0)),
         )
     });
-    let from = cursor - prefix.len();
     let tail = source[cursor..].trim_start_matches(word);
     let current = &source[from..source.len() - tail.len()];
     // A complete word closes the list (Return then starts a new line), unless a snippet has that name.
@@ -304,10 +371,17 @@ fn suggestions(
         && !list
             .items
             .iter()
-            .any(|item| snippet(item) && item.label == current)
+            .any(|item| (snippet(item) || item.import.is_some()) && item.label == current)
     {
         return vec![];
     }
+    // Where the import of an add-on goes: with the others, else on top with an empty line after it.
+    let above = |path: &str| {
+        let imports = source
+            .lines()
+            .any(|l| l.starts_with("import ") || l.starts_with("use "));
+        format!("import \"{path}\"\n{}", if imports { "" } else { "\n" })
+    };
     // The next lines of a snippet start at the indentation of its first line.
     let indent: String = before
         .rsplit('\n')
@@ -328,7 +402,9 @@ fn suggestions(
                 let end = item.insert.len();
                 (item.insert.clone(), std::iter::once(end..end).collect())
             };
-            let text = format!("{}{insert}{tail}", &before[..from]);
+            let above = item.import.as_deref().map(above).unwrap_or_default();
+            let text = format!("{above}{}{insert}{tail}", &before[..from]);
+            let from = above.len() + from;
             // The first field is selected; the others are kept as distances from the end of the text, which
             // typing in a field does not change.
             let first = fields[0].clone();
@@ -371,17 +447,39 @@ mod tests {
     fn completion_respects_unicode_and_comments() {
         let at = |s: &str| Val::from(vec![Val::Int(s.len() as i64); 2]);
         let src = "view App {\n    Text(\"café\").padd";
-        let items = suggestions(src, &at(src), false, &HashMap::new(), &|_| Err(String::new()));
+        let items = suggestions(
+            src,
+            &at(src),
+            false,
+            &HashMap::new(),
+            &|_| Err(String::new()),
+            &Default::default(),
+        );
         let completed = format!("{src}ing");
         assert_eq!(items[0].get("text"), Some(Val::from(completed.clone())));
         assert_eq!(items[0].get("selection"), Some(at(&completed)));
         assert!(
-            suggestions("// Text", &at("// Text"), false, &HashMap::new(), &|_| Err(
-                String::new()
-            ))
+            suggestions(
+                "// Text",
+                &at("// Text"),
+                false,
+                &HashMap::new(),
+                &|_| Err(String::new()),
+                &Default::default()
+            )
             .is_empty()
         );
-        assert!(suggestions("é", &at("x"), false, &HashMap::new(), &|_| Err(String::new())).is_empty());
+        assert!(
+            suggestions(
+                "é",
+                &at("x"),
+                false,
+                &HashMap::new(),
+                &|_| Err(String::new()),
+                &Default::default()
+            )
+            .is_empty()
+        );
     }
 
     #[test]
@@ -509,16 +607,108 @@ mod tests {
     }
 
     #[test]
+    fn the_packages_of_the_project_are_suggested() {
+        let name = format!("CompletionPackages{}", std::process::id());
+        let mut project = Project::create(&std::env::temp_dir(), &name, Layout::Folder).unwrap();
+        let write = |path: &str, text: &str| {
+            let path = project.root().join(path);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, text).unwrap();
+        };
+        write(
+            "Addons/tests/sparks/addon.vk",
+            r#"{ id: "tests/sparks", name: "Sparks", version: "1.0.0", entry: "Sources/Sparks.vk" }"#,
+        );
+        write(
+            "Addons/tests/sparks/Sources/Sparks.vk",
+            "view SparkShow {\n    @Param var count: Int = 6\n    Divider()\n}\n",
+        );
+        write(
+            "Plugins/tests/solid/plugin.vk",
+            r#"{ id: "tests/solid", name: "Solid", version: "1.0.0", abi: "1.0", views: ["Mesh"],
+                 signatures: { Lens: { doc: "The point of view", params: { angle: "degrees" } } } }"#,
+        );
+        let a = Assistance::default();
+        let file = project.resolve(&project.manifest.entree);
+        let file = Val::from(file.to_string_lossy().as_ref());
+        let check = |src: &str| {
+            let caret = Val::from(vec![Val::Int(src.len() as i64); 2]);
+            let zero = Val::Int(0);
+            let args = [
+                file.clone(),
+                Val::from(src),
+                caret,
+                zero.clone(),
+                zero,
+                Val::Int(600),
+            ];
+            let r = a.check(&args).unwrap();
+            r.get("suggestions").unwrap().items().unwrap()
+        };
+        let labels =
+            |v: &[Val]| -> Vec<String> { v.iter().map(|i| i.get("label").unwrap().to_string()).collect() };
+        // Installed, but the project does not use them.
+        assert!(!labels(&check("view App {\n    SparkSh")).contains(&"SparkShow".into()));
+        let any = |id: &str| veka_project::Dependency {
+            id: id.into(),
+            version: veka_project::VersionReq::parse("^1.0").unwrap(),
+        };
+        project.manifest.addons = vec![any("tests/sparks")];
+        project.manifest.plugins = vec![any("tests/solid")];
+        project.save().unwrap();
+        // Turned on: suggested at once, and the add-on's view brings its import.
+        let v = check("view App {\n    SparkS");
+        assert_eq!(labels(&v)[0], "SparkShow");
+        let text = "import \"@tests/sparks\"\n\nview App {\n    SparkShow";
+        assert_eq!(v[0].get("text"), Some(Val::from(text)));
+        assert_eq!(
+            v[0].get("selection"),
+            Some(Val::from(vec![Val::Int(text.len() as i64); 2]))
+        );
+        let imported = "import \"@tests/sparks\"\nview App {\n    SparkShow(";
+        assert!(labels(&check(&format!("{imported}co"))).contains(&"count".into()));
+        assert_eq!(labels(&check("use solid\nview App {\n    Mes"))[0], "Mesh");
+        assert_eq!(labels(&check("view App {\n    solid.")), ["Lens", "Mesh"]);
+        assert_eq!(labels(&check("view App {\n    solid.Lens(an"))[0], "angle");
+        assert_eq!(labels(&check("use ")), ["solid"]);
+        // The whole path is replaced, and its quote closed.
+        let v = check("import \"@tests/sp");
+        assert_eq!(v[0].get("text"), Some(Val::from("import \"@tests/sparks\"")));
+        assert!(
+            !project.lock_path().exists(),
+            "typing writes nothing in the project"
+        );
+        std::fs::remove_dir_all(project.root()).unwrap();
+    }
+
+    #[test]
     fn suggestions_stay_fast_on_a_long_file() {
         // The editor's own source, about 2,000 lines, with a modifier being typed in its middle.
         let at = crate::EDITOR_VK.find("            .font(.headline)").unwrap()
             + "            .font(.headline)".len();
         let src = format!("{}.pa{}", &crate::EDITOR_VK[..at], &crate::EDITOR_VK[at..]);
         let caret = Val::from(vec![Val::Int(at as i64 + 3); 2]);
-        assert!(!suggestions(&src, &caret, false, &HashMap::new(), &|_| Err(String::new())).is_empty());
+        assert!(
+            !suggestions(
+                &src,
+                &caret,
+                false,
+                &HashMap::new(),
+                &|_| Err(String::new()),
+                &Default::default()
+            )
+            .is_empty()
+        );
         let start = std::time::Instant::now();
         for _ in 0..10 {
-            suggestions(&src, &caret, false, &HashMap::new(), &|_| Err(String::new()));
+            suggestions(
+                &src,
+                &caret,
+                false,
+                &HashMap::new(),
+                &|_| Err(String::new()),
+                &Default::default(),
+            );
         }
         let each = start.elapsed() / 10;
         eprintln!("suggestions: {each:?} each");
@@ -806,6 +996,94 @@ mod tests {
         }
         settle(&mut s);
         assert!(active.get().list, "Ctrl+Space shows the suggestions");
+        std::fs::remove_dir_all(project.root()).unwrap();
+    }
+
+    /// Beside the code, the preview neither cuts the list nor covers it.
+    #[test]
+    fn the_suggestion_list_shows_over_the_preview() {
+        use veka::graphics::DrawCommand;
+        let name = format!("CompletionOver{}", std::process::id());
+        let project = Project::create(&std::env::temp_dir(), &name, Layout::Folder).unwrap();
+        let file = project.resolve(&project.manifest.entree);
+        std::fs::write(&file, "").unwrap();
+        let files = Rc::new(RefCell::new(vec![
+            project.manifest_path().to_string_lossy().into_owned(),
+        ]));
+        let p = Program::new(crate::EDITOR_VK);
+        p.set_system(Rc::new(Host(
+            Default::default(),
+            veka_system::FsSystem::new().with_launch_files(files),
+        )));
+        p.set_model(Val::from("windows"));
+        for (size, lines) in [
+            (Size::new(1280., 780.), 0),
+            (Size::new(960., 600.), 0),
+            (Size::new(1280., 780.), 60),
+        ] {
+            let mut s = Surface::new(p.view(crate::EDITOR_VIEW));
+            s.resize(size, 1.);
+            let settle = |s: &mut Surface| {
+                for _ in 0..3 {
+                    s.frame();
+                }
+                assert_eq!(Program::take_runtime_error(), None);
+            };
+            settle(&mut s);
+            let editor = s.rects_of("TextEditorFrame")[0];
+            for down in [true, false] {
+                let (position, button) = (editor.center(), PointerButton::Primary);
+                s.handle(if down {
+                    InputEvent::PointerDown { position, button }
+                } else {
+                    InputEvent::PointerUp { position, button }
+                });
+            }
+            for _ in 0..lines {
+                for pressed in [true, false] {
+                    s.handle(InputEvent::Key {
+                        key: KeyEquivalent::Enter,
+                        modifiers: Modifiers::NONE,
+                        pressed,
+                        repeat: false,
+                    });
+                }
+                s.frame();
+            }
+            for c in "view App { Text(\"a long enough line\").pa".chars() {
+                s.handle(InputEvent::Char(c));
+            }
+            settle(&mut s);
+            // The card of the list, and what cuts it.
+            let mut clips = vec![Rect::new(0., 0., size.width, size.height)];
+            let mut card = None;
+            for cmd in &s.draw_list().commands {
+                match cmd {
+                    DrawCommand::PushClip { rect, .. } => {
+                        let last = *clips.last().unwrap();
+                        clips.push(last.intersection(rect).unwrap_or(Rect::ZERO));
+                    }
+                    DrawCommand::PopClip => {
+                        clips.pop();
+                    }
+                    DrawCommand::FillShape { rect, .. } if (rect.width() - 380.).abs() < 0.1 => {
+                        card = Some((*rect, *clips.last().unwrap()));
+                    }
+                    _ => {}
+                }
+            }
+            let (card, clip) = card.expect("the list is drawn");
+            assert!(
+                card.max_x() > editor.max_x() + 20.,
+                "over the preview: {card:?} {editor:?}"
+            );
+            let seen = clip.intersection(&card).unwrap_or(Rect::ZERO);
+            assert!((seen.width() - card.width()).abs() < 0.1, "{seen:?} of {card:?}");
+            assert!(
+                (seen.height() - card.height()).abs() < 0.1,
+                "{seen:?} of {card:?}"
+            );
+        }
         std::fs::remove_dir_all(project.root()).unwrap();
     }
 
