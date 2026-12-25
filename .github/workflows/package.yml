@@ -20,6 +20,7 @@ on:
       - "crates/veka-ffi/**"
       - "apps/editor/**"
       - "installer/**"
+      - "plugins/**"
       - "xtask/**"
       - "Cargo.toml"
       - "Cargo.lock"
@@ -148,16 +149,18 @@ jobs:
           $zip = Get-ChildItem target/package/VekaEditor-*-windows-x64.zip | Select-Object -First 1
           $editor = "$data\Editors\current"
           Expand-Archive $zip.FullName $editor
-          foreach ($f in 'VekaEditor.exe','VekaPlayer.exe','bin\veka.exe','plugins\veka\dock\plugin.vk','plugins\veka\dock\bin\veka_plugin_dock.dll') {
+          foreach ($f in 'VekaEditor.exe','VekaPlayer.exe','bin\veka.exe','plugins\veka\dock\plugin.vk','plugins\veka\dock\bin\veka_plugin_dock.dll','plugins\veka\lyoka\plugin.vk','plugins\veka\lyoka\bin\veka_plugin_lyoka.dll') {
             if (-not (Test-Path "$editor\$f")) { throw "missing from the archive: $f" }
           }
           if (Test-Path "$editor\sdk") { throw "the SDK is in the editor's archive" }
           # The veka command on its own.
           $cli = "$data\CLI\current"
           Expand-Archive (Get-ChildItem target/package/VekaCLI-*-windows-x64-cli.zip | Select-Object -First 1).FullName $cli
-          foreach ($f in 'bin\veka.exe','plugins\veka\dock\plugin.vk','plugins\veka\dock\bin\veka_plugin_dock.dll') {
+          foreach ($f in 'bin\veka.exe','plugins\veka\dock\plugin.vk','plugins\veka\dock\bin\veka_plugin_dock.dll','plugins\veka\lyoka\plugin.vk') {
             if (-not (Test-Path "$cli\$f")) { throw "missing from the command's archive: $f" }
           }
+          & "$cli\plugins\veka\lyoka\bin\lyoka.exe" --version
+          if ($LASTEXITCODE -ne 0) { throw "lyoka --version: $LASTEXITCODE" }
           & "$cli\bin\veka.exe" --version
           if ($LASTEXITCODE -ne 0) { throw "veka --version, on its own: $LASTEXITCODE" }
           Expand-Archive (Get-ChildItem target/package/VekaSDK-*-windows-x64-cpp.zip | Select-Object -First 1).FullName $sdk
@@ -229,6 +232,11 @@ jobs:
           lipo -info $app/Contents/MacOS/VekaPlayer | grep -q arm64
           test -f $app/Contents/Resources/plugins/veka/dock/plugin.vk
           lipo -info $app/Contents/Resources/plugins/veka/dock/bin/libveka_plugin_dock.dylib | grep -q arm64
+          lyoka=$app/Contents/Resources/plugins/veka/lyoka
+          test -f $lyoka/plugin.vk
+          codesign --verify --verbose $lyoka/bin/libveka_plugin_lyoka.dylib $lyoka/bin/lyoka
+          lipo -info $lyoka/bin/libveka_plugin_lyoka.dylib | grep -q arm64
+          $lyoka/bin/lyoka --version
           $app/Contents/Resources/bin/veka --version
           echo '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}' | $app/Contents/Resources/bin/veka mcp | grep -q serverInfo
           test ! -e $app/Contents/Resources/sdk
@@ -240,6 +248,7 @@ jobs:
           codesign --verify --verbose build/parts/cli/bin/veka
           build/parts/cli/bin/veka --version
           test -f build/parts/cli/plugins/veka/dock/plugin.vk
+          build/parts/cli/plugins/veka/lyoka/bin/lyoka --version
           sdk=$PWD/build/parts/sdk
           otool -D $sdk/lib/libveka.dylib | grep -q '@rpath/libveka.dylib'
           cmake -S $sdk/examples/compteur -B build/sdk -DCMAKE_PREFIX_PATH=$sdk

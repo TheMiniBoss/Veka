@@ -21,6 +21,7 @@ pub mod packages;
 pub mod plugin;
 mod project;
 pub mod registry;
+pub mod renamed;
 pub mod semver;
 
 pub use addon::{AddonManifest, Dependency, Permission};
