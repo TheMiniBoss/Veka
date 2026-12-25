@@ -129,12 +129,13 @@ impl PresentPrim {
                 .map_or(layer, |s| s.last_panel);
             // Out of the view the sheet is on, when it is a control, or else of the control that was clicked.
             let clicked = cx.state::<PresentState>().clicked;
-            let (from, radius) = super::waves_controls::sheet_from(anchor, panel)
-                .or_else(|| {
-                    let (_, rect) = clicked.filter(|(id, _)| cx.tree.nodes.contains_key(*id))?;
-                    super::waves_controls::sheet_from(rect, panel)
-                })
-                .unwrap_or_else(|| super::waves_controls::sheet_in_place(panel));
+            let origin = super::waves_controls::sheet_from(anchor, panel).or_else(|| {
+                let (_, rect) = clicked.filter(|(id, _)| cx.tree.nodes.contains_key(*id))?;
+                super::waves_controls::sheet_from(rect, panel)
+            });
+            // Without a control near it (closing the window, a shortcut), the sheet only fades.
+            let fade = fade || origin.is_none();
+            let (from, radius) = origin.unwrap_or((panel, 0.0));
             if presented {
                 let time = cx.list().waves.time;
                 super::morph::announce(l, from, radius, morph.progress, fade, time);

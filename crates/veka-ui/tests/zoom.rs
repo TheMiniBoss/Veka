@@ -319,3 +319,37 @@ fn the_button_of_a_sheet_stays_readable_over_it() {
     let text = list.iter().rposition(|c| matches!(c, DrawCommand::Glyphs(_)));
     assert!(text > sheet, "{text:?} {sheet:?}");
 }
+
+#[test]
+fn a_sheet_far_from_its_button_only_fades() {
+    let mut s = Surface::new(component(|| {
+        let shown = State::new(false);
+        VStack![
+            HStack![Button("x", move || shown.set(!shown.get())), Spacer()],
+            Spacer(),
+        ]
+        .frame(1400, 900)
+        .sheet(shown, Button("Cancel", move || shown.set(false)).frame(300, 160))
+    }));
+    s.resize(Size::new(1400.0, 900.0), 1.0);
+    run(&mut s, 0.0, 1.0);
+    let button = s.rects_of("Button")[0];
+    // The surfaces larger than a button, on every frame of the way: all of them in the sheet's place.
+    let way = |s: &mut Surface, from: f64| {
+        let mut seen = Vec::new();
+        for i in 1..12 {
+            at(s, from + i as f64 / 60.0);
+            seen.extend(matter(s.draw_list(), 100.0));
+        }
+        run(s, from + 0.2, from + 1.5);
+        assert!(!seen.is_empty(), "it fades, over several frames");
+        assert!(seen.iter().all(|r| *r == seen[0]), "{seen:?}");
+        assert!(seen[0].x() > 400.0, "{seen:?}");
+    };
+    click(&mut s, button.center());
+    way(&mut s, 1.0);
+    let cancel = s.rects_of("Button")[1];
+    click(&mut s, cancel.center());
+    way(&mut s, 3.0);
+    assert!(matter(s.draw_list(), 100.0).is_empty());
+}

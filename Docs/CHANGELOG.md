@@ -2,6 +2,13 @@
 
 Le plus récent en premier.
 
+## 0.118.4: A dialog far from its button fades
+### Changed
+- A sheet or an alert that opens more than 320 points from the button that was clicked fades in its place, and fades
+  when it closes. So does one that no button opened (closing the window, a shortcut). It crossed the window, which
+  was distracting: for example the question about unsaved changes, from the window's close button. Near its button,
+  it still comes out of it.
+
 ## 0.118.1: Line numbers and the cursor's place stay readable in a narrow window
 ### Changed
 - Editor: with **Wrap lines**, a line whose first word does not fit after its indentation has its number beside
