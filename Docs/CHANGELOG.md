@@ -2,6 +2,11 @@
 
 Le plus récent en premier.
 
+## 0.118.6: A hidden 3D scene no longer makes the windows draw
+### Changed
+- A scene that plays, or any GPU view of a plugin, no longer makes every window draw again and again while no
+  window shows it, such as in the **Code** mode of the editor. It goes on when it is back.
+
 ## 0.118.2: Uninstalling a plugin no longer blocks the editor
 ### Changed
 - Editor: **Uninstall…** on a plugin left the whole window empty, with « champ `sha256` absent ». It asks, then
