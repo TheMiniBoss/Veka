@@ -469,8 +469,8 @@ fn view_signature(v: &ViewDecl, alias: Option<&str>) -> Signature {
     let slots = v.slots.iter().map(|s| (s.clone(), "view".to_string()));
     Signature {
         name: alias.map_or_else(|| v.name.clone(), |a| format!("{a}.{}", v.name)),
-        doc: String::new(),
         params: params.chain(slots).collect(),
+        ..Signature::default()
     }
 }
 
@@ -669,7 +669,12 @@ impl<'a> Scope<'a> {
 
 /// A view or a function of a package, with what it takes, or else where it comes from.
 fn signature_item(label: &str, kind: CompletionKind, s: &Signature, from: &str) -> Completion {
-    let names: Vec<&str> = s.params.iter().map(|(n, _)| n.as_str()).collect();
+    // `("name", position)`: a text without a label shows as it is written.
+    let first = s.unlabeled.iter().map(|(n, accepts)| match accepts.as_str() {
+        "text" => format!("\"{n}\""),
+        _ => n.clone(),
+    });
+    let names: Vec<String> = first.chain(s.params.iter().map(|(n, _)| n.clone())).collect();
     let detail = if names.is_empty() {
         from.to_string()
     } else {
@@ -997,6 +1002,18 @@ pub fn complete_in(
                 };
                 if let Some(own) = own {
                     if arg_start {
+                        // The next one without a label, while nothing with a label is written.
+                        if f.labels.is_empty()
+                            && let Some((n, accepts)) = own.unlabeled.get(f.positional)
+                        {
+                            let code = match accepts.as_str() {
+                                "text" => format!("\"${{1:{n}}}\"$0"),
+                                _ => format!("${{1:{n}}}$0"),
+                            };
+                            let doc = "Written first, without a label.";
+                            list.items
+                                .push(item(n, CompletionKind::Snippet, &code, accepts, doc));
+                        }
                         let left = own.params.iter().filter(|(n, _)| !f.labels.contains(n));
                         list.items.extend(
                             left.map(|(n, ty)| item(n, CompletionKind::Param, &format!("{n}: "), ty, "")),
@@ -1092,14 +1109,15 @@ pub fn complete_in(
     // In a block of a plugin (`Scene { … }`), its views come before Veka's.
     let block = top.and_then(|f| f.block_of.as_ref());
     let near = block.and_then(|(q, n)| scope.plugin_view(q.as_deref(), n));
-    let near = |i: &Completion| {
-        let argument = own_call && i.kind == CompletionKind::Param;
-        argument
-            || near.is_some_and(|(p, _)| {
-                let name = i.label.strip_prefix(&p.prefix).and_then(|n| n.strip_prefix('.'));
-                let owned = name.is_some() || scope.short(&i.label).is_some_and(|o| o.prefix == p.prefix);
-                i.kind == CompletionKind::View && owned
-            })
+    let near = |i: &Completion| match i.kind {
+        // What goes first, without a label, then the others.
+        CompletionKind::Snippet if own_call => 2,
+        CompletionKind::Param if own_call => 1,
+        CompletionKind::View => u8::from(near.is_some_and(|(p, _)| {
+            let name = i.label.strip_prefix(&p.prefix).and_then(|n| n.strip_prefix('.'));
+            name.is_some() || scope.short(&i.label).is_some_and(|o| o.prefix == p.prefix)
+        })),
+        _ => 0,
     };
     filter(&mut list.items, &prefix, &near);
     list
@@ -1126,7 +1144,7 @@ fn complete_package(before: &str, after: &str, col: u32, packages: &Packages) ->
     if typed.contains(['"', ' ']) {
         return None;
     }
-    filter(&mut items, typed, &|_| false);
+    filter(&mut items, typed, &|_| 0);
     Some(CompletionList {
         start_col: col - typed.chars().count() as u32,
         items,
@@ -1183,8 +1201,8 @@ pub fn fuzzy_score(label: &str, typed: &str) -> u8 {
     0
 }
 
-/// Keeps what matches `prefix`, best first; among equal matches, those `near` says to put first.
-fn filter(items: &mut Vec<Completion>, prefix: &str, near: &dyn Fn(&Completion) -> bool) {
+/// Keeps what matches `prefix`, best first; among equal matches, those with the highest `near`.
+fn filter(items: &mut Vec<Completion>, prefix: &str, near: &dyn Fn(&Completion) -> u8) {
     let p = prefix.to_lowercase();
     items.retain(|i| fuzzy_score(&i.label, &p) > 0);
     items.sort_by(|a, b| {
@@ -1367,11 +1385,11 @@ mod package_tests {
     fn signature(name: &str, params: &[(&str, &str)]) -> Signature {
         Signature {
             name: name.into(),
-            doc: String::new(),
             params: params
                 .iter()
                 .map(|(n, t)| (n.to_string(), t.to_string()))
                 .collect(),
+            ..Signature::default()
         }
     }
 
@@ -1381,7 +1399,10 @@ mod package_tests {
                 prefix: "lyoka".into(),
                 views: vec![
                     signature("Scene", &[("autoplay", "true or false")]),
-                    signature("Camera", &[("position", "[x, y, z]"), ("fieldOfView", "degrees")]),
+                    Signature {
+                        unlabeled: vec![("name".into(), "text".into())],
+                        ..signature("Camera", &[("position", "[x, y, z]"), ("fieldOfView", "degrees")])
+                    },
                     // Also a view of Veka.
                     signature("Divider", &[]),
                 ],
@@ -1449,6 +1470,15 @@ mod package_tests {
             );
             assert!(!v.iter().any(|i| i.label == "position"));
         }
+        // What comes first, without a label, until it is written.
+        let v = items("use lyoka\nview A {\n    Camera(|)\n}\n");
+        assert_eq!(
+            (v[0].label.as_str(), v[0].insert.as_str(), v[0].detail.as_str()),
+            ("name", "\"${1:name}\"$0", "text")
+        );
+        assert!(!labels("use lyoka\nview A {\n    Camera(\"Eye\", |)\n}\n").contains(&"name".into()));
+        let v = items("use lyoka\nview A {\n    Cam|\n}\n");
+        assert_eq!(v[0].detail, "(\"name\", position, fieldOfView)");
         assert_eq!(labels("view A {\n    Text(lyoka.|)\n}\n"), ["version"]);
         let v = items("view A {\n    Text(ver|)\n}\n");
         assert!(v.iter().any(|i| i.insert == "lyoka.version("), "{v:?}");

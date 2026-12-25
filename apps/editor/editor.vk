@@ -178,6 +178,8 @@ view Editor {
     @State var column = 1
     @State var selection = []
     @State var editorFocused = false
+    // The suggestion list is pressed: it stays while the press takes the focus from the code.
+    @State var listPressed = false
     @State var autocomplete = true
     // The suggestion list at the caret: the chosen row, closed by Escape until the code changes, asked for
     // with Ctrl+Space before a word is typed; the caret and the editor's frame place it.
@@ -446,18 +448,20 @@ view Editor {
     let checked = designing && showChecks ? design.issues.map { i in { issue: i, decl: vkDeclarationAt(code, i.start) } }.filter { f in f.decl.name != "" } : []
     let flagged = checked.map { f in { line: f.decl.line, column: f.decl.column } }
     let selectedIssues = canEdit ? checked.filter { f in f.decl.id == selected.id }.map { f in f.issue } : []
-    let contentWidth = nativeEditor && isSource && !wrapLines ? design.width : 0
+    // With room after the longest line: the next letter must not wrap before the code gets wider, which would
+    // put the caret, and the list, on another line.
+    let contentWidth = nativeEditor && isSource && !wrapLines ? design.width + 40 : 0
     let contentHeight = nativeEditor && isSource ? design.height : 0
     let suggestions = nativeEditor && isSource && autocomplete && !suggestionsClosed ? design.suggestions : []
-    let canComplete = editorFocused && !modal && !showSymbols && suggestions.count > 0
+    let canComplete = (editorFocused || listPressed) && !modal && !showSymbols && suggestions.count > 0
     let inSnippet = editorFocused && !modal && !showSymbols && !canComplete && snippetStops.count > 0
-    let suggestion = suggestions.count > 0 ? suggestions[suggestionIndex < suggestions.count ? suggestionIndex : 0] : { label: "", kind: "", detail: "", doc: "", text: "", selection: [], column: 1 }
+    let suggestion = suggestions.count > 0 ? suggestions[suggestionIndex < suggestions.count ? suggestionIndex : 0] : { label: "", kind: "", detail: "", doc: "", text: "", selection: [], line: 1, column: 1 }
     // Where the list goes, in the editor: under the caret's line, or above it when there's no room below.
     let suggestionRow = 26
     let suggestionHeight = suggestionRow * (suggestions.count < 8 ? suggestions.count : 8) + (suggestion.doc != "" ? 48 : 8)
     // The caret, from the top left corner of the visible part of the code, then from the window's.
-    let caretX = caret[0] - editorFrame[0] - scrollX
-    let caretY = caret[1] - editorFrame[1] - scrollY
+    let caretX = caret[0] - scrollX
+    let caretY = caret[1] - scrollY
     let caretLeft = codeFrame[0] - windowFrame[0] + caretX
     let caretTop = codeFrame[1] - windowFrame[1] + caretY
     // Not while the caret is scrolled out of the code.
@@ -1478,7 +1482,8 @@ HStack(spacing: .xs) {
                     helpShown = false
                     line = c.line
                     column = c.column
-                    caret = [c.x, c.y, c.height]
+                    // From the corner of the whole code, before it scrolls to show the caret.
+                    caret = [c.x - editorFrame[0], c.y - editorFrame[1], c.height]
                 }
                 .onGeometryChange { r in
                     editorFrame = [r.x, r.y]
@@ -2495,6 +2500,7 @@ if root != "" && library.restartNeeded {
                                 .onTapGesture {
                                     code = item.text
                                     selection = item.selection
+                                    line = item.line
                                     column = item.column
                                     snippetStops = item.stops
                                     suggestForce = false
@@ -2519,6 +2525,12 @@ if root != "" && library.restartNeeded {
                 .overlay {
                     RoundedRectangle(cornerRadius: 10).stroke(.Separator).allowsHitTesting(false)
                 }
+                .simultaneousGesture(DragGesture(minimumDistance: 0)
+                    .onChanged { v in listPressed = true }
+                    .onEnded { v in
+                        listPressed = false
+                        editorFocused = true
+                    })
                 .position(x: suggestionLeft + 190, y: suggestionTop + suggestionHeight / 2)
             }
         }
@@ -2634,6 +2646,7 @@ if root != "" && library.restartNeeded {
                     if canComplete {
                         code = suggestion.text
                         selection = suggestion.selection
+                        line = suggestion.line
                         column = suggestion.column
                         snippetStops = suggestion.stops
                         suggestForce = false

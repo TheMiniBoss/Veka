@@ -422,7 +422,9 @@ fn suggestions(
                 Val::Int((from + first.start) as i64),
                 Val::Int((from + first.end) as i64),
             );
+            let line = 1 + text[..from + first.end].matches('\n').count() as i64;
             Val::record([
+                ("line", Val::Int(line)),
                 ("column", Val::Int(column)),
                 ("label", Val::from(item.label)),
                 ("kind", Val::from(format!("{:?}", item.kind).to_lowercase())),
@@ -1084,6 +1086,97 @@ mod tests {
                 "{seen:?} of {card:?}"
             );
         }
+        std::fs::remove_dir_all(project.root()).unwrap();
+    }
+
+    /// A click accepts a row, on a line long enough to scroll the code too, and the status line follows.
+    #[test]
+    fn a_click_accepts_a_suggestion_on_a_long_line() {
+        let name = format!("CompletionClick{}", std::process::id());
+        let mut project = Project::create(&std::env::temp_dir(), &name, Layout::Folder).unwrap();
+        let addon = project.root().join("Addons/tests/sparks");
+        std::fs::create_dir_all(&addon).unwrap();
+        std::fs::write(
+            addon.join("addon.vk"),
+            r#"{ id: "tests/sparks", name: "Sparks", version: "1.0.0", entry: "Sparks.vk" }"#,
+        )
+        .unwrap();
+        std::fs::write(addon.join("Sparks.vk"), "view SparkShow {\n    Divider()\n}\n").unwrap();
+        project.manifest.addons = vec![veka_project::Dependency {
+            id: "tests/sparks".into(),
+            version: veka_project::VersionReq::parse("^1.0").unwrap(),
+        }];
+        project.save().unwrap();
+        let file = project.resolve(&project.manifest.entree);
+        std::fs::write(&file, "").unwrap();
+        let files = Rc::new(RefCell::new(vec![
+            project.manifest_path().to_string_lossy().into_owned(),
+        ]));
+        let p = Program::new(crate::EDITOR_VK);
+        p.set_system(Rc::new(Host(
+            Default::default(),
+            veka_system::FsSystem::new().with_launch_files(files),
+        )));
+        p.set_model(Val::from("windows"));
+        let mut s = Surface::new(p.view(crate::EDITOR_VIEW));
+        s.resize(Size::new(1280., 780.), 1.);
+        let settle = |s: &mut Surface| {
+            for _ in 0..3 {
+                s.frame();
+            }
+            assert_eq!(Program::take_runtime_error(), None);
+        };
+        // The pointer stays down for a few frames, as a hand does.
+        let click = |s: &mut Surface, position: Point| {
+            let button = PointerButton::Primary;
+            s.handle(InputEvent::PointerDown { position, button });
+            settle(s);
+            s.handle(InputEvent::PointerUp { position, button });
+            settle(s);
+        };
+        let type_in = |s: &mut Surface, text: &str| {
+            for c in text.chars() {
+                s.handle(InputEvent::Char(c));
+                s.frame();
+            }
+            settle(s);
+        };
+        let row = |s: &Surface, label: &str| {
+            let found = s.texts().iter().position(|t| t == label);
+            found.map(|i| s.rects_of("Text")[i].center())
+        };
+        let command = |s: &mut Surface, key: char| {
+            for pressed in [true, false] {
+                s.handle(InputEvent::Key {
+                    key: KeyEquivalent::Character(key),
+                    modifiers: Modifiers::COMMAND,
+                    pressed,
+                    repeat: false,
+                });
+            }
+            settle(s);
+        };
+        let save = |s: &mut Surface| {
+            command(s, 's');
+            std::fs::read_to_string(&file).unwrap()
+        };
+        settle(&mut s);
+        let editor = s.rects_of("TextEditorFrame")[0];
+        click(&mut s, editor.center());
+        let start = "view App { Text(\"a line much longer than the part of the code that shows\")";
+        type_in(&mut s, &format!("{start}.frame(maxWidth: 200).padd"));
+        let at = row(&s, "padding").expect("the list is open on a long line");
+        click(&mut s, at);
+        assert_eq!(save(&mut s), format!("{start}.frame(maxWidth: 200).padding"));
+        assert_eq!(row(&s, "padding"), None, "the list closes");
+        // The code still has the focus.
+        type_in(&mut s, "(4) SparkS");
+        assert!(row(&s, "SparkShow").is_some(), "the view of the add-on");
+        // As Return does: the code keeps the focus, and its caret goes down with the import.
+        command(&mut s, 'j');
+        let texts = s.texts();
+        assert!(texts.iter().any(|t| t.starts_with("Ln 3,")), "{texts:?}");
+        assert!(save(&mut s).starts_with("import \"@tests/sparks\"\n\nview App {"));
         std::fs::remove_dir_all(project.root()).unwrap();
     }
 
