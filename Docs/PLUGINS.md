@@ -238,6 +238,10 @@ void *element = api->gpu_view(call, "main", &desc);   /* a VekaElement * */
   `ALLOW_SIMULTANEOUS_ACCESS` (they decay to `COMMON` after each `ExecuteCommandLists`): barriers start from
   `COMMON`, any state may be left. Metal: commit the command buffer on `frame->queue`. Return `VEKA_GPU_DREW`
   when the texture holds a new frame (0 keeps the previous one).
+- **Slow work**: `render` and the function of the view run on the UI thread, and Veka waits for them. Load
+  files, compile shaders and draw heavy scenes on a thread of the plugin, with its own queue, then show the
+  last complete picture in `render` and call `gpu_redraw` when another one is ready. `veka/lyoka` does.
+- **Hidden views**: a view that no window shows is not called, and its requests wait until it is back.
 - **Life**: the first `desc` given for a key is kept while the view gives that key at each evaluation (keep
   your data in `user`, or find it from the key); a `desc` given again for the same key is released at once
   (`release(user)`). When the view stops giving the key or leaves the screen for good (removed, window or

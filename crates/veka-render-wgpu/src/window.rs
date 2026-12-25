@@ -57,6 +57,12 @@ impl std::fmt::Debug for WindowRenderer {
     }
 }
 
+impl Drop for WindowRenderer {
+    fn drop(&mut self) {
+        crate::gpu_views::window_closed(self.id);
+    }
+}
+
 impl WindowRenderer {
     /// Crée le renderer d'une fenêtre (bloque le temps d'ouvrir le GPU).
     ///
