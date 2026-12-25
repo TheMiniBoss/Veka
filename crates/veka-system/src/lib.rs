@@ -310,6 +310,16 @@ impl System for FsSystem {
             }
             // The panels of plugins are Veka Editor's (`veka-editor`).
             "pluginPanels" => return Some(Ok(Val::from(Vec::<Val>::new()))),
+            "libraryPackages" => {
+                let none = || Val::from(Vec::<Val>::new());
+                return Some(Ok(Val::record([
+                    ("categories", none()),
+                    ("packages", none()),
+                    ("restartNeeded", Val::Bool(false)),
+                    ("waiting", none()),
+                    ("errors", none()),
+                ])));
+            }
             _ => {}
         }
         if name == "launchFiles" {

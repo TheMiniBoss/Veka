@@ -208,7 +208,9 @@ view Editor {
     @State var packageQuery = ""
     // A category, "All", or "Active" for those the project uses.
     @State var packageCategory = "All"
-    @State var library = { categories: [], packages: [], restartNeeded: false, errors: [] }
+    @State var library = { categories: [], packages: [], restartNeeded: false, waiting: [], errors: [] }
+    // Restart the editor on this project, after saving: set by the buttons that offer it.
+    @State var restartAsked = false
     // The package an Install… or an activation asks about (`packageInfo`), and its sheets.
     @State var pending = { kind: "", id: "", name: "", version: "", author: "", dir: "", sha256: "", permissions: [], needs: [], pluginKind: "" }
     @State var showInstall = false
@@ -333,6 +335,8 @@ view Editor {
     // and stops while the code has an error.
     let designing = isSource && mode != "code"
     let codeErrors = isSource && (designing || libraryOpen) ? vkErrors(code) : []
+    // The plugins this file uses that the editor has not loaded: the preview cannot draw them before a restart.
+    let waitingPlugins = isSource ? library.waiting.filter { p in code.contains("use \(p.prefix)") || code.contains("\(p.prefix).") } : []
     let packageNeedle = packageQuery.trimmed().lowercased()
     let packageCategories = library.categories.filter { c in library.packages.contains { p in p.category == c } }
     let packagesShown = library.packages.filter { p in (packageCategory == "All" || packageCategory == "Active" && p.active || packageCategory == p.category) && (p.name.lowercased().contains(packageNeedle) || p.description.lowercased().contains(packageNeedle) || p.id.contains(packageNeedle)) }
@@ -1604,6 +1608,11 @@ if design.error != "" {
                                                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                                                     }
                                                 }
+                                            } else if waitingPlugins.count > 0 {
+                                                ContentUnavailableView(title: "Restart to see the preview", systemImage: "puzzlepiece", description: "\(waitingPlugins.first.name) is not loaded yet. Plugins are loaded when the editor starts.") {
+                                                    Button(modified ? String(localized: "Save and restart") : String(localized: "Restart"), role: .primary) { restartAsked = true }
+                                                }
+                                                .frame(maxWidth: .infinity, maxHeight: .infinity)
                                             } else if livePreview {
 // The app in its window (its `window` declaration: title bar, buttons or custom chrome,
 // size, minimum size), resized by the handle at its corner.
@@ -2447,20 +2456,13 @@ if (update.state == "available" && deferredVersion != update.version) || update.
     .padding(.small)
     .background(.WindowBackground)
 }
-// A plugin was activated or deactivated: plugins are loaded when the editor starts.
+// Plugins are loaded when the editor starts: one was turned on or off, or the project was opened since.
 if root != "" && library.restartNeeded {
     Divider()
     HStack(spacing: .small) {
-        Text("Restart the editor to apply the plugin changes.")
+        Text("Restart the editor to load the plugins of this project.")
         Spacer()
-        Button(modified ? String(localized: "Save and restart") : String(localized: "Restart")) {
-            if modified {
-                let ok = writeFile(file, code)
-                saved = code
-            }
-            let started = restartEditor(manifest)
-            dismissWindow()
-        }
+        Button(modified ? String(localized: "Save and restart") : String(localized: "Restart")) { restartAsked = true }
     }
     .padding(.small)
     .background(.WindowBackground)
@@ -3152,7 +3154,19 @@ if root != "" && library.restartNeeded {
         tabs = file != "" ? [file] : []
         back = []
         forward = []
-        library = root != "" && panel == "library" ? libraryPackages(root) : { categories: [], packages: [], restartNeeded: false, errors: [] }
+        // Read at once: a project opened after the start may use plugins that only a restart loads.
+        library = root != "" ? libraryPackages(root) : { categories: [], packages: [], restartNeeded: false, waiting: [], errors: [] }
+    }
+    .onChange(of: restartAsked) { asked in
+        if asked {
+            restartAsked = false
+            if modified {
+                let ok = writeFile(file, code)
+                saved = code
+            }
+            let started = restartEditor(manifest)
+            dismissWindow()
+        }
     }
     .onChange(of: panel) { t in
         if panel == "library" && root != "" {

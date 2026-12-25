@@ -2,6 +2,14 @@
 
 Le plus récent en premier.
 
+## 0.119.4: The editor offers to restart for the plugins of an opened project
+### Changed
+- Editor: a project opened with **Open…** whose file uses a plugin that is not loaded shows **Restart to see the
+  preview** in place of « aucun plugin activé dans ce projet n'a le préfixe `lyoka` ». The button saves the file and
+  restarts the editor on the project.
+- The banner that offers to restart shows as soon as the project is opened, not only in **Add-ons and plugins**. It
+  stays away when a plugin is missing, as a restart would not load it: the page says which one.
+
 ## 0.119.0: One panel for every app
 ### Added
 - `Panel("Inspector", isPresented: $open) { … }`: the panel every app shares, with its title, its Close button, its
