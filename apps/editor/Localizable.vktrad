@@ -303,6 +303,16 @@
         }
       }
     },
+    "Add a Cancel button with role .cancel.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajouter un bouton Annuler avec le rôle .cancel."
+          }
+        }
+      }
+    },
     "Add a List value named path, and give it to a NavigationStack (path: $path).": {
       "localizations": {
         "fr": {
@@ -793,6 +803,16 @@
         }
       }
     },
+    "Check that this status marker has a label or symbol.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vérifier que ce repère d'état a un texte ou un symbole."
+          }
+        }
+      }
+    },
     "Choose All, then turn on what the project uses.": {
       "localizations": {
         "fr": {
@@ -813,12 +833,42 @@
         }
       }
     },
+    "Choose a radius token for this distance.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choisir un jeton de rayon pour cette distance."
+          }
+        }
+      }
+    },
     "Choose a screen": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Choisir un écran"
+          }
+        }
+      }
+    },
+    "Choose a semantic text style for this size.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choisir un style de texte sémantique pour cette taille."
+          }
+        }
+      }
+    },
+    "Choose a spacing token for this distance.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choisir un jeton d'espacement pour cette distance."
           }
         }
       }
@@ -2224,6 +2274,16 @@
         }
       }
     },
+    "Give this button a meaningful text label.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Donner à ce bouton un texte qui a du sens."
+          }
+        }
+      }
+    },
     "Go back": {
       "localizations": {
         "fr": {
@@ -2594,6 +2654,36 @@
         }
       }
     },
+    "Keep feedback usable with reduced motion.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Garder un retour utilisable avec les animations réduites."
+          }
+        }
+      }
+    },
+    "Keep one accent across related controls.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Garder un seul accent pour les contrôles liés."
+          }
+        }
+      }
+    },
+    "Keep one prominent action in this screen or sheet.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Garder une seule action mise en avant dans cet écran ou cette feuille."
+          }
+        }
+      }
+    },
     "Kind": {
       "localizations": {
         "fr": {
@@ -2917,6 +3007,16 @@
         }
       }
     },
+    "Move occasional commands into an overflow menu.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Déplacer les commandes occasionnelles dans un menu de débordement."
+          }
+        }
+      }
+    },
     "Move up": {
       "localizations": {
         "fr": {
@@ -2963,6 +3063,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nom"
+          }
+        }
+      }
+    },
+    "Name the action with a verb, such as Save.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nommer l'action avec un verbe, comme Enregistrer."
           }
         }
       }
@@ -3757,6 +3867,16 @@
         }
       }
     },
+    "Provide a visible button that dismisses this sheet.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prévoir un bouton visible qui ferme cette feuille."
+          }
+        }
+      }
+    },
     "Quick Help": {
       "localizations": {
         "fr": {
@@ -4480,6 +4600,16 @@
         }
       }
     },
+    "Stop looping motion when work ends. Keep idle content still.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arrêter l'animation en boucle quand le travail est fini. Garder le contenu au repos immobile."
+          }
+        }
+      }
+    },
     "Stop, and put the values back (⌘.)": {
       "localizations": {
         "fr": {
@@ -4943,6 +5073,16 @@
         }
       }
     },
+    "Try three text levels in this view.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Essayer trois niveaux de texte dans cette vue."
+          }
+        }
+      }
+    },
     "Trying the app": {
       "localizations": {
         "fr": {
@@ -5143,12 +5283,152 @@
         }
       }
     },
+    "Use .large for this radius.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utiliser .large pour ce rayon."
+          }
+        }
+      }
+    },
+    "Use .large for this spacing.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utiliser .large pour cet espacement."
+          }
+        }
+      }
+    },
+    "Use .medium for this radius.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utiliser .medium pour ce rayon."
+          }
+        }
+      }
+    },
+    "Use .medium for this spacing.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utiliser .medium pour cet espacement."
+          }
+        }
+      }
+    },
+    "Use .small for this radius.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utiliser .small pour ce rayon."
+          }
+        }
+      }
+    },
+    "Use .small for this spacing.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utiliser .small pour cet espacement."
+          }
+        }
+      }
+    },
+    "Use .xl for this spacing.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utiliser .xl pour cet espacement."
+          }
+        }
+      }
+    },
+    "Use .xs for this spacing.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utiliser .xs pour cet espacement."
+          }
+        }
+      }
+    },
+    "Use .xxl for this spacing.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utiliser .xxl pour cet espacement."
+          }
+        }
+      }
+    },
+    "Use .xxs for this spacing.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utiliser .xxs pour cet espacement."
+          }
+        }
+      }
+    },
+    "Use a Colora color role or theme token.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utiliser un rôle de couleur Colora ou un jeton du thème."
+          }
+        }
+      }
+    },
     "Use a name with letters and digits, not used yet on this screen.": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Utilise un nom fait de lettres et de chiffres, pas encore pris sur cet écran."
+          }
+        }
+      }
+    },
+    "Use a single celebration for this change.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utiliser une seule célébration pour ce changement."
+          }
+        }
+      }
+    },
+    "Use focus chroma for secondary surfaces in balanced layouts.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utiliser la chroma focus pour les surfaces secondaires dans les mises en page équilibrées."
+          }
+        }
+      }
+    },
+    "Use one spectrum for the app.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utiliser un seul spectre pour l'app."
           }
         }
       }

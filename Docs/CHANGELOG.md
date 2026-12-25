@@ -2,6 +2,12 @@
 
 Le plus récent en premier.
 
+## 0.119.2: The findings of the Design Check in French, and off the app while it runs
+### Changed
+- Editor: the orange outlines of the findings leave the canvas while the app runs, and come back with
+  **Selectable** or **Stop**.
+- Editor: the findings are in French when the editor is, in **Issues** and in the Inspector.
+
 ## 0.119.0: One panel for every app
 ### Added
 - `Panel("Inspector", isPresented: $open) { … }`: the panel every app shares, with its title, its Close button, its

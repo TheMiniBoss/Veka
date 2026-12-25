@@ -68,7 +68,7 @@ reads a state or computes something is shown as written, with **Edit in code**. 
 listed in order, each with **Remove**; **Add modifier…** finds any other one by a part of its name
 (`linel` finds `lineLimit`) and asks its arguments as code. The Inspector opens by itself in Design; Command Option I shows or hides it
 (Ctrl Alt I on Windows). A view the Design Check has something to say about is outlined in the warning color on the
-canvas, and its findings come first in the Inspector, with their fix; **Issues** in the navigator lists
+canvas until the app runs, and its findings come first in the Inspector, with their fix; **Issues** in the navigator lists
 those of the whole file (see [Veka Design Check](../DESIGN_CHECK.md)).
 
 ### VG-DESIGNER-06 (should) Keep a screen's data in named values, and its actions in plain steps.

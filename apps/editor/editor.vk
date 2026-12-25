@@ -444,7 +444,8 @@ view Editor {
     // The Design Check's findings in Design: each on the view it is about, outlined on the canvas and listed
     // in the Inspector when that view is selected.
     let checked = designing && showChecks ? design.issues.map { i in { issue: i, decl: vkDeclarationAt(code, i.start) } }.filter { f in f.decl.name != "" } : []
-    let flagged = checked.map { f in { line: f.decl.line, column: f.decl.column } }
+    // Not over the app while it runs.
+    let flagged = tryApp ? [] : checked.map { f in { line: f.decl.line, column: f.decl.column } }
     let selectedIssues = canEdit ? checked.filter { f in f.decl.id == selected.id }.map { f in f.issue } : []
     let contentWidth = nativeEditor && isSource && !wrapLines ? design.width : 0
     let contentHeight = nativeEditor && isSource ? design.height : 0
@@ -740,7 +741,7 @@ if dataView != "" {
                                                 Image(systemName: "exclamationmark.triangle").font(.footnote).foregroundStyle(.Warning).offset(y: 3)
                                                 VStack(alignment: .leading, spacing: .xs) {
                                                     // The message goes to its place in the code.
-                                                    Button(issue.message) {
+                                                    Button(issue.place + "  " + issue.rule + " " + String(localized: issue.advice)) {
                                                         selection = [issue.start, issue.start]
                                                         editorFocused = true
                                                         if mode == "design" {
@@ -1856,7 +1857,7 @@ if codeErrors.count > 0 {
                     .foregroundStyle(.Warning)
                 ForEach(selectedIssues) { issue in
                     VStack(alignment: .leading, spacing: .xxs) {
-                        Text(issue.text).font(.footnote)
+                        Text(String(localized: issue.advice)).font(.footnote)
                         HStack(spacing: .small) {
                             Text(issue.rule)
                                 .font(.caption)

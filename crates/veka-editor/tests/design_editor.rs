@@ -556,6 +556,38 @@ fn a_custom_color_and_any_modifier_from_the_inspector() {
     fs::remove_dir_all(project.root()).unwrap();
 }
 
+/// Every advice the Design Check gives has its French text, the ones that name a token included.
+#[test]
+fn design_check_findings_speak_french() {
+    let rules = include_str!("../../veka-lang/src/design.rs");
+    let mut advice: Vec<String> = rules
+        .split('"')
+        .filter(|t| t.ends_with('.') && t.contains(' ') && t.starts_with(char::is_uppercase))
+        .filter(|t| !t.contains('{') && !t.contains('\n'))
+        .map(str::to_string)
+        .collect();
+    assert!(advice.len() > 15, "{advice:?}");
+    let tokens = |family: &str, keys: Vec<&str>| {
+        let names = keys.into_iter().filter_map(|k| k.split_once('.'));
+        let uses = names.map(|(_, token)| format!("Use .{token} for this {family}."));
+        uses.chain([format!("Choose a {family} token for this distance.")])
+            .collect::<Vec<_>>()
+    };
+    advice.extend(tokens("spacing", Spacing::ALL.iter().map(|t| t.key()).collect()));
+    advice.extend(tokens("radius", Radius::ALL.iter().map(|t| t.key()).collect()));
+    let catalog: serde_json::Value =
+        serde_json::from_str(include_str!("../../../apps/editor/Localizable.vktrad")).unwrap();
+    let missing: Vec<_> = advice
+        .iter()
+        .filter(|a| {
+            catalog["strings"][a.as_str()]["localizations"]["fr"]["stringUnit"]["value"]
+                .as_str()
+                .is_none_or(str::is_empty)
+        })
+        .collect();
+    assert!(missing.is_empty(), "{missing:#?}");
+}
+
 #[test]
 fn design_check_findings_show_on_the_canvas_and_in_the_inspector() {
     let src = "view App {\n    VStack {\n        Text(\"Hello\")\n            .padding(12)\n        Text(\"Fine\")\n    }\n}\n";
@@ -574,6 +606,13 @@ fn design_check_findings_show_on_the_canvas_and_in_the_inspector() {
             })
             .count()
     };
+    assert_eq!(dots(&s), 1);
+    // Nothing is drawn over the app while it runs.
+    click_label(&mut s, "Run");
+    s.frame();
+    assert_eq!(dots(&s), 0);
+    click_label(&mut s, "Stop");
+    s.frame();
     assert_eq!(dots(&s), 1);
     // The other view has nothing to say; the flagged one lists its finding, and its fix applies.
     click_label(&mut s, "Fine");
@@ -1118,7 +1157,7 @@ fn a_page_goes_to_another_page_and_back_from_its_steps() {
 #[test]
 fn the_interface_speaks_french_from_the_view_menu() {
     veka_editor::load_strings();
-    let src = "view App {\n    VStack {\n        Button(\"Cancel\") {\n        }\n    }\n}\n";
+    let src = "view App {\n    VStack(spacing: 12) {\n        Button(\"Cancel\") {\n        }\n    }\n}\n";
     let (project, _, mut s) = design_project("language", src);
     assert!(s.texts().iter().any(|t| t == "No selection"), "{:?}", s.texts());
     // View > Language offers each language in its own words; Français is kept as the editor's setting.
@@ -1155,6 +1194,11 @@ fn the_interface_speaks_french_from_the_view_menu() {
             "{expected} in {texts:?}"
         );
     }
+    // The findings of the Design Check too, after their place and their rule.
+    click_label(&mut s, "Problèmes");
+    let texts = s.texts();
+    let advice = "VG-SPACING-01 Utiliser .medium pour cet espacement.";
+    assert!(texts.iter().any(|t| t.ends_with(advice)), "{texts:?}");
     // The previewed app keeps its own texts, and so does the Inspector's copy of them.
     click_label(&mut s, "Cancel");
     let texts = s.texts();
