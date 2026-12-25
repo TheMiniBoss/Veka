@@ -512,13 +512,15 @@ fn a_custom_color_and_any_modifier_from_the_inspector() {
         "{:?}",
         s.texts()
     );
-    // The picker's fields (R, G, B, A, then the hex), in the Inspector.
+    // The picker's fields (R, G, B, A), under its title: the Inspector is too narrow for one row. The row,
+    // with larger fields, is laid out but not shown.
     let fields: Vec<Rect> = s
         .rects_of("TextField")
         .into_iter()
-        .filter(|r| r.origin.x > 1000.0 && r.size.width > 0.0)
+        .filter(|r| r.origin.x > 1000.0 && r.size.width == 38.0)
         .collect();
-    assert!(fields.len() >= 3, "{fields:?}");
+    assert_eq!(fields.len(), 4, "{fields:?}");
+    assert!(fields[3].origin.x + 38.0 <= 1280.0, "{fields:?}");
     click(&mut s, fields[0]);
     press(&mut s, KeyEquivalent::Character('a'), Modifiers::COMMAND);
     type_text(&mut s, "255");

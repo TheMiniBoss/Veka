@@ -227,3 +227,47 @@ fn a_progress_bar_goes_to_its_new_value() {
     assert!((filled(&s) - 160.0).abs() < 0.1);
     assert!(!s.is_animating());
 }
+
+/// The width of a text in `font`.
+fn text_width(text: &'static str, font: Font) -> f32 {
+    surface(component(move || Text(text).font(font))).rects_of("Text")[0].width()
+}
+
+#[test]
+fn the_fields_of_a_color_picker_show_their_whole_value() {
+    for (range, widest) in [(ChannelRange::Byte, "255"), (ChannelRange::Unit, "0.888")] {
+        // In a row, then under the title when there is no room.
+        for (room, font, margins) in [(460, Font::Subheadline, 18.0), (270, Font::Footnote, 14.0)] {
+            let s = surface(component(move || {
+                ColorPicker("Fill", State::new(Color::rgba(1.0, 0.888, 0.888, 0.888)))
+                    .channel_range(range)
+                    .inline_components(true)
+                    .into_element()
+                    .frame_width(room)
+            }));
+            let left = (700.0 - room as f32) / 2.0;
+            let title = s.rects_of("Text")[if room == 460 { 0 } else { 5 }];
+            // The row, the lines under the title, then the panel and its hexadecimal value. All are laid
+            // out, even hidden.
+            let fields = s.rects_of("TextField");
+            assert_eq!(fields.len(), 13, "{range:?} in {room}: {fields:?}");
+            let shown = if room == 460 { &fields[..4] } else { &fields[4..8] };
+            let need = text_width(widest, font) + margins;
+            for r in shown {
+                assert!(r.width() >= need, "{range:?} in {room}: {r:?}, needs {need}");
+                assert!(
+                    r.origin.x >= left && r.max_x() <= left + room as f32 + 0.1,
+                    "{room}: {r:?}"
+                );
+                let beside = (r.center().y - title.center().y).abs() < 4.0;
+                assert_eq!(beside, room == 460, "{room}: {r:?} {title:?}");
+            }
+            let need = text_width(widest, Font::Subheadline) + 18.0;
+            for r in &fields[8..12] {
+                assert!(r.width() >= need, "{range:?} in the panel: {r:?}, needs {need}");
+            }
+            let need = text_width("#DDDDDDDD", Font::Subheadline) + 18.0;
+            assert!(fields[12].width() >= need, "{:?}, needs {need}", fields[12]);
+        }
+    }
+}

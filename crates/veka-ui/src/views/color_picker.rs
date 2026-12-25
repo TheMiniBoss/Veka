@@ -23,8 +23,8 @@ use crate::state::State;
 use std::rc::Rc;
 
 use crate::views::{
-    Bind, Canvas, Divider, NumberFormat, Picker, RoundedRectangle, Slider, Spacer, Text, TextFieldPrim,
-    stack, value_field,
+    Bind, Canvas, ControlSize, Divider, NumberFormat, Picker, RoundedRectangle, Slider, Spacer, Text,
+    TextFieldPrim, ViewThatFits, stack, value_field,
 };
 
 /// Les couleurs toutes faites, rangées sur deux lignes de six.
@@ -244,9 +244,16 @@ fn channel_value(sel: &Bind<Color>, ch: &Channel) -> (Bind<f64>, NumberFormat) {
     (value, format)
 }
 
-/// A channel inline in the row of the picker: its letter and its number field.
-fn inline_channel(sel: &Bind<Color>, ch: Channel) -> Element {
+/// A channel inline in the row of the picker: its letter and its number field, wide enough for the widest
+/// value.
+fn inline_channel(sel: &Bind<Color>, ch: Channel, size: ControlSize) -> Element {
     let (value, format) = channel_value(sel, &ch);
+    let width = match (size, ch.integer) {
+        (ControlSize::Mini, true) => 38,
+        (ControlSize::Mini, false) => 48,
+        (_, true) => 50,
+        (_, false) => 64,
+    };
     stack(
         Axis::Horizontal,
         Some(3.0),
@@ -254,9 +261,10 @@ fn inline_channel(sel: &Bind<Color>, ch: Channel) -> Element {
             Text(ch.name.to_owned())
                 .font(Font::Caption)
                 .foreground(Token::Gray),
-            value_field(String::new(), value, format).frame_width(if ch.integer { 38 } else { 46 }),
+            value_field(String::new(), value, format).frame_width(width),
         ],
     )
+    .control_size(size)
 }
 
 fn channel(sel: &Bind<Color>, ch: Channel) -> Element {
@@ -267,7 +275,7 @@ fn channel(sel: &Bind<Color>, ch: Channel) -> Element {
         vec![
             Text(ch.name.to_owned()).font(Font::Footnote).frame_width(14),
             Slider(value.clone(), 0.0..=ch.max),
-            value_field(String::new(), value, format).frame_width(52),
+            value_field(String::new(), value, format).frame_width(64),
         ],
     )
 }
@@ -532,19 +540,38 @@ impl View for ColorPickerView {
                 well(checkered(color, 22.0, 22.0, 11.0, opacity), 11.0, toggle),
                 well(checkered(color, 30.0, 18.0, 5.0, opacity), 5.0, toggle),
             );
+            let title_row = stack(
+                Axis::Horizontal,
+                Some(8.0),
+                vec![Text(title.clone()), Spacer(), swatch.clone()],
+            );
             let header = if inline {
-                let mut items = vec![Text(title.clone()), Spacer()];
+                let mut wide = vec![Text(title.clone()), Spacer()];
+                let mut narrow = Vec::new();
                 for ch in channels(range, hsb.get(), opacity) {
-                    items.push(inline_channel(&selection, ch));
+                    wide.push(inline_channel(&selection, ch, ControlSize::Small));
                 }
-                items.push(swatch);
-                stack(Axis::Horizontal, Some(8.0), items)
-            } else {
-                stack(
+                for ch in channels(range, hsb.get(), opacity) {
+                    if !narrow.is_empty() {
+                        narrow.push(Spacer());
+                    }
+                    narrow.push(inline_channel(&selection, ch, ControlSize::Mini));
+                }
+                wide.push(swatch);
+                // In a narrow inspector, the channels go under the title.
+                ViewThatFits(
                     Axis::Horizontal,
-                    Some(8.0),
-                    vec![Text(title.clone()), Spacer(), swatch],
+                    vec![
+                        stack(Axis::Horizontal, Some(8.0), wide),
+                        stack(
+                            Axis::Vertical,
+                            Some(6.0),
+                            vec![title_row, stack(Axis::Horizontal, Some(2.0), narrow)],
+                        ),
+                    ],
                 )
+            } else {
+                title_row
             };
             let mut rows = Vec::new();
             for line in PRESETS.chunks(6) {
@@ -601,10 +628,12 @@ impl View for ColorPickerView {
                         checkered(color, 44.0, 24.0, 5.0, opacity),
                     ),
                     Spacer(),
-                    hex_field.frame_width(110),
+                    hex_field.frame_width(130),
                 ],
             ));
-            let panel = stack(Axis::Vertical, Some(8.0), rows).frame_width(240);
+            let panel = stack(Axis::Vertical, Some(8.0), rows)
+                .frame_width(240)
+                .control_size(ControlSize::Small);
             header.popover(open, panel)
         })
     }

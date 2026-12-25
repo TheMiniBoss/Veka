@@ -42,6 +42,8 @@ Le plus récent en premier.
 - Abstract Waves: the toggle has a wide thumb, one-line fields are capsules, and a pressed button of a control
   group takes color. Secondary buttons have a thin edge and a light tone: they could not be seen on white.
 - Abstract Waves: a prominent button no longer shows pink glints at its ends.
+- `ColorPicker`: its fields show the whole value, “255” was cut. The inline channels go under the title when the
+  row is too narrow, as in the Inspector of the editor.
 - Text is centered on the height of its capitals. It was 2 points too high in controls.
 
 ### Known issues
