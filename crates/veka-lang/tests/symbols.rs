@@ -30,11 +30,15 @@ fn rendering_modes_variants_and_variable_value() {
     let (_, c) = render(
         "view Vue {\n    Image(systemName: \"wifi\", variableValue: 0.3)\n        .symbolRenderingMode(.hierarchical)\n        .foregroundStyle(.blue)\n}\n",
     );
-    let groups = c
+    // The two bars that the value leaves off are dimmed, in one group.
+    let groups: Vec<f32> = c
         .iter()
-        .filter(|c| matches!(c, DrawCommand::PushGroup { .. }))
-        .count();
-    assert_eq!(groups, 2);
+        .filter_map(|c| match c {
+            DrawCommand::PushGroup { opacity, .. } => Some(*opacity),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(groups, [0.25]);
     let (_, c) = render(
         "view Vue {\n    Image(systemName: \"airplane\")\n        .symbolVariant(.circle.fill)\n        .symbolRenderingMode(.monochrome)\n}\n",
     );

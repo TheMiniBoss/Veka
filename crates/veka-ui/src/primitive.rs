@@ -567,6 +567,11 @@ impl PaintCx<'_> {
         &self.tree.nodes[self.node].env
     }
 
+    /// Pixels per point of the surface.
+    pub fn scale(&self) -> f32 {
+        self.tree.scale
+    }
+
     /// Ce nœud a le focus du clavier.
     pub fn is_focused(&self) -> bool {
         self.tree.focused == Some(self.node)
