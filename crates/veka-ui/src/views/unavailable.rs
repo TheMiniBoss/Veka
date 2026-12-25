@@ -9,7 +9,7 @@ use crate::element::{Element, component};
 use crate::env::Font;
 use crate::layout::{Alignment, Axis, Flex};
 use crate::localization::{FormatArg, localized_format};
-use crate::views::{Bind, Divider, SystemImage, Text, TextAlignment, stack, stack_aligned};
+use crate::views::{Bind, SystemImage, Text, TextAlignment, stack, stack_aligned};
 
 /// Space taken from the window by the inspector, in points (SwiftUI's default ideal width).
 pub const INSPECTOR_WIDTH: f32 = 270.0;
@@ -113,7 +113,7 @@ impl From<ContentUnavailableView> for Element {
 
 impl Element {
     /// A panel on the trailing side while `is_presented` is true, as `.inspector(isPresented:content:)`
-    /// of SwiftUI: the details of the selection beside the content, which keeps the rest of the place.
+    /// of SwiftUI: the details of the selection beside the content, in a [`Panel`](super::Panel).
     /// It comes out of the button marked `.matched_transition_source("inspector")`, and goes back into it.
     pub fn inspector(self, is_presented: impl Into<Bind<bool>>, content: Element) -> Element {
         let is_presented = is_presented.into();
@@ -125,15 +125,15 @@ impl Element {
             // typed, undo history, scroll position) when the panel comes and goes.
             let mut row = vec![main];
             if (is_presented.get)() {
-                let panel = content
-                    .clone()
+                let panel = super::Panel::new(vec![content.clone()])
+                    .full_bleed(true)
+                    .into_element()
                     .frame_flex(
                         Flex::new().min(INSPECTOR_WIDTH).max(INSPECTOR_WIDTH),
                         Flex::new().max(f32::INFINITY),
                     )
-                    .background(Token::Background)
                     .transition(veka_anima::Transition::zoom("inspector"));
-                row.extend([Divider(), panel]);
+                row.push(panel);
             }
             stack(Axis::Horizontal, Some(0.0), row)
                 .animation(veka_anima::Animation::snappy(), (is_presented.get)())

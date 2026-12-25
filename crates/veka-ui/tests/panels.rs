@@ -134,3 +134,126 @@ fn a_list_on_a_panel_of_matter_leaves_it_visible() {
     }));
     assert_eq!(list_backgrounds(&s), Vec::<Rect>::new());
 }
+
+fn click(s: &mut Surface, at: Point) {
+    let button = veka_ui::PointerButton::Primary;
+    s.handle(veka_ui::InputEvent::PointerMoved { position: at });
+    s.handle(veka_ui::InputEvent::PointerDown { position: at, button });
+    s.handle(veka_ui::InputEvent::PointerUp { position: at, button });
+    s.frame();
+}
+
+#[test]
+fn a_panel_fills_its_place_inside_its_margins() {
+    let s = open(component(|| {
+        Panel::new(vec![Text("Spacing")])
+            .title("Inspector")
+            .into_element()
+            .frame(300, 400)
+    }));
+    let drawn = panels(&s);
+    assert_eq!(drawn.len(), 1, "{drawn:?}");
+    assert_eq!(drawn[0].0.size, Size::new(284.0, 384.0));
+    assert_eq!(drawn[0].1, 0.0, "still at rest");
+    assert!(!s.is_animating());
+    let texts = s.rects_of("Text");
+    assert!((texts[0].x() - texts[1].x()).abs() < 0.5, "{texts:?}");
+    assert!(texts[1].y() > texts[0].max_y(), "{texts:?}");
+}
+
+#[test]
+fn the_close_button_of_a_panel_hides_it() {
+    let cell = std::rc::Rc::new(std::cell::Cell::new(None));
+    let out = cell.clone();
+    let mut s = open(component(move || {
+        let shown = State::new(true);
+        out.set(Some(shown));
+        if shown.get() {
+            Panel::new(vec![Text("Row"), PanelHeader(vec![Text("Tabs")])])
+                .title("Library")
+                .is_presented(shown)
+                .into_element()
+        } else {
+            Text("Closed")
+        }
+    }));
+    // The controls of the header are on the line of the title, wherever they are declared.
+    let texts = s.rects_of("Text");
+    assert_eq!(texts.len(), 3);
+    assert!(
+        (texts[0].center().y - texts[1].center().y).abs() < 4.0,
+        "{texts:?}"
+    );
+    let button = s.rects_of("Button")[0];
+    assert!(button.x() > texts[1].max_x(), "{button:?} {texts:?}");
+    click(&mut s, button.center());
+    assert!(!cell.get().unwrap().get());
+    assert_eq!(s.texts(), ["Closed"]);
+}
+
+#[test]
+fn a_floating_panel_is_as_large_as_its_content_and_keeps_its_clicks() {
+    let taps = std::rc::Rc::new(std::cell::Cell::new(0));
+    let count = taps.clone();
+    let mut s = open(component(move || {
+        let count = count.clone();
+        ZStack![
+            Rectangle().on_tap(move || count.set(count.get() + 1)),
+            Panel::new(vec![Text("Hello").frame(120, 80)]).floating(true),
+        ]
+    }));
+    let (panel, _) = panels(&s)[0];
+    assert!(panel.width() < 160.0 && panel.height() < 120.0, "{panel:?}");
+    click(&mut s, Point::new(panel.x() + 20.0, panel.y() + 10.0));
+    assert_eq!(taps.get(), 0);
+    click(&mut s, Point::new(panel.x() - 40.0, panel.y() + 10.0));
+    assert_eq!(taps.get(), 1);
+}
+
+#[test]
+fn a_classic_panel_has_no_waves() {
+    let s = open(component(|| {
+        Panel::new(vec![Text("Row")])
+            .into_element()
+            .control_style(ControlStyle::Classic)
+    }));
+    assert!(panels(&s).is_empty());
+}
+
+#[test]
+fn an_inspector_is_a_panel_beside_the_content() {
+    let s = open(component(|| {
+        Text("Page").inspector(State::new(true), Text("Details"))
+    }));
+    let (panel, _) = panels(&s)[0];
+    assert_eq!(panel.max_x(), SIZE.width - 8.0);
+    assert_eq!(panel.width(), 270.0 - 16.0);
+}
+
+/// The lines drawn between panes: tall and one point wide.
+fn lines(s: &Surface) -> usize {
+    s.draw_list()
+        .commands
+        .iter()
+        .filter(|c| matches!(c, DrawCommand::FillShape { rect, .. } if rect.width() <= 1.5 && rect.height() > 300.0))
+        .count()
+}
+
+#[test]
+fn no_line_beside_a_panel_in_a_split_view() {
+    let beside = |panel: bool| {
+        open(component(move || {
+            let pane = if panel {
+                Panel::new(vec![Text("Files")]).into_element()
+            } else {
+                Text("Files")
+            };
+            HSplitView![
+                pane.frame_flex(Flex::new().min(200.0).max(300.0), Flex::new().max(f32::INFINITY)),
+                Text("Code").frame_flex(Flex::new().max(f32::INFINITY), Flex::new().max(f32::INFINITY)),
+            ]
+        }))
+    };
+    assert_eq!(lines(&beside(false)), 1);
+    assert_eq!(lines(&beside(true)), 0);
+}

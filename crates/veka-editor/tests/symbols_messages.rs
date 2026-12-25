@@ -95,9 +95,9 @@ fn the_confirmations_of_the_symbols_page_speak_french() {
     s.resize(Size::new(1280., 780.), 1.);
     frames(&mut s);
     let inspector = s
-        .rects_of("Divider")
+        .rects_of("Panel")
         .into_iter()
-        .filter(|r| r.width() < 4.0 && r.height() > 300.0)
+        .filter(|r| r.width() < 400.0 && r.height() > 300.0)
         .map(|r| r.origin.x)
         .fold(0.0, f32::max);
     let message = on_screen(&s, "Enregistré : star.settings.vkglyph");

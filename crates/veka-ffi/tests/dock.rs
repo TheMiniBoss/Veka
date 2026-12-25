@@ -304,10 +304,10 @@ fn dock_plugin() {
     let scene_x = rect_of(&s, "Scene").x();
     let viewport_x = rect_of(&s, "Viewport").x();
     assert!(
-        (viewport_x - 600.0 * 0.3).abs() < 20.0,
+        (viewport_x - 600.0 * 0.3).abs() < 30.0,
         "the cut follows its share: {viewport_x}"
     );
-    assert!(scene_x < 20.0);
+    assert!(scene_x < 30.0);
 
     // A click on a tab shows its panel, and the layout keeps it.
     let tab = rect_of(&s, "Inspector").center();
@@ -372,7 +372,7 @@ fn dock_plugin() {
     let vp = rect_of(&s, "Viewport");
     let handle = {
         let ib = rect_of(&s, "Inspector");
-        Point::new(ib.x() - 12.0, 200.0)
+        Point::new(ib.x() - 23.0, 200.0)
     };
     let _ = vp;
     send(

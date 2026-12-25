@@ -2,6 +2,21 @@
 
 Le plus récent en premier.
 
+## 0.119.0: One panel for every app
+### Added
+- `Panel("Inspector", isPresented: $open) { … }`: the panel every app shares, with its title, its Close button, its
+  margins and its corners on still matter. `PanelHeader { … }` holds its own controls, `floating: true` lays it over
+  other content (Escape closes it), `fullBleed: true` brings the content to its edges. In Rust, `Panel::new(…)`; in C
+  and plugins, `veka_element("Panel", …)`.
+- Veka Guidelines: VG-PANEL-01, build every panel with `Panel`.
+### Changed
+- Editor: the navigator, the Inspector, the debug area and the Library are the same panel. The Inspector has a title
+  and a Close button.
+- Symbols and Icon Creator: their side panels too.
+- `.inspector(isPresented:)` shows a floating panel, no longer a flat column behind a line.
+- `veka/dock` 1.1.0: zones and floating groups are panels. With an older Veka, they keep their look.
+- A split view and a `NavigationSplitView` draw no line beside a panel. Its handle still shows under the pointer.
+
 ## 0.118.6: A hidden 3D scene no longer makes the windows draw
 ### Changed
 - A scene that plays, or any GPU view of a plugin, no longer makes every window draw again and again while no

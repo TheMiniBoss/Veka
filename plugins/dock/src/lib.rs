@@ -823,7 +823,11 @@ fn space(call: &mut ViewCall) -> Result<Element, String> {
         moving: moving_text,
         native,
     };
-    let body = b.node(&layout.root, &mut Vec::new());
+    // The zones keep the margins of a panel from the edges of the space, and between them.
+    let body = b.node(&layout.root, &mut Vec::new()).wrap(|e| unsafe {
+        let margin = if has_panels() { ZONE_MARGIN } else { 0.0 };
+        modifier(e, c"padding", &[(c"all", margin)])
+    });
     // Over the zones: the panels floating inside the space, then where a drop would make one float.
     let mut layers = vec![body];
     for g in &layout.overlays {
@@ -1061,12 +1065,7 @@ impl Builder<'_> {
             });
             tab = focusing(self, tab, &info.id);
             if several && active {
-                tab = tab.wrap(|e| unsafe {
-                    (api.background_paint)(
-                        e,
-                        (api.token)(c"WindowBackground".as_ptr(), VekaHierarchy::Primary),
-                    )
-                });
+                tab = shown_tab(tab);
             }
             // Several tabs: each one is dragged out of the group on its own (alone, the bar moves it).
             if several {
@@ -1083,9 +1082,7 @@ impl Builder<'_> {
             }));
         }
         let group_bar = self.target(Target::GroupBar(key.clone()));
-        let bar = Element::hstack(2.0, items).wrap(|e| unsafe {
-            let e = modifier(e, c"padding", &[(c"horizontal", 4.0)]);
-            let e = (api.background_paint)(e, (api.token)(c"Fill".as_ptr(), VekaHierarchy::Secondary));
+        let bar = tab_bar(Element::hstack(2.0, items), VekaHierarchy::Secondary).wrap(|e| unsafe {
             let e = (api.on_geometry_change)(e, Some(on_zone_size), group_bar);
             let e = (api.spatial_tap_gesture)(
                 e,
@@ -1117,19 +1114,9 @@ impl Builder<'_> {
         });
         let foot = Element::hstack(0.0, vec![own(unsafe { (api.spacer)() }), grip]);
         let content = focusing(self, frame_max(content), &shown.id);
-        let panel = Element::vstack(0.0, vec![bar, content, foot]).wrap(|e| unsafe {
-            (api.background_paint)(
-                e,
-                (api.token)(c"WindowBackground".as_ptr(), VekaHierarchy::Primary),
-            )
-        });
-        // Its edge, over it (it lets the pointer through).
-        let edge = own(unsafe { (api.rectangle)() }).wrap(|e| unsafe {
-            let e = (api.stroke_paint)(e, (api.token)(c"Separator".as_ptr(), VekaHierarchy::Primary), 1.0);
-            (api.allows_hit_testing)(e, false)
-        });
+        let panel = panel_surface(Element::vstack(0.0, vec![bar, content, foot]), true);
         // Moved, it lets the group under it show through (the mark where it would join).
-        let panel = zstack(vec![panel, edge]).wrap(|e| unsafe {
+        let panel = panel.wrap(|e| unsafe {
             let e = (api.offset)(e, dx, dy);
             (api.opacity)(e, if moved { 0.5 } else { 1.0 })
         });
@@ -1193,10 +1180,8 @@ impl Builder<'_> {
         tabs.push(insert_mark(insert == Some(shown)));
         tabs.push(own(unsafe { (api.spacer)() }));
         let bar_user = self.target(Target::Bar(path.clone()));
-        let bar = Element::hstack(0.0, tabs).wrap(|e| unsafe {
-            let e = (api.background_paint)(e, (api.token)(c"Fill".as_ptr(), VekaHierarchy::Tertiary));
-            (api.on_geometry_change)(e, Some(on_zone_size), bar_user)
-        });
+        let bar = tab_bar(Element::hstack(0.0, tabs), VekaHierarchy::Tertiary)
+            .wrap(|e| unsafe { (api.on_geometry_change)(e, Some(on_zone_size), bar_user) });
         let content = match ids.get(active) {
             Some(id) => {
                 let c = self
@@ -1215,7 +1200,7 @@ impl Builder<'_> {
             .and_then(|(_, s)| Side::from_name(s));
         // The preview is always there (empty without a drag over the zone): the tabs keep their place in
         // the tree, and a drag that started on one goes on while the space is built again.
-        let body = zstack(vec![body, preview(side)]);
+        let body = panel_surface(zstack(vec![body, preview(side)]), false);
         let user = self.target(Target::Zone(path.clone()));
         body.wrap(|e| unsafe { (api.on_geometry_change)(e, Some(on_zone_size), user) })
     }
@@ -1242,12 +1227,7 @@ impl Builder<'_> {
         });
         let mut tab = focusing(self, tab, &info.id);
         if shown {
-            tab = tab.wrap(|e| unsafe {
-                (api.background_paint)(
-                    e,
-                    (api.token)(c"WindowBackground".as_ptr(), VekaHierarchy::Primary),
-                )
-            });
+            tab = shown_tab(tab);
         }
         tab.wrap(|e| unsafe { (api.draggable)(e, KIND.as_ptr(), id.as_ptr(), id.len()) })
     }
@@ -1263,6 +1243,114 @@ impl Wrap for Element {
     fn wrap(self, f: impl FnOnce(*mut VekaElement) -> *mut VekaElement) -> Element {
         own(f(self.into_raw()))
     }
+}
+
+/// Points around a zone: two zones, or a zone and the edge of the space, are 8 points apart.
+const ZONE_MARGIN: f64 = 4.0;
+
+/// Whether this Veka has the `Panel` view (0.119). An older one keeps flat zones.
+fn has_panels() -> bool {
+    static HAS: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *HAS.get_or_init(|| {
+        let api = veka();
+        // SAFETY: no parameter and no child; the element is freed, given to nobody.
+        unsafe {
+            let e = (api.element)(c"Panel".as_ptr(), std::ptr::null(), 0, std::ptr::null(), 0);
+            if e.is_null() {
+                return false;
+            }
+            (api.element_free)(e);
+        }
+        true
+    })
+}
+
+/// `content` on the surface of Veka's `Panel`, edge to edge.
+fn panel_surface(content: Element, floating: bool) -> Element {
+    let api = veka();
+    if !has_panels() {
+        if !floating {
+            return content;
+        }
+        let content = content.wrap(|e| unsafe {
+            (api.background_paint)(
+                e,
+                (api.token)(c"WindowBackground".as_ptr(), VekaHierarchy::Primary),
+            )
+        });
+        let edge = own(unsafe { (api.rectangle)() }).wrap(|e| unsafe {
+            let e = (api.stroke_paint)(e, (api.token)(c"Separator".as_ptr(), VekaHierarchy::Primary), 1.0);
+            (api.allows_hit_testing)(e, false)
+        });
+        return zstack(vec![content, edge]);
+    }
+    let margin = if floating { 0.0 } else { ZONE_MARGIN };
+    let children = [content.into_raw()];
+    // SAFETY: plain values; the child is consumed.
+    own(unsafe {
+        let params = [
+            VekaParam {
+                name: c"floating".as_ptr(),
+                value: (api.bool_)(floating),
+            },
+            VekaParam {
+                name: c"fullBleed".as_ptr(),
+                value: (api.bool_)(true),
+            },
+            VekaParam {
+                name: c"margin".as_ptr(),
+                value: (api.number)(margin),
+            },
+        ];
+        (api.element)(
+            c"Panel".as_ptr(),
+            params.as_ptr(),
+            params.len(),
+            children.as_ptr(),
+            children.len(),
+        )
+    })
+}
+
+/// The bar of tabs of a panel: on its surface, clear of its corners. `flat`: its fill without `Panel`.
+fn tab_bar(bar: Element, flat: VekaHierarchy) -> Element {
+    let api = veka();
+    bar.wrap(|e| unsafe {
+        if has_panels() {
+            modifier(e, c"padding", &[(c"horizontal", 8.0), (c"vertical", 6.0)])
+        } else {
+            (api.background_paint)(e, (api.token)(c"Fill".as_ptr(), flat))
+        }
+    })
+}
+
+/// The tab of the panel shown.
+fn shown_tab(tab: Element) -> Element {
+    let api = veka();
+    tab.wrap(|e| unsafe {
+        if !has_panels() {
+            return (api.background_paint)(
+                e,
+                (api.token)(c"WindowBackground".as_ptr(), VekaHierarchy::Primary),
+            );
+        }
+        let params = [
+            VekaParam {
+                name: c"paint".as_ptr(),
+                value: (api.color)(VekaColor {
+                    r: 0.5,
+                    g: 0.5,
+                    b: 0.5,
+                    a: 0.18,
+                }),
+            },
+            VekaParam {
+                name: c"shape".as_ptr(),
+                value: (api.enum_)(c"capsule".as_ptr()),
+            },
+        ];
+        (api.modifier)(e, c"background".as_ptr(), params.as_ptr(), params.len())
+    })
 }
 
 /// The elements one over the other.

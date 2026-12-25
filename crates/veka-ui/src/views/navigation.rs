@@ -1178,10 +1178,9 @@ impl View for NavigationSplitViewView {
     }
 }
 
-/// Points between the sidebar's panel and the edges of its column, and between the panel and its content.
-const PANEL_MARGIN: f32 = 8.0;
+/// Points between the sidebar's panel and its content.
 const PANEL_PADDING: f32 = 4.0;
-const PANEL_RADIUS: f32 = 18.0;
+use super::panel::{PANEL_MARGIN, PANEL_RADIUS};
 
 /// The sidebar of a `NavigationSplitView`: a search field `.sidebar` goes at its top. In Abstract Waves it
 /// floats on a still panel of matter ([`Material::panel`]) inside its column: the column keeps the width the

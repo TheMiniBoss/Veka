@@ -345,16 +345,17 @@ fn the_symbols_page_counts_and_finds_nothing_in_french() {
     fs::remove_dir_all(project.root()).unwrap();
 }
 
-/// Where the Symbols page's panes end, left to right: its vertical dividers.
-fn pane_edges(s: &Surface) -> Vec<f32> {
-    let mut edges: Vec<f32> = s
-        .rects_of("Divider")
+/// The panels of the Symbols page, left to right (the editor's own are under the page).
+fn side_panels(s: &Surface, count: usize) -> Vec<veka::foundation::Rect> {
+    let mut panels: Vec<_> = s
+        .rects_of("Panel")
         .into_iter()
-        .filter(|r| r.width() < 4.0 && r.height() > 300.0)
-        .map(|r| r.origin.x)
+        .filter(|r| r.width() > 150.0 && r.width() < 400.0 && r.height() > 300.0)
         .collect();
-    edges.sort_by(f32::total_cmp);
-    edges
+    // The page is drawn after the editor: its panels come last.
+    let page = panels.split_off(panels.len().saturating_sub(count));
+    assert_eq!(page.len(), count, "{page:?}");
+    page
 }
 
 /// The Symbols page in French, at the window's default size, where the words are longer.
@@ -369,10 +370,8 @@ fn french_symbols_page(tag: &str) -> (Project, Surface) {
 #[test]
 fn the_header_of_the_symbols_page_stays_between_its_panes() {
     let (project, s) = french_symbols_page("header");
-    let edges = pane_edges(&s);
-    let [left, right] = edges[..] else {
-        panic!("categories, grid and inspector: {edges:?}")
-    };
+    let panels = side_panels(&s, 2);
+    let (left, right) = (panels[0].max_x(), panels[1].x());
     let search = field(&s);
     assert!(
         search.origin.x >= left && search.max_x() <= right,
@@ -394,10 +393,7 @@ fn the_layer_editor_is_whole_beside_the_inspector() {
     let left = text_rect(&s, "Tous", None).origin.x - 8.0;
     click_label(&mut s, "Régler les animations");
     // The categories give their room to the editor.
-    let edges = pane_edges(&s);
-    let [right] = edges[..] else {
-        panic!("editor and inspector: {edges:?}")
-    };
+    let right = side_panels(&s, 1)[0].x();
     for label in [
         "Animations de star",
         "Rétablir",

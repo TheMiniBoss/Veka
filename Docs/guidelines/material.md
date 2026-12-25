@@ -22,7 +22,7 @@ Use a material group when neighboring controls should merge as they approach. Ke
 
 ### VG-MATERIAL-05 (should) Lay sidebars, cards and toolbar capsules on still, neutral matter.
 
-`NavigationSplitView` draws its sidebar as a panel, `GroupBox` puts related content on a card, and `.material(.panel)` lays the same matter under a toolbar capsule or a navigator. Lay it on `.WindowBackground`: on a white `.Background`, neutral matter doesn't show in light mode. It stays still until pressed, takes no color and does not refract, so it neither competes with the content nor keeps the window drawing. Keep reading surfaces, such as a document, a code editor or a long table, on a plain background. With transparency reduced, the matter becomes a plain fill. `.controlStyle(.classic)` brings back flat sidebars and cards.
+`NavigationSplitView` draws its sidebar as a panel, `Panel` is the surface of every other panel ([VG-PANEL-01](navigation-and-panels.md)), `GroupBox` puts related content on a card, and `.material(.panel)` lays the same matter under a toolbar capsule. Lay it on `.WindowBackground`: on a white `.Background`, neutral matter doesn't show in light mode. It stays still until pressed, takes no color and does not refract, so it neither competes with the content nor keeps the window drawing. Keep reading surfaces, such as a document, a code editor or a long table, on a plain background. With transparency reduced, the matter becomes a plain fill. `.controlStyle(.classic)` brings back flat sidebars and cards.
 
 ### VG-MATERIAL-06 (should) Unite and morph only the shapes that act as one tool.
 

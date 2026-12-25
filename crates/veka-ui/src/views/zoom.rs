@@ -114,6 +114,8 @@ fn surface(cx: &PaintCx<'_>, root: NodeId) -> (Rect, f32) {
             })
         } else if is::<super::navigation::SidebarPrim>(tree, at).is_some() && node.env.waves_controls() {
             return super::navigation::SidebarPrim::panel(node.rect);
+        } else if is::<super::PanelPrim>(tree, at).is_some() {
+            Some(super::PANEL_RADIUS)
         } else {
             None
         };

@@ -71,6 +71,7 @@ VG-WAVES-01 = Donner du relief à la partie manipulée.
 VG-WAVES-02 = Garder reconnaissable l’origine d’un panneau.
 VG-WAVES-03 = Distinguer focus, sélection et appui.
 VG-NAV-01 = Garder les destinations stables et montrer où l’on est.
+VG-PANEL-01 = Construire chaque panneau avec `Panel`.
 VG-NAV-02 = Offrir un retour en arrière prévisible.
 VG-TOOLBAR-01 = Garder visibles les commandes fréquentes et ranger les autres dans un menu.
 VG-PRESENT-01 = Choisir la présentation la plus légère qui permet de finir la tâche.

@@ -225,6 +225,8 @@ const CONTAINERS: &[&str] = &[
     "Section",
     "Group",
     "GroupBox",
+    "Panel",
+    "PanelHeader",
     "ScrollView",
     "Grid",
     "LazyVGrid",
