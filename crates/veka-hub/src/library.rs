@@ -172,6 +172,9 @@ impl Library {
             .find(|e| e.id == id)
             .cloned()
             .ok_or_else(|| format!("{id} isn't in the Library."))?;
+        if entry.bundled {
+            return Err(format!("{id} comes with Veka."));
+        }
         let download = best(&entry)
             .cloned()
             .ok_or_else(|| format!("{id} needs a newer Veka."))?;
@@ -263,9 +266,10 @@ impl Library {
                     license: e.license.clone(),
                     version: best.or(e.versions.first()).map(|d| d.version),
                     installed: here,
-                    update: matches!((best, here), (Some(b), Some(h)) if b.version > h),
+                    update: !e.bundled && matches!((best, here), (Some(b), Some(h)) if b.version > h),
                     compatible: best.is_some(),
                     listed: true,
+                    bundled: e.bundled,
                 }
             })
             .collect();
@@ -286,6 +290,7 @@ impl Library {
                 update: false,
                 compatible: true,
                 listed: false,
+                bundled: false,
             });
         }
         rows.sort_by_key(|r| (r.name.to_lowercase(), r.id.clone()));
@@ -310,6 +315,7 @@ impl Library {
                     ("update", Val::Bool(r.update)),
                     ("compatible", Val::Bool(r.compatible)),
                     ("listed", Val::Bool(r.listed)),
+                    ("bundled", Val::Bool(r.bundled)),
                 ])
             })
             .collect();
@@ -340,6 +346,8 @@ struct Row {
     update: bool,
     compatible: bool,
     listed: bool,
+    /// It comes with Veka.
+    bundled: bool,
 }
 
 /// The newest version that works with this Veka.
@@ -366,7 +374,9 @@ fn entry(p: &serde_json::Value) -> Option<Entry> {
     let text = |key: &str| p[key].as_str().unwrap_or_default().to_string();
     let id = text("id");
     let kind = PackageKind::from_name(p["kind"].as_str()?)?;
-    let mut versions: Vec<Download> = p["versions"].as_array()?.iter().filter_map(version).collect();
+    let bundled = p["bundled"].as_bool().unwrap_or_default();
+    let read = if bundled { bundled_version } else { version };
+    let mut versions: Vec<Download> = p["versions"].as_array()?.iter().filter_map(read).collect();
     versions.sort_by_key(|d| std::cmp::Reverse(d.version));
     if !valid_id(&id) || versions.is_empty() {
         return None;
@@ -384,6 +394,17 @@ fn entry(p: &serde_json::Value) -> Option<Entry> {
         kind,
         versions,
         folder: None,
+        bundled,
+    })
+}
+
+/// The version of a package that comes with Veka: nothing to download.
+fn bundled_version(v: &serde_json::Value) -> Option<Download> {
+    Some(Download {
+        version: Version::parse(v["version"].as_str()?)?,
+        url: String::new(),
+        sha256: String::new(),
+        veka: None,
     })
 }
 

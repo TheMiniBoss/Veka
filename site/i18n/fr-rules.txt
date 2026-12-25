@@ -102,6 +102,7 @@ VG-DOWNLOAD-05 = Installer au premier lancement ce qu’il faut à l’app, sans
 VG-DOWNLOAD-06 = Laisser installer seulement la partie dont on a besoin.
 VG-LIBRARY-01 = Demander avant d’installer ce qui exécute du code natif.
 VG-LIBRARY-02 = Ne jamais installer à partir d’un simple lien.
+VG-LIBRARY-03 = Continuer à montrer ce qui est inclus avec l’app.
 VG-UPDATE-01 = Laisser le temps d’enregistrer avant de redémarrer.
 VG-ACCESS-01 = Rendre chaque tâche essentielle accessible au clavier.
 VG-ACCESS-02 = Garder l’information lisible dans les deux apparences.

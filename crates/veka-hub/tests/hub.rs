@@ -678,6 +678,8 @@ fn with_catalogue(f: &Fixture) -> Hub {
         serde_json::json!({ "packages": [
             package("ada/sparks", "addon", "Sparks", "Little sparks for your buttons."),
             package("ada/shader", "plugin", "Shader", "Effects drawn by the graphics card."),
+            { "id": "veka/lyoka", "kind": "plugin", "name": "Lyoka", "description": "3D scene views.",
+              "author": "Veka", "license": "", "bundled": true, "versions": [{ "version": "0.2.2" }] },
         ] })
         .to_string(),
     )
@@ -741,6 +743,18 @@ fn the_library_page_lists_packages_and_shows_one() {
     }
     let french = texts_of(&f, "library", "ada/shader", "fr-FR");
     assert!(french.iter().any(|t| t == "Installer"), "{french:?}");
+    // A plugin that comes with Veka says so and offers no Install, in the list and on its page.
+    assert!(list.iter().any(|t| t == "Comes with Veka"), "{list:?}");
+    let lyoka = texts_of(&f, "library", "veka/lyoka", "fr-FR");
+    for expected in ["Lyoka", "Inclus avec Veka", "Identifiant : veka/lyoka"] {
+        assert!(
+            lyoka.iter().any(|t| t.replace('\u{a0}', " ") == expected),
+            "{expected}: {lyoka:?}"
+        );
+    }
+    // The question asked before installing a plugin holds one, hidden.
+    let installs = |texts: &[String]| texts.iter().filter(|t| *t == "Installer").count();
+    assert_eq!((installs(&french), installs(&lyoka)), (2, 1), "{lyoka:?}");
 }
 
 /// The hub's system with the files and links the app receives while it runs, as macOS sends them.

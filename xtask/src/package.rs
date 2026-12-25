@@ -35,7 +35,7 @@ const PACKAGES: [&str; 5] = [
 
 /// The plugins shipped with Veka and built here: (folder in `plugins/`, its crate's folder, the library's file name on
 /// Windows and macOS).
-const BUNDLED_PLUGINS: [(&str, &str, &str, &str); 1] = [(
+pub const BUNDLED_PLUGINS: [(&str, &str, &str, &str); 1] = [(
     "veka/dock",
     "plugins/dock",
     "veka_plugin_dock.dll",
