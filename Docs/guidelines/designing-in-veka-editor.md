@@ -14,15 +14,15 @@ adds one, **Edit** (Command E) writes it beside its preview, saved as you type, 
 ## The window
 
 The window reads from left to right, as in Xcode. The **navigator** holds, behind its icons, the project's files, the
-**Outline** of the open screen with its data, the **Symbols** page, the search and the file's issues; **Filter** narrows
-the files and **+** adds a screen, a file or a folder. The **toolbar** says which project is open and what it is doing,
-where the app is shown (platform, size and appearance), then **Library**, the three modes and the **Inspector**. Under
-it, the open files sit in tabs, and a bar says which view is selected, with the actions on it. The capsules of controls
-stretch under a press, then settle (VG-MATERIAL-06); with reduced motion they stay put. The **debug area** at
-the bottom lists the project's screens and pictures (**Assets**), what happened (**Console**) and the Design Check's
-findings (**Issues**). Command 0 hides the navigator, Command Shift Y the debug area and Command Option I the
-Inspector (Ctrl on Windows). A plugin adds its panels where they fit: a canvas in the center, a list in the
-navigator, a panel in the Inspector, a timeline or a log in the debug area.
+**Outline** of the open screen with its data, the **Symbols** page, the search and the Design Check's findings with
+their fix (**Issues**); **Filter** narrows the files and **+** adds a screen, a file or a folder. The **toolbar** says
+which project is open and what it is doing, where the app is shown (platform, size and appearance), then **Library**,
+the three modes and the **Inspector**. Under it, the open files sit in tabs, and a bar says which view is selected,
+with the actions on it. The capsules of controls stretch under a press, then settle (VG-MATERIAL-06); with reduced
+motion they stay put. The **debug area** at the bottom lists the project's screens and pictures (**Assets**) and what
+happened (**Console**). Command 0 hides the navigator, Command Shift Y the debug area and Command Option I the
+Inspector (Ctrl on Windows). A plugin adds its panels where they fit: a canvas in the center, a list in the navigator,
+a panel in the Inspector, a timeline or a log in the debug area.
 
 ### VG-DESIGNER-01 (must) Keep the `.vk` file the only source of the design.
 
@@ -68,7 +68,7 @@ reads a state or computes something is shown as written, with **Edit in code**. 
 listed in order, each with **Remove**; **Add modifier…** finds any other one by a part of its name
 (`linel` finds `lineLimit`) and asks its arguments as code. The Inspector opens by itself in Design; Command Option I shows or hides it
 (Ctrl Alt I on Windows). A view the Design Check has something to say about is outlined in the warning color on the
-canvas, and its findings come first in the Inspector, with their fix; the **Issues** tab of the debug area lists
+canvas, and its findings come first in the Inspector, with their fix; **Issues** in the navigator lists
 those of the whole file (see [Veka Design Check](../DESIGN_CHECK.md)).
 
 ### VG-DESIGNER-06 (should) Keep a screen's data in named values, and its actions in plain steps.
@@ -129,6 +129,6 @@ screen as you left it. When you save a screen, each symbol of yours that its cod
 The canvas runs the screen in its window, as the app opens it: the title bar and buttons of Windows or macOS for
 `chrome: .system`, or what the app draws itself for `.custom`, at the window's size and never below its minimum size.
 Hold Option (Alt on Windows) while clicking, or switch the canvas to **Live**, to use its buttons and fields instead
-of selecting views. **Run** (Command R) does the same from a fresh start and **Stop** (Command period) puts the values
-back. Drag the window's bottom right corner to check how the layout responds, or pick a phone's or a tablet's size, in
-light or dark, in the toolbar.
+of selecting views. **Run** (Command R) does the same from a fresh start and **Stop** (Command period), beside it in
+the same capsule, puts the values back. Drag the window's bottom right corner to check how the layout responds, or
+pick a phone's or a tablet's size, in light or dark, in the toolbar.

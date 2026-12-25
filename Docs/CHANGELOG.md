@@ -10,6 +10,25 @@ Le plus récent en premier.
   it still comes out of it.
 - `cargo xtask drive start` works right after a `stop` that had to end the app.
 
+## 0.118.3: Run and Stop in one capsule, and one place for the issues of a file
+### Changed
+- Editor: **Run** and **Stop** share one capsule and stay in place. Stop is dimmed until the app runs; it came out
+  of Run in a capsule of its own, which moved Run aside.
+- Editor: **Issues** in the navigator (the warning symbol) shows the fix of each finding, one click away, and says
+  when the Design Check is off.
+
+### Removed
+- Editor: the **Issues** tab beside **Console**, which listed the same findings.
+
+## 0.118.2: Uninstalling a plugin no longer blocks the editor
+### Changed
+- Editor: **Uninstall…** on a plugin left the whole window empty, with « champ `sha256` absent ». It asks, then
+  uninstalls.
+- A project that used the uninstalled version goes on with another installed version it accepts, such as the one
+  that comes with Veka: removing Lyoka 0.2.0 moves the project to 0.2.2. The editor offers to restart. Before, the
+  package was turned off.
+- Windows: a plugin can be uninstalled or replaced while it is loaded. Its library is deleted once no program uses it.
+
 ## 0.118.1: Line numbers and the cursor's place stay readable in a narrow window
 ### Changed
 - Editor: with **Wrap lines**, a line whose first word does not fit after its indentation has its number beside

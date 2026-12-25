@@ -133,10 +133,10 @@ fn the_smallest_window_cuts_nothing() {
                 // to screen readers).
                 required = vec!["App.vk"];
                 let elements = named(&s);
-                // Stop comes with Run (see `stop_comes_with_run_and_goes_back_into_it` in `design_editor.rs`).
                 for label in [
                     "Navigator",
                     "Run",
+                    "Stop",
                     "Files",
                     "Outline",
                     "Symbols",

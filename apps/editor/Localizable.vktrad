@@ -47,6 +47,16 @@
         }
       }
     },
+    "%@ could not be uninstalled: %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ n’a pas pu être désinstallé : %@"
+          }
+        }
+      }
+    },
     "%@ more: type more of the name.": {
       "localizations": {
         "fr": {
@@ -2564,16 +2574,6 @@
         }
       }
     },
-    "Issues (%@)": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Remarques (%@)"
-          }
-        }
-      }
-    },
     "Issues of the file": {
       "localizations": {
         "fr": {
@@ -5059,6 +5059,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ %@ désinstallé"
+          }
+        }
+      }
+    },
+    "Uninstalled %@ %@, and turned off what needs it: %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ %@ désinstallé, et ce qui en dépend est désactivé : %@"
+          }
+        }
+      }
+    },
+    "Uninstalled %@ %@. The project now uses %@.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ %@ désinstallé. Le projet utilise maintenant la version %@."
           }
         }
       }
