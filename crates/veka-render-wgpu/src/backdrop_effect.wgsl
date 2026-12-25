@@ -6,6 +6,9 @@
 struct Globals {
     viewport: vec2f,
     _pad: vec2f,
+    // The rounded clips, in pixels (`RoundClips`): min.xy, max.xy, then their radii.
+    clip_rects: array<vec4f, 2>,
+    clip_radii: array<vec4f, 2>,
 };
 
 @group(0) @binding(0) var<uniform> globals: Globals;
@@ -111,6 +114,22 @@ fn grain(px: vec2f) -> f32 {
     return fract(sin(dot(floor(px), vec2f(12.9898, 78.233))) * 43758.5453) - 0.5;
 }
 
+// How much of the pixel at `px` the rounded clips let through.
+fn clip_coverage(px: vec2f) -> f32 {
+    var kept = 1.0;
+    for (var k = 0; k < 2; k++) {
+        let r = globals.clip_rects[k];
+        if (r.z <= r.x) { break; }
+        let half = (r.zw - r.xy) * 0.5;
+        let p = px - r.xy - half;
+        let radii = globals.clip_radii[k];
+        var d: f32;
+        if (radii.x < 0.0) { d = sd_ellipse(p, half); } else { d = sd_round_box(p, half, radii); }
+        kept *= clamp(0.5 - d, 0.0, 1.0);
+    }
+    return kept;
+}
+
 @fragment
 fn effect_fs(i: EffectOut) -> @location(0) vec4f {
     let half = i.rect.zw * 0.5;
@@ -152,7 +171,7 @@ fn effect_fs(i: EffectOut) -> @location(0) vec4f {
     c = mix(c, i.tint.rgb, i.tint.a);
     c += grain(px) * i.params.z;
     let a = mix(b.a, 1.0, i.tint.a);
-    return vec4f(max(c, vec3f(0.0)) * a, a) * coverage;
+    return vec4f(max(c, vec3f(0.0)) * a, a) * coverage * clip_coverage(i.pos.xy);
 }
 
 // ---------------------------------------------------------------- Verre liquide (façon 27)
@@ -347,5 +366,5 @@ fn glass_fs(i: GlassOut) -> @location(0) vec4f {
         color = (max(col, vec3f(0.0)) * body_a + vec3f(glow)) * coverage;
     }
     let shade = shadow * (1.0 - coverage / max(alpha, 1e-4));
-    return vec4f(color, cov_alpha) + vec4f(0.0, 0.0, 0.0, shade) * (1.0 - cov_alpha);
+    return (vec4f(color, cov_alpha) + vec4f(0.0, 0.0, 0.0, shade) * (1.0 - cov_alpha)) * clip_coverage(i.pos.xy);
 }

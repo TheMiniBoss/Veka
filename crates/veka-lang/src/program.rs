@@ -1001,6 +1001,8 @@ pub(crate) fn preview(
     // Another program, view or window is another component, with its own states: the same view edited
     // keeps them.
     let shown = shown.id(format!("{}:{name}:{window:?}", p.generation));
+    // Behind its errors, the last preview that worked is dimmed; the errors stay easy to read.
+    let shown = shown.opacity(if p.errors.is_empty() { 1.0 } else { STALE_PREVIEW });
     let lines: Vec<Element> = p
         .errors
         .iter()
@@ -1026,6 +1028,9 @@ pub(crate) fn preview(
     // own frame) is cut there, instead of going over the editor around it. Menus it opens still go over.
     Ok(views::stack(veka_ui::Axis::Depth, None, vec![shown, dessus]).clipped())
 }
+
+/// The opacity of a preview older than its text, which has errors.
+const STALE_PREVIEW: f32 = 0.4;
 
 pub(crate) fn error_element(msg: &str) -> Element {
     views::Text(msg.to_string())

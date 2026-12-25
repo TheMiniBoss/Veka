@@ -34,6 +34,28 @@ Le plus récent en premier.
 ### Known issues
 - An app that sized or padded its icon buttons by hand keeps those values: remove them to get the circle.
 
+## Round corners, and the right view on the canvas
+### Added
+- Editor: a file with several views has a menu above the canvas to pick the one shown.
+- `HSplitView` and `VSplitView`: a panel that takes no room (`maxWidth: 0`) hides with its handle, keeps the
+  states of its views, and comes back with the size it had.
+
+### Changed
+- `.cornerRadius(…)` and the clips of a `Canvas` cut round corners. They cut a rectangle: pictures, cards,
+  the editor's tabs and the thumbnails of its **Assets** had square corners. At most two rounded clips apply, one
+  inside the other; a rotated one still cuts its bounding box.
+- Editor: the canvas shows the view named after the file. In a file other than the entry one it showed the last
+  view written, and a click on the file's thumbnail changed nothing.
+- Editor: with an error in the code, the error banner over the preview is easy to read. The window buttons and the
+  title of the previewed window showed through it.
+- Editor: going through **Code** (⌘3 / Ctrl+3) keeps what the previewed app holds.
+- Editor: the code is on a plain background. With the focus, pieces of a field's ring showed in its four corners.
+- Editor: the canvas has one color around the previewed window, the **Assets** start at the top of their area, and
+  the bar above the code keeps its height in **Code**.
+- Editor: the titles of the file and folder dialogs are in the language of the editor.
+- macOS: the editor that **Restart** opens comes to the front. It opened behind the other apps.
+- `.allowsHitTesting(…)`: the views inside keep their state when its value changes.
+
 ## 0.114.0: Lyoka ships with Veka
 ### Added
 - **Lyoka**, the 3D plugin, is now an official plugin, `veka/lyoka`, and comes with Veka Editor and the `veka`

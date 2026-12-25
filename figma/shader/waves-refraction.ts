@@ -3,7 +3,7 @@
 // "Waves refraction": the Veka plugin looks for it. It draws the whole surface when its two corner
 // handles are at the corners of the layer, and bends what is behind when the layer also has the glass effect.
 // After porting a change of waves.wgsl, set the line below to the "shader" value of figma/kit.json.
-// ported-from: 0ae5f35bfa4eec7f
+// ported-from: 30070a73b7fd459b
 import { defineProperties } from "figma:shaders"
 
 export default function Effect() {}

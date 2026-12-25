@@ -7,7 +7,7 @@ use super::Surface;
 use crate::primitive::EventCx;
 use crate::tree::{NodeId, Tree};
 use crate::views::{
-    DropEvent, DropHint, HELP_DELAY, HelpContent, HelpPrim, NoHitTestingPrim, Payload, SourceDropPrim,
+    DropEvent, DropHint, HELP_DELAY, HelpContent, HelpPrim, HitTestingPrim, Payload, SourceDropPrim,
     SourceDropState,
 };
 
@@ -55,7 +55,7 @@ impl Surface {
     fn under(&self, p: Point) -> Vec<NodeId> {
         fn walk(tree: &Tree, id: NodeId, p: Point, out: &mut Vec<NodeId>) -> bool {
             let node = &tree.nodes[id];
-            if !node.rect.contains(p) || downcast::<NoHitTestingPrim>(tree, id).is_some() {
+            if !node.rect.contains(p) || downcast::<HitTestingPrim>(tree, id).is_some_and(|h| !h.allows) {
                 return false;
             }
             out.push(id);
