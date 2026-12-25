@@ -118,6 +118,13 @@ pub(crate) fn register(command: usize, end: usize, info: MemberInfo) {
     MEMBERS.with(|m| m.borrow_mut().push(Registered { command, end, info }));
 }
 
+/// Runs `f`, which paints in a list of its own: its members are not those of the group being painted.
+pub(crate) fn apart(f: impl FnOnce()) {
+    let around = MEMBERS.with(|m| std::mem::take(&mut *m.borrow_mut()));
+    f();
+    MEMBERS.with(|m| *m.borrow_mut() = around);
+}
+
 /// The marked members painted since the command `start`.
 pub(crate) fn take(start: usize) -> Vec<Registered> {
     MEMBERS.with(|m| {

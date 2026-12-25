@@ -295,6 +295,12 @@ pub trait Primitive: Any {
         EventResult::default()
     }
 
+    /// It draws from rectangles kept at layout (the bar of a picker, the lines of a field). While an animation
+    /// moves it, it is then drawn at its place, in a translation, so that all of it moves as one.
+    fn paints_from_layout(&self) -> bool {
+        false
+    }
+
     /// Ce primitive est une couche au-dessus de la fenêtre (un menu ouvert) : il est dessiné après tout le
     /// reste et prend le pointeur en premier. Un clic à côté lui envoie [`DismissOverlay`] (à ses parents).
     fn is_overlay(&self) -> bool {
@@ -556,6 +562,9 @@ pub struct PaintCx<'a> {
     pub(crate) tree: &'a Tree,
     pub(crate) list: &'a mut DrawList,
     pub(crate) node: NodeId,
+    /// While the view moves to its place, how far it is drawn from there: it paints where it is laid out,
+    /// inside a translation, so what it kept from its layout moves with it.
+    pub(crate) shift: (f32, f32),
 }
 
 impl PaintCx<'_> {
@@ -602,7 +611,8 @@ impl PaintCx<'_> {
 
     /// Where the child `child` was placed.
     pub fn rect_of(&self, child: NodeId) -> Rect {
-        self.tree.nodes[child].rect
+        let r = self.tree.nodes[child].rect;
+        Rect::new(r.x() - self.shift.0, r.y() - self.shift.1, r.width(), r.height())
     }
 
     /// The rectangle of the first view of the subtree built from the declaration at `pos` (`.source_mark`).
@@ -621,12 +631,30 @@ impl PaintCx<'_> {
 
     /// Dessine un seul enfant (les autres restent cachés).
     pub fn paint_child(&mut self, child: NodeId) {
-        crate::tree::paint(self.tree, self.list, child);
+        self.unshifted(|cx| crate::tree::paint(cx.tree, cx.list, child));
+    }
+
+    /// Runs `f` out of the translation of a moving view: its children have a place of their own.
+    fn unshifted(&mut self, f: impl FnOnce(&mut Self)) {
+        let (dx, dy) = self.shift;
+        if (dx, dy) == (0.0, 0.0) {
+            return f(self);
+        }
+        let back = veka_foundation::Transform2D::translation(-dx, -dy);
+        self.list.push(veka_graphics::DrawCommand::PushTransform(back));
+        f(self);
+        self.list.push(veka_graphics::DrawCommand::PopTransform);
     }
 
     /// Dessine les enfants. Ceux qui entrent ou sortent (transition en cours) passent au-dessus de
     /// leurs frères : une ligne qui glisse ne disparaît pas sous ses voisines.
     pub fn paint_children(&mut self) {
+        if !self.tree.nodes[self.node].children.is_empty() {
+            self.unshifted(Self::paint_all);
+        }
+    }
+
+    fn paint_all(&mut self) {
         let tree = self.tree;
         let own = &tree.nodes[self.node].children;
         let sorted;

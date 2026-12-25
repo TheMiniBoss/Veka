@@ -411,6 +411,10 @@ impl Primitive for FormPrim {
         });
     }
 
+    fn paints_from_layout(&self) -> bool {
+        true
+    }
+
     fn paint(&self, cx: &mut PaintCx<'_>, _rect: Rect) {
         let st = cx.state::<FormState>().clone();
         if !st.groups.is_empty() {

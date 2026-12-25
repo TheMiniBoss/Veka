@@ -19,6 +19,7 @@ use veka_graphics::Shape;
 use crate::control_tuning::{ControlKind, Tune};
 use crate::env::Environment;
 use crate::primitive::PaintCx;
+use crate::tree::NodeId;
 use crate::views::material::{AbstractWaves, Chroma, paint_matter};
 
 /// The matter of controls: the material's look, still at rest, with the spectrum of the app's tint when
@@ -436,7 +437,11 @@ fn morph_look(
         .chroma(Chroma::Monochrome)
         .intensity(lerp(0.5 * from.intensity, menu.intensity))
         .highlight(lerp(from.highlight, menu.highlight))
-        .blur(lerp(0.0, menu.blur))
+        // A sheet crosses the window: the words it passes over blur under it, instead of bending.
+        .blur(lerp(
+            if kind == ControlKind::Sheet { 10.0 } else { 0.0 },
+            menu.blur,
+        ))
         .interactive(false);
     (base.mix(veil, look), w, look)
 }
@@ -490,6 +495,21 @@ pub(crate) fn popover(cx: &mut PaintCx<'_>, rect: Rect) {
     surface(cx, ControlKind::Popover, rect, MENU_RADIUS, None);
 }
 
+/// Where the surface is between its control and its place `to`: a menu or a popover opens where its control is; a
+/// sheet comes from anywhere in the window, as a panel (see [`super::zoom`]).
+fn on_its_way(kind: ControlKind, m: &super::morph::MorphFrame, to: Rect, to_radius: f32) -> (Rect, f32) {
+    if kind == ControlKind::Sheet && !m.fade_only {
+        super::zoom::pour(m, to, to_radius)
+    } else {
+        super::morph::morph_rect(m, to, to_radius)
+    }
+}
+
+/// The content of a sheet travels with it, whole; the rows of a menu are where they stay, uncovered as it grows.
+fn carried(kind: ControlKind, to: Rect, r: Rect) -> Option<veka_foundation::Transform2D> {
+    (kind == ControlKind::Sheet && r != to).then(|| super::zoom::fit(to, r))
+}
+
 /// A surface over the window (a menu, a popover, a sheet) with corners of `to_radius`: see [`menu`].
 fn surface(cx: &mut PaintCx<'_>, kind: ControlKind, rect: Rect, to_radius: f32, highlight: Option<Rect>) {
     use veka_foundation::Color;
@@ -500,7 +520,7 @@ fn surface(cx: &mut PaintCx<'_>, kind: ControlKind, rect: Rect, to_radius: f32, 
     let to_radius = to_radius * tune(&env, kind).radius;
     let (r, radius, content) = match &morph {
         Some(m) => {
-            let (r, radius) = super::morph::morph_rect(m, rect, to_radius);
+            let (r, radius) = on_its_way(kind, m, rect, to_radius);
             (r, radius, super::morph::content_opacity(m))
         }
         None => (rect, to_radius, 1.0),
@@ -530,6 +550,11 @@ fn surface(cx: &mut PaintCx<'_>, kind: ControlKind, rect: Rect, to_radius: f32, 
         if content < 1.0 {
             cx.list().push(DrawCommand::PushLayer { opacity: content });
         }
+        let travel = carried(kind, rect, r);
+        if let Some(t) = travel {
+            cx.list().push(DrawCommand::PushTransform(t));
+        }
+        let inside = cx.list().commands.len();
         if let Some(h) = highlight {
             let mut a = env.color(&Paint::from(Token::MenuAccent));
             if a.a == 0.0 {
@@ -538,6 +563,12 @@ fn surface(cx: &mut PaintCx<'_>, kind: ControlKind, rect: Rect, to_radius: f32, 
             cx.list().fill(Shape::Capsule, h, a.with_alpha(a.a * 0.22));
         }
         cx.paint_children();
+        // Kept for the way back, when the layer is gone.
+        let kept = std::rc::Rc::new(cx.list().copy_from(inside));
+        cx.tree.nodes[cx.node].kept.replace(Some(kept));
+        if travel.is_some() {
+            cx.list().push(DrawCommand::PopTransform);
+        }
         if content < 1.0 {
             cx.list().push(DrawCommand::PopLayer);
         }
@@ -548,26 +579,34 @@ fn surface(cx: &mut PaintCx<'_>, kind: ControlKind, rect: Rect, to_radius: f32, 
     }
 }
 
-/// A menu that was closed, shrinking back into its control: the surface alone (no rows), drawn by the
-/// control. `m.progress` goes from 1 (the menu, at `menu`) to 0 (the control).
-pub(crate) fn menu_ghost(cx: &mut PaintCx<'_>, m: &super::morph::MorphFrame, menu: Rect) {
-    ghost(cx, ControlKind::Menu, m, menu, MENU_RADIUS);
+/// A menu that was closed, shrinking back into its control, drawn by the control: the surface, and the rows
+/// as `layer` (the menu's node) last drew them, which fade first. `m.progress` goes from 1 (the menu, at
+/// `menu`) to 0 (the control).
+pub(crate) fn menu_ghost(cx: &mut PaintCx<'_>, m: &super::morph::MorphFrame, layer: NodeId, menu: Rect) {
+    ghost(cx, ControlKind::Menu, m, layer, menu, MENU_RADIUS);
 }
 
 /// A popover that was closed, shrinking back into its view: see [`menu_ghost`].
-pub(crate) fn popover_ghost(cx: &mut PaintCx<'_>, m: &super::morph::MorphFrame, rect: Rect) {
-    ghost(cx, ControlKind::Popover, m, rect, MENU_RADIUS);
+pub(crate) fn popover_ghost(cx: &mut PaintCx<'_>, m: &super::morph::MorphFrame, layer: NodeId, rect: Rect) {
+    ghost(cx, ControlKind::Popover, m, layer, rect, MENU_RADIUS);
 }
 
 /// A surface that was closed (a menu, a popover, a sheet) shrinking back: see [`menu_ghost`].
-fn ghost(cx: &mut PaintCx<'_>, kind: ControlKind, m: &super::morph::MorphFrame, menu: Rect, to_radius: f32) {
+fn ghost(
+    cx: &mut PaintCx<'_>,
+    kind: ControlKind,
+    m: &super::morph::MorphFrame,
+    layer: NodeId,
+    menu: Rect,
+    to_radius: f32,
+) {
     use veka_graphics::{CornerRadii, DrawCommand};
     if m.progress <= 0.0 || menu.width() <= 0.0 {
         return;
     }
     let env = cx.env().clone();
     let to_radius = to_radius * tune(&env, kind).radius;
-    let (r, radius) = super::morph::morph_rect(m, menu, to_radius);
+    let (r, radius) = on_its_way(kind, m, menu, to_radius);
     let alpha = if m.fade_only {
         m.progress.clamp(0.0, 1.0)
     } else {
@@ -583,6 +622,26 @@ fn ghost(cx: &mut PaintCx<'_>, kind: ControlKind, m: &super::morph::MorphFrame, 
     let (veil, w, _) = morph_look(&env, kind, Some(m));
     cx.list().fill(shape, r, veil);
     paint_matter(cx, shape, r, &w.interactive(false));
+    let content = if m.fade_only {
+        1.0
+    } else {
+        super::morph::content_opacity(m)
+    };
+    let kept = cx.tree.nodes[layer].kept.borrow().clone();
+    if let Some(kept) = kept.filter(|_| content > 0.0) {
+        cx.list().push(DrawCommand::PushClip { shape, rect: r });
+        cx.list().push(DrawCommand::PushLayer { opacity: content });
+        let travel = carried(kind, menu, r);
+        if let Some(t) = travel {
+            cx.list().push(DrawCommand::PushTransform(t));
+        }
+        cx.list().append(&kept);
+        if travel.is_some() {
+            cx.list().push(DrawCommand::PopTransform);
+        }
+        cx.list().push(DrawCommand::PopLayer);
+        cx.list().push(DrawCommand::PopClip);
+    }
     if alpha < 1.0 {
         cx.list().push(DrawCommand::PopLayer);
     }
@@ -801,20 +860,37 @@ pub(crate) fn sheet(cx: &mut PaintCx<'_>, window: Rect, panel: Rect) {
     surface(cx, ControlKind::Sheet, panel, SHEET_RADIUS, None);
 }
 
-/// Where a sheet grows from: the view that presented it when it is a control (a button), or a slightly
-/// smaller sheet when the view is large (a sheet put on a whole window zooms in).
-pub(crate) fn sheet_origin(anchor: Rect, panel: Rect) -> (Rect, f32) {
-    let small = anchor.width() * anchor.height() < 0.5 * panel.width() * panel.height();
-    if small && anchor.width() > 0.0 && anchor.height() > 0.0 {
-        (anchor, (anchor.height() * 0.5).min(MENU_RADIUS))
-    } else {
-        let s = veka_foundation::Size::new(panel.width() * 0.9, panel.height() * 0.9);
-        (panel.centered(s), SHEET_RADIUS)
-    }
+/// The body of a drop that turns into a panel: a soft shadow and a veil of the window's color under its matter.
+pub(crate) fn drop_body(cx: &mut PaintCx<'_>, shape: Shape, r: Rect, opacity: f32) {
+    let veil = cx.env().color(&Paint::from(Token::WindowBackground));
+    let list = cx.list();
+    list.fill(shape, grown(r, 6.0), Color::Black.with_alpha(0.06 * opacity));
+    list.fill(shape, grown(r, 1.0), Color::Black.with_alpha(0.10 * opacity));
+    list.fill(shape, r, veil.with_alpha(veil.a * 0.85 * opacity));
+}
+
+/// Where a sheet grows from when it comes out of `control` (its rectangle and corners), if that is a control
+/// and not a large view.
+pub(crate) fn sheet_from(control: Rect, panel: Rect) -> Option<(Rect, f32)> {
+    let small = control.width() * control.height() < 0.5 * panel.width() * panel.height();
+    (small && control.width() > 0.0 && control.height() > 0.0)
+        .then(|| (control, (control.height() * 0.5).min(MENU_RADIUS)))
+}
+
+/// Where a sheet grows from when no control opened it: a slightly smaller sheet, which zooms in.
+pub(crate) fn sheet_in_place(panel: Rect) -> (Rect, f32) {
+    let s = veka_foundation::Size::new(panel.width() * 0.9, panel.height() * 0.9);
+    (panel.centered(s), SHEET_RADIUS)
 }
 
 /// A sheet that was closed, shrinking back into where it came from, while the window brightens again.
-pub(crate) fn sheet_ghost(cx: &mut PaintCx<'_>, m: &super::morph::MorphFrame, window: Rect, panel: Rect) {
+pub(crate) fn sheet_ghost(
+    cx: &mut PaintCx<'_>,
+    m: &super::morph::MorphFrame,
+    layer: NodeId,
+    window: Rect,
+    panel: Rect,
+) {
     if m.progress <= 0.0 || panel.width() <= 0.0 {
         return;
     }
@@ -823,7 +899,7 @@ pub(crate) fn sheet_ghost(cx: &mut PaintCx<'_>, m: &super::morph::MorphFrame, wi
         window,
         Color::Black.with_alpha(0.3 * m.progress.clamp(0.0, 1.0)),
     );
-    ghost(cx, ControlKind::Sheet, m, panel, SHEET_RADIUS);
+    ghost(cx, ControlKind::Sheet, m, layer, panel, SHEET_RADIUS);
 }
 
 /// The gray of a window's buttons when the window is in the background, or of a disabled button.

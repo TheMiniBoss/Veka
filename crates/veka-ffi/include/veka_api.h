@@ -639,6 +639,8 @@ typedef struct VekaApi {
     struct VekaElement *(*format_menu)(void);
     struct VekaElement *(*on_option_click)(struct VekaElement *element, VekaCursorFn callback, void *user);
     struct VekaElement *(*control_size)(struct VekaElement *element, enum VekaControlSize size);
+    struct VekaTransition *(*transition_zoom)(const char *source_id);
+    struct VekaElement *(*matched_transition_source)(struct VekaElement *element, const char *id);
 } VekaApi;
 
 /* Whether `api` (a const VekaApi *) has the function `f`: false with an older Veka. */

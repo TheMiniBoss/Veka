@@ -738,10 +738,15 @@ impl Primitive for ContextMenuPrim {
         // A drop of matter at the point of the click grows into the menu, and back.
         let from = Rect::new(anchor.x - 8.0, anchor.y - 8.0, 16.0, 16.0);
         let fade = cx.env().reduces_motion();
+        let Some(&menu) = cx.children().get(1) else {
+            return;
+        };
         if !open {
             let m = super::morph::MorphFrame::new(from, 8.0, morph.progress, fade);
-            super::waves_controls::menu_ghost(cx, &m, menu_rect);
-        } else if let Some(&menu) = cx.children().get(1) {
+            crate::tree::paint_above(cx, |cx| {
+                super::waves_controls::menu_ghost(cx, &m, menu, menu_rect);
+            });
+        } else {
             let time = cx.list().waves.time;
             super::morph::announce(menu, from, 8.0, morph.progress, fade, time);
         }

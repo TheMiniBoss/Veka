@@ -2068,6 +2068,9 @@ struct VekaTransition *veka_transition_offset(float x, float y);
 // Floue quand elle est absente (rendu par un fondu pour l'instant).
 struct VekaTransition *veka_transition_blur(float radius);
 
+// Out of the control marked `veka_matched_transition_source(…, source_id)`, and back into it.
+struct VekaTransition *veka_transition_zoom(const char *source_id);
+
 // Les deux à la fois (les deux sont consommées).
 struct VekaTransition *veka_transition_combined(struct VekaTransition *a, struct VekaTransition *b);
 
@@ -2105,6 +2108,11 @@ struct VekaElement *veka_transition(struct VekaElement *element, struct VekaTran
 // Relie le contenu aux vues de même `id` : quand l'une disparaît et que l'autre apparaît dans la
 // même animation, la nouvelle part de la place de l'ancienne.
 struct VekaElement *veka_matched_geometry_effect(struct VekaElement *element, const char *id);
+
+// The control a panel comes out of: the panel has `veka_transition_zoom(id)`, grows out of the control when
+// it enters, and goes back into it when it leaves.
+struct VekaElement *veka_matched_transition_source(struct VekaElement *element,
+                                                   const char *id);
 
 // L'identité de l'élément parmi ses frères (comme `.id()` en Rust) : une ligne garde son état et
 // ses animations quand la liste change, et entre ou sort seule avec sa transition.

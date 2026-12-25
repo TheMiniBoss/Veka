@@ -746,6 +746,7 @@ pub fn to_transition(v: &Val) -> Result<Transition, String> {
         "push" => Transition::push(to_edge(need(0, "from")?)?),
         "offset" => Transition::offset(num(a, 0, "x").unwrap_or(0.0), num(a, 1, "y").unwrap_or(0.0)),
         "blur" => Transition::blur(num(a, 0, "radius").unwrap_or(8.0)),
+        "zoom" => Transition::zoom_key(to_simple(need(0, "sourceID")?).key()),
         "asymmetric" => Transition::asymmetric(
             to_transition(need(0, "insertion")?)?,
             to_transition(need(1, "removal")?)?,

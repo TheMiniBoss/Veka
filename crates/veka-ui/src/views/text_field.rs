@@ -627,6 +627,10 @@ impl Primitive for TextFieldPrim {
         });
     }
 
+    fn paints_from_layout(&self) -> bool {
+        true
+    }
+
     fn paint(&self, cx: &mut PaintCx<'_>, rect: Rect) {
         let env = cx.env().clone();
         let focused = cx.is_focused();

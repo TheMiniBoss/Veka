@@ -133,6 +133,8 @@ impl Primitive for ViewThatFitsPrim {
 
     fn place(&self, cx: &mut LayoutCx<'_>, rect: Rect) {
         let chosen = self.choose(cx, Proposal::exact(rect.size));
+        // Told first: a sheet in a variant that is not shown stays closed.
+        cx.state_and_text(|st: &mut ViewThatFitsState, _, _| st.chosen = chosen);
         for c in cx.children() {
             if Some(c) == chosen {
                 let s = cx.measure(c, Proposal::exact(rect.size));
@@ -141,7 +143,6 @@ impl Primitive for ViewThatFitsPrim {
                 hide(cx, c, rect.origin);
             }
         }
-        cx.state_and_text(|st: &mut ViewThatFitsState, _, _| st.chosen = chosen);
     }
 
     fn paint(&self, cx: &mut PaintCx<'_>, _rect: Rect) {

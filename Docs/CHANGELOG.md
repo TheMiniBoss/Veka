@@ -2,6 +2,30 @@
 
 Le plus récent en premier.
 
+## 0.117.0: Panels come out of their buttons
+### Added
+- `.transition(.zoom(sourceID: "library"))` with `.matchedTransitionSource(id: "library")` on a button, as SwiftUI's
+  zoom transition: a drop of matter leaves the button, holds on to it for a moment, and becomes the panel. It goes
+  back the same way, and turns back when clicked again. In Rust, `Transition::zoom("library")` and
+  `.matched_transition_source("library")`; in C, `veka_transition_zoom` and `veka_matched_transition_source`. With
+  « Reduce motion », the panel fades.
+- Editor: the Library comes out of **+**; the navigator, the inspector and the debug area come out of their buttons,
+  while the panes beside them slide.
+- The sidebar of a `NavigationSplitView` comes out of its button (the hub, the documentation), and the panel of
+  `.inspector(isPresented:)` out of the button marked `.matchedTransitionSource(id: "inspector")`.
+- A sheet or an alert put on a whole window comes out of the button that was clicked to open it.
+- The menus of a `MenuBar` grow out of their titles, as the other menus.
+- A `DisclosureGroup` opens and closes with an animation.
+
+### Changed
+- A menu, a picker, a date or color picker, a popover or a sheet that closes takes its content back with it. The
+  content vanished at once, and an empty surface went back. The surface also passes over the views around the button;
+  those drawn after it covered it.
+- Pickers, text fields, forms, calendars and the code editor stay in one piece while an animation moves them. Their
+  bar or their text stayed behind, or went ahead.
+- The panel of a `ColorPicker` comes out of its swatch, not of the whole row.
+- The line between two panes of a split view follows the panes while they move.
+
 ## 0.116.3: Line numbers stay beside their lines in the code editor
 ### Added
 - `AppTextSystem`: measures a text outside a surface with the fonts of the app, as a surface lays it out.

@@ -17,7 +17,7 @@ A project browser might show folders in a sidebar, files in a list and a preview
 
 Switch the panels of a narrow column with a segmented `Picker` of `Label`s and `.labelStyle(.iconOnly)`, as Veka Editor's navigator and inspector do. Give each choice a `.help`, and the picker an `.accessibilityLabel`: an icon alone names nothing. Beyond five or six choices, use a menu.
 
-Use `.inspector(isPresented:)` for the properties of the selection. The panel takes a fixed width on the trailing side and the content keeps the rest. Offer a toolbar button that shows and hides it, and keep the selection when it closes.
+Use `.inspector(isPresented:)` for the properties of the selection. The panel takes a fixed width on the trailing side and the content keeps the rest. Offer a toolbar button that shows and hides it, marked `.matchedTransitionSource(id: "inspector")` so that the panel comes out of it (VG-MOTION-05), and keep the selection when it closes.
 
 A split view shown inside another one, such as the documentation in Veka's **Learn** page, has no sidebar
 button of its own (`sidebarToggle: false`): two identical buttons side by side don't say which column each

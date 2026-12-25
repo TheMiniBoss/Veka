@@ -703,6 +703,10 @@ impl Primitive for RichEditorPrim {
         });
     }
 
+    fn paints_from_layout(&self) -> bool {
+        true
+    }
+
     fn paint(&self, cx: &mut PaintCx<'_>, _rect: Rect) {
         let env = cx.env().clone();
         let focused = cx.is_focused();
