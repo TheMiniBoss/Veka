@@ -2,6 +2,16 @@
 
 Le plus récent en premier.
 
+## 0.118.3: Run and Stop in one capsule, and one place for the issues of a file
+### Changed
+- Editor: **Run** and **Stop** share one capsule and stay in place. Stop is dimmed until the app runs; it came out
+  of Run in a capsule of its own, which moved Run aside.
+- Editor: **Issues** in the navigator (the warning symbol) shows the fix of each finding, one click away, and says
+  when the Design Check is off.
+
+### Removed
+- Editor: the **Issues** tab beside **Console**, which listed the same findings.
+
 ## 0.118.2: Uninstalling a plugin no longer blocks the editor
 ### Changed
 - Editor: **Uninstall…** on a plugin left the whole window empty, with « champ `sha256` absent ». It asks, then
