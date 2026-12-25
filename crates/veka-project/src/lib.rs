@@ -29,7 +29,9 @@ pub use addon::{AddonManifest, Dependency, Permission};
 pub use category::Category;
 pub use library::{AddonLoader, Library, Resolved};
 pub use manifest::{DocumentSpec, Manifest, Platform, WindowSpec};
-pub use plugin::{EditorPanel, InstalledPlugin, PanelPlace, PluginKind, PluginLibrary, PluginManifest};
+pub use plugin::{
+    EditorPanel, InstalledPlugin, PanelPlace, PluginKind, PluginLibrary, PluginManifest, Signature,
+};
 pub use project::{
     Layout, Problem, Project, ProjectError, RESOURCE_DIRS, RESOURCES_DIR, SOURCES_DIR, SYMBOLS_DIR,
     load_symbols_for_file, loader_for_file, string_catalogs_for_file,

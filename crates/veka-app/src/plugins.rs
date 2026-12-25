@@ -212,6 +212,18 @@ pub fn loaded() -> Vec<LoadedPlugin> {
     STATE.with(|s| s.borrow().loaded.clone())
 }
 
+/// The names of the functions the loaded plugin of `prefix` registered, sorted.
+pub fn function_names(prefix: &str) -> Vec<String> {
+    let dot = format!("{prefix}.");
+    let mut names: Vec<String> = STATE.with(|s| {
+        let s = s.borrow();
+        let own = s.functions.keys().filter_map(|k| k.strip_prefix(&dot));
+        own.map(str::to_string).collect()
+    });
+    names.sort();
+    names
+}
+
 /// Whether a `.vk` text uses the plugin of `prefix`: `use prefix`, or one of its views (`prefix.Name`).
 pub fn code_uses(code: &str, prefix: &str) -> bool {
     let used = code

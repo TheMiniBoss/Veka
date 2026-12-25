@@ -125,8 +125,9 @@ qui s'appuie sur `veka-project`.
   file when another file is open): `import`, `@State var path: [String] = []`, `NavigationStack(path: $path)` and a
   branch in `.navigationDestination(for: String.self)`. MCP: `design_edit` `route_screen`.
 - Suggestion list at the caret (0.83.0): `design.suggestions` (veka-editor's `assistance.rs`, up to 12, each with
-  its `kind`) shows in an `.overlay` of the TextEditor, placed with `.position` from `.onCursorChange` (`caret`)
-  minus the editor's frame (`.onGeometryChange`), above the caret when there's no room below. While it is open
+  its `kind`) shows in an `.overlay` of the whole window (0.118.5), so that the preview neither cuts nor covers it,
+  placed with `.position` from `.onCursorChange` (`caret`), the frames of the editor, of the visible code and of
+  the window (`.onGeometryChange`), above the caret when there's no room below and always inside the window. While it is open
   (`completionActive`), `input.rs` turns Tab and Return into Ctrl/⌘+J (Accept suggestion), ↓ ↑ into ⌘⌥⇧N / ⌘⌥⇧P
   (Next, Previous) and Escape into ⌘⌥⇧K (Close), letters TextEditor leaves to the menus. Ctrl+Space (Show
   suggestions) passes `force` to `designCheck`. `veka_tooling::complete` reads the file once per line being typed
@@ -142,6 +143,10 @@ qui s'appuie sur `veka-project`.
   and puts them first among equal matches. `complete` knows closure parameters (`{ item in`), the fields of a
   `@State` record after `name.`, those of a `ForEach(items) { item in` item, the views of imported files (read by
   `Assistance::import`, cached until their date changes) and the colors for a color or paint parameter.
+- Suggestions of the packages (0.118.5): `veka_tooling::Packages` holds what the project's plugins (`views` and
+  `signatures` of `plugin.vk`, and the functions a loaded one registered) and add-ons (the views of their entry)
+  bring; `complete_in` suggests it. `Assistance` reads it once per file, and again when the manifest or
+  `veka.lock` changes. A `Completion` with `import` (a view of an add-on not imported yet) writes the import too.
 - Window preview (0.66.0): in every mode the preview shows the app in its window (`VkPreview(window: true,
   platform:, size: $previewSize)`): title bar and buttons of this computer, Windows or macOS (Platform picker), or
   the app's own chrome; the Size picker (Window, Phone, Tablet) and the window's resize handle set its size.
@@ -154,6 +159,6 @@ qui s'appuie sur `veka-project`.
   that worked, not its error banner.
 - Quick Help (0.104.0): `.onOptionClick { c in }` on a TextEditor (Option click, Alt on Windows; the cursor
   doesn't move) gives the place clicked, and `docsQuickHelp(code, offset)` (veka-docs' `quick_help.rs`) the page
-  of the name there. The card is a child of the suggestions overlay, above the place when there's no room below.
+  of the name there. The card is in an overlay of the TextEditor, above the place when there's no room below.
   The inspector's Quick Help tab shows the same summary for the selected view, and `showDocumentation(id)` turns
   the Documentation window to its page.

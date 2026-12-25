@@ -1,6 +1,9 @@
 //! L'autocomplétion et le survol d'un texte `.vk`, même à moitié écrit : le contexte est lu sur le texte
 //! avant le curseur (parenthèses ouvertes, appel en cours, paramètre visé), pas sur un arbre complet.
 
+use crate::Packages;
+use veka_lang::ast::{Item, Module, TypeName, ViewDecl};
+use veka_project::Signature;
 use veka_ui::schema::{Entry, EntryKind, Schema, ValueType};
 
 /// La sorte d'une proposition.
@@ -30,6 +33,8 @@ pub struct Completion {
     /// Une courte précision (type d'un paramètre…).
     pub detail: String,
     pub doc: String,
+    /// The add-on to import for it (`@author/name`), when the file does not yet.
+    pub import: Option<String>,
 }
 
 /// Les propositions à un endroit du texte.
@@ -208,7 +213,12 @@ struct Frame {
     open: char,
     /// L'appelant d'une parenthèse : `Text` dans `Text(`, `padding` dans `.padding(`.
     callee: Option<String>,
-    is_modifier: bool,
+    /// The name before its dot, for a parenthesis: `lyoka` in `lyoka.Camera(`.
+    qualifier: Option<String>,
+    /// The view a block belongs to: `Scene` in `Scene(speed: 1) {`, with its qualifier.
+    block_of: Option<(Option<String>, String)>,
+    /// The last call closed at this level.
+    last_call: Option<(Option<String>, String)>,
     /// Libellés déjà donnés, et nombre d'arguments sans libellé.
     labels: Vec<String>,
     positional: usize,
@@ -226,9 +236,31 @@ struct Scan {
     in_string: bool,
 }
 
+/// The name that ends at `end` (excluded), with the one before its dot: `lyoka.Scene`.
+fn name_before(chars: &[char], end: usize) -> Option<(Option<String>, String)> {
+    let start = |end: usize| {
+        let mut i = end;
+        while i > 0 && is_word(chars[i - 1]) {
+            i -= 1;
+        }
+        i
+    };
+    let s = start(end);
+    if s == end {
+        return None;
+    }
+    let name = chars[s..end].iter().collect();
+    let dot = s > 0 && chars[s - 1] == '.';
+    let q = if dot { start(s - 1) } else { s };
+    let qualifier = (dot && q < s - 1).then(|| chars[q..s - 1].iter().collect());
+    Some((qualifier, name))
+}
+
 fn scan(before: &str) -> Scan {
     let chars: Vec<char> = before.chars().collect();
     let mut stack: Vec<Frame> = Vec::new();
+    // The last call closed outside any parenthesis or block.
+    let mut last_call = None;
     let (mut in_str, mut line_comment, mut block_comment) = (false, false, false);
     let mut i = 0;
     while i < chars.len() {
@@ -260,21 +292,31 @@ fn scan(before: &str) -> Scan {
                     if c == '{' {
                         f.params = closure_params(&chars[i + 1..]);
                         f.each_of = for_each_source(&chars[..i]);
+                        let end = chars[..i]
+                            .iter()
+                            .rposition(|c| !c.is_whitespace())
+                            .map_or(0, |e| e + 1);
+                        f.block_of = if end > 0 && chars[end - 1] == ')' {
+                            stack.last().map_or(&last_call, |f| &f.last_call).clone()
+                        } else {
+                            name_before(&chars, end)
+                        };
                     }
-                    if c == '(' {
-                        let mut j = i;
-                        while j > 0 && is_word(chars[j - 1]) {
-                            j -= 1;
-                        }
-                        if j < i {
-                            f.callee = Some(chars[j..i].iter().collect());
-                            f.is_modifier = j > 0 && chars[j - 1] == '.';
-                        }
+                    if c == '('
+                        && let Some((qualifier, name)) = name_before(&chars, i)
+                    {
+                        f.callee = Some(name);
+                        f.qualifier = qualifier;
                     }
                     stack.push(f);
                 }
                 ')' | '}' | ']' => {
-                    stack.pop();
+                    let closed = stack.pop();
+                    let call = closed.and_then(|f| f.callee.map(|n| (f.qualifier, n)));
+                    match stack.last_mut() {
+                        Some(f) => f.last_call = call,
+                        None => last_call = call,
+                    }
                 }
                 ',' => {
                     if let Some(f) = stack.last_mut() {
@@ -353,7 +395,7 @@ fn for_each_source(before: &[char]) -> Option<String> {
 
 /// The fields of the record a state holds (`{ name: "", age: 0 }`), or of the first record of the list it
 /// holds (`[{ name: "" }]`).
-fn state_fields(module: &veka_lang::ast::Module, line: u32, name: &str, each: bool) -> Vec<String> {
+fn state_fields(module: &Module, line: u32, name: &str, each: bool) -> Vec<String> {
     use veka_lang::ast::ExprKind;
     let Some(v) = module.views().filter(|v| v.span.line <= line).last() else {
         return Vec::new();
@@ -376,20 +418,92 @@ fn state_fields(module: &veka_lang::ast::Module, line: u32, name: &str, each: bo
 
 /// Les noms visibles à la position : vues du fichier et de ses imports, variables de la vue en cours.
 struct Names {
-    views: Vec<String>,
+    /// With what they take. A view imported under an alias has it: `Fw.Fireworks`.
+    views: Vec<Signature>,
+    /// The plugins the file `use`s.
+    uses: Vec<String>,
+    aliases: Vec<String>,
     vars: Vec<String>,
     funcs: Vec<String>,
 }
 
 thread_local! {
     /// The last file read for its names, without the line being typed: typing on one line reads it once.
-    static PARSED: std::cell::RefCell<Option<(u64, std::rc::Rc<veka_lang::ast::Module>)>> =
+    static PARSED: std::cell::RefCell<Option<(u64, std::rc::Rc<Module>)>> =
         const { std::cell::RefCell::new(None) };
+    /// The imported files read for their names, by their text.
+    static IMPORTED: std::cell::RefCell<std::collections::HashMap<String, std::rc::Rc<Module>>> =
+        std::cell::RefCell::default();
+}
+
+/// An imported file, read once as long as its text stays the same.
+fn imported(text: String) -> std::rc::Rc<Module> {
+    IMPORTED.with(|c| {
+        let mut c = c.borrow_mut();
+        if let Some(m) = c.get(&text) {
+            return m.clone();
+        }
+        // Edited files leave their earlier texts behind.
+        if c.len() >= 64 {
+            c.clear();
+        }
+        let m = std::rc::Rc::new(veka_lang::parse(&text).0);
+        c.insert(text, m.clone());
+        m
+    })
+}
+
+fn type_label(ty: &TypeName) -> String {
+    match ty {
+        TypeName::Named(n) => n.clone(),
+        TypeName::Array(t) => format!("[{}]", type_label(t)),
+    }
+}
+
+/// What a view written in `.vk` takes: its `@Param`s, then its `@Slot`s.
+fn view_signature(v: &ViewDecl, alias: Option<&str>) -> Signature {
+    let params = v.params.iter().map(|p| {
+        let ty = p.ty.as_ref().map(type_label).unwrap_or_default();
+        (p.name.clone(), ty)
+    });
+    let slots = v.slots.iter().map(|s| (s.clone(), "view".to_string()));
+    Signature {
+        name: alias.map_or_else(|| v.name.clone(), |a| format!("{a}.{}", v.name)),
+        doc: String::new(),
+        params: params.chain(slots).collect(),
+    }
+}
+
+/// The views the import of `path` gives, those of its own imports included.
+pub(crate) fn imported_views(
+    path: &str,
+    alias: Option<&str>,
+    loader: &dyn Fn(&str) -> Result<String, String>,
+) -> Vec<Signature> {
+    let mut views = Vec::new();
+    let mut done = Vec::new();
+    let mut todo = vec![(path.to_string(), alias.map(str::to_string))];
+    while let Some(next) = todo.pop() {
+        if done.contains(&next) {
+            continue;
+        }
+        let (path, alias) = &next;
+        if let Ok(text) = loader(path) {
+            let m = imported(text);
+            views.extend(m.views().map(|v| view_signature(v, alias.as_deref())));
+            todo.extend(
+                m.imports()
+                    .map(|i| (veka_lang::nested_path(path, &i.path), i.alias.clone())),
+            );
+        }
+        done.push(next);
+    }
+    views
 }
 
 /// `source` read as a module, its line `line` left empty (the line being typed, often half written; its
 /// line breaks stay, so the other lines keep their numbers).
-fn parsed(source: &str, line: u32) -> std::rc::Rc<veka_lang::ast::Module> {
+fn parsed(source: &str, line: u32) -> std::rc::Rc<Module> {
     use std::hash::{Hash, Hasher};
     let mut text = String::with_capacity(source.len());
     for (n, l) in (1..).zip(source.split('\n')) {
@@ -418,18 +532,16 @@ fn parsed(source: &str, line: u32) -> std::rc::Rc<veka_lang::ast::Module> {
 
 fn names(source: &str, line: u32, loader: &dyn Fn(&str) -> Result<String, String>) -> Names {
     let module = parsed(source, line);
-    let mut views: Vec<String> = module.views().map(|v| v.name.clone()).collect();
+    let mut views: Vec<Signature> = module.views().map(|v| view_signature(v, None)).collect();
     for imp in module.imports() {
-        if let Ok(text) = loader(&imp.path) {
-            let (m, _) = veka_lang::parse(&text);
-            for v in m.views() {
-                views.push(match &imp.alias {
-                    Some(a) => format!("{a}.{}", v.name),
-                    None => v.name.clone(),
-                });
-            }
-        }
+        views.extend(imported_views(&imp.path, imp.alias.as_deref(), loader));
     }
+    let uses = module.items.iter().filter_map(|i| match i {
+        Item::Use(u) => Some(u.prefix.clone()),
+        _ => None,
+    });
+    let uses = uses.collect();
+    let aliases = module.imports().filter_map(|i| i.alias.clone()).collect();
     let mut vars = Vec::new();
     if let Some(v) = module.views().filter(|v| v.span.line <= line).last() {
         vars.extend(v.params.iter().map(|p| p.name.clone()));
@@ -440,7 +552,135 @@ fn names(source: &str, line: u32, loader: &dyn Fn(&str) -> Result<String, String
     }
     vars.extend(module.themes().map(|t| t.name.clone()));
     let funcs = module.funcs().map(|f| f.name.clone()).collect();
-    Names { views, vars, funcs }
+    Names {
+        views,
+        uses,
+        aliases,
+        vars,
+        funcs,
+    }
+}
+
+/// What a file can name of the packages of its project.
+struct Scope<'a> {
+    names: &'a Names,
+    packages: &'a Packages,
+    schema: &'a Schema,
+}
+
+impl<'a> Scope<'a> {
+    /// The plugin of `prefix` (a local name of the same name wins).
+    fn plugin(&self, prefix: &str) -> Option<&'a crate::PluginNames> {
+        let p = self.packages.plugins.iter().find(|p| p.prefix == prefix)?;
+        (!self.names.vars.iter().any(|v| v == prefix)).then_some(p)
+    }
+
+    /// The plugin whose view the file can write `name`, without its prefix (see `veka_lang`'s `use`).
+    fn short(&self, name: &str) -> Option<&'a crate::PluginNames> {
+        let taken = self.names.views.iter().any(|v| v.name == name)
+            || self.schema.get(name).is_some()
+            || veka_lang::is_special_view(name);
+        let mut owners = self
+            .packages
+            .plugins
+            .iter()
+            .filter(|p| self.names.uses.contains(&p.prefix) && p.views.iter().any(|v| v.name == name));
+        let owner = owners.next().filter(|_| !taken)?;
+        owners.next().is_none().then_some(owner)
+    }
+
+    /// The plugin of a view, and its signature.
+    fn plugin_view(
+        &self,
+        qualifier: Option<&str>,
+        name: &str,
+    ) -> Option<(&'a crate::PluginNames, &'a Signature)> {
+        let p = match qualifier {
+            Some(q) => self.plugin(q)?,
+            None => self.short(name)?,
+        };
+        Some((p, p.views.iter().find(|v| v.name == name)?))
+    }
+
+    /// What a call takes that is not in the schema: a view of a plugin, of an import or of the file.
+    fn signature(&self, qualifier: Option<&str>, name: &str) -> Option<&'a Signature> {
+        if let Some((_, s)) = self.plugin_view(qualifier, name) {
+            return Some(s);
+        }
+        let full = qualifier.map_or_else(|| name.to_string(), |q| format!("{q}.{name}"));
+        if qualifier.is_none() && self.schema.get(name).is_some() {
+            return None;
+        }
+        self.names.views.iter().find(|v| v.name == full)
+    }
+
+    /// The views of the plugins, as the file can write them.
+    fn plugin_views(&self) -> Vec<Completion> {
+        let mut out = Vec::new();
+        for p in &self.packages.plugins {
+            if self.plugin(&p.prefix).is_none() {
+                continue;
+            }
+            for v in &p.views {
+                let label = if self.short(&v.name).is_some() {
+                    v.name.clone()
+                } else {
+                    format!("{}.{}", p.prefix, v.name)
+                };
+                out.push(signature_item(&label, CompletionKind::View, v, &p.prefix));
+            }
+        }
+        out
+    }
+
+    /// The functions of the plugins: `hello.greet(`.
+    fn plugin_functions(&self) -> Vec<Completion> {
+        let plugins = self.packages.plugins.iter();
+        plugins
+            .filter(|p| self.plugin(&p.prefix).is_some())
+            .flat_map(|p| {
+                p.functions.iter().map(|f| {
+                    let label = format!("{}.{}", p.prefix, f.name);
+                    signature_item(&label, CompletionKind::Function, f, &p.prefix)
+                })
+            })
+            .collect()
+    }
+
+    /// The views of the add-ons the file does not import yet: accepted, they add the import.
+    fn addon_views(&self, module: &Module) -> Vec<Completion> {
+        let addons = self.packages.addons.iter();
+        addons
+            .filter(|a| !module.imports().any(|i| i.path == a.path))
+            .flat_map(|a| {
+                a.views
+                    .iter()
+                    .filter(|v| !self.names.views.iter().any(|n| n.name == v.name))
+                    // An aliased import inside the add-on is its own affair.
+                    .filter(|v| !v.name.contains('.') && self.schema.get(&v.name).is_none())
+                    .map(|v| Completion {
+                        import: Some(a.path.clone()),
+                        ..signature_item(&v.name, CompletionKind::View, v, &a.path)
+                    })
+            })
+            .collect()
+    }
+}
+
+/// A view or a function of a package, with what it takes, or else where it comes from.
+fn signature_item(label: &str, kind: CompletionKind, s: &Signature, from: &str) -> Completion {
+    let names: Vec<&str> = s.params.iter().map(|(n, _)| n.as_str()).collect();
+    let detail = if names.is_empty() {
+        from.to_string()
+    } else {
+        format!("({})", names.join(", "))
+    };
+    let insert = if kind == CompletionKind::Function {
+        format!("{label}(")
+    } else {
+        label.to_string()
+    };
+    item(label, kind, &insert, &detail, &s.doc)
 }
 
 fn doc_params(entry: &Entry) -> String {
@@ -524,6 +764,7 @@ fn item(label: &str, kind: CompletionKind, insert: &str, detail: &str, doc: &str
         insert: insert.into(),
         detail: detail.into(),
         doc: doc.into(),
+        import: None,
     }
 }
 
@@ -567,11 +808,27 @@ pub fn complete(
     col: u32,
     loader: impl Fn(&str) -> Result<String, String>,
 ) -> CompletionList {
+    complete_in(source, line, col, loader, &Packages::default())
+}
+
+/// [`complete`], with the plugins and the add-ons of the file's project.
+pub fn complete_in(
+    source: &str,
+    line: u32,
+    col: u32,
+    loader: impl Fn(&str) -> Result<String, String>,
+    packages: &Packages,
+) -> CompletionList {
     let schema = veka_charts::schema::schema();
-    let Some((before, _)) = split_at(source, line, col) else {
+    let Some((before, after)) = split_at(source, line, col) else {
         return CompletionList::default();
     };
     let sc = scan(&before);
+    if sc.stack.is_empty()
+        && let Some(list) = complete_package(&before, &after, col, packages)
+    {
+        return list;
+    }
     let chars: Vec<char> = before.chars().collect();
     let mut p = chars.len();
     while p > 0 && is_word(chars[p - 1]) {
@@ -589,6 +846,11 @@ pub fn complete(
     let before_prefix = p.checked_sub(1).map(|i| chars[i]);
     let top = sc.stack.last();
     let nm = names(source, line, &loader);
+    let scope = Scope {
+        names: &nm,
+        packages,
+        schema: &schema,
+    };
 
     let params: Vec<String> = sc.stack.iter().flat_map(|f| f.params.clone()).collect();
     let variables = |nm: &Names| -> Vec<Completion> {
@@ -607,6 +869,7 @@ pub fn complete(
                 .iter()
                 .map(|n| item(n, CompletionKind::Function, &format!("{n}("), "fonction", "")),
         );
+        v.extend(scope.plugin_functions());
         v
     };
 
@@ -670,7 +933,22 @@ pub fn complete(
                 None => state_fields(&module, line, &word, false),
             }
         };
-        if member {
+        let plugin = scope.plugin(&word).filter(|_| q == dot);
+        if let Some(p) = plugin {
+            let of = |kind| move |s: &Signature| signature_item(&s.name, kind, s, &p.prefix);
+            // A value goes in parentheses; elsewhere, a view does.
+            if top.is_none_or(|f| f.open == '{') {
+                list.items.extend(p.views.iter().map(of(CompletionKind::View)));
+            }
+            list.items
+                .extend(p.functions.iter().map(of(CompletionKind::Function)));
+        } else if q == dot && nm.aliases.contains(&word) {
+            let views = nm.views.iter().filter_map(|v| {
+                let name = v.name.strip_prefix(&word)?.strip_prefix('.')?;
+                Some(signature_item(name, CompletionKind::View, v, &word))
+            });
+            list.items.extend(views);
+        } else if member {
             list.items = entries(&schema, EntryKind::Modifier);
         } else if !fields.is_empty() {
             list.items = fields
@@ -700,7 +978,15 @@ pub fn complete(
     } else {
         match top {
             Some(f) if f.open == '(' => {
-                let callee = f.callee.as_deref().and_then(|n| schema.get(n));
+                let own = f
+                    .callee
+                    .as_deref()
+                    .and_then(|n| scope.signature(f.qualifier.as_deref(), n));
+                let callee = f
+                    .callee
+                    .as_deref()
+                    .filter(|_| own.is_none())
+                    .and_then(|n| schema.get(n));
                 let after_label = f.current_label.is_some();
                 let arg_start = {
                     let mut q = p;
@@ -709,7 +995,15 @@ pub fn complete(
                     }
                     matches!(q.checked_sub(1).map(|i| chars[i]), Some('(' | ','))
                 };
-                if let Some(entry) = callee {
+                if let Some(own) = own {
+                    if arg_start {
+                        let left = own.params.iter().filter(|(n, _)| !f.labels.contains(n));
+                        list.items.extend(
+                            left.map(|(n, ty)| item(n, CompletionKind::Param, &format!("{n}: "), ty, "")),
+                        );
+                    }
+                    list.items.extend(variables(&nm));
+                } else if let Some(entry) = callee {
                     if arg_start {
                         for ps in entry
                             .params
@@ -759,8 +1053,10 @@ pub fn complete(
                     list.items.extend(
                         nm.views
                             .iter()
-                            .map(|v| item(v, CompletionKind::View, v, "vue du fichier", "")),
+                            .map(|v| item(&v.name, CompletionKind::View, &v.name, "vue du fichier", "")),
                     );
+                    list.items.extend(scope.plugin_views());
+                    list.items.extend(scope.addon_views(&parsed(source, line)));
                     for k in ["if", "let", "ForEach"] {
                         list.items.push(item(k, CompletionKind::Keyword, k, "", ""));
                     }
@@ -774,6 +1070,7 @@ pub fn complete(
                 for (k, d) in [
                     ("view", "view Nom { … } : une vue"),
                     ("import", "import \"fichier.vk\" : les vues d'un autre fichier"),
+                    ("use", "use lyoka : the views of a plugin without their prefix"),
                     ("func", "func nom(a: Int) -> Int { … } : une fonction"),
                     ("theme", "theme Nom { … } : un thème de couleurs"),
                     ("window", "window Nom(title: …) { … } : une fenêtre"),
@@ -787,8 +1084,53 @@ pub fn complete(
             _ => {}
         }
     }
-    filter(&mut list.items, &prefix);
+    // What a call of a package takes comes first in it, before the variables.
+    let own_call = top.is_some_and(|f| {
+        let name = f.callee.as_deref();
+        name.is_some_and(|n| scope.signature(f.qualifier.as_deref(), n).is_some())
+    });
+    // In a block of a plugin (`Scene { … }`), its views come before Veka's.
+    let block = top.and_then(|f| f.block_of.as_ref());
+    let near = block.and_then(|(q, n)| scope.plugin_view(q.as_deref(), n));
+    let near = |i: &Completion| {
+        let argument = own_call && i.kind == CompletionKind::Param;
+        argument
+            || near.is_some_and(|(p, _)| {
+                let name = i.label.strip_prefix(&p.prefix).and_then(|n| n.strip_prefix('.'));
+                let owned = name.is_some() || scope.short(&i.label).is_some_and(|o| o.prefix == p.prefix);
+                i.kind == CompletionKind::View && owned
+            })
+    };
+    filter(&mut list.items, &prefix, &near);
     list
+}
+
+/// At the top level, the packages named by an `import "` or a `use` being typed.
+fn complete_package(before: &str, after: &str, col: u32, packages: &Packages) -> Option<CompletionList> {
+    let text = before.rsplit('\n').next()?.trim_start();
+    let (typed, mut items) = if let Some(path) = text.strip_prefix("import \"") {
+        let quote = if after.contains('"') { "" } else { "\"" };
+        let paths = packages.addons.iter().map(|a| {
+            let insert = format!("{}{quote}", a.path);
+            item(&a.path, CompletionKind::View, &insert, "add-on", "")
+        });
+        (path, paths.collect::<Vec<_>>())
+    } else {
+        let prefix = text.strip_prefix("use ")?;
+        let plugins = packages.plugins.iter().map(|p| {
+            let doc = "Its views are then written without the prefix.";
+            item(&p.prefix, CompletionKind::View, &p.prefix, "plugin", doc)
+        });
+        (prefix, plugins.collect())
+    };
+    if typed.contains(['"', ' ']) {
+        return None;
+    }
+    filter(&mut items, typed, &|_| false);
+    Some(CompletionList {
+        start_col: col - typed.chars().count() as u32,
+        items,
+    })
 }
 
 fn in_comment(before: &str) -> bool {
@@ -841,7 +1183,8 @@ pub fn fuzzy_score(label: &str, typed: &str) -> u8 {
     0
 }
 
-fn filter(items: &mut Vec<Completion>, prefix: &str) {
+/// Keeps what matches `prefix`, best first; among equal matches, those `near` says to put first.
+fn filter(items: &mut Vec<Completion>, prefix: &str, near: &dyn Fn(&Completion) -> bool) {
     let p = prefix.to_lowercase();
     items.retain(|i| fuzzy_score(&i.label, &p) > 0);
     items.sort_by(|a, b| {
@@ -850,6 +1193,7 @@ fn filter(items: &mut Vec<Completion>, prefix: &str) {
         exact(b)
             .cmp(&exact(a))
             .then_with(|| score(b).cmp(&score(a)))
+            .then_with(|| near(b).cmp(&near(a)))
             .then_with(|| a.label.cmp(&b.label))
             .then_with(|| (b.kind == CompletionKind::Snippet).cmp(&(a.kind == CompletionKind::Snippet)))
     });
@@ -914,7 +1258,7 @@ pub fn hover(
         )
     } else {
         let nm = names(source, line, &loader);
-        if nm.views.contains(&word) {
+        if nm.views.iter().any(|v| v.name == word) {
             format!("**{word}** : vue du fichier")
         } else if nm.funcs.contains(&word) {
             format!("**{word}** : fonction du fichier")
@@ -1012,5 +1356,133 @@ mod context_tests {
             v.contains(&"Tint".to_string()) && v.contains(&"Danger".to_string()),
             "{v:?}"
         );
+    }
+}
+
+#[cfg(test)]
+mod package_tests {
+    use super::*;
+    use crate::{AddonNames, PluginNames};
+
+    fn signature(name: &str, params: &[(&str, &str)]) -> Signature {
+        Signature {
+            name: name.into(),
+            doc: String::new(),
+            params: params
+                .iter()
+                .map(|(n, t)| (n.to_string(), t.to_string()))
+                .collect(),
+        }
+    }
+
+    fn items(src: &str) -> Vec<Completion> {
+        let packages = Packages {
+            plugins: vec![PluginNames {
+                prefix: "lyoka".into(),
+                views: vec![
+                    signature("Scene", &[("autoplay", "true or false")]),
+                    signature("Camera", &[("position", "[x, y, z]"), ("fieldOfView", "degrees")]),
+                    // Also a view of Veka.
+                    signature("Divider", &[]),
+                ],
+                functions: vec![signature("version", &[])],
+            }],
+            addons: vec![AddonNames {
+                path: "@veka/fireworks".into(),
+                views: vec![signature("Fireworks", &[("rockets", "Int")])],
+            }],
+        };
+        let loader = |path: &str| {
+            match path {
+            "@veka/fireworks" => Ok("import \"Sources/Spark.vk\"\nview Fireworks {\n    @Param var rockets: Int = 6\n    @Slot sky\n    Spark()\n}\n".to_string()),
+            "@veka/fireworks/Sources/Spark.vk" => Ok("view Spark {\n    Divider()\n}\n".to_string()),
+            _ => Err(String::new()),
+        }
+        };
+        let before = &src[..src.find('|').unwrap()];
+        let line = before.matches('\n').count() as u32 + 1;
+        let col = before.rsplit('\n').next().unwrap().chars().count() as u32 + 1;
+        complete_in(&src.replace('|', ""), line, col, loader, &packages).items
+    }
+
+    fn labels(src: &str) -> Vec<String> {
+        items(src).into_iter().map(|i| i.label).collect()
+    }
+
+    #[test]
+    fn views_of_a_plugin_with_and_without_use() {
+        let first = |src: &str| labels(src).remove(0);
+        assert_eq!(first("use lyoka\nview A {\n    Sce|\n}\n"), "Scene");
+        assert!(labels("view A {\n    Sce|\n}\n").contains(&"lyoka.Scene".into()));
+        assert_eq!(first("view A {\n    lyo|\n}\n"), "lyoka.Camera");
+        assert_eq!(
+            labels("view A {\n    lyoka.|\n}\n"),
+            ["Camera", "Divider", "Scene", "version"]
+        );
+        // A name Veka has too keeps its prefix.
+        let v = labels("use lyoka\nview A {\n    Div|\n}\n");
+        assert!(
+            v.contains(&"Divider".into()) && v.contains(&"lyoka.Divider".into()),
+            "{v:?}"
+        );
+        // In its scene, the plugin's views come first.
+        assert_eq!(
+            first("use lyoka\nview A {\n    Scene(autoplay: true) {\n        C|\n    }\n}\n"),
+            "Camera"
+        );
+        assert_eq!(
+            first("view A {\n    lyoka.Scene {\n        |\n    }\n}\n"),
+            "lyoka.Camera"
+        );
+    }
+
+    #[test]
+    fn arguments_and_functions_of_a_plugin() {
+        for call in ["lyoka.Camera", "Camera"] {
+            let v = items(&format!(
+                "use lyoka\nview A {{\n    Scene {{\n        {call}(\"Eye\", position: [0, 1, 2], |)\n    }}\n}}\n"
+            ));
+            assert_eq!(
+                (v[0].label.as_str(), v[0].insert.as_str(), v[0].detail.as_str()),
+                ("fieldOfView", "fieldOfView: ", "degrees"),
+                "{call}"
+            );
+            assert!(!v.iter().any(|i| i.label == "position"));
+        }
+        assert_eq!(labels("view A {\n    Text(lyoka.|)\n}\n"), ["version"]);
+        let v = items("view A {\n    Text(ver|)\n}\n");
+        assert!(v.iter().any(|i| i.insert == "lyoka.version("), "{v:?}");
+        // A state of that name wins.
+        assert!(labels("view A {\n    @State var lyoka = { a: 1 }\n    Text(lyoka.|)\n}\n") == ["a"]);
+    }
+
+    #[test]
+    fn views_of_an_add_on() {
+        // Not imported yet: the suggestion brings the import.
+        let v = items("view A {\n    Firew|\n}\n");
+        assert_eq!(
+            (v[0].label.as_str(), v[0].import.as_deref()),
+            ("Fireworks", Some("@veka/fireworks"))
+        );
+        let v = items("import \"@veka/fireworks\"\nview A {\n    Firew|\n}\n");
+        assert_eq!((v.len(), v[0].import.as_deref()), (1, None));
+        assert!(labels("import \"@veka/fireworks\"\nview A {\n    Spa|\n}\n").contains(&"Spark".into()));
+        // Under an alias.
+        let src = "import \"@veka/fireworks\" as Fw\nview A {\n    Fw.|\n}\n";
+        assert_eq!(labels(src), ["Fireworks"]);
+        let v = labels("import \"@veka/fireworks\" as Fw\nview A {\n    Fw.Fireworks(|)\n}\n");
+        assert_eq!(v[..2], ["rockets", "sky"]);
+    }
+
+    #[test]
+    fn packages_after_import_and_use() {
+        let v = items("import \"|");
+        assert_eq!(
+            (v[0].label.as_str(), v[0].insert.as_str()),
+            ("@veka/fireworks", "@veka/fireworks\"")
+        );
+        let v = items("import \"@veka/fi|\"\n");
+        assert_eq!(v[0].insert, "@veka/fireworks");
+        assert_eq!(labels("use |\nview A {}\n"), ["lyoka"]);
     }
 }
