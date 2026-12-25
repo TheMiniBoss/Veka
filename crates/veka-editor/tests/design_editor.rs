@@ -140,8 +140,9 @@ fn fix_changes_the_buffer_only() {
  })
     };
     assert!(underlined(&s));
-    // The findings and their fixes are in the Issues tab of the debug area.
-    click_label(&mut s, "Issues (1)");
+    // The findings and their fixes are in the navigator only, not in the debug area too.
+    assert!(!s.texts().iter().any(|t| t.starts_with("Issues (")));
+    click_label(&mut s, "Issues");
     let texts = s.texts();
     let i = texts
         .iter()

@@ -2,6 +2,14 @@
 
 Le plus récent en premier.
 
+## 0.118.3: One place for the issues of a file in the editor
+### Changed
+- Editor: **Issues** in the navigator (the warning symbol) shows the fix of each finding, one click away, and says
+  when the Design Check is off.
+
+### Removed
+- Editor: the **Issues** tab beside **Console**, which listed the same findings.
+
 ## 0.118.1: Line numbers and the cursor's place stay readable in a narrow window
 ### Changed
 - Editor: with **Wrap lines**, a line whose first word does not fit after its indentation has its number beside

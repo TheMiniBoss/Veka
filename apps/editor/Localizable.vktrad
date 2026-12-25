@@ -2564,16 +2564,6 @@
         }
       }
     },
-    "Issues (%@)": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Remarques (%@)"
-          }
-        }
-      }
-    },
     "Issues of the file": {
       "localizations": {
         "fr": {
