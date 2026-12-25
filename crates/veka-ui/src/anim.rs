@@ -15,6 +15,7 @@ use veka_graphics::{DrawCommand, DrawList};
 use crate::tree::{NodeId, Tree};
 use crate::views::MaterialGroup;
 use crate::views::material_motion::MaterialMark;
+use crate::views::zoom::Zoom;
 use std::collections::HashMap;
 
 use crate::views::{
@@ -40,6 +41,16 @@ struct TransitionAnim {
     removal: bool,
     /// 1 = vue normale, 0 = absente.
     progress: f32,
+    /// The control it comes from ([`TransitionEffect::Zoom`]).
+    zoom: Option<Zoom>,
+}
+
+/// The key of a zoom among `effects`.
+fn zoom_key(effects: &[TransitionEffect]) -> Option<u64> {
+    effects.iter().find_map(|e| match e {
+        TransitionEffect::Zoom(k) => Some(*k),
+        _ => None,
+    })
 }
 
 impl NodeAnims {
@@ -51,6 +62,12 @@ impl NodeAnims {
     /// and whether it leaves.
     pub(crate) fn presence(&self) -> Option<(f32, bool)> {
         self.transition.as_ref().map(|t| (t.progress, t.removal))
+    }
+
+    /// On its way out of a control or back into it, and how far.
+    pub(crate) fn zoom(&self) -> Option<(&Zoom, f32)> {
+        let t = self.transition.as_ref()?;
+        Some((t.zoom.as_ref()?, t.progress))
     }
 
     /// Entre, sort ou vient d'ailleurs : dessiné au-dessus des frères.
@@ -250,6 +267,22 @@ fn take_up(tree: &Tree, id: NodeId, cx: &mut Walk) -> Option<TakenUp> {
     tree.nodes[id].children.iter().find_map(|&c| take_up(tree, c, cx))
 }
 
+/// A panel opened again while the one before still goes back into the control `key`: that one is removed, and
+/// the new one goes on from it.
+fn take_up_zoom(tree: &Tree, key: u64, cx: &mut Walk) -> Option<TakenUp> {
+    let (id, t) = tree.anims.iter().find_map(|(&id, a)| {
+        let t = a.transition.as_ref()?;
+        (t.removal && zoom_key(&t.effects) == Some(key)).then_some((id, t))
+    })?;
+    let s = t.animator.sample(cx.now);
+    cx.gone.push(id);
+    Some(TakenUp {
+        progress: s.value[0].clamp(0.0, 1.0),
+        speed: s.velocity[0],
+        offset: (0.0, 0.0),
+    })
+}
+
 fn matched_key(tree: &Tree, id: NodeId) -> Option<u64> {
     downcast::<MatchedGeometryPrim>(&tree.nodes[id].prim).map(|m| m.key)
 }
@@ -333,7 +366,11 @@ fn walk(tree: &mut Tree, id: NodeId, mut spec: Option<Animation>, fresh: bool, c
             let effects = reduced(transition_of(&tree.nodes[id].prim).insertion, reduce);
             let mut taken = None;
             if !effects.is_empty() {
-                taken = take_up(tree, id, cx);
+                let zoom = zoom_key(&effects);
+                taken = match zoom {
+                    Some(k) => take_up_zoom(tree, k, cx),
+                    None => take_up(tree, id, cx),
+                };
                 let from = taken.map_or(0.0, |t| t.progress);
                 let speed = taken.filter(|_| s.is_spring()).map(|t| vec![t.speed]);
                 tree.anims.entry(id).or_default().transition = Some(TransitionAnim {
@@ -341,6 +378,7 @@ fn walk(tree: &mut Tree, id: NodeId, mut spec: Option<Animation>, fresh: bool, c
                     effects,
                     removal: false,
                     progress: from,
+                    zoom: zoom.map(|k| Zoom::find(tree, id, k)),
                 });
             }
             // Le parent se déplace encore (une liste qui se recentre…) : la vue insérée part avec
@@ -431,6 +469,7 @@ fn start_removal(tree: &mut Tree, id: NodeId, spec: Option<Animation>, now: f64,
         gone.push(id);
         return;
     };
+    let zoom = zoom_key(&effects).map(|k| Zoom::find(tree, id, k));
     let a = tree.anims.entry(id).or_default();
     // Une vue qui sort pendant son entrée repart d'où elle en est, et à sa vitesse.
     let from = a.transition.as_ref().map_or(1.0, |t| t.progress);
@@ -440,6 +479,7 @@ fn start_removal(tree: &mut Tree, id: NodeId, spec: Option<Animation>, now: f64,
         effects,
         removal: true,
         progress: from,
+        zoom,
     });
 }
 
@@ -450,6 +490,10 @@ fn reduced(effects: Vec<TransitionEffect>, reduce: bool) -> Vec<TransitionEffect
     }
     effects
         .into_iter()
+        .map(|e| match e {
+            TransitionEffect::Zoom(_) => TransitionEffect::Opacity,
+            e => e,
+        })
         .filter(|e| matches!(e, TransitionEffect::Opacity | TransitionEffect::Blur(_)))
         .collect()
 }

@@ -51,7 +51,7 @@ impl Material {
         }
     }
 
-    fn shape(&self) -> Shape {
+    pub(super) fn shape(&self) -> Shape {
         match self {
             Material::AbstractWaves(w) => w
                 .shape
@@ -906,6 +906,45 @@ impl Primitive for MaterialGroup {
 pub(crate) fn paint_matter(cx: &mut PaintCx<'_>, shape: Shape, rect: Rect, waves: &AbstractWaves) {
     let env = cx.env().clone();
     push_matter(cx.list(), &env, shape, rect, waves);
+}
+
+/// A surface of `waves` made of `shapes` that fuse within `smoothness` points, over a veil of the window's
+/// color, at `opacity`.
+pub(crate) fn push_fused(
+    cx: &mut PaintCx<'_>,
+    shapes: &[veka_graphics::GlassShape],
+    smoothness: f32,
+    waves: &AbstractWaves,
+    opacity: f32,
+) {
+    let env = cx.env().clone();
+    let material = Material::AbstractWaves(waves.clone());
+    let Some(first) = shapes.first() else { return };
+    if no_transparency(&env) {
+        let fill = material.fallback(&env).opacity(opacity);
+        for s in shapes {
+            cx.list().fill(s.shape, s.rect, fill);
+        }
+        return;
+    }
+    let mut effect = material.effect(&env, None);
+    let mut bounds = first.rect;
+    let n = shapes.len().min(MAX_GLASS_SHAPES);
+    for (i, s) in shapes.iter().take(n).enumerate() {
+        effect.shapes[i] = *s;
+        bounds = bounds.union(&s.rect);
+    }
+    effect.count = n as u8;
+    effect.smoothness = smoothness;
+    push_with_opacity(
+        cx,
+        opacity,
+        DrawCommand::Backdrop {
+            shape: Shape::Rectangle,
+            rect: grown(bounds, smoothness * 0.25),
+            effect: BackdropEffect::Material(Box::new(effect)),
+        },
+    );
 }
 
 /// [`paint_matter`] straight into a draw list (what the surface draws itself, such as a tooltip).

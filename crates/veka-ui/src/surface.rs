@@ -629,6 +629,7 @@ impl Surface {
             self.update_regions();
             self.update_preferred_scheme();
         }
+        self.tree.pressed = None;
         // A view of a sheet just opened has no size before the layout: it takes its focus now.
         if tree_changed && std::mem::take(&mut self.focus_waiting) {
             self.apply_focus_requests();
@@ -650,10 +651,13 @@ impl Surface {
         if self.needs_paint {
             self.painted_at = self.now;
             self.list.clear();
+            self.tree.above.borrow_mut().clear();
             tree::paint(&self.tree, &mut self.list, self.root);
+            tree::drain_above(&self.tree, &mut self.list);
             // Les couches ouvertes (menus), par-dessus tout.
             for o in self.open_overlays() {
                 tree::paint_overlay(&self.tree, &mut self.list, o);
+                tree::drain_above(&self.tree, &mut self.list);
             }
             self.paint_drag();
             self.paint_help();
@@ -1172,6 +1176,7 @@ impl Surface {
                 let pressed = first.is_some() || !self.gestures.followers.is_empty();
                 if pressed {
                     let inside = first.is_some_and(|c| self.inside(c, position));
+                    self.tree.pressed = first.filter(|_| inside);
                     self.follow(position, true, &mut actions);
                     self.drag_released(position, &mut actions);
                     if !inside {

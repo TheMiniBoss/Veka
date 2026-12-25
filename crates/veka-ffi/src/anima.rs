@@ -349,6 +349,16 @@ pub extern "C" fn veka_transition_blur(radius: f32) -> *mut VekaTransition {
     transition(Transition::blur(radius))
 }
 
+/// Out of the control marked `veka_matched_transition_source(…, source_id)`, and back into it.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_transition_zoom(source_id: *const c_char) -> *mut VekaTransition {
+    guard(std::ptr::null_mut(), || {
+        // SAFETY: the API's contract.
+        let id = unsafe { string(source_id, "transition_zoom") }?;
+        Ok(transition(Transition::zoom(id)))
+    })
+}
+
 /// Les deux à la fois (les deux sont consommées).
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_transition_combined(
@@ -485,6 +495,22 @@ pub unsafe extern "C" fn veka_matched_geometry_effect(
         let id = unsafe { string(id, "matched_geometry_effect") }?;
         let params = Params::new().with("id", Value::String(Rc::from(id)));
         build_boxed("matchedGeometryEffect", params, vec![child])
+    })
+}
+
+/// The control a panel comes out of: the panel has `veka_transition_zoom(id)`, grows out of the control when
+/// it enters, and goes back into it when it leaves.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_matched_transition_source(
+    element: *mut VekaElement,
+    id: *const c_char,
+) -> *mut VekaElement {
+    guard(std::ptr::null_mut(), || {
+        // SAFETY: the API's contract.
+        let child = unsafe { take(element) }?;
+        let id = unsafe { string(id, "matched_transition_source") }?;
+        let params = Params::new().with("id", Value::String(Rc::from(id)));
+        build_boxed("matchedTransitionSource", params, vec![child])
     })
 }
 

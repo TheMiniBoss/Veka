@@ -103,6 +103,23 @@ pub(crate) fn apply(text: &mut TextSystem, applied: &mut Applied) -> bool {
     })
 }
 
+/// A text system with the fonts of the app, to measure a text outside a surface exactly as a surface lays it
+/// out: the embedded fonts, plus everything registered, merged or set in this module.
+#[derive(Debug, Default)]
+pub struct AppTextSystem {
+    text: TextSystem,
+    applied: Applied,
+}
+
+impl AppTextSystem {
+    /// The text system, brought up to date with the app's fonts; true when they changed since the last call,
+    /// so what was measured before no longer holds.
+    pub fn get(&mut self) -> (&mut TextSystem, bool) {
+        let changed = apply(&mut self.text, &mut self.applied);
+        (&mut self.text, changed)
+    }
+}
+
 /// A family name kept for the life of the program, so that `Font` stays `Copy`.
 pub(crate) fn intern(name: &str) -> &'static str {
     thread_local! {

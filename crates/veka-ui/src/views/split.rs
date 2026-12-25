@@ -27,6 +27,7 @@ use veka_graphics::Shape;
 use crate::element::Element;
 use crate::layout::Axis;
 use crate::primitive::{EventCx, EventResult, LayoutCx, PaintCx, PointerEvent, Primitive, Proposal};
+use crate::tree::NodeId;
 
 /// L'épaisseur du filet, et de l'espace entre deux panneaux.
 pub const SPLIT_HANDLE: f32 = 1.0;
@@ -474,6 +475,28 @@ impl Primitive for SplitViewPrim {
             if h == Rect::ZERO {
                 continue;
             }
+            // While the panels move to their place, the handle stays between them: along the one after it, or
+            // the one before when that one is only entering.
+            let live = |c: &NodeId| !cx.tree.nodes[*c].leaving;
+            let mut panels = cx.children().into_iter().filter(live).skip(i);
+            let entering = |c: NodeId| cx.tree.anims.get(&c).is_some_and(|a| a.in_transition());
+            let (before, after) = (panels.next(), panels.next());
+            let moved = |c: NodeId| {
+                if entering(c) {
+                    let c = before.unwrap_or(c);
+                    let (home, now) = (cx.tree.nodes[c].layout_rect, cx.rect_of(c));
+                    (now.max_x() - home.max_x(), now.max_y() - home.max_y())
+                } else {
+                    let (home, now) = (cx.tree.nodes[c].layout_rect, cx.rect_of(c));
+                    (now.x() - home.x(), now.y() - home.y())
+                }
+            };
+            let (dx, dy) = after.map_or((0.0, 0.0), moved);
+            // Only along the axis the panels follow.
+            let h = match self.axis {
+                Axis::Vertical => Rect::new(h.x(), h.y() + dy, h.width(), h.height()),
+                _ => Rect::new(h.x() + dx, h.y(), h.width(), h.height()),
+            };
             cx.list().fill(Shape::Rectangle, h, separator);
             // Survolée ou tenue : un trait plus épais, couleur d'accent.
             if hover == Some(i) || drag == Some(i) {

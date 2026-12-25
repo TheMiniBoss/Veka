@@ -681,6 +681,10 @@ pub fn menu_bar_model(menus: Vec<MenuSpec>) -> (MenuBarModel, Vec<MenuAction>) {
 pub struct MenuBarState {
     titles: Vec<Rect>,
     hovered: Option<usize>,
+    /// Abstract Waves: the menu grows out of its title, and back; the menu it is about, and its place.
+    morph: super::morph::Morph,
+    menu: Option<usize>,
+    menu_rect: Rect,
 }
 
 /// A bar of menus drawn by Veka: its children are the titles, then a menu per title.
@@ -737,6 +741,7 @@ impl Primitive for MenuBarPrim {
             x += s.width;
         }
         let open = (self.open.get)();
+        let mut menu_rect = None;
         for (i, &menu) in ch.iter().skip(n).enumerate() {
             match (open == Some(i), titles.get(i)) {
                 (true, Some(t)) => {
@@ -748,11 +753,23 @@ impl Primitive for MenuBarPrim {
                     let r = Rect::new(x, rect.max_y(), w, s.height);
                     cx.measure(menu, Proposal::exact(r.size));
                     cx.place(menu, r);
+                    menu_rect = Some(r);
                 }
                 _ => hide(cx, menu, rect.origin),
             }
         }
-        cx.state_and_text::<MenuBarState, _>(|st, _, _| st.titles = titles);
+        let waves = cx.env().waves_controls();
+        let start = cx.state_and_text::<MenuBarState, _>(|st, _, _| {
+            st.titles = titles;
+            if let Some(r) = menu_rect {
+                st.menu = open;
+                st.menu_rect = r;
+            }
+            waves && st.morph.set_open(open.is_some())
+        });
+        if start {
+            cx.request_tick();
+        }
     }
 
     fn hit_shape(&self) -> Option<Shape> {
@@ -760,6 +777,10 @@ impl Primitive for MenuBarPrim {
     }
 
     fn hit_with_open_layer(&self) -> bool {
+        true
+    }
+
+    fn paints_from_layout(&self) -> bool {
         true
     }
 
@@ -784,6 +805,41 @@ impl Primitive for MenuBarPrim {
             );
         }
         cx.paint_children();
+        let st = cx.state::<MenuBarState>();
+        let (morph, menu, menu_rect) = (st.morph, st.menu, st.menu_rect);
+        let layer = menu.and_then(|i| cx.children().get(self.actions.len() + i).copied());
+        let title = menu.and_then(|i| titles.get(i).copied());
+        let (Some(layer), Some(title)) = (layer, title) else {
+            return;
+        };
+        if !cx.env().waves_controls() || !morph.visible() {
+            return;
+        }
+        let (radius, fade) = (title.height() * 0.5, cx.env().reduces_motion());
+        if open.is_some() {
+            let time = cx.list().waves.time;
+            super::morph::announce(layer, title, radius, morph.progress, fade, time);
+        } else {
+            let m = super::morph::MorphFrame::new(title, radius, morph.progress, fade);
+            crate::tree::paint_above(cx, |cx| {
+                super::waves_controls::menu_ghost(cx, &m, layer, menu_rect);
+            });
+        }
+    }
+
+    fn tick(&self, cx: &mut EventCx<'_>) -> crate::primitive::TickResult {
+        let now = cx.now();
+        let (response, damping) = {
+            let t = super::waves_controls::tune(cx.env(), crate::ControlKind::Menu);
+            (t.response, t.damping)
+        };
+        let st = cx.state::<MenuBarState>();
+        let active = st.morph.moving() && st.morph.step_with(now, response, damping);
+        crate::primitive::TickResult {
+            repaint: true,
+            active,
+            ..Default::default()
+        }
     }
 
     fn pointer(&self, cx: &mut EventCx<'_>, event: PointerEvent) -> EventResult {

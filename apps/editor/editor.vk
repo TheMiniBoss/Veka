@@ -544,6 +544,7 @@ view Editor {
                                     .accessibilityLabel("Navigator")
                                     .help("Hide the navigator (⌘0)")
                             }
+                            .matchedTransitionSource(id: "navigator")
                             RunControls(running: running)
                                 .on(run) { runRequest = runRequest + 1 }
                                 .on(stop) { stopRequest = stopRequest + 1 }
@@ -948,6 +949,8 @@ HStack(spacing: .small) {
                     .material(.panel)
                     .padding(.xs)
                     .frame(minWidth: 220, idealWidth: 264, maxWidth: 420, maxHeight: .infinity)
+                    // Out of its button, and back into it.
+                    .transition(.zoom(sourceID: "navigator"))
                 }
                 VStack(spacing: 0) {
                     // The toolbar.
@@ -961,6 +964,7 @@ HStack(spacing: .small) {
                                     .accessibilityLabel("Navigator")
                                     .help("Show the navigator (⌘0)")
                             }
+                            .matchedTransitionSource(id: "navigator")
                             RunControls(running: running)
                                 .on(run) { runRequest = runRequest + 1 }
                                 .on(stop) { stopRequest = stopRequest + 1 }
@@ -1058,6 +1062,7 @@ HStack(spacing: .small) {
                                 .accessibilityLabel("Library")
                                 .help("The Library of views and symbols (⇧⌘L)")
                         }
+                        .matchedTransitionSource(id: "library")
                         Picker("", selection: $mode) {
                             Label("Design", systemImage: "pencil.and.outline").help("Design: the canvas (⌘1)").tag("design")
                             Label("Side by side", systemImage: "rectangle.split.2x1").help("Side by side: code and canvas (⌘2)").tag("split")
@@ -1072,6 +1077,7 @@ HStack(spacing: .small) {
                                 .accessibilityLabel("Inspector")
                                 .help("The properties of the selected view (⌥⌘I)")
                         }
+                        .matchedTransitionSource(id: "inspector")
                         .overflowPriority(.never)
                     }
                     .animation(.spring(0.45, 0.8), value: running)
@@ -1722,6 +1728,7 @@ GeometryReader { area in
                                     .labelStyle(.iconOnly)
                                     .accessibilityLabel(debugOpen ? String(localized: "Hide debug area") : String(localized: "Show debug area"))
                                     .help("Debug area (⇧⌘Y)")
+                                    .matchedTransitionSource(id: "debug")
                             }
                             .buttonStyle(.borderless)
                             .padding(horizontal: .small, vertical: .xxs)
@@ -1789,6 +1796,7 @@ ScrollView {
                                 }
                                 .padding(.small)
                                 .frame(height: 156, maxWidth: .infinity, alignment: .topLeading)
+                                .transition(.zoom(sourceID: "debug"))
                             }
                             // Design mode hides the code: this unseen editor keeps its undo history, so ⌘Z / Ctrl+Z
                             // undoes the canvas's edits (and a panel's), and the panels of plugins still read the file.
@@ -1803,6 +1811,7 @@ ScrollView {
                                     .frame(width: 0, height: 0)
                             }
                         }
+                        .animation(.snappy, value: debugOpen)
                         .background(.Background)
                         .frame(minWidth: 320, maxWidth: .infinity, maxHeight: .infinity)
                         // The Inspector: the properties of the selected view, on the trailing side (VG-NAV-01).
@@ -2331,8 +2340,10 @@ if codeErrors.count > 0 {
                             }
                             .background(.WindowBackground)
                             .frame(minWidth: 240, idealWidth: 280, maxWidth: 480, maxHeight: .infinity)
+                            .transition(.zoom(sourceID: "inspector"))
                         }
                     }
+                    .animation(.snappy, value: inspectorOpen)
                     // The Symbols page covers the editor, which stays as it is: the code keeps its undo history.
                     .disabled(showSymbols)
                     .opacity(showSymbols ? 0 : 1)
@@ -2461,7 +2472,7 @@ if libraryKind == "symbols" {
                                 .dropDestination(for: ["veka.view"], isTargeted: $overLibrary) { items, location in }
                                 .padding(.small)
                                 .opacity(libraryHidden ? 0 : 1)
-                                .transition(.scale(0.94).combined(with: .offset(0, -16)).combined(with: .opacity))
+                                .transition(.zoom(sourceID: "library"))
                             }
                         }
                         .animation(.snappy, value: libraryOpen && !showSymbols)
@@ -2470,6 +2481,7 @@ if libraryKind == "symbols" {
                 .frame(minWidth: 500, maxWidth: .infinity, maxHeight: .infinity)
                 .id("center")
             }
+            .animation(.snappy, value: navShown)
         }
         // Keep updates opt-in, even when a release is ready.
 // Keep updates opt-in, even when a release is ready.

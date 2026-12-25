@@ -1093,6 +1093,13 @@ impl View for NavigationSplitViewView {
     fn into_element(self) -> Element {
         component(move || {
             let own = State::new(NavigationSplitViewVisibility::Automatic);
+            // The sidebar comes out of its button; a split view inside another one has its own.
+            let source = State::new_with(|| {
+                static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+                let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                format!("veka.sidebar.{n}")
+            })
+            .get();
             let vis = self.visibility.clone().unwrap_or_else(|| Bind::from(own));
             let v = (vis.get)();
             let three = self.content.is_some();
@@ -1114,6 +1121,7 @@ impl View for NavigationSplitViewView {
                 columns.push(
                     width(&self.sidebar, 160.0, 220.0, 400.0)
                         .wrap(SidebarPrim)
+                        .transition(veka_anima::Transition::zoom(&source))
                         .id("sidebar"),
                 );
             }
@@ -1155,12 +1163,14 @@ impl View for NavigationSplitViewView {
                 .button_style(ButtonStyle::Plain)
                 .accessibility_label(name.clone())
                 .help(name)
+                .matched_transition_source(&source)
             };
             let items = self
                 .toggle
                 .then(|| ToolbarItem(ToolbarItemPlacement::Navigation, toggle));
             toolbar_view(
-                crate::views::HSplitView(columns),
+                crate::views::HSplitView(columns)
+                    .animation(veka_anima::Animation::snappy(), (sidebar_on, content_on)),
                 items.into_iter().collect(),
                 BarKind::Toolbar { always: false },
             )
@@ -1180,6 +1190,12 @@ const PANEL_RADIUS: f32 = 18.0;
 pub struct SidebarPrim;
 
 impl SidebarPrim {
+    /// Its panel, for a sidebar laid out in `rect`, and the radius of its corners.
+    pub(super) fn panel(rect: Rect) -> (Rect, f32) {
+        let m = PANEL_MARGIN;
+        (rect.inset(Insets::new(m, m, m, m)), PANEL_RADIUS)
+    }
+
     fn inset(env: &Environment) -> f32 {
         if env.waves_controls() {
             PANEL_MARGIN + PANEL_PADDING
@@ -1221,12 +1237,7 @@ impl Primitive for SidebarPrim {
             crate::views::material::paint_matter(
                 cx,
                 Shape::RoundedRectangle(CornerRadii::all(PANEL_RADIUS)),
-                rect.inset(Insets::new(
-                    PANEL_MARGIN,
-                    PANEL_MARGIN,
-                    PANEL_MARGIN,
-                    PANEL_MARGIN,
-                )),
+                Self::panel(rect).0,
                 &Material::panel(),
             );
         }

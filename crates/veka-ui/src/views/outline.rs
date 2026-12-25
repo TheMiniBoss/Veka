@@ -22,7 +22,7 @@ use crate::views::{
     Bind, ForEach, ListPart, ListSelection, Rectangle, ScrollViewProxy, Spacer, Text, list, stack,
     stack_aligned,
 };
-use veka_anima::Animation;
+use veka_anima::{Animation, Transition};
 
 /// Les enfants d'un nœud.
 type Children<T> = Rc<dyn Fn(&T) -> Vec<T>>;
@@ -109,12 +109,14 @@ impl View for DisclosureGroupView {
                 Some(4.0),
                 vec![chevron(is_open), label.clone(), Spacer()],
             )
-            .on_tap(move || set(!is_open));
+            .on_tap(move || with_animation(Animation::snappy(), || set(!is_open)));
             let mut parts = vec![header];
             if is_open {
                 parts.push(
                     stack_aligned(Axis::Vertical, Alignment::Leading, Some(4.0), content.clone())
-                        .padding_insets(Insets::new(0.0, CONTENT_INDENT, 0.0, 0.0)),
+                        .padding_insets(Insets::new(0.0, CONTENT_INDENT, 0.0, 0.0))
+                        // It comes from under its title.
+                        .transition(Transition::offset(0.0, -8.0).combined(Transition::opacity())),
                 );
             }
             stack_aligned(Axis::Vertical, Alignment::Leading, Some(4.0), parts)

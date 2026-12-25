@@ -69,6 +69,7 @@ mod text_field;
 mod tip;
 mod unavailable;
 mod waves_controls;
+pub(crate) mod zoom;
 pub(crate) use waves_controls::tooltip as waves_tooltip;
 pub(crate) use waves_controls::{
     WINDOW_LIGHT_GROW, window_caption as waves_window_caption, window_light as waves_window_light,
@@ -251,6 +252,7 @@ pub use text_field::{
 };
 pub use tip::{Tip, TipAction, TipFrequency, TipInvalidationReason, TipStatus, TipView, Tips};
 pub use unavailable::{ContentUnavailableView, INSPECTOR_WIDTH};
+pub use zoom::TransitionSourcePrim;
 
 use veka_graphics::{CornerRadii, Shape};
 

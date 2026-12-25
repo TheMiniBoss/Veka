@@ -4411,6 +4411,17 @@ fn builtin_entries() -> Vec<Entry> {
             build: |p, c| one(c).transition(p.transition("transition").unwrap_or_default()),
         },
         Entry {
+            name: "matchedTransitionSource",
+            kind: Modifier,
+            children: One,
+            doc: "the control a panel comes out of: the panel has `.transition(.zoom(sourceID: …))` with the same `id`, grows out of the control when it enters and goes back into it when it leaves",
+            params: const { &[p("id", ValueType::Any, true, "the shared identifier")] },
+            build: |p, c| {
+                let key = p.get("id").map_or(0, Value::key);
+                one(c).wrap(views::TransitionSourcePrim { key })
+            },
+        },
+        Entry {
             name: "matchedGeometryEffect",
             kind: Modifier,
             children: One,

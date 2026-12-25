@@ -52,6 +52,7 @@ VG-MOTION-03 = Respecter la réduction des animations.
 VG-MOTION-01 = Garder immobile le contenu au repos.
 VG-MOTION-02 = Une célébration au plus par action réussie.
 VG-MOTION-04 = Accorder le mouvement au changement.
+VG-MOTION-05 = Faire sortir un panneau du bouton qui l'ouvre.
 VG-SYMBOL-01 = Garder le même symbole pour chaque action.
 VG-SYMBOL-02 = Accorder le mode de rendu au rôle du symbole.
 VG-SYMBOL-03 = Donner au symbole l'épaisseur du texte à côté.

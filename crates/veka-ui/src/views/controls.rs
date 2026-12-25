@@ -1459,6 +1459,213 @@ impl Primitive for SegmentPrim {
 }
 
 impl PickerPrim {
+    fn paint_now(&self, cx: &mut PaintCx<'_>, rect: Rect) {
+        // Right to left, the matter is drawn mirrored (the texts are already placed so); `bar` is the
+        // one of the left-to-right layout, `screen_bar` where it shows.
+        let env = cx.env().clone();
+        let indicator = self.chevron(cx.tree, cx.children().get(1));
+        let st = cx.state::<PickerState>();
+        let cur = (self.index.get)();
+        let dragging = st.dragging;
+        let shown = if st.animating || st.dragging {
+            Some(st.shown)
+        } else {
+            cur.map(|i| i as f32)
+        };
+        let (bar, w, hovered, pressed, open) = (st.bar, st.segment, st.hovered, st.pressed, st.open);
+        let screen_bar = on_screen(&env, rect, bar);
+        let bg = env.color(&Paint::from(Token::PickerBackground));
+        let bg = if bg.a == 0.0 {
+            env.color(&Paint::from(Token::Fill))
+        } else {
+            bg
+        };
+        if env.waves_controls() {
+            if self.style == PickerStyle::Menu {
+                let (morph, menu_rect) = {
+                    let st = cx.state::<PickerState>();
+                    (st.morph, st.menu_rect)
+                };
+                let p = morph.progress.clamp(0.0, 1.0);
+                let ch = cx.children();
+                // Closed while it shrinks: the menu is gone (it takes no more clicks), its matter goes
+                // back into the button.
+                if !open && morph.visible() {
+                    let m = super::morph::MorphFrame::new(
+                        screen_bar,
+                        bar.height() * 0.5,
+                        morph.progress,
+                        env.reduces_motion(),
+                    );
+                    if let Some(&menu) = ch.last() {
+                        super::waves_controls::menu_ghost(cx, &m, menu, menu_rect);
+                    }
+                }
+                // The button hands its matter to the menu: the menu's surface grows out of it.
+                if let Some(&menu) = ch.last()
+                    && open
+                {
+                    let time = cx.list().waves.time;
+                    super::morph::announce(
+                        menu,
+                        screen_bar,
+                        bar.height() * 0.5,
+                        morph.progress,
+                        env.reduces_motion(),
+                        time,
+                    );
+                }
+                // The label is beside the button, not in it: it stays.
+                if let Some(&label) = ch.first() {
+                    cx.paint_child(label);
+                }
+                // The button *is* the surface that grows: while the morph runs, the surface (drawn by the
+                // menu, or by the button as it shrinks back) has the button's look at its start, so the
+                // capsule is not drawn twice. Only the button's text fades, quickly, while the rows come.
+                // « Reduce motion »: the button stays and the menu fades over it.
+                let fade = env.reduces_motion();
+                let morphing = morph.visible() && !fade;
+                let shown = if fade {
+                    1.0 - p
+                } else {
+                    1.0 - (p / 0.35).clamp(0.0, 1.0)
+                };
+                // Pressed, the button reaches toward the pointer (see `jelly::PressDrop`), with its text.
+                let drop = cx.state::<PickerState>().drop;
+                let pushed = drop.transform(bar);
+                if !morphing {
+                    if shown < 1.0 {
+                        cx.list().push(veka_graphics::DrawCommand::PushLayer {
+                            opacity: shown.max(0.0),
+                        });
+                    }
+                    let mirrored = rtl_mirror(cx, rect);
+                    super::waves_controls::menu_button(
+                        cx,
+                        drop.rect(bar),
+                        open || pressed.is_some(),
+                        hovered.is_some(),
+                    );
+                    rtl_unmirror(cx, mirrored);
+                    if shown < 1.0 {
+                        cx.list().push(veka_graphics::DrawCommand::PopLayer);
+                    }
+                }
+                if shown <= 0.0 {
+                    return;
+                }
+                if shown < 1.0 {
+                    cx.list()
+                        .push(veka_graphics::DrawCommand::PushLayer { opacity: shown });
+                }
+                if let Some(t) = pushed {
+                    // The texts follow the button as it shows: its move, mirrored there and back.
+                    let mirrored = rtl_mirror(cx, rect);
+                    cx.list().push(veka_graphics::DrawCommand::PushTransform(t));
+                    let back = rtl_mirror(cx, rect);
+                    debug_assert_eq!(mirrored, back);
+                }
+                for (i, &c) in ch.iter().enumerate() {
+                    let choice = (1..ch.len().saturating_sub(2)).contains(&i);
+                    if i + 2 == ch.len() && !indicator {
+                        continue;
+                    } else if i + 2 == ch.len() {
+                        // A drawn chevron: the font may have no glyph for it.
+                        let at = cx.rect_of(c).center();
+                        let fg = env.color(&env.foreground);
+                        super::waves_controls::chevron(cx, at, fg.with_alpha(fg.a * 0.7));
+                    } else if choice && cur == Some(i - 1) {
+                        cx.paint_child(c);
+                    }
+                }
+                if pushed.is_some() {
+                    let mirrored = env.layout_direction == crate::LayoutDirection::RightToLeft;
+                    rtl_unmirror(cx, mirrored);
+                    cx.list().push(veka_graphics::DrawCommand::PopTransform);
+                    rtl_unmirror(cx, mirrored);
+                }
+                if shown < 1.0 {
+                    cx.list().push(veka_graphics::DrawCommand::PopLayer);
+                }
+                // The menu, a layer, paints itself over everything.
+                return;
+            }
+            let (lift, scale, pivot) = {
+                let st = cx.state::<PickerState>();
+                if st.animating || st.dragging {
+                    (st.jelly.lift(), st.jelly.scale(), st.jelly.pivot())
+                } else {
+                    (0.0, (1.0, 1.0), 0.0)
+                }
+            };
+            let mirrored = rtl_mirror(cx, rect);
+            super::waves_controls::segmented(
+                cx, bar, w, shown, cur, hovered, pressed, dragging, lift, scale, pivot,
+            );
+            rtl_unmirror(cx, mirrored);
+            let ch = cx.children();
+            for &c in &ch[..ch.len().saturating_sub(2)] {
+                cx.paint_child(c);
+            }
+            return;
+        }
+        if self.style == PickerStyle::Menu {
+            let fill = if open || pressed.is_some() {
+                darken(bg, 0.12)
+            } else if hovered.is_some() {
+                darken(bg, 0.05)
+            } else {
+                bg
+            };
+            let mirrored = rtl_mirror(cx, rect);
+            cx.list()
+                .fill(Shape::RoundedRectangle(CornerRadii::all(6.0)), bar, fill);
+            rtl_unmirror(cx, mirrored);
+            // Le libellé, le choix courant, le chevron et le menu : les autres choix ne se dessinent pas.
+            let ch = cx.children();
+            for (i, &c) in ch.iter().enumerate() {
+                let choice = (1..ch.len().saturating_sub(2)).contains(&i);
+                let chevron = i + 2 == ch.len();
+                if (!choice || cur == Some(i - 1)) && (indicator || !chevron) {
+                    cx.paint_child(c);
+                }
+            }
+            return;
+        }
+        let mirrored = rtl_mirror(cx, rect);
+        cx.list()
+            .fill(Shape::RoundedRectangle(CornerRadii::all(7.0)), bar, bg);
+        for i in [hovered, pressed].into_iter().flatten() {
+            if Some(i) != cur {
+                let cell = Rect::new(bar.x() + w * i as f32, bar.y(), w, bar.height());
+                let a = if pressed == Some(i) { 0.1 } else { 0.05 };
+                cx.list().fill(
+                    Shape::RoundedRectangle(CornerRadii::all(6.0)),
+                    cell.inset(veka_foundation::Insets::all(2.0)),
+                    Color::Black.with_alpha(a),
+                );
+            }
+        }
+        if let Some(t) = shown {
+            let cell =
+                Rect::new(bar.x() + w * t, bar.y(), w, bar.height()).inset(veka_foundation::Insets::all(2.0));
+            cx.list().fill(
+                Shape::RoundedRectangle(CornerRadii::all(6.0)),
+                cell.inset(veka_foundation::Insets::all(-0.5)),
+                Color::Black.with_alpha(0.1),
+            );
+            let sel = env.color(&Paint::from(Token::Background));
+            cx.list()
+                .fill(Shape::RoundedRectangle(CornerRadii::all(6.0)), cell, sel);
+        }
+        rtl_unmirror(cx, mirrored);
+        // Sans le chevron ni le menu.
+        let ch = cx.children();
+        for &c in &ch[..ch.len().saturating_sub(2)] {
+            cx.paint_child(c);
+        }
+    }
+
     /// The chevron of a menu button, unless a symbol is all it shows: it is then a circle, as a button that
     /// holds only an icon.
     fn chevron(&self, tree: &crate::tree::Tree, choice: Option<&crate::tree::NodeId>) -> bool {
@@ -1661,208 +1868,18 @@ impl Primitive for PickerPrim {
         Some(Shape::Rectangle)
     }
 
+    fn paints_from_layout(&self) -> bool {
+        true
+    }
+
     fn paint(&self, cx: &mut PaintCx<'_>, rect: Rect) {
-        // Right to left, the matter is drawn mirrored (the texts are already placed so); `bar` is the
-        // one of the left-to-right layout, `screen_bar` where it shows.
-        let env = cx.env().clone();
-        let indicator = self.chevron(cx.tree, cx.children().get(1));
         let st = cx.state::<PickerState>();
-        let cur = (self.index.get)();
-        let dragging = st.dragging;
-        let shown = if st.animating || st.dragging {
-            Some(st.shown)
+        let closing = self.style == PickerStyle::Menu && !st.open && st.morph.visible();
+        if closing && cx.env().waves_controls() {
+            // The menu goes back into the button over the views around, which are drawn after it.
+            crate::tree::paint_above(cx, |cx| self.paint_now(cx, rect));
         } else {
-            cur.map(|i| i as f32)
-        };
-        let (bar, w, hovered, pressed, open) = (st.bar, st.segment, st.hovered, st.pressed, st.open);
-        let screen_bar = on_screen(&env, rect, bar);
-        let bg = env.color(&Paint::from(Token::PickerBackground));
-        let bg = if bg.a == 0.0 {
-            env.color(&Paint::from(Token::Fill))
-        } else {
-            bg
-        };
-        if env.waves_controls() {
-            if self.style == PickerStyle::Menu {
-                let (morph, menu_rect) = {
-                    let st = cx.state::<PickerState>();
-                    (st.morph, st.menu_rect)
-                };
-                let p = morph.progress.clamp(0.0, 1.0);
-                let ch = cx.children();
-                // Closed while it shrinks: the menu is gone (it takes no more clicks), its matter goes
-                // back into the button.
-                if !open && morph.visible() {
-                    let m = super::morph::MorphFrame::new(
-                        screen_bar,
-                        bar.height() * 0.5,
-                        morph.progress,
-                        env.reduces_motion(),
-                    );
-                    super::waves_controls::menu_ghost(cx, &m, menu_rect);
-                }
-                // The button hands its matter to the menu: the menu's surface grows out of it.
-                if let Some(&menu) = ch.last()
-                    && open
-                {
-                    let time = cx.list().waves.time;
-                    super::morph::announce(
-                        menu,
-                        screen_bar,
-                        bar.height() * 0.5,
-                        morph.progress,
-                        env.reduces_motion(),
-                        time,
-                    );
-                }
-                // The label is beside the button, not in it: it stays.
-                if let Some(&label) = ch.first() {
-                    cx.paint_child(label);
-                }
-                // The button *is* the surface that grows: while the morph runs, the surface (drawn by the
-                // menu, or by the button as it shrinks back) has the button's look at its start, so the
-                // capsule is not drawn twice. Only the button's text fades, quickly, while the rows come.
-                // « Reduce motion »: the button stays and the menu fades over it.
-                let fade = env.reduces_motion();
-                let morphing = morph.visible() && !fade;
-                let shown = if fade {
-                    1.0 - p
-                } else {
-                    1.0 - (p / 0.35).clamp(0.0, 1.0)
-                };
-                // Pressed, the button reaches toward the pointer (see `jelly::PressDrop`), with its text.
-                let drop = cx.state::<PickerState>().drop;
-                let pushed = drop.transform(bar);
-                if !morphing {
-                    if shown < 1.0 {
-                        cx.list().push(veka_graphics::DrawCommand::PushLayer {
-                            opacity: shown.max(0.0),
-                        });
-                    }
-                    let mirrored = rtl_mirror(cx, rect);
-                    super::waves_controls::menu_button(
-                        cx,
-                        drop.rect(bar),
-                        open || pressed.is_some(),
-                        hovered.is_some(),
-                    );
-                    rtl_unmirror(cx, mirrored);
-                    if shown < 1.0 {
-                        cx.list().push(veka_graphics::DrawCommand::PopLayer);
-                    }
-                }
-                if shown <= 0.0 {
-                    return;
-                }
-                if shown < 1.0 {
-                    cx.list()
-                        .push(veka_graphics::DrawCommand::PushLayer { opacity: shown });
-                }
-                if let Some(t) = pushed {
-                    // The texts follow the button as it shows: its move, mirrored there and back.
-                    let mirrored = rtl_mirror(cx, rect);
-                    cx.list().push(veka_graphics::DrawCommand::PushTransform(t));
-                    let back = rtl_mirror(cx, rect);
-                    debug_assert_eq!(mirrored, back);
-                }
-                for (i, &c) in ch.iter().enumerate() {
-                    let choice = (1..ch.len().saturating_sub(2)).contains(&i);
-                    if i + 2 == ch.len() && !indicator {
-                        continue;
-                    } else if i + 2 == ch.len() {
-                        // A drawn chevron: the font may have no glyph for it.
-                        let at = cx.tree.nodes[c].rect.center();
-                        let fg = env.color(&env.foreground);
-                        super::waves_controls::chevron(cx, at, fg.with_alpha(fg.a * 0.7));
-                    } else if choice && cur == Some(i - 1) {
-                        cx.paint_child(c);
-                    }
-                }
-                if pushed.is_some() {
-                    let mirrored = env.layout_direction == crate::LayoutDirection::RightToLeft;
-                    rtl_unmirror(cx, mirrored);
-                    cx.list().push(veka_graphics::DrawCommand::PopTransform);
-                    rtl_unmirror(cx, mirrored);
-                }
-                if shown < 1.0 {
-                    cx.list().push(veka_graphics::DrawCommand::PopLayer);
-                }
-                // The menu, a layer, paints itself over everything.
-                return;
-            }
-            let (lift, scale, pivot) = {
-                let st = cx.state::<PickerState>();
-                if st.animating || st.dragging {
-                    (st.jelly.lift(), st.jelly.scale(), st.jelly.pivot())
-                } else {
-                    (0.0, (1.0, 1.0), 0.0)
-                }
-            };
-            let mirrored = rtl_mirror(cx, rect);
-            super::waves_controls::segmented(
-                cx, bar, w, shown, cur, hovered, pressed, dragging, lift, scale, pivot,
-            );
-            rtl_unmirror(cx, mirrored);
-            let ch = cx.children();
-            for &c in &ch[..ch.len().saturating_sub(2)] {
-                cx.paint_child(c);
-            }
-            return;
-        }
-        if self.style == PickerStyle::Menu {
-            let fill = if open || pressed.is_some() {
-                darken(bg, 0.12)
-            } else if hovered.is_some() {
-                darken(bg, 0.05)
-            } else {
-                bg
-            };
-            let mirrored = rtl_mirror(cx, rect);
-            cx.list()
-                .fill(Shape::RoundedRectangle(CornerRadii::all(6.0)), bar, fill);
-            rtl_unmirror(cx, mirrored);
-            // Le libellé, le choix courant, le chevron et le menu : les autres choix ne se dessinent pas.
-            let ch = cx.children();
-            for (i, &c) in ch.iter().enumerate() {
-                let choice = (1..ch.len().saturating_sub(2)).contains(&i);
-                let chevron = i + 2 == ch.len();
-                if (!choice || cur == Some(i - 1)) && (indicator || !chevron) {
-                    cx.paint_child(c);
-                }
-            }
-            return;
-        }
-        let mirrored = rtl_mirror(cx, rect);
-        cx.list()
-            .fill(Shape::RoundedRectangle(CornerRadii::all(7.0)), bar, bg);
-        for i in [hovered, pressed].into_iter().flatten() {
-            if Some(i) != cur {
-                let cell = Rect::new(bar.x() + w * i as f32, bar.y(), w, bar.height());
-                let a = if pressed == Some(i) { 0.1 } else { 0.05 };
-                cx.list().fill(
-                    Shape::RoundedRectangle(CornerRadii::all(6.0)),
-                    cell.inset(veka_foundation::Insets::all(2.0)),
-                    Color::Black.with_alpha(a),
-                );
-            }
-        }
-        if let Some(t) = shown {
-            let cell =
-                Rect::new(bar.x() + w * t, bar.y(), w, bar.height()).inset(veka_foundation::Insets::all(2.0));
-            cx.list().fill(
-                Shape::RoundedRectangle(CornerRadii::all(6.0)),
-                cell.inset(veka_foundation::Insets::all(-0.5)),
-                Color::Black.with_alpha(0.1),
-            );
-            let sel = env.color(&Paint::from(Token::Background));
-            cx.list()
-                .fill(Shape::RoundedRectangle(CornerRadii::all(6.0)), cell, sel);
-        }
-        rtl_unmirror(cx, mirrored);
-        // Sans le chevron ni le menu.
-        let ch = cx.children();
-        for &c in &ch[..ch.len().saturating_sub(2)] {
-            cx.paint_child(c);
+            self.paint_now(cx, rect);
         }
     }
 
