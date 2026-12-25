@@ -18,6 +18,8 @@ pub struct ButtonState {
     pub pressed: bool,
     /// Appui en cours (même si le pointeur est sorti).
     pub tracking: bool,
+    /// How much the pointer shows on it (0 to 1, eased).
+    hover: f32,
     /// Abstract Waves: the button as a drop of matter (pressed, pulled toward the pointer), the pointer,
     /// and the last tick.
     drop: super::jelly::PressDrop,
@@ -54,34 +56,84 @@ impl ButtonStyle {
     }
 }
 
-const PADDING: Insets = Insets::new(8.0, 16.0, 8.0, 16.0);
-const BORDERLESS_PADDING: Insets = Insets::new(4.0, 6.0, 4.0, 6.0);
-
-/// The margin around the label of a button offered `p`. A plain button draws no background: its margin is
-/// only room around the label, and gives way to fit a smaller frame (SwiftUI's has none), so that the button
-/// never reaches over its neighbours and takes their clicks.
-fn padding(cx: &mut LayoutCx<'_>, p: Proposal) -> Insets {
-    let env = cx.env();
-    if env.in_control_group {
-        return PADDING;
-    }
-    match env.button_style {
-        ButtonStyle::Borderless => BORDERLESS_PADDING,
-        ButtonStyle::Plain => {
-            let mut label = Size::ZERO;
-            for c in cx.children() {
-                let m = cx.measure(c, Proposal::new(None, None));
-                label = Size::new(label.width.max(m.width), label.height.max(m.height));
-            }
-            let fit = |offered: Option<f32>, label: f32, margin: f32| {
-                offered.map_or(margin, |o| ((o - label) / 2.0).clamp(0.0, margin))
-            };
-            let side = fit(p.width, label.width, PADDING.leading);
-            let top = fit(p.height, label.height, PADDING.top);
-            Insets::new(top, side, top, side)
+/// Whether the label of a button is only an icon: a symbol, or a `Label` that shows its icon alone, with
+/// or without modifiers around it.
+fn is_icon(tree: &crate::tree::Tree, mut id: crate::tree::NodeId) -> bool {
+    loop {
+        let node = &tree.nodes[id];
+        let prim = node.prim.as_ref() as &dyn std::any::Any;
+        if prim.is::<super::SymbolPrim>() {
+            return true;
         }
-        _ => PADDING,
+        if prim.is::<super::LabelPrim>() {
+            return node.env.styles.label == super::LabelStyle::IconOnly;
+        }
+        let mut kids = tree.live_children_iter(id);
+        match (kids.next(), kids.next()) {
+            (Some(only), None) => id = only,
+            _ => return false,
+        }
     }
+}
+
+/// The margins around the label of a button offered `p`, and the size of the label.
+///
+/// Buttons have the height of the controls beside them ([`super::ControlSize`]); one that holds only an
+/// icon is as wide as it is high: a circle. A plain button draws no background: its margin is only room
+/// around the label, and gives way to fit a smaller frame (SwiftUI's has none), so that the button never
+/// reaches over its neighbours and takes their clicks.
+fn margins(cx: &mut LayoutCx<'_>, p: Proposal) -> (Insets, Size) {
+    let env = cx.env();
+    let size = env.control_size;
+    let plain = env.button_style == ButtonStyle::Plain && !env.in_control_group;
+    let mut side = match env.button_style {
+        ButtonStyle::Borderless if !env.in_control_group => size.least_margin() + 3.0,
+        _ => size.title_margin(),
+    };
+    let least = size.least_margin();
+    let kids = cx.children();
+    let icon = matches!(kids[..], [only] if is_icon(cx.tree, only));
+    let measure = |cx: &mut LayoutCx<'_>, p: Proposal| {
+        let mut s = Size::ZERO;
+        for &c in &kids {
+            let m = cx.measure(c, p);
+            s = Size::new(s.width.max(m.width), s.height.max(m.height));
+        }
+        s
+    };
+    let fit = |offered: Option<f32>, label: f32, margin: f32| match offered {
+        Some(o) if plain => ((o - label) * 0.5).clamp(0.0, margin),
+        _ => margin,
+    };
+    if icon {
+        let s = measure(cx, Proposal::new(None, None));
+        let (long, short) = (s.width.max(s.height), s.width.min(s.height));
+        // A symbol in a wide frame is not an icon alone.
+        if long <= short * 1.5 {
+            let d = size.height().max(long + 2.0 * least);
+            let x = fit(p.width, s.width, (d - s.width) * 0.5);
+            let y = fit(p.height, s.height, (d - s.height) * 0.5);
+            return (Insets::new(y, x, y, x), s);
+        }
+    }
+    if plain {
+        let ideal = measure(cx, Proposal::new(None, None));
+        side = fit(p.width, ideal.width, side);
+    }
+    let least = if plain { 0.0 } else { least };
+    let s = measure(
+        cx,
+        Proposal::new(
+            p.width.map(|w| (w - 2.0 * side).max(0.0)),
+            p.height.map(|h| (h - 2.0 * least).max(0.0)),
+        ),
+    );
+    let y = fit(
+        p.height,
+        s.height,
+        ((size.height() - s.height) * 0.5).max(size.least_margin()),
+    );
+    (Insets::new(y, side, y, side), s)
 }
 
 impl Primitive for ButtonPrim {
@@ -118,28 +170,18 @@ impl Primitive for ButtonPrim {
         if env.font_weight.is_none() {
             env.font_weight = Some(veka_text::Weight::SemiBold);
         }
+        super::ControlSize::apply(env);
         true
     }
 
     fn size_that_fits(&self, cx: &mut LayoutCx<'_>, p: Proposal) -> Size {
-        let pad = padding(cx, p);
-        let inner = Proposal::new(
-            p.width.map(|w| (w - pad.horizontal()).max(0.0)),
-            p.height.map(|h| (h - pad.vertical()).max(0.0)),
-        );
-        let mut s = Size::ZERO;
-        for c in cx.children() {
-            let m = cx.measure(c, inner);
-            s = Size::new(s.width.max(m.width), s.height.max(m.height));
-        }
+        let (pad, s) = margins(cx, p);
         Size::new(s.width + pad.horizontal(), s.height + pad.vertical())
     }
 
     fn place(&self, cx: &mut LayoutCx<'_>, rect: Rect) {
-        let inner = rect.inset(padding(
-            cx,
-            Proposal::new(Some(rect.width()), Some(rect.height())),
-        ));
+        let (pad, _) = margins(cx, Proposal::new(Some(rect.width()), Some(rect.height())));
+        let inner = rect.inset(pad);
         for c in cx.children() {
             let s = cx.measure(c, crate::primitive::Proposal::exact(inner.size));
             cx.place(c, inner.centered(s));
@@ -149,21 +191,47 @@ impl Primitive for ButtonPrim {
     fn paint(&self, cx: &mut PaintCx<'_>, rect: Rect) {
         let st = *cx.state::<ButtonState>();
         let env = cx.env();
+        // Eased, but where motion is reduced (or the button is disabled).
+        let hover = match st.hovered {
+            _ if env.disabled => 0.0,
+            true if env.reduces_motion() => 1.0,
+            false if env.reduces_motion() => 0.0,
+            _ => st.hover,
+        };
+        let waves = env.waves_controls();
         if env.in_control_group {
-            super::control_group::paint_group_button(cx, rect, st.pressed, st.hovered);
-            cx.paint_children();
+            super::control_group::paint_group_button(cx, rect, &st.drop, st.pressed, hover);
+            paint_label(cx, st.drop.transform(rect).filter(|_| waves));
             return;
         }
         if env.button_style == ButtonStyle::Plain {
+            // Nothing behind it: the label itself fades under the press.
+            let press = if waves && !env.reduces_motion() {
+                st.drop.press().clamp(0.0, 1.0)
+            } else {
+                f32::from(u8::from(st.pressed))
+            };
+            if press > 0.0 {
+                cx.list().push(veka_graphics::DrawCommand::PushLayer {
+                    opacity: 1.0 - 0.45 * press,
+                });
+            }
             cx.paint_children();
+            if press > 0.0 {
+                cx.list().push(veka_graphics::DrawCommand::PopLayer);
+            }
             return;
         }
         if env.button_style == ButtonStyle::Borderless {
-            if !env.disabled && (st.pressed || st.hovered) {
-                let paint = env.resolve(&veka_colora::Token::Fill.into());
-                cx.list().fill(Shape::Capsule, rect, paint);
+            let shown = if st.pressed { 1.6 } else { hover };
+            if !env.disabled && shown > 0.0 {
+                let fill = env
+                    .resolve(&veka_colora::Token::Fill.into())
+                    .map_colors(|c| c.with_alpha((c.a * shown).min(1.0)));
+                let r = if waves { st.drop.rect(rect) } else { rect };
+                cx.list().fill(Shape::Capsule, r, fill);
             }
-            cx.paint_children();
+            paint_label(cx, st.drop.transform(rect).filter(|_| waves));
             return;
         }
         let state = control_state(env.disabled, st.pressed, st.hovered, false);
@@ -177,15 +245,8 @@ impl Primitive for ButtonPrim {
             // the label follows its matter.
             let r = st.drop.rect(rect);
             let press = st.drop.press();
-            super::waves_controls::button(cx, r, style, press, st.hovered, themed);
-            let t = st.drop.transform(rect);
-            if let Some(t) = t {
-                cx.list().push(veka_graphics::DrawCommand::PushTransform(t));
-            }
-            cx.paint_children();
-            if t.is_some() {
-                cx.list().push(veka_graphics::DrawCommand::PopTransform);
-            }
+            super::waves_controls::button(cx, r, style, press, hover, themed);
+            paint_label(cx, st.drop.transform(rect));
             return;
         }
         // A theme may give the accent's token a color per state (`ButtonAccent.Hovered`…).
@@ -194,11 +255,7 @@ impl Primitive for ButtonPrim {
             _ => None,
         };
         let base = env.resolve(&env.accent);
-        let dark = match (st.pressed, st.hovered) {
-            (true, _) => 0.25,
-            (false, true) => 0.1,
-            _ => 0.0,
-        };
+        let dark = if st.pressed { 0.25 } else { 0.1 * hover };
         let paint = match themed {
             Some(c) => veka_colora::Paint::Solid(c),
             None if dark > 0.0 => {
@@ -217,11 +274,14 @@ impl Primitive for ButtonPrim {
     fn tick(&self, cx: &mut EventCx<'_>) -> crate::primitive::TickResult {
         let now = cx.now();
         let rect = cx.rect();
+        let waves = cx.env().waves_controls() && !cx.env().reduces_motion();
         let st = cx.state::<ButtonState>();
         let dt = (now - st.last.unwrap_or(now - 1.0 / 60.0)).clamp(0.0, 0.1) as f32;
         st.last = Some(now);
         // Held (even with the pointer outside), it reaches toward the pointer; released, it springs back.
-        let active = st.drop.step_at(st.tracking, st.pointer, rect, dt) || st.tracking;
+        let pressing = waves && (st.drop.step_at(st.tracking, st.pointer, rect, dt) || st.tracking);
+        let hovering = super::controls::approach(&mut st.hover, f32::from(u8::from(st.hovered)), dt);
+        let active = pressing || hovering;
         crate::primitive::TickResult {
             repaint: true,
             active,
@@ -237,7 +297,8 @@ impl Primitive for ButtonPrim {
     }
 
     fn pointer(&self, cx: &mut EventCx<'_>, event: PointerEvent) -> EventResult {
-        let waves = cx.env().waves_controls() && !cx.env().reduces_motion();
+        let motion = !cx.env().reduces_motion();
+        let waves = cx.env().waves_controls() && motion;
         let before = *cx.state::<ButtonState>();
         let st = cx.state::<ButtonState>();
         let mut action = None;
@@ -268,17 +329,29 @@ impl Primitive for ButtonPrim {
         }
         let after = *st;
         let pressed_changed = before.tracking != after.tracking || before.pressed != after.pressed;
-        if pressed_changed && waves {
+        let animate = pressed_changed && waves || before.hovered != after.hovered && motion;
+        if animate {
             st.last = None;
         }
         EventResult {
             handled: true,
             repaint: before != *st,
             action,
-            animate: pressed_changed && waves,
+            animate,
             reveal: false,
             ..Default::default()
         }
+    }
+}
+
+/// The label of a button, following its matter.
+fn paint_label(cx: &mut PaintCx<'_>, t: Option<veka_foundation::Transform2D>) {
+    if let Some(t) = t {
+        cx.list().push(veka_graphics::DrawCommand::PushTransform(t));
+    }
+    cx.paint_children();
+    if t.is_some() {
+        cx.list().push(veka_graphics::DrawCommand::PopTransform);
     }
 }
 

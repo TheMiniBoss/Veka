@@ -910,8 +910,11 @@ mod tests {
             baselines(&s)
         );
         assert!(number(&s, "11").is_some());
-        // A partially clipped row can still have a draw command above the viewport.
-        let top = baselines(&s).into_iter().find(|y| *y >= viewport.y()).unwrap();
+        // A clipped row can still have a draw command above the viewport, down to its baseline.
+        let top = baselines(&s)
+            .into_iter()
+            .find(|y| *y >= viewport.y() + 5.)
+            .unwrap();
         assert!((top - rows[0]).abs() < 1., "{top} vs {}", rows[0]);
         std::fs::remove_dir_all(project.root()).unwrap();
     }

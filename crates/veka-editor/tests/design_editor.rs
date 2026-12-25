@@ -859,6 +859,16 @@ fn screens_open_from_a_screen_link_and_a_button_step() {
     assert!(s.texts().iter().any(|t| t == "Go to Detail"), "{:?}", s.texts());
     // A Screen link from the Library, then the screen it opens from the Inspector.
     click_label(&mut s, "Library");
+    // Its row is lower in the list.
+    let i = s.texts().iter().position(|t| t == "Slider").unwrap();
+    s.handle(InputEvent::Scroll {
+        position: s.rects_of("Text")[i].center(),
+        delta: Vector::new(0.0, 300.0),
+        phase: ScrollPhase::Wheel,
+    });
+    for _ in 0..30 {
+        s.frame();
+    }
     click_label(&mut s, "Screen link");
     open_menu(&mut s, "Choose a screen");
     let rows = menu_rows(&s);

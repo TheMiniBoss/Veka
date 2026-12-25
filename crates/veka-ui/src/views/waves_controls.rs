@@ -91,7 +91,7 @@ fn track_fill(env: &Environment) -> Color {
 }
 
 /// The spectrum of the controls as a left-to-right gradient: what is on or filled.
-fn spectrum_fill(env: &Environment, alpha: f32) -> Paint {
+pub(crate) fn spectrum_fill(env: &Environment, alpha: f32) -> Paint {
     let [a, b, c] = control_matter(env).resolve_spectrum(env);
     let g = veka_colora::LinearGradient::new([a, b, c].map(|c| c.with_alpha(c.a * alpha)));
     env.resolve(&Paint::from(g))
@@ -140,14 +140,15 @@ fn knob_matter(env: &Environment) -> AbstractWaves {
         .magnification(0.8)
 }
 
-/// A button's background in Abstract Waves. `press`: 0 at rest, 1 pressed (eased); `hovered`;
+/// A button's background in Abstract Waves. `press`: 0 at rest, 1 pressed, `hover`: the same
+/// for the pointer (both eased);
 /// `themed`: the theme's color for the button's state, if any.
 pub(crate) fn button(
     cx: &mut PaintCx<'_>,
     rect: Rect,
     style: super::ButtonStyle,
     press: f32,
-    hovered: bool,
+    hover: f32,
     themed: Option<Color>,
 ) {
     let env = cx.env().clone();
@@ -162,7 +163,7 @@ pub(crate) fn button(
     let mut w = control_matter(&env);
     w = match style {
         super::ButtonStyle::Prominent => {
-            let w = w.chroma(Chroma::Always).intensity(0.6);
+            let w = w.chroma(Chroma::Always).intensity(0.4);
             match themed {
                 Some(c) => w.spectrum(c),
                 None => w,
@@ -170,7 +171,7 @@ pub(crate) fn button(
         }
         _ => w.chroma(rest_chroma(&env)),
     };
-    w.intensity += if hovered { 0.12 } else { 0.0 } + 0.35 * press;
+    w.intensity += 0.12 * hover + 0.35 * press;
     // The pressed button swells, as a drop being pushed.
     let r = grown(rect, 4.0 * press * t.grow);
     // Under the matter, a base that makes it a button on any background: a light neutral tone, or for
@@ -188,6 +189,14 @@ pub(crate) fn button(
     let shape = capsule(&t, r);
     cx.list().fill(shape, r, base);
     paint_matter(cx, shape, r, &tuned(w, &t));
+    if style != super::ButtonStyle::Prominent {
+        // Its matter is clear: on a plain window, only this thin edge (and a light tone under the pointer)
+        // says where the button is.
+        let fg = env.color(&Paint::from(Token::Foreground));
+        cx.list()
+            .fill(shape, r, fg.with_alpha(fg.a * (0.035 + 0.035 * hover)));
+        cx.list().stroke(shape, r, fg.with_alpha(fg.a * 0.1), 1.0);
+    }
 }
 
 /// A toggle in Abstract Waves: `t` the knob's place (0 off, 1 on, animated), `stretch` 0 to 1 while it
@@ -203,8 +212,9 @@ pub(crate) fn toggle(cx: &mut PaintCx<'_>, track: Rect, t: f32, stretch: f32, sc
         let on = spectrum_fill(&env, t.clamp(0.0, 1.0));
         cx.list().fill(shape, track, on);
     }
+    // A capsule, wider than it is high (Liquid Glass's switch).
     let d = track.height() - 4.0;
-    let w = d * (1.0 + 0.45 * stretch * tu.grow);
+    let w = d * (super::controls::KNOB_RATIO + 0.35 * stretch * tu.grow);
     let x = track.x() + 2.0 + (track.width() - 4.0 - w) * t;
     // Held, it swells a little out of the track, as a drop; moving, it stretches with its speed.
     let k = grown(Rect::new(x, track.y() + 2.0, w, d), 2.0 * stretch * tu.grow);
@@ -285,6 +295,21 @@ pub(crate) fn stepper(
                 .fill(capsule(&tu, cell), cell, fg.with_alpha(fg.a * 0.06));
         }
     }
+}
+
+/// The pressed button of a `ControlGroup`: as the held half of a stepper, colored matter as `press` goes
+/// from 0 to 1.
+pub(crate) fn group_button(cx: &mut PaintCx<'_>, rect: Rect, press: f32) {
+    let env = cx.env().clone();
+    let tu = tune(&env, ControlKind::Stepper);
+    let shown = press.clamp(0.0, 1.0);
+    let r = grown(rect, 1.5 * press * tu.grow);
+    let shape = capsule(&tu, r);
+    cx.list()
+        .fill(shape, r, spectrum_fill(&env, (0.55 * shown * tu.base).min(1.0)));
+    let mut w = control_matter(&env).chroma(Chroma::Always).intensity(0.55);
+    w.opacity *= shown;
+    paint_matter(cx, shape, r, &tuned(w, &tu));
 }
 
 /// A segmented picker in Abstract Waves: a flat capsule; the selection, white at rest, swells into a lens
@@ -628,16 +653,20 @@ pub(crate) fn by_control_style(
     crate::element::Element::new(ByControlStyle, vec![waves, classic])
 }
 
-/// The radius of a text field's corners in Abstract Waves: round, as a capsule for a one-line field.
+/// The radius of a text field's corners in Abstract Waves: a one-line field is a capsule, as the controls
+/// beside it; a taller one has round corners.
 pub(crate) fn field_radius(env: &Environment, rect: Rect) -> f32 {
-    ((rect.height() * 0.5).min(10.0) * tune(env, ControlKind::TextField).radius).min(rect.height() * 0.5)
+    let half = rect.height() * 0.5;
+    let one_line = rect.height() <= env.control_size.height() * 1.5;
+    let radius = if one_line { half } else { 10.0 };
+    (radius * tune(env, ControlKind::TextField).radius).min(half)
 }
 
 /// A text field's frame in Abstract Waves. At rest a flat, soft well (no hard border: a hairline only,
 /// so it stays visible on a light window). With the focus it turns into a thin pane of matter over the
 /// window's color (calm, so the text stays readable) with a ring of the spectrum around it, in place of
-/// the focus ring. `themed`: the theme's background for the field's state, if any.
-pub(crate) fn field(cx: &mut PaintCx<'_>, rect: Rect, focused: bool, themed: Option<Color>) {
+/// the focus ring, which closes in on the field as `ring` goes from 0 to 1. `themed`: the theme's background for the field's state, if any.
+pub(crate) fn field(cx: &mut PaintCx<'_>, rect: Rect, focused: bool, ring: f32, themed: Option<Color>) {
     use veka_graphics::CornerRadii;
     let env = cx.env().clone();
     let tu = tune(&env, ControlKind::TextField);
@@ -665,19 +694,55 @@ pub(crate) fn field(cx: &mut PaintCx<'_>, rect: Rect, focused: bool, themed: Opt
     }
     let fg = env.color(&env.foreground);
     cx.list().stroke(shape, rect, fg.with_alpha(fg.a * 0.08), 1.0);
-    if focused {
-        focus_ring(cx, rect, radius);
+    if focused || ring > 0.0 {
+        focus_ring_at(cx, rect, radius, ring);
     }
 }
 
 /// The focus ring in Abstract Waves: a ring of the spectrum (Veka's gradient, or the app's tint) around
 /// `rect`, a little out of it.
 pub(crate) fn focus_ring(cx: &mut PaintCx<'_>, rect: Rect, radius: f32) {
+    focus_ring_at(cx, rect, radius, 1.0);
+}
+
+/// The focus ring of a field as it comes and goes: how much it shows (0 to 1).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(crate) struct Ring {
+    shown: f32,
+    last: Option<f64>,
+}
+
+impl Ring {
+    /// What to draw: at once where motion is reduced.
+    pub fn shown(&self, env: &Environment, focused: bool) -> f32 {
+        if env.reduces_motion() {
+            f32::from(u8::from(focused))
+        } else {
+            self.shown
+        }
+    }
+
+    /// Before the first step of a change.
+    pub fn start(&mut self) {
+        self.last = None;
+    }
+
+    /// One step at the time `now`; returns whether it still moves.
+    pub fn step(&mut self, focused: bool, now: f64) -> bool {
+        let dt = (now - self.last.unwrap_or(now - 1.0 / 60.0)).clamp(0.0, 0.1) as f32;
+        self.last = Some(now);
+        super::controls::approach(&mut self.shown, f32::from(u8::from(focused)), dt)
+    }
+}
+
+/// [`focus_ring`] on its way: at 0 clear and wide around `rect`, at 1 in place.
+fn focus_ring_at(cx: &mut PaintCx<'_>, rect: Rect, radius: f32, shown: f32) {
     use veka_graphics::CornerRadii;
     let env = cx.env().clone();
-    let r = grown(rect, 2.5);
-    let shape = Shape::RoundedRectangle(CornerRadii::all(radius + 2.5));
-    cx.list().stroke(shape, r, spectrum_fill(&env, 0.9), 2.5);
+    let out = 2.5 + 5.0 * (1.0 - shown);
+    let shape = Shape::RoundedRectangle(CornerRadii::all(radius + out));
+    let paint = spectrum_fill(&env, 0.9 * shown.clamp(0.0, 1.0));
+    cx.list().stroke(shape, grown(rect, out), paint, 2.5);
 }
 
 /// A scroll bar's thumb in Abstract Waves: a thin flat capsule; while it is dragged it turns into

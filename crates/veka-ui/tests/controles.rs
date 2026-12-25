@@ -396,6 +396,6 @@ fn plain_buttons_side_by_side_in_small_frames_each_answer_their_own_clicks() {
 fn a_plain_button_keeps_its_margin_where_there_is_room() {
     let s = surface(Button("Help", || {}).button_style(ButtonStyle::Plain));
     let (button, text) = (s.rects_of("Button")[0], s.rects_of("Text")[0]);
-    assert_eq!(button.width(), text.width() + 32.0);
-    assert_eq!(button.height(), text.height() + 16.0);
+    assert_eq!(button.width(), text.width() + 28.0);
+    assert_eq!(button.height(), ControlSize::Regular.height());
 }

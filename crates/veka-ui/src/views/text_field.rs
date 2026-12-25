@@ -17,7 +17,6 @@ use crate::primitive::{
 use crate::state::State;
 
 /// Marge du cadre autour du texte (`.roundedBorder`).
-const PADDING: Insets = Insets::new(4.0, 7.0, 4.0, 7.0);
 /// Largeur idéale d'un champ (quand le parent ne propose rien).
 const IDEAL_WIDTH: f32 = 180.0;
 /// Marge du texte d'un `TextEditor`, dans son cadre.
@@ -75,6 +74,8 @@ impl std::fmt::Debug for TextFieldPrim {
 /// L'état d'un champ : l'éditeur, ce qui est dessiné, le défilement et les annulations.
 #[derive(Default)]
 pub struct TextFieldState {
+    /// The focus ring as it comes and goes (Abstract Waves).
+    ring: super::waves_controls::Ring,
     buffer: Option<EditBuffer>,
     view: EditView,
     warnings: Rc<[Range<usize>]>,
@@ -290,7 +291,10 @@ impl TextFieldPrim {
         } else if env.text_field_plain {
             Insets::all(0.0)
         } else {
-            PADDING
+            // Its height is the one of the controls beside it: see `size_that_fits`.
+            let side = env.control_size.field_margin();
+            let least = env.control_size.least_margin();
+            Insets::new(least, side, least, side)
         }
     }
 
@@ -548,7 +552,15 @@ impl Primitive for TextFieldPrim {
             let insets = self.insets(env);
             let style = self.style(env);
             let line = text.layout("Ag", &style, None).size.height;
-            Size::new(p.width.unwrap_or(IDEAL_WIDTH), line + insets.vertical())
+            let least = if env.text_field_plain {
+                0.0
+            } else {
+                env.control_size.height()
+            };
+            Size::new(
+                p.width.unwrap_or(IDEAL_WIDTH),
+                (line + insets.vertical()).max(least),
+            )
         })
     }
 
@@ -560,6 +572,12 @@ impl Primitive for TextFieldPrim {
             let insets = self.insets(env);
             let style = self.style(env);
             st.area = rect.inset(insets);
+            if !self.multiline && !env.text_field_plain {
+                // One line, in the middle of the frame.
+                let line = text.layout("Ag", &style, None).size.height;
+                let area = Rect::new(st.area.x(), rect.y(), st.area.width(), rect.height());
+                st.area = area.centered(Size::new(area.width(), line));
+            }
             // A long text scrolled: only the lines in view get glyphs.
             let rows = visible
                 .filter(|_| self.multiline)
@@ -618,7 +636,8 @@ impl Primitive for TextFieldPrim {
         if !plain && waves {
             let state = super::button::control_state(env.disabled, false, false, focused);
             let themed = env.state_color(&Token::TextFieldBackground, state);
-            super::waves_controls::field(cx, rect, focused, themed);
+            let ring = cx.state::<TextFieldState>().ring.shown(&env, focused);
+            super::waves_controls::field(cx, rect, focused, ring, themed);
         } else if !plain {
             let shape = Shape::RoundedRectangle(CornerRadii::all(6.0));
             let state = super::button::control_state(env.disabled, false, false, focused);
@@ -772,6 +791,7 @@ impl Primitive for TextFieldPrim {
         let env = cx.env();
         let track = !self.secure && !env.text_read_only && !(self.multiline && env.window_undo);
         let manager = env.undo_manager.clone();
+        let motion = env.waves_controls() && !env.text_field_plain && !env.reduces_motion();
         let get = self.get.clone();
         let st = cx.state::<TextFieldState>();
         let value = st.draft.clone().unwrap_or_else(|| get());
@@ -789,10 +809,15 @@ impl Primitive for TextFieldPrim {
             st.redo.clear();
         }
         st.has_focus = focused;
+        st.ring.start();
+        let animate = !self.multiline && motion;
         let commit = if focused { None } else { self.commit(cx) };
         let editing = cx.env().on_editing_changed.clone();
         if commit.is_none() && editing.is_none() && typed.is_none() {
-            return EventResult::default();
+            return EventResult {
+                animate,
+                ..Default::default()
+            };
         }
         let set = self.set.clone();
         let action = Action::new(move || {
@@ -811,8 +836,27 @@ impl Primitive for TextFieldPrim {
             repaint: true,
             relayout: true,
             action: Some(action),
+            animate,
             ..Default::default()
         }
+    }
+
+    fn tick(&self, cx: &mut EventCx<'_>) -> crate::primitive::TickResult {
+        let now = cx.now();
+        let st = cx.state::<TextFieldState>();
+        let focused = st.has_focus;
+        crate::primitive::TickResult {
+            repaint: true,
+            active: st.ring.step(focused, now),
+            ..Default::default()
+        }
+    }
+
+    fn update_env(&self, env: &mut crate::env::EnvironmentEdit<'_>) -> bool {
+        if !self.multiline && !env.text_field_plain {
+            super::ControlSize::apply(env);
+        }
+        true
     }
 
     fn reveal_rect(&self, state: &dyn std::any::Any, _rect: Rect) -> Option<Rect> {
@@ -1349,7 +1393,8 @@ impl Primitive for EditorFrame {
         let waves = env.waves_controls();
         let shape = Shape::RoundedRectangle(CornerRadii::all(if waves { 10.0 } else { 6.0 }));
         if !plain && waves {
-            super::waves_controls::field(cx, rect, cx.contains_focus(), None);
+            let focused = cx.contains_focus();
+            super::waves_controls::field(cx, rect, focused, f32::from(u8::from(focused)), None);
         } else if !plain {
             cx.list()
                 .fill(shape, rect, env.color(&Token::TextFieldBackground.into()));

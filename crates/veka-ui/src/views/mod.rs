@@ -104,8 +104,8 @@ pub use commands::{
 };
 pub use control_group::{ControlGroup, ControlGroupPrim, ControlGroupStyle, ControlGroupStylePrim};
 pub use control_styles::{
-    ControlStyles, DatePickerStyle, DatePickerStyleKey, FormStyle, GaugeStyle, LabelStyle, ProgressViewStyle,
-    StyleModifier,
+    ControlSize, ControlSizePrim, ControlStyles, DatePickerStyle, DatePickerStyleKey, FormStyle, GaugeStyle,
+    LabelStyle, ProgressViewStyle, StyleModifier,
 };
 pub use controls::{
     Bind, DIVIDER_THICKNESS, Divider, DividerPrim, MenuItemPrim, MenuMessage, MenuPrim, MenuState, Picker,
