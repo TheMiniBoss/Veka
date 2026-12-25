@@ -619,7 +619,7 @@ view Library {
                                 }
                                 Spacer()
                                 if used.added != "" {
-                                    Label("Added", systemImage: "checkmark.circle")
+                                    Label("In the project", systemImage: "checkmark.circle")
                                         .symbolEffect(.bounce, value: used.added)
                                 }
                                 if used.added == "" || used.update {

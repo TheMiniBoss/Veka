@@ -561,6 +561,16 @@
         }
       }
     },
+    "In the project": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dans le projet"
+          }
+        }
+      }
+    },
     "Install": {
       "localizations": {
         "fr": {

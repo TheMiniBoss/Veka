@@ -1308,6 +1308,6 @@ fn an_add_on_offers_the_projects() {
     let texts = s.texts();
     let count = |t: &str| texts.iter().filter(|x| *x == t).count();
     assert_eq!((count("Atlas"), count("Boreal")), (1, 1), "{texts:?}");
-    assert_eq!((count("Added"), count("Add")), (1, 1), "{texts:?}");
+    assert_eq!((count("In the project"), count("Add")), (1, 1), "{texts:?}");
     assert!(texts.iter().any(|t| t == "Add Sparks to a project"), "{texts:?}");
 }
