@@ -489,6 +489,7 @@ impl Surface {
         if size != self.size || scale != self.scale {
             self.size = size;
             self.scale = scale;
+            self.tree.scale = scale;
             self.needs_layout = true;
         }
     }

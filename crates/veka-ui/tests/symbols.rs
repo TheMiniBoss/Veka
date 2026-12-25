@@ -114,8 +114,10 @@ fn a_variable_value_dims_the_layers_it_leaves_off() {
     let (_, full) = frame(SystemImage("wifi").variable_value(1.0));
     assert!(groups(&full).is_empty());
     // Three bars, lit past 0, 1/3 and 2/3: at 0.3 the second and third are off, at 0.4 the third.
+    // Off, they are in one group.
     let (_, part) = frame(SystemImage("wifi").variable_value(0.3));
-    assert_eq!(groups(&part).len(), 2);
+    assert_eq!(groups(&part).len(), 1);
+    assert_eq!(strokes(&part).len(), strokes(&full).len());
     let (_, part) = frame(SystemImage("wifi").variable_value(0.4));
     assert_eq!(groups(&part).len(), 1);
     let (_, drawn) = frame(
@@ -385,4 +387,36 @@ fn a_fading_symbol_is_one_group() {
     // One translucent group per symbol, not one per layer: no darker seams where layers meet.
     let faded = groups(&mid).iter().filter(|(_, o)| *o < 1.0).count();
     assert!(faded <= 2, "{:?}", groups(&mid));
+}
+
+#[test]
+fn a_symbol_sits_on_the_pixels() {
+    // Its lines are about 1.7 pixels wide, then 2.1: its middle is in a pixel, then between two.
+    for (weight, wanted) in [(Weight::Regular, 0.5), (Weight::SemiBold, 0.0)] {
+        let mut s = Surface::new(VStack![SystemImage("star").font_weight(weight), Spacer()].padding(3.3));
+        s.resize(Size::new(203.0, 100.0), 1.0);
+        let place = s
+            .frame()
+            .commands
+            .iter()
+            .find_map(|c| match c {
+                DrawCommand::PushTransform(t) => Some([t.tx, t.ty]),
+                _ => None,
+            })
+            .expect("the symbol's place");
+        // Drawn 20 pixels wide.
+        for v in place {
+            assert!(((v + 10.0).rem_euclid(1.0) - wanted).abs() < 1e-3, "{place:?}");
+        }
+    }
+}
+
+#[test]
+fn hierarchical_layers_of_one_role_share_a_group() {
+    // The lines of `trash` and its handle are secondary, before and after the bin in its layers.
+    let (_, c) = frame(SystemImage("trash").symbol_rendering_mode(SymbolRenderingMode::Hierarchical));
+    assert_eq!(groups(&c), vec![(BlendMode::Normal, 0.5)]);
+    // The fingers and the palm are one shape.
+    let (_, c) = frame(SystemImage("hand.raised").symbol_rendering_mode(SymbolRenderingMode::Hierarchical));
+    assert!(groups(&c).is_empty(), "{:?}", groups(&c));
 }

@@ -12,6 +12,12 @@ Use a monochrome symbol for a toolbar command. A palette can distinguish the lay
 
 Pair an icon with its title using `Label`. Use `SystemImage` alone for familiar actions when space is limited. Reserve a change of symbol for a change of state, such as a bookmark filling in. Keep the selected state visible after any effect ends.
 
+### VG-SYMBOL-03 (should) Give a symbol the weight of the text beside it.
+
+A symbol takes its weight from the text around it: leave it that way next to a title or in a button, and set `.font_weight(…)` (`.fontWeight(…)` in `.vk`) only on a symbol that stands alone. Regular to semibold suits toolbars, lists and buttons. Keep bold and heavier for large symbols with a simple shape.
+
+Veka keeps heavy symbols legible: the main shape takes the weight, and the details inside it, such as the lines of `trash`, stay lighter so that they do not touch it. Do the same in a custom symbol: leave at least one unit of the 24 × 24 grid between two lines, and give it a bold drawing when its details still close up. To emphasize a small symbol, prefer its `.fill` variant to a heavier weight.
+
 ### VG-IDENTITY-01 (must) Preserve the proportions and clear space of the Veka mark.
 
 The V consists of two folded leaves. Leave at least one leaf's width clear on every side. Use the full logo when introducing Veka and the mark when the name is already nearby. Choose the artwork for the surface it actually sits on.

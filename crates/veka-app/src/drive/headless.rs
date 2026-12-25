@@ -1,0 +1,177 @@
+//! Windows without a screen, for a driven app where Veka has no platform (Linux: CI, a cloud machine). Drawn
+//! by the off-screen renderer.
+
+use std::cell::Cell;
+use std::collections::BTreeMap;
+use std::rc::Rc;
+use std::sync::{Arc, mpsc};
+use std::time::Duration;
+
+use raw_window_handle::{DisplayHandle, HandleError, HasDisplayHandle, HasWindowHandle, WindowHandle};
+use veka_platform::{
+    Instant, Platform, PlatformApp, PlatformContext, PlatformEvent, PlatformWindow, Point, Rect, Result,
+    Size, Waker, WindowAction, WindowDesc, WindowId, WindowInfo, WindowRegion,
+};
+
+/// Pixels per point: as on a Retina screen.
+const SCALE: f32 = 2.0;
+
+pub(crate) struct Headless;
+
+struct Window {
+    id: WindowId,
+    size: Cell<Size>,
+    min_size: Size,
+    redraw: Rc<Cell<bool>>,
+    /// Waits for the event in progress.
+    events: mpsc::Sender<PlatformEvent>,
+}
+
+impl HasWindowHandle for Window {
+    fn window_handle(&self) -> std::result::Result<WindowHandle<'_>, HandleError> {
+        Err(HandleError::NotSupported)
+    }
+}
+
+impl HasDisplayHandle for Window {
+    fn display_handle(&self) -> std::result::Result<DisplayHandle<'_>, HandleError> {
+        Err(HandleError::NotSupported)
+    }
+}
+
+impl PlatformWindow for Window {
+    fn id(&self) -> WindowId {
+        self.id
+    }
+    fn size(&self) -> Size {
+        self.size.get()
+    }
+    fn pixel_size(&self) -> (u32, u32) {
+        let s = self.size.get();
+        (
+            (s.width * SCALE).round() as u32,
+            (s.height * SCALE).round() as u32,
+        )
+    }
+    fn scale(&self) -> f32 {
+        SCALE
+    }
+    fn set_title(&self, _title: &str) {}
+    fn request_redraw(&self) {
+        self.redraw.set(true);
+    }
+    fn redraw_requester(&self) -> Box<dyn Fn() + 'static> {
+        let redraw = self.redraw.clone();
+        Box::new(move || redraw.set(true))
+    }
+    fn set_regions(&self, _regions: &[WindowRegion]) {}
+    fn position(&self) -> Option<Point> {
+        Some(Point::ZERO)
+    }
+    fn set_frame(&self, frame: Rect) {
+        let size = Size::new(
+            frame.width().max(self.min_size.width),
+            frame.height().max(self.min_size.height),
+        );
+        self.size.set(size);
+        let (width, height) = self.pixel_size();
+        let _ = self.events.send(PlatformEvent::WindowResized {
+            window: self.id,
+            size,
+            width,
+            height,
+        });
+    }
+    fn info(&self) -> WindowInfo {
+        WindowInfo::default()
+    }
+    fn perform(&self, action: WindowAction) {
+        if action == WindowAction::Close {
+            let _ = self
+                .events
+                .send(PlatformEvent::CloseRequested { window: self.id });
+        }
+    }
+}
+
+struct Ctx {
+    windows: BTreeMap<WindowId, Window>,
+    next: u64,
+    start: std::time::Instant,
+    events: mpsc::Sender<PlatformEvent>,
+    exit: bool,
+}
+
+impl PlatformContext for Ctx {
+    fn create_window(&mut self, desc: WindowDesc) -> Result<WindowId> {
+        self.next += 1;
+        let id = WindowId(self.next);
+        let window = Window {
+            id,
+            size: Cell::new(desc.size),
+            min_size: desc.min_size.unwrap_or(Size::new(1.0, 1.0)),
+            redraw: Rc::new(Cell::new(true)),
+            events: self.events.clone(),
+        };
+        self.windows.insert(id, window);
+        Ok(id)
+    }
+    fn window(&self, id: WindowId) -> &dyn PlatformWindow {
+        &self.windows[&id]
+    }
+    fn close_window(&mut self, id: WindowId) {
+        self.windows.remove(&id);
+    }
+    fn now(&self) -> Instant {
+        Instant::from_nanos(self.start.elapsed().as_nanos() as u64)
+    }
+    fn exit(&mut self) {
+        self.exit = true;
+    }
+    fn waker(&self) -> Option<Waker> {
+        let events = self.events.clone();
+        Some(Arc::new(move || {
+            let _ = events.send(PlatformEvent::Wake);
+        }))
+    }
+    fn post_event(&mut self, event: PlatformEvent) {
+        let _ = self.events.send(event);
+    }
+}
+
+impl Platform for Headless {
+    fn run(self, mut app: Box<dyn PlatformApp>) -> Result<()> {
+        let (events, received) = mpsc::channel();
+        let mut ctx = Ctx {
+            windows: BTreeMap::new(),
+            next: 0,
+            start: std::time::Instant::now(),
+            events,
+            exit: false,
+        };
+        app.event(&mut ctx, PlatformEvent::Resumed);
+        while !ctx.exit {
+            // A frame at 60 Hz for the windows that asked for one; asleep at rest.
+            let asked = ctx.windows.values().any(|w| w.redraw.get());
+            let event = if asked {
+                received.recv_timeout(Duration::from_millis(16)).ok()
+            } else {
+                received.recv().ok()
+            };
+            if let Some(event) = event {
+                app.event(&mut ctx, event);
+                continue;
+            }
+            let due: Vec<WindowId> = ctx
+                .windows
+                .values()
+                .filter(|w| w.redraw.replace(false))
+                .map(|w| w.id)
+                .collect();
+            for window in due {
+                app.event(&mut ctx, PlatformEvent::RedrawRequested { window });
+            }
+        }
+        Ok(())
+    }
+}

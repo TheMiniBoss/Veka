@@ -87,6 +87,8 @@ pub(crate) struct Tree {
     pub relayout: bool,
     /// Nodes that asked for ticks during layout ([`crate::primitive::LayoutCx::request_tick`]).
     pub tick_requests: Vec<NodeId>,
+    /// Pixels per point of the surface.
+    pub scale: f32,
 }
 
 impl Tree {
@@ -109,6 +111,7 @@ impl Tree {
             focused: None,
             relayout: false,
             tick_requests: Vec::new(),
+            scale: 1.0,
         }
     }
 

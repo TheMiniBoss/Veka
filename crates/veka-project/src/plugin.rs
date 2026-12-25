@@ -39,6 +39,7 @@ use veka_lang::{Diagnostic, parse_expr};
 use crate::addon::{Dependency, dependencies, inside, valid_id};
 use crate::library::{Locked, Source, compatible, package_dirs, package_sha256, user_dir};
 use crate::manifest::string;
+use crate::renamed::{current_author, current_id};
 use crate::semver::{Version, VersionReq};
 
 /// The manifest file of a plugin, at the root of its folder.
@@ -446,8 +447,10 @@ impl PluginManifest {
         if errs.iter().any(Diagnostic::is_error) {
             return Err(errs);
         }
+        let id = id.unwrap();
+        let author = current_author(&id, author.unwrap());
         Ok(Self {
-            id: id.unwrap(),
+            id: current_id(&id).to_string(),
             name: name.unwrap(),
             version: version.unwrap(),
             veka,
@@ -460,7 +463,7 @@ impl PluginManifest {
             views,
             panels,
             description: description.unwrap(),
-            author: author.unwrap(),
+            author,
             license: license.unwrap(),
             plugins,
         })
@@ -741,6 +744,56 @@ mod tests {
             format!("{{ id: \"{id}\", name: \"{id}\", version: \"{version}\", abi: \"1.0\", {extra} }}"),
         )
         .unwrap();
+    }
+
+    /// A project, its `veka.lock` and packages from before Lyoka was official, with the Lyoka Veka ships.
+    #[test]
+    fn a_renamed_plugin_keeps_its_projects_and_copies() {
+        let d = tmp("renamed");
+        let former = "theminiboss/lyoka";
+        let (user, bundled) = (d.join("user"), d.join("bundled"));
+        let lib = PluginLibrary::with_places(vec![
+            (Source::User, user.clone()),
+            (Source::Bundled, bundled.clone()),
+        ]);
+        plugin(&bundled.join("veka/lyoka"), "veka/lyoka", "0.2.2", "");
+        let manifest = format!(
+            r#"{{ nom: "Showroom", id: "com.example.showroom", version: "1.0.0", entree: "App.vk", vue: "App",
+                plugins: [{{ id: "{former}", version: "^0.2.0" }}] }}"#
+        );
+        let project = crate::Manifest::parse(&manifest).unwrap();
+        assert_eq!(project.plugins, [dep("veka/lyoka", "^0.2.0")]);
+
+        // The Lyoka of the user's library is gone: the one Veka ships.
+        let lock = d.join("veka.lock");
+        fs::write(
+            &lock,
+            format!(r#"{{ addons: [], plugins: [{{ id: "{former}", version: "0.2.0", sha256: "a" }}] }}"#),
+        )
+        .unwrap();
+        let locked = crate::library::read_lock_section(&lock, "plugins");
+        assert_eq!(locked[0].id, "veka/lyoka");
+        let found = lib.resolve(&project.plugins, &locked).unwrap();
+        assert_eq!(found[0].source, Source::Bundled);
+
+        // A copy with the former id is the same plugin; the project keeps the version it locked.
+        plugin(
+            &user.join("theminiboss/lyoka/0.2.0"),
+            former,
+            "0.2.0",
+            "author: \"TheMiniBoss\"",
+        );
+        let found = lib.resolve(&project.plugins, &locked).unwrap();
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].manifest.version, Version::new(0, 2, 0));
+        assert_eq!(found[0].manifest.id, "veka/lyoka");
+        assert_eq!(found[0].manifest.author, "Veka");
+        let found = lib.resolve(&project.plugins, &[]).unwrap();
+        assert_eq!(found[0].manifest.version, Version::new(0, 2, 2), "the newest");
+
+        // What Veka writes has the current id; add-ons are not concerned.
+        assert!(!project.to_source().contains(former));
+        assert_eq!(crate::library::read_lock_section(&lock, "addons"), []);
     }
 
     fn dep(id: &str, v: &str) -> Dependency {

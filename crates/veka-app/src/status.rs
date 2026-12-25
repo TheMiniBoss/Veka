@@ -101,6 +101,7 @@ pub(crate) fn symbol_icon(name: &str, size: u32) -> Option<StatusIcon> {
     let width = veka_symbols::stroke_width(400.0);
     let mut alpha = vec![0u8; (size * size) as usize];
     for layer in &glyph.layers {
+        let width = width * layer.thickness;
         let mut cmds = Vec::new();
         for e in &layer.path.elements {
             let v = |p: veka_foundation::Point| Vector::new(p.x, p.y);
@@ -145,7 +146,7 @@ pub(crate) fn symbol_icon(name: &str, size: u32) -> Option<StatusIcon> {
                 draw(None, layer.knockout);
                 draw(Some(width), layer.knockout);
             }
-            veka_symbols::LayerStyle::Gap { extra } => draw(Some(width + extra), true),
+            veka_symbols::LayerStyle::Gap { extra } => draw(Some(width + extra * 2.0), true),
         }
     }
     let rgba = alpha.iter().flat_map(|a| [0, 0, 0, *a]).collect();

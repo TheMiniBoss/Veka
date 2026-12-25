@@ -217,6 +217,24 @@ fn untrusted_addresses_and_newer_veka_versions_are_left_out() {
     );
 }
 
+/// Lyoka ships with Veka since it is official: a catalogue that still lists it offers nothing to install.
+#[test]
+fn a_plugin_that_became_official_is_not_offered() {
+    let f = fixture("renamed");
+    let mut lyoka = listing("lyoka", &[publish(&f, "lyoka", "0.2.0")]);
+    lyoka["id"] = "theminiboss/lyoka".into();
+    lyoka["kind"] = "plugin".into();
+    serve_index(
+        &f,
+        &[lyoka, listing("fireworks", &[publish(&f, "fireworks", "1.0.0")])],
+    );
+    f.library.refresh_now();
+    let Val::Array(packages) = field(&f.library.state(), "packages") else {
+        panic!("packages");
+    };
+    assert_eq!(packages.len(), 1);
+}
+
 #[test]
 fn links_name_a_package_or_the_library() {
     assert_eq!(

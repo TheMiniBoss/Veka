@@ -9,7 +9,7 @@ bolt bolt
 bolt.slash bolt-off
 flame flame
 bell bell
-bell.badge bell-exclamation
+bell.badge bell-badge
 tag tag
 bookmark bookmark
 flag flag
@@ -207,7 +207,7 @@ ferry ship
 fuelpump gas-station
 envelope mail
 envelope.open mail-opened
-envelope.badge mail-exclamation
+envelope.badge mail-badge
 tray inbox
 tray.full inbox
 archivebox archive
@@ -322,7 +322,7 @@ folder.badge.plus folder-plus
 folder.badge.minus folder-minus
 externaldrive.badge.plus database-plus
 archivebox.circle archive
-square.and.arrow.up share
+square.and.arrow.up share-2
 square.and.arrow.down download
 square.and.arrow.up.on.square share-2
 arrow.up.doc file-upload
@@ -434,7 +434,7 @@ rectangle rectangle
 capsule pill
 oval oval
 app app-window
-app.badge app-window
+app.badge notification
 square.dashed square-dashed
 circle.dashed circle-dashed
 circle.lefthalf.filled circle-half

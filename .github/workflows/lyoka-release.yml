@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
   pull_request:
     paths:
-      - ".github/workflows/lyoka-registry.yml"
+      - ".github/workflows/lyoka-release.yml"
       - ".github/scripts/*lyoka*.py"
 
 permissions:
@@ -26,7 +26,7 @@ jobs:
     if: github.repository == 'TheMiniBoss/Veka' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    concurrency: lyoka-registry
+    concurrency: lyoka-release
     permissions:
       contents: write
       pull-requests: write
@@ -43,20 +43,20 @@ jobs:
       # Validate before pushing. PRs created with GITHUB_TOKEN may not run CI.
       - if: steps.release.outputs.version
         run: cargo xtask registry
-      - name: Open a registry pull request
+      - name: Open a pull request
         if: steps.release.outputs.version
         env:
           VERSION: ${{ steps.release.outputs.version }}
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          branch="registry/lyoka-$VERSION"
-          file=registry/theminiboss/lyoka.vk
+          branch="chore/lyoka-$VERSION"
+          file=plugins/lyoka/release.json
           gh auth setup-git
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add -- "$file"
-          git commit -m "Register Lyoka $VERSION" -- "$file"
+          git commit -m "Ship Lyoka $VERSION" -- "$file"
           # Retry a failed PR creation only if the existing branch is identical.
           if git ls-remote --exit-code origin "refs/heads/$branch"; then
             git fetch --depth=1 origin "refs/heads/$branch"
@@ -64,5 +64,5 @@ jobs:
           else
             git push origin "HEAD:refs/heads/$branch"
           fi
-          gh pr create --base main --head "$branch" --title "Register Lyoka $VERSION" \
-            --body "Add [Lyoka $VERSION](https://github.com/TheMiniBoss/Lyoka/releases/tag/v$VERSION) to the Library. The registry check verified the archive checksum, plugin ID, kind and version. Review before merging."
+          gh pr create --base main --head "$branch" --title "Ship Lyoka $VERSION" \
+            --body "Ship [Lyoka $VERSION](https://github.com/TheMiniBoss/Lyoka/releases/tag/v$VERSION) with Veka. The check verified the archive checksum, plugin ID, kind and version. Before merging, review it, raise the Veka version and add its CHANGELOG entry (Docs/VERSIONING.md): a merge without them publishes no Release."

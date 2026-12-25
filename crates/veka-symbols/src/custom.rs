@@ -486,6 +486,7 @@ fn layer_fields(r: &mut Reader, settings: bool) -> Result<(Layer, Vec<&'static s
         pivot: None,
         group: None,
         masters: Vec::new(),
+        thickness: 1.0,
     };
     loop {
         match r.next() {
@@ -1246,6 +1247,7 @@ pub fn import_svg(name: &str, svg: &str) -> Result<CustomSymbol, String> {
             pivot: None,
             group: None,
             masters: Vec::new(),
+            thickness: 1.0,
         })
         .collect();
     default_roles(&mut layers);
