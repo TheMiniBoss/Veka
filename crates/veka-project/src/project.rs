@@ -303,6 +303,23 @@ impl Project {
         }
     }
 
+    /// The folders of the add-ons and of the plugins the project uses (none when they cannot be resolved).
+    /// `veka.lock` is left as it is.
+    pub(crate) fn in_use(&self) -> (Vec<PathBuf>, Vec<PathBuf>) {
+        let lock_path = self.lock_path();
+        let m = &self.manifest;
+        let addons = self
+            .library()
+            .resolve(&m.addons, &m.plugins, &crate::library::read_lock(&lock_path))
+            .map_or_else(|_| Vec::new(), |r| r.addons.into_iter().map(|a| a.dir).collect());
+        let lock = crate::library::read_lock_section(&lock_path, "plugins");
+        let plugins = self
+            .plugin_library()
+            .resolve(&m.plugins, &lock)
+            .map_or_else(|_| Vec::new(), |r| r.into_iter().map(|p| p.dir).collect());
+        (addons, plugins)
+    }
+
     fn write_lock(&self, addons: &[crate::library::Locked], plugins: &[crate::library::Locked]) {
         let path = self.lock_path();
         let text = crate::library::lock_text(addons, plugins);

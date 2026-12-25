@@ -2,6 +2,21 @@
 
 Le plus récent en premier.
 
+## 0.114.0: Lyoka ships with Veka
+### Added
+- **Lyoka**, the 3D plugin, is now an official plugin, `veka/lyoka`, and comes with Veka Editor and the `veka`
+  command on Windows and macOS, like Dock: nothing to install, a project activates it under **Add-ons and
+  plugins**. Its `lyoka` command and MCP server come with it.
+### Changed
+- Projects, `veka.lock` files and installed copies that use the former id, `theminiboss/lyoka`, keep working as
+  they are. Veka writes the new id the next time it saves the project; an older Veka does not know it.
+- The list of add-ons and plugins shows the copy that the project uses. With an older copy in the library, it
+  showed that copy's version instead of the one that comes with Veka.
+- Editor: the titles and texts of the Lyoka panels are translated into French.
+- The downloads of Veka Editor and of the `veka` command are larger: about 11 MB on Windows, 24 MB on macOS.
+### Removed
+- Lyoka is no longer listed in the **Library**: there is nothing to install.
+
 ## 0.113.14: Sharper symbols, legible at heavy weights
 ### Added
 - Veka Guidelines: VG-SYMBOL-03, the weight of a symbol.

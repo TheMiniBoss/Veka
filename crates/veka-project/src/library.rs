@@ -391,7 +391,7 @@ pub fn read_lock(path: &Path) -> Vec<Locked> {
     read_lock_section(path, "addons")
 }
 
-/// Reads a list of `veka.lock`: `"addons"` or `"plugins"`.
+/// Reads a list of `veka.lock`: `"addons"` or `"plugins"` (a renamed plugin with its current id).
 pub fn read_lock_section(path: &Path, section: &str) -> Vec<Locked> {
     let Ok(text) = fs::read_to_string(path) else {
         return Vec::new();
@@ -415,8 +415,12 @@ pub fn read_lock_section(path: &Path, section: &str) -> Vec<Locked> {
                 return None;
             };
             let get = |n: &str| f.iter().find(|(k, _)| k == n).and_then(|(_, v)| string(v));
+            let id = get("id")?;
             Some(Locked {
-                id: get("id")?,
+                id: match section {
+                    "plugins" => crate::renamed::current_id(&id).to_string(),
+                    _ => id,
+                },
                 version: Version::parse(&get("version")?)?,
                 sha256: get("sha256").unwrap_or_default(),
             })

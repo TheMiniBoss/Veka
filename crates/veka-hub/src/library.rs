@@ -11,6 +11,7 @@ use veka_project::library::Source;
 use veka_project::packages::{self, Package, PackageKind};
 use veka_project::plugin::PLUGINS_DIR;
 use veka_project::registry::{Download, Entry, release_url};
+use veka_project::renamed::current_id;
 use veka_project::semver::{Version, VersionReq};
 use veka_project::{PluginLibrary, library::ADDONS_DIR};
 
@@ -368,6 +369,10 @@ fn entry(p: &serde_json::Value) -> Option<Entry> {
     let mut versions: Vec<Download> = p["versions"].as_array()?.iter().filter_map(version).collect();
     versions.sort_by_key(|d| std::cmp::Reverse(d.version));
     if !valid_id(&id) || versions.is_empty() {
+        return None;
+    }
+    // A plugin that became official ships with Veka: an older catalogue may still list it.
+    if kind == PackageKind::Plugin && current_id(&id) != id {
         return None;
     }
     Some(Entry {

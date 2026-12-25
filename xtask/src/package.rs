@@ -9,7 +9,8 @@
 //!   command) and `VekaSDK-…-cpp.zip` (`veka.h`, `veka_plugin.h`, the dynamic and static libraries,
 //!   `VekaConfig.cmake`, an example).
 //!
-//! The editor and the command come with the plugins shipped with Veka (`veka/dock`), in `plugins/` (Windows)
+//! The editor and the command come with the plugins shipped with Veka (`veka/dock`, built here, and
+//! `veka/lyoka`, from its published release: `published.rs`), in `plugins/` (Windows)
 //! or `Contents/Resources/plugins` (in `VekaEditor.app`: `Contents/PlugIns` may only hold code). The editor
 //! also holds the `veka` command (built as `veka-run`).
 
@@ -21,7 +22,7 @@ use veka_install::installs::Part;
 use crate::bundle::{
     copy, file_version, hub_plist, info_plist, release_build, release_name, report, run, version,
 };
-use crate::{cargo, root};
+use crate::{cargo, published, root};
 
 /// Les binaires à construire.
 const PACKAGES: [&str; 5] = [
@@ -32,7 +33,7 @@ const PACKAGES: [&str; 5] = [
     "veka-hub",
 ];
 
-/// The plugins shipped with Veka: (folder in `plugins/`, its crate's folder, the library's file name on
+/// The plugins shipped with Veka and built here: (folder in `plugins/`, its crate's folder, the library's file name on
 /// Windows and macOS).
 const BUNDLED_PLUGINS: [(&str, &str, &str, &str); 1] = [(
     "veka/dock",
@@ -129,7 +130,7 @@ fn sdk(dest: &Path, products: &Path, libs: &[&str], static_libs: &str) -> Result
     copy_dir(&root.join("installer/sdk"), dest)
 }
 
-/// The plugins shipped with Veka, as packages (`plugin.vk` and `bin/`) in `dest`.
+/// The plugins shipped with Veka and built here, as packages (`plugin.vk` and `bin/`) in `dest`.
 fn bundled_plugins(dest: &Path, products: &Path) -> Result<(), String> {
     for (id, src, windows, macos) in BUNDLED_PLUGINS {
         let lib = if cfg!(windows) { windows } else { macos };
@@ -141,7 +142,22 @@ fn bundled_plugins(dest: &Path, products: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// The veka command on its own: `bin/veka` and the plugins shipped with Veka, in `dest`.
+/// The other plugins shipped with Veka, from their published releases, in `dest`.
+fn published_plugins(dest: &Path) -> Result<(), String> {
+    published::PLUGINS.iter().try_for_each(|p| p.unpack(dest))
+}
+
+/// The code of the plugins shipped with Veka in `dest`, which macOS wants signed.
+fn plugin_code(dest: &Path) -> Vec<PathBuf> {
+    let built = BUNDLED_PLUGINS
+        .iter()
+        .map(|(id, _, _, lib)| dest.join(id).join("bin").join(lib));
+    built
+        .chain(published::PLUGINS.iter().flat_map(|p| p.code(dest)))
+        .collect()
+}
+
+/// The veka command on its own: `bin/veka` and the plugins built with it, in `dest`.
 fn command_line(dest: &Path, products: &Path) -> Result<(), String> {
     let (built, installed) = if cfg!(windows) {
         ("veka-run.exe", "veka.exe")
@@ -173,6 +189,7 @@ fn separate_parts(out: &Path, products: &Path, libs: &[&str], static_libs: &str)
     let cli = out.join("cli");
     fresh_dir(&cli)?;
     command_line(&cli, products)?;
+    published_plugins(&cli.join("plugins"))?;
     let c_sdk = out.join("sdk");
     fresh_dir(&c_sdk)?;
     sdk(&c_sdk, products, libs, static_libs)?;
@@ -182,10 +199,10 @@ fn separate_parts(out: &Path, products: &Path, libs: &[&str], static_libs: &str)
         run(Command::new("install_name_tool")
             .args(["-id", "@rpath/libveka.dylib"])
             .arg(&dylib))?;
-        let plugins = BUNDLED_PLUGINS
-            .iter()
-            .map(|(id, _, _, lib)| cli.join("plugins").join(id).join("bin").join(lib));
-        for code in [dylib, cli.join("bin/veka")].into_iter().chain(plugins) {
+        for code in [dylib, cli.join("bin/veka")]
+            .into_iter()
+            .chain(plugin_code(&cli.join("plugins")))
+        {
             sign(&code)?;
         }
     }
@@ -272,6 +289,7 @@ fn windows_setup() -> Result<PathBuf, String> {
     fresh_dir(&editor)?;
     // The command and the plugins, as on their own, then the editor's programs.
     command_line(&editor, &products)?;
+    published_plugins(&editor.join("plugins"))?;
     copy(&products.join("VekaEditor.exe"), &editor.join("VekaEditor.exe"))?;
     // The player of exported apps (`veka_project::export`), next to the editor.
     copy(&products.join("VekaPlayer.exe"), &editor.join("VekaPlayer.exe"))?;
@@ -402,6 +420,7 @@ fn mac_editor(products: &Path) -> Result<PathBuf, String> {
         copy(&assets.join(icon), &resources.join(icon))?;
     }
     bundled_plugins(&resources.join("plugins"), products)?;
+    published_plugins(&resources.join("plugins"))?;
     std::fs::write(
         contents.join("Info.plist"),
         info_plist(&version(), &release_build().unwrap_or_else(version)),
@@ -409,12 +428,9 @@ fn mac_editor(products: &Path) -> Result<PathBuf, String> {
     .map_err(|e| e.to_string())?;
     std::fs::write(contents.join("PkgInfo"), "APPL????").map_err(|e| e.to_string())?;
     // Signature ad hoc (obligatoire sur Apple Silicon) : le code imbriqué d'abord, puis l'app.
-    let plugins = BUNDLED_PLUGINS
-        .iter()
-        .map(|(id, _, _, lib)| resources.join("plugins").join(id).join("bin").join(lib));
     for code in [bin.join("veka"), macos.join("VekaPlayer")]
         .into_iter()
-        .chain(plugins)
+        .chain(plugin_code(&resources.join("plugins")))
     {
         sign(&code)?;
     }
