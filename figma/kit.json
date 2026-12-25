@@ -8,10 +8,6 @@
       "dark": "#000000FF",
       "light": "#FFFFFFFF"
     },
-    "Control/Chevron": {
-      "dark": "#FFFFFFD6",
-      "light": "#0000006A"
-    },
     "Control/Field": {
       "dark": "#78788037",
       "light": "#78788019"
@@ -42,11 +38,15 @@
     },
     "Control/Shape 2": {
       "dark": "#FFFFFF24",
-      "light": "#00000004"
+      "light": "#0000000E"
     },
     "Control/Shape 3": {
       "dark": "#FFFFFF49",
-      "light": "#0000000C"
+      "light": "#0000001B"
+    },
+    "Control/Shape 4": {
+      "dark": "#FFFFFFD6",
+      "light": "#0000006A"
     },
     "Control/Tint": {
       "dark": "#096AE0FF",
@@ -940,23 +940,6 @@
       "height": 32.0,
       "layers": [
         {
-          "fill": {
-            "color": "Fill"
-          },
-          "h": 32.0,
-          "name": "Track",
-          "radius": [
-            16.0,
-            16.0,
-            16.0,
-            16.0
-          ],
-          "type": "rect",
-          "w": 94.01,
-          "x": 0.0,
-          "y": 0.0
-        },
-        {
           "h": 32.0,
           "image": {
             "dark": "menu-closed-waves-dark.png",
@@ -971,6 +954,41 @@
           ],
           "settings": "3565692c728bc2e4",
           "type": "material",
+          "w": 94.01,
+          "x": 0.0,
+          "y": 0.0
+        },
+        {
+          "fill": {
+            "color": "Control/Shape 2"
+          },
+          "h": 32.0,
+          "name": "Chevron",
+          "radius": [
+            16.0,
+            16.0,
+            16.0,
+            16.0
+          ],
+          "type": "rect",
+          "w": 94.01,
+          "x": 0.0,
+          "y": 0.0
+        },
+        {
+          "h": 32.0,
+          "name": "Shape 3",
+          "radius": [
+            16.0,
+            16.0,
+            16.0,
+            16.0
+          ],
+          "stroke": {
+            "color": "Control/Shape 3"
+          },
+          "strokeWidth": 1.0,
+          "type": "rect",
           "w": 94.01,
           "x": 0.0,
           "y": 0.0
@@ -992,9 +1010,9 @@
         {
           "data": "M 0 0 L 4 4 L 8 0",
           "h": 4.0,
-          "name": "Chevron",
+          "name": "Shape 4",
           "stroke": {
-            "color": "Control/Chevron"
+            "color": "Control/Shape 4"
           },
           "strokeWidth": 1.6,
           "type": "path",

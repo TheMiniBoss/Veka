@@ -252,7 +252,7 @@ fn le_calendrier_dans_un_popover() {
     // The first day of the week of the locale (en-US: Sunday): the header starts with Su.
     let su = texts.iter().position(|t| t == "Su").unwrap();
     assert_eq!(texts[su + 6], "Sa");
-    // A click on the 24th picks it and closes the popover.
+    // A click on the 24th picks it; the calendar stays open, as Apple's.
     let i = texts.iter().position(|t| t == "24").unwrap();
     let at = center(s.rects_of("Text")[i]);
     click(&mut s, at);
@@ -261,4 +261,58 @@ fn le_calendrier_dans_un_popover() {
     }
     assert_eq!(date.borrow().unwrap().get(), Date::new(2026, 12, 24).unwrap());
     assert!(s.texts().contains(&"Dec 24, 2026".to_owned()));
+    let open = |s: &Surface| s.rects_of("Calendar")[0].width() > 0.0;
+    assert!(open(&s));
+    // The arrows move the day, across months; Page Up goes back a month.
+    let day = || date.borrow().unwrap().get();
+    let key = |s: &mut Surface, key| {
+        s.handle(InputEvent::Key {
+            key,
+            modifiers: Modifiers::NONE,
+            pressed: true,
+            repeat: false,
+        });
+        s.frame();
+    };
+    key(&mut s, KeyEquivalent::ArrowRight);
+    assert_eq!(day(), Date::new(2026, 12, 25).unwrap());
+    key(&mut s, KeyEquivalent::ArrowDown);
+    assert_eq!(day(), Date::new(2027, 1, 1).unwrap());
+    assert!(s.texts().contains(&"January 2027".to_owned()));
+    key(&mut s, KeyEquivalent::PageUp);
+    assert_eq!(day(), Date::new(2026, 12, 1).unwrap());
+    // Return closes it; then the arrows no longer change the date.
+    key(&mut s, KeyEquivalent::Enter);
+    assert!(!open(&s));
+    key(&mut s, KeyEquivalent::ArrowRight);
+    assert_eq!(day(), Date::new(2026, 12, 1).unwrap());
+}
+
+#[test]
+fn the_arrows_work_as_soon_as_the_calendar_opens() {
+    let date = Rc::new(RefCell::new(None::<State<Date>>));
+    let d = date.clone();
+    let mut s = surface(
+        component(move || {
+            let value = State::new(Date::new(2026, 12, 12).unwrap());
+            *d.borrow_mut() = Some(value);
+            // Another view that would take the keys.
+            VStack![
+                TextField("Name", State::new(String::new())),
+                DatePicker("Day", value)
+            ]
+        })
+        .date_picker_style(DatePickerStyle::Graphical),
+    );
+    let field = s.rects_of("TextField")[0];
+    click(&mut s, center(field));
+    let b = s.rects_of("Button")[0];
+    click(&mut s, center(b));
+    s.handle(InputEvent::Key {
+        key: KeyEquivalent::ArrowLeft,
+        modifiers: Modifiers::NONE,
+        pressed: true,
+        repeat: false,
+    });
+    assert_eq!(date.borrow().unwrap().get(), Date::new(2026, 12, 11).unwrap());
 }

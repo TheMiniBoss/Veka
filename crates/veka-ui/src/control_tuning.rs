@@ -321,9 +321,10 @@ fn veka(kind: ControlKind) -> (f32, f32, ControlInternals) {
             },
         ),
         ControlKind::Tooltip => (0.794, 1.0, ControlInternals { blur: 3.0, ..one }),
+        // As the buttons beside it: clear, with a thin edge.
+        ControlKind::MenuButton => (1.0, 1.0, one),
         ControlKind::Stepper
         | ControlKind::SegmentedPicker
-        | ControlKind::MenuButton
         | ControlKind::ScrollBar
         | ControlKind::WindowButton => (0.0, 1.0, one),
     }
