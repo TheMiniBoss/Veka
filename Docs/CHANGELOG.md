@@ -23,6 +23,7 @@ Le plus récent en premier.
   those drawn after it covered it.
 - Pickers, text fields, forms, calendars and the code editor stay in one piece while an animation moves them. Their
   bar or their text stayed behind, or went ahead.
+- The panel of a `ColorPicker` comes out of its swatch, not of the whole row.
 - The line between two panes of a split view follows the panes while they move.
 
 ## 0.116.3: Line numbers stay beside their lines in the code editor

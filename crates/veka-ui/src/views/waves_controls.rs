@@ -437,7 +437,11 @@ fn morph_look(
         .chroma(Chroma::Monochrome)
         .intensity(lerp(0.5 * from.intensity, menu.intensity))
         .highlight(lerp(from.highlight, menu.highlight))
-        .blur(lerp(0.0, menu.blur))
+        // A sheet crosses the window: the words it passes over blur under it, instead of bending.
+        .blur(lerp(
+            if kind == ControlKind::Sheet { 10.0 } else { 0.0 },
+            menu.blur,
+        ))
         .interactive(false);
     (base.mix(veil, look), w, look)
 }
@@ -501,9 +505,9 @@ fn on_its_way(kind: ControlKind, m: &super::morph::MorphFrame, to: Rect, to_radi
     }
 }
 
-/// The content of a sheet travels with it; the rows of a menu are where they stay, uncovered as it grows.
+/// The content of a sheet travels with it, whole; the rows of a menu are where they stay, uncovered as it grows.
 fn carried(kind: ControlKind, to: Rect, r: Rect) -> Option<veka_foundation::Transform2D> {
-    (kind == ControlKind::Sheet && r != to).then(|| super::zoom::fill(to, r))
+    (kind == ControlKind::Sheet && r != to).then(|| super::zoom::fit(to, r))
 }
 
 /// A surface over the window (a menu, a popover, a sheet) with corners of `to_radius`: see [`menu`].

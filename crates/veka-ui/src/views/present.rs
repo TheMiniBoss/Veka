@@ -75,6 +75,26 @@ pub struct PresentState {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct DismissPresentation;
 
+/// The control that opened the sheet of `view`, over the sheet that leaves it or comes back into it at
+/// `progress`: under it, the sheet's matter would bend its text.
+fn paint_clicked(cx: &mut PaintCx<'_>, view: crate::tree::NodeId, panel: Rect, progress: f32) {
+    let opacity = 1.0 - ((progress - 0.25) / 0.3).clamp(0.0, 1.0);
+    let node = cx.tree.nodes[view].state.downcast_ref::<PresentState>();
+    let Some((st, (id, _))) = node.and_then(|st| Some((st, st.clicked?))) else {
+        return;
+    };
+    let sheet_from = super::waves_controls::sheet_from;
+    let shown = cx
+        .tree
+        .nodes
+        .get(id)
+        .is_some_and(|n| !n.leaving && sheet_from(n.rect, panel).is_some());
+    if opacity <= 0.0 || !shown || sheet_from(st.anchor, panel).is_some() || cx.env().reduces_motion() {
+        return;
+    }
+    super::zoom::layered(cx, opacity, |cx| crate::tree::paint_overlay(cx.tree, cx.list, id));
+}
+
 impl PresentPrim {
     /// The view itself, `gone` (0 to 1) while its surface is out of it.
     fn paint_view(&self, cx: &mut PaintCx<'_>, gone: f32) {
@@ -121,6 +141,7 @@ impl PresentPrim {
             } else {
                 let m = super::morph::MorphFrame::new(from, radius, morph.progress, fade);
                 super::waves_controls::sheet_ghost(cx, &m, l, layer, panel);
+                paint_clicked(cx, cx.node, panel, morph.progress);
             }
             return;
         }
@@ -163,7 +184,10 @@ impl Primitive for PresentPrim {
             return;
         };
         cx.place(content, rect);
-        let presented = (self.presented.get)();
+        // The variants a `ViewThatFits` does not show may share the state of the one it shows.
+        let unshown = std::iter::successors(Some(cx.node), |&n| cx.tree.nodes[n].parent)
+            .any(|n| cx.tree.unshown_variant(n));
+        let presented = (self.presented.get)() && !unshown;
         if cx.env().waves_controls() {
             let clicked = cx.tree.clicked();
             let start = cx.state_and_text::<PresentState, _>(|st, _, _| {
@@ -474,6 +498,12 @@ impl Primitive for PresentationLayer {
         }
         if self.kind == Presentation::Sheet && env.waves_controls() {
             super::waves_controls::sheet(cx, rect, panel);
+            if let Some(view) = cx.tree.nodes[cx.node].parent {
+                let st = cx.tree.nodes[view].state.downcast_ref::<PresentState>();
+                if let Some(p) = st.filter(|st| st.morph.visible()).map(|st| st.morph.progress) {
+                    crate::tree::paint_above(cx, |cx| paint_clicked(cx, view, panel, p));
+                }
+            }
             return;
         }
         if self.kind == Presentation::Sheet {

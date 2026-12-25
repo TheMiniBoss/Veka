@@ -540,39 +540,6 @@ impl View for ColorPickerView {
                 well(checkered(color, 22.0, 22.0, 11.0, opacity), 11.0, toggle),
                 well(checkered(color, 30.0, 18.0, 5.0, opacity), 5.0, toggle),
             );
-            let title_row = stack(
-                Axis::Horizontal,
-                Some(8.0),
-                vec![Text(title.clone()), Spacer(), swatch.clone()],
-            );
-            let header = if inline {
-                let mut wide = vec![Text(title.clone()), Spacer()];
-                let mut narrow = Vec::new();
-                for ch in channels(range, hsb.get(), opacity) {
-                    wide.push(inline_channel(&selection, ch, ControlSize::Small));
-                }
-                for ch in channels(range, hsb.get(), opacity) {
-                    if !narrow.is_empty() {
-                        narrow.push(Spacer());
-                    }
-                    narrow.push(inline_channel(&selection, ch, ControlSize::Mini));
-                }
-                wide.push(swatch);
-                // In a narrow inspector, the channels go under the title.
-                ViewThatFits(
-                    Axis::Horizontal,
-                    vec![
-                        stack(Axis::Horizontal, Some(8.0), wide),
-                        stack(
-                            Axis::Vertical,
-                            Some(6.0),
-                            vec![title_row, stack(Axis::Horizontal, Some(2.0), narrow)],
-                        ),
-                    ],
-                )
-            } else {
-                title_row
-            };
             let mut rows = Vec::new();
             for line in PRESETS.chunks(6) {
                 let cells = line
@@ -634,7 +601,41 @@ impl View for ColorPickerView {
             let panel = stack(Axis::Vertical, Some(8.0), rows)
                 .frame_width(240)
                 .control_size(ControlSize::Small);
-            header.popover(open, panel)
+            // The panel comes out of the swatch, not of the whole row.
+            let swatch = swatch.popover(open, panel);
+            let title_row = stack(
+                Axis::Horizontal,
+                Some(8.0),
+                vec![Text(title.clone()), Spacer(), swatch.clone()],
+            );
+            if inline {
+                let mut wide = vec![Text(title.clone()), Spacer()];
+                let mut narrow = Vec::new();
+                for ch in channels(range, hsb.get(), opacity) {
+                    wide.push(inline_channel(&selection, ch, ControlSize::Small));
+                }
+                for ch in channels(range, hsb.get(), opacity) {
+                    if !narrow.is_empty() {
+                        narrow.push(Spacer());
+                    }
+                    narrow.push(inline_channel(&selection, ch, ControlSize::Mini));
+                }
+                wide.push(swatch);
+                // In a narrow inspector, the channels go under the title.
+                ViewThatFits(
+                    Axis::Horizontal,
+                    vec![
+                        stack(Axis::Horizontal, Some(8.0), wide),
+                        stack(
+                            Axis::Vertical,
+                            Some(6.0),
+                            vec![title_row, stack(Axis::Horizontal, Some(2.0), narrow)],
+                        ),
+                    ],
+                )
+            } else {
+                title_row
+            }
         })
     }
 }

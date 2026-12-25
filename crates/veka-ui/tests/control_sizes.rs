@@ -246,12 +246,24 @@ fn the_fields_of_a_color_picker_show_their_whole_value() {
                     .frame_width(room)
             }));
             let left = (700.0 - room as f32) / 2.0;
-            let title = s.rects_of("Text")[if room == 460 { 0 } else { 5 }];
-            // The row, the lines under the title, then the panel and its hexadecimal value. All are laid
-            // out, even hidden.
+            // The title of the row, or the one over the lines.
+            let titles: Vec<_> = s
+                .texts()
+                .iter()
+                .zip(s.rects_of("Text"))
+                .filter(|(t, _)| **t == "Fill")
+                .map(|(_, r)| r)
+                .collect();
+            let title = titles[if room == 460 { 0 } else { 1 }];
+            // The row with its panel and its hexadecimal value, then the same under the title: the panel is the
+            // swatch's, so it comes before the lines. All are laid out, even hidden.
             let fields = s.rects_of("TextField");
-            assert_eq!(fields.len(), 13, "{range:?} in {room}: {fields:?}");
-            let shown = if room == 460 { &fields[..4] } else { &fields[4..8] };
+            assert_eq!(fields.len(), 18, "{range:?} in {room}: {fields:?}");
+            let shown = if room == 460 {
+                &fields[..4]
+            } else {
+                &fields[14..18]
+            };
             let need = text_width(widest, font) + margins;
             for r in shown {
                 assert!(r.width() >= need, "{range:?} in {room}: {r:?}, needs {need}");
@@ -263,11 +275,13 @@ fn the_fields_of_a_color_picker_show_their_whole_value() {
                 assert_eq!(beside, room == 460, "{room}: {r:?} {title:?}");
             }
             let need = text_width(widest, Font::Subheadline) + 18.0;
-            for r in &fields[8..12] {
+            for r in fields[4..8].iter().chain(&fields[9..13]) {
                 assert!(r.width() >= need, "{range:?} in the panel: {r:?}, needs {need}");
             }
             let need = text_width("#DDDDDDDD", Font::Subheadline) + 18.0;
-            assert!(fields[12].width() >= need, "{:?}, needs {need}", fields[12]);
+            for r in [fields[8], fields[13]] {
+                assert!(r.width() >= need, "{r:?}, needs {need}");
+            }
         }
     }
 }

@@ -253,3 +253,69 @@ fn the_line_of_a_split_view_moves_with_its_panes() {
     let x = line.expect("the line");
     assert!((x - 500.0).abs() < 2.0, "{x}");
 }
+
+/// The surfaces of matter drawn, larger than `least` across.
+fn matter(l: &DrawList, least: f32) -> Vec<Rect> {
+    l.commands
+        .iter()
+        .filter_map(|c| match c {
+            DrawCommand::Backdrop {
+                rect,
+                effect: BackdropEffect::Material(_),
+                ..
+            } if rect.width() > least => Some(*rect),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn a_color_picker_opens_from_its_swatch() {
+    for inline in [false, true] {
+        let mut s = surface(component(move || {
+            let color = State::new(Color::Red);
+            VStack![
+                ColorPicker("Background", color).inline_components(inline),
+                Spacer()
+            ]
+            .padding(20)
+            .frame(600, 400)
+        }));
+        let row = s.rects_of("Canvas").into_iter().find(|r| r.x() > 300.0).unwrap();
+        let before = matter(s.draw_list(), 40.0).len();
+        click(&mut s, row.center());
+        run(&mut s, 1.0, 1.0 + 1.0 / 60.0);
+        let first = matter(s.draw_list(), 0.0);
+        assert!(first.iter().any(|r| r.contains(row.center())), "{first:?}");
+        assert!(
+            first.iter().all(|r| r.width() < 200.0),
+            "not out of the whole row: {first:?}"
+        );
+        run(&mut s, 1.1, 2.5);
+        let panels = matter(s.draw_list(), 220.0);
+        assert_eq!(panels.len(), 1, "one panel, {before} surfaces before: {panels:?}");
+    }
+}
+
+#[test]
+fn the_button_of_a_sheet_stays_readable_over_it() {
+    let mut s = surface(component(|| {
+        let shown = State::new(false);
+        VStack![
+            HStack![Button("New", move || shown.set(true)), Spacer()],
+            Spacer(),
+        ]
+        .frame(600, 400)
+        .sheet(shown, Text("Sheet").frame(300, 200))
+    }));
+    let button = s.rects_of("Button")[0];
+    click(&mut s, button.center());
+    run(&mut s, 1.0, 1.0 + 2.0 / 60.0);
+    let list = &s.draw_list().commands;
+    let sheet = list.iter().rposition(|c| {
+        matches!(c, DrawCommand::Backdrop { rect, effect: BackdropEffect::Material(_), .. }
+            if rect.width() > button.width() + 2.0)
+    });
+    let text = list.iter().rposition(|c| matches!(c, DrawCommand::Glyphs(_)));
+    assert!(text > sheet, "{text:?} {sheet:?}");
+}

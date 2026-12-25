@@ -137,14 +137,9 @@ pub(crate) fn pour(m: &MorphFrame, to: Rect, to_radius: f32) -> (Rect, f32) {
     let f = m.from;
     let ease = |e: f32| if p < 1.0 { p.powf(e) } else { p };
     let holds = ease(2.4);
-    // The longer way follows the shorter one, as a drop does.
-    let tall = to.height() / f.height().max(1.0) > to.width() / f.width().max(1.0);
-    let lead = if p < 1.0 { 1.0 - (1.0 - p).powf(1.7) } else { p };
-    let (px, py) = if tall {
-        (lead, ease(1.25))
-    } else {
-        (ease(1.25), lead)
-    };
+    // It spreads across, then pours down: the content is as wide as the drop, and uncovers from its top.
+    let px = if p < 1.0 { 1.0 - (1.0 - p).powf(1.7) } else { p };
+    let py = ease(1.25);
     let edge = |from: f32, to: f32, out: f32, lead: f32| {
         let way = to - from;
         from + way * if way * out > 0.0 { lead } else { holds }
@@ -165,13 +160,24 @@ pub(crate) fn pour(m: &MorphFrame, to: Rect, to_radius: f32) -> (Rect, f32) {
     (r, radius)
 }
 
-/// Brings what is laid out in `to` over the drop `r`, large enough to fill it and centered in it.
+/// Brings what is laid out in `to` over the drop `r`, large enough to fill it. Its top stays at the drop's top: a
+/// panel uncovers from its header down, and its first rows never slide out over the window's title bar.
 pub(crate) fn fill(to: Rect, r: Rect) -> Transform2D {
     let k = (r.width() / to.width()).max(r.height() / to.height());
-    let (a, b) = (to.center(), r.center());
-    Transform2D::translation(-a.x, -a.y)
+    placed(to, r, k)
+}
+
+/// Brings what is laid out in `to` into the drop `r`, whole: nothing of it is cut on its way.
+pub(crate) fn fit(to: Rect, r: Rect) -> Transform2D {
+    let k = (r.width() / to.width()).min(r.height() / to.height());
+    placed(to, r, k)
+}
+
+/// `to` at `k` times its size, at the top of `r` and centered across it.
+fn placed(to: Rect, r: Rect, k: f32) -> Transform2D {
+    Transform2D::translation(-to.center().x, -to.y())
         .then(&Transform2D::scale(k, k))
-        .then(&Transform2D::translation(b.x, b.y))
+        .then(&Transform2D::translation(r.center().x, r.y()))
 }
 
 /// Draws the panel `cx.node` at `progress` of its way out of its control (0: the control, 1: in place).
@@ -249,12 +255,38 @@ pub(crate) fn paint(cx: &mut PaintCx<'_>, zoom: &Zoom, progress: f32) {
     cx.list().push(DrawCommand::PopClip);
 }
 
-fn layered(cx: &mut PaintCx<'_>, opacity: f32, f: impl FnOnce(&mut PaintCx<'_>)) {
+pub(crate) fn layered(cx: &mut PaintCx<'_>, opacity: f32, f: impl FnOnce(&mut PaintCx<'_>)) {
     if opacity < 1.0 {
         cx.list().push(DrawCommand::PushLayer { opacity });
         f(cx);
         cx.list().push(DrawCommand::PopLayer);
     } else {
         f(cx);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use veka_foundation::Point;
+
+    #[test]
+    fn a_panel_keeps_its_header_and_a_sheet_is_never_cut() {
+        let to = Rect::new(0.0, 50.0, 200.0, 600.0);
+        let drop = Rect::new(8.0, 12.0, 180.0, 300.0);
+        let t = fill(to, drop);
+        let top = t.apply(Point::new(100.0, 50.0));
+        assert!(
+            (top.y - 12.0).abs() < 0.01 && (top.x - 98.0).abs() < 0.01,
+            "{top:?}"
+        );
+        assert!(t.apply(Point::new(0.0, 50.0)).x <= 8.01, "it fills the drop");
+        let t = fit(to, drop);
+        let (a, b) = (t.apply(Point::new(0.0, 50.0)), t.apply(Point::new(200.0, 650.0)));
+        assert!(
+            a.x >= 7.99 && a.y >= 11.99 && b.x <= 188.01 && b.y <= 312.01,
+            "{a:?} {b:?}"
+        );
+        assert_eq!(fit(to, to).apply(Point::new(3.0, 60.0)), Point::new(3.0, 60.0));
     }
 }
