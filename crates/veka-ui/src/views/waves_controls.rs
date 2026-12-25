@@ -382,17 +382,12 @@ pub(crate) fn segmented(
 /// The button of a picker in menu style, in Abstract Waves: a capsule of matter, like a button.
 pub(crate) fn menu_button(cx: &mut PaintCx<'_>, bar: Rect, active: bool, hovered: bool) {
     let env = cx.env().clone();
-    // Less light than a button: on a light window, the rim and the reflection of a small capsule read as
-    // a halo around its label.
     let tu = tune(&env, ControlKind::MenuButton);
-    let mut w = control_matter(&env)
-        .chroma(Chroma::Monochrome)
-        .intensity(0.5)
-        .highlight(0.45);
+    let mut w = control_matter(&env).chroma(rest_chroma(&env));
     w.intensity += if active {
-        0.2
+        0.35
     } else if hovered {
-        0.1
+        0.12
     } else {
         0.0
     };
@@ -418,10 +413,10 @@ fn morph_look(
         veil = env.color(&Paint::from(Token::Background));
     }
     let mut veil = based(veil.with_alpha(veil.a * 0.93), &tu);
-    // A sheet or a dialog is read: however clear its matter is tuned, the buttons behind it must not show
-    // through its text.
-    if kind == ControlKind::Sheet {
-        veil = veil.with_alpha(veil.a.max(SHEET_MIN_OPACITY));
+    // A sheet, a dialog or a popover (a calendar) is read: however clear its matter is tuned, what is behind
+    // it must not show through its text.
+    if matches!(kind, ControlKind::Sheet | ControlKind::Popover) {
+        veil = veil.with_alpha(veil.a.max(READ_MIN_OPACITY));
     }
     let menu = tuned(menu_matter(env), &tu);
     let look = match morph {
@@ -438,14 +433,14 @@ fn morph_look(
     let w = control_matter(env)
         .chroma(Chroma::Monochrome)
         .intensity(lerp(0.5 * from.intensity, menu.intensity))
-        .highlight(lerp(0.45 * from.highlight, menu.highlight))
+        .highlight(lerp(from.highlight, menu.highlight))
         .blur(lerp(0.0, menu.blur))
         .interactive(false);
     (base.mix(veil, look), w, look)
 }
 
-/// The least opaque a sheet's surface gets, under its matter.
-const SHEET_MIN_OPACITY: f32 = 0.94;
+/// The least opaque the surface of a sheet or a popover gets, under its matter.
+const READ_MIN_OPACITY: f32 = 0.94;
 
 /// The matter of menus and popovers: calm, and it blurs what it shows through, so what is behind does not
 /// read as a ghost under the rows (over a nearly opaque veil of the menu's color).

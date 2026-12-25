@@ -813,7 +813,7 @@ fn calendar_children(month: Date, selected: Option<Date>, today: Date, first: We
                     .collect::<String>(),
             ))
             .font(crate::env::Font::Caption)
-            .foreground(Token::Placeholder),
+            .foreground(Token::Foreground.secondary()),
         );
         d = d.next();
     }
