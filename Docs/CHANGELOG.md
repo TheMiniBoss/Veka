@@ -53,7 +53,8 @@ Le plus récent en premier.
 - `DatePicker` in graphical style: the calendar stays open while days are picked, as Apple's. A click beside it,
   Escape or Return closes it. The arrows move the day, Page Up and Page Down the month.
 - Abstract Waves: a popover or a sheet that closes no longer shows the text of its button twice.
-- Abstract Waves: tooltips are opaque. The text under them showed through.
+- Abstract Waves: tooltips are opaque and popovers nearly so. The text under them showed through and hid small
+  text, such as the days of the week of a calendar, which are also darker.
 - The ambient background is not drawn, and asks for no new picture, while an opaque content hides it.
 - Abstract Waves: a prominent button no longer shows pink glints at its ends.
 - `ColorPicker`: its fields show the whole value, “255” was cut. The inline channels go under the title when the
