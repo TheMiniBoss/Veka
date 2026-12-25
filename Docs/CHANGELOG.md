@@ -10,6 +10,14 @@ Le plus récent en premier.
 - Editor: a long line no longer shifts the line numbers under it. The numbers were placed with Veka's own font,
   not the system's monospaced one that the code is drawn in, so the code could wrap where they did not expect it.
 
+## 0.116.2: The Library shows the plugins that come with Veka
+### Added
+- Veka and the website: Dock and Lyoka are in the **Library**, marked **Comes with Veka**. There is nothing to
+  install: the page says where to activate them. Lyoka had left the Library in 0.114.0.
+- Veka Guidelines: VG-LIBRARY-03, keep showing what comes with the app.
+### Changed
+- Editor: screen readers say the names of the plugins' panels in the language of the editor, as their tooltips do.
+
 ## 0.116.1: The Lyoka panels follow the Veka Guidelines
 ### Changed
 - Veka ships Lyoka 0.2.2. In the editor, **Lyoka Scene** shows a symbol, an indentation and the kind of each node.

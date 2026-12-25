@@ -16,6 +16,10 @@ pub fn sources(packages: &[Package]) -> Vec<Source> {
         .map(|p| Source {
             reference: format!("library/{}", p.entry.id),
             file: match p.entry.folder {
+                _ if p.entry.bundled => format!(
+                    "plugins/{}/README.md",
+                    p.entry.id.split('/').next_back().unwrap_or_default()
+                ),
                 Some(_) => format!("registry/{}/addon.vk", p.entry.id),
                 None => format!("registry/{}.vk", p.entry.id),
             },
@@ -49,12 +53,17 @@ pub fn cards(lang: &Language, from: &str, packages: &[Package]) -> String {
             .map(|page| rel_url(from, &page.out))
             .unwrap_or_default();
         html.push_str(&format!(
-            "<a class=\"card panel\" href=\"{}\"><h3>{}</h3><p>{}</p><p class=\"package-meta\"><span class=\"badge\">{}</span> {}</p></a>",
+            "<a class=\"card panel\" href=\"{}\"><h3>{}</h3><p>{}</p><p class=\"package-meta\"><span class=\"badge\">{}</span> {}{}</p></a>",
             esc(&out),
             esc(&p.entry.name),
             esc(&p.entry.description),
             esc(&kind(lang, p.entry.kind)),
             esc(&p.entry.author),
+            if p.entry.bundled {
+                format!(" · {}", esc(&lang.t("library.bundled")))
+            } else {
+                String::new()
+            },
         ));
     }
     html.push_str("</div>");
@@ -71,18 +80,32 @@ pub fn details(lang: &Language, from: &str, package: &Package) -> String {
         .page("downloads/index")
         .map(|p| rel_url(from, &p.out))
         .unwrap_or_default();
-    let mut html = format!(
-        "<div class=\"package-actions\"><a class=\"btn primary\" href=\"veka://library/{}\">{}</a> <a class=\"btn\" href=\"{}\">{}</a></div>\n\
+    let mut html = if e.bundled {
+        format!(
+            "<p><span class=\"badge\">{}</span> {}</p>\n\
+             <p class=\"muted\">{} <a href=\"{}\">{}</a></p>\n",
+            esc(&lang.t("library.bundled")),
+            esc(&lang.t("library.activate")),
+            esc(&lang.t("library.noveka")),
+            esc(&downloads),
+            esc(&lang.t("library.get")),
+        )
+    } else {
+        format!(
+            "<div class=\"package-actions\"><a class=\"btn primary\" href=\"veka://library/{}\">{}</a> <a class=\"btn\" href=\"{}\">{}</a></div>\n\
          <p class=\"muted\">{} <a href=\"{}\">{}</a></p>\n",
-        esc(&e.id),
-        esc(&lang.t("library.install")),
-        esc(&latest.url),
-        esc(&lang.t("library.download")),
-        esc(&lang.t("library.noveka")),
-        esc(&downloads),
-        esc(&lang.t("library.get")),
-    );
-    if e.kind == PackageKind::Plugin {
+            esc(&e.id),
+            esc(&lang.t("library.install")),
+            esc(&latest.url),
+            esc(&lang.t("library.download")),
+            esc(&lang.t("library.noveka")),
+            esc(&downloads),
+            esc(&lang.t("library.get")),
+        )
+    };
+    if e.bundled {
+        // Nothing to install, nothing to warn about.
+    } else if e.kind == PackageKind::Plugin {
         html.push_str(&format!(
             "<aside class=\"callout warning\"><p>{}</p></aside>\n",
             esc(&lang.t("library.native"))
@@ -113,10 +136,13 @@ pub fn details(lang: &Language, from: &str, package: &Package) -> String {
             ));
         }
     }
-    html.push_str(&format!(
-        "<dt>SHA-256</dt><dd><code>{}</code></dd></dl>\n",
-        esc(&latest.sha256)
-    ));
+    if !e.bundled {
+        html.push_str(&format!(
+            "<dt>SHA-256</dt><dd><code>{}</code></dd>",
+            esc(&latest.sha256)
+        ));
+    }
+    html.push_str("</dl>\n");
     if e.versions.len() > 1 {
         html.push_str(&format!("<h2>{}</h2>\n<ul>", esc(&lang.t("library.older"))));
         for v in &e.versions[1..] {
@@ -140,6 +166,7 @@ pub fn index(packages: &[Package]) -> String {
                 "description": e.description,
                 "author": e.author,
                 "license": e.license,
+                "bundled": e.bundled,
                 "versions": e.versions.iter().map(|v| serde_json::json!({
                     "version": v.version.to_string(),
                     "url": v.url,
@@ -221,5 +248,20 @@ mod tests {
         assert_eq!(p["versions"][0]["version"], "1.1.0");
         assert_eq!(p["versions"][0]["veka"], "^0.99.0");
         assert_eq!(p["versions"][1]["veka"], serde_json::Value::Null);
+    }
+
+    #[test]
+    fn the_plugins_that_ship_with_veka_are_listed_with_nothing_to_install() {
+        let packages = crate::registry::bundled(&crate::root()).unwrap();
+        let ids: Vec<&str> = packages.iter().map(|p| p.entry.id.as_str()).collect();
+        assert_eq!(ids, ["veka/dock", "veka/lyoka"]);
+        let json: serde_json::Value = serde_json::from_str(&index(&packages)).unwrap();
+        assert_eq!(json["packages"][1]["bundled"], true);
+        let html = details(&lang(), "en/library/veka/lyoka.html", &packages[1]);
+        assert!(html.contains("Comes with Veka"), "{html}");
+        assert!(
+            !html.contains("veka://library") && !html.contains("SHA-256"),
+            "{html}"
+        );
     }
 }

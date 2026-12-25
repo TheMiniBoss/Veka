@@ -13,6 +13,10 @@ use crate::{registry, root};
 
 pub struct Published {
     pub id: &'static str,
+    /// Its name, description and license in the Library, the same as in its manifest.
+    pub name: &'static str,
+    pub description: &'static str,
+    pub license: &'static str,
     /// Its `release.json`, from the root of the repository.
     release: &'static str,
     /// Its library and its commands, in `bin/`.
@@ -22,6 +26,9 @@ pub struct Published {
 
 pub const PLUGINS: [Published; 1] = [Published {
     id: "veka/lyoka",
+    name: "Lyoka",
+    description: "3D scene views, native GPU playback and a standalone Lyoka MCP server.",
+    license: "",
     release: "plugins/lyoka/release.json",
     windows: &["veka_plugin_lyoka.dll", "lyoka.exe"],
     macos: &["libveka_plugin_lyoka.dylib", "lyoka"],
@@ -68,11 +75,16 @@ impl Published {
         self.programs().iter().map(|f| bin.join(f)).collect()
     }
 
-    /// Its archive, checked: downloaded in `target/plugins`, or kept from the last time.
-    pub fn archive(&self) -> Result<(PathBuf, Release), String> {
+    /// The release that goes in the packages.
+    pub fn release(&self) -> Result<Release, String> {
         let text = std::fs::read_to_string(root().join(self.release))
             .map_err(|e| format!("{}: {e}", self.release))?;
-        let release = Release::parse(&text).map_err(|e| format!("{}: {e}", self.release))?;
+        Release::parse(&text).map_err(|e| format!("{}: {e}", self.release))
+    }
+
+    /// Its archive, checked: downloaded in `target/plugins`, or kept from the last time.
+    pub fn archive(&self) -> Result<(PathBuf, Release), String> {
+        let release = self.release()?;
         let dir = root().join("target/plugins");
         std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
         let file = dir.join(format!(
@@ -107,6 +119,18 @@ impl Published {
                 package.version,
                 self.id,
                 release.version
+            ));
+        }
+        let listed = (self.name, self.description, self.license);
+        let manifest = (
+            package.name.as_str(),
+            package.description.as_str(),
+            package.license.as_str(),
+        );
+        if listed != manifest {
+            return Err(format!(
+                "{}: the Library lists {listed:?}, the manifest says {manifest:?}",
+                self.id
             ));
         }
         Ok(())

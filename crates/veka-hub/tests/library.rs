@@ -236,6 +236,30 @@ fn a_plugin_that_became_official_is_not_offered() {
 }
 
 #[test]
+fn a_plugin_that_comes_with_veka_is_shown_with_nothing_to_install() {
+    let f = fixture("bundled");
+    let mut lyoka = listing(
+        "lyoka",
+        &[serde_json::json!({ "version": "0.2.2", "url": "", "sha256": "" })],
+    );
+    lyoka["id"] = "veka/lyoka".into();
+    lyoka["kind"] = "plugin".into();
+    lyoka["bundled"] = true.into();
+    serve_index(&f, &[lyoka]);
+    f.library.refresh_now();
+    let p = &packages(&f)[0];
+    assert_eq!(text(p, "id"), "veka/lyoka");
+    assert_eq!(text(p, "version"), "0.2.2");
+    assert!(flag(p, "bundled") && flag(p, "compatible") && !flag(p, "update"));
+    assert!(
+        f.library
+            .install_now("veka/lyoka")
+            .unwrap_err()
+            .contains("comes with Veka")
+    );
+}
+
+#[test]
 fn links_name_a_package_or_the_library() {
     assert_eq!(
         linked_package("veka://library/veka/fireworks").as_deref(),
