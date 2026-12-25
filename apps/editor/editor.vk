@@ -2996,11 +2996,8 @@ if root != "" && library.restartNeeded {
     .alert("Uninstall \(pending.name)?", isPresented: $showUninstall, message: "This removes the installed files and may deactivate dependent packages.") {
         Button("Cancel", role: .cancel) {}
         Button("Uninstall", role: .destructive) {
-            if pending.active {
-                let also = setPackageActive(root, pending.kind, pending.id, pending.version, false)
-            }
-            let ok = uninstallPackage(pending.dir)
-            message = "Uninstalled \(pending.name) \(pending.version)"
+            let done = uninstallPackage(pending.dir, root)
+            message = done.error != "" ? "\(pending.name) could not be uninstalled: \(done.error)" : done.instead != "" ? "Uninstalled \(pending.name) \(pending.version). The project now uses \(done.instead)." : done.also.count > 0 ? "Uninstalled \(pending.name) \(pending.version), and turned off what needs it: \(done.also)" : "Uninstalled \(pending.name) \(pending.version)"
             library = libraryPackages(root)
         }
     }
