@@ -210,34 +210,41 @@ pub fn set_active(
             });
         }
     } else {
-        let all = packages(project);
-        let mut off = vec![(kind, id.to_string())];
-        let mut i = 0;
-        while i < off.len() {
-            let (k, target) = off[i].clone();
-            for p in &all {
-                if is_active(project, p.kind, &p.id)
-                    && !off.iter().any(|(kk, ii)| *kk == p.kind && *ii == p.id)
-                    && p.needs.iter().any(|d| d.id == target)
-                    // An add-on needs add-ons and plugins; a plugin needs plugins.
-                    && (k == PackageKind::Plugin || p.kind == PackageKind::Addon)
-                {
-                    off.push((p.kind, p.id.clone()));
-                    also.push(p.id.clone());
-                }
-            }
-            i += 1;
-        }
-        for (k, target) in off {
-            let deps = match k {
-                PackageKind::Addon => &mut project.manifest.addons,
-                PackageKind::Plugin => &mut project.manifest.plugins,
-            };
-            deps.retain(|d| d.id != target);
-        }
+        also = turn_off(project, kind, id, &packages(project));
     }
     project.save().map_err(|e| e.to_string())?;
     Ok(also)
+}
+
+/// Takes `id` off the manifest (not saved) with the active packages of `all` that need it, whose ids are
+/// returned.
+fn turn_off(project: &mut Project, kind: PackageKind, id: &str, all: &[Package]) -> Vec<String> {
+    let mut also = Vec::new();
+    let mut off = vec![(kind, id.to_string())];
+    let mut i = 0;
+    while i < off.len() {
+        let (k, target) = off[i].clone();
+        for p in all {
+            if is_active(project, p.kind, &p.id)
+                && !off.iter().any(|(kk, ii)| *kk == p.kind && *ii == p.id)
+                && p.needs.iter().any(|d| d.id == target)
+                // An add-on needs add-ons and plugins; a plugin needs plugins.
+                && (k == PackageKind::Plugin || p.kind == PackageKind::Addon)
+            {
+                off.push((p.kind, p.id.clone()));
+                also.push(p.id.clone());
+            }
+        }
+        i += 1;
+    }
+    for (k, target) in off {
+        let deps = match k {
+            PackageKind::Addon => &mut project.manifest.addons,
+            PackageKind::Plugin => &mut project.manifest.plugins,
+        };
+        deps.retain(|d| d.id != target);
+    }
+    also
 }
 
 /// Puts the add-on `src` (a folder or an archive) in the project, and activates it: `Addons/<author>/<name>/
@@ -300,7 +307,7 @@ pub fn install(src: &Path, base: &Path, source: Source) -> Result<Package, Strin
             .join(name)
             .join(p.version.to_string());
         if dest.exists() {
-            fs::remove_dir_all(&dest).map_err(|e| format!("{}: {e}", dest.display()))?;
+            discard(&dest)?;
         }
         copy_dir(&from, &dest)?;
         if p.kind == PackageKind::Plugin {
@@ -349,7 +356,7 @@ pub fn uninstall(dir: &Path) -> Result<(), String> {
     if !dir.join(ADDON_MANIFEST).is_file() && !dir.join(PLUGIN_MANIFEST).is_file() {
         return Err(format!("{} is not a package", dir.display()));
     }
-    fs::remove_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    discard(dir)?;
     // `<name>/` and `<author>/` left empty go too.
     for d in dir.ancestors().skip(1).take(2) {
         if fs::read_dir(d).is_ok_and(|mut e| e.next().is_none()) {
@@ -357,6 +364,110 @@ pub fn uninstall(dir: &Path) -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+/// What an uninstall changed in the project.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Uninstalled {
+    /// The version the project uses now: another installed copy, or the one that comes with Veka.
+    pub instead: Option<Version>,
+    /// The packages turned off because they needed it.
+    pub also: Vec<String>,
+}
+
+/// Removes the package of `dir` and keeps `project` in order: a project that activates it goes on with
+/// another installed version it accepts; without one, the package is turned off.
+pub fn uninstall_from(project: &mut Project, dir: &Path) -> Result<Uninstalled, String> {
+    let gone = Package::read(dir, Source::User)?;
+    // Who needs it is read before it goes: `set_active` looks at the installed packages.
+    let before = packages(project);
+    uninstall(dir)?;
+    let Some(asked) = list(project, gone.kind)
+        .iter()
+        .find(|d| d.id == gone.id)
+        .map(|d| d.version)
+    else {
+        return Ok(Uninstalled::default());
+    };
+    let other = packages(project)
+        .into_iter()
+        .find(|p| p.kind == gone.kind && p.id == gone.id && asked.matches(p.version));
+    if let Some(p) = other {
+        return Ok(Uninstalled {
+            instead: Some(p.version),
+            also: Vec::new(),
+        });
+    }
+    let also = turn_off(project, gone.kind, &gone.id, &before);
+    project.save().map_err(|e| e.to_string())?;
+    Ok(Uninstalled { instead: None, also })
+}
+
+/// Where [`discard`] puts what it cannot delete yet, in a library folder or a project.
+const REMOVED_DIR: &str = ".veka-removed";
+
+/// Deletes a package folder. Windows does not delete the library of a plugin that a program has loaded, but
+/// lets it be moved: the files go to `.veka-removed/`, emptied now or by [`clean_removed`]. When a file
+/// cannot be moved either, the package stays whole.
+fn discard(dir: &Path) -> Result<(), String> {
+    let fail = |e: std::io::Error| format!("{}: {e}", dir.display());
+    let base = dir
+        .ancestors()
+        .find(|d| d.ends_with(ADDONS_DIR) || d.ends_with(PLUGINS_DIR))
+        .and_then(Path::parent);
+    let Some(base) = base else {
+        return fs::remove_dir_all(dir).map_err(fail);
+    };
+    let trash = base.join(REMOVED_DIR).join(unique());
+    fs::create_dir_all(&trash).map_err(fail)?;
+    let result = if fs::rename(dir, trash.join("package")).is_ok() {
+        Ok(())
+    } else {
+        move_files(dir, &trash).and_then(|()| fs::remove_dir_all(dir))
+    };
+    clean_removed(base);
+    result.map_err(fail)
+}
+
+/// Moves every file of `dir` into `trash`, or none.
+fn move_files(dir: &Path, trash: &Path) -> std::io::Result<()> {
+    let mut files = Vec::new();
+    let mut folders = vec![dir.to_path_buf()];
+    while let Some(d) = folders.pop() {
+        for e in fs::read_dir(d)? {
+            let e = e?;
+            if e.file_type()?.is_dir() {
+                folders.push(e.path());
+            } else {
+                files.push(e.path());
+            }
+        }
+    }
+    let mut moved: Vec<(&PathBuf, PathBuf)> = Vec::new();
+    for (i, f) in files.iter().enumerate() {
+        let to = trash.join(i.to_string());
+        if let Err(e) = fs::rename(f, &to) {
+            for (from, to) in moved {
+                let _ = fs::rename(to, from);
+            }
+            return Err(e);
+        }
+        moved.push((f, to));
+    }
+    Ok(())
+}
+
+/// Deletes what uninstalling left in the library folder or project `base` because a program still used it.
+/// What is still in use stays for the next time.
+pub fn clean_removed(base: &Path) {
+    let removed = base.join(REMOVED_DIR);
+    let Ok(entries) = fs::read_dir(&removed) else {
+        return;
+    };
+    for e in entries.filter_map(Result::ok) {
+        let _ = fs::remove_dir_all(e.path());
+    }
+    let _ = fs::remove_dir(&removed);
 }
 
 /// The folder of the manifest in an unpacked archive: its root, or its only folder.
@@ -538,6 +649,60 @@ mod tests {
             z.write_all(&fs::read(dir.join(&rel)).unwrap()).unwrap();
         }
         z.finish().unwrap();
+    }
+
+    /// A project that uses an older copy goes on with the other version when that copy is uninstalled.
+    #[test]
+    fn uninstalling_keeps_another_version_or_turns_it_off() {
+        let d = tmp("uninstall-from");
+        let mut project = Project::create(&d, "App", Layout::Folder).unwrap();
+        let id = "veka/uninstall-test";
+        let dir = |v: &str| project.root().join("Plugins").join(id).join(v);
+        let (old, new) = (dir("0.2.0"), dir("0.2.2"));
+        for (dir, v) in [(&old, "0.2.0"), (&new, "0.2.2")] {
+            write(
+                &dir.join(PLUGIN_MANIFEST),
+                &format!(r#"{{ id: "{id}", name: "Test", version: "{v}", abi: "1.0" }}"#),
+            );
+            write(&dir.join("bin/x.dll"), "binary");
+        }
+        set_active(&mut project, PackageKind::Plugin, id, Version::new(0, 2, 0), true).unwrap();
+        let r = uninstall_from(&mut project, &old).unwrap();
+        assert_eq!(r.instead, Some(Version::new(0, 2, 2)));
+        assert!(!old.exists() && is_active(&project, PackageKind::Plugin, id));
+        let r = uninstall_from(&mut project, &new).unwrap();
+        assert_eq!(r, Uninstalled::default());
+        let saved = Project::open(project.root()).unwrap();
+        assert!(!is_active(&saved, PackageKind::Plugin, id));
+        assert!(!project.root().join(REMOVED_DIR).exists());
+    }
+
+    /// Windows keeps the library of a loaded plugin: the package goes all the same.
+    #[cfg(windows)]
+    #[test]
+    fn uninstalls_a_plugin_whose_library_is_loaded() {
+        use windows::Win32::Foundation::FreeLibrary;
+        use windows::Win32::System::LibraryLoader::LoadLibraryW;
+        use windows::core::HSTRING;
+        let d = tmp("uninstall-loaded");
+        let dir = d.join("Plugins/veka/loaded/1.0.0");
+        write(
+            &dir.join(PLUGIN_MANIFEST),
+            r#"{ id: "veka/loaded", name: "Loaded", version: "1.0.0", abi: "1.0" }"#,
+        );
+        let dll = dir.join("bin/x.dll");
+        fs::create_dir_all(dll.parent().unwrap()).unwrap();
+        let system = PathBuf::from(std::env::var_os("SystemRoot").unwrap()).join("System32/version.dll");
+        fs::copy(system, &dll).unwrap();
+        // SAFETY: a library of the system, freed below.
+        let lib = unsafe { LoadLibraryW(&HSTRING::from(dll.as_os_str())) }.unwrap();
+        assert!(fs::remove_file(&dll).is_err(), "the library is in use");
+        uninstall(&dir).unwrap();
+        assert!(!d.join("Plugins/veka").exists());
+        // SAFETY: loaded above.
+        unsafe { FreeLibrary(lib) }.unwrap();
+        clean_removed(&d);
+        assert!(!d.join(REMOVED_DIR).exists());
     }
 
     #[test]

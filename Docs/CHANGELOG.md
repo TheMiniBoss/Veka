@@ -12,6 +12,15 @@ Le plus récent en premier.
 ### Removed
 - Editor: the **Issues** tab beside **Console**, which listed the same findings.
 
+## 0.118.2: Uninstalling a plugin no longer blocks the editor
+### Changed
+- Editor: **Uninstall…** on a plugin left the whole window empty, with « champ `sha256` absent ». It asks, then
+  uninstalls.
+- A project that used the uninstalled version goes on with another installed version it accepts, such as the one
+  that comes with Veka: removing Lyoka 0.2.0 moves the project to 0.2.2. The editor offers to restart. Before, the
+  package was turned off.
+- Windows: a plugin can be uninstalled or replaced while it is loaded. Its library is deleted once no program uses it.
+
 ## 0.118.1: Line numbers and the cursor's place stay readable in a narrow window
 ### Changed
 - Editor: with **Wrap lines**, a line whose first word does not fit after its indentation has its number beside
