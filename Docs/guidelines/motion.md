@@ -43,6 +43,8 @@ Put the transition last on the panel, after its padding and its frame. When "Sho
 
 Menus, pickers, date and color pickers, popovers, sheets and alerts already do this, as does the sidebar of a `NavigationSplitView`. For `.inspector(isPresented:)`, mark its button `.matchedTransitionSource(id: "inspector")`. Do not add a transition to them. With reduced motion, all of them only fade.
 
+A sheet or an alert that opens far from its button (more than 320 points between their edges), or that no button opened, fades in its place instead: a dialog that crosses the window takes the eye away from its question. You have nothing to set.
+
 Anima's three spring presets share a 0.5 second response and use damping of 1.0, 0.85 and 0.7 respectively. Response describes the spring, so use a timed curve when the end time matters. Use a timeline for a sequence whose stages have distinct meanings.
 
 Timelines follow these rules for you: with reduced motion, a timeline that ends jumps to its end and still fires its events, and a looping timeline holds still. A looping timeline also holds while its window is inactive.

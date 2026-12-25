@@ -869,18 +869,19 @@ pub(crate) fn drop_body(cx: &mut PaintCx<'_>, shape: Shape, r: Rect, opacity: f3
     list.fill(shape, r, veil.with_alpha(veil.a * 0.85 * opacity));
 }
 
+/// How far from its control a sheet still comes out of it, in points between their edges. Farther, crossing the
+/// window would catch the eye more than what the sheet says: it fades in its place.
+const SHEET_REACH: f32 = 320.0;
+
 /// Where a sheet grows from when it comes out of `control` (its rectangle and corners), if that is a control
-/// and not a large view.
+/// and not a large view, and the sheet opens near it.
 pub(crate) fn sheet_from(control: Rect, panel: Rect) -> Option<(Rect, f32)> {
     let small = control.width() * control.height() < 0.5 * panel.width() * panel.height();
-    (small && control.width() > 0.0 && control.height() > 0.0)
+    let gap = |a: (f32, f32), b: (f32, f32)| (b.0 - a.1).max(a.0 - b.1).max(0.0);
+    let away = gap((control.x(), control.max_x()), (panel.x(), panel.max_x()))
+        .hypot(gap((control.y(), control.max_y()), (panel.y(), panel.max_y())));
+    (small && away <= SHEET_REACH && control.width() > 0.0 && control.height() > 0.0)
         .then(|| (control, (control.height() * 0.5).min(MENU_RADIUS)))
-}
-
-/// Where a sheet grows from when no control opened it: a slightly smaller sheet, which zooms in.
-pub(crate) fn sheet_in_place(panel: Rect) -> (Rect, f32) {
-    let s = veka_foundation::Size::new(panel.width() * 0.9, panel.height() * 0.9);
-    (panel.centered(s), SHEET_RADIUS)
 }
 
 /// A sheet that was closed, shrinking back into where it came from, while the window brightens again.

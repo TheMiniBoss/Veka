@@ -2,6 +2,14 @@
 
 Le plus récent en premier.
 
+## 0.118.4: A dialog far from its button fades
+### Changed
+- A sheet or an alert that opens more than 320 points from the button that was clicked fades in its place, and fades
+  when it closes. So does one that no button opened (closing the window, a shortcut). It crossed the window, which
+  was distracting: for example the question about unsaved changes, from the window's close button. Near its button,
+  it still comes out of it.
+- `cargo xtask drive start` works right after a `stop` that had to end the app.
+
 ## 0.118.3: Run and Stop in one capsule, and one place for the issues of a file
 ### Changed
 - Editor: **Run** and **Stop** share one capsule and stay in place. Stop is dimmed until the app runs; it came out
