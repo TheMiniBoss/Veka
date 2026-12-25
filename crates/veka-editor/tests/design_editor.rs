@@ -866,8 +866,8 @@ fn screens_open_from_a_screen_link_and_a_button_step() {
         delta: Vector::new(0.0, 300.0),
         phase: ScrollPhase::Wheel,
     });
-    for _ in 0..30 {
-        s.frame();
+    for i in 1..=60 {
+        s.frame_at(veka::foundation::Instant::from_nanos(i * 16_000_000));
     }
     click_label(&mut s, "Screen link");
     open_menu(&mut s, "Choose a screen");

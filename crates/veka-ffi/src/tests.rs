@@ -4348,9 +4348,12 @@ unsafe extern "C" fn reglages_body(_cx: *mut VekaContext, user: *mut c_void) -> 
                 std::ptr::null(),
             ),
             veka_link(c"Veka".as_ptr(), c"https://veka.dev".as_ptr()),
-            veka_label_style(
-                veka_label(c"Wi-Fi".as_ptr(), c"wifi".as_ptr()),
-                VekaLabelStyle::IconOnly,
+            veka_control_size(
+                veka_label_style(
+                    veka_label(c"Wi-Fi".as_ptr(), c"wifi".as_ptr()),
+                    VekaLabelStyle::IconOnly,
+                ),
+                VekaControlSize::Small,
             ),
             veka_form_section(c"General".as_ptr(), section.as_ptr(), section.len()),
         ];

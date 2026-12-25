@@ -5,7 +5,8 @@ use std::ffi::{CStr, CString, c_char, c_void};
 use std::rc::Rc;
 
 use veka_ui::views::{
-    self, DatePickerComponents, DatePickerStyle, FormStyle, GaugeStyle, LabelStyle, ProgressViewStyle,
+    self, ControlSize, DatePickerComponents, DatePickerStyle, FormStyle, GaugeStyle, LabelStyle,
+    ProgressViewStyle,
 };
 use veka_ui::{Date, DateTime, State, Time, View};
 
@@ -346,6 +347,17 @@ pub enum VekaLabelStyle {
     IconOnly,
 }
 
+/// The size of the controls of a subtree: 20, 24, 32, 40 or 48 points high.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VekaControlSize {
+    Mini,
+    Small,
+    Regular,
+    Large,
+    ExtraLarge,
+}
+
 /// How the forms of a subtree lay out their rows.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -411,6 +423,24 @@ pub unsafe extern "C" fn veka_label_style(
             VekaLabelStyle::TitleAndIcon => LabelStyle::TitleAndIcon,
             VekaLabelStyle::TitleOnly => LabelStyle::TitleOnly,
             VekaLabelStyle::IconOnly => LabelStyle::IconOnly,
+        })
+    })
+}
+
+/// The size of the controls of the subtree, as SwiftUI's `.controlSize`: buttons, menus, pickers, steppers
+/// and fields of one size have the same height; a button that holds only an icon is a circle.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_control_size(
+    element: *mut VekaElement,
+    size: VekaControlSize,
+) -> *mut VekaElement {
+    modify(element, |e| {
+        e.control_size(match size {
+            VekaControlSize::Mini => ControlSize::Mini,
+            VekaControlSize::Small => ControlSize::Small,
+            VekaControlSize::Regular => ControlSize::Regular,
+            VekaControlSize::Large => ControlSize::Large,
+            VekaControlSize::ExtraLarge => ControlSize::ExtraLarge,
         })
     })
 }

@@ -163,7 +163,10 @@ pub(crate) fn button(
     let mut w = control_matter(&env);
     w = match style {
         super::ButtonStyle::Prominent => {
-            let w = w.chroma(Chroma::Always).intensity(0.4);
+            let mut w = w.chroma(Chroma::Always).intensity(0.4);
+            // Split colours would leave pink glints on the accent at the far end
+            // of a wide button.
+            w.dispersion = 0.0;
             match themed {
                 Some(c) => w.spectrum(c),
                 None => w,

@@ -617,3 +617,4 @@ veka_markdown_view
 veka_rich_text_editor
 veka_format_menu
 veka_on_option_click
+veka_control_size

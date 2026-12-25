@@ -810,6 +810,16 @@ pub enum VekaLabelStyle {
     TitleOnly,
     IconOnly,
 }
+#[doc = " The size of the controls of a subtree: 20, 24, 32, 40 or 48 points high."]
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VekaControlSize {
+    Mini,
+    Small,
+    Regular,
+    Large,
+    ExtraLarge,
+}
 #[doc = " How the forms of a subtree lay out their rows."]
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -4520,4 +4530,8 @@ pub struct VekaApi {
         callback: VekaCursorFn,
         user: *mut c_void,
     ) -> *mut VekaElement,
+    #[doc = " The size of the controls of the subtree, as SwiftUI's `.controlSize`: buttons, menus, pickers, steppers"]
+    #[doc = " and fields of one size have the same height; a button that holds only an icon is a circle."]
+    pub control_size:
+        unsafe extern "C" fn(element: *mut VekaElement, size: VekaControlSize) -> *mut VekaElement,
 }

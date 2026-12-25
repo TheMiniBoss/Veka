@@ -531,6 +531,15 @@ typedef enum VekaLabelStyle {
   VEKA_LABEL_STYLE_ICON_ONLY,
 } VekaLabelStyle;
 
+// The size of the controls of a subtree: 20, 24, 32, 40 or 48 points high.
+typedef enum VekaControlSize {
+  VEKA_CONTROL_SIZE_MINI,
+  VEKA_CONTROL_SIZE_SMALL,
+  VEKA_CONTROL_SIZE_REGULAR,
+  VEKA_CONTROL_SIZE_LARGE,
+  VEKA_CONTROL_SIZE_EXTRA_LARGE,
+} VekaControlSize;
+
 // How the forms of a subtree lay out their rows.
 typedef enum VekaFormStyle {
   VEKA_FORM_STYLE_COLUMNS,
@@ -3236,6 +3245,11 @@ struct VekaElement *veka_progress_view_style(struct VekaElement *element,
 struct VekaElement *veka_gauge_style(struct VekaElement *element, enum VekaGaugeStyle style);
 
 struct VekaElement *veka_label_style(struct VekaElement *element, enum VekaLabelStyle style);
+
+// The size of the controls of the subtree, as SwiftUI's `.controlSize`: buttons, menus, pickers, steppers
+// and fields of one size have the same height; a button that holds only an icon is a circle.
+struct VekaElement *veka_control_size(struct VekaElement *element,
+                                      enum VekaControlSize size);
 
 struct VekaElement *veka_form_style(struct VekaElement *element, enum VekaFormStyle style);
 
