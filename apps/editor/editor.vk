@@ -44,31 +44,22 @@ view ToolbarPill {
     .material(.abstractWaves(speed: 0, refraction: 0, chroma: .monochrome, elastic: true))
 }
 
-// Run and Stop: the app lives on the canvas, then goes back to its first values. Stop grows out of Run while the
-// app runs, and goes back into it.
+// Run and Stop: the app lives on the canvas, then goes back to its first values. Both are always
+// there, in one capsule, so that neither moves under the pointer; Stop waits for the app to run.
 view RunControls {
     @Param var running: Bool
     @Event run
     @Event stop
 
-    HStack(spacing: .xs) {
-        ToolbarPill {
-            Button("Run", systemImage: "play.fill") { emit run }
-                .accessibilityLabel("Run")
-                .help("Run the app on the canvas (⌘R)")
-        }
-        .materialID("run")
-        if running {
-            ToolbarPill {
-                Button("Stop", systemImage: "stop.fill") { emit stop }
-                    .accessibilityLabel("Stop")
-                    .help("Stop, and put the values back (⌘.)")
-            }
-            .materialID("stop")
-        }
+    ToolbarPill {
+        Button("Run", systemImage: "play.fill") { emit run }
+            .accessibilityLabel("Run")
+            .help("Run the app on the canvas (⌘R)")
+        Button("Stop", systemImage: "stop.fill") { emit stop }
+            .disabled(!running)
+            .accessibilityLabel("Stop")
+            .help("Stop, and put the values back (⌘.)")
     }
-    .materialGroup(.abstractWaves(speed: 0, refraction: 0, chroma: .monochrome), smoothness: 12)
-    .animation(.spring(0.45, 0.8), value: running)
 }
 
 // The switch of an add-on or a plugin in the project. One that asks for permissions stays off until they are
@@ -549,8 +540,6 @@ view Editor {
                                 .on(run) { runRequest = runRequest + 1 }
                                 .on(stop) { stopRequest = stopRequest + 1 }
                         }
-                        // The row moves as one: Run never passes over its neighbour.
-                        .animation(.spring(0.45, 0.8), value: running)
                         .frame(height: 40)
                         .windowDragArea()
                         // What the navigator shows.

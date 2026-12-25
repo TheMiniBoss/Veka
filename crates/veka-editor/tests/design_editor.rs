@@ -1440,50 +1440,39 @@ fn the_folder_dialog_speaks_the_language_of_the_editor() {
     assert_eq!(*titles.borrow(), ["Où créer « MyApp » ?"], "{:?}", s.texts());
 }
 
-/// Stop is there only while the app runs; picking **Selectable** stops it too.
+/// Stop can be pressed only while the app runs; picking **Selectable** stops it too. Run and Stop share a
+/// capsule, and neither moves when the app starts or stops.
 #[test]
-fn stop_comes_with_run_and_goes_back_into_it() {
+fn run_and_stop_share_a_capsule_and_stay_in_place() {
     let (project, _, mut s) = design_project("run-stop", "view App {\n    Text(\"hello\")\n}\n");
     s.set_reduce_motion(true);
-    let has_stop = |s: &Surface| {
+    let can_stop = |s: &Surface| {
         let nodes = s.accessibility_update().nodes;
-        nodes.iter().any(|(_, n)| n.label() == Some("Stop"))
+        let stop = nodes.iter().find(|(_, n)| n.label() == Some("Stop"));
+        !stop.expect("Stop is always there").1.is_disabled()
     };
+    let place = |s: &Surface| (button(s, "Run"), button(s, "Stop"));
     let toggle = |s: &mut Surface, label: &str| {
         let rect = button(s, label);
         click(s, rect);
         s.frame();
     };
-    assert!(!has_stop(&s));
+    let (run, stop) = place(&s);
+    // Side by side, with no room for the edges of two capsules.
+    assert!(
+        stop.x() >= run.max_x() && stop.x() - run.max_x() < 8.,
+        "{run:?} {stop:?}"
+    );
+    assert!(!can_stop(&s));
     toggle(&mut s, "Run");
-    assert!(has_stop(&s));
+    assert!(can_stop(&s));
+    assert_eq!(place(&s), (run, stop));
     toggle(&mut s, "Stop");
-    assert!(!has_stop(&s));
+    assert!(!can_stop(&s));
+    assert_eq!(place(&s), (run, stop));
     toggle(&mut s, "Run");
     toggle(&mut s, "Selectable");
-    assert!(!has_stop(&s), "{:?}", s.texts());
-    fs::remove_dir_all(project.root()).unwrap();
-}
-
-/// Stop goes: Run and the button of the navigator slide together, and Run never passes over it.
-#[test]
-fn run_never_passes_over_its_neighbour() {
-    let (project, _, mut s) = design_project("run-row", "view App {\n    Text(\"hello\")\n}\n");
-    let mut now = 10_000u64;
-    let mut frame = |s: &mut Surface| {
-        now += 16;
-        s.frame_at(veka::foundation::Instant::from_nanos(now * 1_000_000));
-    };
-    frame(&mut s);
-    for label in ["Run", "Stop"] {
-        let rect = button(&s, label);
-        click(&mut s, rect);
-        for _ in 0..60 {
-            frame(&mut s);
-            let (side, run) = (button(&s, "Navigator"), button(&s, "Run"));
-            assert!(run.x() >= side.max_x(), "after {label}: {side:?} {run:?}");
-        }
-    }
+    assert!(!can_stop(&s), "{:?}", s.texts());
     fs::remove_dir_all(project.root()).unwrap();
 }
 

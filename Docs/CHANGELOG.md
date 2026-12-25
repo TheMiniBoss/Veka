@@ -2,8 +2,10 @@
 
 Le plus récent en premier.
 
-## 0.118.3: One place for the issues of a file in the editor
+## 0.118.3: Run and Stop in one capsule, and one place for the issues of a file
 ### Changed
+- Editor: **Run** and **Stop** share one capsule and stay in place. Stop is dimmed until the app runs; it came out
+  of Run in a capsule of its own, which moved Run aside.
 - Editor: **Issues** in the navigator (the warning symbol) shows the fix of each finding, one click away, and says
   when the Design Check is off.
 
