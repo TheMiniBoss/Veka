@@ -550,6 +550,11 @@ pub trait PlatformContext {
     fn waker(&self) -> Option<Waker> {
         None
     }
+    /// Puts `event` after the ones waiting, as if the system had sent it: the whole chain of the app sees it.
+    /// Used by the test driver of development builds (`cargo xtask drive`).
+    fn post_event(&mut self, event: PlatformEvent) {
+        let _ = event;
+    }
     /// Whether the system has a menu bar of its own for the app (macOS): the app gives it its menus with
     /// [`PlatformContext::set_menu_bar`]. Elsewhere, the app draws them (`MenuBar`).
     fn has_menu_bar(&self) -> bool {

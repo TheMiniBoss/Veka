@@ -1,0 +1,69 @@
+//! Where a window is drawn: on the screen, or in memory for the windows without a screen of the test driver.
+
+use raw_window_handle::{HasDisplayHandle, HasWindowHandle};
+use veka_graphics::DrawList;
+use veka_render::{FrameInfo, RenderError, Renderer};
+#[cfg(debug_assertions)]
+use veka_render_wgpu::{Gpu, OffscreenRenderer};
+use veka_render_wgpu::{SurfaceOptions, WindowRenderer};
+
+pub(crate) enum Output {
+    Screen(Box<WindowRenderer>),
+    #[cfg(debug_assertions)]
+    Memory(Box<OffscreenRenderer>, FrameInfo),
+}
+
+impl Output {
+    /// # Safety
+    ///
+    /// The window must outlive the output.
+    pub unsafe fn open<W: HasWindowHandle + HasDisplayHandle + ?Sized>(
+        window: &W,
+        frame: FrameInfo,
+        options: SurfaceOptions,
+    ) -> Result<Self, RenderError> {
+        #[cfg(debug_assertions)]
+        if crate::drive::folder().is_some() && window.window_handle().is_err() {
+            let renderer = OffscreenRenderer::new(Gpu::headless()?);
+            return Ok(Self::Memory(Box::new(renderer), frame));
+        }
+        // SAFETY: guaranteed by the caller.
+        let renderer = unsafe { WindowRenderer::with_options(window, frame, options) }?;
+        Ok(Self::Screen(Box::new(renderer)))
+    }
+
+    pub fn resize(&mut self, frame: FrameInfo) {
+        match self {
+            Self::Screen(r) => r.resize(frame),
+            #[cfg(debug_assertions)]
+            Self::Memory(_, f) => *f = frame,
+        }
+    }
+
+    /// The time of the frame about to be drawn, given to GPU views.
+    pub fn set_time(&mut self, time: f64) {
+        match self {
+            Self::Screen(r) => r.set_time(time),
+            #[cfg(debug_assertions)]
+            Self::Memory(..) => {}
+        }
+    }
+
+    pub fn render(&mut self, list: &DrawList) -> Result<(), RenderError> {
+        match self {
+            Self::Screen(r) => r.render(list),
+            // Drawn only when a picture is asked.
+            #[cfg(debug_assertions)]
+            Self::Memory(..) => Ok(()),
+        }
+    }
+
+    /// The window's picture: its width, its height and its RGBA pixels.
+    #[cfg(debug_assertions)]
+    pub fn capture(&mut self, list: &DrawList) -> (u32, u32, Vec<u8>) {
+        match self {
+            Self::Screen(r) => r.capture(list),
+            Self::Memory(r, f) => (f.width, f.height, r.render_rgba(list, *f)),
+        }
+    }
+}

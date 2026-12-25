@@ -120,6 +120,33 @@ jobs:
         run: |
           target/debug/VekaEditor.exe
           target/debug/VekaEditor.exe C:/inexistant/MonApp.veka
+      - name: Veka Hub and the editor, tested by commands (Docs/TEST_DRIVER.md)
+        env:
+          VEKA_EXIT_AFTER_FIRST_FRAME: "0"
+        run: |
+          set -e
+          mkdir -p target/shots
+          drive() { echo "::group::$*"; cargo xtask drive "$@"; echo "::endgroup::"; }
+          drive start hub
+          drive click "New project"
+          drive tree
+          drive shot target/shots/hub.png
+          drive click Cancel
+          drive resize 1200x800
+          drive stop
+          drive start editor
+          drive wait 4000
+          drive windows
+          drive tree
+          drive shot target/shots/editor.png
+          drive stop
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: drive-windows
+          path: |
+            target/shots
+            target/drive/default/log.txt
 
   core:
     name: Cœur sans OS + WebAssembly

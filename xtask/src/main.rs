@@ -6,6 +6,8 @@
 //!   puis la table `VekaApi` des plugins (`api.rs`).
 //! - `header --check` : échoue si un en-tête n'est pas à jour (CI).
 //! - `bundle [--universal]` (macOS) : `target/package/VekaEditor.app`, l'éditeur en app.
+//! - `drive start hub|editor|… | click <view> | shot <file> | …` : tests a Veka app by commands, without
+//!   controlling the screen (`Docs/TEST_DRIVER.md`).
 //! - `site [--out DIR] [--web-controls] [--serve [PORT]]` : builds the website (`site/`) into `target/site`.
 //! - `figma-kit` : rewrites `figma/kit.json` and the material's pictures from what Veka draws.
 //! - `symbols <dir>` : rebuilds the built-in symbols from the `@tabler/icons` npm package.
@@ -18,6 +20,7 @@ use std::process::{Command, ExitCode};
 mod api;
 mod bump;
 mod bundle;
+mod drive;
 mod package;
 mod registry;
 mod site;
@@ -66,6 +69,7 @@ fn main() -> ExitCode {
         Some("figma-kit") => figma_kit(),
         Some("site") => site::site(&std::env::args().skip(2).collect::<Vec<_>>()),
         Some("symbols") => symbols::symbols(&std::env::args().skip(2).collect::<Vec<_>>()),
+        Some("drive") => drive::drive(&std::env::args().skip(2).collect::<Vec<_>>()),
         Some("bump") => bump::bump(&std::env::args().skip(2).collect::<Vec<_>>()),
         Some("version") => {
             println!("{}", bundle::version());
@@ -75,7 +79,7 @@ fn main() -> ExitCode {
             eprintln!(
                 "usage : cargo xtask check-core | header [--check] | bundle | package [--universal] \
                  | bump minor|patch|major | version | site [--web-controls] [--serve] | symbols <dir> | registry \
-                 | figma-kit"
+                 | figma-kit | drive help"
             );
             ExitCode::FAILURE
         }

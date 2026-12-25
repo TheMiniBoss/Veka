@@ -502,6 +502,11 @@ impl PlatformContext for Ctx {
         crate::notify::post(app_id, notification, self.thread)
     }
 
+    fn post_event(&mut self, event: PlatformEvent) {
+        // The loop that gave the event being handled takes it next.
+        push(event);
+    }
+
     fn set_drop_accepted(&mut self, accepted: bool) {
         crate::drag::set_accepted(accepted);
     }
