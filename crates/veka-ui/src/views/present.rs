@@ -73,6 +73,62 @@ pub struct PresentState {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct DismissPresentation;
 
+impl PresentPrim {
+    /// The view itself, `gone` (0 to 1) while its surface is out of it.
+    fn paint_view(&self, cx: &mut PaintCx<'_>, gone: f32) {
+        let Some(&content) = cx.children().first() else {
+            return;
+        };
+        if gone >= 1.0 {
+            // Nothing to draw.
+        } else if gone > 0.0 {
+            cx.list()
+                .push(veka_graphics::DrawCommand::PushLayer { opacity: 1.0 - gone });
+            cx.paint_child(content);
+            cx.list().push(veka_graphics::DrawCommand::PopLayer);
+        } else {
+            cx.paint_child(content);
+        }
+    }
+
+    /// The surface on its way: told to the layer while it is presented, drawn here as it shrinks back.
+    fn paint_morph(&self, cx: &mut PaintCx<'_>) {
+        let st = cx.state::<PresentState>();
+        let (morph, anchor, layer, presented) = (st.morph, st.anchor, st.layer, st.presented);
+        let fade = cx.env().reduces_motion();
+        if self.kind == Presentation::Sheet {
+            // The sheet's panel, where its layer put it last (it stays there while the sheet closes).
+            let Some(&l) = cx.children().get(1) else {
+                return;
+            };
+            let panel = cx.tree.nodes[l]
+                .state
+                .downcast_ref::<LayerState>()
+                .map_or(layer, |s| s.last_panel);
+            let (from, radius) = super::waves_controls::sheet_origin(anchor, panel);
+            if presented {
+                let time = cx.list().waves.time;
+                super::morph::announce(l, from, radius, morph.progress, fade, time);
+            } else {
+                let m = super::morph::MorphFrame::new(from, radius, morph.progress, fade);
+                super::waves_controls::sheet_ghost(cx, &m, layer, panel);
+            }
+            return;
+        }
+        // The popover grows out of its view (its whole frame, capped to a button's roundness), and back.
+        let radius = (anchor.height() * 0.5).min(14.0);
+        if presented {
+            if let Some(&l) = cx.children().get(1) {
+                let time = cx.list().waves.time;
+                super::morph::announce(l, anchor, radius, morph.progress, fade, time);
+            }
+        } else {
+            let m = super::morph::MorphFrame::new(anchor, radius, morph.progress, fade);
+            super::waves_controls::popover_ghost(cx, &m, layer);
+        }
+    }
+}
+
 impl Primitive for PresentPrim {
     fn name(&self) -> &'static str {
         match self.kind {
@@ -194,55 +250,20 @@ impl Primitive for PresentPrim {
         } else {
             0.0
         };
-        let ch = cx.children();
-        if let Some(&content) = ch.first() {
-            if gone >= 1.0 {
-                // Nothing to draw.
-            } else if gone > 0.0 {
-                cx.list()
-                    .push(veka_graphics::DrawCommand::PushLayer { opacity: 1.0 - gone });
-                cx.paint_child(content);
-                cx.list().push(veka_graphics::DrawCommand::PopLayer);
-            } else {
-                cx.paint_child(content);
-            }
+        // Closing, the surface shrinks under the view, which comes back over it: above, its matter would
+        // bend the view's text and show it twice.
+        let closing = morph.visible() && !presented;
+        if !closing {
+            self.paint_view(cx, gone);
         }
-        for &c in ch.iter().skip(1) {
+        for &c in cx.children().iter().skip(1) {
             cx.paint_child(c);
         }
-        if !morph.visible() {
-            return;
+        if morph.visible() {
+            self.paint_morph(cx);
         }
-        let fade = cx.env().reduces_motion();
-        if self.kind == Presentation::Sheet {
-            // The sheet's panel, where its layer put it last (it stays there while the sheet closes).
-            let Some(&l) = cx.children().get(1) else {
-                return;
-            };
-            let panel = cx.tree.nodes[l]
-                .state
-                .downcast_ref::<LayerState>()
-                .map_or(layer, |s| s.last_panel);
-            let (from, radius) = super::waves_controls::sheet_origin(anchor, panel);
-            if presented {
-                let time = cx.list().waves.time;
-                super::morph::announce(l, from, radius, morph.progress, fade, time);
-            } else {
-                let m = super::morph::MorphFrame::new(from, radius, morph.progress, fade);
-                super::waves_controls::sheet_ghost(cx, &m, layer, panel);
-            }
-            return;
-        }
-        // The popover grows out of its view (its whole frame, capped to a button's roundness), and back.
-        let radius = (anchor.height() * 0.5).min(14.0);
-        if presented {
-            if let Some(&l) = cx.children().get(1) {
-                let time = cx.list().waves.time;
-                super::morph::announce(l, anchor, radius, morph.progress, fade, time);
-            }
-        } else {
-            let m = super::morph::MorphFrame::new(anchor, radius, morph.progress, fade);
-            super::waves_controls::popover_ghost(cx, &m, layer);
+        if closing {
+            self.paint_view(cx, gone);
         }
     }
 

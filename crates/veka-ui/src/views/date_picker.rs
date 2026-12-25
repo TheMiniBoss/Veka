@@ -4,7 +4,8 @@
 //!   click picks a segment; the arrows (keys or the small buttons) change it; digits type it; ← → and
 //!   Tab go from segment to segment.
 //! - `Graphical`: a button with the date, which opens a calendar in a popover (and the field of the
-//!   time next to it).
+//!   time next to it). As with Apple's, the calendar stays open while days are picked: a click beside
+//!   it, Escape or Return closes it. The arrows move the day, Page Up and Page Down the month.
 //!
 //! The first day of the week of the calendar is the environment value [`FirstWeekday`] (Monday unless
 //! set). The names of the months are in English.
@@ -217,6 +218,8 @@ impl View for DatePickerView {
         component(move || {
             let open = State::new(false);
             let shown_month = State::new(None::<Date>);
+            let focused = State::new(false);
+            let on = |s: State<bool>| s.try_with(|v| *v).unwrap_or(false);
             let value = (selection.get)();
             let style = Environment::get::<super::DatePickerStyleKey>();
             let time_only = DatePickerComponents::HOUR_AND_MINUTE;
@@ -235,16 +238,25 @@ impl View for DatePickerView {
                         range: range.map(|(lo, hi)| (lo.date, hi.date)),
                         on_pick: Rc::new(move |d: Date| {
                             pick(clamp(DateTime::new(d, value.time), range));
-                            open.set(false);
                             shown_month.set(None);
                         }),
                         on_month: Rc::new(move |m: Date| shown_month.set(Some(m))),
                     },
                     calendar_children(month, Some(value.date), Date::today(), first),
                 )
+                .wrap(super::FocusBinding {
+                    is_on: Rc::new(move || on(open) && on(focused)),
+                    set: Rc::new(move |now| {
+                        if on(focused) != now && focused.is_alive() {
+                            focused.set(now);
+                        }
+                    }),
+                })
                 .padding(10);
                 let button = ButtonWith(Text(format_date(value.date)), move || {
                     shown_month.set(None);
+                    // Open, the calendar takes the arrows.
+                    focused.set(!open.get());
                     open.set(!open.get());
                 })
                 .popover(open, calendar);
@@ -1050,6 +1062,44 @@ impl Primitive for CalendarPrim {
 
     fn cursor_at(&self, _state: &dyn Any, _rect: Rect, _p: Point) -> Option<veka_foundation::Cursor> {
         None
+    }
+
+    fn focusable(&self) -> bool {
+        true
+    }
+
+    fn key(&self, cx: &mut EventCx<'_>, event: &KeyEvent) -> EventResult {
+        // Closed, it takes no key.
+        if cx.rect().width() <= 0.0 || cx.rect().height() <= 0.0 {
+            return EventResult::default();
+        }
+        let rtl = cx.env().layout_direction == crate::LayoutDirection::RightToLeft;
+        let day = self.selected.unwrap_or(self.month);
+        let to = match event.key {
+            Key::ArrowLeft => day.add_days(if rtl { 1 } else { -1 }),
+            Key::ArrowRight => day.add_days(if rtl { -1 } else { 1 }),
+            Key::ArrowUp => day.add_days(-7),
+            Key::ArrowDown => day.add_days(7),
+            Key::PageUp => day.add_months(-1),
+            Key::PageDown => day.add_months(1),
+            Key::Enter => {
+                return EventResult {
+                    handled: true,
+                    message: Some(Rc::new(super::DismissPresentation)),
+                    ..Default::default()
+                };
+            }
+            _ => return EventResult::default(),
+        };
+        let action = self.allowed(to).then(|| {
+            let f = self.on_pick.clone();
+            Action::new(move || f(to))
+        });
+        EventResult {
+            handled: true,
+            action,
+            ..Default::default()
+        }
     }
 
     fn pointer(&self, cx: &mut EventCx<'_>, event: PointerEvent) -> EventResult {

@@ -193,13 +193,21 @@ pub(crate) fn button(
     cx.list().fill(shape, r, base);
     paint_matter(cx, shape, r, &tuned(w, &t));
     if style != super::ButtonStyle::Prominent {
-        // Its matter is clear: on a plain window, only this thin edge (and a light tone under the pointer)
-        // says where the button is.
-        let fg = env.color(&Paint::from(Token::Foreground));
-        cx.list()
-            .fill(shape, r, fg.with_alpha(fg.a * (0.035 + 0.035 * hover)));
-        cx.list().stroke(shape, r, fg.with_alpha(fg.a * 0.1), 1.0);
+        edge(cx, shape, r, hover);
     }
+}
+
+/// The light tone and the thin edge of a secondary button. Its matter is clear: on a plain window, only they
+/// say where it is. `hover`: 0 to 1, a little more tone under the pointer.
+fn edge(cx: &mut PaintCx<'_>, shape: Shape, r: Rect, hover: f32) {
+    let env = cx.env().clone();
+    let fg = env.color(&Paint::from(Token::Foreground));
+    // On a light window the matter adds nothing dark: the tone and the edge are stronger there.
+    let light = env.color_scheme == veka_colora::ColorScheme::Light;
+    let (tone, line) = if light { (0.12, 0.22) } else { (0.035, 0.1) };
+    cx.list()
+        .fill(shape, r, fg.with_alpha(fg.a * (tone + 0.035 * hover)));
+    cx.list().stroke(shape, r, fg.with_alpha(fg.a * line), 1.0);
 }
 
 /// A toggle in Abstract Waves: `t` the knob's place (0 off, 1 on, animated), `stretch` 0 to 1 while it
@@ -391,6 +399,7 @@ pub(crate) fn menu_button(cx: &mut PaintCx<'_>, bar: Rect, active: bool, hovered
     let shape = capsule(&tu, bar);
     cx.list().fill(shape, bar, based(track_fill(&env), &tu));
     paint_matter(cx, shape, bar, &tuned(w, &tu));
+    edge(cx, shape, bar, if hovered { 1.0 } else { 0.0 });
 }
 
 /// The look of a surface on its way between a control and what it presents: at the start the control's
@@ -578,22 +587,27 @@ fn ghost(cx: &mut PaintCx<'_>, kind: ControlKind, m: &super::morph::MorphFrame, 
     }
 }
 
-/// A tooltip's bubble in Abstract Waves (drawn by the surface, over everything): a veil of the window's
-/// color under a calm matter, so its text reads on any window.
+/// A tooltip's bubble in Abstract Waves (drawn by the surface, over everything): the window's color, opaque,
+/// under a calm matter, so its text reads over any content.
 pub(crate) fn tooltip(list: &mut veka_graphics::DrawList, env: &Environment, rect: Rect) {
     use veka_graphics::CornerRadii;
     let tu = tune(env, ControlKind::Tooltip);
     let radius = ((rect.height() * 0.5).min(10.0) * tu.radius).min(rect.height() * 0.5);
     let shape = Shape::RoundedRectangle(CornerRadii::all(radius));
     list.fill(shape, grown(rect, 3.0), Color::Black.with_alpha(0.06));
+    list.fill(shape, grown(rect, 0.75), Color::Black.with_alpha(0.14));
+    // However clear its matter is tuned, the text under it must not show through its own.
     let veil = env.color(&Paint::from(Token::WindowBackground));
-    list.fill(shape, rect, based(veil.with_alpha(veil.a * 0.82), &tu));
+    list.fill(shape, rect, veil.with_alpha(1.0));
     let w = control_matter(env)
         .chroma(Chroma::Monochrome)
         .intensity(0.4)
         .highlight(0.5)
         .interactive(false);
-    super::material::push_matter(list, env, shape, rect, &tuned(w, &tu));
+    let mut w = tuned(w, &tu);
+    // Bent, the text beside the bubble would show inside its edge.
+    w.refraction = 0.0;
+    super::material::push_matter(list, env, shape, rect, &w);
 }
 
 // --- Set 3: fields, tabs, scroll bars, sheets -----------------------------------------------------------

@@ -48,7 +48,13 @@ Le plus récent en premier.
   margins. Each kind of control had its own height.
 - A button that shows only a symbol is a circle. So is a menu that shows only "…".
 - Abstract Waves: the toggle has a wide thumb, one-line fields are capsules, and a pressed button of a control
-  group takes color. Secondary buttons have a thin edge and a light tone: they could not be seen on white.
+  group takes color. Secondary buttons and menu buttons have the same thin edge and light tone: they could not be
+  seen on white.
+- `DatePicker` in graphical style: the calendar stays open while days are picked, as Apple's. A click beside it,
+  Escape or Return closes it. The arrows move the day, Page Up and Page Down the month.
+- Abstract Waves: a popover or a sheet that closes no longer shows the text of its button twice.
+- Abstract Waves: tooltips are opaque. The text under them showed through.
+- The ambient background is not drawn, and asks for no new picture, while an opaque content hides it.
 - Abstract Waves: a prominent button no longer shows pink glints at its ends.
 - `ColorPicker`: its fields show the whole value, “255” was cut. The inline channels go under the title when the
   row is too narrow, as in the Inspector of the editor.
