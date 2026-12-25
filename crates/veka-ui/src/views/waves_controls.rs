@@ -413,11 +413,13 @@ fn morph_look(
         veil = env.color(&Paint::from(Token::Background));
     }
     let mut veil = based(veil.with_alpha(veil.a * 0.93), &tu);
-    // A sheet, a dialog or a popover (a calendar) is read: however clear its matter is tuned, what is behind
-    // it must not show through its text.
-    if matches!(kind, ControlKind::Sheet | ControlKind::Popover) {
-        veil = veil.with_alpha(veil.a.max(READ_MIN_OPACITY));
-    }
+    // What is read must not have what is behind it show through its text, however clear its matter is tuned.
+    let least = match (env.color_scheme, kind) {
+        (veka_colora::ColorScheme::Dark, _) => DARK_MIN_OPACITY,
+        (_, ControlKind::Sheet | ControlKind::Popover) => READ_MIN_OPACITY,
+        _ => 0.0,
+    };
+    veil = veil.with_alpha(veil.a.max(least));
     let menu = tuned(menu_matter(env), &tu);
     let look = match morph {
         Some(m) if !m.fade_only => {
@@ -438,6 +440,10 @@ fn morph_look(
         .interactive(false);
     (base.mix(veil, look), w, look)
 }
+
+/// The least opaque a menu, a popover or a sheet gets in dark mode, under its matter: a little light text
+/// behind a dark surface shows far more than dark text behind a light one.
+const DARK_MIN_OPACITY: f32 = 0.985;
 
 /// The least opaque the surface of a sheet or a popover gets, under its matter.
 const READ_MIN_OPACITY: f32 = 0.94;
