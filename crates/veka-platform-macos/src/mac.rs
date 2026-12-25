@@ -1809,6 +1809,11 @@ impl PlatformContext for Ctx {
         Some(crate::locale::read_locale())
     }
 
+    fn post_event(&mut self, event: PlatformEvent) {
+        // The loop that gave the event being handled takes it next.
+        push(event);
+    }
+
     fn set_drop_accepted(&mut self, accepted: bool) {
         DROP_ACCEPTED.with(|a| a.set(accepted));
     }

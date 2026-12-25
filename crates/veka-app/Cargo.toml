@@ -23,6 +23,9 @@ veka-graphics.workspace = true
 veka-pdf.workspace = true
 veka-symbols.workspace = true
 swash.workspace = true
+# The pictures of the test driver (`src/drive`).
+png.workspace = true
+raw-window-handle.workspace = true
 wgpu.workspace = true
 
 [target.'cfg(windows)'.dependencies]

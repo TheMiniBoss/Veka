@@ -241,6 +241,45 @@ impl WindowRenderer {
         &self.gpu
     }
 
+    /// Draws `list` as the window shows it, into a picture: its width, its height and its RGBA pixels
+    /// (sRGB). What the system draws (title bar, material behind the window) is not in it.
+    pub fn capture(&mut self, list: &DrawList) -> (u32, u32, Vec<u8>) {
+        let (width, height) = (self.config.width, self.config.height);
+        let texture = self.gpu.device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("veka capture"),
+            size: wgpu::Extent3d {
+                width,
+                height,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: self.config.format,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+            view_formats: &[],
+        });
+        let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+        let frame = FrameInfo {
+            width,
+            height,
+            scale: self.frame.scale,
+        };
+        // The window's own painter: its GPU views and textures are in the picture.
+        self.painter
+            .draw(&self.gpu.device, &self.gpu.queue, list, frame, &view);
+        let mut pixels = crate::read_back(&self.gpu, &texture, width, height);
+        if matches!(
+            self.config.format,
+            wgpu::TextureFormat::Bgra8Unorm | wgpu::TextureFormat::Bgra8UnormSrgb
+        ) {
+            for p in pixels.chunks_exact_mut(4) {
+                p.swap(0, 2);
+            }
+        }
+        (width, height, pixels)
+    }
+
     /// The time of the frame about to be drawn (seconds, the window's clock), given to GPU views.
     pub fn set_time(&mut self, time: f64) {
         self.time = time;

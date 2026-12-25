@@ -19,6 +19,8 @@
 //! version reste à l'écran.
 //!
 //! Avec `VEKA_EXIT_AFTER_FIRST_FRAME=1`, l'application se ferme après sa première image (CI).
+//! With `VEKA_DRIVE=<folder>`, a development build takes test commands (`cargo xtask drive`, see
+//! `Docs/TEST_DRIVER.md`).
 //! Avec `VEKA_STATS=1`, chaque fenêtre affiche chaque seconde (sortie d'erreur) son nombre d'images et le
 //! temps moyen et maximal d'une image : interface (évaluation des vues, layout, liste de dessin) puis
 //! rendu et présentation (attente de l'écran comprise).
@@ -38,8 +40,11 @@ pub mod plugins;
 use veka_foundation::startup;
 
 mod documents;
+#[cfg(debug_assertions)]
+mod drive;
 mod image_renderer;
 mod monospace;
+mod output;
 mod status;
 mod system_fonts;
 pub use documents::BytesDocument;
@@ -54,8 +59,8 @@ use veka_platform::{
     DragData, Ime, MouseButton, Platform, PlatformApp, PlatformContext, PlatformError, PlatformEvent, Point,
     Rect, WindowId,
 };
-use veka_render::{FrameInfo, RenderError, Renderer};
-use veka_render_wgpu::{SurfaceOptions, WindowRenderer};
+use veka_render::{FrameInfo, RenderError};
+use veka_render_wgpu::SurfaceOptions;
 use veka_ui::window::WindowRequest;
 use veka_ui::{
     Axis, BackdropQuality, Color, Document, Element, FileDocument, Font, InputEvent, PointerButton, State,
@@ -113,6 +118,8 @@ pub struct App {
     activation: ActivationPolicy,
     /// The kinds of documents of `document_group`.
     doc_kinds: Vec<Rc<dyn DocKind>>,
+    /// [`App::drivable`].
+    drivable: bool,
 }
 
 /// Re-evaluates the `.vk` views from any thread: background work (network, computation) changed what
@@ -166,6 +173,7 @@ impl Default for App {
             extra: None,
             activation: ActivationPolicy::Regular,
             doc_kinds: Vec::new(),
+            drivable: true,
         }
     }
 }
@@ -834,6 +842,10 @@ impl App {
 
     /// Ouvre les fenêtres avec la plateforme de l'OS et tourne jusqu'à la fermeture de la dernière.
     pub fn run(self) -> Result<(), AppError> {
+        #[cfg(all(debug_assertions, not(any(windows, target_os = "macos"))))]
+        if drive::folder().is_some() {
+            return self.run_on(drive::headless::Headless);
+        }
         #[cfg(any(windows, target_os = "macos"))]
         veka_ui::set_clipboard(Rc::new(SystemClipboard));
         install_open_url();
@@ -845,6 +857,13 @@ impl App {
         Err(AppError::Platform(PlatformError::Unsupported(
             "pas encore de plateforme Veka pour ce système".into(),
         )))
+    }
+
+    /// Whether the test driver of development builds (`cargo xtask drive`) takes this app. `false` for a
+    /// second app of the same process, such as a splash screen.
+    pub fn drivable(mut self, on: bool) -> Self {
+        self.drivable = on;
+        self
     }
 
     /// Comme [`run`](Self::run), avec une plateforme donnée.
@@ -863,6 +882,8 @@ impl App {
             Some(id) if veka_ui::app_id().as_deref() != Some(&id) => veka_ui::set_app_id(&id),
             _ => {}
         }
+        #[cfg(debug_assertions)]
+        let drivable = self.drivable;
         let host = Host {
             extra_spec: self.extra,
             extra: None,
@@ -899,6 +920,10 @@ impl App {
             docs: HashMap::new(),
             backup_due: Arc::new(AtomicBool::new(false)),
             drift_timer: Arc::new(AtomicBool::new(false)),
+            #[cfg(debug_assertions)]
+            drivable,
+            #[cfg(debug_assertions)]
+            drive: None,
         };
         let result = platform
             .run(Box::new(Reporter {
@@ -906,6 +931,10 @@ impl App {
                 error: error.clone(),
             }))
             .map_err(AppError::Platform);
+        #[cfg(debug_assertions)]
+        if drivable {
+            drive::ended();
+        }
         plugins::shutdown();
         // Written out and dropped now, while its writing thread runs: on Windows, the end of the process
         // stops that thread before the thread-local store would be dropped.
@@ -1129,6 +1158,11 @@ impl veka_lang::System for HostThenFiles {
 fn system() -> veka_system::FsSystem {
     #[cfg(any(windows, target_os = "macos"))]
     return veka_system::FsSystem::with_dialogs(Rc::new(SystemDialogs));
+    // Driven without a screen, the panels are answered by the test driver.
+    #[cfg(all(debug_assertions, not(any(windows, target_os = "macos"))))]
+    if drive::folder().is_some() {
+        return veka_system::FsSystem::with_dialogs(Rc::new(SystemDialogs));
+    }
     #[cfg(not(any(windows, target_os = "macos")))]
     veka_system::FsSystem::new()
 }
@@ -1136,6 +1170,10 @@ fn system() -> veka_system::FsSystem {
 /// The system's Open dialog, for files with one of `extensions` (without dot; none: any file). Returns
 /// the chosen path, or `None` if it was cancelled or the system has no such dialog (Linux).
 pub fn open_file_dialog(extensions: &[String], title: &str) -> Option<String> {
+    #[cfg(debug_assertions)]
+    if let Some(answer) = drive::panel("open") {
+        return answer;
+    }
     #[cfg(windows)]
     return veka_platform_windows::open_file_dialog(extensions, title);
     #[cfg(target_os = "macos")]
@@ -1150,6 +1188,10 @@ pub fn open_file_dialog(extensions: &[String], title: &str) -> Option<String> {
 /// The system's Open dialog for one or more files (`multiple`) with one of `extensions`. Returns the
 /// chosen paths, empty if it was cancelled or the system has no such dialog (Linux).
 pub fn open_files_dialog(extensions: &[String], title: &str, multiple: bool) -> Vec<String> {
+    #[cfg(debug_assertions)]
+    if let Some(answer) = drive::panel("open") {
+        return answer.into_iter().collect();
+    }
     #[cfg(windows)]
     return veka_platform_windows::open_files_dialog(extensions, title, multiple);
     #[cfg(target_os = "macos")]
@@ -1164,6 +1206,10 @@ pub fn open_files_dialog(extensions: &[String], title: &str, multiple: bool) -> 
 /// The system's Save dialog, proposing `default_name`, for files with one of `extensions`. Returns the
 /// chosen path, or `None` if it was cancelled or the system has no such dialog (Linux).
 pub fn save_file_dialog(default_name: &str, extensions: &[String], title: &str) -> Option<String> {
+    #[cfg(debug_assertions)]
+    if let Some(answer) = drive::panel(&format!("save {default_name}")) {
+        return answer;
+    }
     #[cfg(windows)]
     return veka_platform_windows::save_file_dialog(default_name, extensions, title);
     #[cfg(target_os = "macos")]
@@ -1176,10 +1222,10 @@ pub fn save_file_dialog(default_name: &str, extensions: &[String], title: &str) 
 }
 
 /// Les dialogues Ouvrir, Enregistrer et Choisir un dossier du système.
-#[cfg(any(windows, target_os = "macos"))]
+#[cfg(any(windows, target_os = "macos", debug_assertions))]
 struct SystemDialogs;
 
-#[cfg(any(windows, target_os = "macos"))]
+#[cfg(any(windows, target_os = "macos", debug_assertions))]
 impl veka_system::Dialogs for SystemDialogs {
     fn open_file(&self, extensions: &[String], title: &str) -> Option<String> {
         open_file_dialog(extensions, title)
@@ -1190,10 +1236,19 @@ impl veka_system::Dialogs for SystemDialogs {
     }
 
     fn choose_folder(&self, title: &str) -> Option<String> {
+        #[cfg(debug_assertions)]
+        if let Some(answer) = drive::panel("choose a folder") {
+            return answer;
+        }
         #[cfg(windows)]
         return veka_platform_windows::choose_folder_dialog(title);
         #[cfg(target_os = "macos")]
         return veka_platform_macos::choose_folder_dialog(title);
+        #[cfg(not(any(windows, target_os = "macos")))]
+        {
+            let _ = title;
+            None
+        }
     }
 }
 
@@ -1201,7 +1256,7 @@ struct HostWindow {
     surface: Surface,
     /// The title it opened with, to name it in the console.
     title: String,
-    renderer: WindowRenderer,
+    renderer: output::Output,
     /// `VEKA_STATS=1` : le temps des images, affiché chaque seconde.
     stats: Option<Stats>,
     /// Fenêtre transparente : les clics passent là où rien n'est dessiné.
@@ -1305,6 +1360,11 @@ struct Host {
     backup_due: Arc<AtomicBool>,
     /// A timer runs for the next frame of a slow drift ([`Host::schedule_drift`]).
     drift_timer: Arc<AtomicBool>,
+    #[cfg(debug_assertions)]
+    drivable: bool,
+    /// The jobs of the test driver (`VEKA_DRIVE`).
+    #[cfg(debug_assertions)]
+    drive: Option<std::sync::mpsc::Receiver<drive::Job>>,
 }
 
 /// A document's window.
@@ -1489,7 +1549,7 @@ impl Host {
             scale: window.scale(),
         };
         // SAFETY : le renderer est retiré (et détruit) avant la fermeture de sa fenêtre.
-        let renderer = unsafe { WindowRenderer::with_options(window, frame, SurfaceOptions { transparent }) };
+        let renderer = unsafe { output::Output::open(window, frame, SurfaceOptions { transparent }) };
         let renderer = match renderer {
             Ok(r) => r,
             Err(e) => {
@@ -2132,6 +2192,13 @@ impl Host {
                     ctx.exit();
                 }
                 self.watch.start(ctx);
+                #[cfg(debug_assertions)]
+                if self.drivable
+                    && let Some(folder) = drive::folder()
+                    && let Some(waker) = ctx.waker()
+                {
+                    self.drive = Some(drive::start(folder, waker));
+                }
                 if let Some(waker) = ctx.waker() {
                     // An image downloaded on another thread wakes the loop for its frame.
                     veka_ui::set_image_waker(Some(waker.clone()));
@@ -2167,6 +2234,12 @@ impl Host {
                 }
             }
             PlatformEvent::Wake => {
+                #[cfg(debug_assertions)]
+                if let Some(jobs) = &self.drive {
+                    for job in jobs.try_iter().collect::<Vec<_>>() {
+                        job(self, ctx);
+                    }
+                }
                 if self.backup_due.swap(false, Ordering::AcqRel) {
                     self.write_backups();
                 }

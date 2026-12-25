@@ -56,6 +56,17 @@ Le plus récent en premier.
 - macOS: the editor that **Restart** opens comes to the front. It opened behind the other apps.
 - `.allowsHitTesting(…)`: the views inside keep their state when its value changes.
 
+## Test an app by commands, without controlling the screen
+### Added
+- `cargo xtask drive`: opens a development build of Veka Hub, the editor, an example or a `.vk` file, then
+  clicks, types, drags, resizes, runs menu lines and takes pictures of its windows. It needs no permission of
+  macOS and reaches no other app. Released builds do not contain it. See `Docs/TEST_DRIVER.md`.
+- `App::drivable(false)`: keeps a second app of the same process, such as a splash screen, out of these tests.
+
+### Known issues
+- It does not test what the system draws or sends: the menu bar of macOS as it looks, the title bar, the
+  trackpad, the Open and Save panels.
+
 ## 0.114.0: Lyoka ships with Veka
 ### Added
 - **Lyoka**, the 3D plugin, is now an official plugin, `veka/lyoka`, and comes with Veka Editor and the `veka`
