@@ -75,7 +75,9 @@ pub use file_dialogs::{
     ExportRequest, FileDialogRequest, ImportRequest, has_file_dialog_requests, take_file_dialog_requests,
 };
 pub use file_document::{ContentType, Document, FileDocument};
-pub use fonts::{merge_font, register_font, register_font_file, set_monospace_font, set_system_fonts};
+pub use fonts::{
+    AppTextSystem, merge_font, register_font, register_font_file, set_monospace_font, set_system_fonts,
+};
 pub use format::{
     DateStyle, Formatted, LocaleFormatter, SystemFormats, first_weekday, format_currency, format_date,
     format_date_time, format_decimal, format_duration, format_integer, format_list, format_percent,

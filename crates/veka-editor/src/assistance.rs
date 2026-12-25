@@ -3,12 +3,14 @@
 use std::{cell::RefCell, collections::HashMap, rc::Rc};
 use veka::lang::{System, Val};
 use veka::text::{TextStyle, TextSystem};
+use veka::ui::AppTextSystem;
 
 #[derive(Default)]
 pub(super) struct Assistance {
     last: RefCell<Option<Analysis>>,
     layout: RefCell<SourceLayout>,
-    text: RefCell<TextSystem>,
+    /// With the fonts of the app: the code is drawn in the system's monospaced one.
+    text: RefCell<AppTextSystem>,
     /// How often each suggestion was accepted: the ones picked often come first.
     recent: RefCell<HashMap<String, u32>>,
     /// The files imported by the file being edited, read again only when they change on disk.
@@ -91,8 +93,13 @@ impl Assistance {
         };
         let mut layout = self.layout.borrow_mut();
         let width = width.as_f64().unwrap_or_default() as f32;
-        if changed || layout.wrap_width != width {
-            layout.measure(&mut self.text.borrow_mut(), source, width);
+        let mut text = self.text.borrow_mut();
+        let (text, new_fonts) = text.get();
+        if new_fonts {
+            layout.sizes.clear();
+        }
+        if changed || new_fonts || layout.wrap_width != width {
+            layout.measure(text, source, width);
         }
         let y = offset.as_f64().unwrap_or_default() as f32;
         let h = height.as_f64().unwrap_or_default() as f32;
@@ -791,6 +798,51 @@ mod tests {
         layout.measure(&mut text, &src, 0.);
         assert!(layout.width > 500.);
         assert_eq!(layout.tops[1], layout.tops[0] + layout.row_height);
+    }
+
+    /// The gutter measures the code with the font it is drawn in, the system's monospaced one: with another,
+    /// a line that wraps in only one of the two shifts every number under it.
+    #[test]
+    fn line_numbers_follow_the_code_in_the_monospaced_font() {
+        let src = format!(
+            "view App {{\n    Text(\"{}\")\n    // {}\n    Divider()\n}}\n",
+            "il.".repeat(60),
+            "wide words ".repeat(12)
+        );
+        let assistance = Assistance::default();
+        let check = |wrap: f64| {
+            let args = [
+                Val::from("App.vk"),
+                Val::from(src.as_str()),
+                Val::from(Vec::<Val>::new()),
+                Val::Float(wrap),
+                Val::Float(0.),
+                Val::Float(5000.),
+            ];
+            let design = assistance.check(&args).unwrap();
+            let number = |name: &str| design.get(name).unwrap().as_f64().unwrap() as f32;
+            (number("width"), number("height"), number("rowHeight"))
+        };
+        let code_height = |width: f32| {
+            let src = src.clone();
+            let mut s = Surface::new(component(move || {
+                TextEditor(State::new(src.clone())).monospaced()
+            }));
+            s.resize(Size::new(width, 20.), 1.);
+            s.frame();
+            s.rects_of("TextEditor")[0].height()
+        };
+        // The fonts may come after a first measure.
+        check(0.);
+        veka::app::install_monospace_font();
+        let (width, height, row) = check(0.);
+        assert!((height - code_height(width)).abs() <= 1., "without wrapping");
+        assert!((height - (6. * row + 12.)).abs() <= 1., "one row per line");
+        for wrap in [240., 415., 700.] {
+            let (_, height, _) = check(wrap);
+            let code = code_height(wrap as f32);
+            assert!((height - code).abs() <= 1., "{wrap}: {height} and {code}");
+        }
     }
 
     #[test]
