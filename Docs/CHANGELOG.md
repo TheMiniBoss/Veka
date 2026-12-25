@@ -2,6 +2,13 @@
 
 Le plus récent en premier.
 
+## 0.116.1: The Lyoka panels follow the Veka Guidelines
+### Changed
+- Veka ships Lyoka 0.2.2. In the editor, **Lyoka Scene** shows a symbol, an indentation and the kind of each node.
+  **Lyoka Properties** has sections, a switch for autoplay, a segmented picker for the speed and aligned − / +
+  buttons. The buttons were centered, with uneven widths.
+- Both panels are in French when the editor is.
+
 ## 0.116.0: Veka's apps with the native controls, sidebars without lines, and a morph on Run
 ### Added
 - `Picker`: a choice can be a `Label` or a symbol, its icon alone with `.labelStyle(.iconOnly)`, and have its own
