@@ -70,3 +70,5 @@ hand-three-fingers roles=pppp
 hand-two-fingers roles=pppp
 hand-click roles=ppppssss
 hand-move roles=ppppss
+bell-badge roles=sspp groups=--11 colors=3:red
+mail-badge roles=sspp groups=--11 colors=3:red

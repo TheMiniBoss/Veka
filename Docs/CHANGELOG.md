@@ -21,6 +21,8 @@ Le plus récent en premier.
   meet, and the fingers of `hand.raised` have the color of the hand.
 - The gear of badges such as `bell.cog` is drawn with finer lines, at every weight.
 - The gap along the slash of `bell.slash` is a little narrower.
+- `bell.badge` and `envelope.badge` carry a dot, red in multicolor, and `app.badge` is an app icon with a dot. The
+  first two showed an exclamation mark, the last one a window.
 - `square.and.arrow.up` is a box with an arrow going up, as on Apple's systems. The three linked dots it showed
   are still there as `share`.
 

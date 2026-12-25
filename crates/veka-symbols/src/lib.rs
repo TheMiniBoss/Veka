@@ -42,6 +42,8 @@ pub use weight::{WeightedWidths, thin_holes};
 pub const GRID: f32 = 24.0;
 
 const TABLER: &str = include_str!("../data/tabler.txt");
+/// Veka's own symbols, in the same format.
+const OWN: &str = include_str!("../data/veka.txt");
 const SF_NAMES: &str = include_str!("../data/sf_names.txt");
 const ANNOTATIONS: &str = include_str!("../data/annotations.txt");
 
@@ -617,7 +619,8 @@ fn index() -> &'static Index {
     static INDEX: OnceLock<Index> = OnceLock::new();
     INDEX.get_or_init(|| {
         let mut entries = Vec::new();
-        for line in TABLER.lines().filter(|l| !l.starts_with('#') && !l.is_empty()) {
+        let lines = TABLER.lines().chain(OWN.lines());
+        for line in lines.filter(|l| !l.starts_with('#') && !l.is_empty()) {
             let mut f = line.split('\t');
             let mut next = || f.next().unwrap_or("");
             entries.push(Entry {
@@ -628,6 +631,7 @@ fn index() -> &'static Index {
                 filled: next(),
             });
         }
+        entries.sort_by_key(|e: &Entry| e.tabler);
         let by_tabler: HashMap<&'static str, usize> =
             entries.iter().enumerate().map(|(i, e)| (e.tabler, i)).collect();
         let mut by_name = HashMap::new();
@@ -1042,9 +1046,11 @@ fn load(i: usize, filled: bool) -> Glyph {
             let (style, d) = match d.as_bytes()[0] {
                 b'F' => (LayerStyle::Fill, &d[1..]),
                 b'B' => (LayerStyle::FillAndStroke, &d[1..]),
+                b'G' => (LayerStyle::Gap { extra: 0.2 }, &d[1..]),
                 _ => (LayerStyle::Stroke, d),
             };
-            let style = if filled { LayerStyle::Fill } else { style };
+            let cut = matches!(style, LayerStyle::Gap { .. });
+            let style = if filled && !cut { LayerStyle::Fill } else { style };
             Layer {
                 path: Arc::new(parse_path(d).unwrap_or_default()),
                 style,
@@ -1071,7 +1077,8 @@ fn load(i: usize, filled: bool) -> Glyph {
         }
     }
     if let Some(a) = ix.annotations.get(e.tabler) {
-        if filled {
+        // With a badge (a cut, then its dot), both drawings have the same layers.
+        if filled && !layers.iter().any(|l| matches!(l.style, LayerStyle::Gap { .. })) {
             // The filled drawing has its own layers: the colors of the outline's first layers.
             let first = a.colors.iter().map(|&(_, c)| c).next();
             for (k, l) in layers.iter_mut().enumerate() {
@@ -1249,7 +1256,7 @@ mod tests {
         for (i, e) in index().entries.iter().enumerate() {
             for (style, data) in [("outline", e.outline), ("filled", e.filled)] {
                 for d in data.split('|').filter(|d| !d.is_empty()) {
-                    let d = d.trim_start_matches(['F', 'B']);
+                    let d = d.trim_start_matches(['F', 'B', 'G']);
                     parse_path(d).unwrap_or_else(|err| panic!("{} ({style}): {err}", e.tabler));
                 }
             }
@@ -1468,6 +1475,31 @@ mod tests {
         let g = glyph("airplane", Variants::RECTANGLE | Variants::FILL).unwrap();
         assert_eq!(g.layers[0].style, LayerStyle::FillAndStroke);
         assert!(g.layers[1..].iter().all(|l| l.knockout));
+    }
+
+    #[test]
+    fn badges_are_dots() {
+        for name in [
+            "bell.badge",
+            "bell.badge.fill",
+            "envelope.badge",
+            "envelope.badge.fill",
+        ] {
+            let g = glyph(name, Variants::NONE).unwrap();
+            let [.., cut, dot] = g.layers.as_slice() else {
+                panic!("{name}: {g:?}")
+            };
+            assert!(matches!(cut.style, LayerStyle::Gap { .. }), "{name}");
+            assert_eq!(
+                (dot.style, dot.color),
+                (LayerStyle::Fill, Some(Color::Red)),
+                "{name}"
+            );
+            assert!(
+                g.layers[..g.layers.len() - 1].iter().all(|l| l.color.is_none()),
+                "{name}"
+            );
+        }
     }
 
     #[test]

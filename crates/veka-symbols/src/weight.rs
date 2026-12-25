@@ -22,6 +22,8 @@ const FILL_GAP: f32 = 0.8;
 const CONTRAST: f32 = 0.65;
 /// The main shape of a black symbol, at least: tight spots of its own outline (the top of `bell`) may close.
 const MAIN: f32 = 2.7;
+/// A black symbol whose main shape and details run into each other, at least.
+const JOINED: f32 = 2.4;
 /// Two lines closer than this already touch at the regular weight.
 const TOUCHING: f32 = 2.25;
 /// A hole at most this thick is a line drawn in negative (the check of `checkmark.circle.fill`).
@@ -178,6 +180,25 @@ impl Glyph {
         detail = detail
             .min(main_width)
             .min((beside_main * 2.0 - main_width).max(REGULAR));
+        // A main line that ends along a detail (the little finger of `hand.raised`) would stick out of it: they
+        // share one width.
+        let along = |p: &Sample, q: &Sample| (p.along.x * q.along.y - p.along.y * q.along.x).abs() < 0.4;
+        let joined = (0..stroked.len()).any(|a| {
+            main[a]
+                && lines[a].iter().filter(|p| p.end).any(|p| {
+                    (0..stroked.len()).any(|b| {
+                        !main[b]
+                            && !dot[b]
+                            && lines[b]
+                                .iter()
+                                .any(|q| length(sub(p.at, q.at)) < 0.4 && along(p, q))
+                    })
+                })
+        });
+        if joined {
+            detail = detail.max(JOINED.min(main_width));
+            main_width = detail;
+        }
         main_width = toward(main_width.min(detail / CONTRAST));
         detail = toward(detail);
         let dots = toward(dots).min(main_width);
@@ -320,6 +341,16 @@ mod tests {
         // Nothing gets in the way of a symbol made of one line.
         let folder = glyph("folder", Variants::NONE).unwrap();
         assert_eq!(folder.widths(900.0).strokes, [stroke_width(900.0)]);
+    }
+
+    #[test]
+    fn a_hand_has_one_width() {
+        let hand = glyph("hand.raised", Variants::NONE).unwrap();
+        let w = hand.widths(900.0).strokes;
+        assert!(w.iter().all(|s| *s == w[0]) && w[0] > 2.3, "{w:?}");
+        // The bin is not one: its details end on it, not the other way around.
+        let trash = glyph("trash", Variants::NONE).unwrap().widths(900.0).strokes;
+        assert!(trash[1] < trash[3]);
     }
 
     #[test]
