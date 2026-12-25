@@ -2,12 +2,13 @@
 //! le layout calculé, et n'est mis à jour que là où les `Element` ont changé.
 
 use std::any::{Any, TypeId};
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
 use slotmap::{SlotMap, new_key_type};
-use veka_foundation::{Rect, Size};
-use veka_graphics::DrawList;
+use veka_foundation::{Rect, Size, Transform2D};
+use veka_graphics::{DrawCommand, DrawList};
 use veka_text::TextSystem;
 
 use crate::anim::NodeAnims;
@@ -56,6 +57,9 @@ pub(crate) struct Node {
     pub cache: Vec<(Proposal, Size)>,
     /// The declaration of a previewed source this view is built from (`.source_mark`).
     pub source: Option<crate::views::PackedSource>,
+    /// What a layer (a menu, a popover, a sheet) last drew inside its surface: once closed it is gone, and its
+    /// content still fades while the surface goes back into its control.
+    pub kept: RefCell<Option<Rc<DrawList>>>,
 }
 
 impl Node {
@@ -89,9 +93,27 @@ pub(crate) struct Tree {
     pub tick_requests: Vec<NodeId>,
     /// Pixels per point of the surface.
     pub scale: f32,
+    /// The control clicked since the last layout: a sheet that opens with it comes out of it.
+    pub pressed: Option<NodeId>,
+    /// What this frame draws over the window's views, under the open layers (see [`paint_above`]).
+    pub above: RefCell<Vec<DrawList>>,
 }
 
 impl Tree {
+    /// The control clicked since the last layout, and its place. A line of a menu stands for the button of
+    /// the menu, which closes.
+    pub fn clicked(&self) -> Option<(NodeId, Rect)> {
+        let id = self.pressed.filter(|&id| self.nodes.contains_key(id))?;
+        let menu = std::iter::successors(Some(id), |&n| self.nodes[n].parent)
+            .filter(|&n| self.nodes[n].prim.name() == "Menu" && self.nodes[n].prim.is_overlay())
+            .last();
+        let id = match menu {
+            Some(m) => self.nodes[m].parent?,
+            None => id,
+        };
+        Some((id, self.nodes[id].rect))
+    }
+
     /// Every text is measured again (fonts were added).
     pub fn invalidate_text(&mut self) {
         for (_, node) in self.nodes.iter_mut() {
@@ -112,6 +134,8 @@ impl Tree {
             relayout: false,
             tick_requests: Vec::new(),
             scale: 1.0,
+            pressed: None,
+            above: RefCell::new(Vec::new()),
         }
     }
 
@@ -157,6 +181,7 @@ impl Tree {
             leaving: false,
             cache: Vec::new(),
             source,
+            kept: RefCell::new(None),
         });
         self.created += 1;
         if self.nodes[id].component.is_some() {
@@ -527,10 +552,59 @@ pub(crate) fn paint(tree: &Tree, list: &mut DrawList, id: NodeId) {
     paint_overlay(tree, list, id);
 }
 
+/// Draws `f` over all the views, whatever the views around `cx` clip or draw next: a surface on its way
+/// between a control and what it opens.
+pub(crate) fn paint_above(cx: &mut PaintCx<'_>, f: impl FnOnce(&mut PaintCx<'_>)) {
+    let mut own = DrawList {
+        waves: cx.list.waves,
+        pointer: cx.list.pointer,
+        ..DrawList::default()
+    };
+    crate::views::material_motion::apart(|| {
+        let shift = cx.shift;
+        if shift != (0.0, 0.0) {
+            own.push(DrawCommand::PushTransform(Transform2D::translation(
+                shift.0, shift.1,
+            )));
+        }
+        f(&mut PaintCx {
+            tree: cx.tree,
+            list: &mut own,
+            node: cx.node,
+            shift,
+        });
+        if shift != (0.0, 0.0) {
+            own.push(DrawCommand::PopTransform);
+        }
+    });
+    cx.tree.above.borrow_mut().push(own);
+}
+
+/// Adds to `list` what [`paint_above`] kept.
+pub(crate) fn drain_above(tree: &Tree, list: &mut DrawList) {
+    for own in tree.above.take() {
+        list.append(&own);
+    }
+}
+
 /// Dessine `id`, même si c'est une couche.
 pub(crate) fn paint_overlay(tree: &Tree, list: &mut DrawList, id: NodeId) {
     let node = &tree.nodes[id];
     let anims = tree.anims.get(&id);
+    // On its way out of a button, or back into it.
+    if let Some((zoom, progress)) = anims.and_then(|a| a.zoom()) {
+        let zoom = *zoom;
+        let mut cx = PaintCx {
+            tree,
+            list,
+            node: id,
+            shift: (0.0, 0.0),
+        };
+        paint_above(&mut cx, |cx| {
+            crate::views::zoom::paint(cx, &zoom, progress);
+        });
+        return;
+    }
     let frame = anims.and_then(|a| a.transition_frame(node.rect));
     let pops = match frame {
         Some(f) => crate::anim::push_frame(list, &f, node.rect),
@@ -538,14 +612,50 @@ pub(crate) fn paint_overlay(tree: &Tree, list: &mut DrawList, id: NodeId) {
     };
     let geometry = anims.and_then(|a| a.geometry_transform(node.rect));
     if let Some(t) = geometry {
-        list.push(veka_graphics::DrawCommand::PushTransform(t));
+        list.push(DrawCommand::PushTransform(t));
     }
-    node.shown()
-        .paint(&mut PaintCx { tree, list, node: id }, node.rect);
+    paint_here(tree, list, id);
     if geometry.is_some() {
-        list.push(veka_graphics::DrawCommand::PopTransform);
+        list.push(DrawCommand::PopTransform);
     }
     crate::anim::pop(list, pops);
+}
+
+/// Draws `id` without its transition.
+pub(crate) fn paint_here(tree: &Tree, list: &mut DrawList, id: NodeId) {
+    let node = &tree.nodes[id];
+    let (rect, home) = (node.rect, node.layout_rect.origin);
+    // On its way to its place, a view draws itself there, moved: many keep what they draw from their layout.
+    // A leaving view has no place any more.
+    let shift = if node.leaving || !node.prim.paints_from_layout() {
+        (0.0, 0.0)
+    } else {
+        (rect.x() - home.x, rect.y() - home.y)
+    };
+    let moved = shift != (0.0, 0.0);
+    if moved {
+        list.push(DrawCommand::PushTransform(Transform2D::translation(
+            shift.0, shift.1,
+        )));
+    }
+    let at = Rect::new(
+        rect.x() - shift.0,
+        rect.y() - shift.1,
+        rect.width(),
+        rect.height(),
+    );
+    node.shown().paint(
+        &mut PaintCx {
+            tree,
+            list,
+            node: id,
+            shift,
+        },
+        at,
+    );
+    if moved {
+        list.push(DrawCommand::PopTransform);
+    }
 }
 
 /// See [`Tree::live_children_top_first`].

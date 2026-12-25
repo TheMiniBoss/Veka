@@ -61,8 +61,9 @@ fn un_menu_s_ouvre_sous_son_titre() {
             }
         });
     }
-    for _ in 0..40 {
-        s.frame();
+    // The menu grows out of its title: a second of frames.
+    for i in 1..=60 {
+        s.frame_at(veka::foundation::Instant::from_nanos(i * 16_666_667));
     }
     let img = render_to_rgba(&gpu, &s.frame().clone(), frame);
     if let Ok(dir) = std::env::var("VEKA_DUMP_DIR") {

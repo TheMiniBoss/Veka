@@ -114,6 +114,7 @@ impl From<ContentUnavailableView> for Element {
 impl Element {
     /// A panel on the trailing side while `is_presented` is true, as `.inspector(isPresented:content:)`
     /// of SwiftUI: the details of the selection beside the content, which keeps the rest of the place.
+    /// It comes out of the button marked `.matched_transition_source("inspector")`, and goes back into it.
     pub fn inspector(self, is_presented: impl Into<Bind<bool>>, content: Element) -> Element {
         let is_presented = is_presented.into();
         component(move || {
@@ -130,10 +131,12 @@ impl Element {
                         Flex::new().min(INSPECTOR_WIDTH).max(INSPECTOR_WIDTH),
                         Flex::new().max(f32::INFINITY),
                     )
-                    .background(Token::Background);
+                    .background(Token::Background)
+                    .transition(veka_anima::Transition::zoom("inspector"));
                 row.extend([Divider(), panel]);
             }
             stack(Axis::Horizontal, Some(0.0), row)
+                .animation(veka_anima::Animation::snappy(), (is_presented.get)())
         })
     }
 }

@@ -443,6 +443,42 @@ impl DrawList {
         }
     }
 
+    /// The commands from `start` on, with the glyphs and fonts they use, as a list of their own: what a view
+    /// drew, kept to draw it again once the view is gone (see [`DrawList::append`]).
+    pub fn copy_from(&self, start: usize) -> DrawList {
+        let mut out = DrawList::new();
+        out.add(self, start);
+        out
+    }
+
+    /// Adds the commands of `other` (a list from [`DrawList::copy_from`], or drawn apart).
+    pub fn append(&mut self, other: &DrawList) {
+        self.add(other, 0);
+        self.waves.animated |= other.waves.animated;
+        self.waves.drifting |= other.waves.drifting;
+        self.waves.settling_until = self.waves.settling_until.max(other.waves.settling_until);
+    }
+
+    fn add(&mut self, other: &DrawList, start: usize) {
+        self.commands.reserve(other.commands.len().saturating_sub(start));
+        for command in other.commands.iter().skip(start) {
+            let mut command = command.clone();
+            if let DrawCommand::Glyphs(run) = &mut command {
+                let glyphs = other
+                    .glyphs
+                    .get(run.glyphs.start as usize..run.glyphs.end as usize);
+                let (Some(glyphs), Some(font)) = (glyphs, other.fonts.get(run.font.0 as usize)) else {
+                    continue;
+                };
+                let at = self.glyphs.len() as u32;
+                self.glyphs.extend_from_slice(glyphs);
+                run.glyphs = at..self.glyphs.len() as u32;
+                run.font = self.font(font.clone());
+            }
+            self.commands.push(command);
+        }
+    }
+
     /// Les zones où quelque chose est dessiné, en points : au plus `max` rectangles qui couvrent tout le
     /// dessin (en le débordant un peu). Une fenêtre transparente laisse passer les clics ailleurs.
     pub fn painted_bounds(&self, max: usize) -> Vec<Rect> {

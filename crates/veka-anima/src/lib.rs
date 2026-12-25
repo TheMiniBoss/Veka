@@ -18,7 +18,7 @@ pub use curve::{cubic_bezier, ease};
 pub use data::{AnimatableData, AnimatableReader};
 pub use spring::{SpringParams, spring_at};
 pub use timeline::{Keyframe, Playback, Timeline, TimelineEvent, Track};
-pub use transition::{Edge, Transition, TransitionEffect, TransitionFrame};
+pub use transition::{Edge, Transition, TransitionEffect, TransitionFrame, zoom_source};
 
 /// Les secondes écoulées depuis `start` (le temps des animations).
 pub fn seconds(now: veka_foundation::Instant) -> f64 {

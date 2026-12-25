@@ -32,6 +32,16 @@ pub enum TransitionEffect {
     Offset(f32, f32),
     /// Flou de départ en points : rendu par un fondu tant que les effets n'existent pas.
     Blur(f32),
+    /// Out of the control marked with this key, and back into it: drawn by the view tree. Alone, a fade.
+    Zoom(u64),
+}
+
+/// The key of the control named `id` ([`TransitionEffect::Zoom`]): the same in Rust, in `.vk` and in C.
+pub fn zoom_source(id: &str) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    (2u8, id).hash(&mut h);
+    h.finish()
 }
 
 /// L'entrée et la sortie d'une vue. Les effets d'une liste se combinent.
@@ -87,6 +97,17 @@ impl Transition {
         Self::both(vec![TransitionEffect::Blur(radius)])
     }
 
+    /// Out of the control marked `.matched_transition_source(id)`, and back into it, as SwiftUI's
+    /// `.navigationTransition(.zoom(sourceID:in:))`. It replaces the other effects of the transition.
+    pub fn zoom(source: impl AsRef<str>) -> Self {
+        Self::zoom_key(zoom_source(source.as_ref()))
+    }
+
+    /// [`Transition::zoom`] with a key already made.
+    pub fn zoom_key(key: u64) -> Self {
+        Self::both(vec![TransitionEffect::Zoom(key)])
+    }
+
     /// Les deux à la fois.
     pub fn combined(mut self, other: Transition) -> Self {
         self.insertion.extend(other.insertion);
@@ -124,7 +145,9 @@ impl TransitionFrame {
         let away = 1.0 - p;
         for e in effects {
             match *e {
-                TransitionEffect::Opacity | TransitionEffect::Blur(_) => f.opacity *= p.clamp(0.0, 1.0),
+                TransitionEffect::Opacity | TransitionEffect::Blur(_) | TransitionEffect::Zoom(_) => {
+                    f.opacity *= p.clamp(0.0, 1.0)
+                }
                 TransitionEffect::Scale(s) => f.scale *= s + (1.0 - s) * p,
                 TransitionEffect::Move(edge) => {
                     let (dx, dy) = match edge {

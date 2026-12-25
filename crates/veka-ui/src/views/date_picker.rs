@@ -609,6 +609,10 @@ impl Primitive for DateFieldPrim {
         });
     }
 
+    fn paints_from_layout(&self) -> bool {
+        true
+    }
+
     fn paint(&self, cx: &mut PaintCx<'_>, rect: Rect) {
         let st = cx.state::<DateFieldState>().clone();
         let env = cx.env().clone();
@@ -989,6 +993,10 @@ impl Primitive for CalendarPrim {
         if moves {
             cx.request_tick();
         }
+    }
+
+    fn paints_from_layout(&self) -> bool {
+        true
     }
 
     fn paint(&self, cx: &mut PaintCx<'_>, _rect: Rect) {

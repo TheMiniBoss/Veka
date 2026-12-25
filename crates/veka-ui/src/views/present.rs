@@ -67,6 +67,8 @@ pub struct PresentState {
     morph: super::morph::Morph,
     anchor: Rect,
     layer: Rect,
+    /// A sheet put on a large view: the control that was clicked to open it, and its place.
+    clicked: Option<(crate::tree::NodeId, Rect)>,
 }
 
 /// Le message de la couche à sa vue : il faut la fermer.
@@ -105,13 +107,20 @@ impl PresentPrim {
                 .state
                 .downcast_ref::<LayerState>()
                 .map_or(layer, |s| s.last_panel);
-            let (from, radius) = super::waves_controls::sheet_origin(anchor, panel);
+            // Out of the view the sheet is on, when it is a control, or else of the control that was clicked.
+            let clicked = cx.state::<PresentState>().clicked;
+            let (from, radius) = super::waves_controls::sheet_from(anchor, panel)
+                .or_else(|| {
+                    let (_, rect) = clicked.filter(|(id, _)| cx.tree.nodes.contains_key(*id))?;
+                    super::waves_controls::sheet_from(rect, panel)
+                })
+                .unwrap_or_else(|| super::waves_controls::sheet_in_place(panel));
             if presented {
                 let time = cx.list().waves.time;
                 super::morph::announce(l, from, radius, morph.progress, fade, time);
             } else {
                 let m = super::morph::MorphFrame::new(from, radius, morph.progress, fade);
-                super::waves_controls::sheet_ghost(cx, &m, layer, panel);
+                super::waves_controls::sheet_ghost(cx, &m, l, layer, panel);
             }
             return;
         }
@@ -122,9 +131,9 @@ impl PresentPrim {
                 let time = cx.list().waves.time;
                 super::morph::announce(l, anchor, radius, morph.progress, fade, time);
             }
-        } else {
+        } else if let Some(&l) = cx.children().get(1) {
             let m = super::morph::MorphFrame::new(anchor, radius, morph.progress, fade);
-            super::waves_controls::popover_ghost(cx, &m, layer);
+            super::waves_controls::popover_ghost(cx, &m, l, layer);
         }
     }
 }
@@ -156,9 +165,13 @@ impl Primitive for PresentPrim {
         cx.place(content, rect);
         let presented = (self.presented.get)();
         if cx.env().waves_controls() {
+            let clicked = cx.tree.clicked();
             let start = cx.state_and_text::<PresentState, _>(|st, _, _| {
                 st.anchor = rect;
                 let changed = st.presented != presented;
+                if changed && presented {
+                    st.clicked = clicked;
+                }
                 st.presented = presented;
                 changed && st.morph.set_open(presented)
             });
@@ -223,6 +236,10 @@ impl Primitive for PresentPrim {
         }
     }
 
+    fn paints_from_layout(&self) -> bool {
+        true
+    }
+
     fn paint(&self, cx: &mut PaintCx<'_>, _rect: Rect) {
         if !cx.env().waves_controls() {
             cx.paint_children();
@@ -241,7 +258,7 @@ impl Primitive for PresentPrim {
                     .state
                     .downcast_ref::<LayerState>()
                     .map_or(layer, |s| s.last_panel);
-                super::waves_controls::sheet_origin(anchor, panel).0 == anchor
+                super::waves_controls::sheet_from(anchor, panel).is_some()
             }
             _ => true,
         };
@@ -259,11 +276,23 @@ impl Primitive for PresentPrim {
         for &c in cx.children().iter().skip(1) {
             cx.paint_child(c);
         }
-        if morph.visible() {
-            self.paint_morph(cx);
-        }
         if closing {
-            self.paint_view(cx, gone);
+            // Over the views around, which are drawn after this one; a sheet put on a large view leaves that
+            // view where it is.
+            if !from_view {
+                self.paint_view(cx, gone);
+            }
+            crate::tree::paint_above(cx, |cx| {
+                self.paint_morph(cx);
+                if from_view {
+                    self.paint_view(cx, gone);
+                }
+            });
+        } else if morph.visible() {
+            self.paint_morph(cx);
+        } else if let Some(&l) = cx.children().get(1) {
+            // Back in its view: what it drew is of no more use.
+            cx.tree.nodes[l].kept.take();
         }
     }
 

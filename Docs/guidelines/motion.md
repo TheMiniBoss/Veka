@@ -26,13 +26,22 @@ Give an Abstract Waves surface that shows the result `.celebrate(value)` (`.cele
 
 | Change | Starting point | What to check |
 | --- | --- | --- |
-| A panel opens | `.smooth` | The panel settles without bouncing over its text |
+| A button opens a panel | `.transition(.zoom(sourceID:))` with `.snappy` | The panel comes out of that button and goes back into it |
+| A panel opens by itself | `.smooth` | The panel settles without bouncing over its text |
 | A selection snaps into place | `.snappy` | A small rebound reinforces the destination |
 | A playful milestone | `.bouncy` | The effect ends after one response |
 | An item moves between layouts | `matchedGeometryEffect` | Its identity remains clear across both positions |
 | A value or color changes | A timed curve | The final value stays easy to read |
 
 Controls already move by themselves: a button lights up under the pointer and springs back from a press, a menu highlight and the disk of a calendar slide to the next choice, a focus ring closes in on its field, and a progress bar glides to its new value. Do not add a second animation to the same change.
+
+### VG-MOTION-05 (should) Bring a panel out of the button that opens it.
+
+People then see where the panel comes from, and where to click to put it away. Mark the button with `.matchedTransitionSource(id: "library")`, give the panel `.transition(.zoom(sourceID: "library"))`, and animate the state that shows it with `.animation(.snappy, value: libraryOpen)` on a view around both. A drop of matter leaves the button, holds on to it for a moment, and becomes the panel, with its content. Clicked again on the way, it turns back.
+
+Put the transition last on the panel, after its padding and its frame. When "Show" and "Hide" are two buttons, give both the same id. The panel goes back into the one that stays on screen. Without its button on screen, the panel grows a little in place.
+
+Menus, pickers, date and color pickers, popovers, sheets and alerts already do this, as does the sidebar of a `NavigationSplitView`. For `.inspector(isPresented:)`, mark its button `.matchedTransitionSource(id: "inspector")`. Do not add a transition to them. With reduced motion, all of them only fade.
 
 Anima's three spring presets share a 0.5 second response and use damping of 1.0, 0.85 and 0.7 respectively. Response describes the spring, so use a timed curve when the end time matters. Use a timeline for a sequence whose stages have distinct meanings.
 

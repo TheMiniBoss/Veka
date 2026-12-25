@@ -4536,4 +4536,10 @@ pub struct VekaApi {
     #[doc = " and fields of one size have the same height; a button that holds only an icon is a circle."]
     pub control_size:
         unsafe extern "C" fn(element: *mut VekaElement, size: VekaControlSize) -> *mut VekaElement,
+    #[doc = " Out of the control marked `veka_matched_transition_source(…, source_id)`, and back into it."]
+    pub transition_zoom: unsafe extern "C" fn(source_id: *const c_char) -> *mut VekaTransition,
+    #[doc = " The control a panel comes out of: the panel has `veka_transition_zoom(id)`, grows out of the control when"]
+    #[doc = " it enters, and goes back into it when it leaves."]
+    pub matched_transition_source:
+        unsafe extern "C" fn(element: *mut VekaElement, id: *const c_char) -> *mut VekaElement,
 }
