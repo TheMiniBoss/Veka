@@ -46,6 +46,7 @@ pub(crate) mod morph;
 pub(crate) mod navigation;
 mod outline;
 mod overflow;
+mod panel;
 mod phase_animator;
 mod present;
 mod progress;
@@ -193,6 +194,7 @@ pub use overflow::{
     OverflowStack, OverflowStackPrim, OverflowStackState, ViewThatFits, ViewThatFitsPrim, ViewThatFitsState,
     overflow_stack,
 };
+pub use panel::{PANEL_MARGIN, PANEL_RADIUS, Panel, PanelHeader, PanelHeaderPrim, PanelPrim};
 pub use phase_animator::{PhaseTimerPrim, animation_length};
 pub use present::{
     DismissPresentation, InteractiveDismissDisabled, LayerState, PresentPrim, Presentation, PresentationLayer,

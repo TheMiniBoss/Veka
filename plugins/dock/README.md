@@ -19,6 +19,7 @@ view Editor {
 
 - Each child of `dock.Space` is a `dock.Panel(id:, title:, closable:)`. The `id` (no spaces) names the panel in
   the layout; `closable: false` hides its ×.
+- Zones and floating groups have the surface of Veka's `Panel` (Veka 0.119 and later).
 - A click on a tab shows its panel. Dragging a tab onto a zone shows where it goes: near a side, the zone is cut
   in two (left, right, top, bottom); on its middle, the panel joins its tabs; anywhere else, the panel floats
   there, inside the space, over the zones. Escape cancels the drag. The handles between zones are dragged like

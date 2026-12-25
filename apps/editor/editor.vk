@@ -533,7 +533,7 @@ view Editor {
             HSplitView {
                 // The navigator, edge to edge on the leading side.
                 if navShown {
-                    VStack(alignment: .leading, spacing: .small) {
+                    Panel {
                         HStack(spacing: .small) {
                             if model == "macos" {
                                 Spacer().frame(width: 76)
@@ -945,10 +945,7 @@ HStack(spacing: .small) {
                             }
                         }
                     }
-                    .padding(.small)
-                    .material(.panel)
-                    .padding(.xs)
-                    .frame(minWidth: 220, idealWidth: 264, maxWidth: 420, maxHeight: .infinity)
+                    .frame(minWidth: 228, idealWidth: 272, maxWidth: 428, maxHeight: .infinity)
                     // Out of its button, and back into it.
                     .transition(.zoom(sourceID: "navigator"))
                 }
@@ -1087,6 +1084,8 @@ HStack(spacing: .small) {
                     Divider()
                     HSplitView {
                         VStack(spacing: 0) {
+                            // The files and the code are read on a plain background; the panels around are matter.
+                            VStack(spacing: 0) {
                             // The open files.
                             HStack(spacing: .xxs) {
                                 ForEach(shownTabs) { t in
@@ -1707,9 +1706,11 @@ GeometryReader { area in
                                 }
                                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                             }
-                            Divider()
+                            }
+                            .background(.Background)
                             // The debug area: the assets, the console, the issues and a plugin's timeline.
-                            HStack(spacing: .small) {
+                            Panel {
+                            PanelHeader {
                                 Picker("", selection: $debugTab) {
                                     Text("Assets").tag("assets")
                                     ForEach(bottomPanels) { p in
@@ -1737,9 +1738,7 @@ GeometryReader { area in
                                     .matchedTransitionSource(id: "debug")
                             }
                             .buttonStyle(.borderless)
-                            .padding(horizontal: .small, vertical: .xxs)
                             if debugOpen {
-                                Divider()
                                 VStack(alignment: .leading, spacing: .xs) {
                                     if debugTab == "console" {
                                         ScrollView {
@@ -1800,10 +1799,11 @@ ScrollView {
                                         }
                                     }
                                 }
-                                .padding(.small)
-                                .frame(height: 156, maxWidth: .infinity, alignment: .topLeading)
+                                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                                 .transition(.zoom(sourceID: "debug"))
                             }
+                            }
+                            .frame(height: debugOpen ? 216 : 60)
                             // Design mode hides the code: this unseen editor keeps its undo history, so ⌘Z / Ctrl+Z
                             // undoes the canvas's edits (and a panel's), and the panels of plugins still read the file.
                             if mode == "design" && isSource {
@@ -1818,10 +1818,10 @@ ScrollView {
                             }
                         }
                         .animation(.snappy, value: debugOpen)
-                        .background(.Background)
                         .frame(minWidth: 320, maxWidth: .infinity, maxHeight: .infinity)
                         // The Inspector: the properties of the selected view, on the trailing side (VG-NAV-01).
                         if inspectorOpen {
+                            Panel("Inspector", isPresented: $inspectorOpen, fullBleed: true) {
                             VStack(spacing: 0) {
                                 Picker("", selection: $inspectorTab) {
                                     Label("File inspector", systemImage: "doc").help("The open file").tag("file")
@@ -2344,8 +2344,8 @@ if codeErrors.count > 0 {
 }
                                 }
                             }
-                            .background(.WindowBackground)
-                            .frame(minWidth: 240, idealWidth: 280, maxWidth: 480, maxHeight: .infinity)
+                            }
+                            .frame(minWidth: 256, idealWidth: 296, maxWidth: 496, maxHeight: .infinity)
                             .transition(.zoom(sourceID: "inspector"))
                         }
                     }
@@ -2365,17 +2365,7 @@ if codeErrors.count > 0 {
                     .overlay(alignment: .top) {
                         ZStack {
                             if libraryOpen && !showSymbols {
-                                VStack(alignment: .leading, spacing: .small) {
-                                    HStack(spacing: .small) {
-                                        Text("Library").font(.headline)
-                                        Spacer()
-                                        Button("Close Library", systemImage: "xmark") { libraryOpen = false }
-                                            .labelStyle(.iconOnly)
-                                            .buttonStyle(.borderless)
-                                            .tint(.Foreground)
-                                            .keyboardShortcut(.escape, modifiers: [])
-                                            .accessibilityLabel("Close Library")
-                                    }
+                                Panel("Library", isPresented: $libraryOpen, floating: true) {
 Picker("Show", selection: $libraryKind) {
     Text("Views").tag("views")
     Text("Symbols").tag("symbols")
@@ -2465,18 +2455,11 @@ if libraryKind == "symbols" {
                                         .font(.caption)
                                         .foregroundStyle(.Foreground.secondary)
                                 }
-                                .padding(.medium)
                                 // Hidden while a row is dragged out: no size, so nothing of it takes the drop.
-                                .frame(width: libraryHidden ? 0 : 380)
-                                .frame(maxHeight: libraryHidden ? 0 : 720)
-                                .background(.WindowBackground)
-                                .cornerRadius(.large)
-                                .overlay {
-                                    RoundedRectangle(cornerRadius: 16).stroke(.Separator).allowsHitTesting(false)
-                                }
+                                .frame(width: libraryHidden ? 0 : 396)
+                                .frame(maxHeight: libraryHidden ? 0 : 736)
                                 // It takes its own drags, only to know that one started.
                                 .dropDestination(for: ["veka.view"], isTargeted: $overLibrary) { items, location in }
-                                .padding(.small)
                                 .opacity(libraryHidden ? 0 : 1)
                                 .transition(.zoom(sourceID: "library"))
                             }

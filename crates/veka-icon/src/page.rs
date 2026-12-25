@@ -266,10 +266,11 @@ fn view(projects: &[(String, PathBuf)]) -> Element {
     };
     HStack![spacing: 0.0;
         sidebar(projects, &s, session, message, picking, open()),
-        Divider(),
         center.frame_flex(Flex::new().max(f32::INFINITY), Flex::new().max(f32::INFINITY)),
-        Divider(),
-        ScrollView![inspector(&s, session, message, picking).padding(Spacing::Medium)].frame_width(260),
+        Panel::new(vec![ScrollView![inspector(&s, session, message, picking).padding(Spacing::Medium)].into_element()])
+            .full_bleed(true)
+            .into_element()
+            .frame_width(276),
     ]
 }
 
@@ -350,15 +351,15 @@ fn sidebar(
             }),
         ],
     );
-    VStack![alignment: Alignment::Leading, spacing: Spacing::Small;
+    Panel::new(vec![
         Menu(s.name.clone(), choices),
         list(selection, list_parts_from_children(rows))
             .list_style(ListStyle::Sidebar)
             .frame_flex(Flex::new(), Flex::new().max(f32::INFINITY)),
         layer_toolbar(add, s.selected.is_some(), session, message),
-    ]
-    .padding(Spacing::Medium)
-    .frame_width(230)
+    ])
+    .into_element()
+    .frame_width(238)
 }
 
 /// The shape of one button of the layer toolbar. `elastic` when the button has no surface of its own, to

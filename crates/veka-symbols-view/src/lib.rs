@@ -430,9 +430,13 @@ fn sidebar(category: State<String>) -> Element {
             }
         }),
     };
-    List![selection: selection; rows]
+    let list = List![selection: selection; rows]
         .list_style(ListStyle::Sidebar)
-        .frame_width(190)
+        .frame_flex(Flex::new(), Flex::new().max(f32::INFINITY));
+    Panel::new(vec![list])
+        .full_bleed(true)
+        .into_element()
+        .frame_width(206)
 }
 
 fn title_case(s: &str) -> String {
@@ -826,7 +830,7 @@ fn view() -> impl View {
             effects_block.into_element(),
         ]
     };
-    let inspector = ScrollView![
+    let settings = ScrollView![
         VStack![spacing: Spacing::Medium;
             preview,
             Text(Verbatim(full_name)).font(Font::Headline),
@@ -838,18 +842,16 @@ fn view() -> impl View {
         .padding(Spacing::Medium)
     ]
     .frame_width(WIDTH + 30.0);
+    let inspector = Panel::new(vec![settings])
+        .full_bleed(true)
+        .into_element()
+        .frame_width(WIDTH + 30.0 + 2.0 * veka::ui::views::PANEL_MARGIN);
 
     // The categories filter the grid: while the layer editor takes its place, it takes theirs too.
     let panes = if editing {
-        vec![center, Divider().into_element(), inspector.into_element()]
+        vec![center, inspector]
     } else {
-        vec![
-            sidebar(category),
-            Divider().into_element(),
-            center,
-            Divider().into_element(),
-            inspector.into_element(),
-        ]
+        vec![sidebar(category), center, inspector]
     };
     stack(Axis::Horizontal, Some(0.0), panes)
 }

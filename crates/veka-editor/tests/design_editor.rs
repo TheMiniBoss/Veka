@@ -1506,3 +1506,56 @@ fn no_control_is_read_twice() {
     }
     fs::remove_dir_all(project.root()).unwrap();
 }
+
+/// Every panel of the editor is Veka's `Panel`, at the same distance from the edges of the window. With
+/// `VEKA_DUMP_DIR` set, writes the window there as `editor-panels.png`.
+#[test]
+fn the_panels_share_one_surface() {
+    let (project, _, mut s) = design_project("panels", "view App {\n    Text(\"hello\")\n}\n");
+    if !s.texts().iter().any(|t| t == "Inspector") {
+        let show = button(&s, "Show Inspector");
+        click(&mut s, show);
+    }
+    let docked = s.rects_of("Panel");
+    assert_eq!(docked.len(), 3, "navigator, debug area and inspector: {docked:?}");
+    let window = s.size();
+    let left = docked.iter().map(|r| r.x()).fold(f32::MAX, f32::min);
+    let right = docked.iter().map(|r| r.max_x()).fold(0.0, f32::max);
+    assert_eq!((left, right), (8.0, window.width - 8.0), "{docked:?}");
+    let library = button(&s, "Library");
+    click(&mut s, library);
+    assert_eq!(s.rects_of("Panel").len(), 4);
+    for i in 0..60 {
+        s.frame_at(veka::foundation::Instant::from_nanos(
+            (20_000 + i * 16) * 1_000_000,
+        ));
+    }
+    dump(&s, "editor-panels");
+    // Escape closes the one that floats over the code.
+    press(&mut s, KeyEquivalent::Escape, Modifiers::NONE);
+    for _ in 0..3 {
+        s.frame();
+    }
+    assert_eq!(s.rects_of("Panel").len(), 3);
+    fs::remove_dir_all(project.root()).unwrap();
+}
+
+/// With `VEKA_DUMP_DIR` set, writes the window there as `name.png`, to check it by eye.
+fn dump(s: &Surface, name: &str) {
+    let Some(dir) = std::env::var_os("VEKA_DUMP_DIR") else {
+        return;
+    };
+    let gpu = veka_render_wgpu::Gpu::headless().unwrap();
+    let (width, height) = (s.size().width as u32, s.size().height as u32);
+    let frame = veka_render_wgpu::FrameInfo {
+        width,
+        height,
+        scale: 1.,
+    };
+    let bytes = veka_render_wgpu::render_to_rgba(&gpu, s.draw_list(), frame);
+    let file = fs::File::create(std::path::Path::new(&dir).join(format!("{name}.png"))).unwrap();
+    let mut encoder = png::Encoder::new(file, width, height);
+    encoder.set_color(png::ColorType::Rgba);
+    encoder.set_depth(png::BitDepth::Eight);
+    encoder.write_header().unwrap().write_image_data(&bytes).unwrap();
+}

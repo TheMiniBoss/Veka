@@ -497,7 +497,11 @@ impl Primitive for SplitViewPrim {
                 Axis::Vertical => Rect::new(h.x(), h.y() + dy, h.width(), h.height()),
                 _ => Rect::new(h.x() + dx, h.y(), h.width(), h.height()),
             };
-            cx.list().fill(Shape::Rectangle, h, separator);
+            // The margins of a panel separate it already (`Panel`).
+            let docked = |c: Option<NodeId>| c.is_some_and(|c| super::panel::is_docked(cx.tree, c));
+            if !docked(before) && !docked(after) {
+                cx.list().fill(Shape::Rectangle, h, separator);
+            }
             // Survolée ou tenue : un trait plus épais, couleur d'accent.
             if hover == Some(i) || drag == Some(i) {
                 let alpha = if drag == Some(i) { 0.7 } else { 0.4 };

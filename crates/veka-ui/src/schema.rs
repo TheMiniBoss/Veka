@@ -1751,6 +1751,62 @@ fn builtin_entries() -> Vec<Entry> {
             build: |p, c| views::group_box(p.string("title").map(String::from), c),
         },
         Entry {
+            name: "Panel",
+            kind: Primitive,
+            children: Many,
+            doc: "the panel every app shares, for a navigator, an inspector, a console or a library: `Panel(\"Inspector\", isPresented: $open) { … }`, with its title, a Close button, and `PanelHeader { … }` for its own controls. It fills the place it is given on still matter; `floating: true` lays it over other content, as large as its own. `.transition(.zoom(sourceID: \"inspector\"))` brings it out of its button",
+            params: const {
+                &[
+                    p("title", ValueType::String, false, "title at the top of the panel"),
+                    p(
+                        "isPresented",
+                        ValueType::Binding,
+                        false,
+                        "bound state (`$open`): adds the Close button, which sets it to false",
+                    ),
+                    p(
+                        "floating",
+                        ValueType::Bool,
+                        false,
+                        "over other content: a denser surface with a shadow (false)",
+                    ),
+                    p(
+                        "fullBleed",
+                        ValueType::Bool,
+                        false,
+                        "the content goes to the edges, cut to the corners: a scene, an image (false)",
+                    ),
+                    p(
+                        "margin",
+                        ValueType::Number,
+                        false,
+                        "points around the panel (8); 4 between panels side by side",
+                    ),
+                ]
+            },
+            build: |p, c| {
+                let mut panel = views::Panel::new(c)
+                    .title(p.string("title").unwrap_or_default())
+                    .floating(p.bool("floating").unwrap_or(false))
+                    .full_bleed(p.bool("fullBleed").unwrap_or(false));
+                if p.get("isPresented").is_some() {
+                    panel = panel.is_presented(bool_bind(p));
+                }
+                if let Some(m) = p.number("margin") {
+                    panel = panel.margin(m);
+                }
+                panel.into_element()
+            },
+        },
+        Entry {
+            name: "PanelHeader",
+            kind: Primitive,
+            children: Many,
+            doc: "the controls of a `Panel`'s header (tabs, buttons), between its title and its Close button: `Panel(\"Files\") { PanelHeader { Button(\"Add\", systemImage: \"plus\") { … } } … }`",
+            params: NO_PARAMS,
+            build: |_, c| views::PanelHeader(c),
+        },
+        Entry {
             name: "ControlGroup",
             kind: Primitive,
             children: Many,
