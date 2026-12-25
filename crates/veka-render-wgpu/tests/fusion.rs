@@ -433,3 +433,31 @@ fn un_masque_ne_garde_que_sa_forme() {
     // Hors du carré : le fond.
     assert!(close(at(2, 60), [0, 0, 255, 255], 2), "{:?}", at(2, 60));
 }
+
+#[test]
+fn a_rounded_clip_cuts_the_corners_of_what_it_holds() {
+    let Some(gpu) = gpu() else { return };
+    let red = rgb(1.0, 0.0, 0.0);
+    let all = Rect::new(0.0, 0.0, W as f32, H as f32);
+    let clip = |shape, rect| DrawCommand::PushClip { shape, rect };
+    let mut l = DrawList::new();
+    l.push(clip(Shape::Capsule, Rect::new(0.0, 0.0, 32.0, 32.0)));
+    l.fill(Shape::Rectangle, all, red);
+    l.push(DrawCommand::PopClip);
+    // An ellipse, and a rounded clip inside another one: both cut.
+    l.push(clip(Shape::Ellipse, Rect::new(32.0, 0.0, 32.0, 32.0)));
+    l.push(clip(
+        Shape::RoundedRectangle(veka_graphics::CornerRadii::all(4.0)),
+        Rect::new(32.0, 0.0, 16.0, 32.0),
+    ));
+    l.fill(Shape::Rectangle, all, red);
+    l.push(DrawCommand::PopClip);
+    l.push(DrawCommand::PopClip);
+    let (img, _) = render_to_rgba_with_stats(&gpu, &l, frame());
+    for (x, y) in [(1, 1), (30, 1), (1, 30), (30, 30), (34, 2), (52, 16)] {
+        assert_eq!(px(&img, x, y)[3], 0, "outside at {x}, {y}");
+    }
+    for (x, y) in [(16, 1), (1, 16), (16, 16), (30, 16), (34, 16), (42, 2)] {
+        assert_eq!(px(&img, x, y), [255, 0, 0, 255], "inside at {x}, {y}");
+    }
+}

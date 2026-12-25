@@ -305,5 +305,5 @@ fn waves_fs(i: WavesOut) -> @location(0) vec4f {
     // The backdrop may be transparent (a window over Mica or vibrancy): the surface keeps some body.
     let body = mix(center_sample.a, 1.0, 0.25);
     let alpha = mask * body;
-    return vec4f(srgb_decode(col) * alpha, alpha);
+    return vec4f(srgb_decode(col) * alpha, alpha) * clip_coverage(i.pos.xy);
 }

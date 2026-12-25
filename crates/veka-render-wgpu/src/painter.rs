@@ -18,6 +18,48 @@ use crate::shader::{ShaderDraw, ShaderUniforms, Shaders, arg_values};
 struct Globals {
     viewport: [f32; 2],
     _pad: [f32; 2],
+    clip: RoundClips,
+}
+
+/// The rounded clips a batch is drawn under, in pixels: the innermost, and the one around it.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Pod, Zeroable)]
+struct RoundClips {
+    /// min.xy, max.xy; an empty rectangle: no clip.
+    rects: [[f32; 4]; 2],
+    /// Top left, top right, bottom right, bottom left. A negative first value: an ellipse.
+    radii: [[f32; 4]; 2],
+}
+
+impl RoundClips {
+    /// These clips with `shape` of `rect` inside them. A shape whose bounding box says it all (a rectangle),
+    /// or turned by `t`, adds nothing to the scissor.
+    fn with(self, shape: &Shape, rect: &Rect, t: &Transform2D, s: f32) -> Self {
+        if t.b.abs() > 1e-4 || t.c.abs() > 1e-4 {
+            return self;
+        }
+        let (rect, radii, kind) = geometry(shape, rect);
+        let scale = (t.a * t.d).abs().sqrt() * s;
+        let radii = if kind > 0.5 {
+            [-1.0; 4]
+        } else {
+            radii.map(|r| r * scale)
+        };
+        if radii.iter().all(|r| *r == 0.0) {
+            return self;
+        }
+        Self {
+            rects: [transform_rect(t, &rect, s), self.rects[0]],
+            radii: [radii, self.radii[0]],
+        }
+    }
+}
+
+/// Where a command may draw: a rectangle of pixels, and the rounded clips (an index in `Painter::clips`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Cut {
+    scissor: [u32; 4],
+    round: u32,
 }
 
 #[repr(C)]
@@ -86,7 +128,7 @@ enum Kind {
 struct Batch {
     kind: Kind,
     range: std::ops::Range<u32>,
-    scissor: [u32; 4],
+    cut: Cut,
     /// Capture de l'arrière-plan à faire avant ce lot.
     capture: Option<usize>,
     /// Où dessiner : 0 la texture intermédiaire, k le calque de profondeur k.
@@ -126,6 +168,12 @@ pub struct Painter {
     inner: wgpu::TextureFormat,
     globals: wgpu::Buffer,
     globals_bg: wgpu::BindGroup,
+    globals_layout: wgpu::BindGroupLayout,
+    /// Bytes between the globals of two rounded clips, and how many the buffer holds.
+    globals_stride: u32,
+    globals_room: usize,
+    /// The rounded clips of the frame (the first: none).
+    clips: Vec<RoundClips>,
     shape_pipeline: wgpu::RenderPipeline,
     path_pipeline: wgpu::RenderPipeline,
     glyph_pipeline: wgpu::RenderPipeline,
@@ -358,11 +406,12 @@ impl Pipelines {
             label: Some("veka globals"),
             entries: &[wgpu::BindGroupLayoutEntry {
                 binding: 0,
-                visibility: wgpu::ShaderStages::VERTEX,
+                visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
                 ty: wgpu::BindingType::Buffer {
                     ty: wgpu::BufferBindingType::Uniform,
-                    has_dynamic_offset: false,
-                    min_binding_size: None,
+                    // One value for each rounded clip.
+                    has_dynamic_offset: true,
+                    min_binding_size: wgpu::BufferSize::new(std::mem::size_of::<Globals>() as u64),
                 },
                 count: None,
             }],
@@ -563,20 +612,9 @@ impl Painter {
             backdrop,
             groups,
         } = compiled.clone();
-        let globals = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("veka globals"),
-            size: std::mem::size_of::<Globals>() as u64,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
-        let globals_bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("veka globals"),
-            layout: &globals_layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: globals.as_entire_binding(),
-            }],
-        });
+        let globals_stride = (std::mem::size_of::<Globals>() as u32)
+            .next_multiple_of(device.limits().min_uniform_buffer_offset_alignment);
+        let (globals, globals_bg) = globals_buffer(device, &globals_layout, globals_stride, 1);
         let backdrop = Backdrop::new(backdrop);
         let groups = Groups::new(groups);
         let ramps = Ramps::new(device);
@@ -599,6 +637,10 @@ impl Painter {
             inner: format,
             globals,
             globals_bg,
+            globals_layout,
+            globals_stride,
+            globals_room: 1,
+            clips: Vec::new(),
             shape_pipeline,
             path_pipeline,
             glyph_pipeline,
@@ -709,14 +751,26 @@ impl Painter {
                 let _ = self.prepare(device, queue, list, frame);
             }
         }
-        queue.write_buffer(
-            &self.globals,
-            0,
-            bytemuck::bytes_of(&Globals {
+        if self.clips.len() > self.globals_room {
+            self.globals_room = self.clips.len().next_power_of_two();
+            (self.globals, self.globals_bg) = globals_buffer(
+                device,
+                &self.globals_layout,
+                self.globals_stride,
+                self.globals_room,
+            );
+        }
+        let stride = self.globals_stride as usize;
+        let mut globals = vec![0u8; stride * self.clips.len()];
+        for (bytes, clip) in globals.chunks_mut(stride).zip(&self.clips) {
+            let value = Globals {
                 viewport: [w as f32, h as f32],
                 _pad: [0.0; 2],
-            }),
-        );
+                clip: *clip,
+            };
+            bytes[..std::mem::size_of::<Globals>()].copy_from_slice(bytemuck::bytes_of(&value));
+        }
+        queue.write_buffer(&self.globals, 0, &globals);
         let shape_buf = upload(
             device,
             queue,
@@ -898,13 +952,22 @@ impl Painter {
                 ..Default::default()
             });
             stats.passes += 1;
-            pass.set_bind_group(0, &self.globals_bg, &[]);
+            let mut round = None;
             let glyph_bg = &self.glyph_bg.as_ref().expect("atlas").1;
             for b in &self.batches[start.min(n)..end] {
-                if b.kind == Kind::Clear || b.range.is_empty() || b.scissor[2] == 0 || b.scissor[3] == 0 {
+                if b.kind == Kind::Clear
+                    || b.range.is_empty()
+                    || b.cut.scissor[2] == 0
+                    || b.cut.scissor[3] == 0
+                {
                     continue;
                 }
-                pass.set_scissor_rect(b.scissor[0], b.scissor[1], b.scissor[2], b.scissor[3]);
+                let [x, y, width, height] = b.cut.scissor;
+                pass.set_scissor_rect(x, y, width, height);
+                if round != Some(b.cut.round) {
+                    pass.set_bind_group(0, &self.globals_bg, &[b.cut.round * self.globals_stride]);
+                    round = Some(b.cut.round);
+                }
                 match b.kind {
                     Kind::Shapes => {
                         pass.set_pipeline(&self.shape_pipeline);
@@ -1010,7 +1073,7 @@ impl Painter {
                         pass.set_bind_group(0, bg, &[]);
                         pass.draw(0..6, 0..1);
                         // The other pipelines expect the globals there.
-                        pass.set_bind_group(0, &self.globals_bg, &[]);
+                        round = None;
                         continue;
                     }
                     Kind::Clear => unreachable!("sauté plus haut"),
@@ -1129,7 +1192,13 @@ impl Painter {
         let s = frame.scale;
         let full = [0, 0, frame.width.max(1), frame.height.max(1)];
         let mut transforms = vec![Transform2D::IDENTITY];
-        let mut clips: Vec<[u32; 4]> = vec![full];
+        let full = Cut {
+            scissor: full,
+            round: 0,
+        };
+        let mut clips = vec![full];
+        self.clips.clear();
+        self.clips.push(RoundClips::default());
         let mut opacity = vec![1.0f32];
         // Groupes ouverts ; `None` : groupe dessiné directement (normal, opaque, ou trop profond).
         let mut groups: Vec<Option<OpenGroup>> = Vec::new();
@@ -1138,7 +1207,7 @@ impl Painter {
 
         for (i, cmd) in list.commands.iter().enumerate() {
             let t = *transforms.last().expect("pile");
-            let scissor = *clips.last().expect("pile");
+            let cut = *clips.last().expect("pile");
             let alpha = *opacity.last().expect("pile");
             match cmd {
                 DrawCommand::FillShape { shape, rect, paint } => {
@@ -1147,13 +1216,13 @@ impl Painter {
                         &mut self.batches,
                         Kind::Shapes,
                         self.shapes.len() as u32,
-                        scissor,
+                        cut,
                         None,
                         target,
                     );
                     self.shapes.push(inst);
                     let area = transform_bounds(&t, rect, 1.0, s);
-                    grow(&mut groups, area, scissor);
+                    grow(&mut groups, area, cut.scissor);
                     if current.is_some() {
                         mark(&mut dirty, area);
                     }
@@ -1170,13 +1239,13 @@ impl Painter {
                         &mut self.batches,
                         Kind::Shapes,
                         self.shapes.len() as u32,
-                        scissor,
+                        cut,
                         None,
                         target,
                     );
                     self.shapes.push(inst);
                     let area = transform_bounds(&t, rect, 1.0 + width * 0.5, s);
-                    grow(&mut groups, area, scissor);
+                    grow(&mut groups, area, cut.scissor);
                     if current.is_some() {
                         mark(&mut dirty, area);
                     }
@@ -1185,8 +1254,8 @@ impl Painter {
                     let px = t.then(&Transform2D::scale(s, s));
                     let mesh = veka_graphics::fill_mesh(path, *rule, &px);
                     let area = transform_bounds(&t, &path.bounds(), 1.0, s);
-                    if self.push_path(queue, &mesh, path, paint, alpha, scissor, target)? {
-                        grow(&mut groups, area, scissor);
+                    if self.push_path(queue, &mesh, path, paint, alpha, cut, target)? {
+                        grow(&mut groups, area, cut.scissor);
                         if current.is_some() {
                             mark(&mut dirty, area);
                         }
@@ -1198,8 +1267,8 @@ impl Painter {
                     let m = 1.0 + style.width * 0.5 * style.miter_limit.max(1.0);
                     let area = transform_bounds(&t, &path.bounds(), m, s);
                     let a = alpha * stroke.alpha;
-                    if self.push_path(queue, &stroke.mesh, path, paint, a, scissor, target)? {
-                        grow(&mut groups, area, scissor);
+                    if self.push_path(queue, &stroke.mesh, path, paint, a, cut, target)? {
+                        grow(&mut groups, area, cut.scissor);
                         if current.is_some() {
                             mark(&mut dirty, area);
                         }
@@ -1244,12 +1313,12 @@ impl Painter {
                             &mut self.batches,
                             kind,
                             self.glyphs.len() as u32,
-                            scissor,
+                            cut,
                             None,
                             target,
                         );
                         let area = [x, y, x + e.width as f32, y + e.height as f32];
-                        grow(&mut groups, area, scissor);
+                        grow(&mut groups, area, cut.scissor);
                         if current.is_some() {
                             mark(&mut dirty, area);
                         }
@@ -1300,11 +1369,11 @@ impl Painter {
                         &mut self.batches,
                         Kind::Images,
                         self.images.len() as u32,
-                        scissor,
+                        cut,
                         None,
                         target,
                     );
-                    grow(&mut groups, r, scissor);
+                    grow(&mut groups, r, cut.scissor);
                     if current.is_some() {
                         mark(&mut dirty, r);
                     }
@@ -1325,10 +1394,21 @@ impl Painter {
                         color: premul(*tint, a),
                     });
                 }
-                DrawCommand::PushClip { rect, .. } => {
-                    // Étape 1 : découpage rectangulaire (la forme exacte viendra avec les masques).
+                DrawCommand::PushClip { shape, rect } => {
+                    // The scissor cuts the bounding box, the shaders the rounded corners.
+                    let around = self.clips[cut.round as usize];
+                    let clip = around.with(shape, rect, &t, s);
+                    let round = if clip == around {
+                        cut.round
+                    } else {
+                        self.clips.push(clip);
+                        self.clips.len() as u32 - 1
+                    };
                     let r = transform_rect(&t, rect, s);
-                    clips.push(intersect(scissor, r, full));
+                    clips.push(Cut {
+                        scissor: intersect(cut.scissor, r, full.scissor),
+                        round,
+                    });
                 }
                 DrawCommand::PopClip => {
                     if clips.len() > 1 {
@@ -1364,7 +1444,7 @@ impl Painter {
                     self.batches.push(Batch {
                         kind: Kind::Clear,
                         range: 0..0,
-                        scissor: full,
+                        cut: full,
                         capture: None,
                         target: depth,
                     });
@@ -1406,7 +1486,7 @@ impl Painter {
                     self.batches.push(Batch {
                         kind: Kind::Clear,
                         range: 0..0,
-                        scissor: full,
+                        cut: full,
                         capture: None,
                         target: depth,
                     });
@@ -1468,11 +1548,11 @@ impl Painter {
                         self.batches.push(Batch {
                             kind: Kind::Shader,
                             range: n - 1..n,
-                            scissor,
+                            cut,
                             capture: None,
                             target,
                         });
-                        grow(&mut groups, region, scissor);
+                        grow(&mut groups, region, cut.scissor);
                         continue;
                     }
                     // A mask covers all its parent drew: outside the mask, the parent is erased.
@@ -1510,11 +1590,11 @@ impl Painter {
                     self.batches.push(Batch {
                         kind: Kind::Group,
                         range: self.group_instances.len() as u32 - 1..self.group_instances.len() as u32,
-                        scissor: full,
+                        cut: full,
                         capture: Some(c),
                         target,
                     });
-                    grow(&mut groups, region, full);
+                    grow(&mut groups, region, full.scissor);
                 }
                 DrawCommand::Backdrop { shape, rect, effect } => {
                     let (radius, low, extra_margin) = match effect {
@@ -1532,10 +1612,10 @@ impl Painter {
                     let bounds_local = glass_shapes.iter().fold(*rect, |acc, g| acc.union(&g.rect));
                     let b = transform_bounds(&t, &bounds_local, 1.0 + extra_margin, s);
                     let clip = [
-                        scissor[0] as f32,
-                        scissor[1] as f32,
-                        (scissor[0] + scissor[2]) as f32,
-                        (scissor[1] + scissor[3]) as f32,
+                        cut.scissor[0] as f32,
+                        cut.scissor[1] as f32,
+                        (cut.scissor[0] + cut.scissor[2]) as f32,
+                        (cut.scissor[1] + cut.scissor[3]) as f32,
                     ];
                     let visible = [
                         b[0].max(clip[0]),
@@ -1583,7 +1663,7 @@ impl Painter {
                     };
                     // La composition change ces pixels : un effet suivant dessus devra recapturer.
                     mark(&mut dirty, visible);
-                    grow(&mut groups, visible, scissor);
+                    grow(&mut groups, visible, cut.scissor);
                     let lin = |c: veka_foundation::Color| {
                         veka_foundation::Color { a: 1.0, ..c }.to_linear_premultiplied()
                     };
@@ -1777,12 +1857,12 @@ impl Painter {
                         self.batches.push(Batch {
                             kind,
                             range: index..index + 1,
-                            scissor,
+                            cut,
                             capture,
                             target,
                         });
                     } else {
-                        push(&mut self.batches, kind, index, scissor, None, target);
+                        push(&mut self.batches, kind, index, cut, None, target);
                     }
                 }
             }
@@ -1802,6 +1882,34 @@ impl Painter {
         }
         Ok(())
     }
+}
+
+/// The globals of `room` rounded clips, `stride` bytes apart.
+fn globals_buffer(
+    device: &wgpu::Device,
+    layout: &wgpu::BindGroupLayout,
+    stride: u32,
+    room: usize,
+) -> (wgpu::Buffer, wgpu::BindGroup) {
+    let buffer = device.create_buffer(&wgpu::BufferDescriptor {
+        label: Some("veka globals"),
+        size: stride as u64 * room as u64,
+        usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+        mapped_at_creation: false,
+    });
+    let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some("veka globals"),
+        layout,
+        entries: &[wgpu::BindGroupEntry {
+            binding: 0,
+            resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
+                buffer: &buffer,
+                offset: 0,
+                size: wgpu::BufferSize::new(std::mem::size_of::<Globals>() as u64),
+            }),
+        }],
+    });
+    (buffer, group)
 }
 
 /// An image's texture with one of the samplers.
@@ -1838,7 +1946,7 @@ impl Painter {
         path: &veka_graphics::Path,
         paint: &Paint,
         alpha: f32,
-        scissor: [u32; 4],
+        cut: Cut,
         target: usize,
     ) -> Result<bool, RampsFull> {
         if mesh.is_empty() {
@@ -1867,7 +1975,7 @@ impl Painter {
                 geo2: paint.geo2,
             }));
         self.path_indices.extend(mesh.indices.iter().map(|i| i + base));
-        push(&mut self.batches, Kind::Paths, start, scissor, None, target);
+        push(&mut self.batches, Kind::Paths, start, cut, None, target);
         if let Some(b) = self.batches.last_mut() {
             b.range.end = self.path_indices.len() as u32;
         }
@@ -1987,19 +2095,12 @@ fn bind_page(
     *bound = Some((page.generation, group));
 }
 
-fn push(
-    batches: &mut Vec<Batch>,
-    kind: Kind,
-    index: u32,
-    scissor: [u32; 4],
-    capture: Option<usize>,
-    target: usize,
-) {
+fn push(batches: &mut Vec<Batch>, kind: Kind, index: u32, cut: Cut, capture: Option<usize>, target: usize) {
     if capture.is_none()
         && let Some(b) = batches.last_mut()
         && b.kind == kind
         && b.target == target
-        && b.scissor == scissor
+        && b.cut == cut
         && b.range.end == index
     {
         b.range.end += 1;
@@ -2008,7 +2109,7 @@ fn push(
     batches.push(Batch {
         kind,
         range: index..index + 1,
-        scissor,
+        cut,
         capture,
         target,
     });

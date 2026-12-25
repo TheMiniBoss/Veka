@@ -378,7 +378,17 @@ fn restart(manifest: &str) -> Result<(), String> {
     let is_editor = exe
         .file_stem()
         .is_some_and(|s| s.to_string_lossy().eq_ignore_ascii_case("VekaEditor"));
-    let mut cmd = std::process::Command::new(&exe);
+    // From an app bundle, `open` brings the new window to the front: a program started by another one stays
+    // behind the other apps.
+    let app = veka_install::update::app_bundle(&exe).filter(|_| cfg!(target_os = "macos") && is_editor);
+    let mut cmd = match app {
+        Some(app) => {
+            let mut open = std::process::Command::new("/usr/bin/open");
+            open.args(["-n", "-a"]).arg(app).arg("--args");
+            open
+        }
+        None => std::process::Command::new(&exe),
+    };
     if !is_editor {
         cmd.arg("editor");
     }

@@ -147,7 +147,11 @@ qui s'appuie sur `veka-project`.
   the app's own chrome; the Size picker (Window, Phone, Tablet) and the window's resize handle set its size.
 - Preview state (0.113.12): the previewed app keeps its values while the editor's layout changes. The canvas
   column and the preview carry an `.id`, and `VkPreview(document: file)` starts another file fresh. Run and Stop
-  start the app again.
+  start the app again. In Code the canvas is only hidden (a pane of width 0, which `HSplitView` hides with its
+  handle), so that the values are still there on the way back.
+- View on the canvas (0.113.14): the start view in the entry file, else the view named after the file, else the last
+  one. A menu above the canvas picks another view of the file. Behind an error, `VkPreview` dims the last preview
+  that worked, not its error banner.
 - Quick Help (0.104.0): `.onOptionClick { c in }` on a TextEditor (Option click, Alt on Windows; the cursor
   doesn't move) gives the place clicked, and `docsQuickHelp(code, offset)` (veka-docs' `quick_help.rs`) the page
   of the name there. The card is a child of the suggestions overlay, above the place when there's no room below.

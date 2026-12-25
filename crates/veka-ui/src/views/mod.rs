@@ -137,7 +137,7 @@ pub use geometry_reader::{
 };
 pub use gestures::{
     ContentShapePrim, DragGesture, DragValue, GeometryChangePrim, Gesture, GesturePrim, GesturePriority,
-    GestureState, HoverPhase, HoverPrim, MagnifyGesture, MagnifyValue, NoHitTestingPrim, ScrollWheelPrim,
+    GestureState, HitTestingPrim, HoverPhase, HoverPrim, MagnifyGesture, MagnifyValue, ScrollWheelPrim,
     ScrollWheelValue, SpatialTapGesture, SpatialTapValue,
 };
 pub use grid::{

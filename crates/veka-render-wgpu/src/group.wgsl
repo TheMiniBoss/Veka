@@ -4,6 +4,9 @@
 struct Globals {
     viewport: vec2f,
     _pad: vec2f,
+    // The rounded clips, applied to what the layer holds as it is drawn.
+    clip_rects: array<vec4f, 2>,
+    clip_radii: array<vec4f, 2>,
 };
 
 @group(0) @binding(0) var<uniform> globals: Globals;

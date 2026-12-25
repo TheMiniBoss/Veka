@@ -608,7 +608,7 @@ mod tests {
                 .1
                 .center()
         };
-        for (label, expected) in [("Light", Color::White), ("Dark", Color::Black)] {
+        for (label, expected) in [("Light", Color::hex(0xF2F2F7)), ("Dark", Color::hex(0x1C1C1E))] {
             // The appearance is a submenu of the toolbar's menu of the destination (platform, size, appearance).
             let at = text(&s, &|t| t.contains(" › ") && t.ends_with("· Window"));
             click(&mut s, at);

@@ -658,17 +658,20 @@ impl Primitive for ContentShapePrim {
     }
 }
 
-/// The primitive of `.allows_hit_testing(false)`: nothing inside takes the pointer.
+/// The primitive of `.allows_hit_testing()`: without `allows`, nothing inside takes the pointer. Always
+/// there, so that the views inside keep their state when `allows` changes.
 #[derive(Clone, Debug)]
-pub struct NoHitTestingPrim;
+pub struct HitTestingPrim {
+    pub allows: bool,
+}
 
-impl Primitive for NoHitTestingPrim {
+impl Primitive for HitTestingPrim {
     fn name(&self) -> &'static str {
         "allowsHitTesting"
     }
 
     fn hit_children(&self) -> bool {
-        false
+        self.allows
     }
 }
 
@@ -732,6 +735,6 @@ impl Element {
 
     /// `false`: the view and what it holds let the pointer through to the views behind.
     pub fn allows_hit_testing(self, allows: bool) -> Element {
-        if allows { self } else { self.wrap(NoHitTestingPrim) }
+        self.wrap(HitTestingPrim { allows })
     }
 }

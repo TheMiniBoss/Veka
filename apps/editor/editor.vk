@@ -11,6 +11,12 @@ func validName(value: String) -> Bool {
     value.trimmed() != "" && value == value.trimmed() && value != "." && value != ".." && !value.contains("/") && !value.contains("\\") && !value.contains(":")
 }
 
+// Whether the text declares the view, read from the text itself: the canvas keeps its view, and the values in it,
+// while the code has an error.
+func declaresView(code: String, name: String) -> Bool {
+    code.contains("view \(name) ") || code.contains("view \(name){")
+}
+
 // A view in the jump bar: its name, and its first text (`Text “Hello”`).
 func crumbTitle(code: String, id: String, name: String) -> String {
     let first = vkArgument(code, id, "")
@@ -187,6 +193,8 @@ view Editor {
     // The preview shows the app in its window, as on Windows, macOS or this computer, at the window's own size
     // (`[]`), a phone's, a tablet's, or the size its resize handle gave.
     @State var canvasSize = "fill"
+    // The view of the file on the canvas, picked in its menu ("": the file's own).
+    @State var canvasView = ""
     @State var previewSize = []
     @State var previewPlatform = "current"
     // The navigator: "files", "outline", "search", "issues" or a plugin's panel; "": the mode's own.
@@ -297,6 +305,13 @@ view Editor {
     let canEdit = designing && selected.name != "" && codeErrors.count == 0 && !tryApp
     // The Outline: the views written in the file. The Library: the views people can add, with their defaults.
     let outline = isSource ? vkDeclarations(code) : []
+    // The views of the file, and the one the canvas shows: the start view in the entry file, else the one named
+    // after the file, else the last one.
+    let roots = outline.filter { d in d.parent == "" }
+    let fileViews = roots.filter { d in roots.filter { o in o.view == d.view }.first.id == d.id }.map { d in d.view }
+    let mainView = file == entry ? startView : declaresView(code, fileStem(file)) ? fileStem(file) : ""
+    let shownView = canvasView != "" && declaresView(code, canvasView) ? canvasView : mainView
+    let shownName = shownView != "" ? shownView : fileViews.count > 0 ? fileViews.last : fileStem(file)
     let containers = ["VStack", "HStack", "ZStack", "List", "Form", "Section", "ScrollView", "GroupBox", "Grid", "GridRow", "NavigationStack", "LazyVStack", "LazyHStack"]
     let selectedChildren = designing && selected.name != "" ? outline.filter { d in d.parent == selected.id }.count : 0
     // The Inspector: the selected view's own arguments (from the schema) and the usual modifiers, tokens first.
@@ -467,7 +482,7 @@ view Editor {
                 Spacer()
                 ContentUnavailableView(title: "No project open", systemImage: "square.stack.3d.up", description: "Create an app or open a .veka project.") {
                     Button("New project…", role: .primary) { showNewProject = true }
-                    Button("Open…") { chosenPath = openFileDialog(["veka"], "Open a Veka project") }
+                    Button("Open…") { chosenPath = openFileDialog(["veka"], String(localized: "Open a Veka project")) }
                 }
                 .padding(.large)
                 Spacer()
@@ -962,7 +977,7 @@ HStack(spacing: .small) {
                         VStack(alignment: .leading, spacing: 0) {
                             Menu(name) {
                                 Button("New project…") { showNewProject = true }
-                                Button("Open…") { chosenPath = openFileDialog(["veka"], "Open a Veka project") }
+                                Button("Open…") { chosenPath = openFileDialog(["veka"], String(localized: "Open a Veka project")) }
                                 Divider()
                                 Button("Project settings…") { panel = "project"; showSymbols = false }
                                 Button("Manage add-ons and plugins…") { panel = "library"; showSymbols = false }
@@ -1138,7 +1153,7 @@ VStack(alignment: .leading, spacing: .small) {
             .font(.headline)
         Spacer()
         Button("Install…") {
-            let chosen = openFileDialog(["vkaddon", "vkplugin", "zip"], "Install an add-on or a plugin")
+            let chosen = openFileDialog(["vkaddon", "vkplugin", "zip"], String(localized: "Install an add-on or a plugin"))
             if chosen != "" {
                 pending = packageInfo(chosen)
                 installIntoProject = false
@@ -1146,7 +1161,7 @@ VStack(alignment: .leading, spacing: .small) {
             }
         }
         Button("Install folder…") {
-            let chosen = chooseFolderDialog("The folder of an add-on or a plugin")
+            let chosen = chooseFolderDialog(String(localized: "The folder of an add-on or a plugin"))
             if chosen != "" {
                 pending = packageInfo(chosen)
                 installIntoProject = false
@@ -1319,7 +1334,9 @@ VStack(alignment: .leading, spacing: .small) {
                                         .tint(.Foreground)
                                     }
                                 }
-                                .padding(horizontal: .small, vertical: .xs)
+                                .padding(horizontal: .small, vertical: 0)
+                                // The same height with and without its buttons.
+                                .frame(height: 36)
                                 Divider()
                                 HSplitView {
                                     // The code (hidden in Design mode).
@@ -1354,6 +1371,8 @@ HStack(spacing: .xs) {
                 .readOnly(file == "")
                 .textSelection($selection)
                 .focused($editorFocused)
+                // Code reads on the plain background, without the ring of a field, which the view would cut.
+                .textFieldStyle(.plain)
                 .monospaced()
                 .onOptionClick { c in
                     let found = docsQuickHelp(code, c.offset)
@@ -1478,7 +1497,8 @@ if design.error != "" {
                                         .frame(minWidth: 260, maxWidth: .infinity, maxHeight: .infinity)
                                     }
                                     // The canvas: the live preview (recompiled on every keystroke, still clickable).
-                                    if mode != "code" && isSource {
+                                    // In Code, it only hides: the previewed app keeps its values.
+                                    if isSource {
                                         VStack(alignment: .leading, spacing: .xs) {
                                             // The code doesn't read: the canvas shows the last preview, dimmed, until it is fixed.
                                             if designing && codeErrors.count > 0 {
@@ -1506,11 +1526,20 @@ if design.error != "" {
                                                         }
                                                     }
                                                     .pickerStyle(.segmented)
-                                                } else {
-                                                    Text(file == entry ? startView : fileStem(file))
+                                                } else if fileViews.count < 2 {
+                                                    Text(shownName)
                                                         .font(.caption)
                                                         .padding(horizontal: .small, vertical: .xxs)
                                                         .background(.Background, .capsule)
+                                                }
+                                                // A file with several views shows one at a time.
+                                                if fileViews.count > 1 && !centerShown {
+                                                    Menu(shownName) {
+                                                        ForEach(fileViews) { v in
+                                                            Button(v) { canvasView = v }
+                                                        }
+                                                    }
+                                                    .help("The view of the file on the canvas")
                                                 }
                                                 Spacer()
                                             }
@@ -1527,7 +1556,7 @@ if design.error != "" {
 // A window wider or taller than the canvas scrolls instead of being cut.
 GeometryReader { area in
     ScrollView(axes: [.horizontal, .vertical]) {
-        VkPreview(source: code, view: file == entry ? startView : "", folder: parentPath(file), document: file, window: true, platform: previewPlatform == "windows" ? .windows : previewPlatform == "macos" ? .macos : .current, size: $previewSize)
+        VkPreview(source: code, view: shownView, folder: parentPath(file), document: file, window: true, platform: previewPlatform == "windows" ? .windows : previewPlatform == "macos" ? .macos : .current, size: $previewSize)
             .id(runSerial)
             .sourcePicker(picking: !tryApp, selected: selected, flagged: flagged) { place in
                 let d = vkDeclarationAt(code, place.line, place.column)
@@ -1562,9 +1591,8 @@ GeometryReader { area in
             .frame(minWidth: area.size.width, minHeight: area.size.height)
     }
 }
-.background(.Background)
+.background(.WindowBackground)
 .colorScheme(appearance == 1 ? .light : appearance == 2 ? .dark : .system)
-.opacity(codeErrors.count > 0 ? 0.4 : 1)
 .frame(maxWidth: .infinity, maxHeight: .infinity)
 .id("preview")
                                                 HStack(spacing: .small) {
@@ -1594,7 +1622,11 @@ GeometryReader { area in
                                         }
                                         .padding(.small)
                                         .background(.WindowBackground)
-                                        .frame(minWidth: 270, idealWidth: 420, maxWidth: .infinity, maxHeight: .infinity)
+                                        .disabled(mode == "code")
+                                        .allowsHitTesting(mode != "code")
+                                        .accessibilityHidden(mode == "code")
+                                        .opacity(mode == "code" ? 0 : 1)
+                                        .frame(minWidth: mode == "code" ? 0 : 270, idealWidth: mode == "code" ? 0 : 420, maxWidth: mode == "code" ? 0 : .infinity, maxHeight: .infinity)
                                         .id("canvas")
                                     } else if mode != "code" && file == "" {
                                         VStack {
@@ -1685,6 +1717,7 @@ ScrollView {
                                                     }
                                                 }
                                             }
+                                            .frame(maxHeight: .infinity, alignment: .topLeading)
                                         }
                                     } else {
                                         ForEach(bottomPanels) { p in
@@ -2437,7 +2470,7 @@ if root != "" && library.restartNeeded {
             Button("New project…") { showNewProject = true }
                 .keyboardShortcut("n")
                 .disabled(modal)
-            Button("Open…") { chosenPath = openFileDialog(["veka"], "Open a Veka project") }
+            Button("Open…") { chosenPath = openFileDialog(["veka"], String(localized: "Open a Veka project")) }
                 .keyboardShortcut("o")
                 .disabled(modal)
         }
@@ -2801,6 +2834,7 @@ if root != "" && library.restartNeeded {
     }
     .onChange(of: file) { path in
         selection = []
+        canvasView = ""
         snippetStops = []
         line = 1
         column = 1
@@ -2820,6 +2854,8 @@ if root != "" && library.restartNeeded {
         let path = openRequest.path
         panel = "preview"
         showSymbols = false
+        // The thumbnail of the open file shows its own view again.
+        canvasView = ""
         if path != file && fileExists(path) {
             if modified {
                 let ok = writeFile(file, code)
@@ -2998,7 +3034,7 @@ if root != "" && library.restartNeeded {
                             let ok = writeFile(file, code)
                             saved = code
                         }
-                        let folder = chooseFolderDialog("Where should “\(exportInfo.name)” be exported?")
+                        let folder = chooseFolderDialog(String(localized: "Where should “\(exportInfo.name)” be exported?"))
                         if folder != "" {
                             let r = exportApp(root, folder, excluded)
                             if r.error == "" {
@@ -3055,7 +3091,7 @@ if root != "" && library.restartNeeded {
                 .keyboardShortcut(.cancelAction)
                 Button("Choose location…", role: .primary) {
                     if validName(newProjectName) {
-                        let folder = chooseFolderDialog("Where should “\(newProjectName)” be created?")
+                        let folder = chooseFolderDialog(String(localized: "Where should “\(newProjectName)” be created?"))
                         if folder != "" {
                             if modified {
                                 let ok = writeFile(file, code)
