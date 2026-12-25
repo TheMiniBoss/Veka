@@ -17,6 +17,39 @@ Le plus récent en premier.
 - `veka/dock` 1.1.0: zones and floating groups are panels. With an older Veka, they keep their look.
 - A split view and a `NavigationSplitView` draw no line beside a panel. Its handle still shows under the pointer.
 
+## 0.118.5: Plugins and add-ons in the suggestions
+### Added
+- Editor: the suggestions include what the plugins of the project bring: their views (`Scene` with `use lyoka`,
+  else `lyoka.Scene`), the arguments of these views, and their functions. In a block of a plugin, its views come first.
+- Editor: they include the views of the project's add-ons, with their arguments. Accepting one the file does not
+  import yet adds the import. `Fw.` lists the views imported `as Fw`.
+- Editor: `import "` suggests the project's add-ons, and `use` its plugins.
+- `plugin.vk` can say what its views and functions take, in `signatures` (`Docs/PLUGINS.md`). Dock does.
+- MCP: `complete_vk` gives the same suggestions.
+### Changed
+- Editor: the list of suggestions shows over the whole window. The preview cut it.
+- Editor: the arguments of the views written in the project's files are suggested too.
+### Known issues
+- The arguments of Lyoka's views are suggested once a version of Lyoka that describes them ships with Veka.
+
+## 0.118.4: A dialog far from its button fades
+### Changed
+- A sheet or an alert that opens more than 320 points from the button that was clicked fades in its place, and fades
+  when it closes. So does one that no button opened (closing the window, a shortcut). It crossed the window, which
+  was distracting: for example the question about unsaved changes, from the window's close button. Near its button,
+  it still comes out of it.
+- `cargo xtask drive start` works right after a `stop` that had to end the app.
+
+## 0.118.3: Run and Stop in one capsule, and one place for the issues of a file
+### Changed
+- Editor: **Run** and **Stop** share one capsule and stay in place. Stop is dimmed until the app runs; it came out
+  of Run in a capsule of its own, which moved Run aside.
+- Editor: **Issues** in the navigator (the warning symbol) shows the fix of each finding, one click away, and says
+  when the Design Check is off.
+
+### Removed
+- Editor: the **Issues** tab beside **Console**, which listed the same findings.
+
 ## 0.118.2: Uninstalling a plugin no longer blocks the editor
 ### Changed
 - Editor: **Uninstall…** on a plugin left the whole window empty, with « champ `sha256` absent ». It asks, then

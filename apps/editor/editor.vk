@@ -44,31 +44,22 @@ view ToolbarPill {
     .material(.abstractWaves(speed: 0, refraction: 0, chroma: .monochrome, elastic: true))
 }
 
-// Run and Stop: the app lives on the canvas, then goes back to its first values. Stop grows out of Run while the
-// app runs, and goes back into it.
+// Run and Stop: the app lives on the canvas, then goes back to its first values. Both are always
+// there, in one capsule, so that neither moves under the pointer; Stop waits for the app to run.
 view RunControls {
     @Param var running: Bool
     @Event run
     @Event stop
 
-    HStack(spacing: .xs) {
-        ToolbarPill {
-            Button("Run", systemImage: "play.fill") { emit run }
-                .accessibilityLabel("Run")
-                .help("Run the app on the canvas (⌘R)")
-        }
-        .materialID("run")
-        if running {
-            ToolbarPill {
-                Button("Stop", systemImage: "stop.fill") { emit stop }
-                    .accessibilityLabel("Stop")
-                    .help("Stop, and put the values back (⌘.)")
-            }
-            .materialID("stop")
-        }
+    ToolbarPill {
+        Button("Run", systemImage: "play.fill") { emit run }
+            .accessibilityLabel("Run")
+            .help("Run the app on the canvas (⌘R)")
+        Button("Stop", systemImage: "stop.fill") { emit stop }
+            .disabled(!running)
+            .accessibilityLabel("Stop")
+            .help("Stop, and put the values back (⌘.)")
     }
-    .materialGroup(.abstractWaves(speed: 0, refraction: 0, chroma: .monochrome), smoothness: 12)
-    .animation(.spring(0.45, 0.8), value: running)
 }
 
 // The switch of an add-on or a plugin in the project. One that asks for permissions stays off until they are
@@ -195,6 +186,9 @@ view Editor {
     @State var suggestForce = false
     @State var caret = [0, 0, 0]
     @State var editorFrame = [0, 0]
+    // Where the visible part of the code is, and the window.
+    @State var codeFrame = [0, 0]
+    @State var windowFrame = [0, 0, 0, 0]
     // The fields of the snippet being filled in, after the selected one: distances from the end of the code,
     // in bytes (`design.length`), which typing in a field doesn't change. Tab goes to the next one.
     @State var snippetStops = []
@@ -244,7 +238,7 @@ view Editor {
     @State var filterFocused = false
     // The inspector's tab: "file", "help", "attributes" or a plugin's panel.
     @State var inspectorTab = "attributes"
-    // The debug area: "assets", "console", "issues" or a plugin's panel.
+    // The debug area: "assets", "console" or a plugin's panel.
     @State var debugTab = "assets"
     @State var debugOpen = true
     // Run and Stop: the canvas is live, then the preview starts again with its first values.
@@ -461,10 +455,17 @@ view Editor {
     // Where the list goes, in the editor: under the caret's line, or above it when there's no room below.
     let suggestionRow = 26
     let suggestionHeight = suggestionRow * (suggestions.count < 8 ? suggestions.count : 8) + (suggestion.doc != "" ? 48 : 8)
-    let caretX = caret[0] - editorFrame[0]
-    let caretY = caret[1] - editorFrame[1]
-    let suggestionAbove = caretY + caret[2] + suggestionHeight > scrollY + viewportHeight && caretY - scrollY > suggestionHeight
-    let suggestionTop = suggestionAbove ? caretY - suggestionHeight - 2 : caretY + caret[2] + 2
+    // The caret, from the top left corner of the visible part of the code, then from the window's.
+    let caretX = caret[0] - editorFrame[0] - scrollX
+    let caretY = caret[1] - editorFrame[1] - scrollY
+    let caretLeft = codeFrame[0] - windowFrame[0] + caretX
+    let caretTop = codeFrame[1] - windowFrame[1] + caretY
+    // Not while the caret is scrolled out of the code.
+    let showSuggestions = canComplete && caretY + caret[2] > 0 && caretY < viewportHeight && caretX >= 0 && caretX <= viewportWidth
+    let suggestionAbove = caretTop + caret[2] + suggestionHeight > windowFrame[3] && caretTop > suggestionHeight
+    let suggestionTop = suggestionAbove ? caretTop - suggestionHeight - 2 : caretTop + caret[2] + 2
+    // At the caret, but inside the window.
+    let suggestionLeft = max(0, min(caretLeft, windowFrame[2] - 388))
     let modified = file != "" && code != saved
     // The last project the system asks to open (double-click on a `.veka`, drop on the icon…).
     let launched = launchFiles()
@@ -549,8 +550,6 @@ view Editor {
                                 .on(run) { runRequest = runRequest + 1 }
                                 .on(stop) { stopRequest = stopRequest + 1 }
                         }
-                        // The row moves as one: Run never passes over its neighbour.
-                        .animation(.spring(0.45, 0.8), value: running)
                         .frame(height: 40)
                         .windowDragArea()
                         // What the navigator shows.
@@ -730,20 +729,36 @@ if dataView != "" {
                         } else if navigator == "issues" {
                             ScrollView {
                                 VStack(alignment: .leading, spacing: .small) {
-                                    if design.issues.count == 0 {
+                                    if !showChecks {
+                                        Text("The Design Check is off. Turn it on in the View menu.").font(.footnote).foregroundStyle(.Foreground.secondary)
+                                    } else if design.issues.count == 0 {
                                         Text("No issues in this file.").font(.footnote).foregroundStyle(.Foreground.secondary)
-                                    }
-                                    ForEach(design.issues) { issue in
-                                        Button(issue.message) {
-                                            selection = [issue.start, issue.start]
-                                            editorFocused = true
-                                            if mode == "design" {
-                                                mode = "split"
+                                    } else {
+                                        ForEach(design.issues) { issue in
+                                            HStack(alignment: .top, spacing: .small) {
+                                                // Down to the middle of the first line of the message.
+                                                Image(systemName: "exclamationmark.triangle").font(.footnote).foregroundStyle(.Warning).offset(y: 3)
+                                                VStack(alignment: .leading, spacing: .xs) {
+                                                    // The message goes to its place in the code.
+                                                    Button(issue.message) {
+                                                        selection = [issue.start, issue.start]
+                                                        editorFocused = true
+                                                        if mode == "design" {
+                                                            mode = "split"
+                                                        }
+                                                    }
+                                                    .buttonStyle(.borderless)
+                                                    .tint(.Foreground)
+                                                    if issue.fix != "" {
+                                                        Button("Use \(issue.fix)") {
+                                                            code = designFix(file, code, issue.start, issue.rule, issue.old)
+                                                        }
+                                                        .controlSize(.small)
+                                                    }
+                                                }
+                                                .font(.footnote)
                                             }
                                         }
-                                        .buttonStyle(.borderless)
-                                        .tint(.Foreground)
-                                        .font(.footnote)
                                     }
                                 }
                                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -1470,52 +1485,9 @@ HStack(spacing: .xs) {
                 }
                 .scrollDisabled(nativeEditor && isSource)
                 .frame(width: contentWidth > area.size.width ? contentWidth : area.size.width, height: contentHeight > area.size.height ? contentHeight : area.size.height)
-                // The suggestions, at the caret: ↑ ↓ choose, Tab or Return accept,
-                // Escape closes.
                 .overlay(alignment: .topLeading) {
-                    // Always there, so that the editor keeps its state when the list opens.
+                    // Always there, so that the editor keeps its state when the card opens.
                     ZStack {
-                        if canComplete {
-                            VStack(alignment: .leading, spacing: 0) {
-                                ScrollView {
-                                    VStack(alignment: .leading, spacing: 0) {
-                                        ForEach(suggestions) { item in
-                                            HStack(spacing: .small) {
-                                                Image(systemName: item.kind == "view" ? "square.on.square" : item.kind == "modifier" ? "wand.and.stars" : item.kind == "param" ? "tag" : item.kind == "enumvalue" ? "list.bullet" : item.kind == "variable" ? "x.squareroot" : item.kind == "function" ? "function" : item.kind == "attribute" ? "at" : "textformat")
-                                                    .foregroundStyle(.Tint)
-                                                Text(item.label).monospaced().lineLimit(1)
-                                                Spacer()
-                                                Text(item.detail).font(.footnote).foregroundStyle(.Foreground.secondary).lineLimit(1)
-                                            }
-                                            .padding(.xs)
-                                            .frame(height: suggestionRow)
-                                            .background(item.label == suggestion.label ? .Fill : .WindowBackground)
-                                            .cornerRadius(.small)
-                                            .onTapGesture {
-                                                code = item.text
-                                                selection = item.selection
-                                                column = item.column
-                                                snippetStops = item.stops
-                                                suggestForce = false
-                                                editorFocused = true
-                                            }
-                                            .help(item.doc)
-                                        }
-                                    }
-                                }
-                                .frame(height: suggestionRow * (suggestions.count < 8 ? suggestions.count : 8))
-                                if suggestion.doc != "" {
-                                    Divider()
-                                    Text(suggestion.doc).font(.footnote).foregroundStyle(.Foreground.secondary).lineLimit(2)
-                                        .padding(.xs)
-                                }
-                            }
-                            .padding(.xxs)
-                            .frame(width: 380)
-                            .background(.WindowBackground)
-                            .cornerRadius(.medium)
-                            .position(x: (caretX > 0 ? caretX : 0) + 190, y: suggestionTop + suggestionHeight / 2)
-                        }
                         // Quick Help, under the word (above it near the bottom of the view).
                         if helpShown && isSource {
                             let helpX = helpAt[0] - editorFrame[0]
@@ -1566,6 +1538,9 @@ HStack(spacing: .xs) {
         .scrollIndicators(.visible)
         .scrollBounceBehavior(.never)
         .frame(width: area.size.width, height: area.size.height)
+        .onGeometryChange { r in
+            codeFrame = [r.x, r.y]
+        }
     }
 }
 if design.error != "" {
@@ -1708,7 +1683,7 @@ GeometryReader { area in
                             }
                             }
                             .background(.Background)
-                            // The debug area: the assets, the console, the issues and a plugin's timeline.
+                            // The debug area: the assets, the console and a plugin's timeline.
                             Panel {
                             PanelHeader {
                                 Picker("", selection: $debugTab) {
@@ -1717,7 +1692,6 @@ GeometryReader { area in
                                         Text(String(localized: p.title)).tag(p.id)
                                     }
                                     Text("Console").tag("console")
-                                    Text("Issues (\(design.issues.count))").tag("issues")
                                 }
                                 .controlSize(.small)
                                 .accessibilityLabel("Debug area")
@@ -1751,28 +1725,6 @@ GeometryReader { area in
                                                 }
                                             }
                                             .frame(maxWidth: .infinity, alignment: .leading)
-                                        }
-                                    } else if debugTab == "issues" {
-                                        if !showChecks {
-                                            Text("The Design Check is off. Turn it on in the View menu.").font(.footnote).foregroundStyle(.Foreground.secondary)
-                                        } else if design.issues.count == 0 {
-                                            Text("No issues in this file.").font(.footnote).foregroundStyle(.Foreground.secondary)
-                                        } else {
-ScrollView {
-    VStack(alignment: .leading, spacing: .small) {
-        ForEach(design.issues) { issue in
-            HStack(spacing: .small) {
-                Image(systemName: "exclamationmark.triangle").foregroundStyle(.Warning)
-                Text(issue.message).font(.footnote)
-                if issue.fix != "" {
-                    Button("Use \(issue.fix)") {
-                        code = designFix(file, code, issue.start, issue.rule, issue.old)
-                    }
-                }
-            }
-        }
-    }
-}
                                         }
                                     } else if debugTab == "assets" {
                                         ScrollView(axes: [.horizontal]) {
@@ -2516,6 +2468,61 @@ if root != "" && library.restartNeeded {
     }
     // The toolbar and the navigator lie on the ground of the window, where their capsules stand out; the code, on white.
     .background(.WindowBackground)
+    .onGeometryChange { r in
+        windowFrame = [r.x, r.y, r.width, r.height]
+    }
+    // The suggestions, at the caret: ↑ ↓ choose, Tab or Return accept, Escape closes. Over the whole window, so
+    // that the preview beside the code neither covers nor cuts them.
+    .overlay(alignment: .topLeading) {
+        // Always there, so that the window keeps its state when the list opens.
+        ZStack {
+            if showSuggestions {
+                VStack(alignment: .leading, spacing: 0) {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 0) {
+                            ForEach(suggestions) { item in
+                                HStack(spacing: .small) {
+                                    Image(systemName: item.kind == "view" ? "square.on.square" : item.kind == "modifier" ? "wand.and.stars" : item.kind == "param" ? "tag" : item.kind == "enumvalue" ? "list.bullet" : item.kind == "variable" ? "x.squareroot" : item.kind == "function" ? "function" : item.kind == "attribute" ? "at" : "textformat")
+                                        .foregroundStyle(.Tint)
+                                    Text(item.label).monospaced().lineLimit(1)
+                                    Spacer()
+                                    Text(item.detail).font(.footnote).foregroundStyle(.Foreground.secondary).lineLimit(1)
+                                }
+                                .padding(.xs)
+                                .frame(height: suggestionRow)
+                                .background(item.label == suggestion.label ? .Fill : .WindowBackground)
+                                .cornerRadius(.small)
+                                .onTapGesture {
+                                    code = item.text
+                                    selection = item.selection
+                                    column = item.column
+                                    snippetStops = item.stops
+                                    suggestForce = false
+                                    editorFocused = true
+                                }
+                                .help(item.doc)
+                            }
+                        }
+                    }
+                    .frame(height: suggestionRow * (suggestions.count < 8 ? suggestions.count : 8))
+                    if suggestion.doc != "" {
+                        Divider()
+                        Text(suggestion.doc).font(.footnote).foregroundStyle(.Foreground.secondary).lineLimit(2)
+                            .padding(.xs)
+                    }
+                }
+                .padding(.xxs)
+                .frame(width: 380)
+                .background(.WindowBackground)
+                .cornerRadius(.medium)
+                // Its edge shows on the grey of the preview.
+                .overlay {
+                    RoundedRectangle(cornerRadius: 10).stroke(.Separator).allowsHitTesting(false)
+                }
+                .position(x: suggestionLeft + 190, y: suggestionTop + suggestionHeight / 2)
+            }
+        }
+    }
     .disabled(modal)
     .commands {
         CommandGroup(after: .newItem) {
@@ -2897,7 +2904,7 @@ if root != "" && library.restartNeeded {
             navTab = ""
         }
         let inBottom = bottomPanels.filter { p in p.id == debugTab }
-        if debugTab != "assets" && debugTab != "console" && debugTab != "issues" && inBottom.count == 0 {
+        if debugTab != "assets" && debugTab != "console" && inBottom.count == 0 {
             debugTab = "assets"
         }
     }

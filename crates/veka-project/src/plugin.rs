@@ -115,6 +115,8 @@ pub struct PluginManifest {
     /// The names of its views (`Scene`, `Camera`…): what a `.vk` with `use prefix` may write without the
     /// prefix, known to `veka check` and the editor without loading the library.
     pub views: Vec<String>,
+    /// What its views and functions take (`signatures`), for the suggestions of the editor.
+    pub signatures: Vec<Signature>,
     /// Its panels in Veka Editor (`editor: { panels: [...] }`), left out of an exported app.
     pub panels: Vec<EditorPanel>,
     pub description: String,
@@ -124,6 +126,63 @@ pub struct PluginManifest {
     pub category: Category,
     /// Other plugins it needs.
     pub plugins: Vec<Dependency>,
+}
+
+/// What a view or a function of a package takes, shown by the suggestions of the editor.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Signature {
+    /// `Camera` (a view) or `greet` (a function).
+    pub name: String,
+    pub doc: String,
+    /// Each argument, with what it accepts in a few words (`("position", "[x, y, z]")`).
+    pub params: Vec<(String, String)>,
+}
+
+impl Signature {
+    pub fn is_view(&self) -> bool {
+        valid_view_name(&self.name)
+    }
+}
+
+/// `signatures: { Camera: { doc: "…", params: { position: "[x, y, z]" } } }`.
+fn signatures(e: &Expr, errs: &mut Vec<Diagnostic>) -> Vec<Signature> {
+    let shape =
+        "`signatures` is `{ Camera: { doc: \"The point of view\", params: { position: \"[x, y, z]\" } } }`";
+    let ExprKind::Record(fields) = &e.kind else {
+        errs.push(Diagnostic::error(e.span, shape));
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for (name, v) in fields {
+        let ExprKind::Record(parts) = &v.kind else {
+            errs.push(Diagnostic::error(v.span, shape));
+            continue;
+        };
+        let mut s = Signature {
+            name: name.clone(),
+            ..Signature::default()
+        };
+        for (k, v) in parts {
+            match (k.as_str(), &v.kind) {
+                ("doc", _) if string(v).is_some() => s.doc = string(v).unwrap_or_default(),
+                ("params", ExprKind::Record(params)) => {
+                    for (p, v) in params {
+                        match string(v) {
+                            Some(accepts) => s.params.push((p.clone(), accepts)),
+                            None => errs.push(Diagnostic::error(v.span, shape)),
+                        }
+                    }
+                }
+                ("doc" | "params", _) => errs.push(Diagnostic::error(v.span, shape)),
+                _ => errs.push(Diagnostic::warning(
+                    v.span,
+                    format!("unknown field `signatures.{name}.{k}`"),
+                )),
+            }
+        }
+        out.push(s);
+    }
+    out
 }
 
 /// A panel of a plugin in Veka Editor: a view the plugin registers only there (`is_editor`).
@@ -418,6 +477,14 @@ impl PluginManifest {
                 }
             },
         };
+        let signatures = get("signatures").map_or_else(Vec::new, |e| signatures(e, &mut errs));
+        // A view with a signature needs no second mention in `views`.
+        let mut views: Vec<String> = views;
+        for s in signatures.iter().filter(|s| s.is_view()) {
+            if !views.contains(&s.name) {
+                views.push(s.name.clone());
+            }
+        }
         let panels = get("editor").map_or_else(Vec::new, |e| editor_panels(e, &mut errs));
         let description = text("description", false, &mut errs);
         let author = text("author", false, &mut errs);
@@ -425,7 +492,7 @@ impl PluginManifest {
         let plugins = get("plugins").map_or_else(Vec::new, |e| dependencies(e, "plugins", &mut errs));
         let category = Category::read(get("category"), &mut errs);
         for (k, v) in fields {
-            const KNOWN: [&str; 18] = [
+            const KNOWN: [&str; 19] = [
                 "id",
                 "name",
                 "version",
@@ -437,6 +504,7 @@ impl PluginManifest {
                 "provides",
                 "executables",
                 "views",
+                "signatures",
                 "editor",
                 "description",
                 "author",
@@ -467,6 +535,7 @@ impl PluginManifest {
             provides,
             executables,
             views,
+            signatures,
             panels,
             description: description.unwrap(),
             author,
@@ -723,6 +792,38 @@ fn plugins_next_to(dir: &Path) -> Option<PathBuf> {
 mod tests {
     use super::*;
     use crate::library::tests::tmp;
+
+    #[test]
+    fn signatures_say_what_views_and_functions_take() {
+        let manifest = |rest: &str| {
+            PluginManifest::parse(&format!(
+                r#"{{ id: "t/solid", name: "Solid", version: "1.0.0", abi: "1.0", {rest} }}"#
+            ))
+        };
+        let m = manifest(
+            r#"views: ["Mesh"], signatures: { Lens: { doc: "Sees", params: { angle: "degrees" } }, area: { doc: "Its size" } }"#,
+        )
+        .unwrap();
+        // A view with a signature is one of the views.
+        assert_eq!(m.views, ["Mesh", "Lens"]);
+        assert_eq!(
+            m.signatures[0].params,
+            [("angle".to_string(), "degrees".to_string())]
+        );
+        assert_eq!(
+            (m.signatures[0].doc.as_str(), m.signatures[1].is_view()),
+            ("Sees", false)
+        );
+        assert!(manifest("signatures: [1]").is_err());
+        assert!(manifest("signatures: { Lens: { params: { angle: 3 } } }").is_err());
+        // Those of the repository read.
+        for source in [
+            include_str!("../../../plugins/dock/plugin.vk"),
+            include_str!("../../../examples/plugin-rust/plugin.vk"),
+        ] {
+            assert!(!PluginManifest::parse(source).unwrap().signatures.is_empty());
+        }
+    }
 
     #[test]
     fn the_veka_command_finds_the_plugins_above_its_bin_folder() {

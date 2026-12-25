@@ -274,7 +274,11 @@ impl Session {
         };
         let killed = kill.arg(pid.trim()).stdout(Stdio::null()).status();
         match killed {
-            Ok(s) if s.success() => Ok("ended: it did not close by itself (a question in a window?)".into()),
+            Ok(s) if s.success() => {
+                // Ended this way it leaves the file, which `start` would take for an app still open.
+                let _ = std::fs::remove_file(&ready);
+                Ok("ended: it did not close by itself (a question in a window?)".into())
+            }
             _ => Err(format!("process {pid} does not end")),
         }
     }
