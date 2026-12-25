@@ -7,8 +7,8 @@ Le plus récent en premier.
 - Veka Guidelines: VG-SYMBOL-03, the weight of a symbol.
 
 ### Changed
-- The round ends of lines and the dots are smooth discs. They were cut or speckled, in symbols and in every
-  path stroked with a round cap (`Canvas`, charts).
+- The round ends and corners of lines, and the dots, are smooth. They were cut or speckled, in symbols and in
+  every path stroked with round caps or joins (`Canvas`, charts).
 - Filled paths have smooth edges, holes included, such as the check of `checkmark.circle.fill`. They were
   jagged and a little too heavy.
 - Symbols that follow the text sit on the pixels: the same symbol looks the same wherever it is, and its lines
@@ -17,6 +17,7 @@ Le plus récent en premier.
   `trash`, the hole of `gearshape` or the head of `person.crop.circle` stay lighter instead of closing up. The
   check of `checkmark.circle.fill` thickens with the weight. It became thinner.
 - A symbol that Veka draws in a circle, square or rectangle (`bell.circle`) is a little larger, with finer lines.
+- The gear of badges such as `bell.cog` is drawn with finer lines, at every weight.
 - The gap along the slash of `bell.slash` is a little narrower.
 - `square.and.arrow.up` is a box with an arrow going up, as on Apple's systems. The three linked dots it showed
   are still there as `share`.

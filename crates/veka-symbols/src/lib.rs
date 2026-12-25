@@ -1060,6 +1060,16 @@ fn load(i: usize, filled: bool) -> Glyph {
         })
         .collect();
     default_roles(&mut layers);
+    if !filled && e.tabler.ends_with("-cog") {
+        // The gear of a badge is six rays around a ring, in a quarter of the grid: at full width they make
+        // one blot.
+        for l in &mut layers {
+            let b = l.path.bounds();
+            if b.x() > 13.0 && b.y() > 13.0 && b.width() < 5.0 && b.height() < 5.0 {
+                l.thickness = 0.8;
+            }
+        }
+    }
     if let Some(a) = ix.annotations.get(e.tabler) {
         if filled {
             // The filled drawing has its own layers: the colors of the outline's first layers.
@@ -1250,6 +1260,35 @@ mod tests {
             );
         }
         assert!(index().entries.len() > 5000);
+    }
+
+    #[test]
+    fn every_stroke_stays_around_its_line() {
+        use veka_foundation::Transform2D;
+        use veka_graphics::{LineCap, LineJoin, StrokeStyle, stroke_mesh};
+        let k = 20.0 / GRID;
+        let style = StrokeStyle::new(2.0).cap(LineCap::Round).join(LineJoin::Round);
+        for (i, e) in index().entries.iter().enumerate() {
+            for l in load(i, false).layers {
+                let b = l.path.bounds();
+                // Half the stroke, half a pixel, and what a curve bulges out of its flattened bounds.
+                let m = k + 0.5 + 0.3;
+                for v in stroke_mesh(&l.path, &style, &Transform2D::scale(k, k))
+                    .mesh
+                    .vertices
+                {
+                    let [x, y] = v.position;
+                    assert!(
+                        x >= b.x() * k - m
+                            && x <= b.max_x() * k + m
+                            && y >= b.y() * k - m
+                            && y <= b.max_y() * k + m,
+                        "{}: {x} {y} around {b:?}",
+                        e.tabler
+                    );
+                }
+            }
+        }
     }
 
     #[test]

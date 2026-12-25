@@ -387,6 +387,28 @@ pub fn stroke_mesh(path: &Path, style: &StrokeStyle, t: &Transform2D) -> StrokeM
     // Half a pixel more on each side for the antialiasing.
     let half_px = width_px.max(1.0) * 0.5 + 0.5;
     let half = half_px / scale;
+    let ends: Vec<Vec<Point>> = lines
+        .iter()
+        .filter(|(_, closed)| round && !closed)
+        .map(|(pts, _)| pts.clone())
+        .collect();
+    // Sharp corners are drawn here too, for the same reason as the ends.
+    let mut corners: Vec<Corner> = Vec::new();
+    let mut sides: Vec<[Point; 2]> = Vec::new();
+    if style.join == LineJoin::Round && style.cap != LineCap::Square {
+        lines = lines
+            .into_iter()
+            .flat_map(|(pts, closed)| cut_at_corners(pts, closed, half, 1e-3 / scale, &mut corners))
+            .collect();
+        // One side alone between two corners: `lyon` leaves out the shortest ones.
+        lines.retain(|(pts, closed)| {
+            let side = pts.len() == 2 && !closed;
+            if side {
+                sides.push([pts[0], pts[1]]);
+            }
+            !side
+        });
+    }
     let lp = lyon_path(&lines, false);
     let options = StrokeOptions::default()
         .with_line_width(half * 2.0)
@@ -421,16 +443,158 @@ pub fn stroke_mesh(path: &Path, style: &StrokeStyle, t: &Transform2D) -> StrokeM
         out.mesh.add(*p, t, [*s, half_px]);
     }
     out.mesh.indices = buffers.indices;
-    if round {
-        for c in dots {
-            fan(&mut out.mesh, c, 0.0, std::f32::consts::TAU, half, half_px, t);
-        }
-        for (pts, _) in lines.iter().filter(|(_, closed)| !closed) {
-            round_ends(&mut out.mesh, pts, half, half_px, t);
-        }
+    for [a, b] in sides {
+        straight(&mut out.mesh, a, b, half, half_px, t);
+    }
+    for c in &corners {
+        c.draw(&mut out.mesh, half, half_px, t);
+    }
+    for c in dots {
+        fan(&mut out.mesh, c, 0.0, std::f32::consts::TAU, half, half_px, t);
+    }
+    for pts in &ends {
+        round_ends(&mut out.mesh, pts, half, half_px, t);
     }
     // Butt ends keep the half pixel added along the path: not worth a cut.
     out
+}
+
+/// A straight line from `a` to `b`, with flat ends.
+fn straight(mesh: &mut PathMesh, a: Point, b: Point, half: f32, half_px: f32, t: &Transform2D) {
+    let (dx, dy) = (b.x - a.x, b.y - a.y);
+    let length = (dx * dx + dy * dy).sqrt();
+    if length <= 0.0 {
+        return;
+    }
+    let (nx, ny) = (dy / length * half, -dx / length * half);
+    let [a0, a1, b0, b1] = [(a, 1.0f32), (a, -1.0), (b, 1.0), (b, -1.0)]
+        .map(|(p, s)| mesh.add(Point::new(p.x + nx * s, p.y + ny * s), t, [s, half_px]));
+    mesh.indices.extend_from_slice(&[a0, a1, b1, a0, b1, b0]);
+}
+
+/// A sharp corner of a line with round joins.
+struct Corner {
+    at: Point,
+    /// The angles of the line into the corner and out of it.
+    from: f32,
+    to: f32,
+    /// How much of the line on both sides is left to the corner, for the two sides not to overlap inside
+    /// it (0 where they are too short: they do).
+    cut: f32,
+}
+
+/// The turn from one angle to another, between -π and π.
+fn turn(from: f32, to: f32) -> f32 {
+    use std::f32::consts::{PI, TAU};
+    (to - from + PI).rem_euclid(TAU) - PI
+}
+
+/// The line `pts` in pieces without sharp corners, which go to `corners`.
+fn cut_at_corners(
+    pts: Vec<Point>,
+    closed: bool,
+    half: f32,
+    near: f32,
+    corners: &mut Vec<Corner>,
+) -> Vec<(Vec<Point>, bool)> {
+    /// From this turn (radians), a corner is drawn on its own; under it, the join is next to straight.
+    const SHARP: f32 = 0.3;
+    let mut p: Vec<Point> = Vec::with_capacity(pts.len());
+    for q in pts {
+        if p.last()
+            .is_none_or(|l| (l.x - q.x).abs().max((l.y - q.y).abs()) > near)
+        {
+            p.push(q);
+        }
+    }
+    let n = p.len();
+    if n < 3 {
+        return vec![(p, closed)];
+    }
+    let length = |i: usize, j: usize| ((p[j].x - p[i].x).powi(2) + (p[j].y - p[i].y).powi(2)).sqrt();
+    let angle = |i: usize, j: usize| (p[j].y - p[i].y).atan2(p[j].x - p[i].x);
+    let sharp: Vec<usize> = (0..n)
+        .filter(|&i| closed || (i > 0 && i + 1 < n))
+        .filter(|&i| turn(angle((i + n - 1) % n, i), angle(i, (i + 1) % n)).abs() > SHARP)
+        .collect();
+    let Some(&first) = sharp.first() else {
+        return vec![(p, closed)];
+    };
+    let mut cuts = vec![0.0f32; n];
+    for &i in &sharp {
+        let (before, after) = ((i + n - 1) % n, (i + 1) % n);
+        let (from, to) = (angle(before, i), angle(i, after));
+        // A line that comes back on itself (a half turn) has no inside to share.
+        let angle = turn(from, to).abs();
+        let wanted = half * (angle * 0.5).tan();
+        let cut = if angle < 3.0 && wanted <= length(before, i).min(length(i, after)) * 0.5 {
+            wanted
+        } else {
+            0.0
+        };
+        cuts[i] = cut;
+        corners.push(Corner {
+            at: p[i],
+            from,
+            to,
+            cut,
+        });
+    }
+    // Closed: from a corner all the way around, back to it.
+    let order: Vec<usize> = if closed {
+        (0..=n).map(|k| (first + k) % n).collect()
+    } else {
+        (0..n).collect()
+    };
+    let toward = |i: usize, j: usize| {
+        let k = cuts[i] / length(i, j);
+        Point::new(p[i].x + (p[j].x - p[i].x) * k, p[i].y + (p[j].y - p[i].y) * k)
+    };
+    let mut out = Vec::new();
+    let mut piece = vec![toward(order[0], order[1])];
+    for w in order.windows(2) {
+        piece.push(toward(w[1], w[0]));
+        if sharp.contains(&w[1]) {
+            out.push((std::mem::take(&mut piece), false));
+            let k = (w[1] + 1) % n;
+            piece.push(toward(w[1], k));
+        }
+    }
+    if piece.len() > 1 {
+        out.push((piece, false));
+    }
+    out
+}
+
+impl Corner {
+    fn draw(&self, mesh: &mut PathMesh, half: f32, half_px: f32, t: &Transform2D) {
+        use std::f32::consts::FRAC_PI_2;
+        let turned = turn(self.from, self.to);
+        // The outside of the corner is on the other side of the turn.
+        let out = -FRAC_PI_2 * turned.signum();
+        let at = |p: Point, angle: f32, d: f32| Point::new(p.x + d * angle.cos(), p.y + d * angle.sin());
+        let sweep = turned.abs();
+        let start = if turned > 0.0 {
+            self.from + out
+        } else {
+            self.to + out
+        };
+        fan(mesh, self.at, start, sweep, half, half_px, t);
+        if self.cut <= 0.0 {
+            return;
+        }
+        // On each side, from where the line was cut to the corner: the insides meet in one point.
+        for (along, back) in [(self.from, -self.cut), (self.to, self.cut)] {
+            let middle = at(self.at, along, back);
+            let c = mesh.add(middle, t, [0.0, half_px]);
+            let inner = mesh.add(at(middle, along - out, half), t, [1.0, half_px]);
+            let rim = mesh.add(at(middle, along + out, half), t, [1.0, half_px]);
+            let p = mesh.add(self.at, t, [0.0, half_px]);
+            let end = mesh.add(at(self.at, along + out, half), t, [1.0, half_px]);
+            mesh.indices
+                .extend_from_slice(&[c, inner, p, c, p, end, c, end, rim]);
+        }
+    }
 }
 
 /// A part of a disc around `c`, from the angle `from` over `sweep`: full in the middle, soft at its rim.
@@ -564,6 +728,69 @@ mod tests {
                 assert!(at(1.0) > 0.99 && at(3.4) > 0.99, "{i}: {} {}", at(1.0), at(3.4));
                 assert!((at(4.0) - 0.5).abs() < 0.1, "{i}: {}", at(4.0));
                 assert!(at(4.6) < 0.01, "{i}: {}", at(4.6));
+            }
+        }
+    }
+
+    #[test]
+    fn round_corners_are_whole() {
+        let round = StrokeStyle::new(8.0).cap(LineCap::Round).join(LineJoin::Round);
+        let corner = Point::new(40.0, 40.0);
+        // Long sides, then sides too short to leave room to the corner; open and closed.
+        for (side, closed) in [(30.0f32, false), (30.0, true), (3.0, false)] {
+            for degrees in [30.0f32, 60.0, 90.0, 140.0, 170.0, 180.0, -90.0, -150.0] {
+                let a = degrees.to_radians();
+                let before = Point::new(corner.x - side, corner.y);
+                let after = Point::new(corner.x + side * a.cos(), corner.y + side * a.sin());
+                let mut path = Path::polyline(&[before, corner, after]);
+                if closed {
+                    path.close();
+                }
+                let m = stroke_mesh(&path, &round, &Transform2D::IDENTITY).mesh;
+                // Everything near the corner is covered by its distance to the two sides, as a round pen
+                // would.
+                for i in 0..24 {
+                    for r in [1.0f32, 2.5, 3.4, 4.6] {
+                        let b = i as f32 / 24.0 * std::f32::consts::TAU + 0.01;
+                        let p = Point::new(corner.x + r * b.cos(), corner.y + r * b.sin());
+                        let to = |q: Point| {
+                            let d = Point::new(q.x - corner.x, q.y - corner.y);
+                            let k = (((p.x - corner.x) * d.x + (p.y - corner.y) * d.y) / (side * side))
+                                .clamp(0.0, 1.0);
+                            ((p.x - corner.x - d.x * k).powi(2) + (p.y - corner.y - d.y * k).powi(2)).sqrt()
+                        };
+                        let wanted = (4.5 - to(before).min(to(after))).clamp(0.0, 1.0);
+                        let got = coverage_at(&m, p.x, p.y);
+                        // The third side of a closed one adds to it.
+                        let off = if closed {
+                            (wanted - got).max(0.0)
+                        } else {
+                            (wanted - got).abs()
+                        };
+                        assert!(
+                            off < 0.12,
+                            "{side} {closed} {degrees}° at {r}, {i}: {got} for {wanted}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn tight_curves_have_no_holes() {
+        // A few pixels across, a curve is made of short sides with real corners between them.
+        for step in 0..60 {
+            let r = 1.0 + step as f32 * 0.1;
+            let c = Point::new(20.0, 20.0);
+            for width in [1.5f32, 2.4, 3.3, 4.8] {
+                let style = StrokeStyle::new(width).cap(LineCap::Round).join(LineJoin::Round);
+                let m = stroke_mesh(&Path::circle(c, r), &style, &Transform2D::IDENTITY).mesh;
+                for i in 0..90 {
+                    let a = (i as f32 * 4.0 + 0.3).to_radians();
+                    let got = coverage_at(&m, c.x + r * a.cos(), c.y + r * a.sin());
+                    assert!(got > 0.85, "radius {r}, width {width}, {i}: {got}");
+                }
             }
         }
     }

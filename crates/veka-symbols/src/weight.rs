@@ -14,6 +14,8 @@ use crate::{Glyph, LayerStyle, stroke_width};
 const REGULAR: f32 = 2.0;
 /// The gap kept between two strokes of a heavy symbol.
 const GAP: f32 = 1.0;
+/// The gap kept inside a detail that curls around itself (the mark of `bell.question`).
+const INNER_GAP: f32 = 1.6;
 /// The gap between two filled shapes that is never taken from (and most of what is over it is kept).
 const FILL_GAP: f32 = 0.8;
 /// A detail is at least this much of the main shape's width: the symbol keeps one weight.
@@ -159,7 +161,8 @@ impl Glyph {
                 let Some(d) = clearance(&lines[a], &lines[b]) else {
                     continue;
                 };
-                let room = (d - GAP) / ((la.thickness + lb.thickness) * 0.5);
+                let gap = if a == b && !main[a] { INNER_GAP } else { GAP };
+                let room = (d - gap) / ((la.thickness + lb.thickness) * 0.5);
                 if dot[a] || dot[b] {
                     dots = dots.min(room.max(REGULAR));
                     continue;
@@ -317,6 +320,16 @@ mod tests {
         // Nothing gets in the way of a symbol made of one line.
         let folder = glyph("folder", Variants::NONE).unwrap();
         assert_eq!(folder.widths(900.0).strokes, [stroke_width(900.0)]);
+    }
+
+    #[test]
+    fn badges_stay_light() {
+        let cog = glyph("bell.cog", Variants::NONE).unwrap();
+        let w = cog.widths(900.0).strokes;
+        assert!(w[1..8].iter().all(|s| *s < 2.0) && w[0] > 2.5, "{w:?}");
+        let mark = glyph("bell.question", Variants::NONE).unwrap();
+        let w = mark.widths(900.0).strokes;
+        assert!(w[3] < w[0] - 0.4, "{w:?}");
     }
 
     #[test]
