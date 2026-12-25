@@ -2,7 +2,7 @@
 
 Le plus récent en premier.
 
-## 0.113.14: Round corners, and the right view on the canvas
+## 0.113.15: Round corners, and the right view on the canvas
 ### Added
 - Editor: a file with several views has a menu above the canvas to pick the one shown.
 - `HSplitView` and `VSplitView`: a panel that takes no room (`maxWidth: 0`) hides with its handle, keeps the
@@ -23,6 +23,30 @@ Le plus récent en premier.
 - Editor: the titles of the file and folder dialogs are in the language of the editor.
 - macOS: the editor that **Restart** opens comes to the front. It opened behind the other apps.
 - `.allowsHitTesting(…)`: the views inside keep their state when its value changes.
+
+## 0.113.14: Sharper symbols, legible at heavy weights
+### Added
+- Veka Guidelines: VG-SYMBOL-03, the weight of a symbol.
+
+### Changed
+- The round ends and corners of lines, and the dots, are smooth. They were cut or speckled, in symbols and in
+  every path stroked with round caps or joins (`Canvas`, charts).
+- Filled paths have smooth edges, holes included, such as the check of `checkmark.circle.fill`. They were
+  jagged and a little too heavy.
+- Symbols that follow the text sit on the pixels: the same symbol looks the same wherever it is, and its lines
+  are sharper on a screen at 100%.
+- Symbols heavier than regular keep their details apart: the main shape takes the weight, and the lines of
+  `trash`, the hole of `gearshape` or the head of `person.crop.circle` stay lighter instead of closing up. The
+  check of `checkmark.circle.fill` thickens with the weight. It became thinner.
+- A symbol that Veka draws in a circle, square or rectangle (`bell.circle`) is a little larger, with finer lines.
+- Hierarchical symbols: layers of the same role that overlap no longer show darker or lighter spots where they
+  meet, and the fingers of `hand.raised` have the color of the hand.
+- The gear of badges such as `bell.cog` is drawn with finer lines, at every weight.
+- The gap along the slash of `bell.slash` is a little narrower.
+- `bell.badge` and `envelope.badge` carry a dot, red in multicolor, and `app.badge` is an app icon with a dot. The
+  first two showed an exclamation mark, the last one a window.
+- `square.and.arrow.up` is a box with an arrow going up, as on Apple's systems. The three linked dots it showed
+  are still there as `share`.
 
 ## 0.113.13: A view keeps its state when the views before it come and go
 ### Changed
