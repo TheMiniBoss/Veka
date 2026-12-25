@@ -447,3 +447,20 @@ fn a_custom_symbol_and_its_layers_speak_french() {
     veka::symbols::unregister_symbol("test.stroked");
     std::fs::remove_dir_all(project.root()).unwrap();
 }
+
+/// A double-click in the search field selects its word and keeps the focus: what is typed replaces it.
+#[test]
+fn a_double_click_in_the_symbols_search_keeps_the_focus() {
+    let (project, _, mut s) = design_project("double-click", SCREEN);
+    click_label(&mut s, "Symbols");
+    let search = field(&s);
+    click(&mut s, search);
+    type_text(&mut s, "wifi");
+    let at = Rect::new(search.x() + 20.0, search.y(), 4.0, search.height());
+    click(&mut s, at);
+    click(&mut s, at);
+    type_text(&mut s, "bell");
+    assert!(shows(&s, "bell"), "{:?}", s.texts());
+    assert!(!shows(&s, "wifi"), "{:?}", s.texts());
+    fs::remove_dir_all(project.root()).unwrap();
+}

@@ -97,7 +97,7 @@ impl Surface {
         let node = &self.tree.nodes[id];
         node.leaving
             || (node.prim.is_overlay() && node.rect.width() <= 0.0 && node.rect.height() <= 0.0)
-            || self.unshown_variant(id)
+            || self.tree.unshown_variant(id)
     }
 
     fn access_walk(&self, id: NodeId, b: &mut Build, out: &mut Vec<(AkId, f64)>) {

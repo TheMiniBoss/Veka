@@ -248,11 +248,29 @@ impl Tree {
         self.in_z_order(self.live_children(id))
     }
 
+    /// `id` is a variant that its `ViewThatFits` doesn't show: it is laid out with no size, and is neither
+    /// read by screen readers nor reached by the keyboard or the pointer.
+    pub(crate) fn unshown_variant(&self, id: NodeId) -> bool {
+        self.nodes[id].parent.is_some_and(|parent| {
+            let parent = &self.nodes[parent];
+            (parent.prim.as_ref() as &dyn Any).is::<crate::views::ViewThatFitsPrim>()
+                && parent
+                    .state
+                    .downcast_ref::<crate::views::ViewThatFitsState>()
+                    .is_some_and(|st| !st.shows(id))
+        })
+    }
+
     /// The live children from the top one down (the order of hit testing). Allocates only when a child
     /// has a `.z_index`: a hit test visits every node, many times per frame while the pointer moves.
+    /// Of a `ViewThatFits`, only the variant shown: the views of the others keep a size, over it.
     pub fn live_children_top_first(&self, id: NodeId) -> TopFirst<'_> {
         let children = &self.nodes[id].children;
-        if children.iter().any(|&c| self.z_index_of(c) != 0.0) {
+        if (self.nodes[id].prim.as_ref() as &dyn Any).is::<crate::views::ViewThatFitsPrim>() {
+            let mut shown = self.live_children(id);
+            shown.retain(|&c| !self.unshown_variant(c));
+            TopFirst::Sorted(shown.into_iter().rev())
+        } else if children.iter().any(|&c| self.z_index_of(c) != 0.0) {
             TopFirst::Sorted(self.live_children_z(id).into_iter().rev())
         } else {
             TopFirst::Plain(self, children.iter().rev())

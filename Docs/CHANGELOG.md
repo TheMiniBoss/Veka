@@ -25,6 +25,8 @@ Le plus récent en premier.
 - Hub: the « More » menus are a round « … » button.
 - Symbols and Icon Creator: the categories and the layers are native lists, with the arrow keys.
 - A `Label` that shows its icon alone gives its hidden title no room.
+- `ViewThatFits`: the variants that are not shown no longer take clicks. They lay over the one shown: a click on the
+  left of the search field of the Symbols took its focus away.
 
 ## 0.115.0: Even, round and livelier controls
 ### Added

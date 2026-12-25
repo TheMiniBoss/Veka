@@ -4,6 +4,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use veka_ui::prelude::*;
+use veka_ui::views::stack;
 use veka_ui::{InputEvent, PointerButton};
 
 fn surface(view: impl View + 'static, w: f32, h: f32) -> Surface {
@@ -202,6 +203,25 @@ fn view_that_fits_shows_the_first_variant_that_fits() {
     let s = surface(wide(), 10.0, 100.0);
     let t = s.rects_of("Text");
     assert!(t[1].width() > 0.0, "{t:?}");
+}
+
+#[test]
+fn a_variant_not_shown_takes_no_click() {
+    let log = Log::default();
+    // The last variant is above the first one in the tree, and its buttons keep their size.
+    let v = ViewThatFits(
+        Axis::Horizontal,
+        vec![
+            stack(Axis::Horizontal, 8.0, buttons(&log, &["wide"])),
+            stack(Axis::Vertical, 8.0, buttons(&log, &["narrow"])),
+        ],
+    );
+    let mut s = surface(v, 400.0, 100.0);
+    let shown = s.rects_of("Button")[0];
+    for x in [shown.x() + 4.0, shown.center().x, shown.max_x() - 4.0] {
+        click(&mut s, Point::new(x, shown.center().y));
+    }
+    assert_eq!(*log.borrow(), ["wide"; 3]);
 }
 
 #[test]
