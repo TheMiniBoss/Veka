@@ -9,7 +9,8 @@
 //!   pluginKind, loaded }`;
 //! - `packageInfo(path)`: a package to install (folder or `.vkaddon` / `.vkplugin`), with `sha256`;
 //! - `installPackage(path, root, intoProject)`: installs it in the user's library, or in the project;
-//! - `uninstallPackage(dir)`;
+//! - `uninstallPackage(dir, root)`: `{ error, instead, also }`, the version the project uses instead (or "")
+//!   and what was turned off with it;
 //! - `setPackageActive(root, kind, id, version, active)`: writes the project's manifest; gives the ids
 //!   deactivated with it (those that need it);
 //! - `restartEditor(manifest)`: starts a new editor on that project (the `.vk` then closes this one).
@@ -57,6 +58,10 @@ pub struct Library {
 
 impl Library {
     pub fn new() -> Self {
+        // What an uninstall left behind while a plugin was still loaded.
+        if let Some(d) = user_dir() {
+            packages::clean_removed(&d);
+        }
         Self::default()
     }
 
@@ -72,6 +77,7 @@ impl Library {
         }) else {
             return;
         };
+        packages::clean_removed(project.root());
         let report = veka::app::plugins::load_for_project(&project);
         *self.launched.borrow_mut() = Some(Launched {
             root: canonical(project.root()),
@@ -92,15 +98,29 @@ impl Library {
     fn packages(&self, root: &Path) -> Result<Val, String> {
         let project = Project::open(root).map_err(|e| e.to_string())?;
         self.refresh_active(&project);
-        let loaded: BTreeSet<String> = veka::app::plugins::loaded().into_iter().map(|l| l.id).collect();
-        let list: Vec<Val> = packages::packages(&project)
+        let running = veka::app::plugins::loaded();
+        let loaded: BTreeSet<String> = running.iter().map(|l| l.id.clone()).collect();
+        let all = packages::packages(&project);
+        // The project moved to another version of a plugin that is loaded.
+        let other_version = all.iter().any(|p| {
+            packages::is_active(&project, p.kind, &p.id)
+                && running.iter().any(|l| {
+                    p.kind == PackageKind::Plugin && l.id == p.id && l.version != p.version.to_string()
+                })
+        });
+        let list: Vec<Val> = all
             .into_iter()
             .map(|p| {
                 let active = packages::is_active(&project, p.kind, &p.id);
                 let is_loaded = loaded.contains(&p.id);
                 with(
                     package_val(&p),
-                    [("active", Val::Bool(active)), ("loaded", Val::Bool(is_loaded))],
+                    [
+                        ("active", Val::Bool(active)),
+                        ("loaded", Val::Bool(is_loaded)),
+                        // `packageInfo` computes it, for the sheet that installs a package.
+                        ("sha256", Val::from("")),
+                    ],
                 )
             })
             .collect();
@@ -108,7 +128,7 @@ impl Library {
         let here = launched.as_ref().filter(|l| l.root == canonical(project.root()));
         let active = runtime_plugins(&project);
         let restart = match here {
-            Some(l) => l.plugins != active,
+            Some(l) => l.plugins != active || other_version,
             None => !active.is_empty(),
         };
         let mut errors: Vec<String> = here.map(|l| l.errors.clone()).unwrap_or_default();
@@ -258,9 +278,23 @@ impl System for Library {
                 };
                 packages::install(Path::new(&path), &base, source).map(|p| package_val(&p))
             })(),
-            "uninstallPackage" => {
-                text(0).and_then(|dir| packages::uninstall(Path::new(&dir)).map(|()| Val::Bool(true)))
-            }
+            "uninstallPackage" => (|| {
+                let (dir, root) = (text(0)?, text(1)?);
+                let mut project = Project::open(Path::new(&root)).map_err(|e| e.to_string())?;
+                let done = packages::uninstall_from(&mut project, Path::new(&dir));
+                self.refresh_active(&project);
+                let (r, error) = match done {
+                    Ok(r) => (r, String::new()),
+                    Err(e) => (packages::Uninstalled::default(), e),
+                };
+                let instead = r.instead.map(|v| v.to_string()).unwrap_or_default();
+                let also: Vec<Val> = r.also.iter().map(|s| Val::from(s.as_str())).collect();
+                Ok(Val::record([
+                    ("error", Val::from(error.as_str())),
+                    ("instead", Val::from(instead.as_str())),
+                    ("also", Val::from(also)),
+                ]))
+            })(),
             "setPackageActive" => (|| {
                 let (root, kind, id, version, active) = (text(0)?, text(1)?, text(2)?, text(3)?, flag(4)?);
                 let kind = PackageKind::from_name(&kind).ok_or("kind is \"addon\" or \"plugin\"")?;
