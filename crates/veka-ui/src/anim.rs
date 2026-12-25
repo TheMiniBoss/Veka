@@ -363,7 +363,10 @@ fn walk(tree: &mut Tree, id: NodeId, mut spec: Option<Animation>, fresh: bool, c
             && tree.nodes[id].parent.is_some()
             && let Some(s) = spec
         {
-            let effects = reduced(transition_of(&tree.nodes[id].prim).insertion, reduce);
+            let insertion = transition_of(&tree.nodes[id].prim).insertion;
+            // `.identity`: at once in its place, without the way of its parent either.
+            let at_once = insertion.is_empty();
+            let effects = reduced(insertion, reduce);
             let mut taken = None;
             if !effects.is_empty() {
                 let zoom = zoom_key(&effects);
@@ -394,7 +397,7 @@ fn walk(tree: &mut Tree, id: NodeId, mut spec: Option<Animation>, fresh: bool, c
                 },
                 |t| t.offset,
             );
-            if !reduce && (dx != 0.0 || dy != 0.0) {
+            if !reduce && !at_once && (dx != 0.0 || dy != 0.0) {
                 let from = Rect::new(target.x() + dx, target.y() + dy, target.width(), target.height());
                 let a = tree.anims.entry(id).or_default();
                 a.geometry = Some(Animator::new(s, now, rect_data(from), rect_data(target), None));
