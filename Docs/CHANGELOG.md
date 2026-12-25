@@ -2,6 +2,14 @@
 
 Le plus récent en premier.
 
+## 0.116.3: Line numbers stay beside their lines in the code editor
+### Added
+- `AppTextSystem`: measures a text outside a surface with the fonts of the app, as a surface lays it out.
+
+### Changed
+- Editor: a long line no longer shifts the line numbers under it. The numbers were placed with Veka's own font,
+  not the system's monospaced one that the code is drawn in, so the code could wrap where they did not expect it.
+
 ## 0.116.1: The Lyoka panels follow the Veka Guidelines
 ### Changed
 - Veka ships Lyoka 0.2.2. In the editor, **Lyoka Scene** shows a symbol, an indentation and the kind of each node.
