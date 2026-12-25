@@ -386,3 +386,26 @@ fn a_screen_reader_chooses_a_row_of_a_selectable_list() {
     assert_eq!(page.get(), 1, "Installs is chosen");
     assert_eq!(row(&s, "Installs").1.is_selected(), Some(true));
 }
+
+/// A picker of symbols, as the tabs of a toolbar: each one is named by its `Label`, the whole segment is its
+/// button, and the bar is as tight as buttons that hold only an icon.
+#[test]
+fn a_picker_of_symbols_names_its_choices() {
+    let mut s = surface(component(|| {
+        let mode = State::new(Some(0usize));
+        let choices = vec![
+            Label("Design", "pencil").help("The canvas"),
+            Label("Code", "terminal").help("The text"),
+        ];
+        VStack![picker_of(String::new(), choices, mode.into()).label_style(LabelStyle::IconOnly)]
+    }));
+    let (code, node) = find(&s, "Code");
+    assert_eq!(
+        (node.role(), node.toggled()),
+        (Role::RadioButton, Some(Toggled::False))
+    );
+    let b = node.bounds().unwrap();
+    assert_eq!((b.x1 - b.x0, b.y1 - b.y0), (32.0, 32.0));
+    ask(&mut s, code, Action::Click, None);
+    assert_eq!(find(&s, "Code").1.toggled(), Some(Toggled::True));
+}

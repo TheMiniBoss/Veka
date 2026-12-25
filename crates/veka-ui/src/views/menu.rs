@@ -116,10 +116,22 @@ fn line(label: Element, shortcut: Option<String>, check: Option<bool>) -> Elemen
     stack(Axis::Horizontal, Some(6.0), parts)
 }
 
-/// The text of a `Text`, or `""`.
-fn text_of(e: &Element) -> String {
-    e.primitive::<TextPrim>()
-        .map(|t| t.content.clone())
+/// The text of a `Text` or of a `Label`, under its modifiers, or what a screen reader says of the view;
+/// `""` without one.
+pub(crate) fn text_of(e: &Element) -> String {
+    if let Some(t) = e.primitive::<TextPrim>() {
+        return t.content.clone();
+    }
+    if let Some(l) = e
+        .primitive::<crate::views::AccessibilityPrim>()
+        .and_then(|a| a.label.clone())
+    {
+        return l;
+    }
+    e.children()
+        .iter()
+        .map(text_of)
+        .find(|t| !t.is_empty())
         .unwrap_or_default()
 }
 
@@ -553,10 +565,28 @@ pub fn Menu(title: impl Into<String>, items: Vec<Element>) -> Element {
     menu_button(crate::localization::localized(title.into()), items, true)
 }
 
+/// A `Menu` whose button is a `Label`: with `.label_style(LabelStyle::IconOnly)`, a circle that holds the
+/// symbol alone, as SwiftUI's `Menu("More", systemImage: "ellipsis")`.
+#[allow(non_snake_case)]
+pub fn MenuWithIcon(
+    title: impl Into<String>,
+    system_image: impl Into<String>,
+    items: Vec<Element>,
+) -> Element {
+    let title = crate::localization::localized(title.into());
+    let label = crate::views::Label(title.clone(), system_image);
+    menu_button_of(title, label, items, true)
+}
+
 /// A `Menu`, with or without the chevron after its title.
 pub(crate) fn menu_button(title: String, items: Vec<Element>, indicator: bool) -> Element {
+    let label = crate::views::Text(title.clone());
+    menu_button_of(title, label, items, indicator)
+}
+
+fn menu_button_of(title: String, label: Element, items: Vec<Element>, indicator: bool) -> Element {
     let kept = MenuButtonPrim {
-        title: title.clone(),
+        title,
         items: items.clone(),
     };
     let (menu, actions) = menu_rows(items);
@@ -576,7 +606,7 @@ pub(crate) fn menu_button(title: String, items: Vec<Element>, indicator: bool) -
         },
         vec![
             crate::views::Text(""),
-            crate::views::Text(title),
+            label,
             crate::views::Text("⌄").font(Font::Caption),
             menu,
         ],

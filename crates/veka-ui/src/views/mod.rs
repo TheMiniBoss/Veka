@@ -110,7 +110,7 @@ pub use control_styles::{
 pub use controls::{
     Bind, DIVIDER_THICKNESS, Divider, DividerPrim, MenuItemPrim, MenuMessage, MenuPrim, MenuState, Picker,
     PickerPrim, PickerState, PickerStyle, Slider, SliderPrim, SliderState, Stepper, StepperPrim,
-    StepperState, Toggle, TogglePrim, ToggleState, picker_element,
+    StepperState, Toggle, TogglePrim, ToggleState, picker_element, picker_of,
 };
 pub use cursor::CursorAtPrim;
 pub use custom_layout::{AnyLayout, Layout, LayoutPrim, LayoutSubviews, LayoutValue, LayoutValueKey};
@@ -170,7 +170,7 @@ pub use material::{
 pub use material_motion::MaterialTransition;
 pub use menu::{
     CheckmarkPrim, ContextAcceptsPrim, ContextMenuPrim, ContextMenuState, ContextMenuTarget, ContextOpened,
-    ContextRequest, Menu, MenuButtonPrim, RightClickPrim, SubmenuPrim, TabItemPrim, TabView,
+    ContextRequest, Menu, MenuButtonPrim, MenuWithIcon, RightClickPrim, SubmenuPrim, TabItemPrim, TabView,
     open_context_menu, tab_parts, tab_view_element,
 };
 pub use modifiers::{

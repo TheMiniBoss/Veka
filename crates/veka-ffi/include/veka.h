@@ -716,6 +716,8 @@ typedef enum VekaListStyle {
   VEKA_LIST_STYLE_PLAIN,
   // Chaque section dans un groupe aux coins arrondis.
   VEKA_LIST_STYLE_INSET,
+  // The rows of a sidebar: no lines between them, the chosen one a capsule.
+  VEKA_LIST_STYLE_SIDEBAR,
 } VekaListStyle;
 
 // How a column of a `veka_lazy_vgrid` takes its width.

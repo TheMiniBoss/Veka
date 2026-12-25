@@ -44,21 +44,31 @@ view ToolbarPill {
     .material(.abstractWaves(speed: 0, refraction: 0, chroma: .monochrome, elastic: true))
 }
 
-// Run and Stop: the app lives on the canvas, then goes back to its first values.
+// Run and Stop: the app lives on the canvas, then goes back to its first values. Stop grows out of Run while the
+// app runs, and goes back into it.
 view RunControls {
     @Param var running: Bool
     @Event run
     @Event stop
 
-    ToolbarPill {
-        Button("Run", systemImage: "play.fill") { emit run }
-            .accessibilityLabel("Run")
-            .help("Run the app on the canvas (⌘R)")
-        Button("Stop", systemImage: "stop.fill") { emit stop }
-            .disabled(!running)
-            .accessibilityLabel("Stop")
-            .help("Stop, and put the values back (⌘.)")
+    HStack(spacing: .xs) {
+        ToolbarPill {
+            Button("Run", systemImage: "play.fill") { emit run }
+                .accessibilityLabel("Run")
+                .help("Run the app on the canvas (⌘R)")
+        }
+        .materialID("run")
+        if running {
+            ToolbarPill {
+                Button("Stop", systemImage: "stop.fill") { emit stop }
+                    .accessibilityLabel("Stop")
+                    .help("Stop, and put the values back (⌘.)")
+            }
+            .materialID("stop")
+        }
     }
+    .materialGroup(.abstractWaves(speed: 0, refraction: 0, chroma: .monochrome), smoothness: 12)
+    .animation(.spring(0.45, 0.8), value: running)
 }
 
 // A thumbnail of the Assets: a screen, a picture or a file.
@@ -199,6 +209,8 @@ view Editor {
     @State var previewPlatform = "current"
     // The navigator: "files", "outline", "search", "issues" or a plugin's panel; "": the mode's own.
     @State var navTab = ""
+    // What the navigator's picker shows: its panel, or "symbols" while the Symbols page is open.
+    @State var navPick = "files"
     @State var navShown = true
     // The navigator's "+" form, and what Search looks for.
     @State var adding = false
@@ -237,7 +249,7 @@ view Editor {
     // The Symbols page takes the place of the project's panels.
     @State var showSymbols = false
     // Whether clicks on the canvas use the app instead of selecting views.
-    @State var tryApp = false
+    @State var canvasUse = "select"
     // The Inspector (Design and Side by side): open by itself in Design, and the field being typed in.
     @State var inspectorOpen = false
     // Quick Help, Xcode's: the view or modifier Option-clicked in the code, and where.
@@ -283,6 +295,7 @@ view Editor {
     @State var newScreenName = "Detail"
     @State var newScreenTemplate = "blank"
 
+    let tryApp = canvasUse == "live"
     let search = query.trimmed().lowercased()
     let matches = search == "" ? [] : sources.filter { path in fileName(path).lowercased().contains(search) }
     let itemValid = validName(newItemName) && newItemName != ".vk"
@@ -509,42 +522,19 @@ view Editor {
                         .frame(height: 40)
                         .windowDragArea()
                         // What the navigator shows.
-                        ToolbarPill {
-                            Button("Files", systemImage: "folder") { navTab = "files" }
-                                .tint(navigator == "files" ? .Tint : .Foreground.secondary)
-                                .accessibilityLabel("Files")
-                                .help("Files of the project")
-                            Spacer()
-                            Button("Views of the screen", systemImage: "list.bullet") { navTab = "outline" }
-                                .tint(navigator == "outline" ? .Tint : .Foreground.secondary)
-                                .accessibilityLabel("Outline")
-                                .help("The views of the screen, and its values")
-                            Spacer()
-                            Button("Symbol browser", systemImage: "square.on.circle") {
-                                showSymbols = !showSymbols
-                                editorFocused = false
-                            }
-                                .tint(showSymbols ? .Tint : .Foreground.secondary)
-                                .accessibilityLabel("Symbols")
-                                .help("Browse and edit the symbols")
-                            Spacer()
-                            Button("Find in the project", systemImage: "magnifyingglass") { navTab = "search" }
-                                .tint(navigator == "search" ? .Tint : .Foreground.secondary)
-                                .accessibilityLabel("Search")
-                                .help("Find in the files of the project")
-                            Spacer()
-                            Button("Issues of the file", systemImage: "exclamationmark.triangle") { navTab = "issues" }
-                                .tint(navigator == "issues" ? .Tint : .Foreground.secondary)
-                                .accessibilityLabel("Issues")
-                                .help("What the Design Check found")
+                        Picker("", selection: $navPick) {
+                            Label("Files", systemImage: "folder").help("Files of the project").tag("files")
+                            Label("Outline", systemImage: "list.bullet").help("The views of the screen, and its values").tag("outline")
+                            Label("Symbols", systemImage: "square.on.circle").help("Browse and edit the symbols").tag("symbols")
+                            Label("Search", systemImage: "magnifyingglass").help("Find in the files of the project").tag("search")
+                            Label("Issues", systemImage: "exclamationmark.triangle").help("What the Design Check found").tag("issues")
                             ForEach(leftPanels) { p in
-                                Spacer()
-                                Button(p.title, systemImage: "cube") { navTab = p.id }
-                                    .tint(navigator == p.id ? .Tint : .Foreground.secondary)
-                                    .accessibilityLabel(p.title)
-                                    .help(p.title)
+                                Label(p.title, systemImage: "cube").help(p.title).tag(p.id)
                             }
                         }
+                        .labelStyle(.iconOnly)
+                        .accessibilityLabel("Navigator")
+                        .frame(maxWidth: .infinity)
                         if navigator == "outline" {
                             if isSource {
 HStack(spacing: .small) {
@@ -1037,20 +1027,13 @@ HStack(spacing: .small) {
                                 .accessibilityLabel("Library")
                                 .help("The Library of views and symbols (⇧⌘L)")
                         }
-                        ToolbarPill {
-                            Button("Design mode", systemImage: "pencil.and.outline") { mode = "design"; showSymbols = false; panel = "preview" }
-                                .tint(mode == "design" ? .Tint : .Foreground.secondary)
-                                .accessibilityLabel("Design")
-                                .help("Design: the canvas (⌘1)")
-                            Button("Code and canvas", systemImage: "rectangle.split.2x1") { mode = "split"; showSymbols = false; panel = "preview" }
-                                .tint(mode == "split" ? .Tint : .Foreground.secondary)
-                                .accessibilityLabel("Side by side")
-                                .help("Side by side: code and canvas (⌘2)")
-                            Button("Code only", systemImage: "chevron.left.forwardslash.chevron.right") { mode = "code"; showSymbols = false; panel = "preview" }
-                                .tint(mode == "code" ? .Tint : .Foreground.secondary)
-                                .accessibilityLabel("Code")
-                                .help("Code (⌘3)")
+                        Picker("", selection: $mode) {
+                            Label("Design", systemImage: "pencil.and.outline").help("Design: the canvas (⌘1)").tag("design")
+                            Label("Side by side", systemImage: "rectangle.split.2x1").help("Side by side: code and canvas (⌘2)").tag("split")
+                            Label("Code", systemImage: "chevron.left.forwardslash.chevron.right").help("Code (⌘3)").tag("code")
                         }
+                        .labelStyle(.iconOnly)
+                        .accessibilityLabel("Mode")
                         .overflowPriority(.never)
                         ToolbarPill {
                             Button(inspectorOpen ? String(localized: "Hide Inspector") : String(localized: "Show Inspector"), systemImage: "sidebar.right") { inspectorOpen = !inspectorOpen }
@@ -1092,8 +1075,8 @@ HStack(spacing: .small) {
                                         }
                                     }
                                     .padding(horizontal: .small, vertical: .xxs)
-                                    .background(t == file && page == "" && !showSymbols ? .Fill : .Clear)
-                                    .cornerRadius(.small)
+                                    .background(t == file && page == "" && !showSymbols ? .Fill : .Clear, .capsule)
+                                    .transition(.scale(0.9).combined(with: .opacity))
                                 }
                                 if page != "" {
                                     HStack(spacing: .xxs) {
@@ -1105,11 +1088,13 @@ HStack(spacing: .small) {
                                             .tint(.Foreground.secondary)
                                     }
                                     .padding(horizontal: .small, vertical: .xxs)
-                                    .background(.Fill)
-                                    .cornerRadius(.small)
+                                    .background(.Fill, .capsule)
+                                    .transition(.scale(0.9).combined(with: .opacity))
                                 }
                                 Spacer()
                             }
+                            .controlSize(.small)
+                            .animation(.snappy, value: "\(shownTabs.count) \(page)")
                             .padding(horizontal: .xs, vertical: 0)
                             // The bar keeps its height while the tabs come in, so that nothing under it moves.
                             .frame(height: 36)
@@ -1331,6 +1316,7 @@ VStack(alignment: .leading, spacing: .small) {
                                         }
                                         .labelStyle(.iconOnly)
                                         .buttonStyle(.borderless)
+                                        .controlSize(.small)
                                         .tint(.Foreground)
                                     }
                                 }
@@ -1596,22 +1582,11 @@ GeometryReader { area in
 .frame(maxWidth: .infinity, maxHeight: .infinity)
 .id("preview")
                                                 HStack(spacing: .small) {
-                                                    ToolbarPill {
-                                                        Button("Selectable") {
-                                                            if running {
-                                                                stopRequest = stopRequest + 1
-                                                            } else {
-                                                                tryApp = false
-                                                            }
-                                                        }
-                                                            .padding(horizontal: .small, vertical: .xxs)
-                                                            .background(!tryApp ? .Fill : .Clear, .capsule)
-                                                            .help("Clicks select views (hold Option or Alt while clicking to use the app)")
-                                                        Button("Live") { tryApp = true }
-                                                            .padding(horizontal: .small, vertical: .xxs)
-                                                            .background(tryApp ? .Fill : .Clear, .capsule)
-                                                            .help("Clicks use the app")
+                                                    Picker("", selection: $canvasUse) {
+                                                        Text("Selectable").help("Clicks select views (hold Option or Alt while clicking to use the app)").tag("select")
+                                                        Text("Live").help("Clicks use the app").tag("live")
                                                     }
+                                                    .accessibilityLabel("What a click does")
                                                     Spacer()
                                                 }
                                             } else {
@@ -1641,27 +1616,23 @@ GeometryReader { area in
                             Divider()
                             // The debug area: the assets, the console, the issues and a plugin's timeline.
                             HStack(spacing: .small) {
-                                Button("Assets") { debugTab = "assets"; debugOpen = true }
-                                    .tint(debugTab == "assets" ? .Foreground : .Foreground.secondary)
-                                    .background(debugTab == "assets" ? .Fill : .Clear, .capsule)
-                                ForEach(bottomPanels) { p in
-                                    Button(p.title) { debugTab = p.id; debugOpen = true }
-                                        .tint(debugTab == p.id ? .Foreground : .Foreground.secondary)
-                                        .background(debugTab == p.id ? .Fill : .Clear, .capsule)
+                                Picker("", selection: $debugTab) {
+                                    Text("Assets").tag("assets")
+                                    ForEach(bottomPanels) { p in
+                                        Text(p.title).tag(p.id)
+                                    }
+                                    Text("Console").tag("console")
+                                    Text("Issues (\(design.issues.count))").tag("issues")
                                 }
-                                Button("Console") { debugTab = "console"; debugOpen = true }
-                                    .tint(debugTab == "console" ? .Foreground : .Foreground.secondary)
-                                    .background(debugTab == "console" ? .Fill : .Clear, .capsule)
-                                Button("Issues (\(design.issues.count))") { debugTab = "issues"; debugOpen = true }
-                                    .tint(debugTab == "issues" ? .Foreground : .Foreground.secondary)
-                                    .background(debugTab == "issues" ? .Fill : .Clear, .capsule)
+                                .controlSize(.small)
+                                .accessibilityLabel("Debug area")
                                 Spacer()
                                 if file != "" {
                                     Text("Ln \(line), Col \(column)").font(.caption).numeric().foregroundStyle(.Foreground.secondary)
                                 }
                                 Button(debugOpen ? String(localized: "Hide debug area") : String(localized: "Show debug area"), systemImage: "rectangle.bottomthird.inset.filled") { debugOpen = !debugOpen }
                                     .labelStyle(.iconOnly)
-                                    .accessibilityLabel("Debug area")
+                                    .accessibilityLabel(debugOpen ? String(localized: "Hide debug area") : String(localized: "Show debug area"))
                                     .help("Debug area (⇧⌘Y)")
                             }
                             .buttonStyle(.borderless)
@@ -1749,29 +1720,17 @@ ScrollView {
                         // The Inspector: the properties of the selected view, on the trailing side (VG-NAV-01).
                         if inspectorOpen {
                             VStack(spacing: 0) {
-                                HStack(spacing: .medium) {
-                                    Button("File", systemImage: "doc") { inspectorTab = "file" }
-                                        .tint(inspectorTab == "file" ? .Tint : .Foreground.secondary)
-                                        .accessibilityLabel("File inspector")
-                                        .help("The open file")
-                                    Button("Quick Help", systemImage: "questionmark.circle") { inspectorTab = "help" }
-                                        .tint(inspectorTab == "help" ? .Tint : .Foreground.secondary)
-                                        .accessibilityLabel("Quick Help")
-                                        .help("The options of the selected view")
-                                    Button("Attributes", systemImage: "slider.horizontal.3") { inspectorTab = "attributes" }
-                                        .tint(inspectorTab == "attributes" ? .Tint : .Foreground.secondary)
-                                        .accessibilityLabel("Attributes inspector")
-                                        .help("The properties of the selected view")
+                                Picker("", selection: $inspectorTab) {
+                                    Label("File inspector", systemImage: "doc").help("The open file").tag("file")
+                                    Label("Quick Help", systemImage: "questionmark.circle").help("The options of the selected view").tag("help")
+                                    Label("Attributes inspector", systemImage: "slider.horizontal.3").help("The properties of the selected view").tag("attributes")
                                     ForEach(rightPanels) { p in
-                                        Button(p.title, systemImage: "cube") { inspectorTab = p.id }
-                                            .tint(inspectorTab == p.id ? .Tint : .Foreground.secondary)
-                                            .accessibilityLabel(p.title)
-                                            .help(p.title)
+                                        Label(p.title, systemImage: "cube").help(p.title).tag(p.id)
                                     }
                                 }
                                 .labelStyle(.iconOnly)
-                                .buttonStyle(.borderless)
-                                .padding(.xs)
+                                .accessibilityLabel("Inspector")
+                                .padding(.small)
                                 Divider()
                                 if inspectorTab == "file" {
                                     VStack(alignment: .leading, spacing: .small) {
@@ -2282,7 +2241,7 @@ if codeErrors.count > 0 {
 }
                                 }
                             }
-                            .background(.Background)
+                            .background(.WindowBackground)
                             .frame(minWidth: 240, idealWidth: 280, maxWidth: 480, maxHeight: .infinity)
                         }
                     }
@@ -2414,8 +2373,10 @@ if libraryKind == "symbols" {
                                 .dropDestination(for: ["veka.view"], isTargeted: $overLibrary) { items, location in }
                                 .padding(.small)
                                 .opacity(libraryHidden ? 0 : 1)
+                                .transition(.scale(0.94).combined(with: .offset(0, -16)).combined(with: .opacity))
                             }
                         }
+                        .animation(.snappy, value: libraryOpen && !showSymbols)
                     }
                 }
                 .frame(minWidth: 500, maxWidth: .infinity, maxHeight: .infinity)
@@ -2464,6 +2425,8 @@ if root != "" && library.restartNeeded {
     .background(.WindowBackground)
 }
     }
+    // The toolbar and the navigator lie on the ground of the window, where their capsules stand out; the code, on white.
+    .background(.WindowBackground)
     .disabled(modal)
     .commands {
         CommandGroup(after: .newItem) {
@@ -2625,6 +2588,21 @@ if root != "" && library.restartNeeded {
         }
     }
     // A size preset sets the preview's window; the handle's size shows as its own choice.
+    // The navigator's picker and what it shows follow each other: the Symbols are a page, not a panel.
+    .onChange(of: navPick) { pick in
+        if pick == "symbols" {
+            showSymbols = true
+            editorFocused = false
+        } else {
+            showSymbols = false
+            if pick != navigator {
+                navTab = pick
+            }
+        }
+    }
+    .onChange(of: showSymbols ? "symbols" : navigator) { shown in
+        navPick = shown
+    }
     .onChange(of: canvasSize) { preset in
         if preset == "phone" {
             previewSize = [390, 844]
@@ -2642,6 +2620,8 @@ if root != "" && library.restartNeeded {
     }
     // The mode is remembered per project (nothing is written for a project that stays side by side).
     .onChange(of: mode) { m in
+        showSymbols = false
+        panel = "preview"
         let memory = joinPath(root, ".veka-editor")
         if root != "" && (m != "split" || fileExists(memory)) {
             let ok = writeFile(memory, "\(m)\n")
@@ -2871,7 +2851,7 @@ if root != "" && library.restartNeeded {
     .onChange(of: runRequest) { n in
         running = true
         runSerial = runSerial + 1
-        tryApp = true
+        canvasUse = "live"
         debugOpen = true
         debugTab = "console"
         panel = "preview"
@@ -2883,9 +2863,19 @@ if root != "" && library.restartNeeded {
         log.append({ id: logSerial, text: "\(name) started" })
         logSerial = logSerial + 1
     }
+    // A tab picked in the closed debug area opens it.
+    .onChange(of: debugTab) { t in
+        debugOpen = true
+    }
+    // Selecting views again stops the app that runs.
+    .onChange(of: canvasUse) { use in
+        if use == "select" && running {
+            stopRequest = stopRequest + 1
+        }
+    }
     .onChange(of: stopRequest) { n in
         running = false
-        tryApp = false
+        canvasUse = "select"
         runSerial = runSerial + 1
         log.append({ id: logSerial, text: "\(name) stopped" })
         logSerial = logSerial + 1
@@ -3062,7 +3052,7 @@ if root != "" && library.restartNeeded {
         libraryOpen = false
         libraryHidden = false
         running = false
-        tryApp = false
+        canvasUse = "select"
         navTab = ""
         adding = false
         find = ""

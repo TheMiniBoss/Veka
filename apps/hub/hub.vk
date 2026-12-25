@@ -23,9 +23,11 @@ view App {
         if tool == "symbols" {
             SymbolsTool()
                 .on(close) { tool = "" }
+                .transition(.scale(0.96).combined(with: .opacity))
         } else if tool == "icons" {
             IconTool()
                 .on(close) { tool = "" }
+                .transition(.scale(0.96).combined(with: .opacity))
         } else {
             NavigationSplitView {
                 VStack(alignment: .leading, spacing: .small) {
@@ -76,8 +78,13 @@ view App {
                         .on(showLearn) { page = "learn" }
                 }
             }
+            .transition(.opacity)
         }
     }
+    // The cards and the neutral buttons stand out on the ground of the window, not on white.
+    .background(.WindowBackground)
+    // A tool grows from the page, and goes back to it.
+    .animation(.smooth, value: tool)
     // Learn shows the wiki of a project only when it was opened from that project.
     .onChange(of: page) { shown in
         if shown != "learn" {
@@ -192,7 +199,7 @@ view Projects {
                                     showProblem = problem != ""
                                 }
                                 .disabled(p.missing || hub.editors.count == 0)
-                                Menu("More") {
+                                Menu("More", systemImage: "ellipsis") {
                                     Button("Project Wiki") {
                                         problem = hubWiki(p.path)
                                         showProblem = problem != ""
@@ -211,15 +218,19 @@ view Projects {
                                         showProblem = problem != ""
                                     }
                                 }
+                                .labelStyle(.iconOnly)
+                                .help("More")
                             }
                         }
                         // A row is its project, not its place: its open menu never moves to another one.
                         .id(p.path)
+                        .transition(.scale(0.96).combined(with: .opacity))
                     }
                     if shown.count == 0 {
                         ContentUnavailableView(search: query.trimmed())
                     }
                 }
+                .animation(.snappy, value: shown.count)
             }
         }
     }
@@ -370,6 +381,7 @@ view Library {
                     let p = chosen.first
                     HStack(spacing: .medium) {
                         SystemImage(p.kind == "plugin" ? "puzzlepiece" : "shippingbox").font(.largeTitle)
+                            .matchedGeometryEffect(id: p.id)
                         VStack(alignment: .leading, spacing: .xxs) {
                             Text(p.name).font(.largeTitle)
                             Text(p.kind == "plugin" ? String(localized: "Plugin") : String(localized: "Add-on")).font(.footnote).foregroundStyle(.Foreground.secondary)
@@ -395,6 +407,7 @@ view Library {
                                 .buttonStyle(.prominent)
                         } else {
                             Label("In your library", systemImage: "checkmark.circle")
+                                .symbolEffect(.bounce, value: p.installed)
                         }
                     }
                     if p.error != "" {
@@ -444,6 +457,7 @@ view Library {
                     Spacer()
                     Button("Refresh", systemImage: "arrow.clockwise") { let started = libraryRefresh() }
                         .disabled(library.state == "loading")
+                        .symbolEffect(.rotate, isActive: library.state == "loading")
                 }
                 Text("Free add-ons and plugins for your apps, reviewed before they are listed.")
                     .foregroundStyle(.Foreground.secondary)
@@ -465,6 +479,7 @@ view Library {
                     GroupBox {
                         HStack(spacing: .medium) {
                             SystemImage(p.kind == "plugin" ? "puzzlepiece" : "shippingbox").font(.title2)
+                                .matchedGeometryEffect(id: p.id)
                             VStack(alignment: .leading, spacing: .xxs) {
                                 Text(p.name).font(.headline)
                                 Text(p.description).font(.footnote).foregroundStyle(.Foreground.secondary).lineLimit(2)
@@ -476,6 +491,7 @@ view Library {
                                 Button("Update") { let started = libraryInstall(p.id) }
                             } else if p.installed != "" {
                                 Label("In your library", systemImage: "checkmark.circle")
+                                .symbolEffect(.bounce, value: p.installed)
                             }
                             Button("Details") { emit choose(p.id) }
                         }
@@ -491,6 +507,8 @@ view Library {
         .padding(.large)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
+    // The card's symbol moves to the page of its package, and back.
+    .animation(.smooth, value: selected)
     // A plugin runs native code: ask first (VG-LIBRARY-01).
     .alert("Install \(installingName)?", isPresented: $showPlugin, message: "This plugin runs code on your computer with all your rights. Install it only if you trust its author and its source.") {
         Button("Cancel", role: .cancel) {}
@@ -632,7 +650,7 @@ view Installs {
                             }
                         }
                         Spacer()
-                        Menu("More") {
+                        Menu("More", systemImage: "ellipsis") {
                             Button("Show in folder") {
                                 problem = hubReveal(i.folder)
                                 showProblem = problem != ""
@@ -646,13 +664,17 @@ view Installs {
                                 }
                             }
                         }
+                        .labelStyle(.iconOnly)
+                        .help("More")
                     }
                 }
                 // A row is its version, not its place: its open menu never moves to another one.
                 .id("\(i.part) \(i.id)")
+                .transition(.scale(0.96).combined(with: .opacity))
             }
         }
         .padding(.large)
+        .animation(.snappy, value: hub.installed.count)
     }
     // Removing a version: Cancel on the left, nothing removed by Enter (VG-ALERT-02).
     .alert(removingTitle, isPresented: $showRemove, message: removingPart == "editor" ? String(localized: "Its files are deleted. Your projects stay, and open with the newest version left.") : String(localized: "Its files are deleted. You can install it again.")) {
@@ -692,6 +714,7 @@ view PartRow {
             Spacer()
             if part.installed {
                 Label("Installed", systemImage: "checkmark.circle")
+                    .symbolEffect(.bounce, value: part.installed)
             } else if part.state == "downloading" {
                 ProgressView("Downloading…", value: part.progress, total: 1.0)
                     .frame(width: 220)

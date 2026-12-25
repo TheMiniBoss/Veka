@@ -99,14 +99,20 @@ fn click_label(s: &mut Surface, label: &str) {
         .zip(s.rects_of("Text"))
         .find(|(t, r)| *t == label && r.width() > 0.0 && r.origin.x >= 0.0 && r.origin.y >= 0.0)
         .map(|(_, r)| r);
-    let button = || {
-        s.accessibility_elements()
-            .iter()
-            .find(|e| e.label.as_deref() == Some(label))
-            .map(|e| e.rect)
+    // What a screen reader finds, an icon alone included.
+    let named = |choice: bool| {
+        let nodes = s.accessibility_update().nodes;
+        let (_, node) = nodes.iter().find(|(_, n)| {
+            n.label() == Some(label) && (!choice || format!("{:?}", n.role()) == "RadioButton")
+        })?;
+        let b = node.bounds()?;
+        let (w, h) = ((b.x1 - b.x0) as f32, (b.y1 - b.y0) as f32);
+        Some(Rect::new(b.x0 as f32, b.y0 as f32, w, h))
     };
-    let rect = text
-        .or_else(button)
+    // The choices of a picker first: its closed menu has their texts too.
+    let rect = named(true)
+        .or(text)
+        .or_else(|| named(false))
         .unwrap_or_else(|| panic!("{label} in {:?}", s.texts()));
     click(s, rect);
 }
@@ -356,7 +362,6 @@ fn french_symbols_page(tag: &str) -> (Project, Surface) {
     veka_editor::load_strings();
     veka::ui::UserDefaults::standard().set("editorLanguage", &"fr".to_string());
     let (project, _file, mut s) = design_project(tag, SCREEN);
-    click_label(&mut s, "Outils");
     click_label(&mut s, "Symboles");
     (project, s)
 }

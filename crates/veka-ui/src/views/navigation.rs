@@ -1179,12 +1179,14 @@ impl Primitive for SidebarPrim {
     }
 
     fn update_env(&self, env: &mut crate::env::EnvironmentEdit<'_>) -> bool {
-        if env.waves_controls() {
-            env.on_panel = true;
-            true
-        } else {
-            false
+        if !env.waves_controls() {
+            return false;
         }
+        if env.list_style == crate::views::ListStyle::Plain {
+            env.list_style = crate::views::ListStyle::Sidebar;
+        }
+        env.on_panel = true;
+        true
     }
 
     fn place(&self, cx: &mut LayoutCx<'_>, rect: Rect) {

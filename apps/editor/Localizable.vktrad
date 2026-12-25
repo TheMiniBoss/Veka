@@ -4786,6 +4786,16 @@
         }
       }
     },
+    "What a click does": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Effet d'un clic"
+          }
+        }
+      }
+    },
     "What the Design Check found": {
       "localizations": {
         "fr": {

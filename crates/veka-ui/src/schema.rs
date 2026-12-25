@@ -478,7 +478,7 @@ const PICKER_STYLES: &[&str] = &["segmented", "menu"];
 const CONTENT_MODES: &[&str] = &["fit", "fill"];
 const INTERPOLATIONS: &[&str] = &["none", "low", "medium", "high", "auto"];
 const CODE_SYNTAXES: &[&str] = &["vk", "none"];
-const LIST_STYLES: &[&str] = &["plain", "inset", "insetGrouped"];
+const LIST_STYLES: &[&str] = &["plain", "inset", "insetGrouped", "sidebar"];
 const SCROLL_BOUNCES: &[&str] = &["always", "automatic", "basedOnSize", "never"];
 const CONTEXT_TARGETS: &[&str] = &["all", "background"];
 const UNIT_POINTS: &[&str] = &[
@@ -1018,19 +1018,14 @@ fn number_bind(b: Binding) -> views::Bind<f64> {
 /// `.id(…)`) la valeur ; sans étiquette, la valeur est le libellé.
 fn picker(p: &Params, children: Vec<Element>) -> Element {
     let b = p.binding("selection").expect("vérifié par le schéma");
-    let mut labels = Vec::new();
     let mut values = Vec::new();
     for c in &children {
-        let label = c
-            .primitive::<views::TextPrim>()
-            .map(|t| t.content.clone())
-            .unwrap_or_default();
+        let label = views::menu::text_of(c);
         let v = match c.id_key() {
             Some(crate::Key::Int(i)) => Value::Int(*i),
             Some(crate::Key::Str(s)) => Value::String(s.clone()),
             None => Value::String(Rc::from(label.as_str())),
         };
-        labels.push(label);
         values.push(v);
     }
     let values = Rc::new(values);
@@ -1047,7 +1042,7 @@ fn picker(p: &Params, children: Vec<Element>) -> Element {
             }
         },
     );
-    let e = views::picker_element(p.string("title").unwrap_or_default().to_owned(), labels, index);
+    let e = views::picker_of(p.string("title").unwrap_or_default().to_owned(), children, index);
     match p.enumeration("style") {
         Some("menu") => e.picker_style(views::PickerStyle::Menu),
         _ => e,
@@ -1947,7 +1942,7 @@ fn builtin_entries() -> Vec<Entry> {
             name: "Picker",
             kind: Primitive,
             children: Many,
-            doc: "a choice among texts, bound to a state (`Picker(\"Size\", selection: $s) { Text(\"Small\").tag(0) … }`); `.pickerStyle(.menu)` for a menu",
+            doc: "a choice among texts or symbols, bound to a state (`Picker(\"Size\", selection: $s) { Text(\"Small\").tag(0) … }`); a choice may be a `Label`, its icon alone with `.labelStyle(.iconOnly)`, and have its own `.help`; `.pickerStyle(.menu)` for a menu",
             params: const {
                 &[
                     p("title", ValueType::String, false, "label"),
@@ -2017,10 +2012,26 @@ fn builtin_entries() -> Vec<Entry> {
         Entry {
             name: "Menu",
             kind: Primitive,
-            params: const { &[p("title", ValueType::String, true, "title of the button")] },
+            params: const {
+                &[
+                    p("title", ValueType::String, true, "title of the button"),
+                    p(
+                        "systemImage",
+                        ValueType::String,
+                        false,
+                        "a symbol before the title; alone, in a circle, with `.labelStyle(.iconOnly)`",
+                    ),
+                ]
+            },
             children: Many,
             doc: "a button that opens a menu: its `Button`s are the rows (with their `.keyboardShortcut` on the right), its `Divider`s separator lines, a `Menu` a submenu, a `Toggle` a checked row, a `Picker` a submenu of choices, a `Section` a titled group (`Menu(\"File\") { Button(\"Open\") { … } Divider() … }`)",
-            build: |p, c| views::Menu(p.string("title").unwrap_or_default(), c),
+            build: |p, c| {
+                let title = p.string("title").unwrap_or_default();
+                match p.string("systemImage") {
+                    Some(image) => views::MenuWithIcon(title, image, c),
+                    Option::None => views::Menu(title, c),
+                }
+            },
         },
         Entry {
             name: "ShortcutRecorder",
@@ -4925,11 +4936,12 @@ fn builtin_entries() -> Vec<Entry> {
             name: "listStyle",
             kind: Modifier,
             children: One,
-            doc: "look of lists: `.plain` (by default) or `.inset` (groups with rounded corners)",
+            doc: "look of lists: `.plain` (by default), `.inset` (groups with rounded corners) or `.sidebar` (no lines between the rows, the chosen one a capsule; the sidebar of a `NavigationSplitView` has it by itself)",
             params: const { &[p("style", ValueType::Enum(LIST_STYLES), true, "style")] },
             build: |p, c| {
                 let v = match p.enumeration("style") {
                     Some("inset" | "insetGrouped") => views::ListStyle::Inset,
+                    Some("sidebar") => views::ListStyle::Sidebar,
                     _ => views::ListStyle::Plain,
                 };
                 one(c).list_style(v)

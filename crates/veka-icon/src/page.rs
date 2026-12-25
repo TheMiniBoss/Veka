@@ -10,7 +10,7 @@ use std::sync::{Mutex, PoisonError};
 use veka::graphics::Image as Picture8;
 use veka::prelude::*;
 use veka::ui::localized_format;
-use veka::ui::views::{Material, stack_aligned};
+use veka::ui::views::{Material, list, list_parts_from_children, stack_aligned};
 
 use crate::compose::{Picture, compose, mac_framed, mac_tile_side};
 use crate::export::{ASSETS_DIR, ICO_FILE, PNG_FILE, replaced, write_icons};
@@ -273,6 +273,9 @@ fn view(projects: &[(String, PathBuf)]) -> Element {
     ]
 }
 
+/// The row of the background, in the list of the layers (a layer's is its index).
+const BACKGROUND_ROW: i64 = -1;
+
 /// The project, then the layers from the front to the back, and the background.
 fn sidebar(
     projects: &[(String, PathBuf)],
@@ -291,16 +294,6 @@ fn sidebar(
         .collect();
     choices.push(open);
 
-    let row = |selected: bool, content: Element, tap: Option<usize>| {
-        let row = content.padding(6);
-        let row = if selected {
-            row.background_shape(Token::Accent, Shape::RoundedRectangle(CornerRadii::all(8.0)))
-                .foreground(Color::White)
-        } else {
-            row
-        };
-        row.on_tap(move || select(session, message, tap))
-    };
     let mut rows: Vec<Element> = Vec::new();
     for (i, layer) in s.icon.layers.iter().enumerate().rev() {
         let thumbnail = match layer.kind {
@@ -324,14 +317,23 @@ fn sidebar(
             Spacer(),
             eye,
         ];
-        rows.push(row(s.selected == Some(i), content.into_element(), Some(i)));
+        rows.push(content.id(i as i64));
     }
     let background = HStack![spacing: Spacing::Small;
         SystemImage("square.fill").foreground(s.icon.background.top.color()).frame(20, 20),
         Text("Background"),
         Spacer(),
     ];
-    rows.push(row(s.selected.is_none(), background.into_element(), None));
+    rows.push(background.id(BACKGROUND_ROW));
+    let chosen = s.selected.map_or(BACKGROUND_ROW, |i| i as i64);
+    let selection = ListSelection::Single {
+        get: Rc::new(move || Some(Key::from(chosen))),
+        set: Rc::new(move |key| {
+            if let Some(Key::Int(i)) = key {
+                select(session, message, usize::try_from(i).ok());
+            }
+        }),
+    };
 
     let svg_title = localized_format("Add an SVG to the icon", &[]);
     let image_title = localized_format("Add an image to the icon", &[]);
@@ -349,7 +351,8 @@ fn sidebar(
     );
     VStack![alignment: Alignment::Leading, spacing: Spacing::Small;
         Menu(s.name.clone(), choices),
-        ScrollView![stack(Axis::Vertical, Spacing::Xxs, rows)]
+        list(selection, list_parts_from_children(rows))
+            .list_style(ListStyle::Sidebar)
             .frame_flex(Flex::new(), Flex::new().max(f32::INFINITY)),
         layer_toolbar(add, s.selected.is_some(), session, message),
     ]
