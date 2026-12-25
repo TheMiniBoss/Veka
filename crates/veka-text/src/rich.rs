@@ -209,19 +209,45 @@ impl AsInk for Ink {
     }
 }
 
+/// The height of the capitals of a font, relative to its size, when nothing better is known.
+const CAP_HEIGHT: f32 = 0.7;
+
+/// How far down to move what is on `line` so that its capitals and digits are centered in the line's box:
+/// a text then sits in the middle of a button, and level with the symbol beside it. A font may keep all of
+/// its line gap under the text (LT Flode Neue does), which draws it 2 points too high at 17 points. The
+/// descenders never leave the box.
+fn centering<B: parley::Brush>(line: &parley::Line<'_, B>) -> f32 {
+    let m = line.metrics();
+    let (mut size, mut descent) = (0.0f32, 0.0f32);
+    for item in line.items() {
+        if let PositionedLayoutItem::GlyphRun(r) = item {
+            size = size.max(r.run().font_size());
+            descent = descent.max(r.run().font_metrics().descent);
+        }
+    }
+    let middle = (m.block_min_coord + m.block_max_coord) * 0.5;
+    let room = m.block_max_coord - (m.baseline + descent);
+    (middle - (m.baseline - CAP_HEIGHT * 0.5 * size))
+        .min(room)
+        .max(0.0)
+}
+
 /// The glyphs, lines and boxes of a Parley layout; `line_spacing` is added between lines.
 pub(crate) fn convert<B: AsInk>(layout: &parley::Layout<B>, line_spacing: f32) -> TextLayout {
     let lines = layout.len();
     let extra = line_spacing * lines.saturating_sub(1) as f32;
     let mut out = TextLayout {
         size: Size::new(layout.width(), layout.height() + extra),
-        first_baseline: layout.first_baseline().unwrap_or(0.0),
-        last_baseline: layout.last_baseline().unwrap_or(0.0) + extra,
         line_count: lines,
         ..Default::default()
     };
     for (i, line) in layout.lines().enumerate() {
-        let dy = line_spacing * i as f32;
+        let top = line_spacing * i as f32;
+        let dy = top + centering(&line);
+        out.last_baseline = line.metrics().baseline + dy;
+        if i == 0 {
+            out.first_baseline = out.last_baseline;
+        }
         for item in line.items() {
             match item {
                 PositionedLayoutItem::GlyphRun(run) => {
@@ -272,7 +298,7 @@ pub(crate) fn convert<B: AsInk>(layout: &parley::Layout<B>, line_spacing: f32) -
                         out.links.push((
                             Rect::new(
                                 x,
-                                m.block_min_coord + dy,
+                                m.block_min_coord + top,
                                 w,
                                 m.block_max_coord - m.block_min_coord,
                             ),
@@ -302,8 +328,6 @@ pub(crate) fn convert_colored(
     let lines = layout.len();
     let mut out = TextLayout {
         size: Size::new(layout.width(), layout.height()),
-        first_baseline: layout.first_baseline().unwrap_or(0.0),
-        last_baseline: layout.last_baseline().unwrap_or(0.0),
         line_count: lines,
         ..Default::default()
     };
@@ -323,7 +347,12 @@ pub(crate) fn convert_colored(
         Some(&i) if i != u32::MAX => colors[i as usize].1,
         _ => own,
     };
-    for line in layout.lines() {
+    for (i, line) in layout.lines().enumerate() {
+        let dy = centering(&line);
+        out.last_baseline = line.metrics().baseline + dy;
+        if i == 0 {
+            out.first_baseline = out.last_baseline;
+        }
         if let Some((top, bottom)) = rows {
             let m = line.metrics();
             if m.block_max_coord < top || m.block_min_coord > bottom {
@@ -345,7 +374,7 @@ pub(crate) fn convert_colored(
             };
             let size = run.run().font_size();
             let skew = run.run().synthesis().skew().unwrap_or(0.0);
-            let baseline = run.baseline();
+            let baseline = run.baseline() + dy;
             let mut x = run.offset();
             let mut current: Option<TextRun> = None;
             for cluster in run.run().visual_clusters() {

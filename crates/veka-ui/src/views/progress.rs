@@ -108,6 +108,8 @@ impl ProgressPrim {
 pub struct ProgressState {
     phase: f32,
     last: Option<f64>,
+    /// A known progress as it is drawn, on its way to the value (`None`: not drawn yet).
+    shown: Option<f32>,
 }
 
 const WHEEL: f32 = 20.0;
@@ -165,6 +167,21 @@ impl Primitive for ProgressPrim {
         if self.value.is_none() && !cx.env().reduces_motion() {
             cx.request_tick();
         }
+        // A new value: the bar or the ring goes there, instead of jumping.
+        let to = self.fraction();
+        let moves = cx.state_and_text::<ProgressState, _>(|st, _, env| match (st.shown, to) {
+            (Some(from), Some(to)) if from != to && !env.reduces_motion() => {
+                st.last = None;
+                true
+            }
+            _ => {
+                st.shown = to;
+                false
+            }
+        });
+        if moves {
+            cx.request_tick();
+        }
         if !self.labeled {
             return;
         }
@@ -190,13 +207,15 @@ impl Primitive for ProgressPrim {
         cx.paint_children();
         let env = cx.env().clone();
         let circular = self.circular(&env);
-        let phase = cx.state::<ProgressState>().phase;
+        let st = cx.state::<ProgressState>();
+        let (phase, shown) = (st.phase, st.shown);
+        let fraction = self.fraction().map(|f| shown.unwrap_or(f));
         let fill = accent(&env, Token::ProgressAccent);
         let back = track(&env, Token::ProgressBackground);
         if circular {
             let side = if self.value.is_some() { 28.0 } else { WHEEL };
             let c = Point::new(rect.x() + rect.width() * 0.5, rect.y() + side * 0.5);
-            match self.fraction() {
+            match fraction {
                 Some(f) => {
                     let r = side * 0.5 - 2.5;
                     let style = StrokeStyle::new(4.0).cap(LineCap::Round);
@@ -235,7 +254,14 @@ impl Primitive for ProgressPrim {
         let mirrored = super::controls::rtl_mirror(cx, rect);
         let bar = Rect::new(rect.x(), rect.max_y() - BAR, rect.width(), BAR);
         cx.list().fill(Shape::Capsule, bar, back);
-        match self.fraction() {
+        // Abstract Waves: the spectrum, as what a slider or a switch fills, unless a theme or `.tint` says.
+        let own = token_color(&env, Token::ProgressAccent, Token::Accent);
+        let fill = if env.waves_controls() && own == env.color(&Paint::from(Token::Accent)) {
+            super::waves_controls::spectrum_fill(&env, 1.0)
+        } else {
+            Paint::Solid(fill)
+        };
+        match fraction {
             Some(f) => {
                 if f > 0.0 {
                     let w = (bar.width() * f).max(BAR);
@@ -260,13 +286,22 @@ impl Primitive for ProgressPrim {
     }
 
     fn tick(&self, cx: &mut EventCx<'_>) -> TickResult {
-        if self.value.is_some() || cx.env().reduces_motion() {
+        if cx.env().reduces_motion() {
             return TickResult::default();
         }
         let now = cx.now();
         let st = cx.state::<ProgressState>();
         let dt = (now - st.last.unwrap_or(now)).clamp(0.0, 0.1) as f32;
         st.last = Some(now);
+        if let Some(to) = self.fraction() {
+            let x = st.shown.get_or_insert(to);
+            let active = super::controls::approach(x, to, dt);
+            return TickResult {
+                repaint: true,
+                active,
+                ..Default::default()
+            };
+        }
         // One turn a second.
         st.phase = (st.phase + dt).rem_euclid(1000.0);
         TickResult {

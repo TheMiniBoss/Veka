@@ -4,6 +4,9 @@ struct Globals {
     // Taille de la cible en pixels.
     viewport: vec2f,
     _pad: vec2f,
+    // The rounded clips, in pixels (`RoundClips`): min.xy, max.xy, then their radii.
+    clip_rects: array<vec4f, 2>,
+    clip_radii: array<vec4f, 2>,
 };
 
 @group(0) @binding(0) var<uniform> globals: Globals;
@@ -120,6 +123,22 @@ fn sd_ellipse(p: vec2f, half: vec2f) -> f32 {
     return (length(p / half) - 1.0) * min(half.x, half.y);
 }
 
+// How much of the pixel at `px` the rounded clips let through.
+fn clip_coverage(px: vec2f) -> f32 {
+    var kept = 1.0;
+    for (var k = 0; k < 2; k++) {
+        let r = globals.clip_rects[k];
+        if (r.z <= r.x) { break; }
+        let half = (r.zw - r.xy) * 0.5;
+        let p = px - r.xy - half;
+        let radii = globals.clip_radii[k];
+        var d: f32;
+        if (radii.x < 0.0) { d = sd_ellipse(p, half); } else { d = sd_round_box(p, half, radii); }
+        kept *= clamp(0.5 - d, 0.0, 1.0);
+    }
+    return kept;
+}
+
 @fragment
 fn shape_fs(i: ShapeOut) -> @location(0) vec4f {
     let half = i.rect.zw * 0.5;
@@ -133,7 +152,7 @@ fn shape_fs(i: ShapeOut) -> @location(0) vec4f {
     if (i.fill.x > 0.5) {
         color = gradient(i.local, i.fill, i.geo, i.geo2) * i.color;
     }
-    return color * coverage;
+    return color * coverage * clip_coverage(i.pos.xy);
 }
 
 // ---------------------------------------------------------------- Chemins (`Canvas`)
@@ -179,7 +198,7 @@ fn path_fs(i: PathOut) -> @location(0) vec4f {
     if (i.fill.x > 0.5) {
         color = gradient(i.local, i.fill, i.geo, i.geo2) * i.color;
     }
-    return color * coverage;
+    return color * coverage * clip_coverage(i.pos.xy);
 }
 
 // ---------------------------------------------------------------- Glyphes
@@ -213,7 +232,7 @@ fn glyph_vs(@builtin(vertex_index) vi: u32, i: GlyphIn) -> GlyphOut {
 fn image_fs(i: GlyphOut) -> @location(0) vec4f {
     // L'image est en alpha non prémultiplié ; `color` porte l'opacité (prémultipliée).
     let t = textureSample(atlas, atlas_sampler, i.uv);
-    return vec4f(t.rgb * t.a, t.a) * i.color;
+    return vec4f(t.rgb * t.a, t.a) * i.color * clip_coverage(i.pos.xy);
 }
 
 // A host texture in a format without sRGB whose bytes are sRGB (an SFML texture, most game textures).
@@ -226,12 +245,12 @@ fn srgb_decode(c: vec3f) -> vec3f {
 @fragment
 fn image_fs_srgb_bytes(i: GlyphOut) -> @location(0) vec4f {
     let t = textureSample(atlas, atlas_sampler, i.uv);
-    return vec4f(srgb_decode(t.rgb) * t.a, t.a) * i.color;
+    return vec4f(srgb_decode(t.rgb) * t.a, t.a) * i.color * clip_coverage(i.pos.xy);
 }
 
 @fragment
 fn glyph_fs(i: GlyphOut) -> @location(0) vec4f {
     let coverage = textureSample(atlas, atlas_sampler, i.uv).r;
-    return i.color * coverage;
+    return i.color * coverage * clip_coverage(i.pos.xy);
 }
 

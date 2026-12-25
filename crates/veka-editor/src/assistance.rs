@@ -608,7 +608,7 @@ mod tests {
                 .1
                 .center()
         };
-        for (label, expected) in [("Light", Color::White), ("Dark", Color::Black)] {
+        for (label, expected) in [("Light", Color::hex(0xF2F2F7)), ("Dark", Color::hex(0x1C1C1E))] {
             // The appearance is a submenu of the toolbar's menu of the destination (platform, size, appearance).
             let at = text(&s, &|t| t.contains(" › ") && t.ends_with("· Window"));
             click(&mut s, at);
@@ -910,8 +910,11 @@ mod tests {
             baselines(&s)
         );
         assert!(number(&s, "11").is_some());
-        // A partially clipped row can still have a draw command above the viewport.
-        let top = baselines(&s).into_iter().find(|y| *y >= viewport.y()).unwrap();
+        // A clipped row can still have a draw command above the viewport, down to its baseline.
+        let top = baselines(&s)
+            .into_iter()
+            .find(|y| *y >= viewport.y() + 5.)
+            .unwrap();
         assert!((top - rows[0]).abs() < 1., "{top} vs {}", rows[0]);
         std::fs::remove_dir_all(project.root()).unwrap();
     }

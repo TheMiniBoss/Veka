@@ -4593,6 +4593,16 @@
         }
       }
     },
+    "The view of the file on the canvas": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La vue du fichier affichée sur le canevas"
+          }
+        }
+      }
+    },
     "The views of the screen, and its values": {
       "localizations": {
         "fr": {
@@ -5102,6 +5112,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ce que le Design Check a trouvé"
+          }
+        }
+      }
+    },
+    "Where should “%@” be created?": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Où créer « %@ » ?"
+          }
+        }
+      }
+    },
+    "Where should “%@” be exported?": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Où exporter « %@ » ?"
           }
         }
       }

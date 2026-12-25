@@ -126,6 +126,103 @@ impl DatePickerStyle {
     }
 }
 
+/// The size of the controls of a subtree, as SwiftUI's `ControlSize` (`.control_size(ControlSize::Small)`):
+/// buttons, menus, pickers, steppers, text and date fields of one size have the same height, so a row of
+/// them is even. A label taller than the control (a large text, two lines) makes it grow.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum ControlSize {
+    /// 20 points high: the densest tools.
+    Mini,
+    /// 24 points high: inspectors and side panels.
+    Small,
+    /// 32 points high.
+    #[default]
+    Regular,
+    /// 40 points high: the main actions of a page.
+    Large,
+    /// 48 points high: welcome screens.
+    ExtraLarge,
+}
+
+impl ControlSize {
+    /// The names of `.vk` and C.
+    pub const NAMES: [&'static str; 5] = ["mini", "small", "regular", "large", "extraLarge"];
+
+    pub fn from_name(name: &str) -> Option<ControlSize> {
+        Some(match name {
+            "mini" => ControlSize::Mini,
+            "small" => ControlSize::Small,
+            "regular" => ControlSize::Regular,
+            "large" => ControlSize::Large,
+            "extraLarge" => ControlSize::ExtraLarge,
+            _ => return None,
+        })
+    }
+
+    /// One of five values, from `Mini` to `ExtraLarge`.
+    fn pick(self, values: [f32; 5]) -> f32 {
+        values[self as usize]
+    }
+
+    /// The height of a control, and the diameter of a button that holds only an icon.
+    pub fn height(self) -> f32 {
+        self.pick([20.0, 24.0, 32.0, 40.0, 48.0])
+    }
+
+    /// The margin on each side of a button's title.
+    pub(crate) fn title_margin(self) -> f32 {
+        self.pick([8.0, 10.0, 14.0, 18.0, 22.0])
+    }
+
+    /// The margin on each side of what a menu button, a segment or a field holds.
+    pub(crate) fn field_margin(self) -> f32 {
+        self.pick([7.0, 9.0, 12.0, 15.0, 18.0])
+    }
+
+    /// The least margin above and under a label, when it is what makes the control tall.
+    pub(crate) fn least_margin(self) -> f32 {
+        self.pick([2.0, 3.0, 5.0, 8.0, 10.0])
+    }
+
+    /// The size of a switch and of a stepper's signs, relative to the regular one.
+    pub(crate) fn scale(self) -> f32 {
+        self.pick([0.7, 0.8, 1.0, 1.2, 1.4])
+    }
+
+    /// The text of a control: smaller in the small sizes, unless the app chose a font.
+    pub(crate) fn font(self, font: crate::env::Font) -> crate::env::Font {
+        use crate::env::Font;
+        match (self, font) {
+            (ControlSize::Mini, Font::Body) => Font::Footnote,
+            (ControlSize::Small, Font::Body) => Font::Subheadline,
+            _ => font,
+        }
+    }
+
+    /// Gives the text of a control its size.
+    pub(crate) fn apply(env: &mut crate::env::EnvironmentEdit<'_>) {
+        let font = env.control_size.font(env.font);
+        if font != env.font {
+            env.font = font;
+        }
+    }
+}
+
+/// The primitive of `.control_size(size)`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ControlSizePrim(pub ControlSize);
+
+impl Primitive for ControlSizePrim {
+    fn name(&self) -> &'static str {
+        "controlSize"
+    }
+
+    fn update_env(&self, env: &mut crate::env::EnvironmentEdit<'_>) -> bool {
+        env.control_size = self.0;
+        true
+    }
+}
+
 /// The styles of a subtree (in [`Environment::styles`]).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct ControlStyles {
@@ -170,6 +267,11 @@ impl Primitive for StyleModifier {
 }
 
 impl Element {
+    /// The size of the controls of the subtree, as SwiftUI's `.controlSize`.
+    pub fn control_size(self, size: ControlSize) -> Element {
+        self.wrap(ControlSizePrim(size))
+    }
+
     /// How the progress views of the subtree look.
     pub fn progress_view_style(self, style: ProgressViewStyle) -> Element {
         self.wrap(StyleModifier::Progress(style))

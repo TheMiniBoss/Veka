@@ -231,7 +231,8 @@ impl ControlInternals {
 fn veka(kind: ControlKind) -> (f32, f32, ControlInternals) {
     let one = ControlInternals::default();
     match kind {
-        ControlKind::Button => (
+        // A menu's button looks as the buttons beside it.
+        ControlKind::Button | ControlKind::MenuButton => (
             1.0,
             1.0,
             ControlInternals {
@@ -323,7 +324,6 @@ fn veka(kind: ControlKind) -> (f32, f32, ControlInternals) {
         ControlKind::Tooltip => (0.794, 1.0, ControlInternals { blur: 3.0, ..one }),
         ControlKind::Stepper
         | ControlKind::SegmentedPicker
-        | ControlKind::MenuButton
         | ControlKind::ScrollBar
         | ControlKind::WindowButton => (0.0, 1.0, one),
     }

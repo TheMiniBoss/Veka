@@ -658,6 +658,7 @@ impl Surface {
             }
             self.paint_drag();
             self.paint_help();
+            crate::drift::drop_hidden(&mut self.list, self.size);
             self.needs_paint = false;
         }
         self.list.pointer = self.pointer;

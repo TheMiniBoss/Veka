@@ -268,6 +268,8 @@ pub struct Environment {
     pub control_style: ControlStyle,
     /// `.button_style`: the style of the buttons of the subtree.
     pub button_style: crate::views::ButtonStyle,
+    /// `.control_size`: the height, margins and text of the controls of the subtree.
+    pub control_size: crate::views::ControlSize,
     /// Inside a `ControlGroup`: its buttons are parts of its frame.
     pub in_control_group: bool,
     /// On a panel of matter (a `GroupBox`, the sidebar of a `NavigationSplitView`): the lists inside paint
@@ -469,6 +471,7 @@ impl Default for Environment {
             backdrop_quality: BackdropQuality::High,
             control_style: ControlStyle::AbstractWaves,
             button_style: crate::views::ButtonStyle::Automatic,
+            control_size: crate::views::ControlSize::Regular,
             in_control_group: false,
             on_panel: false,
             control_group_style: crate::views::ControlGroupStyle::Automatic,

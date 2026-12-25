@@ -92,6 +92,12 @@ VekaElement *settings_view(void) {
 }
 ```
 
+## The size of controls
+
+- Buttons, menus, pickers, steppers, text fields and date fields have the same height, 32 points, so a row of them is even.
+- `.control_size(ControlSize::Small)` (`.controlSize(.small)` in `.vk`, `veka_control_size` in C) changes the controls of a subtree: `Mini` (20 points), `Small` (24), `Regular` (32), `Large` (40) and `ExtraLarge` (48). Their padding and their text follow.
+- A button that shows only a symbol is a circle, also with `.label_style(LabelStyle::IconOnly)`.
+
 ## Form
 
 - With the `Columns` style (the default, like macOS's classic settings), the titles of `Toggle`, `Picker`, `Stepper`, `DatePicker` and `LabeledContent` go in a column of right-aligned labels, and the controls all start at the same place just after. A row without a title (a text, a button) goes in the column of the controls.
@@ -103,7 +109,7 @@ VekaElement *settings_view(void) {
 
 - In Rust, `DatePicker("Start", state)` binds to a `State<DateTime>`, `State<Date>` or `State<Time>`. Veka's date types are in local time, without a time zone. Veka computes the calendar (leap years, day of the week, "one month after January 31").
 - `.displayed_components(DatePickerComponents::DATE)` shows only the date, `HOUR_AND_MINUTE` only the time. `.range(start..=end)`, `.from(start)` and `.through(end)` bound the allowed dates.
-- The `Field` style (the default) shows one segment per component: a click picks one, the ↑ ↓ arrows (or the small arrows on the right) change it, digits type it, ← → and Tab move to the next segment. The `Graphical` style shows a button with the date, which opens a calendar in a popover. The first day of the week is the `FirstWeekday` environment value (Monday by default).
+- The `Field` style (the default) shows one segment per component: a click picks one, the ↑ ↓ arrows (or the small arrows on the right) change it, digits type it, ← → and Tab move to the next segment. The `Graphical` style shows a button with the date, which opens a calendar in a popover. It stays open while days are picked, with a click or the arrows; Page Up and Page Down change the month, and a click beside it, Escape or Return closes it. The first day of the week is the `FirstWeekday` environment value (Monday by default).
 - In `.vk`, the state is a text: `"2026-12-12"`, `"14:30"` or `"2026-12-12 14:30"`. The picker shows what the text holds, or what `displayedComponents: .date` says. `from:` and `through:` bound the dates.
 - In C, `veka_state_new_date_time` creates a state of type `VekaDateTime`, and `veka_date_picker` binds to it. `veka_date_time_now` gives the local time; a host (Unreal, Unity) can give its own with `veka_set_local_now`.
 - With the `chrono` or `jiff` features of `veka-ui`, `From` converts Veka's dates to the types of those libraries and back. The `timezones` feature adds `DateTime::now_in("Europe/Paris")`.

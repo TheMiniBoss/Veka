@@ -93,7 +93,7 @@ impl Primitive for ControlGroupPrim {
         }
         let shape = Shape::RoundedRectangle(CornerRadii::all(RADIUS));
         if env.waves_controls() {
-            super::waves_controls::button(cx, rect, super::ButtonStyle::Automatic, 0.0, false, None);
+            super::waves_controls::button(cx, rect, super::ButtonStyle::Automatic, 0.0, 0.0, None);
         } else {
             cx.list()
                 .fill(shape, rect, env.color(&Token::TextFieldBackground.into()));
@@ -105,7 +105,8 @@ impl Primitive for ControlGroupPrim {
         let line = env.color(&Paint::from(Token::Separator));
         let rects: Vec<Rect> = cx.children().iter().map(|&c| cx.rect_of(c)).collect();
         for r in rects.iter().skip(1) {
-            let sep = Rect::new(r.x() - 1.0, rect.y() + 5.0, 1.0, (rect.height() - 10.0).max(0.0));
+            let inset = rect.height() * 0.25;
+            let sep = Rect::new(r.x() - 1.0, rect.y() + inset, 1.0, rect.height() - 2.0 * inset);
             cx.list().fill(Shape::Rectangle, sep, line);
         }
     }
@@ -140,23 +141,37 @@ impl Element {
     }
 }
 
-/// The highlight of a button of a group, under the pointer or pressed.
-pub(crate) fn paint_group_button(cx: &mut PaintCx<'_>, rect: Rect, pressed: bool, hovered: bool) {
-    if !(pressed || hovered) || cx.env().disabled {
+/// The highlight of a button of a group, under the pointer (`hover`, 0 to 1) or pressed. In Abstract Waves
+/// it is a capsule, and the pressed button turns into colored matter that reaches toward the pointer.
+pub(crate) fn paint_group_button(
+    cx: &mut PaintCx<'_>,
+    rect: Rect,
+    drop: &super::jelly::PressDrop,
+    pressed: bool,
+    hover: f32,
+) {
+    let env = cx.env().clone();
+    let press = drop.press();
+    if env.disabled || !(pressed || hover > 0.0 || press > 0.02) {
         return;
     }
-    let fill = cx.env().color(&Paint::from(Token::Fill));
-    let fill = if pressed {
-        fill.with_alpha((fill.a * 2.0).min(1.0))
-    } else {
-        fill
-    };
-    let inset = if cx.env().control_group_style.joined() {
+    let inset = if env.control_group_style.joined() {
         2.0
     } else {
         0.0
     };
     let r = rect.inset(veka_foundation::Insets::all(inset));
+    if env.waves_controls() && (pressed || press > 0.02) {
+        super::waves_controls::group_button(cx, drop.rect(r), press.max(0.0));
+        return;
+    }
+    let fill = env.color(&Paint::from(Token::Fill));
+    let strength = if pressed { 2.0 } else { hover };
+    let shape = if env.waves_controls() {
+        Shape::Capsule
+    } else {
+        Shape::RoundedRectangle(CornerRadii::all(RADIUS - inset))
+    };
     cx.list()
-        .fill(Shape::RoundedRectangle(CornerRadii::all(RADIUS - inset)), r, fill);
+        .fill(shape, r, fill.with_alpha((fill.a * strength).min(1.0)));
 }

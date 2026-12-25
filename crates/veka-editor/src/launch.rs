@@ -121,6 +121,8 @@ impl Launch {
                 .spawn(move || {
                     let mut app = veka::app::App::new()
                         .hot_reload(false)
+                        // The test driver takes the editor, not its splash.
+                        .drivable(false)
                         .host_system(Rc::new(Artwork));
                     let splash = Splash::new(&mut app, title);
                     if let Err(e) = app.run_on(LaunchPlatform {

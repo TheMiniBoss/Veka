@@ -69,6 +69,21 @@ pub(super) fn approach(x: &mut f32, target: f32, dt: f32) -> bool {
     }
 }
 
+/// Moves `r` toward `to` quickly (a highlight that slides to another line, or to another day). Returns
+/// whether it still moves.
+pub(super) fn glide(r: &mut Rect, to: Rect, dt: f32) -> bool {
+    let k = 1.0 - (-28.0 * dt).exp();
+    let lerp = |a: f32, b: f32| a + (b - a) * k;
+    *r = Rect::new(
+        lerp(r.x(), to.x()),
+        lerp(r.y(), to.y()),
+        lerp(r.width(), to.width()),
+        lerp(r.height(), to.height()),
+    );
+    let far = |a: f32, b: f32| (a - b).abs() > 0.25;
+    far(r.x(), to.x()) || far(r.y(), to.y()) || far(r.width(), to.width()) || far(r.height(), to.height())
+}
+
 /// Assombrit une couleur (survol, appui).
 fn darken(c: Color, amount: f32) -> Color {
     c.mix(Color::Black.with_alpha(c.a), amount)
@@ -146,7 +161,26 @@ pub(super) fn labeled_place(cx: &mut LayoutCx<'_>, rect: Rect, control: Size) ->
 
 // --- Toggle ------------------------------------------------------------------------------------------
 
-const SWITCH: Size = Size::new(38.0, 22.0);
+/// A switch: in Abstract Waves a wide track with a capsule for a knob, as Liquid Glass's; the classic one
+/// has a round knob.
+fn switch_size(env: &crate::env::Environment) -> Size {
+    let k = env.control_size.scale();
+    if env.waves_controls() {
+        Size::new(48.0 * k, 24.0 * k)
+    } else {
+        Size::new(38.0 * k, 22.0 * k)
+    }
+}
+
+/// How wide a switch's knob is for its height, in Abstract Waves.
+pub(super) const KNOB_RATIO: f32 = 1.4;
+
+/// How far a switch's knob travels from off to on (points).
+fn switch_travel(env: &crate::env::Environment) -> f32 {
+    let s = switch_size(env);
+    let ratio = if env.waves_controls() { KNOB_RATIO } else { 1.0 };
+    s.width - 4.0 - (s.height - 4.0) * ratio
+}
 
 /// Un interrupteur avec son libellé, comme `Toggle` de SwiftUI : `Toggle("Wi-Fi", wifi)`.
 #[allow(non_snake_case)]
@@ -193,9 +227,6 @@ pub struct ToggleState {
     /// Abstract Waves: the knob as a drop of matter along its travel (points), stretched by its speed.
     jelly: super::jelly::Jelly,
 }
-
-/// How far a toggle's knob travels from off to on (points).
-const TOGGLE_TRAVEL: f32 = SWITCH.width - SWITCH.height;
 
 /// In a right-to-left interface, what a control draws itself (a track, a knob) is mirrored around
 /// `rect`: pushes the mirror and returns `true` (give it to [`rtl_unmirror`]). Its texts are placed by
@@ -283,6 +314,11 @@ impl Primitive for TogglePrim {
         true
     }
 
+    fn update_env(&self, env: &mut crate::env::EnvironmentEdit<'_>) -> bool {
+        crate::views::ControlSize::apply(env);
+        true
+    }
+
     fn create_state(&self) -> Box<dyn Any> {
         Box::new(ToggleState {
             shown: if (self.is_on.get)() { 1.0 } else { 0.0 },
@@ -291,11 +327,13 @@ impl Primitive for TogglePrim {
     }
 
     fn size_that_fits(&self, cx: &mut LayoutCx<'_>, p: Proposal) -> Size {
-        labeled_size(cx, p, SWITCH)
+        let switch = switch_size(cx.env());
+        labeled_size(cx, p, switch)
     }
 
     fn place(&self, cx: &mut LayoutCx<'_>, rect: Rect) {
-        labeled_place(cx, rect, SWITCH);
+        let switch = switch_size(cx.env());
+        labeled_place(cx, rect, switch);
     }
 
     fn hit_shape(&self) -> Option<Shape> {
@@ -320,11 +358,12 @@ impl Primitive for TogglePrim {
         };
         let (hovered, pressed) = (st.hovered, st.pressed);
         let env = cx.env().clone();
+        let switch = switch_size(&env);
         let track = Rect::new(
-            rect.max_x() - SWITCH.width,
-            rect.y() + (rect.height() - SWITCH.height) * 0.5,
-            SWITCH.width,
-            SWITCH.height,
+            rect.max_x() - switch.width,
+            rect.y() + (rect.height() - switch.height) * 0.5,
+            switch.width,
+            switch.height,
         );
         // Mixed: a dash on the knob, in the middle of the track.
         let dash = |cx: &mut PaintCx<'_>| {
@@ -369,8 +408,8 @@ impl Primitive for TogglePrim {
             fill = darken(fill, 0.06);
         }
         cx.list().fill(Shape::Capsule, track, fill);
-        let d = SWITCH.height - 4.0;
-        let x = track.x() + 2.0 + (SWITCH.width - 4.0 - d) * t;
+        let d = switch.height - 4.0;
+        let x = track.x() + 2.0 + (switch.width - 4.0 - d) * t;
         let knob = Rect::new(x, track.y() + 2.0, d, d);
         cx.list().fill(
             Shape::Circle,
@@ -387,13 +426,13 @@ impl Primitive for TogglePrim {
         let event = rtl_event(cx.env(), cx.rect(), event);
         let reduce = cx.env().reduce_motion && !cx.env().ignore_reduce_motion;
         let disabled = cx.env().disabled;
+        // How far the knob travels from off to on.
+        let travel = switch_travel(cx.env());
         let st = cx.state::<ToggleState>();
         let mut r = EventResult {
             handled: true,
             ..Default::default()
         };
-        // How far the knob travels from off to on.
-        let travel = SWITCH.width - SWITCH.height;
         match event {
             PointerEvent::Move { inside, position } => {
                 r.repaint = st.hovered != inside || st.pressed;
@@ -467,6 +506,7 @@ impl Primitive for TogglePrim {
         let target = if (self.is_on.get)() { 1.0 } else { 0.0 };
         let waves = cx.env().waves_controls();
         let reduce = cx.env().reduces_motion();
+        let travel = switch_travel(cx.env());
         let st = cx.state::<ToggleState>();
         let dt = (now - st.last.unwrap_or(now - 1.0 / 60.0)).clamp(0.0, 0.1) as f32;
         st.last = Some(now);
@@ -476,12 +516,12 @@ impl Primitive for TogglePrim {
             // a pivot that leads its motion (see `jelly`).
             let style = super::jelly::JellyStyle::KNOB;
             if !st.jelly.placed() || !(st.animating || st.dragging) {
-                st.jelly.place(st.shown * TOGGLE_TRAVEL);
+                st.jelly.place(st.shown * travel);
             }
-            let to = if st.dragging { st.shown } else { target } * TOGGLE_TRAVEL;
+            let to = if st.dragging { st.shown } else { target } * travel;
             let m = st.jelly.step(&style, to, st.dragging, 0.0, dt);
             if !st.dragging {
-                st.shown = st.jelly.pos() / TOGGLE_TRAVEL;
+                st.shown = st.jelly.pos() / travel;
             }
             st.animating && m
         } else {
@@ -883,7 +923,12 @@ impl Element {
 
 // --- Stepper -----------------------------------------------------------------------------------------
 
-const STEPPER: Size = Size::new(56.0, 24.0);
+/// A stepper's two buttons, each as wide as it is high.
+fn stepper_size(env: &crate::env::Environment) -> Size {
+    let h = env.control_size.height();
+    Size::new(2.0 * h, h)
+}
+
 /// Le premier pas répété quand on garde le bouton appuyé, puis l'intervalle.
 const REPEAT_DELAY: f64 = 0.45;
 const REPEAT_EVERY: f64 = 0.08;
@@ -941,17 +986,18 @@ pub struct StepperState {
 }
 
 impl StepperPrim {
-    fn buttons(rect: Rect) -> Rect {
+    fn buttons(env: &crate::env::Environment, rect: Rect) -> Rect {
+        let s = stepper_size(env);
         Rect::new(
-            rect.max_x() - STEPPER.width,
-            rect.y() + (rect.height() - STEPPER.height) * 0.5,
-            STEPPER.width,
-            STEPPER.height,
+            rect.max_x() - s.width,
+            rect.y() + (rect.height() - s.height) * 0.5,
+            s.width,
+            s.height,
         )
     }
 
-    fn side(rect: Rect, p: Point) -> i8 {
-        let b = Self::buttons(rect);
+    /// The button of `b` (see [`StepperPrim::buttons`]) at `p`.
+    fn side(b: Rect, p: Point) -> i8 {
         if !b.contains(p) {
             0
         } else if p.x < b.x() + b.width() * 0.5 {
@@ -971,24 +1017,31 @@ impl StepperPrim {
     /// The − and + signs, paler at the end of the range, and the separator.
     fn paint_signs(&self, cx: &mut PaintCx<'_>, env: &crate::env::Environment, b: Rect) {
         let half = b.width() * 0.5;
+        let k = env.control_size.scale();
+        let (long, thick) = (12.0 * k, 1.75 * k);
         for (dir, x) in [(-1i8, b.x()), (1, b.x() + half)] {
             let seg = Rect::new(x, b.y(), half, b.height());
             let mut fg = env.color(&env.foreground);
             if self.stepped(dir).is_none() {
                 fg = fg.with_alpha(fg.a * 0.3);
             }
-            let c = seg.center();
+            let sign = Rect::new(seg.x(), seg.y(), seg.width(), seg.height());
             cx.list()
-                .fill(Shape::Rectangle, Rect::new(c.x - 5.0, c.y - 0.75, 10.0, 1.5), fg);
+                .fill(Shape::Capsule, sign.centered(Size::new(long, thick)), fg);
             if dir > 0 {
                 cx.list()
-                    .fill(Shape::Rectangle, Rect::new(c.x - 0.75, c.y - 5.0, 1.5, 10.0), fg);
+                    .fill(Shape::Capsule, sign.centered(Size::new(thick, long)), fg);
             }
         }
         let sep = env.color(&Paint::from(Token::Separator));
         cx.list().fill(
             Shape::Rectangle,
-            Rect::new(b.x() + half - 0.5, b.y() + 6.0, 1.0, b.height() - 12.0),
+            Rect::new(
+                b.x() + half - 0.5,
+                b.y() + b.height() * 0.25,
+                1.0,
+                b.height() * 0.5,
+            ),
             sep,
         );
     }
@@ -1033,16 +1086,23 @@ impl Primitive for StepperPrim {
         true
     }
 
+    fn update_env(&self, env: &mut crate::env::EnvironmentEdit<'_>) -> bool {
+        crate::views::ControlSize::apply(env);
+        true
+    }
+
     fn create_state(&self) -> Box<dyn Any> {
         Box::<StepperState>::default()
     }
 
     fn size_that_fits(&self, cx: &mut LayoutCx<'_>, p: Proposal) -> Size {
-        labeled_size(cx, p, STEPPER)
+        let size = stepper_size(cx.env());
+        labeled_size(cx, p, size)
     }
 
     fn place(&self, cx: &mut LayoutCx<'_>, rect: Rect) {
-        labeled_place(cx, rect, STEPPER);
+        let size = stepper_size(cx.env());
+        labeled_place(cx, rect, size);
     }
 
     fn hit_shape(&self) -> Option<Shape> {
@@ -1054,7 +1114,7 @@ impl Primitive for StepperPrim {
         let env = cx.env().clone();
         let st = cx.state::<StepperState>();
         let (held, hovered) = (st.held, st.hovered);
-        let b = Self::buttons(rect);
+        let b = Self::buttons(&env, rect);
         if env.waves_controls() {
             let (drop, side) = {
                 let st = cx.state::<StepperState>();
@@ -1124,7 +1184,7 @@ impl Primitive for StepperPrim {
 
     fn pointer(&self, cx: &mut EventCx<'_>, event: PointerEvent) -> EventResult {
         let event = rtl_event(cx.env(), cx.rect(), event);
-        let rect = cx.rect();
+        let b = Self::buttons(cx.env(), cx.rect());
         let now = cx.now();
         let st = cx.state::<StepperState>();
         let mut r = EventResult {
@@ -1134,7 +1194,7 @@ impl Primitive for StepperPrim {
         };
         match event {
             PointerEvent::Down { position } => {
-                let side = Self::side(rect, position);
+                let side = Self::side(b, position);
                 if side == 0 {
                     r.handled = false;
                     return r;
@@ -1149,8 +1209,8 @@ impl Primitive for StepperPrim {
             }
             PointerEvent::Move { position, .. } => {
                 st.pointer = position;
-                st.hovered = Self::side(rect, position);
-                if st.held != 0 && Self::side(rect, position) != st.held {
+                st.hovered = Self::side(b, position);
+                if st.held != 0 && Self::side(b, position) != st.held {
                     st.held = 0;
                 }
             }
@@ -1167,11 +1227,11 @@ impl Primitive for StepperPrim {
         let now = cx.now();
         let rect = cx.rect();
         let waves = cx.env().waves_controls() && !cx.env().reduces_motion();
+        let b = Self::buttons(cx.env(), rect);
         let st = cx.state::<StepperState>();
         let dt = (now - st.last.unwrap_or(now - 1.0 / 60.0)).clamp(0.0, 0.1) as f32;
         st.last = Some(now);
         // Abstract Waves: the held half reaches toward the pointer, and wobbles back once let go.
-        let b = Self::buttons(rect);
         let half = Rect::new(
             if st.side < 0 {
                 b.x()
@@ -1216,9 +1276,6 @@ pub enum PickerStyle {
     Menu,
 }
 
-const SEGMENT_HEIGHT: f32 = 24.0;
-const SEGMENT_PADDING: f32 = 12.0;
-const MENU_BUTTON_PADDING: f32 = 8.0;
 const CHEVRON: f32 = 16.0;
 
 /// Un choix parmi plusieurs, comme `Picker` de SwiftUI :
@@ -1360,24 +1417,27 @@ impl PickerPrim {
         Some((((p.x - st.bar.x()) / st.segment) as usize).min(st.count - 1))
     }
 
-    /// La plus grande largeur des textes des choix.
-    fn widest(cx: &mut LayoutCx<'_>, choices: &[crate::tree::NodeId]) -> f32 {
-        let mut w: f32 = 0.0;
-        for &c in choices {
-            w = w.max(cx.measure(c, Proposal::new(None, None)).width);
-        }
-        w
-    }
-
     fn control_size(&self, cx: &mut LayoutCx<'_>, choices: &[crate::tree::NodeId]) -> Size {
-        let w = Self::widest(cx, choices);
+        let mut w: f32 = 0.0;
+        let mut h: f32 = 0.0;
+        for &c in choices {
+            let s = cx.measure(c, Proposal::new(None, None));
+            w = w.max(s.width);
+            h = h.max(s.height);
+        }
+        let size = cx.env().control_size;
+        let margin = size.field_margin();
+        // As a button, it grows with a large text.
+        let height = size.height().max(h + 2.0 * size.least_margin());
         match self.style {
-            PickerStyle::Segmented => {
-                Size::new((w + 2.0 * SEGMENT_PADDING) * choices.len() as f32, SEGMENT_HEIGHT)
-            }
+            PickerStyle::Segmented => Size::new((w + 2.0 * margin) * choices.len() as f32, height),
             PickerStyle::Menu => {
-                let chevron = if self.indicator { CHEVRON } else { 0.0 };
-                Size::new(w + 2.0 * MENU_BUTTON_PADDING + chevron, SEGMENT_HEIGHT)
+                if self.indicator {
+                    Size::new(w + 2.0 * margin + CHEVRON, height)
+                } else {
+                    // « … » alone: a circle, as a button that holds only an icon.
+                    Size::new(height.max(w + 2.0 * size.least_margin()), height)
+                }
             }
         }
     }
@@ -1420,6 +1480,7 @@ impl Primitive for PickerPrim {
         if env.font_weight.is_none() {
             env.font_weight = Some(veka_text::Weight::Medium);
         }
+        crate::views::ControlSize::apply(env);
         true
     }
 
@@ -1438,6 +1499,7 @@ impl Primitive for PickerPrim {
         let (chevron, menu) = (ch[ch.len() - 2], ch[ch.len() - 1]);
         let choices: Vec<_> = ch[1..ch.len() - 2].to_vec();
         let n = choices.len();
+        let margin = cx.env().control_size.field_margin();
         let mut control = self.control_size(cx, &choices);
         // Sans libellé, les segments se partagent toute la largeur.
         let label_w = cx.measure(ch[0], Proposal::new(None, None)).width;
@@ -1467,14 +1529,19 @@ impl Primitive for PickerPrim {
                     if Some(i) == current {
                         let s = cx.measure(c, Proposal::new(None, None));
                         let y = bar.y() + (bar.height() - s.height) * 0.5;
-                        cx.place(c, Rect::new(bar.x() + MENU_BUTTON_PADDING, y, s.width, s.height));
+                        let x = if self.indicator {
+                            bar.x() + margin
+                        } else {
+                            bar.x() + (bar.width() - s.width) * 0.5
+                        };
+                        cx.place(c, Rect::new(x, y, s.width, s.height));
                     } else {
                         hide(cx, c, bar.origin);
                     }
                 }
                 if self.indicator {
                     let s = cx.measure(chevron, Proposal::new(None, None));
-                    let x = bar.max_x() - MENU_BUTTON_PADDING - s.width;
+                    let x = bar.max_x() - margin - s.width;
                     cx.place(
                         chevron,
                         Rect::new(x, bar.y() + (bar.height() - s.height) * 0.5, s.width, s.height),
@@ -1961,12 +2028,28 @@ pub struct MenuState {
     highlight: Option<usize>,
     rows: Vec<Rect>,
     was_open: bool,
+    /// Where the highlight is drawn while it slides to another line, and the last tick.
+    glide: Option<Rect>,
+    last: Option<f64>,
 }
 
 impl MenuState {
     /// The line highlighted (pointer or arrows).
     pub fn highlight(&self) -> Option<usize> {
         self.highlight
+    }
+
+    /// Highlights the line `to`; returns whether the highlight slides there from the line it was on.
+    fn go(&mut self, to: Option<usize>, motion: bool) -> bool {
+        if to == self.highlight {
+            return false;
+        }
+        let row = |i: Option<usize>| i.and_then(|i| self.rows.get(i).copied());
+        let from = self.glide.or(row(self.highlight));
+        self.glide = from.filter(|_| motion && row(to).is_some());
+        self.last = None;
+        self.highlight = to;
+        self.glide.is_some()
     }
 }
 
@@ -2030,6 +2113,7 @@ impl Primitive for MenuPrim {
             }
             if !open {
                 st.highlight = None;
+                st.glide = None;
             }
             st.was_open = open;
             st.rows = rows;
@@ -2046,7 +2130,10 @@ impl Primitive for MenuPrim {
         }
         let env = cx.env().clone();
         let st = cx.state::<MenuState>();
-        let hl = st.highlight.and_then(|i| st.rows.get(i).copied());
+        let hl = st
+            .highlight
+            .and_then(|i| st.rows.get(i).copied())
+            .map(|r| st.glide.unwrap_or(r));
         if env.waves_controls() {
             super::waves_controls::menu(cx, rect, hl);
             return;
@@ -2081,6 +2168,26 @@ impl Primitive for MenuPrim {
         cx.paint_children();
     }
 
+    fn tick(&self, cx: &mut EventCx<'_>) -> TickResult {
+        let now = cx.now();
+        let st = cx.state::<MenuState>();
+        let dt = (now - st.last.unwrap_or(now - 1.0 / 60.0)).clamp(0.0, 0.1) as f32;
+        st.last = Some(now);
+        let to = st.highlight.and_then(|i| st.rows.get(i).copied());
+        let active = match (&mut st.glide, to) {
+            (Some(r), Some(to)) => glide(r, to, dt),
+            _ => false,
+        };
+        if !active {
+            st.glide = None;
+        }
+        TickResult {
+            repaint: true,
+            active,
+            ..Default::default()
+        }
+    }
+
     fn pointer(&self, _cx: &mut EventCx<'_>, _event: PointerEvent) -> EventResult {
         // Les clics sur le bord du menu s'arrêtent là.
         EventResult {
@@ -2091,14 +2198,16 @@ impl Primitive for MenuPrim {
 
     fn message(&self, cx: &mut EventCx<'_>, message: &dyn Any) -> EventResult {
         if let Some(MenuMessage::Hover(i)) = message.downcast_ref::<MenuMessage>() {
+            let motion = !cx.env().reduces_motion();
             let st = cx.state::<MenuState>();
             let changed = st.highlight != Some(*i);
-            st.highlight = Some(*i);
+            let animate = st.go(Some(*i), motion);
             // A submenu opens or closes with the highlight.
             return EventResult {
                 handled: true,
                 repaint: changed,
                 relayout: changed,
+                animate,
                 ..Default::default()
             };
         }
@@ -2111,6 +2220,7 @@ impl Primitive for MenuPrim {
         if rect.width() <= 0.0 {
             return EventResult::default();
         }
+        let motion = !cx.env().reduces_motion();
         let st = cx.state::<MenuState>();
         let n = st.rows.len();
         let mut r = EventResult {
@@ -2119,8 +2229,14 @@ impl Primitive for MenuPrim {
             ..Default::default()
         };
         match event.key {
-            K::ArrowDown => st.highlight = self.step(st.highlight, true, n),
-            K::ArrowUp => st.highlight = self.step(st.highlight, false, n),
+            K::ArrowDown => {
+                let to = self.step(st.highlight, true, n);
+                r.animate = st.go(to, motion);
+            }
+            K::ArrowUp => {
+                let to = self.step(st.highlight, false, n);
+                r.animate = st.go(to, motion);
+            }
             K::Enter | K::Character(' ') => match st.highlight {
                 Some(h) => r.message = Some(Rc::new(MenuMessage::Choose(h))),
                 None => r.message = Some(Rc::new(crate::primitive::DismissOverlay)),

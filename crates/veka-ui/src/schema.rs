@@ -1764,6 +1764,27 @@ fn builtin_entries() -> Vec<Entry> {
             build: |_, c| views::ControlGroup(c),
         },
         Entry {
+            name: "controlSize",
+            kind: Modifier,
+            children: One,
+            doc: "the size of the controls of the subtree: buttons, menus, pickers, steppers and fields of one size have the same height (20, 24, 32, 40 or 48 points), so a row of them is even; a button that holds only an icon is a circle of that size",
+            params: const {
+                &[p(
+                    "size",
+                    ValueType::Enum(&crate::views::ControlSize::NAMES),
+                    true,
+                    "`.mini`, `.small`, `.regular`, `.large` or `.extraLarge`",
+                )]
+            },
+            build: |p, c| {
+                let size = p
+                    .enumeration("size")
+                    .and_then(crate::views::ControlSize::from_name)
+                    .unwrap_or_default();
+                one(c).control_size(size)
+            },
+        },
+        Entry {
             name: "controlGroupStyle",
             kind: Modifier,
             children: One,

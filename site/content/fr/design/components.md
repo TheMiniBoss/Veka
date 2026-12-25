@@ -10,6 +10,8 @@ Veka fournit les contrôles habituels, avec les mêmes noms que SwiftUI. Cette p
 ## Actions
 
 - **`Button`** : une action immédiate. Un seul bouton principal par écran ; les autres sont secondaires. Le libellé est un verbe (« Enregistrer », « Ouvrir »).
+- **Icône seule** : un bouton qui ne montre qu'un symbole est un cercle. Réunissez les commandes liées (Précédent et Suivant) dans un `ControlGroup`.
+- **Tailles** : tous les contrôles d'une ligne ont la même hauteur, 32 pt. Changez la taille du groupe avec `.controlSize`, pas la marge d'un seul bouton.
 - **Raccourcis** : donnez un raccourci clavier aux actions fréquentes (`.keyboard_shortcut`).
 
 ## Saisie

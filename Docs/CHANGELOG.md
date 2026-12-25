@@ -2,6 +2,71 @@
 
 Le plus récent en premier.
 
+## 0.115.0: Even, round and livelier controls
+### Added
+- `.control_size(ControlSize::Small)` in Rust, `.controlSize(.small)` in `.vk`, `veka_control_size` in C: the
+  size of the controls of a subtree, from `Mini` (20 points) to `ExtraLarge` (48).
+- Veka Guidelines: VG-BUTTON-04, icon-only actions are circles, and VG-CONTROL-03, one size per row.
+- Animations: the light of a button rises and fades under the pointer, the highlight of a menu and the disk of a
+  calendar slide, the focus ring closes in on its field, a determinate progress bar glides to its value. They
+  are immediate with reduced motion.
+
+### Changed
+- Buttons, menus, pickers, steppers, text fields and date fields have the same height, 32 points, and even
+  margins. Each kind of control had its own height.
+- A button that shows only a symbol is a circle. So is a menu that shows only "…".
+- Abstract Waves: the toggle has a wide thumb, one-line fields are capsules, and a pressed button of a control
+  group takes color. Secondary buttons and menu buttons have the same thin edge and light tone: they could not be
+  seen on white.
+- `DatePicker` in graphical style: the calendar stays open while days are picked, as Apple's. A click beside it,
+  Escape or Return closes it. The arrows move the day, Page Up and Page Down the month.
+- Abstract Waves: a popover or a sheet that closes no longer shows the text of its button twice.
+- Abstract Waves: tooltips are opaque and popovers nearly so. The text under them showed through and hid small
+  text, such as the days of the week of a calendar, which are also darker.
+- Abstract Waves: in dark mode, sheets, popovers and menus are equally opaque. Light text behind them showed
+  through.
+- The ambient background is not drawn, and asks for no new picture, while an opaque content hides it.
+- Abstract Waves: a prominent button no longer shows pink glints at its ends.
+- `ColorPicker`: its fields show the whole value, “255” was cut. The inline channels go under the title when the
+  row is too narrow, as in the Inspector of the editor.
+- Text is centered on the height of its capitals. It was 2 points too high in controls.
+
+### Known issues
+- An app that sized or padded its icon buttons by hand keeps those values: remove them to get the circle.
+
+## Round corners, and the right view on the canvas
+### Added
+- Editor: a file with several views has a menu above the canvas to pick the one shown.
+- `HSplitView` and `VSplitView`: a panel that takes no room (`maxWidth: 0`) hides with its handle, keeps the
+  states of its views, and comes back with the size it had.
+
+### Changed
+- `.cornerRadius(…)` and the clips of a `Canvas` cut round corners. They cut a rectangle: pictures, cards,
+  the editor's tabs and the thumbnails of its **Assets** had square corners. At most two rounded clips apply, one
+  inside the other; a rotated one still cuts its bounding box.
+- Editor: the canvas shows the view named after the file. In a file other than the entry one it showed the last
+  view written, and a click on the file's thumbnail changed nothing.
+- Editor: with an error in the code, the error banner over the preview is easy to read. The window buttons and the
+  title of the previewed window showed through it.
+- Editor: going through **Code** (⌘3 / Ctrl+3) keeps what the previewed app holds.
+- Editor: the code is on a plain background. With the focus, pieces of a field's ring showed in its four corners.
+- Editor: the canvas has one color around the previewed window, the **Assets** start at the top of their area, and
+  the bar above the code keeps its height in **Code**.
+- Editor: the titles of the file and folder dialogs are in the language of the editor.
+- macOS: the editor that **Restart** opens comes to the front. It opened behind the other apps.
+- `.allowsHitTesting(…)`: the views inside keep their state when its value changes.
+
+## Test an app by commands, without controlling the screen
+### Added
+- `cargo xtask drive`: opens a development build of Veka Hub, the editor, an example or a `.vk` file, then
+  clicks, types, drags, resizes, runs menu lines and takes pictures of its windows. It needs no permission of
+  macOS and reaches no other app. Released builds do not contain it. See `Docs/TEST_DRIVER.md`.
+- `App::drivable(false)`: keeps a second app of the same process, such as a splash screen, out of these tests.
+
+### Known issues
+- It does not test what the system draws or sends: the menu bar of macOS as it looks, the title bar, the
+  trackpad, the Open and Save panels.
+
 ## 0.114.0: Lyoka ships with Veka
 ### Added
 - **Lyoka**, the 3D plugin, is now an official plugin, `veka/lyoka`, and comes with Veka Editor and the `veka`

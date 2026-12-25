@@ -104,8 +104,8 @@ pub use commands::{
 };
 pub use control_group::{ControlGroup, ControlGroupPrim, ControlGroupStyle, ControlGroupStylePrim};
 pub use control_styles::{
-    ControlStyles, DatePickerStyle, DatePickerStyleKey, FormStyle, GaugeStyle, LabelStyle, ProgressViewStyle,
-    StyleModifier,
+    ControlSize, ControlSizePrim, ControlStyles, DatePickerStyle, DatePickerStyleKey, FormStyle, GaugeStyle,
+    LabelStyle, ProgressViewStyle, StyleModifier,
 };
 pub use controls::{
     Bind, DIVIDER_THICKNESS, Divider, DividerPrim, MenuItemPrim, MenuMessage, MenuPrim, MenuState, Picker,
@@ -137,7 +137,7 @@ pub use geometry_reader::{
 };
 pub use gestures::{
     ContentShapePrim, DragGesture, DragValue, GeometryChangePrim, Gesture, GesturePrim, GesturePriority,
-    GestureState, HoverPhase, HoverPrim, MagnifyGesture, MagnifyValue, NoHitTestingPrim, ScrollWheelPrim,
+    GestureState, HitTestingPrim, HoverPhase, HoverPrim, MagnifyGesture, MagnifyValue, ScrollWheelPrim,
     ScrollWheelValue, SpatialTapGesture, SpatialTapValue,
 };
 pub use grid::{

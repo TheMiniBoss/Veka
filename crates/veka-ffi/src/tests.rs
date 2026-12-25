@@ -2494,7 +2494,7 @@ mod edition_en_c {
         let inline = s
             .rects_of("TextField")
             .into_iter()
-            .filter(|r| (r.width() - 46.0).abs() < 0.5)
+            .filter(|r| (r.width() - 48.0).abs() < 0.5)
             .count();
         assert_eq!(inline, 4);
     }
@@ -4348,9 +4348,12 @@ unsafe extern "C" fn reglages_body(_cx: *mut VekaContext, user: *mut c_void) -> 
                 std::ptr::null(),
             ),
             veka_link(c"Veka".as_ptr(), c"https://veka.dev".as_ptr()),
-            veka_label_style(
-                veka_label(c"Wi-Fi".as_ptr(), c"wifi".as_ptr()),
-                VekaLabelStyle::IconOnly,
+            veka_control_size(
+                veka_label_style(
+                    veka_label(c"Wi-Fi".as_ptr(), c"wifi".as_ptr()),
+                    VekaLabelStyle::IconOnly,
+                ),
+                VekaControlSize::Small,
             ),
             veka_form_section(c"General".as_ptr(), section.as_ptr(), section.len()),
         ];

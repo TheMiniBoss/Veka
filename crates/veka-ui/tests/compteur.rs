@@ -179,11 +179,13 @@ fn rien_a_dessiner_au_repos() {
     assert!(!s.handle(InputEvent::PointerMoved {
         position: Point::new(2.0, 2.0)
     }));
-    // Survoler le bouton demande une image (il change de couleur), puis plus rien.
+    // Survoler le bouton demande des images (sa couleur change en douceur), puis plus rien.
     assert!(s.handle(InputEvent::PointerMoved {
         position: button_rect(&s).center()
     }));
-    s.frame();
+    for i in 1..=60 {
+        s.frame_at(veka_foundation::Instant::from_nanos(i * 16_000_000));
+    }
     assert!(!s.needs_frame());
     assert!(!s.handle(InputEvent::PointerMoved {
         position: button_rect(&s).center()

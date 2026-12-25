@@ -18,7 +18,7 @@ Use the smallest gap within a group and a larger gap between groups. Start with 
 
 Use `radius.small` (4 pt), `radius.medium` (8 pt) or `radius.large` (16 pt). The geometric roles depend on the final bounds. A capsule uses half the shorter side. Concentric corners subtract the smallest inset from the nearest enclosing corner clip, falling back to medium without one. A 16 pt panel with 4 pt padding gives its inner surface a 12 pt radius.
 
-Use `.cornerRadius(.concentric)` in Veka source or `.corner_radius(CornerRadius::Concentric)` in Rust. Apply the outer clip after padding.
+Use `.cornerRadius(.concentric)` in Veka source or `.corner_radius(CornerRadius::Concentric)` in Rust. Apply the outer clip after padding. The clip rounds all it holds, pictures and materials included.
 
 ### VG-LAYOUT-01 (should) Use alignment and distance to show relationships.
 

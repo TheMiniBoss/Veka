@@ -100,6 +100,7 @@ fn colora_meme_dessin_que_rust() {
     let mut vk = surface(p.view("Colora"));
     let mut rs = surface(component(colora_rs::vue));
     same(&vk, &rs);
+    let mut t = 0.0;
     // Les deux boutons du bas : mode, puis gris.
     for i in [1, 1, 2, 2, 1] {
         let b = rs.rects_of("Button")[i].center();
@@ -110,7 +111,11 @@ fn colora_meme_dessin_que_rust() {
             s.handle(InputEvent::PointerMoved {
                 position: Point::new(1.0, 1.0),
             });
-            s.frame();
+            // Once the highlight of the button has faded out.
+            for _ in 0..60 {
+                t += 1.0 / 60.0;
+                at(s, t);
+            }
         }
         same(&vk, &rs);
     }

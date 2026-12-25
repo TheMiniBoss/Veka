@@ -4,7 +4,8 @@
 //!   click picks a segment; the arrows (keys or the small buttons) change it; digits type it; ← → and
 //!   Tab go from segment to segment.
 //! - `Graphical`: a button with the date, which opens a calendar in a popover (and the field of the
-//!   time next to it).
+//!   time next to it). As with Apple's, the calendar stays open while days are picked: a click beside
+//!   it, Escape or Return closes it. The arrows move the day, Page Up and Page Down the month.
 //!
 //! The first day of the week of the calendar is the environment value [`FirstWeekday`] (Monday unless
 //! set). The names of the months are in English.
@@ -21,7 +22,7 @@ use crate::date::{Date, DateTime, Time, Weekday};
 use crate::element::{Action, Element, View, component};
 use crate::env::Environment;
 use crate::primitive::{
-    EventCx, EventResult, KeyEvent, LayoutCx, PaintCx, PointerEvent, Primitive, Proposal,
+    EventCx, EventResult, KeyEvent, LayoutCx, PaintCx, PointerEvent, Primitive, Proposal, TickResult,
 };
 use crate::state::State;
 
@@ -217,6 +218,8 @@ impl View for DatePickerView {
         component(move || {
             let open = State::new(false);
             let shown_month = State::new(None::<Date>);
+            let focused = State::new(false);
+            let on = |s: State<bool>| s.try_with(|v| *v).unwrap_or(false);
             let value = (selection.get)();
             let style = Environment::get::<super::DatePickerStyleKey>();
             let time_only = DatePickerComponents::HOUR_AND_MINUTE;
@@ -235,16 +238,25 @@ impl View for DatePickerView {
                         range: range.map(|(lo, hi)| (lo.date, hi.date)),
                         on_pick: Rc::new(move |d: Date| {
                             pick(clamp(DateTime::new(d, value.time), range));
-                            open.set(false);
                             shown_month.set(None);
                         }),
                         on_month: Rc::new(move |m: Date| shown_month.set(Some(m))),
                     },
                     calendar_children(month, Some(value.date), Date::today(), first),
                 )
+                .wrap(super::FocusBinding {
+                    is_on: Rc::new(move || on(open) && on(focused)),
+                    set: Rc::new(move |now| {
+                        if on(focused) != now && focused.is_alive() {
+                            focused.set(now);
+                        }
+                    }),
+                })
                 .padding(10);
                 let button = ButtonWith(Text(format_date(value.date)), move || {
                     shown_month.set(None);
+                    // Open, the calendar takes the arrows.
+                    focused.set(!open.get());
                     open.set(!open.get());
                 })
                 .popover(open, calendar);
@@ -472,12 +484,12 @@ pub struct DateFieldState {
     pub focused: bool,
     /// Where the segments are (by part), and the two arrows.
     rects: Vec<Rect>,
+    /// The focus ring as it comes and goes (Abstract Waves).
+    ring: super::waves_controls::Ring,
     up: Rect,
     down: Rect,
 }
 
-const PAD_X: f32 = 6.0;
-const PAD_Y: f32 = 3.0;
 const ARROWS: f32 = 14.0;
 
 impl DateFieldPrim {
@@ -558,6 +570,7 @@ impl Primitive for DateFieldPrim {
 
     fn update_env(&self, env: &mut crate::env::EnvironmentEdit<'_>) -> bool {
         env.foreground = Token::TextFieldText.into();
+        super::ControlSize::apply(env);
         true
     }
 
@@ -569,11 +582,16 @@ impl Primitive for DateFieldPrim {
             w += s.width;
             h = h.max(s.height);
         }
-        Size::new(w + 2.0 * PAD_X + ARROWS, h + 2.0 * PAD_Y)
+        let size = cx.env().control_size;
+        Size::new(
+            w + 2.0 * size.field_margin() + ARROWS,
+            size.height().max(h + 2.0 * size.least_margin()),
+        )
     }
 
     fn place(&self, cx: &mut LayoutCx<'_>, rect: Rect) {
-        let mut x = rect.x() + PAD_X;
+        let margin = cx.env().control_size.field_margin();
+        let mut x = rect.x() + margin;
         let mut rects = Vec::new();
         for c in cx.children() {
             let s = cx.measure(c, Proposal::IDEAL);
@@ -582,7 +600,7 @@ impl Primitive for DateFieldPrim {
             rects.push(r);
             x += s.width;
         }
-        let ax = rect.max_x() - ARROWS;
+        let ax = rect.max_x() - ARROWS - margin * 0.5;
         let half = rect.height() * 0.5;
         cx.state_and_text::<DateFieldState, _>(|st, _, _| {
             st.rects = rects;
@@ -594,22 +612,27 @@ impl Primitive for DateFieldPrim {
     fn paint(&self, cx: &mut PaintCx<'_>, rect: Rect) {
         let st = cx.state::<DateFieldState>().clone();
         let env = cx.env().clone();
-        let field = Shape::RoundedRectangle(CornerRadii::all(5.0));
-        cx.list()
-            .fill(field, rect, env.color(&Paint::from(Token::TextFieldBackground)));
-        let border = if st.focused {
-            Token::TextFieldAccent
+        if env.waves_controls() {
+            let ring = st.ring.shown(&env, st.focused);
+            super::waves_controls::field(cx, rect, st.focused, ring, None);
         } else {
-            Token::Separator
-        };
-        cx.list()
-            .stroke(field, rect, env.color(&Paint::from(border)), 1.0);
+            let field = Shape::RoundedRectangle(CornerRadii::all(5.0));
+            cx.list()
+                .fill(field, rect, env.color(&Paint::from(Token::TextFieldBackground)));
+            let border = if st.focused {
+                Token::TextFieldAccent
+            } else {
+                Token::Separator
+            };
+            cx.list()
+                .stroke(field, rect, env.color(&Paint::from(border)), 1.0);
+        }
         if st.focused
             && let Some(r) = st.selected.and_then(|i| st.rects.get(i))
         {
-            let sel = Rect::new(r.x() - 1.0, rect.y() + 2.0, r.width() + 2.0, rect.height() - 4.0);
+            let sel = Rect::new(r.x() - 2.0, r.y() - 1.0, r.width() + 4.0, r.height() + 2.0);
             cx.list().fill(
-                Shape::RoundedRectangle(CornerRadii::all(3.0)),
+                Shape::RoundedRectangle(CornerRadii::all(5.0)),
                 sel,
                 env.color(&Paint::from(Token::Selection)),
             );
@@ -645,15 +668,29 @@ impl Primitive for DateFieldPrim {
         true
     }
 
+    fn tick(&self, cx: &mut EventCx<'_>) -> TickResult {
+        let now = cx.now();
+        let st = cx.state::<DateFieldState>();
+        let focused = st.focused;
+        TickResult {
+            repaint: true,
+            active: st.ring.step(focused, now),
+            ..Default::default()
+        }
+    }
+
     fn focus_changed(&self, cx: &mut EventCx<'_>, focused: bool) -> EventResult {
+        let motion = cx.env().waves_controls() && !cx.env().reduces_motion();
         let st = cx.state::<DateFieldState>();
         st.focused = focused;
+        st.ring.start();
         st.typed.clear();
         if focused && st.selected.is_none() {
             st.selected = self.default_segment();
         }
         EventResult {
             repaint: true,
+            animate: motion,
             ..Default::default()
         }
     }
@@ -776,7 +813,7 @@ fn calendar_children(month: Date, selected: Option<Date>, today: Date, first: We
                     .collect::<String>(),
             ))
             .font(crate::env::Font::Caption)
-            .foreground(Token::Placeholder),
+            .foreground(Token::Foreground.secondary()),
         );
         d = d.next();
     }
@@ -823,6 +860,16 @@ pub struct CalendarState {
     pub prev: Rect,
     pub next: Rect,
     pub hovered: Option<usize>,
+    /// The day whose disk is drawn (month, day), and where the disk is while it slides to another day.
+    shown: Option<Date>,
+    glide: Option<Rect>,
+    last: Option<f64>,
+}
+
+/// The disk of a day, in its cell.
+fn day_disk(cell: Rect) -> Rect {
+    let d = cell.height() - 2.0;
+    cell.centered(Size::new(d, d))
 }
 
 const CELL: Size = Size::new(30.0, 26.0);
@@ -918,11 +965,30 @@ impl Primitive for CalendarPrim {
             put(cx, c, cell, true);
             days.push(cell);
         }
-        cx.state_and_text::<CalendarState, _>(|st, _, _| {
+        let month = self.month;
+        let here = |d: Option<Date>| d.filter(|d| d.year == month.year && d.month == month.month);
+        let selected = here(self.selected);
+        let moves = cx.state_and_text::<CalendarState, _>(|st, _, env| {
             st.days = days;
             st.prev = prev;
             st.next = next;
+            // Another day of the month: the disk slides there from the last one.
+            let from = here(st.shown).filter(|_| st.shown != selected && selected.is_some());
+            if let Some(from) = from.filter(|_| !env.reduces_motion()) {
+                let at = st
+                    .glide
+                    .or(st.days.get(from.day as usize - 1).map(|r| day_disk(*r)));
+                st.glide = at;
+                st.last = None;
+            } else if st.shown != selected {
+                st.glide = None;
+            }
+            st.shown = selected;
+            st.glide.is_some()
         });
+        if moves {
+            cx.request_tick();
+        }
     }
 
     fn paint(&self, cx: &mut PaintCx<'_>, _rect: Rect) {
@@ -934,14 +1000,9 @@ impl Primitive for CalendarPrim {
                 day: k as u8 + 1,
                 ..self.month
             };
-            let disk = Rect::new(
-                r.x() + (r.width() - r.height()) * 0.5 + 1.0,
-                r.y() + 1.0,
-                r.height() - 2.0,
-                r.height() - 2.0,
-            );
+            let disk = day_disk(*r);
             if Some(date) == self.selected {
-                cx.list().fill(Shape::Circle, disk, accent);
+                cx.list().fill(Shape::Circle, st.glide.unwrap_or(disk), accent);
             } else if st.hovered == Some(k) && self.allowed(date) {
                 cx.list()
                     .fill(Shape::Circle, disk, env.color(&Paint::from(Token::Fill)));
@@ -968,6 +1029,29 @@ impl Primitive for CalendarPrim {
         }
     }
 
+    fn tick(&self, cx: &mut EventCx<'_>) -> TickResult {
+        let now = cx.now();
+        let st = cx.state::<CalendarState>();
+        let dt = (now - st.last.unwrap_or(now - 1.0 / 60.0)).clamp(0.0, 0.1) as f32;
+        st.last = Some(now);
+        let to = st
+            .shown
+            .and_then(|d| st.days.get(d.day as usize - 1))
+            .map(|r| day_disk(*r));
+        let active = match (&mut st.glide, to) {
+            (Some(r), Some(to)) => super::controls::glide(r, to, dt),
+            _ => false,
+        };
+        if !active {
+            st.glide = None;
+        }
+        TickResult {
+            repaint: true,
+            active,
+            ..Default::default()
+        }
+    }
+
     fn hit_shape(&self) -> Option<Shape> {
         Some(Shape::Rectangle)
     }
@@ -978,6 +1062,44 @@ impl Primitive for CalendarPrim {
 
     fn cursor_at(&self, _state: &dyn Any, _rect: Rect, _p: Point) -> Option<veka_foundation::Cursor> {
         None
+    }
+
+    fn focusable(&self) -> bool {
+        true
+    }
+
+    fn key(&self, cx: &mut EventCx<'_>, event: &KeyEvent) -> EventResult {
+        // Closed, it takes no key.
+        if cx.rect().width() <= 0.0 || cx.rect().height() <= 0.0 {
+            return EventResult::default();
+        }
+        let rtl = cx.env().layout_direction == crate::LayoutDirection::RightToLeft;
+        let day = self.selected.unwrap_or(self.month);
+        let to = match event.key {
+            Key::ArrowLeft => day.add_days(if rtl { 1 } else { -1 }),
+            Key::ArrowRight => day.add_days(if rtl { -1 } else { 1 }),
+            Key::ArrowUp => day.add_days(-7),
+            Key::ArrowDown => day.add_days(7),
+            Key::PageUp => day.add_months(-1),
+            Key::PageDown => day.add_months(1),
+            Key::Enter => {
+                return EventResult {
+                    handled: true,
+                    message: Some(Rc::new(super::DismissPresentation)),
+                    ..Default::default()
+                };
+            }
+            _ => return EventResult::default(),
+        };
+        let action = self.allowed(to).then(|| {
+            let f = self.on_pick.clone();
+            Action::new(move || f(to))
+        });
+        EventResult {
+            handled: true,
+            action,
+            ..Default::default()
+        }
     }
 
     fn pointer(&self, cx: &mut EventCx<'_>, event: PointerEvent) -> EventResult {

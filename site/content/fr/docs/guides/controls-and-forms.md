@@ -92,6 +92,12 @@ VekaElement *vue_reglages(void) {
 }
 ```
 
+## La taille des contrôles
+
+- Les boutons, les menus, les sélecteurs, les steppers, les champs de texte et de date ont la même hauteur, 32 points : une ligne de contrôles est toujours régulière.
+- `.control_size(ControlSize::Small)` (`.controlSize(.small)` en `.vk`, `veka_control_size` en C) change les contrôles d'un sous-arbre : `Mini` (20 points), `Small` (24), `Regular` (32), `Large` (40) et `ExtraLarge` (48). Leurs marges et leur texte suivent.
+- Un bouton qui ne montre qu'un symbole est un cercle, aussi avec `.label_style(LabelStyle::IconOnly)`.
+
 ## Form
 
 - Avec le style `Columns` (par défaut, comme les réglages classiques de macOS), les titres de `Toggle`, `Picker`, `Stepper`, `DatePicker` et `LabeledContent` vont dans une colonne de libellés alignés à droite, et les contrôles commencent tous à la même place juste après. Une ligne sans titre (un texte, un bouton) va dans la colonne des contrôles.
@@ -103,7 +109,7 @@ VekaElement *vue_reglages(void) {
 
 - En Rust, `DatePicker("Début", etat)` se relie à un `State<DateTime>`, `State<Date>` ou `State<Time>`. Les types de dates de Veka sont en heure locale, sans fuseau. Le calendrier (années bissextiles, jour de la semaine, « un mois après le 31 janvier ») est calculé par Veka.
 - `.displayed_components(DatePickerComponents::DATE)` ne montre que la date, `HOUR_AND_MINUTE` que l'heure. `.range(debut..=fin)`, `.from(debut)` et `.through(fin)` bornent les dates permises.
-- Le style `Field` (par défaut) montre un segment par composant : un clic en choisit un, les flèches ↑ ↓ (ou les petites flèches à droite) le changent, les chiffres le tapent, ← → et Tab passent au segment voisin. Le style `Graphical` montre un bouton avec la date, qui ouvre un calendrier dans un popover. Le premier jour de la semaine est la valeur d'environnement `FirstWeekday` (lundi par défaut).
+- Le style `Field` (par défaut) montre un segment par composant : un clic en choisit un, les flèches ↑ ↓ (ou les petites flèches à droite) le changent, les chiffres le tapent, ← → et Tab passent au segment voisin. Le style `Graphical` montre un bouton avec la date, qui ouvre un calendrier dans un popover. Il reste ouvert pendant qu'on choisit un jour, d'un clic ou avec les flèches ; Page précédente et Page suivante changent le mois, et un clic à côté, Échap ou Entrée le ferme. Le premier jour de la semaine est la valeur d'environnement `FirstWeekday` (lundi par défaut).
 - En `.vk`, l'état est un texte : `"2026-12-12"`, `"14:30"` ou `"2026-12-12 14:30"`. Le picker montre ce que le texte contient, ou ce que dit `displayedComponents: .date`. `from:` et `through:` bornent les dates.
 - En C, `veka_state_new_date_time` crée un état de type `VekaDateTime`, et `veka_date_picker` s'y relie. `veka_date_time_now` donne l'heure locale ; un hôte (Unreal, Unity) peut donner la sienne avec `veka_set_local_now`.
 - Avec les features `chrono` ou `jiff` de `veka-ui`, `From` convertit les dates de Veka vers les types de ces bibliothèques et inversement. La feature `timezones` ajoute `DateTime::now_in("Europe/Paris")`.

@@ -174,7 +174,7 @@ fn les_composantes_en_ligne_et_l_alpha_en_deux_moities() {
     let fields: Vec<Rect> = s
         .rects_of("TextField")
         .into_iter()
-        .filter(|r| (r.width() - 38.0).abs() < 0.5 && (r.center().y - row.center().y).abs() < 10.0)
+        .filter(|r| (r.width() - 50.0).abs() < 0.5 && (r.center().y - row.center().y).abs() < 10.0)
         .collect();
     assert_eq!(fields.len(), 4, "{fields:?} {:?}", s.rects_of("TextField"));
     // Typing in the G field changes the color.
