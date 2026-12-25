@@ -1142,7 +1142,12 @@ mod tests {
         // With the inspector, which leaves little room.
         let closed = "inspectorOpen = projectMode(p.root) == \"design\"";
         assert!(crate::EDITOR_VK.contains(closed));
-        let p = Program::new(&crate::EDITOR_VK.replace(closed, "inspectorOpen = true"));
+        // And a panel of a plugin beside the console, which takes more.
+        let console = "Text(\"Console\").tag(\"console\")";
+        assert!(crate::EDITOR_VK.contains(console));
+        let tabs = format!("Text(\"Timeline of the scene\").tag(\"timeline\")\n{console}");
+        let source = crate::EDITOR_VK.replace(closed, "inspectorOpen = true");
+        let p = Program::new(&source.replace(console, &tabs));
         p.set_system(Rc::new(Host(
             Default::default(),
             veka_system::FsSystem::new().with_launch_files(files),

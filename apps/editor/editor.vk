@@ -44,31 +44,22 @@ view ToolbarPill {
     .material(.abstractWaves(speed: 0, refraction: 0, chroma: .monochrome, elastic: true))
 }
 
-// Run and Stop: the app lives on the canvas, then goes back to its first values. Stop grows out of Run while the
-// app runs, and goes back into it.
+// Run and Stop: the app lives on the canvas, then goes back to its first values. Both are always
+// there, in one capsule, so that neither moves under the pointer; Stop waits for the app to run.
 view RunControls {
     @Param var running: Bool
     @Event run
     @Event stop
 
-    HStack(spacing: .xs) {
-        ToolbarPill {
-            Button("Run", systemImage: "play.fill") { emit run }
-                .accessibilityLabel("Run")
-                .help("Run the app on the canvas (⌘R)")
-        }
-        .materialID("run")
-        if running {
-            ToolbarPill {
-                Button("Stop", systemImage: "stop.fill") { emit stop }
-                    .accessibilityLabel("Stop")
-                    .help("Stop, and put the values back (⌘.)")
-            }
-            .materialID("stop")
-        }
+    ToolbarPill {
+        Button("Run", systemImage: "play.fill") { emit run }
+            .accessibilityLabel("Run")
+            .help("Run the app on the canvas (⌘R)")
+        Button("Stop", systemImage: "stop.fill") { emit stop }
+            .disabled(!running)
+            .accessibilityLabel("Stop")
+            .help("Stop, and put the values back (⌘.)")
     }
-    .materialGroup(.abstractWaves(speed: 0, refraction: 0, chroma: .monochrome), smoothness: 12)
-    .animation(.spring(0.45, 0.8), value: running)
 }
 
 // The switch of an add-on or a plugin in the project. One that asks for permissions stays off until they are
@@ -247,7 +238,7 @@ view Editor {
     @State var filterFocused = false
     // The inspector's tab: "file", "help", "attributes" or a plugin's panel.
     @State var inspectorTab = "attributes"
-    // The debug area: "assets", "console", "issues" or a plugin's panel.
+    // The debug area: "assets", "console" or a plugin's panel.
     @State var debugTab = "assets"
     @State var debugOpen = true
     // Run and Stop: the canvas is live, then the preview starts again with its first values.
@@ -559,8 +550,6 @@ view Editor {
                                 .on(run) { runRequest = runRequest + 1 }
                                 .on(stop) { stopRequest = stopRequest + 1 }
                         }
-                        // The row moves as one: Run never passes over its neighbour.
-                        .animation(.spring(0.45, 0.8), value: running)
                         .frame(height: 40)
                         .windowDragArea()
                         // What the navigator shows.
@@ -740,20 +729,36 @@ if dataView != "" {
                         } else if navigator == "issues" {
                             ScrollView {
                                 VStack(alignment: .leading, spacing: .small) {
-                                    if design.issues.count == 0 {
+                                    if !showChecks {
+                                        Text("The Design Check is off. Turn it on in the View menu.").font(.footnote).foregroundStyle(.Foreground.secondary)
+                                    } else if design.issues.count == 0 {
                                         Text("No issues in this file.").font(.footnote).foregroundStyle(.Foreground.secondary)
-                                    }
-                                    ForEach(design.issues) { issue in
-                                        Button(issue.message) {
-                                            selection = [issue.start, issue.start]
-                                            editorFocused = true
-                                            if mode == "design" {
-                                                mode = "split"
+                                    } else {
+                                        ForEach(design.issues) { issue in
+                                            HStack(alignment: .top, spacing: .small) {
+                                                // Down to the middle of the first line of the message.
+                                                Image(systemName: "exclamationmark.triangle").font(.footnote).foregroundStyle(.Warning).offset(y: 3)
+                                                VStack(alignment: .leading, spacing: .xs) {
+                                                    // The message goes to its place in the code.
+                                                    Button(issue.message) {
+                                                        selection = [issue.start, issue.start]
+                                                        editorFocused = true
+                                                        if mode == "design" {
+                                                            mode = "split"
+                                                        }
+                                                    }
+                                                    .buttonStyle(.borderless)
+                                                    .tint(.Foreground)
+                                                    if issue.fix != "" {
+                                                        Button("Use \(issue.fix)") {
+                                                            code = designFix(file, code, issue.start, issue.rule, issue.old)
+                                                        }
+                                                        .controlSize(.small)
+                                                    }
+                                                }
+                                                .font(.footnote)
                                             }
                                         }
-                                        .buttonStyle(.borderless)
-                                        .tint(.Foreground)
-                                        .font(.footnote)
                                     }
                                 }
                                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -1678,7 +1683,7 @@ GeometryReader { area in
                                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                             }
                             Divider()
-                            // The debug area: the assets, the console, the issues and a plugin's timeline.
+                            // The debug area: the assets, the console and a plugin's timeline.
                             HStack(spacing: .small) {
                                 Picker("", selection: $debugTab) {
                                     Text("Assets").tag("assets")
@@ -1686,7 +1691,6 @@ GeometryReader { area in
                                         Text(String(localized: p.title)).tag(p.id)
                                     }
                                     Text("Console").tag("console")
-                                    Text("Issues (\(design.issues.count))").tag("issues")
                                 }
                                 .controlSize(.small)
                                 .accessibilityLabel("Debug area")
@@ -1722,28 +1726,6 @@ GeometryReader { area in
                                                 }
                                             }
                                             .frame(maxWidth: .infinity, alignment: .leading)
-                                        }
-                                    } else if debugTab == "issues" {
-                                        if !showChecks {
-                                            Text("The Design Check is off. Turn it on in the View menu.").font(.footnote).foregroundStyle(.Foreground.secondary)
-                                        } else if design.issues.count == 0 {
-                                            Text("No issues in this file.").font(.footnote).foregroundStyle(.Foreground.secondary)
-                                        } else {
-ScrollView {
-    VStack(alignment: .leading, spacing: .small) {
-        ForEach(design.issues) { issue in
-            HStack(spacing: .small) {
-                Image(systemName: "exclamationmark.triangle").foregroundStyle(.Warning)
-                Text(issue.message).font(.footnote)
-                if issue.fix != "" {
-                    Button("Use \(issue.fix)") {
-                        code = designFix(file, code, issue.start, issue.rule, issue.old)
-                    }
-                }
-            }
-        }
-    }
-}
                                         }
                                     } else if debugTab == "assets" {
                                         ScrollView(axes: [.horizontal]) {
@@ -2939,7 +2921,7 @@ if root != "" && library.restartNeeded {
             navTab = ""
         }
         let inBottom = bottomPanels.filter { p in p.id == debugTab }
-        if debugTab != "assets" && debugTab != "console" && debugTab != "issues" && inBottom.count == 0 {
+        if debugTab != "assets" && debugTab != "console" && inBottom.count == 0 {
             debugTab = "assets"
         }
     }
