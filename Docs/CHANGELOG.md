@@ -2,6 +2,27 @@
 
 Le plus récent en premier.
 
+## 0.115.0: Even, round and livelier controls
+### Added
+- `.control_size(ControlSize::Small)` in Rust, `.controlSize(.small)` in `.vk`, `veka_control_size` in C: the
+  size of the controls of a subtree, from `Mini` (20 points) to `ExtraLarge` (48).
+- Veka Guidelines: VG-BUTTON-04, icon-only actions are circles, and VG-CONTROL-03, one size per row.
+- Animations: the light of a button rises and fades under the pointer, the highlight of a menu and the disk of a
+  calendar slide, the focus ring closes in on its field, a determinate progress bar glides to its value. They
+  are immediate with reduced motion.
+
+### Changed
+- Buttons, menus, pickers, steppers, text fields and date fields have the same height, 32 points, and even
+  margins. Each kind of control had its own height.
+- A button that shows only a symbol is a circle. So is a menu that shows only "…".
+- Abstract Waves: the toggle has a wide thumb, one-line fields are capsules, and a pressed button of a control
+  group takes color. Secondary buttons have a thin edge and a light tone: they could not be seen on white.
+- Abstract Waves: a prominent button no longer shows pink glints at its ends.
+- Text is centered on the height of its capitals. It was 2 points too high in controls.
+
+### Known issues
+- An app that sized or padded its icon buttons by hand keeps those values: remove them to get the circle.
+
 ## 0.113.13: A view keeps its state when the views before it come and go
 ### Changed
 - `.vk`: an `if` without `else`, or a `ForEach` that grows, no longer resets the views written after it. A

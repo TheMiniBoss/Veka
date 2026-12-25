@@ -92,6 +92,12 @@ VekaElement *vue_reglages(void) {
 }
 ```
 
+## La taille des contrôles
+
+- Les boutons, les menus, les sélecteurs, les steppers, les champs de texte et de date ont la même hauteur, 32 points : une ligne de contrôles est toujours régulière.
+- `.control_size(ControlSize::Small)` (`.controlSize(.small)` en `.vk`, `veka_control_size` en C) change les contrôles d'un sous-arbre : `Mini` (20 points), `Small` (24), `Regular` (32), `Large` (40) et `ExtraLarge` (48). Leurs marges et leur texte suivent.
+- Un bouton qui ne montre qu'un symbole est un cercle, aussi avec `.label_style(LabelStyle::IconOnly)`.
+
 ## Form
 
 - Avec le style `Columns` (par défaut, comme les réglages classiques de macOS), les titres de `Toggle`, `Picker`, `Stepper`, `DatePicker` et `LabeledContent` vont dans une colonne de libellés alignés à droite, et les contrôles commencent tous à la même place juste après. Une ligne sans titre (un texte, un bouton) va dans la colonne des contrôles.

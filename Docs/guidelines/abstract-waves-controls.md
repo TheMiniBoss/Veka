@@ -6,8 +6,9 @@ A control should make three things clear in a still image. What can I do? What i
 
 | Control | At rest | During use |
 | --- | --- | --- |
-| Button | Main action carries emphasis, secondary actions stay quiet | A press responds at the contact point |
-| Toggle | Thumb position indicates on or off | A centered thumb and dash indicate mixed values across a selection |
+| Button | Main action carries emphasis, secondary actions stay quiet behind a thin edge | Light rises under the pointer, a press responds at the contact point |
+| Control group | One capsule holds related commands | Only the pressed command takes color |
+| Toggle | The position of the wide thumb indicates on or off | A centered thumb and dash indicate mixed values across a selection |
 | Slider | Track indicates the current range | The thumb lifts during a drag |
 | Stepper | Minus and plus remain easy to distinguish | Only the pressed half takes relief |
 | Segmented picker | Selected segment remains distinct | The destination segment responds to selection |
@@ -21,7 +22,7 @@ A menu picker checks its current value. An action menu groups related commands w
 
 ### VG-WAVES-03 (must) Distinguish focus, selection and press.
 
-A focused text field has a visible ring, a selected tab stays marked after the pointer leaves and a press ends on release. Keep a secure field masked during focus changes. A sheet dims the parent window while keeping the sheet's own controls fully legible.
+A focused text field has a visible ring that closes in on it, a selected tab stays marked after the pointer leaves and a press ends on release. Keep a secure field masked during focus changes. A sheet dims the parent window while keeping the sheet's own controls fully legible.
 
 `.focus` chroma responds to keyboard focus or a press within the surface. Window activation is a separate state. Test a selected control in an inactive window and a focused control that has never been pressed.
 

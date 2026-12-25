@@ -12,6 +12,24 @@ Use `Link` for a destination and `NavigationLink` for a step in the current navi
 
 Keep a text label in the design even when a compact layout shows only its symbol. Provide a short hint for pointer users. If the symbol is unfamiliar or the action is destructive, show the label. See [current accessibility limits](accessibility.md).
 
+### VG-BUTTON-04 (should) Show an icon-only action as a circle.
+
+A button whose label is a lone symbol, or a `Label` with `.labelStyle(.iconOnly)`, takes a round shape by itself, as wide as it is high. Do not pad the symbol or set a frame to get there. Give each circle its own action. Put commands that belong together, such as Back and Forward, in a `ControlGroup`, which draws them in one capsule.
+
+### VG-CONTROL-03 (should) Give every control of a row the same size.
+
+Buttons, menus, pickers, steppers, text fields and date fields share one height, and Veka sets their padding. Change the size of the whole group with `.controlSize`, never the height or the padding of one button.
+
+| Size | Height | Use it for |
+| --- | ---: | --- |
+| `.mini` | 20 | The densest tools |
+| `.small` | 24 | Inspectors and side panels |
+| `.regular` | 32 | Everything else, the default |
+| `.large` | 40 | The main action of a page |
+| `.extraLarge` | 48 | A welcome screen |
+
+Use one size per group. A label that needs more room, such as two lines, makes its control grow.
+
 ### VG-CONTROL-01 (should) Match the control to the type of input.
 
 | Component | Use it for | Choose another control when |

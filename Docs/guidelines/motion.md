@@ -32,6 +32,8 @@ Give an Abstract Waves surface that shows the result `.celebrate(value)` (`.cele
 | An item moves between layouts | `matchedGeometryEffect` | Its identity remains clear across both positions |
 | A value or color changes | A timed curve | The final value stays easy to read |
 
+Controls already move by themselves: a button lights up under the pointer and springs back from a press, a menu highlight and the disk of a calendar slide to the next choice, a focus ring closes in on its field, and a progress bar glides to its new value. Do not add a second animation to the same change.
+
 Anima's three spring presets share a 0.5 second response and use damping of 1.0, 0.85 and 0.7 respectively. Response describes the spring, so use a timed curve when the end time matters. Use a timeline for a sequence whose stages have distinct meanings.
 
 Timelines follow these rules for you: with reduced motion, a timeline that ends jumps to its end and still fires its events, and a looping timeline holds still. A looping timeline also holds while its window is inactive.
