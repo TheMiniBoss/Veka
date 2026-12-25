@@ -274,6 +274,7 @@ pub fn import_template(name: &str, svg: &str) -> Result<CustomSymbol, String> {
                 pivot: None,
                 group: None,
                 masters,
+                thickness: 1.0,
             }
         })
         .collect();

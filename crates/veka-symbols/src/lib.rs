@@ -28,6 +28,7 @@ use veka_graphics::{Path, PathEl};
 mod custom;
 mod svg;
 mod template;
+mod weight;
 
 pub use custom::{
     CustomSymbol, EXTENSION, GlyphError, GlyphFile, LayerSettings, SymbolSettings, import_svg,
@@ -35,11 +36,14 @@ pub use custom::{
 };
 pub use svg::parse_path;
 pub use template::{import_template, is_template, outline_stroke, to_template};
+pub use weight::{WeightedWidths, thin_holes};
 
 /// The side of the grid symbols are drawn on.
 pub const GRID: f32 = 24.0;
 
 const TABLER: &str = include_str!("../data/tabler.txt");
+/// Veka's own symbols, in the same format.
+const OWN: &str = include_str!("../data/veka.txt");
 const SF_NAMES: &str = include_str!("../data/sf_names.txt");
 const ANNOTATIONS: &str = include_str!("../data/annotations.txt");
 
@@ -197,6 +201,8 @@ pub struct Layer {
     /// with the same points as `path`: the layer is then drawn between them at any weight
     /// ([`Layer::path_at`]) instead of growing by its outline. Empty for most layers.
     pub masters: Vec<(f32, Arc<Path>)>,
+    /// Its stroke next to the symbol's (1: the same; less for a symbol made small in a circle).
+    pub thickness: f32,
 }
 
 /// The weights a drawing can be made at, by name, as SF Symbols' (100 ultralight to 900 black).
@@ -613,7 +619,8 @@ fn index() -> &'static Index {
     static INDEX: OnceLock<Index> = OnceLock::new();
     INDEX.get_or_init(|| {
         let mut entries = Vec::new();
-        for line in TABLER.lines().filter(|l| !l.starts_with('#') && !l.is_empty()) {
+        let lines = TABLER.lines().chain(OWN.lines());
+        for line in lines.filter(|l| !l.starts_with('#') && !l.is_empty()) {
             let mut f = line.split('\t');
             let mut next = || f.next().unwrap_or("");
             entries.push(Entry {
@@ -624,6 +631,7 @@ fn index() -> &'static Index {
                 filled: next(),
             });
         }
+        entries.sort_by_key(|e: &Entry| e.tabler);
         let by_tabler: HashMap<&'static str, usize> =
             entries.iter().enumerate().map(|(i, e)| (e.tabler, i)).collect();
         let mut by_name = HashMap::new();
@@ -1038,9 +1046,11 @@ fn load(i: usize, filled: bool) -> Glyph {
             let (style, d) = match d.as_bytes()[0] {
                 b'F' => (LayerStyle::Fill, &d[1..]),
                 b'B' => (LayerStyle::FillAndStroke, &d[1..]),
+                b'G' => (LayerStyle::Gap { extra: 0.2 }, &d[1..]),
                 _ => (LayerStyle::Stroke, d),
             };
-            let style = if filled { LayerStyle::Fill } else { style };
+            let cut = matches!(style, LayerStyle::Gap { .. });
+            let style = if filled && !cut { LayerStyle::Fill } else { style };
             Layer {
                 path: Arc::new(parse_path(d).unwrap_or_default()),
                 style,
@@ -1051,12 +1061,24 @@ fn load(i: usize, filled: bool) -> Glyph {
                 pivot: None,
                 group: None,
                 masters: Vec::new(),
+                thickness: 1.0,
             }
         })
         .collect();
     default_roles(&mut layers);
+    if !filled && e.tabler.ends_with("-cog") {
+        // The gear of a badge is six rays around a ring, in a quarter of the grid: at full width they make
+        // one blot.
+        for l in &mut layers {
+            let b = l.path.bounds();
+            if b.x() > 13.0 && b.y() > 13.0 && b.width() < 5.0 && b.height() < 5.0 {
+                l.thickness = 0.8;
+            }
+        }
+    }
     if let Some(a) = ix.annotations.get(e.tabler) {
-        if filled {
+        // With a badge (a cut, then its dot), both drawings have the same layers.
+        if filled && !layers.iter().any(|l| matches!(l.style, LayerStyle::Gap { .. })) {
             // The filled drawing has its own layers: the colors of the outline's first layers.
             let first = a.colors.iter().map(|&(_, c)| c).next();
             for (k, l) in layers.iter_mut().enumerate() {
@@ -1155,7 +1177,7 @@ fn enclosed(glyph: Glyph, kind: Enclosure, filled: bool) -> Glyph {
     let c = GRID * 0.5;
     let k = match kind {
         Enclosure::Rectangle => 0.5,
-        _ => 0.56,
+        _ => 0.6,
     };
     let inner = glyph.map(|p| Point::new(c + (p.x - c) * k, c + (p.y - c) * k));
     let shape = match kind {
@@ -1177,9 +1199,12 @@ fn enclosed(glyph: Glyph, kind: Enclosure, filled: bool) -> Glyph {
         pivot: None,
         group: None,
         masters: Vec::new(),
+        thickness: 1.0,
     }];
     layers.extend(inner.layers.into_iter().map(|l| Layer {
         knockout: filled,
+        // Smaller, it is drawn finer too: at full width its lines would touch.
+        thickness: l.thickness * 0.75,
         role: if l.role == Role::Secondary {
             Role::Tertiary
         } else {
@@ -1197,7 +1222,7 @@ fn slashed(mut glyph: Glyph) -> Glyph {
     let gap = line.clone();
     glyph.layers.push(Layer {
         path: gap,
-        style: LayerStyle::Gap { extra: 1.5 },
+        style: LayerStyle::Gap { extra: 1.2 },
         role: Role::Primary,
         variable: None,
         color: None,
@@ -1205,6 +1230,7 @@ fn slashed(mut glyph: Glyph) -> Glyph {
         pivot: None,
         group: None,
         masters: Vec::new(),
+        thickness: 1.0,
     });
     glyph.layers.push(Layer {
         path: line,
@@ -1216,6 +1242,7 @@ fn slashed(mut glyph: Glyph) -> Glyph {
         pivot: None,
         group: None,
         masters: Vec::new(),
+        thickness: 1.0,
     });
     glyph
 }
@@ -1229,7 +1256,7 @@ mod tests {
         for (i, e) in index().entries.iter().enumerate() {
             for (style, data) in [("outline", e.outline), ("filled", e.filled)] {
                 for d in data.split('|').filter(|d| !d.is_empty()) {
-                    let d = d.trim_start_matches(['F', 'B']);
+                    let d = d.trim_start_matches(['F', 'B', 'G']);
                     parse_path(d).unwrap_or_else(|err| panic!("{} ({style}): {err}", e.tabler));
                 }
             }
@@ -1240,6 +1267,153 @@ mod tests {
             );
         }
         assert!(index().entries.len() > 5000);
+    }
+
+    #[test]
+    fn every_stroke_stays_around_its_line() {
+        use veka_foundation::Transform2D;
+        use veka_graphics::{LineCap, LineJoin, StrokeStyle, stroke_mesh};
+        let k = 20.0 / GRID;
+        let style = StrokeStyle::new(2.0).cap(LineCap::Round).join(LineJoin::Round);
+        for (i, e) in index().entries.iter().enumerate() {
+            for l in load(i, false).layers {
+                let b = l.path.bounds();
+                // Half the stroke, half a pixel, and what a curve bulges out of its flattened bounds.
+                let m = k + 0.5 + 0.3;
+                for v in stroke_mesh(&l.path, &style, &Transform2D::scale(k, k))
+                    .mesh
+                    .vertices
+                {
+                    let [x, y] = v.position;
+                    assert!(
+                        x >= b.x() * k - m
+                            && x <= b.max_x() * k + m
+                            && y >= b.y() * k - m
+                            && y <= b.max_y() * k + m,
+                        "{}: {x} {y} around {b:?}",
+                        e.tabler
+                    );
+                }
+            }
+        }
+    }
+
+    /// The pixels in the middle of `path`'s stroke, `width` pixels wide, that its triangles leave empty.
+    fn holes(path: &Path, width: f32, k: f32) -> Vec<(usize, usize)> {
+        use veka_foundation::Transform2D;
+        use veka_graphics::{LineCap, LineJoin, StrokeStyle, stroke_mesh};
+        let style = StrokeStyle::new(width / k)
+            .cap(LineCap::Round)
+            .join(LineJoin::Round);
+        // A margin of 5 units around the grid, for the few symbols that leave it.
+        let t = Transform2D::scale(k, k).then(&Transform2D::translation(5.0 * k, 5.0 * k));
+        let side = (34.0 * k).ceil() as usize;
+        let range = |lo: f32, hi: f32| {
+            let first = (lo - 0.5).ceil().max(0.0) as usize;
+            first..((hi - 0.5).floor() + 1.0).clamp(first as f32, side as f32) as usize
+        };
+        let mesh = stroke_mesh(path, &style, &t).mesh;
+        let mut got = vec![0.0f32; side * side];
+        for tri in mesh.indices.chunks(3) {
+            // As a GPU does: corners on a grid of 1/256 pixel, and a pixel on an edge belongs to one side
+            // only, so that a crack between two triangles shows.
+            let [a, mut b, mut c] = [0, 1, 2].map(|i| mesh.vertices[tri[i] as usize]);
+            let at = |v: &veka_graphics::PathVertex| v.position.map(|p| (p * 256.0).round() as i64);
+            let cross = |p: [i64; 2], q: [i64; 2], r: [i64; 2]| {
+                (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+            };
+            if cross(at(&a), at(&b), at(&c)) < 0 {
+                std::mem::swap(&mut b, &mut c);
+            }
+            let (pa, pb, pc) = (at(&a), at(&b), at(&c));
+            let area = cross(pa, pb, pc);
+            if area == 0 {
+                continue;
+            }
+            // Top and left edges own the pixels on them.
+            let owns = |p: [i64; 2], q: [i64; 2]| q[1] < p[1] || (q[1] == p[1] && q[0] > p[0]);
+            let [xs, ys] = [0, 1].map(|i| {
+                range(
+                    pa[i].min(pb[i]).min(pc[i]) as f32 / 256.0,
+                    pa[i].max(pb[i]).max(pc[i]) as f32 / 256.0,
+                )
+            });
+            for y in ys {
+                for x in xs.clone() {
+                    let p = [x as i64 * 256 + 128, y as i64 * 256 + 128];
+                    let (u, v, w) = (cross(pb, pc, p), cross(pc, pa, p), cross(pa, pb, p));
+                    if [(u, pb, pc), (v, pc, pa), (w, pa, pb)]
+                        .iter()
+                        .any(|&(e, p, q)| e < 0 || (e == 0 && !owns(p, q)))
+                    {
+                        continue;
+                    }
+                    let [u, v, w] = [u, v, w].map(|e| e as f32 / area as f32);
+                    let s = a.coverage[0] * u + b.coverage[0] * v + c.coverage[0] * w;
+                    let cover = ((1.0 - s.abs()) * a.coverage[1]).clamp(0.0, 1.0);
+                    let at = &mut got[y * side + x];
+                    *at = at.max(cover);
+                }
+            }
+        }
+        let mut out = Vec::new();
+        let near = width * 0.5 - 0.7;
+        for (mut pts, closed) in path.flatten(0.05 / k) {
+            if closed {
+                pts.push(pts[0]);
+            }
+            for w in pts.windows(2) {
+                let (a, b) = (t.apply(w[0]), t.apply(w[1]));
+                let d = Point::new(b.x - a.x, b.y - a.y);
+                let l2 = (d.x * d.x + d.y * d.y).max(1e-9);
+                for y in range(a.y.min(b.y) - near, a.y.max(b.y) + near) {
+                    for x in range(a.x.min(b.x) - near, a.x.max(b.x) + near) {
+                        if got[y * side + x] > 0.6 {
+                            continue;
+                        }
+                        let p = Point::new(x as f32 + 0.5 - a.x, y as f32 + 0.5 - a.y);
+                        let at = ((p.x * d.x + p.y * d.y) / l2).clamp(0.0, 1.0);
+                        if (p.x - d.x * at).hypot(p.y - d.y * at) < near && !out.contains(&(x, y)) {
+                            out.push((x, y));
+                        }
+                    }
+                }
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn no_stroke_has_holes() {
+        // Every symbol about 100 pixels wide, then a part of them at the sizes of text and icons.
+        let mut bad = Vec::new();
+        for (i, e) in index().entries.iter().enumerate() {
+            let sizes = [
+                (102.0f32, 400.0),
+                (20.0, 400.0),
+                (41.0, 600.0),
+                (64.0, 900.0),
+                (150.0, 500.0),
+            ];
+            for (n, (side, weight)) in sizes.into_iter().enumerate() {
+                if n > 0 && (i + n) % 8 != 0 && e.tabler != "settings" {
+                    continue;
+                }
+                let k = side / GRID;
+                for l in load(i, false).layers {
+                    let found = holes(&l.path, stroke_width(weight) * k, k);
+                    if !found.is_empty() {
+                        bad.push(format!("{} at {side}: {found:?}", e.tabler));
+                    }
+                }
+            }
+        }
+        assert!(
+            bad.is_empty(),
+            "{} strokes: {:#?}",
+            bad.len(),
+            &bad[..bad.len().min(12)]
+        );
     }
 
     #[test]
@@ -1301,6 +1475,31 @@ mod tests {
         let g = glyph("airplane", Variants::RECTANGLE | Variants::FILL).unwrap();
         assert_eq!(g.layers[0].style, LayerStyle::FillAndStroke);
         assert!(g.layers[1..].iter().all(|l| l.knockout));
+    }
+
+    #[test]
+    fn badges_are_dots() {
+        for name in [
+            "bell.badge",
+            "bell.badge.fill",
+            "envelope.badge",
+            "envelope.badge.fill",
+        ] {
+            let g = glyph(name, Variants::NONE).unwrap();
+            let [.., cut, dot] = g.layers.as_slice() else {
+                panic!("{name}: {g:?}")
+            };
+            assert!(matches!(cut.style, LayerStyle::Gap { .. }), "{name}");
+            assert_eq!(
+                (dot.style, dot.color),
+                (LayerStyle::Fill, Some(Color::Red)),
+                "{name}"
+            );
+            assert!(
+                g.layers[..g.layers.len() - 1].iter().all(|l| l.color.is_none()),
+                "{name}"
+            );
+        }
     }
 
     #[test]
@@ -1378,6 +1577,7 @@ mod tests {
                     pivot: None,
                     group: None,
                     masters: Vec::new(),
+                    thickness: 1.0,
                 }],
             },
         );
