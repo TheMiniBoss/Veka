@@ -166,3 +166,31 @@ fn a_frame_drawn_natively_is_shown_from_the_first_one() {
         assert_eq!(&pixels[centre..centre + 4], [255, 0, 0, 255], "frame {n}");
     }
 }
+
+#[test]
+fn a_view_that_no_window_shows_does_not_make_them_draw() {
+    let Ok(gpu) = Gpu::headless() else {
+        eprintln!("no GPU, test skipped");
+        return;
+    };
+    struct Animated;
+    impl GpuDrawing for Animated {
+        fn render(&mut self, _: &GpuFrame) -> u32 {
+            DREW | gpu_views::AGAIN
+        }
+    }
+    let view = GpuView::new(Box::new(Animated));
+    let mut shown = DrawList::new();
+    let rect = |side: f32| Rect::new(0.0, 0.0, side, side);
+    shown.image(&view.image(), rect(32.0), rect(1.0), 1.0);
+    let mut painter = Painter::new(&gpu.device, wgpu::TextureFormat::Rgba8UnormSrgb);
+    let mut frame = |list: &DrawList| gpu_views::prepare(&gpu, &mut painter, 7, list, 1.0, 0.0);
+    frame(&shown);
+    assert!(gpu_views::wants_frame(), "an animation on screen");
+    frame(&DrawList::new());
+    assert!(!gpu_views::wants_frame(), "the animation is hidden");
+    view.redraw_handle().request();
+    assert!(!gpu_views::wants_frame(), "a request of a hidden view waits");
+    frame(&shown);
+    assert!(gpu_views::wants_frame(), "back on screen");
+}

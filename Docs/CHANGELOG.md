@@ -17,6 +17,11 @@ Le plus récent en premier.
 - `veka/dock` 1.1.0: zones and floating groups are panels. With an older Veka, they keep their look.
 - A split view and a `NavigationSplitView` draw no line beside a panel. Its handle still shows under the pointer.
 
+## 0.118.6: A hidden 3D scene no longer makes the windows draw
+### Changed
+- A scene that plays, or any GPU view of a plugin, no longer makes every window draw again and again while no
+  window shows it, such as in the **Code** mode of the editor. It goes on when it is back.
+
 ## 0.118.5: Plugins and add-ons in the suggestions
 ### Added
 - Editor: the suggestions include what the plugins of the project bring: their views (`Scene` with `use lyoka`,
