@@ -9,6 +9,7 @@
     description: "Panels in zones, splits and tabs, rearranged by dragging their tabs.",
     author: "Veka",
     license: "MIT",
+    category: "layout",
     binaries: {
         windows: "bin/veka_plugin_dock.dll",
         macos: "bin/libveka_plugin_dock.dylib",

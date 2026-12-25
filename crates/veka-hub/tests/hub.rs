@@ -18,6 +18,7 @@ use veka_hub::{Check, HUB_VIEW, HUB_VK, Hub, Library, STRINGS};
 use veka_install::installs::{Part, Store, editor_exe};
 use veka_install::projects;
 use veka_install::releases::{Release, Version, sha256_file};
+use veka_project::{Layout, Project};
 
 type Launches = Rc<RefCell<Vec<(PathBuf, PathBuf)>>>;
 
@@ -670,7 +671,8 @@ fn with_catalogue(f: &Fixture) -> Hub {
             "url": format!("https://github.com/ada/{name}/releases/download/v1/{name}.zip") }])
     };
     let package = |id: &str, kind: &str, name: &str, description: &str| {
-        serde_json::json!({ "id": id, "kind": kind, "name": name, "description": description,
+        let category = if kind == "addon" { "effects" } else { "3d" };
+        serde_json::json!({ "id": id, "category": category, "kind": kind, "name": name, "description": description,
             "author": "Ada", "license": "MIT", "versions": download(name) })
     };
     fs::write(
@@ -704,14 +706,25 @@ fn the_library_page_lists_packages_and_shows_one() {
     let mut f = fixture("library-page");
     f.hub = with_catalogue(&f);
     let list = texts(&f, "library");
-    for expected in ["Library", "Sparks", "Shader", "Details", "Add-ons", "Plugins"] {
+    for expected in [
+        "Library",
+        "All",
+        "Effects and animation",
+        "3D and graphics",
+        "Sparks",
+        "Shader",
+        "Details",
+        "Install",
+        "Add to project…",
+    ] {
         assert!(list.iter().any(|t| t == expected), "{expected}: {list:?}");
     }
     let detail = texts_of(&f, "library", "ada/sparks", "en-US");
     for expected in [
         "Sparks",
         "Add-on",
-        "Install",
+        "Add to project…",
+        "Category: Effects and animation",
         "Identifier: ada/sparks",
         "Author: Ada",
     ] {
@@ -738,7 +751,12 @@ fn the_library_page_lists_packages_and_shows_one() {
         "{unreached:?}"
     );
     let french = texts_in(&f, "library", "fr-FR");
-    for expected in ["Bibliothèque", "Modules", "Détails"] {
+    for expected in [
+        "Bibliothèque",
+        "Effets et animation",
+        "Détails",
+        "Ajouter au projet…",
+    ] {
         assert!(french.iter().any(|t| t == expected), "{expected}: {french:?}");
     }
     let french = texts_of(&f, "library", "ada/shader", "fr-FR");
@@ -1246,4 +1264,50 @@ fn the_library_shows_one_page_at_a_time() {
         click_nth_text(&mut s, "Library", 1);
         assert_eq!(texts(&s), list, "the page is gone at once (reduced: {reduced})");
     }
+}
+
+/// "Add to project…" lists the projects, those the add-on is in marked, and closes.
+#[test]
+fn an_add_on_offers_the_projects() {
+    let mut f = fixture("library-add");
+    f.hub = with_catalogue(&f);
+    for name in ["Atlas", "Boreal"] {
+        let project = Project::create(&f.work, name, Layout::Folder).unwrap();
+        f.hub.add(project.root()).unwrap();
+        if name == "Atlas" {
+            let addon = f.work.join("sparks");
+            fs::create_dir_all(&addon).unwrap();
+            fs::write(
+                addon.join("addon.vk"),
+                "{ id: \"ada/sparks\", name: \"Sparks\", version: \"1.0.0\", entry: \"a.vk\" }",
+            )
+            .unwrap();
+            fs::write(addon.join("a.vk"), "view A {}").unwrap();
+            let mut project = Project::open(project.root()).unwrap();
+            veka_project::packages::add_to_project(&addon, &mut project).unwrap();
+        }
+    }
+    clear_string_catalogs();
+    add_string_catalog(StringCatalog::parse(STRINGS).unwrap());
+    set_system_locale(Locale::new("en-US"));
+    let program = Program::new(HUB_VK);
+    program.set_system(Rc::new(Host(f.hub.clone())));
+    program.set_model(veka_hub::model("library", "", ""));
+    let mut s = Surface::new(program.view(HUB_VIEW));
+    s.resize(Size::new(1040.0, 680.0), 1.0);
+    s.frame();
+    s.frame();
+    click_text(&mut s, "Add to project…");
+    for i in 0..90u64 {
+        s.frame_at(veka::foundation::Instant::from_nanos(
+            10_000_000_000 + i * 16_000_000,
+        ));
+    }
+    assert_eq!(Program::take_runtime_error(), None);
+    snapshot(&mut s, "library-add-to-project");
+    let texts = s.texts();
+    let count = |t: &str| texts.iter().filter(|x| *x == t).count();
+    assert_eq!((count("Atlas"), count("Boreal")), (1, 1), "{texts:?}");
+    assert_eq!((count("In the project"), count("Add")), (1, 1), "{texts:?}");
+    assert!(texts.iter().any(|t| t == "Add Sparks to a project"), "{texts:?}");
 }

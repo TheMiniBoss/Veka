@@ -5,6 +5,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::addon::{ADDON_MANIFEST, AddonManifest, Dependency, valid_id};
+use crate::category::Category;
 use crate::library::{ADDONS_DIR, Library, Source, package_sha256};
 use crate::plugin::{PLUGIN_MANIFEST, PLUGINS_DIR, PluginLibrary, PluginManifest};
 use crate::project::Project;
@@ -51,6 +52,7 @@ pub struct Package {
     pub description: String,
     pub author: String,
     pub license: String,
+    pub category: Category,
     pub dir: PathBuf,
     pub source: Source,
     /// `Preview.png` of the package, if it has one.
@@ -76,6 +78,7 @@ impl Package {
             description: m.description,
             author: m.author,
             license: m.license,
+            category: m.category,
             dir,
             source,
             plugin_kind: None,
@@ -95,6 +98,7 @@ impl Package {
             description: m.description,
             author: m.author,
             license: m.license,
+            category: m.category,
             dir,
             source,
         }
@@ -234,6 +238,41 @@ pub fn set_active(
     }
     project.save().map_err(|e| e.to_string())?;
     Ok(also)
+}
+
+/// Puts the add-on `src` (a folder or an archive) in the project, and activates it: `Addons/<author>/<name>/
+/// <version>/`, shared with the project. It replaces the project's own copy of another version. An add-on
+/// that needs a package the project does not have is refused, and nothing changes.
+pub fn add_to_project(src: &Path, project: &mut Project) -> Result<Package, String> {
+    let (p, _) = inspect(src)?;
+    if p.kind != PackageKind::Addon {
+        return Err(format!("`{}` is a plugin: install it in Veka Editor", p.id));
+    }
+    let visible = packages(project);
+    for need in &p.needs {
+        let found = visible.iter().any(|v| {
+            v.id == need.id
+                && need.version.matches(v.version)
+                && (v.kind == PackageKind::Addon || is_active(project, v.kind, &v.id))
+        });
+        if !found {
+            return Err(format!(
+                "{} needs {} {}: add it to the project first.",
+                p.name, need.id, need.version
+            ));
+        }
+    }
+    let own = Library::with_places(vec![(Source::Project, project.root().join(ADDONS_DIR))]);
+    for old in own.versions(&p.id) {
+        uninstall(&old.dir)?;
+    }
+    let added = install(src, project.root(), Source::Project)?;
+    project
+        .manifest
+        .addons
+        .retain(|d| d.id != added.id || d.version.matches(added.version));
+    set_active(project, added.kind, &added.id, added.version, true)?;
+    Ok(added)
 }
 
 /// Installs the package `src` (a folder, or a `.vkaddon` / `.vkplugin` / `.zip` archive) in the library
@@ -444,6 +483,44 @@ mod tests {
             project.resolve_plugins().unwrap()[0].manifest.version,
             Version::new(1, 0, 0)
         );
+    }
+
+    #[test]
+    fn an_add_on_is_added_to_a_project() {
+        let d = tmp("add-to-project");
+        let mut project = Project::create(&d, "App", Layout::Folder).unwrap();
+        let addon = |version: &str, more: &str| {
+            let dir = d.join(format!("sparks-{version}"));
+            write(
+                &dir.join("addon.vk"),
+                &format!(
+                    "{{ id: \"ada/sparks\", name: \"Sparks\", version: \"{version}\", entry: \"a.vk\"{more} }}"
+                ),
+            );
+            write(&dir.join("a.vk"), "view A {}");
+            dir
+        };
+        let own = project.root().join("Addons/ada/sparks");
+
+        // What it needs is missing: nothing changes.
+        let needy = addon("0.9.0", ", plugins: [{ id: \"ada/none\", version: \"^1.0\" }]");
+        let e = add_to_project(&needy, &mut project).unwrap_err();
+        assert!(e.contains("ada/none"), "{e}");
+        assert!(!own.exists() && project.manifest.addons.is_empty());
+
+        add_to_project(&addon("1.0.0", ""), &mut project).unwrap();
+        assert!(own.join("1.0.0/addon.vk").is_file());
+        let saved = Project::open(project.root()).unwrap();
+        assert!(is_active(&saved, PackageKind::Addon, "ada/sparks"));
+        assert!(saved.resolve_addons().is_ok());
+
+        // A version that breaks compatibility replaces the copy and the request.
+        add_to_project(&addon("2.0.0", ""), &mut project).unwrap();
+        assert!(!own.join("1.0.0").exists());
+        let saved = Project::open(project.root()).unwrap();
+        assert_eq!(saved.manifest.addons.len(), 1);
+        let used = saved.resolve_addons().unwrap();
+        assert_eq!(used.addons[0].manifest.version, Version::new(2, 0, 0));
     }
 
     fn write(path: &Path, text: &str) {

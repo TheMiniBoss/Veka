@@ -4,6 +4,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
+use veka_project::Category;
 use veka_project::packages::PackageKind;
 
 use super::{Language, Source, esc, rel_url, write};
@@ -41,11 +42,28 @@ fn kind(lang: &Language, k: PackageKind) -> String {
     })
 }
 
-/// The cards of every package, on the Library's page (`from`).
+/// The name of a category in `lang`.
+fn category(lang: &Language, c: Category) -> String {
+    lang.t(&format!("library.category.{}", c.id()))
+}
+
+/// The cards of every package, by category, on the Library's page (`from`).
 pub fn cards(lang: &Language, from: &str, packages: &[Package]) -> String {
     if packages.is_empty() {
         return format!("<p class=\"muted\">{}</p>", esc(&lang.t("library.empty")));
     }
+    let mut html = String::new();
+    for c in Category::ALL {
+        let of_category: Vec<&Package> = packages.iter().filter(|p| p.entry.category == c).collect();
+        if !of_category.is_empty() {
+            html.push_str(&format!("<h2>{}</h2>", esc(&category(lang, c))));
+            html.push_str(&grid(lang, from, &of_category));
+        }
+    }
+    html
+}
+
+fn grid(lang: &Language, from: &str, packages: &[&Package]) -> String {
     let mut html = String::from("<div class=\"cards\">");
     for p in packages {
         let out = lang
@@ -95,7 +113,10 @@ pub fn details(lang: &Language, from: &str, package: &Package) -> String {
             "<div class=\"package-actions\"><a class=\"btn primary\" href=\"veka://library/{}\">{}</a> <a class=\"btn\" href=\"{}\">{}</a></div>\n\
          <p class=\"muted\">{} <a href=\"{}\">{}</a></p>\n",
             esc(&e.id),
-            esc(&lang.t("library.install")),
+            esc(&lang.t(match e.kind {
+                PackageKind::Addon => "library.add",
+                PackageKind::Plugin => "library.install",
+            })),
             esc(&latest.url),
             esc(&lang.t("library.download")),
             esc(&lang.t("library.noveka")),
@@ -119,6 +140,7 @@ pub fn details(lang: &Language, from: &str, package: &Package) -> String {
     }
     let mut facts = vec![
         ("library.kind", kind(lang, e.kind)),
+        ("library.category", category(lang, e.category)),
         ("library.version", latest.version.to_string()),
         ("library.author", e.author.clone()),
         ("library.license", e.license.clone()),
@@ -166,6 +188,7 @@ pub fn index(packages: &[Package]) -> String {
                 "description": e.description,
                 "author": e.author,
                 "license": e.license,
+                "category": e.category.id(),
                 "bundled": e.bundled,
                 "versions": e.versions.iter().map(|v| serde_json::json!({
                     "version": v.version.to_string(),
@@ -236,6 +259,7 @@ mod tests {
         assert!(html.contains(&"b".repeat(64)), "the newest version: {html}");
         let cards = cards(&lang, "en/library/index.html", &[package("addon")]);
         assert!(cards.contains("&lt;b&gt;Sparks&lt;/b&gt;"), "{cards}");
+        assert!(cards.contains("<h2>Other</h2>"), "{cards}");
         assert!(!details(&lang, "a.html", &package("addon")).contains("native code"));
     }
 
@@ -245,6 +269,7 @@ mod tests {
         let p = &json["packages"][0];
         assert_eq!(p["id"], "ada/sparks");
         assert_eq!(p["kind"], "addon");
+        assert_eq!(p["category"], "other");
         assert_eq!(p["versions"][0]["version"], "1.1.0");
         assert_eq!(p["versions"][0]["veka"], "^0.99.0");
         assert_eq!(p["versions"][1]["veka"], serde_json::Value::Null);
@@ -256,6 +281,8 @@ mod tests {
         let ids: Vec<&str> = packages.iter().map(|p| p.entry.id.as_str()).collect();
         assert_eq!(ids, ["veka/dock", "veka/lyoka"]);
         let json: serde_json::Value = serde_json::from_str(&index(&packages)).unwrap();
+        assert_eq!(json["packages"][0]["category"], "layout");
+        assert_eq!(json["packages"][1]["category"], "3d");
         assert_eq!(json["packages"][1]["bundled"], true);
         let html = details(&lang(), "en/library/veka/lyoka.html", &packages[1]);
         assert!(html.contains("Comes with Veka"), "{html}");

@@ -13,7 +13,9 @@ use veka_project::plugin::PLUGINS_DIR;
 use veka_project::registry::{Download, Entry, release_url};
 use veka_project::renamed::current_id;
 use veka_project::semver::{Version, VersionReq};
-use veka_project::{PluginLibrary, library::ADDONS_DIR};
+use veka_project::{Category, PluginLibrary, Project, library::ADDONS_DIR};
+
+use crate::hub::describe;
 
 /// The catalogue, published by the website.
 pub const INDEX_URL: &str = "https://theminiboss.github.io/Veka/library.json";
@@ -41,7 +43,18 @@ struct State {
     /// The packages being installed.
     busy: BTreeSet<String>,
     errors: BTreeMap<String, String>,
+    ask: Option<Ask>,
 }
+
+/// An add-on waits for the person: it asks for `permissions` in `project`.
+struct Ask {
+    id: String,
+    project: PathBuf,
+    editor: Version,
+    permissions: Vec<String>,
+}
+
+const INCOMPATIBLE: &str = "No installed version of Veka Editor works with it.";
 
 struct Shared {
     /// The user's library (`Addons/`, `Plugins/`).
@@ -71,6 +84,7 @@ struct Installed {
     kind: PackageKind,
     /// The newest one.
     newest: Package,
+    versions: Vec<Version>,
     dirs: Vec<PathBuf>,
 }
 
@@ -142,16 +156,19 @@ impl Library {
         (self.fetcher)(url, file)
     }
 
-    /// Installs (or updates) `id`, on a thread.
-    pub fn install(&self, id: &str) {
-        if !self.lock().busy.insert(id.to_string()) {
-            return;
+    /// Works on `id` on a thread: the page shows it busy, then what went wrong.
+    fn work(&self, id: &str, work: impl FnOnce(&Self, &str) -> Result<(), String> + Send + 'static) {
+        {
+            let mut state = self.lock();
+            if !state.busy.insert(id.to_string()) {
+                return;
+            }
+            state.errors.remove(id);
         }
-        self.lock().errors.remove(id);
         self.changed();
         let (library, id) = (self.clone(), id.to_string());
         std::thread::spawn(move || {
-            let done = library.install_now(&id);
+            let done = work(&library, &id);
             let mut state = library.lock();
             state.busy.remove(&id);
             if let Err(e) = done {
@@ -162,34 +179,124 @@ impl Library {
         });
     }
 
-    /// Downloads the newest version of `id` that works with this Veka, checks it and puts it in the
-    /// user's library.
-    pub fn install_now(&self, id: &str) -> Result<(), String> {
-        let entry = self
-            .lock()
-            .listings
-            .iter()
-            .find(|e| e.id == id)
-            .cloned()
-            .ok_or_else(|| format!("{id} isn't in the Library."))?;
-        if entry.bundled {
-            return Err(format!("{id} comes with Veka."));
+    /// Installs (or updates) `id` for the `editors`, on a thread.
+    pub fn install(&self, id: &str, editors: Vec<Version>) {
+        self.work(id, move |library, id| library.install_now(id, &editors));
+    }
+
+    /// Downloads, checks and puts in the user's library the newest version of `id` that works with each of
+    /// the `editors`. They share it, so a new version of Veka Editor finds the plugins already installed.
+    pub fn install_now(&self, id: &str, editors: &[Version]) -> Result<(), String> {
+        let entry = self.entry(id)?;
+        let downloads = targets(&entry, editors);
+        if downloads.is_empty() {
+            return Err(INCOMPATIBLE.into());
         }
-        let download = best(&entry)
-            .cloned()
-            .ok_or_else(|| format!("{id} needs a newer Veka."))?;
         let dir = self
             .shared
             .dir
             .as_deref()
             .ok_or("This system has no user folder.")?;
-        let file = self
-            .shared
-            .downloads
-            .join(format!("{}-{}.zip", id.replace('/', "-"), download.version));
+        let has = self.installed().remove(id).map_or(Vec::new(), |i| i.versions);
+        for download in downloads.iter().filter(|d| !has.contains(&d.version)) {
+            self.with_archive(&entry, download, |file| {
+                packages::install(file, dir, Source::User).map(|_| ())
+            })?;
+        }
+        Ok(())
+    }
+
+    /// Adds the add-on `id` to `project`, which opens with the version `editor` of Veka Editor, on a thread.
+    /// When it asks for permissions the person didn't accept yet, the page asks ([`Library::answer`]).
+    pub fn add(&self, id: &str, project: &Path, editor: Version) {
+        self.lock().ask = None;
+        let project = project.to_path_buf();
+        self.work(id, move |library, id| library.add_now(id, &project, editor, &[]));
+    }
+
+    /// The person's answer to what an add-on asks for.
+    pub fn answer(&self, allow: bool) {
+        let ask = self.lock().ask.take();
+        match ask {
+            Some(ask) if allow => self.work(&ask.id, move |library, id| {
+                library.add_now(id, &ask.project, ask.editor, &ask.permissions)
+            }),
+            _ => self.changed(),
+        }
+    }
+
+    /// [`Library::add`] on this thread, with the permissions the person `accepted`.
+    pub fn add_now(
+        &self,
+        id: &str,
+        project: &Path,
+        editor: Version,
+        accepted: &[String],
+    ) -> Result<(), String> {
+        let entry = self.entry(id)?;
+        let download = best(&entry, editor).ok_or(INCOMPATIBLE)?;
+        self.with_archive(&entry, download, |file| {
+            let (package, _) = packages::inspect(file)?;
+            if package.permissions.iter().any(|p| !accepted.contains(p)) {
+                self.lock().ask = Some(Ask {
+                    id: id.to_string(),
+                    project: project.to_path_buf(),
+                    editor,
+                    permissions: package.permissions,
+                });
+                return Ok(());
+            }
+            let mut project = Project::open(project).map_err(describe)?;
+            packages::add_to_project(file, &mut project).map(|_| ())
+        })
+    }
+
+    /// `libraryProject(id, path)`: `{ added, update }`, the version of the add-on `id` the project uses (`""`:
+    /// none), and whether its own copy can take a newer one.
+    pub fn in_project(&self, id: &str, project: &Path, editor: Version) -> Val {
+        let used = Project::open(project).ok().and_then(|p| {
+            packages::is_active(&p, PackageKind::Addon, id).then(|| {
+                let mut all = packages::packages(&p).into_iter();
+                all.find(|a| a.kind == PackageKind::Addon && a.id == id)
+            })?
+        });
+        let newer = self
+            .entry(id)
+            .ok()
+            .and_then(|e| best(&e, editor).map(|d| d.version));
+        let update =
+            matches!((&used, newer), (Some(u), Some(n)) if u.source == Source::Project && n > u.version);
+        Val::record([
+            (
+                "added",
+                Val::from(used.map(|p| p.version.to_string()).unwrap_or_default()),
+            ),
+            ("update", Val::Bool(update)),
+        ])
+    }
+
+    fn entry(&self, id: &str) -> Result<Entry, String> {
+        let state = self.lock();
+        let entry = state.listings.iter().find(|e| e.id == id);
+        let entry = entry.ok_or_else(|| format!("{id} isn't in the Library."))?;
+        if entry.bundled {
+            return Err(format!("{id} comes with Veka."));
+        }
+        Ok(entry.clone())
+    }
+
+    /// Downloads an archive, checks it against its `entry` and gives it to `then`.
+    fn with_archive(
+        &self,
+        entry: &Entry,
+        download: &Download,
+        then: impl FnOnce(&Path) -> Result<(), String>,
+    ) -> Result<(), String> {
+        let name = format!("{}-{}.zip", entry.id.replace('/', "-"), download.version);
+        let file = self.shared.downloads.join(name);
         let done = self.download(&download.url, &file).and_then(|()| {
-            entry.verify(&download, &file)?;
-            packages::install(&file, dir, Source::User).map(|_| ())
+            entry.verify(download, &file)?;
+            then(&file)
         });
         let _ = std::fs::remove_file(&file);
         done
@@ -227,6 +334,7 @@ impl Library {
             match out.get_mut(&package.id) {
                 Some(i) => {
                     i.dirs.push(dir);
+                    i.versions.push(package.version);
                     if package.version > i.newest.version {
                         i.newest = package;
                     }
@@ -236,6 +344,7 @@ impl Library {
                         package.id.clone(),
                         Installed {
                             kind,
+                            versions: vec![package.version],
                             newest: package,
                             dirs: vec![dir],
                         },
@@ -246,17 +355,21 @@ impl Library {
         out
     }
 
-    /// `libraryState()`: `{ state, message, packages }`, the packages of the catalogue and the ones
-    /// installed from elsewhere, by name.
-    pub fn state(&self) -> Val {
+    /// `libraryState()`: `{ state, message, categories, packages, ask }`, the packages of the catalogue and the
+    /// ones installed from elsewhere, by category then name. `editors` are the installed versions of Veka Editor
+    /// and their names.
+    pub fn state(&self, editors: &[(Version, String)]) -> Val {
+        let versions: Vec<Version> = editors.iter().map(|(v, _)| *v).collect();
         let installed = self.installed();
         let state = self.lock();
         let mut rows: Vec<Row> = state
             .listings
             .iter()
             .map(|e| {
-                let best = best(e);
-                let here = installed.get(&e.id).map(|i| i.newest.version);
+                let targets = targets(e, &versions);
+                let newest = targets.iter().map(|d| d.version).max();
+                let here = installed.get(&e.id);
+                let has = |v: &Version| here.is_some_and(|i| i.versions.contains(v));
                 Row {
                     id: e.id.clone(),
                     kind: e.kind,
@@ -264,10 +377,18 @@ impl Library {
                     description: e.description.clone(),
                     author: e.author.clone(),
                     license: e.license.clone(),
-                    version: best.or(e.versions.first()).map(|d| d.version),
-                    installed: here,
-                    update: !e.bundled && matches!((best, here), (Some(b), Some(h)) if b.version > h),
-                    compatible: best.is_some(),
+                    category: e.category,
+                    version: newest.or(e.versions.first().map(|d| d.version)),
+                    installed: here.map(|i| i.newest.version),
+                    // A copy newer than the catalogue (from a file) stays.
+                    update: here.is_some_and(|i| newest >= Some(i.newest.version))
+                        && targets.iter().any(|d| !has(&d.version)),
+                    compatible: !targets.is_empty(),
+                    editors: editors
+                        .iter()
+                        .filter(|(v, _)| !e.bundled && best(e, *v).is_some())
+                        .map(|(_, name)| name.clone())
+                        .collect(),
                     listed: true,
                     bundled: e.bundled,
                 }
@@ -285,6 +406,8 @@ impl Library {
                 description: p.description.clone(),
                 author: p.author.clone(),
                 license: p.license.clone(),
+                category: p.category,
+                editors: Vec::new(),
                 version: None,
                 installed: Some(p.version),
                 update: false,
@@ -293,7 +416,7 @@ impl Library {
                 bundled: false,
             });
         }
-        rows.sort_by_key(|r| (r.name.to_lowercase(), r.id.clone()));
+        rows.sort_by_key(|r| (r.category, r.name.to_lowercase(), r.id.clone()));
         let packages: Vec<Val> = rows
             .into_iter()
             .map(|r| {
@@ -310,6 +433,8 @@ impl Library {
                     ("description", Val::from(r.description.as_str())),
                     ("author", Val::from(r.author.as_str())),
                     ("license", Val::from(r.license.as_str())),
+                    ("category", Val::from(r.category.title())),
+                    ("editors", Val::from(r.editors.join(", "))),
                     ("version", text(r.version)),
                     ("installed", text(r.installed)),
                     ("update", Val::Bool(r.update)),
@@ -319,6 +444,30 @@ impl Library {
                 ])
             })
             .collect();
+        let categories: Vec<Val> = Category::ALL.iter().map(|c| Val::from(c.title())).collect();
+        let ask = Val::record([
+            ("id", Val::from(state.ask.as_ref().map_or("", |a| &a.id))),
+            (
+                "project",
+                Val::from(
+                    state
+                        .ask
+                        .as_ref()
+                        .map(|a| a.project.to_string_lossy().replace('\\', "/"))
+                        .unwrap_or_default(),
+                ),
+            ),
+            (
+                "permissions",
+                Val::from(
+                    state
+                        .ask
+                        .as_ref()
+                        .map(|a| a.permissions.join(", "))
+                        .unwrap_or_default(),
+                ),
+            ),
+        ]);
         let (status, message) = match &state.catalogue {
             Catalogue::Idle => ("idle", ""),
             Catalogue::Loading => ("loading", ""),
@@ -328,7 +477,9 @@ impl Library {
         Val::record([
             ("state", Val::from(status)),
             ("message", Val::from(message)),
+            ("categories", Val::from(categories)),
             ("packages", Val::from(packages)),
+            ("ask", ask),
         ])
     }
 }
@@ -341,6 +492,9 @@ struct Row {
     description: String,
     author: String,
     license: String,
+    category: Category,
+    /// The installed versions of Veka Editor it works with.
+    editors: Vec<String>,
     version: Option<Version>,
     installed: Option<Version>,
     update: bool,
@@ -350,13 +504,23 @@ struct Row {
     bundled: bool,
 }
 
-/// The newest version that works with this Veka.
-fn best(entry: &Entry) -> Option<&Download> {
-    let veka = Version::veka();
-    entry
-        .versions
-        .iter()
-        .find(|d| d.veka.is_none_or(|r| r.matches(veka)))
+/// The newest version that works with the version `editor` of Veka Editor.
+fn best(entry: &Entry, editor: Version) -> Option<&Download> {
+    let mut versions = entry.versions.iter();
+    versions.find(|d| d.veka.is_none_or(|r| r.matches(editor)))
+}
+
+/// The versions the `editors` need, each one once; without an editor, the one for this Veka.
+fn targets<'a>(entry: &'a Entry, editors: &[Version]) -> Vec<&'a Download> {
+    let veka = [Version::veka()];
+    let editors = if editors.is_empty() { &veka } else { editors };
+    let mut out: Vec<&Download> = Vec::new();
+    for download in editors.iter().filter_map(|v| best(entry, *v)) {
+        if !out.iter().any(|d| d.version == download.version) {
+            out.push(download);
+        }
+    }
+    out
 }
 
 /// The catalogue's packages. A version Veka can't trust (an address outside GitHub Releases and the
@@ -390,6 +554,10 @@ fn entry(p: &serde_json::Value) -> Option<Entry> {
         description: text("description"),
         author: text("author"),
         license: text("license"),
+        category: p["category"]
+            .as_str()
+            .and_then(Category::from_id)
+            .unwrap_or_default(),
         id,
         kind,
         versions,

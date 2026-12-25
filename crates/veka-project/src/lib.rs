@@ -12,6 +12,7 @@
 //! projet de la même façon.
 
 pub mod addon;
+mod category;
 pub mod design;
 mod exe_icon;
 pub mod export;
@@ -25,6 +26,7 @@ pub mod renamed;
 pub mod semver;
 
 pub use addon::{AddonManifest, Dependency, Permission};
+pub use category::Category;
 pub use library::{AddonLoader, Library, Resolved};
 pub use manifest::{DocumentSpec, Manifest, Platform, WindowSpec};
 pub use plugin::{EditorPanel, InstalledPlugin, PanelPlace, PluginKind, PluginLibrary, PluginManifest};

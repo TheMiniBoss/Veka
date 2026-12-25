@@ -9,6 +9,7 @@ use std::sync::{Arc, Mutex};
 use veka::lang::Val;
 use veka_hub::{INDEX_URL, Library, linked_package};
 use veka_install::releases::sha256_file;
+use veka_project::{Layout, Project, Version};
 
 const FILES: &str = "https://theminiboss.github.io/Veka/library/files/";
 
@@ -48,10 +49,15 @@ fn fixture(name: &str) -> Fixture {
 
 /// An add-on archive `ada/<name>`, served at the website's files.
 fn publish(f: &Fixture, name: &str, version: &str) -> serde_json::Value {
+    publish_with(f, name, version, "")
+}
+
+/// [`publish`], with `more` fields in the manifest.
+fn publish_with(f: &Fixture, name: &str, version: &str, more: &str) -> serde_json::Value {
     let zip_path = f.root.join(format!("{name}-{version}.zip"));
     let mut zip = zip::ZipWriter::new(fs::File::create(&zip_path).unwrap());
     let manifest =
-        format!("{{ id: \"ada/{name}\", name: \"{name}\", version: \"{version}\", entry: \"a.vk\" }}");
+        format!("{{ id: \"ada/{name}\", name: \"{name}\", version: \"{version}\", entry: \"a.vk\"{more} }}");
     for (file, text) in [("addon.vk", manifest.as_str()), ("a.vk", "view A {}")] {
         zip.start_file(file, zip::write::SimpleFileOptions::default())
             .unwrap();
@@ -99,7 +105,7 @@ fn flag(record: &Val, name: &str) -> bool {
 }
 
 fn packages(f: &Fixture) -> Vec<Val> {
-    match field(&f.library.state(), "packages") {
+    match field(&f.library.state(&[]), "packages") {
         Val::Array(a) => a.to_vec(),
         v => panic!("{v:?}"),
     }
@@ -115,10 +121,10 @@ fn a_package_is_installed_updated_and_removed() {
     let v1 = publish(&f, "sparks", "1.0.0");
     serve_index(&f, &[listing("sparks", std::slice::from_ref(&v1))]);
     f.library.refresh_now();
-    assert_eq!(text(&f.library.state(), "state"), "ready");
+    assert_eq!(text(&f.library.state(&[]), "state"), "ready");
     assert_eq!(text(&packages(&f)[0], "installed"), "");
 
-    f.library.install_now("ada/sparks").unwrap();
+    f.library.install_now("ada/sparks", &[]).unwrap();
     let p = &packages(&f)[0];
     assert_eq!(text(p, "installed"), "1.0.0");
     assert!(!flag(p, "update"));
@@ -129,7 +135,7 @@ fn a_package_is_installed_updated_and_removed() {
     serve_index(&f, &[listing("sparks", &[v1, v2])]);
     f.library.refresh_now();
     assert!(flag(&packages(&f)[0], "update"));
-    f.library.install_now("ada/sparks").unwrap();
+    f.library.install_now("ada/sparks", &[]).unwrap();
     assert_eq!(text(&packages(&f)[0], "installed"), "1.1.0");
     // The earlier version stays, for the projects locked to it.
     assert!(installed(&f, "ada/sparks/1.0.0/addon.vk").is_file());
@@ -148,9 +154,9 @@ fn a_damaged_or_different_download_installs_nothing() {
     let other = publish(&f, "other", "1.0.0");
     serve_index(&f, &[listing("sparks", &[v1]), listing("stars", &[other])]);
     f.library.refresh_now();
-    let e = f.library.install_now("ada/sparks").unwrap_err();
+    let e = f.library.install_now("ada/sparks", &[]).unwrap_err();
     assert!(e.contains("sha256"), "{e}");
-    let e = f.library.install_now("ada/stars").unwrap_err();
+    let e = f.library.install_now("ada/stars", &[]).unwrap_err();
     assert!(e.contains("ada/other"), "{e}");
     assert!(!f.root.join("library").exists() || fs::read_dir(f.root.join("library")).unwrap().count() == 0);
 }
@@ -161,11 +167,11 @@ fn offline_the_installed_packages_stay_listed() {
     let v1 = publish(&f, "sparks", "1.0.0");
     serve_index(&f, &[listing("sparks", &[v1])]);
     f.library.refresh_now();
-    f.library.install_now("ada/sparks").unwrap();
+    f.library.install_now("ada/sparks", &[]).unwrap();
 
     f.served.lock().unwrap().remove(INDEX_URL);
     f.library.refresh_now();
-    let state = f.library.state();
+    let state = f.library.state(&[]);
     assert_eq!(text(&state, "state"), "error");
     assert!(text(&state, "message").contains("not reachable"));
     assert_eq!(packages(&f).len(), 1);
@@ -176,7 +182,7 @@ fn offline_the_installed_packages_stay_listed() {
         f.root.join("downloads"),
         Arc::new(|| {}),
     );
-    let Val::Array(list) = field(&fresh.state(), "packages") else {
+    let Val::Array(list) = field(&fresh.state(&[]), "packages") else {
         panic!()
     };
     assert_eq!(text(&list[0], "id"), "ada/sparks");
@@ -211,9 +217,9 @@ fn untrusted_addresses_and_newer_veka_versions_are_left_out() {
     assert!(!flag(future, "compatible"));
     assert!(
         f.library
-            .install_now("ada/future")
+            .install_now("ada/future", &[])
             .unwrap_err()
-            .contains("newer Veka")
+            .contains("No installed version")
     );
 }
 
@@ -229,7 +235,7 @@ fn a_plugin_that_became_official_is_not_offered() {
         &[lyoka, listing("fireworks", &[publish(&f, "fireworks", "1.0.0")])],
     );
     f.library.refresh_now();
-    let Val::Array(packages) = field(&f.library.state(), "packages") else {
+    let Val::Array(packages) = field(&f.library.state(&[]), "packages") else {
         panic!("packages");
     };
     assert_eq!(packages.len(), 1);
@@ -253,7 +259,7 @@ fn a_plugin_that_comes_with_veka_is_shown_with_nothing_to_install() {
     assert!(flag(p, "bundled") && flag(p, "compatible") && !flag(p, "update"));
     assert!(
         f.library
-            .install_now("veka/lyoka")
+            .install_now("veka/lyoka", &[])
             .unwrap_err()
             .contains("comes with Veka")
     );
@@ -302,4 +308,75 @@ fn the_fireworks_add_on_works() {
     surface.resize(veka::prelude::Size::new(200.0, 100.0), 1.0);
     surface.frame();
     assert_eq!(veka::lang::Program::take_runtime_error(), None);
+}
+
+/// Two editors that need different versions of a plugin each get theirs, once.
+#[test]
+fn a_plugin_is_installed_for_the_editors_it_works_with() {
+    let f = fixture("editors");
+    let mut old = publish(&f, "sparks", "1.0.0");
+    old["veka"] = "^0.100".into();
+    let mut new = publish(&f, "sparks", "2.0.0");
+    new["veka"] = "^0.118".into();
+    serve_index(&f, &[listing("sparks", &[old, new])]);
+    f.library.refresh_now();
+    let editor = |minor: u64| (Version::new(0, minor, 0), format!("0.{minor}.0"));
+    let row = |editors: &[(Version, String)]| match field(&f.library.state(editors), "packages") {
+        Val::Array(a) => a[0].clone(),
+        v => panic!("{v:?}"),
+    };
+
+    let editors = [editor(118), editor(110)];
+    assert_eq!(text(&row(&editors), "editors"), "0.118.0");
+    f.library.install_now("ada/sparks", &[editors[0].0]).unwrap();
+    assert!(installed(&f, "ada/sparks/2.0.0").is_dir() && !installed(&f, "ada/sparks/1.0.0").exists());
+    assert!(!flag(&row(&editors), "update"));
+
+    // An older editor joins: its version is missing.
+    let editors = [editor(118), editor(100)];
+    assert!(flag(&row(&editors), "update"));
+    f.library
+        .install_now("ada/sparks", &editors.clone().map(|e| e.0))
+        .unwrap();
+    assert!(installed(&f, "ada/sparks/1.0.0").is_dir());
+    assert!(!flag(&row(&editors), "update"));
+
+    let none = [editor(50)];
+    assert!(!flag(&row(&none), "compatible"));
+    assert!(f.library.install_now("ada/sparks", &[none[0].0]).is_err());
+}
+
+/// An add-on goes into the project, once the person accepted what it asks for.
+#[test]
+fn an_add_on_is_added_to_a_project_with_its_permissions() {
+    let f = fixture("add");
+    let version = publish_with(&f, "sparks", "1.0.0", ", permissions: [\"files\"]");
+    serve_index(&f, &[listing("sparks", &[version])]);
+    f.library.refresh_now();
+    let project = Project::create(&f.root, "App", Layout::Folder).unwrap();
+    let root = project.root();
+    let veka = Version::veka();
+    let ask = || field(&f.library.state(&[]), "ask");
+    let added = || text(&f.library.in_project("ada/sparks", root, veka), "added");
+
+    f.library.add_now("ada/sparks", root, veka, &[]).unwrap();
+    assert_eq!(text(&ask(), "permissions"), "files");
+    assert_eq!(added(), "", "nothing before the answer");
+    f.library.answer(false);
+    assert_eq!(text(&ask(), "id"), "");
+    assert_eq!(added(), "");
+
+    f.library
+        .add_now("ada/sparks", root, veka, &["files".to_string()])
+        .unwrap();
+    assert_eq!(added(), "1.0.0");
+    assert!(root.join("Addons/ada/sparks/1.0.0/addon.vk").is_file());
+    assert!(!installed(&f, "ada/sparks").exists(), "only in the project");
+
+    let v2 = publish(&f, "sparks", "1.1.0");
+    serve_index(&f, &[listing("sparks", &[v2])]);
+    f.library.refresh_now();
+    assert!(flag(&f.library.in_project("ada/sparks", root, veka), "update"));
+    f.library.add_now("ada/sparks", root, veka, &[]).unwrap();
+    assert_eq!(added(), "1.1.0");
 }

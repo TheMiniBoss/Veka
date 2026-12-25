@@ -4547,6 +4547,7 @@ const BUILTINS: &[&str] = &[
     "installPackage",
     "uninstallPackage",
     "setPackageActive",
+    "openLibrary",
     "restartEditor",
     "exportPlan",
     "exportApp",
@@ -4582,6 +4583,9 @@ const BUILTINS: &[&str] = &[
     "libraryState",
     "libraryRefresh",
     "libraryInstall",
+    "libraryAdd",
+    "libraryAnswer",
+    "libraryProject",
     "libraryRemove",
 ];
 
@@ -4613,6 +4617,7 @@ pub(crate) const SYSTEM_FNS: &[&str] = &[
     "installPackage",
     "uninstallPackage",
     "setPackageActive",
+    "openLibrary",
     "restartEditor",
     "exportPlan",
     "exportApp",
@@ -4648,6 +4653,9 @@ pub(crate) const SYSTEM_FNS: &[&str] = &[
     "libraryState",
     "libraryRefresh",
     "libraryInstall",
+    "libraryAdd",
+    "libraryAnswer",
+    "libraryProject",
     "libraryRemove",
 ];
 

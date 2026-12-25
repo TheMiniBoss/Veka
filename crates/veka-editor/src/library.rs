@@ -2,8 +2,9 @@
 //!
 //! System functions (`veka_lang`'s list):
 //!
-//! - `libraryPackages(root)`: `{ packages: [package], restartNeeded, errors: ["…"] }`, a package being
-//!   `{ kind: "addon" | "plugin", id, name, version, description, author, license, source: "project" |
+//! - `openLibrary()`: shows the Library of Veka, where packages come from; `""` or what went wrong;
+//! - `libraryPackages(root)`: `{ categories, packages: [package], restartNeeded, errors: ["…"] }`, a package being
+//!   `{ kind: "addon" | "plugin", id, name, version, description, author, license, category, source: "project" |
 //!   "library" | "veka", dir, preview, active, permissions: ["files"…], needs: ["veka/sfml ^1.0"…],
 //!   pluginKind, loaded }`;
 //! - `packageInfo(path)`: a package to install (folder or `.vkaddon` / `.vkplugin`), with `sha256`;
@@ -26,10 +27,10 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use veka::lang::{System, Val};
-use veka_project::Project;
 use veka_project::export::{self, Target};
 use veka_project::library::{Source, user_dir};
 use veka_project::packages::{self, Package, PackageKind};
+use veka_project::{Category, Project};
 
 /// The project the editor loaded the plugins of, when it started.
 #[derive(Clone, Debug, Default)]
@@ -119,6 +120,10 @@ impl Library {
         }
         errors.dedup();
         Ok(Val::record([
+            (
+                "categories",
+                Val::from(Category::ALL.map(|c| Val::from(c.title())).to_vec()),
+            ),
             ("packages", Val::from(list)),
             ("restartNeeded", Val::Bool(restart)),
             (
@@ -170,6 +175,7 @@ fn package_val(p: &Package) -> Val {
         ("description", Val::from(p.description.as_str())),
         ("author", Val::from(p.author.as_str())),
         ("license", Val::from(p.license.as_str())),
+        ("category", Val::from(p.category.title())),
         ("source", Val::from(p.source.name())),
         ("dir", Val::from(slash(&p.dir).as_str())),
         (
@@ -266,6 +272,7 @@ impl System for Library {
                     also.iter().map(|s| Val::from(s.as_str())).collect::<Vec<_>>(),
                 ))
             })(),
+            "openLibrary" => Ok(Val::from(open_library().err().unwrap_or_default())),
             "restartEditor" => text(0).and_then(|manifest| restart(&manifest).map(|()| Val::Bool(true))),
             "exportPlan" => text(0).and_then(|root| export_plan(Path::new(&root))),
             "exportApp" => (|| {
@@ -370,6 +377,21 @@ fn export_plan(root: &Path) -> Result<Val, String> {
         ("plugins", Val::from(plugins)),
         ("errors", Val::from(errors)),
     ]))
+}
+
+/// Opens the Library of Veka, through its `veka://` links.
+fn open_library() -> Result<(), String> {
+    let program = if cfg!(target_os = "macos") {
+        "/usr/bin/open"
+    } else if cfg!(windows) {
+        "explorer"
+    } else {
+        "xdg-open"
+    };
+    let opened = std::process::Command::new(program).arg("veka://library").spawn();
+    opened
+        .map(|_| ())
+        .map_err(|_| "Couldn't open Veka. Open its Library page yourself.".into())
 }
 
 /// Starts a new editor on `manifest`. `VekaEditor` takes the project as argument; `veka editor` too.

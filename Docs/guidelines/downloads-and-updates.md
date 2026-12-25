@@ -28,7 +28,7 @@ List the parts of a release apart, such as an editor, a command line tool and an
 
 ### VG-LIBRARY-01 (must) Ask before installing something that runs native code.
 
-A plugin runs with all the rights of the person. Name it, say that it runs code on their computer, and let them cancel. Content that only describes views, such as a Veka add-on, installs without this question; its permissions are asked when a project starts using it.
+A plugin runs with all the rights of the person. Name it, say that it runs code on their computer, and let them cancel. Content that only describes views, such as a Veka add-on, installs without this question; its permissions are asked when it is added to a project.
 
 ### VG-LIBRARY-02 (must) Never install from a link alone.
 
@@ -36,7 +36,15 @@ A link from a website opens the package's page in the app, with its name, author
 
 ### VG-LIBRARY-03 (should) Keep showing what comes with the app.
 
-A package that ships with the app stays in its library, so people who look for it find it. Say that it comes with the app, how to activate it, and offer no Install.
+A package that ships with the app stays in its library, so people who look for it find it. Say that it comes with the app, how to turn it on, and offer no Install.
+
+### VG-LIBRARY-04 (should) Install tools in the app, and add content to a project.
+
+A plugin extends the app: its action is **Install**, once for every compatible version of the app, and each project turns it on or off with a switch. An add-on is content: its action is **Add to project…**, which asks for the project and copies the add-on there, so the project keeps working on another computer. Say which versions of the app a plugin works with, and refuse the others before the download.
+
+### VG-LIBRARY-05 (should) Sort packages by category, the same everywhere.
+
+List the categories beside the packages, or in a menu when the window is narrow, and show only those that hold something. Use the same names and order in the app, its editor and its website. The kind of a package, such as add-on or plugin, is a detail of its row, not a category.
 
 ### VG-UPDATE-01 (must) Give people time to save before restarting.
 

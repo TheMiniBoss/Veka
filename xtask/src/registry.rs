@@ -7,10 +7,10 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
 use sha2::{Digest, Sha256};
-use veka_project::Version;
 use veka_project::library::Source;
 use veka_project::packages::PackageKind;
 use veka_project::registry::{Download, Entry, REGISTRY_DIR};
+use veka_project::{Category, Version};
 
 /// The largest archive the check downloads.
 const MAX_BYTES: u64 = 200 * 1024 * 1024;
@@ -58,29 +58,40 @@ pub fn load(root: &Path, base: &str) -> Result<Vec<Package>, String> {
 
 /// The plugins that ship with Veka: the Library shows them, with nothing to download.
 pub fn bundled(root: &Path) -> Result<Vec<Package>, String> {
-    let entry = |id: &str, name: &str, description: &str, license: &str, version: Version| Package {
-        entry: Entry {
-            id: id.to_string(),
-            kind: PackageKind::Plugin,
-            name: name.to_string(),
-            description: description.to_string(),
-            author: "Veka".to_string(),
-            license: license.to_string(),
-            versions: vec![Download {
-                version,
-                url: String::new(),
-                sha256: String::new(),
-                veka: None,
-            }],
-            folder: None,
-            bundled: true,
-        },
-        archive: None,
-    };
+    let entry =
+        |id: &str, name: &str, description: &str, license: &str, category: Category, version: Version| {
+            Package {
+                entry: Entry {
+                    category,
+                    id: id.to_string(),
+                    kind: PackageKind::Plugin,
+                    name: name.to_string(),
+                    description: description.to_string(),
+                    author: "Veka".to_string(),
+                    license: license.to_string(),
+                    versions: vec![Download {
+                        version,
+                        url: String::new(),
+                        sha256: String::new(),
+                        veka: None,
+                    }],
+                    folder: None,
+                    bundled: true,
+                },
+                archive: None,
+            }
+        };
     let mut out = Vec::new();
     for (id, src, _, _) in crate::package::BUNDLED_PLUGINS {
         let p = veka_project::packages::Package::read(&root.join(src), Source::Bundled)?;
-        out.push(entry(id, &p.name, &p.description, &p.license, p.version));
+        out.push(entry(
+            id,
+            &p.name,
+            &p.description,
+            &p.license,
+            p.category,
+            p.version,
+        ));
     }
     for p in &crate::published::PLUGINS {
         out.push(entry(
@@ -88,6 +99,7 @@ pub fn bundled(root: &Path) -> Result<Vec<Package>, String> {
             p.name,
             p.description,
             p.license,
+            p.category,
             p.release()?.version,
         ));
     }

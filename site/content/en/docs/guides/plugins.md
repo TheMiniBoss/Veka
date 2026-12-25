@@ -54,7 +54,7 @@ cmake --build build/plugin-c --config Release
 ## Enable it in your project
 
 1. In Veka Editor, create a folder project. Copy the `hello-c` folder under `Plugins/veka/` at the root of the project. Check that the manifest is at `Plugins/veka/hello-c/plugin.vk`.
-2. Enable `Hello C` in the **Library** tab and restart the editor with **Restart**. Enabling adds `veka/hello-c` to the `plugins` list of the `.veka` file.
+2. Turn on `Hello C` in **Add-ons and plugins** and restart the editor with **Restart**. Enabling adds `veka/hello-c` to the `plugins` list of the `.veka` file.
 3. Put the example view in `Sources/App.vk`. In the preview, Veka resolves `hello_c` from the prefix declared in the manifest.
 
 In Rust and C, the examples load the folder CMake built directly. Run them from the root of the repository, or adapt the path to the installed package. Load the plugin on the interface thread, before starting the window's loop.

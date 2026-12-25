@@ -91,12 +91,42 @@
         }
       }
     },
-    "Activate it in your project, in Add-ons and plugins of Veka Editor.": {
+    "3D and graphics": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Active-le dans ton projet, dans « Modules et plugins » de Veka Editor."
+            "value": "3D et graphismes"
+          }
+        }
+      }
+    },
+    "Add": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajouter"
+          }
+        }
+      }
+    },
+    "Add %@ to a project": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajouter %@ à un projet"
+          }
+        }
+      }
+    },
+    "Add to project…": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajouter au projet…"
           }
         }
       }
@@ -111,16 +141,6 @@
         }
       }
     },
-    "Add-ons": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Modules"
-          }
-        }
-      }
-    },
     "Added": {
       "localizations": {
         "fr": {
@@ -131,12 +151,32 @@
         }
       }
     },
+    "Adding…": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajout…"
+          }
+        }
+      }
+    },
     "All": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Tous"
+          }
+        }
+      }
+    },
+    "Allow and add": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Autoriser et ajouter"
           }
         }
       }
@@ -191,12 +231,52 @@
         }
       }
     },
+    "Categories": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Catégories"
+          }
+        }
+      }
+    },
+    "Category": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Catégorie"
+          }
+        }
+      }
+    },
+    "Category: %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Catégorie : %@"
+          }
+        }
+      }
+    },
     "Changed": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Changements"
+          }
+        }
+      }
+    },
+    "Charts and data": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Graphiques et données"
           }
         }
       }
@@ -247,6 +327,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Copier"
+          }
+        }
+      }
+    },
+    "Couldn't add it.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible de l’ajouter."
           }
         }
       }
@@ -331,6 +421,16 @@
         }
       }
     },
+    "Create or open a project first, on the Projects page.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Crée ou ouvre d’abord un projet, sur la page Projets."
+          }
+        }
+      }
+    },
     "Design and build apps. Comes with the veka command.": {
       "localizations": {
         "fr": {
@@ -351,12 +451,32 @@
         }
       }
     },
+    "Developer tools": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Outils de développement"
+          }
+        }
+      }
+    },
     "Development build": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Version de développement"
+          }
+        }
+      }
+    },
+    "Done": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terminé"
           }
         }
       }
@@ -381,6 +501,16 @@
         }
       }
     },
+    "Effects and animation": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Effets et animation"
+          }
+        }
+      }
+    },
     "Enter an app name without a path.": {
       "localizations": {
         "fr": {
@@ -391,12 +521,12 @@
         }
       }
     },
-    "Free add-ons and plugins for your apps, reviewed before they are listed.": {
+    "Files: read and write files. Dialogs: open the system's file dialogs. Projects: open and create Veka projects.": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Des modules et des plugins gratuits pour tes apps, relus avant d'être publiés."
+            "value": "Fichiers : lire et écrire des fichiers. Dialogues : ouvrir les dialogues de fichiers du système. Projets : ouvrir et créer des projets Veka."
           }
         }
       }
@@ -431,12 +561,12 @@
         }
       }
     },
-    "In your library": {
+    "In the project": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dans ta bibliothèque"
+            "value": "Dans le projet"
           }
         }
       }
@@ -477,6 +607,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Installe Veka Editor pour ouvrir tes projets."
+          }
+        }
+      }
+    },
+    "Install plugins in Veka Editor, and add add-ons to your projects. Free, and reviewed before they are listed.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installe des plugins dans Veka Editor et ajoute des modules à tes projets. Gratuits, et vérifiés avant d’être publiés."
           }
         }
       }
@@ -581,16 +721,6 @@
         }
       }
     },
-    "Kind": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Type"
-          }
-        }
-      }
-    },
     "Kind of change": {
       "localizations": {
         "fr": {
@@ -627,6 +757,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dernière version : %@"
+          }
+        }
+      }
+    },
+    "Layout": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disposition"
           }
         }
       }
@@ -691,6 +831,16 @@
         }
       }
     },
+    "Media": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Médias"
+          }
+        }
+      }
+    },
     "More": {
       "localizations": {
         "fr": {
@@ -707,16 +857,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Déplacé ou supprimé"
-          }
-        }
-      }
-    },
-    "Needs a newer Veka": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Demande une version plus récente de Veka"
           }
         }
       }
@@ -747,6 +887,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "La plus récente"
+          }
+        }
+      }
+    },
+    "No compatible Veka Editor": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucun Veka Editor compatible"
+          }
+        }
+      }
+    },
+    "No installed version of Veka Editor works with it.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucune version installée de Veka Editor ne fonctionne avec lui."
           }
         }
       }
@@ -871,6 +1031,16 @@
         }
       }
     },
+    "Other": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Autres"
+          }
+        }
+      }
+    },
     "Packages appear here once they are listed.": {
       "localizations": {
         "fr": {
@@ -897,16 +1067,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Plugin"
-          }
-        }
-      }
-    },
-    "Plugins": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Plugins"
           }
         }
       }
@@ -1111,6 +1271,16 @@
         }
       }
     },
+    "The add-on is copied into the project, which can use it at once.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le module est copié dans le projet, qui peut s’en servir aussitôt."
+          }
+        }
+      }
+    },
     "The project was moved or deleted.": {
       "localizations": {
         "fr": {
@@ -1137,6 +1307,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Il n'y a encore rien à télécharger."
+          }
+        }
+      }
+    },
+    "This add-on asks to use: %@.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce module demande à utiliser : %@."
           }
         }
       }
@@ -1187,6 +1367,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Outils"
+          }
+        }
+      }
+    },
+    "Turn it on in your project, in Add-ons and plugins of Veka Editor.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Active-le dans ton projet, dans « Modules et plugins » de Veka Editor."
           }
         }
       }
@@ -1287,6 +1477,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Où créer le projet ?"
+          }
+        }
+      }
+    },
+    "Works with Veka Editor: %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fonctionne avec Veka Editor : %@"
           }
         }
       }

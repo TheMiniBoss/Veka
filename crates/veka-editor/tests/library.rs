@@ -60,6 +60,25 @@ fn click(s: &mut Surface, r: Rect) {
     s.frame();
 }
 
+/// With `VEKA_DUMP_DIR` set, writes the window there as `name.png`, to check it by eye.
+fn snapshot(s: &Surface, name: &str) {
+    let Some(dir) = std::env::var_os("VEKA_DUMP_DIR") else {
+        return;
+    };
+    let gpu = veka_render_wgpu::Gpu::headless().unwrap();
+    let frame = veka_render_wgpu::FrameInfo {
+        width: 1280,
+        height: 780,
+        scale: 1.0,
+    };
+    let bytes = veka_render_wgpu::render_to_rgba(&gpu, s.draw_list(), frame);
+    let file = fs::File::create(Path::new(&dir).join(format!("{name}.png"))).unwrap();
+    let mut encoder = png::Encoder::new(file, 1280, 780);
+    encoder.set_color(png::ColorType::Rgba);
+    encoder.set_depth(png::BitDepth::Eight);
+    encoder.write_header().unwrap().write_image_data(&bytes).unwrap();
+}
+
 /// The tab whose title is `title` (the first text of that title: the tab bar comes before the content).
 fn tab(s: &Surface, title: &str) -> Rect {
     let texts = s.texts();
@@ -216,7 +235,41 @@ fn library_tab() {
         texts.iter().any(|x| x.contains("Restart the editor")),
         "{texts:?}"
     );
-    assert!(texts.iter().any(|x| x == "Deactivate"), "{texts:?}");
+    for i in 0..90u64 {
+        s.frame_at(veka::foundation::Instant::from_nanos(
+            10_000_000_000 + i * 16_000_000,
+        ));
+    }
+    snapshot(&s, "editor-packages");
+    // Its switch turns it off, and there is nothing to restart for.
+    let toggles = s.rects_of("Toggle");
+    assert!(toggles.len() >= 2, "{toggles:?}");
+    click(&mut s, toggles[1]);
+    let texts = s.texts();
+    assert!(
+        !texts.iter().any(|x| x.contains("Restart the editor")),
+        "{texts:?}"
+    );
+    // The add-on asks for files: its switch waits for the answer.
+    let toggles = s.rects_of("Toggle");
+    click(&mut s, toggles[0]);
+    let texts = s.texts();
+    assert!(texts.iter().any(|x| x == "Activate Fireworks?"), "{texts:?}");
+    let active = |id: &str| {
+        let saved = Project::open(project.root()).unwrap();
+        saved
+            .manifest
+            .addons
+            .iter()
+            .chain(&saved.manifest.plugins)
+            .any(|d| d.id == id)
+    };
+    assert!(!active("tmb/fireworks") && !active("veka/hello"));
+    let title = texts.iter().position(|x| x == "Activate Fireworks?").unwrap();
+    let cancel = texts[title..].iter().position(|x| x == "Cancel").unwrap();
+    let cancel = s.rects_of("Text")[title + cancel];
+    click(&mut s, cancel);
+    assert!(!active("tmb/fireworks"));
     assert_eq!(Program::take_runtime_error(), None);
 
     // Deactivating it: no restart needed any more.
