@@ -265,8 +265,18 @@ view the plugin registers only when `is_editor(host)` says it runs in the editor
 ## The plugins shipped with Veka
 
 `veka/dock` (`plugins/dock`, see its README): panels in zones, splits and tabs, rearranged by dragging their
-tabs. It is in the installers (`plugins/` next to the editor on Windows, `Contents/Resources/plugins` on macOS) and is
-used like any plugin.
+tabs.
+
+`veka/lyoka` (`plugins/lyoka`, see its README): 3D scenes, on Windows and macOS. Its code is in the
+[TheMiniBoss/Lyoka](https://github.com/TheMiniBoss/Lyoka) repository; Veka ships the published release that
+`plugins/lyoka/release.json` names.
+
+They come with Veka Editor and with the `veka` command (`plugins/` next to them, `Contents/Resources/plugins` in
+`VekaEditor.app`), and are used like any plugin: nothing to install, a project activates them.
+
+A plugin that becomes official changes its id (`theminiboss/lyoka` became `veka/lyoka`). Its former id keeps
+working in projects, in `veka.lock` and in the packages already installed: Veka reads it as the current one
+(`crates/veka-project/src/renamed.rs`), and writes the current one when it saves the project.
 
 ## Plugins in a C host
 

@@ -325,6 +325,10 @@ pub(crate) fn dependencies(e: &Expr, field: &str, errs: &mut Vec<Diagnostic>) ->
             ));
             continue;
         };
+        let id = match field {
+            "plugins" => crate::renamed::current_id(&id).to_string(),
+            _ => id,
+        };
         if out.iter().any(|d| d.id == id) {
             errs.push(Diagnostic::error(it.span, format!("`{id}` is listed twice")));
             continue;

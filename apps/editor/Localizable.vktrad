@@ -303,6 +303,16 @@
         }
       }
     },
+    "Add a Lyoka scene to this file to see its nodes.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajoutez une scène Lyoka à ce fichier pour voir ses éléments."
+          }
+        }
+      }
+    },
     "Add a value of this kind in Data first.": {
       "localizations": {
         "fr": {
@@ -589,6 +599,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Autocomplétion"
+          }
+        }
+      }
+    },
+    "Autoplay": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lecture automatique"
           }
         }
       }
@@ -1319,6 +1339,96 @@
           "stringUnit": {
             "state": "translated",
             "value": "Zone de débogage (⇧⌘Y)"
+          }
+        }
+      }
+    },
+    "Decrease position X": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diminuer la position X"
+          }
+        }
+      }
+    },
+    "Decrease position Y": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diminuer la position Y"
+          }
+        }
+      }
+    },
+    "Decrease position Z": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diminuer la position Z"
+          }
+        }
+      }
+    },
+    "Decrease rotation X": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diminuer la rotation X"
+          }
+        }
+      }
+    },
+    "Decrease rotation Y": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diminuer la rotation Y"
+          }
+        }
+      }
+    },
+    "Decrease rotation Z": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diminuer la rotation Z"
+          }
+        }
+      }
+    },
+    "Decrease scale X": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diminuer l'échelle X"
+          }
+        }
+      }
+    },
+    "Decrease scale Y": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diminuer l'échelle Y"
+          }
+        }
+      }
+    },
+    "Decrease scale Z": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diminuer l'échelle Z"
           }
         }
       }
@@ -2134,6 +2244,96 @@
         }
       }
     },
+    "Increase position X": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Augmenter la position X"
+          }
+        }
+      }
+    },
+    "Increase position Y": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Augmenter la position Y"
+          }
+        }
+      }
+    },
+    "Increase position Z": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Augmenter la position Z"
+          }
+        }
+      }
+    },
+    "Increase rotation X": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Augmenter la rotation X"
+          }
+        }
+      }
+    },
+    "Increase rotation Y": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Augmenter la rotation Y"
+          }
+        }
+      }
+    },
+    "Increase rotation Z": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Augmenter la rotation Z"
+          }
+        }
+      }
+    },
+    "Increase scale X": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Augmenter l'échelle X"
+          }
+        }
+      }
+    },
+    "Increase scale Y": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Augmenter l'échelle Y"
+          }
+        }
+      }
+    },
+    "Increase scale Z": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Augmenter l'échelle Z"
+          }
+        }
+      }
+    },
     "Insert %@, or drag it onto the canvas": {
       "localizations": {
         "fr": {
@@ -2374,6 +2574,16 @@
         }
       }
     },
+    "Line": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ligne"
+          }
+        }
+      }
+    },
     "Line %@ of the code": {
       "localizations": {
         "fr": {
@@ -2433,6 +2643,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Logique"
+          }
+        }
+      }
+    },
+    "Lyoka Properties": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Propriétés Lyoka"
+          }
+        }
+      }
+    },
+    "Lyoka Scene": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scène Lyoka"
           }
         }
       }
@@ -2723,6 +2953,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Suggestion suivante"
+          }
+        }
+      }
+    },
+    "No 3D scene": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucune scène 3D"
           }
         }
       }
@@ -3127,6 +3367,16 @@
         }
       }
     },
+    "Parent": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parent"
+          }
+        }
+      }
+    },
     "Permissions: %@": {
       "localizations": {
         "fr": {
@@ -3183,6 +3433,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Jouer"
+          }
+        }
+      }
+    },
+    "Playback": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lecture"
+          }
+        }
+      }
+    },
+    "Position": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Position"
           }
         }
       }
@@ -3307,6 +3577,16 @@
         }
       }
     },
+    "Properties": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Propriétés"
+          }
+        }
+      }
+    },
     "Quick Help": {
       "localizations": {
         "fr": {
@@ -3413,6 +3693,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Rétablir"
+          }
+        }
+      }
+    },
+    "Rotation": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rotation"
           }
         }
       }
@@ -3580,6 +3870,16 @@
         }
       }
     },
+    "Scale": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Échelle"
+          }
+        }
+      }
+    },
     "Screen": {
       "localizations": {
         "fr": {
@@ -3686,6 +3986,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sélectionne un conteneur (une pile, une liste…) ou une vue à l'intérieur pour ajouter %@."
+          }
+        }
+      }
+    },
+    "Select a node in Lyoka Scene or in the code.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sélectionnez un élément dans Scène Lyoka ou dans le code."
           }
         }
       }
@@ -3936,6 +4246,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sources"
+          }
+        }
+      }
+    },
+    "Speed": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vitesse"
           }
         }
       }
