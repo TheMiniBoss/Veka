@@ -292,6 +292,28 @@ fn library_tab() {
         .unwrap();
     assert_eq!(get(&lib, "restartNeeded"), Val::Bool(false));
 
+    // Uninstalling a plugin from its row: the page stays, the question comes, and its files go.
+    let row = s
+        .texts()
+        .iter()
+        .zip(s.rects_of("Text"))
+        .filter(|(t, r)| *t == "Uninstall…" && r.x() > 0.0)
+        .map(|(_, r)| r)
+        .max_by(|a, b| a.y().total_cmp(&b.y()))
+        .unwrap();
+    click(&mut s, row);
+    assert_eq!(Program::take_runtime_error(), None);
+    let texts = s.texts();
+    assert!(!texts.iter().any(|t| t.contains("sha256")), "{texts:?}");
+    let title = texts.iter().position(|t| t == "Uninstall Hello?").unwrap();
+    let confirm = texts[title..].iter().position(|t| t == "Uninstall").unwrap();
+    let confirm = s.rects_of("Text")[title + confirm];
+    click(&mut s, confirm);
+    assert_eq!(Program::take_runtime_error(), None);
+    assert!(!Path::new(&get(&installed, "dir").to_string()).exists());
+    let texts = s.texts();
+    assert!(!texts.iter().any(|t| t == "Hello 1.0.0"), "{texts:?}");
+
     // Export: the plan, the sheet, and the app.
     let plan = library
         .call("exportPlan", &[Val::from(root.as_str())])
