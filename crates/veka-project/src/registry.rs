@@ -37,6 +37,8 @@ pub struct Entry {
     /// An official package: its folder. The `url` and `sha256` of its versions are empty until the
     /// website zips it.
     pub folder: Option<PathBuf>,
+    /// It ships with Veka: there is nothing to install, and its versions have no `url` or `sha256`.
+    pub bundled: bool,
 }
 
 /// One version of a package and where to download it.
@@ -136,6 +138,7 @@ impl Entry {
             license,
             versions,
             folder: None,
+            bundled: false,
         })
     }
 
@@ -168,6 +171,7 @@ impl Entry {
                 veka,
             }],
             folder: Some(dir.to_path_buf()),
+            bundled: false,
         })
     }
 

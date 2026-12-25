@@ -393,6 +393,8 @@ view Library {
                                 ProgressView("Installing…")
                             } else if !p.compatible {
                                 Text("Needs a newer Veka").font(.footnote)
+                            } else if p.bundled {
+                                Label("Comes with Veka", systemImage: "checkmark.circle")
                             } else if p.installed == "" {
                                 Button("Install") {
                                     if p.kind == "plugin" {
@@ -436,8 +438,10 @@ view Library {
                                 Text("Installed from a file, not in the Library.").font(.footnote)
                             }
                         }
-                        if p.installed != "" {
+                        if p.installed != "" || p.bundled {
                             Text("Activate it in your project, in Add-ons and plugins of Veka Editor.")
+                        }
+                        if p.installed != "" {
                             Button("Remove…", role: .destructive) {
                                 removing = p.id
                                 removingName = p.name
@@ -493,6 +497,8 @@ view Library {
                                 Spacer()
                                 if p.busy {
                                     ProgressView("Installing…")
+                                } else if p.bundled {
+                                    Label("Comes with Veka", systemImage: "checkmark.circle")
                                 } else if p.update {
                                     Button("Update") { let started = libraryInstall(p.id) }
                                 } else if p.installed != "" {

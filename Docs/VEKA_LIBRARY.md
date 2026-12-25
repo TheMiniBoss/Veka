@@ -48,8 +48,9 @@ its sum would no longer match. To remove a package, delete its entry. Copies alr
 ## Official packages
 
 `registry/veka/<name>/` is the folder of an official add-on. The website zips and serves it, so there is no
-Release or sum to write. Official packages are add-ons only: the official plugins ship with Veka
-(`Docs/PLUGINS.md`).
+Release or sum to write. They are add-ons only: the official plugins, Dock and Lyoka, ship with Veka
+(`Docs/PLUGINS.md`). The Library lists them too, marked **Comes with Veka**, with nothing to install: the website
+adds them to `library.json` with `"bundled": true`, from `plugins/`.
 
 ## Install
 
@@ -73,7 +74,7 @@ installs nothing: the person chooses **Install** in Veka. The Windows setup and 
 
 ## Lyoka releases
 
-Lyoka is not in the Library: it ships with Veka, as `veka/lyoka` (`Docs/PLUGINS.md`).
+Lyoka ships with Veka, as `veka/lyoka` (`Docs/PLUGINS.md`), so the Library offers no download for it.
 `plugins/lyoka/release.json` names the release in the packages: its version, address and sha256.
 
 The **Propose Lyoka releases** workflow in Veka checks public Lyoka releases
