@@ -129,6 +129,6 @@ screen as you left it. When you save a screen, each symbol of yours that its cod
 The canvas runs the screen in its window, as the app opens it: the title bar and buttons of Windows or macOS for
 `chrome: .system`, or what the app draws itself for `.custom`, at the window's size and never below its minimum size.
 Hold Option (Alt on Windows) while clicking, or switch the canvas to **Live**, to use its buttons and fields instead
-of selecting views. **Run** (Command R) does the same from a fresh start and **Stop** (Command period), beside it in the same capsule, puts
-the values back. Drag the window's bottom right corner to check how the layout responds, or pick a phone's or a tablet's size, in
-light or dark, in the toolbar.
+of selecting views. **Run** (Command R) does the same from a fresh start and **Stop** (Command period), beside it in
+the same capsule, puts the values back. Drag the window's bottom right corner to check how the layout responds, or
+pick a phone's or a tablet's size, in light or dark, in the toolbar.
