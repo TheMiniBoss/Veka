@@ -231,6 +231,16 @@
         }
       }
     },
+    "Comes with Veka": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inclus avec Veka"
+          }
+        }
+      }
+    },
     "Copy": {
       "localizations": {
         "fr": {

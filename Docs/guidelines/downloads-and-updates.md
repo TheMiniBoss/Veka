@@ -34,6 +34,10 @@ A plugin runs with all the rights of the person. Name it, say that it runs code 
 
 A link from a website opens the package's page in the app, with its name, author and kind. The person chooses Install there.
 
+### VG-LIBRARY-03 (should) Keep showing what comes with the app.
+
+A package that ships with the app stays in its library, so people who look for it find it. Say that it comes with the app, how to activate it, and offer no Install.
+
 ### VG-UPDATE-01 (must) Give people time to save before restarting.
 
 Explain whether the update requires closing the app. Offer a way to defer the restart. Check for unsaved work before closing windows, then make the installed version easy to find after relaunch. If installation fails, identify the version still in use and the next available action.

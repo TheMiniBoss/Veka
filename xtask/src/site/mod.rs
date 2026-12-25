@@ -261,7 +261,9 @@ fn load(root: &Path) -> Result<Site, String> {
         .collect();
     codes.sort_by_key(|c| (c != DEFAULT_LANG, c.clone()));
     let guidelines = rules::Guidelines::load(root)?;
-    let packages = crate::registry::load(root, BASE_URL)?;
+    let mut packages = crate::registry::load(root, BASE_URL)?;
+    packages.extend(crate::registry::bundled(root)?);
+    packages.sort_by_key(|p| p.entry.name.to_lowercase());
     let mut languages = Vec::new();
     for code in codes {
         let strings = read_strings(&site_dir.join("i18n").join(format!("{code}.txt")))?;

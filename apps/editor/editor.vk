@@ -531,7 +531,7 @@ view Editor {
                             Label("Search", systemImage: "magnifyingglass").help("Find in the files of the project").tag("search")
                             Label("Issues", systemImage: "exclamationmark.triangle").help("What the Design Check found").tag("issues")
                             ForEach(leftPanels) { p in
-                                Label(p.title, systemImage: "cube").help(p.title).tag(p.id)
+                                Label(String(localized: p.title), systemImage: "cube").help(p.title).tag(p.id)
                             }
                         }
                         .labelStyle(.iconOnly)
@@ -1511,7 +1511,7 @@ if design.error != "" {
                                                     Picker("Canvas", selection: $panel) {
                                                         Text("Preview").tag("preview")
                                                         ForEach(centerPanels) { p in
-                                                            Text(p.title).tag(p.id)
+                                                            Text(String(localized: p.title)).tag(p.id)
                                                         }
                                                     }
                                                     .pickerStyle(.segmented)
@@ -1622,7 +1622,7 @@ GeometryReader { area in
                                 Picker("", selection: $debugTab) {
                                     Text("Assets").tag("assets")
                                     ForEach(bottomPanels) { p in
-                                        Text(p.title).tag(p.id)
+                                        Text(String(localized: p.title)).tag(p.id)
                                     }
                                     Text("Console").tag("console")
                                     Text("Issues (\(design.issues.count))").tag("issues")
@@ -1728,7 +1728,7 @@ ScrollView {
                                     Label("Quick Help", systemImage: "questionmark.circle").help("The options of the selected view").tag("help")
                                     Label("Attributes inspector", systemImage: "slider.horizontal.3").help("The properties of the selected view").tag("attributes")
                                     ForEach(rightPanels) { p in
-                                        Label(p.title, systemImage: "cube").help(p.title).tag(p.id)
+                                        Label(String(localized: p.title), systemImage: "cube").help(p.title).tag(p.id)
                                     }
                                 }
                                 .labelStyle(.iconOnly)
