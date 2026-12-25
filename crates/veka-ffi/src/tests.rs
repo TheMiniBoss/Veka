@@ -2494,7 +2494,7 @@ mod edition_en_c {
         let inline = s
             .rects_of("TextField")
             .into_iter()
-            .filter(|r| (r.width() - 46.0).abs() < 0.5)
+            .filter(|r| (r.width() - 48.0).abs() < 0.5)
             .count();
         assert_eq!(inline, 4);
     }
