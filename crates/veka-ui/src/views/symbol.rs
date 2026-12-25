@@ -388,15 +388,35 @@ impl Primitive for SymbolPrim {
         }
         let env = cx.env();
         let Some(glyph) = self.glyph(env) else { return };
-        let side = rect.width().min(rect.height());
+        let mut side = rect.width().min(rect.height());
         if side <= 0.0 {
             return;
+        }
+        let weight = env.font_weight.unwrap_or(env.font.weight()).0;
+        // On the pixels, as text is: the same symbol looks the same, and as sharp, wherever it is. Its
+        // middle is in the middle of a pixel when its lines are an odd number of pixels wide, between two
+        // when it is even: a line through it is then dark, not spread in gray. One that fills its frame
+        // follows it exactly (it may be growing).
+        let px = cx.scale();
+        let mut middle = rect.center();
+        if !self.resizable {
+            side = (side * px).round().max(1.0) / px;
+            let line = veka_symbols::stroke_width(weight) * side / veka_symbols::GRID * px;
+            let odd = (line + 0.1).floor().max(1.0) % 2.0 == 1.0;
+            let snap = |v: f32| {
+                if odd {
+                    ((v * px).floor() + 0.5) / px
+                } else {
+                    (v * px).round() / px
+                }
+            };
+            middle = Point::new(snap(middle.x), snap(middle.y));
         }
         let still = env.reduces_motion();
         let key = Key {
             glyph: Arc::as_ptr(&glyph),
             side,
-            weight: env.font_weight.unwrap_or(env.font.weight()).0,
+            weight,
             value: self.variable_value,
             mode: env.symbol_rendering_mode,
             color_mode: env.symbol_color_rendering_mode,
@@ -405,10 +425,7 @@ impl Primitive for SymbolPrim {
         };
         let state = cx.state::<SymbolState>();
         let frame = state.effects.frame(&glyph, still);
-        let origin = Point::new(
-            rect.x() + (rect.width() - side) * 0.5,
-            rect.y() + (rect.height() - side) * 0.5,
-        );
+        let origin = Point::new(middle.x - side * 0.5, middle.y - side * 0.5);
         if frame.motions.is_some() || frame.old.is_some() {
             // Moving: drawn again at each frame, not kept.
             let mut commands = Vec::new();
@@ -497,8 +514,7 @@ fn draw(glyph: &Glyph, key: &Key, motions: Option<&[LayerMotion]>) -> Vec<DrawCo
         glyph
     };
     let scaled = glyph.map(|p| Point::new(p.x * k, p.y * k));
-    let stroke_units = veka_symbols::stroke_width(key.weight);
-    let stroke = stroke_units * k;
+    let widths = glyph.widths(key.weight);
     let stroke_style = |w: f32| StrokeStyle::new(w).cap(LineCap::Round).join(LineJoin::Round);
     let one_color = key.mode == SymbolRenderingMode::Monochrome;
     let variable = glyph.variable_layers().max(1) as f32;
@@ -579,6 +595,7 @@ fn draw(glyph: &Glyph, key: &Key, motions: Option<&[LayerMotion]>) -> Vec<DrawCo
             let off = if m.hide_inactive { 0.0 } else { INACTIVE };
             alpha *= off + (1.0 - off) * on;
         }
+        let stroke = widths.strokes[index] * k;
         let erase = layer.knockout && one_color || matches!(layer.style, LayerStyle::Gap { .. });
         let shapes = |path: &Arc<Path>, out: &mut Vec<DrawCommand>, paint: &Paint| match layer.style {
             LayerStyle::Stroke => out.push(DrawCommand::StrokePath {
@@ -592,25 +609,52 @@ fn draw(glyph: &Glyph, key: &Key, motions: Option<&[LayerMotion]>) -> Vec<DrawCo
                 style: stroke_style(stroke + extra * k * 2.0),
             }),
             LayerStyle::Fill | LayerStyle::FillAndStroke => {
-                out.push(DrawCommand::FillPath {
-                    path: path.clone(),
-                    paint: paint.clone(),
-                    rule: FillRule::default(),
-                });
                 // Heavier than regular: the fill grows by its outline (unless it is drawn at each weight).
                 let outline = if layer.style == LayerStyle::FillAndStroke {
                     stroke
                 } else if !layer.masters.is_empty() {
                     0.0
                 } else {
-                    (stroke_units - 2.0).max(0.0) * k
+                    widths.growth * k
                 };
-                if outline > 0.0 {
-                    out.push(DrawCommand::StrokePath {
+                let fill = |out: &mut Vec<DrawCommand>, path: Arc<Path>, paint: &Paint, outline: f32| {
+                    out.push(DrawCommand::FillPath {
                         path: path.clone(),
                         paint: paint.clone(),
-                        style: stroke_style(outline),
+                        rule: FillRule::default(),
                     });
+                    if outline > 0.0 {
+                        out.push(DrawCommand::StrokePath {
+                            path,
+                            paint: paint.clone(),
+                            style: stroke_style(outline),
+                        });
+                    }
+                };
+                // Lines drawn in negative (the check of `checkmark.circle.fill`) thicken as well.
+                let holes = (layer.style == LayerStyle::Fill && outline > 0.0)
+                    .then(|| veka_symbols::thin_holes(&glyph.layers[index].path))
+                    .flatten();
+                match holes {
+                    None => fill(out, path.clone(), paint, outline),
+                    Some((solid, holes)) => {
+                        let scaled =
+                            |p: &Path| Arc::new(veka_symbols::map_path(p, |p| Point::new(p.x * k, p.y * k)));
+                        let (solid, holes) = (scaled(&solid), scaled(&holes));
+                        // In its own group: the holes are cut in this layer only.
+                        out.push(DrawCommand::PushGroup {
+                            blend: BlendMode::Normal,
+                            opacity: 1.0,
+                        });
+                        fill(out, solid, paint, outline);
+                        out.push(DrawCommand::PushGroup {
+                            blend: BlendMode::DestinationOut,
+                            opacity: 1.0,
+                        });
+                        fill(out, holes, &Paint::Solid(Color::Black), outline * 0.5);
+                        out.push(DrawCommand::PopGroup);
+                        out.push(DrawCommand::PopGroup);
+                    }
                 }
             }
         };

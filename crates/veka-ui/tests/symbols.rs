@@ -386,3 +386,25 @@ fn a_fading_symbol_is_one_group() {
     let faded = groups(&mid).iter().filter(|(_, o)| *o < 1.0).count();
     assert!(faded <= 2, "{:?}", groups(&mid));
 }
+
+#[test]
+fn a_symbol_sits_on_the_pixels() {
+    // Its lines are about 1.7 pixels wide, then 2.1: its middle is in a pixel, then between two.
+    for (weight, wanted) in [(Weight::Regular, 0.5), (Weight::SemiBold, 0.0)] {
+        let mut s = Surface::new(VStack![SystemImage("star").font_weight(weight), Spacer()].padding(3.3));
+        s.resize(Size::new(203.0, 100.0), 1.0);
+        let place = s
+            .frame()
+            .commands
+            .iter()
+            .find_map(|c| match c {
+                DrawCommand::PushTransform(t) => Some([t.tx, t.ty]),
+                _ => None,
+            })
+            .expect("the symbol's place");
+        // Drawn 20 pixels wide.
+        for v in place {
+            assert!(((v + 10.0).rem_euclid(1.0) - wanted).abs() < 1e-3, "{place:?}");
+        }
+    }
+}

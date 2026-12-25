@@ -322,7 +322,7 @@ folder.badge.plus folder-plus
 folder.badge.minus folder-minus
 externaldrive.badge.plus database-plus
 archivebox.circle archive
-square.and.arrow.up share
+square.and.arrow.up share-2
 square.and.arrow.down download
 square.and.arrow.up.on.square share-2
 arrow.up.doc file-upload

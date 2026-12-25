@@ -28,6 +28,7 @@ use veka_graphics::{Path, PathEl};
 mod custom;
 mod svg;
 mod template;
+mod weight;
 
 pub use custom::{
     CustomSymbol, EXTENSION, GlyphError, GlyphFile, LayerSettings, SymbolSettings, import_svg,
@@ -35,6 +36,7 @@ pub use custom::{
 };
 pub use svg::parse_path;
 pub use template::{import_template, is_template, outline_stroke, to_template};
+pub use weight::{WeightedWidths, thin_holes};
 
 /// The side of the grid symbols are drawn on.
 pub const GRID: f32 = 24.0;
@@ -197,6 +199,8 @@ pub struct Layer {
     /// with the same points as `path`: the layer is then drawn between them at any weight
     /// ([`Layer::path_at`]) instead of growing by its outline. Empty for most layers.
     pub masters: Vec<(f32, Arc<Path>)>,
+    /// Its stroke next to the symbol's (1: the same; less for a symbol made small in a circle).
+    pub thickness: f32,
 }
 
 /// The weights a drawing can be made at, by name, as SF Symbols' (100 ultralight to 900 black).
@@ -1051,6 +1055,7 @@ fn load(i: usize, filled: bool) -> Glyph {
                 pivot: None,
                 group: None,
                 masters: Vec::new(),
+                thickness: 1.0,
             }
         })
         .collect();
@@ -1155,7 +1160,7 @@ fn enclosed(glyph: Glyph, kind: Enclosure, filled: bool) -> Glyph {
     let c = GRID * 0.5;
     let k = match kind {
         Enclosure::Rectangle => 0.5,
-        _ => 0.56,
+        _ => 0.6,
     };
     let inner = glyph.map(|p| Point::new(c + (p.x - c) * k, c + (p.y - c) * k));
     let shape = match kind {
@@ -1177,9 +1182,12 @@ fn enclosed(glyph: Glyph, kind: Enclosure, filled: bool) -> Glyph {
         pivot: None,
         group: None,
         masters: Vec::new(),
+        thickness: 1.0,
     }];
     layers.extend(inner.layers.into_iter().map(|l| Layer {
         knockout: filled,
+        // Smaller, it is drawn finer too: at full width its lines would touch.
+        thickness: l.thickness * 0.75,
         role: if l.role == Role::Secondary {
             Role::Tertiary
         } else {
@@ -1197,7 +1205,7 @@ fn slashed(mut glyph: Glyph) -> Glyph {
     let gap = line.clone();
     glyph.layers.push(Layer {
         path: gap,
-        style: LayerStyle::Gap { extra: 1.5 },
+        style: LayerStyle::Gap { extra: 1.2 },
         role: Role::Primary,
         variable: None,
         color: None,
@@ -1205,6 +1213,7 @@ fn slashed(mut glyph: Glyph) -> Glyph {
         pivot: None,
         group: None,
         masters: Vec::new(),
+        thickness: 1.0,
     });
     glyph.layers.push(Layer {
         path: line,
@@ -1216,6 +1225,7 @@ fn slashed(mut glyph: Glyph) -> Glyph {
         pivot: None,
         group: None,
         masters: Vec::new(),
+        thickness: 1.0,
     });
     glyph
 }
@@ -1378,6 +1388,7 @@ mod tests {
                     pivot: None,
                     group: None,
                     masters: Vec::new(),
+                    thickness: 1.0,
                 }],
             },
         );
