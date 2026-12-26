@@ -55,7 +55,9 @@ impl Primitive for Focusable {
 /// In Abstract Waves it is a ring of the spectrum, rounded as the controls.
 pub fn paint_focus_ring(cx: &mut PaintCx<'_>, rect: Rect) {
     if cx.env().waves_controls() {
-        super::waves_controls::focus_ring(cx, rect, (rect.height() * 0.5).min(10.0));
+        // A one-line control is a capsule, a taller view has round corners.
+        let radius = super::waves_controls::field_radius(&cx.env().clone(), rect);
+        super::waves_controls::focus_ring(cx, rect, radius);
         return;
     }
     let env = cx.env().clone();

@@ -153,7 +153,8 @@ fn command(s: &mut Surface, key: char) {
 fn the_library_inserts_a_symbol() {
     let (project, file, mut s) = design_project("insert", SCREEN);
     click_label(&mut s, "Library");
-    // The toolbar has a Symbols button too: the Library's segment comes after its "Show" label.
+    click_label(&mut s, "See all views and symbols");
+    // The menus have a Symbols item too: the Library's segment comes after its "Show" label.
     let segment = text_rect(&s, "Symbols", Some("Show"));
     click(&mut s, segment);
     let search = field(&s);
@@ -172,23 +173,23 @@ fn the_library_inserts_a_symbol() {
 #[test]
 fn the_symbols_page_opens_in_the_window_and_keeps_its_search() {
     let (project, file, mut s) = design_project("page", SCREEN);
-    let live = text_rect(&s, "Live", None);
-    click_label(&mut s, "Symbols");
+    let on_canvas = text_rect(&s, "first", None);
+    command(&mut s, '4');
     assert!(
         shows(&s, "My Symbols") && shows(&s, "Import SVG…"),
         "{:?}",
         s.texts()
     );
     // The page covers the canvas and its panels, which don't answer until it closes.
-    click(&mut s, live);
-    assert!(!shows(&s, "Trying the app"), "{:?}", s.texts());
+    click(&mut s, on_canvas);
+    assert!(!shows(&s, "More options"), "{:?}", s.texts());
     let search = field(&s);
     click(&mut s, search);
     type_text(&mut s, "wifi");
     let count = s.texts().into_iter().find(|t| t.ends_with(" symbols")).unwrap();
     click_label(&mut s, "Close Symbols");
     assert!(!shows(&s, "My Symbols"), "{:?}", s.texts());
-    click_label(&mut s, "Symbols");
+    command(&mut s, '4');
     assert!(shows(&s, &count), "{count} in {:?}", s.texts());
     click_label(&mut s, "Close Symbols");
     command(&mut s, 's');
@@ -215,7 +216,7 @@ fn an_edit_can_still_be_undone_after_the_symbols_page() {
     command(&mut s, 'd');
     command(&mut s, 's');
     assert_ne!(fs::read_to_string(&file).unwrap(), SCREEN);
-    click_label(&mut s, "Symbols");
+    command(&mut s, '4');
     click_label(&mut s, "Close Symbols");
     // Back on the canvas, where Undo is the document's.
     click_label(&mut s, "first");
@@ -231,7 +232,7 @@ fn typing_on_the_symbols_page_leaves_the_code_alone() {
     click_label(&mut s, "Code");
     let code = s.rects_of("TextEditorFrame")[0];
     click(&mut s, code);
-    click_label(&mut s, "Symbols");
+    command(&mut s, '4');
     type_text(&mut s, "Z");
     command(&mut s, 'z');
     click_label(&mut s, "Close Symbols");
@@ -277,7 +278,7 @@ fn the_symbols_page_speaks_french_with_the_editor() {
 fn keys_on_the_symbols_page_leave_the_selected_view_alone() {
     let (project, file, mut s) = design_project("keys", SCREEN);
     click_label(&mut s, "first");
-    click_label(&mut s, "Symbols");
+    command(&mut s, '4');
     // Delete first: Command-D then Delete would leave the file as it was.
     for pressed in [true, false] {
         s.handle(InputEvent::Key {
@@ -298,6 +299,7 @@ fn keys_on_the_symbols_page_leave_the_selected_view_alone() {
 fn a_long_symbol_name_stays_inside_the_library() {
     let (project, _, mut s) = design_project("rows", SCREEN);
     click_label(&mut s, "Library");
+    click_label(&mut s, "See all views and symbols");
     let segment = text_rect(&s, "Symbols", Some("Show"));
     click(&mut s, segment);
     let column = field(&s);
@@ -331,7 +333,7 @@ fn the_symbols_page_counts_and_finds_nothing_in_french() {
     veka_editor::load_strings();
     veka::ui::UserDefaults::standard().set("editorLanguage", &"fr".to_string());
     let (project, _, mut s) = design_project("french", SCREEN);
-    click_label(&mut s, "Symboles");
+    command(&mut s, '4');
     let search = field(&s);
     click(&mut s, search);
     type_text(&mut s, "point.topleft.down");
@@ -363,7 +365,7 @@ fn french_symbols_page(tag: &str) -> (Project, Surface) {
     veka_editor::load_strings();
     veka::ui::UserDefaults::standard().set("editorLanguage", &"fr".to_string());
     let (project, _file, mut s) = design_project(tag, SCREEN);
-    click_label(&mut s, "Symboles");
+    command(&mut s, '4');
     (project, s)
 }
 
@@ -448,7 +450,7 @@ fn a_custom_symbol_and_its_layers_speak_french() {
 #[test]
 fn a_double_click_in_the_symbols_search_keeps_the_focus() {
     let (project, _, mut s) = design_project("double-click", SCREEN);
-    click_label(&mut s, "Symbols");
+    command(&mut s, '4');
     let search = field(&s);
     click(&mut s, search);
     type_text(&mut s, "wifi");

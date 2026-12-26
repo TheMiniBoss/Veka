@@ -95,7 +95,7 @@ The shader's constants, as the Flow studio names them, are settings too (Rust `W
 #### The edge
 
 Every surface refracts at its edge in the same way, whatever its relief, its `refraction` and its opacity. A
-large surface (a panel, a menu, a sheet) brings in what is right outside it, so an opaque one refracts too. A
+large surface (a panel, a menu) brings in what is right outside it, so an opaque one refracts too. A sheet has no edge refraction: over the dimmed window it would read as a second frame. A
 small one (less than about 50 points high: a button, a knob) bends its own inside, so that it keeps its shape and
 its color up to the rim. The crests of the waves carry the lens farther: the edge undulates with them. The C API
 does not have `edgeRefraction`, `edgeWidth` and `foldLight`: its surfaces use the defaults.

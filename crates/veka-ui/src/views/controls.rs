@@ -1640,7 +1640,7 @@ impl PickerPrim {
                 let cell = Rect::new(bar.x() + w * i as f32, bar.y(), w, bar.height());
                 let a = if pressed == Some(i) { 0.1 } else { 0.05 };
                 cx.list().fill(
-                    Shape::RoundedRectangle(CornerRadii::all(6.0)),
+                    Shape::RoundedRectangle(CornerRadii::all(5.0)),
                     cell.inset(veka_foundation::Insets::all(2.0)),
                     Color::Black.with_alpha(a),
                 );
@@ -1650,13 +1650,13 @@ impl PickerPrim {
             let cell =
                 Rect::new(bar.x() + w * t, bar.y(), w, bar.height()).inset(veka_foundation::Insets::all(2.0));
             cx.list().fill(
-                Shape::RoundedRectangle(CornerRadii::all(6.0)),
+                Shape::RoundedRectangle(CornerRadii::all(5.5)),
                 cell.inset(veka_foundation::Insets::all(-0.5)),
                 Color::Black.with_alpha(0.1),
             );
             let sel = env.color(&Paint::from(Token::Background));
             cx.list()
-                .fill(Shape::RoundedRectangle(CornerRadii::all(6.0)), cell, sel);
+                .fill(Shape::RoundedRectangle(CornerRadii::all(5.0)), cell, sel);
         }
         rtl_unmirror(cx, mirrored);
         // Sans le chevron ni le menu.
@@ -2244,7 +2244,7 @@ impl Primitive for MenuPrim {
                 a = env.color(&env.accent);
             }
             cx.list().fill(
-                Shape::RoundedRectangle(CornerRadii::all(5.0)),
+                Shape::RoundedRectangle(CornerRadii::all(8.0 - MENU_PADDING)),
                 r,
                 a.with_alpha(a.a * 0.22),
             );

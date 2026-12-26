@@ -2,15 +2,22 @@
 
 Le plus récent en premier.
 
-## 0.120.0: Abstract Waves, the same matter on every component
+## 0.121.0: Abstract Waves, the same matter on every component
 ### Added
 - Every Abstract Waves surface refracts at its edge, with the same strength: buttons, knobs, fields, menus, popovers,
-  sheets, panels and cards. The edge had almost disappeared: it was half a point wide, its strength changed from
+  panels and cards. A sheet does not: over the dimmed window, its edge drew a second frame. The edge had almost disappeared: it was half a point wide, its strength changed from
   one component to the next, and panels had none.
 - `.abstractWaves` takes `edgeRefraction`, `edgeWidth` and `foldLight` (Rust `WavesTuning`), also in the studio.
 ### Changed
 - The waves are visible on every component, at its size: a button shows whole folds. They are neutral at rest and
   take the colors of the accent while a control is pressed, dragged or focused. `.vibrance(.vivid)` colors them at rest.
+- One scale for the corners of every component, by size: 8 points (rows, tooltips, tall fields), 12 (menus, popovers,
+  suggestions) and 16 (panels, sidebars, sheets, cards). One-line controls stay capsules. Veka Guidelines:
+  VG-RADIUS-02.
+- The row under the pointer in the menu of a picker follows the corners of the menu. It was a capsule. The focus ring
+  of a one-line control is a capsule, as the control.
+- The shadow of menus, popovers, sheets and tooltips fades out. It was a larger flat rectangle, which read as a second
+  frame.
 - No more broken pixels around buttons and knobs, nor a stain in the knob of a slider.
 - Panels, cards, `.abstractWaves` without a palette, menu highlights and the text caret follow the app's `.tint`.
   They stayed blue.
@@ -18,6 +25,34 @@ Le plus récent en premier.
 - The Figma shader of the waves has the same edge: give the new `figma/shader/waves-refraction.ts` to Figma's agent.
 ### Known issues
 - The C API does not have the three new settings: its surfaces use the defaults.
+
+## 0.120.0: A simpler editor
+### Added
+- Editor: the actions of the selected view (select parent, move, duplicate, delete) are beside it on the canvas, and
+  follow it.
+- Editor: **Fix all** applies every fix of the Design Check at once.
+- Editor: **All projects**, in the menu of the project, goes back to Veka.
+- `.sourcePicker(…, frame: $rect)`: where the selected declaration is in the window (`[x, y, width, height]`), and
+  `Element::source_picker_framed` in `veka-ui`.
+- Veka Guidelines: VG-PRINCIPLE-07 (show a setting when it becomes useful) and VG-PRINCIPLE-08 (let people act on the
+  object itself).
+### Changed
+- Editor: one toolbar, with one main button: **Run**, which becomes **Stop**. What the Design Check found shows there
+  only when there is something to fix, and the device and appearance of the preview are under the canvas.
+- Editor: a project opens in **Design**, unless it was left in another mode. **Side by side** stays in the View menu
+  (Command 2).
+- Editor: the navigator is one list, with the views of the open file under it, and one search for the names, the text
+  of the files and the views.
+- Editor: the Inspector comes with the first view picked. The text of a view is edited in place, the usual settings
+  come first, and the rest is under **More options**.
+- Editor: while the app runs, the navigator and the Inspector step aside and the console shows. Stop puts them back.
+- Editor: the Library starts with the usual views. **See all views and symbols** shows the others.
+- The arrow of a `DisclosureGroup` and of an `OutlineGroup` points down once open. It was drawn at a wrong place,
+  without turning.
+### Removed
+- Editor: the **Selectable** and **Live** choice (Run, or Option-click, uses the app), the File and Quick Help tabs
+  of the Inspector (deleting a file is in its context menu, the documentation under More options) and the path of the
+  selection.
 
 ## 0.119.8: A new step with several values keeps the Inspector whole
 ### Changed

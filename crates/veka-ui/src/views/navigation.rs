@@ -1426,7 +1426,7 @@ fn search_field(s: SearchablePrim, suggestions: Option<Rc<Vec<Element>>>) -> Ele
                     .frame_width(SEARCH_WIDTH + 20.0)
                     .background_shape(
                         Token::Background,
-                        Shape::RoundedRectangle(veka_graphics::CornerRadii::all(10.0)),
+                        Shape::RoundedRectangle(veka_graphics::CornerRadii::all(super::corners::MEDIUM)),
                     )
                     .wrap(SuggestionsPanelPrim)
                     .overlay(shortcut(Key::Escape, Modifiers::NONE, move || open.set(false)));

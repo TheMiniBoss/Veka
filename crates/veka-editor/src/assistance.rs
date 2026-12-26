@@ -445,6 +445,13 @@ mod tests {
     use veka::ui::{InputEvent, PointerButton, prelude::*};
     use veka_project::{Layout, Project};
 
+    /// A new project that opens with its code beside the canvas.
+    fn side_by_side(name: &str) -> Project {
+        let project = Project::create(&std::env::temp_dir(), name, Layout::Folder).unwrap();
+        std::fs::write(project.root().join(".veka-editor"), "split\n").unwrap();
+        project
+    }
+
     #[test]
     fn completion_respects_unicode_and_comments() {
         let at = |s: &str| Val::from(vec![Val::Int(s.len() as i64); 2]);
@@ -487,7 +494,7 @@ mod tests {
     #[test]
     fn snippets_fill_in_field_by_field_with_tab() {
         let name = format!("CompletionSnippet{}", std::process::id());
-        let project = Project::create(&std::env::temp_dir(), &name, Layout::Folder).unwrap();
+        let project = side_by_side(&name);
         let file = project.resolve(&project.manifest.entree);
         std::fs::write(&file, "").unwrap();
         let files = Rc::new(RefCell::new(vec![
@@ -611,7 +618,7 @@ mod tests {
     #[test]
     fn the_packages_of_the_project_are_suggested() {
         let name = format!("CompletionPackages{}", std::process::id());
-        let mut project = Project::create(&std::env::temp_dir(), &name, Layout::Folder).unwrap();
+        let mut project = side_by_side(&name);
         let write = |path: &str, text: &str| {
             let path = project.root().join(path);
             std::fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -740,7 +747,7 @@ mod tests {
     #[test]
     fn native_editor_completes_at_caret_and_scrolls_long_lines() {
         let name = format!("NativeEditor{}", std::process::id());
-        let project = Project::create(&std::env::temp_dir(), &name, Layout::Folder).unwrap();
+        let project = side_by_side(&name);
         let file = project.resolve(&project.manifest.entree);
         std::fs::write(&file, "").unwrap();
         let files = Rc::new(RefCell::new(vec![
@@ -841,8 +848,17 @@ mod tests {
                 .center()
         };
         for (label, expected) in [("Light", Color::hex(0xF2F2F7)), ("Dark", Color::hex(0x1C1C1E))] {
-            // The appearance is a submenu of the toolbar's menu of the destination (platform, size, appearance).
-            let at = text(&s, &|t| t.contains(" › ") && t.ends_with("· Window"));
+            // The appearance is a submenu of the menu under the canvas.
+            let nodes = s.accessibility_update().nodes;
+            let options = nodes
+                .iter()
+                .find(|(_, n)| n.label() == Some("Preview options"))
+                .and_then(|(_, n)| n.bounds())
+                .unwrap();
+            let at = Point::new(
+                ((options.x0 + options.x1) / 2.) as f32,
+                ((options.y0 + options.y1) / 2.) as f32,
+            );
             click(&mut s, at);
             let at = text(&s, &|t| t == "Appearance");
             s.handle(InputEvent::PointerMoved { position: at });
@@ -882,7 +898,7 @@ mod tests {
     #[test]
     fn the_suggestion_list_opens_at_the_caret_and_follows_the_keys() {
         let name = format!("CompletionList{}", std::process::id());
-        let project = Project::create(&std::env::temp_dir(), &name, Layout::Folder).unwrap();
+        let project = side_by_side(&name);
         let file = project.resolve(&project.manifest.entree);
         std::fs::write(&file, "").unwrap();
         let files = Rc::new(RefCell::new(vec![
@@ -1011,7 +1027,7 @@ mod tests {
     fn the_suggestion_list_shows_over_the_preview() {
         use veka::graphics::DrawCommand;
         let name = format!("CompletionOver{}", std::process::id());
-        let project = Project::create(&std::env::temp_dir(), &name, Layout::Folder).unwrap();
+        let project = side_by_side(&name);
         let file = project.resolve(&project.manifest.entree);
         std::fs::write(&file, "").unwrap();
         let files = Rc::new(RefCell::new(vec![
@@ -1098,7 +1114,7 @@ mod tests {
     #[test]
     fn a_click_accepts_a_suggestion_on_a_long_line() {
         let name = format!("CompletionClick{}", std::process::id());
-        let mut project = Project::create(&std::env::temp_dir(), &name, Layout::Folder).unwrap();
+        let mut project = side_by_side(&name);
         let addon = project.root().join("Addons/tests/sparks");
         std::fs::create_dir_all(&addon).unwrap();
         std::fs::write(
@@ -1229,30 +1245,22 @@ mod tests {
         assert_eq!(layout.numbers, layout.tops);
     }
 
-    /// The place of the cursor stays on one line, shorter in a narrow window with the inspector.
+    /// The place of the caret stays on one line under the code, in a narrow window too.
     #[test]
     fn the_cursor_place_stays_on_one_line() {
         let name = format!("EditorPlace{}", std::process::id());
-        let project = Project::create(&std::env::temp_dir(), &name, Layout::Folder).unwrap();
+        let project = side_by_side(&name);
         let files = Rc::new(RefCell::new(vec![
             project.manifest_path().to_string_lossy().into_owned(),
         ]));
-        // With the inspector, which leaves little room.
-        let closed = "inspectorOpen = projectMode(p.root) == \"design\"";
-        assert!(crate::EDITOR_VK.contains(closed));
-        // And a panel of a plugin beside the console, which takes more.
-        let console = "Text(\"Console\").tag(\"console\")";
-        assert!(crate::EDITOR_VK.contains(console));
-        let tabs = format!("Text(\"Timeline of the scene\").tag(\"timeline\")\n{console}");
-        let source = crate::EDITOR_VK.replace(closed, "inspectorOpen = true");
-        let p = Program::new(&source.replace(console, &tabs));
+        let p = Program::new(crate::EDITOR_VK);
         p.set_system(Rc::new(Host(
             Default::default(),
             veka_system::FsSystem::new().with_launch_files(files),
         )));
         p.set_model(Val::from("macos"));
         let mut s = Surface::new(p.view(crate::EDITOR_VIEW));
-        for (width, shown, hidden) in [(1600., "Ln 1, Col 1", "1:1"), (900., "1:1", "Ln 1, Col 1")] {
+        for width in [1600., 900.] {
             s.resize(Size::new(width, 640.), 1.);
             for _ in 0..4 {
                 s.frame();
@@ -1263,8 +1271,8 @@ mod tests {
                 let at = texts.iter().position(|t| t == label);
                 at.map_or(Size::ZERO, |i| s.rects_of("Text")[i].size)
             };
-            assert!(size(shown).width > 0. && size(shown).height < 20., "{width}");
-            assert_eq!(size(hidden).width, 0., "{width}");
+            let place = size("Ln 1, Col 1");
+            assert!(place.width > 0. && place.height < 20., "{width}: {place:?}");
         }
         std::fs::remove_dir_all(project.root()).unwrap();
     }
@@ -1317,7 +1325,7 @@ mod tests {
     #[test]
     fn gutter_tracks_vertical_scroll_but_stays_left_on_horizontal_scroll() {
         let name = format!("EditorGutter{}", std::process::id());
-        let project = Project::create(&std::env::temp_dir(), &name, Layout::Folder).unwrap();
+        let project = side_by_side(&name);
         let file = project.resolve(&project.manifest.entree);
         let src = format!(
             "view App {{\n    Text(\"{}\")\n{}\n}}",

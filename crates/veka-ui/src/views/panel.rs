@@ -16,7 +16,7 @@ use crate::tree::{NodeId, Tree};
 /// Points between a panel and the edges of the place it is given.
 pub const PANEL_MARGIN: f32 = 8.0;
 /// The radius of its corners.
-pub const PANEL_RADIUS: f32 = 18.0;
+pub const PANEL_RADIUS: f32 = super::corners::LARGE;
 /// The least height of its header, so that panels side by side start their content on one line.
 const HEADER_HEIGHT: f32 = 28.0;
 

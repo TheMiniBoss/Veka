@@ -89,6 +89,22 @@ pub(crate) fn grown(r: Rect, by: f32) -> Rect {
     r.inset(Insets::all(-by))
 }
 
+/// The shadow of a surface over the window: it fades out over `reach` points, with corners that open as it goes.
+/// A single larger rectangle would read as a second frame around the surface.
+fn soft_shadow(list: &mut veka_graphics::DrawList, r: Rect, radius: f32, reach: f32, opacity: f32) {
+    const STEPS: u8 = 8;
+    for i in 0..STEPS {
+        // Closer together near the surface, where the shadow is the darkest.
+        let t = f32::from(i + 1) / f32::from(STEPS);
+        let out = 0.5 + (reach - 0.5) * t * t;
+        list.fill(
+            Shape::RoundedRectangle(veka_graphics::CornerRadii::all(radius + out)),
+            grown(r, out),
+            Color::Black.with_alpha(0.022 * opacity),
+        );
+    }
+}
+
 /// The flat fill of a control's track.
 fn track_fill(env: &Environment) -> Color {
     let c = env.color(&Paint::from(Token::Fill));
@@ -455,7 +471,11 @@ fn morph_look(
         _ => 0.0,
     };
     veil = veil.with_alpha(veil.a.max(least));
-    let menu = tuned(menu_matter(env), &tu);
+    let mut menu = tuned(menu_matter(env), &tu);
+    if kind == ControlKind::Sheet {
+        // Bent at the edge, the dimmed window draws a second frame inside the sheet.
+        menu.tuning.edge_refraction = 0.0;
+    }
     let look = match morph {
         Some(m) if !m.fade_only => {
             let t = (m.progress / 0.6).clamp(0.0, 1.0);
@@ -482,6 +502,7 @@ fn morph_look(
         ))
         .interactive(false);
     w.touched = menu.touched;
+    w.tuning.edge_refraction = menu.tuning.edge_refraction;
     (base.mix(veil, look), w, look)
 }
 
@@ -523,7 +544,7 @@ pub(crate) fn chevron(cx: &mut PaintCx<'_>, c: veka_foundation::Point, color: Co
 }
 
 /// The radius of a menu's corners in Abstract Waves.
-pub(crate) const MENU_RADIUS: f32 = 14.0;
+pub(crate) const MENU_RADIUS: f32 = super::corners::MEDIUM;
 
 /// A menu in Abstract Waves: a translucent surface of matter over a veil of the menu's color, so its rows
 /// stay readable on any window. When its control announced a morph, the surface grows out of the control
@@ -555,7 +576,6 @@ fn carried(kind: ControlKind, to: Rect, r: Rect) -> Option<veka_foundation::Tran
 
 /// A surface over the window (a menu, a popover, a sheet) with corners of `to_radius`: see [`menu`].
 fn surface(cx: &mut PaintCx<'_>, kind: ControlKind, rect: Rect, to_radius: f32, highlight: Option<Rect>) {
-    use veka_foundation::Color;
     use veka_graphics::{CornerRadii, DrawCommand};
     let env = cx.env().clone();
     let time = cx.list().waves.time;
@@ -581,11 +601,7 @@ fn surface(cx: &mut PaintCx<'_>, kind: ControlKind, rect: Rect, to_radius: f32, 
     }
     let shape = Shape::RoundedRectangle(CornerRadii::all(radius));
     let (veil, w, shadow) = morph_look(&env, kind, morph.as_ref());
-    // A soft shadow under the surface.
-    cx.list()
-        .fill(shape, grown(r, 6.0), Color::Black.with_alpha(0.06 * shadow));
-    cx.list()
-        .fill(shape, grown(r, 1.0), Color::Black.with_alpha(0.10 * shadow));
+    soft_shadow(cx.list(), r, radius, 12.0, shadow);
     cx.list().fill(shape, r, veil);
     paint_matter(cx, shape, r, &w);
     if content > 0.0 {
@@ -603,7 +619,10 @@ fn surface(cx: &mut PaintCx<'_>, kind: ControlKind, rect: Rect, to_radius: f32, 
             if a.a == 0.0 {
                 a = env.color(&env.accent);
             }
-            cx.list().fill(Shape::Capsule, h, a.with_alpha(a.a * 0.22));
+            // As far from the menu's corners as from its sides.
+            let corner = super::corners::nested(to_radius, h.x() - rect.x(), h);
+            let row = Shape::RoundedRectangle(CornerRadii::all(corner));
+            cx.list().fill(row, h, a.with_alpha(a.a * 0.22));
         }
         cx.paint_children();
         // Kept for the way back, when the layer is gone.
@@ -695,10 +714,9 @@ fn ghost(
 pub(crate) fn tooltip(list: &mut veka_graphics::DrawList, env: &Environment, rect: Rect) {
     use veka_graphics::CornerRadii;
     let tu = tune(env, ControlKind::Tooltip);
-    let radius = ((rect.height() * 0.5).min(10.0) * tu.radius).min(rect.height() * 0.5);
+    let radius = (super::corners::SMALL * tu.radius).min(rect.height() * 0.5);
     let shape = Shape::RoundedRectangle(CornerRadii::all(radius));
-    list.fill(shape, grown(rect, 3.0), Color::Black.with_alpha(0.06));
-    list.fill(shape, grown(rect, 0.75), Color::Black.with_alpha(0.14));
+    soft_shadow(list, rect, radius, 6.0, 1.0);
     // However clear its matter is tuned, the text under it must not show through its own.
     let veil = env.color(&Paint::from(Token::WindowBackground));
     list.fill(shape, rect, veil.with_alpha(1.0));
@@ -778,7 +796,7 @@ pub(crate) fn by_control_style(
 pub(crate) fn field_radius(env: &Environment, rect: Rect) -> f32 {
     let half = rect.height() * 0.5;
     let one_line = rect.height() <= env.control_size.height() * 1.5;
-    let radius = if one_line { half } else { 10.0 };
+    let radius = if one_line { half } else { super::corners::SMALL };
     (radius * tune(env, ControlKind::TextField).radius).min(half)
 }
 
@@ -895,7 +913,7 @@ pub(crate) fn scroll_thumb(cx: &mut PaintCx<'_>, thumb: Rect, color: Color, grab
 }
 
 /// The radius of a sheet's corners in Abstract Waves.
-pub(crate) const SHEET_RADIUS: f32 = 18.0;
+pub(crate) const SHEET_RADIUS: f32 = super::corners::LARGE;
 
 /// A sheet in Abstract Waves: the window dims, and the sheet, a surface of matter over the window's
 /// color, grows out of the view that presented it (see [`super::morph`]); its content comes once it is
@@ -912,8 +930,11 @@ pub(crate) fn sheet(cx: &mut PaintCx<'_>, window: Rect, panel: Rect) {
 pub(crate) fn drop_body(cx: &mut PaintCx<'_>, shape: Shape, r: Rect, opacity: f32) {
     let veil = cx.env().color(&Paint::from(Token::WindowBackground));
     let list = cx.list();
-    list.fill(shape, grown(r, 6.0), Color::Black.with_alpha(0.06 * opacity));
-    list.fill(shape, grown(r, 1.0), Color::Black.with_alpha(0.10 * opacity));
+    let radius = match shape {
+        Shape::RoundedRectangle(c) => c.top_left,
+        _ => super::corners::fit(f32::INFINITY, r),
+    };
+    soft_shadow(list, r, radius, 12.0, opacity);
     list.fill(shape, r, veil.with_alpha(veil.a * 0.85 * opacity));
 }
 

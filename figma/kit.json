@@ -24,17 +24,9 @@
       "dark": "#00000014",
       "light": "#0000000E"
     },
-    "Control/Menu background": {
-      "dark": "#1C1C1EFB",
-      "light": "#F2F2F72F"
-    },
-    "Control/Menu edge": {
-      "dark": "#00000010",
-      "light": "#0000000C"
-    },
     "Control/Menu shadow": {
-      "dark": "#0000000A",
-      "light": "#00000007"
+      "dark": "#00000004",
+      "light": "#00000002"
     },
     "Control/Shape 2": {
       "dark": "#FFFFFF24",
@@ -47,6 +39,10 @@
     "Control/Shape 4": {
       "dark": "#FFFFFFD6",
       "light": "#0000006A"
+    },
+    "Control/Shape 9": {
+      "dark": "#1C1C1EFB",
+      "light": "#F2F2F72F"
     },
     "Control/Tint": {
       "dark": "#096AE0FF",
@@ -1033,47 +1029,149 @@
           "fill": {
             "color": "Control/Menu shadow"
           },
-          "h": 112.2,
+          "h": 101.56,
           "name": "Menu shadow",
           "radius": [
-            14.0,
-            14.0,
-            14.0,
-            14.0
+            12.68,
+            12.68,
+            12.68,
+            12.68
           ],
           "type": "rect",
-          "w": 106.01,
-          "x": -6.0,
-          "y": -6.0
+          "w": 95.37,
+          "x": -0.68,
+          "y": -0.68
         },
         {
           "fill": {
-            "color": "Control/Menu edge"
+            "color": "Control/Menu shadow"
           },
-          "h": 102.2,
+          "h": 102.64,
           "name": "Menu edge",
           "radius": [
-            14.0,
-            14.0,
-            14.0,
-            14.0
+            13.22,
+            13.22,
+            13.22,
+            13.22
           ],
           "type": "rect",
-          "w": 96.01,
-          "x": -1.0,
-          "y": -1.0
+          "w": 96.45,
+          "x": -1.22,
+          "y": -1.22
         },
         {
           "fill": {
-            "color": "Control/Menu background"
+            "color": "Control/Menu shadow"
           },
-          "h": 100.2,
+          "h": 104.43,
           "name": "Menu background",
           "radius": [
-            14.0,
-            14.0,
-            14.0,
-            14.0
+            14.12,
+            14.12,
+            14.12,
+            14.12
+          ],
+          "type": "rect",
+          "w": 98.24,
+          "x": -2.12,
+          "y": -2.12
+        },
+        {
+          "fill": {
+            "color": "Control/Menu shadow"
+          },
+          "h": 106.95,
+          "name": "Divider",
+          "radius": [
+            15.38,
+            15.38,
+            15.38,
+            15.38
+          ],
+          "type": "rect",
+          "w": 100.76,
+          "x": -3.38,
+          "y": -3.38
+        },
+        {
+          "fill": {
+            "color": "Control/Menu shadow"
+          },
+          "h": 110.18,
+          "name": "Shape 5",
+          "radius": [
+            16.99,
+            16.99,
+            16.99,
+            16.99
+          ],
+          "type": "rect",
+          "w": 103.99,
+          "x": -4.99,
+          "y": -4.99
+        },
+        {
+          "fill": {
+            "color": "Control/Menu shadow"
+          },
+          "h": 114.14,
+          "name": "Shape 6",
+          "radius": [
+            18.97,
+            18.97,
+            18.97,
+            18.97
+          ],
+          "type": "rect",
+          "w": 107.95,
+          "x": -6.97,
+          "y": -6.97
+        },
+        {
+          "fill": {
+            "color": "Control/Menu shadow"
+          },
+          "h": 118.81,
+          "name": "Shape 7",
+          "radius": [
+            21.3,
+            21.3,
+            21.3,
+            21.3
+          ],
+          "type": "rect",
+          "w": 112.62,
+          "x": -9.3,
+          "y": -9.3
+        },
+        {
+          "fill": {
+            "color": "Control/Menu shadow"
+          },
+          "h": 124.2,
+          "name": "Shape 8",
+          "radius": [
+            24.0,
+            24.0,
+            24.0,
+            24.0
+          ],
+          "type": "rect",
+          "w": 118.01,
+          "x": -12.0,
+          "y": -12.0
+        },
+        {
+          "fill": {
+            "color": "Control/Shape 9"
+          },
+          "h": 100.2,
+          "name": "Shape 9",
+          "radius": [
+            12.0,
+            12.0,
+            12.0,
+            12.0
           ],
           "type": "rect",
           "w": 94.01,
@@ -1088,10 +1186,10 @@
           },
           "name": "Waves",
           "radius": [
-            14.0,
-            14.0,
-            14.0,
-            14.0
+            12.0,
+            12.0,
+            12.0,
+            12.0
           ],
           "settings": "a39e80cc28587a02",
           "type": "material",
@@ -1132,7 +1230,7 @@
             "color": "Separator"
           },
           "h": 1.0,
-          "name": "Divider",
+          "name": "Shape 10",
           "radius": [
             0.0,
             0.0,

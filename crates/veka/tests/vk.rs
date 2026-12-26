@@ -1045,7 +1045,7 @@ fn l_exemple_panneaux_se_charge_et_se_glisse() {
     // Le premier panneau garde sa taille idéale ; l'éditeur prend le surplus.
     assert!((w[0] - 220.0).abs() < 1.0, "{w:?}");
     // Déplier `src` montre ses fichiers ; en choisir un met à jour la console.
-    let chevron = s.rects_of("Text")[1].center();
+    let chevron = s.rects_of("SystemImage")[0].center();
     click(&mut s, chevron);
     assert!(s.texts().contains(&"main.vk".to_string()));
 }

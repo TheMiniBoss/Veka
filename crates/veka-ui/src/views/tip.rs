@@ -447,10 +447,13 @@ pub fn TipView(tip: Tip) -> Element {
         if !tip.take_place() {
             return super::stack(Axis::Vertical, None, Vec::new());
         }
-        tip.bubble(false).background_shape(
-            veka_colora::Ink::Token(Token::Gray, veka_colora::Hierarchy::Quaternary),
-            crate::Shape::RoundedRectangle(crate::CornerRadii::all(10.0)),
-        )
+        tip.bubble(false)
+            .background_view(
+                super::RoundedRectangle(crate::Radius::Large).fill(veka_colora::Ink::Token(
+                    Token::Gray,
+                    veka_colora::Hierarchy::Quaternary,
+                )),
+            )
     })
 }
 

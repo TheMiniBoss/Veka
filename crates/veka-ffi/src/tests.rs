@@ -1277,17 +1277,17 @@ mod panneaux {
         assert_eq!(s.rects_of("HSplitView").len(), 1);
         assert_eq!(
             s.texts(),
-            vec!["Gauche", "›", "Dossier", "›", "src", "LISEZMOI"],
+            vec!["Gauche", "Dossier", "src", "LISEZMOI"],
             "le groupe est replié et l'arbre n'a que ses racines"
         );
         let ouvert = OUVERT.with(|o| o.get()) as *mut VekaState;
         // Un clic sur l'en-tête du groupe change l'état relié.
-        let titre = s.rects_of("Text")[2].center();
+        let titre = s.rects_of("Text")[1].center();
         clic(&mut s, titre);
         assert!(veka_state_get_bool(std::ptr::null_mut(), ouvert));
         assert!(s.texts().contains(&"dedans".to_string()));
         // Le chevron de `src` déplie `main.vk`.
-        let chevron = s.rects_of("Text")[4].center();
+        let chevron = s.rects_of("SystemImage")[1].center();
         clic(&mut s, chevron);
         assert!(s.texts().contains(&"main.vk".to_string()), "{:?}", s.texts());
     }
@@ -2774,7 +2774,7 @@ mod structure_en_c {
         assert_eq!(veka_state_get_int(std::ptr::null_mut(), cible), -1);
 
         // A click on the chevron of `src` closes it, in the C array.
-        let p = s.rects_of("Text")[0].center();
+        let p = s.rects_of("SystemImage")[0].center();
         clic(&mut s, p);
         assert_eq!(OUVERTS.with(|o| *o.borrow()), [false, false, true, false]);
         assert!(!s.texts().contains(&"main.vk".to_string()));
