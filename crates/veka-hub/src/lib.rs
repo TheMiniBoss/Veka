@@ -92,7 +92,6 @@ pub fn run(files: Vec<PathBuf>) -> Result<(), AppError> {
             return Ok(());
         }
     }
-    let first = hub.nothing_installed();
     hub.check();
     hub.library().refresh();
     let mut app = app.host_system(Rc::new(hub));
@@ -100,14 +99,8 @@ pub fn run(files: Vec<PathBuf>) -> Result<(), AppError> {
         .size(Size::new(SIZE.0, SIZE.1))
         .min_size(Size::new(MIN_SIZE.0, MIN_SIZE.1));
     let program = app.window_vk_source(window, HUB_VK, HUB_VIEW);
-    // With nothing installed, or no editor for the project asked, the Installs page is where to go.
-    let page = if link.is_some() {
-        "library"
-    } else if problem == hub::NO_EDITOR || first {
-        "installs"
-    } else {
-        "projects"
-    };
+    // With nothing installed, the Projects page welcomes and installs the editor.
+    let page = if link.is_some() { "library" } else { "projects" };
     let package = link.and_then(linked_package).unwrap_or_default();
     program.set_model(model(page, &problem, &package));
     app.run()

@@ -2,6 +2,22 @@
 
 Le plus récent en premier.
 
+## 0.124.0: A simpler hub
+### Added
+- Veka: at first launch, **Get started** installs the editor, then asks for the name of the first project.
+- Veka: a project shows its icon, or a cover with its first letter, and says that it is opening while its editor
+  starts.
+- Veka: a new project has a name and a folder (`Documents/Veka`) ready. Another folder is remembered.
+### Changed
+- Veka: three places at the top of the window, **Projects**, **Library** and **Learn**, take the place of the
+  sidebar. The settings are behind the gear, and **Update** appears beside it when there is a newer Veka.
+- Veka: projects are cards. A click opens one, and its menu has the rest.
+- Veka: the Library is one list, with Icon Creator and Symbols first. A click on a row opens it.
+- Veka: the veka command and the C and C++ SDK have a switch in the settings, which replace the **Installs** page. The
+  installed versions are in a list that opens there.
+### Removed
+- Veka: the categories of the Library. The search looks for them.
+
 ## 0.123.0: Simpler Icon Creator and Symbols
 ### Added
 - Icon Creator: the angle of the background's gradient, and the rotation of a layer.

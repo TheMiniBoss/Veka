@@ -28,9 +28,9 @@ Each part keeps its versions side by side, like the editor, and `current` points
 
 ## Veka
 
-The **Installs** page lists the parts of the latest Release with their size, each with its own Install button,
-progress and Retry, then the installed versions, each with Remove. Nothing is downloaded by itself anymore: at
-first launch Veka opens on Installs and waits.
+The settings (the gear) hold the editor with its Install or Update button, then a switch for the veka command and
+one for the SDK, each with its size, progress and Retry, and the installed versions, each with Remove. Nothing is
+downloaded by itself: at first launch Veka shows **Get started** and waits.
 
 ## Releases
 
