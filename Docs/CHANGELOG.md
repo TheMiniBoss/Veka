@@ -2,6 +2,12 @@
 
 Le plus récent en premier.
 
+## 0.119.6: The Inspector keeps its margins in French
+### Changed
+- Editor: the Inspector of a button is no longer cut off on both sides in French, even at its smallest width.
+  **Add step** goes under **Behavior**, and the button that ends a new step is **Add**, as in the other forms.
+- Editor: a step moves up and down with arrows, whose names show under the pointer.
+
 ## 0.119.5: A window closes at once when a change of state dismisses it
 ### Changed
 - `dismissWindow()` called from `.onChange` closes its window right after the frame. It waited for the next event,
