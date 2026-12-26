@@ -60,7 +60,7 @@ impl Primitive for PanelPrim {
                 super::waves_controls::drop_body(cx, shape, rect, 1.0);
                 paint_matter(cx, shape, rect, &Material::panel_in(&env).blur(10.0));
             } else {
-                paint_matter(cx, shape, rect, &Material::docked_panel_in(&env));
+                paint_matter(cx, shape, rect, &Material::panel_in(&env));
             }
         } else {
             let list = cx.list();

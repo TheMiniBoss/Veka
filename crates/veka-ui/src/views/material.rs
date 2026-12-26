@@ -37,8 +37,9 @@ impl Material {
     /// The matter of a panel (`.material(.panel)`): a sidebar, a card, a menu, a sheet, the capsule of a toolbar.
     /// Every surface that holds text starts from it, so that all look the same. Neutral and still at rest, so a
     /// window showing it draws no new frame. Its folds hardly bend what is behind, and are few, broad and barely
-    /// seen, so that a panel stays calm under small text. Its edge refracts as that of every surface. A press
-    /// dents it.
+    /// seen, so that a panel stays calm under small text. Its edge refracts no farther than a panel's margin
+    /// ([`super::PANEL_MARGIN`]): past it, it would bring in fragments of what is beside, such as the title above a
+    /// card or the line under a toolbar. A press dents it.
     pub fn panel() -> AbstractWaves {
         let waves = AbstractWaves::default();
         let (amplitude, wave_size) = (waves.amplitude * 0.22, waves.wave_size * 3.0);
@@ -58,6 +59,8 @@ impl Material {
             .tuning(WavesTuning {
                 fiber_height: 0.0,
                 fold_light: 0.18,
+                // The shader takes the edge up to 1.55 times this far, and splits its colors by a tenth of that.
+                edge_refraction: super::PANEL_MARGIN / (1.55 * 1.1) - 0.1,
                 ..WavesTuning::default()
             })
     }
@@ -68,18 +71,6 @@ impl Material {
             touched: soft_color(env),
             ..Material::panel()
         }
-    }
-
-    /// [`Material::panel_in`] for a panel docked beside other views: its edge refracts no farther than its margin.
-    /// Past it, it would bring in a fragment of what is beside, such as the line under a toolbar.
-    pub(crate) fn docked_panel_in(env: &Environment) -> AbstractWaves {
-        let mut w = Material::panel_in(env);
-        // The shader takes the edge up to 1.55 times this far, and splits its colors by a tenth of that.
-        w.tuning.edge_refraction = w
-            .tuning
-            .edge_refraction
-            .min(super::PANEL_MARGIN / (1.55 * 1.1) - 0.1);
-        w
     }
 
     /// Still, neutral matter: what Veka lays under sidebars, cards and capsules ([`Material::panel`]).

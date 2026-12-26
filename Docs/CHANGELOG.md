@@ -2,6 +2,12 @@
 
 Le plus récent en premier.
 
+## 0.125.4: Whole edges on cards
+### Changed
+- A title right above a card, or text beside a menu, no longer shows as small colored dashes in its edge: the edge of
+  every panel, card and menu reaches 8 points at most.
+- In the hub, the light on the edge goes all around a project's card: its cover lies just inside.
+
 ## 0.125.3: Veka opens sooner on Windows
 ### Added
 - `veka::app::warm_up(transparent)`: opens the GPU on another thread, for the first window to find it ready. `App::run`
