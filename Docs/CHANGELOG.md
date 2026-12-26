@@ -2,7 +2,7 @@
 
 Le plus récent en premier.
 
-## 0.124.1: Veka adds itself to a Rust app
+## 0.124.2: Veka adds itself to a Rust app
 ### Changed
 - In the settings of Veka, **Install…** beside Rust asks for the folder of an app and adds Veka to its `Cargo.toml`,
   on the latest Release. An app that has Veka already moves to that Release. The line can still be copied.
