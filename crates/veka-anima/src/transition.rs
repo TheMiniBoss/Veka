@@ -66,7 +66,8 @@ impl Transition {
         }
     }
 
-    /// Aucun effet : la vue apparaît et disparaît d'un coup.
+    /// No effect: the view appears and disappears at once. It appears in its final place, even when its
+    /// container is still moving there (another view goes along with its container).
     pub fn identity() -> Self {
         Self::both(Vec::new())
     }

@@ -447,15 +447,23 @@ fn previews(
     let shown = match &drawn {
         Err(e) => Text(e.clone()).foreground(Color::Red),
         Ok(p) => {
-            let tile = |background: Color| {
+            let tile = |background: Color, size: f32| {
                 Image(p.large.clone())
                     .resizable()
-                    .frame(200, 200)
-                    .padding(16)
+                    .frame(size, size)
+                    .padding(size * 0.08)
                     .background_shape(background, Shape::RoundedRectangle(CornerRadii::all(16.0)))
             };
-            let light = || tile(Color::rgb(0.93, 0.93, 0.95));
-            let dark = || tile(Color::rgb(0.11, 0.11, 0.12));
+            // Side by side, as large as the column lets them.
+            let tiles = [200.0, 144.0, 84.0]
+                .map(|size| {
+                    HStack![spacing: Spacing::Medium;
+                        tile(Color::rgb(0.93, 0.93, 0.95), size),
+                        tile(Color::rgb(0.11, 0.11, 0.12), size),
+                    ]
+                    .into_element()
+                })
+                .into();
             let small: Vec<Element> = p
                 .small
                 .iter()
@@ -468,13 +476,7 @@ fn previews(
                 })
                 .collect();
             VStack![spacing: Spacing::Large;
-                ViewThatFits(
-                    Axis::Horizontal,
-                    vec![
-                        HStack![spacing: Spacing::Medium; light(), dark()].into_element(),
-                        VStack![spacing: Spacing::Medium; light(), dark()].into_element(),
-                    ],
-                ),
+                ViewThatFits(Axis::Horizontal, tiles),
                 stack(Axis::Horizontal, Spacing::Large, small),
                 Text(p.errors.join("\n")).font(Font::Caption).foreground(Color::Red),
             ]
@@ -519,6 +521,14 @@ fn previews(
             AlertAction::cancel("Cancel"),
         ],
         Some(&warning),
+    );
+    // In a window too low for it all, the previews scroll between the platform and the button.
+    let shown = ViewThatFits(
+        Axis::Vertical,
+        vec![
+            shown.clone(),
+            ScrollView![shown.frame_flex(Flex::new().max(f32::INFINITY), Flex::new())].into_element(),
+        ],
     );
     VStack![spacing: Spacing::Medium;
         platform,
@@ -611,14 +621,21 @@ fn menu_row<T: Clone + PartialEq + std::hash::Hash + 'static>(
     bind: Bind<T>,
     options: Vec<(T, &'static str)>,
 ) -> Element {
-    HStack![
-        Text(label.to_string()),
-        Spacer(),
-        Picker("", bind, options)
+    let picker = move || {
+        Picker("", bind.clone(), options.clone())
             .picker_style(PickerStyle::Menu)
             .fixed_size()
-            .accessibility_label(label.to_string()),
-    ]
+            .accessibility_label(label.to_string())
+    };
+    // The name goes above a menu too wide for its row (in French), which would push past the panel's margins.
+    ViewThatFits(
+        Axis::Horizontal,
+        vec![
+            HStack![Text(label.to_string()), Spacer(), picker()].into_element(),
+            VStack![alignment: Alignment::Leading, spacing: Spacing::Xxs; Text(label.to_string()), picker()]
+                .into_element(),
+        ],
+    )
     .into_element()
 }
 

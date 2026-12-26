@@ -2218,8 +2218,7 @@ impl Surface {
     fn pick_source(&mut self, p: Point, actions: &mut Vec<crate::Action>) -> bool {
         let Some((picker, on_pick)) = self.live_nodes(self.root).into_iter().find_map(|n| {
             let node = &self.tree.nodes[n];
-            node.rect
-                .contains(p)
+            (node.rect.contains(p) && self.reached(n, p))
                 .then(|| node.prim.source_picker())
                 .flatten()
                 .map(|h| (n, h))
@@ -2258,6 +2257,23 @@ impl Surface {
         let chain = self.source_chain(picker, p);
         if !chain.is_empty() {
             actions.push(crate::Action::new(move || (on_pick.0)(&chain)));
+        }
+        true
+    }
+
+    /// Nothing around `id` keeps the pointer at `p` from it: no view that cuts it off there (a scrolled
+    /// preview wider than its column), and none that takes the pointer first (the handle of a split view, a
+    /// scroll bar).
+    fn reached(&self, id: NodeId, p: Point) -> bool {
+        let mut at = self.tree.nodes[id].parent;
+        while let Some(n) = at {
+            let node = &self.tree.nodes[n];
+            if (node.prim.clips_hits() && !node.rect.contains(p))
+                || node.prim.hits_before_children(node.state.as_ref(), node.rect, p)
+            {
+                return false;
+            }
+            at = node.parent;
         }
         true
     }
