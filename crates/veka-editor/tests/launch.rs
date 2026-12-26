@@ -41,6 +41,7 @@ fn surface_in(
     assert!(p.errors().is_empty(), "{:?}", p.errors());
     let host = Rc::new(Host(Cell::new(state), Cell::new(mode)));
     p.set_system(host.clone());
+    p.set_model(Val::record([("french", Val::Bool(false))]));
     let mut s = Surface::new(p.view(view));
     let mut env = s.environment().clone();
     env.background = Color::Clear.into();
@@ -245,6 +246,24 @@ fn setup_states_and_localization() {
     click(&mut s, "Ouvrir Veka");
     click(&mut s, "Terminer");
     assert_eq!(finished.get(), Some(false));
+}
+
+#[test]
+fn setup_starts_in_the_language_of_windows() {
+    let p = Program::new(&[AURORA_VK, SETUP].join("\n"));
+    p.set_system(Rc::new(Host(Cell::new("ready"), Cell::new("install"))));
+    p.set_model(Val::record([("french", Val::Bool(true))]));
+    let mut s = Surface::new(p.view("Setup"));
+    s.resize(Size::new(896., 600.), 1.);
+    for i in 0..=14 {
+        s.frame_at(Instant::from_nanos(i * 100_000_000));
+    }
+    assert_eq!(Program::take_runtime_error(), None);
+    let texts = s.texts();
+    assert!(texts.iter().any(|t| t == "Installer"), "{texts:?}");
+    click(&mut s, "English");
+    s.frame_at(Instant::from_nanos(2_100_000_000));
+    assert!(s.texts().iter().any(|t| t == "Install"));
 }
 
 #[test]

@@ -45,6 +45,8 @@ pub use dialog::{choose_folder_dialog, open_file_dialog, open_files_dialog, save
 #[cfg(windows)]
 pub use fetch::{FetchDone, fetch_url};
 #[cfg(windows)]
+pub use locale::read_locale;
+#[cfg(windows)]
 pub use print::{RenderPage, print_bitmaps};
 #[cfg(windows)]
 pub use share::share;

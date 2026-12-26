@@ -1,5 +1,8 @@
 //! Le cœur du renderer : transforme une `DrawList` en lots instanciés et les dessine.
 
+use std::ops::{Deref, DerefMut};
+use std::sync::{Arc, Mutex, OnceLock};
+
 use bytemuck::{Pod, Zeroable};
 use veka_foundation::{Rect, Transform2D};
 use veka_graphics::{BackdropEffect, BlendMode, DrawCommand, DrawList, ImageFilter, Paint, Shape};
@@ -212,7 +215,7 @@ pub struct Painter {
     shapes: Vec<ShapeInstance>,
     glyphs: Vec<GlyphInstance>,
     batches: Vec<Batch>,
-    backdrop: Backdrop,
+    backdrop: OnUse<BackdropPipelines, Backdrop>,
     effects: Vec<EffectInstance>,
     effect_capture: Vec<usize>,
     glasses: Vec<GlassInstance>,
@@ -221,7 +224,7 @@ pub struct Painter {
     waves: Vec<WavesInstance>,
     waves_capture: Vec<usize>,
     captures: Vec<Capture>,
-    groups: Groups,
+    groups: OnUse<GroupPipelines, Groups>,
     shaders: Shaders,
     shader_draws: Vec<ShaderDraw>,
     group_instances: Vec<GroupInstance>,
@@ -256,13 +259,6 @@ impl<T: Send + 'static> Later<T> {
                 .expect("thread to compile shaders"),
         }
     }
-
-    /// Waits for the value (a panic of its thread goes on here).
-    pub fn get(self) -> T {
-        self.thread
-            .join()
-            .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
-    }
 }
 
 /// On the web, GPU objects are not `Send` and there are no threads.
@@ -271,9 +267,90 @@ impl<T> Later<T> {
     pub fn spawn(f: impl FnOnce() -> T) -> Self {
         Self { value: f() }
     }
+}
 
+impl<T> Later<T> {
+    /// Waits for the value (a panic of its thread goes on here).
     pub fn get(self) -> T {
+        #[cfg(not(target_arch = "wasm32"))]
+        return self
+            .thread
+            .join()
+            .unwrap_or_else(|panic| std::panic::resume_unwind(panic));
+        #[cfg(target_arch = "wasm32")]
         self.value
+    }
+}
+
+/// What a [`Later`] compiles, shared by the painters of a GPU: the first one to ask waits for it.
+struct Shared<T>(Arc<Waited<T>>);
+
+struct Waited<T> {
+    later: Mutex<Option<Later<T>>>,
+    value: OnceLock<T>,
+}
+
+/// A host destroys its GPU device after the last painter: nothing may still compile on it then.
+impl<T> Drop for Waited<T> {
+    fn drop(&mut self) {
+        let later = self.later.get_mut().unwrap_or_else(|e| e.into_inner());
+        if let Some(later) = later.take() {
+            later.get();
+        }
+    }
+}
+
+impl<T> Clone for Shared<T> {
+    fn clone(&self) -> Self {
+        Self(self.0.clone())
+    }
+}
+
+impl<T> Shared<T> {
+    fn new(later: Later<T>) -> Self {
+        Self(Arc::new(Waited {
+            later: Mutex::new(Some(later)),
+            value: OnceLock::new(),
+        }))
+    }
+
+    fn get(&self) -> &T {
+        self.0.value.get_or_init(|| {
+            let mut later = self.0.later.lock().unwrap_or_else(|e| e.into_inner());
+            later.take().expect("a value waited for once").get()
+        })
+    }
+}
+
+/// A part of the painter made at its first use. A frame without effects, such as a loading screen, does
+/// not wait for their shaders.
+struct OnUse<P, T> {
+    value: OnceLock<T>,
+    from: Shared<P>,
+    make: fn(P) -> T,
+}
+
+impl<P, T> OnUse<P, T> {
+    fn new(from: Shared<P>, make: fn(P) -> T) -> Self {
+        Self {
+            value: OnceLock::new(),
+            from,
+            make,
+        }
+    }
+}
+
+impl<P: Clone, T> Deref for OnUse<P, T> {
+    type Target = T;
+    fn deref(&self) -> &T {
+        self.value.get_or_init(|| (self.make)(self.from.get().clone()))
+    }
+}
+
+impl<P: Clone, T> DerefMut for OnUse<P, T> {
+    fn deref_mut(&mut self) -> &mut T {
+        let _ = Self::deref(self);
+        self.value.get_mut().expect("made just above")
     }
 }
 
@@ -369,8 +446,8 @@ pub struct Pipelines {
     blit_layout: wgpu::BindGroupLayout,
     sampler_linear: wgpu::Sampler,
     sampler_nearest: wgpu::Sampler,
-    backdrop: BackdropPipelines,
-    groups: GroupPipelines,
+    backdrop: Shared<BackdropPipelines>,
+    groups: Shared<GroupPipelines>,
 }
 
 impl std::fmt::Debug for Pipelines {
@@ -576,8 +653,8 @@ impl Pipelines {
             blit_layout,
             sampler_linear: sampler(wgpu::FilterMode::Linear),
             sampler_nearest: sampler(wgpu::FilterMode::Nearest),
-            backdrop: backdrop.get(),
-            groups: groups.get(),
+            backdrop: Shared::new(backdrop),
+            groups: Shared::new(groups),
         }
     }
 }
@@ -615,8 +692,8 @@ impl Painter {
         let globals_stride = (std::mem::size_of::<Globals>() as u32)
             .next_multiple_of(device.limits().min_uniform_buffer_offset_alignment);
         let (globals, globals_bg) = globals_buffer(device, &globals_layout, globals_stride, 1);
-        let backdrop = Backdrop::new(backdrop);
-        let groups = Groups::new(groups);
+        let backdrop = OnUse::new(backdrop, Backdrop::new);
+        let groups = OnUse::new(groups, Groups::new);
         let ramps = Ramps::new(device);
         let ramps_bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("veka dégradés"),
@@ -823,31 +900,40 @@ impl Painter {
             &mut self.color_bg,
         );
         self.ensure_intermediate(device, w, h);
-        self.backdrop.prepare(device, queue, &self.captures, w, h);
-        let effect_buf = upload(
-            device,
-            queue,
-            &mut self.backdrop.instance_buf,
-            bytemuck::cast_slice(&self.effects),
-            "veka effets",
-        );
-        let glass_buf = upload(
-            device,
-            queue,
-            &mut self.backdrop.glass_buf,
-            bytemuck::cast_slice(&self.glasses),
-            "veka verres",
-        );
-        let waves_buf = upload(
-            device,
-            queue,
-            &mut self.backdrop.waves_buf,
-            bytemuck::cast_slice(&self.waves),
-            "veka materials",
-        );
-        self.backdrop.upload_shapes(device, queue, &self.glass_shapes);
+        // Every effect samples a capture: without one, the effects are not even asked for.
+        let (effect_buf, glass_buf, waves_buf) = if self.captures.is_empty() {
+            (None, None, None)
+        } else {
+            let backdrop = &mut *self.backdrop;
+            backdrop.prepare(device, queue, &self.captures, w, h);
+            backdrop.upload_shapes(device, queue, &self.glass_shapes);
+            let instances = |slot: &mut Option<wgpu::Buffer>, bytes: &[u8], label| {
+                upload(device, queue, slot, bytes, label)
+            };
+            (
+                instances(
+                    &mut backdrop.instance_buf,
+                    bytemuck::cast_slice(&self.effects),
+                    "veka effets",
+                ),
+                instances(
+                    &mut backdrop.glass_buf,
+                    bytemuck::cast_slice(&self.glasses),
+                    "veka verres",
+                ),
+                instances(
+                    &mut backdrop.waves_buf,
+                    bytemuck::cast_slice(&self.waves),
+                    "veka materials",
+                ),
+            )
+        };
         if self.group_depth > 0 {
-            let level0 = self.backdrop.level0_view();
+            let level0 = if self.captures.is_empty() {
+                None
+            } else {
+                self.backdrop.level0_view()
+            };
             self.groups.ensure(device, w, h, self.group_depth, level0);
         }
         let shader_bgs: Vec<wgpu::BindGroup> = self
@@ -858,13 +944,17 @@ impl Painter {
                 Some(self.shaders.bind_group(device, view, &d.uniforms))
             })
             .collect();
-        let group_buf = upload(
-            device,
-            queue,
-            &mut self.groups.instance_buf,
-            bytemuck::cast_slice(&self.group_instances),
-            "veka calques",
-        );
+        let group_buf = if self.group_instances.is_empty() {
+            None
+        } else {
+            upload(
+                device,
+                queue,
+                &mut self.groups.instance_buf,
+                bytemuck::cast_slice(&self.group_instances),
+                "veka calques",
+            )
+        };
         let (inter_tex, inter_view, inter_bg) = self.intermediate.as_ref().expect("texture intermédiaire");
         let mut stats = FrameStats {
             captures: self.captures.len() as u32,

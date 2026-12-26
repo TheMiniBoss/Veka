@@ -852,6 +852,11 @@ impl App {
         if drive::folder().is_some() {
             return self.run_on(drive::headless::Headless);
         }
+        warm_up(
+            self.windows
+                .first()
+                .is_some_and(|(desc, _)| desc.is_transparent()),
+        );
         #[cfg(any(windows, target_os = "macos"))]
         veka_ui::set_clipboard(Rc::new(SystemClipboard));
         install_open_url();
@@ -1018,6 +1023,16 @@ impl veka_ui::Clipboard for SystemClipboard {
         #[cfg(target_os = "macos")]
         veka_platform_macos::set_clipboard_text(text);
     }
+}
+
+/// Opens the GPU on another thread, for the first window to find it ready: it is the longest step of a launch.
+/// [`App::run`] does it; an app with work to do before calls it first. `transparent`: that window is
+/// see-through ([`Chrome::transparent`]).
+pub fn warm_up(transparent: bool) {
+    #[cfg(any(windows, target_os = "macos"))]
+    veka_render_wgpu::warm_up(SurfaceOptions { transparent });
+    #[cfg(not(any(windows, target_os = "macos")))]
+    let _ = transparent;
 }
 
 /// `Link` and the links of a `Text` open their address in the system's browser, and `ShareLink` opens
@@ -1524,6 +1539,15 @@ impl Host {
         // The animation it announces does not play, or the window has no color of its own.
         if ctx.appearance().reduce_motion || desc.is_transparent() {
             desc.first_color = None;
+        }
+        // Windows shows nothing, or the desktop through a window without a title bar, until the first frame.
+        #[cfg(windows)]
+        if desc.first_color.is_none() && !desc.is_transparent() && desc.backdrop == SystemBackdrop::None {
+            let env = veka_ui::Environment {
+                color_scheme: ctx.appearance().scheme,
+                ..Default::default()
+            };
+            desc.first_color = Some(env.color(&veka_ui::Token::WindowBackground.into()));
         }
         // Two frames later, the first one is on screen for sure.
         let first_color = desc.first_color.map(|_| 3);

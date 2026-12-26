@@ -2,7 +2,8 @@
 view Setup {
     @Event install
     @Event finish(Bool)
-    @State var french = false
+    // The language of Windows, until the button changes it.
+    @State var french = model.french
     @State var desktop = false
     @State var path = true
     @State var folder = ""

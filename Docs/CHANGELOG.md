@@ -2,6 +2,17 @@
 
 Le plus récent en premier.
 
+## 0.124.1: Veka opens sooner on Windows
+### Added
+- `veka::app::warm_up(transparent)`: opens the GPU on another thread, for the first window to find it ready. `App::run`
+  calls it; an app with work to do before calls it first.
+### Changed
+- Windows: a window has the color of the theme from the start. The editor's was invisible until its first frame.
+- The first window no longer waits for the shaders of the effects it does not draw: the editor's loading screen comes
+  sooner. The GPU opens while the app reads its views.
+- Veka: the layer of the opening is ready from its first frame, not in the middle of the fade.
+- Veka Setup starts in the language of Windows. It was always in English.
+
 ## 0.124.0: A simpler hub, Icon Creator and Symbols
 ### Added
 - Veka: at first launch, the editor is offered and never required: **Install Veka Editor**, or **Continue without the

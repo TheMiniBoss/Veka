@@ -137,6 +137,7 @@ pub fn run(files: Vec<PathBuf>) -> Result<(), veka::app::AppError> {
     {
         return Ok(());
     }
+    veka::app::warm_up(false);
     // The plugins run in the editor: they register their panels.
     veka::app::plugins::set_editor(true);
     let library = std::rc::Rc::new(library::Library::new());
