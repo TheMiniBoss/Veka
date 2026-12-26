@@ -1332,7 +1332,8 @@ fn opening_in(f: &Fixture, model: Val, reduce_motion: bool) -> (Surface, impl Fn
     s.resize(Size::new(1040.0, 680.0), 1.0);
     s.set_reduce_motion(reduce_motion);
     let at = |s: &mut Surface, millis: u64| {
-        s.frame_at(veka::foundation::Instant::from_nanos(millis * 1_000_000));
+        // The clock of the app started before the window.
+        s.frame_at(veka::foundation::Instant::from_nanos((500 + millis) * 1_000_000));
         assert_eq!(Program::take_runtime_error(), None);
     };
     at(&mut s, 0);
@@ -1423,13 +1424,35 @@ fn a_problem_or_a_link_shows_at_once() {
     }
 }
 
+/// How much is drawn in the first frames of the window. `late`: motion is reduced right after the first one.
+fn drawn(f: &Fixture, plays: bool, late: bool) -> Vec<usize> {
+    let model = Val::record([
+        ("page", Val::from("projects")),
+        ("problem", Val::from("")),
+        ("package", Val::from("")),
+        ("opening", Val::Bool(plays)),
+    ]);
+    let (mut s, at) = opening_in(f, model, !late);
+    let size = |s: &Surface| format!("{:?}", s.draw_list()).len();
+    let mut sizes = if late { vec![] } else { vec![size(&s)] };
+    s.set_reduce_motion(true);
+    for i in 1..=10 {
+        at(&mut s, i * 16);
+        sizes.push(size(&s));
+    }
+    sizes
+}
+
+/// What is drawn is the page alone, not only what the tree holds: a view that fades out has left it already.
 #[test]
-fn with_reduced_motion_the_opening_does_not_play() {
+fn with_reduced_motion_the_opening_does_not_flash() {
     let f = fixture("reduced");
-    // From the first picture on, not after a dark flash.
-    let (s, _) = opening_in(&f, veka_hub::model("projects", "", ""), true);
-    dump(&s, "reduced-0", 1.0);
-    assert!(!plays(&s), "{:?}", s.texts());
+    for late in [false, true] {
+        let (with, without) = (drawn(&f, true, late), drawn(&f, false, late));
+        for (a, b) in with.iter().zip(&without) {
+            assert!(a.abs_diff(*b) < 200, "late: {late}, {with:?}, {without:?}");
+        }
+    }
 }
 
 /// On macOS the project double-clicked in the Finder arrives once Veka runs, before its window or after.

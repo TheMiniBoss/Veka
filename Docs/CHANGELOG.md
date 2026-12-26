@@ -8,6 +8,8 @@ Le plus récent en premier.
   it. It does not play for a link, a project that didn't open, or with reduced motion.
 - Editor: the window opens at once on a loading screen, with the name of the project and the step in progress.
 - `App::while_launching(step)`: does the work of a launch between two frames, once the window is on screen.
+- `Window::first_color(color)`: the color of a window until its first frame, for an app that opens on an animation.
+  Veka's window is dark from the start, not white and then dark.
 - Veka Guidelines: VG-LAUNCH-01, how a window opens.
 ### Changed
 - macOS: a project double-clicked in the Finder opens in its editor when Veka was closed. Veka showed its window and

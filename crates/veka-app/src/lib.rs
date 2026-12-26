@@ -1277,6 +1277,8 @@ struct HostWindow {
     /// `VEKA_STATS=1` : le temps des images, affiché chaque seconde.
     stats: Option<Stats>,
     /// Fenêtre transparente : les clics passent là où rien n'est dessiné.
+    /// Frames left before `PlatformWindow::end_first_color`.
+    first_color: Option<u8>,
     click_through: bool,
     /// La zone donnée à l'IME la dernière fois.
     ime_area: Option<Rect>,
@@ -1514,11 +1516,17 @@ impl Host {
     fn open(
         &mut self,
         ctx: &mut dyn PlatformContext,
-        desc: WindowDesc,
+        mut desc: WindowDesc,
         root: Element,
         group: Option<String>,
         scene: &str,
     ) -> Result<WindowId, AppError> {
+        // The animation it announces does not play, or the window has no color of its own.
+        if ctx.appearance().reduce_motion || desc.is_transparent() {
+            desc.first_color = None;
+        }
+        // Two frames later, the first one is on screen for sure.
+        let first_color = desc.first_color.map(|_| 3);
         let transparent = desc.is_transparent();
         // A window of the app (not a floating panel, not see-through, without a system material) gets
         // the ambient background of its vibrance behind its content.
@@ -1588,6 +1596,7 @@ impl Host {
                 renderer,
                 stats: Stats::from_env(),
                 click_through,
+                first_color,
                 ime_area: None,
                 group,
                 floating: None,
@@ -2374,6 +2383,13 @@ impl Host {
                 }
                 match result {
                     Ok(()) => {
+                        if let Some(left) = w.first_color.as_mut() {
+                            *left -= 1;
+                            if *left == 0 {
+                                w.first_color = None;
+                                ctx.window(window).end_first_color();
+                            }
+                        }
                         // The first frames of the launch, all windows together.
                         static TRACED: AtomicUsize = AtomicUsize::new(0);
                         if startup::enabled() && TRACED.fetch_add(1, Ordering::Relaxed) < 12 {

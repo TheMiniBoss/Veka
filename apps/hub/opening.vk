@@ -9,12 +9,14 @@ timeline Opening(length: 1.6) {
 view Launch {
     // A project double-clicked in the Finder arrives while the window opens (macOS): no opening then.
     let launched = launchFiles().count
+    // Its end removes it at once, already faded: with reduced motion, that is before the first picture. Only a
+    // skip animates.
     @State var opening = model.opening && launchFiles().count == 0
     ZStack {
         if opening {
             // Escape, and the name of a click for a screen reader. Before the window's own Cancel buttons,
             // which would take the key.
-            Button("Skip the opening") { opening = false }
+            Button("Skip the opening") { withAnimation(.smooth) { opening = false } }
                 .keyboardShortcut(.cancelAction)
                 .opacity(0)
         }
@@ -22,16 +24,16 @@ view Launch {
         if opening {
             Splash()
                 .on(finished) { opening = false }
+                .on(skipped) { withAnimation(.smooth) { opening = false } }
                 .transition(.opacity)
         }
     }
-    // A skip fades too.
-    .animation(.standard, value: opening)
-    .onChange(of: launched) { opening = false }
+    .onChange(of: launched) { withAnimation(.smooth) { opening = false } }
 }
 
 view Splash {
     @Event finished
+    @Event skipped
     @Timeline var scene = Opening(autoplay: true)
     @Timeline var intro = Unfold(autoplay: true)
     ZStack {
@@ -45,7 +47,7 @@ view Splash {
         .opacity(intro.reveal)
     }
     .opacity(scene.veil)
-    .onTapGesture { emit finished }
+    .onTapGesture { emit skipped }
     .foregroundStyle(.Aurora.Pearl)
     .theme(Aurora)
     .colorScheme(.dark)
