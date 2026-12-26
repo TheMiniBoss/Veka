@@ -688,7 +688,7 @@ fn data_values_and_button_steps_are_written_as_code() {
         .unwrap_or_else(|| panic!("{:?}", s.texts()));
     click(&mut s, amount);
     type_text(&mut s, "1");
-    click_last(&mut s, "Add step");
+    click_last(&mut s, "Add");
     press(&mut s, KeyEquivalent::Character('s'), Modifiers::COMMAND);
     let saved = fs::read_to_string(&file).unwrap();
     assert!(
@@ -892,7 +892,7 @@ fn screens_open_from_a_screen_link_and_a_button_step() {
     let rows = menu_rows(&s);
     assert_eq!(rows.len(), 8, "{rows:?}");
     click(&mut s, rows[3]);
-    click_last(&mut s, "Add step");
+    click_last(&mut s, "Add");
     press(&mut s, KeyEquivalent::Character('s'), Modifiers::COMMAND);
     let saved = fs::read_to_string(&file).unwrap();
     assert!(
@@ -977,7 +977,7 @@ fn a_screen_opens_in_a_sheet_and_closes_from_its_button() {
     let rows = menu_rows(&s);
     assert_eq!(rows.len(), 8, "{rows:?}");
     click(&mut s, rows[6]);
-    click_last(&mut s, "Add step");
+    click_last(&mut s, "Add");
     press(&mut s, KeyEquivalent::Character('s'), Modifiers::COMMAND);
     let saved = fs::read_to_string(&file).unwrap();
     assert!(
@@ -1079,7 +1079,7 @@ fn a_page_goes_to_another_page_and_back_from_its_steps() {
     open_menu(&mut s, "Add step");
     let rows = menu_rows(&s);
     click(&mut s, rows[3]);
-    click_last(&mut s, "Add step");
+    click_last(&mut s, "Add");
     assert!(s.texts().iter().any(|t| t == "Go to More"), "{:?}", s.texts());
     // Back: Go back, at once.
     click_label(&mut s, "Back");
@@ -1705,4 +1705,70 @@ fn the_questions_about_a_file_are_translated() {
     for key in ["Save changes to “%@”?", "Delete “%@”?", "Uninstall %@?"] {
         assert!(catalog.contains(&format!("\"{key}\": {{")), "{key}");
     }
+}
+
+/// In French, whose names are longer, nothing in the Inspector goes past its sides, even at its smallest width:
+/// a row too wide would shift all the others with it.
+#[test]
+fn the_inspector_keeps_its_margins_in_french() {
+    veka_editor::load_strings();
+    let src = "view App {\n    @State var count = 0\n    @State var on = false\n    VStack(spacing: 12) {\n        Button(\"Count\") {\n            count += 1\n            count += 2\n        }\n        Button(\"Empty\") {\n        }\n        Text(\"Hello\")\n            .foregroundStyle(.Tint)\n            .padding(13)\n        Toggle(\"Wifi\", isOn: $on)\n    }\n}\n";
+    let (project, _, mut s) = design_project("french-inspector", src);
+    veka::ui::UserDefaults::standard().set("editorLanguage", &"fr".to_string());
+    s.resize(Size::new(1280., 2000.), 1.);
+    s.frame();
+    s.frame();
+    let inspector = |s: &Surface| {
+        let panels = s.rects_of("Panel");
+        panels
+            .into_iter()
+            .max_by(|a, b| a.max_x().total_cmp(&b.max_x()))
+            .unwrap()
+    };
+    let check = |s: &Surface, what: &str| {
+        let panel = inspector(s);
+        let mut seen = 0;
+        for (t, r) in s.texts().iter().zip(s.rects_of("Text")) {
+            let inside = r.width() > 0.0 && r.center().x > panel.x() && r.center().x < panel.max_x();
+            if inside && r.y() > panel.y() {
+                seen += 1;
+                assert!(
+                    r.x() >= panel.x() + 8.0 && r.max_x() <= panel.max_x() - 8.0,
+                    "{what}: {t} {r:?} in {panel:?}"
+                );
+            }
+        }
+        assert!(seen > 8, "{what}: {:?}", s.texts());
+    };
+    let handle = Point::new(inspector(&s).x() - 8.0, 400.0);
+    let to = Point::new(handle.x + 200.0, handle.y);
+    let button = PointerButton::Primary;
+    for narrow in [false, true] {
+        if narrow {
+            s.handle(InputEvent::PointerMoved { position: handle });
+            s.handle(InputEvent::PointerDown {
+                position: handle,
+                button,
+            });
+            s.handle(InputEvent::PointerMoved { position: to });
+            s.handle(InputEvent::PointerUp { position: to, button });
+            s.frame();
+            s.frame();
+        }
+        for view in ["Count", "Empty", "Hello", "Wifi"] {
+            click_label(&mut s, view);
+            check(&s, &format!("{view}, narrow: {narrow}"));
+            if view == "Empty" {
+                // The form of a new step.
+                open_menu(&mut s, "Ajouter une étape");
+                let rows = menu_rows(&s);
+                click(&mut s, rows[1]);
+                assert!(s.texts().iter().any(|t| t == "Annuler"), "{:?}", s.texts());
+                check(&s, &format!("the form, narrow: {narrow}"));
+                dump(&s, &format!("inspector-french-{narrow}"));
+                click_last(&mut s, "Annuler");
+            }
+        }
+    }
+    fs::remove_dir_all(project.root()).unwrap();
 }
