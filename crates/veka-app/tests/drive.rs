@@ -14,6 +14,7 @@ view Main {
     @State var message = "Nothing yet"
     @State var on = false
     @State var volume = 0.0
+    @State var leaving = false
 
     VStack(alignment: .leading, spacing: 12) {
         Text(message)
@@ -37,12 +38,15 @@ view Main {
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Stop")
+        Button("Leave") { leaving = true }
         Text("Right here")
             .contextMenu {
                 Button("Rename") { message = "Renamed" }
             }
     }
     .padding(24)
+    // Runs while the next frame is built, after the click.
+    .onChange(of: leaving) { dismissWindow() }
 }
 "#;
 
@@ -68,8 +72,8 @@ struct Driven {
 }
 
 impl Driven {
-    fn start() -> Self {
-        let folder = std::env::temp_dir().join(format!("veka-drive-{}", std::process::id()));
+    fn start(name: &str) -> Self {
+        let folder = std::env::temp_dir().join(format!("veka-drive-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&folder);
         std::fs::create_dir_all(&folder).unwrap();
         let app = Command::new(std::env::current_exe().unwrap())
@@ -80,13 +84,31 @@ impl Driven {
         Driven { app, folder, sent: 0 }
     }
 
-    fn send(&mut self, words: &[&str]) -> Result<String, String> {
+    /// Writes the request, and gives the file its answer comes in.
+    fn post(&mut self, words: &[&str]) -> PathBuf {
         self.sent += 1;
         let request = self.folder.join(format!("{:04}.req", self.sent));
         let part = request.with_extension("new");
         std::fs::write(&part, serde_json::json!(words).to_string()).unwrap();
         std::fs::rename(&part, &request).unwrap();
-        let answer = request.with_extension("res");
+        request.with_extension("res")
+    }
+
+    /// Waits for the app to end by itself.
+    fn ends(&mut self) {
+        let start = Instant::now();
+        let status = loop {
+            if let Some(s) = self.app.try_wait().unwrap() {
+                break s;
+            }
+            assert!(start.elapsed() < Duration::from_secs(20), "the app does not quit");
+            std::thread::sleep(Duration::from_millis(20));
+        };
+        assert!(status.success());
+    }
+
+    fn send(&mut self, words: &[&str]) -> Result<String, String> {
+        let answer = self.post(words);
         let start = Instant::now();
         while !answer.exists() {
             assert!(
@@ -135,7 +157,7 @@ fn an_app_is_tested_by_commands() {
         eprintln!("no GPU here, not even a software one: skipped");
         return;
     }
-    let mut app = Driven::start();
+    let mut app = Driven::start("commands");
     assert!(app.done(&["windows"]).contains("“Driven” 480×480"));
 
     // Keyboard, in the field a click gave the focus to.
@@ -191,13 +213,19 @@ fn an_app_is_tested_by_commands() {
     assert_eq!(png_size(&shot), ((600.0 * scale) as u32, (500.0 * scale) as u32));
 
     app.done(&["quit"]);
-    let start = Instant::now();
-    let status = loop {
-        if let Some(s) = app.app.try_wait().unwrap() {
-            break s;
-        }
-        assert!(start.elapsed() < Duration::from_secs(20), "the app does not quit");
-        std::thread::sleep(Duration::from_millis(20));
-    };
-    assert!(status.success());
+    app.ends();
+}
+
+/// `dismissWindow()` from `.onChange` closes the window by itself, without waiting for the pointer to move.
+#[test]
+fn a_window_dismissed_while_a_frame_is_built_closes() {
+    if cfg!(target_os = "linux") && veka_render_wgpu::Gpu::headless().is_err() {
+        eprintln!("no GPU here, not even a software one: skipped");
+        return;
+    }
+    let mut app = Driven::start("dismiss");
+    app.shows("Leave");
+    // The app may end before it answers.
+    app.post(&["click", "Leave"]);
+    app.ends();
 }
