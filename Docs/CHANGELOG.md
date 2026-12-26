@@ -2,18 +2,43 @@
 
 Le plus récent en premier.
 
-## 0.123.0: Simpler Icon Creator and Symbols
+## 0.124.0: A simpler hub, Icon Creator and Symbols
 ### Added
+- Veka: at first launch, the editor is offered and never required: **Install Veka Editor**, or **Continue without the
+  editor**. A project can be created without it.
+- Veka: a project shows its icon, or a cover with its first letter, and says that it is opening while its editor
+  starts.
+- Veka: a new project has a name and a folder (`Documents/Veka`) ready. Another folder is remembered.
 - Icon Creator: the angle of the background's gradient, and the rotation of a layer.
 - Icon Creator and Symbols: every number has a field for its exact value beside its slider.
 - Symbols: any color, size and rotation for a symbol. The code to copy has them, in `.vk`, Rust and C.
 ### Changed
+- Editor: the actions of a view appear beside it at once, instead of coming down from the top of the canvas.
+- Editor: with no room beside a view, its actions go to the bottom of the canvas and no longer hide the next view.
+- Editor: the Inspector stays closed until a view is picked, with a plugin such as Lyoka too, and its tabs become a
+  menu when their names don't fit.
+- Editor: the names of the Library are translated, and its search finds both languages.
+- `ColorPicker`: no more line in the middle of an opaque color.
+- Editor: Undo and Redo also give the selection back, so the view you moved stays the selected one.
+- Editor: **Stop** is exactly where **Run** was, whatever the toolbar shows.
+- `TextEditor`: Undo selects again what was selected, and tells `.textSelection` with `.windowUndo()` too.
+- Veka: three places at the top of the window, **Projects**, **Library** and **Learn**, take the place of the
+  sidebar. The settings are behind the gear, and **Update** appears beside it when there is a newer Veka.
+- Veka: projects are cards. A click opens one, and its menu has the rest.
+- Veka: the Library is one list, with Icon Creator and Symbols first. A click on a row opens it.
+- Veka: the veka command and the C and C++ SDK have a switch in the settings, which replace the **Installs** page. The
+  installed versions are in a list that opens there.
+- Sheets and popovers: the shortcuts of a closed one, such as Return for its default button, no longer answer.
 - Icon Creator: the icon has the middle of the window and a single panel holds the layers and their settings, the
   usual ones first and the rest under **More options**. **Update icon files** is now **Use this icon**.
 - Symbols: the categories are a menu beside the search, which leaves the window to the symbols. The panel starts with
   the symbol, **Copy code** and **Copy name**, then its color, size, weight and rotation. The rest is under **More
   options**.
 - Symbols: the code to copy holds only what you changed: no effect until you choose one, and choosing one plays it.
+- An off `Toggle` has an edge and a darker track: it is seen on a light window and on a card.
+- A view removed before it was ever shown no longer stays in what is drawn.
+### Removed
+- Veka: the categories of the Library. The search looks for them.
 ### Known issues
 - Symbols: the C code leaves out **Gradient**, which the C API does not have yet.
 

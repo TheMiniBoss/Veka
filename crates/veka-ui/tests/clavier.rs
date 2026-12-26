@@ -214,3 +214,37 @@ fn un_raccourci_declenche_le_bouton() {
     press(&mut s, KeyEquivalent::Escape, Modifiers::NONE);
     assert!(annule.get());
 }
+
+/// The default button of a sheet answers Return only while the sheet is open, as those of a popover.
+#[test]
+fn a_closed_sheet_keeps_no_shortcut() {
+    for popover in [false, true] {
+        let handle: Rc<Cell<Option<State<bool>>>> = Rc::default();
+        let keep = handle.clone();
+        let n = Rc::new(Cell::new(0));
+        let n2 = n.clone();
+        let mut s = surface(component(move || {
+            let open = State::new(false);
+            keep.set(Some(open));
+            let n3 = n2.clone();
+            let content = Button("Create", move || n3.set(n3.get() + 1))
+                .keyboard_shortcut(KeyEquivalent::Enter, Modifiers::NONE);
+            if popover {
+                Text("Projects").popover(open, content)
+            } else {
+                Text("Projects").sheet(open, content)
+            }
+        }));
+        s.frame();
+        let open = handle.get().unwrap();
+        let matches = |s: &Surface| s.shortcut_matches(KeyEquivalent::Enter, Modifiers::NONE);
+        for (now, expected) in [(false, 0), (true, 1), (false, 1)] {
+            open.set(now);
+            s.frame();
+            s.frame();
+            assert_eq!(matches(&s), now, "popover: {popover}");
+            press(&mut s, KeyEquivalent::Enter, Modifiers::NONE);
+            assert_eq!(n.get(), expected, "popover: {popover}, open: {now}");
+        }
+    }
+}

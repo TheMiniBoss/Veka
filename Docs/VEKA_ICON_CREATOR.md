@@ -1,6 +1,6 @@
 # Icon Creator
 
-A tool of Veka (**Tools** page) that makes the icon of an app, as Apple's Icon Composer does: a background,
+A tool of Veka (**Library** page) that makes the icon of an app, as Apple's Icon Composer does: a background,
 layers on top of it, a Liquid Glass or Abstract Waves look, and previews. It writes the icons that the macOS and Windows
 exports use. Code: `crates/veka-icon` (the file, its pixels, the page), shown by `crates/veka-hub`.
 

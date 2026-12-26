@@ -1,6 +1,26 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "%@ is available, %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ est disponible, %@"
+          }
+        }
+      }
+    },
+    "%@ is available, %@, a test build": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ est disponible, %@, version de test"
+          }
+        }
+      }
+    },
     "%@ isn't installed anymore": {
       "localizations": {
         "fr": {
@@ -141,6 +161,16 @@
         }
       }
     },
+    "Add-ons and plugins": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modules et plugins"
+          }
+        }
+      }
+    },
     "Added": {
       "localizations": {
         "fr": {
@@ -161,32 +191,12 @@
         }
       }
     },
-    "All": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tous"
-          }
-        }
-      }
-    },
     "Allow and add": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Autoriser et ajouter"
-          }
-        }
-      }
-    },
-    "App name": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nom de l'app"
           }
         }
       }
@@ -231,26 +241,6 @@
         }
       }
     },
-    "Categories": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Catégories"
-          }
-        }
-      }
-    },
-    "Category": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Catégorie"
-          }
-        }
-      }
-    },
     "Category: %@": {
       "localizations": {
         "fr": {
@@ -261,12 +251,12 @@
         }
       }
     },
-    "Changed": {
+    "Change…": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Changements"
+            "value": "Changer…"
           }
         }
       }
@@ -281,6 +271,16 @@
         }
       }
     },
+    "Check": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vérifier"
+          }
+        }
+      }
+    },
     "Check for new versions": {
       "localizations": {
         "fr": {
@@ -291,32 +291,22 @@
         }
       }
     },
-    "Choose location…": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Choisir l'emplacement…"
-          }
-        }
-      }
-    },
-    "Choose where to create the project next.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Choisis ensuite où créer le projet."
-          }
-        }
-      }
-    },
     "Comes with Veka": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Inclus avec Veka"
+          }
+        }
+      }
+    },
+    "Continue without the editor": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continuer sans l'éditeur"
           }
         }
       }
@@ -371,6 +361,16 @@
         }
       }
     },
+    "Couldn't look for new versions.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible de chercher de nouvelles versions."
+          }
+        }
+      }
+    },
     "Couldn't look for new versions. Your installed versions still work.": {
       "localizations": {
         "fr": {
@@ -411,6 +411,16 @@
         }
       }
     },
+    "Create": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Créer"
+          }
+        }
+      }
+    },
     "Create an app, or open a .veka project you already have.": {
       "localizations": {
         "fr": {
@@ -421,32 +431,12 @@
         }
       }
     },
-    "Create or open a project first, on the Projects page.": {
+    "Create or open a project first.": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Crée ou ouvre d’abord un projet, sur la page Projets."
-          }
-        }
-      }
-    },
-    "Design and build apps. Comes with the veka command.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Conçois et construis des apps. Avec la commande veka."
-          }
-        }
-      }
-    },
-    "Details": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Détails"
+            "value": "Crée ou ouvre d'abord un projet."
           }
         }
       }
@@ -467,6 +457,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Version de développement"
+          }
+        }
+      }
+    },
+    "Development build: projects open with the editor built next to Veka.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Version de développement : les projets s'ouvrent avec l'éditeur compilé à côté de Veka."
           }
         }
       }
@@ -531,12 +531,12 @@
         }
       }
     },
-    "Go to Installs": {
+    "For developers": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Voir les installations"
+            "value": "Pour les développeurs"
           }
         }
       }
@@ -557,6 +557,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Identifiant : %@"
+          }
+        }
+      }
+    },
+    "In %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dans %@"
           }
         }
       }
@@ -591,12 +601,32 @@
         }
       }
     },
-    "Install Veka Editor first, on the Installs page.": {
+    "Install Veka Editor": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Installe d'abord Veka Editor, depuis la page Installations."
+            "value": "Installer Veka Editor"
+          }
+        }
+      }
+    },
+    "Install Veka Editor first.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installe d'abord Veka Editor."
+          }
+        }
+      }
+    },
+    "Install Veka Editor to design and build apps. You don't need it for the tools, the documentation, or to code in Rust, C or C++.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installe Veka Editor pour dessiner et créer des apps. Tu n'en as pas besoin pour les outils, la documentation, ou pour coder en Rust, C ou C++."
           }
         }
       }
@@ -607,16 +637,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Installe Veka Editor pour ouvrir tes projets."
-          }
-        }
-      }
-    },
-    "Install plugins in Veka Editor, and add add-ons to your projects. Free, and reviewed before they are listed.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Installe des plugins dans Veka Editor et ajoute des modules à tes projets. Gratuits, et vérifiés avant d’être publiés."
           }
         }
       }
@@ -667,16 +687,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Installation…"
-          }
-        }
-      }
-    },
-    "Installs": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Installations"
           }
         }
       }
@@ -737,16 +747,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Problèmes connus"
-          }
-        }
-      }
-    },
-    "Latest version": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dernière version"
           }
         }
       }
@@ -821,16 +821,6 @@
         }
       }
     },
-    "Make your app's icon from a background and layers, with a Liquid Glass look, for macOS and Windows.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Crée l'icône de ton application : un fond et des calques, avec l'effet verre, pour macOS et Windows."
-          }
-        }
-      }
-    },
     "Media": {
       "localizations": {
         "fr": {
@@ -871,16 +861,6 @@
         }
       }
     },
-    "New project…": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nouveau projet…"
-          }
-        }
-      }
-    },
     "Newest": {
       "localizations": {
         "fr": {
@@ -911,16 +891,6 @@
         }
       }
     },
-    "No packages yet": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aucun paquet pour l'instant"
-          }
-        }
-      }
-    },
     "No projects yet": {
       "localizations": {
         "fr": {
@@ -931,22 +901,12 @@
         }
       }
     },
-    "Not in this version": {
+    "Not available yet": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pas dans cette version"
-          }
-        }
-      }
-    },
-    "Nothing is installed yet.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rien n'est encore installé."
+            "value": "Pas encore disponible"
           }
         }
       }
@@ -971,26 +931,6 @@
         }
       }
     },
-    "On Windows, it needs the C++ tools of Visual Studio, with “C++ ATL”.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sur Windows, il faut les outils C++ de Visual Studio, avec « C++ ATL »."
-          }
-        }
-      }
-    },
-    "Open": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ouvrir"
-          }
-        }
-      }
-    },
     "Open a Veka project": {
       "localizations": {
         "fr": {
@@ -1011,12 +951,22 @@
         }
       }
     },
-    "Open with another version": {
+    "Open with": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ouvrir avec une autre version"
+            "value": "Ouvrir avec"
+          }
+        }
+      }
+    },
+    "Opening…": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouverture…"
           }
         }
       }
@@ -1041,22 +991,12 @@
         }
       }
     },
-    "Packages appear here once they are listed.": {
+    "Pick a symbol, change its look, copy its code": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Les paquets apparaissent ici une fois publiés."
-          }
-        }
-      }
-    },
-    "Pick a symbol, set its weight and colors, try its effects and copy its code.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Choisis un symbole, règle sa graisse et ses couleurs, essaie ses effets et copie son code."
+            "value": "Choisir un symbole, changer son style, copier son code"
           }
         }
       }
@@ -1161,6 +1101,16 @@
         }
       }
     },
+    "Remove the C and C++ SDK?": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimer le SDK C et C++ ?"
+          }
+        }
+      }
+    },
     "Remove the veka command %@?": {
       "localizations": {
         "fr": {
@@ -1171,12 +1121,12 @@
         }
       }
     },
-    "Removed": {
+    "Remove the veka command?": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Retraits"
+            "value": "Supprimer la commande veka ?"
           }
         }
       }
@@ -1197,6 +1147,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Réessayer"
+          }
+        }
+      }
+    },
+    "Retry the update": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réessayer la mise à jour"
           }
         }
       }
@@ -1231,6 +1191,16 @@
         }
       }
     },
+    "Settings": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réglages"
+          }
+        }
+      }
+    },
     "Show in folder": {
       "localizations": {
         "fr": {
@@ -1251,32 +1221,12 @@
         }
       }
     },
-    "Stable release": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Version stable"
-          }
-        }
-      }
-    },
     "Symbols": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Symboles"
-          }
-        }
-      }
-    },
-    "Test build, with the newest features": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Version de test, avec les dernières nouveautés"
           }
         }
       }
@@ -1331,16 +1281,6 @@
         }
       }
     },
-    "This is a development build of Veka: it opens projects with the editor built next to it.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ceci est une version de développement de Veka : elle ouvre les projets avec l'éditeur compilé à côté d'elle."
-          }
-        }
-      }
-    },
     "This package isn't in the Library.": {
       "localizations": {
         "fr": {
@@ -1387,6 +1327,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Active-le dans ton projet, dans « Modules et plugins » de Veka Editor."
+          }
+        }
+      }
+    },
+    "Up to date": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "À jour"
           }
         }
       }
@@ -1471,6 +1421,16 @@
         }
       }
     },
+    "Welcome to Veka": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bienvenue dans Veka"
+          }
+        }
+      }
+    },
     "What's new": {
       "localizations": {
         "fr": {
@@ -1497,6 +1457,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Fonctionne avec Veka Editor : %@"
+          }
+        }
+      }
+    },
+    "You can install it later, in the settings.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu peux l'installer plus tard, dans les réglages."
+          }
+        }
+      }
+    },
+    "Your app's icon, for macOS and Windows": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'icône de ton app, pour macOS et Windows"
           }
         }
       }

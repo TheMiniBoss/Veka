@@ -224,6 +224,16 @@ pub(crate) fn toggle(cx: &mut PaintCx<'_>, track: Rect, t: f32, stretch: f32, sc
         let on = spectrum_fill(&env, t.clamp(0.0, 1.0));
         cx.list().fill(shape, track, on);
     }
+    // Off, on a light window or a card of matter, its track alone is barely seen: an edge says where it is.
+    if t < 1.0 {
+        let fg = env.color(&Paint::from(Token::Foreground));
+        let light = env.color_scheme == veka_colora::ColorScheme::Light;
+        let (tone, line) = if light { (0.1, 0.35) } else { (0.06, 0.3) };
+        let off = 1.0 - t.clamp(0.0, 1.0);
+        cx.list().fill(shape, track, fg.with_alpha(fg.a * tone * off));
+        cx.list()
+            .stroke(shape, track, fg.with_alpha(fg.a * line * off), 1.0);
+    }
     // A capsule, wider than it is high (Liquid Glass's switch).
     let d = track.height() - 4.0;
     let w = d * (super::controls::KNOB_RATIO + 0.35 * stretch * tu.grow);

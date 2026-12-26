@@ -1,5 +1,5 @@
 //! Icon Creator: the icon of an app, from a background and layers (symbols, SVG and images) with a Liquid
-//! Glass look, as Apple's Icon Composer. A tool of Veka (**Tools** page). See `Docs/VEKA_ICON_CREATOR.md`.
+//! Glass look, as Apple's Icon Composer. A tool of Veka (**Library** page). See `Docs/VEKA_ICON_CREATOR.md`.
 
 mod compose;
 mod export;

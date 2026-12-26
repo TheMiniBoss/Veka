@@ -376,6 +376,11 @@ fn checkered(color: Color, width: f32, height: f32, radius: f32, split: bool) ->
                 ctx.fill(Path::polygon(&poly), c);
             }
         };
+        // One shape for an opaque color: two halves would show a line where they meet.
+        if color.a >= 1.0 {
+            part(all, color);
+            return;
+        }
         part(all, Color::rgb(1.0, 1.0, 1.0));
         let (cols, rows) = (
             (size.width / cell).ceil() as i32,

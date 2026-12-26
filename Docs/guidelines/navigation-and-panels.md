@@ -15,6 +15,10 @@ A project browser might show folders in a sidebar, files in a list and a preview
 | One view filtered by a choice | Segmented `Picker` | Current context and filter |
 | Properties of the selected object | An inspector beside the content | The object being edited |
 
+With two to four places of the same rank, prefer a segmented `Picker` in the middle of the top bar to a sidebar: the content keeps the whole width. Put the settings behind a gear at the end of the bar, not among the places. Veka does so with Projects, Library and Learn.
+
+When a whole card or row opens something, make its name a real `Button`, which the keyboard and screen readers find, and give the card an `.onTapGesture` for the pointer. Keep the other actions in one round menu.
+
 Switch the panels of a narrow column with a segmented `Picker` of `Label`s and `.labelStyle(.iconOnly)`, as Veka Editor's navigator and inspector do. Give each choice a `.help`, and the picker an `.accessibilityLabel`: an icon alone names nothing. Beyond five or six choices, use a menu.
 
 Use `.inspector(isPresented:)` for the properties of the selection. The [`Panel`](#vg-panel-01-must-build-every-panel-with-panel) takes a fixed width on the trailing side and the content keeps the rest. Offer a toolbar button that shows and hides it, marked `.matchedTransitionSource(id: "inspector")` so that the panel comes out of it (VG-MOTION-05), and keep the selection when it closes.
@@ -61,12 +65,12 @@ inside a page is a `GroupBox`, not a panel.
 After opening a result, Back should restore the query, selection and position. When a narrow window hides a column, provide a route back to that column. On returning to a wide layout, show the same item. Avoid opening a fresh window for every level.
 
 A tool that needs the whole window takes the place of the sidebar and the page, under a bar with a button
-named after where it came from. Veka does so with its **Tools** page: Symbols or Icon Creator fills the
-window, and **Tools** brings the list back. Inside a tool, arrange its panes so that its controls stay whole at the
+named after where it came from. Veka does so with the tools of its Library: Symbols or Icon Creator fills
+the window, and **Library** brings the list back. Inside a tool, arrange its panes so that its controls stay whole at the
 window's smallest size: `ViewThatFits` can put a button under its field when a line is too short.
 
 ### VG-TOOLBAR-01 (should) Keep frequent commands visible and move occasional commands into a menu.
 
-Keep navigation controls at the leading edge and commands for the current page near its content. Group related actions with `ToolbarItemGroup`. When space runs out, preserve the task's main action and move lower-priority commands to an overflow menu. Keep the same names and shortcuts there. The menu of a row's other actions is a round button: `Menu("More", systemImage: "ellipsis")` with `.labelStyle(.iconOnly)`.
+Keep navigation controls at the leading edge and commands for the current page near its content. Group related actions with `ToolbarItemGroup`. When space runs out, preserve the task's main action and move lower-priority commands to an overflow menu. Keep the same names and shortcuts there. A button that starts something and then stops it stays in place: what goes away around it meanwhile keeps its room. The menu of a row's other actions is a round button: `Menu("More", systemImage: "ellipsis")` with `.labelStyle(.iconOnly)`.
 
 Use a context menu for actions on the item under the pointer. Make frequent commands available from a visible toolbar or the app menu as well. See [platform conventions](platforms.md).

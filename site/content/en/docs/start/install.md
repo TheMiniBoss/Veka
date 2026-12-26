@@ -10,7 +10,7 @@ The simplest way, without Rust: download the installer from the [Downloads](@/do
 - **Windows**: `VekaSetup-<version>-x64.exe`. Installs Veka.
 - **macOS**: `Veka-<version>-macOS.dmg`. Drag `Veka.app` to Applications.
 
-Then, on the **Installs** page of Veka, install what you need:
+Open Veka and click **Install Veka Editor**: it then asks for the name of your first project. To code in Rust, C or C++, choose **Continue without the editor**. The settings of Veka (the gear) hold each part:
 
 | Part | For |
 | --- | --- |
@@ -35,7 +35,7 @@ veka --version
 
 ## With Rust
 
-There is nothing to install but Rust (and, on Windows, the Visual Studio C++ tools with "C++ ATL"). Add Veka to your `Cargo.toml`, on the tag of a release; the **Installs** page of Veka shows this line with a **Copy** button:
+There is nothing to install but Rust (and, on Windows, the Visual Studio C++ tools with "C++ ATL"). Add Veka to your `Cargo.toml`, on the tag of a release; the settings of Veka copy this line with **Copy**:
 
 ```toml
 veka = { git = "https://github.com/TheMiniBoss/Veka", tag = "v0.108.0-YYMMDD.N" }

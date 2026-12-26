@@ -11,7 +11,7 @@ veka --version
 
 ## The command is not found
 
-The command comes with Veka Editor, or on its own: install one of the two on the **Installs** page of Veka.
+The command comes with Veka Editor, or on its own: install one of the two in the settings of Veka (the gear).
 
 **On Windows**, the installer adds `%LOCALAPPDATA%\Veka\bin` to `PATH` if you ticked that option; Veka points that folder to the newest command installed. In PowerShell, use `Get-Command veka` to see where it is loaded from. For an installation without that option, try the full path:
 
@@ -27,7 +27,7 @@ The command comes with Veka Editor, or on its own: install one of the two on the
 
 ## CMake does not find Veka
 
-Install the **C and C++ SDK** on the **Installs** page of Veka, and check that it holds `include/veka.h` and `cmake/VekaConfig.cmake`. On Windows, the installer sets `VEKA_SDK` to it. On macOS, it is in `~/Library/Application Support/Veka/SDK/current`. Pass that folder to CMake if your project does not find it.
+Turn on the **C and C++ SDK** in the settings of Veka (the gear), and check that it holds `include/veka.h` and `cmake/VekaConfig.cmake`. On Windows, the installer sets `VEKA_SDK` to it. On macOS, it is in `~/Library/Application Support/Veka/SDK/current`. Pass that folder to CMake if your project does not find it.
 
 ```powershell
 cmake -S . -B build "-DCMAKE_PREFIX_PATH=$env:VEKA_SDK"

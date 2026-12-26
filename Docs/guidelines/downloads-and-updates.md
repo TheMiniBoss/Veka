@@ -20,11 +20,11 @@ Unpack a new version apart and list it only once it is complete. When a download
 
 ### VG-DOWNLOAD-05 (should) Install what an app needs on first launch, and leave removals alone.
 
-When an app cannot work without a download, start it on first launch, show its progress and what it is, and offer Retry. When people need different parts, as in Veka, download nothing until they choose. Do not download again what someone removed on purpose.
+When an app cannot work without a download, start it on first launch, show its progress and what it is, and offer Retry. When people need different parts, as in Veka, download nothing until they choose: one screen that offers the usual part and says what works without it, with a second button of the same size to go on without it. Remember that choice, and keep the parts in the settings. Once it is installed, go straight to the first useful thing, such as naming a project. Do not download again what someone removed on purpose.
 
 ### VG-DOWNLOAD-06 (should) Let people install only the part they need.
 
-List the parts of a release apart, such as an editor, a command line tool and an SDK, each with what it is for, its size and its own Install, progress and Retry. A part that needs another brings it along, without being asked twice. When a part needs no download, say how to use it and let people copy the line. Updating or splitting an app keeps the parts people already had.
+List the parts of a release apart, such as an editor, a command line tool and an SDK, each with what it is for, its size and its own Install, progress and Retry. A part that needs another brings it along, without being asked twice. For a part that is either there or not, a switch says both what is installed and how to change it: turning it off asks first. When the part can't be had, say why instead of showing a switch that does nothing. When a part needs no download, say how to use it and let people copy the line. Updating or splitting an app keeps the parts people already had.
 
 ### VG-LIBRARY-01 (must) Ask before installing something that runs native code.
 
@@ -44,7 +44,7 @@ A plugin extends the app: its action is **Install**, once for every compatible v
 
 ### VG-LIBRARY-05 (should) Sort packages by category, the same everywhere.
 
-List the categories beside the packages, or in a menu when the window is narrow, and show only those that hold something. Use the same names and order in the app, its editor and its website. The kind of a package, such as add-on or plugin, is a detail of its row, not a category.
+List the categories beside the packages, or in a menu when the window is narrow, and show only those that hold something. A list that fits in a screen or two needs no column of categories, as in Veka: one list, a search that also finds the name of a category, and the category on the page of the package. Use the same names and order in the app, its editor and its website. The kind of a package, such as add-on or plugin, is a detail of its row, not a category.
 
 ### VG-UPDATE-01 (must) Give people time to save before restarting.
 
