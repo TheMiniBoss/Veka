@@ -43,7 +43,7 @@ impl Material {
         let (amplitude, wave_size) = (waves.amplitude * 0.22, waves.wave_size * 3.0);
         let highlight = waves.highlight * 0.4;
         let waves = AbstractWaves {
-            light_boost: 3.0,
+            light_boost: 2.4,
             ..waves
         };
         waves

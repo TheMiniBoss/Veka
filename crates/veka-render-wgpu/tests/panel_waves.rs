@@ -71,7 +71,7 @@ fn small_text_reads_over_the_waves_of_a_panel() {
         let spread = high - low;
         // White folds show less on a light window: they are higher there.
         let (least, most) = if scheme == ColorScheme::Light {
-            (5.0, 10.0)
+            (4.0, 9.0)
         } else {
             (2.0, 7.0)
         };
