@@ -1,5 +1,4 @@
 use std::{cell::RefCell, fs, rc::Rc};
-use veka::graphics::DrawCommand;
 use veka::lang::Program;
 use veka::ui::{InputEvent, PointerButton, prelude::*};
 use veka_editor::{EDITOR_VIEW, EDITOR_VK};
@@ -62,14 +61,17 @@ fn create_and_find_a_source_without_losing_edits() {
     s.resize(Size::new(1280., 780.), 1.);
     s.frame();
     s.frame();
+    press(&mut s, KeyEquivalent::Character('3'), Modifiers::COMMAND);
     let editor = s.rects_of("TextEditorFrame")[0];
     click(&mut s, editor);
     s.handle(InputEvent::Char('Z'));
     s.frame();
     assert!(s.texts().iter().any(|t| t == "Unsaved changes"));
-    // The "+" at the bottom of the navigator opens the form of a new file.
-    click_label(&mut s, "Add");
-    let name_field = s.rects_of("TextField")[0];
+    // The menu at the bottom of the navigator opens the form of a new file, under the search.
+    click_label(&mut s, "More");
+    let rows = menu_rows(&s);
+    click(&mut s, rows[0]);
+    let name_field = s.rects_of("TextField")[1];
     click(&mut s, name_field);
     for c in "Details".chars() {
         s.handle(InputEvent::Char(c));
@@ -80,9 +82,19 @@ fn create_and_find_a_source_without_losing_edits() {
     assert_ne!(saved, original);
     assert!(saved.contains('Z'));
     assert!(file.with_file_name("Details.vk").is_file());
-    click_label(&mut s, "Inspector");
-    click_label(&mut s, "File inspector");
-    click_label(&mut s, "Delete file…");
+    // Delete… is in the menu of its row.
+    let texts = s.texts();
+    let row = texts.iter().position(|t| t == "Details.vk").unwrap();
+    let position = s.rects_of("Text")[row].center();
+    let button = PointerButton::Secondary;
+    s.handle(InputEvent::PointerMoved { position });
+    s.handle(InputEvent::PointerDown { position, button });
+    s.handle(InputEvent::PointerUp { position, button });
+    s.frame();
+    s.frame();
+    let rows = menu_rows(&s);
+    assert_eq!(rows.len(), 2, "{rows:?}");
+    click(&mut s, rows[1]);
     assert!(s.texts().iter().any(|t| t.contains("permanently deletes")));
     for key in [KeyEquivalent::Enter, KeyEquivalent::Escape] {
         for pressed in [true, false] {
@@ -112,7 +124,7 @@ fn create_and_find_a_source_without_losing_edits() {
     }
     click_label(&mut s, "App.vk");
     assert!(s.texts().iter().any(|t| t == "Opened App.vk"));
-    click_label(&mut s, "Clear filter");
+    click_label(&mut s, "Clear search");
     assert!(s.texts().iter().any(|t| t == "Details.vk"));
     fs::remove_dir_all(project.root()).unwrap();
 }
@@ -124,6 +136,7 @@ fn fix_changes_the_buffer_only() {
     let file = project.resolve(&project.manifest.entree);
     let src = "view App { Text(\"café\").padding(12) }";
     fs::write(&file, src).unwrap();
+    fs::write(project.root().join(".veka-editor"), "split\n").unwrap();
     let files = Rc::new(RefCell::new(vec![
         project.manifest_path().to_string_lossy().into_owned(),
     ]));
@@ -141,8 +154,7 @@ fn fix_changes_the_buffer_only() {
  })
     };
     assert!(underlined(&s));
-    // The findings and their fixes are in the navigator only, not in the debug area too.
-    assert!(!s.texts().iter().any(|t| t.starts_with("Issues (")));
+    // The findings and their fixes are under the button of the toolbar.
     click_label(&mut s, "Issues");
     let texts = s.texts();
     let i = texts
@@ -259,7 +271,8 @@ fn design_mode_edits_the_view_picked_on_the_canvas() {
     let (project, file, mut s) = design_project("edit", src);
     // Design: the canvas without the code.
     assert!(!code_shown(&s));
-    assert!(s.texts().iter().any(|t| t == "Click a view to select it"));
+    // Nothing is selected: neither its properties nor its actions are there.
+    assert!(!s.texts().iter().any(|t| t == "More options"));
     // A click on the canvas selects the view; Command-D duplicates it.
     click_label(&mut s, "first");
     assert!(s.texts().iter().any(|t| t == "Text"), "{:?}", s.texts());
@@ -278,10 +291,12 @@ fn design_mode_edits_the_view_picked_on_the_canvas() {
     press(&mut s, KeyEquivalent::Backspace, Modifiers::NONE);
     press(&mut s, KeyEquivalent::Character('s'), Modifiers::COMMAND);
     assert_eq!(fs::read_to_string(&file).unwrap(), src);
-    // Escape selects the parent of the selected view.
+    // Escape selects the parent of the selected view, then nothing.
     click_label(&mut s, "second");
     press(&mut s, KeyEquivalent::Escape, Modifiers::NONE);
-    assert!(s.texts().iter().any(|t| t == "VStack"), "{:?}", s.texts());
+    assert!(s.texts().iter().any(|t| t == "Spacing"), "{:?}", s.texts());
+    press(&mut s, KeyEquivalent::Escape, Modifiers::NONE);
+    assert!(!s.texts().iter().any(|t| t == "More options"), "{:?}", s.texts());
     // Command-3 shows the code again, and the mode is remembered for the project.
     press(&mut s, KeyEquivalent::Character('3'), Modifiers::COMMAND);
     assert!(code_shown(&s));
@@ -334,8 +349,12 @@ fn the_library_inserts_views_and_the_outline_selects_them() {
         s.texts()
     );
     // The Library inserts a button inside the selected container, and a toggle with its own state after it.
+    // The usual views first: one click adds the view, and the Library closes.
     click_label(&mut s, "Library");
     click_label(&mut s, "Button");
+    assert!(!s.texts().iter().any(|t| t == "See all views and symbols"));
+    click_label(&mut s, "Library");
+    click_label(&mut s, "See all views and symbols");
     click_label(&mut s, "Toggle");
     press(&mut s, KeyEquivalent::Character('s'), Modifiers::COMMAND);
     let saved = fs::read_to_string(&file).unwrap();
@@ -381,15 +400,16 @@ fn type_text(s: &mut Surface, text: &str) {
 fn the_inspector_edits_the_selected_view() {
     let src = "view App {\n    VStack {\n        Text(\"Hello\")\n            .padding(.small)\n    }\n}\n";
     let (project, file, mut s) = design_project("inspector", src);
-    // Nothing selected: the Inspector says what to do.
-    assert!(s.texts().iter().any(|t| t == "No selection"), "{:?}", s.texts());
+    // Nothing selected: no Inspector.
+    assert!(!s.texts().iter().any(|t| t == "More options"), "{:?}", s.texts());
     click_label(&mut s, "Hello");
+    // What the view has and its look first; the rest is under More options.
     let texts = s.texts();
-    for expected in ["Content", "Layout", "Style", "Padding", "small", "Font"] {
+    for expected in ["Padding", "small", "Font", "Color", "More options"] {
         assert!(texts.iter().any(|t| t == expected), "{expected} in {texts:?}");
     }
-    // The text, typed in its field and applied with Return, is written quoted.
-    click_last(&mut s, "Hello");
+    assert!(!texts.iter().any(|t| t == "Opacity"), "{texts:?}");
+    // The text is written quoted as it is typed in its field.
     // The Inspector's field (on the trailing side; the hidden sheets have fields too).
     let field = *s
         .rects_of("TextField")
@@ -399,11 +419,11 @@ fn the_inspector_edits_the_selected_view() {
     click(&mut s, field);
     press(&mut s, KeyEquivalent::Character('a'), Modifiers::COMMAND);
     type_text(&mut s, "Say \"hi\"");
-    press(&mut s, KeyEquivalent::Enter, Modifiers::NONE);
+    s.frame();
     press(&mut s, KeyEquivalent::Character('s'), Modifiers::COMMAND);
     let saved = fs::read_to_string(&file).unwrap();
     assert!(saved.contains("Text(\"Say \\\"hi\\\"\")"), "{saved}");
-    // A token from a menu replaces the padding; Remove takes it away.
+    // A token from a menu replaces the padding; None takes it away.
     let texts = s.texts();
     let padding = texts.iter().position(|t| t == "Padding").unwrap();
     let menu = padding + texts[padding..].iter().position(|t| t == "small").unwrap();
@@ -412,34 +432,33 @@ fn the_inspector_edits_the_selected_view() {
         position: rect.center(),
     });
     click(&mut s, rect);
-    // The open menu's rows: xxs, xs, small, medium, large…
-    let rows: Vec<Rect> = s
-        .rects_of("MenuItem")
-        .into_iter()
-        .filter(|r| r.size.width > 0.0)
-        .collect();
-    assert!(rows.len() >= 7, "{rows:?}");
-    click(&mut s, rows[4]);
+    // The open menu's rows: None, xxs, xs, small, medium, large…
+    let rows = menu_rows(&s);
+    assert!(rows.len() >= 8, "{rows:?}");
+    click(&mut s, rows[5]);
     press(&mut s, KeyEquivalent::Character('s'), Modifiers::COMMAND);
     let saved = fs::read_to_string(&file).unwrap();
     assert!(saved.contains(".padding(.large)"), "{saved}");
-    click_last(&mut s, "Remove");
+    open_menu(&mut s, "large");
+    let rows = menu_rows(&s);
+    click(&mut s, rows[0]);
     press(&mut s, KeyEquivalent::Character('s'), Modifiers::COMMAND);
     let saved = fs::read_to_string(&file).unwrap();
     assert!(!saved.contains(".padding"), "{saved}");
-    // Accessibility (lower in the Inspector, so in a taller window): Add opens the label's field, written quoted.
+    // Accessibility, under More options (in a taller window): its value opens the label's field, written quoted.
+    click_label(&mut s, "More options");
     s.resize(Size::new(1280., 1400.), 1.);
     s.frame();
     s.frame();
     let texts = s.texts();
     let label = texts.iter().position(|t| t == "Accessibility").unwrap();
-    let add = label + texts[label..].iter().position(|t| t == "Add").unwrap();
+    let add = label + texts[label..].iter().position(|t| t == "None").unwrap();
     let rect = s.rects_of("Text")[add];
     click(&mut s, rect);
     let field = *s
         .rects_of("TextField")
         .iter()
-        .find(|r| r.origin.x > 1000.0 && r.size.width > 0.0)
+        .rfind(|r| r.origin.x > 1000.0 && r.size.width > 0.0)
         .unwrap();
     click(&mut s, field);
     type_text(&mut s, "Greeting");
@@ -455,7 +474,6 @@ fn a_text_shows_a_value_without_code() {
     let src = "view App {\n    @State var count = 0\n    VStack {\n        Text(\"Hello\")\n    }\n}\n";
     let (project, file, mut s) = design_project("text-value", src);
     click_label(&mut s, "Hello");
-    click_last(&mut s, "Hello");
     let field = *s
         .rects_of("TextField")
         .iter()
@@ -465,11 +483,6 @@ fn a_text_shows_a_value_without_code() {
     press(&mut s, KeyEquivalent::Character('a'), Modifiers::COMMAND);
     type_text(&mut s, "Clicks: ");
     // Insert value adds the value's name in braces; {other} isn't a value and stays as written.
-    assert!(
-        s.texts().iter().any(|t| t == "Type {name} to show a value."),
-        "{:?}",
-        s.texts()
-    );
     click_last(&mut s, "Insert value");
     let rows: Vec<Rect> = s
         .rects_of("MenuItem")
@@ -481,16 +494,10 @@ fn a_text_shows_a_value_without_code() {
     click(&mut s, field);
     press(&mut s, KeyEquivalent::End, Modifiers::NONE);
     type_text(&mut s, " {other}");
-    press(&mut s, KeyEquivalent::Enter, Modifiers::NONE);
+    s.frame();
     press(&mut s, KeyEquivalent::Character('s'), Modifiers::COMMAND);
     let saved = fs::read_to_string(&file).unwrap();
     assert!(saved.contains("Text(\"Clicks: \\(count) {other}\")"), "{saved}");
-    // Back in the Inspector, the text reads with its value in braces.
-    assert!(
-        s.texts().iter().any(|t| t == "Clicks: {count} {other}"),
-        "{:?}",
-        s.texts()
-    );
     fs::remove_dir_all(project.root()).unwrap();
 }
 
@@ -513,9 +520,9 @@ fn a_custom_color_and_any_modifier_from_the_inspector() {
     });
     click(&mut s, rect);
     let rows = menu_rows(&s);
-    // Foreground, Foreground.secondary, Tint, Success, Warning, Danger, Custom color…, Custom…
-    assert_eq!(rows.len(), 8, "{rows:?}");
-    click(&mut s, rows[6]);
+    // None, Foreground, Foreground.secondary, Tint, Success, Warning, Danger, Custom color…, Custom…
+    assert_eq!(rows.len(), 9, "{rows:?}");
+    click(&mut s, rows[7]);
     assert!(
         s.texts()
             .iter()
@@ -541,11 +548,12 @@ fn a_custom_color_and_any_modifier_from_the_inspector() {
     let saved = fs::read_to_string(&file).unwrap();
     assert!(saved.contains(".foregroundStyle(rgb(1, 0, 0))"), "{saved}");
     // Add modifier…: found by a part of its name, then its arguments.
+    click_label(&mut s, "More options");
     click_last(&mut s, "Add modifier…");
     let field = *s
         .rects_of("TextField")
         .iter()
-        .find(|r| r.origin.x > 1000.0 && r.size.width > 0.0)
+        .rfind(|r| r.origin.x > 1000.0 && r.size.width > 0.0)
         .unwrap();
     click(&mut s, field);
     type_text(&mut s, "linel");
@@ -554,7 +562,7 @@ fn a_custom_color_and_any_modifier_from_the_inspector() {
     let field = *s
         .rects_of("TextField")
         .iter()
-        .find(|r| r.origin.x > 1000.0 && r.size.width > 0.0)
+        .rfind(|r| r.origin.x > 1000.0 && r.size.width > 0.0)
         .unwrap();
     click(&mut s, field);
     type_text(&mut s, "2");
@@ -605,6 +613,15 @@ fn design_check_findings_show_on_the_canvas_and_in_the_inspector() {
     s.resize(Size::new(1280., 1400.), 1.);
     s.frame();
     s.frame();
+    // The app that starts fades in over the one that was there.
+    let mut clock = 20_000u64;
+    let mut settle = |s: &mut Surface| {
+        for _ in 0..60 {
+            clock += 16;
+            s.frame_at(veka::foundation::Instant::from_nanos(clock * 1_000_000));
+        }
+    };
+    settle(&mut s);
     // The canvas marks the view with a dot in the warning color.
     let warning = s.environment().color(&Token::Warning.into());
     let dots = |s: &Surface| {
@@ -619,10 +636,10 @@ fn design_check_findings_show_on_the_canvas_and_in_the_inspector() {
     assert_eq!(dots(&s), 1);
     // Nothing is drawn over the app while it runs.
     click_label(&mut s, "Run");
-    s.frame();
+    settle(&mut s);
     assert_eq!(dots(&s), 0);
     click_label(&mut s, "Stop");
-    s.frame();
+    settle(&mut s);
     assert_eq!(dots(&s), 1);
     // The other view has nothing to say; the flagged one lists its finding, and its fix applies.
     click_label(&mut s, "Fine");
@@ -646,20 +663,21 @@ fn data_values_and_button_steps_are_written_as_code() {
     s.resize(Size::new(1280., 1400.), 1.);
     s.frame();
     s.frame();
-    // Data: a number named count, from the Outline.
+    // Data: a number named count, in the navigator.
     click_label(&mut s, "Add value…");
     let name = *s
         .rects_of("TextField")
         .iter()
+        .filter(|r| r.origin.y > 150.0)
         .find(|r| r.origin.x < 300.0 && r.size.width > 0.0)
         .unwrap_or_else(|| panic!("{:?}", s.texts()));
     click(&mut s, name);
     type_text(&mut s, "count");
-    // Number: the kind menu's second choice (in the navigator, left of the debug area's tabs).
+    // Number: the kind menu's second choice (in the navigator).
     let picker = *s
         .rects_of("Picker")
         .iter()
-        .rfind(|r| r.origin.x < 260.0 && r.origin.y > 1000.0 && r.size.width > 0.0)
+        .rfind(|r| r.origin.x < 200.0 && r.size.width > 0.0)
         .unwrap();
     let at = Point::new(picker.origin.x + picker.size.width - 20.0, picker.center().y);
     s.handle(InputEvent::PointerMoved { position: at });
@@ -693,7 +711,7 @@ fn data_values_and_button_steps_are_written_as_code() {
     let amount = *s
         .rects_of("TextField")
         .iter()
-        .find(|r| r.origin.x > 1000.0 && r.size.width > 0.0)
+        .rfind(|r| r.origin.x > 1000.0 && r.size.width > 0.0)
         .unwrap_or_else(|| panic!("{:?}", s.texts()));
     click(&mut s, amount);
     type_text(&mut s, "1");
@@ -816,6 +834,7 @@ fn library_views_are_dropped_on_the_canvas() {
     let src = "view App {\n    VStack {\n        Text(\"first\")\n        Text(\"second\")\n    }\n}\n";
     let (project, file, mut s) = design_project("drop", src);
     click_label(&mut s, "Library");
+    click_label(&mut s, "See all views and symbols");
     let texts = s.texts();
     let i = texts.iter().position(|t| t == "Label").unwrap();
     // From the row's name: a button, whose click inserts the view, but whose press starts the drag once the
@@ -916,16 +935,6 @@ fn screens_open_from_a_screen_link_and_a_button_step() {
     assert!(s.texts().iter().any(|t| t == "Go to Detail"), "{:?}", s.texts());
     // A Screen link from the Library, then the screen it opens from the Inspector.
     click_label(&mut s, "Library");
-    // Its row is lower in the list.
-    let i = s.texts().iter().position(|t| t == "Slider").unwrap();
-    s.handle(InputEvent::Scroll {
-        position: s.rects_of("Text")[i].center(),
-        delta: Vector::new(0.0, 300.0),
-        phase: ScrollPhase::Wheel,
-    });
-    for i in 1..=60 {
-        s.frame_at(veka::foundation::Instant::from_nanos(i * 16_000_000));
-    }
     click_label(&mut s, "Screen link");
     open_menu(&mut s, "Choose a screen");
     let rows = menu_rows(&s);
@@ -1079,8 +1088,7 @@ fn a_page_goes_to_another_page_and_back_from_its_steps() {
     s.frame();
     s.frame();
     assert_eq!(Program::take_runtime_error(), None);
-    // The Detail screen, from the Files panel.
-    click_label(&mut s, "Files");
+    // The Detail screen, from the navigator.
     click_label(&mut s, "Detail.vk");
     assert_eq!(Program::take_runtime_error(), None);
     // More: Go to a screen, More (the only screen besides this one and the first one).
@@ -1169,7 +1177,6 @@ fn the_interface_speaks_french_from_the_view_menu() {
     veka_editor::load_strings();
     let src = "view App {\n    VStack(spacing: 12) {\n        Button(\"Cancel\") {\n        }\n    }\n}\n";
     let (project, _, mut s) = design_project("language", src);
-    assert!(s.texts().iter().any(|t| t == "No selection"), "{:?}", s.texts());
     // View > Language offers each language in its own words; Français is kept as the editor's setting.
     let texts = s.texts();
     let language = texts.iter().position(|t| t == "Language").unwrap();
@@ -1182,7 +1189,7 @@ fn the_interface_speaks_french_from_the_view_menu() {
     s.frame();
     let texts = s.texts();
     for expected in [
-        "Aucune sélection",
+        "Lancer",
         "Bibliothèque",
         "Côte à côte",
         "Données",
@@ -1197,6 +1204,9 @@ fn the_interface_speaks_french_from_the_view_menu() {
     assert!(texts.iter().any(|t| t == "Enregistré : App.vk"), "{texts:?}");
     press(&mut s, KeyEquivalent::Character('r'), Modifiers::COMMAND);
     press(&mut s, KeyEquivalent::Character('.'), Modifiers::COMMAND);
+    // Stop closed the console with what it says.
+    let console = Modifiers::COMMAND | Modifiers::SHIFT;
+    press(&mut s, KeyEquivalent::Character('y'), console);
     let texts = s.texts();
     for expected in [" démarré", " arrêté"] {
         assert!(
@@ -1209,11 +1219,13 @@ fn the_interface_speaks_french_from_the_view_menu() {
     let texts = s.texts();
     let advice = "VG-SPACING-01 Utiliser .medium pour cet espacement.";
     assert!(texts.iter().any(|t| t.ends_with(advice)), "{texts:?}");
+    // A click beside the list closes it.
+    click_label(&mut s, "Cancel");
     // The previewed app keeps its own texts, and so does the Inspector's copy of them.
     click_label(&mut s, "Cancel");
     let texts = s.texts();
-    assert!(texts.iter().filter(|t| *t == "Cancel").count() >= 2, "{texts:?}");
-    assert!(texts.iter().any(|t| t == "Contenu"), "{texts:?}");
+    assert!(texts.iter().any(|t| t == "Cancel"), "{texts:?}");
+    assert!(texts.iter().any(|t| t == "Plus d’options"), "{texts:?}");
     fs::remove_dir_all(project.root()).unwrap();
 }
 
@@ -1225,9 +1237,15 @@ fn undo_still_works_after_hiding_the_inspector() {
     press(&mut s, KeyEquivalent::Character('d'), Modifiers::COMMAND);
     press(&mut s, KeyEquivalent::Character('s'), Modifiers::COMMAND);
     assert_ne!(fs::read_to_string(&file).unwrap(), src);
-    // The toolbar's Inspector button, twice: hidden, then shown.
-    click_label(&mut s, "Inspector");
-    click_label(&mut s, "Inspector");
+    // View > Hide Inspector, then Show Inspector.
+    for shown in [false, true] {
+        press(
+            &mut s,
+            KeyEquivalent::Character('i'),
+            Modifiers::COMMAND | Modifiers::ALT,
+        );
+        assert_eq!(s.texts().iter().any(|t| t == "More options"), shown);
+    }
     // Back on the canvas, where Undo is the document's.
     click_label(&mut s, "first");
     press(&mut s, KeyEquivalent::Character('z'), Modifiers::COMMAND);
@@ -1392,17 +1410,14 @@ fn quick_help_stays_inside_the_editor() {
 }
 
 #[test]
-fn the_quick_help_tab_opens_the_documentation() {
+fn the_inspector_opens_the_documentation() {
     let src = "view App {\n    VStack {\n        Text(\"Hello\")\n    }\n}\n";
     let (project, mut s, shown_pages) = documented_editor("tab", "design", src);
+    s.resize(Size::new(1280., 1400.), 1.);
+    s.frame();
+    s.frame();
     click_label(&mut s, "Hello");
-    click_label(&mut s, "Quick Help");
-    // The syntax it gives as examples shows as code, without the backticks that mark it as code.
-    let texts = s.texts();
-    assert!(
-        texts.iter().any(|t| t.contains("(**bold**, *italic*")),
-        "{texts:?}"
-    );
+    click_label(&mut s, "More options");
     opens_the_documentation(&mut s, &shown_pages, "view/Text");
     let _ = fs::remove_dir_all(project.root());
 }
@@ -1433,7 +1448,7 @@ fn the_canvas_shows_the_view_of_the_file_or_the_one_picked() {
     s.frame();
     s.frame();
     let shows = |s: &Surface, text: &str| seen(s).iter().any(|t| t == text);
-    click_label(&mut s, "Shape");
+    click_label(&mut s, "Shape.vk");
     // The view named after the file, not the last one written.
     assert!(shows(&s, "the shape"), "{:?}", seen(&s));
     assert!(!shows(&s, "the last"), "{:?}", seen(&s));
@@ -1453,7 +1468,7 @@ fn the_canvas_shows_the_view_of_the_file_or_the_one_picked() {
 fn the_previewed_app_keeps_its_values_behind_the_code() {
     let src = "view App {\n    @State var n = 0\n    Button(\"count \\(n)\") { n += 1 }\n}\n";
     let (project, _, mut s) = design_project("code-and-back", src);
-    click_label(&mut s, "Live");
+    click_label(&mut s, "Run");
     click_label(&mut s, "count 0");
     assert!(seen(&s).iter().any(|t| t == "count 1"), "{:?}", seen(&s));
     click_label(&mut s, "Code");
@@ -1494,39 +1509,86 @@ fn the_folder_dialog_speaks_the_language_of_the_editor() {
     assert_eq!(*titles.borrow(), ["Où créer « MyApp » ?"], "{:?}", s.texts());
 }
 
-/// Stop can be pressed only while the app runs; picking **Selectable** stops it too. Run and Stop share a
-/// capsule, and neither moves when the app starts or stops.
+/// One button, which stays in its place: Run, then Stop. While the app runs, what serves to edit it is away and
+/// the console is there; Stop brings everything back as it was.
 #[test]
-fn run_and_stop_share_a_capsule_and_stay_in_place() {
+fn run_becomes_stop_and_leaves_only_the_app() {
     let (project, _, mut s) = design_project("run-stop", "view App {\n    Text(\"hello\")\n}\n");
     s.set_reduce_motion(true);
-    let can_stop = |s: &Surface| {
-        let nodes = s.accessibility_update().nodes;
-        let stop = nodes.iter().find(|(_, n)| n.label() == Some("Stop"));
-        !stop.expect("Stop is always there").1.is_disabled()
-    };
-    let place = |s: &Surface| (button(s, "Run"), button(s, "Stop"));
-    let toggle = |s: &mut Surface, label: &str| {
-        let rect = button(s, label);
-        click(s, rect);
-        s.frame();
-    };
-    let (run, stop) = place(&s);
-    // Side by side, with no room for the edges of two capsules.
+    let shows = |s: &Surface, text: &str| seen(s).iter().any(|t| t == text);
+    click_label(&mut s, "hello");
     assert!(
-        stop.x() >= run.max_x() && stop.x() - run.max_x() < 8.,
-        "{run:?} {stop:?}"
+        shows(&s, "More options") && shows(&s, "New screen…"),
+        "{:?}",
+        seen(&s)
     );
-    assert!(!can_stop(&s));
-    toggle(&mut s, "Run");
-    assert!(can_stop(&s));
-    assert_eq!(place(&s), (run, stop));
-    toggle(&mut s, "Stop");
-    assert!(!can_stop(&s));
-    assert_eq!(place(&s), (run, stop));
-    toggle(&mut s, "Run");
-    toggle(&mut s, "Selectable");
-    assert!(!can_stop(&s), "{:?}", s.texts());
+    let run = button(&s, "Run");
+    click(&mut s, run);
+    s.frame();
+    let stop = button(&s, "Stop");
+    assert!((stop.center().y - run.center().y).abs() < 1.0, "{run:?} {stop:?}");
+    assert!(
+        !shows(&s, "More options") && !shows(&s, "New screen…"),
+        "{:?}",
+        seen(&s)
+    );
+    assert!(s.texts().iter().any(|t| t == "Console"), "{:?}", s.texts());
+    click(&mut s, stop);
+    s.frame();
+    button(&s, "Run");
+    assert!(
+        shows(&s, "More options") && shows(&s, "New screen…"),
+        "{:?}",
+        seen(&s)
+    );
+    assert!(!s.texts().iter().any(|t| t == "Console"), "{:?}", s.texts());
+    fs::remove_dir_all(project.root()).unwrap();
+}
+
+/// The actions of the selected view are beside it on the canvas, and always whole on it.
+#[test]
+fn the_actions_follow_the_selected_view() {
+    let src = "view App {\n    VStack {\n        Text(\"first\")\n        Spacer()\n        Text(\"last\")\n    }\n}\n";
+    let (project, file, mut s) = design_project("actions-beside", src);
+    s.set_reduce_motion(true);
+    let mut at = Vec::new();
+    for view in ["first", "last"] {
+        click_label(&mut s, view);
+        s.frame();
+        s.frame();
+        let i = s.texts().iter().rposition(|t| t == view).unwrap();
+        let (text, delete) = (s.rects_of("Text")[i], button(&s, "Delete"));
+        assert!(
+            (text.center().y - delete.center().y).abs() < 4.0 && delete.x() > text.max_x(),
+            "{view}: {text:?} {delete:?}"
+        );
+        at.push(delete);
+    }
+    assert!(at[1].y() > at[0].y() + 50.0, "{at:?}");
+    click(&mut s, at[1]);
+    press(&mut s, KeyEquivalent::Character('s'), Modifiers::COMMAND);
+    let saved = fs::read_to_string(&file).unwrap();
+    assert!(!saved.contains("last") && saved.contains("first"), "{saved}");
+    fs::remove_dir_all(project.root()).unwrap();
+}
+
+/// Fix all applies every fix at once, and its button goes away with the last finding.
+#[test]
+fn fix_all_applies_every_fix() {
+    let src =
+        "view App {\n    VStack(spacing: 12) {\n        Text(\"a\")\n            .padding(8)\n    }\n}\n";
+    let (project, file, mut s) = design_project("fix-all", src);
+    click_label(&mut s, "Issues");
+    click_label(&mut s, "Fix all");
+    press(&mut s, KeyEquivalent::Character('s'), Modifiers::COMMAND);
+    let saved = fs::read_to_string(&file).unwrap();
+    assert!(
+        saved.contains("VStack(spacing: .medium)") && saved.contains(".padding(.small)"),
+        "{saved}"
+    );
+    assert!(
+        !s.texts().iter().any(|t| t == "Design Check") || !seen(&s).iter().any(|t| t.contains("warning"))
+    );
     fs::remove_dir_all(project.root()).unwrap();
 }
 
@@ -1556,10 +1618,12 @@ fn no_control_is_read_twice() {
 #[test]
 fn the_panels_share_one_surface() {
     let (project, _, mut s) = design_project("panels", "view App {\n    Text(\"hello\")\n}\n");
-    if !s.texts().iter().any(|t| t == "Inspector") {
-        let show = button(&s, "Show Inspector");
-        click(&mut s, show);
-    }
+    click_label(&mut s, "hello");
+    press(
+        &mut s,
+        KeyEquivalent::Character('y'),
+        Modifiers::COMMAND | Modifiers::SHIFT,
+    );
     let docked = s.rects_of("Panel");
     assert_eq!(docked.len(), 3, "navigator, debug area and inspector: {docked:?}");
     let window = s.size();
@@ -1610,10 +1674,8 @@ fn dump(s: &Surface, name: &str) {
 fn the_inspector_is_resized_beside_a_preview_wider_than_its_column() {
     let src = "window Main(title: \"Wide\", width: 1400, height: 500) {\n    App()\n}\n\nview App {\n    Rectangle().fill(.Tint)\n}\n";
     let (project, _, mut s) = design_project("wide", src);
-    if !s.texts().iter().any(|t| t == "Inspector") {
-        let show = button(&s, "Show Inspector");
-        click(&mut s, show);
-    }
+    // The rectangle fills the window: it is picked in the navigator.
+    click_label(&mut s, "Rectangle");
     let inspector = |s: &Surface| {
         let panels = s.rects_of("Panel");
         panels
@@ -1647,9 +1709,9 @@ fn the_inspector_is_resized_beside_a_preview_wider_than_its_column() {
     fs::remove_dir_all(project.root()).unwrap();
 }
 
-/// The navigator closes: Run and Stop, then in the toolbar, never pass over the arrows that slide to them.
+/// The navigator closes into its button: the toolbar over it does not move.
 #[test]
-fn run_never_passes_over_the_arrows_when_the_navigator_closes() {
+fn the_toolbar_stays_in_place_when_the_navigator_closes() {
     let (project, _, mut s) = design_project("navigator-closes", "view App {\n    Text(\"hello\")\n}\n");
     let mut clock = 20_000u64;
     let mut step = |s: &mut Surface| {
@@ -1659,51 +1721,20 @@ fn run_never_passes_over_the_arrows_when_the_navigator_closes() {
     for _ in 0..90 {
         step(&mut s);
     }
-    let hide = button(&s, "Navigator");
-    let position = hide.center();
-    let pointer = PointerButton::Primary;
-    s.handle(InputEvent::PointerDown {
-        position,
-        button: pointer,
-    });
-    s.handle(InputEvent::PointerUp {
-        position,
-        button: pointer,
-    });
-    // Where the icons of the toolbar are drawn, in the order of its views: the navigator, Run, Stop, then the
-    // two arrows. The matter of a menu is moved the same way, off the line of the icons.
-    let drawn = |s: &Surface| {
-        let mut at = vec![(0.0, 0.0)];
-        let mut icons = Vec::new();
-        for c in &s.draw_list().commands {
-            match c {
-                DrawCommand::PushTransform(t) => {
-                    let (x, y) = at[at.len() - 1];
-                    at.push((x + t.tx, y + t.ty));
-                    if t.ty > 0.0 {
-                        icons.push(x + t.tx);
-                    }
-                }
-                DrawCommand::PopTransform => {
-                    at.pop();
-                }
-                _ => {}
-            }
-        }
-        icons.truncate(5);
-        icons
-    };
-    let mut arrows = Vec::new();
+    let bar = |s: &Surface| ["Navigator", "Run", "Library"].map(|label| button(s, label));
+    let before = bar(&s);
+    let position = before[0].center();
+    let button = PointerButton::Primary;
+    s.handle(InputEvent::PointerDown { position, button });
+    s.handle(InputEvent::PointerUp { position, button });
     for i in 0..60 {
         step(&mut s);
         if i == 5 {
             dump(&s, "navigator-closes");
         }
-        let icons = drawn(&s);
-        assert!(icons.is_sorted(), "frame {i}: {icons:?}");
-        arrows.push(icons[3]);
+        assert_eq!(bar(&s), before, "frame {i}");
     }
-    assert!(arrows[0] > arrows[59] + 50.0, "the arrows slide: {arrows:?}");
+    assert!(!seen(&s).iter().any(|t| t == "New screen…"), "{:?}", seen(&s));
     fs::remove_dir_all(project.root()).unwrap();
 }
 
@@ -1750,6 +1781,7 @@ fn the_inspector_keeps_its_margins_in_french() {
         }
         assert!(seen > 8, "{what}: {:?}", s.texts());
     };
+    click_label(&mut s, "Count");
     let handle = Point::new(inspector(&s).x() - 8.0, 400.0);
     let to = Point::new(handle.x + 200.0, handle.y);
     let button = PointerButton::Primary;

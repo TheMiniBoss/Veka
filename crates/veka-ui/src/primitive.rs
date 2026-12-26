@@ -617,16 +617,7 @@ impl PaintCx<'_> {
 
     /// The rectangle of the first view of the subtree built from the declaration at `pos` (`.source_mark`).
     pub fn source_rect(&self, pos: crate::views::SourcePos) -> Option<Rect> {
-        let pos = crate::views::PackedSource::new(pos)?;
-        let mut stack = vec![self.node];
-        while let Some(n) = stack.pop() {
-            let node = &self.tree.nodes[n];
-            if node.source == Some(pos) && !node.leaving {
-                return Some(node.rect);
-            }
-            stack.extend(node.children.iter().rev().copied());
-        }
-        None
+        self.tree.source_rect(self.node, pos)
     }
 
     /// Dessine un seul enfant (les autres restent cachés).

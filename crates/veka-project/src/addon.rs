@@ -90,8 +90,8 @@ impl Permission {
             }
             "openFileDialog" | "saveFileDialog" | "chooseFolderDialog" => Permission::Dialogs,
             "openProject" | "createProject" | "libraryPackages" | "packageInfo" | "installPackage"
-            | "uninstallPackage" | "setPackageActive" | "openLibrary" | "restartEditor" | "exportPlan"
-            | "exportApp" => Permission::Projects,
+            | "uninstallPackage" | "setPackageActive" | "openLibrary" | "openHub" | "restartEditor"
+            | "exportPlan" | "exportApp" => Permission::Projects,
             _ => return None,
         })
     }

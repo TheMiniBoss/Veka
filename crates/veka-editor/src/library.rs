@@ -2,6 +2,7 @@
 //!
 //! System functions (`veka_lang`'s list):
 //!
+//! - `openHub()`: brings Veka forward, with the projects; `""` or what went wrong;
 //! - `openLibrary()`: shows the Library of Veka, where packages come from; `""` or what went wrong;
 //! - `libraryPackages(root)`: `{ categories, packages: [package], restartNeeded, waiting: [{ name, prefix }], errors: ["…"] }`, a package being
 //!   `{ kind: "addon" | "plugin", id, name, version, description, author, license, category, source: "project" |
@@ -326,6 +327,7 @@ impl System for Library {
                     also.iter().map(|s| Val::from(s.as_str())).collect::<Vec<_>>(),
                 ))
             })(),
+            "openHub" => Ok(Val::from(open_hub().err().unwrap_or_default())),
             "openLibrary" => Ok(Val::from(open_library().err().unwrap_or_default())),
             "restartEditor" => text(0).and_then(|manifest| restart(&manifest).map(|()| Val::Bool(true))),
             "exportPlan" => text(0).and_then(|root| export_plan(Path::new(&root))),
@@ -431,6 +433,13 @@ fn export_plan(root: &Path) -> Result<Val, String> {
         ("plugins", Val::from(plugins)),
         ("errors", Val::from(errors)),
     ]))
+}
+
+/// Brings Veka forward, with the projects.
+fn open_hub() -> Result<(), String> {
+    veka_install::data_dir()
+        .and_then(|data| crate::hub::open_hub(&data).ok())
+        .ok_or("Couldn't open Veka. Open it yourself.".into())
 }
 
 /// Opens the Library of Veka, through its `veka://` links.

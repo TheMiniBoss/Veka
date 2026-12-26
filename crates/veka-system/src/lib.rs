@@ -239,6 +239,20 @@ fn design_call(name: &str, args: &[Val]) -> Result<Val, String> {
     };
     let config = veka_project::design::allowed(&file);
     let findings = veka_lang::design::check(src, config.as_deref().unwrap_or_default());
+    // Every finding that has a fix, from the last one: a replacement doesn't move those before it.
+    if name == "designFixAll" {
+        let mut result = src.to_string();
+        let mut fixes: Vec<_> = findings.into_iter().filter(|f| f.replacement.is_some()).collect();
+        fixes.sort_by_key(|f| f.range.start);
+        let mut end = result.len();
+        for f in fixes.into_iter().rev().filter(|f| f.range.end <= src.len()) {
+            if f.range.end <= end {
+                end = f.range.start;
+                result.replace_range(f.range, &f.replacement.unwrap_or_default());
+            }
+        }
+        return Ok(Val::from(result));
+    }
     if name == "designFix" {
         let mut result = src.to_string();
         if let [_, _, Val::Int(start), Val::Str(id), Val::Str(old)] = args
@@ -286,7 +300,7 @@ fn design_call(name: &str, args: &[Val]) -> Result<Val, String> {
 
 impl System for FsSystem {
     fn call(&self, name: &str, args: &[Val]) -> Option<Result<Val, String>> {
-        if matches!(name, "designCheck" | "designFix") {
+        if matches!(name, "designCheck" | "designFix" | "designFixAll") {
             return Some(design_call(name, args));
         }
         if let Some(r) = project_fn(name, args) {

@@ -58,6 +58,19 @@ pub struct SourcePicker {
     /// warning color, with a dot at their top trailing corner.
     pub flagged: Vec<SourcePos>,
     pub on_pick: SourcePickHandler,
+    /// Gets the rectangle of the selected declaration in the window, `None` when nothing is selected: for
+    /// controls laid beside it.
+    pub on_frame: Option<SourceFrameHandler>,
+}
+
+/// What follows the rectangle of the selected declaration ([`SourcePicker::on_frame`]).
+#[derive(Clone)]
+pub struct SourceFrameHandler(pub Rc<dyn Fn(Option<Rect>)>);
+
+impl std::fmt::Debug for SourceFrameHandler {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("SourceFrameHandler")
+    }
 }
 
 impl Primitive for SourcePicker {
@@ -143,6 +156,7 @@ impl Element {
             selected,
             flagged: Vec::new(),
             on_pick: SourcePickHandler(Rc::new(on_pick)),
+            on_frame: None,
         })
     }
 
@@ -160,6 +174,26 @@ impl Element {
             selected,
             flagged,
             on_pick: SourcePickHandler(Rc::new(on_pick)),
+            on_frame: None,
+        })
+    }
+
+    /// As [`source_picker_flagged`](Self::source_picker_flagged), and `on_frame` gets the rectangle of the
+    /// selected declaration in the window when it changes (`None`: nothing is selected).
+    pub fn source_picker_framed(
+        self,
+        picking: bool,
+        selected: Option<SourcePos>,
+        flagged: Vec<SourcePos>,
+        on_pick: impl Fn(&[SourcePos]) + 'static,
+        on_frame: impl Fn(Option<Rect>) + 'static,
+    ) -> Element {
+        self.wrap(SourcePicker {
+            picking,
+            selected,
+            flagged,
+            on_pick: SourcePickHandler(Rc::new(on_pick)),
+            on_frame: Some(SourceFrameHandler(Rc::new(on_frame))),
         })
     }
 }

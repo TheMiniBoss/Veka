@@ -1,10 +1,10 @@
 // The Veka editor, written in .vk: `cargo run -p veka-run -- apps/editor/editor.vk --size 1280x780`
 
-// The mode a project opens in (`.veka-editor` at its root): "design", "split" (code and canvas, the default)
-// or "code".
+// The mode a project opens in (`.veka-editor` at its root): "design" (the canvas alone, the default), "split"
+// (code and canvas) or "code".
 func projectMode(root: String) -> String {
     let saved = fileExists(joinPath(root, ".veka-editor")) ? readFile(joinPath(root, ".veka-editor")).trimmed() : ""
-    saved == "design" || saved == "code" ? saved : "split"
+    saved == "split" || saved == "code" ? saved : "design"
 }
 
 func validName(value: String) -> Bool {
@@ -17,10 +17,10 @@ func declaresView(code: String, name: String) -> Bool {
     code.contains("view \(name) ") || code.contains("view \(name){")
 }
 
-// A view in the jump bar: its name, and its first text (`Text “Hello”`).
-func crumbTitle(code: String, id: String, name: String) -> String {
+// What a view says, between quotes (`“Hello”`), or nothing.
+func viewText(code: String, id: String) -> String {
     let first = vkArgument(code, id, "")
-    first.hasPrefix("\"") ? "\(name) “\(first.replacing("\"", with: ""))”" : name
+    first.hasPrefix("\"") ? "“\(first.replacing("\"", with: ""))”" : ""
 }
 
 // Files the Assets show as pictures.
@@ -44,22 +44,24 @@ view ToolbarPill {
     .material(.abstractWaves(speed: 0, refraction: 0, chroma: .monochrome, elastic: true))
 }
 
-// Run and Stop: the app lives on the canvas, then goes back to its first values. Both are always
-// there, in one capsule, so that neither moves under the pointer; Stop waits for the app to run.
-view RunControls {
+// Run, which becomes Stop: the app lives on the canvas, then goes back to its first values. One button, always as
+// wide, so that a second click stops what the first one started.
+view RunButton {
     @Param var running: Bool
     @Event run
     @Event stop
 
-    ToolbarPill {
-        Button("Run", systemImage: "play.fill") { emit run }
-            .accessibilityLabel("Run")
-            .help("Run the app on the canvas (⌘R)")
-        Button("Stop", systemImage: "stop.fill") { emit stop }
-            .disabled(!running)
-            .accessibilityLabel("Stop")
-            .help("Stop, and put the values back (⌘.)")
+    Button(running ? String(localized: "Stop") : String(localized: "Run"), systemImage: running ? "stop.fill" : "play.fill") {
+        if running {
+            emit stop
+        } else {
+            emit run
+        }
     }
+    .buttonStyle(.prominent)
+    .contentTransition(.symbolEffect(.replace))
+    .frame(width: 116)
+    .help(running ? String(localized: "Stop, and put the values back (⌘.)") : String(localized: "Run the app on the canvas (⌘R)"))
 }
 
 // The switch of an add-on or a plugin in the project. One that asks for permissions stays off until they are
@@ -222,29 +224,34 @@ view Editor {
     @State var exportInfo = { target: "", name: "", addons: [], plugins: [], errors: [] }
     @State var excluded = []
     @State var showExport = false
-    // Design (canvas only), Side by side (code and canvas) or Code, remembered per project.
-    @State var mode = "split"
+    // Design (canvas only, the first one), Side by side (code and canvas) or Code, remembered per project.
+    @State var mode = "design"
     // The preview shows the app in its window, as on Windows, macOS or this computer, at the window's own size
     // (`[]`), a phone's, a tablet's, or the size its resize handle gave.
     @State var canvasSize = "fill"
     // The view of the file on the canvas, picked in its menu ("": the file's own).
     @State var canvasView = ""
     @State var previewSize = []
+    // Where the canvas and the selected view are in the window: its actions are beside it.
+    @State var canvasFrame = [0, 0, 0, 0]
+    @State var selectionFrame = []
     @State var previewPlatform = "current"
-    // The navigator: "files", "outline", "search", "issues" or a plugin's panel; "": the mode's own.
+    // The navigator: a plugin's panel, or "" for the project.
     @State var navTab = ""
-    // What the navigator's picker shows: its panel, or "symbols" while the Symbols page is open.
-    @State var navPick = "files"
     @State var navShown = true
-    // The navigator's "+" form, and what Search looks for.
+    // The form of a new file, and what is unfolded.
     @State var adding = false
-    @State var find = ""
+    @State var dataOpen = true
+    @State var resourcesOpen = false
+    @State var moreOptions = false
     @State var filterFocused = false
-    // The inspector's tab: "file", "help", "attributes" or a plugin's panel.
+    // The inspector's tab: "attributes" or a plugin's panel.
     @State var inspectorTab = "attributes"
     // The debug area: "assets", "console" or a plugin's panel.
     @State var debugTab = "assets"
-    @State var debugOpen = true
+    @State var debugOpen = false
+    // Run opened the debug area: Stop closes it.
+    @State var debugByRun = false
     // Run and Stop: the canvas is live, then the preview starts again with its first values.
     @State var running = false
     @State var runSerial = 0
@@ -267,15 +274,18 @@ view Editor {
     @State var libraryHidden = false
     @State var overLibrary = false
     @State var libraryQuery = ""
+    // Its short list first; every view and symbol once asked for.
+    @State var libraryAllShown = false
     // The Library lists views or symbols, and the symbols' search.
     @State var libraryKind = "views"
     @State var symbolQuery = ""
     // The Symbols page takes the place of the project's panels.
     @State var showSymbols = false
-    // Whether clicks on the canvas use the app instead of selecting views.
-    @State var canvasUse = "select"
-    // The Inspector (Design and Side by side): open by itself in Design, and the field being typed in.
-    @State var inspectorOpen = false
+    // The Inspector: shown when a view is picked, unless it was hidden (⌥⌘I).
+    @State var inspectorOpen = true
+    @State var picked = false
+    // What the Design Check found, under its button.
+    @State var issuesOpen = false
     // Quick Help, Xcode's: the view or modifier Option-clicked in the code, and where.
     @State var help = { id: "", title: "", kind: "", summary: "", params: "" }
     @State var helpShown = false
@@ -283,6 +293,8 @@ view Editor {
     @State var inspectorField = ""
     @State var inspectorRow = { key: "", target: "", name: "", label: "", edit: "" }
     @State var inspectorDraft = ""
+    // The text of the selected view, as it is typed.
+    @State var textDraft = ""
     // A custom color (Color, Background): the modifier it is for, the color picked, and its code when it opened.
     @State var colorRow = ""
     @State var colorDraft = rgb(0, 0, 0)
@@ -319,9 +331,10 @@ view Editor {
     @State var newScreenName = "Detail"
     @State var newScreenTemplate = "blank"
 
-    let tryApp = canvasUse == "live"
+    // While the app runs, clicks on the canvas use it instead of selecting views.
+    let tryApp = running
     let search = query.trimmed().lowercased()
-    let matches = search == "" ? [] : sources.filter { path in fileName(path).lowercased().contains(search) }
+    let matches = search == "" ? [] : sources.filter { path in fileName(path).lowercased().contains(search) || readFile(path).lowercased().contains(search) }
     let itemValid = validName(newItemName) && newItemName != ".vk"
     let nativeEditor = model == "windows" || model == "macos" || model == "linux"
     let modal = showNewProject || showNewScreen || showInstall || showPermissions || showExport || showDelete || showClose || showUninstall
@@ -354,6 +367,8 @@ view Editor {
     let mainView = file == entry ? startView : declaresView(code, fileStem(file)) ? fileStem(file) : ""
     let shownView = canvasView != "" && declaresView(code, canvasView) ? canvasView : mainView
     let shownName = shownView != "" ? shownView : fileViews.count > 0 ? fileViews.last : fileStem(file)
+    // The views of the open file the search finds, by their name or their text.
+    let foundViews = search == "" ? [] : outline.filter { d in d.name.lowercased().contains(search) || viewText(code, d.id).lowercased().contains(search) }
     let containers = ["VStack", "HStack", "ZStack", "List", "Form", "Section", "ScrollView", "GroupBox", "Grid", "GridRow", "NavigationStack", "LazyVStack", "LazyHStack"]
     let selectedChildren = designing && selected.name != "" ? outline.filter { d in d.parent == selected.id }.count : 0
     // The Inspector: the selected view's own arguments (from the schema) and the usual modifiers, tokens first.
@@ -377,8 +392,17 @@ view Editor {
     let modNames = modSpecs.map { m in m.name }
     let modFound = modSpecs.map { m in { spec: m, found: selectedMods.filter { f in f.name == m.name } } }
     let modRows = modFound.map { m in { key: "mod:\(m.spec.name)", section: m.spec.section, title: m.spec.title, target: "mod", name: m.spec.name, label: "", text: m.found.count > 0 ? m.found.first.arguments : "", present: m.found.count > 0, kind: m.spec.kind, edit: m.spec.edit, tokens: m.spec.tokens, prefix: ".", custom: true } }
-    let inspectorRows = (argRows + modRows).map { r in { key: r.key, section: r.section, title: r.title, target: r.target, name: r.name, label: r.label, text: r.text, present: r.present, kind: r.kind, edit: r.edit, tokens: r.tokens, prefix: r.prefix, custom: r.custom, literal: vkLiteral(r.text) } }
-    let inspectorSections = ["Content", "Layout", "Style", "Accessibility"].filter { s in inspectorRows.filter { r in r.section == s }.count > 0 }
+    // What shows first: what the view already has, its first value, the arrangement of a stack, the look of the rest.
+    let isStack = containers.contains(selected.name)
+    let mainNames = isStack ? ["arg:spacing", "arg:alignment", "mod:padding"] : ["mod:font", "mod:foregroundStyle"]
+    let firstName = component.params.count > 0 ? component.params.first.name : ""
+    let inspectorRows = (argRows + modRows).map { r in { key: r.key, section: r.section, title: r.title, target: r.target, name: r.name, label: r.label, text: r.text, present: r.present, kind: r.kind, edit: r.edit, tokens: r.tokens, prefix: r.prefix, custom: r.custom, main: r.present || r.key == "arg:\(firstName)" || mainNames.contains(r.key), literal: vkLiteral(r.text) } }
+    let inspectorSections = ["Content", "Layout", "Style", "Accessibility"].filter { s in inspectorRows.filter { r in r.section == s && !r.main }.count > 0 }
+    let inspectorGroups = moreOptions ? ["", "more"] + inspectorSections : ["", "more"]
+    // The text the view shows, edited in place.
+    let textRow = inspectorRows.filter { r in r.key == "arg:\(firstName)" && r.edit == "string" && r.literal.kind == "string" }
+    let textKey = textRow.count > 0 ? textRow.first.key : ""
+    let textValue = textRow.count > 0 ? textRow.first.literal.value : ""
     let otherMods = selectedMods.filter { m in !modNames.contains(m.name) }
     let modifierFound = addModifierOpen ? vkModifierNames(modifierQuery, 0) : []
     let modifierShown = addModifierOpen ? vkModifierNames(modifierQuery, 12) : []
@@ -434,6 +458,13 @@ view Editor {
         { group: "States", name: "Empty state", symbol: "tray", detail: "Says what's missing and what to do", code: "ContentUnavailableView(title: \"Nothing here yet\", systemImage: \"tray\", description: \"Add an item to get started.\")", state: "", initial: "" },
         { group: "States", name: "Progress", symbol: "hourglass", detail: "Shows that something is running", code: "ProgressView()", state: "", initial: "" }
     ]
+    let libraryQuick = [
+        { id: 1, names: ["Text", "Button"] },
+        { id: 2, names: ["Text field", "Toggle"] },
+        { id: 3, names: ["Image", "List"] },
+        { id: 4, names: ["Vertical stack", "Horizontal stack"] },
+        { id: 5, names: ["Screen link", "Empty state"] }
+    ]
     let librarySearch = libraryQuery.trimmed().lowercased()
     let libraryItems = librarySearch == "" ? libraryAll : libraryAll.filter { item in item.name.lowercased().contains(librarySearch) || item.detail.lowercased().contains(librarySearch) }
     let libraryShown = libraryGroups.filter { group in libraryItems.contains { item in item.group == group } }
@@ -479,21 +510,26 @@ view Editor {
     // The last project the system asks to open (double-click on a `.veka`, drop on the icon…).
     let launched = launchFiles()
     let requested = launched.count > 0 ? launched.last : ""
-    // What the navigator shows: the one picked, or the one of the mode.
-    let navigator = navTab != "" ? navTab : mode == "design" ? "outline" : "files"
     // Project settings and the add-ons take the place of the editor; a plugin's 3D view, of the canvas.
     let page = panel == "project" || panel == "library" ? panel : ""
     let centerPanels = panels.filter { p in p.place == "center" }
     let rightPanels = panels.filter { p in p.place == "right" }
     let centerShown = centerPanels.filter { p in p.id == panel }.count > 0
+    // While the app runs, only the app and what it says are there.
+    let issueCount = showChecks ? design.issues.count : 0
+    let fixable = design.issues.filter { i in i.fix != "" }.count
+    let navVisible = navShown && !running
+    let inspectorVisible = inspectorOpen && picked && !running && (designing || rightPanels.count > 0)
+    let debugVisible = debugOpen || bottomPanels.count > 0
     let shownTabs = tabs.filter { t in t.hasPrefix("\(root)/") && fileExists(t) }
-    // The jump bar: the views around the selected one, then itself.
-    let crumbs = selected.name == "" ? [] : outline.filter { d in d.id == selected.id || selected.id.hasPrefix("\(d.id).") }
-    let platformName = previewPlatform == "windows" ? "Windows" : previewPlatform == "macos" ? "macOS" : String(localized: "This computer")
-    let sizeName = canvasSize == "phone" ? String(localized: "Phone") : canvasSize == "tablet" ? String(localized: "Tablet") : canvasSize == "custom" ? previewSizeText : String(localized: "Window")
+    // The actions of the selected view: after it, or above or under it in a row and where there is no room. Always
+    // whole on the canvas.
+    let framed = selectionFrame.count == 4 ? [selectionFrame[0] - canvasFrame[0], selectionFrame[1] - canvasFrame[1], selectionFrame[2], selectionFrame[3]] : [canvasFrame[2] / 2, 0, 0, 0]
+    let inRow = outline.filter { d in d.id == selected.parent && (d.name == "HStack" || d.name == "LazyHStack") }.count > 0
+    let barAfter = !inRow && selectionFrame.count == 4 && framed[0] + framed[2] + 200 < canvasFrame[2]
+    let barX = barAfter ? framed[0] + framed[2] + 104 : max(96, min(framed[0] + framed[2] / 2, canvasFrame[2] - 96))
+    let barY = max(24, min(barAfter ? framed[1] + framed[3] / 2 : framed[1] >= 48 ? framed[1] - 28 : framed[1] + framed[3] + 28, canvasFrame[3] - 24))
     let screenFiles = tree.filter { f in !f.isDir && fileExtension(f.path) == "vk" }
-    let wanted = find.trimmed().lowercased()
-    let hits = navigator == "search" && wanted != "" ? sources.filter { path in fileName(path).lowercased().contains(wanted) || readFile(path).lowercased().contains(wanted) } : []
     // Editor updates (GitHub Releases), checked at launch by the host.
     let update = updateStatus()
     // The export cannot go while something is unresolved, or an included plugin has no library here.
@@ -540,209 +576,83 @@ view Editor {
                 Spacer()
             }
         } else {
-            HSplitView {
-                // The navigator, edge to edge on the leading side.
-                if navShown {
-                    Panel {
-                        HStack(spacing: .small) {
-                            if model == "macos" {
-                                Spacer().frame(width: 76)
-                            }
-                            Spacer()
-                            ToolbarPill {
-                                Button("Hide navigator", systemImage: "sidebar.left") { navShown = false }
-                                    .accessibilityLabel("Navigator")
-                                    .help("Hide the navigator (⌘0)")
-                            }
-                            .matchedTransitionSource(id: "navigator")
-                            RunControls(running: running)
-                                .on(run) { runRequest = runRequest + 1 }
-                                .on(stop) { stopRequest = stopRequest + 1 }
-                        }
-                        .frame(height: 40)
-                        .windowDragArea()
-                        // What the navigator shows.
-                        Picker("", selection: $navPick) {
-                            Label("Files", systemImage: "folder").help("Files of the project").tag("files")
-                            Label("Outline", systemImage: "list.bullet").help("The views of the screen, and its values").tag("outline")
-                            Label("Symbols", systemImage: "square.on.circle").help("Browse and edit the symbols").tag("symbols")
-                            Label("Search", systemImage: "magnifyingglass").help("Find in the files of the project").tag("search")
-                            Label("Issues", systemImage: "exclamationmark.triangle").help("What the Design Check found").tag("issues")
-                            ForEach(leftPanels) { p in
-                                Label(String(localized: p.title), systemImage: "cube").help(p.title).tag(p.id)
-                            }
-                        }
-                        .labelStyle(.iconOnly)
+            // The toolbar: the project, what runs it, and what shows it. Everything else is in the menus.
+            OverflowStack(spacing: .small) {
+                if model == "macos" {
+                    // The room of the traffic lights.
+                    Spacer().frame(width: 76)
+                }
+                ToolbarPill {
+                    Button(navShown ? String(localized: "Hide navigator") : String(localized: "Show navigator"), systemImage: "sidebar.left") { navShown = !navShown }
+                        .disabled(running)
                         .accessibilityLabel("Navigator")
-                        .frame(maxWidth: .infinity)
-                        if navigator == "outline" {
-                            if isSource {
-HStack(spacing: .small) {
-    Text(fileName(file)).font(.headline).lineLimit(1)
-    Spacer()
-    Button("New screen…") {
-        newScreenName = "Detail"
-        newScreenTemplate = "blank"
-        showNewScreen = true
-    }
-    .help("A new screen from a template, in its own file")
-}
-// Every view written in the file, nested; a click selects it on the canvas and in the code.
-ScrollView {
-    VStack(alignment: .leading, spacing: .xxs) {
-        if outline.count == 0 {
-            ContentUnavailableView(title: "No views yet", systemImage: "square.stack", description: "Add one from the Library.") {
-                Button("Show Library") {
-                    libraryOpen = true
-                    libraryHidden = false
+                        .help(navShown ? String(localized: "Hide the navigator (⌘0)") : String(localized: "Show the navigator (⌘0)"))
                 }
-            }
-        }
-        ForEach(outline) { d in
-            HStack(spacing: .xs) {
-                // Its depth in the tree.
-                Spacer().frame(width: 16 * (d.id.count - d.id.replacing(".", with: "").count))
-                Image(systemName: containers.contains(d.name) ? "square.stack" : "rectangle")
-                    .foregroundStyle(d.id == selected.id ? .Tint : .Foreground.secondary)
-                Button(d.name) {
-                    selection = [d.start, d.start + d.name.count]
+                .matchedTransitionSource(id: "navigator")
+                .overflowPriority(.never)
+                VStack(alignment: .leading, spacing: 0) {
+                    Menu(name) {
+                        Button("All projects") {
+                            let said = openHub()
+                            if said != "" {
+                                message = String(localized: said)
+                            }
+                        }
+                        Button("New project…") { showNewProject = true }
+                        Button("Open…") { chosenPath = openFileDialog(["veka"], String(localized: "Open a Veka project")) }
+                        Divider()
+                        Button("Project settings…") { panel = "project"; showSymbols = false }
+                        Button("Manage add-ons and plugins…") { panel = "library"; showSymbols = false }
+                        Button("Export App…") {
+                            exportError = ""
+                            exportInfo = exportPlan(root)
+                            excluded = []
+                            showExport = true
+                        }
+                        Divider()
+                        Button("Veka \(appVersion())") {}
+                            .disabled(true)
+                    }
+                    .buttonStyle(.borderless)
+                    .tint(.Foreground)
+                    HStack(spacing: .xs) {
+                        Text(running ? "Running \(name)" : message == "" ? String(localized: "Ready") : message == openedMessage ? "Opened project: \(name)" : message).font(.caption).foregroundStyle(.Foreground.secondary).lineLimit(1)
+                        if modified {
+                            Text("·").font(.caption).foregroundStyle(.Foreground.secondary)
+                            Text("Unsaved changes").font(.caption).foregroundStyle(.Warning).lineLimit(1)
+                        }
+                    }
                 }
-                .buttonStyle(.borderless)
-                .tint(d.id == selected.id ? .Tint : .Foreground)
-                .help("Line \(d.line) of the code")
+                .overflowPriority(.never)
                 Spacer()
-                Text("\(d.line)")
-                    .font(.footnote)
-                    .numeric()
-                    .foregroundStyle(.Foreground.secondary)
-            }
-            // Dragged onto another row: inside it when it is a container, else right after it.
-            .draggable("decl:\(d.id)", kind: "veka.view") {
-                Label(d.name, systemImage: containers.contains(d.name) ? "square.stack" : "rectangle")
-            }
-            .dropDestination(for: ["veka.view"]) { items, location in
-                let from = items[0].replacing("decl:", with: "")
-                let moving = outline.filter { o in o.id == from }
-                let into = containers.contains(d.name)
-                if moving.count > 0 && from != d.id && codeErrors.count == 0 && (into || d.parent != "") {
-                    let a = moving.first
-                    let index = into ? 999 : a.parent == d.parent && a.index < d.index ? d.index : d.index + 1
-                    let r = vkMove(code, from, into ? d.id : d.parent, index)
-                    let moved = vkDeclarations(r.code).filter { m in m.id == r.id }
-                    if r.ok && moved.count > 0 {
-                        code = r.code
-                        selection = [moved.first.start, moved.first.start + moved.first.name.count]
-                        message = into ? "Moved \(a.name) into \(d.name)" : "Moved \(a.name) after \(d.name)"
-                    } else {
-                        message = "\(a.name) can't go there."
-                    }
-                }
-            }
-        }
-    }
-}
-                                if designing {
-// Data: the values the screen keeps (`@State`), that controls show and actions change.
-if dataView != "" {
-    Divider()
-    HStack(spacing: .small) {
-        Text("Data").font(.headline)
-        Spacer()
-        Button("Add value…") {
-            valueName = ""
-            valueKind = "text"
-            valueFirst = ""
-            valueError = ""
-            addingValue = true
-        }
-        .disabled(codeErrors.count > 0 || addingValue)
-    }
-    if dataValues.count == 0 && !addingValue {
-        Text("No values yet. A value is something the screen remembers, like a name or a count.")
-            .font(.footnote)
-            .foregroundStyle(.Foreground.secondary)
-    }
-    ForEach(dataValues) { v in
-        HStack(spacing: .xs) {
-            Image(systemName: v.kind == "text" ? "textformat" : v.kind == "number" ? "number" : v.kind == "bool" ? "switch.2" : v.kind == "list" ? "list.bullet" : "curlybraces")
-                .foregroundStyle(.Foreground.secondary)
-            Text(v.name)
-            Spacer()
-            Text(v.value)
-                .font(.footnote)
-                .monospaced()
-                .lineLimit(1)
-                .foregroundStyle(.Foreground.secondary)
-        }
-    }
-    if addingValue {
-        TextField("Name", text: $valueName)
-        Picker("Kind", selection: $valueKind) {
-            Text("Text").tag("text")
-            Text("Number").tag("number")
-            Text("Yes or no").tag("bool")
-            Text("List").tag("list")
-        }
-        .pickerStyle(.menu)
-        if valueKind == "text" || valueKind == "number" {
-            TextField(valueKind == "text" ? "First value" : "First number", text: $valueFirst)
-        }
-        if valueError != "" {
-            Text(valueError).font(.footnote).foregroundStyle(.Danger)
-        }
-        HStack(spacing: .small) {
-            Button("Cancel") { addingValue = false }
-            Spacer()
-            Button("Add") {
-                let first = valueKind == "text" ? vkQuote(valueFirst) : valueKind == "number" ? (valueFirst.trimmed() == "" ? "0" : valueFirst.trimmed()) : valueKind == "bool" ? "false" : "[]"
-                if valueKind == "number" && vkLiteral(first).kind != "number" {
-                    valueError = "Type a number, like 0 or 2.5."
-                } else {
-                    let r = vkAddState(code, dataView, valueName.trimmed(), first)
-                    if r.ok {
-                        code = r.code
-                        addingValue = false
-                    } else {
-                        valueError = "Use a name with letters and digits, not used yet on this screen."
-                    }
-                }
-            }
-            .buttonStyle(.prominent)
-            .disabled(!valueNameValid)
-        }
-    }
-}
-                                }
-                            } else {
-                                Text("Open a .vk file to see its views.").font(.footnote).foregroundStyle(.Foreground.secondary)
-                                Spacer()
-                            }
-                        } else if navigator == "search" {
-                            TextField("Find in the files", text: $find)
-                            ScrollView {
-                                VStack(alignment: .leading, spacing: .small) {
-                                    if find.trimmed() != "" && hits.count == 0 {
-                                        ContentUnavailableView(search: find.trimmed()) {
-                                            Button("Clear search") { find = "" }
+                RunButton(running: running)
+                    .on(run) { runRequest = runRequest + 1 }
+                    .on(stop) { stopRequest = stopRequest + 1 }
+                    .overflowPriority(.never)
+                Spacer()
+                // Only when there is something to fix.
+                if issueCount > 0 && !running {
+                    Button(issueCount == 1 ? String(localized: "1 warning") : "\(issueCount) warnings", systemImage: "exclamationmark.triangle") { issuesOpen = !issuesOpen }
+                        .buttonStyle(.borderless)
+                        .tint(.Warning)
+                        .accessibilityLabel("Issues")
+                        .help("What the Design Check found")
+                        .popover(isPresented: $issuesOpen) {
+                            VStack(alignment: .leading, spacing: .small) {
+                                HStack(spacing: .small) {
+                                    Text("Design Check").font(.headline)
+                                    Spacer()
+                                    if fixable > 1 {
+                                        Button("Fix all") {
+                                            code = designFixAll(file, code)
+                                            issuesOpen = false
                                         }
-                                    }
-                                    ForEach(hits) { path in
-                                        Button(fileName(path)) { openRequest = { path: path, serial: openRequest.serial + 1 } }
-                                            .buttonStyle(.borderless)
-                                            .tint(.Foreground)
-                                        Text(parentPath(path).replacing(root, with: "")).font(.footnote).foregroundStyle(.Foreground.secondary)
+                                        .buttonStyle(.prominent)
+                                        .controlSize(.small)
                                     }
                                 }
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                            }
-                        } else if navigator == "issues" {
-                            ScrollView {
-                                VStack(alignment: .leading, spacing: .small) {
-                                    if !showChecks {
-                                        Text("The Design Check is off. Turn it on in the View menu.").font(.footnote).foregroundStyle(.Foreground.secondary)
-                                    } else if design.issues.count == 0 {
-                                        Text("No issues in this file.").font(.footnote).foregroundStyle(.Foreground.secondary)
-                                    } else {
+                                ScrollView {
+                                    VStack(alignment: .leading, spacing: .small) {
                                         ForEach(design.issues) { issue in
                                             HStack(alignment: .top, spacing: .small) {
                                                 // Down to the middle of the first line of the message.
@@ -752,6 +662,7 @@ if dataView != "" {
                                                     Button(issue.place + "  " + issue.rule + " " + String(localized: issue.advice)) {
                                                         selection = [issue.start, issue.start]
                                                         editorFocused = true
+                                                        issuesOpen = false
                                                         if mode == "design" {
                                                             mode = "split"
                                                         }
@@ -769,47 +680,106 @@ if dataView != "" {
                                             }
                                         }
                                     }
+                                    .frame(maxWidth: .infinity, alignment: .leading)
                                 }
-                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .frame(maxHeight: 320)
                             }
-                        } else if navigator != "files" {
+                            .padding(.medium)
+                            .frame(width: 360)
+                        }
+                        .transition(.scale(0.9).combined(with: .opacity))
+                }
+                Picker("", selection: $mode) {
+                    Text("Design").help("Design: the canvas (⌘1)").tag("design")
+                    if mode == "split" {
+                        Text("Side by side").help("Side by side: code and canvas (⌘2)").tag("split")
+                    }
+                    Text("Code").help("Code (⌘3)").tag("code")
+                }
+                .pickerStyle(.segmented)
+                .accessibilityLabel("Mode")
+                .overflowPriority(.never)
+                ToolbarPill {
+                    Button("Views and symbols", systemImage: "plus") {
+                        libraryOpen = !libraryVisible
+                        libraryHidden = false
+                        showSymbols = false
+                    }
+                        .tint(libraryVisible ? .Tint : .Foreground)
+                        .disabled(running)
+                        .accessibilityLabel("Library")
+                        .help("The Library of views and symbols (⇧⌘L)")
+                }
+                .matchedTransitionSource(id: "library")
+                .overflowPriority(.never)
+            }
+            .animation(.snappy, value: "\(running) \(issueCount > 0)")
+            .padding(horizontal: .small, vertical: .xs)
+            .frame(height: 52)
+            .windowDragArea()
+            Divider()
+            HSplitView {
+                // The navigator, edge to edge on the leading side.
+                if navVisible {
+                    Panel {
+                        // A plugin's panels are beside the project's.
+                        if leftPanels.count > 0 {
+                            Picker("", selection: $navTab) {
+                                Text("Project").tag("")
+                                ForEach(leftPanels) { p in
+                                    Text(String(localized: p.title)).tag(p.id)
+                                }
+                            }
+                            .pickerStyle(.segmented)
+                            .accessibilityLabel("Navigator")
+                        }
+                        if navTab != "" {
                             ForEach(leftPanels) { p in
-                                if p.id == navigator {
+                                if p.id == navTab {
                                     PluginView(name: p.view)
                                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                                 }
                             }
                         } else {
-                            // The project itself: its settings and its export.
-                            HStack(spacing: .xs) {
-                                Image(systemName: "app.badge").foregroundStyle(.Tint)
-                                Button(name) { panel = "project"; showSymbols = false }
-                                    .buttonStyle(.borderless)
-                                    .tint(.Foreground)
-                                    .help("Project settings and export")
-                                Spacer()
+                            HStack(spacing: .small) {
+                                TextField("Search the project", text: $query)
+                                    .focused($filterFocused)
+                                if query != "" {
+                                    Button("Clear search", systemImage: "xmark.circle.fill") { query = "" }
+                                        .labelStyle(.iconOnly)
+                                        .buttonStyle(.borderless)
+                                        .tint(.Foreground.secondary)
+                                        .accessibilityLabel("Clear search")
+                                        .help("Clear the search")
+                                }
                             }
 ScrollView {
     VStack(alignment: .leading, spacing: .small) {
         if search != "" {
-            if matches.count == 0 {
-                ContentUnavailableView(search: query.trimmed()) {
-                    Button("Clear search") { query = "" }
+            // The views of the open file, then the files with this name or this text.
+            if matches.count == 0 && foundViews.count == 0 {
+                ContentUnavailableView(search: query.trimmed())
+            }
+            ForEach(foundViews) { d in
+                HStack(spacing: .xs) {
+                    Image(systemName: containers.contains(d.name) ? "square.stack" : "rectangle").foregroundStyle(.Foreground.secondary)
+                    Button(d.name) {
+                        selection = [d.start, d.start + d.name.count]
+                        editorFocused = false
+                        picked = true
+                    }
+                    .buttonStyle(.borderless)
+                    .tint(.Foreground)
+                    Text(viewText(code, d.id)).font(.footnote).foregroundStyle(.Foreground.secondary).lineLimit(1)
                 }
-            } else {
-                Button("Clear search") { query = "" }
             }
             ForEach(matches) { path in
-                Button(fileName(path)) {
-                    if modified {
-                        let ok = writeFile(file, code)
-                    }
-                    file = path
-                    code = readFile(path)
-                    saved = code
-                    message = "Opened \(fileName(path))"
+                HStack(spacing: .xs) {
+                    Image(systemName: "doc.text").foregroundStyle(.Foreground.secondary)
+                    Button(fileName(path)) { openRequest = { path: path, serial: openRequest.serial + 1 } }
+                        .buttonStyle(.borderless)
+                        .tint(.Foreground)
                 }
-                Text(parentPath(path).replacing(root, with: "")).font(.footnote)
             }
         } else {
             ForEach(problems) { p in
@@ -818,84 +788,200 @@ ScrollView {
                     .foregroundStyle(.warning)
             }
             OutlineGroup(tree, children: .children) { f in
-                HStack(spacing: .xs) {
-                    Image(systemName: f.isDir ? "folder" : f.path == file ? "checkmark.circle" : "doc.text")
-                        .foregroundStyle(f.path == file ? .Tint : .Foreground.secondary)
-                    if !f.isDir && fileExtension(f.path) == "vk" {
-                        Button(f.name) {
-                            if modified {
-                                let ok = writeFile(file, code)
-                            }
-                            message = "Opened \(f.name)"
-                            file = f.path
-                            code = readFile(f.path)
-                            saved = code
-                        }
-                        .buttonStyle(.borderless)
-                        .tint(f.path == file ? .Tint : .Foreground)
-                    } else {
-                        Text(f.name)
-                    }
-                    Spacer()
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contextMenu {
-                    Button("Duplicate") {
-                        if !f.isDir {
-                            // `Screen.vk` → `ScreenCopy.vk`, and its view `Screen` becomes `ScreenCopy`.
-                            let copy = joinPath(parentPath(f.path), "\(fileStem(f.path))Copy.\(fileExtension(f.path))")
-                            if fileExists(copy) {
-                                message = "\(fileName(copy)) already exists."
-                            } else {
+                VStack(alignment: .leading, spacing: .xxs) {
+                    HStack(spacing: .xs) {
+                        Image(systemName: f.isDir ? "folder" : "doc.text")
+                            .foregroundStyle(f.path == file ? .Tint : .Foreground.secondary)
+                        if !f.isDir && fileExtension(f.path) == "vk" {
+                            Button(f.name) {
                                 if modified {
-                                    let saved2 = writeFile(file, code)
+                                    let ok = writeFile(file, code)
                                 }
-                                let ok = writeFile(copy, readFile(f.path).replacing("view \(fileStem(f.path)) ", with: "view \(fileStem(f.path))Copy "))
-                                tree = fileTree(joinPath(root, "Sources"))
-                                sources = openProject(root).sources
-                                file = copy
-                                code = readFile(copy)
+                                message = "Opened \(f.name)"
+                                file = f.path
+                                code = readFile(f.path)
                                 saved = code
-                                message = "Created copy: \(fileName(copy))"
+                            }
+                            .buttonStyle(.borderless)
+                            .tint(f.path == file ? .Tint : .Foreground)
+                        } else {
+                            Text(f.name)
+                        }
+                        Spacer()
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contextMenu {
+                        Button("Duplicate") {
+                            if !f.isDir {
+                                // `Screen.vk` → `ScreenCopy.vk`, and its view `Screen` becomes `ScreenCopy`.
+                                let copy = joinPath(parentPath(f.path), "\(fileStem(f.path))Copy.\(fileExtension(f.path))")
+                                if fileExists(copy) {
+                                    message = "\(fileName(copy)) already exists."
+                                } else {
+                                    if modified {
+                                        let saved2 = writeFile(file, code)
+                                    }
+                                    let ok = writeFile(copy, readFile(f.path).replacing("view \(fileStem(f.path)) ", with: "view \(fileStem(f.path))Copy "))
+                                    tree = fileTree(joinPath(root, "Sources"))
+                                    sources = openProject(root).sources
+                                    file = copy
+                                    code = readFile(copy)
+                                    saved = code
+                                    message = "Created copy: \(fileName(copy))"
+                                }
+                            }
+                        }
+                        Divider()
+                        Button("Delete…") {
+                            if !f.isDir && f.path != entry {
+                                pendingDelete = f.path
+                                showDelete = true
+                            } else {
+                                message = f.isDir ? String(localized: "Only files can be deleted here.") : String(localized: "The entry file cannot be deleted.")
                             }
                         }
                     }
-                    Divider()
-                    Button("Delete…") {
-                        if !f.isDir && f.path != entry {
-                            pendingDelete = f.path
-                            showDelete = true
-                        } else {
-                            message = f.isDir ? String(localized: "Only files can be deleted here.") : String(localized: "The entry file cannot be deleted.")
+                    // The views of the open file, nested; a click selects one on the canvas and in the code.
+                    if f.path == file && !f.isDir {
+                        ForEach(outline) { d in
+                            HStack(spacing: .xs) {
+                                // Its depth in the tree.
+                                Spacer().frame(width: 16 + 16 * (d.id.count - d.id.replacing(".", with: "").count))
+                                Image(systemName: containers.contains(d.name) ? "square.stack" : "rectangle")
+                                    .foregroundStyle(d.id == selected.id ? .Tint : .Foreground.secondary)
+                                Button(d.name) {
+                                    selection = [d.start, d.start + d.name.count]
+                                    editorFocused = false
+                                    picked = true
+                                }
+                                .buttonStyle(.borderless)
+                                .tint(d.id == selected.id ? .Tint : .Foreground)
+                                .help("Line \(d.line) of the code")
+                                // Its first text tells apart the views of the same kind.
+                                Text(viewText(code, d.id)).font(.footnote).foregroundStyle(.Foreground.secondary).lineLimit(1)
+                                Spacer()
+                            }
+                            // Dragged onto another row: inside it when it is a container, else right after it.
+                            .draggable("decl:\(d.id)", kind: "veka.view") {
+                                Label(d.name, systemImage: containers.contains(d.name) ? "square.stack" : "rectangle")
+                            }
+                            .dropDestination(for: ["veka.view"]) { items, location in
+                                let from = items[0].replacing("decl:", with: "")
+                                let moving = outline.filter { o in o.id == from }
+                                let into = containers.contains(d.name)
+                                if moving.count > 0 && from != d.id && codeErrors.count == 0 && (into || d.parent != "") {
+                                    let a = moving.first
+                                    let index = into ? 999 : a.parent == d.parent && a.index < d.index ? d.index : d.index + 1
+                                    let r = vkMove(code, from, into ? d.id : d.parent, index)
+                                    let moved = vkDeclarations(r.code).filter { m in m.id == r.id }
+                                    if r.ok && moved.count > 0 {
+                                        code = r.code
+                                        selection = [moved.first.start, moved.first.start + moved.first.name.count]
+                                        message = into ? "Moved \(a.name) into \(d.name)" : "Moved \(a.name) after \(d.name)"
+                                    } else {
+                                        message = "\(a.name) can't go there."
+                                    }
+                                }
+                            }
                         }
                     }
                 }
             }
-            Divider()
-            Label("Resources", systemImage: "square.stack.3d.up").font(.headline)
-            if resources.count == 0 {
-                Text("No resources").font(.footnote).foregroundStyle(.Foreground.secondary)
+            if root != "" && tree.count > 0 && isSource && outline.count == 0 {
+                Text("This file has no views yet. Add one with + in the toolbar.").font(.footnote).foregroundStyle(.Foreground.secondary)
             }
-            OutlineGroup(resources, children: .children) { r in
-                HStack(spacing: .xs) {
-                    Image(systemName: r.isDir ? "folder" : "doc")
-                    Text(r.name)
-                        .font(.footnote)
-                    Spacer()
+            // The values the screen keeps (`@State`), that controls show and actions change.
+            if designing && dataView != "" {
+                Divider()
+                DisclosureGroup("Data", isExpanded: $dataOpen) {
+                    VStack(alignment: .leading, spacing: .small) {
+                        if dataValues.count == 0 && !addingValue {
+                            Text("No values yet. A value is something the screen remembers, like a name or a count.")
+                                .font(.footnote)
+                                .foregroundStyle(.Foreground.secondary)
+                        }
+                        ForEach(dataValues) { v in
+                            HStack(spacing: .xs) {
+                                Image(systemName: v.kind == "text" ? "textformat" : v.kind == "number" ? "number" : v.kind == "bool" ? "switch.2" : v.kind == "list" ? "list.bullet" : "curlybraces")
+                                    .foregroundStyle(.Foreground.secondary)
+                                Text(v.name)
+                                Spacer()
+                                Text(v.value)
+                                    .font(.footnote)
+                                    .monospaced()
+                                    .lineLimit(1)
+                                    .foregroundStyle(.Foreground.secondary)
+                            }
+                        }
+                        if addingValue {
+                            TextField("Name", text: $valueName)
+                            Picker("Kind", selection: $valueKind) {
+                                Text("Text").tag("text")
+                                Text("Number").tag("number")
+                                Text("Yes or no").tag("bool")
+                                Text("List").tag("list")
+                            }
+                            .pickerStyle(.menu)
+                            if valueKind == "text" || valueKind == "number" {
+                                TextField(valueKind == "text" ? "First value" : "First number", text: $valueFirst)
+                            }
+                            if valueError != "" {
+                                Text(valueError).font(.footnote).foregroundStyle(.Danger)
+                            }
+                            HStack(spacing: .small) {
+                                Button("Cancel") { addingValue = false }
+                                Spacer()
+                                Button("Add") {
+                                    let first = valueKind == "text" ? vkQuote(valueFirst) : valueKind == "number" ? (valueFirst.trimmed() == "" ? "0" : valueFirst.trimmed()) : valueKind == "bool" ? "false" : "[]"
+                                    if valueKind == "number" && vkLiteral(first).kind != "number" {
+                                        valueError = "Type a number, like 0 or 2.5."
+                                    } else {
+                                        let r = vkAddState(code, dataView, valueName.trimmed(), first)
+                                        if r.ok {
+                                            code = r.code
+                                            addingValue = false
+                                        } else {
+                                            valueError = "Use a name with letters and digits, not used yet on this screen."
+                                        }
+                                    }
+                                }
+                                .buttonStyle(.prominent)
+                                .disabled(!valueNameValid)
+                            }
+                        }
+                        if !addingValue {
+                            Button("Add value…") {
+                                valueName = ""
+                                valueKind = "text"
+                                valueFirst = ""
+                                valueError = ""
+                                addingValue = true
+                            }
+                            .controlSize(.small)
+                            .disabled(codeErrors.count > 0)
+                        }
+                    }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            if resources.count > 0 {
+                Divider()
+                DisclosureGroup("Resources", isExpanded: $resourcesOpen) {
+                    OutlineGroup(resources, children: .children) { r in
+                        HStack(spacing: .xs) {
+                            Image(systemName: r.isDir ? "folder" : "doc")
+                            Text(r.name)
+                                .font(.footnote)
+                            Spacer()
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
             }
         }
     }
+    .frame(maxWidth: .infinity, alignment: .leading)
 }
-                            HStack(spacing: .xs) {
-                                Image(systemName: "shippingbox").foregroundStyle(.Foreground.secondary)
-                                Button("Add-ons and plugins") { panel = "library"; showSymbols = false }
-                                    .buttonStyle(.borderless)
-                                    .tint(.Foreground)
-                                    .help("The packages of the project")
-                                Spacer()
-                            }
+                        }
                             if adding {
 Text("New file or folder").font(.footnote)
 TextField("Name", text: $newItemName)
@@ -939,34 +1025,32 @@ HStack(spacing: .small) {
     }
 }
 .disabled(!itemValid)
-                                Button("New screen…") {
-                                    newScreenName = "Detail"
-                                    newScreenTemplate = "blank"
-                                    showNewScreen = true
-                                    adding = false
-                                }
+                                Button("Cancel") { adding = false }
                             }
-                        }
-                        // Add, and filter what the navigator shows.
+                        // One way to add a screen; the rest is in the menu.
                         HStack(spacing: .small) {
-                            ToolbarPill {
-                                Button("Add to the project", systemImage: "plus") {
-                                    navTab = "files"
-                                    adding = !adding
+                            Button("New screen…", systemImage: "plus") {
+                                newScreenName = "Detail"
+                                newScreenTemplate = "blank"
+                                showNewScreen = true
+                                adding = false
+                            }
+                                .buttonStyle(.borderless)
+                                .tint(.Foreground)
+                                .help("A new screen from a template, in its own file")
+                            Spacer()
+                            Menu("More", systemImage: "ellipsis") {
+                                Button("New file or folder…") {
+                                    navTab = ""
+                                    adding = true
                                 }
-                                    .accessibilityLabel("Add")
-                                    .help("A new screen, file or folder")
+                                Divider()
+                                Button("Project settings…") { panel = "project"; showSymbols = false }
+                                Button("Add-ons and plugins") { panel = "library"; showSymbols = false }
                             }
-                            TextField("Filter", text: $query)
-                                .focused($filterFocused)
-                            if query != "" {
-                                Button("Clear filter", systemImage: "xmark.circle.fill") { query = "" }
-                                    .labelStyle(.iconOnly)
-                                    .buttonStyle(.borderless)
-                                    .tint(.Foreground.secondary)
-                                    .accessibilityLabel("Clear filter")
-                                    .help("Clear the filter")
-                            }
+                                .labelStyle(.iconOnly)
+                                .accessibilityLabel("More")
+                                .help("Files, add-ons and settings")
                         }
                     }
                     .frame(minWidth: 228, idealWidth: 272, maxWidth: 428, maxHeight: .infinity)
@@ -974,196 +1058,62 @@ HStack(spacing: .small) {
                     .transition(.zoom(sourceID: "navigator"))
                 }
                 VStack(spacing: 0) {
-                    // The toolbar.
-                    OverflowStack(spacing: .small) {
-                        // At once in their places when the navigator closes, where its own were: moving in with
-                        // the toolbar, they would pass over the arrows.
-                        if !navShown {
-                            if model == "macos" {
-                                Spacer().frame(width: 76)
-                            }
-                            ToolbarPill {
-                                Button("Show navigator", systemImage: "sidebar.left") { navShown = true }
-                                    .accessibilityLabel("Navigator")
-                                    .help("Show the navigator (⌘0)")
-                            }
-                            .matchedTransitionSource(id: "navigator")
-                            .transition(.asymmetric(insertion: .identity, removal: .opacity))
-                            RunControls(running: running)
-                                .on(run) { runRequest = runRequest + 1 }
-                                .on(stop) { stopRequest = stopRequest + 1 }
-                                .transition(.asymmetric(insertion: .identity, removal: .opacity))
-                        }
-                        ToolbarPill {
-                            Button("Previous file", systemImage: "chevron.left") {
-                                let list = back.filter { p in fileExists(p) }
-                                if list.count > 0 {
-                                    let to = list.last
-                                    back = list
-                                    back.removeLast()
-                                    forward.append(file)
-                                    navigating = true
-                                    openRequest = { path: to, serial: openRequest.serial + 1 }
-                                }
-                            }
-                                .disabled(back.count == 0)
-                                .help("Previous file")
-                            Button("Next file", systemImage: "chevron.right") {
-                                let list = forward.filter { p in fileExists(p) }
-                                if list.count > 0 {
-                                    let to = list.last
-                                    forward = list
-                                    forward.removeLast()
-                                    back.append(file)
-                                    navigating = true
-                                    openRequest = { path: to, serial: openRequest.serial + 1 }
-                                }
-                            }
-                                .disabled(forward.count == 0)
-                                .help("Next file")
-                        }
-                        .overflowPriority(-2)
-                        Image(systemName: "app.badge").font(.title2).foregroundStyle(.Tint)
-                        VStack(alignment: .leading, spacing: 0) {
-                            Menu(name) {
-                                Button("New project…") { showNewProject = true }
-                                Button("Open…") { chosenPath = openFileDialog(["veka"], String(localized: "Open a Veka project")) }
-                                Divider()
-                                Button("Project settings…") { panel = "project"; showSymbols = false }
-                                Button("Manage add-ons and plugins…") { panel = "library"; showSymbols = false }
-                                Divider()
-                                Button("Veka \(appVersion())") {}
-                                    .disabled(true)
-                            }
-                            .buttonStyle(.borderless)
-                            .tint(.Foreground)
-                            HStack(spacing: .xs) {
-                                Text(running ? "Running \(name)" : message == "" ? String(localized: "Ready") : message == openedMessage ? "Opened project: \(name)" : message).font(.caption).foregroundStyle(.Foreground.secondary).lineLimit(1)
-                                if design.issues.count > 0 {
-                                    Text("·").font(.caption).foregroundStyle(.Foreground.secondary)
-                                    Text(design.issues.count == 1 ? String(localized: "1 warning") : "\(design.issues.count) warnings").font(.caption).foregroundStyle(.Warning).lineLimit(1)
-                                }
-                                if file != "" {
-                                    Text("·").font(.caption).foregroundStyle(.Foreground.secondary)
-                                    Text(modified ? String(localized: "Unsaved changes") : String(localized: "Saved"))
-                                        .font(.caption)
-                                        .lineLimit(1)
-                                        .foregroundStyle(modified ? .Warning : .Foreground.secondary)
-                                }
-                            }
-                        }
-                        .overflowPriority(.never)
-                        Spacer()
-                        Menu("\(name) › \(platformName) · \(sizeName)") {
-                            Picker("Platform", selection: $previewPlatform) {
-                                Text("This computer").tag("current")
-                                Text("Windows").tag("windows")
-                                Text("macOS").tag("macos")
-                            }
-                            Picker("Size", selection: $canvasSize) {
-                                Text("Window").tag("fill")
-                                Text("Phone").tag("phone")
-                                Text("Tablet").tag("tablet")
-                                if canvasSize == "custom" {
-                                    Text(previewSizeText).tag("custom")
-                                }
-                            }
-                            Picker("Appearance", selection: $appearance) {
-                                Text("System").tag(0)
-                                Text("Light").tag(1)
-                                Text("Dark").tag(2)
-                            }
-                        }
-                        .help("The window's title bar and size on the canvas")
-                        .overflowPriority(-1)
-                        Spacer()
-                        ToolbarPill {
-                            Button("Views and symbols", systemImage: "plus") {
-                                libraryOpen = !libraryVisible
-                                libraryHidden = false
-                                showSymbols = false
-                            }
-                                .tint(libraryVisible ? .Tint : .Foreground)
-                                .accessibilityLabel("Library")
-                                .help("The Library of views and symbols (⇧⌘L)")
-                        }
-                        .matchedTransitionSource(id: "library")
-                        Picker("", selection: $mode) {
-                            Label("Design", systemImage: "pencil.and.outline").help("Design: the canvas (⌘1)").tag("design")
-                            Label("Side by side", systemImage: "rectangle.split.2x1").help("Side by side: code and canvas (⌘2)").tag("split")
-                            Label("Code", systemImage: "chevron.left.forwardslash.chevron.right").help("Code (⌘3)").tag("code")
-                        }
-                        .labelStyle(.iconOnly)
-                        .accessibilityLabel("Mode")
-                        .overflowPriority(.never)
-                        ToolbarPill {
-                            Button(inspectorOpen ? String(localized: "Hide Inspector") : String(localized: "Show Inspector"), systemImage: "sidebar.right") { inspectorOpen = !inspectorOpen }
-                                .keyboardShortcut("i", modifiers: [.command, .option])
-                                .accessibilityLabel("Inspector")
-                                .help("The properties of the selected view (⌥⌘I)")
-                        }
-                        .matchedTransitionSource(id: "inspector")
-                        .overflowPriority(.never)
-                    }
-                    .animation(.spring(0.45, 0.8), value: running)
-                    .padding(horizontal: .small, vertical: .xs)
-                    .frame(height: 52)
-                    .windowDragArea()
-                    Divider()
                     HSplitView {
                         VStack(spacing: 0) {
                             // The files and the code are read on a plain background; the panels around are matter.
                             VStack(spacing: 0) {
-                            // The open files.
-                            HStack(spacing: .xxs) {
-                                ForEach(shownTabs) { t in
-                                    HStack(spacing: .xxs) {
-                                        Button(fileName(t)) { openRequest = { path: t, serial: openRequest.serial + 1 } }
-                                            .buttonStyle(.borderless)
-                                            .tint(t == file && page == "" && !showSymbols ? .Foreground : .Foreground.secondary)
-                                        if t == file && modified {
-                                            Text("•").foregroundStyle(.Warning)
-                                        }
-                                        if shownTabs.count > 1 {
-                                            Button("Close tab", systemImage: "xmark") {
-                                                let others = shownTabs.filter { x in x != t }
-                                                tabs = others
-                                                if t == file {
-                                                    openRequest = { path: others.last, serial: openRequest.serial + 1 }
-                                                }
+                            // The open files, once there are several, and a page of the project.
+                            if shownTabs.count > 1 || page != "" {
+                                HStack(spacing: .xxs) {
+                                    ForEach(shownTabs) { t in
+                                        HStack(spacing: .xxs) {
+                                            Button(fileName(t)) { openRequest = { path: t, serial: openRequest.serial + 1 } }
+                                                .buttonStyle(.borderless)
+                                                .tint(t == file && page == "" && !showSymbols ? .Foreground : .Foreground.secondary)
+                                            if t == file && modified {
+                                                Text("•").foregroundStyle(.Warning)
                                             }
+                                            if shownTabs.count > 1 {
+                                                Button("Close tab", systemImage: "xmark") {
+                                                    let others = shownTabs.filter { x in x != t }
+                                                    tabs = others
+                                                    if t == file {
+                                                        openRequest = { path: others.last, serial: openRequest.serial + 1 }
+                                                    }
+                                                }
+                                                    .labelStyle(.iconOnly)
+                                                    .buttonStyle(.borderless)
+                                                    .imageScale(.small)
+                                                    .tint(.Foreground.secondary)
+                                                    .help("Close \(fileName(t))")
+                                            }
+                                        }
+                                        .padding(horizontal: .small, vertical: .xxs)
+                                        .background(t == file && page == "" && !showSymbols ? .Fill : .Clear, .capsule)
+                                        .transition(.scale(0.9).combined(with: .opacity))
+                                    }
+                                    if page != "" {
+                                        HStack(spacing: .xxs) {
+                                            Text(page == "project" ? String(localized: "Project settings") : String(localized: "Add-ons and plugins"))
+                                            Button("Close tab", systemImage: "xmark") { panel = "preview" }
                                                 .labelStyle(.iconOnly)
                                                 .buttonStyle(.borderless)
                                                 .imageScale(.small)
                                                 .tint(.Foreground.secondary)
-                                                .help("Close \(fileName(t))")
                                         }
+                                        .padding(horizontal: .small, vertical: .xxs)
+                                        .background(.Fill, .capsule)
+                                        .transition(.scale(0.9).combined(with: .opacity))
                                     }
-                                    .padding(horizontal: .small, vertical: .xxs)
-                                    .background(t == file && page == "" && !showSymbols ? .Fill : .Clear, .capsule)
-                                    .transition(.scale(0.9).combined(with: .opacity))
+                                    Spacer()
                                 }
-                                if page != "" {
-                                    HStack(spacing: .xxs) {
-                                        Text(page == "project" ? String(localized: "Project settings") : String(localized: "Add-ons and plugins"))
-                                        Button("Close tab", systemImage: "xmark") { panel = "preview" }
-                                            .labelStyle(.iconOnly)
-                                            .buttonStyle(.borderless)
-                                            .imageScale(.small)
-                                            .tint(.Foreground.secondary)
-                                    }
-                                    .padding(horizontal: .small, vertical: .xxs)
-                                    .background(.Fill, .capsule)
-                                    .transition(.scale(0.9).combined(with: .opacity))
-                                }
-                                Spacer()
+                                .controlSize(.small)
+                                .animation(.snappy, value: "\(shownTabs.count) \(page)")
+                                .padding(horizontal: .xs, vertical: 0)
+                                // The bar keeps its height while the tabs come in, so that nothing under it moves.
+                                .frame(height: 36)
+                                Divider()
                             }
-                            .controlSize(.small)
-                            .animation(.snappy, value: "\(shownTabs.count) \(page)")
-                            .padding(horizontal: .xs, vertical: 0)
-                            // The bar keeps its height while the tabs come in, so that nothing under it moves.
-                            .frame(height: 36)
-                            Divider()
                             if page == "project" {
                                 VStack(alignment: .leading, spacing: .small) {
 Label(name, systemImage: "cube")
@@ -1354,97 +1304,6 @@ VStack(alignment: .leading, spacing: .medium) {
                                 .padding(.large)
                                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                             } else {
-                                // The path of the selection, and what can be done to it (also from the keyboard).
-                                HStack(spacing: .xs) {
-                                    Image(systemName: "square.grid.2x2").foregroundStyle(.Foreground.secondary)
-                                    Text(name).font(.caption).foregroundStyle(.Foreground.secondary).lineLimit(1)
-                                    if file != "" {
-                                        Text("›").font(.caption).foregroundStyle(.Foreground.secondary)
-                                        Text(fileName(file)).font(.caption).lineLimit(1)
-                                    }
-                                    ForEach(crumbs) { d in
-                                        Text("›").font(.caption).foregroundStyle(.Foreground.secondary)
-                                        Button(crumbTitle(code, d.id, d.name)) { selection = [d.start, d.start + d.name.count] }
-                                            .buttonStyle(.borderless)
-                                            .font(.caption)
-                                            .tint(d.id == selected.id ? .Tint : .Foreground)
-                                    }
-                                    if designing && selected.name == "" {
-                                        Text("Click a view to select it").font(.caption).foregroundStyle(.Foreground.secondary).lineLimit(1)
-                                    }
-                                    Spacer()
-                                    if designing {
-                                        HStack(spacing: .small) {
-                                            Button("Select parent", systemImage: "arrow.up.left") {
-                                                let parents = vkDeclarations(code).filter { d in d.id == selected.parent }
-                                                if parents.count > 0 {
-                                                    selection = [parents.first.start, parents.first.start + parents.first.name.count]
-                                                }
-                                            }
-                                            .keyboardShortcut(.escape, modifiers: [])
-                                            .disabled(!canEdit || selected.parent == "" || libraryVisible)
-                                            .help("Select parent (Esc)")
-                                            Button("Move up", systemImage: "arrow.up") {
-                                                let r = vkMove(code, selected.id, selected.parent, selected.index - 1)
-                                                let moved = vkDeclarations(r.code).filter { d in d.id == r.id }
-                                                if r.ok && moved.count > 0 {
-                                                    code = r.code
-                                                    selection = [moved.first.start, moved.first.start + moved.first.name.count]
-                                                }
-                                            }
-                                            .keyboardShortcut(.upArrow)
-                                            .disabled(!canEdit || selected.parent == "" || selected.index == 0)
-                                            .help("Move up (⌘↑)")
-                                            Button("Move down", systemImage: "arrow.down") {
-                                                let r = vkMove(code, selected.id, selected.parent, selected.index + 1)
-                                                let moved = vkDeclarations(r.code).filter { d in d.id == r.id }
-                                                if r.ok && moved.count > 0 {
-                                                    code = r.code
-                                                    selection = [moved.first.start, moved.first.start + moved.first.name.count]
-                                                }
-                                            }
-                                            .keyboardShortcut(.downArrow)
-                                            .disabled(!canEdit || selected.parent == "" || selected.index + 1 >= siblings)
-                                            .help("Move down (⌘↓)")
-                                            Button("Duplicate", systemImage: "plus.square.on.square") {
-                                                let r = vkDuplicate(code, selected.id)
-                                                let copy = vkDeclarations(r.code).filter { d in d.id == r.id }
-                                                if r.ok && copy.count > 0 {
-                                                    code = r.code
-                                                    selection = [copy.first.start, copy.first.start + copy.first.name.count]
-                                                    message = "Duplicated \(selected.name)"
-                                                } else {
-                                                    message = "Couldn't duplicate \(selected.name) here."
-                                                }
-                                            }
-                                            .keyboardShortcut("d")
-                                            .disabled(!canEdit)
-                                            .help("Duplicate (⌘D)")
-                                            Button("Delete", systemImage: "trash") {
-                                                let removed = selected.name
-                                                let r = vkRemove(code, selected.id)
-                                                if r.ok {
-                                                    code = r.code
-                                                    selection = []
-                                                    message = "Deleted \(removed). Undo brings it back."
-                                                } else {
-                                                    message = "Couldn't delete \(removed) here."
-                                                }
-                                            }
-                                            .keyboardShortcut(.delete, modifiers: [])
-                                            .disabled(!canEdit)
-                                            .help("Delete (⌫)")
-                                        }
-                                        .labelStyle(.iconOnly)
-                                        .buttonStyle(.borderless)
-                                        .controlSize(.small)
-                                        .tint(.Foreground)
-                                    }
-                                }
-                                .padding(horizontal: .small, vertical: 0)
-                                // The same height with and without its buttons.
-                                .frame(height: 36)
-                                Divider()
                                 HSplitView {
                                     // The code (hidden in Design mode).
                                     if mode != "design" || !isSource {
@@ -1560,6 +1419,14 @@ HStack(spacing: .xs) {
 if design.error != "" {
     Label(design.error, systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(.danger)
 }
+// Where the caret is, under the code.
+if file != "" {
+    HStack {
+        Spacer()
+        Text("Ln \(line), Col \(column)").font(.caption).numeric().foregroundStyle(.Foreground.secondary).lineLimit(1)
+    }
+    .padding(horizontal: .small, vertical: 0)
+}
                                         }
                                         .padding(.xs)
                                         .frame(minWidth: 260, maxWidth: .infinity, maxHeight: .infinity)
@@ -1585,31 +1452,28 @@ if design.error != "" {
                                                 .padding(.small)
                                                 .background(.WindowBackground)
                                             }
-                                            HStack(spacing: .small) {
-                                                if centerPanels.count > 0 {
-                                                    Picker("Canvas", selection: $panel) {
-                                                        Text("Preview").tag("preview")
-                                                        ForEach(centerPanels) { p in
-                                                            Text(String(localized: p.title)).tag(p.id)
+                                            if centerPanels.count > 0 || fileViews.count > 1 {
+                                                HStack(spacing: .small) {
+                                                    if centerPanels.count > 0 {
+                                                        Picker("Canvas", selection: $panel) {
+                                                            Text("Preview").tag("preview")
+                                                            ForEach(centerPanels) { p in
+                                                                Text(String(localized: p.title)).tag(p.id)
+                                                            }
                                                         }
+                                                        .pickerStyle(.segmented)
                                                     }
-                                                    .pickerStyle(.segmented)
-                                                } else if fileViews.count < 2 {
-                                                    Text(shownName)
-                                                        .font(.caption)
-                                                        .padding(horizontal: .small, vertical: .xxs)
-                                                        .background(.Background, .capsule)
-                                                }
-                                                // A file with several views shows one at a time.
-                                                if fileViews.count > 1 && !centerShown {
-                                                    Menu(shownName) {
-                                                        ForEach(fileViews) { v in
-                                                            Button(v) { canvasView = v }
+                                                    // A file with several views shows one at a time.
+                                                    if fileViews.count > 1 && !centerShown {
+                                                        Menu(shownName) {
+                                                            ForEach(fileViews) { v in
+                                                                Button(v) { canvasView = v }
+                                                            }
                                                         }
+                                                        .help("The view of the file on the canvas")
                                                     }
-                                                    .help("The view of the file on the canvas")
+                                                    Spacer()
                                                 }
-                                                Spacer()
                                             }
                                             if centerShown {
                                                 ForEach(centerPanels) { p in
@@ -1631,11 +1495,12 @@ GeometryReader { area in
     ScrollView(axes: [.horizontal, .vertical]) {
         VkPreview(source: code, view: shownView, folder: parentPath(file), document: file, window: true, platform: previewPlatform == "windows" ? .windows : previewPlatform == "macos" ? .macos : .current, size: $previewSize)
             .id(runSerial)
-            .sourcePicker(picking: !tryApp, selected: selected, flagged: flagged) { place in
+            .sourcePicker(picking: !tryApp, selected: tryApp ? { line: 0, column: 0 } : selected, flagged: flagged, frame: $selectionFrame) { place in
                 let d = vkDeclarationAt(code, place.line, place.column)
                 if d.name != "" {
                     selection = [d.start, d.start + d.name.count]
                     editorFocused = false
+                    picked = true
                 }
             }
             // A view dragged from the Library lands before or after the view under the pointer, or inside an
@@ -1668,12 +1533,122 @@ GeometryReader { area in
 .colorScheme(appearance == 1 ? .light : appearance == 2 ? .dark : .system)
 .frame(maxWidth: .infinity, maxHeight: .infinity)
 .id("preview")
+.onGeometryChange { r in
+    canvasFrame = [r.x, r.y, r.width, r.height]
+}
+// What can be done to the selected view, beside it (and from the keyboard). It follows the view.
+.overlay(alignment: .topLeading) {
+    ZStack {
+        if canEdit && (mode == "design" || !editorFocused) {
+            HStack(spacing: .xs) {
+        Button("Select parent", systemImage: "arrow.up.left") {
+            let parents = vkDeclarations(code).filter { d in d.id == selected.parent }
+            if parents.count > 0 {
+                selection = [parents.first.start, parents.first.start + parents.first.name.count]
+            } else {
+                selection = []
+            }
+        }
+        .keyboardShortcut(.escape, modifiers: [])
+        .disabled(!canEdit || libraryVisible)
+        .help("Select parent (Esc)")
+        Button("Move up", systemImage: "arrow.up") {
+            let r = vkMove(code, selected.id, selected.parent, selected.index - 1)
+            let moved = vkDeclarations(r.code).filter { d in d.id == r.id }
+            if r.ok && moved.count > 0 {
+                code = r.code
+                selection = [moved.first.start, moved.first.start + moved.first.name.count]
+            }
+        }
+        .keyboardShortcut(.upArrow)
+        .disabled(!canEdit || selected.parent == "" || selected.index == 0)
+        .help("Move up (⌘↑)")
+        Button("Move down", systemImage: "arrow.down") {
+            let r = vkMove(code, selected.id, selected.parent, selected.index + 1)
+            let moved = vkDeclarations(r.code).filter { d in d.id == r.id }
+            if r.ok && moved.count > 0 {
+                code = r.code
+                selection = [moved.first.start, moved.first.start + moved.first.name.count]
+            }
+        }
+        .keyboardShortcut(.downArrow)
+        .disabled(!canEdit || selected.parent == "" || selected.index + 1 >= siblings)
+        .help("Move down (⌘↓)")
+        Button("Duplicate", systemImage: "plus.square.on.square") {
+            let r = vkDuplicate(code, selected.id)
+            let copy = vkDeclarations(r.code).filter { d in d.id == r.id }
+            if r.ok && copy.count > 0 {
+                code = r.code
+                selection = [copy.first.start, copy.first.start + copy.first.name.count]
+                message = "Duplicated \(selected.name)"
+            } else {
+                message = "Couldn't duplicate \(selected.name) here."
+            }
+        }
+        .keyboardShortcut("d")
+        .disabled(!canEdit)
+        .help("Duplicate (⌘D)")
+        Button("Delete", systemImage: "trash") {
+            let removed = selected.name
+            let r = vkRemove(code, selected.id)
+            if r.ok {
+                code = r.code
+                selection = []
+                message = "Deleted \(removed). Undo brings it back."
+            } else {
+                message = "Couldn't delete \(removed) here."
+            }
+        }
+        .keyboardShortcut(.delete, modifiers: [])
+        .disabled(!canEdit)
+        .help("Delete (⌫)")
+            }
+            .labelStyle(.iconOnly)
+            .buttonStyle(.borderless)
+            .controlSize(.small)
+            .tint(.Foreground)
+            .padding(horizontal: .small, vertical: .xs)
+            // Opaque: it can lie over the app.
+            .background(.Background, .capsule)
+            .overlay {
+                Capsule().stroke(.Separator).allowsHitTesting(false)
+            }
+            .position(x: barX, y: barY)
+            .animation(.snappy, value: "\(barX) \(barY)")
+            .transition(.scale(0.9).combined(with: .opacity))
+        }
+    }
+    .animation(.snappy, value: canEdit)
+}
+                                                // The device it shows on, under it and never over the app.
                                                 HStack(spacing: .small) {
-                                                    Picker("", selection: $canvasUse) {
-                                                        Text("Selectable").help("Clicks select views (hold Option or Alt while clicking to use the app)").tag("select")
-                                                        Text("Live").help("Clicks use the app").tag("live")
+                                                    Spacer()
+                                                    Picker("", selection: $canvasSize) {
+                                                        Label("Window", systemImage: "macwindow").help("The app's own window").tag("fill")
+                                                        Label("Phone", systemImage: "iphone").help("Phone").tag("phone")
+                                                        Label("Tablet", systemImage: "ipad").help("Tablet").tag("tablet")
+                                                        if canvasSize == "custom" {
+                                                            Label(previewSizeText, systemImage: "arrow.up.left.and.arrow.down.right").help(previewSizeText).tag("custom")
+                                                        }
                                                     }
-                                                    .accessibilityLabel("What a click does")
+                                                    .labelStyle(.iconOnly)
+                                                    .pickerStyle(.segmented)
+                                                    .accessibilityLabel("Size")
+                                                    Menu("Preview options", systemImage: "ellipsis") {
+                                                        Picker("Platform", selection: $previewPlatform) {
+                                                            Text("This computer").tag("current")
+                                                            Text("Windows").tag("windows")
+                                                            Text("macOS").tag("macos")
+                                                        }
+                                                        Picker("Appearance", selection: $appearance) {
+                                                            Text("System").tag(0)
+                                                            Text("Light").tag(1)
+                                                            Text("Dark").tag(2)
+                                                        }
+                                                    }
+                                                    .labelStyle(.iconOnly)
+                                                    .accessibilityLabel("Preview options")
+                                                    .help("The window's title bar and its appearance")
                                                     Spacer()
                                                 }
                                             } else {
@@ -1702,79 +1677,71 @@ GeometryReader { area in
                             }
                             }
                             .background(.Background)
-                            // The debug area: the assets, the console and a plugin's timeline.
-                            Panel {
-                            PanelHeader {
-                                Picker("", selection: $debugTab) {
-                                    Text("Assets").tag("assets")
-                                    ForEach(bottomPanels) { p in
-                                        Text(String(localized: p.title)).tag(p.id)
-                                    }
-                                    Text("Console").tag("console")
-                                }
-                                .controlSize(.small)
-                                .accessibilityLabel("Debug area")
-                                Spacer()
-                                if file != "" {
-                                    // Always on one line: short when the window is narrow.
-                                    ViewThatFits(in: .horizontal) {
-                                        Text("Ln \(line), Col \(column)").lineLimit(1)
-                                        Text(verbatim: "\(line):\(column)").lineLimit(1)
-                                            .accessibilityLabel("Ln \(line), Col \(column)")
-                                    }
-                                    .font(.caption).numeric().foregroundStyle(.Foreground.secondary)
-                                }
-                                Button(debugOpen ? String(localized: "Hide debug area") : String(localized: "Show debug area"), systemImage: "rectangle.bottomthird.inset.filled") { debugOpen = !debugOpen }
-                                    .labelStyle(.iconOnly)
-                                    .accessibilityLabel(debugOpen ? String(localized: "Hide debug area") : String(localized: "Show debug area"))
-                                    .help("Debug area (⇧⌘Y)")
-                                    .matchedTransitionSource(id: "debug")
-                            }
-                            .buttonStyle(.borderless)
-                            if debugOpen {
-                                VStack(alignment: .leading, spacing: .xs) {
-                                    if debugTab == "console" {
-                                        ScrollView {
-                                            VStack(alignment: .leading, spacing: .xxs) {
-                                                if log.count == 0 {
-                                                    Text("Nothing yet. Run the app (⌘R) to see it here.").font(.footnote).foregroundStyle(.Foreground.secondary)
-                                                }
-                                                ForEach(log) { entry in
-                                                    Text(entry.text).font(.footnote).monospaced()
-                                                }
-                                            }
-                                            .frame(maxWidth: .infinity, alignment: .leading)
+                            // The debug area: the console of the app that runs, the assets, and a plugin's timeline.
+                            if debugVisible {
+                                Panel {
+                                PanelHeader {
+                                    Picker("", selection: $debugTab) {
+                                        Text("Assets").tag("assets")
+                                        ForEach(bottomPanels) { p in
+                                            Text(String(localized: p.title)).tag(p.id)
                                         }
-                                    } else if debugTab == "assets" {
-                                        ScrollView(axes: [.horizontal]) {
-                                            HStack(alignment: .top, spacing: .medium) {
-                                                ForEach(screenFiles) { f in
-                                                    AssetTile(symbol: "macwindow", name: fileStem(f.path))
-                                                        .onTapGesture { openRequest = { path: f.path, serial: openRequest.serial + 1 } }
-                                                        .help("Open \(f.name)")
-                                                }
-                                                ForEach(resources) { r in
-                                                    if !r.isDir {
-                                                        AssetTile(symbol: "doc", name: r.name, image: isPicture(r.path) ? r.path : "")
+                                        Text("Console").tag("console")
+                                    }
+                                    .controlSize(.small)
+                                    .accessibilityLabel("Debug area")
+                                    Spacer()
+                                    Button(debugOpen ? String(localized: "Hide debug area") : String(localized: "Show debug area"), systemImage: "rectangle.bottomthird.inset.filled") { debugOpen = !debugOpen }
+                                        .labelStyle(.iconOnly)
+                                        .accessibilityLabel(debugOpen ? String(localized: "Hide debug area") : String(localized: "Show debug area"))
+                                        .help("Debug area (⇧⌘Y)")
+                                }
+                                .buttonStyle(.borderless)
+                                if debugOpen {
+                                    VStack(alignment: .leading, spacing: .xs) {
+                                        if debugTab == "console" {
+                                            ScrollView {
+                                                VStack(alignment: .leading, spacing: .xxs) {
+                                                    if log.count == 0 {
+                                                        Text("Nothing yet. Run the app (⌘R) to see it here.").font(.footnote).foregroundStyle(.Foreground.secondary)
+                                                    }
+                                                    ForEach(log) { entry in
+                                                        Text(entry.text).font(.footnote).monospaced()
                                                     }
                                                 }
+                                                .frame(maxWidth: .infinity, alignment: .leading)
                                             }
-                                            .frame(maxHeight: .infinity, alignment: .topLeading)
-                                        }
-                                    } else {
-                                        ForEach(bottomPanels) { p in
-                                            if p.id == debugTab {
-                                                PluginView(name: p.view)
-                                                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                        } else if debugTab == "assets" {
+                                            ScrollView(axes: [.horizontal]) {
+                                                HStack(alignment: .top, spacing: .medium) {
+                                                    ForEach(screenFiles) { f in
+                                                        AssetTile(symbol: "macwindow", name: fileStem(f.path))
+                                                            .onTapGesture { openRequest = { path: f.path, serial: openRequest.serial + 1 } }
+                                                            .help("Open \(f.name)")
+                                                    }
+                                                    ForEach(resources) { r in
+                                                        if !r.isDir {
+                                                            AssetTile(symbol: "doc", name: r.name, image: isPicture(r.path) ? r.path : "")
+                                                        }
+                                                    }
+                                                }
+                                                .frame(maxHeight: .infinity, alignment: .topLeading)
+                                            }
+                                        } else {
+                                            ForEach(bottomPanels) { p in
+                                                if p.id == debugTab {
+                                                    PluginView(name: p.view)
+                                                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                                }
                                             }
                                         }
                                     }
+                                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                                 }
-                                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                                .transition(.zoom(sourceID: "debug"))
+                                }
+                                .frame(height: debugOpen ? 216 : 60)
+                                .transition(.move(edge: .bottom).combined(with: .opacity))
                             }
-                            }
-                            .frame(height: debugOpen ? 216 : 60)
                             // Design mode hides the code: this unseen editor keeps its undo history, so ⌘Z / Ctrl+Z
                             // undoes the canvas's edits (and a panel's), and the panels of plugins still read the file.
                             if mode == "design" && isSource {
@@ -1788,86 +1755,41 @@ GeometryReader { area in
                                     .frame(width: 0, height: 0)
                             }
                         }
-                        .animation(.snappy, value: debugOpen)
+                        .animation(.snappy, value: "\(debugVisible) \(debugOpen)")
                         .frame(minWidth: 320, maxWidth: .infinity, maxHeight: .infinity)
                         // The Inspector: the properties of the selected view, on the trailing side (VG-NAV-01).
-                        if inspectorOpen {
-                            Panel("Inspector", isPresented: $inspectorOpen, fullBleed: true) {
+                        if inspectorVisible {
+                            Panel(selected.name != "" && inspectorTab == "attributes" ? selected.name : String(localized: "Inspector"), isPresented: $picked, fullBleed: true) {
                             VStack(spacing: 0) {
-                                Picker("", selection: $inspectorTab) {
-                                    Label("File inspector", systemImage: "doc").help("The open file").tag("file")
-                                    Label("Quick Help", systemImage: "questionmark.circle").help("The options of the selected view").tag("help")
-                                    Label("Attributes inspector", systemImage: "slider.horizontal.3").help("The properties of the selected view").tag("attributes")
-                                    ForEach(rightPanels) { p in
-                                        Label(String(localized: p.title), systemImage: "cube").help(p.title).tag(p.id)
+                                // A plugin's panels are beside the properties.
+                                if rightPanels.count > 0 {
+                                    Picker("", selection: $inspectorTab) {
+                                        Text("Properties").tag("attributes")
+                                        ForEach(rightPanels) { p in
+                                            Text(String(localized: p.title)).tag(p.id)
+                                        }
                                     }
+                                    .pickerStyle(.segmented)
+                                    .accessibilityLabel("Inspector")
+                                    .padding(.small)
                                 }
-                                .labelStyle(.iconOnly)
-                                .accessibilityLabel("Inspector")
-                                .padding(.small)
-                                Divider()
-                                if inspectorTab == "file" {
-                                    VStack(alignment: .leading, spacing: .small) {
-                                        Text(fileName(file)).font(.headline)
-                                        LabeledContent("Location", value: parentPath(file).replacing(root, with: name))
-                                        LabeledContent("Type", value: fileExtension(file) == "vk" ? "Veka view" : "Veka project")
-                                        if file == entry {
-                                            Text("This is the entry file of the app.").font(.footnote).foregroundStyle(.Foreground.secondary)
-                                        }
-                                        if file != "" && file != entry && file != manifest {
-                                            Button("Delete file…") {
-                                                pendingDelete = file
-                                                showDelete = true
-                                            }
-                                        }
-                                        Spacer()
-                                    }
-                                    .padding(.medium)
-                                } else if inspectorTab == "help" {
-                                    VStack(alignment: .leading, spacing: .small) {
-                                        if selected.name == "" {
-                                            ContentUnavailableView(title: "No selection", systemImage: "questionmark.circle", description: "Select a view to see its options, or Option-click a name in the code.")
-                                        } else {
-                                            let about = docsQuickHelp(selected.name, 0)
-                                            Text(selected.name).font(.title3)
-                                            if about.id != "" {
-                                                MarkdownView(about.summary).font(.footnote)
-                                            }
-                                            ForEach(vkComponent(selected.name).params) { prm in
-                                                LabeledContent(prm.title, value: prm.type)
-                                            }
-                                            if about.id != "" {
-                                                Button("Open Documentation") {
-                                                    showDocumentation(about.id)
-                                                    openWindow(id: "documentation")
-                                                }
-                                            }
-                                        }
-                                        Spacer()
-                                    }
-                                    .padding(.medium)
-                                } else if inspectorTab != "attributes" {
+                                if inspectorTab != "attributes" {
                                     ForEach(rightPanels) { p in
                                         if p.id == inspectorTab {
                                             PluginView(name: p.view)
                                                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                                         }
                                     }
-                                } else if running {
-                                    ContentUnavailableView(title: "Running", systemImage: "play.fill", description: "Values are live; Stop puts them back.")
                                 } else if !designing {
-                                    ContentUnavailableView(title: "No canvas", systemImage: "cursorarrow.click", description: "Switch to Design or Side by side to edit a view's properties.")
+                                    ContentUnavailableView(title: "No canvas", systemImage: "cursorarrow.click", description: "Switch to Design to edit a view's properties.")
                                 } else {
 if codeErrors.count > 0 {
     ContentUnavailableView(title: "The code has an error", systemImage: "exclamationmark.triangle", description: "Fix it to edit the view's properties again.")
-} else if tryApp {
-    ContentUnavailableView(title: "Trying the app", systemImage: "hand.tap", description: "Switch the canvas to Selectable to pick a view and edit it.")
 } else if selected.name == "" {
-    ContentUnavailableView(title: "No selection", systemImage: "cursorarrow.click", description: "Click a view on the canvas or in the Outline to see its properties.")
+    ContentUnavailableView(title: "No selection", systemImage: "cursorarrow.click", description: "Click a view on the canvas or in the navigator to see its properties.")
 } else {
     ScrollView {
-        VStack(alignment: .leading, spacing: .small) {
-            Text(selected.name).font(.title3)
+        VStack(alignment: .leading, spacing: .medium) {
             // What the Design Check found on this view, with its fix when it has one.
             if selectedIssues.count > 0 {
                 Label("Design Check", systemImage: "exclamationmark.triangle")
@@ -1896,128 +1818,26 @@ if codeErrors.count > 0 {
                     .font(.footnote)
                     .foregroundStyle(.Foreground.secondary)
             }
-            ForEach(inspectorSections) { section in
-                Divider()
-                Text(String(localized: section)).font(.headline)
-                ForEach(inspectorRows.filter { r in r.section == section }) { r in
-                    VStack(alignment: .leading, spacing: .xxs) {
-                        Text(String(localized: r.title))
-                            .font(.caption)
-                            .foregroundStyle(.Foreground.secondary)
-                        if inspectorField == r.key {
-                            TextField(r.title, text: $inspectorDraft)
-                                .onSubmit { inspectorSubmit = true }
-                            // A text can show the screen's values: `{count}` is written `\\(count)`.
-                            if r.edit == "string" && dataValues.count > 0 {
-                                HStack(spacing: .small) {
-                                    Text("Type {name} to show a value.")
-                                        .font(.footnote)
-                                        .foregroundStyle(.Foreground.secondary)
-                                    Spacer()
-                                    Menu("Insert value") {
-                                        ForEach(dataValues) { v in
-                                            Button(v.name) { inspectorDraft = inspectorDraft + "{\(v.name)}" }
-                                        }
-                                    }
-                                    .help("Show one of the screen's values in this text")
-                                }
-                            }
-                            if inspectorError != "" {
-                                Text(inspectorError).font(.footnote).foregroundStyle(.Danger)
-                            }
-                            HStack(spacing: .small) {
-                                Button("Cancel") {
-                                    inspectorField = ""
-                                    inspectorError = ""
-                                }
-                                Spacer()
-                                Button("Apply") { inspectorSubmit = true }
-                                    .buttonStyle(.prominent)
-                            }
-                        } else if r.target == "arg" && r.literal.kind == "expression" {
-                            // A state or a computation: shown as written, edited in the code.
-                            Text(r.text).monospaced().lineLimit(2)
-                            Button("Edit in code") { mode = "split" }
-                        } else {
-                            HStack(spacing: .small) {
-                                if r.kind == "choice" {
-                                    Menu(!r.present ? String(localized: "None") : r.text == "" ? String(localized: "Default") : r.literal.kind == "symbol" ? r.literal.value : r.text) {
-                                        ForEach(r.tokens) { t in
-                                            Button(t) {
-                                                let value = "\(r.prefix)\(t)"
-                                                let e = r.target == "arg" ? vkSetArgument(code, selected.id, r.label, value) : vkSetModifier(code, selected.id, r.name, value)
-                                                if e.ok {
-                                                    code = e.code
-                                                }
-                                            }
-                                        }
-                                        if r.name == "foregroundStyle" || r.name == "background" {
-                                            Divider()
-                                            Button("Custom color…") {
-                                                colorStart = vkColorCode(vkColorOf(r.text))
-                                                colorDraft = vkColorOf(r.text)
-                                                colorRow = r.name
-                                            }
-                                        }
-                                        if r.custom {
-                                            Divider()
-                                            Button("Custom…") {
-                                                inspectorRow = { key: r.key, target: r.target, name: r.name, label: r.label, edit: r.edit }
-                                                inspectorDraft = r.text
-                                                inspectorError = ""
-                                                inspectorField = r.key
-                                            }
-                                        }
-                                    }
-                                } else {
-                                    Button(!r.present ? String(localized: "None") : r.literal.kind == "string" ? (r.literal.value == "" ? String(localized: "Empty") : r.literal.value) : r.text == "" ? String(localized: "Default") : r.text) {
-                                        inspectorRow = { key: r.key, target: r.target, name: r.name, label: r.label, edit: r.edit }
-                                        inspectorDraft = r.literal.kind == "string" ? r.literal.value : r.text
-                                        inspectorError = ""
-                                        inspectorField = r.key
-                                    }
-                                    .help("Edit \(r.title)")
-                                }
-                                Spacer()
-                                if r.target == "mod" && r.present {
-                                    Button("Remove") {
-                                        let e = vkRemoveModifier(code, selected.id, r.name)
-                                        if e.ok {
-                                            code = e.code
-                                        }
-                                    }
-                                    .help("Remove .\(r.name) from the view")
-                                } else if r.target == "mod" && r.kind == "field" {
-                                    Button("Add") {
-                                        inspectorRow = { key: r.key, target: r.target, name: r.name, label: r.label, edit: r.edit }
-                                        inspectorDraft = r.name == "frame" ? "maxWidth: .infinity" : r.edit == "number" ? "1" : ""
-                                        inspectorError = ""
-                                        inspectorField = r.key
-                                    }
-                                }
-                            }
-                            // A color of its own, written as it changes (`rgb(0.2, 0.5, 1)`).
-                            if colorRow == r.name {
-                                ColorPicker("Custom color", selection: $colorDraft, inline: true)
-                                HStack(spacing: .small) {
-                                    Text("Prefer a semantic color: it follows light and dark.")
-                                        .font(.footnote)
-                                        .foregroundStyle(.Foreground.secondary)
-                                    Spacer()
-                                    Button("Done") { colorRow = "" }
-                                }
-                            }
+            // Its text, written as it is typed.
+            if textKey != "" {
+                TextField(textRow.first.title, text: $textDraft)
+                // A text can show the screen's values: `{count}` is written `\\(count)`.
+                if dataValues.count > 0 {
+                    Menu("Insert value") {
+                        ForEach(dataValues) { v in
+                            Button(v.name) { textDraft = textDraft + "{\(v.name)}" }
                         }
                     }
+                    .controlSize(.small)
+                    .help("Show one of the screen's values in this text")
                 }
             }
             // The value a control shows and changes: one of the screen's values.
             if bindingRows.count > 0 {
-                Divider()
-                Text("Value").font(.headline)
                 ForEach(bindingRows) { b in
-                    VStack(alignment: .leading, spacing: .xxs) {
-                        Text(b.title).font(.caption).foregroundStyle(.Foreground.secondary)
+                    HStack(spacing: .small) {
+                        Text(b.title).font(.footnote).foregroundStyle(.Foreground.secondary)
+                        Spacer()
                         Menu(b.text == "" ? String(localized: "None") : b.text) {
                             ForEach(dataValues) { v in
                                 Button(v.name) {
@@ -2028,13 +1848,12 @@ if codeErrors.count > 0 {
                                 }
                             }
                         }
-                        .help("The screen's value it shows and changes (Data in the Outline)")
+                        .help("The screen's value it shows and changes (Data in the navigator)")
                     }
                 }
             }
             // A Screen link: the screen it opens, picked among the app's screens.
             if canEdit && selected.name == "NavigationLink" {
-                Divider()
                 Text("Opens").font(.headline)
                 if screens.count == 0 {
                     Text("Make another screen first with New screen.")
@@ -2053,7 +1872,6 @@ if codeErrors.count > 0 {
             }
             // Behavior: what a Button does, as steps (each one line of code).
             if actionInfo.ok {
-                Divider()
                 Text("Behavior").font(.headline)
                 // Under the title: beside it, the two are wider than the panel in French.
                 Menu("Add step") {
@@ -2258,84 +2076,219 @@ if codeErrors.count > 0 {
                     }
                 }
             }
-            if otherMods.count > 0 {
-                Divider()
-                Text("Other modifiers").font(.headline)
-                ForEach(otherMods) { m in
-                    HStack(spacing: .small) {
-                        Text(".\(m.name)(\(m.arguments))").monospaced().lineLimit(2)
-                        Spacer()
-                        Button("Remove") {
-                            let e = vkRemoveModifier(code, selected.id, m.name)
-                            if e.ok {
-                                code = e.code
+            // What is used first, then everything else once asked for.
+            ForEach(inspectorGroups) { section in
+                if section == "more" {
+                    Divider()
+                    Button("More options", systemImage: moreOptions ? "chevron.down" : "chevron.right") { moreOptions = !moreOptions }
+                        .buttonStyle(.borderless)
+                        .tint(.Foreground)
+                        .contentTransition(.symbolEffect(.replace))
+                } else {
+                    if section != "" {
+                        Text(String(localized: section)).font(.headline)
+                    }
+                    ForEach(inspectorRows.filter { r in r.key != textKey && (r.main ? section == "" : r.section == section) }) { r in
+                        VStack(alignment: .leading, spacing: .xxs) {
+                            if inspectorField == r.key {
+                                Text(String(localized: r.title)).font(.footnote).foregroundStyle(.Foreground.secondary)
+                                TextField(r.title, text: $inspectorDraft)
+                                    .onSubmit { inspectorSubmit = true }
+                                // A text can show the screen's values: `{count}` is written `\\(count)`.
+                                if r.edit == "string" && dataValues.count > 0 {
+                                    HStack(spacing: .small) {
+                                        Text("Type {name} to show a value.")
+                                            .font(.footnote)
+                                            .foregroundStyle(.Foreground.secondary)
+                                        Spacer()
+                                        Menu("Insert value") {
+                                            ForEach(dataValues) { v in
+                                                Button(v.name) { inspectorDraft = inspectorDraft + "{\(v.name)}" }
+                                            }
+                                        }
+                                        .help("Show one of the screen's values in this text")
+                                    }
+                                }
+                                if inspectorError != "" {
+                                    Text(inspectorError).font(.footnote).foregroundStyle(.Danger)
+                                }
+                                HStack(spacing: .small) {
+                                    Button("Cancel") {
+                                        inspectorField = ""
+                                        inspectorError = ""
+                                    }
+                                    if r.target == "mod" && r.present {
+                                        Button("None") {
+                                            let e = vkRemoveModifier(code, selected.id, r.name)
+                                            if e.ok {
+                                                code = e.code
+                                                inspectorField = ""
+                                            }
+                                        }
+                                        .help("Remove .\(r.name) from the view")
+                                    }
+                                    Spacer()
+                                    Button("Apply") { inspectorSubmit = true }
+                                        .buttonStyle(.prominent)
+                                }
+                            } else if r.target == "arg" && r.literal.kind == "expression" {
+                                // A state or a computation: shown as written, edited in the code.
+                                Text(String(localized: r.title)).font(.footnote).foregroundStyle(.Foreground.secondary)
+                                Text(r.text).monospaced().lineLimit(2)
+                                Button("Edit in code") { mode = "split" }
+                            } else {
+                                HStack(spacing: .small) {
+                                    Text(String(localized: r.title)).font(.footnote).foregroundStyle(.Foreground.secondary)
+                                    Spacer()
+                                    if r.kind == "choice" {
+                                        Menu(!r.present ? String(localized: "None") : r.text == "" ? String(localized: "Default") : r.literal.kind == "symbol" ? r.literal.value : r.text) {
+                                            if r.target == "mod" && r.present {
+                                                Button("None") {
+                                                    let e = vkRemoveModifier(code, selected.id, r.name)
+                                                    if e.ok {
+                                                        code = e.code
+                                                    }
+                                                }
+                                                Divider()
+                                            }
+                                            ForEach(r.tokens) { t in
+                                                Button(t) {
+                                                    let value = "\(r.prefix)\(t)"
+                                                    let e = r.target == "arg" ? vkSetArgument(code, selected.id, r.label, value) : vkSetModifier(code, selected.id, r.name, value)
+                                                    if e.ok {
+                                                        code = e.code
+                                                    }
+                                                }
+                                            }
+                                            if r.name == "foregroundStyle" || r.name == "background" {
+                                                Divider()
+                                                Button("Custom color…") {
+                                                    colorStart = vkColorCode(vkColorOf(r.text))
+                                                    colorDraft = vkColorOf(r.text)
+                                                    colorRow = r.name
+                                                }
+                                            }
+                                            if r.custom {
+                                                Divider()
+                                                Button("Custom…") {
+                                                    inspectorRow = { key: r.key, target: r.target, name: r.name, label: r.label, edit: r.edit }
+                                                    inspectorDraft = r.text
+                                                    inspectorError = ""
+                                                    inspectorField = r.key
+                                                }
+                                            }
+                                        }
+                                    } else {
+                                        Button(!r.present ? String(localized: "None") : r.literal.kind == "string" ? (r.literal.value == "" ? String(localized: "Empty") : r.literal.value) : r.text == "" ? String(localized: "Default") : r.text) {
+                                            inspectorRow = { key: r.key, target: r.target, name: r.name, label: r.label, edit: r.edit }
+                                            inspectorDraft = r.literal.kind == "string" ? r.literal.value : r.present ? r.text : r.name == "frame" ? "maxWidth: .infinity" : r.edit == "number" && r.target == "mod" ? "1" : ""
+                                            inspectorError = ""
+                                            inspectorField = r.key
+                                        }
+                                        .help("Edit \(r.title)")
+                                    }
+                                }
+                                // A color of its own, written as it changes (`rgb(0.2, 0.5, 1)`).
+                                if colorRow == r.name {
+                                    ColorPicker("Custom color", selection: $colorDraft, inline: true)
+                                    HStack(spacing: .small) {
+                                        Text("Prefer a semantic color: it follows light and dark.")
+                                            .font(.footnote)
+                                            .foregroundStyle(.Foreground.secondary)
+                                        Spacer()
+                                        Button("Done") { colorRow = "" }
+                                    }
+                                }
                             }
                         }
                     }
                 }
-                Button("Edit in code") { mode = "split" }
             }
-            // Any other modifier, found by its name, with its arguments typed as code.
-            Divider()
-            if !addModifierOpen {
-                Button("Add modifier…") {
-                    addModifierOpen = true
-                    modifierQuery = ""
-                    addingModifier = ""
-                }
-                .help("Add one of the modifiers Veka knows, found by its name")
-            } else if addingModifier == "" {
-                HStack(spacing: .small) {
-                    TextField("Search modifiers", text: $modifierQuery)
-                    Button("Cancel") { addModifierOpen = false }
-                }
-                if modifierFound.count == 0 {
-                    Text("No modifier named like that.")
-                        .font(.footnote)
-                        .foregroundStyle(.Foreground.secondary)
-                }
-                ForEach(modifierShown) { m in
-                    Button(".\(m)") {
-                        addingModifier = m
-                        modifierArgs = ""
-                        modifierError = ""
+            if moreOptions {
+                if otherMods.count > 0 {
+                    Text("Other modifiers").font(.headline)
+                    ForEach(otherMods) { m in
+                        HStack(spacing: .small) {
+                            Text(".\(m.name)(\(m.arguments))").monospaced().lineLimit(2)
+                            Spacer()
+                            Button("Remove") {
+                                let e = vkRemoveModifier(code, selected.id, m.name)
+                                if e.ok {
+                                    code = e.code
+                                }
+                            }
+                        }
                     }
-                    .buttonStyle(.borderless)
-                    .tint(.Foreground)
+                    Button("Edit in code") { mode = "split" }
                 }
-                if modifierFound.count > modifierShown.count {
-                    Text("\(modifierFound.count - modifierShown.count) more: type more of the name.")
-                        .font(.footnote)
-                        .foregroundStyle(.Foreground.secondary)
+                // Any other modifier, found by its name, with its arguments typed as code.
+                if !addModifierOpen {
+                    Button("Add modifier…") {
+                        addModifierOpen = true
+                        modifierQuery = ""
+                        addingModifier = ""
+                    }
+                    .help("Add one of the modifiers Veka knows, found by its name")
+                } else if addingModifier == "" {
+                    HStack(spacing: .small) {
+                        TextField("Search modifiers", text: $modifierQuery)
+                        Button("Cancel") { addModifierOpen = false }
+                    }
+                    if modifierFound.count == 0 {
+                        Text("No modifier named like that.")
+                            .font(.footnote)
+                            .foregroundStyle(.Foreground.secondary)
+                    }
+                    ForEach(modifierShown) { m in
+                        Button(".\(m)") {
+                            addingModifier = m
+                            modifierArgs = ""
+                            modifierError = ""
+                        }
+                        .buttonStyle(.borderless)
+                        .tint(.Foreground)
+                    }
+                    if modifierFound.count > modifierShown.count {
+                        Text("\(modifierFound.count - modifierShown.count) more: type more of the name.")
+                            .font(.footnote)
+                            .foregroundStyle(.Foreground.secondary)
+                    }
+                } else {
+                    Text(".\(addingModifier)").font(.headline).monospaced()
+                    TextField("Arguments, like .large (or nothing)", text: $modifierArgs)
+                        .onSubmit { modifierSubmit = true }
+                    if modifierError != "" {
+                        Text(modifierError).font(.footnote).foregroundStyle(.Danger)
+                    }
+                    HStack(spacing: .small) {
+                        Button("Back") { addingModifier = "" }
+                        Spacer()
+                        Button("Add") { modifierSubmit = true }
+                            .buttonStyle(.prominent)
+                    }
                 }
-            } else {
-                Text(".\(addingModifier)").font(.headline).monospaced()
-                TextField("Arguments, like .large (or nothing)", text: $modifierArgs)
-                    .onSubmit { modifierSubmit = true }
-                if modifierError != "" {
-                    Text(modifierError).font(.footnote).foregroundStyle(.Danger)
-                }
-                HStack(spacing: .small) {
-                    Button("Back") { addingModifier = "" }
-                    Spacer()
-                    Button("Add") { modifierSubmit = true }
-                        .buttonStyle(.prominent)
+                if docsQuickHelp(selected.name, 0).id != "" {
+                    Button("Open Documentation") {
+                        showDocumentation(docsQuickHelp(selected.name, 0).id)
+                        openWindow(id: "documentation")
+                    }
                 }
             }
         }
         // A row too wide, such as a very long name, goes past the end: centered, it would cut both sides.
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.medium)
+        .animation(.snappy, value: moreOptions)
     }
 }
                                 }
                             }
                             }
                             .frame(minWidth: 256, idealWidth: 296, maxWidth: 496, maxHeight: .infinity)
-                            .transition(.zoom(sourceID: "inspector"))
+                            .transition(.move(edge: .trailing).combined(with: .opacity))
                         }
                     }
-                    .animation(.snappy, value: inspectorOpen)
+                    .animation(.snappy, value: inspectorVisible)
                     // The Symbols page covers the editor, which stays as it is: the code keeps its undo history.
                     .disabled(showSymbols)
                     .opacity(showSymbols ? 0 : 1)
@@ -2348,115 +2301,142 @@ if codeErrors.count > 0 {
                             }
                         }
                     }
-                    .overlay(alignment: .top) {
+                    .overlay(alignment: .topTrailing) {
                         ZStack {
                             if libraryOpen && !showSymbols {
                                 Panel("Library", isPresented: $libraryOpen, floating: true) {
-Picker("Show", selection: $libraryKind) {
-    Text("Views").tag("views")
-    Text("Symbols").tag("symbols")
-}
-.pickerStyle(.segmented)
-if libraryKind == "symbols" {
-    // A click inserts the symbol as an Image, where a view would go.
-    TextField("Search symbols", text: $symbolQuery)
-    ScrollView {
-        VStack(alignment: .leading, spacing: .small) {
-            if symbolHits.items.count == 0 {
-                ContentUnavailableView(search: symbolQuery.trimmed()) {
-                    Button("Clear search") { symbolQuery = "" }
-                }
-            }
-            ForEach(symbolHits.items) { s in
-                HStack(spacing: .small) {
-                    if s.custom {
-                        Image(symbol: s.name).frame(width: 20)
-                    } else {
-                        Image(systemName: s.name).frame(width: 20)
-                    }
-                    Button(s.name) {
-                        libraryRequest = { name: s.id, parent: insertParent, index: insertIndex, owner: insertOwner, serial: libraryRequest.serial + 1 }
+if !libraryAllShown {
+    // The usual views; everything else is one click further.
+    VStack(spacing: .small) {
+        ForEach(libraryQuick) { line in
+            HStack(spacing: .small) {
+                ForEach(libraryAll.filter { i in line.names.contains(i.name) }) { item in
+                    Button(item.name, systemImage: item.symbol) {
+                        libraryRequest = { name: item.name, parent: insertParent, index: insertIndex, owner: insertOwner, serial: libraryRequest.serial + 1 }
+                        libraryOpen = false
                     }
                     .buttonStyle(.borderless)
                     .tint(.Foreground)
                     .disabled(codeErrors.count > 0 || tryApp)
-                    .help("Insert \(s.name), or drag it onto the canvas")
-                    // A long name loses its middle: its variants (`.circle.fill`) stay readable.
+                    .help(String(localized: item.detail))
+                    .draggable("lib:\(item.name)", kind: "veka.view") {
+                        Label(item.name, systemImage: item.symbol)
+                    }
                     .lineLimit(1)
-                    .truncationMode(.middle)
-                    Spacer()
+                    .frame(width: 164, alignment: .leading)
                 }
-                .draggable("lib:\(s.id)", kind: "veka.view") {
-                    Text(s.name)
-                }
-            }
-            if symbolHits.more > 0 {
-                Text("\(symbolHits.more) more: type more of the name.")
-                    .font(.footnote)
-                    .foregroundStyle(.Foreground.secondary)
             }
         }
     }
+    Button("See all views and symbols") { libraryAllShown = true }
+        .buttonStyle(.borderless)
 } else {
-    // The views people can add: a click inserts one after the selected view, or inside an empty
-    // container, and selects it.
-    TextField("Search views", text: $libraryQuery)
-    ScrollView {
-        VStack(alignment: .leading, spacing: .small) {
-            if libraryItems.count == 0 {
-                ContentUnavailableView(search: libraryQuery.trimmed()) {
-                    Button("Clear search") { libraryQuery = "" }
+    Picker("Show", selection: $libraryKind) {
+        Text("Views").tag("views")
+        Text("Symbols").tag("symbols")
+    }
+    .pickerStyle(.segmented)
+    if libraryKind == "symbols" {
+        // A click inserts the symbol as an Image, where a view would go.
+        TextField("Search symbols", text: $symbolQuery)
+        ScrollView {
+            VStack(alignment: .leading, spacing: .small) {
+                if symbolHits.items.count == 0 {
+                    ContentUnavailableView(search: symbolQuery.trimmed()) {
+                        Button("Clear search") { symbolQuery = "" }
+                    }
                 }
-            }
-            ForEach(libraryShown) { group in
-                Text(String(localized: group)).font(.footnote).foregroundStyle(.Foreground.secondary)
-                ForEach(libraryItems.filter { item in item.group == group }) { item in
+                ForEach(symbolHits.items) { s in
                     HStack(spacing: .small) {
-                        Image(systemName: item.symbol)
-                            .foregroundStyle(.Tint)
-                            .frame(width: 20)
-                        VStack(alignment: .leading, spacing: .xxs) {
-                            Button(item.name) {
-                                libraryRequest = { name: item.name, parent: insertParent, index: insertIndex, owner: insertOwner, serial: libraryRequest.serial + 1 }
-                            }
-                            .buttonStyle(.borderless)
-                            .tint(.Foreground)
-                            .disabled(codeErrors.count > 0 || tryApp)
-                            .help("Insert \(item.name), or drag it onto the canvas")
-                            Text(String(localized: item.detail))
-                                .font(.footnote)
-                                .foregroundStyle(.Foreground.secondary)
+                        if s.custom {
+                            Image(symbol: s.name).frame(width: 20)
+                        } else {
+                            Image(systemName: s.name).frame(width: 20)
                         }
+                        Button(s.name) {
+                            libraryRequest = { name: s.id, parent: insertParent, index: insertIndex, owner: insertOwner, serial: libraryRequest.serial + 1 }
+                        }
+                        .buttonStyle(.borderless)
+                        .tint(.Foreground)
+                        .disabled(codeErrors.count > 0 || tryApp)
+                        .help("Insert \(s.name), or drag it onto the canvas")
+                        // A long name loses its middle: its variants (`.circle.fill`) stay readable.
+                        .lineLimit(1)
+                        .truncationMode(.middle)
                         Spacer()
                     }
-                    .draggable("lib:\(item.name)", kind: "veka.view") {
-                        Label(item.name, systemImage: item.symbol)
+                    .draggable("lib:\(s.id)", kind: "veka.view") {
+                        Text(s.name)
+                    }
+                }
+                if symbolHits.more > 0 {
+                    Text("\(symbolHits.more) more: type more of the name.")
+                        .font(.footnote)
+                        .foregroundStyle(.Foreground.secondary)
+                }
+            }
+        }
+    } else {
+        // The views people can add: a click inserts one after the selected view, or inside an empty
+        // container, and selects it.
+        TextField("Search views", text: $libraryQuery)
+        ScrollView {
+            VStack(alignment: .leading, spacing: .small) {
+                if libraryItems.count == 0 {
+                    ContentUnavailableView(search: libraryQuery.trimmed()) {
+                        Button("Clear search") { libraryQuery = "" }
+                    }
+                }
+                ForEach(libraryShown) { group in
+                    Text(String(localized: group)).font(.footnote).foregroundStyle(.Foreground.secondary)
+                    ForEach(libraryItems.filter { item in item.group == group }) { item in
+                        HStack(spacing: .small) {
+                            Image(systemName: item.symbol)
+                                .foregroundStyle(.Tint)
+                                .frame(width: 20)
+                            VStack(alignment: .leading, spacing: .xxs) {
+                                Button(item.name) {
+                                    libraryRequest = { name: item.name, parent: insertParent, index: insertIndex, owner: insertOwner, serial: libraryRequest.serial + 1 }
+                                }
+                                .buttonStyle(.borderless)
+                                .tint(.Foreground)
+                                .disabled(codeErrors.count > 0 || tryApp)
+                                .help("Insert \(item.name), or drag it onto the canvas")
+                                Text(String(localized: item.detail))
+                                    .font(.footnote)
+                                    .foregroundStyle(.Foreground.secondary)
+                            }
+                            Spacer()
+                        }
+                        .draggable("lib:\(item.name)", kind: "veka.view") {
+                            Label(item.name, systemImage: item.symbol)
+                        }
                     }
                 }
             }
         }
     }
 }
-                                    Text("Click to insert, or drag onto the canvas or the Outline.")
+                                    Text("Click to insert, or drag onto the canvas.")
                                         .font(.caption)
                                         .foregroundStyle(.Foreground.secondary)
                                 }
                                 // Hidden while a row is dragged out: no size, so nothing of it takes the drop.
-                                .frame(width: libraryHidden ? 0 : 396)
-                                .frame(maxHeight: libraryHidden ? 0 : 736)
+                                .frame(width: libraryHidden ? 0 : libraryAllShown ? 396 : 364)
+                                .frame(maxHeight: libraryHidden ? 0 : 736, alignment: .top)
                                 // It takes its own drags, only to know that one started.
                                 .dropDestination(for: ["veka.view"], isTargeted: $overLibrary) { items, location in }
                                 .opacity(libraryHidden ? 0 : 1)
                                 .transition(.zoom(sourceID: "library"))
                             }
                         }
-                        .animation(.snappy, value: libraryOpen && !showSymbols)
+                        .animation(.snappy, value: "\(libraryOpen && !showSymbols) \(libraryAllShown)")
                     }
                 }
                 .frame(minWidth: 500, maxWidth: .infinity, maxHeight: .infinity)
                 .id("center")
             }
-            .animation(.snappy, value: navShown)
+            .animation(.snappy, value: navVisible)
         }
         // Keep updates opt-in, even when a release is ready.
 // Keep updates opt-in, even when a release is ready.
@@ -2604,7 +2584,13 @@ if root != "" && library.restartNeeded {
             Divider()
             Button(navShown ? String(localized: "Hide navigator") : String(localized: "Show navigator")) { navShown = !navShown }
                 .keyboardShortcut("0")
-                .disabled(root == "" || modal)
+                .disabled(root == "" || modal || running)
+            Button(inspectorVisible ? String(localized: "Hide Inspector") : String(localized: "Show Inspector")) {
+                inspectorOpen = !inspectorVisible
+                picked = !inspectorVisible
+            }
+                .keyboardShortcut("i", modifiers: [.command, .option])
+                .disabled(root == "" || modal || running)
             Button(debugOpen ? String(localized: "Hide debug area") : String(localized: "Show debug area")) { debugOpen = !debugOpen }
                 .keyboardShortcut("y", modifiers: [.command, .shift])
                 .disabled(root == "" || modal)
@@ -2615,9 +2601,35 @@ if root != "" && library.restartNeeded {
             }
                 .keyboardShortcut("l", modifiers: [.command, .shift])
                 .disabled(root == "" || modal)
-            Button("Filter the files") {
+            Button("Previous file") {
+                let list = back.filter { p in fileExists(p) }
+                if list.count > 0 {
+                    let to = list.last
+                    back = list
+                    back.removeLast()
+                    forward.append(file)
+                    navigating = true
+                    openRequest = { path: to, serial: openRequest.serial + 1 }
+                }
+            }
+                .keyboardShortcut(.leftArrow, modifiers: [.command, .option])
+                .disabled(back.count == 0 || modal)
+            Button("Next file") {
+                let list = forward.filter { p in fileExists(p) }
+                if list.count > 0 {
+                    let to = list.last
+                    forward = list
+                    forward.removeLast()
+                    back.append(file)
+                    navigating = true
+                    openRequest = { path: to, serial: openRequest.serial + 1 }
+                }
+            }
+                .keyboardShortcut(.rightArrow, modifiers: [.command, .option])
+                .disabled(forward.count == 0 || modal)
+            Button("Search the project") {
                 navShown = true
-                navTab = "files"
+                navTab = ""
                 filterFocused = true
             }
                 .keyboardShortcut("f")
@@ -2719,21 +2731,6 @@ if root != "" && library.restartNeeded {
         }
     }
     // A size preset sets the preview's window; the handle's size shows as its own choice.
-    // The navigator's picker and what it shows follow each other: the Symbols are a page, not a panel.
-    .onChange(of: navPick) { pick in
-        if pick == "symbols" {
-            showSymbols = true
-            editorFocused = false
-        } else {
-            showSymbols = false
-            if pick != navigator {
-                navTab = pick
-            }
-        }
-    }
-    .onChange(of: showSymbols ? "symbols" : navigator) { shown in
-        navPick = shown
-    }
     .onChange(of: canvasSize) { preset in
         if preset == "phone" {
             previewSize = [390, 844]
@@ -2749,28 +2746,29 @@ if root != "" && library.restartNeeded {
             canvasSize = preset
         }
     }
-    // The mode is remembered per project (nothing is written for a project that stays side by side).
+    // The mode is remembered per project (nothing is written for a project that stays in Design).
     .onChange(of: mode) { m in
         showSymbols = false
         panel = "preview"
         let memory = joinPath(root, ".veka-editor")
-        if root != "" && (m != "split" || fileExists(memory)) {
+        if root != "" && (m != "design" || fileExists(memory)) {
             let ok = writeFile(memory, "\(m)\n")
         }
         if m == "design" {
             editorFocused = false
         }
     }
-    // The Inspector opens by itself in Design (Side by side keeps the room for the code), and closes out of it.
-    .onChange(of: designing && mode == "design") { open in
-        inspectorOpen = open
-    }
-    .onChange(of: designing) { d in
-        if !d {
-            inspectorOpen = false
-        }
+    // The panel a plugin adds to the Inspector shows with the file that uses it.
+    .onChange(of: rightPanels.count > 0) { there in
+        picked = there
     }
     .onChange(of: selected.id) { id in
+        // A view picked shows its properties; the caret moving in the code does not.
+        if id == "" {
+            picked = rightPanels.count > 0
+        } else if !editorFocused && designing {
+            picked = true
+        }
         inspectorField = ""
         inspectorError = ""
         colorRow = ""
@@ -2792,6 +2790,20 @@ if root != "" && library.restartNeeded {
                 modifierError = ""
             } else {
                 modifierError = "These arguments don't read as Veka code, or this view can't take them."
+            }
+        }
+    }
+    // The text of the selected view and its field follow each other.
+    .onChange(of: "\(selected.id) \(textValue)") { t in
+        if textDraft != textValue {
+            textDraft = textValue
+        }
+    }
+    .onChange(of: textDraft) { t in
+        if textKey != "" && t != textValue {
+            let e = vkSetArgument(code, selected.id, textRow.first.label, vkTemplate(t, dataValues.map { v in v.name }))
+            if e.ok {
+                code = e.code
             }
         }
     }
@@ -2826,6 +2838,11 @@ if root != "" && library.restartNeeded {
         }
     }
     // Add the Library's view where it was asked for; a control gets a state of its own (`@State var isOn = false`).
+    .onChange(of: libraryOpen) { open in
+        if !open {
+            libraryAllShown = false
+        }
+    }
     .onChange(of: overLibrary) { over in
         if overLibrary {
             libraryHidden = true
@@ -2931,11 +2948,11 @@ if root != "" && library.restartNeeded {
             panel = "preview"
         }
         let inRight = rightPanels.filter { p in p.id == inspectorTab }
-        if inspectorTab != "file" && inspectorTab != "help" && inspectorTab != "attributes" && inRight.count == 0 {
+        if inspectorTab != "attributes" && inRight.count == 0 {
             inspectorTab = "attributes"
         }
         let inLeft = leftPanels.filter { p in p.id == navTab }
-        if navTab != "files" && navTab != "outline" && navTab != "search" && navTab != "issues" && inLeft.count == 0 {
+        if navTab != "" && inLeft.count == 0 {
             navTab = ""
         }
         let inBottom = bottomPanels.filter { p in p.id == debugTab }
@@ -2982,9 +2999,10 @@ if root != "" && library.restartNeeded {
     .onChange(of: runRequest) { n in
         running = true
         runSerial = runSerial + 1
-        canvasUse = "live"
-        debugOpen = true
+        debugByRun = !debugOpen
         debugTab = "console"
+        debugOpen = true
+        issuesOpen = false
         panel = "preview"
         showSymbols = false
         libraryOpen = false
@@ -2996,17 +3014,16 @@ if root != "" && library.restartNeeded {
     }
     // A tab picked in the closed debug area opens it.
     .onChange(of: debugTab) { t in
-        debugOpen = true
-    }
-    // Selecting views again stops the app that runs.
-    .onChange(of: canvasUse) { use in
-        if use == "select" && running {
-            stopRequest = stopRequest + 1
+        if bottomPanels.count > 0 {
+            debugOpen = true
         }
     }
     .onChange(of: stopRequest) { n in
         running = false
-        canvasUse = "select"
+        if debugByRun {
+            debugOpen = false
+            debugByRun = false
+        }
         runSerial = runSerial + 1
         log.append({ id: logSerial, text: "\(name) stopped" })
         logSerial = logSerial + 1
@@ -3180,10 +3197,9 @@ if root != "" && library.restartNeeded {
         libraryOpen = false
         libraryHidden = false
         running = false
-        canvasUse = "select"
+        issuesOpen = false
         navTab = ""
         adding = false
-        find = ""
         tabs = file != "" ? [file] : []
         back = []
         forward = []
@@ -3227,14 +3243,11 @@ if root != "" && library.restartNeeded {
                                 let ok = writeFile(file, code)
                             }
                             let p = createProject(folder, newProjectName)
-                            // New projects open in Design.
-                            let remembered = writeFile(joinPath(p.root, ".veka-editor"), "design\n")
                             query = ""
                             newItemName = ""
                             panel = "preview"
                             root = p.root
                             mode = projectMode(p.root)
-                            inspectorOpen = projectMode(p.root) == "design"
                             name = p.name
                             startView = p.startView
                             entry = p.entry
@@ -3387,7 +3400,6 @@ if root != "" && library.restartNeeded {
             panel = "preview"
             root = p.root
             mode = projectMode(p.root)
-            inspectorOpen = projectMode(p.root) == "design"
             name = p.name
             startView = p.startView
             entry = p.entry
@@ -3417,7 +3429,6 @@ if root != "" && library.restartNeeded {
             panel = "preview"
             root = p.root
             mode = projectMode(p.root)
-            inspectorOpen = projectMode(p.root) == "design"
             name = p.name
             startView = p.startView
             entry = p.entry

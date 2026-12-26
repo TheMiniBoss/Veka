@@ -1942,6 +1942,7 @@ impl Cx {
         let mut picking = true;
         let mut selected = None;
         let mut flagged = Vec::new();
+        let mut frame = None;
         for a in args {
             match a.label.as_deref() {
                 Some("picking") => picking = self.bool(&a.value)?,
@@ -1952,11 +1953,18 @@ impl Cx {
                         flagged = items.iter().filter_map(source_pos).collect();
                     }
                 }
+                // `frame: $rect`: `[x, y, width, height]` of the selected declaration in the window, `[]` for
+                // none.
+                Some("frame") => {
+                    if let Val::Binding(b) = self.eval(&a.value)? {
+                        frame = Some(b);
+                    }
+                }
                 l => {
                     return Err(err(
                         a.value.span,
                         format!(
-                            "`.sourcePicker` n'a pas de paramètre `{}` (picking, selected, flagged)",
+                            "`.sourcePicker` n'a pas de paramètre `{}` (picking, selected, flagged, frame)",
                             l.unwrap_or("_")
                         ),
                     ));
@@ -1971,8 +1979,11 @@ impl Cx {
                 ("column", Val::Int(i64::from(pos.col))),
             ])
         };
-        Ok(
-            child.source_picker_flagged(picking, selected, flagged, move |chain| {
+        Ok(child.source_picker_framed(
+            picking,
+            selected,
+            flagged,
+            move |chain| {
                 let Some(pos) = chain.first() else { return };
                 let mut cx = cx.clone();
                 if let Some(p) = body.params.first() {
@@ -1988,8 +1999,17 @@ impl Cx {
                 if let Err(d) = cx.act(&body.body) {
                     crate::program::report(d);
                 }
-            }),
-        )
+            },
+            move |rect| {
+                if let Some(b) = &frame {
+                    let v = |n: f32| Val::Float(n.into());
+                    let rect = rect.map_or(Vec::new(), |r| {
+                        vec![v(r.x()), v(r.y()), v(r.width()), v(r.height())]
+                    });
+                    (b.set)(Val::Array(Rc::new(rect)).to_binding());
+                }
+            },
+        ))
     }
 
     /// `.onSourceDrop(for: ["veka.view"]) { items, place in … }`: drops on the declarations of a previewed
@@ -4548,12 +4568,14 @@ const BUILTINS: &[&str] = &[
     "uninstallPackage",
     "setPackageActive",
     "openLibrary",
+    "openHub",
     "restartEditor",
     "exportPlan",
     "exportApp",
     "editorSymbols",
     "designCheck",
     "designFix",
+    "designFixAll",
     "pluginPanels",
     "docsSections",
     "docsPage",
@@ -4618,12 +4640,14 @@ pub(crate) const SYSTEM_FNS: &[&str] = &[
     "uninstallPackage",
     "setPackageActive",
     "openLibrary",
+    "openHub",
     "restartEditor",
     "exportPlan",
     "exportApp",
     "editorSymbols",
     "designCheck",
     "designFix",
+    "designFixAll",
     "pluginPanels",
     "docsSections",
     "docsPage",
