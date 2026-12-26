@@ -9,6 +9,17 @@ updates itself. Code: `apps/hub`
 (`hub.vk`, `Localizable.vktrad`), `crates/veka-hub` (the program) and `crates/veka-install` (what Veka and
 the editor share: Releases, what Veka installs, recent projects, self-update).
 
+## At launch
+
+The window opens on Veka's opening (`apps/hub/opening.vk`, on the scene of `aurora.vk`, which Veka Setup uses too).
+It plays over the pages, already loaded behind it, and fades after a second. A click or Escape skips it. It does
+not play for a link, for a project that didn't open, or with reduced motion. On Windows, a
+double-click on a project opens the editor without showing Veka. On macOS, the Finder gives the project to Veka once it
+runs: its window shows, and the opening stops as soon as the project arrives.
+
+The editor has no opening: its window shows the project's name and a progress bar (`apps/editor/loading.vk`)
+while its plugins load, then the editor (`crates/veka-editor/src/launch.rs`).
+
 ## What a Release holds
 
 | File | What it is |

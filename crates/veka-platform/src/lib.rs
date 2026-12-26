@@ -212,6 +212,9 @@ pub struct WindowDesc {
     /// window's top-left corner; the other two follow. For a window that draws its own toolbar, taller
     /// than the title bar. `None`: where the system puts them. Ignored elsewhere.
     pub window_buttons: Option<Point>,
+    /// The color of the window until its first frame, for an app that opens on an animation of its own
+    /// color. `None`: the system's. With « reduce motion », the animation does not play: Veka ignores it.
+    pub first_color: Option<Color>,
 }
 
 impl WindowDesc {
@@ -227,7 +230,13 @@ impl WindowDesc {
             position: None,
             owner: None,
             window_buttons: None,
+            first_color: None,
         }
+    }
+
+    pub fn first_color(mut self, color: Color) -> Self {
+        self.first_color = Some(color);
+        self
     }
 
     pub fn window_buttons(mut self, at: Point) -> Self {
@@ -487,6 +496,9 @@ pub trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
     fn set_color_scheme(&self, scheme: Option<ColorScheme>) {
         let _ = scheme;
     }
+    /// The first frames are on screen: the window goes back to the system's color, after
+    /// [`WindowDesc::first_color`].
+    fn end_first_color(&self) {}
     /// Fenêtre transparente : les zones où Veka dessine, en points. Ailleurs, les clics passent aux
     /// fenêtres de dessous. `None` : toute la fenêtre prend les clics.
     fn set_hit_area(&self, area: Option<&[Rect]>) {

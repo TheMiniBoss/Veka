@@ -98,6 +98,7 @@ VG-SEARCH-03 = Proposer une issue précise à une recherche sans résultat.
 VG-SEARCH-04 = Montrer les complétions au curseur, et laisser le clavier les piloter.
 VG-STATE-01 = Distinguer une collection vide d’une requête échouée.
 VG-LOADING-01 = Montrer la progression à l’échelle du travail.
+VG-LAUNCH-01 = Ouvrir la fenêtre tout de suite, et charger dedans.
 VG-ERROR-01 = Expliquer ce qui s’est passé et garder un chemin pour s’en remettre.
 VG-DOWNLOAD-01 = Identifier la version avant de demander de la télécharger.
 VG-DOWNLOAD-02 = Garder le système et le fichier choisis quand un transfert échoue.

@@ -91,6 +91,19 @@ view App {
             let done = hubWiki("")
         }
     }
+    // On macOS, what was double-clicked can arrive before the window. `model.opening`: `run` has not already
+    // dealt with it.
+    .onAppear {
+        if model.opening && launched.count > 0 {
+            if launched.last.hasPrefix("veka://") {
+                page = "library"
+                package = hubLink(launched.last)
+            } else {
+                problem = hubOpen(launched.last, "")
+                showProblem = problem != ""
+            }
+        }
+    }
     .onChange(of: launched.count) { n in
         if n > 0 {
             if launched.last.hasPrefix("veka://") {

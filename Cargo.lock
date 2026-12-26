@@ -2054,9 +2054,7 @@ name = "veka-editor"
 version = "0.123.0"
 dependencies = [
  "mimalloc",
- "objc2-app-kit 0.3.2",
  "png",
- "raw-window-handle",
  "serde_json",
  "tempfile",
  "veka",

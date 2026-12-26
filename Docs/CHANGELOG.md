@@ -32,6 +32,23 @@ Le plus récent en premier.
 ### Known issues
 - The C API does not have the three new settings: its surfaces use the defaults.
 
+## 0.122.1: Veka opens on its animation, the editor on a loading screen
+### Added
+- Veka: the opening plays in Veka's own window, over the projects, and fades after a second. A click or Escape skips
+  it. It does not play for a link, a project that didn't open, or with reduced motion.
+- Editor: the window opens at once on a loading screen, with the name of the project and the step in progress.
+- `App::while_launching(step)`: does the work of a launch between two frames, once the window is on screen.
+- `Window::first_color(color)`: the color of a window until its first frame, for an app that opens on an animation.
+  Veka's window is dark from the start, not white and then dark.
+- Veka Guidelines: VG-LAUNCH-01, how a window opens.
+### Changed
+- macOS: a project double-clicked in the Finder opens in its editor when Veka was closed. Veka showed its window and
+  did nothing with it.
+- The waves of the opening no longer show their cut ends beside the mark in a large window.
+### Removed
+- The splash window of the editor and of Veka Setup. It stayed above the other apps, showed after the plugins had
+  loaded on macOS, with the editor already visible behind it, and added about two seconds to each launch.
+
 ## 0.122.0: Any value in the Inspector, and the app beside the code
 ### Added
 - Inspector: every number has a slider, a field for the exact value and its tokens as shortcuts: size, weight, letter
