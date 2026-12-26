@@ -57,6 +57,16 @@
         }
       }
     },
+    "%@ is not loaded yet. Plugins are loaded when the editor starts.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ n'est pas encore chargé. Les plugins se chargent au démarrage de l'éditeur."
+          }
+        }
+      }
+    },
     "%@ more: type more of the name.": {
       "localizations": {
         "fr": {
@@ -3957,12 +3967,22 @@
         }
       }
     },
-    "Restart the editor to apply the plugin changes.": {
+    "Restart the editor to load the plugins of this project.": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Redémarre l'éditeur pour appliquer les changements de plugins."
+            "value": "Redémarre l'éditeur pour charger les plugins de ce projet."
+          }
+        }
+      }
+    },
+    "Restart to see the preview": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Redémarre pour voir l'aperçu"
           }
         }
       }

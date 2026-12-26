@@ -410,8 +410,9 @@ what the project uses. **Open the Library** goes to Veka, where plugins are inst
 - The **switch** of a package writes `addons` / `plugins` in the `.veka`. An add-on works at once in the preview;
   one that declares permissions asks for them first. Turning a package off also deactivates the active ones
   that need it (the status bar lists them).
-- A plugin takes effect after a restart: a banner « Restart the editor to apply the plugin changes » appears,
-  and **Restart** saves the open file, starts a new editor on the same project and closes this one. The editor
+- A plugin takes effect after a restart: a banner « Restart the editor to load the plugins of this project » appears,
+  also for a project opened after the start (the preview then offers it in place of the error), and
+  **Restart** saves the open file, starts a new editor on the same project and closes this one. The editor
   loads the plugins of the project it opens when it starts, and the preview can call them (`prefix.name(…)`,
   and only them: a previewed file does not reach the editor's files or dialogs).
 - **Install…** takes a `.vkaddon` / `.vkplugin` (a zip, its manifest at the root or in its only folder) or a

@@ -3,7 +3,7 @@
 //! System functions (`veka_lang`'s list):
 //!
 //! - `openLibrary()`: shows the Library of Veka, where packages come from; `""` or what went wrong;
-//! - `libraryPackages(root)`: `{ categories, packages: [package], restartNeeded, errors: ["…"] }`, a package being
+//! - `libraryPackages(root)`: `{ categories, packages: [package], restartNeeded, waiting: [{ name, prefix }], errors: ["…"] }`, a package being
 //!   `{ kind: "addon" | "plugin", id, name, version, description, author, license, category, source: "project" |
 //!   "library" | "veka", dir, preview, active, permissions: ["files"…], needs: ["veka/sfml ^1.0"…],
 //!   pluginKind, loaded }`;
@@ -31,7 +31,7 @@ use veka::lang::{System, Val};
 use veka_project::export::{self, Target};
 use veka_project::library::{Source, user_dir};
 use veka_project::packages::{self, Package, PackageKind};
-use veka_project::{Category, Project};
+use veka_project::{Category, PluginKind, Project};
 
 /// The project the editor loaded the plugins of, when it started.
 #[derive(Clone, Debug, Default)]
@@ -127,15 +127,34 @@ impl Library {
         let launched = self.launched.borrow();
         let here = launched.as_ref().filter(|l| l.root == canonical(project.root()));
         let active = runtime_plugins(&project);
+        let resolved = project.resolve_plugins();
         let restart = match here {
             Some(l) => l.plugins != active || other_version,
-            None => !active.is_empty(),
+            // Opened after the start: a restart loads its plugins, unless one is missing (see `errors`).
+            None => !active.is_empty() && resolved.is_ok(),
         };
+        // The plugins that a restart loads.
+        let waiting: Vec<Val> = resolved
+            .iter()
+            .flatten()
+            .filter(|p| restart && p.manifest.kind == PluginKind::Runtime)
+            .filter(|p| {
+                !running
+                    .iter()
+                    .any(|l| l.id == p.manifest.id && l.version == p.manifest.version.to_string())
+            })
+            .map(|p| {
+                Val::record([
+                    ("name", Val::from(p.manifest.name.as_str())),
+                    ("prefix", Val::from(p.manifest.prefix.as_str())),
+                ])
+            })
+            .collect();
         let mut errors: Vec<String> = here.map(|l| l.errors.clone()).unwrap_or_default();
         if let Err(e) = project.resolve_addons() {
             errors.extend(e);
         }
-        if let Err(e) = project.resolve_plugins() {
+        if let Err(e) = resolved {
             errors.extend(e);
         }
         errors.dedup();
@@ -146,6 +165,7 @@ impl Library {
             ),
             ("packages", Val::from(list)),
             ("restartNeeded", Val::Bool(restart)),
+            ("waiting", Val::from(waiting)),
             (
                 "errors",
                 Val::from(errors.iter().map(|e| Val::from(e.as_str())).collect::<Vec<_>>()),
