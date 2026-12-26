@@ -16,6 +16,8 @@ Le plus récent en premier.
   VG-RADIUS-02.
 - The line under the pointer (or the arrows) in a menu or in the menu of a picker is a drop of Abstract Waves in the
   colors of the app, instead of a flat fill. So is, more softly, the segment under the pointer in a segmented picker.
+- Segmented picker: a press on another segment takes the selection there, one drop that follows the pointer, and the
+  choice applies on release. The selection used to stay in place, with a second drop under the pointer.
 - The row under the pointer in the menu of a picker follows the corners of the menu. It was a capsule. The focus ring
   of a one-line control is a capsule, as the control.
 - The shadow of menus, popovers, sheets and tooltips fades out. It was a larger flat rectangle, which read as a second

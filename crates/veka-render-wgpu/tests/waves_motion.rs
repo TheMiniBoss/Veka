@@ -234,6 +234,31 @@ fn a_chosen_segment_draws_the_selection_as_a_lens_that_travels_and_lands() {
     f.idle(70);
 }
 
+#[test]
+fn the_selection_leaves_its_segment_for_the_one_that_is_held() {
+    let mut f = Film::new("tabs-held", ColorScheme::Light);
+    let picker = f.s.rects_of("Picker")[0];
+    let y = picker.center().y;
+    let seg = picker.width() / 3.0;
+    let at = |i: f32| Point::new(picker.x() + seg * (i + 0.5), y);
+    f.idle(8);
+    f.down(at(2.0));
+    // One drop, that comes under the pointer and waits there.
+    let rects = f.idle(90);
+    let held = lens_near(&rects, y).expect("a lens");
+    assert_eq!(rects.len(), 1, "{rects:?}");
+    assert!((held.center().x - at(2.0).x).abs() < 2.0, "{held:?}");
+    // Dragged, it follows; it does not jump.
+    let mut last = held.center().x;
+    for i in 1..=20 {
+        let l = lens_near(&f.moved(Point::new(at(2.0).x - i as f32 * 4.0, y)), y).expect("a lens");
+        assert!((l.center().x - last).abs() < 16.0, "{l:?} after {last}");
+        last = l.center().x;
+    }
+    f.up(Point::new(at(2.0).x - 80.0, y));
+    f.idle(90);
+}
+
 fn buttons() -> impl View {
     ZStack![
         HStack![spacing: 0;
