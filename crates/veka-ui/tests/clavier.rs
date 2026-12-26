@@ -386,3 +386,35 @@ fn a_sheet_over_a_sheet_gives_the_keyboard_back_in_turn() {
     s.frame();
     assert_eq!(s.focused_rect(), Some(one));
 }
+
+/// A field of a sheet or popover that closed has nobody to give the keyboard back to: it lets it go.
+#[test]
+fn a_closed_sheet_takes_no_more_typing() {
+    for popover in [false, true] {
+        type Kept = (State<bool>, State<String>);
+        let handle: Rc<Cell<Option<Kept>>> = Rc::default();
+        let keep = handle.clone();
+        let mut s = surface(component(move || {
+            let open = State::new(false);
+            let inside = State::new(String::new());
+            keep.set(Some((open, inside)));
+            let content = TextField("Inside", inside).frame(200, 60);
+            if popover {
+                Text("Window").popover(open, content)
+            } else {
+                Text("Window").sheet(open, content)
+            }
+        }));
+        let (open, inside) = handle.get().unwrap();
+        open.set(true);
+        s.frame();
+        press(&mut s, KeyEquivalent::Tab, Modifiers::NONE);
+        typed(&mut s, "a");
+        assert_eq!(inside.get(), "a", "popover: {popover}");
+        press(&mut s, KeyEquivalent::Escape, Modifiers::NONE);
+        assert!(!open.get());
+        assert_eq!(s.focused_rect(), None, "popover: {popover}");
+        typed(&mut s, "b");
+        assert_eq!(inside.get(), "a", "popover: {popover}");
+    }
+}

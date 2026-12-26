@@ -2,6 +2,12 @@
 
 Le plus récent en premier.
 
+## 0.125.1: A closed sheet lets the keyboard go
+### Changed
+- A field of a sheet or popover that closed takes no more typing, even when no view had the focus before it.
+- A button stays drawn while its alert or confirmation dialog is open.
+- Editor: down to the smallest window (760 × 480), the navigator, the canvas and the Inspector are whole side by side.
+
 ## 0.124.5: Quieter waves under text
 ### Changed
 - Sidebars, panels and cards (`.material(.panel)`): their neutral waves are a few broad folds, barely seen, instead of

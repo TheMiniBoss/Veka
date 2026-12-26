@@ -373,6 +373,40 @@ fn the_preview_fits_a_small_canvas() {
     fs::remove_dir_all(project.root()).unwrap();
 }
 
+/// In the smallest window, the navigator, the canvas and the Inspector are whole side by side.
+#[test]
+fn the_smallest_window_holds_the_inspector() {
+    let src = "view App {\n    Text(\"first\")\n}\n";
+    let (project, _, mut s) = design_project("smallest", src);
+    let mut clock = 0;
+    for width in [1280., 800., 760.] {
+        s.resize(Size::new(width, 500.), 1.);
+        s.frame();
+        click_label(&mut s, "first");
+        for _ in 0..20 {
+            clock += 100_000_000;
+            s.frame_at(veka::foundation::Instant::from_nanos(clock));
+        }
+        dump(&s, &format!("smallest-{width}"));
+        assert!(s.texts().iter().any(|t| t == "More options"));
+        let panels = s.rects_of("Panel");
+        let inspector = panels
+            .iter()
+            .max_by(|a, b| a.max_x().total_cmp(&b.max_x()))
+            .unwrap();
+        assert!(
+            inspector.max_x() <= f64::from(width) as f32,
+            "{width}: {panels:?}"
+        );
+        let window = s.rects_of("windowPreview")[0];
+        assert!(
+            window.max_x() <= inspector.x(),
+            "{width}: {window:?} {inspector:?}"
+        );
+    }
+    fs::remove_dir_all(project.root()).unwrap();
+}
+
 /// The actions of a view appear beside it at once: they don't cross the canvas from elsewhere.
 #[test]
 fn the_actions_appear_beside_the_view() {
